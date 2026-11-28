@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-11-27, the fifty-fourth session)
+## Where it stands (2026-11-28, the fifty-fourth session)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -155,9 +155,13 @@ forty-fourth). Where the work is:**
      leg before the cube passed at its counts. `@kama/gpu`'s own `clear` and `triangle` examples presented 60 frames
      natively on the same machine an hour later, so what the cube's first frame does differently is GPU-18's to
      measure (kama-gpu `1999938`). **In the fifty-fourth session its whole gate passed on 0.9.1033,** on GPU-19's
-     result, with the four native cube legs among it (21.5 min, run alone). That was with a RustDesk session connected
-     and the AMD GPU still driving no monitor, so the virtual display is not what fails the cube. The morning's failure
-     came with no session connected, and that state is what is left to test (the session's record).
+     result, with the four native cube legs among it (21.5 min, run alone), on RustDesk's virtual display. **The
+     native cube fails when Windows has no display at all** (the session's bisect, kama-gpu `ebc45c5`, GPU-18's
+     detail): on Vulkan with Fifo none of its frames comes back, and the fourth acquire's timeout is reported by wgpu
+     as a lost device, wgpu #9029, which wgpu-native turns into an abort. So run `@kama/graphics`' gate with a display:
+     RustDesk's virtual display serves, connected or not, but a disconnect can leave Windows with none, as on
+     2026-11-27 from about 17:00 to 19:23. Check the screens first (`[System.Windows.Forms.Screen]::AllScreens`;
+     `WinDisc` alone means none).
    - **Natively on Windows both GPU packages' gates need DXC:** `@kama/gpu`'s `tools/fetch-dxc.sh` fills
      `third_party/dxc/<platform>/` (git-ignored, as wgpu-native's SDK is), and `@kama/graphics`' `tools/legs.sh` finds it
      in `../kama-gpu`. A fresh machine runs it once, as it runs kama's `fetch-webgpu.sh`.
@@ -1050,8 +1054,24 @@ forty-fourth). Where the work is:**
     RustDesk session connected, and so did the gate's four native cube legs later. RustDesk's log shows no session at
     09:53.
   - **The triangle's run at 10:16 drew** with none connected either.
-  - **What is left to test is the cube with nobody connected.** A watcher (`.scratch/s54/cubeloss/watch.sh`) runs
-    both programs in that state, so GPU-18's record waits on it.
+  - **Measured after the readying, at the owner's word** ("I think both as recommended": the bisect continued, and
+    upstream reports were to be drafted once the trigger was known). Recorded in GPU-18's detail (kama-gpu `ebc45c5`) and
+    `.scratch/s54/cubeloss/FINDINGS.md`:
+    - **The condition is Windows having no display at all,** its one screen the stand-in `WinDisc`. A watcher ran both
+      programs in 10 rounds from 17:02 and every cube failed, as did every run by hand until 19:17, 56 in all. On
+      RustDesk's virtual display the cube drew, connected or not.
+    - **It is not a lost device:** on Vulkan with Fifo none of the cube's three presented frames comes back, and the
+      fourth acquire's wait on the image's fence times out. wgpu reports that as a lost device (wgpu #9029, its fix
+      PR #11000, both open), and wgpu-native's acquire aborts on it (#641, open). Immediate and Direct3D 12 drew, and so
+      did the triangle on Vulkan with Fifo.
+    - **What in the cube keeps its frames was not found.** About twenty changes in the cube and the triangle were ruled
+      out one at a time (GPU-18's detail lists them). The state could not be made again: RustDesk's display stayed
+      plugged in after the owner's 19:28 disconnect, and its driver ignored the unplug request RustDesk itself sends
+      (RustDesk 1.4.9's source, read to find it), sent at the owner's word. Restarting its adapter, at the owner's word and with one admin prompt, left the
+      Microsoft Basic Display Driver's screen instead. The owner then asked whether to go on, and took (A), move on.
+    - **Upstream:** a comment for wgpu #9029 with this case is drafted for the owner to post
+      (`.scratch/s54/cubeloss/upstream/wgpu-9029-comment.md`). No new report: wgpu and wgpu-native already have both
+      bugs, and `wgpuSurfacePresent` dropping wgpu-core's status follows webgpu.h.
 - **Mistakes to keep:**
   - "the screen is on RustDesk's display, so the cube fails" was told the owner from one correlation. Rerunning the
     failing build first showed it drew;
@@ -1059,18 +1079,27 @@ forty-fourth). Where the work is:**
     running the check once before starting it;
   - "the draws cost more than the uploads" was written before reading the gather, which copies two WGSL strings a mesh
     every render: the 12.4 ms is the per-mesh work, split unmeasured;
-  - the heredoc trap again: a shell line continuation in `tools/test.sh` became `\n`, caught by printing the function.
+  - the heredoc trap again: a shell line continuation in `tools/test.sh` became `\n`, caught by printing the function;
+  - a watcher that only logged left the session idle while the owner was away for hours: a job waiting on a state
+    the owner sets up exits the moment it has its result, so its exit wakes the session;
+  - "nobody connected" was taken for "no display": RustDesk's virtual display can stay plugged in after a disconnect,
+    so a run's state is the screens Windows has, read at the run;
+  - a catch job waited on one screen's name, `WinDisc`, so the state the adapter's restart left went untested for half
+    an hour. The program under test judges the state: run the control in whatever state comes.
 - **The owner asked whether the fix's memory keeps growing:** it does not. Over 100,000 frames Vulkan grew 5 MB in the
   first 1,000, the same warm-up a run with no check shows, then stayed at 252 MB; Direct3D 12 stayed at 261 MB from
   the first sample. No command buffer was kept on either (`.scratch/s54/gpu19/long-runs.log`).
 - **Readied at the owner's word** ("yes push and get ready for the next session"), with nothing incoming on any origin
-  and kama unchanged since the start. kyoten, kama-gpu and kama-graphics were pushed.
-  - **Still the owner's:** the comment for wgpu-native #638, `.scratch/s54/gpu19/wgpu-native-638-comment.md`, to post.
-  - **What the watcher found:** read `.scratch/s54/cubeloss/watch.log` first, if it ran a round with nobody
-    connected. That tells GPU-18 whether the cube fails only then.
+  and kama unchanged since the start. kyoten, kama-gpu and kama-graphics were pushed. **Readied again after the bisect**
+  ("A, move on. get things ready for the next session", 2026-11-28): the Mac had pushed ten `@kama/audio` commits,
+  fast-forwarded; kama's range since the pin gained a roadmap commit claiming KR-451, a compiler speed-up not yet
+  built, so still no bump. The bisect's two scratch worktrees were removed, their diffs kept in
+  `.scratch/s54/cubeloss/worktrees/`. kyoten and kama-gpu were pushed.
+  - **Still the owner's, to post:** the comment for wgpu-native #638 (`.scratch/s54/gpu19/wgpu-native-638-comment.md`)
+    and the comment for wgpu #9029 (`.scratch/s54/cubeloss/upstream/wgpu-9029-comment.md`).
   - **Next session:** `@kama/gpu`'s GPU-5, compute. Its questions are laid out from WebGPU's description and asked at
     the start; the scatter's case is its first. Beside it, GFX-21's parts that do not wait on the scatter, and step
-    9's part 3 here, the extract.
+    9's part 3 here, the extract. Before `@kama/graphics`' gate, check Windows has a display (item 1).
 
 **The fifty-third session** (2026-11-27). The Mac had pushed one `@kama/audio` docs commit, fast-forwarded. kama had
 not moved since the pin, so no bump.
