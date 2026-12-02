@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-11-28, the fifty-fourth session)
+## Where it stands (2026-12-02, the fifty-fifth session)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -122,17 +122,18 @@ forty-fourth). Where the work is:**
    - `@kama/window`'s: 334, 221 under node, 341 in Edge and Firefox, 352 through the driver, and a program reaching none
      of the package linked natively and on wasm, since WIN-28 (the forty-seventh session); 313, 204, 318 and 329 at its
      start;
-   - `@kama/gpu`'s: 346 natively, debug, release and once without DXC, 10,000 frames of a write each held flat among
-     them, and its 40 facts; 315 in Edge, 319 in Firefox and Chrome for Testing; both examples on every leg. That is
-     since GPU-19 (the fifty-fourth session), at 344 natively before it, and since `Device.adapterInfo()` (the
-     forty-first session) on the web;
+   - `@kama/gpu`'s: 385 natively, debug, release and once without DXC, 10,000 frames of a write each held flat among
+     them, and its 41 facts; 354 in Edge, 358 in Firefox and Chrome for Testing; both examples on every leg; and its
+     xfails, a pass holding its encoder among them. That is since GPU-5's third part (the fifty-fifth session), at 346,
+     315 and 319 before it;
    - `@kama/image`'s: 1,401 natively and on wasm, the sweep's 197;
    - `@kama/imagediff`'s: 94 natively and on wasm under node, each debug and release, since its first build (the
      forty-second session); it fails until its `tools/fetch-flip.sh` has run once on the machine;
    - `@kama/graphics`': 475 cases natively, 476 in Firefox and in Chrome for Testing, 451 in Edge, and `examples/cube`
      on every leg, since part 6's step 4 (the forty-third session); 450, 451 and 438 at its start. The cube on the GPU,
      natively and in Edge, is held to its software golden by FLIP, and its player build (`--define CUBE_PLAYER`) is run
-     once in Edge and measured: 172,656 B of wasm and JS after brotli since WIN-28 (172,372 B since WIN-27, 172,418 B on
+     once in Edge and measured: 172,997 B of wasm and JS after brotli since `@kama/gpu`'s GPU-5 part 3 (172,694 B since
+     its part 2, 172,656 B since WIN-28, 172,372 B since WIN-27, 172,418 B on
      0.9.1026 and 0.9.1027, 172,326 B on 0.9.1018, 169,655 B on 0.9.978), its ratchet (`examples/cube/web-size.json`). Its
      gate also asks Edge for WARP, which it does not offer, and holds the run to failing cleanly, and it fails any run
      that printed a FAIL line, whatever its status. It took 23 to 31 minutes in the forty-third session, three gates
@@ -865,8 +866,20 @@ forty-fourth). Where the work is:**
    record at about 192 bytes, each instance keeping its draw, the scene graph on the same surface, and batching staying
    in GFX-2.
 
-   **The order from here:** `@kama/gpu`'s GPU-5 and `@kama/graphics`' GFX-21, the scatter waiting on GPU-5 and the
-   rest not, beside step 9's part 3 here. The platform's drawing joins them once GFX-21 is built.
+   **The order from here:** `@kama/graphics`' GFX-21, its scatter now buildable on GPU-5's compute (the fifty-fifth
+   session, below), beside step 9's part 3 here. The platform's drawing joins them once GFX-21 is built.
+
+   **GPU-5 is built through its third part** (the fifty-fifth session; kama-gpu's AGENTS.gpu.md item 19):
+   1. compute pipelines, the compute pass, dispatches and `copyBufferToBuffer`, the scatter's case first, read back
+      exactly on every leg (kama-gpu `0b9a696`);
+   2. every pass holding its encoder, `end()` handing it back, so recording beside an open pass, or finishing with one
+      open, does not compile (kama-gpu `cfb1101`, kama-graphics `12ed33b`);
+   3. the asynchronous compute pipeline, `RenderPipelineRequest` and `RenderPipelineStatus` renamed, and one
+      `PipelineError` listing its stages' messages (kama-gpu `accb4d4`, kama-graphics `ef70dbf`).
+
+   Its fourth part, storage textures written by compute and the fact for unzeroed workgroup memory, waits: nothing on
+   the FPS path needs it. Natively, wgpu-native leaves workgroup memory as the last dispatch left it, so the
+   library's shaders clear what they read (the SPEC says so).
 
    **Its first native run found a blocker in `@kama/gpu`** (the fifty-third session, `.scratch/s53/gfx21/`, the AMD
    Radeon 880M on Vulkan):
@@ -1028,6 +1041,47 @@ forty-fourth). Where the work is:**
      the generated `run` in the tool, test-first on its fixtures, `spin` running through it natively and on wasm under
      `--headless --fixed-fps 60 --quit-after N`; `engine/content/`'s first record;
      `folderFor` and its exception removed; REFERENCE's tier picture with `run` in `kyoten::platform`.
+
+**The fifty-fifth session** (2026-11-28 to 2026-12-02). Nothing was incoming on any origin. kama's range since the pin
+held 0.9.1034 to 0.9.1040 and KR-454 (`quit` refusing a computed `uint8` on Windows). None is a kyoten gap: every
+computed `quit(code:)` in kyoten and the packages is compiled for the web only. So there was no bump.
+- **At the start every suite was green on 0.9.1033,** at the fifty-fourth session's counts: kyoten's (17 min),
+  `@kama/window`'s, `@kama/gpu`'s, `@kama/image`'s, `@kama/imagediff`'s, and `@kama/graphics`' with its native cube once
+  Windows had a display again (28 min).
+- **GPU-5's four questions,** asked at the start once the package, wgpu-native v29.0.1.1, wgpu-core and emdawnwebgpu had
+  been read at source (kama-gpu `dc9b756`, its AGENTS.gpu.md item 19):
+  1. `copyBufferToBuffer` comes forward from GPU-8: (A);
+  2. requests and statuses per pipeline kind, and one shared `PipelineError` listing each stage's messages: (A), revised
+     after the owner asked "is there precedence here? is that the production answer?". WebGPU, webgpu.h and Dawn type
+     the result per kind and share one error;
+  3. a pass holds its encoder: (A), once a sketch on the pin refused five misuses;
+  4. wgpu-native's unzeroed workgroup memory: stated and pinned, not fixed. The owner asked what upstream means,
+     whether it is a bug or a preference, whether people build or fork wgpu-native, what people do, and whether it
+     blocks: "I want to continue the rest of our feature set to get to FPS demo". The PR the owner shaped, a
+     `WGPUComputeStateExtras` with the default unchanged, is noted under GPU-10.
+- **The probe** (`.scratch/s55/gpu5/FINDINGS.md`): the scatter read back exactly on every leg; every misuse an error,
+  none ending a program but wgpu-native's asynchronous call; natively on Vulkan every workgroup read the last
+  dispatch's words. Two things wgpu-native and Firefox's wgpu take that Dawn refuses are filed as kama-gpu's GPU-20:
+  writable aliasing in one dispatch, and workgroup memory past maxComputeWorkgroupStorageSize.
+- **Built:** GPU-5's parts 1 to 3 (item 3). Part 2 has a consequence the owner should hear: a function that opens a
+  pass on an encoder it is handed takes the encoder and hands it back, since kama does not let a `ref` parameter be
+  consumed. A function lent a pass by `ref`, as `@kama/graphics`' `drawEach` is, is unaffected. Coverage is 106 of
+  webgpu.h's 206: `wgpuCommandEncoderAddRef` and `wgpuRenderPassEncoderAddRef` are no longer called, since an encoder
+  and a pass are held, never shared. Mutations: 18 of 18, 2 of 2 and 9 of 10 caught, the tenth equivalent on the
+  measured legs, as render's twin is.
+- **Mistakes to keep:**
+  - my Edge mutation runs exported emsdk's paths with forward slashes beside gates whose profile spells them with
+    backslashes, so each build cleared emscripten's cache for the other ("config changed, clearing cache"). One
+    mutation never built (`version.h` not found), and `@kama/graphics`' cube failed its Edge debug leg with a pass left
+    open; alone, the same build passed. Run web builds from one environment at a time;
+  - a gate ended FAILED with every case passing and no FAIL line. Rerun with each silent `|| failed=1` labelled, it
+    passed, so the cause was not found;
+  - a case went on using a refused pipeline and counted what that use reported; on the web a refused recording
+    submitted is reported twice, so such a case drops its command buffer unsubmitted, as the pass cases do;
+  - `auto`, a C keyword, and a `comptime string` each cost a rebuild; the heredoc trap bit twice more.
+- **Next session:** `@kama/graphics`' GFX-21 (its engine surface: instance handles, the scatter of changed records on
+  GPU-5's compute, views as data), and step 9's part 3 here, the extract. Before `@kama/graphics`' gate, check Windows
+  has a display (item 1). Still the owner's, to post: the comments for wgpu-native #638 and wgpu #9029.
 
 **The fifty-fourth session** (2026-11-27). Nothing was incoming on any origin. kama's range since the pin held
 0.9.1034, 0.9.1035 and a grammar docs commit, all on its origin now and none a kyoten gap, so there was no bump.
