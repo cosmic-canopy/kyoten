@@ -484,5 +484,11 @@
 #   monitor not present). The cube built by 0.9.1027 failed the same way then, at its first frame, so the next start
 #   batch runs them with a monitor on.
 #   KY-35, KY-40 and KY-58 re-checked, unchanged. The Mac's pin is 0.9.978 until it is rebuilt at 03c39cb2.
+#
+# 2026-12-02, Mac: the Mac's pin rebuilt at 0.9.1033 (03c39cb2) from a clean clone (.scratch/kama-pin-src-1033), to
+# match the Windows bump of 2026-11-26. It was on 0.9.1027 from 2026-11-24, kept in .scratch/kama-pin-0.9.1027, so the
+# notes above that say 0.9.978 were out of date. tools/test.sh is green on it there with Windows's counts: engine 1061
+# natively and on wasm, each debug and release; the frame guard; the tool's 321; kyoten check; fps natively and on wasm;
+# vr checked. 10 min 55 s. @kama/audio's gate is green on it too, 273 cases on every leg.
 KAMA_VERSION=0.9.1033
 KAMA_BUILD=g03c39cb2
