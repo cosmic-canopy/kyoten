@@ -1082,6 +1082,13 @@ computed `quit(code:)` in kyoten and the packages is compiled for the web only. 
 - **Next session:** `@kama/graphics`' GFX-21 (its engine surface: instance handles, the scatter of changed records on
   GPU-5's compute, views as data), and step 9's part 3 here, the extract. Before `@kama/graphics`' gate, check Windows
   has a display (item 1). Still the owner's, to post: the comments for wgpu-native #638 and wgpu #9029.
+- **Readied at the owner's word** ("yes push and get ready for the next session"): the Mac's two kyoten commits (its
+  pin rebuilt at 0.9.1033) rebased under this record, and one `@kama/audio` commit fast-forwarded. kama moved during the
+  session, 0.9.1041 to 0.9.1044, every commit read: KR-451 closed, the compiler's template registration and probe made
+  cheaper (0.9.1041 to 0.9.1043); KR-454 closed, `std::app::quit` taking the portable `uint8` on every target and
+  Windows' 32-bit status as `quitWindows` (0.9.1044), which needs no port here, since every `quit` in kyoten and the
+  packages passes a `uint8`; and a roadmap commit for KR-3's `spawn job`. A bump is optional: ask at the next start,
+  with KR-451's speed-up measured on kyoten's `kama check` units.
 
 **The fifty-fourth session** (2026-11-27). Nothing was incoming on any origin. kama's range since the pin held
 0.9.1034, 0.9.1035 and a grammar docs commit, all on its origin now and none a kyoten gap, so there was no bump.
