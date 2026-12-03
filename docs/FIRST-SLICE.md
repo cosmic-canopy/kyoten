@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-02, the fifty-sixth session)
+## Where it stands (2026-12-03, the fifty-seventh session)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -130,10 +130,12 @@ forty-fourth). Where the work is:**
    - `@kama/image`'s: 1,401 natively and on wasm, the sweep's 197;
    - `@kama/imagediff`'s: 94 natively and on wasm under node, each debug and release, since its first build (the
      forty-second session); it fails until its `tools/fetch-flip.sh` has run once on the machine;
-   - `@kama/graphics`': 475 cases natively, 476 in Firefox and in Chrome for Testing, 451 in Edge, and `examples/cube`
-     on every leg, since part 6's step 4 (the forty-third session); 450, 451 and 438 at its start. The cube on the GPU,
+   - `@kama/graphics`': 522 cases natively, 523 in Firefox and in Chrome for Testing, 498 in Edge, and `examples/cube`
+     on every leg, since GFX-21's first part (the fifty-seventh session); 475, 476 and 451 before it, since part 6's
+     step 4 (the forty-third session). The cube on the GPU,
      natively and in Edge, is held to its software golden by FLIP, and its player build (`--define CUBE_PLAYER`) is run
-     once in Edge and measured: 172,962 B of wasm and JS after brotli since the pin moved to 0.9.1045 (172,997 B since
+     once in Edge and measured: 176,750 B of wasm and JS after brotli since GFX-21's first part (175,649 B after its
+     first commit), 172,962 B since the pin moved to 0.9.1045 (172,997 B since
      `@kama/gpu`'s GPU-5
      part 3, 172,694 B since
      its part 2, 172,656 B since WIN-28, 172,372 B since WIN-27, 172,418 B on
@@ -872,6 +874,14 @@ forty-fourth). Where the work is:**
      and its instances first, then views as data, lights and the environment, the scatter on compute, the numbers at
      10⁴. Then **the drawing part:** the open platforms keep a `FlatRenderScene`, an `Instance` per entity handle, a
      view per camera, and hand back each camera's `DrawnView`.
+
+     **Its first part is built** (the fifty-seventh session; kama-graphics `1c0ec87` and `900c08a`;
+     [design/rendering.md](design/rendering.md) § Decided, 2026-12-03, its built entry, which lists what was settled
+     for the owner to object to): `FlatRenderScene`, `Instance` and `Cell`, the record of 192 bytes with the previous
+     frame's matrix kept as Godot keeps it, the cell shift relative to the camera's cell, `RenderInfo.records`, and each
+     instance keeping its draw. 39 of 39 and 8 of 8 mutations caught. Measured, keeping the draw saved only 0.3 to 0.8 ms
+     of the 12 ms a render of 10,000 meshes takes; the rest is the draws (research/graphics.md § 11). The cell size a
+     view cannot draw is refused with part 2.
    4. **The default prefabs:** the engine's `camera` and `sun`, the `app` record's list of what a world starts with,
       the tool reading the engine's content prefabs, `Environment`'s engine record, and two cameras on one player's view
       refused at load.
@@ -892,8 +902,10 @@ forty-fourth). Where the work is:**
    record at about 192 bytes, each instance keeping its draw, the scene graph on the same surface, and batching staying
    in GFX-2.
 
-   **The order from here:** `@kama/graphics`' GFX-21, its scatter now buildable on GPU-5's compute (the fifty-fifth
-   session, below), beside step 9's part 3 here. The platform's drawing joins them once GFX-21 is built. **What an
+   **The order from here:** `@kama/graphics`' GFX-21, its part 2, views as data, then its part 3, lights and the
+   environment as data. Whether its parts 4 and 5, the scatter and the numbers at 10⁴, wait until after the hello cube
+   draws was asked at the fifty-seventh session's end (below). The platform's drawing joins them once GFX-21's parts the
+   cube needs are built. **What an
    engine draws into is decided** (the owner, 2026-12-02, rendering § Decided): a public `FlatRenderScene`, a flat
    container of instances, lights and the environment, for drawing alone, which a three.js `Scene` holds one of and
    each `View` names. The open platforms keep one, an `Instance` per entity handle.
@@ -1070,6 +1082,37 @@ forty-fourth). Where the work is:**
      the generated `run` in the tool, test-first on its fixtures, `spin` running through it natively and on wasm under
      `--headless --fixed-fps 60 --quit-after N`; `engine/content/`'s first record;
      `folderFor` and its exception removed; REFERENCE's tier picture with `run` in `kyoten::platform`.
+
+**The fifty-seventh session** (2026-12-03). Nothing was incoming on any origin, and kama's range since the pin still
+held only KR-204's two roadmap commits, its tree clean.
+- **At the start every suite was green on 0.9.1045,** at the fifty-sixth session's counts: kyoten's in 14 min,
+  `@kama/graphics`' in 26 min, the five packages one after another beside kyoten's.
+- **The owner asked before approving the plan whether `Cell` is a stopgap,** whether std::math should have integer
+  vectors, whether generics could make them, and whether kama plans them. Answered from kama's KR-343 and its detail,
+  KY-40, the prelude's `Arithmetic<T>` and Bevy's `big_space` at source; recorded in the built entry.
+- **Built: `@kama/graphics`' GFX-21, its first part,** in two commits (kama-graphics `1c0ec87` and `900c08a`; item 2's
+  step 9 above). The cube's player build grew 2,687 B, then 1,101 B, each raise with its reason. `0ab8b9e` corrects
+  ROADMAP_DETAIL's reading of the 12.4 ms with the measured split.
+- **KY-71 filed:** a `Shared` of a contract type cannot call `Shared`'s own `deref()`, so two such handles cannot be
+  told apart by identity. The library compares the compiled state each material hands out by `ref` instead.
+- **Mistakes to keep:**
+  - the 10⁴ probes were built after the second commit's code was in the tree, so the binary kept as the first commit's
+    was the second's (202 bytes apart). Build each measured state from a worktree at its commit;
+  - a heredoc turned a `\n` in a generated mutation driver into a newline again: generate drivers with the Write tool;
+  - the plan's ninth detail, a cell size refused at render, could not be reached in this part; removed and reported,
+    not kept as an unreachable guard.
+- **Next session:** `@kama/graphics`' GFX-21, part 2, views as data, with the owner's answers to its questions,
+  asked at this session's end in the chat. Laid out from the code:
+  - a `View` names a `Shared<FlatRenderScene>`, a camera as data (its world matrix within its cell, its `Cell`, a
+    perspective projection whose aspect may follow the rectangle, its exposure and tone mapping), its target (a
+    `Shared<RenderTarget>`, or none for the window), its rectangle and its order;
+  - `renderer.render(views:)` draws every view of a frame in one render, in order: each flat scene's records uploaded
+    once whatever its views, a frame block for each view (`cameraCell` filled, where part 1 writes the origin's), the
+    view's viewport and scissor its rectangle, and each view handing back its projection and the size it drew, which
+    kyoten's `DrawnView` reads;
+  - `render(scene:, camera:)` becomes one view of the scene's flat scene, the camera in the origin's cell, so every
+    golden stays byte for byte;
+  - a cell size not finite and above 0 refused when a view first names its flat scene (part 1's deferred detail).
 
 **The fifty-sixth session** (2026-12-02 and 03). Nothing was incoming on any origin. kama's range since the pin held 0.9.1034 to
 0.9.1045, every commit read.

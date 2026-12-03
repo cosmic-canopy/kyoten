@@ -2719,3 +2719,83 @@ the chat that day.
     gaps the tests could not see, each now a case: a scene record the reader refuses, the platform's views kept from one
     frame to the next, the open platforms' answer, and a world ignoring its zone size (the `drawn` fixture's crossing
     cube). Two guards nothing could reach were removed from `blendAt`, and one from the extract.
+
+- **2026-12-03, built: `@kama/graphics`' GFX-21, its first part, an engine's instances in a flat scene** (the
+  fifty-seventh session; kama-graphics `1c0ec87` and `900c08a`, its SPEC § The flat scene), on kyoten's pin,
+  `0.9.1045+g9a5ac562`, each commit gated by the package's `tools/test.sh` on every leg.
+  1. **`FlatRenderScene`, `Instance` and `Cell`, the record of 192 bytes** (kama-graphics `1c0ec87`):
+     - `new FlatRenderScene.make(cellSize:)`, the internal table made public. `Scene.flat()` hands out a scene's own, its
+       cells 64 wide, so an engine's instances draw beside the tree's meshes, which are placed through the calls an
+       `Instance` makes;
+     - `Instance.make(scene:, geometry:, material:)`, the owned handle (2026-11-27, question 1): `place(world:, cell:)`,
+       `teleport()`, `setGeometry`, `setMaterial` and `setWhileCompiling`, and their readers, `previousWorld()` among
+       them;
+     - the record: the world matrix within its cell, the previous frame's, the normal matrix, the cell and the flags,
+       the mirrored flag found at the write;
+     - `place` compares bit for bit and marks nothing when equal (question 4). `RenderInfo.records` counts what a render
+       uploaded;
+     - the previous matrix kept as Godot's forward renderer keeps it, read at source at master
+       (`GeometryInstanceForwardClustered::set_transform`, `reset_motion_vectors` and `_fill_render_list`, and
+       `RendererSceneCull::instance_set_transform` and `instance_teleport`). The first move of a frame keeps the matrix
+       it moved from, and the frame after a stop settles it to the world with one upload more. `teleport()` sets it at
+       once, and an instance not yet drawn shows no motion;
+     - world space in a shader relative to the camera's cell. The frame block grows to 112 bytes, with the camera's cell
+       (the origin's until part 2's views) and the cell size. `modelWorldMatrix()` and the new
+       `modelPreviousWorldMatrix()` read a record moved by its cell's offset from the camera's;
+     - every golden and `examples/cube` unchanged byte for byte. The cube's player build grew 2,687 B of wasm, to
+       175,649 B, its record raised with that reason.
+  2. **Each instance keeps its draw** (kama-graphics `900c08a`; 2026-11-27, settled beside the four questions):
+     - a renderer keeps, for each flat scene it draws, each record's pipeline entry with what it was found for: the
+       record's draw version (a new instance in it, another material, its mirror), its material's graph version and the
+       samples a texel;
+     - so a render that changes nothing copies no WGSL and compares none;
+     - the cube grew 1,101 B more, to 176,750 B.
+
+     Measured at 10,000 meshes with kama quiet, two rounds in release (research/graphics.md § 11), `render()` with nothing
+     moved:
+
+     | build | round 1 | round 2 |
+     |---|---|---|
+     | before | 12.0 ms | 13.3 ms |
+     | after the first commit | 12.2 ms | 13.0 ms |
+     | after the second | 11.7 ms | 12.5 ms |
+
+     **The lookup was not most of the 12 ms,** as the fifty-fourth session's reading had it: keeping the draw saves 0.3
+     to 0.8 ms. The rest is the draws, which batching (GFX-2) and render bundles (`@kama/gpu`'s GPU-7) address. With
+     every mesh moved it is 29.0 and 29.8 ms before, and about 33 ms after: the larger record and its compare, whose
+     upload is part 4's scatter.
+  - **Settled while building, for the owner to object to:**
+    - **`Cell` is a type of its own, not a stopgap** (the owner asked, 2026-12-03, whether it is one, whether std::math
+      should have integer vectors, whether generics could do it, and whether kama plans it):
+      - a cell means one thing, as kyoten's `ZoneCoord` does, and Bevy's `big_space` keeps its own `CellCoord` though
+        `IVec3` is in its dependencies (`src/grid/cell.rs`, main);
+      - only its three hand-written fields are owed to the gap: std::math's integer vectors are KY-40, in kama's KR-343
+        (UNSCOPED, "scheduled, design first");
+      - kama's generic form is bound by `Real<T>`, which leaves integers out, unless a bound both satisfy is chosen (the
+        prelude's `Arithmetic<T>` covers the operators, not `length()`);
+      - when kama has one, `Cell` may hold it inside.
+    - **The frame block grew in this part,** so the 27 hand-written WGSL expectations moved once, not again in part 2.
+    - **`modelPreviousWorldMatrix()` is public:** a test holds the record's previous matrix through it, and motion
+      vectors (GFX-4) read it.
+    - **The general form reads the record's mirrored flag,** where it took WGSL's `determinant`, so the two can never
+      disagree. A program's function may now be named `determinant`, and `objectShift`, `objectWorld` and
+      `objectPrevious` are names the compiler writes.
+    - **A cell size a view cannot draw is refused with part 2, not here,** as the plan had it. A renderer draws only a
+      `Scene`, whose flat scene's size is the library's, so the refusal could not be reached, and an unreachable guard is
+      removed rather than kept.
+    - **The writers are `setGeometry`, `setMaterial` and `setWhileCompiling`,** as `@kama/gpu`'s pass setters are named.
+      An instance's data lives in its scene, so no `ref` into it can be handed out.
+    - **An instance is drawn from the render after it is made,** at the identity until placed, as Godot's.
+    - **A frame is one upload of a scene's records,** one render of it. A scene rendered twice in one program frame
+      settles after the first; part 2's views draw every view of a frame in one render.
+    - **A renderer's kept draws are its own, per flat scene, the scene held weakly,** so two renderers drawing one
+      scene keep theirs apart and a dropped scene is let go.
+    - **A material is told from another by the address of the compiled state it hands out by `ref`:** kama does not call
+      `Shared`'s own `deref()` on a `Shared` of a contract, filed as KY-71.
+  - **Mutations:** 39 of 39 caught for the first commit, 8 of 8 for the second.
+    - **One was caught only after a case was added:** `teleport()` that did not mark its record was masked by the
+      `place` the same frame, so a case now teleports a frame after the move.
+    - **The mutation plan found two gaps before any run,** each now a case: an instance made and never placed, whose
+      record must still go up; and a dropped instance's record taken again with another material.
+    - **Two change nothing a render draws:** the entry never kept, and dropped scenes never let go. The measurement
+      holds the first; the second is a leak no case can see.

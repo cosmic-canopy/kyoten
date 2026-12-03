@@ -587,8 +587,15 @@ target, 20,000 draw calls a frame (a depth prepass and the main pass). `render()
 moved, 13.2 ms with one or 1 % moved, 16.0 ms with 15 % and 29.4 ms with all. The frame with the queue drained takes
 12.9, 13.9, 14.1, 18.7 and 42.8 ms. So at 10⁴ a render's work for each mesh costs more than any upload. Every render,
 for every mesh, it copies its material's two WGSL strings and its refusals, finds the pipeline by comparing whole strings,
-and issues two draws. The split between that lookup and the draws is not measured. A moved mesh adds about 1.7 µs: its
-world matrix, its 112-byte record and its own `writeBuffer`.
+and issues two draws. A moved mesh adds about 1.7 µs: its world matrix, its 112-byte record and its own `writeBuffer`.
+
+**The split, measured** (the fifty-seventh session, the same probe, release, two rounds with kama quiet; kama-graphics
+`900c08a`): with each instance keeping its draw, so a render copies no WGSL and compares none, `render()` with nothing
+moved takes 11.7 and 12.5 ms, where it took 12.0 and 13.3 ms. The lookup was 0.3 to 0.8 ms of it; the rest is the
+draws, two passes of 10,000 draws with their state set each, and each mesh's group and buffers handed out. So at 10⁴
+the lever is fewer draws: batching a geometry and material in common (GFX-2) and render bundles (`@kama/gpu`'s GPU-7).
+With every mesh moved, the record of 192 bytes and its compare (GFX-21's first part) take 33 ms where 112 bytes took 29;
+the upload is GFX-21's part 4, the scatter.
 
 **What a view hands back.** None of the four hands a program the projection a view was drawn with: Godot's picking is
 `Camera3D::project_ray_origin` in its scene layer, Bevy's `Camera.computed` holds the matrices in the main world, and
