@@ -2825,3 +2825,44 @@ the chat that day.
      and its default prefabs, so the hello cube draws, then the scatter and the numbers at 10⁴ before the level (A2),
      whose instances they serve. Nothing is dropped; the cube's one mesh needs neither (the owner's FPS demo first,
      2026-12-02). Set aside: (B) all five parts first.
+
+- **2026-12-03, the owner: GFX-21's part 2, its fourth question, (A): a view over part of its target draws into
+  textures of its own, sized to its rectangle** (asked in full in the chat at the fifty-eighth session's start, after
+  reading the renderer and the peers at source). The answer: "I believe A is what I typically see. Everything renders
+  to it's own 'target' (render to texture, etc.) and then if there is a need to optimize and blend them into a single
+  texture or something that would be a post process I believe?"
+  - **Why it was a question.** WebGPU's load-op clear covers a whole texture, never a rectangle, and today a render
+    draws into its target's own full-size textures. A view drawn into part of its target, such as a minimap in a
+    corner, needs textures whose clears touch only what it owns, since each view clears its own depth (question 2).
+  - **What the peers do, read at source.** None of the five clears with a scissored quad. They split two ways:
+    - **Filament, Godot and Unity URP give each view its own textures, sized to its rectangle (A):**
+      - Filament sizes a view's buffers from its viewport (`svp`, `filament/src/details/Renderer.cpp` at `91f3ea0`).
+        A `TRANSLUCENT` view clears its own buffer to transparent (`RendererUtils.cpp`) and is blended over the target
+        with ONE and ONE_MINUS_SRC_ALPHA (`PostProcessManager.cpp`);
+      - Godot gives each viewport its own buffers at its size (`_viewport_set_size`,
+        `servers/rendering/renderer_viewport.cpp` at `52535d7`);
+      - URP sizes each camera's textures as `scaledWidth = camera.pixelWidth * renderScale`
+        (`UniversalRenderPipeline.cs` at `09e812d`), and leaves the backbuffer uncleared so the other cameras'
+        rectangles survive.
+    - **Bevy and three.js share the target's full-size textures, view after view (B):**
+      - Bevy's main textures are shared by target, format and MSAA (`MainTextureKey`), and its depth by target
+        (`core_3d/mod.rs` at `46a01dc`);
+      - each Bevy camera clears them whole, and only its output pass is scissored to the viewport. The second camera
+        on a target blends with `ALPHA_BLENDING` (`upscaling/mod.rs`);
+      - three.js keeps one full-size framebuffer target for each output (`Renderer.js` at `0e50319`).
+    - **Unreal's split screen renders a family's views into rectangles of shared scene textures,** going by Epic's
+      documentation; its source was not read.
+  - **Why (A).** A view's passes touch only its own texels, which a tiled GPU (Quest 3, phones) needs, since WebGPU has
+    no render area and a pass loads and stores its whole attachment.
+    - **Memory:** split screen's two halves take turns with one half-size set, about 58 MB at 1920×1080 with 4× MSAA,
+      against 116 MB for a full-size set. A minimap in a quarter-by-quarter corner costs about 7.3 MB more.
+    - **`ViewClear::None` composites exactly,** Filament's way: the view's own scene is cleared to transparent, and its
+      output pass blends premultiplied over what is there, so what lies beneath keeps its own camera's tone mapping.
+      Under (B), `None` would load the earlier view's HDR, which `Msaa4` discards after its resolve (Bevy's
+      `msaa_writeback` copies it back first), and the minimap's camera would tone map it again.
+    - **A view over its whole target is unchanged:** it draws into the target's own textures, as Filament's fast path
+      draws straight in, so every golden stays byte for byte, the hello cube's one view among them.
+  - **The owner's "a post process?": yes.** The step that puts a view into the window or a target is the output pass,
+    already a post process. It tone maps the view's own scene into the view's rectangle, replacing what is there, and
+    blends only under `ViewClear::None`. Layering with transparency stays with screen layers (question 2).
+  - **Set aside: (B),** the target's full-size textures shared view after view, as Bevy and three.js do.
