@@ -490,5 +490,27 @@
 # notes above that say 0.9.978 were out of date. tools/test.sh is green on it there with Windows's counts: engine 1061
 # natively and on wasm, each debug and release; the frame guard; the tool's 321; kyoten check; fps natively and on wasm;
 # vr checked. 10 min 55 s. @kama/audio's gate is green on it too, 273 cases on every leg.
-KAMA_VERSION=0.9.1033
-KAMA_BUILD=g03c39cb2
+#
+# 2026-12-02: 0.9.1033 -> 0.9.1045 (9a5ac562), kama's dev HEAD with a clean tree, at the owner's word ("1. Yes": measure
+# KR-451 on kyoten's `kama check` and bump if it is faster). 03c39cb2 is still on its history, and the 0.9.1033 binary is
+# kept in .scratch/kama-pin-0.9.1033. What moved, for kyoten:
+#   0.9.1041 to 0.9.1043 (KR-451): template registration and the as-written probe made cheaper. `kama check` on
+#           engine/kama.json takes 16 to 18 s where 0.9.1033 took 40 to 50 s, and on engine/tests/kama.json 18 to 20 s
+#           where it took 42 to 44 s, on the same 82 and 95 units: five rounds each, alternating, the binaries run
+#           directly with kama quiet (.scratch/s56/time-check.log).
+#   0.9.1044 (KR-454): std::app's `quit` takes the portable `uint8` on every target, and Windows' 32 bits are
+#           `quitWindows`. Every `quit` in kyoten and the packages passes a `uint8`, so nothing to port.
+#   0.9.1045: a static's compile-time start runs another file's ctor in that file's scope.
+#   Also 0.9.1034 (KR-448, a name looked up under the prefixes it is declared under), 0.9.1035 (KR-307, an `else if`
+#   ladder of up to 10,000 arms), and 0.9.1036 to 0.9.1040 (iOS's app loop, extensions and file watcher, KR-281; the
+#   Windows build fixed again), none of which kyoten calls.
+#   Green on it with nothing else changed, at 0.9.1033's counts: tools/test.sh (engine 1061 natively and on wasm, each
+#   debug and release; the frame guard; the tool's 321; kyoten check; fps natively and on wasm, debug and release; vr
+#   checked), @kama/window's (334, 221 under node, 341 in Edge and Firefox, 352 through the driver), @kama/gpu's (385
+#   natively, 354 in Edge, 358 in Firefox and Chrome for Testing), @kama/image's (1,401), @kama/imagediff's (94) and
+#   @kama/graphics' (475 natively, 451 in Edge, 476 in Firefox and Chrome for Testing, the cube on every leg, its player
+#   build 172,962 B, 35 B under its record). The baseline on 0.9.1033 the same evening was green but for @kama/graphics'
+#   feature map, which still quoted the cube's size before kama-graphics ef70dbf raised its record (fixed, a42adbe);
+#   every graphics leg passed.
+KAMA_VERSION=0.9.1045
+KAMA_BUILD=g9a5ac562
