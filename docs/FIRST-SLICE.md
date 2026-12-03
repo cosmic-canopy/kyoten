@@ -902,10 +902,10 @@ forty-fourth). Where the work is:**
    record at about 192 bytes, each instance keeping its draw, the scene graph on the same surface, and batching staying
    in GFX-2.
 
-   **The order from here:** `@kama/graphics`' GFX-21, its part 2, views as data, then its part 3, lights and the
-   environment as data. Whether its parts 4 and 5, the scatter and the numbers at 10⁴, wait until after the hello cube
-   draws was asked at the fifty-seventh session's end (below). The platform's drawing joins them once GFX-21's parts the
-   cube needs are built. **What an
+   **The order from here** (the owner, 2026-12-03, rendering § Decided, question 3, (A)): `@kama/graphics`' GFX-21, its
+   part 2, views as data, then its part 3, lights and the environment as data; then the platform's drawing part and the
+   default prefabs, so the hello cube draws; then GFX-21's parts 4 and 5, the scatter and the numbers at 10⁴, before
+   the level (A2). **What an
    engine draws into is decided** (the owner, 2026-12-02, rendering § Decided): a public `FlatRenderScene`, a flat
    container of instances, lights and the environment, for drawing alone, which a three.js `Scene` holds one of and
    each `View` names. The open platforms keep one, an `Instance` per entity handle.
@@ -1101,11 +1101,16 @@ held only KR-204's two roadmap commits, its tree clean.
   - a heredoc turned a `\n` in a generated mutation driver into a newline again: generate drivers with the Write tool;
   - the plan's ninth detail, a cell size refused at render, could not be reached in this part; removed and reported,
     not kept as an unreachable guard.
-- **Next session:** `@kama/graphics`' GFX-21, part 2, views as data, with the owner's answers to its questions,
-  asked at this session's end in the chat. Laid out from the code:
+- **Part 2's questions, answered at the session's end** (rendering § Decided, 2026-12-03): a view's rectangle is
+  fractions of its target, its corner still to answer (the owner asked why top-left; the recommendation is now
+  bottom-left, y up, matching clip space and `DrawnView`); each view clears its own depth, and its colour by its own
+  setting, layering with transparency being screen layers'; and GFX-21's parts 4 and 5 follow the hello cube.
+- **Next session:** `@kama/graphics`' GFX-21, part 2, views as data, once the rectangle's corner is answered. Laid out
+  from the code:
   - a `View` names a `Shared<FlatRenderScene>`, a camera as data (its world matrix within its cell, its `Cell`, a
     perspective projection whose aspect may follow the rectangle, its exposure and tone mapping), its target (a
-    `Shared<RenderTarget>`, or none for the window), its rectangle and its order;
+    `Shared<RenderTarget>`, or none for the window), its rectangle in fractions of the target, its order, and its colour
+    clear (the renderer's, its own, or none; its depth always cleared);
   - `renderer.render(views:)` draws every view of a frame in one render, in order: each flat scene's records uploaded
     once whatever its views, a frame block for each view (`cameraCell` filled, where part 1 writes the origin's), the
     view's viewport and scissor its rectangle, and each view handing back its projection and the size it drew, which

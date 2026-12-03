@@ -2799,3 +2799,28 @@ the chat that day.
       record must still go up; and a dropped instance's record taken again with another material.
     - **Two change nothing a render draws:** the entry never kept, and dropped scenes never let go. The measurement
       holds the first; the second is a leak no case can see.
+
+- **2026-12-03, the owner: GFX-21's part 2, views as data, its three questions** (asked in full in the chat at the
+  fifty-seventh session's end, the peers' view surfaces read from source; kama-graphics' ROADMAP_DETAIL § GFX-21).
+  1. **A view's rectangle is fractions of its target, decided in part** ("I do like being pixel agnostic so we support
+     high DPI and such easily"). A resize or a display's scale then changes nothing, and each view hands back the pixel
+     size it drew. Set aside: (C) pixels, as three.js's `setViewport` (logical) and Bevy's `Viewport` (physical), which a
+     program recomputes on every resize.
+     - **The corner is still open.** The owner asked why top-left was recommended, leaning to bottom-left for a positive
+       y. Answered: top-left matches the GPU's own viewport, framebuffer and texture coordinates, the window's pointer
+       (logical pixels from its top-left), three.js, Bevy and readback's top row first; bottom-left, y up, matches clip
+       space (WebGPU's y is up), the world, Unity's `Camera.rect`, Filament's `Viewport`, and everything kyoten exposes:
+       `DrawnView` already runs from the bottom-left, y up, and kyoten's platform flips the pointer to y up at its
+       boundary (`engine/src/platform/open.kama`). With fractions the conversion is one line inside the library either
+       way, so the recommendation is now bottom-left, y up: kyoten copies the rectangle as it is, and only a program
+       picking from the raw window pointer flips y once.
+  2. **Where views overlap, (A):** each view clears its own depth always, and its colour by its own setting: the
+     renderer's clear colour by default, a colour of its own, or none, keeping what an earlier view drew; it then draws
+     over it, opaque. Unity's `clearFlags` and Godot's clear mode for each viewport are of this kind, and Bevy sets a
+     clear for each camera. **Layering with transparency is screen layers'** (the owner: "The layering happens with
+     screen layers"), as REFERENCE's screen layer and `@kama/graphics`' GFX-4 HUD have it. Set aside: (B) the renderer
+     clearing the target once, as Filament's `ClearOptions`, so no view has a background of its own.
+  3. **GFX-21's parts 4 and 5 follow the hello cube, (A)** ("A sounds fine"): parts 2 and 3, then step 9's drawing part
+     and its default prefabs, so the hello cube draws, then the scatter and the numbers at 10⁴ before the level (A2),
+     whose instances they serve. Nothing is dropped; the cube's one mesh needs neither (the owner's FPS demo first,
+     2026-12-02). Set aside: (B) all five parts first.
