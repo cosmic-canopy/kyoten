@@ -232,3 +232,16 @@ package's design pass answers 1, 2, 4 and 5 in its own `AGENTS.audio.md`, and 3,
     player with its start's fraction) and its loop (48, the attributes on each side);
   - **a buffer's samples live until the last source playing them is done,** though kyoten has dropped every handle on
     it, so the record's samples are the buffers loaded plus any still playing after their sound was unloaded.
+- **2026-12-03, the owner: `@kama/audio`'s real-time context is handed its device** (its `AGENTS.audio.md` § Decided,
+  53), which binds kyoten's audio module (KYR-15) by kyoten's own rule that dependencies are injected:
+  - **a real-time context is made with `AudioContext.make(options:, device:)`,** the device any implementation of the
+    package's `AudioDevice` contract: miniaudio's natively, the Wasm Audio Worklet's on the web;
+  - **so kyoten's audio module takes its device as `run` takes the `Platform`,** chosen by the platform's code, and
+    kyoten's tests hand it the package's manual device, which a test drives at any period, as they hand `run` a
+    headless window;
+  - **a console's implementation is a package of its own,** beside the console's other private packages
+    ([target-platforms.md](target-platforms.md)).
+- **2026-12-03, the owner: `@kama/audio`'s `disconnect()` keeps Web Audio's name, and the form naming a destination is
+  `disconnectFrom(destination:)`** (its `AGENTS.audio.md` § Decided, 52). kyoten's audio module cuts a voice with
+  `disconnect()` and a send with `disconnectFrom(destination:)`; a cut is heard at once, so a fade before it is the
+  upper tier's.
