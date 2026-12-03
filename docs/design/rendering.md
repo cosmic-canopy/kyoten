@@ -2507,7 +2507,9 @@ the chat that day.
     fraction kept, `Platform.present` on a fake platform, and Output's processors reading `Transform` blended at the
     render time, as frame-phases' rule of 2026-11-04 has it ("Output asks for the component at its render time"). The
     render time is one base step behind the newest settled step plus the fraction, so a 60 Hz writer blends at the
-    clock's fraction and a 30 Hz one over its two steps.
+    clock's fraction and a 30 Hz one over its two steps. *(Corrected 2026-12-02, below: one render time a base step
+    behind holds a 30 Hz writer still for a step, so each blending column is drawn one of its own writer's periods
+    behind, and a component's blend is its own.)*
 - **2026-11-27, the owner: `@kama/graphics`' GFX-21, its four questions, each (A)** (the fifty-fourth session, asked in
   full in the chat once measured, research/graphics.md § 11). Questions 1 and 4 were "A (Recommended)" at once. On 2 and
   3 the owner asked back: "Is option 1 the most performant production answer? is that what the Unity and Unreal and
@@ -2573,3 +2575,89 @@ the chat that day.
     - **The scene graph becomes a client of the same surface,** so `examples/cube` and a program's scene draw as before.
     - **Lights and the environment are data beside the instances,** as views are.
     - **The surface lives in `@kama/graphics`' public module and names no engine.**
+
+- **2026-12-02, the owner: GFX-21's container, the render time, and the blend** (the fifty-sixth session's start,
+  asked in full in the chat once the code had been read, kama-graphics `ef70dbf` and kyoten `74b38cf`, and the peers
+  checked at source).
+  1. **An engine draws into a public `FlatRenderScene`** in `@kama/graphics` ((A), "2 seems pretty good so far").
+     - **What it is:** a flat container of instances (each a geometry, a material, a world matrix and a cell), the
+       lights and the environment, for drawing alone. Nothing in the simulation reads it. It is never saved, hashed or
+       replayed, and the platform rebuilds it from the world whenever the list is whole.
+     - **Who holds one:** a three.js `Scene` holds one, so the scene graph is its client and `examples/cube` draws as
+       before. kyoten's open platform keeps one, with an `Instance` per entity handle. Each `View` names the
+       `FlatRenderScene` it draws, so a HUD's or a minimap's can be its own.
+     - **Why it was asked:** the four answers of 2026-11-27 said what an instance and a view are, not what holds the
+       instances. The table is internal today, one per `Scene` (`scene.kama:139-256`).
+     - **The peers, checked:**
+       - Filament's `Scene`: "a flat container of Renderable and Light instances. A Scene doesn't provide a hierarchy
+         of Renderable objects, i.e.: it's not a scene-graph". Its `View` names a scene, a camera and a viewport, and
+         `Renderer::render(View)` draws it (`filament/include/filament/Scene.h`, `View.h`, `Renderer.h`, main).
+       - Godot's `World3D` holds a server scenario (`scene/resources/3d/world_3d.h:50, 76`). An instance joins one by
+         `instance_set_scenario`, and a viewport names the one it draws by `viewport_set_scenario`
+         (`servers/rendering/rendering_server.h:584, 730-753` at `7c97c29`).
+       - Unreal's `FScene` is the "Renderer version of the UWorld. Objects only exist to the renderer once they are
+         added to the FScene" (Epic's Graphics Programming Overview).
+       - Unity's `BatchRendererGroup` registers meshes and materials for ids (its manual).
+       - Bevy's render world is a sub world its extract fills (`bevy_extract/src/sync_world.rs` at `46a01dc`).
+     - **The name:** the owner asked for the hierarchy, what it represents and what the peers call it, then weighed
+       the names:
+       - `RenderWorld`: kyoten's "world" is the simulation, and graphics' is world space;
+       - `RenderContainer`;
+       - `FlatScene`;
+       - `RenderSceneContainer`, which reads as a container of scenes.
+
+       The owner took `FlatRenderScene`: flat, not a tree; render, for drawing alone; and a scene's contents.
+     - **Set aside:** (B) `Scene` taking instances directly beside its nodes, so that an engine holds a tree it never
+       uses.
+  2. **Each blending column is drawn one of its own writer's periods behind** ((A), "3 sounds good from what you
+     describe").
+     - **How:** a column's blend uses the time since its newest sample over the gap between its two samples. The time
+       is the newest settled step plus the clock's fraction.
+       - A writer at the base rate blends by the fraction, as part 3's note had it.
+       - A writer at 30 Hz on a 60 Hz base glides over its two steps.
+       - A column never sampled before, or a row just added, draws as it is.
+     - **What it corrects:** part 3's note above ("one base step behind the newest settled step plus the fraction").
+       With one render time a step behind, the blend reaches its newest sample and holds there
+       (`transform.kama:72-81`), so a 30 Hz writer stood for a step, jumped half its stride, then glided. (A) is
+       frame-phases' rule of 2026-11-04, "Interpolation renders up to one writer period behind", as built.
+     - **The owner asked "is this pretty standard? do the other engines work this way?"** With one rate it is exactly
+       theirs:
+       - Unity's interpolation uses "the pose of the Rigidbody from the previous two physics updates" and "has a time
+         lag of one physics update" (Unity 6.6 manual, "Apply interpolation to a Rigidbody");
+       - Godot's physics interpolation draws by the fraction since the last tick, at its one tick rate (its "Physics
+         Interpolation" introduction).
+
+       Where one thing updates slower than the rest:
+       - Unreal's actors with a minimum tick interval step;
+       - its animation update-rate optimization offers "interpolation of animation" for the frames it skips (Epic's
+         Animation Optimization page);
+       - network interpolation puts every remote entity on one delay (Unity Netcode for Entities' one interpolation
+         timeline), which is (B).
+     - **The owner's note:** most games will run everything in Update at one tick, where (A) is the peers' lag of one
+       update. Which subsystem runs at which rate (network input, human input…) stays each game's choice
+       (frame-phases § Decided, question 2).
+     - **What it costs:** things written at different rates draw at different lags, about 8, 17 and 50 ms at 120, 60
+       and 20 Hz. So what must stay together on screen is written at one rate.
+     - **Set aside:**
+       - (B) one render time, the slowest blending writer's period behind, which puts the whole scene 50 ms back for
+         one 20 Hz writer;
+       - (C) the note's one base step, smooth only at the base rate.
+  3. **A component's blend is its own** ((A), "this sounds good from what I understand"; the owner: interpolation is
+     "something the game can customize as well and isn't necessarily hard coded to linear").
+     - **How:** a component that blends implements a blend contract, `blendedTo(to:, at:)`, which `Transform`'s
+       already fits. The engine hands it its two samples and how far between them, from 0 to 1.
+     - **A game's own blend:** a game's component may then declare `"blend": "Custom"`, the record's third value
+       (components § Decided: `Snap`, `Linear` or `Custom`), with its own curve.
+     - **Where it is built:** in step 9's part 3, its second commit, where Output first reads blended values. That
+       lifts the refusal a game's blend met until then (`schedule.kama:467-473`). `Transform` keeps its linear position
+       and slerp.
+     - **The peers, checked:**
+       - Unity's `RigidbodyInterpolation`, per body: `None`, `Interpolate` or `Extrapolate`, which "will predict the
+         position of the rigidbody based on the current velocity";
+       - Godot's `physics_interpolation_mode`, per node: inherit, on or off, with `reset_physics_interpolation()`
+         (`scene/main/node.h:99-102, 763-767` at `7c97c29`);
+       - `bevy_transform_interpolation` (`59a46cc`): interpolation or extrapolation, "optional Hermite interpolation …
+         that considers velocity", per-entity and per-property opt-outs, and "custom easing backends".
+     - **`Transform`'s per-entity modes,** off, extrapolation and Hermite, need a velocity, which physics brings. They
+       are KYR-79, with KYR-17.
+     - **Set aside:** (B) a per-entity switch, on and off, now as well; (C) all of it after the FPS demo.

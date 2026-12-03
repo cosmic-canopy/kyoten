@@ -468,6 +468,10 @@ run can both hold.
       at 20 Hz. So whatever moves visibly wants a decent rate, which feeds question 3's research (KYR-55).
     - The player's own view does not pay it: camera look takes the newest input every frame (question 2).
     - Extrapolation, which predicts past the newest sample, would be a later opt-in per component, not a default.
+  - *Built at step 9's part 3* ([rendering.md](rendering.md) § Decided, 2026-12-02): each blending column is drawn one
+    of its own writer's periods behind, by the time since its newest sample over the gap between its two, and a
+    component's blend is its own (`"blend": "Custom"`, through a blend contract). `Transform`'s extrapolation, per
+    entity, is KYR-79.
   - **What it settles or narrows elsewhere:**
     - **[rendering.md](rendering.md) question 4**, how Output reads without stalling the next step: the declared
       samples are already two deep, so the question narrows to the undeclared components.

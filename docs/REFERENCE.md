@@ -131,7 +131,9 @@ meshes, materials, lights, cameras and render targets that names no engine conce
 `render`; and kyoten's render module. The render components are the frame tier's, since the list that carries them is.
 After Output, the generated world **extracts** what is drawn, blended at the frame's time, each entity in its zone,
 into a frame-tier render list carrying only what changed, and the platform draws it through the library's flat core,
-each view relative to its own camera's zone. A teleport, `place`, cuts the blend. GPU work reads only the extracted
+a `FlatRenderScene` of instances, lights and the environment kept for drawing alone (*decided* 2026-12-02), each view
+relative to its own camera's zone. Each moving component is drawn one of its own writer's periods behind, blended by
+its own blend, which a game may write (`"blend": "Custom"`). A teleport, `place`, cuts the blend. GPU work reads only the extracted
 data, serially by default and overlapping the next steps when a measurement asks. Each view runs a fixed list of
 passes until a frame graph is needed.
 

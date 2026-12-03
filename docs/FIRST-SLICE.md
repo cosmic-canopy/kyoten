@@ -834,8 +834,10 @@ forty-fourth). Where the work is:**
         handle, its zone and its blended place within it, whether a cut lies since its last list, its `Mesh` and
         `Material`), each camera and light the same way, the `Environment` when it changed, and what left, empty until
         `Destroy` is built;
-      - `World.extract(into:, at:)`, which the generated world implements, at the frame's render time: one base step
-        behind the newest settled step plus the clock's fraction, which the driver stops dropping;
+      - `World.extract(into:, at:)`, which the generated world implements, at the frame's time, the newest settled
+        step plus the clock's fraction, which the loop stops dropping. Each blending column is drawn one of its own
+        writer's periods behind it (the owner, 2026-12-02, rendering § Decided, which corrects "one base step behind",
+        under which a 30 Hz writer stood still for a step);
       - a chunk listed when its `Transform`'s newest sample is later than the last list's render time, or when its
         `Mesh`, `Material`, `Camera` or `Light` was written after the last extract's step, and a row added since the last
         list as entered;
@@ -845,7 +847,9 @@ forty-fourth). Where the work is:**
         be whole, and each camera's `DrawnView`, which join the game's own before the input source reads them. The
         open platforms' `present` is a stopgap that draws nothing until GFX-21 is built, and says so;
       - the second commit: Output's processors read `Transform` blended at the render time, as frame-phases' rule of
-        2026-11-04 has it. Spin's shown turns then lag the newest step by one, as interpolation does.
+        2026-11-04 has it. Spin's shown turns then lag the newest step by one, as interpolation does. The blend goes
+        through a blend contract, `blendedTo(to:, at:)`, so a game's component may declare `"blend": "Custom"` with
+        its own curve (the owner, 2026-12-02; `Transform`'s modes per entity are KYR-79, with physics).
    4. **The default prefabs:** the engine's `camera` and `sun`, the `app` record's list of what a world starts with,
       the tool reading the engine's content prefabs, `Environment`'s engine record, and two cameras on one player's view
       refused at load.
@@ -867,7 +871,10 @@ forty-fourth). Where the work is:**
    in GFX-2.
 
    **The order from here:** `@kama/graphics`' GFX-21, its scatter now buildable on GPU-5's compute (the fifty-fifth
-   session, below), beside step 9's part 3 here. The platform's drawing joins them once GFX-21 is built.
+   session, below), beside step 9's part 3 here. The platform's drawing joins them once GFX-21 is built. **What an
+   engine draws into is decided** (the owner, 2026-12-02, rendering § Decided): a public `FlatRenderScene`, a flat
+   container of instances, lights and the environment, for drawing alone, which a three.js `Scene` holds one of and
+   each `View` names. The open platforms keep one, an `Instance` per entity handle.
 
    **GPU-5 is built through its third part** (the fifty-fifth session; kama-gpu's AGENTS.gpu.md item 19):
    1. compute pipelines, the compute pass, dispatches and `copyBufferToBuffer`, the scatter's case first, read back
