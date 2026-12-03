@@ -464,13 +464,24 @@ unsafe fn void componentRecord(const ref string module, const ref string name, c
         return;
     }
     if (rec.output()) { ownState.put(key: copy path, value: true); }
-    // A blend is the engine's `Transform`'s alone until Output reads blended values, which is asked when it comes: a
-    // game's component that declared one would keep its samples for nothing to read (frame-phases § Decided,
-    // 2026-11-04; rendering.md § Decided, 2026-11-27, step 9's kyoten half).
-    if (rec.blend() != Blend::Snap) {
-        if (path == "kyoten::world::Transform") { blended.put(key: copy path, value: true); }
-        else { no.add(where: file, what: "component `${name}` declares a `blend`, which only the engine's `Transform` does: a component that blends is drawn between its samples, and nothing reads a game component's yet"); }
-    }
+    // A component's blend is its own (frame-phases § Decided, 2026-11-04; rendering.md § Decided, 2026-12-02): `Linear`
+    // is the engine's own, for its `Transform`; a game's component that blends declares `Custom` and implements
+    // `kyoten::frame::Blendable`, which the generated world's call names if it does not. A world component holds one
+    // value and Output's own state is never sampled, so neither keeps samples to blend between.
+    match (rec.blend()) {
+        case Snap: { }
+        case Linear: {
+            if (path == "kyoten::world::Transform") { blended.put(key: copy path, value: true); }
+            else { no.add(where: file, what: "component `${name}` declares the `Linear` blend, which is the engine's own, for its `Transform`: a game's component blends by its own curve, `\"blend\": \"Custom\"`, its type implementing `kyoten::frame::Blendable`"); }
+        }
+        case Custom: {
+            if (rec.store() == Store::World) {
+                no.add(where: file, what: "component `${name}` declares a `blend`, and it is a world component, which holds one value and keeps no samples to blend between");
+            } else if (rec.output()) {
+                no.add(where: file, what: "component `${name}` declares a `blend`, and it is Output's own state, written each frame and never sampled");
+            } else { blended.put(key: copy path, value: true); }
+        }
+    };
     match (rec.store()) {
         case World: { world.put(key: copy path, value: true); }
         case Side: { no.add(where: file, what: "component `${name}` is stored `Side`, and side stores are not built yet: they come with their row"); }

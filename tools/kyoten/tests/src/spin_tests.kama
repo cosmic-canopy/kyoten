@@ -146,7 +146,7 @@ fn void sameTurns(ref Tally t, const ref string leg, const ref Ran r) {
         string b = copy expected[1];
         why = "the cube whose `faster` is held: shown `${a}`, by hand `${b}`";
     }
-    t.verdict(name: "spin: ${leg}: 60 steps of the generated world turn each cube as `turn` does by hand, bit for bit", why: why);
+    t.verdict(name: "spin: ${leg}: 60 steps of the generated world turn each cube as `turn` does by hand, Output reading it blended half a step past the last, bit for bit", why: why);
     check(t: t, name: "spin: ${leg}: the base clock is 60 Hz, its processors' rates' least common multiple",
           ok: r.says(what: "spin: base 60 Hz"), why: said);
     // What each run sees of `faster`, pressed on step 1 and held from then on (the first slice's step 8): the 30 Hz
@@ -227,7 +227,8 @@ fn void sameTurns(ref Tally t, const ref string leg, const ref Ran r) {
 
 // The generated `run` (the first slice's step 7), under `--headless --fixed-fps 60 --quit-after 30`: the engine's
 // content and the game's read at the platform's folders, the first scene placed, and the loop's 30 frames, which owe
-// exactly 29 steps, each cube turned by its own rate as `turn` turns it by hand, bit for bit.
+// exactly 29 steps, each cube turned by its own rate as `turn` turns it by hand, and Output reading its last two turns
+// blended at the last frame's fraction, bit for bit.
 fn void throughRun(ref Tally t, const ref string leg, const ref Ran r) {
     string said = after(text: r.said(), marker: runMarker());
     string expectedText = after(text: r.said(), marker: placedMarker());
@@ -250,7 +251,7 @@ fn void throughRun(ref Tally t, const ref string leg, const ref Ran r) {
             k = k + 1;
         }
     }
-    t.verdict(name: "spin: ${leg}: `run`'s last frame shows each placed cube after 29 steps, as `turn` turns it by hand, bit for bit",
+    t.verdict(name: "spin: ${leg}: `run`'s last frame shows each placed cube after 29 steps, blended at the frame's fraction, as `turn` turns it by hand, bit for bit",
               why: why);
 }
 

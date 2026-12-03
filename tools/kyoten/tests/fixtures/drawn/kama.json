@@ -12,7 +12,7 @@
   },
   "modules": {
     ".": { "visibility": "internal" },
-    "show": { "visibility": "internal", "importsOnly": ["kyoten::frame", "kyoten::world", "std::math"] },
+    "show": { "visibility": "internal", "importsOnly": ["core", "kyoten::frame", "kyoten::world", "std::math"] },
     "generated": {
       "visibility": "internal",
       "importsOnly": ["kyoten::world", "kyoten::frame", "std::collections", "show"]

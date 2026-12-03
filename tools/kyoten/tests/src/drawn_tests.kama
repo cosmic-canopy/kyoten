@@ -4,7 +4,7 @@
 // frame's time, one of its own writer's periods behind, and the world's `Environment` when it changed. Each line the
 // fixture prints is the list at one frame time, and the values are worked by hand from its processors.
 
-import { Tally, Setup, Ran, read, eraseDir, ranAs, none, check, std::collections::DynamicArray };
+import { Tally, Setup, Ran, read, eraseDir, ranAs, none, check, linesAfter, std::collections::DynamicArray };
 
 export { drawnTests };
 
@@ -42,6 +42,21 @@ unsafe fn void drawnTests(ref Tally t, ref Setup s) {
     said(t: t, r: r, name: "drawn: a whole list again holds every row, entered, each blended at the frame's time",
          line: "drawn 4.5 whole: meshes 0@0* 1@0* 2@4.5* 3@2.25* 4@100.5+1* 7@-6.75z1* 8@7* | cameras 5:50* | lights 6:2* | environment 0.25");
 
+    // Output reads each blending component as it is drawn at the frame's time (rendering.md § Decided, 2026-12-02):
+    // the 30 Hz cube's transform linearly, as the list places it, and the crosser's shine by its own ease-in, charged at
+    // 30 Hz: a quarter of the way is 1.0625, where a linear blend would give 1.25.
+    string printed = copy r.said();
+    DynamicArray<string> seen = linesAfter(text: printed, prefix: "seen: ");
+    string slow = "";
+    foreach (const ref string l in seen.iterConst()) { slow = slow.isEmpty() ? copy l : slow + " | " + l; }
+    check(t: t, name: "drawn: Output reads a blending transform as it is drawn at the frame's time, one of its writer's periods behind",
+          ok: slow == "slow at 1 | slow at 1 | slow at 1.25 | slow at 1.75 | slow at 2", why: "seen `${slow}`");
+    DynamicArray<string> shone = linesAfter(text: printed, prefix: "shine: ");
+    string shine = "";
+    foreach (const ref string l in shone.iterConst()) { shine = shine.isEmpty() ? copy l : shine + " | " + l; }
+    check(t: t, name: "drawn: a game's component blends by its own curve, `Custom`, which Output reads",
+          ok: shine == "slot 7 level 1 | slot 7 level 1 | slot 7 level 1.0625 | slot 7 level 1.5625 | slot 7 level 2",
+          why: "shine `${shine}`");
     string world = read(path: s.fixture(at: "drawn/src/drawn.world.generated.kama"));
     check(t: t, name: "drawn: the generated world takes its zone size at make, and implements the extract",
           ok: world.contains(substring: "public ctor make(int32 zoneSize) {")

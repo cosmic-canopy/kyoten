@@ -11,12 +11,12 @@
 //   (`blendedTo`). A teleport, `place`, cuts the blend, so the new place is drawn at once (rendering.md § Decided,
 //   2026-11-27, step 9's kyoten half, question 3).
 
-import { std::math::Vec3, std::math::Quat, kyoten::frame::ZoneCoord };
+import { std::math::Vec3, std::math::Quat, kyoten::frame::ZoneCoord, kyoten::frame::Blendable };
 
 export { Transform };
 
 @generate(Serializable, Deserializable)
-type value Transform {
+type value Transform implements Blendable<This> {
     @field public ZoneCoord zone = ZoneCoord.origin();
     @field public Vec3 position = Vec3.zero();
     @field public Quat rotation = Quat.identity();

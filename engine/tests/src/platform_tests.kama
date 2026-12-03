@@ -197,7 +197,7 @@ type resource Counter implements World {
     public fn void input(const ref Time time, const ref Handoff handoff) { }
     public fn void update(const ref Time time) { }
     public fn void constraints(const ref Time time) { }
-    public fn void output(const ref Time time, const ref Handoff newest) { this.log.derefMut().output(); }
+    public fn void output(const ref Time time, const ref Handoff newest, const ref FrameTime at) { this.log.derefMut().output(); }
     // Player 1 typing while the log says the world asks it, and each of two players' cursor as the log asks it.
     public fn void requests(ref Requests into) {
         into.reset(players: 2);
@@ -271,7 +271,7 @@ type resource Recorder implements World {
     }
     public fn void update(const ref Time time) { }
     public fn void constraints(const ref Time time) { }
-    public fn void output(const ref Time time, const ref Handoff newest) { }
+    public fn void output(const ref Time time, const ref Handoff newest, const ref FrameTime at) { }
     public fn void requests(ref Requests into) {
         into.reset(players: 1);
         into.askCursor(player: 1, mode: this.log.deref().cursorOf(player: 1));

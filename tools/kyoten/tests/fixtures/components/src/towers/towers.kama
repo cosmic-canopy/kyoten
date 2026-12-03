@@ -1,4 +1,4 @@
-export { Health, Turret, Ammo, Wall, Gate, Moat, Flag, Banner, Crown, Spire, Cannon, Powder, Lock };
+export { Health, Turret, Ammo, Wall, Gate, Moat, Flag, Banner, Beacon, Crown, Spire, Cannon, Powder, Lock };
 @generate(Serializable, Deserializable)
 type value Health { @field public int32 hp = 10; public default ctor make() { } }
 @generate(Serializable, Deserializable)
@@ -19,6 +19,8 @@ type value Moat { @field public int32 depth = 1; public default ctor make() { } 
 type value Flag { @field public int32 colour = 0; public default ctor make() { } }
 @generate(Serializable, Deserializable)
 type value Banner { @field public int32 colour = 0; public default ctor make() { } }
+@generate(Serializable, Deserializable)
+type value Beacon { @field public int32 lit = 0; public default ctor make() { } }
 @generate(Serializable, Deserializable)
 type value Crown { @field public int32 jewels = 0; public default ctor make() { } }
 @generate(Serializable, Deserializable)

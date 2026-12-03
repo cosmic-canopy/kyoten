@@ -6,4 +6,4 @@
     "hopper": { "Hop": {}, "Mesh": {}, "note": "moved 1 m a step at 60 Hz, and placed at x 100 at step 3: a teleport" },
     "eye":    { "Camera": {}, "note": "its camera written at 1 Hz" },
     "sun":    { "Light": {}, "note": "its light written at 1 Hz" },
-    "crosser": { "Cross": {}, "Mesh": {}, "note": "moved half a metre a step at 60 Hz, into the next 16 m zone at step 2" } } }
+    "crosser": { "Cross": {}, "Mesh": {}, "Shine": {}, "note": "moved half a metre a step at 60 Hz, into the next 16 m zone at step 2; its shine charged at 30 Hz, drawn by its own ease-in blend" } } }

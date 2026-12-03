@@ -22,9 +22,11 @@
 //   request made in one frame holds from the next (design/input.md § Decided, 2026-11-25, the fifth part's question 3).
 // - **Left to their own steps:** rate gating and Constraints' iterations, inside the generated phase calls (step 5);
 //   the parallel schedule, behind the `PARALLEL` flag, when a measured scene asks for it.
-// - **The render fraction** is computed by the clock and returned by `frame`. After the frame the loop asks the world
-//   for its render list at the frame's time (`extract`, `FrameTime`: the newest settled step and the fraction), which
-//   the platform draws (rendering.md § Decided, 2026-11-27, step 9).
+// - **The frame's time** (`FrameTime`: the newest settled step and the clock's fraction) is handed to Output, which reads
+//   each blending component blended at it, each one of its own writer's periods behind, and after the frame the loop
+//   asks the world for its render list at the same time (`extract`), which the platform draws (rendering.md § Decided,
+//   2026-11-27, step 9, and 2026-12-02; frame-phases § Decided, 2026-11-04, "Output asks for the component at its
+//   render time").
 
 import { std::collections::DynamicArray, Time, Clock, Owed, Handoff, Sample, Requests, DrawnView, CursorMode,
          RenderFrame, FrameTime };
@@ -38,7 +40,7 @@ type contract World for value, resource {
     fn void input(const ref Time time, const ref Handoff handoff);
     fn void update(const ref Time time);
     fn void constraints(const ref Time time);
-    fn void output(const ref Time time, const ref Handoff newest);
+    fn void output(const ref Time time, const ref Handoff newest, const ref FrameTime at);
     // What the game asks of its devices as of its last Output, from Output's own state, into `into`: whether each of
     // its players is typing, from every `TextEntry` (design/input.md § Decided, 2026-11-25, the fifth part's question 3).
     fn void requests(ref Requests into);
@@ -98,6 +100,7 @@ fn Owed frame<W: World, S: InputSource>(ref W world, ref Clock clock, ref S sour
         i = i + 1;
     }
     Time shown = Time.of(dt: owed.frameDt, step: clock.settled() - 1);
-    world.output(time: shown, newest: source.newest(seconds: owed.frameDt));
+    FrameTime at = FrameTime.of(step: clock.settled() - 1, fraction: owed.fraction);
+    world.output(time: shown, newest: source.newest(seconds: owed.frameDt), at: at);
     return owed;
 }

@@ -2,11 +2,12 @@
 // own. Every 1 Hz one runs at step 0 alone of the steps the fixture runs, and each writes one family's column, so a
 // list tells each column's change apart.
 
-import { kyoten::world::Transform, kyoten::frame::Mesh, kyoten::frame::MeshShape, kyoten::frame::Material,
+import { core::println, kyoten::frame::Handle, kyoten::frame::Blendable, kyoten::world::Transform, kyoten::frame::Mesh, kyoten::frame::MeshShape, kyoten::frame::Material,
          kyoten::frame::Camera, kyoten::frame::Light, kyoten::frame::Environment, kyoten::frame::Time,
          kyoten::frame::ZoneCoord, std::math::Vec3 };
 
-export { Still, Rock, Fast, Slow, Hop, Cross, spin, walk, hop, cross, fade, remesh, zoom, brighten, dim };
+export { Still, Rock, Fast, Slow, Hop, Cross, Shine, spin, walk, hop, cross, fade, remesh, zoom, brighten, dim, charge, glow,
+         seenAt };
 
 @generate(Serializable, Deserializable)
 type value Still { @field public int32 n = 0; public default ctor make() { } }
@@ -20,6 +21,19 @@ type value Slow { @field public int32 n = 0; public default ctor make() { } }
 type value Hop { @field public int32 n = 0; public default ctor make() { } }
 @generate(Serializable, Deserializable)
 type value Cross { @field public int32 n = 0; public default ctor make() { } }
+
+// A game's component that blends by its own curve (`"blend": "Custom"`, rendering.md § Decided, 2026-12-02): an ease-in,
+// the square of how far between its samples, so a test tells it from a linear blend.
+@generate(Serializable, Deserializable)
+type value Shine implements Blendable<This> {
+    @field public float32 level = 0.0;
+    public default ctor make() { }
+    public const fn Shine blendedTo(const ref Shine to, float32 at, int32 zoneSize) {
+        Shine made = to;
+        made.level = this.level + (to.level - this.level) * at * at;
+        return made;
+    }
+}
 
 // 1 m along x a run.
 fn void spin(ref Transform t, const ref Fast f) { t.position = t.position + Vec3.of(x: 1.0, y: 0.0, z: 0.0); }
@@ -39,6 +53,20 @@ fn void cross(ref Transform t, const ref Cross c) {
         t.zone = ZoneCoord.of(x: t.zone.x + 1, y: t.zone.y, z: t.zone.z);
         t.position = t.position - Vec3.of(x: 16.0, y: 0.0, z: 0.0);
     }
+}
+
+// One more a run, at 30 Hz.
+fn void charge(ref Shine s) { s.level = s.level + 1.0; }
+
+// Output reads each blending component as it is drawn at the frame's time: the shine by its own curve, the slow cube's
+// transform linearly.
+fn void glow(const ref Shine s, Handle me) {
+    uint32 slot = me.slot();
+    println(s: "shine: slot ${slot} level ${s.level}");
+}
+fn void seenAt(const ref Transform t, const ref Slow s) {
+    float32 x = t.position.x;
+    println(s: "seen: slow at ${x}");
 }
 
 fn void fade(ref Material m, const ref Still s) { m.roughness = 0.25; }

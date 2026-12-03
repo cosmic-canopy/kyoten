@@ -7,7 +7,7 @@
 
 import { core::println, kyoten::world::Transform, kyoten::frame::Rate, kyoten::frame::step, kyoten::frame::Handoff,
          kyoten::frame::RenderFrame, kyoten::frame::FrameTime, kyoten::frame::DrawnMesh, kyoten::frame::DrawnCamera,
-         kyoten::frame::DrawnLight, kyoten::frame::Mesh, kyoten::frame::Material, kyoten::frame::Camera,
+         kyoten::frame::DrawnLight, drawn::show::Shine, kyoten::frame::Mesh, kyoten::frame::Material, kyoten::frame::Camera,
          kyoten::frame::Light, kyoten::frame::Environment, kyoten::frame::Handle, std::math::Vec3,
          drawn::show::Still, drawn::show::Rock, drawn::show::Fast, drawn::show::Slow, drawn::show::Hop, drawn::show::Cross,
          drawn::generated::CrosserPrefab,
@@ -78,12 +78,12 @@ fn void listAt(ref GameWorld world, ref RenderFrame list, bool whole, int64 at, 
     println(s: "drawn " + label + ": meshes" + meshes + " | cameras" + cameras + " | lights" + lights + " | environment " + environment);
 }
 
-// Step `at` and its Output, as the frame's driver runs them.
-fn void stepAt(ref GameWorld world, int64 at) {
+// Step `at` and its Output at `fraction` past it, as the frame's driver runs them.
+fn void stepAt(ref GameWorld world, int64 at, float32 fraction) {
     Rate clock = Rate.of(hz: GameWorld::baseHz, over: GameWorld::baseHz);
     Handoff none = Handoff.make(players: GameWorld::players, actions: GameWorld::actions());
     step(world: world, time: clock.at(step: at), handoff: none);
-    world.output(time: clock.at(step: at), newest: none);
+    world.output(time: clock.at(step: at), newest: none, at: FrameTime.of(step: at, fraction: fraction));
 }
 
 fn Transform atX(float32 x) {
@@ -109,19 +109,20 @@ fn uint8 main() {
     Optional<Handle> eye = world.create_eye(prefab: EyePrefab.of(camera: Camera.default(), transform: atX(x: 0.0)));
     Optional<Handle> sun = world.create_sun(prefab: SunPrefab.of(light: Light.default(), transform: atX(x: 0.0)));
     Optional<Handle> crosser = world.create_crosser(prefab: CrosserPrefab.of(cross: Cross.default(), material: Material.default(),
-                                                                               mesh: Mesh.default(), transform: atX(x: 7.0)));
+                                                                               mesh: Mesh.default(), shine: Shine.default(),
+                                                                               transform: atX(x: 7.0)));
 
     RenderFrame list = RenderFrame.make();
     listAt(world: world, list: list, whole: true, at: -1, fraction: 0.0, label: "whole");
-    stepAt(world: world, at: 0);
+    stepAt(world: world, at: 0, fraction: 0.5);
     listAt(world: world, list: list, whole: false, at: 0, fraction: 0.5, label: "0.5");
-    stepAt(world: world, at: 1);
+    stepAt(world: world, at: 1, fraction: 0.5);
     listAt(world: world, list: list, whole: false, at: 1, fraction: 0.5, label: "1.5");
-    stepAt(world: world, at: 2);
+    stepAt(world: world, at: 2, fraction: 0.5);
     listAt(world: world, list: list, whole: false, at: 2, fraction: 0.5, label: "2.5");
-    stepAt(world: world, at: 3);
+    stepAt(world: world, at: 3, fraction: 0.5);
     listAt(world: world, list: list, whole: false, at: 3, fraction: 0.5, label: "3.5");
-    stepAt(world: world, at: 4);
+    stepAt(world: world, at: 4, fraction: 0.0);
     listAt(world: world, list: list, whole: false, at: 4, fraction: 0.0, label: "4");
     Optional<Handle> late = world.create_still(prefab: StillPrefab.of(material: Material.default(), mesh: Mesh.default(),
                                                                         still: Still.default(), transform: atX(x: 7.0)));

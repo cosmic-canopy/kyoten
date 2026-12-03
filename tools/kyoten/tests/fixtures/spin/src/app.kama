@@ -6,6 +6,8 @@
 // `--headless --fixed-fps 60 --quit-after 30`.
 
 import { core::println, kyoten::world::Transform, kyoten::frame::Handle, kyoten::frame::Time, kyoten::frame::Rate,
+         kyoten::frame::FrameTime, kyoten::frame::Clock, kyoten::frame::Owed, kyoten::world::ColumnStamp,
+         kyoten::platform::fixedTimestamp,
          kyoten::frame::step, kyoten::frame::Handoff, kyoten::frame::Digital, kyoten::content::RecordSource, kyoten::content::LayerStack, kyoten::content::Content,
          kyoten::content::LoadRefusals, kyoten::content::readContent, std::collections::DynamicArray,
          std::collections::SortedMap, std::io::IoError, std::io::IoErrorKind, std::memory::Owned, glow::Glow, glow::Spark,
@@ -71,7 +73,7 @@ fn void load() {
             int32 baseHz = GameWorld::baseHz;
             Rate clock = Rate.of(hz: baseHz, over: baseHz);
             Handoff quiet = Handoff.make(players: GameWorld::players, actions: GameWorld::actions());
-            world.output(time: clock.at(step: 0), newest: quiet);
+            world.output(time: clock.at(step: 0), newest: quiet, at: FrameTime.of(step: 0, fraction: 0.0));
             // What the placed world asks: the cube's prefab lets go of player 1's pad; `fast` and `quick`'s, of player 2's,
             // past the world's one, which it gathers no request for.
             Requests placedAsks = Requests.make();
@@ -102,38 +104,69 @@ fn void loadMod() {
 fn CubePrefab startFrom(const ref Prefabs prefabs, CubePrefabId id) { return prefabs.cube(id: id); }
 fn BigCubePrefab startBig(const ref Prefabs prefabs, BigCubePrefabId id) { return prefabs.bigCube(id: id); }
 
-// `turn`, by hand: `steps` steps at `dt` from a rate of 2, with `faster` held from step `heldFrom` on.
+// How far between its last two samples a column written every step is drawn at `fraction` past its last: as the
+// generated world's own stamp says, `turn` writing each step.
+fn float32 drawnAt(int64 last, float32 fraction) {
+    ColumnStamp s = ColumnStamp.never();
+    s.handOut(step: last - 1);
+    s.handOut(step: last);
+    return s.blendAt(at: FrameTime.of(step: last, fraction: fraction));
+}
+
+// `turn`, by hand: `steps` steps at `dt` from a rate of 2, with `faster` held from step `heldFrom` on, drawn as Output
+// reads it, its last two turns blended half a step past the last (rendering.md § Decided, 2026-12-02).
 fn void expect(uint32 slot, int64 heldFrom, float32 dt, int64 steps) {
     Transform t = Transform.default();
+    Transform before = Transform.default();
     float32 rate = 2;
     int64 i = 0;
     while (i < steps) {
+        before = t;
         if (i >= heldFrom) { rate = rate + dt; }
         t.rotateY(by: rate * dt);
         i = i + 1;
     }
+    Transform shown = before.blendedTo(to: t, at: drawnAt(last: steps - 1, fraction: 0.5), zoneSize: 64);
     uint32 r = bitcast<uint32>(rate);
-    uint32 x = bitcast<uint32>(t.rotation.x);
-    uint32 y = bitcast<uint32>(t.rotation.y);
-    uint32 z = bitcast<uint32>(t.rotation.z);
-    uint32 w = bitcast<uint32>(t.rotation.w);
+    uint32 x = bitcast<uint32>(shown.rotation.x);
+    uint32 y = bitcast<uint32>(shown.rotation.y);
+    uint32 z = bitcast<uint32>(shown.rotation.z);
+    uint32 w = bitcast<uint32>(shown.rotation.w);
     int64 last = steps - 1;
     println(s: "expect: slot ${slot} rate ${r} rotation ${x} ${y} ${z} ${w} at ${last}");
 }
 
-// What `run` shows of a placed cube at `rate` after `steps` steps, its `faster` never held, by hand: `show`'s line.
+// The clock's fraction after `frames` frames under `--fixed-fps 60`, on the engine's own clock at 60 Hz.
+fn float32 runFraction(int64 frames) {
+    Clock c = Clock.make(hz: 60, maxSteps: Clock::DefaultMaxSteps);
+    float32 fraction = 0.0;
+    int64 i = 0;
+    while (i < frames) {
+        Owed owed = c.advance(now: fixedTimestamp(index: i, fps: 60));
+        fraction = owed.fraction;
+        i = i + 1;
+    }
+    return fraction;
+}
+
+// What `run` shows of a placed cube at `rate` after `steps` steps, its `faster` never held, by hand: `show`'s line, its
+// last two turns blended at the last frame's fraction, as Output reads it (rendering.md § Decided, 2026-12-02).
 fn void expectRun(uint32 slot, float32 rate, float32 dt, int64 steps) {
     Transform t = Transform.default();
+    Transform before = Transform.default();
     int64 i = 0;
     while (i < steps) {
+        before = t;
         t.rotateY(by: rate * dt);
         i = i + 1;
     }
+    Transform shown = before.blendedTo(to: t, at: drawnAt(last: steps - 1, fraction: runFraction(frames: steps + 1)),
+                                       zoneSize: 64);
     uint32 r = bitcast<uint32>(rate);
-    uint32 x = bitcast<uint32>(t.rotation.x);
-    uint32 y = bitcast<uint32>(t.rotation.y);
-    uint32 z = bitcast<uint32>(t.rotation.z);
-    uint32 w = bitcast<uint32>(t.rotation.w);
+    uint32 x = bitcast<uint32>(shown.rotation.x);
+    uint32 y = bitcast<uint32>(shown.rotation.y);
+    uint32 z = bitcast<uint32>(shown.rotation.z);
+    uint32 w = bitcast<uint32>(shown.rotation.w);
     int64 last = steps - 1;
     println(s: "expect run: slot ${slot} rate ${r} rotation ${x} ${y} ${z} ${w} at ${last}");
 }
@@ -237,7 +270,7 @@ fn uint8 main() {
     // rest, so what Output prints of a value is the newest's.
     Handoff newest = Handoff.make(players: GameWorld::players, actions: GameWorld::actions());
     newest.setVector2(player: 1, action: 0, value: Vec2.of(x: 7.0, y: 8.0));
-    world.output(time: clock.at(step: 59), newest: newest);
+    world.output(time: clock.at(step: 59), newest: newest, at: FrameTime.of(step: 59, fraction: 0.5));
     // What the world asks of its devices after Output: player 1 typing, since `typing` turned their entry on.
     Requests asked = Requests.make();
     world.requests(into: asked);
@@ -263,7 +296,7 @@ fn uint8 main() {
     println(s: "spin: requests: player 1 lets go ${letGo1}");
     println(s: "spin: Output again, on the same step");
     newest.clear();
-    world.output(time: clock.at(step: 59), newest: newest);
+    world.output(time: clock.at(step: 59), newest: newest, at: FrameTime.of(step: 59, fraction: 0.5));
     float32 dt = Time::dtAt(hz: 60);
     expect(slot: 0, heldFrom: 60, dt: dt, steps: 60);
     expect(slot: 1, heldFrom: 1, dt: dt, steps: 60);
