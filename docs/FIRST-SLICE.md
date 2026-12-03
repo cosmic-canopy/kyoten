@@ -1102,15 +1102,20 @@ held only KR-204's two roadmap commits, its tree clean.
   - the plan's ninth detail, a cell size refused at render, could not be reached in this part; removed and reported,
     not kept as an unreachable guard.
 - **Part 2's questions, answered at the session's end** (rendering § Decided, 2026-12-03): a view's rectangle is
-  fractions of its target, its corner still to answer (the owner asked why top-left; the recommendation is now
-  bottom-left, y up, matching clip space and `DrawnView`); each view clears its own depth, and its colour by its own
+  fractions of its target from its bottom-left corner, y up (the owner asked why top-left was first recommended, then
+  took bottom-left, matching clip space and `DrawnView`); each view clears its own depth, and its colour by its own
   setting, layering with transparency being screen layers'; and GFX-21's parts 4 and 5 follow the hello cube.
-- **Next session:** `@kama/graphics`' GFX-21, part 2, views as data, once the rectangle's corner is answered. Laid out
-  from the code:
+- **Readied at the owner's word** ("B, bottom left. push and get ready for the next session", 2026-12-03): nothing
+  incoming on any origin. kama's range since the pin grew to 0.9.1047 (`8144e61c`): `std::url` and `std::encoding`'s
+  percent and form encodings (KR-204), `resolve` refusing text shaped like an address that `parseIp` refused (KR-457),
+  and KR-202, KR-458 to KR-460 filed. Its one source break, the web transports' `connect` taking a `Url`, touches
+  nothing in kyoten or the packages, and the hex and UTF-8 encoders the tool uses are unchanged, so no bump. kyoten and
+  `@kama/graphics` pushed.
+- **Next session:** `@kama/graphics`' GFX-21, part 2, views as data, its questions answered. Laid out from the code:
   - a `View` names a `Shared<FlatRenderScene>`, a camera as data (its world matrix within its cell, its `Cell`, a
     perspective projection whose aspect may follow the rectangle, its exposure and tone mapping), its target (a
-    `Shared<RenderTarget>`, or none for the window), its rectangle in fractions of the target, its order, and its colour
-    clear (the renderer's, its own, or none; its depth always cleared);
+    `Shared<RenderTarget>`, or none for the window), its rectangle in fractions of the target from its bottom-left
+    corner, y up, its order, and its colour clear (the renderer's, its own, or none; its depth always cleared);
   - `renderer.render(views:)` draws every view of a frame in one render, in order: each flat scene's records uploaded
     once whatever its views, a frame block for each view (`cameraCell` filled, where part 1 writes the origin's), the
     view's viewport and scissor its rectangle, and each view handing back its projection and the size it drew, which

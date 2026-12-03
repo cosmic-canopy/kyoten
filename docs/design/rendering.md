@@ -2802,18 +2802,19 @@ the chat that day.
 
 - **2026-12-03, the owner: GFX-21's part 2, views as data, its three questions** (asked in full in the chat at the
   fifty-seventh session's end, the peers' view surfaces read from source; kama-graphics' ROADMAP_DETAIL § GFX-21).
-  1. **A view's rectangle is fractions of its target, decided in part** ("I do like being pixel agnostic so we support
-     high DPI and such easily"). A resize or a display's scale then changes nothing, and each view hands back the pixel
+  1. **A view's rectangle is fractions of its target, from its bottom-left corner, y up** ("I do like being pixel
+     agnostic so we support high DPI and such easily"; then "B, bottom left"). A resize or a display's scale then changes nothing, and each view hands back the pixel
      size it drew. Set aside: (C) pixels, as three.js's `setViewport` (logical) and Bevy's `Viewport` (physical), which a
      program recomputes on every resize.
-     - **The corner is still open.** The owner asked why top-left was recommended, leaning to bottom-left for a positive
-       y. Answered: top-left matches the GPU's own viewport, framebuffer and texture coordinates, the window's pointer
+     - **The corner, (B), bottom-left:** the owner asked why top-left was first recommended, leaning to bottom-left for
+       a positive y. Answered: top-left matches the GPU's own viewport, framebuffer and texture coordinates, the window's pointer
        (logical pixels from its top-left), three.js, Bevy and readback's top row first; bottom-left, y up, matches clip
        space (WebGPU's y is up), the world, Unity's `Camera.rect`, Filament's `Viewport`, and everything kyoten exposes:
        `DrawnView` already runs from the bottom-left, y up, and kyoten's platform flips the pointer to y up at its
        boundary (`engine/src/platform/open.kama`). With fractions the conversion is one line inside the library either
-       way, so the recommendation is now bottom-left, y up: kyoten copies the rectangle as it is, and only a program
-       picking from the raw window pointer flips y once.
+       way, so the recommendation became bottom-left, y up, which the owner took: kyoten copies the rectangle into
+       `DrawnView` as it is, and only a program picking from the raw window pointer flips y once. Set aside: (A)
+       top-left, y down.
   2. **Where views overlap, (A):** each view clears its own depth always, and its colour by its own setting: the
      renderer's clear colour by default, a colour of its own, or none, keeping what an earlier view drew; it then draws
      over it, opaque. Unity's `clearFlags` and Godot's clear mode for each viewport are of this kind, and Bevy sets a
