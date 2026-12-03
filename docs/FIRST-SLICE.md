@@ -1120,8 +1120,28 @@ roadmap commit, `329f96c6` (KR-458 to KR-460 claimed, KR-202 released), so there
     again each tick until the read answers;
   - a case scaling a camera uniformly was blind to the scale left in its view, since the perspective divide undoes a
     uniform scale. Scale one axis alone.
-- **Next session:** `@kama/graphics`' GFX-21, part 3, lights and the environment as data in a `FlatRenderScene`, laid
-  out from the code at this session's end:
+- **Readied at the owner's word** ("yes push and get ready for the next session", 2026-12-03). The fetch found:
+  - the Mac's three kyoten commits: its pin rebuilt at 0.9.1045 and green there, and `@kama/audio`'s decisions 52 to 54
+    in audio.md § Decided. This session's two kyoten commits were rebased onto them;
+  - `@kama/audio`'s nine commits (decisions 52 to 54, `disconnect`, the rate converter and their mutation passes, to
+    `24ffdd9`), fast-forwarded here.
+
+  kama's range since the pin grew to 0.9.1051 (`2f590b38`).
+  - **KR-464 (`e2caa5c4`, 0.9.1051) closes kyoten's KY-71:** `std::memory::sameObject(a:, b:)` compares two `Shared`s or
+    two `Weak`s by their object, over a contract or a type, and a box over a contract answers std's own members.
+    Its message says `addr(of: s.deref())` "stays refused and names `sameObject`".
+  - **KR-460 (`813a6d13`) is filed, not fixed:** assigning a call's result to an `Optional<string>`, a
+    `Result<string, E>` or an `Optional<DynamicArray<…>>` leaks what the local held.
+  - The rest touches nothing kyoten or the packages use: KR-461's ABI check, KR-462 and KR-463 filed, and `spawn job`.
+
+  So no bump at the readying. **A bump to 0.9.1051 at the next start** would let `@kama/graphics` compare materials
+  with `sameObject` instead of the address of their compiled state, and KY-71 be verified and removed. It must first
+  check every `addr(of: … .deref())` the library holds (`KeptDraws.holds`, `keptFor`, the views' flat scenes,
+  `Instance.inTable`, `LightSlot.inTable`), since kama's message says that spelling is refused. kyoten and
+  `@kama/graphics` pushed.
+- **Next session:** first, whether to bump to 0.9.1051 for KY-71 (above), asked at the start. Then `@kama/graphics`'
+  GFX-21, part 3, lights and the environment as data in a `FlatRenderScene`, laid out from the code at this session's
+  end:
   - **The lights table is already the flat scene's** (part 2 moved it out of `Scene`). A `Scene`'s walk writes its
     lights there through a `LightSlot`, and each view reads its flat scene's ambient sum, directional count and
     buffer;
