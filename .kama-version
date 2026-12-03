@@ -512,5 +512,11 @@
 #   build 172,962 B, 35 B under its record). The baseline on 0.9.1033 the same evening was green but for @kama/graphics'
 #   feature map, which still quoted the cube's size before kama-graphics ef70dbf raised its record (fixed, a42adbe);
 #   every graphics leg passed.
+#
+# 2026-12-03, Mac: the Mac's pin rebuilt at 0.9.1045 (9a5ac562) from a clean clone (.scratch/kama-pin-src-1045), to
+# match the Windows bump of 2026-12-02; 0.9.1033 is kept in .scratch/kama-pin-0.9.1033. tools/test.sh is green on it
+# there at kyoten's HEAD then (f36f63e): engine 1080 natively and on wasm, each debug and release; the frame guard; the
+# tool's 340; kyoten check; fps natively and on wasm, debug and release; vr checked. @kama/audio's gate is green on it
+# with no change, 326 cases and both goldens on every leg.
 KAMA_VERSION=0.9.1045
 KAMA_BUILD=g9a5ac562

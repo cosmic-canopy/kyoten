@@ -247,9 +247,8 @@ forty-fourth). Where the work is:**
        bump was green without Closure ever running on the packages' glue. A probe found two breakages, now fixed:
        `@kama/gpu`'s glue would not link under Closure (`GPUTextureUsage`), and `@kama/window`'s keyboard read every key
        as Unknown. That is why every leg now runs in both builds.
-   - **The Mac's pin is on 0.9.1033 (`03c39cb2`), to rebuild at 0.9.1045 (`9a5ac562`) at its next start,** rebuilt on
-     2026-12-02 from a clean clone, its `tools/test.sh`
-     green with Windows's counts (`.kama-version`). KY-3 was narrowed there on 0.9.978: a program builds for
+   - **The Mac's pin is on 0.9.1045 (`9a5ac562`) too,** rebuilt on 2026-12-03 from a clean clone, its `tools/test.sh`
+     green there (`.kama-version`). KY-3 was narrowed there on 0.9.978: a program builds for
      `aarch64-ios17.0-simulator` with Xcode 27.2. A probe of `@kama/audio`'s that calls `run` needs `pace:`; its
      committed code has none.
    - **Still open with kama:**
