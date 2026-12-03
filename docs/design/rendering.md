@@ -2661,3 +2661,61 @@ the chat that day.
      - **`Transform`'s per-entity modes,** off, extrapolation and Hermite, need a velocity, which physics brings. They
        are KYR-79, with KYR-17.
      - **Set aside:** (B) a per-entity switch, on and off, now as well; (C) all of it after the FPS demo.
+
+- **2026-12-02, built: step 9's kyoten half, its third part, the extract** (the fifty-sixth session), on kyoten's pin,
+  `0.9.1045+g9a5ac562`, each commit gated by `tools/test.sh`.
+  1. **The render list, the extract at the frame's time and the platform's `present`** (kyoten `e0206ae`):
+     - `kyoten::frame` gains `FrameTime` (the newest settled step and the clock's fraction), `RenderFrame` and its entries
+       `DrawnMesh`, `DrawnCamera` and `DrawnLight`, each by its entity's `Handle`, placed by a `Pose` (its zone, its
+       place in it and its turn) with a mesh's scale, and `Pose.of`;
+     - `ColumnStamp.blendAt(at:)`: how far between its two samples a column is drawn at the frame's time, the time since
+       its newest over the gap between its two, so each column is drawn one of its own writer's periods behind (§ Decided,
+       2026-12-02, question 2);
+     - the `World` contract's `extract(into:, at:)`, which the generated world implements, and the `Platform`
+       contract's `present(list:, views:)`, which answers whether the next list must be whole;
+     - the loop keeps the clock's fraction, extracts at the frame's time after Output, hands the list to the platform,
+       and joins each camera's view it drew to the world's own before they go to the input source;
+     - the first scene's own record read at load for its zone size, which the generated world is made with;
+     - the generated world's `extract`, a stamp beside each world component, and each chunk's rows as of the last list;
+     - the tool's `drawn` fixture: cubes moved at 60 and 30 Hz, a teleport, a mesh and a material written, a camera, a
+       light, the environment and a cube crossing into the next zone, each list held to values worked by hand.
+  2. **Output reads each blending component as it is drawn** (kyoten `c39768a`; frame-phases § Decided, 2026-11-04,
+     "Output asks for the component at its render time"):
+     - `kyoten::frame::Blendable`, the blend contract `Transform` implements, and `blended`, which the generated world
+       calls; `"blend": "Custom"` for a game's component, its own curve (§ Decided, 2026-12-02, question 3);
+     - the `World` contract's `output` handed the frame's time, and each Output processor reading a blending component
+       by `const ref` handed it blended there;
+     - `Linear` declared on a game's component, and a blend on a world component or Output's own state, refused, each
+       saying why;
+     - spin's Output turns are its last two blended, half a step past the newest by hand and at the run's last
+       fraction through `run`, still bit for bit; the `drawn` fixture's shine eases in by its own curve.
+  - **Settled while building, for the owner to object to:**
+    - **The list carries a `Pose`, a scale and the cut count,** since the frame tier names no world type: a teleport
+      reaches the platform as a cut count it compares with the one it last drew, so a `place` in an earlier step of a
+      frame that owed several is not lost.
+    - **A chunk's rows are listed** when the list is whole, when a column they show was handed out since the last list,
+      or while their `Transform` was still blending at the last list; else only the rows that entered since, each marked
+      `entered`. A column with no sample before is drawn as it is, for one writer period.
+    - **A row's entry is seen by its chunk's row count, not a stamp:** the generated `add` has no step, and the loader
+      adds at step −1, which a stamp reads as "never". This is how rendering's "bumped when a row is added" is built;
+      `Destroy` brings what left.
+    - **The scene record's zone size is laid over by layer** and refused below a metre, the other fields read and not
+      yet acted on, as before.
+    - **The open platforms' `present` asks no whole list:** it draws nothing and keeps nothing until step 9's drawing
+      part, so there is nothing to rebuild. The plan said it would ask a whole list until it had a renderer.
+    - **The camera's view the platform drew wins** over a game's own `DrawnView` naming the same player's view, since it
+      is what was drawn; one naming no player of the world's, or no view, is dropped.
+    - **The blend contract takes the zone size too,** which `Transform` needs to blend across zones, so its signature is
+      `blendedTo(to:, at:, zoneSize:)`, as `Transform` already had it.
+    - **Output and the extract each blend what they read,** row by row, not once a frame into a column of its own,
+      which would grow every blending row and shrink chunks; a measured scene decides otherwise.
+    - **The generated calls name the blend's type,** `blended::<Transform>(…)`: kama did not infer it from a chunk
+      column's element in the generated files (0.9.1045), and a small program with the same shapes did infer it, so
+      it is not yet a gap with a repro.
+    - **The player's own view is not yet built as decided:** a camera moved in Update is drawn one writer period behind,
+      where camera look takes the newest input every frame (frame-phases § Decided, question 2). The first-person
+      controller (KYR-11) applies look in Output.
+  - **Mutations:** 44 of 44 caught for the first commit, 9 of 9 for the second. Before the first batch the plan found
+    gaps the tests could not see, each now a case: a scene record the reader refuses, the platform's views kept from one
+    frame to the next, the open platforms' answer, and a world ignoring its zone size (the `drawn` fixture's crossing
+    cube). Two guards nothing could reach were removed from `blendAt`, and one from the extract.
