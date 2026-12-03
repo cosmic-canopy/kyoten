@@ -185,10 +185,9 @@ forty-fourth). Where the work is:**
      still on kama's history: `git -C ../kama merge-base --is-ancestor 9a5ac562 HEAD`. kama rebases at times. If the
      pin has left its history, the commit with the same message may not be its twin: on 2026-11-14 the rebase put
      0.9.950 to 0.9.954 below the old pin's message. Compare the trees (`git diff --stat`) before rebuilding at one.
-     **At the bump `9a5ac562` was kama's dev HEAD with a clean tree** (2026-12-02, the fifty-sixth session's start), so
-     the Mac can rebuild at it once kama's origin has it. Before it `03c39cb2` was kama's origin's HEAD (2026-11-26,
-     the fifty-second session's end), so the Mac could
-     rebuild at it, and the range was empty.
+     **At the bump `9a5ac562` was kama's dev HEAD with a clean tree** (2026-12-02, the fifty-sixth session's start), and
+     kama's `origin/dev` held it at the session's end, so the Mac can rebuild at it. Before it `03c39cb2` was kama's
+     origin's HEAD (2026-11-26, the fifty-second session's end), so the Mac could rebuild at it, and the range was empty.
 
      What 0.9.979 to 0.9.1045 brought, read session by session from the thirty-fifth, is `.kama-version`'s
      entries for the bumps, and this item's history in the git log. A bump is optional until something kyoten needs
@@ -1072,7 +1071,7 @@ forty-fourth). Where the work is:**
      `--headless --fixed-fps 60 --quit-after N`; `engine/content/`'s first record;
      `folderFor` and its exception removed; REFERENCE's tier picture with `run` in `kyoten::platform`.
 
-**The fifty-sixth session** (2026-12-02). Nothing was incoming on any origin. kama's range since the pin held 0.9.1034 to
+**The fifty-sixth session** (2026-12-02 and 03). Nothing was incoming on any origin. kama's range since the pin held 0.9.1034 to
 0.9.1045, every commit read.
 - **Four answers at the start, asked in full in the chat** (rendering.md § Decided, 2026-12-02), after two read-only
   passes over kama-graphics `ef70dbf` and kyoten `74b38cf` and the peers checked at source:
@@ -1099,6 +1098,11 @@ forty-fourth). Where the work is:**
 - **Not reproduced small:** kama did not infer `blended`'s type from a chunk column's element in the generated files,
   where a small program with the same shapes did; the generator names the type. Worth a repro when the generated
   shapes are next touched.
+- **Readied at the owner's word** ("yes push and get ready for the next session", 2026-12-03): the fetch found the Mac's
+  nine `@kama/audio` commits (decision 51; steps 3 to 6, the golden harness, the first golden, `setValueCurveAtTime`
+  and its mutation pass, to `d24b786`), fast-forwarded here, and nothing else incoming. kama's range since the pin
+  still holds only KR-204's two roadmap commits, and kama's `origin/dev` holds the pin's `9a5ac562`. kyoten and
+  `@kama/graphics` pushed.
 - **Next session:** `@kama/graphics`' GFX-21, part 1, `FlatRenderScene` and its instances, laid out from the code at this
   session's end:
   - the internal `CoreTable` becomes the public `FlatRenderScene`, made by `new FlatRenderScene.make(cellSize:)` and
