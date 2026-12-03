@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-03, the fifty-seventh session)
+## Where it stands (2026-12-03, the fifty-eighth session)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -130,13 +130,13 @@ forty-fourth). Where the work is:**
    - `@kama/image`'s: 1,401 natively and on wasm, the sweep's 197;
    - `@kama/imagediff`'s: 94 natively and on wasm under node, each debug and release, since its first build (the
      forty-second session); it fails until its `tools/fetch-flip.sh` has run once on the machine;
-   - `@kama/graphics`': 522 cases natively, 523 in Firefox and in Chrome for Testing, 498 in Edge, and `examples/cube`
-     on every leg, since GFX-21's first part (the fifty-seventh session); 475, 476 and 451 before it, since part 6's
-     step 4 (the forty-third session). The cube on the GPU,
+   - `@kama/graphics`': 593 cases natively, 594 in Firefox and in Chrome for Testing, 569 in Edge, and `examples/cube`
+     on every leg, since GFX-21's second part (the fifty-eighth session); 554, 555 and 530 after its first commit, and
+     522, 523 and 498 since its first part (the fifty-seventh session). The cube on the GPU,
      natively and in Edge, is held to its software golden by FLIP, and its player build (`--define CUBE_PLAYER`) is run
-     once in Edge and measured: 176,750 B of wasm and JS after brotli since GFX-21's first part (175,649 B after its
-     first commit), 172,962 B since the pin moved to 0.9.1045 (172,997 B since
-     `@kama/gpu`'s GPU-5
+     once in Edge and measured: 183,317 B of wasm and JS after brotli since GFX-21's second part (180,675 B after its
+     first commit), 176,750 B since its first part (175,649 B after its first commit), 172,962 B since the pin moved to
+     0.9.1045 (172,997 B since `@kama/gpu`'s GPU-5
      part 3, 172,694 B since
      its part 2, 172,656 B since WIN-28, 172,372 B since WIN-27, 172,418 B on
      0.9.1026 and 0.9.1027, 172,326 B on 0.9.1018, 169,655 B on 0.9.978), its ratchet (`examples/cube/web-size.json`). Its
@@ -881,6 +881,20 @@ forty-fourth). Where the work is:**
      instance keeping its draw. 39 of 39 and 8 of 8 mutations caught. Measured, keeping the draw saved only 0.3 to 0.8 ms
      of the 12 ms a render of 10,000 meshes takes; the rest is the draws (research/graphics.md § 11). The cell size a
      view cannot draw is refused with part 2.
+
+     **Its second part is built** (the fifty-eighth session; kama-graphics `16badc5` and `615694e`;
+     [design/rendering.md](design/rendering.md) § Decided, 2026-12-03, its built entry, which lists what was settled for
+     the owner to object to):
+     - `View`, `ViewRect`, `ViewClear` and `ViewDrawn`, and `renderViews(views:)` and `compileViews(views:)`;
+     - each flat scene uploaded once a frame, and each view with a frame block of its own;
+     - a view over part of its target drawn into textures of its own, as the owner decided (question 4, (A));
+     - `ViewClear::None` blended premultiplied, a float target's rectangle, and what no view covers filled;
+     - a flat scene holding its lights;
+     - `render(scene:, camera:)` as one view, every golden and the cube unchanged byte for byte.
+
+     34 of 34 and 34 of 38 mutations were caught; 2 were removed with their code and 2 are equivalent. The open
+     platforms' drawing part keeps a `View` per camera and copies its `rectangle()` and `drawn()` into the camera's
+     `DrawnView`.
    4. **The default prefabs:** the engine's `camera` and `sun`, the `app` record's list of what a world starts with,
       the tool reading the engine's content prefabs, `Environment`'s engine record, and two cameras on one player's view
       refused at load.
@@ -902,8 +916,8 @@ forty-fourth). Where the work is:**
    in GFX-2.
 
    **The order from here** (the owner, 2026-12-03, rendering § Decided, question 3, (A)): `@kama/graphics`' GFX-21, its
-   part 2, views as data, then its part 3, lights and the environment as data; then the platform's drawing part and the
-   default prefabs, so the hello cube draws; then GFX-21's parts 4 and 5, the scatter and the numbers at 10⁴, before
+   part 3, lights and the environment as data (its part 2, views as data, built in the fifty-eighth session); then the
+   platform's drawing part and the default prefabs, so the hello cube draws; then GFX-21's parts 4 and 5, the scatter and the numbers at 10⁴, before
    the level (A2). **What an
    engine draws into is decided** (the owner, 2026-12-02, rendering § Decided): a public `FlatRenderScene`, a flat
    container of instances, lights and the environment, for drawing alone, which a three.js `Scene` holds one of and
@@ -1081,6 +1095,47 @@ forty-fourth). Where the work is:**
      the generated `run` in the tool, test-first on its fixtures, `spin` running through it natively and on wasm under
      `--headless --fixed-fps 60 --quit-after N`; `engine/content/`'s first record;
      `folderFor` and its exception removed; REFERENCE's tier picture with `run` in `kyoten::platform`.
+
+**The fifty-eighth session** (2026-12-03). Nothing was incoming on any origin. kama's range since the readying held one
+roadmap commit, `329f96c6` (KR-458 to KR-460 claimed, KR-202 released), so there was no bump.
+- **At the start every suite was green on 0.9.1045,** at the fifty-seventh session's counts: kyoten's in 768 s and
+  `@kama/graphics`' in 1,787 s, the other packages one after another beside kyoten's.
+- **One question, found by reading the renderer in plan mode, asked in full and answered (A)** (rendering.md §
+  Decided, 2026-12-03, part 2's fourth question). WebGPU's load-op clear covers a whole texture, so a view over part of
+  its target needs somewhere its clears touch only what it owns. The choices, from the peers read at source:
+  - (A), textures of its own, as Filament, Godot and Unity URP do;
+  - (B), the target's textures shared view after view, as Bevy and three.js do.
+
+  The owner: "Everything renders to it's own 'target'... if there is a need to optimize and blend them into a single
+  texture or something that would be a post process I believe?" Answered yes: that step is the output pass, which
+  blends only under `ViewClear::None`.
+- **Built: `@kama/graphics`' GFX-21, its second part,** in two commits (kama-graphics `16badc5` and `615694e`; item 2's
+  step 9 above). The cube grew 3,925 B, then 2,642 B, each raise with its reason.
+- **Mistakes to keep:**
+  - a span splice whose new text ended with the end marker's own lines kept the marker too, so `return asked; }`
+    appeared twice. A span's new text stops where its end marker begins;
+  - kama has no struct literal (`Area{ … }`), so a memberwise `type value` takes `@generate(of)`;
+  - `addr(of: x.deref())` on a `Shared` read through a const root is an `UnsafeConstPtr`;
+  - a window read on a renderer that compiles off the frame waits until its output pass is compiled, so a case renders
+    again each tick until the read answers;
+  - a case scaling a camera uniformly was blind to the scale left in its view, since the perspective divide undoes a
+    uniform scale. Scale one axis alone.
+- **Next session:** `@kama/graphics`' GFX-21, part 3, lights and the environment as data in a `FlatRenderScene`, laid
+  out from the code at this session's end:
+  - **The lights table is already the flat scene's** (part 2 moved it out of `Scene`). A `Scene`'s walk writes its
+    lights there through a `LightSlot`, and each view reads its flat scene's ambient sum, directional count and
+    buffer;
+  - **the engine's surface is still to shape:** an owned light handle, as `Instance` is, for kyoten's `Light` (a
+    directional light's colour and lux, shining along its entity's −Z) and `Environment` (an ambient light and a
+    background colour);
+  - **its questions, to read at source and ask at the start:**
+    - the handle's name and shape: one per kind, or one with a kind;
+    - whether a light's direction is placed as a world matrix or handed as a direction;
+    - where the environment's background lives: each view's clear, as kyoten's platform can set
+      `ViewClear::Custom` from it, or the flat scene's. Filament keeps a skybox on its `Scene`, Godot an `Environment` on
+      `World3D`, and Bevy a `ClearColor` for each camera.
+
+  Then kyoten's drawing part and its default prefabs, so the hello cube draws.
 
 **The fifty-seventh session** (2026-12-03). Nothing was incoming on any origin, and kama's range since the pin still
 held only KR-204's two roadmap commits, its tree clean.

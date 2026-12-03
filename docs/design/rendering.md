@@ -2866,3 +2866,84 @@ the chat that day.
     already a post process. It tone maps the view's own scene into the view's rectangle, replacing what is there, and
     blends only under `ViewClear::None`. Layering with transparency stays with screen layers (question 2).
   - **Set aside: (B),** the target's full-size textures shared view after view, as Bevy and three.js do.
+
+- **2026-12-03, built: `@kama/graphics`' GFX-21, its second part, views as data** (the fifty-eighth session; kama-graphics
+  `16badc5` and `615694e`, its SPEC § Views), on kyoten's pin, `0.9.1045+g9a5ac562`. Each commit was gated by the
+  package's `tools/test.sh` on every leg.
+  1. **Views over whole targets** (kama-graphics `16badc5`):
+     - `View`, held through `Shared` (`new View.make(scene:, fovRad:, near:, far:)`, `withInfiniteFar`), a view of a
+       `FlatRenderScene`. Its camera is data: `place(world:, cell:)`, as an `Instance` is placed, with
+       `PerspectiveCamera`'s projection and look as property pairs. It has its `target`, its `order` and its `clear`, a
+       `ViewClear` (`Renderer` or `Custom(color:, alpha:)`);
+     - `drawn()`, a `ViewDrawn`: its size in pixels and its projection, its aspect resolved, at the last render, which
+       kyoten's `DrawnView` inverts. It reads 0 by 0 when the view drew nothing;
+     - `renderer.renderViews(views:)` draws a frame's views in one render, in ascending order, ties in the list's
+       order. Each flat scene's records and lights go up once, so a frame stays one upload, and each view has a frame
+       block of its own, its `cameraCell` filled. `compileViews(views:)` is its compile;
+     - `render(scene:, camera:)` and `compile(scene:, camera:)` are one view of the scene's flat scene, so every
+       golden and the cube are unchanged byte for byte;
+     - a flat scene holds its lights, so a view of a `Scene`'s flat scene is lit by them;
+     - part 1's deferred refusal is in: a cell size that is not a finite number above 0 is refused once, as the new
+       `GraphicsErrorKind::View`;
+     - the cube's player build grew 3,925 B, to 180,675 B, its record raised with that reason.
+  2. **Rectangles** (kama-graphics `615694e`):
+     - `ViewRect`, `at` and `span`, in fractions from the bottom-left corner, y up (question 1). Each edge is rounded
+       on its own and clamped to the target, so the halves of 63 pixels are 32 and 31 wide and meet exactly;
+     - a view over part of its target draws into textures of its own, sized to its rectangle (question 4). The
+       renderer keeps them by size and samples a texel, and lets a set go after three renders unused, as Bevy's
+       `TextureCache` does. Its output pass writes the rectangle under a scissor, reading the scene at the rectangle's
+       corner;
+     - `ViewClear::None` blends premultiplied over what is there, as Filament's `TRANSLUCENT` view does. A float
+       target takes a view's scene onto its rectangle as it is;
+     - what no view of a render covers is the renderer's clear colour;
+     - a rectangle with a number that is not finite, or a span not above 0, is refused once until it changes;
+     - the cube grew 2,642 B more, to 183,317 B.
+  - **Settled while building, for the owner to object to:**
+    - **A view is an object kept from frame to frame, held through `Shared`,** as Filament's `View`, Godot's viewport,
+      Bevy's camera entity and Unity's `Camera` are, so the state TAA and motion vectors will keep for a view (GFX-4)
+      has somewhere to live. What it drew comes back on it, `drawn()`, rather than in a list the render returns.
+    - **The calls are `renderViews(views:)` and `compileViews(views:)`,** not `render(views:)`: kama has no
+      overloading, and `render(scene:, camera:)` keeps its name.
+    - **The camera as data is `PerspectiveCamera`'s settings on the view,** with `place(world:, cell:)` for its pose.
+      An orthographic projection joins both with GFX-7.
+    - **`ViewClear`'s cases are `Renderer`, `Custom` and `None`,** Bevy's `ClearColorConfig` cases, its `Default`
+      named `Renderer` for whose colour it is.
+    - **What no view of a render covers is the renderer's clear colour, as `clear(target:)` writes it,** filled by
+      the first pass into a target or the window's frame that render, as Bevy's first camera clears its output. A
+      window frame acquired for views that draw no pixel is filled too, since its contents are undefined after
+      acquire. A target is not kept across renders: a frame's views go in one render.
+    - **A rectangle that rounds to no pixel draws nothing and reports nothing,** as a minimised window does. One
+      partly off its target is clamped and drawn in what remains, its aspect following what remains.
+    - **The output pass sets no viewport:** one full-screen triangle under a scissor, each texel read by its own place
+      less the rectangle's corner. A mutation showed the viewport changed nothing beside the scissor, so it came out.
+    - **Under `None`, an 8-bit target's colour is clamped before the blend,** since the format would clamp the scaled
+      colour, not the mapped one. An over-exposed box's edges then lie on the line to its clamped colour.
+    - **A float target is drawn through no curve,** whatever the view's tone mapping. A view over the whole of one with
+      a clear of its own draws into it directly; any other is passed onto its rectangle.
+    - **The lights moved into the flat scene now,** inside the library, so a view of a `Scene`'s flat scene is lit.
+      An engine's own lights in a flat scene are part 3's API.
+    - **A `Scene` drawn in several views waits for GFX-6** ("several views at once" is already in its row), since its
+      walk must run once for every view. It is off the FPS path.
+    - **`info()` sums a render's views:** `objects` counts each flat scene once, and `records` sums each one's upload.
+  - **Mutations:** 34 of 34 caught for the first commit; for the second, 34 of 38 caught, 2 removed with their code and
+    2 equivalent.
+    - Six were caught only after a case was sharpened:
+      - a camera's aspect not copied into its view: no case drew through a camera with an aspect of its own;
+      - the scale left in a view's matrix: a uniform scale cannot show it, since the perspective divide undoes it, so
+        the case scales x alone. `PerspectiveCamera` had the same gap;
+      - the scissor set to the whole target, once the viewport was gone;
+      - a float target's rectangle drawn through the view's curve: every float view in the cases had `None`;
+      - a refused rectangle never reset, and refusals compared without `at`: each needed an invalid rectangle that
+        comes back, or that moves with the same span.
+    - **The two removed:** a guard in the pixel area that could not be reached, and the redundant viewport.
+    - **The two equivalent:** a whole-target view drawn into pooled textures (the same pixels, at more memory and one
+      copy), and the pool never letting go, a leak no case can see.
+    - **Planning the mutations found eight gaps before any run,** each now a case:
+      - an infinite or NaN cell size;
+      - records summed over two flat scenes;
+      - a deferred `compileViews` masked by the scene's own compile;
+      - a rectangle past the top-right corner;
+      - an over-exposed box under `None`;
+      - a pooled size reused after the samples a texel change;
+      - a float target wholly covered by a view under `None`;
+      - a window frame no view writes.
