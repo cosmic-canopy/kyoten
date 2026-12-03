@@ -2947,3 +2947,64 @@ the chat that day.
       - a pooled size reused after the samples a texel change;
       - a float target wholly covered by a view under `None`;
       - a window frame no view writes.
+
+- **2026-12-03, the owner: GFX-21's part 3, lights and the environment as data, its three questions, each (A)** (asked
+  in full in the chat at the fifty-ninth session's start, the peers read at source: Filament `91f3ea0f`, Godot
+  `5ba7e0ac`, Bevy `46a01dcb` and three.js `0e503199`, the key lines fetched again by curl; Unity from its docs; Unreal
+  unread, its docs refusing a fetch). The owner asked back on each before answering, and each answer below is recorded
+  with it.
+  1. **A light in a flat scene is one owned handle, `LightInstance`, whose `LightKind` cases carry each kind's own
+     settings:** `Directional` now, a point light's range and a spot light's cone as cases of their own with GFX-4.
+     Colour, intensity and placement are one set of calls for every kind, and the kind may change after it is made, as
+     kyoten's `Light` names its `kind` (the first cut, 2026-11-07).
+     - **What the peers do, at source:** Filament has one light type, its kind fixed at `Builder(Type)`, with setters
+       some kinds ignore (`setFalloff`, "ignored for directional", `LightManager.h`); Godot one RID made by a create call
+       a kind (`directional_light_create`, `omni_light_create`, `spot_light_create`, `rendering_server.h:312-314`) and
+       one `light_set_param` some kinds ignore (`:318`); Unity, from its docs, one `Light` whose `type` may be set, its
+       `range` one that "does not apply to directional lights"; Bevy a component a kind; three.js a class a kind.
+     - **The owner asked "is that the production grade solution?"** Answered yes, with no stopgap in it: the handle owns
+       its slot, so a light is neither leaked nor freed twice; a kind's settings live in its own case, so a cone on a
+       directional light cannot be written, where under Filament, Godot and Unity it compiles and does nothing; GFX-4's
+       kinds are new cases, so its shape does not change; and kyoten's one `Light` maps to one handle. Filament and Godot
+       fix the kind when a light is made; it may change here, as Unity's may, since kyoten's component can.
+     - **Set aside:** (B) a handle a kind, `DirectionalLightInstance` now and a point and a spot light's later, as Bevy
+       and three.js have it, as safe but with the shared calls repeated on each type and a kind changed by dropping one
+       and making another; and one handle with setters some kinds ignore, as Filament, Godot and Unity have it.
+  2. **A light is placed as an `Instance` and a `View` are, `place(world:, cell:)`, and shines along its −Z.** The
+     library reads its direction from the matrix, its Z column normalized, so a scale changes nothing; point and spot
+     lights take their position and its cell from the same call, so a lamp far from the origin keeps its precision.
+     - **What the peers do, at source:** Godot reads the instance's transform, `basis.xform(Vector3(0, 0, 1))
+       .normalized()` towards a directional light (`renderer_rd/storage_rd/light_storage.cpp:764`), and −Z along a spot
+       light (`:1087`); Bevy `dir_to_light: light.transform.back()` (`bevy_pbr/src/render/light.rs:1817`), its light
+       shining "along the forward direction of the entity's transform … the negative-Z axis"
+       (`bevy_light/src/directional_light.rs`); Filament takes a direction, then multiplies it by the entity's world
+       transform for normals (`filament/src/details/Scene.cpp:353`); three.js aims from its position at a target.
+     - **The owner asked "Is that the general consensus among existing engines? is that production grade?"** Answered
+       yes to both: every engine that places a light reads its direction from its transform (Godot and Bevy at source,
+       Filament through its world transform, Unity's spot cone along its forward Z from its docs, Unreal's +X forward
+       from general knowledge, unchecked). three.js's target is a scene graph's convenience, which the library's own
+       `DirectionalLight` keeps. One call places every kind, so nothing changes when point and spot lights come.
+     - **Set aside:** (B) a direction handed in, `setDirection(towards:)`, and a position later, the platform turning
+       each rotation into a vector itself.
+  3. **What is behind everything is the flat scene's, with its ambient light:** a `FlatRenderScene` holds its
+     environment, an ambient light and a background, none by default, a colour now. Every view of it draws its
+     background by default, and the renderer's clear colour where the scene has none, as three.js's `Background.js`
+     does ("no background settings, use clear color configuration from the renderer"); a view may still clear to a
+     colour of its own or keep what is there, an opt-out for that view.
+     - **What the peers do, at source:** Filament keeps a `Skybox` on its `Scene` ("drawn last and covers all pixels not
+       touched by geometry", `Scene.h:72`), and its indirect light there too; Godot keeps an `Environment` on its
+       scenario, a camera's own winning (`renderer_scene_cull.cpp:3752-3761`), whose `ENV_BG_CLEAR_COLOR` takes the
+       default clear colour (`render_forward_clustered.cpp:2117`); three.js's `scene.background` beats the renderer's
+       clear colour (`renderers/common/Background.js:66`); Bevy keeps a world `ClearColor` and `GlobalAmbientLight`,
+       each overridden on a camera, its `Skybox` on the camera (`bevy_camera/src/clear_color.rs:17`,
+       `bevy_light/src/ambient_light.rs:8`); Unity, from its docs, a camera's solid colour and a global skybox and
+       ambient light.
+     - **The owner: "I'm not sure I understand this one... We already are planning various types of skyboxes and such
+       so I assume this doesn't override that sort of behavior?"** Answered: no, it is the slot they go into. A flat
+       scene, one a world, holds its background: a colour today, and later GFX-3's HDR background and GFX-12's sky and
+       atmosphere as further kinds of the same setting. Every view of the world draws it, skybox included, with nothing
+       wired a camera, as Filament, Godot and three.js have it; a view's own clear is only for a special view, such as a
+       minimap's flat colour or an overlay keeping what is beneath it. Under (B) the colour would sit on every camera,
+       and a sky would either sit there too, as Bevy's `Skybox` does, or the colour would move when the sky comes.
+     - **Set aside:** (B) each view's clear, kyoten writing the background into every view it keeps, the library adding
+       nothing for it, as Bevy's `ClearColor` and its camera's `ClearColorConfig`.
