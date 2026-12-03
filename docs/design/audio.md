@@ -240,7 +240,10 @@ package's design pass answers 1, 2, 4 and 5 in its own `AGENTS.audio.md`, and 3,
     kyoten's tests hand it the package's manual device, which a test drives at any period, as they hand `run` a
     headless window;
   - **a console's implementation is a package of its own,** beside the console's other private packages
-    ([target-platforms.md](target-platforms.md)).
+    ([target-platforms.md](target-platforms.md));
+  - **a game may fix its context's rate** (decision 54): natively the package converts to the device's rate with its
+    own band-limited rung when they differ, as the browser does on the web, at about 1.2% of a core for stereo, so a
+    game's sounds can be authored at one rate whatever the player's device runs.
 - **2026-12-03, the owner: `@kama/audio`'s `disconnect()` keeps Web Audio's name, and the form naming a destination is
   `disconnectFrom(destination:)`** (its `AGENTS.audio.md` § Decided, 52). kyoten's audio module cuts a voice with
   `disconnect()` and a send with `disconnectFrom(destination:)`; a cut is heard at once, so a fade before it is the
