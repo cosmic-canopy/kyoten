@@ -1,0 +1,64 @@
+// The drawn fixture: the render list (the first slice's step 9, its part 3; rendering.md § Decided, 2026-11-27, step 9's
+// two questions and its kyoten half, and 2026-12-02). The generated world's extract writes, after Output, each drawn
+// row that entered or changed since the last list, or every one when the list is whole, each placed as blended at the
+// frame's time, one of its own writer's periods behind, and the world's `Environment` when it changed. Each line the
+// fixture prints is the list at one frame time, and the values are worked by hand from its processors.
+
+import { Tally, Setup, Ran, read, eraseDir, ranAs, none, check, std::collections::DynamicArray };
+
+export { drawnTests };
+
+// The case that the run said `line`, naming it `name`.
+fn void said(ref Tally t, const ref Ran r, const ref string name, const ref string line) {
+    check(t: t, name: name, ok: r.says(what: line), why: "no `${line}` in: " + r.said());
+}
+
+unsafe fn void drawnTests(ref Tally t, ref Setup s) {
+    DynamicArray<string> install = DynamicArray.empty();
+    install.add(item: "pkg");
+    install.add(item: "install");
+    install.add(item: s.fixture(at: "drawn/kama.json"));
+    Ran installed = s.kamaRun(argv: install);
+    ranAs(t: t, name: "drawn: kama pkg install", r: installed, want: 0, says: "");
+
+    eraseDir(path: s.fixture(at: "drawn/src/generated"));
+    Ran r = s.kyoten(command: "run", game: "drawn", more: none());
+    ranAs(t: t, name: "drawn: on a fresh clone, `kyoten run` steps a world of drawn entities and lists each frame",
+          r: r, want: 0, says: "drawn: base 60 Hz");
+    said(t: t, r: r, name: "drawn: a whole list holds every mesh, camera and light, each entered, and the environment",
+         line: "drawn whole: meshes 0@0* 1@0* 2@0* 3@0* 4@0* 7@7* | cameras 5:60* | lights 6:1* | environment 0");
+    said(t: t, r: r, name: "drawn: after a step, a family is listed when a column it shows was written: the material, the mesh, a transform, the camera, the light, the environment; a first sample drawn as it is",
+         line: "drawn 0.5: meshes 0@0 1@0 2@1 3@1 4@1 7@7.5 | cameras 5:50 | lights 6:2 | environment 0.25");
+    said(t: t, r: r, name: "drawn: a family whose columns were not written since the last list is not listed, and a 60 Hz mover is drawn at the clock's fraction",
+         line: "drawn 1.5: meshes 2@1.5 4@1.5 7@7.75 | cameras | lights | environment none");
+    said(t: t, r: r, name: "drawn: a 30 Hz mover, written again, is drawn a quarter of its stride on, half a step past its newest sample",
+         line: "drawn 2.5: meshes 2@2.5 3@1.25 4@2.5 7@-7.75z1 | cameras | lights | environment none");
+    said(t: t, r: r, name: "drawn: a 30 Hz mover not written this step is still listed, gliding on, and a teleport is drawn at once, its cut counted",
+         line: "drawn 3.5: meshes 2@3.5 3@1.75 4@100+1 7@-7.25z1 | cameras | lights | environment none");
+    said(t: t, r: r, name: "drawn: at a step's start each mover is drawn at the sample before, where the last frame left it, and a mover that crossed into the next zone is blended across them in the world's zone size",
+         line: "drawn 4: meshes 2@4 3@2 4@100+1 7@-7z1 | cameras | lights | environment none");
+    said(t: t, r: r, name: "drawn: a frame with no new step lists what is still blending, and a row added since the last list as entered, its chunk's others not",
+         line: "drawn 4.5, a still cube entered: meshes 2@4.5 3@2.25 4@100.5+1 7@-6.75z1 8@7* | cameras | lights | environment none");
+    said(t: t, r: r, name: "drawn: a whole list again holds every row, entered, each blended at the frame's time",
+         line: "drawn 4.5 whole: meshes 0@0* 1@0* 2@4.5* 3@2.25* 4@100.5+1* 7@-6.75z1* 8@7* | cameras 5:50* | lights 6:2* | environment 0.25");
+
+    string world = read(path: s.fixture(at: "drawn/src/drawn.world.generated.kama"));
+    check(t: t, name: "drawn: the generated world takes its zone size at make, and implements the extract",
+          ok: world.contains(substring: "public ctor make(int32 zoneSize) {")
+              && world.contains(substring: "public fn void extract(ref RenderFrame into, const ref FrameTime at) { pass_extract(w: this, into: into, at: at); }"),
+          why: "drawn.world.generated.kama: " + world);
+    check(t: t, name: "drawn: each world component has a stamp beside it",
+          ok: world.contains(substring: "ColumnStamp stamp_world_Environment = ColumnStamp.never();"),
+          why: "drawn.world.generated.kama: " + world);
+    string passes = read(path: s.fixture(at: "drawn/src/drawn.passes.generated.kama"));
+    check(t: t, name: "drawn: a processor taking a world component by ref stamps it as it runs",
+          ok: passes.contains(substring: "w.stamp_world_Environment.handOut(step: time.step);"),
+          why: "drawn.passes.generated.kama: " + passes);
+    string loader = read(path: s.fixture(at: "drawn/src/drawn.generated.kama"));
+    check(t: t, name: "drawn: the generated run makes its world with the first scene's zone size, from the content",
+          ok: loader.contains(substring: "GameWorld world = GameWorld.make(zoneSize: content.zoneSize());"),
+          why: "drawn.generated.kama: " + loader);
+    string tables = read(path: s.fixture(at: "drawn/src/drawn.tables.generated.kama"));
+    check(t: t, name: "drawn: each chunk keeps its rows as of the last list",
+          ok: tables.contains(substring: "public int32 listed_rows = 0;"), why: "drawn.tables.generated.kama: " + tables);
+}

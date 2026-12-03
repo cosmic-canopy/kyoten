@@ -14,6 +14,8 @@
 //
 // A step is the base clock's index, as `Time.step`; -1 is "never".
 
+import { kyoten::frame::FrameTime };
+
 export { ColumnStamp };
 
 type value ColumnStamp {
@@ -41,4 +43,17 @@ type value ColumnStamp {
 
     // Whether it was handed out at a step after `step`.
     public const fn bool changedAfter(int64 step) { return this.newestStep > step; }
+
+    // How far between its two samples a blending column is drawn at the frame's time `at`, from 0, its sample before,
+    // to 1, its newest: the time since its newest sample over the gap between its two (rendering.md § Decided,
+    // 2026-12-02), so it is drawn one of its own writer's periods behind. 1, its newest as it is, when it has no sample
+    // before (never handed out, or handed out once); at most 1.
+    public const fn float32 blendAt(const ref FrameTime at) {
+        if (this.beforeStep < 0) { return 1.0; }
+        int64 gap = this.newestStep - this.beforeStep;
+        int64 since = at.step - this.newestStep;
+        float64 made = (cast<float64>(since) + cast<float64>(at.fraction)) / cast<float64>(gap);
+        if (made >= 1.0) { return 1.0; }
+        return cast<float32>(made);
+    }
 }

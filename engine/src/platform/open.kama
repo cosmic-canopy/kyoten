@@ -26,7 +26,8 @@
 import { core::println, core::env::args, std::app::quit, std::time::Instant, std::time::monotonicNow,
          std::collections::DynamicArray, window::Window, window::WindowOptions, window::WindowError, window::Event, window::TimedEvent,
          window::PointerKind, window::Pointer, window::Gamepad, window::Size, window::CursorMode as WindowCursor,
-         kyoten::frame::Sample, kyoten::frame::Device, kyoten::frame::CursorMode, Platform };
+         kyoten::frame::Sample, kyoten::frame::Device, kyoten::frame::CursorMode, kyoten::frame::RenderFrame,
+         kyoten::frame::DrawnView, Platform };
 
 export { OpenPlatform, PadReadings, CursorAsk, pumpInto, askCursor, windowMode };
 
@@ -91,6 +92,10 @@ type resource OpenPlatform implements Platform {
     }
     // The cursor's mode the game asks for player 1, and this platform's rule for asking again.
     public const fn CursorAsk askedCursor() { return this.cursorAsk; }
+    // A stopgap until step 9's drawing part draws the list through `@kama/graphics`' `FlatRenderScene`
+    // (rendering.md § Decided, 2026-12-02): it draws nothing and keeps nothing, so it asks no whole list and hands back
+    // no view.
+    public fn bool present(const ref RenderFrame list, ref DynamicArray<DrawnView> views) { return false; }
     public fn void ended(uint8 code) { quit(code: code); }
 }
 
@@ -126,6 +131,10 @@ type resource OpenPlatform implements Platform {
     }
     // The cursor's mode the game asks for player 1, and this platform's rule for asking again.
     public const fn CursorAsk askedCursor() { return this.cursorAsk; }
+    // A stopgap until step 9's drawing part draws the list through `@kama/graphics`' `FlatRenderScene`
+    // (rendering.md § Decided, 2026-12-02): it draws nothing and keeps nothing, so it asks no whole list and hands back
+    // no view.
+    public fn bool present(const ref RenderFrame list, ref DynamicArray<DrawnView> views) { return false; }
     public fn void ended(uint8 code) { }
 }
 

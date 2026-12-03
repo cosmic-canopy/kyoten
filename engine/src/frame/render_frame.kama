@@ -1,0 +1,115 @@
+// kyoten::frame::RenderFrame — the render list (rendering.md § Decided, 2026-11-27, step 9's two questions and its
+// kyoten half): what the generated world's extract writes after Output each frame, and the platform draws. It carries
+// what changed since the last list, or the whole scene when the platform asked for it (its first frame, a device lost
+// and made again).
+//
+// - **Each drawn entity is listed by its handle,** with where it is drawn this frame, its zone and its place within
+//   it blended at the frame's time, which no camera changes, so each view subtracts its own camera's zone as it draws
+//   (question 2 of the kyoten half), and its cut count, which the platform compares with the one it last drew, so a
+//   teleport in any step since is seen (question 3).
+// - **It names no world type,** since the frame tier names no other tier: an entry carries a `Transform`'s fields as a
+//   `Pose`, its scale and its cut count, and the render components as they are (question 1 of the kyoten half).
+// - **What left** is listed once `Destroy` is built; until then nothing leaves a world.
+
+import { std::collections::DynamicArray, std::math::Vec3, Handle, Pose, Mesh, Material, Camera, Light, Environment };
+
+export { DrawnMesh, DrawnCamera, DrawnLight, RenderFrame };
+
+// A drawn entity with a `Mesh`: where it is drawn, its scale, its cuts, what it draws and in what, and whether it
+// entered the world since the last list.
+type value DrawnMesh {
+    public Handle entity;
+    public Pose pose;
+    public Vec3 scale;
+    public uint32 cuts;
+    public Mesh mesh;
+    public Material material;
+    public bool entered;
+
+    public ctor of(Handle entity, Pose pose, Vec3 scale, uint32 cuts, Mesh mesh, Material material, bool entered) {
+        this.entity = entity;
+        this.pose = pose;
+        this.scale = scale;
+        this.cuts = cuts;
+        this.mesh = mesh;
+        this.material = material;
+        this.entered = entered;
+    }
+}
+
+// An entity with a `Camera`: where it looks from, its cuts, the camera, and whether it entered since the last list.
+type value DrawnCamera {
+    public Handle entity;
+    public Pose pose;
+    public uint32 cuts;
+    public Camera camera;
+    public bool entered;
+
+    public ctor of(Handle entity, Pose pose, uint32 cuts, Camera camera, bool entered) {
+        this.entity = entity;
+        this.pose = pose;
+        this.cuts = cuts;
+        this.camera = camera;
+        this.entered = entered;
+    }
+}
+
+// An entity with a `Light`: where it is and which way it shines (its −Z), the light, and whether it entered since the
+// last list.
+type value DrawnLight {
+    public Handle entity;
+    public Pose pose;
+    public Light light;
+    public bool entered;
+
+    public ctor of(Handle entity, Pose pose, Light light, bool entered) {
+        this.entity = entity;
+        this.pose = pose;
+        this.light = light;
+        this.entered = entered;
+    }
+}
+
+// One frame's list. The loop owns one and reuses it, emptying it before each extract.
+type resource RenderFrame {
+    bool wholeList = true;
+    DynamicArray<DrawnMesh> meshList = DynamicArray.empty();
+    DynamicArray<DrawnCamera> cameraList = DynamicArray.empty();
+    DynamicArray<DrawnLight> lightList = DynamicArray.empty();
+    Optional<Environment> environmentSet = Optional::None;
+    DynamicArray<Handle> leftList = DynamicArray.empty();
+
+    // Empty, and whole: the first list a platform is handed holds the whole scene.
+    public ctor make() { }
+
+    // Emptied for this frame's extract, which lists every drawn entity when `whole` says so.
+    public fn void begin(bool whole) {
+        this.wholeList = whole;
+        this.meshList.clear();
+        this.cameraList.clear();
+        this.lightList.clear();
+        this.environmentSet = Optional::None;
+        this.leftList.clear();
+    }
+
+    // Whether it holds every drawn entity, so the platform drops whatever it kept that the list does not name.
+    public const fn bool whole() { return this.wholeList; }
+
+    public fn void addMesh(DrawnMesh entry) { this.meshList.add(item: entry); }
+    public fn void addCamera(DrawnCamera entry) { this.cameraList.add(item: entry); }
+    public fn void addLight(DrawnLight entry) { this.lightList.add(item: entry); }
+    // The world's `Environment`, when it changed since the last list or the list is whole.
+    public fn void setEnvironment(Environment environment) { this.environmentSet = Optional::Some(value: environment); }
+    // An entity that left the world since the last list.
+    public fn void addLeft(Handle entity) { this.leftList.add(item: entity); }
+
+    public const fn isize meshCount() { return this.meshList.length(); }
+    public const fn DrawnMesh meshAt(isize index) { return this.meshList[index]; }
+    public const fn isize cameraCount() { return this.cameraList.length(); }
+    public const fn DrawnCamera cameraAt(isize index) { return this.cameraList[index]; }
+    public const fn isize lightCount() { return this.lightList.length(); }
+    public const fn DrawnLight lightAt(isize index) { return this.lightList[index]; }
+    public const fn Optional<Environment> environment() { return this.environmentSet; }
+    public const fn isize leftCount() { return this.leftList.length(); }
+    public const fn Handle leftAt(isize index) { return this.leftList[index]; }
+}

@@ -2,7 +2,7 @@
 // right-handed), the 8-byte `Handle` (question 8, part a, choice 3) and the chunk-size rule (question 6, choice 4).
 
 import { Tally, kyoten::world::Transform, kyoten::frame::ZoneCoord, kyoten::frame::Handle, kyoten::world::ChunkSize,
-         kyoten::world::ColumnStamp,
+         kyoten::world::ColumnStamp, kyoten::frame::FrameTime,
          std::math::Vec3, std::math::Quat, std::serialization::text::json::JsonDeserializer, std::memory::Owned };
 
 export { worldTests };
@@ -392,12 +392,46 @@ fn void stampChanged(ref Tally t) {
               why: ok ? "" : "wrong");
 }
 
+// How far between its two samples a blending column is drawn at the frame's time (rendering.md § Decided, 2026-12-02):
+// the time since its newest sample over the gap between its two, so each column is drawn one of its own writer's
+// periods behind.
+fn float32 blendOf(int64 before, int64 newest, int64 step, float32 fraction) {
+    ColumnStamp s = ColumnStamp.never();
+    if (before >= 0) { s.handOut(step: before); }
+    if (newest >= 0) { s.handOut(step: newest); }
+    return s.blendAt(at: FrameTime.of(step: step, fraction: fraction));
+}
+
+fn void blendAtCases(ref Tally t) {
+    float32 never = blendOf(before: -1, newest: -1, step: 4, fraction: 0.5);
+    float32 once = blendOf(before: -1, newest: 3, step: 4, fraction: 0.5);
+    t.verdict(name: "ColumnStamp: a column never handed out, or handed out once, is drawn as it is",
+              why: never == 1.0 && once == 1.0 ? "" : "never ${never}, once ${once}");
+    float32 quarter = blendOf(before: 4, newest: 5, step: 5, fraction: 0.25);
+    float32 full = blendOf(before: 4, newest: 5, step: 5, fraction: 1.0);
+    t.verdict(name: "ColumnStamp: a writer at the base rate is drawn at the clock's fraction, a fraction of 1 at its newest",
+              why: quarter == 0.25 && full == 1.0 ? "" : "at 0.25: ${quarter}; at 1: ${full}");
+    float32 first = blendOf(before: 4, newest: 6, step: 6, fraction: 0.5);
+    float32 second = blendOf(before: 4, newest: 6, step: 7, fraction: 0.5);
+    float32 ends = blendOf(before: 4, newest: 6, step: 7, fraction: 1.0);
+    float32 next = blendOf(before: 6, newest: 8, step: 8, fraction: 0.0);
+    t.verdict(name: "ColumnStamp: a 30 Hz writer on a 60 Hz base glides over its two steps, its next sample taking on where it ended",
+              why: first == 0.25 && second == 0.75 && ends == 1.0 && next == 0.0 ? ""
+                  : "6.5: ${first}, 7.5: ${second}, 8: ${ends}, then 8: ${next}");
+    float32 late = blendOf(before: 4, newest: 6, step: 9, fraction: 0.5);
+    t.verdict(name: "ColumnStamp: a column not written for longer than its gap is drawn at its newest", why: late == 1.0 ? "" : "${late}");
+    float32 slow = blendOf(before: 0, newest: 3, step: 4, fraction: 0.5);
+    t.verdict(name: "ColumnStamp: a 20 Hz writer on a 60 Hz base is drawn a third of the way per step",
+              why: slow == 0.5 ? "" : "${slow}");
+}
+
 fn void worldTests(ref Tally t) {
     defaults(t: t);
     sizes(t: t);
     stampNever(t: t);
     stampSteps(t: t);
     stampChanged(t: t);
+    blendAtCases(t: t);
     placeCuts(t: t);
     cutsUnread(t: t);
     blendEnds(t: t);

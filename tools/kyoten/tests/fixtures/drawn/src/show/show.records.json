@@ -1,0 +1,5 @@
+{ "processors": { "spin": { "phase": "Update", "rate": 60 }, "walk": { "phase": "Update", "rate": 30, "after": ["spin"] },
+                  "hop": { "phase": "Update", "rate": 60, "after": ["walk"] },
+                  "cross": { "phase": "Update", "rate": 60, "after": ["hop"] }, "fade": { "phase": "Update", "rate": 1 },
+                  "remesh": { "phase": "Update", "rate": 1 }, "zoom": { "phase": "Update", "rate": 1 },
+                  "brighten": { "phase": "Update", "rate": 1 }, "dim": { "phase": "Update", "rate": 1 } } }

@@ -14,7 +14,9 @@ import { Tally, std::app::Lifecycle, std::collections::DynamicArray, std::memory
          window::Event, window::Key, window::Pointer, window::PointerKind, window::PointerButton, window::PadButton,
          window::PadAxis, window::Gamepad, kyoten::frame::Requests, kyoten::frame::DrawnView, std::math::Vec3, window::Size,
          kyoten::frame::CursorMode, kyoten::platform::CursorAsk, kyoten::platform::askCursor, kyoten::platform::windowMode,
-         window::CursorMode as WindowCursor, modeWord, kyoten::input::Binder, binderFor, spelled, kyoten::frame::Digital };
+         window::CursorMode as WindowCursor, modeWord, kyoten::input::Binder, binderFor, spelled, kyoten::frame::Digital,
+         kyoten::frame::RenderFrame, kyoten::frame::FrameTime, kyoten::frame::DrawnLight, kyoten::frame::Handle,
+         kyoten::frame::Pose, kyoten::frame::Light };
 
 export { platformTests };
 
@@ -45,6 +47,11 @@ type resource Log {
     CursorMode cursorOne = CursorMode::Normal;            // the cursor mode the world asks for player 1, and for player 2
     CursorMode cursorTwo = CursorMode::Normal;
     bool lettingGo = false;                               // whether the world lets go of player 2's pad lock
+    string lists = "";                                    // each list: `E<step>` as the world extracted it, `W` when whole,
+                                                          // then `D<lights>` as the platform was handed it
+    float32 fractionSeen = -1.0;                          // the frame time's fraction at the last extract
+    bool wholeAsked = false;                              // what the platform answers: the next list whole
+    bool viewsHanded = false;                             // whether the platform hands back its cameras' views
 
     public ctor make() { }
 
@@ -111,6 +118,22 @@ type resource Log {
         this.entries = was + what + " ";
     }
     public const fn string entriesSeen() { return copy this.entries; }
+    public fn void listed(int64 step, float32 fraction, bool whole) {
+        string was = copy this.lists;
+        string w = whole ? "W" : "";
+        this.lists = "${was}E${step}${w} ";
+        this.fractionSeen = fraction;
+    }
+    public fn void drew(isize lights) {
+        string was = copy this.lists;
+        this.lists = "${was}D${lights} ";
+    }
+    public const fn string listsSeen() { return copy this.lists; }
+    public const fn float32 fraction() { return this.fractionSeen; }
+    public fn void askWhole(bool on) { this.wholeAsked = on; }
+    public const fn bool asksWhole() { return this.wholeAsked; }
+    public fn void handViews(bool on) { this.viewsHanded = on; }
+    public const fn bool handsViews() { return this.viewsHanded; }
 
     public const fn int64 openings() { return cast<int64>(this.openCount); }
     public const fn string opened() { return copy this.openedAs; }
@@ -142,6 +165,27 @@ type resource FakePlatform implements Platform {
         this.log.derefMut().entry(what: "C${player}${m}");
     }
     public fn void ended(uint8 code) { this.log.derefMut().end(code: code); }
+    // Counts the lights it is handed, and hands back its cameras' views when the log says so: player 1's views 0 and 1,
+    // and three that name no view of the world's (player 0, player 3 of 2, view -1), which the loop drops.
+    public fn bool present(const ref RenderFrame list, ref DynamicArray<DrawnView> views) {
+        this.log.derefMut().drew(lights: list.lightCount());
+        if (this.log.deref().handsViews()) {
+            views.add(item: viewAt(player: 1, view: 0, x: 7.0));
+            views.add(item: viewAt(player: 1, view: 1, x: 8.0));
+            views.add(item: viewAt(player: 0, view: 0, x: 9.0));
+            views.add(item: viewAt(player: 3, view: 0, x: 9.0));
+            views.add(item: viewAt(player: 1, view: -1, x: 9.0));
+        }
+        return this.log.deref().asksWhole();
+    }
+}
+
+fn DrawnView viewAt(int32 player, int32 view, float32 x) {
+    DrawnView v = DrawnView.default();
+    v.player = player;
+    v.view = view;
+    v.position = Vec3.of(x: x, y: 0.0, z: 0.0);
+    return v;
 }
 
 // Counts its Output runs into the log; the steps are the loop's clock's to count.
@@ -174,6 +218,12 @@ type resource Counter implements World {
             v.view = 1;
             into.setView(view: v);
         }
+    }
+    // Logs the frame time and whether the list is whole, and lists one light.
+    public fn void extract(ref RenderFrame into, const ref FrameTime at) {
+        this.log.derefMut().listed(step: at.step, fraction: at.fraction, whole: into.whole());
+        into.addLight(entry: DrawnLight.of(entity: Handle.of(slot: 0, generation: 0), pose: Pose.identity(),
+                                           light: Light.default(), entered: true));
     }
 }
 
@@ -226,6 +276,7 @@ type resource Recorder implements World {
         into.reset(players: 1);
         into.askCursor(player: 1, mode: this.log.deref().cursorOf(player: 1));
     }
+    public fn void extract(ref RenderFrame into, const ref FrameTime at) { }
 }
 
 fn void expectCount(ref Tally t, const ref string name, int64 got, int64 want) {
@@ -569,6 +620,59 @@ fn void viewLoopCases(ref Tally t) {
     string seen = log.deref().entriesSeen();
     t.verdict(name: "loop: a view is handed on when first drawn and when drawn otherwise, at its frame's timestamp, never as before",
               why: seen == "V1.0x1@5016666667 V1.0x2@5050000001 V1.1x0@5050000001 " ? "" : "handed `${seen}`");
+}
+
+// The render list after each frame (rendering.md § Decided, 2026-11-27 and 2026-12-02, step 9): the world's extract at
+// the frame's time, the newest settled step and the clock's fraction, then the list handed to the platform; whole on
+// the first frame, and after it only when the platform asked.
+fn void listLoopCases(ref Tally t) {
+    Shared<Log> log = new Log.make();
+    DynamicArray<int64> times = DynamicArray.empty();
+    times.add(item: T0);
+    times.add(item: T0 + STEP);
+    times.add(item: T0 + STEP + 8333333);
+    times.add(item: T0 + 2 * STEP);
+    log.derefMut().takeTimes(times: give times);
+    Play<Counter, FakePlatform, Taker> p = loopOn(log: copy log, line: "");
+    hostStarts(p: p);
+    p.tick();
+    log.derefMut().askWhole(on: true);
+    p.tick();
+    log.derefMut().askWhole(on: false);
+    p.tick();
+    float32 half = log.deref().fraction();
+    p.tick();
+    string seen = log.deref().listsSeen();
+    t.verdict(name: "loop: after each frame the world's list is extracted at the newest settled step, then handed to the platform, whole first and when the platform asked",
+              why: seen == "E-1W D1 E0 D1 E0W D1 E1 D1 " ? "" : "lists `${seen}`");
+    t.verdict(name: "loop: the list's frame time carries the clock's fraction, half a step past the newest settled step",
+              why: half == 0.5 ? "" : "fraction ${half}");
+}
+
+// Each camera's view the platform drew joins the world's own views before the source reads them, the platform's
+// winning where both name one player's view, since it is what was drawn; one naming no view of the world's is dropped.
+fn void drawnViewLoopCases(ref Tally t) {
+    Shared<Log> log = new Log.make();
+    DynamicArray<int64> times = DynamicArray.empty();
+    times.add(item: T0);
+    times.add(item: T0 + STEP);
+    log.derefMut().takeTimes(times: give times);
+    Play<Counter, FakePlatform, Taker> p = loopOn(log: copy log, line: "");
+    hostStarts(p: p);
+    log.derefMut().drawView(x: 1.0, second: false);
+    log.derefMut().handViews(on: true);
+    p.tick();
+    log.derefMut().handViews(on: false);
+    p.tick();
+    string seen = log.deref().entriesSeen();
+    t.verdict(name: "loop: each camera's view as the platform drew it joins the world's own, the platform's winning, one naming no view dropped, and only the frame it was drawn",
+              why: seen == "V1.0x7@5000000000 V1.1x8@5000000000 V1.0x1@5016666667 " ? "" : "handed `${seen}`");
+    OpenPlatform open = OpenPlatform.make();
+    RenderFrame list = RenderFrame.make();
+    DynamicArray<DrawnView> views = DynamicArray.empty();
+    bool whole = open.present(list: list, views: views);
+    t.verdict(name: "OpenPlatform: until it draws, it asks no whole list and hands back no view",
+              why: !whole && views.length() == 0 ? "" : "whole ${whole}, views handed");
 }
 
 // Each player's cursor mode the world asks after each frame (design/input.md § Decided, 2026-11-26, the sixth part's
@@ -957,6 +1061,8 @@ unsafe fn void valuePumpCases(ref Tally t) {
 fn void platformTests(ref Tally t) {
     requestLoopCases(t: t);
     viewLoopCases(t: t);
+    listLoopCases(t: t);
+    drawnViewLoopCases(t: t);
     cursorLoopCases(t: t);
     letGoLoopCases(t: t);
     unlockedLoopCases(t: t);

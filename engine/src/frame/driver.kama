@@ -22,10 +22,12 @@
 //   request made in one frame holds from the next (design/input.md § Decided, 2026-11-25, the fifth part's question 3).
 // - **Left to their own steps:** rate gating and Constraints' iterations, inside the generated phase calls (step 5);
 //   the parallel schedule, behind the `PARALLEL` flag, when a measured scene asks for it.
-// - **The render fraction** is computed by the clock and returned by `frame`. Output's blend reaches it when rendering
-//   question 4's hand-off is built (step 9); until then `output` takes only `Time`, as decided.
+// - **The render fraction** is computed by the clock and returned by `frame`. After the frame the loop asks the world
+//   for its render list at the frame's time (`extract`, `FrameTime`: the newest settled step and the fraction), which
+//   the platform draws (rendering.md § Decided, 2026-11-27, step 9).
 
-import { std::collections::DynamicArray, Time, Clock, Owed, Handoff, Sample, Requests, DrawnView, CursorMode };
+import { std::collections::DynamicArray, Time, Clock, Owed, Handoff, Sample, Requests, DrawnView, CursorMode,
+         RenderFrame, FrameTime };
 
 export { World, InputSource, step, frame };
 
@@ -40,6 +42,11 @@ type contract World for value, resource {
     // What the game asks of its devices as of its last Output, from Output's own state, into `into`: whether each of
     // its players is typing, from every `TextEntry` (design/input.md § Decided, 2026-11-25, the fifth part's question 3).
     fn void requests(ref Requests into);
+    // What is drawn this frame, into `into`, at the frame's time `at` (rendering.md § Decided, 2026-11-27 and
+    // 2026-12-02): each drawn entity, camera and light that entered or changed since the last list, or every one when
+    // `into` is whole, each placed as blended at `at`, and the `Environment` when it changed. The loop calls it after
+    // Output, and hands the list to the platform.
+    fn void extract(ref RenderFrame into, const ref FrameTime at);
 }
 
 // What makes each owed step's hand-off: the engine's binder (`kyoten::input`), a replay's log, or a test's script.

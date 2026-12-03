@@ -259,7 +259,7 @@ fn string loaderKama(const ref string game, const ref DynamicArray<Family> famil
     t = t + "    if (no.any()) { refusedAtLoad(no: no); return 1; }\n";
     t = t + "    Result<Prefabs, LoadRefusals> loaded = loadPrefabs(content: content);\n";
     t = t + "    Prefabs prefabs = match (give loaded) { case Ok(value: p): give p; case Err(error: e): { refusedAtLoad(no: e); return 1; } };\n";
-    t = t + "    GameWorld world = GameWorld.make();\n";
+    t = t + "    GameWorld world = GameWorld.make(zoneSize: content.zoneSize());\n";
     t = t + "    Result<isize, LoadRefusals> placed = placeFirstScene(world: world, prefabs: prefabs, content: content);\n";
     t = t + "    match (give placed) { case Ok(value: n): { } case Err(error: e): { refusedAtLoad(no: e); return 1; } };\n";
     t = t + "    int32 width = content.windowWidth();\n";

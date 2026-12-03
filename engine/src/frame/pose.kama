@@ -19,4 +19,10 @@ type value Pose {
         this.position = Vec3.zero();
         this.orientation = Quat.identity();
     }
+
+    public ctor of(ZoneCoord zone, Vec3 position, Quat orientation) {
+        this.zone = zone;
+        this.position = position;
+        this.orientation = orientation;
+    }
 }

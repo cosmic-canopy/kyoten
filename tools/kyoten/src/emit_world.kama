@@ -165,6 +165,7 @@ fn string tablesKama(const ref string game, const ref DynamicArray<Family> famil
     imports.add(path: "std::collections::CapacityFull");
     foreach (Phase p in phases()) { imports.add(path: inRoot(game: game, name: passName(phase: p))); }
     imports.add(path: inRoot(game: game, name: requestsPass()));
+    imports.add(path: inRoot(game: game, name: extractPass()));
     string handle = imports.nameOf(path: "kyoten::frame::Handle");
     string chunkSize = imports.nameOf(path: "kyoten::world::ChunkSize");
     string lookupType = imports.nameOf(path: "kyoten::world::Lookup");
@@ -208,12 +209,15 @@ fn string tablesKama(const ref string game, const ref DynamicArray<Family> famil
             }
             t = t + "    public " + stamp + " " + stampOf(field: c.field()) + " = " + stamp + ".never();\n";
         }
-        t = t + "    public " + inlineArray + "<" + handle + ">#(" + rows + ") " + handleColumn() + " = " + inlineArray + ".empty();\n\n";
+        t = t + "    public " + inlineArray + "<" + handle + ">#(" + rows + ") " + handleColumn() + " = " + inlineArray + ".empty();\n";
+        t = t + "    // Its rows as of the last render list: the rows past them entered since (step 9).\n";
+        t = t + "    public int32 " + listedRows() + " = 0;\n\n";
         t = t + "    public default ctor empty() { }\n}\n\n";
         t = t + "type resource " + tableType(f: f) + " {\n";
         t = t + "    " + fixed + "<" + chunkType(f: f) + "> chunks;\n\n";
         foreach (Phase p in phases()) { t = t + "    friend " + passName(phase: p) + "[chunks];\n"; }
         t = t + "    friend " + requestsPass() + "[chunks];\n";
+        t = t + "    friend " + extractPass() + "[chunks];\n";
         t = t + "\n    public ctor make(isize count) { this.chunks = " + fixed + ".make(size: count); }\n\n";
         t = t + "    // A row from a prefab's values, with the handle the lookup issues at its place, or none when every chunk is\n";
         t = t + "    // full: the budget refuses (components § Decided, question 6).\n";
@@ -304,6 +308,18 @@ fn string handOuts(const ref Processor p, const ref Family f, const ref Schedule
     return t;
 }
 
+// The stamps of the world components a processor writes, as it runs: each one it takes by `ref` is stamped with the
+// step, as a column is (rendering.md § Decided, 2026-11-27, step 9's kyoten half), so the extract lists the world's
+// `Environment` when it changed.
+fn string worldHandOuts(const ref Processor p, const ref ImportSet worldNames, const ref string pad) {
+    string t = "";
+    foreach (const ref Param a in p.params().iterConst()) {
+        if (a.access() != Access::WorldComponent || !a.writes()) { continue; }
+        t = t + pad + "w." + worldStampOf(name: worldNames.nameOf(path: a.path())) + ".handOut(step: time.step);\n";
+    }
+    return t;
+}
+
 // One processor's block in its phase's pass, indented by `pad`: its rate's gate, its iterations, and its call over
 // every table its family set gives, or once when it names no entity's component or handle.
 fn string processorBlock(const ref Processor p, const ref DynamicArray<Family> families, const ref Schedule sched,
@@ -350,6 +366,7 @@ fn string processorBlock(const ref Processor p, const ref DynamicArray<Family> f
             t = t + inner + "}\n";
         }
     }
+    t = t + worldHandOuts(p: p, worldNames: worldNames, pad: inner);
     string body = copy inner;
     int32 times = p.iterations();
     string again = "";
@@ -403,7 +420,15 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
     ImportSet imports = ImportSet.make(module: copy game);
     foreach (Phase p in phases()) { imports.declare(name: passName(phase: p)); }
     imports.declare(name: requestsPass());
+    imports.declare(name: extractPass());
     imports.add(path: "kyoten::frame::Requests");
+    imports.add(path: "kyoten::frame::RenderFrame");
+    imports.add(path: "kyoten::frame::FrameTime");
+    imports.add(path: "kyoten::frame::DrawnMesh");
+    imports.add(path: "kyoten::frame::DrawnCamera");
+    imports.add(path: "kyoten::frame::DrawnLight");
+    imports.add(path: "kyoten::frame::Pose");
+    imports.add(path: "kyoten::world::Transform");
     imports.add(path: "kyoten::frame::Rate");
     imports.add(path: "kyoten::frame::Time");
     imports.add(path: "kyoten::frame::Handoff");
@@ -424,7 +449,7 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
     t = t + "// whose family has the components it names. Output runs once a display frame. Only this file imports processors.\n";
     t = t + "// The generator's own names: no game writes them.\n\n";
     t = t + imports.block();
-    t = t + "export { pass_input, pass_update, pass_constraints, pass_output, " + requestsPass() + " };\n";
+    t = t + "export { pass_input, pass_update, pass_constraints, pass_output, " + requestsPass() + ", " + extractPass() + " };\n";
     int32 counter = 0;
     foreach (Phase phase in phases()) {
         if (phase == Phase::Input) {
@@ -533,11 +558,108 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
         t = t + "    }\n";
     }
     t = t + "}\n";
+    t = t + extractKama(families: families, s: s, imports: imports, worldNames: worldNames, world: world);
     return t;
 }
 
 // The function that gathers the world's requests after Output, which the world's `requests` calls.
 fn string requestsPass() { return "pass_requests"; }
+
+// The function that writes the render list after Output, which the world's `extract` calls; the world's field holding
+// the last list's frame time; a chunk's rows as of the last list; and a world component's stamp.
+fn string extractPass() { return "pass_extract"; }
+fn string listedAt() { return "listed_at"; }
+fn string listedRows() { return "listed_rows"; }
+fn string worldStampOf(const ref string name) { return "stamp_world_" + name; }
+
+// One kind of drawn row of a family, listed from `from` to the chunk's last row: a mesh, a camera or a light.
+fn string drawnRows(const ref string kind, const ref string entry, const ref string transform, const ref string pose,
+                    const ref string transformType, const ref string what, bool blends, const ref string changed) {
+    string t = "";
+    string row = kind + "Row";
+    string shown = kind + "Shown";
+    t = t + "        // Its " + kind + "s: every row when the list is whole or a column they show changed, else the rows that entered.\n";
+    t = t + "        isize " + row + " = whole || " + changed + " ? 0 : entering;\n";
+    t = t + "        while (" + row + " < c." + handleColumn() + ".length()) {\n";
+    if (blends) {
+        t = t + "            " + transformType + " " + shown + " = c." + previousColumn(field: transform) + "[" + row + "].blendedTo(to: c."
+            + transform + "[" + row + "], at: alpha, zoneSize: w.zone_size);\n";
+    } else {
+        t = t + "            " + transformType + " " + shown + " = c." + transform + "[" + row + "];\n";
+    }
+    t = t + "            into.add" + typeCase(s: kind) + "(entry: " + entry + ".of(entity: c." + handleColumn() + "[" + row + "], pose: " + pose
+        + ".of(zone: " + shown + ".zone, position: " + shown + ".position, orientation: " + shown + ".rotation), " + what
+        + "entered: whole || " + row + " >= entering));\n";
+    t = t + "            " + row + " = " + row + " + 1;\n";
+    t = t + "        }\n";
+    return t;
+}
+
+// The extract (rendering.md § Decided, 2026-11-27 and 2026-12-02, step 9): after Output, each family's drawn rows into
+// the frame's render list at the frame's time. A chunk's rows are listed when the list is whole, when a column they
+// show was handed out to write since the last list, or while their `Transform` is still blending toward its newest
+// sample, which it reaches one of its writer's periods behind; else only the rows that entered since. Each is placed
+// as blended at the frame's time, and the world's `Environment` is listed when it changed.
+fn string extractKama(const ref DynamicArray<Family> families, const ref Schedule s, const ref ImportSet imports,
+                      const ref ImportSet worldNames, const ref string world) {
+    string listType = imports.nameOf(path: "kyoten::frame::RenderFrame");
+    string timeType = imports.nameOf(path: "kyoten::frame::FrameTime");
+    string pose = imports.nameOf(path: "kyoten::frame::Pose");
+    string transformType = imports.nameOf(path: "kyoten::world::Transform");
+    string transformPath = "kyoten::world::Transform";
+    string t = "\n// What is drawn this frame, into `into`, at the frame's time `at` (rendering.md § Decided, 2026-11-27 and\n";
+    t = t + "// 2026-12-02): each family's drawn rows that entered or changed since the last list, or every one when the list is\n";
+    t = t + "// whole, each placed as blended at `at`, one of its writer's periods behind; and the world's `Environment` when it\n";
+    t = t + "// changed.\n";
+    t = t + "fn void " + extractPass() + "(ref " + world + " w, ref " + listType + " into, const ref " + timeType + " at) {\n";
+    t = t + "    bool whole = into.whole();\n";
+    t = t + "    int64 last = w." + listedAt() + ".step;\n";
+    foreach (const ref Family f in families.iterConst()) {
+        string mesh = columnOf(f: f, path: "kyoten::frame::Mesh");
+        string material = columnOf(f: f, path: "kyoten::frame::Material");
+        string camera = columnOf(f: f, path: "kyoten::frame::Camera");
+        string light = columnOf(f: f, path: "kyoten::frame::Light");
+        string transform = columnOf(f: f, path: transformPath);
+        if (transform.isEmpty() || (mesh.isEmpty() && camera.isEmpty() && light.isEmpty())) { continue; }
+        bool blends = s.blends(path: transformPath);
+        string stamp = "c." + stampOf(field: transform);
+        t = t + "    // `" + f.root() + "`'s family.\n";
+        t = t + "    foreach (ref " + chunkType(f: f) + " c in w." + tableField(f: f) + ".chunks.iterMut()) {\n";
+        t = t + "        isize entering = cast<isize>(c." + listedRows() + ");\n";
+        t = t + "        bool moving = " + stamp + ".newest() > last || " + stamp + ".blendAt(at: w." + listedAt() + ") < 1.0;\n";
+        t = t + "        float32 alpha = " + stamp + ".blendAt(at: at);\n";
+        if (!mesh.isEmpty()) {
+            string changed = "moving || c." + stampOf(field: mesh) + ".newest() > last";
+            if (!material.isEmpty()) { changed = changed + " || c." + stampOf(field: material) + ".newest() > last"; }
+            string mat = material.isEmpty() ? "" : "material: c." + material + "[meshRow], ";
+            string what = "scale: meshShown.scale, cuts: c." + transform + "[meshRow].cuts(), mesh: c." + mesh + "[meshRow], " + mat;
+            t = t + drawnRows(kind: "mesh", entry: imports.nameOf(path: "kyoten::frame::DrawnMesh"), transform: transform,
+                              pose: pose, transformType: transformType, what: what, blends: blends, changed: changed);
+        }
+        if (!camera.isEmpty()) {
+            string changed = "moving || c." + stampOf(field: camera) + ".newest() > last";
+            string what = "cuts: c." + transform + "[cameraRow].cuts(), camera: c." + camera + "[cameraRow], ";
+            t = t + drawnRows(kind: "camera", entry: imports.nameOf(path: "kyoten::frame::DrawnCamera"), transform: transform,
+                              pose: pose, transformType: transformType, what: what, blends: blends, changed: changed);
+        }
+        if (!light.isEmpty()) {
+            string changed = "moving || c." + stampOf(field: light) + ".newest() > last";
+            string what = "light: c." + light + "[lightRow], ";
+            t = t + drawnRows(kind: "light", entry: imports.nameOf(path: "kyoten::frame::DrawnLight"), transform: transform,
+                              pose: pose, transformType: transformType, what: what, blends: blends, changed: changed);
+        }
+        t = t + "        c." + listedRows() + " = cast<int32>(c." + handleColumn() + ".length());\n";
+        t = t + "    }\n";
+    }
+    foreach (const ref string w in s.worldComponents().iterConst()) {
+        if (w != "kyoten::frame::Environment") { continue; }
+        string name = worldNames.nameOf(path: w);
+        t = t + "    if (whole || w." + worldStampOf(name: name) + ".newest() > last) { into.setEnvironment(environment: w.world_" + name + "); }\n";
+    }
+    t = t + "    w." + listedAt() + " = at;\n";
+    t = t + "}\n";
+    return t;
+}
 
 // The names world.kama gives each world component, which passes.kama uses to reach its field.
 fn ImportSet worldImports(const ref string game, const ref DynamicArray<Family> families, const ref Schedule s) {
@@ -545,7 +667,11 @@ fn ImportSet worldImports(const ref string game, const ref DynamicArray<Family> 
     imports.declare(name: worldTypeName());
     foreach (Phase p in phases()) { imports.add(path: inRoot(game: game, name: passName(phase: p))); }
     imports.add(path: inRoot(game: game, name: requestsPass()));
+    imports.add(path: inRoot(game: game, name: extractPass()));
     imports.add(path: "kyoten::frame::Requests");
+    imports.add(path: "kyoten::frame::RenderFrame");
+    imports.add(path: "kyoten::frame::FrameTime");
+    imports.add(path: "kyoten::world::ColumnStamp");
     imports.add(path: "kyoten::frame::Time");
     imports.add(path: "kyoten::frame::World");
     imports.add(path: "kyoten::frame::Handoff");
@@ -591,11 +717,12 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
     string listType = imports.nameOf(path: "kyoten::frame::ActionList");
     int32 window = actionsWindow(game: game, s: s);
     // Every field a pass reaches.
-    string fields = "player_actions, output_step";
+    string fields = "player_actions, output_step, zone_size, " + listedAt();
     foreach (const ref Family f in families.iterConst()) { fields = fields.isEmpty() ? tableField(f: f) : fields + ", " + tableField(f: f); }
     foreach (const ref string w in s.worldComponents().iterConst()) {
         string field = "world_" + imports.nameOf(path: w);
         fields = fields.isEmpty() ? copy field : fields + ", " + field;
+        fields = fields + ", " + worldStampOf(name: imports.nameOf(path: w));
     }
 
     string t = headerLine() + "\n";
@@ -622,6 +749,11 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
     t = t + "    " + playersType + " player_actions = " + playersType + ".make(players: " + worldType + "::players, actions: "
         + worldType + "::actions(), window: " + worldType + "::window);\n";
     t = t + "    int64 output_step = -1;\n";
+    string frameTime = imports.nameOf(path: "kyoten::frame::FrameTime");
+    t = t + "    // The run's zone size in whole metres, the first scene's, which the extract blends a position across zones by;\n";
+    t = t + "    // and the frame time of the last render list (step 9).\n";
+    t = t + "    int32 zone_size;\n";
+    t = t + "    " + frameTime + " " + listedAt() + " = " + frameTime + ".of(step: -1, fraction: 0.0);\n";
     string lookupType = imports.nameOf(path: "kyoten::world::Lookup");
     t = t + "    " + lookupType + " lookup = " + lookupType + ".make();\n";
     isize n = 0;
@@ -632,13 +764,20 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
     }
     foreach (const ref string w in s.worldComponents().iterConst()) {
         string ty = imports.nameOf(path: w);
-        t = t + "    // The world component `" + w + "`, from its default.\n";
+        string stampType = imports.nameOf(path: "kyoten::world::ColumnStamp");
+        t = t + "    // The world component `" + w + "`, from its default, and its stamp: the step a processor last took it to write.\n";
         t = t + "    " + ty + " world_" + ty + " = " + ty + ".default();\n";
+        t = t + "    " + stampType + " " + worldStampOf(name: ty) + " = " + stampType + ".never();\n";
     }
     t = t + "\n";
     foreach (Phase p in phases()) { t = t + "    friend " + passName(phase: p) + "[" + fields + "];\n"; }
     t = t + "    friend " + requestsPass() + "[" + fields + "];\n";
-    t = t + "\n    public ctor make() { }\n\n";
+    t = t + "    friend " + extractPass() + "[" + fields + "];\n";
+    t = t + "\n    // Its zones `zoneSize` metres across, the first scene's (`Content.zoneSize`).\n";
+    t = t + "    public ctor make(int32 zoneSize) {\n";
+    t = t + "        assert(cond: zoneSize > 0, msg: \"a zone is at least 1 metre across\");\n";
+    t = t + "        this.zone_size = zoneSize;\n";
+    t = t + "    }\n\n";
     t = t + "    // The game's actions by kind, each kind's in the order of their names, as `Actions` holds them: what each step's\n";
     t = t + "    // hand-off, the world's record and the binder are sized by (the first slice's step 8).\n";
     t = t + "    public static fn " + listType + " actions() {\n";
@@ -670,6 +809,9 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
     }
     string requestsType = imports.nameOf(path: "kyoten::frame::Requests");
     t = t + "    public fn void requests(ref " + requestsType + " into) { " + requestsPass() + "(w: this, into: into); }\n";
+    string renderListType = imports.nameOf(path: "kyoten::frame::RenderFrame");
+    t = t + "    public fn void extract(ref " + renderListType + " into, const ref " + frameTime + " at) { " + extractPass()
+        + "(w: this, into: into, at: at); }\n";
     isize k = 0;
     foreach (const ref Family f in families.iterConst()) {
         string prefab = imports.nameOf(path: inFenced(game: game, name: prefabType(f: f)));

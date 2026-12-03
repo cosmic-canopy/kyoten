@@ -26,11 +26,17 @@
 //   to the input source at the frame's timestamp, which tells the game's own release from a lock taken away (its
 //   question 4), and
 //   each player's let-go of their pad lock that changed to the input source at the frame's timestamp (its question 3).
+// - **What the frame draws** (step 9; rendering.md § Decided, 2026-11-27 and 2026-12-02): after each frame the loop asks
+//   the world for its render list at the frame's time, the newest settled step and the clock's fraction, and hands it
+//   to the platform. The first list is whole, and a later one whole when the platform asked. Each camera's view the
+//   platform drew joins the world's own views before they go to the input source, what was drawn winning where both
+//   name one player's view.
 
 import { core::println, std::app::App, std::app::Lifecycle, std::app::Pace, std::app::run, std::memory::Owned,
          std::memory::Shared, std::collections::DynamicArray, kyoten::frame::World, kyoten::frame::Clock,
          kyoten::frame::Owed, kyoten::frame::frame, kyoten::frame::InputSource, kyoten::frame::Sample,
-         kyoten::frame::Requests, kyoten::frame::DrawnView, kyoten::frame::CursorMode, Platform,
+         kyoten::frame::Requests, kyoten::frame::DrawnView, kyoten::frame::CursorMode, kyoten::frame::RenderFrame,
+         kyoten::frame::FrameTime, Platform,
          RunOptions, RunOptionError };
 
 export { Ending, Play, play, fixedTimestamp };
@@ -74,6 +80,10 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
     // What the world asked after this frame, and what was handed on before it.
     Requests wanted = Requests.make();
     Requests told = Requests.make();
+    // The frame's render list, reused each frame; whether the next is whole; and the views the platform drew.
+    RenderFrame rendered = RenderFrame.make();
+    bool wholeNext = true;
+    DynamicArray<DrawnView> drawnViews = DynamicArray.empty();
     RunOptions options;
     string title = "";
     int32 width = 0;
@@ -135,6 +145,7 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
         } else { now = this.platform.now(); }
         this.input.take(samples: this.samples);
         Owed owed = frame(world: this.world, clock: this.clock, source: this.input, now: now);
+        this.draw(at: FrameTime.of(step: this.clock.settled() - 1, fraction: owed.fraction));
         this.handOn(now: now);
         this.frames = this.frames + 1;
         if (this.options.quitAfter > 0 && this.frames >= this.options.quitAfter) { return this.end(code: 0); }
@@ -150,8 +161,22 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
     // `now`; each player's let-go of
     // their pad lock that changed, to the input source at `now`; and each view drawn otherwise, or for the first time, to
     // the input source.
+    // The frame's render list, extracted from the world at `at` and handed to the platform, which answers whether the
+    // next must be whole and hands back each camera's view it drew, for `handOn`.
+    fn void draw(const ref FrameTime at) {
+        this.rendered.begin(whole: this.wholeNext);
+        this.world.extract(into: this.rendered, at: at);
+        this.drawnViews.clear();
+        this.wholeNext = this.platform.present(list: this.rendered, views: this.drawnViews);
+    }
+
     fn void handOn(int64 now) {
         this.world.requests(into: this.wanted);
+        // Each camera's view as the platform drew it, over the world's own: what was drawn wins. One naming no view of
+        // the world's players is dropped.
+        foreach (const ref DrawnView v in this.drawnViews.iterConst()) {
+            if (v.player >= 1 && v.player <= this.wanted.players() && v.view >= 0) { this.wanted.setView(view: v); }
+        }
         int32 most = this.wanted.players() > this.told.players() ? this.wanted.players() : this.told.players();
         int32 p = 1;
         while (p <= most) {

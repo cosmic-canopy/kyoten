@@ -1,0 +1,48 @@
+// The drawn fixture's module (step 9's part 3): processors that write what the extract lists, each at a rate of its
+// own. Every 1 Hz one runs at step 0 alone of the steps the fixture runs, and each writes one family's column, so a
+// list tells each column's change apart.
+
+import { kyoten::world::Transform, kyoten::frame::Mesh, kyoten::frame::MeshShape, kyoten::frame::Material,
+         kyoten::frame::Camera, kyoten::frame::Light, kyoten::frame::Environment, kyoten::frame::Time,
+         kyoten::frame::ZoneCoord, std::math::Vec3 };
+
+export { Still, Rock, Fast, Slow, Hop, Cross, spin, walk, hop, cross, fade, remesh, zoom, brighten, dim };
+
+@generate(Serializable, Deserializable)
+type value Still { @field public int32 n = 0; public default ctor make() { } }
+@generate(Serializable, Deserializable)
+type value Rock { @field public int32 n = 0; public default ctor make() { } }
+@generate(Serializable, Deserializable)
+type value Fast { @field public int32 n = 0; public default ctor make() { } }
+@generate(Serializable, Deserializable)
+type value Slow { @field public int32 n = 0; public default ctor make() { } }
+@generate(Serializable, Deserializable)
+type value Hop { @field public int32 n = 0; public default ctor make() { } }
+@generate(Serializable, Deserializable)
+type value Cross { @field public int32 n = 0; public default ctor make() { } }
+
+// 1 m along x a run.
+fn void spin(ref Transform t, const ref Fast f) { t.position = t.position + Vec3.of(x: 1.0, y: 0.0, z: 0.0); }
+fn void walk(ref Transform t, const ref Slow s) { t.position = t.position + Vec3.of(x: 1.0, y: 0.0, z: 0.0); }
+
+// 1 m along x a step, but at step 3 placed at x 100 in its zone: a teleport, which cuts the blend.
+fn void hop(ref Transform t, const ref Hop h, const ref Time time) {
+    if (time.step == 3) { t.place(zone: t.zone, position: Vec3.of(x: 100.0, y: 0.0, z: 0.0)); }
+    else { t.position = t.position + Vec3.of(x: 1.0, y: 0.0, z: 0.0); }
+}
+
+// Half a metre along x a step, in the fixture's 16 m zones: past the zone's edge, 8 m from its centre, it is in the
+// next zone, its offset taken back by a zone, as the engine's rebasing will be (no cut).
+fn void cross(ref Transform t, const ref Cross c) {
+    t.position = t.position + Vec3.of(x: 0.5, y: 0.0, z: 0.0);
+    if (t.position.x > 8.0) {
+        t.zone = ZoneCoord.of(x: t.zone.x + 1, y: t.zone.y, z: t.zone.z);
+        t.position = t.position - Vec3.of(x: 16.0, y: 0.0, z: 0.0);
+    }
+}
+
+fn void fade(ref Material m, const ref Still s) { m.roughness = 0.25; }
+fn void remesh(ref Mesh m, const ref Rock r) { m.shape = MeshShape::Box; }
+fn void zoom(ref Camera c) { c.fov = c.fov - 10.0; }
+fn void brighten(ref Light l) { l.intensity = l.intensity + 1.0; }
+fn void dim(ref Environment e) { e.ambientIntensity = e.ambientIntensity + 0.25; }

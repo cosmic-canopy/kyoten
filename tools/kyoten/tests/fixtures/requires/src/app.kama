@@ -55,7 +55,7 @@ fn uint8 main() {
     BeamPrefab beam = BeamPrefab.of(light: Light.default(), transform: Transform.default());
     println(s: "requires: oiled is a cart ${differ}, carter's player ${player}, pair's right ${right}");
 
-    GameWorld world = GameWorld.make();
+    GameWorld world = GameWorld.make(zoneSize: 64);
     Optional<Handle> cart = world.create_cart(prefab: CartPrefab.of(axle: Axle.default(), transform: Transform.default(),
                                                                     wheel: Wheel.default()));
     Axle nine = Axle.default();

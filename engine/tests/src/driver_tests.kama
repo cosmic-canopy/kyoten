@@ -9,7 +9,8 @@ import {
     kyoten::frame::World, kyoten::frame::Time, kyoten::frame::Clock, kyoten::frame::Owed, kyoten::frame::TimeScale,
     kyoten::frame::step, kyoten::frame::frame, kyoten::frame::InputSource, kyoten::frame::Handoff, kyoten::frame::Sample,
     kyoten::frame::ActionList,
-    kyoten::frame::Requests, kyoten::frame::DrawnView, kyoten::frame::CursorMode,
+    kyoten::frame::Requests, kyoten::frame::DrawnView, kyoten::frame::CursorMode, kyoten::frame::RenderFrame,
+    kyoten::frame::FrameTime,
 };
 
 export { driverTests };
@@ -63,6 +64,7 @@ type resource Recorder implements World {
 
     // It asks nothing of its devices.
     public fn void requests(ref Requests into) { into.reset(players: 1); }
+    public fn void extract(ref RenderFrame into, const ref FrameTime at) { }
 
     public const fn string calls() { return copy this.log; }
     public const fn string pressedSteps() { return copy this.pressedLog; }

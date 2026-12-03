@@ -1,0 +1,21 @@
+{
+  "name": "drawn",
+  "version": "0.1.0",
+  "license": "MIT OR Apache-2.0",
+  "kind": "executable",
+  "kama": ">=0.9.886",
+  "description": "a fixture for the render list: cubes moved at 60 and 30 Hz, a teleport, a mesh and a material written, a camera, a light and the world's environment, each list printed",
+  "entry": "src/app.kama",
+  "preloadFiles": ["content@/drawn/content"],
+  "dependencies": {
+    "kyoten": { "path": "../../../../../engine" }
+  },
+  "modules": {
+    ".": { "visibility": "internal" },
+    "show": { "visibility": "internal", "importsOnly": ["kyoten::frame", "kyoten::world", "std::math"] },
+    "generated": {
+      "visibility": "internal",
+      "importsOnly": ["kyoten::world", "kyoten::frame", "std::collections", "show"]
+    }
+  }
+}

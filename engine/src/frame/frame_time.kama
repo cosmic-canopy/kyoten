@@ -1,0 +1,16 @@
+// kyoten::frame::FrameTime — when a display frame is drawn (rendering.md § Decided, 2026-12-02): the newest settled
+// step's base index, and how far time has run past it toward the next, the clock's fraction (`Owed.fraction`, in
+// [0, 1], which can round up to 1). The extract and Output's blend read it, and each blending column is drawn one of
+// its own writer's periods behind it (`kyoten::world::ColumnStamp.blendAt`). -1 before the first step settles.
+
+export { FrameTime };
+
+type value FrameTime {
+    public int64 step;
+    public float32 fraction;
+
+    public ctor of(int64 step, float32 fraction) {
+        this.step = step;
+        this.fraction = fraction;
+    }
+}

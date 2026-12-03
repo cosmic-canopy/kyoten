@@ -1,0 +1,9 @@
+{ "prefabs": {
+    "still":  { "Still": {}, "Mesh": {}, "note": "its material written at 1 Hz, so at step 0 alone" },
+    "rock":   { "Rock": {}, "Mesh": {}, "note": "its mesh written at 1 Hz" },
+    "fast":   { "Fast": {}, "Mesh": {}, "note": "moved 1 m a step at 60 Hz" },
+    "slow":   { "Slow": {}, "Mesh": {}, "note": "moved 1 m a run at 30 Hz" },
+    "hopper": { "Hop": {}, "Mesh": {}, "note": "moved 1 m a step at 60 Hz, and placed at x 100 at step 3: a teleport" },
+    "eye":    { "Camera": {}, "note": "its camera written at 1 Hz" },
+    "sun":    { "Light": {}, "note": "its light written at 1 Hz" },
+    "crosser": { "Cross": {}, "Mesh": {}, "note": "moved half a metre a step at 60 Hz, into the next 16 m zone at step 2" } } }

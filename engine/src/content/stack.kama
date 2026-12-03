@@ -22,7 +22,8 @@
 //   the rest is kept.
 
 import { std::collections::DynamicArray, std::collections::SortedMap, std::io::IoError, std::memory::Owned,
-         std::serialization::text::json::JsonValue, kyoten::records::BindingRecord, kyoten::records::InputRecord, RecordSource, ContentFile, ZoneFile,
+         std::serialization::text::json::JsonValue, kyoten::records::BindingRecord, kyoten::records::InputRecord,
+         kyoten::records::SceneRecord, RecordSource, ContentFile, ZoneFile,
          PlacementRecord, subtreeText, mergeText, readTree };
 
 export { LoadRefusals, LayerStack, Subtree, Placement, Content, readContent, readScene, notMainLayer, componentList,
@@ -139,9 +140,10 @@ type resource Content {
     int32 heightSet = 0;
     SortedMap<string, BindingRecord> bindingsSet = SortedMap.empty();
     InputRecord inputSet = InputRecord.make();
+    int32 zoneSizeSet = 64;
 
     friend readContent[prefabTrees, titleSet, widthSet, heightSet, bindingsSet, inputSet];
-    friend fillScene[sceneName, placementList];
+    friend fillScene[sceneName, placementList, zoneSizeSet];
 
     public ctor make() { }
 
@@ -177,6 +179,9 @@ type resource Content {
     // The first scene, or "" when there is none.
     public const fn const ref string scene() { return this.sceneName; }
     public const fn const ref DynamicArray<Placement> placements() { return this.placementList; }
+    // The first scene's zones' size in whole metres, from its own record, `scene.records.json`, every layer's laid over
+    // the ones below it: 64 when none writes one (components § Decided, question 9).
+    public const fn int32 zoneSize() { return this.zoneSizeSet; }
 
     // The prefab it starts `from`, as the highest layer that says so writes it, or "".
     const fn string fromOf(const ref string prefab) {
@@ -475,6 +480,8 @@ fn void fillScene(const ref LayerStack stack, ref Content c, const ref DynamicAr
 
     string under = "scenes/" + c.sceneName + "/";
     SortedMap<string, Placement> placed = SortedMap.empty();
+    SceneRecord sceneRecord = SceneRecord.make();
+    string sceneFile = "";
     i = 0;
     while (i < stack.count()) {
         string label = stack.layers()[i].name();
@@ -484,7 +491,18 @@ fn void fillScene(const ref LayerStack stack, ref Content c, const ref DynamicAr
             if (!path.startsWith(prefix: under)) { continue; }
             string file = label + "/" + path;
             string name = fileNameOf(path: path);
-            if (name == "scene.records.json") { continue; }
+            if (name == "scene.records.json") {
+                Result<string, IoError> sceneText = stack.layers()[i].text(path: path);
+                match (give sceneText) {
+                    case Ok(value: body): {
+                        string why = mergeText::<SceneRecord>(text: body, into: sceneRecord);
+                        if (!why.isEmpty()) { no.add(where: file, what: why); }
+                        sceneFile = copy file;
+                    }
+                    case Err(error: e): { string m = e.message(); no.add(where: file, what: "cannot be read: ${m}"); }
+                };
+                continue;
+            }
             if (name != "zone.0.0.records.json") {
                 no.add(where: file, what: "only the zone at the origin, `zone.0.0`, is built yet: more zones come with KYR-61");
                 continue;
@@ -542,6 +560,9 @@ fn void fillScene(const ref LayerStack stack, ref Content c, const ref DynamicAr
         }
         i = i + 1;
     }
+    int32 size = sceneRecord.zoneSize();
+    if (size < 1) { no.add(where: sceneFile, what: "`zoneSize` is ${size}: a zone is at least 1 metre across"); }
+    else { c.zoneSizeSet = size; }
     DynamicArray<string> order = DynamicArray.empty();
     foreach (string k in placed) { order.add(item: give k); }
     foreach (const ref string k in order.iterConst()) {

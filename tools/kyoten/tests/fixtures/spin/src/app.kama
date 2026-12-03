@@ -62,7 +62,7 @@ fn void load() {
             string cubeMode = modeName(mode: cube.cursor.mode);
             string fastMode = modeName(mode: fast.cursor.mode);
             println(s: "loaded: cube's cursor player ${cube.cursor.player} ${cubeMode}, fastCube's player ${fast.cursor.player} ${fastMode}");
-            GameWorld world = GameWorld.make();
+            GameWorld world = GameWorld.make(zoneSize: 64);
             Result<isize, LoadRefusals> placed = placeFirstScene(world: world, prefabs: prefabs, content: content);
             match (give placed) {
                 case Ok(value: n): { println(s: "spin: placed world, ${n} placed"); }
@@ -165,7 +165,7 @@ fn uint8 main() {
     // The first cube names no player (0), so no input reaches it; the second names player 1, whose `faster` is
     // pressed on step 1, an odd step, and held from then on (the first slice's step 8). The 30 Hz `tally` runs on the
     // even steps, so it sees the press once, on step 2; Output, run twice at the end, sees it on its first run alone.
-    GameWorld world = GameWorld.make();
+    GameWorld world = GameWorld.make(zoneSize: 64);
     Spin two = Spin.default();
     two.rate = 2;
     Actions calm = Actions.forPlayer(player: 0);

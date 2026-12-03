@@ -22,7 +22,7 @@ type resource Quiet implements InputSource {
 }
 
 fn uint8 main() {
-    GameWorld world = GameWorld.make();
+    GameWorld world = GameWorld.make(zoneSize: 64);
     Quiet quiet = Quiet.make();
     Optional<Handle> h = world.create_ticker(prefab: TickerPrefab.of(fast: Fast.default(), fifty: Fifty.default(),
                                                                      log: Log.default(), slow: Slow.default()));

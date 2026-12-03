@@ -1,0 +1,131 @@
+// The drawn fixture's main (the first slice's step 9, its part 3; rendering.md § Decided, 2026-11-27 and 2026-12-02):
+// it makes a world of a still cube whose material a processor writes, a rock whose mesh one writes, cubes moved at 60
+// and 30 Hz, a cube placed by a teleport at step 3, a camera, a light and the world's environment; then steps it by
+// hand and prints each render list the extract writes at a frame's time; and a cube that crosses into the next of the
+// world's 16 m zones while it moves, blended across them. A mesh is `S@X`, its entity's slot and its x as drawn, `zN`
+// its zone's x when not 0, `+C` its cuts and `*` when it entered; a camera is `S:fov`, a light `S:intensity`.
+
+import { core::println, kyoten::world::Transform, kyoten::frame::Rate, kyoten::frame::step, kyoten::frame::Handoff,
+         kyoten::frame::RenderFrame, kyoten::frame::FrameTime, kyoten::frame::DrawnMesh, kyoten::frame::DrawnCamera,
+         kyoten::frame::DrawnLight, kyoten::frame::Mesh, kyoten::frame::Material, kyoten::frame::Camera,
+         kyoten::frame::Light, kyoten::frame::Environment, kyoten::frame::Handle, std::math::Vec3,
+         drawn::show::Still, drawn::show::Rock, drawn::show::Fast, drawn::show::Slow, drawn::show::Hop, drawn::show::Cross,
+         drawn::generated::CrosserPrefab,
+         drawn::generated::StillPrefab, drawn::generated::RockPrefab, drawn::generated::FastPrefab,
+         drawn::generated::SlowPrefab, drawn::generated::HopperPrefab, drawn::generated::EyePrefab,
+         drawn::generated::SunPrefab, GameWorld };
+
+// Each mesh, camera and light by its entity's slot, so a list reads the same whatever order the families are in.
+fn string meshWords(const ref RenderFrame list) {
+    string out = "";
+    uint32 slot = 0;
+    while (slot < 16) {
+        isize i = 0;
+        while (i < list.meshCount()) {
+            DrawnMesh m = list.meshAt(index: i);
+            if (m.entity.slot() == slot) {
+                float32 x = m.pose.position.x;
+                uint32 cuts = m.cuts;
+                int32 zone = m.pose.zone.x;
+                out = out + " ${slot}@${x}";
+                if (zone != 0) { out = out + "z${zone}"; }
+                if (cuts > 0) { out = out + "+${cuts}"; }
+                if (m.entered) { out = out + "*"; }
+            }
+            i = i + 1;
+        }
+        slot = slot + 1;
+    }
+    return out;
+}
+
+fn string cameraWords(const ref RenderFrame list) {
+    string out = "";
+    isize i = 0;
+    while (i < list.cameraCount()) {
+        DrawnCamera c = list.cameraAt(index: i);
+        uint32 slot = c.entity.slot();
+        float32 fov = c.camera.fov;
+        out = out + " ${slot}:${fov}";
+        if (c.entered) { out = out + "*"; }
+        i = i + 1;
+    }
+    return out;
+}
+
+fn string lightWords(const ref RenderFrame list) {
+    string out = "";
+    isize i = 0;
+    while (i < list.lightCount()) {
+        DrawnLight l = list.lightAt(index: i);
+        uint32 slot = l.entity.slot();
+        float32 intensity = l.light.intensity;
+        out = out + " ${slot}:${intensity}";
+        if (l.entered) { out = out + "*"; }
+        i = i + 1;
+    }
+    return out;
+}
+
+// The list at the frame's time `at`, whole or not, printed under `label`.
+fn void listAt(ref GameWorld world, ref RenderFrame list, bool whole, int64 at, float32 fraction, const ref string label) {
+    list.begin(whole: whole);
+    world.extract(into: list, at: FrameTime.of(step: at, fraction: fraction));
+    string meshes = meshWords(list: list);
+    string cameras = cameraWords(list: list);
+    string lights = lightWords(list: list);
+    string environment = match (list.environment()) { case Some(value: e): "${e.ambientIntensity}"; case None: "none"; };
+    println(s: "drawn " + label + ": meshes" + meshes + " | cameras" + cameras + " | lights" + lights + " | environment " + environment);
+}
+
+// Step `at` and its Output, as the frame's driver runs them.
+fn void stepAt(ref GameWorld world, int64 at) {
+    Rate clock = Rate.of(hz: GameWorld::baseHz, over: GameWorld::baseHz);
+    Handoff none = Handoff.make(players: GameWorld::players, actions: GameWorld::actions());
+    step(world: world, time: clock.at(step: at), handoff: none);
+    world.output(time: clock.at(step: at), newest: none);
+}
+
+fn Transform atX(float32 x) {
+    Transform t = Transform.default();
+    t.position = Vec3.of(x: x, y: 0.0, z: 0.0);
+    return t;
+}
+
+fn uint8 main() {
+    int32 baseHz = GameWorld::baseHz;
+    println(s: "drawn: base ${baseHz} Hz");
+    GameWorld world = GameWorld.make(zoneSize: 16);
+    Optional<Handle> still = world.create_still(prefab: StillPrefab.of(material: Material.default(), mesh: Mesh.default(),
+                                                                         still: Still.default(), transform: atX(x: 0.0)));
+    Optional<Handle> rock = world.create_rock(prefab: RockPrefab.of(material: Material.default(), mesh: Mesh.default(),
+                                                                      rock: Rock.default(), transform: atX(x: 0.0)));
+    Optional<Handle> fast = world.create_fast(prefab: FastPrefab.of(fast: Fast.default(), material: Material.default(),
+                                                                      mesh: Mesh.default(), transform: atX(x: 0.0)));
+    Optional<Handle> slow = world.create_slow(prefab: SlowPrefab.of(material: Material.default(), mesh: Mesh.default(),
+                                                                      slow: Slow.default(), transform: atX(x: 0.0)));
+    Optional<Handle> hopper = world.create_hopper(prefab: HopperPrefab.of(hop: Hop.default(), material: Material.default(),
+                                                                            mesh: Mesh.default(), transform: atX(x: 0.0)));
+    Optional<Handle> eye = world.create_eye(prefab: EyePrefab.of(camera: Camera.default(), transform: atX(x: 0.0)));
+    Optional<Handle> sun = world.create_sun(prefab: SunPrefab.of(light: Light.default(), transform: atX(x: 0.0)));
+    Optional<Handle> crosser = world.create_crosser(prefab: CrosserPrefab.of(cross: Cross.default(), material: Material.default(),
+                                                                               mesh: Mesh.default(), transform: atX(x: 7.0)));
+
+    RenderFrame list = RenderFrame.make();
+    listAt(world: world, list: list, whole: true, at: -1, fraction: 0.0, label: "whole");
+    stepAt(world: world, at: 0);
+    listAt(world: world, list: list, whole: false, at: 0, fraction: 0.5, label: "0.5");
+    stepAt(world: world, at: 1);
+    listAt(world: world, list: list, whole: false, at: 1, fraction: 0.5, label: "1.5");
+    stepAt(world: world, at: 2);
+    listAt(world: world, list: list, whole: false, at: 2, fraction: 0.5, label: "2.5");
+    stepAt(world: world, at: 3);
+    listAt(world: world, list: list, whole: false, at: 3, fraction: 0.5, label: "3.5");
+    stepAt(world: world, at: 4);
+    listAt(world: world, list: list, whole: false, at: 4, fraction: 0.0, label: "4");
+    Optional<Handle> late = world.create_still(prefab: StillPrefab.of(material: Material.default(), mesh: Mesh.default(),
+                                                                        still: Still.default(), transform: atX(x: 7.0)));
+    listAt(world: world, list: list, whole: false, at: 4, fraction: 0.5, label: "4.5, a still cube entered");
+    listAt(world: world, list: list, whole: true, at: 4, fraction: 0.5, label: "4.5 whole");
+    return 0;
+}

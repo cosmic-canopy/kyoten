@@ -587,6 +587,48 @@ unsafe fn void engineInput(ref Tally t) {
     };
 }
 
+// The first scene's own record (rendering.md § Decided, 2026-11-27, step 9's kyoten half): its zone size, which the
+// run's world holds, 64 metres when no layer writes one, a higher layer's over a lower's, and a size below a metre
+// refused.
+fn void sceneZoneSize(ref Tally t) {
+    MemorySource plain = MemorySource.make(label: "content");
+    plain.put(path: "scenes/hello/zone.0.0.records.json", text: "{ \"place\": {} }");
+    LoadRefusals a = LoadRefusals.make();
+    Content ca = readContent(stack: stackOf(low: give plain, high: Optional::None), no: a);
+    int32 fallback = ca.zoneSize();
+    t.verdict(name: "readContent: a scene with no record of its own has 64 m zones",
+              why: fallback == 64 && !a.any() ? "" : "zone size ${fallback}");
+
+    MemorySource low = MemorySource.make(label: "content");
+    low.put(path: "scenes/hello/scene.records.json", text: "{ \"zoneSize\": 32 }");
+    low.put(path: "scenes/hello/zone.0.0.records.json", text: "{ \"place\": {} }");
+    MemorySource high = MemorySource.make(label: "patch");
+    high.put(path: "scenes/hello/scene.records.json", text: "{ \"zoneSize\": 128 }");
+    LoadRefusals b = LoadRefusals.make();
+    Content cb = readContent(stack: stackOf(low: give low, high: Optional::Some(value: give high)), no: b);
+    int32 laid = cb.zoneSize();
+    t.verdict(name: "readContent: the first scene's record gives its zone size, a higher layer's over a lower's",
+              why: laid == 128 && !b.any() ? "" : "zone size ${laid}");
+
+    MemorySource none = MemorySource.make(label: "content");
+    none.put(path: "scenes/hello/scene.records.json", text: "{ \"zoneSize\": 0 }");
+    none.put(path: "scenes/hello/zone.0.0.records.json", text: "{ \"place\": {} }");
+    LoadRefusals c = LoadRefusals.make();
+    Content cc = readContent(stack: stackOf(low: give none, high: Optional::None), no: c);
+    t.verdict(name: "readContent: a zone size below a metre is refused",
+              why: said(no: c, line: "content/scenes/hello/scene.records.json: `zoneSize` is 0: a zone is at least 1 metre across"));
+
+    MemorySource misread = MemorySource.make(label: "content");
+    misread.put(path: "scenes/hello/scene.records.json", text: "{ \"zoneSize\": 64.5 }");
+    misread.put(path: "scenes/hello/zone.0.0.records.json", text: "{ \"place\": {} }");
+    LoadRefusals d = LoadRefusals.make();
+    Content cd = readContent(stack: stackOf(low: give misread, high: Optional::None), no: d);
+    string words = all(no: d);
+    t.verdict(name: "readContent: a scene record the reader refuses is refused, naming its file",
+              why: d.count() == 1 && words.contains(substring: "content/scenes/hello/scene.records.json: ")
+                   && words.contains(substring: "`zoneSize`") ? "" : "refused: " + words);
+}
+
 unsafe fn void contentTests(ref Tally t) {
     inputLayers(t: t);
     engineInput(t: t);
@@ -597,6 +639,7 @@ unsafe fn void contentTests(ref Tally t) {
     keys(t: t);
     scenes(t: t);
     sceneRefusals(t: t);
+    sceneZoneSize(t: t);
     subtrees(t: t);
     appWindow(t: t);
     bindingLayers(t: t);
