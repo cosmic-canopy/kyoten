@@ -126,7 +126,8 @@ forty-fourth). Where the work is:**
    - `@kama/window`'s: 334, 221 under node, 341 in Edge and Firefox, 352 through the driver, and a program reaching none
      of the package linked natively and on wasm, since WIN-28 (the forty-seventh session); 313, 204, 318 and 329 at its
      start;
-   - `@kama/gpu`'s: 385 natively, debug, release and once without DXC, 10,000 frames of a write each held flat among
+   - `@kama/gpu`'s: 386 natively, debug, release and once without DXC, since its instance asks for the primary backends
+     (the sixtieth session; kama-gpu `d52c5c6`), 385 before it, 10,000 frames of a write each held flat among
      them, and its 41 facts; 354 in Edge, 358 in Firefox and Chrome for Testing; both examples on every leg; and its
      xfails, a pass holding its encoder among them. That is since GPU-5's third part (the fifty-fifth session), at 346,
      315 and 319 before it;
@@ -940,8 +941,8 @@ forty-fourth). Where the work is:**
      `Renderer.gpuState()` (kama-graphics `b1b0f34`); and the open platforms drawing through their `Screen`, with a
      window or none, `--write-frame` writing the last frame, and the tool's `--webgpu` (`ceaaf84`). Spin draws a lit box
      with no window and holds the PNG it writes, natively, debug and release. **Its web half is next:** the browser's
-     encoder for `--write-frame`, and spin's GPU leg in the browsers on the page's canvas. **Found, not fixed:** a
-     fail-fast at exit under GPU contention (the built entry, and the sixtieth session's record below).
+     encoder for `--write-frame`, and spin's GPU leg in the browsers on the page's canvas. A fail-fast at exit under
+     GPU contention, found on the way, was AMD's OpenGL driver unloading, fixed in `@kama/gpu` (kama-gpu `d52c5c6`).
    4. **The default prefabs:** the engine's `camera` and `sun`, the `app` record's list of what a world starts with,
       the tool reading the engine's content prefabs, `Environment`'s engine record, and two cameras on one player's view
       refused at load.
@@ -1180,15 +1181,22 @@ the start, closing nothing kyoten waited on, so no bump was asked: the drawing p
   - **a web build in another worktree collides with a gate's:** the drawing gate's spin release web build failed while
     my mutation runner built spin for the web beside it; by hand it built and ran. Web builds and browser runs wait for
     the gate, as the fifty-fifth session found;
-- **Found, not fixed: a fail-fast at exit under GPU contention.** Spin's drawing run ended with 1 twice on its first run
-  in a fresh worktree, each beside other GPU work. Reproduced: six at once end with `0xC0000409` in about a quarter of
-  runs, after the frame is written; alone, 0 every time. Not the library alone, not the compile mode, the instance, the
-  drop order or kama's threads (0.9.1056 crashes alike). The experiments and the reproduction are in the built entry
-  and `.scratch/s60/FINDING-exit-crash.md`; a stack is next, which needs a debugger.
+- **Found and fixed: a fail-fast at exit under GPU contention** (kama-gpu `d52c5c6`, its AGENTS.gpu.md item 20). Spin's
+  drawing run ended with 1 twice on its first run in a fresh worktree, each beside other GPU work; six at once ended
+  with `0xC0000409` in about a quarter of runs, after the frame was written. Experiments ruled causes out but found
+  none; gdb, installed at the owner's word ("yes please install the debugger and fix the crash"), caught it in AMD's
+  OpenGL driver unloading at exit, loaded by wgpu-native's OpenGL backend, which `@kama/gpu` started by making its
+  instance with no descriptor. It now asks for the primary backends: 72 of 72 clean. Its gates on the fix: `@kama/gpu`'s green
+  (386 natively, the FXC line only without DXC); kyoten's green (1130, 350, fps); `@kama/graphics`' native tests green,
+  685 in debug and release on WARP, every golden byte for byte, then stopped at its cube's native legs, which lost the
+  device on the GPU and hung on WARP, as they did on `@kama/gpu`'s commit before the fix, run back to back (3 each): after
+  Windows restarted, the AMD GPU has no monitor (only `WinDisc` and the USB virtual display), GPU-18's state.
 - **Windows restarted mid-session** (2026-12-04): the drawing gate, its watcher and a mutation batch died with it.
   Nothing committed was lost, no mutation was left applied, and each was run again.
 - **Next session:**
-  1. **First, two asks at the start: may I install `gdb`** (`mingw-w64-ucrt-x86_64-gdb`, for the exit crash's stack, above); **and whether to bump to 0.9.1056** (`ded5f889`), asked at the start. kama's range since the pin:
+  1. **First, the display:** after the restart the AMD GPU had no monitor, so `@kama/graphics`' cube on a native window
+     loses its device (GPU-18): check the screens, then run `@kama/graphics`' gate whole, which this session could not
+     finish on the fixed `@kama/gpu`. **Then whether to bump to 0.9.1056** (`ded5f889`), asked at the start. kama's range since the pin:
      - 0.9.1052 (`991735c8`, KR-462 decision 4): Windows isolates, the job pool and channels on Win32's own calls, so a
        bump re-runs `@kama/gpu`'s isolate cases on Windows;
      - 0.9.1053 (`72f0f624`): generic inference through a box or a contract, `tryUpgrade()` through a `match` among its

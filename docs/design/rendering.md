@@ -3206,14 +3206,17 @@ the chat that day.
     engine's wasm tests load under node with the WebGPU port linked, an adapter asked for there ending with "WebGPU not
     available"; the `kyoten` tool reaches nothing of the graphics packages and builds with no `webgpu` key, so no kama
     gap; `@kama/image`'s PNG encoder adds 16,224 B brotli to a web release build (176,981 B against 160,757 B).
-  - **Found, not fixed: a fail-fast at exit under GPU contention.** Six of spin's drawing runs at once end with Windows'
-    fail-fast, `0xC0000409`, in about a quarter of runs, each after its frame was written and its output complete,
-    nothing on stderr; run alone, it ends with 0 every time. The library alone does not reproduce it (a device, a
-    target and a readback, with or without a headless window, 1 or 30 frames, either compile mode: 0 of 36), and
-    neither waiting for every pipeline before the read, keeping the WebGPU instance, dropping the renderer last, nor
-    kama 0.9.1056's Win32 threads changes it. A stack is next, which needs a debugger (`gdb` from pacman, an install
-    that waits for the owner's OK). It is what turned the drawing leg's first run in a fresh worktree to status 1
-    twice, each beside other GPU work.
+  - **Found and fixed: a fail-fast at exit, in AMD's OpenGL driver, which nothing draws with** (kama-gpu `d52c5c6`, its
+    AGENTS.gpu.md item 20; the owner: "yes please install the debugger and fix the crash"). Six of spin's drawing runs at
+    once ended with Windows' fail-fast, `0xC0000409`, in about a quarter of runs, each after its frame was written;
+    alone, never. It is what turned the drawing leg's first run in a fresh worktree to status 1 twice, each beside
+    other GPU work. Elimination by experiment ruled out the compiles in flight, the WebGPU instance's drop, the screen's
+    drop order and kama's threads (0.9.1056 crashed alike). gdb, installed for it, caught it in ten rounds: the fault
+    is in `atio6axx.dll`, AMD's OpenGL driver, during `LdrShutdownProcess`. `@kama/gpu` made its instance with no
+    descriptor, so wgpu-native started every backend, and its OpenGL backend's WGL thread chose a pixel format, which
+    loads the vendor's driver. The package now asks for wgpu's primary backends, Vulkan, Direct3D 12 and Metal, as
+    Firefox's WebGPU does outside Windows, nothing else of the default changed; its case (no OpenGL adapter offered)
+    was red before it, and the six-at-once run was 72 of 72 clean after it, its frame byte for byte the same.
   - **Settled while building, for the owner to object to:**
     - materials shared by value, as above;
     - every list applied as it comes, before the GPU answers too, since the flat scene is data the first render uploads
