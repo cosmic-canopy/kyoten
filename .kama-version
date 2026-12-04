@@ -518,5 +518,29 @@
 # there at kyoten's HEAD then (f36f63e): engine 1080 natively and on wasm, each debug and release; the frame guard; the
 # tool's 340; kyoten check; fps natively and on wasm, debug and release; vr checked. @kama/audio's gate is green on it
 # with no change, 326 cases and both goldens on every leg.
-KAMA_VERSION=0.9.1045
-KAMA_BUILD=g9a5ac562
+#
+# 2026-12-03: 0.9.1045 -> 0.9.1051 (2f590b38), kama's dev HEAD with a clean tree, on its origin's dev too, at the owner's
+# word ("1. Bump kama to 0.9.1051 at the start": "A (Recommended)") for KR-464, which closes KY-71. 9a5ac562 is still on
+# its history, and the 0.9.1045 binary is kept in .scratch/kama-pin-0.9.1045. What moved, for kyoten:
+#   0.9.1046 (KR-457): std::net's resolve refuses text shaped like an address that parseIp refused. Nothing here resolves.
+#   0.9.1047 (KR-204): std::url, std::encoding::percent and std::encoding::form, the web transports taking a Url. Nothing
+#           here connects.
+#   0.9.1048 and 0.9.1049 (KR-3, step 3): a child judged against every running child across nested scopes, and
+#           `spawn job` starting a task on the job pool. kyoten spawns no task; @kama/gpu's seam keeps a local named
+#           `job`, which still compiles.
+#   0.9.1050 (KR-461): a triple's ABI is part of the target, the MSVC ABI refused by name. kyoten builds on the host's.
+#   0.9.1051 (KR-464): a box over a contract answers std's own members (`deref()`, `derefMut()`), and
+#           std::memory::sameObject(a:, b:) tells two Shareds or two Weaks to one object from two; `addr(of:
+#           s.deref())` over a contract is refused and names sameObject. Every such spelling in @kama/graphics is over a
+#           type, so none broke. KY-71 verified fixed and removed (.scratch/s59/ky71, ky71b); KY-58, KY-35 and KY-40
+#           re-checked, still open; KY-72 filed (a generic's type not inferred from a field of a contract method's result
+#           nor a binding of a match on a call).
+#   Green on it with nothing else changed, at 0.9.1045's counts: tools/test.sh (engine 1080 natively and on wasm, each
+#   debug and release; the frame guard; the tool's 340; kyoten check; fps natively and on wasm, debug and release; vr
+#   checked), @kama/window's (334, 221 under node, 341 in Edge and Firefox, 352 through the driver), @kama/gpu's (385
+#   natively, 354 in Edge, 358 in Firefox and Chrome for Testing), @kama/image's (1,401), @kama/imagediff's (94) and
+#   @kama/graphics' (593 natively, 569 in Edge, 594 in Firefox and Chrome for Testing, the cube on every leg, its player
+#   build 183,317 B, its record byte for byte). kyoten's in 1,639 s and @kama/graphics' in 1,956 s, beside mutation
+#   batches and two other gates.
+KAMA_VERSION=0.9.1051
+KAMA_BUILD=g2f590b38
