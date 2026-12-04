@@ -3149,3 +3149,76 @@ the chat that day.
      `@kama/graphics`' `Color.make`, sRGB.
   9. `kyoten run` puts wgpu-native's and DXC's folders on its child's `PATH`, a stopgap until kama copies a named
      library beside a program (its KR-350).
+
+- **2026-12-03 and 04, built: step 9's drawing part, natively** (the sixtieth session), on kyoten's pin,
+  `0.9.1051+g2f590b38`, each commit gated by `tools/test.sh` in a worktree holding exactly its tree and landed by copy
+  and `cmp`.
+  1. **The run's switches renamed** (kyoten `6711c3c`): `--no-window` and `--no-draw` in `RunOptions` and the
+     `Platform` contract's `openWindow`, `--headless` refused by name. 11 cases red on a stub; mutations 7 of 7.
+  2. **The engine on `@kama/graphics`, and the mapping, `Drawing`** (kyoten `e5ec54f`): `kama_workspace.json` lists
+     `../kama-gpu`, `../kama-image` and `../kama-graphics`, the engine depends on the three by path, and its tests
+     program asks for WebGPU; `tools/test.sh` finds wgpu-native and DXC and puts both on `PATH`, as `@kama/graphics`'
+     `legs.sh` does. `RenderFrame` carries the world's zone size, which the generated extract writes.
+     `kyoten::platform::Drawing` turns each list into a `FlatRenderScene` with no GPU:
+     - one library object per entity handle, in a table indexed by the handle's slot, another generation replacing
+       it: an `Instance` per drawn mesh, a `LightInstance` per light, a `View` per camera;
+     - each placed in its zone, the flat scene's cell its zone and its size the zone size, the matrix the pose's
+       position, rotation and scale; a list of another zone size remakes the flat scene, the environment kept, and
+       asks for a whole list unless it is one;
+     - a cut count unlike the one last drawn drawn as `teleport()`;
+     - materials shared by value, one library material for every entity whose `Material` holds the same numbers,
+       dropped once nothing draws with it, as an asset's handle is shared in Bevy and Unity;
+     - a whole list drops what it does not name, what left is dropped by handle;
+     - the environment onto the flat scene's ambient light and background;
+     - each camera a view, its field of view, planes, exposure and tone mapping its camera's, into the window or a
+       target the drawing was given, and its `DrawnView` once a render drew it.
+
+     26 cases with no GPU, on every leg, node included, 21 red on a stub that kept nothing. Mutations 33 of 33, two
+     caught only once their cases were sharpened: each had built its expected value with the helper it checked (the
+     pose's matrix, now held to a point carried through it by hand; the light's colour, now held to the library's own
+     `Color.make`).
+  3. **`Renderer.gpuState()`** (kama-graphics `b1b0f34`; its SPEC § The renderer): `GpuState { Waiting, Ready,
+     Refused }`, so an engine can end a run that would draw nothing. 4 cases, on every leg, one red on a stub;
+     mutations 2 of 2.
+  4. **The platform draws, natively** (kyoten `ceaaf84`):
+     - `Platform.present` answers `Presented { Kept, WholeNext, Refused }`, and the contract gains `writeFrame(path:)`
+       and `frameWritten()`, `FrameWrite { Pending, Written, Failed }`;
+     - `RunOptions` a `type resource` holding `--write-frame <file>`, refused without `--quit-after`, under
+       `--no-draw`, with no file, or written with `=`;
+     - the loop asks for the write before the last frame, then runs no frame but presents again and asks each tick,
+       ending with 0 once written, 1 when it could not be, and 1 past 60 s by the host's clock; a present refused ends
+       the run with 1;
+     - `kyoten::platform::Screen`, made with the window and dropped before it: on a window a renderer asking for its
+       own GPU; under `--no-window` a device asked for with no surface and `Renderer.withDevice`, each view into a
+       target of the app's size; none under `--no-draw`. Every list applied as it comes. A frame read only from a render
+       with every draw drawn;
+     - the frame written natively by `@kama/image`; on the web a stopgap that says it writes none, until the browser's
+       own encoder writes it with the web's GPU leg;
+     - the `kyoten` tool passes `--webgpu` for a game;
+     - spin's drawing leg, natively, debug and release: a box, a camera and a sun placed, the run under `--no-window
+       --fixed-fps 60 --quit-after 30 --write-frame`, the PNG read back, 1280 x 720, the box covering 1% to 20% of it,
+       lit in its own colour; and under node, `--no-window` alone ends with 1, saying nothing can be drawn.
+
+     Mutations: the loop and options 16 of 16, one caught only once a case held the file after `--write-frame` that
+     reads like an option; the platform's 11 of 11, nine natively and two on spin's node legs, through a runner repeating the drawing leg's commands and bounds by hand (`.scratch/s60/spin_mut.sh`), since the tool's whole suite took over 25 minutes a mutation under load; that runner labelled one "did not compile" (the tool asking no WebGPU), though the tool built and spin's own build failed on `webgpu/webgpu.h`, which the leg catches.
+  - **Found by the spike before any engine code** (`.scratch/s60/`): a headless window has no surface, so drawing with no
+    window is `Renderer.withDevice` and a `RenderTarget`, which drew a lit box on the host's GPU and on WARP; the
+    engine's wasm tests load under node with the WebGPU port linked, an adapter asked for there ending with "WebGPU not
+    available"; the `kyoten` tool reaches nothing of the graphics packages and builds with no `webgpu` key, so no kama
+    gap; `@kama/image`'s PNG encoder adds 16,224 B brotli to a web release build (176,981 B against 160,757 B).
+  - **Found, not fixed: a fail-fast at exit under GPU contention.** Six of spin's drawing runs at once end with Windows'
+    fail-fast, `0xC0000409`, in about a quarter of runs, each after its frame was written and its output complete,
+    nothing on stderr; run alone, it ends with 0 every time. The library alone does not reproduce it (a device, a
+    target and a readback, with or without a headless window, 1 or 30 frames, either compile mode: 0 of 36), and
+    neither waiting for every pipeline before the read, keeping the WebGPU instance, dropping the renderer last, nor
+    kama 0.9.1056's Win32 threads changes it. A stack is next, which needs a debugger (`gdb` from pacman, an install
+    that waits for the owner's OK). It is what turned the drawing leg's first run in a fresh worktree to status 1
+    twice, each beside other GPU work.
+  - **Settled while building, for the owner to object to:**
+    - materials shared by value, as above;
+    - every list applied as it comes, before the GPU answers too, since the flat scene is data the first render uploads
+      whole, so nothing is asked again while the GPU is pending (the plan had asked a whole list then);
+    - `--write-frame`'s wait capped at 60 s of host time, so a GPU that never answers fails a check, never hangs it;
+    - `--headless` refused by name, naming both switches;
+    - `kyoten run` putting wgpu-native on its child's `PATH`, settled on 2026-12-03, not built: a program on the engine
+      run by hand needs `$KAMA_WGPU_DIR/lib` on `PATH` until kama's KR-350, as AGENTS.kyoten.md § Build says.

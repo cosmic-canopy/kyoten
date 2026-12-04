@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-03, the fifty-ninth session)
+## Where it stands (2026-12-04, the sixtieth session)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -107,8 +107,11 @@ forty-fourth). Where the work is:**
    `@kama/window`'s runs that one through its driver (`~/browsers`, its `README.md`). **Every leg runs a debug build and a
    release build** since the thirty-second session (rendering.md § Decided, 2026-11-17), so each count below is held
    twice on each leg. The closing counts, on 0.9.1051, as on 0.9.1045, 0.9.1033, 0.9.1027, 0.9.1026, 0.9.1018 and 0.9.978 before:
-   - tools/test.sh: engine 1080 native and on wasm, each debug and release; the frame guard, on wasm in both builds;
-     the tool's 340, since step 9's third part (the fifty-sixth session), 1061 and 321 before it; kyoten check; fps
+   - tools/test.sh: engine 1130 native and on wasm, each debug and release, since step 9's drawing part (the sixtieth
+     session), 1080 before it; the frame guard, on wasm in both builds; the tool's 350, its drawing leg among them, since
+     the drawing part, 340 before it, since step 9's third part (the fifty-sixth session), 1061 and 321 before that; it
+     needs wgpu-native and DXC since the drawing part (AGENTS.kyoten.md § Build), and took 2,869 s beside the session's
+     contention runs; kyoten check; fps
      native, and on wasm in both builds; vr checked, since step 9's second part (the
      fifty-third session); 1037 and 311 at its start, the five packages' as below, unchanged. It took 22 and 26 min
      beside one or two mutation batches in the fifty-third session. It takes 15 min beside another gate on 0.9.1027, 17 to 19 min beside two mutation batches, 21 to 23 min
@@ -130,7 +133,8 @@ forty-fourth). Where the work is:**
    - `@kama/image`'s: 1,401 natively and on wasm, the sweep's 197;
    - `@kama/imagediff`'s: 94 natively and on wasm under node, each debug and release, since its first build (the
      forty-second session); it fails until its `tools/fetch-flip.sh` has run once on the machine;
-   - `@kama/graphics`': 681 cases natively, 682 in Firefox and in Chrome for Testing, 657 in Edge, and
+   - `@kama/graphics`': 685 cases natively, 686 in Firefox and in Chrome for Testing, 661 in Edge, since `gpuState()`
+     (the sixtieth session; kama-graphics `b1b0f34`), 681, 682 and 657 before it, and
      `examples/cube` on every leg, since GFX-21's third part (the fifty-ninth session); 653, 654 and 629 after its first
      commit; 593, 594 and 569 since its second part (the fifty-eighth session); 554, 555 and 530 after that one's first commit, and
      522, 523 and 498 since its first part (the fifty-seventh session). The cube on the GPU,
@@ -931,9 +935,13 @@ forty-fourth). Where the work is:**
      - `--write-frame <file>` writes a run's last frame as a PNG, a printed line on the web;
      - the `kyoten` tool passes `--webgpu` to kama, so a game's manifest names no graphics API.
 
-     Its order: the rename as a commit of its own; the engine depending on `@kama/graphics`, nothing drawn; the mapping,
-     `Drawing`, test-first with no GPU; the platform drawing, with spin's GPU leg natively under `--no-window`; then the
-     web's GPU leg.
+     **The drawing part is built natively** (the sixtieth session; rendering.md § Decided, 2026-12-03 and 04, its built
+     entry): the rename (kyoten `6711c3c`); the engine on `@kama/graphics` and the mapping, `Drawing` (`e5ec54f`);
+     `Renderer.gpuState()` (kama-graphics `b1b0f34`); and the open platforms drawing through their `Screen`, with a
+     window or none, `--write-frame` writing the last frame, and the tool's `--webgpu` (`ceaaf84`). Spin draws a lit box
+     with no window and holds the PNG it writes, natively, debug and release. **Its web half is next:** the browser's
+     encoder for `--write-frame`, and spin's GPU leg in the browsers on the page's canvas. **Found, not fixed:** a
+     fail-fast at exit under GPU contention (the built entry, and the sixtieth session's record below).
    4. **The default prefabs:** the engine's `camera` and `sun`, the `app` record's list of what a world starts with,
       the tool reading the engine's content prefabs, `Environment`'s engine record, and two cameras on one player's view
       refused at load.
@@ -955,8 +963,8 @@ forty-fourth). Where the work is:**
    in GFX-2.
 
    **The order from here** (the owner, 2026-12-03, rendering § Decided, question 3, (A)): `@kama/graphics`' GFX-21's
-   parts 2 and 3 are built (the fifty-eighth and fifty-ninth sessions); next the platform's drawing part and the default
-   prefabs, so the hello cube draws; then GFX-21's parts 4 and 5, the scatter and the numbers at 10⁴, before
+   parts 2 and 3 are built (the fifty-eighth and fifty-ninth sessions), and the platform's drawing part natively (the
+   sixtieth); next its web half and the default prefabs, so the hello cube draws; then GFX-21's parts 4 and 5, the scatter and the numbers at 10⁴, before
    the level (A2). **What an
    engine draws into is decided** (the owner, 2026-12-02, rendering § Decided): a public `FlatRenderScene`, a flat
    container of instances, lights and the environment, for drawing alone, which a three.js `Scene` holds one of and
@@ -1134,6 +1142,80 @@ forty-fourth). Where the work is:**
      the generated `run` in the tool, test-first on its fixtures, `spin` running through it natively and on wasm under
      `--headless --fixed-fps 60 --quit-after N`; `engine/content/`'s first record;
      `folderFor` and its exception removed; REFERENCE's tier picture with `run` in `kyoten::platform`.
+
+**The sixtieth session** (2026-12-03 and 04). The fetch found the Mac's two kyoten commits (its pin rebuilt at
+0.9.1051; decision 55 in audio.md) and one `@kama/audio` commit, fast-forwarded here. kama's range since the pin was 0.9.1052 at
+the start, closing nothing kyoten waited on, so no bump was asked: the drawing part came first. It grew to 0.9.1056
+(`ded5f889`) during the session (below, at the readying).
+- **At the start every suite was green on 0.9.1051,** at the fifty-ninth session's counts, kyoten's in 1,321 s. Two
+  package legs failed first and were run again: `@kama/gpu`'s web leg, when a build of mine from a UCRT64 shell
+  without `EMSDK_PYTHON` cleared emscripten's cache under it (green again in 1,090 s), and `@kama/graphics`' cube in
+  Firefox, release, the browser ending before the program under three other loads (green again in 2,739 s).
+- **Three questions, asked in full, each (A), the first with its names asked back** (target-platforms § Decided and
+  rendering § Decided, 2026-12-03; kyoten `9d19eea`): a run that draws with no window, `--no-window`, and one that draws
+  nothing, `--no-draw`, `--headless` renamed away (the owner: "I like option A... but should we make both switches more
+  explicitly named?", then "A: --no-window, --no-draw"); `--write-frame <file>`; and the `kyoten` tool passing
+  `--webgpu`. Laid out from the code and from the peers read at source (Godot `5ba7e0ac`, Bevy `46a01dcb`, Filament
+  `91f3ea0f`, three.js `0e503199`, the key lines fetched again by curl; Unity and Unreal from their docs).
+- **A spike before any engine code** (`.scratch/s60/`) answered what could overturn them: a headless window has no
+  surface, so drawing with no window is `Renderer.withDevice` and a `RenderTarget`, read back, which drew a lit box on
+  the host's GPU and on WARP; the engine's wasm tests load under node with the WebGPU port linked, and an adapter asked
+  for there ends with "WebGPU not available"; the tool reaches nothing of the graphics packages and builds with no
+  `webgpu` key; and `@kama/image`'s PNG encoder adds 16,224 B brotli to a web release build, so on the web the browser's
+  encoder writes the frame.
+- **Built** (item 2's step 9 above; rendering.md § Decided, 2026-12-03, its built entry): the rename (kyoten `6711c3c`);
+  the engine on `@kama/graphics` and the mapping, `Drawing` (`e5ec54f`); `Renderer.gpuState()` in `@kama/graphics`
+  (kama-graphics `b1b0f34`); and the platform drawing natively, its `Screen`, `--write-frame` and the tool's `--webgpu`,
+  spin's drawing leg drawing a lit box with no window and holding the PNG it writes (`ceaaf84`). Mutations: the rename's 7 of 7, the mapping's 33 of 33, `gpuState()`'s 2 of 2, the loop's 16 of 16 and the platform's 11 of 11, each set's last uncaught ones caught once their cases were sharpened.
+- **Mistakes to keep:**
+  - **every UCRT64 call that may build for the web is `bash -lic`:** a `-lc` shell has no `EMSDK_PYTHON`, and
+    emscripten cleared its cache under a running gate;
+  - **a case that builds its expected value with the helper it checks is blind:** the pose's matrix and the light's
+    colour passed their mutations until the expectation was worked by hand or built with the library's own call;
+  - **placements are made in the order of their names,** so the drawing leg's three were renamed to sort after the
+    cubes the existing cases pin to slots 0 to 2;
+  - **a gate's tree includes its test setup:** the mapping's first gate would have failed, its engine tests linking
+    wgpu-native with no `KAMA_WGPU_DIR` or `PATH` for it, which had been put in the next commit's script; stopped,
+    moved, run again;
+  - **a web build in another worktree collides with a gate's:** the drawing gate's spin release web build failed while
+    my mutation runner built spin for the web beside it; by hand it built and ran. Web builds and browser runs wait for
+    the gate, as the fifty-fifth session found;
+- **Found, not fixed: a fail-fast at exit under GPU contention.** Spin's drawing run ended with 1 twice on its first run
+  in a fresh worktree, each beside other GPU work. Reproduced: six at once end with `0xC0000409` in about a quarter of
+  runs, after the frame is written; alone, 0 every time. Not the library alone, not the compile mode, the instance, the
+  drop order or kama's threads (0.9.1056 crashes alike). The experiments and the reproduction are in the built entry
+  and `.scratch/s60/FINDING-exit-crash.md`; a stack is next, which needs a debugger.
+- **Windows restarted mid-session** (2026-12-04): the drawing gate, its watcher and a mutation batch died with it.
+  Nothing committed was lost, no mutation was left applied, and each was run again.
+- **Next session:**
+  1. **First, two asks at the start: may I install `gdb`** (`mingw-w64-ucrt-x86_64-gdb`, for the exit crash's stack, above); **and whether to bump to 0.9.1056** (`ded5f889`), asked at the start. kama's range since the pin:
+     - 0.9.1052 (`991735c8`, KR-462 decision 4): Windows isolates, the job pool and channels on Win32's own calls, so a
+       bump re-runs `@kama/gpu`'s isolate cases on Windows;
+     - 0.9.1053 (`72f0f624`): generic inference through a box or a contract, `tryUpgrade()` through a `match` among its
+       cases, which reads as KY-72's fix: verify with KY-72's repro on the new pin before removing it;
+     - 0.9.1054 (`4e9e0d3b`): MSVC builds on a Windows host, KR-462 decisions 1, 2, 5 and 6;
+     - 0.9.1055 (`5d588ed2`): an enumerator outside `int` emitted as a macro of its enum's type;
+     - 0.9.1056 (`ded5f889`): an operator's operands, a receiver and a compound store run in the order written on any C
+       compiler, a correctness fix a deterministic engine wants.
+  2. **Then the drawing part's web half** (rendering § Decided, 2026-12-03), laid out from the code:
+     - `--write-frame` on the web through the browser's own encoder, as the lean-on-the-web rule has it: a canvas the
+       frame is put on and `toDataURL('image/png')`, in a `jsLibraries` file of the engine's, behind an extern gated to
+       `ARCH_WASM32`, its names Closure-safe, the run printing `kyoten: frame <path> <base64 PNG>`; `frame_png.kama`'s web
+       stopgap goes;
+     - spin's browser GPU leg: kyoten's gate runs a browser for the first time, under `kama run --target WASM --headless`
+       (kama's flag for the browser) in Edge, the pinned Firefox 160 and the pinned Chrome for Testing with its flags,
+       as `@kama/graphics`' `tools/browsers.mjs` names them, debug and release, on the page's canvas, the window path a
+       player gets, the printed frame decoded and held as natively;
+     - the gate skips the leg when no browser is there, and says so, with a guard that fails a run that skipped it
+       where a browser is.
+  3. **Then the default prefabs** (item 2's step 9, 4): the engine's `camera` and `sun`, the `app` record's list of what a
+     world starts with, `Environment`'s engine record (its ambient light), and two cameras on one player's view refused
+     at load. Spin's stage placements then go, and its drawing leg holds the engine's defaults.
+  4. **Not held by a case yet, to keep in view:** the window path natively (a system window needs a display, so the web
+     leg holds it on the page's canvas first); the screen's whole-next pass-through, which no fixture reaches (its zone
+     size never changes at run time); and `kyoten run` putting wgpu-native on its child's `PATH` (settled item 9 of
+     2026-12-03), not built: a program on the engine run by hand needs `$KAMA_WGPU_DIR/lib` on `PATH` (AGENTS.kyoten.md
+     § Build) until kama's KR-350.
 
 **The fifty-ninth session** (2026-12-03). Nothing was incoming on any origin, and kama had not moved since the
 readying (0.9.1051, `2f590b38`, its tree clean).
