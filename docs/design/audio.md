@@ -275,3 +275,13 @@ package's design pass answers 1, 2, 4 and 5 in its own `AGENTS.audio.md`, and 3,
     one step the module takes before `AudioContext.make(options:, device:)`;
   - **the snapshot's size is now measured:** 16 bytes a row, so 48 bytes a node row for its three copies, about 48 KiB
     at the default 1,024 rows. That is the figure for the Budget record (2026-12-03, above).
+- **2026-12-04, the owner: a real-time context's `suspend()` and `resume()` answer at the call, and its state is polled**
+  ("(A) State polled (Recommended)"; `@kama/audio`'s `AGENTS.audio.md` § Decided, 57). On the web, stopping and
+  starting sound settle later, and `resume()` can wait for a gesture. Offered the calls answered at once with a polled
+  state, or a request per call polled as `startRendering()`'s is, the owner took the polled state. It binds kyoten's
+  audio module (KYR-15) in two ways:
+  - **the module reads the context's `state()` once a frame, after the `update()` it calls,** and acts on it there:
+    `Running`, `Suspended` or `Closed`, as the device last reported. A browser interrupting the page's audio, or a
+    device lost, shows the same way as a suspend the game asked for, so the module needs no other path for them;
+  - **a pause the game asks for is `suspend()`, and its effect is read a frame later,** never awaited. The phase that
+    calls `update()` (2026-11-15, above) is where it shows.
