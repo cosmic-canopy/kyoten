@@ -542,5 +542,12 @@
 #   @kama/graphics' (593 natively, 569 in Edge, 594 in Firefox and Chrome for Testing, the cube on every leg, its player
 #   build 183,317 B, its record byte for byte). kyoten's in 1,639 s and @kama/graphics' in 1,956 s, beside mutation
 #   batches and two other gates.
+#
+# 2026-12-03, Mac: the Mac's pin rebuilt at 0.9.1051 (2f590b38) from a clean clone (.scratch/kama-pin-src-1051), to
+# match the Windows bump the same day; 0.9.1045 is kept in .scratch/kama-pin-0.9.1045. tools/test.sh is green on it
+# there at kyoten's HEAD then (5d10487), in 592 s beside @kama/audio's gate: engine 1080 natively and on wasm, each
+# debug and release; the frame guard; the tool's 340; kyoten check; fps natively, and on wasm debug and release; vr
+# checked. @kama/audio's gate is green on it with no change, 366 cases and its 3 goldens on every leg, and its open
+# gaps reproduce there as on 0.9.1045 (KAUD-2, KAUD-12 to KAUD-14, each repro run).
 KAMA_VERSION=0.9.1051
 KAMA_BUILD=g2f590b38
