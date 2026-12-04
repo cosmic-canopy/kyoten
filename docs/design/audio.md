@@ -260,3 +260,18 @@ package's design pass answers 1, 2, 4 and 5 in its own `AGENTS.audio.md`, and 3,
     They join kyoten's Budget record for audio beside the rows' and the buffers' costs (2026-11-24, above). At the
     default 1,024 rows, the parameters' values are 8 KiB a copy, as measured, and nearer 16 KiB with each row's id
     beside them. The exact size is recorded when the package builds its real-time audio side.
+- **2026-12-04, the owner: `@kama/audio`'s real-time context holds its device boxed, one `AudioContext` type**
+  ("(B) Boxed (Recommended)"; its `AGENTS.audio.md` § Decided, 56). The context calls its device's `open`, `start`,
+  `stop` and `close`. Offered a context generic over its device, `AudioContext<D: AudioDevice>`, or one type holding the
+  device in a box over the `AudioDevice` contract drawn from the program's memory, the owner took the box. It binds
+  kyoten's audio module (KYR-15) in three ways:
+  - **the module holds one `AudioContext` type and is not generic over the device,** where kyoten's `play<W, P: Platform,
+    S>` is generic over its platform. The platform's device is chosen where the context is made: miniaudio's natively,
+    the Wasm Audio Worklet's on the web, and in kyoten's tests a `ManualDevice` the test drives, as `run` is handed a
+    headless window. The render costs the same either way, since the device calls the render through a function pointer.
+    Only `start`, `stop` and `close` go through the contract's table, a few times in a program's life;
+  - **the device is boxed in the `AudioMemory` kyoten hands the context,** by the package's `boxDevice(memory:, device:)`.
+    kama has no generic ctors, and boxes a value into a handle over a contract only from the global heap. So the box is
+    one step the module takes before `AudioContext.make(options:, device:)`;
+  - **the snapshot's size is now measured:** 16 bytes a row, so 48 bytes a node row for its three copies, about 48 KiB
+    at the default 1,024 rows. That is the figure for the Budget record (2026-12-03, above).
