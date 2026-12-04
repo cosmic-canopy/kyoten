@@ -3008,3 +3008,67 @@ the chat that day.
        and a sky would either sit there too, as Bevy's `Skybox` does, or the colour would move when the sky comes.
      - **Set aside:** (B) each view's clear, kyoten writing the background into every view it keeps, the library adding
        nothing for it, as Bevy's `ClearColor` and its camera's `ClearColorConfig`.
+
+- **2026-12-03, built: `@kama/graphics`' GFX-21, its third part, lights and the environment as data** (the fifty-ninth
+  session; kama-graphics `3b34cc3` and `050fde1`, its SPEC § The flat scene), on kyoten's pin, `0.9.1051+g2f590b38`. Each
+  commit was gated by the package's `tools/test.sh` on every leg. Before them, the bump's follow-up (kama-graphics
+  `3718bca`): `std::memory::sameObject` compares materials, flat scenes and the scene graph's anchors, where a material was
+  told from another by the address of its compiled state (KY-71's workaround, now removed), and the library's manifest
+  needs 0.9.1051.
+  1. **Lights as data** (kama-graphics `3b34cc3`):
+     - `LightInstance.make(scene:, kind:)`, an owned handle holding a slot in its flat scene's lights, freed when it is
+       dropped; `LightKind { Directional }`, each kind's own settings in its case (question 1);
+     - `place(world:, cell:)`, shining along its −Z, its direction the matrix's Z column normalized in float64, so its
+       place and its scale change nothing, as Godot and Bevy read a light's transform (question 2); `setColor`,
+       `setIntensity`, and `kind()`, `world()`, `cell()`, `color()`, `intensity()`;
+     - a light's slot, the scene graph's lights' too, written only when its kind, direction or colour × intensity differs
+       bit for bit, and `RenderInfo.lights`, the directional lights a render wrote;
+     - a place whose Z column is zero or not finite gives no direction: the light lights nothing, reported once as
+       `GraphicsErrorKind::Light` until it is placed again, and printed, which the gate counts;
+     - a standard box lit by a light instance facing down is, byte for byte, the scene graph's lit by its default
+       `DirectionalLight`;
+     - the cube's player build grew 721 B, to 184,145 B: the light table's compare, the count and the refusals taken at
+       each render. `LightInstance` itself, which the cube does not reach, is left out (its refusal's words are not in
+       the wasm).
+  2. **The environment** (kama-graphics `050fde1`):
+     - a flat scene's ambient light, `ambientColor` and `ambientIntensity`, white at 0 by default, added to its tree's
+       `AmbientLight`s; and its `background`, a `Background`, `None` by default or `Color(color:)`, opaque and exposed as
+       the scene's light (question 3);
+     - `ViewClear::Background`, a view's new default: its scene's background, or the renderer's clear colour where it has
+       none, as three.js's `Background.js` reads `scene.background`, so `render(scene:, camera:)` shows it too;
+       `ViewClear::Renderer` shows the renderer's whatever the scene's;
+     - every golden and `examples/cube` unchanged byte for byte; the cube grew 29 B, to 184,174 B.
+  - **Settled while building, for the owner to object to:**
+    - **The handle is named `LightInstance`,** as Filament names a light's component `LightManager::Instance`, beside
+      `Instance` for a mesh, and its kind is given when it is made, `make(scene:, kind:)`, as Filament's
+      `Builder(Type)`. **`setKind` joins with the second kind (GFX-4):** with one case it could change nothing, and
+      an unreachable writer is not kept.
+    - **A light's own data lives in its handle,** and only what the GPU reads, its kind, direction and colour ×
+      intensity, in its scene's slot, so the writers are `setColor` and `setIntensity`, as an `Instance`'s are, and
+      `place` compares the matrix and cell bit for bit before anything else.
+    - **The table's compare is the one "a write that changes nothing marks nothing":** the writers' own compares for
+      colour and intensity were removed as redundant beside it, found while planning the mutations. A directional light
+      moved without turning, or scaled, now writes nothing, the scene graph's too.
+    - **A direction-less place is reported at the next render through the flat scene,** as the scene graph's light at
+      its target is through the walk; colour and intensity never report it, only a place.
+    - **The environment's calls are property pairs on `FlatRenderScene`,** `ambientColor`, `ambientIntensity` and
+      `background`, as the renderer's `clearColor` is: read at every render, nothing to mark. Its ambient light adds to
+      the tree's `AmbientLight`s, as three.js's lights sum.
+    - **`Background`'s colour is opaque and the scene's light:** a view's exposure scales it as it scales a `Custom`
+      clear, byte for byte, and the renderer's clear alpha shows only where the scene has none.
+    - **`ViewClear::Background` is the new default and `Renderer` stays a choice,** so a minimap or a tool view can still
+      show the renderer's colour whatever the scene's. What no view covers is still the renderer's clear colour.
+    - **three.js's `scene.background` on `Scene` waits for GFX-3,** with its images, and FEATURES' "Environment and
+      background" row stays planned; a program sets its scene's flat scene's (`scene.flat().backgroundMut()`)
+      meanwhile, and the flat core's row ticks "lights and the environment as data".
+  - **Mutations:** 33 of 33 caught for the first commit, 12 of 12 for the second, and 11 of 13 for the bump's
+    follow-up, whose other 2 are equivalent (a material set again finds its pipeline again; a flat scene named by two
+    views has its pipelines asked twice): each only repeats work.
+    - **Planning the mutations found gaps before any run,** each now a case: the same direction-less place twice; a
+      light made in a dropped light's slot holding the same values, which only the table compare's kind can tell; and
+      two flat scenes' lights in one render, summed.
+    - **Three were caught only after a case was sharpened:** a recolour that pushed nothing and a compare blind to z
+      (every recolour came with an intensity or a place, and none changed blue alone), and `compileViews` skipping every
+      flat scene after the first (the second scene's box shared the first's pipeline until it took a standard material).
+    - **A case that passed on the stub was blind:** the byte-for-byte compare of the standard boxes compared two black
+      frames, the camera below the only face the light reached; raised, and held to a lit top face.
