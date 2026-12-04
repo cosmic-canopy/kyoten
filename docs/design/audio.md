@@ -248,3 +248,15 @@ package's design pass answers 1, 2, 4 and 5 in its own `AGENTS.audio.md`, and 3,
   `disconnectFrom(destination:)`** (its `AGENTS.audio.md` § Decided, 52). kyoten's audio module cuts a voice with
   `disconnect()` and a send with `disconnectFrom(destination:)`; a cut is heard at once, so a fade before it is the
   upper tier's.
+- **2026-12-03, the owner: `@kama/audio`'s snapshot crosses from the audio thread by a triple buffer** (its
+  `AGENTS.audio.md` § Decided, 55; measured natively and on wasm in its RESEARCH.md § 16). It binds kyoten's audio
+  module (KYR-15) in two ways:
+  - **every read between two `update()` calls sees one quantum:** the playhead, each parameter's value and, later, the
+    meters. The context's `update()` takes the freshest whole snapshot, and the reads until the next one are of it.
+    So every processor that reads audio state after the phase that calls `update()` (2026-11-15, above) reads the same
+    quantum in that frame. Neither thread waits on the other, so the take costs a frame 8 ns natively and 29 ns on
+    wasm, at the default rows;
+  - **a real-time context draws three copies of its snapshot at its make,** from the `AudioMemory` kyoten hands it.
+    They join kyoten's Budget record for audio beside the rows' and the buffers' costs (2026-11-24, above). At the
+    default 1,024 rows, the parameters' values are 8 KiB a copy, as measured, and nearer 16 KiB with each row's id
+    beside them. The exact size is recorded when the package builds its real-time audio side.
