@@ -8,7 +8,9 @@
 //   kyoten check    <library kama.json> [flags…] hold a library, the engine, to the simulation's fence, the tiers and
 //                                                the platform flags (KYR-53), then `kama check`; nothing is generated
 //
-// `--kama <path>` names the compiler; without it, `$KAMA`, then `kama` on PATH. Every other flag goes to kama as it is.
+// `--kama <path>` names the compiler; without it, `$KAMA`, then `kama` on PATH. Every other flag goes to kama as it is,
+// after `--webgpu`, which the tool asks for every game, since a game draws through WebGPU and only its root manifest
+// could ask it (rendering.md § Decided, 2026-12-03).
 // kama cannot run a generator before it analyzes a project (KY-28), so these commands run it first.
 
 import { core::eprintln, core::env::args, std::collections::DynamicArray, Kama, Manifest, findKama, readManifest,
@@ -73,6 +75,9 @@ unsafe fn uint8 go() {
     DynamicArray<string> argv = DynamicArray.empty();
     argv.add(item: copy command);
     argv.add(item: copy manifest);
+    // A game draws through @kama/graphics on WebGPU, which only a root manifest may ask of kama (its docs/targets.md):
+    // the tool asks it for every game, so a game's manifest names no graphics API (rendering.md § Decided, 2026-12-03).
+    if (!game.isLibrary()) { argv.add(item: "--webgpu"); }
     foreach (const ref string p in passed.iterConst()) { argv.add(item: copy p); }
     return statusOf(code: kama.pass(argv: argv));
 }

@@ -1,4 +1,7 @@
 { "place": { "cube":  { "prefab": "cube" },
              "fast":  { "prefab": "fastCube", "values": { "Spin": { "rate": 5 } }, "note": "its own rate over its prefab's" },
              "quick": { "prefab": "fastCube", "values": { "DrawnView": { "player": 1, "view": -1 } },
-                        "note": "its prefab's own rate, 4; its view names player 1 and no view yet, which the world gathers no request for" } } }
+                        "note": "its prefab's own rate, 4; its view names player 1 and no view yet, which the world gathers no request for" },
+             "stageBox":    { "prefab": "box", "note": "after the cubes by name, so their slots are as they were" },
+             "stageCamera": { "prefab": "eye" },
+             "stageSun":    { "prefab": "sun" } } }

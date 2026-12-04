@@ -1,0 +1,77 @@
+// What a frame a run wrote (`--write-frame`, rendering.md § Decided, 2026-12-03) shows, as cosmic-forge's render check
+// measures one: the share of its pixels something was drawn over, its background black (the engine's environment
+// draws none yet), and the mean colour where something was. A GPU's own pixels differ, so a frame is held to bounds,
+// never to bytes.
+
+import { std::collections::DynamicArray, std::fs::readFile, std::io::IoError,
+         image::Image, image::ImageError, image::PixelFormat, image::DecodeOptions, image::png::decode as pngDecode };
+
+export { FrameSeen, frameAt };
+
+type value FrameSeen {
+    public bool read = false;
+    public int64 width = 0;
+    public int64 height = 0;
+    public int64 covered = 0;
+    public int64 meanRed = 0;
+    public int64 meanGreen = 0;
+    public int64 meanBlue = 0;
+
+    public ctor none() { }
+
+    // The share of the frame covered, in hundredths of a percent.
+    public const fn int64 coveredBasisPoints() {
+        if (this.width * this.height == 0) { return 0; }
+        return this.covered * 10000 / (this.width * this.height);
+    }
+}
+
+// The PNG at `path` read back and measured; `read` false when it is missing or not a PNG.
+fn FrameSeen frameAt(const ref string path) {
+    FrameSeen seen = FrameSeen.none();
+    Result<DynamicArray<uint8>, IoError> file = readFile(path: path);
+    match (give file) {
+        case Ok(value: bytes): {
+            Result<Image, ImageError> decoded = pngDecode(bytes: bytes.view(), options: DecodeOptions.defaults());
+            match (give decoded) {
+                case Ok(value: img): {
+                    Result<Image, ImageError> rgba = img.convert(to: PixelFormat::Rgba8Unorm);
+                    match (give rgba) {
+                        case Ok(value: eight): { measure(img: eight, seen: seen); }
+                        case Err(error: e): { }
+                    };
+                }
+                case Err(error: e): { }
+            };
+        }
+        case Err(error: e): { }
+    };
+    return seen;
+}
+
+// `img`, 8-bit RGBA, measured into `seen`.
+fn void measure(const ref Image img, ref FrameSeen seen) {
+    seen.read = true;
+    seen.width = cast<int64>(img.width());
+    seen.height = cast<int64>(img.height());
+    int64 r = 0;
+    int64 g = 0;
+    int64 b = 0;
+    borrow img.samples8() as px {
+        isize i = 0;
+        while (i + 3 < px.length()) {
+            if (px[i] != 0 || px[i + 1] != 0 || px[i + 2] != 0) {
+                seen.covered = seen.covered + 1;
+                r = r + cast<int64>(px[i]);
+                g = g + cast<int64>(px[i + 1]);
+                b = b + cast<int64>(px[i + 2]);
+            }
+            i = i + 4;
+        }
+    }
+    if (seen.covered > 0) {
+        seen.meanRed = r / seen.covered;
+        seen.meanGreen = g / seen.covered;
+        seen.meanBlue = b / seen.covered;
+    }
+}

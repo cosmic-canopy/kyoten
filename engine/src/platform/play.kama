@@ -36,12 +36,15 @@ import { core::println, std::app::App, std::app::Lifecycle, std::app::Pace, std:
          std::memory::Shared, std::collections::DynamicArray, kyoten::frame::World, kyoten::frame::Clock,
          kyoten::frame::Owed, kyoten::frame::frame, kyoten::frame::InputSource, kyoten::frame::Sample,
          kyoten::frame::Requests, kyoten::frame::DrawnView, kyoten::frame::CursorMode, kyoten::frame::RenderFrame,
-         kyoten::frame::FrameTime, Platform,
+         kyoten::frame::FrameTime, Platform, Presented, FrameWrite,
          RunOptions, RunOptionError };
 
 export { Ending, Play, play, fixedTimestamp };
 
 comptime int64 NS = 1000000000;
+// How long the loop waits, by the host's clock, for the frame `--write-frame` asked for: a GPU that never answers fails
+// a check, never hangs it.
+comptime int64 WRITE_WAIT = 60 * NS;
 
 // The status a run ended with, which the loop writes and `play` reads once std::app's `run` returns. 1 until the loop
 // says otherwise, so a loop that ends unasked is a failure.
@@ -93,6 +96,9 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
     bool asked = false;
     bool refused = false;
     bool away = false;
+    // Whether the frame `--write-frame` asked for is awaited: the frames are run, and the loop asks each tick.
+    bool writing = false;
+    int64 writeAsked = 0;
 
     // `hz` is the world's base rate (the generated world's `baseHz`); `title`, `width` and `height` the window's, from
     // the app record.
@@ -102,7 +108,7 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
         this.platform = give platform;
         this.input = give input;
         this.clock = Clock.make(hz: hz, maxSteps: Clock::DefaultMaxSteps);
-        this.options = options;
+        this.options = give options;
         this.title = give title;
         this.width = width;
         this.height = height;
@@ -114,10 +120,10 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
             case SurfaceReady: {
                 if (!this.asked) {
                     this.asked = true;
-                    bool focused = this.options.quitAfter == 0;
+                    bool focused = this.options.quitAfter() == 0;
                     this.refused = !this.platform.openWindow(title: this.title, width: this.width, height: this.height,
-                                                             noWindow: this.options.noWindow,
-                                                             noDraw: this.options.noDraw, focused: focused);
+                                                             noWindow: this.options.noWindow(),
+                                                             noDraw: this.options.noDraw(), focused: focused);
                 }
             }
             case Suspended: { this.away = true; }
@@ -135,9 +141,10 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
         if (this.refused) { return this.end(code: 1); }
         this.samples.clear();
         if (!this.platform.pumped(into: this.samples)) { return this.end(code: 0); }
+        if (this.writing) { return this.awaitFrame(); }
         int64 now = 0;
-        if (this.options.fixedFps > 0) {
-            now = fixedTimestamp(index: this.frames, fps: this.options.fixedFps);
+        if (this.options.fixedFps() > 0) {
+            now = fixedTimestamp(index: this.frames, fps: this.options.fixedFps());
             isize i = 0;
             while (i < this.samples.length()) {
                 this.samples[i].at = now;
@@ -145,12 +152,48 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
             }
         } else { now = this.platform.now(); }
         this.input.take(samples: this.samples);
+        bool last = this.options.quitAfter() > 0 && this.frames + 1 >= this.options.quitAfter();
+        if (last && !this.options.writeFrame().isEmpty()) {
+            this.platform.writeFrame(path: this.options.writeFrame());
+            this.writing = true;
+        }
         Owed owed = frame(world: this.world, clock: this.clock, source: this.input, now: now);
-        this.draw(at: FrameTime.of(step: this.clock.settled() - 1, fraction: owed.fraction));
+        Presented answered = this.draw(at: FrameTime.of(step: this.clock.settled() - 1, fraction: owed.fraction));
+        bool noGpu = match (answered) { case Refused: true; case _: false; };
+        if (noGpu) { return this.end(code: 1); }
         this.handOn(now: now);
         this.frames = this.frames + 1;
-        if (this.options.quitAfter > 0 && this.frames >= this.options.quitAfter) { return this.end(code: 0); }
+        if (this.writing) {
+            this.writeAsked = this.platform.now();
+            return this.frameAnswer();
+        }
+        if (last) { return this.end(code: 0); }
         return true;
+    }
+
+    // After the last frame, while the frame `--write-frame` asked for is pending: nothing run, the list presented again
+    // empty, so a window read can settle, and the write asked about; past 60 s by the host's clock, the run ends with 1.
+    fn bool awaitFrame() {
+        if (this.platform.now() - this.writeAsked > WRITE_WAIT) {
+            println(s: "kyoten: the last frame was not written within 60 s of the run's end, so the run ends with 1");
+            return this.end(code: 1);
+        }
+        this.rendered.begin(whole: false);
+        this.drawnViews.clear();
+        Presented answered = this.platform.present(list: this.rendered, views: this.drawnViews);
+        bool noGpu = match (answered) { case Refused: true; case _: false; };
+        if (noGpu) { return this.end(code: 1); }
+        return this.frameAnswer();
+    }
+
+    // The run ended once the frame is written, with 0, or with 1 when it could not be; going on while it is pending.
+    fn bool frameAnswer() {
+        FrameWrite w = this.platform.frameWritten();
+        return match (w) {
+            case Written: this.end(code: 0);
+            case Failed: this.end(code: 1);
+            case Pending: true;
+        };
     }
 
     // The frames run so far, and the steps the clock has settled.
@@ -164,11 +207,14 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
     // the input source.
     // The frame's render list, extracted from the world at `at` and handed to the platform, which answers whether the
     // next must be whole and hands back each camera's view it drew, for `handOn`.
-    fn void draw(const ref FrameTime at) {
+    fn Presented draw(const ref FrameTime at) {
         this.rendered.begin(whole: this.wholeNext);
         this.world.extract(into: this.rendered, at: at);
         this.drawnViews.clear();
-        this.wholeNext = this.platform.present(list: this.rendered, views: this.drawnViews);
+        Presented answered = this.platform.present(list: this.rendered, views: this.drawnViews);
+        bool whole = match (answered) { case WholeNext: true; case _: false; };
+        this.wholeNext = whole;
+        return answered;
     }
 
     fn void handOn(int64 now) {
@@ -222,8 +268,8 @@ fn uint8 play<W: World, P: Platform, S: InputSource>(W world, P platform, S inpu
     DynamicArray<string> args = platform.arguments();
     Result<RunOptions, RunOptionError> read = RunOptions.fromArguments(args: args);
     RunOptions options = RunOptions.empty();
-    match (read) {
-        case Ok(value: o): { options = o; }
+    match (give read) {
+        case Ok(value: o): { options = give o; }
         case Err(error: e): {
             string why = e.message();
             println(s: "kyoten: " + why);
@@ -233,7 +279,7 @@ fn uint8 play<W: World, P: Platform, S: InputSource>(W world, P platform, S inpu
     Shared<Ending> ending = new Ending.make();
     Shared<Ending> held = copy ending;
     Owned<App> app = new Play<W, P, S>.make(world: give world, platform: give platform, input: give input,
-                                            options: options, hz: hz, title: give title, width: width, height: height,
+                                            options: give options, hz: hz, title: give title, width: width, height: height,
                                             ending: give held);
     run(app: give app, pace: Pace::EveryRefresh);
     return ending.deref().code();

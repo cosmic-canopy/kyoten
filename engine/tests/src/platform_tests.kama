@@ -8,7 +8,7 @@
 import { Tally, std::app::Lifecycle, std::collections::DynamicArray, std::memory::Shared, std::time::Instant,
          std::time::Duration, std::time::monotonicNow, kyoten::frame::World, kyoten::frame::Time, kyoten::frame::Handoff, kyoten::frame::ActionList,
          kyoten::frame::InputSource, kyoten::frame::Sample, kyoten::frame::SampleKind, kyoten::frame::Device,
-         kyoten::platform::Platform, kyoten::platform::RunOptions, kyoten::platform::RunOptionError,
+         kyoten::platform::Platform, kyoten::platform::RunOptions, kyoten::platform::Presented, kyoten::platform::FrameWrite, kyoten::platform::RunOptionError,
          kyoten::platform::Ending, kyoten::platform::Play, kyoten::platform::play, kyoten::platform::fixedTimestamp,
          kyoten::platform::OpenPlatform, kyoten::platform::pumpInto, kyoten::platform::PadReadings, window::Window,
          window::Event, window::Key, window::Pointer, window::PointerKind, window::PointerButton, window::PadButton,
@@ -50,7 +50,10 @@ type resource Log {
     string lists = "";                                    // each list: `E<step>` as the world extracted it, `W` when whole,
                                                           // then `D<lights>` as the platform was handed it
     float32 fractionSeen = -1.0;                          // the frame time's fraction at the last extract
-    bool wholeAsked = false;                              // what the platform answers: the next list whole
+    Presented presentAnswer = Presented::Kept;            // what the platform answers a present
+    int32 writePollsPending = 0;                          // how many of frameWritten's answers are Pending first
+    FrameWrite writeAnswer = FrameWrite::Written;          // and the one after them
+    int32 writePolls = 0;
     bool viewsHanded = false;                             // whether the platform hands back its cameras' views
 
     public ctor make() { }
@@ -131,8 +134,25 @@ type resource Log {
     }
     public const fn string listsSeen() { return copy this.lists; }
     public const fn float32 fraction() { return this.fractionSeen; }
-    public fn void askWhole(bool on) { this.wholeAsked = on; }
-    public const fn bool asksWhole() { return this.wholeAsked; }
+    public fn void askWhole(bool on) { this.presentAnswer = on ? Presented::WholeNext : Presented::Kept; }
+    public fn void refusePresent() { this.presentAnswer = Presented::Refused; }
+    public const fn Presented answer() { return this.presentAnswer; }
+    // The platform asked to write the next frame drawn, logged in the lists as `F<path>`.
+    public fn void writeAsked(const ref string path) {
+        string was = copy this.lists;
+        this.lists = was + "F" + path + " ";
+    }
+    // frameWritten's answers: `pending` of Pending, then `then`.
+    public fn void answerWrites(int32 pending, FrameWrite then) {
+        this.writePollsPending = pending;
+        this.writeAnswer = then;
+    }
+    public fn FrameWrite pollWrite() {
+        this.writePolls = this.writePolls + 1;
+        if (this.writePolls <= this.writePollsPending) { return FrameWrite::Pending; }
+        return this.writeAnswer;
+    }
+    public const fn int64 writesPolled() { return cast<int64>(this.writePolls); }
     public fn void handViews(bool on) { this.viewsHanded = on; }
     public const fn bool handsViews() { return this.viewsHanded; }
 
@@ -169,7 +189,9 @@ type resource FakePlatform implements Platform {
     public fn void ended(uint8 code) { this.log.derefMut().end(code: code); }
     // Counts the lights it is handed, and hands back its cameras' views when the log says so: player 1's views 0 and 1,
     // and three that name no view of the world's (player 0, player 3 of 2, view -1), which the loop drops.
-    public fn bool present(const ref RenderFrame list, ref DynamicArray<DrawnView> views) {
+    public fn void writeFrame(const ref string path) { this.log.derefMut().writeAsked(path: path); }
+    public fn FrameWrite frameWritten() { return this.log.derefMut().pollWrite(); }
+    public fn Presented present(const ref RenderFrame list, ref DynamicArray<DrawnView> views) {
         this.log.derefMut().drew(lights: list.lightCount());
         if (this.log.deref().handsViews()) {
             views.add(item: viewAt(player: 1, view: 0, x: 7.0));
@@ -178,7 +200,7 @@ type resource FakePlatform implements Platform {
             views.add(item: viewAt(player: 3, view: 0, x: 9.0));
             views.add(item: viewAt(player: 1, view: -1, x: 9.0));
         }
-        return this.log.deref().asksWhole();
+        return this.log.deref().answer();
     }
 }
 
@@ -305,11 +327,13 @@ fn string readFrom(const ref string line) {
     Result<RunOptions, RunOptionError> r = RunOptions.fromArguments(args: args);
     match (give r) {
         case Ok(value: o): {
-            string w = o.noWindow ? "no-window" : "windowed";
-            string d = o.noDraw ? "no-draw" : "drawn";
-            int64 q = o.quitAfter;
-            int32 f = o.fixedFps;
-            return "${w} ${d} quit-after ${q} fixed-fps ${f}";
+            string w = o.noWindow() ? "no-window" : "windowed";
+            string d = o.noDraw() ? "no-draw" : "drawn";
+            int64 q = o.quitAfter();
+            int32 f = o.fixedFps();
+            string read = "${w} ${d} quit-after ${q} fixed-fps ${f}";
+            if (!o.writeFrame().isEmpty()) { read = read + " write-frame " + o.writeFrame(); }
+            return read;
         }
         case Err(error: e): { string w = e.message(); return "refused: " + w; }
     };
@@ -346,6 +370,19 @@ fn void optionCases(ref Tally t) {
                   words: "`--no-window=1`: `--no-window` takes no value");
     expectRefused(t: t, name: "options: `--no-draw` given a value is refused", line: "--no-draw=yes",
                   words: "`--no-draw=yes`: `--no-draw` takes no value");
+    expectRead(t: t, name: "options: `--write-frame` names the file the last frame is written to",
+               line: "--quit-after 3 --write-frame out/last.png --no-window",
+               want: "no-window drawn quit-after 3 fixed-fps 0 write-frame out/last.png");
+    expectRefused(t: t, name: "options: `--write-frame` with no file is refused", line: "--quit-after 3 --write-frame",
+                  words: "`--write-frame` wants a file after it");
+    expectRead(t: t, name: "options: the file after `--write-frame` is the file, even one that reads like an option, and nothing more",
+               line: "--quit-after 3 --write-frame --no-draw", want: "windowed drawn quit-after 3 fixed-fps 0 write-frame --no-draw");
+    expectRefused(t: t, name: "options: `--write-frame` with no `--quit-after` is refused, since no frame is the last",
+                  line: "--write-frame last.png", words: "`--write-frame` writes the run's last frame, so it wants `--quit-after N`");
+    expectRefused(t: t, name: "options: `--write-frame` under `--no-draw` is refused, since nothing is drawn",
+                  line: "--quit-after 3 --no-draw --write-frame last.png", words: "`--write-frame` reads back a drawn frame, and `--no-draw` draws none");
+    expectRefused(t: t, name: "options: `--write-frame=file` is refused, naming the two-argument form",
+                  line: "--quit-after 3 --write-frame=last.png", words: "`--write-frame=last.png`: write the option and its value as two arguments");
     expectRefused(t: t, name: "options: `--quit-after` with no number is refused", line: "--quit-after",
                   words: "`--quit-after` wants a number after it");
     expectRefused(t: t, name: "options: `--quit-after` with a word is refused", line: "--quit-after x",
@@ -375,7 +412,7 @@ fn void timestampCases(ref Tally t) {
 fn Play<Counter, FakePlatform, Taker> loopOn(Shared<Log> log, const ref string line) {
     Result<RunOptions, RunOptionError> r = RunOptions.fromArguments(args: argsOf(line: line));
     RunOptions o = RunOptions.empty();
-    match (give r) { case Ok(value: v): { o = v; } case Err(error: e): { } };
+    match (give r) { case Ok(value: v): { o = give v; } case Err(error: e): { } };
     Shared<Log> forWorld = copy log;
     Shared<Log> forInput = copy log;
     Shared<Log> forPlatform = give log;
@@ -668,6 +705,76 @@ fn void listLoopCases(ref Tally t) {
               why: half == 0.5 ? "" : "fraction ${half}");
 }
 
+// `--write-frame` (rendering.md § Decided, 2026-12-03): the platform is asked to write the next frame drawn before the
+// last frame `--quit-after` runs, and after it the loop runs no frame, but presents again, so a window read can settle,
+// and asks each tick until the frame is written, ending the run with 0, or with 1 when it is not. A present the
+// platform refuses ends the run with 1 at once.
+fn void writeLoopCases(ref Tally t) {
+    Shared<Log> log = new Log.make();
+    log.derefMut().answerWrites(pending: 2, then: FrameWrite::Written);
+    Play<Counter, FakePlatform, Taker> p = loopOn(log: copy log, line: "--no-window --fixed-fps 60 --quit-after 3 --write-frame out/last.png");
+    hostStarts(p: p);
+    bool a = p.tick();
+    bool b = p.tick();
+    bool c = p.tick();
+    bool d = p.tick();
+    bool e = p.tick();
+    string seen = log.deref().listsSeen();
+    bool asked = seen == "E-1W D1 E0 D1 Fout/last.png E1 D1 D0 D0 ";
+    t.verdict(name: "loop: under `--write-frame`, the write is asked once, before the last frame's list, then the loop presents again while it waits",
+              why: asked ? "" : "lists `${seen}`");
+    t.verdict(name: "loop: ...the run going on while the write is pending, and ending once it is written",
+              why: a && b && c && d && !e ? "" : "ticks ${a} ${b} ${c} ${d} ${e}");
+    expectCount(t: t, name: "loop: ...with status 0", got: log.deref().endedWith(), want: 0);
+    expectCount(t: t, name: "loop: ...after the frames asked for and no more", got: log.deref().outputs(), want: 3);
+    expectCount(t: t, name: "loop: ...the write asked about from the last frame on, once a tick", got: log.deref().writesPolled(), want: 3);
+
+    Shared<Log> failing = new Log.make();
+    failing.derefMut().answerWrites(pending: 1, then: FrameWrite::Failed);
+    Play<Counter, FakePlatform, Taker> f = loopOn(log: copy failing, line: "--fixed-fps 60 --quit-after 2 --write-frame last.png");
+    hostStarts(p: f);
+    while (f.tick()) { }
+    expectCount(t: t, name: "loop: a frame that could not be written ends the run with 1", got: failing.deref().endedWith(), want: 1);
+
+    Shared<Log> plain = new Log.make();
+    Play<Counter, FakePlatform, Taker> q = loopOn(log: copy plain, line: "--fixed-fps 60 --quit-after 2");
+    hostStarts(p: q);
+    while (q.tick()) { }
+    expectCount(t: t, name: "loop: with no `--write-frame`, no write is asked about", got: plain.deref().writesPolled(), want: 0);
+    string plainSeen = plain.deref().listsSeen();
+    t.verdict(name: "loop: ...and none is asked for", why: plainSeen.contains(substring: "F") ? "lists `${plainSeen}`" : "");
+
+    // A frame never written ends the run with 1 once 60 s have passed by the host's clock since the last frame, so a
+    // GPU that never answers fails a check instead of hanging it.
+    Shared<Log> stuck = new Log.make();
+    stuck.derefMut().answerWrites(pending: 1000, then: FrameWrite::Written);
+    DynamicArray<int64> later = DynamicArray.empty();
+    later.add(item: T0);
+    later.add(item: T0 + 30000000000);
+    later.add(item: T0 + 60000000000);
+    later.add(item: T0 + 60000000001);
+    stuck.derefMut().takeTimes(times: give later);
+    Play<Counter, FakePlatform, Taker> st = loopOn(log: copy stuck, line: "--fixed-fps 60 --quit-after 1 --write-frame never.png");
+    hostStarts(p: st);
+    bool s1 = st.tick();
+    bool s2 = st.tick();
+    bool s3 = st.tick();
+    bool s4 = st.tick();
+    t.verdict(name: "loop: a frame not written within 60 s by the host's clock ends the run, not a moment before",
+              why: s1 && s2 && s3 && !s4 ? "" : "ticks ${s1} ${s2} ${s3} ${s4}");
+    expectCount(t: t, name: "loop: ...with status 1", got: stuck.deref().endedWith(), want: 1);
+
+    Shared<Log> refusing = new Log.make();
+    Play<Counter, FakePlatform, Taker> r = loopOn(log: copy refusing, line: "");
+    hostStarts(p: r);
+    bool first = r.tick();
+    refusing.derefMut().refusePresent();
+    bool second = r.tick();
+    t.verdict(name: "loop: a present the platform refuses, no GPU having answered, ends the run that frame",
+              why: first && !second ? "" : "ticks ${first} ${second}");
+    expectCount(t: t, name: "loop: ...with status 1", got: refusing.deref().endedWith(), want: 1);
+}
+
 // Each camera's view the platform drew joins the world's own views before the source reads them, the platform's
 // winning where both name one player's view, since it is what was drawn; one naming no view of the world's is dropped.
 fn void drawnViewLoopCases(ref Tally t) {
@@ -689,9 +796,10 @@ fn void drawnViewLoopCases(ref Tally t) {
     OpenPlatform open = OpenPlatform.make();
     RenderFrame list = RenderFrame.make();
     DynamicArray<DrawnView> views = DynamicArray.empty();
-    bool whole = open.present(list: list, views: views);
-    t.verdict(name: "OpenPlatform: until it draws, it asks no whole list and hands back no view",
-              why: !whole && views.length() == 0 ? "" : "whole ${whole}, views handed");
+    Presented answer = open.present(list: list, views: views);
+    bool kept = match (answer) { case Kept: true; case _: false; };
+    t.verdict(name: "OpenPlatform: with no window opened it has no screen, so it draws nothing, asks no whole list and hands back no view",
+              why: kept && views.length() == 0 ? "" : "kept ${kept}, views handed");
 }
 
 // Each player's cursor mode the world asks after each frame (design/input.md § Decided, 2026-11-26, the sixth part's
@@ -1081,6 +1189,7 @@ fn void platformTests(ref Tally t) {
     requestLoopCases(t: t);
     viewLoopCases(t: t);
     listLoopCases(t: t);
+    writeLoopCases(t: t);
     drawnViewLoopCases(t: t);
     cursorLoopCases(t: t);
     letGoLoopCases(t: t);

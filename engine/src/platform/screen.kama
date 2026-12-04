@@ -1,0 +1,171 @@
+// kyoten::platform's screen (the first slice's step 9, KYR-9; rendering.md § Decided, 2026-11-27 and 2026-12-03): what
+// the open platforms draw with. It owns the renderer and the drawing, and answers a frame's `present`.
+//
+// - **Made with the window,** as the platform owns the window the renderer borrows: a renderer made on it asks for its
+//   own adapter and device, which the first renders poll. Under `--no-window` there is no window: it asks for an
+//   adapter with no surface itself, makes its renderer on the device, and each camera's view draws into a target of the
+//   app's size, as Bevy's headless renderer and Filament's headless swap chain draw (target-platforms § Decided,
+//   2026-12-03). Under `--no-draw` the platform makes none.
+// - **Every list is applied as it comes,** before the GPU answers too: the flat scene is plain data, which the first
+//   render uploads whole, so nothing is asked again.
+// - **No GPU ends the run:** a request that fails, with a window or without, answers `Refused`, and the loop ends the
+//   run with 1, why printed once (by the renderer, or here for a request of its own), as Bevy's "Unable to find a GPU!".
+// - **A frame written** (`--write-frame`, rendering.md § Decided, 2026-12-03) is read from a render that drew every draw
+//   with its own pipelines (`info().misses` 0), so a frame written while pipelines compile is never one with a box
+//   missing: from the window, asked before the render it reads; from the target, after it. Natively it is written as a
+//   PNG by `@kama/image`; on the web the browser's own encoder writes it, so the encoder adds nothing to a web build.
+
+import { core::println, std::collections::DynamicArray, std::memory::Shared,
+         kyoten::frame::RenderFrame, kyoten::frame::DrawnView,
+         gpu::Instance as GpuInstance, gpu::AdapterOptions, gpu::AdapterRequest, gpu::AdapterStatus, gpu::DeviceRequest,
+         gpu::DeviceStatus, gpu::DeviceOptions, gpu::GpuError, gpu::PowerPreference,
+         graphics::Renderer, graphics::RendererOptions, graphics::RenderTarget, graphics::View, graphics::PixelRead,
+         graphics::PixelStatus, graphics::GpuState, graphics::RenderInfo,
+         image::Image, window::Window,
+         Drawing, Presented, FrameWrite, writePng };
+
+export { Screen };
+
+type resource Screen {
+    Drawing drawing;
+    Optional<Renderer> renderer = Optional::None;
+    Optional<Shared<RenderTarget>> target = Optional::None;
+    Optional<GpuInstance> instance = Optional::None;
+    Optional<AdapterRequest> adapterAsk = Optional::None;
+    Optional<DeviceRequest> deviceAsk = Optional::None;
+    DynamicArray<Shared<View>> views = DynamicArray.empty();
+    bool refused = false;
+    // The frame to write, once asked: where, and its read.
+    string writeTo = "";
+    bool writing = false;
+    Optional<PixelRead> read = Optional::None;
+    bool readFromWindow = false;
+
+    // Drawing into `window`, its renderer asking for its own GPU.
+    public unsafe ctor onWindow(const ref Window window) {
+        this.drawing = Drawing.make(target: Optional::None);
+        Renderer r = Renderer.make(window: window, options: RendererOptions.defaults());
+        this.renderer = Optional::Some(value: give r);
+        this.readFromWindow = true;
+    }
+
+    // Drawing with no window, each view into a target `width` × `height`, on a GPU it asks for itself.
+    public unsafe ctor offscreen(int32 width, int32 height) {
+        Shared<RenderTarget> t = new RenderTarget.make(width: cast<uint32>(width), height: cast<uint32>(height));
+        this.drawing = Drawing.make(target: Optional::Some(value: copy t));
+        this.target = Optional::Some(value: give t);
+        Result<GpuInstance, GpuError> made = GpuInstance.make();
+        match (give made) {
+            case Ok(value: i): {
+                AdapterOptions o = AdapterOptions.make(power: PowerPreference::HighPerformance);
+                this.adapterAsk = Optional::Some(value: i.requestAdapter(options: o));
+                this.instance = Optional::Some(value: give i);
+            }
+            case Err(error: e): { this.refuse(why: "no WebGPU instance: " + e.message()); }
+        };
+    }
+
+    // This frame's list drawn, each camera's view as drawn added to `views`.
+    public unsafe fn Presented present(const ref RenderFrame list, ref DynamicArray<DrawnView> views) {
+        bool whole = this.drawing.apply(list: list);
+        if (this.renderer.isNone() && !this.refused) { this.awaitGpu(); }
+        if (this.refused) { return Presented::Refused; }
+        bool ended = false;
+        match (this.renderer) {
+            case Some(value: r): {
+                bool askedNow = false;
+                if (this.writing && this.readFromWindow && this.read.isNone() && r.gpuState() == GpuState::Ready) {
+                    this.read = Optional::Some(value: r.readWindowPixels());
+                    askedNow = true;
+                }
+                this.drawing.viewsInto(into: this.views);
+                r.renderViews(views: this.views);
+                ended = r.gpuState() == GpuState::Refused;
+                RenderInfo drew = r.info();
+                bool complete = drew.calls > 0 && drew.misses == 0;
+                if (this.writing && !this.readFromWindow && this.read.isNone() && complete) {
+                    match (this.target) {
+                        case Some(value: t): { this.read = Optional::Some(value: r.readRenderTargetPixels(target: copy t)); }
+                        case None: { }
+                    };
+                }
+                // a window read of a frame that missed a draw is dropped, and asked again at the next
+                if (askedNow && !complete) { this.read = Optional::None; }
+            }
+            case None: { }
+        };
+        if (ended) {
+            this.refused = true;
+            return Presented::Refused;
+        }
+        this.drawing.drawnViews(into: views);
+        return whole ? Presented::WholeNext : Presented::Kept;
+    }
+
+    // The next frame drawn with every draw, read back and written to `path`.
+    public fn void writeFrame(const ref string path) {
+        this.writeTo = copy path;
+        this.writing = true;
+    }
+
+    // Whether the frame asked for is written.
+    public unsafe fn FrameWrite frameWritten() {
+        if (this.refused) { return FrameWrite::Failed; }
+        PixelStatus s = match (this.read) { case Some(value: p): p.poll(); case None: PixelStatus::Pending; };
+        match (give s) {
+            case Pending: { return FrameWrite::Pending; }
+            case Ready(image: img): {
+                this.read = Optional::None;
+                this.writing = false;
+                return writePng(image: img, path: this.writeTo) ? FrameWrite::Written : FrameWrite::Failed;
+            }
+            case Failed(error: e): {
+                string why = e.message();
+                println(s: "kyoten: the frame was not read back: " + why);
+                this.read = Optional::None;
+                this.writing = false;
+                return FrameWrite::Failed;
+            }
+        };
+    }
+
+    // Under `--no-window`, the adapter's and the device's answers polled; once the device answers, the renderer made on
+    // it.
+    unsafe fn void awaitGpu() {
+        if (this.adapterAsk.isSome()) {
+            AdapterStatus s = match (this.adapterAsk) { case Some(value: r): r.poll(); case None: AdapterStatus::Failed(error: GpuError::Taken); };
+            match (give s) {
+                case Pending: { return; }
+                case Ready(adapter: a): {
+                    this.adapterAsk = Optional::None;
+                    this.deviceAsk = Optional::Some(value: a.requestDevice(options: DeviceOptions.defaults()));
+                }
+                case Failed(error: e): {
+                    this.adapterAsk = Optional::None;
+                    this.refuse(why: "no adapter: " + e.message());
+                    return;
+                }
+            };
+        }
+        if (this.deviceAsk.isNone()) { return; }
+        DeviceStatus d = match (this.deviceAsk) { case Some(value: r): r.poll(); case None: DeviceStatus::Failed(error: GpuError::Taken); };
+        match (give d) {
+            case Pending: { }
+            case Ready(device: dev, queue: q): {
+                this.deviceAsk = Optional::None;
+                Renderer r = Renderer.withDevice(device: give dev, queue: give q);
+                this.renderer = Optional::Some(value: give r);
+                this.instance = Optional::None;
+            }
+            case Failed(error: e): {
+                this.deviceAsk = Optional::None;
+                this.refuse(why: "the device was refused: " + e.message());
+            }
+        };
+    }
+
+    fn void refuse(const ref string why) {
+        println(s: "kyoten: nothing can be drawn: " + why);
+        this.refused = true;
+    }
+}

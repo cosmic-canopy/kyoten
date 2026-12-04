@@ -1,4 +1,6 @@
 {
   "lockVersion": 1,
-  "packages": {}
+  "packages": {
+    "@kama/image": { "source": "path", "path": "../../../../kama-image", "dependencies": [] }
+  }
 }

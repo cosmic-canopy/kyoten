@@ -11,6 +11,9 @@
 // - **The frame's timestamp is `std::time`'s monotonic clock,** read at the tick, as Bevy and Godot read theirs.
 // - **The end:** natively `run` returns and the program ends with the status; on the web, where `run` never returns,
 //   std::app's `quit` ends it.
+// - **What a frame draws** (step 9's drawing part, rendering.md § Decided, 2026-12-03): the render list through the
+//   `Screen` made with the window, `@kama/graphics` on the window's GPU, or under `--no-window` on one it asks for
+//   itself, each view into a target of the app's size; none under `--no-draw`.
 // - **Input is the window's events as samples** (the first slice's step 8, KYR-54): a key, a mouse's button and its
 //   motion, a pad's button and a pad's connection, each at its event's time on the frame timestamp's base. A key's
 //   repeat is no sample, since the key was already down; a touch's and a pen's contacts wait for touch (WIN-11).
@@ -27,7 +30,7 @@ import { core::println, core::env::args, std::app::quit, std::time::Instant, std
          std::collections::DynamicArray, window::Window, window::WindowOptions, window::WindowError, window::Event, window::TimedEvent,
          window::PointerKind, window::Pointer, window::Gamepad, window::Size, window::CursorMode as WindowCursor,
          kyoten::frame::Sample, kyoten::frame::Device, kyoten::frame::CursorMode, kyoten::frame::RenderFrame,
-         kyoten::frame::DrawnView, Platform };
+         kyoten::frame::DrawnView, Platform, Presented, FrameWrite, Screen };
 
 export { OpenPlatform, PadReadings, CursorAsk, pumpInto, askCursor, windowMode };
 
@@ -61,6 +64,8 @@ type value CursorAsk {
 @compileFor(ARCH_WASM32)
 type resource OpenPlatform implements Platform {
     Optional<Window> window = Optional::None;
+    // What it draws with, made with the window, after it, so it is dropped first; none under `--no-draw`.
+    Optional<Screen> screen = Optional::None;
     Instant began = monotonicNow();
     PadReadings pads = PadReadings.make();
     // The window's logical size as of the last event a pump took, which a pointer's place is a fraction of.
@@ -77,8 +82,11 @@ type resource OpenPlatform implements Platform {
     public const fn DynamicArray<string> arguments() { return commandLine(); }
     public unsafe fn bool openWindow(const ref string title, int32 width, int32 height, bool noWindow, bool noDraw,
                                      bool focused) {
-        return openOn(slot: this.window, title: title, width: width, height: height, noWindow: noWindow,
-                      focused: focused);
+        if (!openOn(slot: this.window, title: title, width: width, height: height, noWindow: noWindow, focused: focused)) {
+            return false;
+        }
+        screenFor(screen: this.screen, window: this.window, width: width, height: height, noWindow: noWindow, noDraw: noDraw);
+        return true;
     }
     public unsafe fn bool pumped(ref DynamicArray<Sample> into) {
         return pumpOn(slot: this.window, began: this.began, into: into, pads: this.pads, size: this.size,
@@ -93,10 +101,12 @@ type resource OpenPlatform implements Platform {
     }
     // The cursor's mode the game asks for player 1, and this platform's rule for asking again.
     public const fn CursorAsk askedCursor() { return this.cursorAsk; }
-    // A stopgap until step 9's drawing part draws the list through `@kama/graphics`' `FlatRenderScene`
-    // (rendering.md § Decided, 2026-12-02): it draws nothing and keeps nothing, so it asks no whole list and hands back
-    // no view.
-    public fn bool present(const ref RenderFrame list, ref DynamicArray<DrawnView> views) { return false; }
+    // The frame drawn through its screen, which the window opened with (step 9's drawing part).
+    public unsafe fn Presented present(const ref RenderFrame list, ref DynamicArray<DrawnView> views) {
+        return presentOn(screen: this.screen, list: list, views: views);
+    }
+    public fn void writeFrame(const ref string path) { writeOn(screen: this.screen, path: path); }
+    public unsafe fn FrameWrite frameWritten() { return writtenOn(screen: this.screen); }
     public fn void ended(uint8 code) { quit(code: code); }
 }
 
@@ -104,6 +114,8 @@ type resource OpenPlatform implements Platform {
 @compileFor(!ARCH_WASM32)
 type resource OpenPlatform implements Platform {
     Optional<Window> window = Optional::None;
+    // What it draws with, made with the window, after it, so it is dropped first; none under `--no-draw`.
+    Optional<Screen> screen = Optional::None;
     Instant began = monotonicNow();
     PadReadings pads = PadReadings.make();
     // The window's logical size as of the last event a pump took, which a pointer's place is a fraction of.
@@ -117,8 +129,11 @@ type resource OpenPlatform implements Platform {
     public const fn DynamicArray<string> arguments() { return commandLine(); }
     public unsafe fn bool openWindow(const ref string title, int32 width, int32 height, bool noWindow, bool noDraw,
                                      bool focused) {
-        return openOn(slot: this.window, title: title, width: width, height: height, noWindow: noWindow,
-                      focused: focused);
+        if (!openOn(slot: this.window, title: title, width: width, height: height, noWindow: noWindow, focused: focused)) {
+            return false;
+        }
+        screenFor(screen: this.screen, window: this.window, width: width, height: height, noWindow: noWindow, noDraw: noDraw);
+        return true;
     }
     public unsafe fn bool pumped(ref DynamicArray<Sample> into) {
         return pumpOn(slot: this.window, began: this.began, into: into, pads: this.pads, size: this.size,
@@ -133,11 +148,45 @@ type resource OpenPlatform implements Platform {
     }
     // The cursor's mode the game asks for player 1, and this platform's rule for asking again.
     public const fn CursorAsk askedCursor() { return this.cursorAsk; }
-    // A stopgap until step 9's drawing part draws the list through `@kama/graphics`' `FlatRenderScene`
-    // (rendering.md § Decided, 2026-12-02): it draws nothing and keeps nothing, so it asks no whole list and hands back
-    // no view.
-    public fn bool present(const ref RenderFrame list, ref DynamicArray<DrawnView> views) { return false; }
+    // The frame drawn through its screen, which the window opened with (step 9's drawing part).
+    public unsafe fn Presented present(const ref RenderFrame list, ref DynamicArray<DrawnView> views) {
+        return presentOn(screen: this.screen, list: list, views: views);
+    }
+    public fn void writeFrame(const ref string path) { writeOn(screen: this.screen, path: path); }
+    public unsafe fn FrameWrite frameWritten() { return writtenOn(screen: this.screen); }
     public fn void ended(uint8 code) { }
+}
+
+// The screen for a window just opened into `window`: on it, or with no window `width` × `height` offscreen; none under
+// `--no-draw`.
+unsafe fn void screenFor(ref Optional<Screen> screen, const ref Optional<Window> window, int32 width, int32 height,
+                         bool noWindow, bool noDraw) {
+    if (noDraw) { return; }
+    if (noWindow) {
+        Screen made = Screen.offscreen(width: width, height: height);
+        screen = Optional::Some(value: give made);
+        return;
+    }
+    match (window) {
+        case Some(value: w): {
+            Screen made = Screen.onWindow(window: w);
+            screen = Optional::Some(value: give made);
+        }
+        case None: { }
+    };
+}
+
+// The frame's list drawn on the screen, when there is one; with none, under `--no-draw`, nothing kept.
+unsafe fn Presented presentOn(ref Optional<Screen> screen, const ref RenderFrame list, ref DynamicArray<DrawnView> views) {
+    return match (screen) { case Some(value: s): s.present(list: list, views: views); case None: Presented::Kept; };
+}
+
+fn void writeOn(ref Optional<Screen> screen, const ref string path) {
+    match (screen) { case Some(value: s): { s.writeFrame(path: path); } case None: { } };
+}
+
+unsafe fn FrameWrite writtenOn(ref Optional<Screen> screen) {
+    return match (screen) { case Some(value: s): s.frameWritten(); case None: FrameWrite::Failed; };
 }
 
 // The command line after the program's name: on the web the page's query, as kama's runtime hands it.

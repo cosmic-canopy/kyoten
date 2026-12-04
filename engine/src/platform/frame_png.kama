@@ -1,0 +1,47 @@
+// A frame written as a PNG (`--write-frame`, rendering.md § Decided, 2026-12-03). Natively `@kama/image`'s encoder
+// writes the file, its folder made first. On the web the browser's own encoder writes it, as the lean-on-the-web rule
+// has it (web-and-native § Decided), so the encoder adds nothing to a web build: until that lands, a web run says so and
+// writes nothing.
+
+import { core::println, std::collections::DynamicArray, std::fs::writeFile, std::fs::createDirAll, std::io::IoError,
+         std::path::parent, image::Image, image::ImageError, image::png::encode as pngEncode, image::png::EncodeOptions };
+
+export { writePng };
+
+@compileFor(!ARCH_WASM32)
+unsafe fn bool writePng(const ref Image image, const ref string path) {
+    Result<DynamicArray<uint8>, ImageError> png = pngEncode(image: image, options: EncodeOptions.standard());
+    DynamicArray<uint8> bytes = DynamicArray.empty();
+    match (give png) {
+        case Ok(value: b): { bytes = give b; }
+        case Err(error: e): {
+            string why = e.message();
+            println(s: "kyoten: the frame was not encoded: " + why);
+            return false;
+        }
+    };
+    match (parent(path: path)) {
+        case Some(value: folder): {
+            if (!folder.isEmpty()) {
+                Result<Unit, IoError> made = createDirAll(path: folder);
+                match (made) { case Ok(value: u): { } case Err(error: e): { } };
+            }
+        }
+        case None: { }
+    };
+    Result<isize, IoError> written = writeFile(path: path, bytes: bytes);
+    match (written) {
+        case Ok(value: n): { return true; }
+        case Err(error: e): {
+            string why = e.message();
+            println(s: "kyoten: the frame was not written to `" + path + "`: " + why);
+            return false;
+        }
+    };
+}
+
+@compileFor(ARCH_WASM32)
+unsafe fn bool writePng(const ref Image image, const ref string path) {
+    println(s: "kyoten: `--write-frame` writes no frame on the web yet: the browser's encoder joins with the web's GPU leg");
+    return false;
+}

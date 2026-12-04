@@ -7,23 +7,26 @@
 // - `--no-draw`: nothing drawn and no GPU asked for. A server, a replay or a run under node passes both;
 // - `--quit-after N`: the run ends after N frames with status 0, and a window it opens takes no focus; 0 is no limit;
 // - `--fixed-fps F`: each frame's timestamp moves by exactly 1/F second instead of reading the host's clock, so N
-//   frames owe an exact count of steps.
+//   frames owe an exact count of steps;
+// - `--write-frame <file>`: the last frame `--quit-after` runs, read back and written as a PNG, natively to the file,
+//   on the web as one printed line (rendering.md § Decided, 2026-12-03); the run ends with 0 once it is written.
 //
 // Every other argument is the game's. A malformed option is refused, and the run prints it and ends with 2 before its
-// loop starts.
+// loop starts. `--headless`, renamed away, is refused by name.
 
 import { std::collections::DynamicArray, std::fmt::Parseable, std::fmt::ParseError };
 
 export { RunOptions, RunOptionError };
 
 // What a run was asked for.
-type value RunOptions {
-    public bool noWindow = false;
-    public bool noDraw = false;
-    public int64 quitAfter = 0;
-    public int32 fixedFps = 0;
+type resource RunOptions {
+    bool windowless = false;
+    bool drawless = false;
+    int64 frames = 0;
+    int32 fps = 0;
+    string framePath = "";
 
-    // No option given: a window, drawn, no limit, the host's clock.
+    // No option given: a window, drawn, no limit, the host's clock, no frame written.
     public ctor empty() { }
 
     // The options among `args`, the command line after the program's name; the rest is left to the game.
@@ -33,14 +36,20 @@ type value RunOptions {
         while (i < args.length()) {
             string a = copy args[i];
             i = i + 1;
-            if (a == "--no-window") { o.noWindow = true; continue; }
-            if (a == "--no-draw") { o.noDraw = true; continue; }
+            if (a == "--no-window") { o.windowless = true; continue; }
+            if (a == "--no-draw") { o.drawless = true; continue; }
             if (a == "--headless") {
                 return Result::Err(error: RunOptionError.of(words: "`--headless` is not a kyoten run's option: `--no-window` runs with no window, `--no-draw` draws nothing, and a server passes both"));
             }
             if (a.startsWith(prefix: "--no-window=") || a.startsWith(prefix: "--no-draw=")) {
                 string name = a.startsWith(prefix: "--no-window=") ? "--no-window" : "--no-draw";
                 return Result::Err(error: RunOptionError.of(words: "`" + a + "`: `" + name + "` takes no value"));
+            }
+            if (a == "--write-frame") {
+                if (i >= args.length()) { return Result::Err(error: RunOptionError.of(words: "`--write-frame` wants a file after it")); }
+                o.framePath = copy args[i];
+                i = i + 1;
+                continue;
             }
             if (a == "--quit-after" || a == "--fixed-fps") {
                 if (i >= args.length()) { return Result::Err(error: RunOptionError.of(words: "`" + a + "` wants a number after it")); }
@@ -51,19 +60,35 @@ type value RunOptions {
                 match (n) { case Ok(value: x): { v = x; } case Err(error: e): { } };
                 if (a == "--quit-after") {
                     if (v < 0) { return Result::Err(error: RunOptionError.of(words: "`--quit-after " + given + "`: the frames to run before the run ends, a whole number, 0 for no limit")); }
-                    o.quitAfter = v;
+                    o.frames = v;
                 } else {
                     if (v < 1 || v > 1000000) { return Result::Err(error: RunOptionError.of(words: "`--fixed-fps " + given + "`: the frames a second each frame's time moves by, a whole number from 1 to 1000000")); }
-                    o.fixedFps = cast<int32>(v);
+                    o.fps = cast<int32>(v);
                 }
                 continue;
             }
-            if (a.startsWith(prefix: "--quit-after=") || a.startsWith(prefix: "--fixed-fps=")) {
-                return Result::Err(error: RunOptionError.of(words: "`" + a + "`: write the option and its number as two arguments, `--quit-after 30`"));
+            if (a.startsWith(prefix: "--quit-after=") || a.startsWith(prefix: "--fixed-fps=") || a.startsWith(prefix: "--write-frame=")) {
+                return Result::Err(error: RunOptionError.of(words: "`" + a + "`: write the option and its value as two arguments, `--quit-after 30`"));
             }
         }
-        return Result::Ok(value: o);
+        if (!o.framePath.isEmpty() && o.frames == 0) {
+            return Result::Err(error: RunOptionError.of(words: "`--write-frame` writes the run's last frame, so it wants `--quit-after N`"));
+        }
+        if (!o.framePath.isEmpty() && o.drawless) {
+            return Result::Err(error: RunOptionError.of(words: "`--write-frame` reads back a drawn frame, and `--no-draw` draws none"));
+        }
+        return Result::Ok(value: give o);
     }
+
+    // Whether the run has no window (`--no-window`), and whether it draws nothing (`--no-draw`).
+    public const fn bool noWindow() { return this.windowless; }
+    public const fn bool noDraw() { return this.drawless; }
+    // The frames to run before the run ends, 0 for no limit (`--quit-after`).
+    public const fn int64 quitAfter() { return this.frames; }
+    // The frames a second each frame's timestamp moves by, 0 for the host's clock (`--fixed-fps`).
+    public const fn int32 fixedFps() { return this.fps; }
+    // Where the last frame is written, "" for nowhere (`--write-frame`).
+    public const fn const ref string writeFrame() { return this.framePath; }
 }
 
 // What a malformed option said, which the run prints before it ends with 2.

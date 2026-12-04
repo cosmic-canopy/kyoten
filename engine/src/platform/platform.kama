@@ -15,7 +15,17 @@
 import { std::collections::DynamicArray, kyoten::frame::Sample, kyoten::frame::CursorMode, kyoten::frame::RenderFrame,
          kyoten::frame::DrawnView };
 
-export { Platform };
+export { Platform, Presented, FrameWrite };
+
+// What a frame's drawing answered (rendering.md § Decided, 2026-12-03, the drawing part): `Kept`, what it was handed
+// drawn and kept; `WholeNext`, the next list must be whole, since what it kept was dropped (a device lost and made again,
+// a flat scene made again for another zone size); `Refused`, nothing can be drawn, no GPU having answered, which it
+// printed, so the loop ends the run with 1.
+type enum Presented { Kept, WholeNext, Refused }
+
+// Where the frame `--write-frame` asked for is: `Pending` until it is read back and written, then `Written`, or `Failed`
+// with why printed.
+type enum FrameWrite { Pending, Written, Failed }
 
 // What the engine asks of a platform, as far as the first slice's steps 7 to 9 need it: the content folders, the
 // command line, the window and its input, the frame's timestamp, what each frame draws and the end. Capabilities and
@@ -45,11 +55,15 @@ type contract Platform for resource {
     // 2026-11-26, the sixth part's question 2): set at once, and while it asks `Locked`, a lock the window drops by
     // itself (Escape or a tab switch on the web, a focus loss natively) asked for again, as the platform allows.
     fn void cursor(int32 player, CursorMode mode);
-    // This frame's render list drawn (rendering.md § Decided, 2026-11-27, step 9): each drawn entity, camera and light
-    // the world listed, kept by handle from list to list, and each camera's view, as drawn, added to `views` for the
-    // input source. True when the next list must be whole: a device lost and made again, or anything else that
-    // dropped what it kept. A run under `--no-draw`, a server's, draws nothing.
-    fn bool present(const ref RenderFrame list, ref DynamicArray<DrawnView> views);
+    // This frame's render list drawn (rendering.md § Decided, 2026-11-27 and 2026-12-03, step 9): each drawn entity,
+    // camera and light the world listed, kept by handle from list to list, and each camera's view, as drawn, added to
+    // `views` for the input source. A run under `--no-draw`, a server's, draws nothing and answers `Kept`.
+    fn Presented present(const ref RenderFrame list, ref DynamicArray<DrawnView> views);
+    // The next frame drawn read back and written to `path` as a PNG (`--write-frame`): natively to the file, on the web
+    // as one printed line, `kyoten: frame <path> <base64 PNG>`, since a page writes no file.
+    fn void writeFrame(const ref string path);
+    // Whether the frame asked for is written; the loop asks each tick after its last frame until it is.
+    fn FrameWrite frameWritten();
     // The run ends with `code`, from inside the loop. Natively `run` then returns it; on the web, where `run` never
     // returns, the platform ends the program.
     fn void ended(uint8 code);
