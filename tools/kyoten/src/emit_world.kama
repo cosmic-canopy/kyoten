@@ -633,7 +633,8 @@ fn string drawnRows(const ref string kind, const ref string entry, const ref str
 // the frame's render list at the frame's time. A chunk's rows are listed when the list is whole, when a column they
 // show was handed out to write since the last list, or while their `Transform` is still blending toward its newest
 // sample, which it reaches one of its writer's periods behind; else only the rows that entered since. Each is placed
-// as blended at the frame's time, and the world's `Environment` is listed when it changed.
+// as blended at the frame's time, and the world's `Environment` is listed when it changed. The list carries the
+// world's zone size, which the platform's cells are.
 fn string extractKama(const ref DynamicArray<Family> families, const ref Schedule s, const ref ImportSet imports,
                       const ref ImportSet worldNames, const ref string world) {
     string listType = imports.nameOf(path: "kyoten::frame::RenderFrame");
@@ -647,6 +648,7 @@ fn string extractKama(const ref DynamicArray<Family> families, const ref Schedul
     t = t + "// changed.\n";
     t = t + "fn void " + extractPass() + "(ref " + world + " w, ref " + listType + " into, const ref " + timeType + " at) {\n";
     t = t + "    bool whole = into.whole();\n";
+    t = t + "    into.setZoneSize(metres: w.zone_size);\n";
     t = t + "    int64 last = w." + listedAt() + ".step;\n";
     foreach (const ref Family f in families.iterConst()) {
         string mesh = columnOf(f: f, path: "kyoten::frame::Mesh");

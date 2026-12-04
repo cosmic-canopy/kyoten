@@ -25,6 +25,8 @@ unsafe fn void drawnTests(ref Tally t, ref Setup s) {
     Ran r = s.kyoten(command: "run", game: "drawn", more: none());
     ranAs(t: t, name: "drawn: on a fresh clone, `kyoten run` steps a world of drawn entities and lists each frame",
           r: r, want: 0, says: "drawn: base 60 Hz");
+    said(t: t, r: r, name: "drawn: the list carries the world's zone size, which the platform's cells are",
+         line: "drawn zone size 16");
     said(t: t, r: r, name: "drawn: a whole list holds every mesh, camera and light, each entered, and the environment",
          line: "drawn whole: meshes 0@0* 1@0* 2@0* 3@0* 4@0* 7@7* | cameras 5:60* | lights 6:1* | environment 0");
     said(t: t, r: r, name: "drawn: after a step, a family is listed when a column it shows was written: the material, the mesh, a transform, the camera, the light, the environment; a first sample drawn as it is",

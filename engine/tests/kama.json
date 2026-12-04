@@ -6,11 +6,15 @@
   "kama": ">=0.9.876",
   "description": "kyoten's engine tests, one program: each case prints ok or FAIL with its name, and the exit status is 1 when any failed",
   "entry": "src/main.kama",
+  "webgpu": true,
   "modules": {
     ".": { "visibility": "internal" }
   },
   "dependencies": {
     "kyoten": { "path": ".." },
-    "@kama/window": { "path": "../../../kama-window" }
+    "@kama/window": { "path": "../../../kama-window" },
+    "@kama/gpu": { "path": "../../../kama-gpu" },
+    "@kama/image": { "path": "../../../kama-image" },
+    "@kama/graphics": { "path": "../../../kama-graphics" }
   }
 }

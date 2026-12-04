@@ -10,6 +10,8 @@
 // - **It names no world type,** since the frame tier names no other tier: an entry carries a `Transform`'s fields as a
 //   `Pose`, its scale and its cut count, and the render components as they are (question 1 of the kyoten half).
 // - **What left** is listed once `Destroy` is built; until then nothing leaves a world.
+// - **It carries the world's zone size,** which the extract writes each frame, so the platform's flat scene keeps cells
+//   of the same size, and an entity's cell is its zone (rendering.md § Decided, 2026-12-03, the drawing part).
 
 import { std::collections::DynamicArray, std::math::Vec3, Handle, Pose, Mesh, Material, Camera, Light, Environment };
 
@@ -78,6 +80,7 @@ type resource RenderFrame {
     DynamicArray<DrawnLight> lightList = DynamicArray.empty();
     Optional<Environment> environmentSet = Optional::None;
     DynamicArray<Handle> leftList = DynamicArray.empty();
+    int32 zoneMetres = 0;
 
     // Empty, and whole: the first list a platform is handed holds the whole scene.
     public ctor make() { }
@@ -102,6 +105,8 @@ type resource RenderFrame {
     public fn void setEnvironment(Environment environment) { this.environmentSet = Optional::Some(value: environment); }
     // An entity that left the world since the last list.
     public fn void addLeft(Handle entity) { this.leftList.add(item: entity); }
+    // The world's zones, `metres` across, which a frame's `begin` keeps.
+    public fn void setZoneSize(int32 metres) { this.zoneMetres = metres; }
 
     public const fn isize meshCount() { return this.meshList.length(); }
     public const fn DrawnMesh meshAt(isize index) { return this.meshList[index]; }
@@ -112,4 +117,6 @@ type resource RenderFrame {
     public const fn Optional<Environment> environment() { return this.environmentSet; }
     public const fn isize leftCount() { return this.leftList.length(); }
     public const fn Handle leftAt(isize index) { return this.leftList[index]; }
+    // The world's zone size in metres; 0 until an extract sets it.
+    public const fn int32 zoneSize() { return this.zoneMetres; }
 }

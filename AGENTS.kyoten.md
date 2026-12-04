@@ -97,6 +97,11 @@ or rebuilt from here.
 - **On Windows, `@kama/gpu`'s and `@kama/graphics`' gates need DXC** (rendering.md § Decided, 2026-11-18): run
   `../kama-gpu/tools/fetch-dxc.sh` once on a machine, which puts Microsoft's pinned `dxcompiler.dll` in
   `../kama-gpu/third_party/dxc/<platform>/`, git-ignored, where both gates look.
+- **kyoten's own gate needs them too, since the engine draws through `@kama/graphics`** (rendering.md § Decided,
+  2026-12-03): `tools/test.sh` takes wgpu-native from `$KAMA_WGPU_DIR`, else `../kama-gpu/third_party/wgpu/<platform>`
+  (`tools/fetch-webgpu.sh` in a kama clone fills it, as for `@kama/gpu`), and on Windows DXC from `$KAMA_DXC_DIR`,
+  else `../kama-gpu/third_party/dxc/<platform>`, and puts both on `PATH`, since kama copies no DLL beside a program
+  (its KR-350). A program on the engine run by hand natively needs the same `PATH`.
 
 **`tools/test.sh` is the suite** (§ Rules). It runs `kama check` on the engine and its tests program, then the
 engine's tests (`engine/tests/`, one program), native debug and release and on wasm under node, debug and release,

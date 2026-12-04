@@ -2,6 +2,9 @@
   "projects": {
     "engine": { "optional": false },
     "tools/kyoten": { "optional": false },
-    "../kama-window": { "optional": false }
+    "../kama-window": { "optional": false },
+    "../kama-gpu": { "optional": false },
+    "../kama-image": { "optional": false },
+    "../kama-graphics": { "optional": false }
   }
 }

@@ -22,10 +22,13 @@
                  "importsOnly": ["std::fs", "std::io", "std::memory", "std::collections", "std::serialization::text::json",
                                  "records"] },
     "platform": { "visibility": "public",
-                  "importsOnly": ["core", "core::env", "std::app", "std::fmt", "std::memory", "std::collections", "std::time", "frame",
-                                  "window"] }
+                  "importsOnly": ["core", "core::env", "std::app", "std::fmt", "std::memory", "std::collections", "std::time", "std::math", "frame",
+                                  "window", "gpu", "image", "graphics"] }
   },
   "dependencies": {
-    "@kama/window": { "path": "../../kama-window" }
+    "@kama/window": { "path": "../../kama-window" },
+    "@kama/gpu": { "path": "../../kama-gpu" },
+    "@kama/image": { "path": "../../kama-image" },
+    "@kama/graphics": { "path": "../../kama-graphics" }
   }
 }

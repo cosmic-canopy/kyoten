@@ -181,6 +181,15 @@ fn void listCases(ref Tally t) {
     t.verdict(name: "RenderFrame: begun for a frame, it is empty, and whole only when asked", why: emptied ? "" : "not emptied");
     list.begin(whole: true);
     t.verdict(name: "RenderFrame: begun whole, it says so", why: list.whole() ? "" : "not whole");
+
+    // The world's zone size, which the extract writes each frame, so the platform's flat scene keeps cells of it.
+    RenderFrame sized = RenderFrame.make();
+    int32 before = sized.zoneSize();
+    sized.setZoneSize(metres: 16);
+    sized.begin(whole: false);
+    int32 kept = sized.zoneSize();
+    t.verdict(name: "RenderFrame: no zone size until the extract sets one, and a frame's begin keeps it",
+              why: before == 0 && kept == 16 ? "" : "${before} before, ${kept} after a begin");
 }
 
 fn void renderTests(ref Tally t) {

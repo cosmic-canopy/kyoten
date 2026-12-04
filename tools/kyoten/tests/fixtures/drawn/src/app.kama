@@ -114,6 +114,8 @@ fn uint8 main() {
 
     RenderFrame list = RenderFrame.make();
     listAt(world: world, list: list, whole: true, at: -1, fraction: 0.0, label: "whole");
+    int32 zone = list.zoneSize();
+    println(s: "drawn zone size ${zone}");
     stepAt(world: world, at: 0, fraction: 0.5);
     listAt(world: world, list: list, whole: false, at: 0, fraction: 0.5, label: "0.5");
     stepAt(world: world, at: 1, fraction: 0.5);

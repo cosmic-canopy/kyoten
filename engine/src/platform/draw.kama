@@ -1,0 +1,556 @@
+// kyoten::platform's drawing (the first slice's step 9, KYR-9; rendering.md § Decided, 2026-11-27 and 2026-12-03): each
+// frame's render list turned into `@kama/graphics`' flat scene, which the open platforms' renderer draws. It needs no GPU:
+// the flat scene, its instances, lights and views are plain data until a renderer draws them, so its cases run on every
+// leg, node included.
+//
+// - **One library object per entity handle,** kept from list to list in a table indexed by the handle's slot, so a list
+//   of n entries costs n lookups: an `Instance` per drawn mesh, a `LightInstance` per light, a `View` per camera. A
+//   handle whose slot holds another generation is another entity, and replaces it.
+// - **Each is placed in its zone:** the flat scene's cell is the world's zone, its size the zone size the list carries,
+//   and its matrix the pose's position, rotation and scale within the zone, so each view subtracts its own camera's
+//   zone as it draws (the kyoten half's question 2). A list whose zone size differs remakes the flat scene, and asks for
+//   a whole list unless it is one.
+// - **A cut** (the entity's cut count differs from the one last drawn) is the instance's `teleport()`, so a teleport is
+//   drawn with no motion vector (the kyoten half's question 3).
+// - **Materials are shared by value:** entities whose `Material` holds the same numbers draw with one library material,
+//   as an asset's handle is shared in Bevy and Unity, so a thousand white boxes are one material; one is dropped once no
+//   entity draws with it.
+// - **A whole list** drops whatever is kept that it does not name; what left is dropped by handle.
+// - **Each camera's view** comes back as its `DrawnView` once a render has drawn it: where it sits, its drawn size, its
+//   camera's pose, and the inverse of the projection it drew with.
+
+import { std::collections::DynamicArray, std::memory::Shared, std::math::Vec2, std::math::Vec3, std::math::Mat4,
+         std::math::radians,
+         kyoten::frame::RenderFrame, kyoten::frame::DrawnMesh, kyoten::frame::DrawnCamera, kyoten::frame::DrawnLight,
+         kyoten::frame::Handle, kyoten::frame::Pose, kyoten::frame::ZoneCoord, kyoten::frame::Material,
+         kyoten::frame::Camera, kyoten::frame::Environment, kyoten::frame::DrawnView,
+         kyoten::frame::Color as FrameColor, kyoten::frame::ToneMapping as FrameToneMapping,
+         graphics::FlatRenderScene, graphics::Instance, graphics::LightInstance, graphics::LightKind, graphics::Cell,
+         graphics::View, graphics::ViewDrawn, graphics::ViewRect, graphics::BoxGeometry, graphics::Geometry,
+         graphics::Material as LibraryMaterial, graphics::MeshStandardMaterial, graphics::Color, graphics::Background,
+         graphics::ToneMapping, graphics::RenderTarget };
+
+export { Drawing, drawnViewOf, poseMatrix, cellOf, libraryColor };
+
+// A drawn mesh as kept: the library's instance, the material table's entry it draws with, and the cuts last drawn.
+type resource KeptMesh {
+    Handle entity;
+    Instance instance;
+    isize material = -1;
+    uint32 cuts = 0;
+    int64 seen = 0;
+
+    public unsafe ctor make(Handle entity, Instance instance, isize material, uint32 cuts, int64 seen) {
+        this.entity = entity;
+        this.instance = give instance;
+        this.material = material;
+        this.cuts = cuts;
+        this.seen = seen;
+    }
+
+    public const fn Handle entityOf() { return this.entity; }
+    public const fn isize materialIndex() { return this.material; }
+    public const fn uint32 cutsDrawn() { return this.cuts; }
+    public const fn int64 seenAt() { return this.seen; }
+    public const fn const ref Instance drawn() { return this.instance; }
+
+    // Placed again, as of list `seen`; a cut count unlike the one last drawn drawn as a teleport. True when it was one.
+    public unsafe fn bool moved(Mat4 world, Cell cell, uint32 cuts, int64 seen) {
+        this.instance.place(world: world, cell: cell);
+        this.seen = seen;
+        if (cuts == this.cuts) { return false; }
+        this.instance.teleport();
+        this.cuts = cuts;
+        return true;
+    }
+    public unsafe fn void drawWith(Shared<LibraryMaterial> material, isize index) {
+        this.instance.setMaterial(material: give material);
+        this.material = index;
+    }
+}
+
+// A light as kept.
+type resource KeptLight {
+    Handle entity;
+    LightInstance light;
+    int64 seen = 0;
+
+    public unsafe ctor make(Handle entity, LightInstance light) {
+        this.entity = entity;
+        this.light = give light;
+    }
+
+    public const fn Handle entityOf() { return this.entity; }
+    public const fn int64 seenAt() { return this.seen; }
+    public const fn const ref LightInstance shining() { return this.light; }
+
+    public unsafe fn void shine(const ref Pose pose, const ref FrameColor color, float32 intensity, int64 seen) {
+        this.light.place(world: poseMatrix(pose: pose, scale: Vec3.one()), cell: cellOf(zone: pose.zone));
+        this.light.setColor(color: libraryColor(c: color));
+        this.light.setIntensity(intensity: intensity);
+        this.seen = seen;
+    }
+}
+
+// A camera as kept: its view, and the camera and pose it was last given, which its `DrawnView` names.
+type resource KeptCamera {
+    Handle entity;
+    Shared<View> view;
+    Camera camera = Camera.default();
+    Pose pose = Pose.identity();
+    int64 seen = 0;
+
+    public unsafe ctor make(Handle entity, Shared<View> view) {
+        this.entity = entity;
+        this.view = give view;
+    }
+
+    public const fn Handle entityOf() { return this.entity; }
+    public const fn int64 seenAt() { return this.seen; }
+    public const fn Shared<View> viewOf() { return copy this.view; }
+
+    public unsafe fn void look(const ref Camera camera, const ref Pose pose, int64 seen) {
+        this.view.derefMut().fovRadMut() = radians(deg: camera.fov);
+        this.view.derefMut().nearMut() = camera.near;
+        this.view.derefMut().farMut() = camera.far;
+        this.view.derefMut().exposureMut() = camera.exposure;
+        this.view.derefMut().toneMappingMut() = curveOf(t: camera.toneMapping);
+        this.view.derefMut().place(world: poseMatrix(pose: pose, scale: Vec3.one()), cell: cellOf(zone: pose.zone));
+        this.camera = camera;
+        this.pose = pose;
+        this.seen = seen;
+    }
+
+    // Its view as the last render drew it, or none when no render has.
+    public const fn Optional<DrawnView> asDrawn() {
+        ViewDrawn d = this.view.deref().drawn();
+        if (d.width == 0 || d.height == 0) { return Optional::None; }
+        return Optional::Some(value: drawnViewOf(camera: this.camera, pose: this.pose, rect: this.view.deref().rectangle(), drawn: d));
+    }
+}
+
+// One library material, shared by every entity whose `Material` holds the same numbers.
+type resource KeptMaterial {
+    Material value;
+    Shared<LibraryMaterial> made;
+    int32 users = 1;
+
+    public ctor make(Material value, Shared<LibraryMaterial> made) {
+        this.value = value;
+        this.made = give made;
+    }
+
+    public const fn bool holds(const ref Material other) { return sameMaterialAs(a: this.value, b: other); }
+    public const fn Shared<LibraryMaterial> material() { return copy this.made; }
+    public const fn int32 userCount() { return this.users; }
+    public fn void joined() { this.users = this.users + 1; }
+    public fn void left() { this.users = this.users - 1; }
+}
+
+type resource Drawing {
+    Shared<FlatRenderScene> flat;
+    int32 zone = 0;
+    Shared<Geometry> box;
+    Optional<Shared<RenderTarget>> target = Optional::None;
+    Optional<Environment> environment = Optional::None;
+    DynamicArray<Optional<KeptMesh>> meshes = DynamicArray.empty();
+    DynamicArray<Optional<KeptLight>> lights = DynamicArray.empty();
+    DynamicArray<Optional<KeptCamera>> cameras = DynamicArray.empty();
+    DynamicArray<Optional<KeptMaterial>> materials = DynamicArray.empty();
+    int64 lists = 0;
+    int64 cutCount = 0;
+
+    // Nothing kept yet; each camera's view drawn into `target`, or into the window when it names none.
+    public unsafe ctor make(Optional<Shared<RenderTarget>> target) {
+        Shared<FlatRenderScene> f = new FlatRenderScene.make(cellSize: 1.0);
+        this.flat = give f;
+        Shared<BoxGeometry> b = new BoxGeometry.make(width: 1.0, height: 1.0, depth: 1.0);
+        this.box = give b;
+        this.target = give target;
+    }
+
+    // `list` applied: what entered or changed placed, what left dropped, and, when it is whole, whatever it does not name
+    // dropped too. True when the next list must be whole: its zone size differed from the flat scene's, which was made
+    // again with nothing in it, and it was not whole itself.
+    public unsafe fn bool apply(const ref RenderFrame list) {
+        this.lists = this.lists + 1;
+        bool remade = false;
+        int32 z = list.zoneSize();
+        if (z > 0 && z != this.zone) {
+            this.restart(zone: z);
+            remade = true;
+        }
+        isize i = 0;
+        while (i < list.meshCount()) {
+            this.keepMesh(m: list.meshAt(index: i));
+            i = i + 1;
+        }
+        i = 0;
+        while (i < list.lightCount()) {
+            this.keepLight(l: list.lightAt(index: i));
+            i = i + 1;
+        }
+        i = 0;
+        while (i < list.cameraCount()) {
+            this.keepCamera(c: list.cameraAt(index: i));
+            i = i + 1;
+        }
+        match (list.environment()) {
+            case Some(value: e): {
+                this.environment = Optional::Some(value: e);
+                this.surround(e: e);
+            }
+            case None: { }
+        };
+        i = 0;
+        while (i < list.leftCount()) {
+            this.dropEntity(entity: list.leftAt(index: i));
+            i = i + 1;
+        }
+        if (list.whole()) { this.sweep(); }
+        return remade && !list.whole();
+    }
+
+    // Every camera's view, in the order of their handles' slots, for the renderer's `renderViews(views:)`.
+    public fn void viewsInto(ref DynamicArray<Shared<View>> into) {
+        into.clear();
+        foreach (const ref Optional<KeptCamera> k in this.cameras.iterConst()) {
+            match (k) { case Some(value: c): { into.add(item: c.viewOf()); } case None: { } };
+        }
+    }
+
+    // Each camera's view as the last render drew it, added to `into`; a view no render has drawn yet is left out.
+    public fn void drawnViews(ref DynamicArray<DrawnView> into) {
+        foreach (const ref Optional<KeptCamera> k in this.cameras.iterConst()) {
+            match (k) {
+                case Some(value: c): {
+                    match (c.asDrawn()) { case Some(value: v): { into.add(item: v); } case None: { } };
+                }
+                case None: { }
+            };
+        }
+    }
+
+    // What it keeps, for the platform and its tests.
+    public const fn Shared<FlatRenderScene> scene() { return copy this.flat; }
+    public const fn int32 zoneSize() { return this.zone; }
+    public const fn isize meshCount() { return liveIn(table: this.meshes); }
+    public const fn isize lightCount() { return liveIn(table: this.lights); }
+    public const fn isize cameraCount() { return liveIn(table: this.cameras); }
+    // The library materials in use: one for each distinct `Material` drawn.
+    public const fn isize materialCount() { return liveIn(table: this.materials); }
+    // The cuts drawn so far, each a `teleport()`.
+    public const fn int64 cutsDrawn() { return this.cutCount; }
+    // What is kept for `entity`, if anything; an entity whose slot holds another is not kept.
+    public const fn Optional<Mat4> worldOf(Handle entity) {
+        Optional<Mat4> found = Optional::None;
+        if (!this.keepsMesh(entity: entity)) { return found; }
+        match (this.meshes[cast<isize>(entity.slot())]) { case Some(value: k): { found = Optional::Some(value: k.drawn().world()); } case None: { } };
+        return found;
+    }
+    public const fn Optional<Cell> placedCell(Handle entity) {
+        Optional<Cell> found = Optional::None;
+        if (!this.keepsMesh(entity: entity)) { return found; }
+        match (this.meshes[cast<isize>(entity.slot())]) { case Some(value: k): { found = Optional::Some(value: k.drawn().cell()); } case None: { } };
+        return found;
+    }
+    // The material table's entry `entity` draws with, -1 when it is not drawn.
+    public const fn isize materialOf(Handle entity) {
+        if (!this.keepsMesh(entity: entity)) { return -1; }
+        return match (this.meshes[cast<isize>(entity.slot())]) { case Some(value: k): k.materialIndex(); case None: -1; };
+    }
+    public const fn Optional<Shared<LibraryMaterial>> materialAt(isize index) {
+        Optional<Shared<LibraryMaterial>> found = Optional::None;
+        if (index < 0 || index >= this.materials.length()) { return found; }
+        match (this.materials[index]) { case Some(value: m): { found = Optional::Some(value: m.material()); } case None: { } };
+        return found;
+    }
+    public const fn bool keepsMesh(Handle entity) {
+        isize slot = cast<isize>(entity.slot());
+        if (slot >= this.meshes.length()) { return false; }
+        return match (this.meshes[slot]) { case Some(value: k): k.entityOf().equals(other: entity); case None: false; };
+    }
+    public const fn Optional<Shared<View>> viewOf(Handle entity) {
+        Optional<Shared<View>> found = Optional::None;
+        isize slot = cast<isize>(entity.slot());
+        if (slot >= this.cameras.length()) { return found; }
+        match (this.cameras[slot]) {
+            case Some(value: k): { if (k.entityOf().equals(other: entity)) { found = Optional::Some(value: k.viewOf()); } }
+            case None: { }
+        };
+        return found;
+    }
+    public const fn Optional<Color> lightColorOf(Handle entity) {
+        Optional<Color> found = Optional::None;
+        isize slot = cast<isize>(entity.slot());
+        if (slot >= this.lights.length()) { return found; }
+        match (this.lights[slot]) {
+            case Some(value: k): { if (k.entityOf().equals(other: entity)) { found = Optional::Some(value: k.shining().color()); } }
+            case None: { }
+        };
+        return found;
+    }
+    public const fn Optional<float32> lightIntensityOf(Handle entity) {
+        Optional<float32> found = Optional::None;
+        isize slot = cast<isize>(entity.slot());
+        if (slot >= this.lights.length()) { return found; }
+        match (this.lights[slot]) {
+            case Some(value: k): { if (k.entityOf().equals(other: entity)) { found = Optional::Some(value: k.shining().intensity()); } }
+            case None: { }
+        };
+        return found;
+    }
+
+    // A new flat scene of cells `zone` metres across, nothing in it, the environment kept.
+    unsafe fn void restart(int32 zone) {
+        this.meshes.clear();
+        this.lights.clear();
+        this.cameras.clear();
+        this.materials.clear();
+        Shared<FlatRenderScene> f = new FlatRenderScene.make(cellSize: cast<float32>(zone));
+        this.flat = give f;
+        this.zone = zone;
+        match (this.environment) { case Some(value: e): { this.surround(e: e); } case None: { } };
+    }
+
+    unsafe fn void keepMesh(const ref DrawnMesh m) {
+        isize slot = cast<isize>(m.entity.slot());
+        grow(table: this.meshes, to: slot);
+        Mat4 world = poseMatrix(pose: m.pose, scale: m.scale);
+        Cell cell = cellOf(zone: m.pose.zone);
+        if (!this.keepsMesh(entity: m.entity)) {
+            this.dropMeshAt(slot: slot);
+            isize mat = this.materialFor(value: m.material);
+            match (this.materialAt(index: mat)) {
+                case Some(value: drawnWith): {
+                    Instance made = Instance.make(scene: copy this.flat, geometry: copy this.box, material: copy drawnWith);
+                    made.place(world: world, cell: cell);
+                    KeptMesh k = KeptMesh.make(entity: m.entity, instance: give made, material: mat, cuts: m.cuts, seen: this.lists);
+                    Optional<KeptMesh> kept = Optional::Some(value: give k);
+                    this.meshes[slot] = give kept;
+                }
+                case None: { }
+            };
+            return;
+        }
+        isize was = match (this.meshes[slot]) { case Some(value: k): k.materialIndex(); case None: -1; };
+        bool sameMaterial = match (this.materials[was]) { case Some(value: e): e.holds(other: m.material); case None: false; };
+        isize mat = was;
+        if (!sameMaterial) {
+            mat = this.materialFor(value: m.material);
+            this.release(index: was);
+        }
+        Optional<Shared<LibraryMaterial>> drawnWith = this.materialAt(index: mat);
+        bool cut = false;
+        match (this.meshes[slot]) {
+            case Some(value: k): {
+                cut = k.moved(world: world, cell: cell, cuts: m.cuts, seen: this.lists);
+                if (!sameMaterial) {
+                    match (drawnWith) { case Some(value: s): { k.drawWith(material: copy s, index: mat); } case None: { } };
+                }
+            }
+            case None: { }
+        };
+        if (cut) { this.cutCount = this.cutCount + 1; }
+    }
+
+    unsafe fn void keepLight(const ref DrawnLight l) {
+        isize slot = cast<isize>(l.entity.slot());
+        grow(table: this.lights, to: slot);
+        bool same = match (this.lights[slot]) { case Some(value: k): k.entityOf().equals(other: l.entity); case None: false; };
+        if (!same) {
+            LightInstance made = LightInstance.make(scene: copy this.flat, kind: LightKind::Directional);
+            KeptLight k = KeptLight.make(entity: l.entity, light: give made);
+            Optional<KeptLight> kept = Optional::Some(value: give k);
+            this.lights[slot] = give kept;
+        }
+        match (this.lights[slot]) {
+            case Some(value: k): { k.shine(pose: l.pose, color: l.light.color, intensity: l.light.intensity, seen: this.lists); }
+            case None: { }
+        };
+    }
+
+    unsafe fn void keepCamera(const ref DrawnCamera c) {
+        isize slot = cast<isize>(c.entity.slot());
+        grow(table: this.cameras, to: slot);
+        bool same = match (this.cameras[slot]) { case Some(value: k): k.entityOf().equals(other: c.entity); case None: false; };
+        if (!same) {
+            Shared<View> v = new View.make(scene: copy this.flat, fovRad: radians(deg: c.camera.fov), near: c.camera.near,
+                                           far: c.camera.far);
+            match (this.target) {
+                case Some(value: t): { v.derefMut().targetMut() = Optional::Some(value: copy t); }
+                case None: { }
+            };
+            KeptCamera k = KeptCamera.make(entity: c.entity, view: give v);
+            Optional<KeptCamera> kept = Optional::Some(value: give k);
+            this.cameras[slot] = give kept;
+        }
+        match (this.cameras[slot]) {
+            case Some(value: k): { k.look(camera: c.camera, pose: c.pose, seen: this.lists); }
+            case None: { }
+        };
+    }
+
+    // The world's `Environment` onto the flat scene: its ambient light, and its background behind every view.
+    unsafe fn void surround(const ref Environment e) {
+        this.flat.derefMut().ambientColorMut() = libraryColor(c: e.ambient);
+        this.flat.derefMut().ambientIntensityMut() = e.ambientIntensity;
+        this.flat.derefMut().backgroundMut() = Background::Color(color: libraryColor(c: e.background));
+    }
+
+    // Whatever is kept for `entity`, dropped.
+    unsafe fn void dropEntity(Handle entity) {
+        isize slot = cast<isize>(entity.slot());
+        if (this.keepsMesh(entity: entity)) { this.dropMeshAt(slot: slot); }
+        if (slot < this.lights.length()) {
+            bool here = match (this.lights[slot]) { case Some(value: k): k.entityOf().equals(other: entity); case None: false; };
+            if (here) { Optional<KeptLight> gone = Optional::None; this.lights[slot] = give gone; }
+        }
+        if (slot < this.cameras.length()) {
+            bool here = match (this.cameras[slot]) { case Some(value: k): k.entityOf().equals(other: entity); case None: false; };
+            if (here) { Optional<KeptCamera> gone = Optional::None; this.cameras[slot] = give gone; }
+        }
+    }
+
+    // The mesh in table slot `slot` dropped, and its material's user with it.
+    unsafe fn void dropMeshAt(isize slot) {
+        isize mat = match (this.meshes[slot]) { case Some(value: k): k.materialIndex(); case None: -1; };
+        Optional<KeptMesh> gone = Optional::None;
+        this.meshes[slot] = give gone;
+        this.release(index: mat);
+    }
+
+    // Whatever this list did not name, dropped: what a whole list does.
+    unsafe fn void sweep() {
+        isize i = 0;
+        while (i < this.meshes.length()) {
+            bool stale = match (this.meshes[i]) { case Some(value: k): k.seenAt() != this.lists; case None: false; };
+            if (stale) { this.dropMeshAt(slot: i); }
+            i = i + 1;
+        }
+        i = 0;
+        while (i < this.lights.length()) {
+            bool stale = match (this.lights[i]) { case Some(value: k): k.seenAt() != this.lists; case None: false; };
+            if (stale) { Optional<KeptLight> gone = Optional::None; this.lights[i] = give gone; }
+            i = i + 1;
+        }
+        i = 0;
+        while (i < this.cameras.length()) {
+            bool stale = match (this.cameras[i]) { case Some(value: k): k.seenAt() != this.lists; case None: false; };
+            if (stale) { Optional<KeptCamera> gone = Optional::None; this.cameras[i] = give gone; }
+            i = i + 1;
+        }
+    }
+
+    // The material table's entry for `value`, one more user counted: the entry holding the same numbers, else a free
+    // entry, else a new one.
+    unsafe fn isize materialFor(const ref Material value) {
+        isize free = -1;
+        isize i = 0;
+        while (i < this.materials.length()) {
+            bool found = false;
+            match (this.materials[i]) {
+                case Some(value: e): {
+                    if (e.holds(other: value)) {
+                        e.joined();
+                        found = true;
+                    }
+                }
+                case None: { if (free < 0) { free = i; } }
+            };
+            if (found) { return i; }
+            i = i + 1;
+        }
+        if (free < 0) {
+            Optional<KeptMaterial> none = Optional::None;
+            this.materials.add(item: give none);
+            free = this.materials.length() - 1;
+        }
+        Shared<MeshStandardMaterial> made = new MeshStandardMaterial.make();
+        made.derefMut().colorMut() = libraryColor(c: value.color);
+        made.derefMut().metalnessMut() = value.metallic;
+        made.derefMut().roughnessMut() = value.roughness;
+        made.derefMut().emissiveMut() = libraryColor(c: value.emissive);
+        made.derefMut().emissiveIntensityMut() = value.emissiveIntensity;
+        Shared<LibraryMaterial> shared = give made;
+        KeptMaterial kept = KeptMaterial.make(value: value, made: give shared);
+        Optional<KeptMaterial> entry = Optional::Some(value: give kept);
+        this.materials[free] = give entry;
+        return free;
+    }
+
+    // One user of the material table's entry `index` gone; at none, its library material dropped. -1 names none.
+    fn void release(isize index) {
+        if (index < 0) { return; }
+        bool unused = false;
+        match (this.materials[index]) {
+            case Some(value: e): {
+                e.left();
+                unused = e.userCount() == 0;
+            }
+            case None: { }
+        };
+        if (unused) { Optional<KeptMaterial> gone = Optional::None; this.materials[index] = give gone; }
+    }
+}
+
+// The table grown so that `to` is a slot in it.
+fn void grow<T>(ref DynamicArray<Optional<T>> table, isize to) {
+    while (table.length() <= to) {
+        Optional<T> none = Optional::None;
+        table.add(item: give none);
+    }
+}
+
+fn isize liveIn<T>(const ref DynamicArray<Optional<T>> table) {
+    isize n = 0;
+    foreach (const ref Optional<T> k in table.iterConst()) { if (k.isSome()) { n = n + 1; } }
+    return n;
+}
+
+// Whether two materials hold the same numbers, bit for bit.
+fn bool sameMaterialAs(const ref Material a, const ref Material b) {
+    return sameColor(a: a.color, b: b.color) && bitcast<uint32>(a.metallic) == bitcast<uint32>(b.metallic)
+        && bitcast<uint32>(a.roughness) == bitcast<uint32>(b.roughness) && sameColor(a: a.emissive, b: b.emissive)
+        && bitcast<uint32>(a.emissiveIntensity) == bitcast<uint32>(b.emissiveIntensity);
+}
+
+fn bool sameColor(const ref FrameColor a, const ref FrameColor b) {
+    return bitcast<uint32>(a.r) == bitcast<uint32>(b.r) && bitcast<uint32>(a.g) == bitcast<uint32>(b.g)
+        && bitcast<uint32>(a.b) == bitcast<uint32>(b.b);
+}
+
+// A pose's matrix within its zone: its position, its rotation and `scale`, as three.js's `compose`.
+fn Mat4 poseMatrix(const ref Pose pose, Vec3 scale) {
+    return Mat4.translation(t: pose.position) * pose.orientation.toMat4() * Mat4.scale(s: scale);
+}
+
+// A zone as the flat scene's cell.
+fn Cell cellOf(ZoneCoord zone) { return Cell.of(x: zone.x, y: zone.y, z: zone.z); }
+
+// kyoten's sRGB colour as the library's, which keeps it linear.
+fn Color libraryColor(const ref FrameColor c) { return Color.make(r: c.r, g: c.g, b: c.b); }
+
+fn ToneMapping curveOf(FrameToneMapping t) {
+    return match (t) {
+        case None: ToneMapping::None;
+        case AgX: ToneMapping::AgX;
+        case BlenderAgX: ToneMapping::BlenderAgX;
+    };
+}
+
+// A camera's view as it was drawn: its player and view, where it sits in the target, the size it drew in pixels, its
+// camera's pose, and the inverse of the projection it drew with.
+fn DrawnView drawnViewOf(const ref Camera camera, const ref Pose pose, ViewRect rect, ViewDrawn drawn) {
+    DrawnView v = DrawnView.default();
+    v.player = camera.player;
+    v.view = camera.view;
+    v.at = rect.at;
+    v.span = rect.span;
+    v.size = Vec2.of(x: cast<float32>(drawn.width), y: cast<float32>(drawn.height));
+    v.zone = pose.zone;
+    v.position = pose.position;
+    v.rotation = pose.orientation;
+    v.viewFromClip = drawn.projection.inverse();
+    return v;
+}

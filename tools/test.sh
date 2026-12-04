@@ -39,6 +39,32 @@ esac
 # when the compiler is not the one .kama-version names.
 KAMA="$("$ROOT/tools/kama" --which)"
 
+# The engine draws through @kama/graphics on @kama/gpu (rendering.md § Decided, 2026-12-03), so every program on it
+# links wgpu-native natively: $KAMA_WGPU_DIR, else @kama/gpu's third_party/wgpu/<platform> beside kyoten, which
+# ../kama/tools/fetch-webgpu.sh fills. kama does not copy its DLL beside a program (its KR-350), so its lib/ goes on
+# PATH, and on Windows DXC's dxcompiler.dll beside it ($KAMA_DXC_DIR, else @kama/gpu's third_party/dxc/<platform>,
+# which its tools/fetch-dxc.sh fills), as @kama/graphics' tools/legs.sh has them.
+case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*) PLAT="${MSYSTEM:-$(uname -s)}-$(uname -m)" ;;
+    *) PLAT="$(uname -s)-$(uname -m)" ;;
+esac
+export KAMA_WGPU_DIR="${KAMA_WGPU_DIR:-$ROOT/../kama-gpu/third_party/wgpu/$PLAT}"
+[ -d "$KAMA_WGPU_DIR/lib" ] || {
+    echo "test: no wgpu-native SDK at $KAMA_WGPU_DIR (set KAMA_WGPU_DIR, or fetch one with ../kama/tools/fetch-webgpu.sh)" >&2
+    exit 1
+}
+export PATH="$KAMA_WGPU_DIR/lib:$PATH"
+case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*)
+        export KAMA_DXC_DIR="${KAMA_DXC_DIR:-$ROOT/../kama-gpu/third_party/dxc/$PLAT}"
+        [ -f "$KAMA_DXC_DIR/dxcompiler.dll" ] || {
+            echo "test: no dxcompiler.dll at $KAMA_DXC_DIR (set KAMA_DXC_DIR, or fetch it with ../kama-gpu/tools/fetch-dxc.sh)" >&2
+            exit 1
+        }
+        export PATH="$KAMA_DXC_DIR:$PATH"
+        ;;
+esac
+
 failed=0
 step() { echo; echo "== $*"; }
 wasm=0

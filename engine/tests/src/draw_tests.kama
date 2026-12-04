@@ -1,0 +1,336 @@
+// kyoten::platform's drawing (the first slice's step 9; rendering.md § Decided, 2026-12-03): a render list turned into
+// `@kama/graphics`' flat scene, read back through the library's own types. No GPU: the flat scene is plain data until a
+// renderer draws it, so these run on every leg, node included.
+
+import { std::collections::DynamicArray, std::memory::Shared, std::math::Vec2, std::math::Vec3, std::math::Vec4,
+         std::math::Quat, std::math::Mat4, std::math::radians, std::math::sin, std::math::cos, std::math::abs,
+         kyoten::frame::RenderFrame, kyoten::frame::DrawnMesh, kyoten::frame::DrawnCamera, kyoten::frame::DrawnLight,
+         kyoten::frame::Handle, kyoten::frame::Pose, kyoten::frame::ZoneCoord, kyoten::frame::Mesh,
+         kyoten::frame::Material, kyoten::frame::Camera, kyoten::frame::Light, kyoten::frame::Environment,
+         kyoten::frame::Color, kyoten::frame::DrawnView, kyoten::frame::ToneMapping as FrameToneMapping,
+         kyoten::platform::Drawing, kyoten::platform::drawnViewOf, kyoten::platform::poseMatrix,
+         kyoten::platform::libraryColor,
+         graphics::FlatRenderScene, graphics::View, graphics::ViewDrawn, graphics::ViewRect, graphics::Cell, graphics::Background,
+         graphics::RenderTarget, graphics::ToneMapping, graphics::Color as LibraryColor,
+         Tally };
+
+export { drawTests };
+
+fn Handle entity(uint32 slot, uint32 generation) { return Handle.of(slot: slot, generation: generation); }
+
+fn Pose poseAt(int32 zx, float32 x, float32 y, float32 z) {
+    return Pose.of(zone: ZoneCoord.of(x: zx, y: 0, z: -1), position: Vec3.of(x: x, y: y, z: z),
+                   orientation: Quat.fromAxisAngle(axis: Vec3.of(x: 0.0, y: 1.0, z: 0.0), rad: 0.5));
+}
+
+fn DrawnMesh meshOf(Handle e, Pose pose, uint32 cuts, Material material, bool entered) {
+    return DrawnMesh.of(entity: e, pose: pose, scale: Vec3.of(x: 2.0, y: 1.0, z: 0.5), cuts: cuts, mesh: Mesh.default(),
+                        material: material, entered: entered);
+}
+
+fn Material redMaterial() {
+    Material m = Material.default();
+    m.color = Color.of(red: 1.0, green: 0.0, blue: 0.0);
+    return m;
+}
+
+fn bool sameMatrix(Mat4 a, Mat4 b) {
+    isize c = 0;
+    while (c < 4) {
+        Vec4 x = a.cols[c];
+        Vec4 y = b.cols[c];
+        if (bitcast<uint32>(x.x) != bitcast<uint32>(y.x) || bitcast<uint32>(x.y) != bitcast<uint32>(y.y)
+            || bitcast<uint32>(x.z) != bitcast<uint32>(y.z) || bitcast<uint32>(x.w) != bitcast<uint32>(y.w)) {
+            return false;
+        }
+        c = c + 1;
+    }
+    return true;
+}
+
+// The flat scene a drawing keeps, read through the library's own type.
+fn isize instancesIn(const ref Drawing d) { Shared<FlatRenderScene> s = d.scene(); return s.deref().instanceCount(); }
+fn float32 cellsOf(const ref Drawing d) { Shared<FlatRenderScene> s = d.scene(); return s.deref().cellSize(); }
+fn float32 ambientOf(const ref Drawing d) { Shared<FlatRenderScene> s = d.scene(); return s.deref().ambientIntensity(); }
+fn uint32 ambientHexOf(const ref Drawing d) { Shared<FlatRenderScene> s = d.scene(); return s.deref().ambientColor().hex(); }
+fn uint32 backgroundHexOf(const ref Drawing d) {
+    Shared<FlatRenderScene> s = d.scene();
+    return match (s.deref().background()) { case Color(color: c): c.hex(); case _: 0; };
+}
+
+// What a drawing keeps, in words, for a case's failure.
+fn string counts(const ref Drawing d) {
+    isize m = d.meshCount();
+    isize l = d.lightCount();
+    isize c = d.cameraCount();
+    isize k = d.materialCount();
+    int64 cuts = d.cutsDrawn();
+    return "${m} meshes, ${l} lights, ${c} cameras, ${k} materials, ${cuts} cuts";
+}
+
+fn RenderFrame listOf(bool whole, int32 zone) {
+    RenderFrame list = RenderFrame.make();
+    list.begin(whole: whole);
+    list.setZoneSize(metres: zone);
+    return list;
+}
+
+// What entered is made and placed in its zone, with the matrix of its pose and scale; a later list moves it.
+unsafe fn void meshCases(ref Tally t) {
+    Drawing d = Drawing.make(target: Optional::None);
+    RenderFrame first = listOf(whole: true, zone: 16);
+    Pose at = poseAt(zx: 3, x: 1.0, y: 2.0, z: 3.0);
+    first.addMesh(entry: meshOf(e: entity(slot: 2, generation: 0), pose: at, cuts: 0, material: Material.default(), entered: true));
+    bool asksWhole = d.apply(list: first);
+    float32 edge = cellsOf(d: d);
+    isize instances = instancesIn(d: d);
+    t.verdict(name: "Drawing: a whole list's mesh is an instance in a flat scene of the list's zone size, asking no whole list",
+              why: d.meshCount() == 1 && instances == 1 && edge == 16.0 && !asksWhole ? "" : "${instances} instances, cells ${edge}");
+    Mat4 want = poseMatrix(pose: at, scale: Vec3.of(x: 2.0, y: 1.0, z: 0.5));
+    bool placed = match (d.worldOf(entity: entity(slot: 2, generation: 0))) { case Some(value: w): sameMatrix(a: w, b: want); case None: false; };
+    t.verdict(name: "Drawing: an instance's matrix is its pose's position, rotation and scale within its zone", why: placed ? "" : "placed otherwise");
+    Vec4 carried = match (d.worldOf(entity: entity(slot: 2, generation: 0))) {
+        case Some(value: w): w.transform(v: Vec4.of(x: 1.0, y: 0.0, z: 0.0, w: 1.0));
+        case None: Vec4.of(x: 0.0, y: 0.0, z: 0.0, w: 0.0);
+    };
+    float32 turn = 0.5;
+    float32 wantX = 1.0 + 2.0 * cos(x: turn);
+    float32 wantZ = 3.0 - 2.0 * sin(x: turn);
+    bool byHand = abs(x: carried.x - wantX) < 0.00001 && abs(x: carried.y - 2.0) < 0.00001 && abs(x: carried.z - wantZ) < 0.00001;
+    t.verdict(name: "Drawing: a point carried through an instance's matrix is scaled, then turned, then moved, as worked by hand",
+              why: byHand ? "" : "(1, 0, 0) went to ${carried.x} ${carried.y} ${carried.z}");
+    bool inZone = match (d.placedCell(entity: entity(slot: 2, generation: 0))) {
+        case Some(value: c): c.equals(other: Cell.of(x: 3, y: 0, z: -1));
+        case None: false;
+    };
+    t.verdict(name: "Drawing: an instance's cell is its zone", why: inZone ? "" : "in another cell");
+
+    RenderFrame moved = listOf(whole: false, zone: 16);
+    Pose there = poseAt(zx: 4, x: -1.0, y: 0.0, z: 0.0);
+    moved.addMesh(entry: meshOf(e: entity(slot: 2, generation: 0), pose: there, cuts: 0, material: Material.default(), entered: false));
+    d.apply(list: moved);
+    Mat4 wantThere = poseMatrix(pose: there, scale: Vec3.of(x: 2.0, y: 1.0, z: 0.5));
+    bool movedOn = match (d.worldOf(entity: entity(slot: 2, generation: 0))) { case Some(value: w): sameMatrix(a: w, b: wantThere); case None: false; };
+    bool crossed = match (d.placedCell(entity: entity(slot: 2, generation: 0))) { case Some(value: c): c.x == 4; case None: false; };
+    t.verdict(name: "Drawing: a changed entity is moved, across zones too, and stays one instance",
+              why: movedOn && crossed && instancesIn(d: d) == 1 ? "" : "not moved");
+    t.verdict(name: "Drawing: a move with the same cut count is no cut", why: d.cutsDrawn() == 0 ? "" : counts(d: d));
+
+    RenderFrame cut = listOf(whole: false, zone: 16);
+    cut.addMesh(entry: meshOf(e: entity(slot: 2, generation: 0), pose: at, cuts: 1, material: Material.default(), entered: false));
+    d.apply(list: cut);
+    int64 cuts = d.cutsDrawn();
+    d.apply(list: cut);
+    int64 again = d.cutsDrawn();
+    t.verdict(name: "Drawing: a cut count unlike the one last drawn is drawn as a teleport, once",
+              why: cuts == 1 && again == 1 ? "" : "${cuts}, then ${again}");
+}
+
+// Entities whose `Material` holds the same numbers share one library material; one is dropped once none draws with it.
+unsafe fn void materialCases(ref Tally t) {
+    Drawing d = Drawing.make(target: Optional::None);
+    RenderFrame list = listOf(whole: true, zone: 16);
+    Pose at = poseAt(zx: 0, x: 0.0, y: 0.0, z: 0.0);
+    list.addMesh(entry: meshOf(e: entity(slot: 0, generation: 0), pose: at, cuts: 0, material: Material.default(), entered: true));
+    list.addMesh(entry: meshOf(e: entity(slot: 1, generation: 0), pose: at, cuts: 0, material: Material.default(), entered: true));
+    list.addMesh(entry: meshOf(e: entity(slot: 5, generation: 0), pose: at, cuts: 0, material: redMaterial(), entered: true));
+    d.apply(list: list);
+    isize a = d.materialOf(entity: entity(slot: 0, generation: 0));
+    isize b = d.materialOf(entity: entity(slot: 1, generation: 0));
+    isize c = d.materialOf(entity: entity(slot: 5, generation: 0));
+    t.verdict(name: "Drawing: two white boxes share one material, a red one has its own",
+              why: a == b && a != c && a >= 0 && c >= 0 && d.materialCount() == 2 ? "" : "entries ${a} ${b} ${c} (" + counts(d: d) + ")");
+
+    RenderFrame recolour = listOf(whole: false, zone: 16);
+    recolour.addMesh(entry: meshOf(e: entity(slot: 5, generation: 0), pose: at, cuts: 0, material: Material.default(), entered: false));
+    d.apply(list: recolour);
+    isize after = d.materialOf(entity: entity(slot: 5, generation: 0));
+    t.verdict(name: "Drawing: a recoloured box draws with the material its numbers name, and the red one, unused, is dropped",
+              why: after == a && d.materialCount() == 1 ? "" : "entry ${after} (" + counts(d: d) + ")");
+
+    RenderFrame red = listOf(whole: false, zone: 16);
+    red.addMesh(entry: meshOf(e: entity(slot: 1, generation: 0), pose: at, cuts: 0, material: redMaterial(), entered: false));
+    d.apply(list: red);
+    isize white = d.materialOf(entity: entity(slot: 0, generation: 0));
+    isize reddened = d.materialOf(entity: entity(slot: 1, generation: 0));
+    t.verdict(name: "Drawing: a material still drawn by another stays when one entity leaves it",
+              why: white == a && reddened != a && d.materialCount() == 2 ? "" : "entries ${white} ${reddened} (" + counts(d: d) + ")");
+}
+
+// What left is dropped by handle; a whole list drops whatever it does not name; another generation in a slot replaces it.
+unsafe fn void leavingCases(ref Tally t) {
+    Drawing d = Drawing.make(target: Optional::None);
+    RenderFrame list = listOf(whole: true, zone: 16);
+    Pose at = poseAt(zx: 0, x: 0.0, y: 0.0, z: 0.0);
+    list.addMesh(entry: meshOf(e: entity(slot: 0, generation: 0), pose: at, cuts: 0, material: Material.default(), entered: true));
+    list.addMesh(entry: meshOf(e: entity(slot: 1, generation: 0), pose: at, cuts: 0, material: redMaterial(), entered: true));
+    list.addMesh(entry: meshOf(e: entity(slot: 2, generation: 0), pose: at, cuts: 0, material: Material.default(), entered: true));
+    list.addLight(entry: DrawnLight.of(entity: entity(slot: 3, generation: 0), pose: at, light: Light.default(), entered: true));
+    list.addCamera(entry: DrawnCamera.of(entity: entity(slot: 4, generation: 0), pose: at, cuts: 0, camera: Camera.default(), entered: true));
+    d.apply(list: list);
+
+    RenderFrame left = listOf(whole: false, zone: 16);
+    left.addLeft(entity: entity(slot: 1, generation: 0));
+    left.addLeft(entity: entity(slot: 3, generation: 0));
+    left.addLeft(entity: entity(slot: 4, generation: 0));
+    d.apply(list: left);
+    t.verdict(name: "Drawing: what left is dropped, mesh, light and camera, and a material none draws with",
+              why: d.meshCount() == 2 && instancesIn(d: d) == 2 && d.lightCount() == 0 && d.cameraCount() == 0
+                   && d.materialCount() == 1 && !d.keepsMesh(entity: entity(slot: 1, generation: 0))
+                  ? "" : counts(d: d));
+    RenderFrame stale = listOf(whole: false, zone: 16);
+    stale.addLeft(entity: entity(slot: 2, generation: 7));
+    d.apply(list: stale);
+    t.verdict(name: "Drawing: a handle that left in another generation drops nothing", why: d.meshCount() == 2 ? "" : counts(d: d));
+
+    RenderFrame again = listOf(whole: true, zone: 16);
+    again.addMesh(entry: meshOf(e: entity(slot: 2, generation: 0), pose: at, cuts: 0, material: Material.default(), entered: true));
+    again.addLight(entry: DrawnLight.of(entity: entity(slot: 6, generation: 0), pose: at, light: Light.default(), entered: true));
+    d.apply(list: again);
+    RenderFrame swept = listOf(whole: true, zone: 16);
+    swept.addMesh(entry: meshOf(e: entity(slot: 2, generation: 0), pose: at, cuts: 0, material: Material.default(), entered: true));
+    d.apply(list: swept);
+    t.verdict(name: "Drawing: a whole list drops what it does not name, and keeps what it does",
+              why: d.meshCount() == 1 && d.keepsMesh(entity: entity(slot: 2, generation: 0)) && d.lightCount() == 0
+                   && instancesIn(d: d) == 1 ? "" : counts(d: d));
+
+    RenderFrame reborn = listOf(whole: false, zone: 16);
+    reborn.addMesh(entry: meshOf(e: entity(slot: 2, generation: 1), pose: at, cuts: 0, material: redMaterial(), entered: true));
+    d.apply(list: reborn);
+    t.verdict(name: "Drawing: another generation in a slot is another entity, which replaces the one before",
+              why: d.meshCount() == 1 && d.keepsMesh(entity: entity(slot: 2, generation: 1))
+                   && !d.keepsMesh(entity: entity(slot: 2, generation: 0)) && instancesIn(d: d) == 1
+                   && d.materialCount() == 1 ? "" : counts(d: d));
+}
+
+// A light shines in its colour, converted from sRGB as the library takes it, at its intensity; the environment is the
+// flat scene's ambient light and background.
+unsafe fn void lightCases(ref Tally t) {
+    Drawing d = Drawing.make(target: Optional::None);
+    RenderFrame list = listOf(whole: true, zone: 16);
+    Light warm = Light.default();
+    warm.color = Color.of(red: 1.0, green: 0.5, blue: 0.25);
+    warm.intensity = 3.0;
+    list.addLight(entry: DrawnLight.of(entity: entity(slot: 1, generation: 0), pose: poseAt(zx: 0, x: 0.0, y: 0.0, z: 0.0),
+                                       light: warm, entered: true));
+    Environment dusk = Environment.default();
+    dusk.ambient = Color.of(red: 0.5, green: 0.5, blue: 1.0);
+    dusk.ambientIntensity = 0.25;
+    dusk.background = Color.of(red: 0.1, green: 0.2, blue: 0.3);
+    list.setEnvironment(environment: dusk);
+    d.apply(list: list);
+    uint32 shone = match (d.lightColorOf(entity: entity(slot: 1, generation: 0))) { case Some(value: c): c.hex(); case None: 0; };
+    float32 strength = match (d.lightIntensityOf(entity: entity(slot: 1, generation: 0))) { case Some(value: i): i; case None: -1.0; };
+    uint32 wantHex = LibraryColor.make(r: 1.0, g: 0.5, b: 0.25).hex();
+    t.verdict(name: "Drawing: a light shines in its colour at its intensity",
+              why: d.lightCount() == 1 && shone == wantHex && strength == 3.0 ? "" : "colour ${shone}, intensity ${strength}");
+
+    RenderFrame dimmer = listOf(whole: false, zone: 16);
+    warm.intensity = 0.5;
+    dimmer.addLight(entry: DrawnLight.of(entity: entity(slot: 1, generation: 0), pose: poseAt(zx: 0, x: 0.0, y: 0.0, z: 0.0),
+                                         light: warm, entered: false));
+    d.apply(list: dimmer);
+    float32 dimmed = match (d.lightIntensityOf(entity: entity(slot: 1, generation: 0))) { case Some(value: i): i; case None: -1.0; };
+    t.verdict(name: "Drawing: a light listed again takes its new intensity", why: dimmed == 0.5 ? "" : "intensity ${dimmed}");
+
+    float32 ambient = ambientOf(d: d);
+    uint32 ambientHex = ambientHexOf(d: d);
+    uint32 behind = backgroundHexOf(d: d);
+    t.verdict(name: "Drawing: the environment is the flat scene's ambient light and its background",
+              why: ambient == 0.25 && ambientHex == LibraryColor.make(r: 0.5, g: 0.5, b: 1.0).hex() && behind == LibraryColor.make(r: 0.1, g: 0.2, b: 0.3).hex()
+                  ? "" : "ambient ${ambient} ${ambientHex}, background ${behind}");
+}
+
+// A camera is a view of the flat scene, its settings and its place its camera's; into the target the drawing was given.
+unsafe fn void cameraCases(ref Tally t) {
+    Shared<RenderTarget> target = new RenderTarget.make(width: 32, height: 16);
+    Drawing d = Drawing.make(target: Optional::Some(value: copy target));
+    RenderFrame list = listOf(whole: true, zone: 16);
+    Camera wide = Camera.default();
+    wide.fov = 90.0;
+    wide.near = 0.5;
+    wide.far = 50.0;
+    wide.exposure = 2.0;
+    wide.toneMapping = FrameToneMapping::AgX;
+    Pose eye = poseAt(zx: 2, x: 0.0, y: 1.5, z: 4.0);
+    list.addCamera(entry: DrawnCamera.of(entity: entity(slot: 7, generation: 0), pose: eye, cuts: 0, camera: wide, entered: true));
+    d.apply(list: list);
+    DynamicArray<Shared<View>> views = DynamicArray.empty();
+    d.viewsInto(into: views);
+    bool shaped = match (d.viewOf(entity: entity(slot: 7, generation: 0))) {
+        case Some(value: v): v.deref().fovRad() == radians(deg: 90.0) && v.deref().near() == 0.5 && v.deref().far() == 50.0
+                             && v.deref().exposure() == 2.0 && v.deref().toneMapping() == ToneMapping::AgX
+                             && v.deref().target().isSome();
+        case None: false;
+    };
+    t.verdict(name: "Drawing: a camera is a view with its field of view, planes, exposure and tone mapping, into the target",
+              why: shaped && views.length() == 1 && d.cameraCount() == 1 ? "" : "shaped ${shaped} (" + counts(d: d) + ")");
+
+    RenderFrame closer = listOf(whole: false, zone: 16);
+    wide.fov = 45.0;
+    closer.addCamera(entry: DrawnCamera.of(entity: entity(slot: 7, generation: 0), pose: eye, cuts: 0, camera: wide, entered: false));
+    d.apply(list: closer);
+    float32 fov = match (d.viewOf(entity: entity(slot: 7, generation: 0))) { case Some(value: v): v.deref().fovRad(); case None: -1.0; };
+    t.verdict(name: "Drawing: a camera listed again keeps its view and takes its new field of view",
+              why: fov == radians(deg: 45.0) && d.cameraCount() == 1 ? "" : "field of view ${fov}");
+
+    DynamicArray<DrawnView> drawn = DynamicArray.empty();
+    d.drawnViews(into: drawn);
+    t.verdict(name: "Drawing: a view no render has drawn hands back no DrawnView", why: drawn.length() == 0 ? "" : "some handed back (" + counts(d: d) + ")");
+
+    Drawing window = Drawing.make(target: Optional::None);
+    window.apply(list: list);
+    bool toWindow = match (window.viewOf(entity: entity(slot: 7, generation: 0))) { case Some(value: v): v.deref().target().isNone(); case None: false; };
+    t.verdict(name: "Drawing: with no target given, a view draws into the window", why: toWindow ? "" : "it names a target");
+}
+
+// A zone size unlike the flat scene's makes it again: a whole list fills it, a partial one asks for a whole list next.
+unsafe fn void zoneCases(ref Tally t) {
+    Drawing d = Drawing.make(target: Optional::None);
+    RenderFrame list = listOf(whole: true, zone: 16);
+    Pose at = poseAt(zx: 0, x: 0.0, y: 0.0, z: 0.0);
+    list.addMesh(entry: meshOf(e: entity(slot: 0, generation: 0), pose: at, cuts: 0, material: Material.default(), entered: true));
+    Environment lit = Environment.default();
+    lit.ambientIntensity = 0.75;
+    list.setEnvironment(environment: lit);
+    d.apply(list: list);
+    RenderFrame bigger = listOf(whole: false, zone: 32);
+    bool asked = d.apply(list: bigger);
+    t.verdict(name: "Drawing: a partial list of another zone size remakes the flat scene empty and asks for a whole list",
+              why: asked && d.meshCount() == 0 && d.materialCount() == 0 && cellsOf(d: d) == 32.0 && d.zoneSize() == 32 ? "" : "asked ${asked} (" + counts(d: d) + ")");
+    float32 kept = ambientOf(d: d);
+    t.verdict(name: "Drawing: a remade flat scene keeps the world's environment", why: kept == 0.75 ? "" : "ambient ${kept}");
+    RenderFrame whole = listOf(whole: true, zone: 64);
+    whole.addMesh(entry: meshOf(e: entity(slot: 0, generation: 0), pose: at, cuts: 0, material: Material.default(), entered: true));
+    bool wholeAsked = d.apply(list: whole);
+    t.verdict(name: "Drawing: a whole list of another zone size fills the new flat scene and asks nothing more",
+              why: !wholeAsked && d.meshCount() == 1 && cellsOf(d: d) == 64.0 ? "" : "asked ${wholeAsked} (" + counts(d: d) + ")");
+}
+
+// A camera's DrawnView: its player and view, its rectangle, its drawn size, its pose and its projection's inverse.
+fn void drawnViewCases(ref Tally t) {
+    Camera c = Camera.default();
+    c.player = 2;
+    c.view = 1;
+    Pose eye = poseAt(zx: -3, x: 0.25, y: 1.5, z: 4.0);
+    Mat4 projection = Mat4.perspective(fovyRad: 1.0, aspect: 2.0, near: 0.1, far: 10.0);
+    ViewRect rect = ViewRect.of(at: Vec2.of(x: 0.5, y: 0.0), span: Vec2.of(x: 0.5, y: 1.0));
+    DrawnView v = drawnViewOf(camera: c, pose: eye, rect: rect, drawn: ViewDrawn.of(width: 640, height: 360, projection: projection));
+    Mat4 back = v.viewFromClip * projection;
+    bool inverse = back.cols[0].x > 0.999 && back.cols[0].x < 1.001 && back.cols[1].y > 0.999 && back.cols[1].y < 1.001
+        && back.cols[2].z > 0.999 && back.cols[2].z < 1.001 && back.cols[3].w > 0.999 && back.cols[3].w < 1.001;
+    bool fields = v.player == 2 && v.view == 1 && v.at.x == 0.5 && v.span.x == 0.5 && v.size.x == 640.0 && v.size.y == 360.0
+        && v.zone.x == -3 && v.zone.z == -1 && v.position.x == 0.25 && v.rotation.w == eye.orientation.w;
+    t.verdict(name: "Drawing: a drawn camera's DrawnView holds its player, view, rectangle, size, pose and projection's inverse",
+              why: fields && inverse ? "" : "fields ${fields}, inverse ${inverse}");
+}
+
+unsafe fn void drawTests(ref Tally t) {
+    meshCases(t: t);
+    materialCases(t: t);
+    leavingCases(t: t);
+    lightCases(t: t);
+    cameraCases(t: t);
+    zoneCases(t: t);
+    drawnViewCases(t: t);
+}
