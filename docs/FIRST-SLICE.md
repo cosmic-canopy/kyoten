@@ -923,6 +923,17 @@ forty-fourth). Where the work is:**
      drawing part has every call it needs:** a `FlatRenderScene` per world, an `Instance` per drawn entity, a
      `LightInstance` per light, the `Environment` onto the flat scene's ambient light and background, and a `View` per
      camera.
+
+     **The drawing part's three questions are decided** (the owner, 2026-12-03, the sixtieth session's start, each (A);
+     [design/target-platforms.md](design/target-platforms.md) § Decided and [design/rendering.md](design/rendering.md)
+     § Decided, 2026-12-03):
+     - a run draws with no window under `--no-window`, and draws nothing under `--no-draw`, `--headless` renamed away;
+     - `--write-frame <file>` writes a run's last frame as a PNG, a printed line on the web;
+     - the `kyoten` tool passes `--webgpu` to kama, so a game's manifest names no graphics API.
+
+     Its order: the rename as a commit of its own; the engine depending on `@kama/graphics`, nothing drawn; the mapping,
+     `Drawing`, test-first with no GPU; the platform drawing, with spin's GPU leg natively under `--no-window`; then the
+     web's GPU leg.
    4. **The default prefabs:** the engine's `camera` and `sun`, the `app` record's list of what a world starts with,
       the tool reading the engine's content prefabs, `Environment`'s engine record, and two cameras on one player's view
       refused at load.

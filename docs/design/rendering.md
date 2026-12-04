@@ -3072,3 +3072,80 @@ the chat that day.
       flat scene after the first (the second scene's box shared the first's pipeline until it took a standard material).
     - **A case that passed on the stub was blind:** the byte-for-byte compare of the standard boxes compared two black
       frames, the camera below the only face the light reached; raised, and held to a lit top face.
+
+- **2026-12-03, the owner: the drawing part's three questions (the first slice's step 9, KYR-9), each (A)** (asked in
+  full in the chat at the sixtieth session's start, found while reading the open platforms, `@kama/graphics` and
+  `@kama/window` for the drawing part's plan; the peers read at source, Godot `5ba7e0ac`, Bevy `46a01dcb`, Filament
+  `91f3ea0f` and three.js `0e503199`, the key lines fetched again by curl, Unity and Unreal from their docs). The first,
+  a run that draws with no window, and its switches' names (`--no-window`, `--no-draw`), are recorded in
+  [target-platforms.md](target-platforms.md) § Decided, 2026-12-03, since they amend the run's options.
+  1. **How a check sees what a run drew: a run option, `--write-frame <file>`.** The owner: "A: --write-frame
+     (Recommended)". With `--quit-after N`, the platform reads the last frame back and writes it as a PNG: natively to
+     the file, on the web as one printed line, which the gate (later the `kyoten` tool) writes to the file, since a page
+     cannot write one, as `@kama/graphics`' goldens already print theirs (`golden-png <test> <gpu> <base64 PNG>`). The
+     comparison stays outside the game: the tool's tests decode the PNG and hold it, and the hello cube's fourth check
+     ("a headless readback sees the cube", FIRST-SLICE § A1) reads the same file; goldens with a tolerance come on it
+     later.
+     - **The problem it answers:** a drawn frame left nothing a test could hold, and A1's fourth check and the gate's
+       GPU leg each need one.
+     - **What the peers do:** the run writes an image, and something outside the game compares it. Godot's
+       `--write-movie <file>` ("--fixed-fps is forced when enabled", "--quit-after can be used to specify the number of
+       frames to write", `main.cpp:576-579`), read from the main window's viewport (`servers/movie_writer/movie_writer.cpp:200-202`);
+       Bevy's `CiTestingEvent::Screenshot` at a frame, saved as `screenshot-{frame}.png`
+       (`bevy_dev_tools/src/ci_testing/config.rs:37-43`, `systems.rs:29-44`), compared by a service outside the repo;
+       three.js's page screenshots, compared with a tolerance (`test/e2e/puppeteer.js:96-97`, `:543`).
+     - **Why it serves kyoten's goals beyond the check:** an agent can look at what its change drew, the AI-driven brief
+       of [../VISION.md](../VISION.md), and the same read is what QA reports and promo shots (KYR-69, KYR-70) start from.
+     - **Its cost is measured before it is built:** the PNG encoder in a game's web build, brought back to the owner if
+       it is large.
+     - **Settled with it, to report:** `--write-frame` without `--quit-after`, or with `--no-draw`, is refused as a
+       malformed option (status 2), since no last frame is drawn.
+     - **Set aside:** (B) the engine printing a measure (the covered share and the mean colour) instead of an image,
+       enough for A1's check, but nobody can look at the frame, and the decided golden "with a tolerance" for every
+       example needs the image anyway (§ Decided, 2026-11-10, "Every example is a test"); (C) nothing in the engine, a
+       check screenshotting the browser's page or capturing a window natively, which needs a display, and kama's runner
+       takes no screenshot.
+  2. **Who states that a game uses the GPU: the `kyoten` tool passes `--webgpu` to kama.** The owner: "A: The kyoten
+     tool (Recommended)". kama reads `"webgpu": true` from the root manifest only ("a dependency must not change what
+     compiles in your program or make your build demand an SDK", kama `docs/targets.md:851-853`), so once the engine
+     depends on `@kama/graphics` something must state it for every program on the engine. `kyoten check`, `build` and
+     `run` pass `--webgpu` when they build a game for an open platform; a game's manifest names no graphics API, and a
+     console's platform with its own GPU, or a build that draws nothing, later passes something else with no change in
+     any game. The engine's own programs (its tests) set the key in their own manifests.
+     - **Why:** Unity's, Unreal's and Godot's projects name no graphics SDK: the engine's build links it. A game built on
+       kyoten already goes through `kyoten`, since its generated code needs the tool (KY-28).
+     - **Its cost:** a plain `kama build <game>/kama.json` fails, naming the key; the tool's help says to build through
+       `kyoten`.
+     - **Set aside:** (B) each game's manifest saying `"webgpu": true`, written by `kyoten new`: plain kama works, but
+       every game names a graphics API, which a platform with its own GPU would have to override game by game.
+
+  **Settled by the decided rules, to report** (the owner may object to any):
+  1. The mapping from a `RenderFrame` to the library is a type of its own in `kyoten::platform`, `Drawing`
+     (`engine/src/platform/draw.kama`), shared by both `OpenPlatform` declarations, as `pumpInto` is. It keeps the
+     world's `FlatRenderScene`, an `Instance` and its material per drawn entity handle, a `LightInstance` per light, a
+     `View` per camera and one unit box, and needs no GPU.
+  2. Its tests need no fake: they hand it lists and read the library's own types back (an instance's `world()`,
+     `cell()`, a light's `color()`, the flat scene's `instanceCount()`), on every leg, node included. The peers test the
+     same mapping without a GPU in their own ways: Bevy's logic tests and its wgpu NOOP device
+     (`bevy_render/src/test_utils.rs:13-17`), Filament's recording `MockDriver` under a NOOP engine
+     (`filament/test/MockDriver.h:36-42`, `test_RenderPassAutoInstancing.cpp:75`), Godot's dummy rasterizer. Here the flat
+     scene is plain data, so not even a null device is needed.
+  3. The platform makes its renderer with its window, in `openWindow`, as Godot's display server makes its rendering
+     device with the main window (`platform/windows/display_server_windows.cpp:8261-8297`) and as "the platform owns
+     the window the renderer borrows" (2026-11-27) already says; under `--no-window`, a device with no surface, as
+     Bevy's `headless_renderer` and Filament's headless swap chain have it. Until the GPU answers, `present` draws
+     nothing and asks for a whole list.
+  4. A run that should draw and finds no GPU ends with 1, why printed once, as a window that cannot be opened does, and
+     as Bevy's "Unable to find a GPU!" (`bevy_render/src/renderer/mod.rs:160`). `present`'s answer becomes three cases,
+     kept, whole next and refused, so the loop can end the run.
+  5. `RenderFrame` carries the world's zone size, which the generated extract writes: the flat scene's cell size is the
+     zone size and an entity's cell its zone, so each view subtracts its camera's zone (2026-11-27, the kyoten half's
+     question 2).
+  6. An entity whose cut count differs from the one last drawn is `Instance.teleport()`, so it is drawn with no motion
+     vector (the kyoten half's question 3).
+  7. A camera is a `View`: `fov` in radians, `near`, `far`, `exposure`, `toneMapping`, placed by its pose; its
+     `DrawnView` from the view's `rectangle()` and `drawn()`, `viewFromClip` the inverse of the drawn projection.
+  8. `Environment` goes onto the flat scene's ambient light and `Background::Color`, each colour through
+     `@kama/graphics`' `Color.make`, sRGB.
+  9. `kyoten run` puts wgpu-native's and DXC's folders on its child's `PATH`, a stopgap until kama copies a named
+     library beside a program (its KR-350).

@@ -246,8 +246,8 @@ stay outside the spike, with their roadmap rows.
     cube's check in CI (the first slice's step 10) and CI itself (KYR-13) meet the same.
   - **Decided:** the open platforms read three options from the command line, Godot's, which every game gets with no
     code; on the web from the page's query and under node from its arguments, as kama's `args()` gives them:
-    - `--headless`: a headless window of the app's size (`@kama/window`'s `Window.headless`), so no system window, no
-      page and no focus; Output runs as usual;
+    - `--headless` *(renamed 2026-12-03, below: `--no-window` and `--no-draw`)*: a headless window of the app's size
+      (`@kama/window`'s `Window.headless`), so no system window, no page and no focus; Output runs as usual;
     - `--quit-after N`: the run ends after N frames with status 0, and a window it opens takes no focus;
     - `--fixed-fps F`: each frame's timestamp moves by exactly 1/F second instead of reading the clock, so N frames
       owe an exact count of steps.
@@ -269,7 +269,8 @@ stay outside the spike, with their roadmap rows.
   - **Settled with it, to report:** the platform reads only its three options and leaves the rest of the command line
     to the game; a malformed value (`--quit-after x`) is printed and ends the run with 2 before the loop; the hello
     cube's readback in CI uses `--quit-after` with a real window, unfocused, in a headless browser, as `examples/cube`
-    does, never `--headless`.
+    does, never `--headless`. *(Amended 2026-12-03, below: natively a run draws with no window under `--no-window`, and
+    `--write-frame` writes its last frame.)*
   - **Considered:**
     - (B) no options, the loop tested only through a fake platform: the generated `run` and the open platforms would
       never run in a test, and the hello cube's check in CI would need a test `main` of its own;
@@ -343,3 +344,57 @@ stay outside the spike, with their roadmap rows.
     close ending the run with 0, which no headless run reaches and no test may open with the focus; the hello cube's
     readback in CI (the first slice's step 10) runs it in a headless browser with `--quit-after`. And the run's guard
     on a window size of 0, which only a missing engine content reaches.
+
+- **2026-12-03, the owner: a run that draws with no window, and its switches renamed: `--no-window` and `--no-draw`,
+  `--headless` gone (the first slice's step 9, KYR-9), (A), then (A) for the names.** Asked in full at the sixtieth
+  session's start, found while reading the drawing part's code for its plan. The owner: "I like option A... but should
+  we make both switches more explicitly named?", then, of the names laid out in the chat, "A: --no-window, --no-draw
+  (Recommended)". It amends the decision of 2026-11-20 below, which took Godot's three names; `--quit-after` and
+  `--fixed-fps` keep theirs.
+  - **The question:** step 9's drawing part gives the gate a GPU leg, the spin fixture drawn and its frame held. As
+    decided, `--headless` opens `@kama/window`'s headless window and draws nothing, and the only way to draw was a system
+    window, which natively needs a display: the gate would gain a display it never needed, and fail on a machine with
+    none (this one over RustDesk with no screen, or a CI runner). A headless window has no surface (`@kama/gpu`'s seam
+    makes one only for a Win32 window or a page's canvas, `csrc/gpuseam.c:1305`), so nothing can draw into it. Drawing
+    with no window was already built in `@kama/graphics`: a renderer on a device (`Renderer.withDevice`), each view
+    drawn into a `RenderTarget`, read back with `readRenderTargetPixels`, which its goldens use and which needs no
+    display.
+  - **Decided:** two switches, each naming the one thing it turns off.
+    - `--no-window`: no system window and no page's canvas. The game still draws, each camera's view into a target of
+      the app's size, which `--write-frame` (rendering.md § Decided, 2026-12-03) reads back.
+    - `--no-draw`: nothing is drawn and no GPU is asked for.
+    - A server, a replay or a run under node passes both. `--no-draw` alone is a window that shows nothing, as Bevy's
+      `no_renderer` example is. Under node, `--no-window` without `--no-draw` is refused, since node has no GPU.
+  - **Why two switches, as the peers have them** (read at source at their pinned commits, the key lines fetched again
+    by curl; Unity and Unreal from their docs, fetched 2026-12-03):
+    - Unreal: `-nullrhi`, "Use null rendering hardware interface to run UE headless", and `-RenderOffScreen`, "Render
+      off screen" (its command-line reference);
+    - Unity: `-batchmode -nographics`, where "Unity doesn't initialize a graphics device", and `-batchmode` alone, "the
+      application doesn't display anything or accept user input" (its player command-line arguments);
+    - Bevy `46a01dcb`: `backends: None` ("an empty window, but without an actual renderer. This can be very useful
+      for integration tests or CI", `examples/app/no_renderer.rs:2-17`), and `examples/app/headless_renderer.rs`, no
+      primary window, a `RenderTarget::Image` and a readback (`:91`, `:265`);
+    - Filament `91f3ea0f`: `Backend::NOOP`, and "Creates a headless SwapChain", `createSwapChain(width, height)`
+      (`Engine.h:972-982`) with `readPixels`, "intended for debugging and testing" (`Renderer.h:577`);
+    - Godot `5ba7e0ac` alone cannot: `--headless` sets the headless display server (`main.cpp:1466-1469`), which makes
+      the dummy rasterizer current whatever rendering driver is asked (`servers/display/display_server_headless.cpp:38-42`),
+      so its own CI draws for real under a fake display (`xvfb-run`, `.github/actions/godot-project-test/action.yml:31`).
+  - **Why these names:** "headless" means opposite things among the peers. Godot's `--headless` is "no audio, no
+    rendering" and Unreal's null RHI is "headless", while Filament's headless swap chain, Bevy's headless renderer and
+    Unreal's `-RenderOffscreen` ("Run the Unreal Engine application headless", its Pixel Streaming reference) all draw.
+    So the word does not tell a reader whether a run draws. Each new name says what it turns off, and the pattern
+    grows by device (`--no-audio` with the audio module) instead of one word growing meanings.
+  - **Set aside:**
+    - (B) the two switches with `--headless` kept as a shorthand for both: familiar, but the ambiguous word stays and
+      one thing has two spellings;
+    - (C) one option with a value, `--display window|offscreen|none`: no wrong combination, but "none" does not say
+      that drawing stops too, and a window that draws nothing has no spelling;
+    - (D) `--headless` and `--offscreen`, as first proposed: nothing renamed, the ambiguity kept.
+
+    The first question's own choices, before the names: (B) `--headless` itself drawing when a GPU answers, so a
+    server asks for a GPU it does not want and the same command differs under node; (C) not now, the GPU leg opening a
+    real unfocused window natively, so the gate needs a display until CI (KYR-13).
+  - **Settled with it, to report:** `--headless`, which a script written before the rename may still pass, is refused
+    by name with status 2, naming the two switches, where it would otherwise pass silently to the game and open a
+    window. kama's own `kama run --headless` (KR-377), which runs a browser with no visible window, is kama's flag and
+    unchanged.
