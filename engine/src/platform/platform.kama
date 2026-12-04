@@ -27,9 +27,10 @@ type contract Platform for resource {
     // The command line after the program's name: on the web the page's query. The run reads its three options from it
     // (`RunOptions`), and leaves the rest to the game.
     const fn DynamicArray<string> arguments();
-    // The game's window, `width` × `height` logical, titled `title`: a headless one when `headless` says so, taking the
-    // focus only when `focused` says so. False when it cannot be opened, with why printed.
-    fn bool openWindow(const ref string title, int32 width, int32 height, bool headless, bool focused);
+    // The game's window, `width` × `height` logical, titled `title`, taking the focus only when `focused` says so; under
+    // `noWindow` (`--no-window`) none, a window with nothing behind it that still draws, and under `noDraw`
+    // (`--no-draw`) nothing drawn and no GPU asked for. False when it cannot be opened, with why printed.
+    fn bool openWindow(const ref string title, int32 width, int32 height, bool noWindow, bool noDraw, bool focused);
     // The window's events since the last tick, its input added to `into` as samples, in the order of their times, each
     // on `now`'s base (KYR-54, step 8): false once it is closing.
     fn bool pumped(ref DynamicArray<Sample> into);
@@ -47,7 +48,7 @@ type contract Platform for resource {
     // This frame's render list drawn (rendering.md § Decided, 2026-11-27, step 9): each drawn entity, camera and light
     // the world listed, kept by handle from list to list, and each camera's view, as drawn, added to `views` for the
     // input source. True when the next list must be whole: a device lost and made again, or anything else that
-    // dropped what it kept. A headless run or a server draws nothing.
+    // dropped what it kept. A run under `--no-draw`, a server's, draws nothing.
     fn bool present(const ref RenderFrame list, ref DynamicArray<DrawnView> views);
     // The run ends with `code`, from inside the loop. Natively `run` then returns it; on the web, where `run` never
     // returns, the platform ends the program.

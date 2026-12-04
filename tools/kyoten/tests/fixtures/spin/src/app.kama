@@ -3,7 +3,7 @@
 // frame's driver with player 1's `faster` pressed on step 1 and held from then on, and runs Output twice, whose `show` prints each cube. Beside that it prints what `turn` gives when the
 // same turns are made by hand, for the tool's tests to compare bit for bit. Then it loads the content (step 5.5), and
 // last it calls the generated `run`, as a game's `main` does (step 7), which the tests run under
-// `--headless --fixed-fps 60 --quit-after 30`.
+// `--no-window --no-draw --fixed-fps 60 --quit-after 30`.
 
 import { core::println, kyoten::world::Transform, kyoten::frame::Handle, kyoten::frame::Time, kyoten::frame::Rate,
          kyoten::frame::FrameTime, kyoten::frame::Clock, kyoten::frame::Owed, kyoten::world::ColumnStamp,

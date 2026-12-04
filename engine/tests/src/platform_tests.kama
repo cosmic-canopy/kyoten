@@ -61,11 +61,12 @@ type resource Log {
     public fn void closeOnPump(int32 at) { this.closeAt = at; }
 
     public const fn DynamicArray<string> args() { return copy this.argList; }
-    public fn bool open(const ref string title, int32 width, int32 height, bool headless, bool focused) {
+    public fn bool open(const ref string title, int32 width, int32 height, bool noWindow, bool noDraw, bool focused) {
         this.openCount = this.openCount + 1;
-        string h = headless ? "headless" : "windowed";
+        string w = noWindow ? "no-window" : "windowed";
+        string d = noDraw ? "no-draw" : "drawn";
         string f = focused ? "focused" : "unfocused";
-        this.openedAs = "${title} ${width}x${height} ${h} ${f}";
+        this.openedAs = "${title} ${width}x${height} ${w} ${d} ${f}";
         return this.openAnswer;
     }
     public fn void pumpNext(Sample s) { this.toPump.add(item: s); }
@@ -151,8 +152,9 @@ type resource FakePlatform implements Platform {
 
     public const fn string contentFolder(const ref string package, const ref string native) { return copy native; }
     public const fn DynamicArray<string> arguments() { return this.log.deref().args(); }
-    public fn bool openWindow(const ref string title, int32 width, int32 height, bool headless, bool focused) {
-        return this.log.derefMut().open(title: title, width: width, height: height, headless: headless, focused: focused);
+    public fn bool openWindow(const ref string title, int32 width, int32 height, bool noWindow, bool noDraw, bool focused) {
+        return this.log.derefMut().open(title: title, width: width, height: height, noWindow: noWindow, noDraw: noDraw,
+                                        focused: focused);
     }
     public fn bool pumped(ref DynamicArray<Sample> into) { return this.log.derefMut().pump(into: into); }
     public fn int64 now() { return this.log.derefMut().time(); }
@@ -303,10 +305,11 @@ fn string readFrom(const ref string line) {
     Result<RunOptions, RunOptionError> r = RunOptions.fromArguments(args: args);
     match (give r) {
         case Ok(value: o): {
-            string h = o.headless ? "headless" : "windowed";
+            string w = o.noWindow ? "no-window" : "windowed";
+            string d = o.noDraw ? "no-draw" : "drawn";
             int64 q = o.quitAfter;
             int32 f = o.fixedFps;
-            return "${h} quit-after ${q} fixed-fps ${f}";
+            return "${w} ${d} quit-after ${q} fixed-fps ${f}";
         }
         case Err(error: e): { string w = e.message(); return "refused: " + w; }
     };
@@ -325,14 +328,24 @@ fn void expectRefused(ref Tally t, const ref string name, const ref string line,
 }
 
 fn void optionCases(ref Tally t) {
-    expectRead(t: t, name: "options: none given is a window, no limit and the host's clock", line: "",
-               want: "windowed quit-after 0 fixed-fps 0");
-    expectRead(t: t, name: "options: the three read, in any order", line: "--fixed-fps 60 --quit-after 30 --headless",
-               want: "headless quit-after 30 fixed-fps 60");
-    expectRead(t: t, name: "options: the game's own arguments are left to it", line: "--level 3 --headless map.json",
-               want: "headless quit-after 0 fixed-fps 0");
+    expectRead(t: t, name: "options: none given is a window, drawn, no limit and the host's clock", line: "",
+               want: "windowed drawn quit-after 0 fixed-fps 0");
+    expectRead(t: t, name: "options: the four read, in any order", line: "--fixed-fps 60 --no-draw --quit-after 30 --no-window",
+               want: "no-window no-draw quit-after 30 fixed-fps 60");
+    expectRead(t: t, name: "options: `--no-window` alone still draws", line: "--no-window",
+               want: "no-window drawn quit-after 0 fixed-fps 0");
+    expectRead(t: t, name: "options: `--no-draw` alone keeps the window", line: "--no-draw",
+               want: "windowed no-draw quit-after 0 fixed-fps 0");
+    expectRead(t: t, name: "options: the game's own arguments are left to it", line: "--level 3 --no-window map.json",
+               want: "no-window drawn quit-after 0 fixed-fps 0");
     expectRead(t: t, name: "options: `--quit-after 0` is no limit, as Godot's", line: "--quit-after 0",
-               want: "windowed quit-after 0 fixed-fps 0");
+               want: "windowed drawn quit-after 0 fixed-fps 0");
+    expectRefused(t: t, name: "options: `--headless`, renamed away, is refused, naming both switches", line: "--headless",
+                  words: "`--headless` is not a kyoten run's option: `--no-window` runs with no window, `--no-draw` draws nothing");
+    expectRefused(t: t, name: "options: a switch given a value is refused", line: "--no-window=1",
+                  words: "`--no-window=1`: `--no-window` takes no value");
+    expectRefused(t: t, name: "options: `--no-draw` given a value is refused", line: "--no-draw=yes",
+                  words: "`--no-draw=yes`: `--no-draw` takes no value");
     expectRefused(t: t, name: "options: `--quit-after` with no number is refused", line: "--quit-after",
                   words: "`--quit-after` wants a number after it");
     expectRefused(t: t, name: "options: `--quit-after` with a word is refused", line: "--quit-after x",
@@ -343,7 +356,7 @@ fn void optionCases(ref Tally t) {
     expectRefused(t: t, name: "options: a `--fixed-fps` past a million is refused", line: "--fixed-fps 1000001",
                   words: "`--fixed-fps 1000001`");
     expectRead(t: t, name: "options: `--fixed-fps 1000000` is read", line: "--fixed-fps 1000000",
-               want: "windowed quit-after 0 fixed-fps 1000000");
+               want: "windowed drawn quit-after 0 fixed-fps 1000000");
     expectRefused(t: t, name: "options: an option written with `=` is refused, naming the two-argument form",
                   line: "--quit-after=30", words: "two arguments");
 }
@@ -387,21 +400,27 @@ fn void windowCases(ref Tally t) {
     p.lifecycle(event: Lifecycle::SurfaceReady);
     expectCount(t: t, name: "loop: the window is asked for once, on SurfaceReady", got: log.deref().openings(), want: 1);
     string opened = log.deref().opened();
-    t.verdict(name: "loop: with no option, the app's window is a system window that takes the focus",
-              why: opened == "probe 640x400 windowed focused" ? "" : "asked for `${opened}`");
+    t.verdict(name: "loop: with no option, the app's window is a system window that takes the focus, and draws",
+              why: opened == "probe 640x400 windowed drawn focused" ? "" : "asked for `${opened}`");
 
     Shared<Log> quiet = new Log.make();
-    Play<Counter, FakePlatform, Taker> q = loopOn(log: copy quiet, line: "--headless --quit-after 5");
+    Play<Counter, FakePlatform, Taker> q = loopOn(log: copy quiet, line: "--no-window --no-draw --quit-after 5");
     hostStarts(p: q);
     string asked = quiet.deref().opened();
-    t.verdict(name: "loop: under `--headless --quit-after`, the window is headless and takes no focus",
-              why: asked == "probe 640x400 headless unfocused" ? "" : "asked for `${asked}`");
+    t.verdict(name: "loop: under `--no-window --no-draw --quit-after`, the platform is asked for both and no focus",
+              why: asked == "probe 640x400 no-window no-draw unfocused" ? "" : "asked for `${asked}`");
+    Shared<Log> undrawn = new Log.make();
+    Play<Counter, FakePlatform, Taker> nd = loopOn(log: copy undrawn, line: "--no-draw");
+    hostStarts(p: nd);
+    string undrawnAsked = undrawn.deref().opened();
+    t.verdict(name: "loop: under `--no-draw` alone, a window that takes the focus, asked to draw nothing",
+              why: undrawnAsked == "probe 640x400 windowed no-draw focused" ? "" : "asked for `${undrawnAsked}`");
     Shared<Log> unfocused = new Log.make();
     Play<Counter, FakePlatform, Taker> u = loopOn(log: copy unfocused, line: "--quit-after 5");
     hostStarts(p: u);
     string shown = unfocused.deref().opened();
     t.verdict(name: "loop: under `--quit-after` alone, a system window that takes no focus",
-              why: shown == "probe 640x400 windowed unfocused" ? "" : "asked for `${shown}`");
+              why: shown == "probe 640x400 windowed drawn unfocused" ? "" : "asked for `${shown}`");
 }
 
 fn void phaseCases(ref Tally t) {
@@ -495,7 +514,7 @@ fn void endCases(ref Tally t) {
 
 fn void fixedCases(ref Tally t) {
     Shared<Log> log = new Log.make();
-    Play<Counter, FakePlatform, Taker> p = loopOn(log: copy log, line: "--headless --fixed-fps 60 --quit-after 30");
+    Play<Counter, FakePlatform, Taker> p = loopOn(log: copy log, line: "--no-window --no-draw --fixed-fps 60 --quit-after 30");
     hostStarts(p: p);
     while (p.tick()) { }
     expectCount(t: t, name: "loop: under `--fixed-fps 60 --quit-after 30`, 30 frames run", got: log.deref().outputs(), want: 30);
@@ -856,7 +875,7 @@ unsafe fn void cursorPlatformCases(ref Tally t) {
     OpenPlatform here = OpenPlatform.make();
     bool rule = here.askedCursor().againAtOnce;
     t.verdict(name: "OpenPlatform: its rule for asking again is its target's", why: rule == expectedAgainAtOnce() ? "" : "the other's");
-    bool opened = here.openWindow(title: "cursor", width: 64, height: 48, headless: true, focused: false);
+    bool opened = here.openWindow(title: "cursor", width: 64, height: 48, noWindow: true, noDraw: true, focused: false);
     here.cursor(player: 1, mode: CursorMode::Locked);
     DynamicArray<Sample> first = DynamicArray.empty();
     bool open = here.pumped(into: first);

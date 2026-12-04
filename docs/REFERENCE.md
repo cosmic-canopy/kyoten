@@ -67,7 +67,8 @@ values and a zone's placements, is generated into the game's root module beside 
 **The platform seam is its own module, `kyoten::platform`,** outside the simulation's fence (*decided* 2026-11-20,
 [design/target-platforms.md](design/target-platforms.md) § Decided; built at the first slice's step 7): the `Platform`
 contract, the open platforms (one declaration of `OpenPlatform` per target) and the loop, `play`, which runs a world on
-std::app and reads the run's three options (`--headless`, `--quit-after N`, `--fixed-fps F`). Its records file marks it
+std::app and reads the run's options (`--no-window`, `--no-draw`, `--quit-after N`, `--fixed-fps F`; renamed from Godot's
+`--headless` on 2026-12-03, since "headless" draws in some engines and not in others). Its records file marks it
 as the engine's platform module, the one place engine code may name a target. It names `kyoten::frame` alone of the
 engine, so `kyoten::frame` stays fenced for the `Time` a game's processors take. The generated `run` calls `play`.
 

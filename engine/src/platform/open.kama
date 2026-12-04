@@ -7,7 +7,7 @@
 //   the web where each package's `preloadFiles` packed it, `/<package>/content` (project-database § Decided,
 //   2026-11-08).
 // - **The window is `@kama/window`'s:** natively a system window, on the web the page's `#canvas`, and under
-//   `--headless` a headless window, which needs no display and no page.
+//   `--no-window` a headless window, which needs no display and no page.
 // - **The frame's timestamp is `std::time`'s monotonic clock,** read at the tick, as Bevy and Godot read theirs.
 // - **The end:** natively `run` returns and the program ends with the status; on the web, where `run` never returns,
 //   std::app's `quit` ends it.
@@ -75,8 +75,9 @@ type resource OpenPlatform implements Platform {
         return "/" + package + "/content";
     }
     public const fn DynamicArray<string> arguments() { return commandLine(); }
-    public unsafe fn bool openWindow(const ref string title, int32 width, int32 height, bool headless, bool focused) {
-        return openOn(slot: this.window, title: title, width: width, height: height, headless: headless,
+    public unsafe fn bool openWindow(const ref string title, int32 width, int32 height, bool noWindow, bool noDraw,
+                                     bool focused) {
+        return openOn(slot: this.window, title: title, width: width, height: height, noWindow: noWindow,
                       focused: focused);
     }
     public unsafe fn bool pumped(ref DynamicArray<Sample> into) {
@@ -114,8 +115,9 @@ type resource OpenPlatform implements Platform {
 
     public const fn string contentFolder(const ref string package, const ref string native) { return copy native; }
     public const fn DynamicArray<string> arguments() { return commandLine(); }
-    public unsafe fn bool openWindow(const ref string title, int32 width, int32 height, bool headless, bool focused) {
-        return openOn(slot: this.window, title: title, width: width, height: height, headless: headless,
+    public unsafe fn bool openWindow(const ref string title, int32 width, int32 height, bool noWindow, bool noDraw,
+                                     bool focused) {
+        return openOn(slot: this.window, title: title, width: width, height: height, noWindow: noWindow,
                       focused: focused);
     }
     public unsafe fn bool pumped(ref DynamicArray<Sample> into) {
@@ -145,10 +147,11 @@ fn DynamicArray<string> commandLine() {
     return made;
 }
 
-// The window into `slot`: headless, or the system's (the page's canvas on the web).
-unsafe fn bool openOn(ref Optional<Window> slot, const ref string title, int32 width, int32 height, bool headless,
+// The window into `slot`: one with nothing behind it under `--no-window`, or the system's (the page's canvas on the
+// web).
+unsafe fn bool openOn(ref Optional<Window> slot, const ref string title, int32 width, int32 height, bool noWindow,
                       bool focused) {
-    if (headless) {
+    if (noWindow) {
         Window quiet = Window.headless(width: width, height: height);
         slot = Optional::Some(value: give quiet);
         return true;

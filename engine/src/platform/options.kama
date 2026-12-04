@@ -1,7 +1,10 @@
-// The three options every game's run reads from its command line (target-platforms § Decided, 2026-11-20), as Godot
-// names them, so a test or CI runs a game as a player does, with no code of its own:
+// The options every game's run reads from its command line (target-platforms § Decided, 2026-11-20, and 2026-12-03),
+// so a test or CI runs a game as a player does, with no code of its own. Each switch names the one thing it turns off,
+// since "headless" means "draws nothing" in Godot and "draws with no window" in Filament, Bevy and Unreal:
 //
-// - `--headless`: a headless window of the app's size, so no system window, no page and no focus; Output runs as usual;
+// - `--no-window`: no system window and no page's canvas, so no display, no page and no focus; Output runs as usual,
+//   and the game still draws, each camera's view into a target of the app's size (rendering.md § Decided, 2026-12-03);
+// - `--no-draw`: nothing drawn and no GPU asked for. A server, a replay or a run under node passes both;
 // - `--quit-after N`: the run ends after N frames with status 0, and a window it opens takes no focus; 0 is no limit;
 // - `--fixed-fps F`: each frame's timestamp moves by exactly 1/F second instead of reading the host's clock, so N
 //   frames owe an exact count of steps.
@@ -15,11 +18,12 @@ export { RunOptions, RunOptionError };
 
 // What a run was asked for.
 type value RunOptions {
-    public bool headless = false;
+    public bool noWindow = false;
+    public bool noDraw = false;
     public int64 quitAfter = 0;
     public int32 fixedFps = 0;
 
-    // No option given: a window, no limit, the host's clock.
+    // No option given: a window, drawn, no limit, the host's clock.
     public ctor empty() { }
 
     // The options among `args`, the command line after the program's name; the rest is left to the game.
@@ -29,7 +33,15 @@ type value RunOptions {
         while (i < args.length()) {
             string a = copy args[i];
             i = i + 1;
-            if (a == "--headless") { o.headless = true; continue; }
+            if (a == "--no-window") { o.noWindow = true; continue; }
+            if (a == "--no-draw") { o.noDraw = true; continue; }
+            if (a == "--headless") {
+                return Result::Err(error: RunOptionError.of(words: "`--headless` is not a kyoten run's option: `--no-window` runs with no window, `--no-draw` draws nothing, and a server passes both"));
+            }
+            if (a.startsWith(prefix: "--no-window=") || a.startsWith(prefix: "--no-draw=")) {
+                string name = a.startsWith(prefix: "--no-window=") ? "--no-window" : "--no-draw";
+                return Result::Err(error: RunOptionError.of(words: "`" + a + "`: `" + name + "` takes no value"));
+            }
             if (a == "--quit-after" || a == "--fixed-fps") {
                 if (i >= args.length()) { return Result::Err(error: RunOptionError.of(words: "`" + a + "` wants a number after it")); }
                 string given = copy args[i];
@@ -46,7 +58,7 @@ type value RunOptions {
                 }
                 continue;
             }
-            if (a.startsWith(prefix: "--quit-after=") || a.startsWith(prefix: "--fixed-fps=") || a.startsWith(prefix: "--headless=")) {
+            if (a.startsWith(prefix: "--quit-after=") || a.startsWith(prefix: "--fixed-fps=")) {
                 return Result::Err(error: RunOptionError.of(words: "`" + a + "`: write the option and its number as two arguments, `--quit-after 30`"));
             }
         }

@@ -51,10 +51,11 @@ fn string placedMarker() { return "spin: placed world"; }
 // And this one before it calls the generated `run`.
 fn string runMarker() { return "spin: the run"; }
 
-// The run's three options, as a test passes them: no window, a 60th of a second a frame, 30 frames.
+// The run's options, as a test passes them: no window, nothing drawn, a 60th of a second a frame, 30 frames.
 fn DynamicArray<string> runOptions() {
     DynamicArray<string> o = DynamicArray.empty();
-    o.add(item: "--headless");
+    o.add(item: "--no-window");
+    o.add(item: "--no-draw");
     o.add(item: "--fixed-fps");
     o.add(item: "60");
     o.add(item: "--quit-after");
@@ -225,7 +226,7 @@ fn void sameTurns(ref Tally t, const ref string leg, const ref Ran r) {
           ok: r.says(what: "spin: requests: player 1 lets go false"), why: said);
 }
 
-// The generated `run` (the first slice's step 7), under `--headless --fixed-fps 60 --quit-after 30`: the engine's
+// The generated `run` (the first slice's step 7), under `--no-window --no-draw --fixed-fps 60 --quit-after 30`: the engine's
 // content and the game's read at the platform's folders, the first scene placed, and the loop's 30 frames, which owe
 // exactly 29 steps, each cube turned by its own rate as `turn` turns it by hand, and Output reading its last two turns
 // blended at the last frame's fraction, bit for bit.
@@ -458,7 +459,7 @@ unsafe fn void spinTests(ref Tally t, ref Setup s) {
         Ran refusedUnderNode = s.runProgramIn(program: "node", argv: nodeMalformed, dir: s.fixture(at: "spin/out/web"));
         ranAs(t: t, name: "spin: wasm under node: a malformed option ends the run with 2 before its loop, saying which",
               r: refusedUnderNode, want: 2, says: "kyoten: `--fixed-fps 0`");
-        // With no `--headless`, node has no page for a window: the loop ends the run with 1 from inside, which on the web,
+        // With no `--no-window`, node has no page for a window: the loop ends the run with 1 from inside, which on the web,
         // where std::app's `run` never returns, only the platform's `quit` can do.
         DynamicArray<string> windowed = DynamicArray.empty();
         windowed.add(item: "spin.js");

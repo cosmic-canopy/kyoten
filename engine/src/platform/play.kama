@@ -9,8 +9,8 @@
 // - **`Resumed` after `Suspended` resets the clock's baseline,** so the time away is never owed as a burst of steps.
 //   A game saves on `Suspended`, never in a destructor: on the web the world is never dropped.
 // - **The run's three options** (`RunOptions`) are read once, before the loop: a malformed one ends the run with 2.
-//   `--quit-after` and `--fixed-fps` are the loop's, so every platform takes them alike; `--headless` is handed to the
-//   platform with the window it opens.
+//   `--quit-after` and `--fixed-fps` are the loop's, so every platform takes them alike; `--no-window` and `--no-draw`
+//   are handed to the platform with the window it opens.
 // - **How it ends:** the window closing ends it with 0, `--quit-after`'s last frame with 0, a window that could not be
 //   opened with 1. Natively `play` returns that status, which the loop leaves in an `Ending` both hold.
 // - **Input** (the first slice's step 8, KYR-54): each tick the platform's pump hands in its samples, which go to the
@@ -116,7 +116,8 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
                     this.asked = true;
                     bool focused = this.options.quitAfter == 0;
                     this.refused = !this.platform.openWindow(title: this.title, width: this.width, height: this.height,
-                                                             headless: this.options.headless, focused: focused);
+                                                             noWindow: this.options.noWindow,
+                                                             noDraw: this.options.noDraw, focused: focused);
                 }
             }
             case Suspended: { this.away = true; }
