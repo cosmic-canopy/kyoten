@@ -1153,6 +1153,22 @@ readying (0.9.1051, `2f590b38`, its tree clean).
   - **a light's reads and writes are not a case of their own until one changes alone:** every recolour came with an
     intensity or a place, so a recolour that pushed nothing went unseen until a recolour alone, its blue alone changing,
     was a case.
+- **Readied at the owner's word** ("yes push and get ready for the next session", 2026-12-03). The fetch found nothing
+  incoming on kyoten or the other packages, and `@kama/audio`'s three commits from the Mac, fast-forwarded here (to
+  `7f4f82c`): `AudioDevice` and `ManualDevice` (decision 53), their mutation pass, 56 of 56, and decision 55, decision
+  9's snapshot crossing by a triple buffer. kyoten's audio.md § Decided does not hold decision 55 yet; the Mac records it.
+
+  kama's range since the pin grew to 0.9.1052 (`991735c8`), its tree clean, `2f590b38` still on its history and its
+  origin's `dev`:
+  - **KR-462's decision 4 (`991735c8`, 0.9.1052):** on Windows, isolates, the job pool and channels start and wait
+    through Win32's own calls instead of winpthreads, so no `libwinpthread-1.dll` is linked, and an isolate's 8 MiB stack
+    is reserved rather than committed (64 idle isolates: 514.6 MB of private memory before, 4.4 MB after, kama's
+    measure). `@kama/gpu`'s compile isolates are the only threads kyoten's code reaches, so a bump re-runs its isolate
+    cases on Windows;
+  - the rest is kama's roadmap (KR-462's build maps and claim).
+
+  So no bump at the readying, and none asked at the start: it closes no gap kyoten waits on, and the drawing part comes
+  first. It rides the next bump. kyoten and `@kama/graphics` pushed.
 - **Next session: kyoten's drawing part,** so the hello cube draws (item 2's step 9), laid out from the code at this
   session's end, its questions to read and ask at the start:
   - **what it draws through:** the open platforms' `present` (`engine/src/platform/open.kama`, a stopgap that draws
