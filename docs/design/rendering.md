@@ -3225,3 +3225,38 @@ the chat that day.
     - `--headless` refused by name, naming both switches;
     - `kyoten run` putting wgpu-native on its child's `PATH`, settled on 2026-12-03, not built: a program on the engine
       run by hand needs `$KAMA_WGPU_DIR/lib` on `PATH` until kama's KR-350, as AGENTS.kyoten.md § Build says.
+
+- **2026-12-04, the owner: the default prefabs' one open question, (A)** (asked in full in the chat at the sixty-first
+  session, found while reading the tool and the loader for the default prefabs of 2026-11-27, question 4; asked again
+  more plainly at the owner's word, "I'm not sure I understand the problem fully and the pros and cons"). **Every game
+  builds the engine's `camera` and `sun`.** The owner: "A (Recommended)".
+  - **The problem:** a game builds a family for each prefab its content can name, since a prefab's components decide
+    its table, and the generated loader refuses a prefab that content declares and the build lacks ("prefab `p` is not
+    in this build"). The engine's content is every game's lowest layer, so once it declares `camera` and `sun`, either
+    every game builds both families, or the loader needs an exception for the engine's.
+  - **Why (A):** the loader's rule stays whole, and any content (a mod, a DLC, a later scene, a game whose start list is
+    its own) can place the engine's prefabs in any game. Nearly every game draws, so its cost falls only on one that
+    never does, such as a dedicated server: two small families it does not use, a `Transform` with a `Camera` and a
+    `Transform` with a `Light`, and its generated module allowed `kyoten::world` and `kyoten::frame`. Unity's Camera
+    and Light, Godot's `Camera3D` and `DirectionalLight3D` and Bevy's default plugins are each part of every build. A
+    later build option may leave the unused ones out of a game that never draws, as a stated choice.
+  - **Set aside:** (B) a game building only the engine prefabs its content uses (its start list after its layers, a
+    placement, a `from`): nothing extra in a game that never draws, but the loader gains an exception for the engine's
+    layer, and content added later that places one in such a game is refused at load, as code stripped from a build
+    breaks content loaded after it.
+  - **Settled with it, to report** (the owner may object to any):
+    1. The start list is the `app` record's `start`, a list of prefab names: the engine's content says
+       `"app": { "start": ["camera", "sun"] }`, and a game replaces the list whole, as every plain list is replaced
+       (REFERENCE.md, how records layer).
+    2. The start list's entities are made before the first scene's placements, in the list's order, each at its
+       prefab's values.
+    3. The defaults: the camera 4 m back on +z, looking at the origin, its other fields the code's; the sun the lighting
+       of `@kama/graphics`' own lit cube (`examples/cube`): intensity 2.5, shining from above, in front and to the
+       right; the ambient light white at 0.5.
+    4. `Environment`'s engine record is a `world` record, keyed by world component, laid over each one's code default
+       field by field as a prefab is over an entity's: `"world": { "Environment": { "ambientIntensity": 0.5 } }`. Any
+       world component a game declares takes values the same way, and a misspelt one or field is refused at load.
+       Godot's project default environment and Unity's per-scene lighting settings are the peers; a scene's own world
+       values can join with the scene record later.
+    5. "Two cameras on one player's view" is two cameras of the same player and view number, the default view -1
+       counted as one, refused at load, naming both.
