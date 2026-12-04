@@ -285,3 +285,20 @@ package's design pass answers 1, 2, 4 and 5 in its own `AGENTS.audio.md`, and 3,
     device lost, shows the same way as a suspend the game asked for, so the module needs no other path for them;
   - **a pause the game asks for is `suspend()`, and its effect is read a frame later,** never awaited. The phase that
     calls `update()` (2026-11-15, above) is where it shows.
+- **2026-12-04, the owner: `@kama/audio`'s output timestamp is Web Audio's, polled from the device**
+  ("Web Audio's form (Recommended)" and "Polled from the device (Recommended)"; its `AGENTS.audio.md` § Decided, 58 and
+  59). A frame is heard 9 to 20 ms after it is rendered, and the audio clock drifts from the game's (−6.1 ppm in
+  Chrome). So a sound scheduled at the context's "now" lands late, unless the context says which of its frames is heard
+  when. The owner was offered two forms: Web Audio's `getOutputTimestamp()`, or a frame and an instant as integers. The
+  owner took Web Audio's form. The owner was also offered two paths for where the device hands it over: polled from
+  the device at `update()`, or handed to the render callback. The owner took the poll. It binds kyoten's audio module
+  (KYR-15) in three ways:
+  - **the module maps a frame's time to the context's through `getOutputTimestamp()`.** Its `performanceTime` is in
+    milliseconds on kama's monotonic clock, the clock `Platform.now()` reads in nanoseconds: `performance.now()` on the
+    web, the OS's monotonic clock natively. A sound due at frame time T is scheduled at
+    `contextTime + (T − performanceTime) / 1000`, in seconds, both read after the `update()` the module calls. Since
+    `Platform.now()` counts from the platform's own start, the platform hands the module that start's instant too;
+  - **underruns are read the same way, from the context's `playbackStats()`,** Web Audio 1.1's, and are unknown where
+    the platform cannot count them: Firefox has no `playbackStats`;
+  - **kyoten's tests hand the context a `ManualDevice` and tell it when a frame is heard,** as they hand `run` a
+    headless window. A test of a sound scheduled against a frame's time needs no clock and no hardware.
