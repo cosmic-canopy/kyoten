@@ -549,5 +549,32 @@
 # debug and release; the frame guard; the tool's 340; kyoten check; fps natively, and on wasm debug and release; vr
 # checked. @kama/audio's gate is green on it with no change, 366 cases and its 3 goldens on every leg, and its open
 # gaps reproduce there as on 0.9.1045 (KAUD-2, KAUD-12 to KAUD-14, each repro run).
-KAMA_VERSION=0.9.1051
-KAMA_BUILD=g2f590b38
+#
+# 2026-12-04: 0.9.1051 -> 0.9.1056 (349fde25), kama's dev HEAD with a clean tree, at the owner's word ("A: Bump now
+# (Recommended)", the sixty-first session's start, its round of suites the session's baseline too). The one commit
+# above ded5f889 (0.9.1056) is roadmap text; 2f590b38 is still on its history, and the 0.9.1051 binary is kept in
+# .scratch/kama-pin-0.9.1051. What moved, for kyoten:
+#   0.9.1052 (KR-462 decision 4): on Windows, isolates, the job pool and channels start and wait through Win32's own
+#           calls, with no winpthreads. @kama/gpu's compile isolates, the only threads kyoten's code reaches, are green
+#           on it.
+#   0.9.1053: generic inference reads a value reached through a box or a contract as emission types it, which fixes
+#           KY-72: its repro (.scratch/s59/infer) builds and prints "contract field true, upgrade true", where 0.9.1051
+#           refused both calls. KY-72 removed; @kama/graphics' four turbofish sameObject calls dropped (its follow-up).
+#   0.9.1054 (KR-462 decisions 1, 2, 5 and 6): x86_64-windows-msvc builds on a Windows host with Visual Studio. kyoten
+#           builds on the host's UCRT64 toolchain.
+#   0.9.1055: an enumerator outside `int` is a macro of its enum's type, as ISO C requires.
+#   0.9.1056: an operator's operands, a receiver and a compound store run in the order written, on any C compiler.
+#   KY-58, KY-35 and KY-40 re-checked, still open (.scratch/ky58 refused as before; std::math has float32 vectors only).
+#   Green on it with nothing else changed, at the sixtieth session's counts: tools/test.sh (the engine's 1130 natively
+#   and on wasm, each debug and release; the frame guard; the tool's 350; kyoten check; fps natively, and on wasm debug
+#   and release; vr checked), @kama/window's (334, 221 under node, 341 in Edge and Firefox, 352 through the driver),
+#   @kama/gpu's (386 natively, debug, release and without DXC, 354 in Edge, 358 in Firefox and Chrome for Testing),
+#   @kama/image's (1,401, the sweep's 197), @kama/imagediff's (94) and @kama/graphics' (685 natively, 686 in Firefox and
+#   Chrome for Testing, 661 in Edge, the cube on every leg, its native runs on RustDesk's display). Its one failure was
+#   the cube's web-size ratchet: the same source's player build is 184,336 B, 162 B more wasm, the JS unchanged, the
+#   range changing what kama emits (0.9.1055's typed enumerators, 0.9.1056's evaluation order; not bisected). The
+#   record was raised with that reason in @kama/graphics' follow-up (kama-graphics 23f0e70), whose gate is green at the
+#   same counts, the cube on every leg, in 1,537 s. @kama/audio's gate is green on it with no change, 403 cases and
+#   its 3 goldens on every leg.
+KAMA_VERSION=0.9.1056
+KAMA_BUILD=g349fde25
