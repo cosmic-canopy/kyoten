@@ -82,8 +82,8 @@ KYR-29 and KYR-40.
      - **A1, the hello cube** (KYR-14): a window, the GPU, records, the generator, one processor and input, on web and
        native, the smallest thing that passes through every tier.
      - **A2, the level** (KYR-11): a glTF level, flattened until KYR-62 brings the transform hierarchy; a first-person
-       controller with simple collision against the level's boxes and ground (Jolt waits for KYR-17); keyboard, mouse
-       and gamepad through actions.
+       controller with simple collision against the level's boxes and ground (Jolt waits for KYR-17; brought
+       forward on 2026-12-05, below); keyboard, mouse and gamepad through actions.
      - **B** (KYR-12): the phases at their own rates, a session recorded and replayed bit-identically on every leg,
        the default rates measured, and parallel execution switched on group by group.
   5. **Question 2: slice C stays after the gate** (KYR-28): an agent builds and tunes the level through records while a
@@ -205,3 +205,41 @@ KYR-29 and KYR-40.
   (`.scratch/s62/v-empty`; not yet found, FIRST-SLICE's next session). The driver's first batch was run again: other
   work's memory pressure crashed every native run in it with the same words, so the driver counts a run that crashed
   apart.
+
+- **2026-12-05, the owner: A2's order, and what its player collides with** ("All as recommended", the sixty-third
+  session's questions 3 and 4, asked in full in the chat). A2 is two halves that do not depend on each other: the player
+  (its controller, collision, look, move, jump and camera) and the glTF level (`@kama/graphics`' GFX-2, KYR-10 and the
+  glTF's node tree flattened). What existed: the engine draws boxes (`MeshShape { Box }`) with colour-and-value
+  materials, and has no collider, velocity or controller; `@kama/graphics` has no glTF loader, no geometry of a
+  program's own and no textured material, GFX-2 holding them and waiting on `@kama/gpu`'s GPU-6 and GPU-7 and
+  `@kama/image`'s IMG-4 and IMG-5; input's look, move, cursor lock and sticks are built (step 8); KYR-10 is decided in
+  part and not built, and kama has no fetch on the web (its `@kama/http`, KR-173, is planned).
+  1. **Question 3, (A): the player first, on a level of box prefabs placed by records.** The player walks, jumps and
+     collides in fps before any glTF exists. Then the glTF level (GFX-2's loader core, KYR-10's first version, the node
+     tree flattened into the same kind of entities), then textures, then the scale (GFX-2's instancing and culling,
+     `@kama/gpu`'s GPU-6 and GPU-7) and A2's measurement on the reference machines. Why: the player walks soonest and
+     nothing is thrown away. Box prefabs stay for blockouts and for slice C's agents editing a level, and the
+     controller's feel is tuned while GFX-2 is built. Every part is production work; only the order is chosen.
+  2. **Question 4, (A): Jolt, KYR-17 brought forward,** in place of the 2026-11-07 "simple collision ... (Jolt waits for
+     KYR-17)". Jolt becomes a package of its own: its vendored source built by kama natively and for the web, its
+     cross-platform deterministic mode on and held native against wasm, starting from TMM's binding (the owner's code,
+     so no credit line; its provenance named). The player is Jolt's `CharacterVirtual`, and the level's boxes and ground
+     are static bodies. The same world later answers v1's hitscan rays. Why:
+     - it is the production answer, and the physics kyoten already decided on (KYR-17; replay-and-determinism's
+       cross-platform mode), where a character's collision (sliding, floors, slopes, steps) is the hardest part to
+       write well;
+     - Jolt (MIT) tests its deterministic mode across x86, ARM and WASM32 under emscripten (its `Docs/Architecture.md`),
+       the guarantee slice B's replay needs on every leg;
+     - TMM's prototype mover (circles and boxes turned about the vertical, a height grid, pushing out; 2.5D, so no
+       ceiling or overhang without more rules) was replaced in TMM's own game by `CharacterVirtual`, which takes slopes
+       and stairs and sticks to the ground.
+
+     TMM's binding is native only, its libraries prebuilt and determinism off, so it is a start, not a drop-in. The
+     cost, taken: the package comes before the player walks, and Jolt's size on the web is measured when it is built.
+     The rejected (B) was a kinematic controller of kyoten's own as a stopgap, its solver replaced at KYR-17.
+  3. **Reported for the owner to object to: the engine gives the body, the game writes the movement,** as Godot's
+     `CharacterBody3D`, Unity's `CharacterController` and Jolt's `CharacterVirtual` divide it. The engine collides,
+     slides and says whether the body stands on the ground; the game's processor sets the velocity it wants, its jump
+     and its gravity.
+  - **Waits for its part:** where the level's collision comes from once it is glTF (its nodes' names, glTF's physics
+    extensions, or every triangle), laid out when the glTF level comes up, on question 4's answer.

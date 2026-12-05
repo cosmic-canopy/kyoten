@@ -3551,6 +3551,21 @@ depth-first through the cube.
     numbers still hold, so A1's checks move to `kyoten new`'s template (KYR-30), whose first content is the hello cube,
     when fps outgrows it.
 
+**A2, the level** (KYR-11), in the order the owner decided on 2026-12-05 ([design/examples.md](design/examples.md)
+§ Decided, questions 3 and 4):
+
+11. **Jolt, a package of its own** (KYR-17, brought forward): its vendored source built by kama natively and for the
+    web, its cross-platform deterministic mode on and held native against wasm, starting from TMM's binding. Its
+    questions are laid out from TMM's `physics/`, Jolt's own build options and kama's C++ support before any code.
+12. **The player, on a level of box prefabs placed by records:** a `CharacterVirtual` against the level's boxes and
+    ground as static bodies, in the Constraints phase, with look, move and jump through step 8's actions. The engine
+    gives the body, and the game writes the movement.
+13. **The glTF level:** `@kama/graphics`' GFX-2 loader core, KYR-10's first version, and the glTF's node tree flattened
+    into the same entities until KYR-62. Where its collision comes from is that step's question.
+14. **Textures:** GFX-2's KTX2 and images, on `@kama/image`'s IMG-4 and IMG-5.
+15. **The scale and A2's measurement:** GFX-2's instancing and culling, on `@kama/gpu`'s GPU-6 and GPU-7, and the
+    display's rate held on the reference machines with frame time per phase reported, A1's numbers still holding.
+
 ## Questions the owner answers when a step reaches them
 
 - **Answered on 2026-11-07:** the generator is written in kama, a `kyoten` executable under `tools/` (components.md

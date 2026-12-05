@@ -3366,7 +3366,8 @@ the chat that day.
      whole buffer does at about 0.35 of the records at 10⁵ and about 0.42 at 10⁴. At 10⁵, 0.07 ms for 0.1 % changed,
      0.52 ms for 10 % and 0.79 ms for 15 %, where the whole buffer takes 2.2 to 2.7 ms and one `writeBuffer` a record,
      the core's upload before, took 26 to 40 ms.
-  3. **The numbers at 10⁴** (part 5; ROADMAP_DETAIL § GFX-21 holds the table): 10,000 instances on one box, 20,000 draws
+  3. **The numbers at 10⁴** (part 5; its table is kama-graphics `7b3d8df`'s ROADMAP_DETAIL § GFX-21, since that row
+     left the ROADMAP, below): 10,000 instances on one box, 20,000 draws
      a frame, the probe run on the commit before part 4 and on part 4. Every instance moved, a flat scene's frame takes
      12 ms where it took 40, and the scene graph's 14 where it took 43; with 15 % moved, 11 and 12 where they took 15.5
      and 16 to 17; with nothing moved, 11 and 12 as before. So at 10⁴ the upload no longer costs more than the draws,
@@ -3404,3 +3405,19 @@ the chat that day.
       699,050 of them, past which the bind group is refused; the renderer asks for the default limits. A scene that large
       is the level's and beyond (GFX-2), where it is asked: the adapter's own limit asked for, or the records split
       across bindings.
+
+- **2026-12-05, the owner: `@kama/graphics`' gate bounds its native cube runs, and GFX-1 and GFX-21 leave its ROADMAP**
+  ("All as recommended", the sixty-third session's questions 1 and 2, asked in full in the chat).
+  1. **Question 1, (A): a native run of `examples/cube` is bounded as a browser run is,** 300 s, so a run still going
+     then is stopped, fails its leg and says why, naming a lost display as the usual cause. Why: the sixty-second
+     session's RustDesk display went away about 7 minutes into the gate, and the gate sat 2 h 20 min on a native cube
+     run with no bound until the owner reconnected; a gate never waits for ever. A run takes seconds. The lost device
+     itself stays `@kama/gpu`'s GPU-18.
+  2. **Question 2, (A): GFX-1 and GFX-21 leave the ROADMAP with their detail sections,** as `@kama/gpu` and
+     `@kama/window` drop a shipped row and the package's own check has it ("a shipped row's record is the SPEC or the
+     git log"). Both are built: GFX-1's last item was kyoten's hello cube drawn through the library, and GFX-21's five
+     parts. The one thing they left unfinished, the flat scene's 699,050-record binding limit, moved into GFX-2's
+     detail, and ROADMAP_DETAIL's two other citations point at the SPEC. Code comments keep naming both ids as history.
+     **Done** (kama-graphics `07e2417`): the level, GFX-2, is NOW, its detail taking the binding limit as a question
+     and its starting point at 10⁴, 20,000 draws at 11 to 12 ms a frame natively; FEATURES.md's cube `shipped`;
+     AGENTS.graphics.md's links to the removed sections pointing here; check-roadmap and check-features passing.
