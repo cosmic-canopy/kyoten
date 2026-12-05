@@ -3304,3 +3304,43 @@ the chat that day.
   - **Settled while building, for the owner to object to:** the engine growing its web memory, as Godot's web build does
     (`platform/web/detect.py`, `-sALLOW_MEMORY_GROWTH=1`), with emscripten's own initial 16 MiB and 2 GiB ceiling, a
     game free to set either; the browser leg in the tool's tests, the gate handing it the browsers.
+
+- **2026-12-04, built: the default prefabs** (step 9, 4; the sixty-first session; kyoten `6c54f0a`), on kyoten's pin,
+  gated by `tools/test.sh` in a worktree holding exactly its tree and landed by copy and `cmp`. The hello cube's world now
+  starts with the engine's camera, sun and ambient light, and spin's stage camera and sun are gone.
+  1. **The engine's content** (`engine/content/`): `render.records.json` declares `camera` (player 1's, 4 m back on +z,
+     looking at the origin) and `sun` (`@kama/graphics`' lit cube's, 2.5, from (2, 3, 2.5)), and its `world` record
+     sets `Environment`'s ambient light to 0.5; `app.records.json` gains `"start": ["camera", "sun"]`. Every key is a full
+     path (`kyoten::frame::Light`), so no game's own type can make one ambiguous: spin declares a `Light` of its own and
+     loads them.
+  2. **kyoten::content** reads `app.start`, the highest layer's list replaced whole, refusing a name no content file
+     declares; the `world` record, by world component, laid layer by layer, a key twice in one layer refused, and one
+     naming no world component of the game refused (`checkWorld`); and `CameraClaims`, which refuses a second camera of
+     one player and view number, naming both, a camera drawn for no player claiming nothing.
+  3. **The `kyoten` tool reads the engine's content as the lowest layer,** as `openContent` stacks it, so every game
+     builds `camera` and `sun`, a family each. A game's prefab of the same name lays its keys over the engine's, its
+     `from` winning, as the loader lays it; a `null` there is refused, pointing to a variant, since the loader refuses
+     one on a component its family has; one layer still holds a prefab once, and one file a component once.
+  4. **The generated `startWorld`** (`placeFirstScene` renamed): the world record laid over each world component, which
+     the world grants it alone (`friend startWorld[world_…]`); the start list's entities in its order; then the first
+     scene's placements; each made through one `make_<family>`, which claims a camera's view and names what made it
+     when its table is full.
+  5. **A module the `generated` module may not import is refused by the tool,** naming the entry to add, since every
+     game's `generated` now imports `kyoten::world` and `kyoten::frame`, where kama would refuse the generated import
+     naming neither the prefab nor the fix.
+
+  Red first: the engine's 16 new cases, 12 of 13 and then 2 of 3 failing; spin unbuilt on the tool before it
+  (`SunPrefab` unknown). 19 of 19 mutations caught, each through the case it targets: in the engine, a camera for no
+  player claiming a view, another view counted the same, no claim recorded, a refusal not ending the claim, and a start
+  list in code when no layer writes one; in the tool, the placements made before the start list, a patch's keys not
+  joined (the camera's family losing the game's `Glow`), the world record laid over a copy, a made camera claiming for
+  no player, the world record's keys not checked, the engine's content not read, the generated module's imports not
+  checked, a patch's `null` laid over, one layer's prefab laid over twice, a patch's `from` ignored, a patch's file not
+  the one named, the engine's `sun` by its bare `Light` (refused as ambiguous with spin's own `Light`, which is why
+  the engine's content spells full paths), a component written in two layers refused, and the next layer never
+  started. The gate green in 4,255 s: the engine's 1146 cases natively and on wasm, each debug and release; the
+  tool's 409, 6 frames held; the Closure check's 12 names; the frame guard; `kyoten check`; fps natively and on
+  wasm, debug and release, and vr checked.
+  - **Settled while building, for the owner to object to:** the engine's content naming its components by full path;
+    a `null` in a game's patch of an engine prefab refused; a camera drawn for no player (`player` below 1) claiming no
+    view; the tool's refusal of an unlisted import.
