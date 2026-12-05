@@ -272,7 +272,8 @@ type resource Content {
     }
 
     // Every subtree that sets one component of a prefab, by any of its spellings, in the order they are laid: the
-    // chain's base first, and each prefab's layers lowest first. A `null` sets nothing (`checkPrefab` refuses it).
+    // chain's base first, and each prefab's layers lowest first. A `null` is a variant dropping the component, so a
+    // variant further down that adds it again starts from its code's values, none laid before the drop.
     public const fn DynamicArray<Subtree> subtreesOf(const ref string prefab, const ref DynamicArray<string> spellings,
                                                      ref LoadRefusals no) {
         DynamicArray<Subtree> made = DynamicArray.empty();
@@ -285,7 +286,8 @@ type resource Content {
                     match (give v) {
                         case Some(value: j): {
                             bool isNull = match (j) { case Null: true; case _: false; };
-                            if (!isNull) { made.add(item: Subtree.of(file: copy layer.file(), subject: copy layer.subject(), tree: copy j)); }
+                            if (isNull) { made = DynamicArray.empty(); }
+                            else { made.add(item: Subtree.of(file: copy layer.file(), subject: copy layer.subject(), tree: copy j)); }
                         }
                         case None: { }
                     };
@@ -297,11 +299,16 @@ type resource Content {
 
     // Refuse what a prefab's keys say that its family cannot hold: a key naming none of its components (whose
     // spellings the generated half hands in), a layer other than `main`, and a `null` on a component it has. `from`,
-    // `layer` and `note` are a prefab's own keys.
+    // `layer` and `note` are a prefab's own keys. A `null` in the layer that declares the prefab, its lowest, on a
+    // component its family does not hold is a variant's drop, which the build resolved and built the family without;
+    // a higher layer's `null` is refused, as the generator refuses one in a game's own layers.
     public const fn void checkPrefab(const ref string prefab, const ref DynamicArray<string> spellings, ref LoadRefusals no) {
         if (!this.prefabTrees.contains(key: prefab)) { return; }
         string family = componentList(spellings: spellings);
+        string declared = "";
         foreach (const ref Subtree layer in this.prefabTrees.getRef(key: prefab).iterConst()) {
+            bool declaring = declared.isEmpty();
+            if (declaring) { declared = copy layer.file(); }
             match (layer.tree()) {
                 case Object(members: m): {
                     foreach (string k in m.iterator()) {
@@ -315,11 +322,16 @@ type resource Content {
                             }
                             continue;
                         }
+                        bool isNull = match (value) { case Null: true; case _: false; };
+                        if (isNull && !declaring) {
+                            no.add(where: layer.file(), what: "prefab `${prefab}` drops `${k}` with `null` over a lower layer's prefab (${declared}): a higher layer lays its values over a lower one's and drops none of its components");
+                            continue;
+                        }
+                        if (isNull && !spellings.contains(item: k)) { continue; }
                         if (!spellings.contains(item: k)) {
                             no.add(where: layer.file(), what: "prefab `${prefab}` names `${k}`, which is no component of its family: ${family}");
                             continue;
                         }
-                        bool isNull = match (value) { case Null: true; case _: false; };
                         if (isNull) {
                             no.add(where: layer.file(), what: "prefab `${prefab}` drops `${k}` with `null`, which its family has: a variant that drops a component is a family of its own, which a build decides");
                         }

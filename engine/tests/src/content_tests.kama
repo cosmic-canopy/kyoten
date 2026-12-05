@@ -190,6 +190,46 @@ fn void spelling(ref Tally t) {
               why: said(no: no, line: "content/cube.records.json: prefab `drop` drops `Spin` with `null`, which its family has: a variant that drops a component is a family of its own, which a build decides"));
 }
 
+// A variant drops a component with `null` where it is declared, which its family, built without it, does not hold; a
+// higher layer lays values over a prefab and drops none of its components, as the generator refuses in a game's own.
+fn void variantDrops(ref Tally t) {
+    string cubes = "{ \"prefabs\": { \"cube\": { \"Transform\": {}, \"Spin\": { \"rate\": 6 } }, \"still\": { \"from\": \"cube\", \"hello::cube::Spin\": null } } }";
+    DynamicArray<string> transform = spellings(a: "Transform", b: "kyoten::world::Transform");
+    MemorySource game = MemorySource.make(label: "content");
+    game.put(path: "cube.records.json", text: cubes);
+    LoadRefusals no = LoadRefusals.make();
+    Content c = readContent(stack: stackOf(low: give game, high: Optional::None), no: no);
+    c.checkPrefab(prefab: "still", spellings: transform, no: no);
+    t.verdict(name: "checkPrefab: a variant's `null` where it is declared drops a component its family does not hold",
+              why: no.any() ? all(no: no) : "");
+
+    MemorySource low = MemorySource.make(label: "content");
+    low.put(path: "cube.records.json", text: cubes);
+    MemorySource mod = MemorySource.make(label: "mod");
+    mod.put(path: "drop.records.json", text: "{ \"prefabs\": { \"still\": { \"Transform\": null, \"Spin\": null } } }");
+    LoadRefusals patched = LoadRefusals.make();
+    Content d = readContent(stack: stackOf(low: give low, high: Optional::Some(value: give mod)), no: patched);
+    d.checkPrefab(prefab: "still", spellings: transform, no: patched);
+    t.verdict(name: "checkPrefab: a higher layer's `null` on a component the family holds is refused, naming the layer it is over",
+              why: said(no: patched, line: "mod/drop.records.json: prefab `still` drops `Transform` with `null` over a lower layer's prefab (content/cube.records.json): a higher layer lays its values over a lower one's and drops none of its components"));
+    t.verdict(name: "checkPrefab: a higher layer's `null` on a component the family does not hold is refused alike",
+              why: said(no: patched, line: "mod/drop.records.json: prefab `still` drops `Spin` with `null` over a lower layer's prefab (content/cube.records.json): a higher layer lays its values over a lower one's and drops none of its components"));
+    isize n = patched.lines().length();
+    t.verdict(name: "checkPrefab: each higher layer's `null` refused once, and the declaring layer's not at all",
+              why: n == 2 ? "" : all(no: patched));
+
+    // Dropped, then added again further down the chain: the component starts from its code's values.
+    MemorySource chain = MemorySource.make(label: "content");
+    chain.put(path: "cube.records.json", text: "{ \"prefabs\": { \"cube\": { \"Spin\": { \"rate\": 6 } }, \"still\": { \"from\": \"cube\", \"Spin\": null }, \"spinning\": { \"from\": \"still\", \"Spin\": { \"limit\": 3 } } } }");
+    LoadRefusals again = LoadRefusals.make();
+    Content e = readContent(stack: stackOf(low: give chain, high: Optional::None), no: again);
+    DynamicArray<Subtree> trees = e.subtreesOf(prefab: "spinning", spellings: spellings(a: "Spin", b: "hello::cube::Spin"), no: again);
+    Spin s = Spin.default();
+    layOver::<Spin>(into: s, trees: trees, component: "Spin", no: again);
+    t.verdict(name: "subtreesOf: a component a variant drops and one further down adds again starts from its code's values",
+              why: s.rate == 1 && s.limit == 3 && !again.any() ? "" : "rate ${s.rate}, limit ${s.limit}; " + all(no: again));
+}
+
 // What the reader refuses is named with its file, its prefab and its component.
 fn void refusals(ref Tally t) {
     MemorySource game = MemorySource.make(label: "content");
@@ -848,6 +888,7 @@ unsafe fn void contentTests(ref Tally t) {
     folderSource(t: t);
     layers(t: t);
     spelling(t: t);
+    variantDrops(t: t);
     refusals(t: t);
     keys(t: t);
     scenes(t: t);

@@ -7,6 +7,8 @@
                   "note": "a variant with the same components: cube's family; its view, its cursor and its let-go name player 2, past the world's one, which the world gathers no request for" },
     "bigCube":  { "from": "cube", "spin::cube::Size": { "by": 2 }, "Glow": {}, "DrawnView": { "player": 1, "view": -1 },
                   "note": "a variant that adds components: a family of its own, one key by its full path" },
+    "stillCube": { "from": "cube", "Spin": null,
+                   "note": "a variant that drops a component: a family of its own without it, and without what only it required, which the loader loads as any other, every run" },
     "box":      { "Transform": { "rotation": { "x": 0.1898, "y": 0.28963, "z": -0.05871, "w": 0.9363 } }, "Mesh": { "shape": "Box" },
                   "Material": { "color": { "r": 0.82, "g": 0.44, "b": 0.23 } },
                   "note": "a box turned 0.6 rad about y, then 0.4 about x, which the drawing leg's frame holds, seen by the engine's default `camera` and lit by its `sun` and ambient light, which every world starts with; spin's own cubes draw nothing" },
