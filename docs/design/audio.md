@@ -302,3 +302,15 @@ package's design pass answers 1, 2, 4 and 5 in its own `AGENTS.audio.md`, and 3,
     the platform cannot count them: Firefox has no `playbackStats`;
   - **kyoten's tests hand the context a `ManualDevice` and tell it when a frame is heard,** as they hand `run` a
     headless window. A test of a sound scheduled against a frame's time needs no clock and no hardware.
+- **2026-12-04, the owner: natively, `@kama/audio`'s device reads the OS's own output clock** ("(B) OS clock
+  (Recommended)"; its `AGENTS.audio.md` § Decided, 60 and 61). miniaudio does not say when a frame is heard, and counts
+  no underruns. The owner was offered two sources. The first was the callback's entry plus a latency read at the open,
+  as Godot does, which was off by up to 0.5 ms on the Mac and misses an underrun's frames. The second was the OS's own
+  clock, as Chromium, cubeb, PortAudio and cpal read it, which was off by under 3 µs. The owner took the OS's clock. It
+  binds kyoten's audio module (KYR-15) in two ways:
+  - **On macOS, `getOutputTimestamp()` and `playbackStats()` come from CoreAudio's own clock,** so a sound scheduled
+    against a frame's time lands within microseconds, and underruns are known natively. On Windows and Linux they come
+    from the callback's entry, with underruns unknown, until each OS's seam is built and measured on that machine.
+    Nothing in the module changes between the two: it reads the same calls.
+  - **The package's gate opens the machine's real output,** writing silence, so a break in the native device's OS
+    calls fails the package's own gate. kyoten's tests still hand the context a `ManualDevice` and need no output.
