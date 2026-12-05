@@ -1,31 +1,35 @@
 // The kyoten tool's tests, one program. tools/test.sh builds the tool, then runs this with the tool, the kama it
 // builds with and the fixtures folder, all injected, so a test never finds either program by itself:
 //
-//   kyotenclitests <kyoten> <kama> <fixtures> [--wasm]
+//   kyotenclitests <kyoten> <kama> <fixtures> [--wasm [--browsers <browsers.mjs>]]
 //
-// `--wasm` adds the spin fixture's web build, run under node (tools/test.sh passes it when emcc and node are there).
+// `--wasm` adds the spin fixture's web build, run under node (tools/test.sh passes it when emcc and node are there), and
+// `--browsers` its page in each browser the gate's tools/browsers.mjs names, drawing on the page's canvas (tools/test.sh
+// passes it when that script finds one).
 
-import { core::println, core::eprintln, core::env::args, Tally, Setup, spinTests, scheduleTests, requiresTests,
-         refusalTests, fenceTests, drawnTests };
+import { core::println, core::eprintln, core::env::args, std::collections::DynamicArray, Tally, Setup, spinTests,
+         browserTests, scheduleTests, requiresTests, refusalTests, fenceTests, drawnTests };
+
+fn void usage() { eprintln(s: "usage: kyotenclitests <kyoten> <kama> <fixtures> [--wasm [--browsers <browsers.mjs>]]"); }
 
 fn uint8 main() {
-    Optional<string> kyoten = args().get(at: 0);
-    Optional<string> kama = args().get(at: 1);
-    Optional<string> fixtures = args().get(at: 2);
-    Optional<string> fourth = args().get(at: 3);
-    bool wasm = match (fourth) { case Some(value: w): w == "--wasm"; case None: false; };
-    Setup s = match (give kyoten) {
-        case Some(value: k): match (give kama) {
-            case Some(value: m): match (give fixtures) {
-                case Some(value: f): Setup.make(kyoten: give k, kama: give m, fixtures: give f, wasm: wasm);
-                case None: { eprintln(s: "usage: kyotenclitests <kyoten> <kama> <fixtures> [--wasm]"); return 2; }
-            };
-            case None: { eprintln(s: "usage: kyotenclitests <kyoten> <kama> <fixtures> [--wasm]"); return 2; }
-        };
-        case None: { eprintln(s: "usage: kyotenclitests <kyoten> <kama> <fixtures> [--wasm]"); return 2; }
-    };
+    DynamicArray<string> all = DynamicArray.empty();
+    foreach (string a in args()) { all.add(item: give a); }
+    if (all.length() < 3) { usage(); return 2; }
+    bool wasm = false;
+    string browsers = "";
+    isize i = 3;
+    while (i < all.length()) {
+        if (all[i] == "--wasm") { wasm = true; i = i + 1; continue; }
+        if (all[i] == "--browsers" && i + 1 < all.length()) { browsers = copy all[i + 1]; i = i + 2; continue; }
+        usage();
+        return 2;
+    }
+    if (!browsers.isEmpty() && !wasm) { usage(); return 2; }
+    Setup s = Setup.make(kyoten: copy all[0], kama: copy all[1], fixtures: copy all[2], wasm: wasm, browsers: give browsers);
     Tally t = Tally.make();
     spinTests(t: t, s: s);
+    browserTests(t: t, s: s);
     scheduleTests(t: t, s: s);
     requiresTests(t: t, s: s);
     drawnTests(t: t, s: s);

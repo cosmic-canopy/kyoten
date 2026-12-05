@@ -24,16 +24,20 @@ type resource Setup {
     string kamaPath = "";
     string fixturesDir = "";
     bool web = false;
+    string browsersScript = "";
 
-    public ctor make(string kyoten, string kama, string fixtures, bool wasm) {
+    // `browsers`: the gate's tools/browsers.mjs, which names the browsers the spin fixture's page runs in, "" for none.
+    public ctor make(string kyoten, string kama, string fixtures, bool wasm, string browsers) {
         this.kyotenPath = give kyoten;
         this.kamaPath = give kama;
         this.fixturesDir = give fixtures;
         this.web = wasm;
+        this.browsersScript = give browsers;
     }
 
     public const fn const ref string kama() { return this.kamaPath; }
     public const fn bool wasm() { return this.web; }
+    public const fn const ref string browsers() { return this.browsersScript; }
 
     // A path inside the fixtures folder: `fixture(at: "spin/kama.json")`.
     public const fn string fixture(const ref string at) { return this.fixturesDir + "/" + at; }
@@ -46,34 +50,49 @@ type resource Setup {
         argv.add(item: "--kama");
         argv.add(item: copy this.kamaPath);
         foreach (const ref string m in more.iterConst()) { argv.add(item: copy m); }
-        return run(program: this.kyotenPath, argv: argv, dir: "");
+        return run(program: this.kyotenPath, argv: argv, dir: "", envKey: "", envValue: "");
+    }
+
+    // The same, with `kama run --target WASM`'s page in `browser` (`$KAMA_BROWSER`, which kama's runner reads).
+    public fn Ran kyotenIn(const ref string browser, const ref string command, const ref string game,
+                           const ref DynamicArray<string> more) {
+        DynamicArray<string> argv = DynamicArray.empty();
+        argv.add(item: copy command);
+        argv.add(item: this.fixture(at: game + "/kama.json"));
+        argv.add(item: "--kama");
+        argv.add(item: copy this.kamaPath);
+        foreach (const ref string m in more.iterConst()) { argv.add(item: copy m); }
+        return run(program: this.kyotenPath, argv: argv, dir: "", envKey: "KAMA_BROWSER", envValue: browser);
     }
 
     // kama itself, for `pkg install`.
     public fn Ran kamaRun(const ref DynamicArray<string> argv) {
-        return run(program: this.kamaPath, argv: argv, dir: "");
+        return run(program: this.kamaPath, argv: argv, dir: "", envKey: "", envValue: "");
     }
 
     // The tool with exactly these arguments, for a case that names its own `--kama`.
     public fn Ran kyotenWith(const ref DynamicArray<string> argv) {
-        return run(program: this.kyotenPath, argv: argv, dir: "");
+        return run(program: this.kyotenPath, argv: argv, dir: "", envKey: "", envValue: "");
     }
 
     // Any other program: `node`, for a web build.
     public fn Ran runProgram(const ref string program, const ref DynamicArray<string> argv) {
-        return run(program: program, argv: argv, dir: "");
+        return run(program: program, argv: argv, dir: "", envKey: "", envValue: "");
     }
 
     // The same, started in `dir`: a wasm build runs under node from its own folder, where emscripten looks for the
     // `.data` file `preloadFiles` packed (project-database § Decided, 2026-11-08).
     public fn Ran runProgramIn(const ref string program, const ref DynamicArray<string> argv, const ref string dir) {
-        return run(program: program, argv: argv, dir: dir);
+        return run(program: program, argv: argv, dir: dir, envKey: "", envValue: "");
     }
 }
 
-unsafe fn Ran run(const ref string program, const ref DynamicArray<string> argv, const ref string dir) {
+// `envKey` set to `envValue` in the child's environment, unless it is "".
+unsafe fn Ran run(const ref string program, const ref DynamicArray<string> argv, const ref string dir, const ref string envKey,
+                  const ref string envValue) {
     Command c = Command.make(program: copy program);
     if (!dir.isEmpty()) { c.cwd(dir: copy dir); }
+    if (!envKey.isEmpty()) { c.env(key: copy envKey, val: copy envValue); }
     foreach (const ref string a in argv.iterConst()) { c.arg(a: copy a); }
     Result<Output, IoError> r = c.run();
     match (r) {

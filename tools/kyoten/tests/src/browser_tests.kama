@@ -1,0 +1,123 @@
+// The drawing leg in the browsers (rendering.md § Decided, 2026-12-03, the drawing part's web half): the spin fixture run
+// by `kyoten run --target WASM` under kama's `--headless`, in each browser the gate's tools/browsers.mjs names, debug and
+// release, drawn on the page's canvas, the window a player's page has. A page writes no file, so `--write-frame` prints
+// the frame as one line, `kyoten: frame <path> <base64 PNG>`, encoded by the browser's own encoder; the case writes it
+// to the path it named and holds it as the native leg holds its file. A browser runs at the device scale the gate hands
+// it, so the frame is the app's window size in the page's pixels.
+
+import { core::println, std::collections::DynamicArray, std::fs::writeFile, std::fs::createDirAll, std::io::IoError,
+         std::path::parent, std::fmt::Parseable, std::fmt::ParseError, std::encoding::base64::decode as base64Decode,
+         std::encoding::base64::DecodeError,
+         Tally, Setup, Ran, erase, linesAfter, ranAs, check, toTheGame, heldFrame, FrameSeen, frameAt };
+
+export { browserTests };
+
+unsafe fn void browserTests(ref Tally t, ref Setup s) {
+    if (!s.wasm()) { return; }
+    if (s.browsers().isEmpty()) {
+        println(s: "skip spin in a browser: no browsers handed (tools/test.sh hands its tools/browsers.mjs where it finds one)");
+        return;
+    }
+    DynamicArray<string> listing = DynamicArray.empty();
+    listing.add(item: copy s.browsers());
+    listing.add(item: "run");
+    Ran listed = s.runProgram(program: "node", argv: listing);
+    DynamicArray<string> browsers = linesAfter(text: listed.said(), prefix: "");
+    DynamicArray<string> named = DynamicArray.empty();
+    foreach (const ref string b in browsers.iterConst()) { if (!b.isEmpty()) { named.add(item: copy b); } }
+    isize count = named.length();
+    string said = copy listed.said();
+    int64 code = listed.code();
+    check(t: t, name: "spin: in a browser: tools/browsers.mjs names the browsers the page runs in",
+          ok: listed.code() == 0 && count > 0, why: "exit ${code}, ${count} named: ${said}");
+    foreach (const ref string browser in named.iterConst()) {
+        string kind = askBrowsers(s: s, what: "kind", browser: browser);
+        DynamicArray<string> flags = linesAfter(text: askBrowsers(s: s, what: "flags", browser: browser), prefix: "");
+        DynamicArray<string> given = DynamicArray.empty();
+        foreach (const ref string f in flags.iterConst()) { if (!f.isEmpty()) { given.add(item: copy f); } }
+        browserLeg(t: t, s: s, browser: browser, kind: kind, flags: given, release: false);
+        browserLeg(t: t, s: s, browser: browser, kind: kind, flags: given, release: true);
+    }
+}
+
+// `node tools/browsers.mjs <what> <browser>`'s answer, trimmed.
+unsafe fn string askBrowsers(ref Setup s, const ref string what, const ref string browser) {
+    DynamicArray<string> argv = DynamicArray.empty();
+    argv.add(item: copy s.browsers());
+    argv.add(item: copy what);
+    argv.add(item: copy browser);
+    Ran r = s.runProgram(program: "node", argv: argv);
+    return r.said().trim();
+}
+
+// The device scale `flags` hand the page (`--scale <s>`), 1 where they name none.
+fn float64 scaleIn(const ref DynamicArray<string> flags) {
+    isize i = 0;
+    while (i + 1 < flags.length()) {
+        if (flags[i] == "--scale") {
+            Result<float64, ParseError> s = Parseable::<float64>.parse(text: flags[i + 1]);
+            return match (s) { case Ok(value: v): v; case Err(error: e): 0.0; };
+        }
+        i = i + 1;
+    }
+    return 1.0;
+}
+
+unsafe fn void browserLeg(ref Tally t, ref Setup s, const ref string browser, const ref string kind,
+                          const ref DynamicArray<string> flags, bool release) {
+    string mode = release ? "release" : "debug";
+    string leg = "in ${kind}, ${mode}";
+    string frame = s.fixture(at: "spin/out/frames/" + kind + "-" + mode + ".png");
+    erase(path: frame);
+    DynamicArray<string> kamaFlags = DynamicArray.empty();
+    if (release) { kamaFlags.add(item: "--release"); }
+    kamaFlags.add(item: "--target");
+    kamaFlags.add(item: "WASM");
+    kamaFlags.add(item: "--headless");
+    foreach (const ref string f in flags.iterConst()) { kamaFlags.add(item: copy f); }
+    DynamicArray<string> options = DynamicArray.empty();
+    options.add(item: "--fixed-fps");
+    options.add(item: "60");
+    options.add(item: "--quit-after");
+    options.add(item: "30");
+    options.add(item: "--write-frame");
+    options.add(item: copy frame);
+    Ran drawn = s.kyotenIn(browser: browser, command: "run", game: "spin", more: toTheGame(flags: give kamaFlags, options: options));
+    ranAs(t: t, name: "spin: ${leg}: `--write-frame` on the page's canvas ends with 0 once the last frame is printed",
+          r: drawn, want: 0, says: "spin: the run");
+    DynamicArray<string> printed = linesAfter(text: drawn.said(), prefix: "kyoten: frame " + frame + " ");
+    isize lines = printed.length();
+    check(t: t, name: "spin: ${leg}: the run prints the frame once, `kyoten: frame <path> <base64 PNG>`, naming the path it was asked",
+          ok: lines == 1, why: "${lines} such lines in: " + clipped(text: drawn.said(), most: 2000));
+    if (lines != 1) { return; }
+    string why = written(text: printed[0], path: frame);
+    check(t: t, name: "spin: ${leg}: the printed frame is base64, written to the path it names", ok: why.isEmpty(),
+          why: why);
+    float64 scale = scaleIn(flags: flags);
+    int64 width = cast<int64>(1280.0 * scale + 0.5);
+    int64 height = cast<int64>(720.0 * scale + 0.5);
+    FrameSeen seen = frameAt(path: frame);
+    heldFrame(t: t, leg: leg, seen: seen, width: width, height: height);
+}
+
+// `text` decoded from base64 and written to `path`: "" when written, else why not.
+unsafe fn string written(const ref string text, const ref string path) {
+    Result<DynamicArray<uint8>, DecodeError> bytes = base64Decode(text: text);
+    DynamicArray<uint8> png = DynamicArray.empty();
+    match (give bytes) {
+        case Ok(value: b): { png = give b; }
+        case Err(error: e): { return "not base64: " + e.message(); }
+    };
+    match (parent(path: path)) {
+        case Some(value: folder): { Result<Unit, IoError> made = createDirAll(path: folder); }
+        case None: { }
+    };
+    Result<isize, IoError> w = writeFile(path: path, bytes: png);
+    return match (w) { case Ok(value: n): ""; case Err(error: e): "not written: " + e.message(); };
+}
+
+// At most `most` bytes of `text`, for a failure's message.
+fn string clipped(const ref string text, isize most) {
+    if (text.length() <= most) { return copy text; }
+    return text.substring(start: 0, end: most) + "…";
+}

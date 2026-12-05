@@ -6,7 +6,7 @@
 import { Tally, Setup, Ran, has, read, write, erase, eraseDir, linesAfter, lastAfter, std::collections::DynamicArray,
          FrameSeen, frameAt };
 
-export { spinTests, ranAs, none, check, closured, releaseWeb };
+export { spinTests, ranAs, none, check, closured, releaseWeb, toTheGame, heldFrame };
 
 fn DynamicArray<string> none() { return DynamicArray.empty(); }
 
@@ -277,11 +277,17 @@ fn void drawnLeg(ref Tally t, ref Setup s, const ref string leg, bool release) {
     ranAs(t: t, name: "spin: ${leg}: `--no-window --write-frame` draws with no window and ends with 0 once the last frame is written",
           r: drawn, want: 0, says: "spin: the run");
     FrameSeen seen = frameAt(path: frame);
+    heldFrame(t: t, leg: leg, seen: seen, width: 1280, height: 720);
+}
+
+// A frame spin drew, held to bounds: `width` × `height` pixels, the app's window size in the page's pixels, the box
+// covering part of it, lit in its own colour.
+fn void heldFrame(ref Tally t, const ref string leg, const ref FrameSeen seen, int64 width, int64 height) {
     int64 share = seen.coveredBasisPoints();
     int64 w = seen.width;
     int64 h = seen.height;
-    check(t: t, name: "spin: ${leg}: the frame written is a PNG of the app's window size, 1280 x 720",
-          ok: seen.read && w == 1280 && h == 720, why: "read ${seen.read}, ${w} x ${h}");
+    check(t: t, name: "spin: ${leg}: the frame written is a PNG of the app's window size, ${width} x ${height}",
+          ok: seen.read && w == width && h == height, why: "read ${seen.read}, ${w} x ${h}");
     check(t: t, name: "spin: ${leg}: the box covers part of the frame, from 1% to 20% of it, the rest the black behind",
           ok: share >= 100 && share <= 2000, why: "it covers ${share} hundredths of a percent");
     int64 r = seen.meanRed;

@@ -1,12 +1,19 @@
 // A frame written as a PNG (`--write-frame`, rendering.md § Decided, 2026-12-03). Natively `@kama/image`'s encoder
-// writes the file, its folder made first. On the web the browser's own encoder writes it, as the lean-on-the-web rule
-// has it (web-and-native § Decided), so the encoder adds nothing to a web build: until that lands, a web run says so and
-// writes nothing.
+// writes the file, its folder made first. On the web a page writes no file: the browser's own encoder makes the PNG, a
+// canvas's `toDataURL` in the engine's js/frame.js, and the run prints it as one line, `kyoten: frame <path> <base64
+// PNG>`, which a check outside the page writes to the file. So a game's web build carries no PNG encoder, as the
+// lean-on-the-web rule has it (web-and-native § Decided).
 
 import { core::println, std::collections::DynamicArray, std::fs::writeFile, std::fs::createDirAll, std::io::IoError,
-         std::path::parent, image::Image, image::ImageError, image::png::encode as pngEncode, image::png::EncodeOptions };
+         std::path::parent, image::Image, image::ImageError, image::PixelFormat, image::png::encode as pngEncode,
+         image::png::EncodeOptions };
 
 export { writePng };
+
+extern "kyoten_frame.h";
+
+@compileFor(ARCH_WASM32)
+extern fn int32 kyoten_frame_print(UnsafeConstPtr<uint8> pixels, int32 width, int32 height, UnsafeConstPtr<cchar> path);
 
 @compileFor(!ARCH_WASM32)
 unsafe fn bool writePng(const ref Image image, const ref string path) {
@@ -42,6 +49,30 @@ unsafe fn bool writePng(const ref Image image, const ref string path) {
 
 @compileFor(ARCH_WASM32)
 unsafe fn bool writePng(const ref Image image, const ref string path) {
-    println(s: "kyoten: `--write-frame` writes no frame on the web yet: the browser's encoder joins with the web's GPU leg");
-    return false;
+    if (image.format() == PixelFormat::Rgba8Unorm) { return printPng(image: image, path: path); }
+    Result<Image, ImageError> eight = image.convert(to: PixelFormat::Rgba8Unorm);
+    match (give eight) {
+        case Ok(value: rgba): { return printPng(image: rgba, path: path); }
+        case Err(error: e): {
+            string why = e.message();
+            println(s: "kyoten: the frame was not encoded: " + why);
+            return false;
+        }
+    };
+}
+
+// `image`, 8-bit RGBA, encoded by the page's canvas and printed as `kyoten: frame <path> <base64 PNG>`.
+@compileFor(ARCH_WASM32)
+unsafe fn bool printPng(const ref Image image, const ref string path) {
+    int32 printed = 0;
+    int32 width = cast<int32>(image.width());
+    int32 height = cast<int32>(image.height());
+    borrow image.samples8() as px {
+        printed = kyoten_frame_print(pixels: px.dataPtr(), width: width, height: height, path: path.cstr());
+    }
+    if (printed == 0) {
+        println(s: "kyoten: the frame was not written: there is no page to encode it on (`--write-frame` on the web needs a browser)");
+        return false;
+    }
+    return true;
 }

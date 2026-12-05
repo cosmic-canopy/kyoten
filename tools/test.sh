@@ -13,7 +13,9 @@
 #     off;
 #   - the kyoten tool (tools/kyoten/, built as `kyoten`) and its tests, one program that runs it on the fixture games
 #     in tools/kyoten/tests/fixtures/, natively, with the spin and schedule fixtures' web builds, debug and release,
-#     run under node;
+#     run under node, and the spin fixture's page drawn in each browser tools/browsers.mjs names, debug and release,
+#     its frame held (a run that skipped a browser where there is one fails); then the engine's JS held to the spin
+#     fixture's release build by tools/closure-names.mjs;
 #   - `kyoten check engine/kama.json`: the engine held to the simulation's fence, its tiers and the platform flags
 #     (KYR-53), then `kama check`;
 #   - each example game that is cloned under examples/games/: `examples/games/fps` checked, then run natively and on
@@ -170,7 +172,11 @@ fi
 
 # The kyoten tool (components § Decided, step 5.3): built as `kyoten`, then its tests, one program that runs the tool
 # on the fixture games in tools/kyoten/tests/fixtures/, with the tool, the compiler and the fixtures handed to it. The
-# spin and schedule fixtures' web builds, debug and release, run under node when emcc and node are there.
+# spin and schedule fixtures' web builds, debug and release, run under node when emcc and node are there, and the spin
+# fixture's page in each browser tools/browsers.mjs names, debug and release, drawn on the page's canvas, its frame
+# printed and held (rendering.md § Decided, 2026-12-03, the drawing part's web half). The program asks
+# tools/browsers.mjs for them itself; where it names one, a run holding fewer frames than two a browser fails, so the
+# leg is never skipped by accident.
 TOOL=tools/kyoten
 step "the kyoten tool"
 "$KAMA" pkg install "$TOOL/kama.json" > /dev/null
@@ -181,9 +187,33 @@ tool_exe="$TOOL/out/kyoten$EXE"
 tool_tests="$TOOL/tests/out/kyotenclitests$EXE"
 if "$KAMA" build "$TOOL/kama.json" -o "$tool_exe" > "$OUT/build-tool.log" 2>&1 &&
         "$KAMA" build "$TOOL/tests/kama.json" -o "$tool_tests" > "$OUT/build-tool-tests.log" 2>&1; then
-    web=""
-    if [ "$wasm" = 1 ]; then web="--wasm"; else echo "skip the spin fixture on wasm: no emcc or node on PATH"; fi
-    "$tool_tests" "$tool_exe" "$KAMA" "$TOOL/tests/fixtures" $web || failed=1
+    web=()
+    browsed=0
+    if [ "$wasm" = 1 ]; then
+        web=(--wasm)
+        if node tools/browsers.mjs run > /dev/null 2>&1; then
+            web+=(--browsers "$ROOT/tools/browsers.mjs")
+            browsed="$(node tools/browsers.mjs run | tr -d '\r' | grep -c .)"
+        else
+            echo "skip spin in a browser: tools/browsers.mjs finds none (pin one under ~/browsers, or set KAMA_BROWSER)"
+        fi
+    else
+        echo "skip the spin fixture on wasm: no emcc or node on PATH"
+    fi
+    "$tool_tests" "$tool_exe" "$KAMA" "$TOOL/tests/fixtures" ${web[@]+"${web[@]}"} | tee "$OUT/tool-tests.log" || failed=1
+    if [ "$browsed" -gt 0 ]; then
+        held="$(grep -c "^ok   spin: in .*: the frame written is a PNG" "$OUT/tool-tests.log" || true)"
+        if [ "$held" = "$((browsed * 2))" ]; then
+            echo "ok   spin in a browser: $held frames held, debug and release in each browser named"
+        else
+            echo "FAIL spin in a browser: $held frames held, where $browsed named, debug and release, want $((browsed * 2))"
+            failed=1
+        fi
+    fi
+    if [ "$wasm" = 1 ]; then
+        # The engine's JS keeps the names the browser reads through Closure, held to the build a game ships.
+        node tools/closure-names.mjs engine/js/frame.js "$TOOL/tests/fixtures/spin/out/web-release/spin.js" || failed=1
+    fi
     # The engine held to its own rules (KYR-53): the simulation's fence, the tiers and the platform flags, then kama.
     step "kyoten check engine/kama.json"
     "$tool_exe" check engine/kama.json --kama "$KAMA" || failed=1

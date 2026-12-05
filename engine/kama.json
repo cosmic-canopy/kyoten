@@ -6,6 +6,9 @@
   "kama": ">=0.9.876",
   "reproducible-float": true,
   "preloadFiles": ["content@/kyoten/content"],
+  "cincludes": ["csrc"],
+  "jsLibraries": ["js/frame.js"],
+  "emSettings": { "ALLOW_MEMORY_GROWTH": 1 },
   "cflags": [
     { "flag": "-Wframe-larger-than=32768", "compileFor": ["!OS_WINDOWS"] },
     { "flag": "-Werror=frame-larger-than", "compileFor": ["!OS_WINDOWS"] }
