@@ -336,3 +336,15 @@ package's design pass answers 1, 2, 4 and 5 in its own `AGENTS.audio.md`, and 3,
   - **the phase that calls `update()` never waits on the page's thread,** and `getOutputTimestamp()` there may be a
     frame old, which is still exact: it says when a past frame was heard;
   - **kyoten's web page carries the package's page JS,** as it carries `@kama/window`'s and `@kama/gpu`'s.
+- **2026-12-05, the owner: where the OS gives no moment, `@kama/audio`'s device places each callback by its frames**
+  ("Smooth now, AUD-40 later (Recommended)"; its `AGENTS.audio.md` § Decided, 65). The Windows box found the package's
+  real-output case failing about one run in three on kyoten's pin, 0.9.1068, and handed it to the Mac (FIRST-SLICE, the
+  sixty-second session's readying).
+  - **The cause:** miniaudio's read/write loop on WASAPI, ALSA and PulseAudio calls back in bursts, each callback
+    entered up to a period (10 ms on WASAPI) early against its frames. Decision 60's stopgap added a fixed latency to
+    the entry, so frames were heard up to a period off their rate.
+  - **The fix:** a callback is now heard at its frames' place, from the earliest entry over a quarter of a second.
+  - **It binds kyoten's audio module (KYR-15) in one way:** on Windows and Linux, `getOutputTimestamp()` keeps the
+    device's rate to well under a millisecond (−15 to +366 µs on the Mac's null device, which runs the same loop),
+    where it had missed by up to 10 ms. The absolute moment there is still unmeasured, and AUD-40 replaces it with
+    each OS's own clock in its scheduled place. Nothing in the module changes: it reads the same calls.
