@@ -2548,3 +2548,29 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
     - `tiers`: a component record in a library's root is not refused.
   - **Mutations caught (5):** the game's query unscoped; the scope naming the root too; no root refusal for a game; the
     library guard dropped; a root component record missed.
+
+- **2026-12-04, fixed: the loader loads a variant that drops a component** (the sixty-first session; kyoten `6a76edb`),
+  found by reading while building the default prefabs, and reproduced before the fix. A variant's `null` (2026-11-06,
+  answer 2, and the requirements' closure under it) builds a family without the component, and the generated loader
+  hands `checkPrefab` that family's keys, so the variant's own `"Spin": null` named a key its family does not hold and
+  was refused at load ("names `Spin`, which is no component of its family"): no variant that drops a component could
+  load.
+  1. **`checkPrefab` reads a `null` by the layer it is in.** In the layer that declares the prefab, its lowest, a
+     `null` on a component the family does not hold is the variant's drop, which the build resolved and built the
+     family without; on one it holds it is refused, as before. In a higher layer, such as a mod's, a `null` is
+     refused, naming the layer it is over, as the generator refuses one in a game's own layers since the default
+     prefabs: a higher layer lays its values over a lower one's and drops none of its components.
+  2. **A component dropped and added again further down a chain starts from its code's values:** `subtreesOf` drops
+     what it gathered before the `null`, where it had kept the base's values past the drop (a variant of `still`,
+     which drops cube's `Spin` at rate 6, adding `Spin` back had rate 6, not its code's 1). Unity's prefab variants
+     give a component added back after a removal its defaults.
+
+  Red first: the engine's 5 new cases (4 on `checkPrefab`, then 1 on the chain, against the original line); and spin,
+  given `stillCube`, which drops `Spin`, refused at load on every run that loads before the fix (32 of the tool's 293
+  native cases failing), so every spin run now loads a variant that drops a component. 5 of 5 mutations caught, each
+  turning a case red: a declaring layer's `null` on a component its family lacks refused; a higher layer's let
+  through; every layer taken as declaring; the declaring layer named as the highest; a drop resetting nothing. The
+  gate green in 3,367 s: the engine's 1151 cases natively and on wasm, each debug and release; the tool's 409, 6
+  frames held; fps on every leg, and vr checked.
+  - **Settled while fixing, for the owner to object to:** a mod's `null` refused at load rather than ignored, as the
+    generator refuses one in a game's own layers; a component added back after a drop starting from its code's values.

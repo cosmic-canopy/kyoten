@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-04, the sixtieth session)
+## Where it stands (2026-12-04, the sixty-first session)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -100,18 +100,21 @@ the spin fixture runs headless on every leg.
 **`@kama/graphics`' GFX-1 is built through its six parts (the forty-third session), and the join's step 7 (the
 forty-fourth). Where the work is:**
 
-1. **At a session's start, run the suites on kyoten's pin, `0.9.1051+g2f590b38`** (`.kama-pin/`, through `tools/kama`;
+1. **At a session's start, run the suites on kyoten's pin, `0.9.1056+g349fde25`** (`.kama-pin/`, through `tools/kama`;
    AGENTS.kyoten.md § Build): `tools/test.sh`, then the packages' `tools/test.sh` with `KAMA` set to the pin: `@kama/window`'s,
    `@kama/gpu`'s, `@kama/image`'s, `@kama/imagediff`'s and `@kama/graphics`'. Their browser legs run under `kama run` in Edge, the pinned
    Firefox 160 and, in `@kama/gpu` and `@kama/graphics`, the pinned Chrome for Testing 157.0.8103.50 with its own flags;
    `@kama/window`'s runs that one through its driver (`~/browsers`, its `README.md`). **Every leg runs a debug build and a
    release build** since the thirty-second session (rendering.md § Decided, 2026-11-17), so each count below is held
-   twice on each leg. The closing counts, on 0.9.1051, as on 0.9.1045, 0.9.1033, 0.9.1027, 0.9.1026, 0.9.1018 and 0.9.978 before:
-   - tools/test.sh: engine 1130 native and on wasm, each debug and release, since step 9's drawing part (the sixtieth
-     session), 1080 before it; the frame guard, on wasm in both builds; the tool's 350, its drawing leg among them, since
-     the drawing part, 340 before it, since step 9's third part (the fifty-sixth session), 1061 and 321 before that; it
-     needs wgpu-native and DXC since the drawing part (AGENTS.kyoten.md § Build), and took 2,869 s beside the session's
-     contention runs; kyoten check; fps
+   twice on each leg. The closing counts, on 0.9.1056, as on 0.9.1051, 0.9.1045, 0.9.1033, 0.9.1027, 0.9.1026, 0.9.1018 and 0.9.978 before:
+   - tools/test.sh: engine 1151 native and on wasm, each debug and release, since the null fix (the sixty-first
+     session), 1146 since the default prefabs, 1130 since step 9's drawing part (the sixtieth session), 1080 before it;
+     the frame guard, on wasm in both builds; the tool's 409 since the default prefabs, 387 since the drawing part's web
+     half (the sixty-first session), spin drawn on the page in Edge, Firefox and Chrome for Testing, debug and release,
+     6 frames held, and the engine's JS held to spin's release build by `tools/closure-names.mjs`; 350, its drawing leg
+     among them, since the drawing part, 340 before it, since step 9's third part (the fifty-sixth session), 1061 and
+     321 before that; it needs wgpu-native and DXC since the drawing part (AGENTS.kyoten.md § Build), and took 4,212 to
+     4,255 s with its browser leg, beside the session's mutation batches (2,869 s before it); kyoten check; fps
      native, and on wasm in both builds; vr checked, since step 9's second part (the
      fifty-third session); 1037 and 311 at its start, the five packages' as below, unchanged. It took 22 and 26 min
      beside one or two mutation batches in the fifty-third session. It takes 15 min beside another gate on 0.9.1027, 17 to 19 min beside two mutation batches, 21 to 23 min
@@ -140,7 +143,8 @@ forty-fourth). Where the work is:**
      commit; 593, 594 and 569 since its second part (the fifty-eighth session); 554, 555 and 530 after that one's first commit, and
      522, 523 and 498 since its first part (the fifty-seventh session). The cube on the GPU,
      natively and in Edge, is held to its software golden by FLIP, and its player build (`--define CUBE_PLAYER`) is run
-     once in Edge and measured: 184,174 B of wasm and JS after brotli since GFX-21's third part (184,145 B after its
+     once in Edge and measured: 184,336 B of wasm and JS after brotli since the bump to 0.9.1056 (the sixty-first
+     session, 162 B more wasm from the same source; kama-graphics `23f0e70`), 184,174 B since GFX-21's third part (184,145 B after its
      first commit, 183,424 B after the bump's follow-up, `sameObject`'s calls, the pin's move itself changing nothing),
      183,317 B since its second part (180,675 B after its first commit), 176,750 B since its first part (175,649 B after its first commit), 172,962 B since the pin moved to
      0.9.1045 (172,997 B since `@kama/gpu`'s GPU-5
@@ -190,18 +194,23 @@ forty-fourth). Where the work is:**
      beside a suite.
    - **A mutation driver started from Python gets no `emcc`,** even inside `bash -lic`: `.scratch/s32/mutate.py` exports
      emsdk's paths itself, and reports a run that skipped a web leg as INVALID. Read one run's log before a batch counts.
-   - **Read `../kama`'s log since `2f590b38`,** kyoten's pin, every commit in the range. First check that the pin is
-     still on kama's history: `git -C ../kama merge-base --is-ancestor 2f590b38 HEAD`. kama rebases at times. If the
+   - **Read `../kama`'s log since `349fde25`,** kyoten's pin, every commit in the range. First check that the pin is
+     still on kama's history: `git -C ../kama merge-base --is-ancestor 349fde25 HEAD`. kama rebases at times. If the
      pin has left its history, the commit with the same message may not be its twin: on 2026-11-14 the rebase put
      0.9.950 to 0.9.954 below the old pin's message. Compare the trees (`git diff --stat`) before rebuilding at one.
-     **At the bump `2f590b38` was kama's dev HEAD with a clean tree** (2026-12-03, the fifty-ninth session's start), and
-     kama's `origin/dev` holds it, so the Mac can rebuild at it. Before it `9a5ac562` (2026-12-02), also on its origin. Before it `03c39cb2` was kama's
+     **At the bump `349fde25` was kama's dev HEAD with a clean tree** (2026-12-04, the sixty-first session's start), and
+     kama's `origin/dev` holds it, so the Mac can rebuild at it. Before it `2f590b38` (2026-12-03) and `9a5ac562`
+     (2026-12-02), also on its origin. Before it `03c39cb2` was kama's
      origin's HEAD (2026-11-26, the fifty-second session's end), so the Mac could rebuild at it, and the range was empty.
 
-     What 0.9.979 to 0.9.1051 brought, read session by session from the thirty-fifth, is `.kama-version`'s
+     What 0.9.979 to 0.9.1056 brought, read session by session from the thirty-fifth, is `.kama-version`'s
      entries for the bumps, and this item's history in the git log. A bump is optional until something kyoten needs
      lands, and checks first what a release in the range says it changes.
-   - **The pin is on 0.9.1051** (`2f590b38`) since 2026-12-03, the fifty-ninth session's start (kyoten `6188181`), at the
+   - **The pin is on 0.9.1056** (`349fde25`) since 2026-12-04, the sixty-first session's start (kyoten `5978c76`), at the
+     owner's word ("A: Bump now (Recommended)"): 0.9.1053 fixes KY-72, so `@kama/graphics`' four turbofish `sameObject`
+     calls are dropped (kama-graphics `23f0e70`), and 0.9.1056 runs operands in the order written, which a
+     deterministic engine wants. Every suite green on it at 0.9.1051's counts, the cube's record 162 B higher with its
+     reason. Before it, 0.9.1051 (`2f590b38`) since 2026-12-03, the fifty-ninth session's start (kyoten `6188181`), at the
      owner's word ("1. Bump kama to 0.9.1051 at the start": "A (Recommended)"), for KR-464's `std::memory::sameObject`,
      which closes KY-71: every suite green on it at 0.9.1045's counts, the cube's player build its record byte for byte.
      Before it, 0.9.1045 (`9a5ac562`) since 2026-12-02, the fifty-sixth session's start, at the owner's word
@@ -217,6 +226,11 @@ forty-fourth). Where the work is:**
      0.9.1018 since the forty-fifth session, at the owner's word ("we can bump now"), with the 48 `.keys()` calls
      ported; 0.9.978 since the thirty-fifth session, whose 0.9.967 brought KR-378, so `@kama/window`'s WIN-24 can be
      built; and 0.9.966 since the thirty-second. `.kama-version` says what moved:
+     - **0.9.1052 to 0.9.1056:** generic inference through a box or a contract (0.9.1053), which fixes KY-72, removed;
+       operands, a receiver and a compound store run in the order written on any C compiler (0.9.1056), and an
+       enumerator outside `int` typed as ISO C requires (0.9.1055), which together make the cube's same source 162 B
+       larger. The rest none that kyoten calls: Win32's own threads under isolates (0.9.1052; `@kama/gpu`'s compile
+       isolates green on it) and MSVC builds on a Windows host (0.9.1054).
      - **0.9.1046 to 0.9.1051:** `std::memory::sameObject` and a box over a contract answering std's own members
        (KR-464, 0.9.1051), which `@kama/graphics` compares its materials, flat scenes and anchors with since
        (kama-graphics `3718bca`), and KY-71 removed; `addr(of: s.deref())` refused only over a contract, which nothing here
@@ -262,16 +276,14 @@ forty-fourth). Where the work is:**
        bump was green without Closure ever running on the packages' glue. A probe found two breakages, now fixed:
        `@kama/gpu`'s glue would not link under Closure (`GPUTextureUsage`), and `@kama/window`'s keyboard read every key
        as Unknown. That is why every leg now runs in both builds.
-   - **The Mac's pin is on 0.9.1051 (`2f590b38`) too,** rebuilt on 2026-12-03 from a clean clone, its `tools/test.sh`
-     green there (`.kama-version`). KY-3 was narrowed there on 0.9.978: a program builds for
+   - **The Mac's pin is on 0.9.1051 (`2f590b38`),** rebuilt on 2026-12-03 from a clean clone, its `tools/test.sh`
+     green there (`.kama-version`); it rebuilds at `349fde25` for 0.9.1056 when it next works on kyoten. KY-3 was narrowed there on 0.9.978: a program builds for
      `aarch64-ios17.0-simulator` with Xcode 27.2. A probe of `@kama/audio`'s that calls `run` needs `pace:`; its
      committed code has none.
    - **Still open with kama:**
      - KY-35 and KY-40;
      - KY-58, filed 2026-11-14, kama's KR-395 since 2026-11-15: an object held in a `Shared` cannot reach its own handle,
-       worked around in GFX-1's part 2;
-     - KY-72, filed 2026-12-03: a generic's type is not inferred from a field of a contract method's result, nor from a
-       binding of a `match` on a call, so four of `@kama/graphics`' `sameObject` calls spell the turbofish;
+       worked around in GFX-1's part 2.
 2. **Track 1 continues, by each package's `ROADMAP.md`,** in the order the owner decided on 2026-11-10
    ([design/architecture.md](design/architecture.md) § Decided, how the libraries grow). Each row is test-first, its
    questions asked in full in the chat:
@@ -1148,6 +1160,78 @@ forty-fourth). Where the work is:**
      the generated `run` in the tool, test-first on its fixtures, `spin` running through it natively and on wasm under
      `--headless --fixed-fps 60 --quit-after N`; `engine/content/`'s first record;
      `folderFor` and its exception removed; REFERENCE's tier picture with `run` in `kyoten::platform`.
+
+**The sixty-first session** (2026-12-04). The fetch found nothing incoming on any origin. kama's range since the pin
+was the sixtieth's readying's, 0.9.1052 to 0.9.1056 (`349fde25`, roadmap text over `ded5f889`).
+- **The display first:** Windows had none (`WinDisc` alone, the AMD Radeon 880M driving nothing), so the owner
+  connected RustDesk's virtual display ("A: I'll connect (Recommended)"), and `@kama/graphics`' whole gate, which the
+  sixtieth could not finish on the fixed `@kama/gpu`, ran green with its four native cube legs.
+- **The bump to 0.9.1056** (kyoten `5978c76`; the owner, "A: Bump now (Recommended)"), its round of suites the start's
+  baseline: KY-72 fixed by 0.9.1053, its repro building, so its row is removed and `@kama/graphics`' four turbofish
+  `sameObject` calls dropped (kama-graphics `23f0e70`); every suite green at the sixtieth's counts, the cube's record
+  raised 162 B with its reason, the range changing what kama emits.
+- **One question, asked in full, (A)** (rendering.md § Decided, 2026-12-04; kyoten `99a0c94`): every game builds the
+  engine's `camera` and `sun`, so the loader's rule that content names only prefabs the build has stays whole. Found
+  while reading the tool and the loader for the default prefabs; asked again more plainly at the owner's word ("I'm not
+  sure I understand the problem fully and the pros and cons"), then "A (Recommended)".
+- **Built** (item 2's step 9 above), each commit's gate green in a worktree holding exactly its tree, landed by copy and
+  `cmp`:
+  - **the drawing part's web half** (kyoten `6995170`, its docs `158b175`): `--write-frame` through the browser's own
+    encoder, 1,031 B brotli in spin's release build where `@kama/image`'s encoder is 16,224 B; the engine growing its
+    web memory, which spin's first frame on a page needed; spin drawn on the page in Edge, Firefox 160 and Chrome for
+    Testing, debug and release, its frame held as the native one's. 11 of 11 mutations; the gate in 4,212 s;
+  - **the default prefabs** (`6c54f0a`, its docs `5fbe127`): the engine's `camera`, `sun` and ambient light from its
+    content, the `app` record's `start` list, the `world` record, two cameras of one player's view refused at load, the
+    tool reading the engine's content as the lowest layer, and an unlisted import of the `generated` module refused by
+    the tool. Spin's box is seen by the engine's camera and lit by its sun. 19 of 19 mutations; the gate in 4,255 s;
+  - **found by reading and fixed: the loader refused every variant that drops a component** (kyoten `6a76edb`;
+    components.md § Decided, 2026-12-04, its fixed entry): a variant's own `null` named a key its family, built without
+    it, does not hold. A `null` is now read by its layer, the declaring one's a drop and a higher one's refused, as the
+    tool refuses one, and a component added back after a drop starts from its code's values. Reproduced first, in the
+    engine and end to end (spin's `stillCube`, refused at load on every run). 5 of 5 mutations; the gate in 3,367 s.
+- **Found, not fixed, to keep in view:**
+  - a prefab in the build and in no content file is refused twice, the second line with no file ("refused at load: :
+    prefab `x` lacks `Actions`, which elects no `default ctor`"), since `loadPrefabs` goes on to read its components;
+  - once, during concurrent `kama run`s: "cannot open output file C:/msys64/tmp/kama-run-25416/spin.exe: No such file or
+    directory". Not reproduced by hand; a KY gap if it recurs.
+- **Mistakes to keep:**
+  - **a mutation set written through a heredoc or awk lost its anchors' escapes:** `\\n` became a real newline and the
+    anchor matched nothing. Write a Python set with the Write tool, a kama string's escaped newline spelled
+    `chr(92) + "n"`;
+  - **`kama run` builds and runs a program from a temp folder,** so one that finds the engine's content beside itself
+    fails there: build it in place and run the binary, as the gate does;
+  - **a red run's every refusal is read, not only its count:** the null fix's end-to-end red had two more refusals
+    besides the bug's, from an existing case that strips spin's content on purpose, which then listed `stillCube` too.
+- **Next session:**
+  1. **First, whether to bump to 0.9.1068** (`61b1135d`), asked at the start. kama's range since the pin:
+     - 0.9.1057 (`ccb7f566`, KR-460): a store into a place that owns drops what the place held, from every statement
+       that stores, and a `for` clause means what the same statement means in the body: a correctness fix every
+       program on kama takes;
+     - 0.9.1063 (`494be53a`): a long operator chain checks in linear time again, its operand order and literal fold
+       asked once a link (the generator's emitters build long `+` chains);
+     - the rest none that kyoten calls: a fiber under `count: 1` blocking its thread (0.9.1058, KR-458), macOS binaries
+       stamped with their deployment target (0.9.1059, KR-455), a `match` payload binding driving inference in a
+       generic body (0.9.1060, KR-465), `View.splitAt` (0.9.1061) and views to scope children (0.9.1062), a bundled
+       zig's triple on a Windows host (0.9.1064), and MSVC's runtime, PDB, libraries and wgpu drop (0.9.1065 to
+       0.9.1068, KR-462). kama's origin holds up to 0.9.1063; 0.9.1064 to 0.9.1068 were on this machine only at the
+       readying.
+  2. **Then step 10, the hello cube in `kyoten-example-fps`** (KYR-14; § A1), laid out from the code: fps is
+     `src/app.kama` printing one line; REFERENCE § The hello cube gives its files (`src/app.kama`, `src/cube/cube.kama`
+     and its records, `content/cube.records.json`, `content/scenes/hello/zone.0.0.records.json`, and the manifest's
+     `modules` and `importsOnly`), and the engine now supplies its camera, sun and ambient light. Its four checks: at
+     most 20 non-blank lines (REFERENCE's layout is 15), at most 150 KB of web code, the same game code on web and
+     native, and a headless readback that sees the cube (`--write-frame` and spin's frame checks). **The second is a
+     question to measure first:** spin's release web build is 360,127 B brotli (338,074 B wasm, 22,053 B JS), most of
+     it the engine and its packages, `@kama/graphics`' cube alone 184,336 B, so the hello cube's own measurement and
+     where its bytes go are taken to the owner with the 150 KB gauge, since a budget is a measurement, never a cap
+     (AGENTS.kyoten.md § Rules); kama's `release.optimize: "size"` (KR-332) is one thing to measure.
+  3. **Then GFX-21's parts 4 and 5,** the scatter and the numbers at 10⁴, before the level (A2), as the owner ordered on
+     2026-12-03.
+  4. **Not held by a case yet, to keep in view:** the window path natively (a system window needs a display; the web
+     leg holds it on the page's canvas); the screen's whole-next pass-through, which no fixture reaches; `kyoten run`
+     putting wgpu-native on its child's `PATH`, not built until kama's KR-350; the web frame's no-`document` answer,
+     which only a web build drawing off the page thread reaches; and the threaded web build's `OffscreenCanvas`, whose
+     encoder answers later, so `--write-frame` there is asynchronous.
 
 **The sixtieth session** (2026-12-03 and 04). The fetch found the Mac's two kyoten commits (its pin rebuilt at
 0.9.1051; decision 55 in audio.md) and one `@kama/audio` commit, fast-forwarded here. kama's range since the pin was 0.9.1052 at

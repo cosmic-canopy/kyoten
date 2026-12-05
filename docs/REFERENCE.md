@@ -463,7 +463,10 @@ content/
 | Action, a code record | in a module's records file, under `actions`: its `kind`, `Digital`, `Analog`, `Vector2`, `Vector3`, `Pose` or `Text` (components § Decided, 2026-11-08; step 8 builds every kind but `Text`, 2026-11-23, and `Text`, 2026-11-25; a `Text` holds the text that entered in a run's window, as code points, collected while the player's text entry is on, design/input.md, the fifth part, 2026-11-25); `delta` (false; true on an `Analog`, `Vector2` or `Vector3`: a distance moved, summed over each run's window, as look on the mouse and a stick; design/input.md, the second part's question 1, 2026-11-23) |
 | View, a code record | in a module's records file, under `views`: a name each, which the generated `Views` numbers in the order of the names (`Views::world`), a `DrawnView` names by that number and a `"Cursor"` binding by its name; `note` (design/input.md, the sixth part, 2026-11-26) |
 
-- **A prefab variant starts `from` another,** and lays its values over it, as a placement does.
+- **A prefab variant starts `from` another,** and lays its values over it, as a placement does. Where it is declared it
+  drops a component of its base with `null`, which makes it a family of its own, and a variant further down that adds
+  the component again starts it from its code's values (components.md § Decided, 2026-12-04). A higher layer drops
+  none.
 - **Every game builds the engine's prefabs,** `camera` and `sun`, which its content layer declares (rendering.md
   § Decided, 2026-12-04). A game's prefab of the same name lays its values over the engine's, as any higher layer's
   does, and drops none of its components: a variant `from` it does. One camera draws a player's view, so two of one
