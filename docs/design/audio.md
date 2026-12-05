@@ -314,3 +314,25 @@ package's design pass answers 1, 2, 4 and 5 in its own `AGENTS.audio.md`, and 3,
     Nothing in the module changes between the two: it reads the same calls.
   - **The package's gate opens the machine's real output,** writing silence, so a break in the native device's OS
     calls fails the package's own gate. kyoten's tests still hand the context a `ManualDevice` and need no output.
+- **2026-12-05, the owner: `@kama/audio` builds its game-sounds slice in two parts, an fps's sounds first** (its
+  `AGENTS.audio.md` § Decided, 62). This amends the order recorded on 2026-11-15, above. The owner: "Assuming nothing is
+  dropped and we are only changing priority order that is probably fine with me... I do NOT want to sacrifice quality or
+  features. I'm just excited to get the FPS example as soon as I can." It binds kyoten in two ways:
+  - **kyoten's audio module (KYR-15) binds the first part for the fps (KYR-65):** sounds and their variations, voices
+    with limits and stealing, buses, and an emitter and a listener with equal-power panning and distance attenuation.
+    These play on AUD-29's WAV and buffer player. So question 3 here (which phase calls `update()`, and the stamp "a
+    little ahead") comes up when that part lands, not after the whole slice.
+  - **Nothing is dropped:** HRTF, the reverbs, streams, Vorbis and Opus, Doppler, occlusion and the rest follow as the
+    slice's second part. Each joins as an option on the same sound, voice or emitter, so what kyoten binds grows
+    rather than changes.
+- **2026-12-05, the owner: on the web, `@kama/audio`'s page publishes what only it can read** ("Page publishes
+  (Recommended)"; its `AGENTS.audio.md` § Decided, 63). An `AudioContext` lives only on the page's thread, and kyoten's
+  `main` runs in a worker. So the package's page JS reads the context's state, output timestamp, latencies and
+  `playbackStats` once each animation frame, and once a second while the page is hidden. It publishes them into the
+  program's memory, and the context's `update()` takes the latest without waiting. The context's make, its suspend, its
+  resume and its close go to the page's thread synchronously. Godot's web build and cpal publish the same way, and no
+  peer was found reading timing through a blocking call every frame. It binds kyoten's audio module (KYR-15) in two
+  ways:
+  - **the phase that calls `update()` never waits on the page's thread,** and `getOutputTimestamp()` there may be a
+    frame old, which is still exact: it says when a past frame was heard;
+  - **kyoten's web page carries the package's page JS,** as it carries `@kama/window`'s and `@kama/gpu`'s.
