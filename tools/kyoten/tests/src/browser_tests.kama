@@ -10,7 +10,7 @@ import { core::println, std::collections::DynamicArray, std::fs::writeFile, std:
          std::encoding::base64::DecodeError,
          Tally, Setup, Ran, erase, linesAfter, ranAs, check, toTheGame, heldFrame, FrameSeen, frameAt };
 
-export { browserTests };
+export { browserTests, askBrowsers, scaleIn, written, clipped };
 
 unsafe fn void browserTests(ref Tally t, ref Setup s) {
     if (!s.wasm()) { return; }

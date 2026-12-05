@@ -25,44 +25,61 @@ type resource Setup {
     string fixturesDir = "";
     bool web = false;
     string browsersScript = "";
+    string examplesDir = "";
 
     // `browsers`: the gate's tools/browsers.mjs, which names the browsers the spin fixture's page runs in, "" for none.
-    public ctor make(string kyoten, string kama, string fixtures, bool wasm, string browsers) {
+    // `examples`: the folder the example games are cloned in (examples/games), "" when the gate hands none.
+    public ctor make(string kyoten, string kama, string fixtures, bool wasm, string browsers, string examples) {
         this.kyotenPath = give kyoten;
         this.kamaPath = give kama;
         this.fixturesDir = give fixtures;
         this.web = wasm;
         this.browsersScript = give browsers;
+        this.examplesDir = give examples;
     }
 
     public const fn const ref string kama() { return this.kamaPath; }
     public const fn bool wasm() { return this.web; }
     public const fn const ref string browsers() { return this.browsersScript; }
+    public const fn const ref string examples() { return this.examplesDir; }
 
     // A path inside the fixtures folder: `fixture(at: "spin/kama.json")`.
     public const fn string fixture(const ref string at) { return this.fixturesDir + "/" + at; }
 
     // `kyoten <command> <fixture>/kama.json --kama <kama> <more…>`.
     public fn Ran kyoten(const ref string command, const ref string game, const ref DynamicArray<string> more) {
-        DynamicArray<string> argv = DynamicArray.empty();
-        argv.add(item: copy command);
-        argv.add(item: this.fixture(at: game + "/kama.json"));
-        argv.add(item: "--kama");
-        argv.add(item: copy this.kamaPath);
-        foreach (const ref string m in more.iterConst()) { argv.add(item: copy m); }
-        return run(program: this.kyotenPath, argv: argv, dir: "", envKey: "", envValue: "");
+        return this.kyotenOn(command: command, manifest: this.fixture(at: game + "/kama.json"), more: more);
     }
 
     // The same, with `kama run --target WASM`'s page in `browser` (`$KAMA_BROWSER`, which kama's runner reads).
     public fn Ran kyotenIn(const ref string browser, const ref string command, const ref string game,
                            const ref DynamicArray<string> more) {
+        return this.kyotenOnIn(browser: browser, command: command, manifest: this.fixture(at: game + "/kama.json"),
+                               more: more);
+    }
+
+    // `kyoten <command> <manifest> --kama <kama> <more…>`, for a game outside the fixtures: an example.
+    public fn Ran kyotenOn(const ref string command, const ref string manifest, const ref DynamicArray<string> more) {
+        return run(program: this.kyotenPath, argv: this.toolArgs(command: command, manifest: manifest, more: more),
+                   dir: "", envKey: "", envValue: "");
+    }
+
+    // The same in `browser`.
+    public fn Ran kyotenOnIn(const ref string browser, const ref string command, const ref string manifest,
+                             const ref DynamicArray<string> more) {
+        return run(program: this.kyotenPath, argv: this.toolArgs(command: command, manifest: manifest, more: more),
+                   dir: "", envKey: "KAMA_BROWSER", envValue: browser);
+    }
+
+    const fn DynamicArray<string> toolArgs(const ref string command, const ref string manifest,
+                                           const ref DynamicArray<string> more) {
         DynamicArray<string> argv = DynamicArray.empty();
         argv.add(item: copy command);
-        argv.add(item: this.fixture(at: game + "/kama.json"));
+        argv.add(item: copy manifest);
         argv.add(item: "--kama");
         argv.add(item: copy this.kamaPath);
         foreach (const ref string m in more.iterConst()) { argv.add(item: copy m); }
-        return run(program: this.kyotenPath, argv: argv, dir: "", envKey: "KAMA_BROWSER", envValue: browser);
+        return argv;
     }
 
     // kama itself, for `pkg install`.

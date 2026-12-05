@@ -1,0 +1,160 @@
+// The examples' legs (the first slice's step 10, KYR-14; examples.md § Decided, question 3): an example game cloned
+// beside the engine, its own repository, built through the tool as a developer builds it and held to its milestone.
+// kyoten-example-fps holds A1, the hello cube (REFERENCE.md § The hello cube): its last frame, drawn natively with no
+// window and on the page in each browser the gate names, debug and release, shows the cube, a white box lit by the
+// engine's sun and ambient light and seen by its camera; and natively the frame 15 steps later shows it turned. The
+// line count and the web size are the gate's own (tools/test.sh, held to the example's records), and the same code on
+// web and native is held by building both legs from one source through the tool, whose `generate` refuses a platform
+// flag in a game.
+
+import { core::println, std::collections::DynamicArray, Tally, Setup, Ran, erase, has, ranAs, check, toTheGame,
+         FrameSeen, frameAt, framesApart, askBrowsers, scaleIn, written, clipped, linesAfter };
+
+export { exampleTests };
+
+unsafe fn void exampleTests(ref Tally t, ref Setup s) {
+    if (s.examples().isEmpty()) { return; }
+    string game = s.examples() + "/fps";
+    string manifest = game + "/kama.json";
+    if (!has(path: manifest)) {
+        println(s: "skip the hello cube: ${game} is not cloned (it is its own repository, kyoten-example-fps)");
+        return;
+    }
+    DynamicArray<string> install = DynamicArray.empty();
+    install.add(item: "pkg");
+    install.add(item: "install");
+    install.add(item: copy manifest);
+    Ran installed = s.kamaRun(argv: install);
+    ranAs(t: t, name: "the hello cube: kama pkg install", r: installed, want: 0, says: "");
+    DynamicArray<string> nothing = DynamicArray.empty();
+    Ran checked = s.kyotenOn(command: "check", manifest: manifest, more: nothing);
+    ranAs(t: t, name: "the hello cube: `kyoten check` generates its code and refuses nothing", r: checked, want: 0,
+          says: "");
+    helloNative(t: t, s: s, game: game, manifest: manifest, release: false);
+    helloNative(t: t, s: s, game: game, manifest: manifest, release: true);
+    helloBrowsers(t: t, s: s, game: game, manifest: manifest);
+}
+
+// `kyoten run` with no window, `--fixed-fps 60 --quit-after <frames> --write-frame <frame>`.
+unsafe fn Ran drawnRun(ref Setup s, const ref string manifest, bool release, const ref string frames,
+                       const ref string frame) {
+    erase(path: frame);
+    DynamicArray<string> flags = DynamicArray.empty();
+    if (release) { flags.add(item: "--release"); }
+    DynamicArray<string> options = DynamicArray.empty();
+    options.add(item: "--no-window");
+    options.add(item: "--fixed-fps");
+    options.add(item: "60");
+    options.add(item: "--quit-after");
+    options.add(item: copy frames);
+    options.add(item: "--write-frame");
+    options.add(item: copy frame);
+    return s.kyotenOn(command: "run", manifest: manifest, more: toTheGame(flags: give flags, options: options));
+}
+
+// Natively, with no window: the frame after 30 steps held to bounds, and the frame after 45 compared with it pixel
+// for pixel, so a cube that never turns is seen.
+unsafe fn void helloNative(ref Tally t, ref Setup s, const ref string game, const ref string manifest, bool release) {
+    string mode = release ? "release" : "debug";
+    string leg = "natively, ${mode}";
+    string early = game + "/out/frames/native-" + mode + "-30.png";
+    string later = game + "/out/frames/native-" + mode + "-45.png";
+    Ran first = drawnRun(s: s, manifest: manifest, release: release, frames: "30", frame: early);
+    ranAs(t: t, name: "the hello cube: ${leg}: `--no-window --write-frame` draws with no window and ends with 0 once the last frame is written",
+          r: first, want: 0, says: "");
+    FrameSeen seen = frameAt(path: early);
+    heldCube(t: t, leg: leg, seen: seen, width: 1280, height: 720);
+    Ran second = drawnRun(s: s, manifest: manifest, release: release, frames: "45", frame: later);
+    ranAs(t: t, name: "the hello cube: ${leg}: the run of 45 frames ends with 0 once its last frame is written",
+          r: second, want: 0, says: "");
+    int64 moved = framesApart(first: early, second: later);
+    int64 covered = seen.covered;
+    check(t: t, name: "the hello cube: ${leg}: 15 steps later the cube has turned, at least half the pixels it covered changed",
+          ok: covered > 0 && moved * 2 >= covered, why: "${moved} pixels differ, where it covered ${covered}");
+}
+
+// A frame the hello cube drew, held to bounds: the app's window size, the cube covering part of it on the black
+// behind, and white lit grey: its mean colour's channels within 12 of each other, and at least 60.
+fn void heldCube(ref Tally t, const ref string leg, const ref FrameSeen seen, int64 width, int64 height) {
+    int64 share = seen.coveredBasisPoints();
+    int64 w = seen.width;
+    int64 h = seen.height;
+    check(t: t, name: "the hello cube: ${leg}: the frame written is a PNG of the app's window size, ${width} x ${height}",
+          ok: seen.read && w == width && h == height, why: "read ${seen.read}, ${w} x ${h}");
+    check(t: t, name: "the hello cube: ${leg}: the cube covers part of the frame, from 1% to 20% of it, the rest the black behind",
+          ok: share >= 100 && share <= 2000, why: "it covers ${share} hundredths of a percent");
+    int64 r = seen.meanRed;
+    int64 g = seen.meanGreen;
+    int64 b = seen.meanBlue;
+    int64 most = r;
+    if (g > most) { most = g; }
+    if (b > most) { most = b; }
+    int64 least = r;
+    if (g < least) { least = g; }
+    if (b < least) { least = b; }
+    check(t: t, name: "the hello cube: ${leg}: the cube is white, lit grey, its channels within 12 of each other and each at least 60",
+          ok: most - least <= 12 && least >= 60, why: "its mean colour is ${r} ${g} ${b}");
+}
+
+// On the page's canvas in each browser the gate's tools/browsers.mjs names, debug and release, as spin's page is drawn
+// (browser_tests.kama): the frame printed as base64, written, and held as the native one is.
+unsafe fn void helloBrowsers(ref Tally t, ref Setup s, const ref string game, const ref string manifest) {
+    if (!s.wasm()) { return; }
+    if (s.browsers().isEmpty()) {
+        println(s: "skip the hello cube in a browser: no browsers handed (tools/test.sh hands its tools/browsers.mjs where it finds one)");
+        return;
+    }
+    DynamicArray<string> listing = DynamicArray.empty();
+    listing.add(item: copy s.browsers());
+    listing.add(item: "run");
+    Ran listed = s.runProgram(program: "node", argv: listing);
+    DynamicArray<string> browsers = linesAfter(text: listed.said(), prefix: "");
+    foreach (const ref string browser in browsers.iterConst()) {
+        if (browser.isEmpty()) { continue; }
+        string kind = askBrowsers(s: s, what: "kind", browser: browser);
+        DynamicArray<string> flags = linesAfter(text: askBrowsers(s: s, what: "flags", browser: browser), prefix: "");
+        DynamicArray<string> given = DynamicArray.empty();
+        foreach (const ref string f in flags.iterConst()) { if (!f.isEmpty()) { given.add(item: copy f); } }
+        helloPage(t: t, s: s, game: game, manifest: manifest, browser: browser, kind: kind, flags: given, release: false);
+        helloPage(t: t, s: s, game: game, manifest: manifest, browser: browser, kind: kind, flags: given, release: true);
+    }
+}
+
+unsafe fn void helloPage(ref Tally t, ref Setup s, const ref string game, const ref string manifest,
+                         const ref string browser, const ref string kind, const ref DynamicArray<string> flags,
+                         bool release) {
+    string mode = release ? "release" : "debug";
+    string leg = "in ${kind}, ${mode}";
+    string frame = game + "/out/frames/" + kind + "-" + mode + ".png";
+    erase(path: frame);
+    DynamicArray<string> kamaFlags = DynamicArray.empty();
+    if (release) { kamaFlags.add(item: "--release"); }
+    kamaFlags.add(item: "--target");
+    kamaFlags.add(item: "WASM");
+    kamaFlags.add(item: "--headless");
+    foreach (const ref string f in flags.iterConst()) { kamaFlags.add(item: copy f); }
+    DynamicArray<string> options = DynamicArray.empty();
+    options.add(item: "--fixed-fps");
+    options.add(item: "60");
+    options.add(item: "--quit-after");
+    options.add(item: "30");
+    options.add(item: "--write-frame");
+    options.add(item: copy frame);
+    Ran drawn = s.kyotenOnIn(browser: browser, command: "run", manifest: manifest,
+                             more: toTheGame(flags: give kamaFlags, options: options));
+    ranAs(t: t, name: "the hello cube: ${leg}: drawn on the page's canvas, the run ends with 0 once the last frame is printed",
+          r: drawn, want: 0, says: "");
+    DynamicArray<string> printed = linesAfter(text: drawn.said(), prefix: "kyoten: frame " + frame + " ");
+    isize lines = printed.length();
+    check(t: t, name: "the hello cube: ${leg}: the run prints the frame once, `kyoten: frame <path> <base64 PNG>`, naming the path it was asked",
+          ok: lines == 1, why: "${lines} such lines in: " + clipped(text: drawn.said(), most: 2000));
+    if (lines != 1) { return; }
+    string why = written(text: printed[0], path: frame);
+    check(t: t, name: "the hello cube: ${leg}: the printed frame is base64, written to the path it names",
+          ok: why.isEmpty(), why: why);
+    float64 scale = scaleIn(flags: flags);
+    int64 width = cast<int64>(1280.0 * scale + 0.5);
+    int64 height = cast<int64>(720.0 * scale + 0.5);
+    FrameSeen seen = frameAt(path: frame);
+    heldCube(t: t, leg: leg, seen: seen, width: width, height: height);
+}

@@ -15,12 +15,17 @@
 #     in tools/kyoten/tests/fixtures/, natively, with the spin and schedule fixtures' web builds, debug and release,
 #     run under node, and the spin fixture's page drawn in each browser tools/browsers.mjs names, debug and release,
 #     its frame held (a run that skipped a browser where there is one fails); then the engine's JS held to the spin
-#     fixture's release build by tools/closure-names.mjs;
+#     fixture's release build by tools/closure-names.mjs. When examples/games/fps is cloned, the same program builds
+#     it through the tool and holds the hello cube's frame (example_tests.kama): natively with no window, debug and
+#     release, turned 15 steps later, and on the page in each browser named, debug and release;
 #   - `kyoten check engine/kama.json`: the engine held to the simulation's fence, its tiers and the platform flags
 #     (KYR-53), then `kama check`;
-#   - each example game that is cloned under examples/games/: `examples/games/fps` checked, then run natively and on
-#     wasm, debug and release, its output held to "fps example, on kyoten"; `examples/games/vr` checked. A game that is
-#     not cloned is skipped, and says so.
+#   - tools/web-size.mjs and tools/game-lines.mjs, the examples' ratchets, held to crafted records;
+#   - each example game that is cloned under examples/games/: `examples/games/fps`, the hello cube (the first slice's
+#     step 10, KYR-14), its own lines held to its lines.json (tools/game-lines.mjs) and its web code, built through the
+#     kyoten tool at --release as a player gets it, to its web-size.json (tools/web-size.mjs), Closure held to have
+#     run over it and its JS to name its data file alone (KY-73); `examples/games/vr` checked. A game that is not
+#     cloned is skipped, and says so.
 #
 # Every wasm leg runs a debug build and a release build, as every native leg does (rendering.md § Decided,
 # 2026-11-17): a wasm release runs Closure over its JS since kama 0.9.966 (KR-289), and a game ships that build. A
@@ -40,6 +45,7 @@ esac
 # The compiler is the pin in .kama-pin/, through tools/kama: $KAMA if set, else the pin, else a released kama. It warns
 # when the compiler is not the one .kama-version names.
 KAMA="$("$ROOT/tools/kama" --which)"
+. tools/examples.sh
 
 # The engine draws through @kama/graphics on @kama/gpu (rendering.md § Decided, 2026-12-03), so every program on it
 # links wgpu-native natively: $KAMA_WGPU_DIR, else @kama/gpu's third_party/wgpu/<platform> beside kyoten, which
@@ -200,7 +206,28 @@ if "$KAMA" build "$TOOL/kama.json" -o "$tool_exe" > "$OUT/build-tool.log" 2>&1 &
     else
         echo "skip the spin fixture on wasm: no emcc or node on PATH"
     fi
-    "$tool_tests" "$tool_exe" "$KAMA" "$TOOL/tests/fixtures" ${web[@]+"${web[@]}"} | tee "$OUT/tool-tests.log" || failed=1
+    "$tool_tests" "$tool_exe" "$KAMA" "$TOOL/tests/fixtures" ${web[@]+"${web[@]}"} --examples "$GAMES" \
+        | tee "$OUT/tool-tests.log" || failed=1
+    # The hello cube, where kyoten-example-fps is cloned: its frame held natively, debug and release, and in each browser
+    # named, debug and release, so a leg skipped by accident fails.
+    if [ -f "$GAMES/fps/kama.json" ]; then
+        held="$(grep -c "^ok   the hello cube: natively, .*: the frame written is a PNG" "$OUT/tool-tests.log" || true)"
+        if [ "$held" = 2 ]; then
+            echo "ok   the hello cube natively: $held frames held, debug and release"
+        else
+            echo "FAIL the hello cube natively: $held frames held, want 2, debug and release"
+            failed=1
+        fi
+        if [ "$browsed" -gt 0 ]; then
+            held="$(grep -c "^ok   the hello cube: in .*: the frame written is a PNG" "$OUT/tool-tests.log" || true)"
+            if [ "$held" = "$((browsed * 2))" ]; then
+                echo "ok   the hello cube in a browser: $held frames held, debug and release in each browser named"
+            else
+                echo "FAIL the hello cube in a browser: $held frames held, where $browsed named, debug and release, want $((browsed * 2))"
+                failed=1
+            fi
+        fi
+    fi
     if [ "$browsed" -gt 0 ]; then
         held="$(grep -c "^ok   spin: in .*: the frame written is a PNG" "$OUT/tool-tests.log" || true)"
         if [ "$held" = "$((browsed * 2))" ]; then
@@ -222,28 +249,162 @@ else
     failed=1
 fi
 
-# An example's run: build it with the given flags, run it with the given runner, and hold its output to the line it
-# must print.
-run_example() {
-    local game="$1" label="$2" want="$3" out="$4" runner="$5"; shift 5
-    local log="$OUT/games/$game-$label.log"
-    mkdir -p "$OUT/games"
-    if "$KAMA" build "$GAMES/$game/kama.json" "$@" -o "$out" > "$log" 2>&1; then
-        local said
-        if said="$($runner "$out" 2>&1)" && printf '%s\n' "$said" | grep -qF "$want"; then
-            echo "ok   $GAMES/$game, $label: $want"
+# The examples' ratchets (the first slice's step 10; KYR-13, a size ratchet per example; KYR-14, the hello cube's
+# lines): tools/web-size.mjs, from @kama/graphics, held to the crafted records @kama/graphics holds it to, and
+# tools/game-lines.mjs to its own. A record is held to its last entry: a measurement above it fails, saying by how
+# much, and one below it passes, saying to lower it.
+step "the examples' ratchets hold a measurement to its record (tools/web-size.mjs, tools/game-lines.mjs, crafted)"
+if ! command -v node >/dev/null 2>&1; then
+    echo "skip no node on PATH"
+else
+    RATCHETS="$OUT/ratchets"
+    rm -rf "$RATCHETS"
+    # A case: its name, what it must say, what it said, and the folder its paths are written relative to, as <dir>.
+    ratchetCase() {
+        local name="$1" want="$2" got="$3" dir="${4:-}"
+        [ -z "$dir" ] || got="${got//$dir\//<dir>/}"
+        if [ "$got" = "$want" ]; then
+            echo "ok   $name"
         else
-            printf '%s\n' "$said"
-            echo "FAIL $GAMES/$game, $label: no \"$want\""
+            echo "FAIL $name: said '$got', where '$want'"
             failed=1
         fi
-    else
-        tail -n 20 "$log"
-        failed=1
-    fi
-}
-native() { "$1"; }
-under_node() { (cd "$(dirname "$1")" && node "$(basename "$1")"); }   # node finds the `.data` in its working directory
+    }
+    # web-size: one case is its name, what `check` must say and its status, the record ('-' for none), and the
+    # measurement, wasm and JS, in bytes of brotli, on emcc 6.0.13.
+    sizeCases=0
+    sizeCase() {
+        local name="$1" want="$2" dir="$RATCHETS/size/$((++sizeCases))"
+        mkdir -p "$dir"
+        [ "$3" = - ] || printf '%s' "$3" > "$dir/record.json"
+        ratchetCase "web-size: $name" "$want" \
+            "$(node tools/web-size.mjs check "$dir/record.json" "$4" "$5" 6.0.13 2>&1; echo "exit $?")" "$dir"
+    }
+    entry() {
+        printf '{"date":"2026-11-20","kama":"0.9.978","emcc":"%s","wasm":%s,"js":%s,"code":%s,"why":"%s"}' \
+            "${5:-6.0.13}" "$1" "$2" "$3" "$4"
+    }
+    one="{\"measures\":\"a build\",\"history\":[$(entry 100 50 150 'the first measurement')]}"
+    lower='lower the record (tools/update-web-size.sh <game> "<why>")'
+    raise='raising the record takes a written reason (tools/update-web-size.sh <game> "<why>")'
+    sizeCase "a build its record's size passes" \
+        $'ok   150 B of web code (wasm 100 B, JS 50 B) on emcc 6.0.13, as its record says\nexit 0' "$one" 100 50
+    sizeCase "a build a byte over its record fails, saying by how much" \
+        "FAIL 151 B of web code (wasm 101 B, JS 50 B) on emcc 6.0.13, 1 B over its record's 150 B: $raise"$'\nexit 1' \
+        "$one" 101 50
+    sizeCase "a build under its record passes, saying to lower the record" \
+        "ok   140 B of web code (wasm 100 B, JS 40 B) on emcc 6.0.13, 10 B under its record's 150 B: $lower"$'\nexit 0' \
+        "$one" 100 40
+    sizeCase "the record is its last entry, not its largest" \
+        "FAIL 160 B of web code (wasm 100 B, JS 60 B) on emcc 6.0.13, 10 B over its record's 150 B: $raise"$'\nexit 1' \
+        "{\"measures\":\"a build\",\"history\":[$(entry 150 50 200 'before'),$(entry 100 50 150 'smaller')]}" 100 60
+    sizeCase "the record is the last entry for the build's own emcc, not another's" \
+        $'ok   150 B of web code (wasm 100 B, JS 50 B) on emcc 6.0.13, as its record says\nexit 0' \
+        "{\"measures\":\"a build\",\"history\":[$(entry 100 50 150 'here'),$(entry 90 40 130 'another machine' 7.0.0)]}" 100 50
+    sizeCase "a record with no entry for the build's emcc fails" \
+        $'FAIL the record at <dir>/record.json has no entry for emcc 6.0.13 (it has 7.0.0): write one with tools/update-web-size.sh <game> "<why>"\nexit 1' \
+        "{\"measures\":\"a build\",\"history\":[$(entry 100 50 150 'another machine' 7.0.0)]}" 100 50
+    sizeCase "a record with no entry at all fails" \
+        $'FAIL the record at <dir>/record.json has no entry for emcc 6.0.13 (it has none): write one with tools/update-web-size.sh <game> "<why>"\nexit 1' \
+        '{"measures":"a build","history":[]}' 100 50
+    sizeCase "no record fails" \
+        $'FAIL no record at <dir>/record.json: write one with tools/update-web-size.sh <game> "<why>"\nexit 1' - 100 50
+    sizeCase "a record that is not JSON fails" $'FAIL the record at <dir>/record.json is not JSON\nexit 1' '{"history": [' 100 50
+    sizeCase "a record whose entry gives no reason fails" \
+        $'FAIL the record\'s last entry for emcc 6.0.13, of 2026-11-20, gives no reason\nexit 1' \
+        "{\"measures\":\"a build\",\"history\":[$(entry 100 50 150 '')]}" 100 50
+    sizeCase "a record whose code is not its wasm plus its JS fails" \
+        $'FAIL the record\'s last entry for emcc 6.0.13, of 2026-11-20, says 151 B of code, where its wasm and JS are 150 B\nexit 1' \
+        "{\"measures\":\"a build\",\"history\":[$(entry 100 50 151 'off by one')]}" 100 50
+    sizeCase "a measurement with a part of nothing fails" \
+        $'FAIL a part of the build measured nothing: wasm 100 B, JS 0 B\nexit 1' "$one" 100 0
+    sizeCase "a measurement that is not two byte counts fails" \
+        $'FAIL the measurement is not two byte counts: \'abc\' and \'50\'\nexit 1' "$one" abc 50
+    # `record` writes the record: with a reason, an entry the check then holds; with none, nothing.
+    dir="$RATCHETS/size/record"
+    mkdir -p "$dir"
+    ratchetCase "web-size: a record with no reason is refused" $'FAIL a record takes a written reason\nexit 1' \
+        "$(node tools/web-size.mjs record "$dir/record.json" 100 50 0.9.978 6.0.13 '' 2>&1; echo "exit $?")"
+    ratchetCase "web-size: a record refused writes nothing" "absent" "$([ -e "$dir/record.json" ] && echo present || echo absent)"
+    node tools/web-size.mjs record "$dir/record.json" 100 50 0.9.978 6.0.13 'the first measurement' > /dev/null 2>&1 || true
+    node tools/web-size.mjs record "$dir/record.json" 90 50 0.9.978 6.0.13 'smaller' > /dev/null 2>&1 || true
+    node tools/web-size.mjs record "$dir/record.json" 95 45 0.9.978 7.0.0 'another machine' > /dev/null 2>&1 || true
+    ratchetCase "web-size: a record with a reason is appended as the last entry for its emcc, which the check then holds" \
+        $'ok   140 B of web code (wasm 90 B, JS 50 B) on emcc 6.0.13, as its record says\nexit 0' \
+        "$(node tools/web-size.mjs check "$dir/record.json" 90 50 6.0.13 2>&1; echo "exit $?")"
+    ratchetCase "web-size: each record is kept, in order, with its emcc and reason" \
+        "6.0.13:150:the first measurement,6.0.13:140:smaller,7.0.0:140:another machine" \
+        "$(node -e 'const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); console.log(r.history.map(e => e.emcc + ":" + e.code + ":" + e.why).join(","))' "$dir/record.json" 2>&1 || true)"
+    ratchetCase "web-size: a record that changes nothing is refused" \
+        $'FAIL the record already says 140 B (wasm 90 B, JS 50 B) for emcc 6.0.13\nexit 1' \
+        "$(node tools/web-size.mjs record "$dir/record.json" 90 50 0.9.978 6.0.13 'again' 2>&1; echo "exit $?")"
+
+    # game-lines: a crafted game, whose own files are two kama files and three records, beside what is not counted: a
+    # generated file of each kind, the manifest, and an asset under content/.
+    game="$RATCHETS/game"
+    mkdir -p "$game/src/cube" "$game/src/generated" "$game/content/scenes/a"
+    printf '{ "name": "g" }\n' > "$game/kama.json"
+    printf 'import { run };\n\nfn uint8 main() { return run(); }\n' > "$game/src/app.kama"
+    printf '// a comment is a line\n  \nfn void f() { }\n\t\nfn void g() { }' > "$game/src/cube/cube.kama"
+    printf '{ "processors": {} }\n' > "$game/src/cube/cube.records.json"
+    printf '{ "prefabs": {},\n\n  "bindings": {} }\n' > "$game/content/cube.records.json"
+    printf '{ "place": {} }\n' > "$game/content/scenes/a/zone.0.0.records.json"
+    printf 'fn void x() { }\nfn void y() { }\n' > "$game/src/generated/actions.kama"
+    printf 'fn void z() { }\n' > "$game/src/g.generated.kama"
+    printf 'not a record\nat all\n' > "$game/content/notes.txt"
+    files='content/cube.records.json 2, content/scenes/a/zone.0.0.records.json 1, src/app.kama 2, src/cube/cube.kama 3, src/cube/cube.records.json 1'
+    ratchetCase "game-lines: a game's own lines are every non-blank line of its kama and its records, a comment's and a last line with no line feed too, and nothing generated, the manifest or an asset" \
+        $'9\ncontent/cube.records.json 2\ncontent/scenes/a/zone.0.0.records.json 1\nsrc/app.kama 2\nsrc/cube/cube.kama 3\nsrc/cube/cube.records.json 1\nexit 0' \
+        "$(node tools/game-lines.mjs count "$game" 2>&1; echo "exit $?")"
+    linesCase() {
+        local name="$1" want="$2" record="$3" dir="$RATCHETS/lines/$((++linesCases))"
+        mkdir -p "$dir"
+        [ "$record" = - ] || printf '%s' "$record" > "$dir/record.json"
+        ratchetCase "game-lines: $name" "$want" \
+            "$(node tools/game-lines.mjs check "$dir/record.json" "$game" 2>&1; echo "exit $?")" "$dir"
+    }
+    linesCases=0
+    lentry() { printf '{"date":"2026-12-04","lines":%s,"why":"%s"}' "$1" "$2"; }
+    lraise='raising the record takes a written reason (tools/update-lines.sh <game> "<why>")'
+    llower='lower the record (tools/update-lines.sh <game> "<why>")'
+    linesCase "a game its record's count passes" "ok   9 lines ($files), as its record says"$'\nexit 0' \
+        "{\"history\":[$(lentry 9 first)]}"
+    linesCase "a game a line over its record fails, saying by how much" \
+        "FAIL 9 lines ($files), 1 over its record's 8: $lraise"$'\nexit 1' "{\"history\":[$(lentry 8 first)]}"
+    linesCase "a game under its record passes, saying to lower the record" \
+        "ok   9 lines ($files), 1 under its record's 10: $llower"$'\nexit 0' "{\"history\":[$(lentry 10 first)]}"
+    linesCase "the record is its last entry, not its largest" \
+        "FAIL 9 lines ($files), 1 over its record's 8: $lraise"$'\nexit 1' \
+        "{\"history\":[$(lentry 12 before),$(lentry 8 smaller)]}"
+    linesCase "no record fails" \
+        $'FAIL no record at <dir>/record.json: write one with tools/update-lines.sh <game> "<why>"\nexit 1' -
+    linesCase "a record with no entry fails" \
+        $'FAIL the record at <dir>/record.json has no entry: write one with tools/update-lines.sh <game> "<why>"\nexit 1' \
+        '{"history":[]}'
+    linesCase "a record that is not JSON fails" $'FAIL the record at <dir>/record.json is not JSON\nexit 1' '{"history": ['
+    linesCase "a record whose entry gives no reason fails" \
+        $'FAIL the record\'s last entry, of 2026-12-04, gives no reason\nexit 1' "{\"history\":[$(lentry 9 '')]}"
+    linesCase "a record whose entry gives no count fails" \
+        $'FAIL the record\'s last entry, of 2026-12-04, does not give its lines as a count\nexit 1' \
+        '{"history":[{"date":"2026-12-04","lines":"9","why":"a string"}]}'
+    dir="$RATCHETS/lines/record"
+    mkdir -p "$dir"
+    ratchetCase "game-lines: a record with no reason is refused" $'FAIL a record takes a written reason\nexit 1' \
+        "$(node tools/game-lines.mjs record "$dir/record.json" "$game" '' 2>&1; echo "exit $?")"
+    ratchetCase "game-lines: a record refused writes nothing" "absent" "$([ -e "$dir/record.json" ] && echo present || echo absent)"
+    ratchetCase "game-lines: a record with a reason is written, and the check then holds it" \
+        "ok   9 lines ($files), as its record says"$'\nexit 0' \
+        "$(node tools/game-lines.mjs record "$dir/record.json" "$game" 'the first count' > /dev/null 2>&1
+           node tools/game-lines.mjs check "$dir/record.json" "$game" 2>&1; echo "exit $?")"
+    ratchetCase "game-lines: a record that changes nothing is refused" \
+        "FAIL the record already says 9 lines ($files)"$'\nexit 1' \
+        "$(node tools/game-lines.mjs record "$dir/record.json" "$game" 'again' 2>&1; echo "exit $?")"
+    printf 'fn void h() { }\n' >> "$game/src/app.kama"
+    ratchetCase "game-lines: a line added is a new count, which a record with a reason keeps after the first" \
+        "9:the first count,10:a line added"$'\nexit 0' \
+        "$(node tools/game-lines.mjs record "$dir/record.json" "$game" 'a line added' > /dev/null 2>&1
+           node -e 'const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); console.log(r.history.map(e => e.lines + ":" + e.why).join(","))' "$dir/record.json" 2>&1; echo "exit $?")"
+fi
 
 for game in fps vr; do
     step "$GAMES/$game"
@@ -252,17 +413,32 @@ for game in fps vr; do
         continue
     fi
     "$KAMA" pkg install "$GAMES/$game/kama.json" > /dev/null
-    "$KAMA" check "$GAMES/$game/kama.json" || failed=1
-    if [ "$game" = fps ]; then
-        want="fps example, on kyoten"
-        run_example fps native "$want" "$OUT/games/fps/native/fps$EXE" native
-        if [ "$wasm" = 1 ]; then
-            run_example fps wasm "$want" "$OUT/games/fps/wasm/fps.js" under_node --target WASM
-            run_example fps wasm-release "$want" "$OUT/games/fps/wasm-release/fps.js" under_node --release --target WASM
-            closured "$OUT/games/fps/wasm-release/fps.js" "examples/games/fps, wasm, release"
+    if [ "$game" = vr ]; then
+        "$KAMA" check "$GAMES/$game/kama.json" || failed=1
+        continue
+    fi
+    # The hello cube (the first slice's step 10, KYR-14; examples.md § Decided, question 3). Built through the tool,
+    # checked and drawn natively and in each browser by the tool's tests above (example_tests.kama); here its two
+    # ratchets: its own lines, and its web code as a player gets it.
+    node tools/game-lines.mjs check "$GAMES/fps/lines.json" "$GAMES/fps" || failed=1
+    if [ "$wasm" = 1 ]; then
+        KYOTEN="$tool_exe"
+        js="$OUT/games/fps/web-release/fps.js"
+        if buildExampleWeb "$GAMES/fps" "$js" "$OUT/games/fps-web-release.log"; then
+            closured "$js" "examples/games/fps, wasm, release"
+            if dataNamedAlone "$js"; then
+                echo "ok   examples/games/fps, wasm, release: its JS names its data file alone, not the folder it was built in"
+            else
+                echo "FAIL examples/games/fps, wasm, release: its JS names its data file by a folder ($(grep -o 'datafile_[^"]*' "$js" | head -1)), so it ships that folder and measures differently wherever it is built (KY-73)"
+                failed=1
+            fi
+            read -r wasmBytes jsBytes <<< "$(measureExampleWeb "$js")"
+            node tools/web-size.mjs check "$GAMES/fps/web-size.json" "$wasmBytes" "$jsBytes" "$(emccVersion)" || failed=1
         else
-            echo "skip $GAMES/fps on wasm: no emcc or node on PATH"
+            failed=1
         fi
+    else
+        echo "skip $GAMES/fps's web code: no emcc or node on PATH"
     fi
 done
 

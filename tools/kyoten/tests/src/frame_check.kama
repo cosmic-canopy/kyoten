@@ -1,12 +1,12 @@
 // What a frame a run wrote (`--write-frame`, rendering.md § Decided, 2026-12-03) shows, as cosmic-forge's render check
 // measures one: the share of its pixels something was drawn over, its background black (the engine's environment
 // draws none yet), and the mean colour where something was. A GPU's own pixels differ, so a frame is held to bounds,
-// never to bytes.
+// never to bytes. Two frames of one run on one GPU can be compared pixel for pixel, to see what moved between them.
 
 import { std::collections::DynamicArray, std::fs::readFile, std::io::IoError,
          image::Image, image::ImageError, image::PixelFormat, image::DecodeOptions, image::png::decode as pngDecode };
 
-export { FrameSeen, frameAt };
+export { FrameSeen, frameAt, framesApart };
 
 type value FrameSeen {
     public bool read = false;
@@ -29,6 +29,48 @@ type value FrameSeen {
 // The PNG at `path` read back and measured; `read` false when it is missing or not a PNG.
 fn FrameSeen frameAt(const ref string path) {
     FrameSeen seen = FrameSeen.none();
+    Optional<Image> img = rgbaAt(path: path);
+    match (give img) {
+        case Some(value: eight): { measure(img: eight, seen: seen); }
+        case None: { }
+    };
+    return seen;
+}
+
+// The pixels two frames differ in, any channel by any amount: -1 when either is missing or not a PNG, or the two
+// differ in size.
+fn int64 framesApart(const ref string first, const ref string second) {
+    Optional<Image> a = rgbaAt(path: first);
+    Optional<Image> b = rgbaAt(path: second);
+    match (give a) {
+        case Some(value: x): {
+            match (give b) {
+                case Some(value: y): { return apart(a: x, b: y); }
+                case None: { return -1; }
+            };
+        }
+        case None: { return -1; }
+    };
+}
+
+fn int64 apart(const ref Image a, const ref Image b) {
+    if (a.width() != b.width() || a.height() != b.height()) { return -1; }
+    int64 differ = 0;
+    borrow a.samples8() as pa {
+        borrow b.samples8() as pb {
+            if (pa.length() != pb.length()) { return -1; }
+            isize i = 0;
+            while (i + 3 < pa.length()) {
+                if (pa[i] != pb[i] || pa[i + 1] != pb[i + 1] || pa[i + 2] != pb[i + 2]) { differ = differ + 1; }
+                i = i + 4;
+            }
+        }
+    }
+    return differ;
+}
+
+// The PNG at `path` as 8-bit RGBA, or none when it is missing or not a PNG.
+fn Optional<Image> rgbaAt(const ref string path) {
     Result<DynamicArray<uint8>, IoError> file = readFile(path: path);
     match (give file) {
         case Ok(value: bytes): {
@@ -37,16 +79,15 @@ fn FrameSeen frameAt(const ref string path) {
                 case Ok(value: img): {
                     Result<Image, ImageError> rgba = img.convert(to: PixelFormat::Rgba8Unorm);
                     match (give rgba) {
-                        case Ok(value: eight): { measure(img: eight, seen: seen); }
-                        case Err(error: e): { }
+                        case Ok(value: eight): { return Optional::Some(value: give eight); }
+                        case Err(error: e): { return Optional::None; }
                     };
                 }
-                case Err(error: e): { }
+                case Err(error: e): { return Optional::None; }
             };
         }
-        case Err(error: e): { }
+        case Err(error: e): { return Optional::None; }
     };
-    return seen;
 }
 
 // `img`, 8-bit RGBA, measured into `seen`.
