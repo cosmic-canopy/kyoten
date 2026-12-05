@@ -14,7 +14,8 @@
 #   - the kyoten tool (tools/kyoten/, built as `kyoten`) and its tests, one program that runs it on the fixture games
 #     in tools/kyoten/tests/fixtures/, natively, with the spin and schedule fixtures' web builds, debug and release,
 #     run under node, and the spin fixture's page drawn in each browser tools/browsers.mjs names, debug and release,
-#     its frame held (a run that skipped a browser where there is one fails); then the engine's JS held to the spin
+#     its frame held, and the bare fixture's, a world with nothing placed, beside it (a run that skipped a browser
+#     where there is one fails); then the engine's JS held to the spin
 #     fixture's release build by tools/closure-names.mjs. When examples/games/fps is cloned, the same program builds
 #     it through the tool and holds the hello cube's frame (example_tests.kama): natively with no window, debug and
 #     release, turned 15 steps later, and on the page in each browser named, debug and release;
@@ -234,6 +235,14 @@ if "$KAMA" build "$TOOL/kama.json" -o "$tool_exe" > "$OUT/build-tool.log" 2>&1 &
             echo "ok   spin in a browser: $held frames held, debug and release in each browser named"
         else
             echo "FAIL spin in a browser: $held frames held, where $browsed named, debug and release, want $((browsed * 2))"
+            failed=1
+        fi
+        # The bare world's frame, a world with nothing placed, on the page beside spin's (the sixty-third session).
+        held="$(grep -c "^ok   bare: in .*: the frame written is a PNG" "$OUT/tool-tests.log" || true)"
+        if [ "$held" = "$((browsed * 2))" ]; then
+            echo "ok   bare in a browser: $held frames held, debug and release in each browser named"
+        else
+            echo "FAIL bare in a browser: $held frames held, where $browsed named, debug and release, want $((browsed * 2))"
             failed=1
         fi
     fi

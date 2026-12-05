@@ -6,10 +6,12 @@
 // `--wasm` adds the spin fixture's web build, run under node (tools/test.sh passes it when emcc and node are there), and
 // `--browsers` its page in each browser the gate's tools/browsers.mjs names, drawing on the page's canvas (tools/test.sh
 // passes it when that script finds one). `--examples` names the folder the example games are cloned in, each its own
-// repository: a cloned one is built through the tool and held to its milestone (example_tests.kama).
+// repository: a cloned one is built through the tool and held to its milestone (example_tests.kama). The bare fixture, a
+// world with nothing placed, writes its frame natively, and on the page in each browser beside spin (bare_tests.kama).
 
 import { core::println, core::eprintln, core::env::args, std::collections::DynamicArray, Tally, Setup, spinTests,
-         browserTests, scheduleTests, requiresTests, refusalTests, fenceTests, drawnTests, exampleTests };
+         browserTests, scheduleTests, requiresTests, refusalTests, fenceTests, drawnTests, exampleTests,
+         bareTests };
 
 fn void usage() {
     eprintln(s: "usage: kyotenclitests <kyoten> <kama> <fixtures> [--wasm [--browsers <browsers.mjs>]] [--examples <dir>]");
@@ -35,6 +37,7 @@ fn uint8 main() {
                        examples: give examples);
     Tally t = Tally.make();
     spinTests(t: t, s: s);
+    bareTests(t: t, s: s);
     browserTests(t: t, s: s);
     scheduleTests(t: t, s: s);
     requiresTests(t: t, s: s);

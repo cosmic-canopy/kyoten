@@ -1,0 +1,121 @@
+// The bare fixture: a world with nothing placed (the sixty-third session; the sixty-second's "empty world's frame
+// read"). It holds the engine's camera and sun alone, from the app's start list, on a background of its own, so its
+// frame draws no instance. `--write-frame` writes it once the render drew every view it was asked for with nothing
+// missed, draws or none: natively with no window, and on the page in each browser, debug and release. A frame read
+// before anything drew is black, as a new texture is, so the background tells it from one drawn. And a world with no
+// camera at all writes no frame: the run ends with 1, saying so, rather than waiting for a frame nothing draws.
+
+import { std::collections::DynamicArray, Tally, Setup, Ran, erase, write, has, linesAfter, ranAs, check, toTheGame,
+         FrameSeen, frameAt, written, clipped, scaleIn };
+
+export { bareTests, bareBrowserLeg };
+
+// The run's options: no window, a 60th of a second a frame, three frames, the last written to `frame`.
+fn DynamicArray<string> bareOptions(const ref string frame) {
+    DynamicArray<string> o = DynamicArray.empty();
+    o.add(item: "--no-window");
+    o.add(item: "--fixed-fps");
+    o.add(item: "60");
+    o.add(item: "--quit-after");
+    o.add(item: "3");
+    o.add(item: "--write-frame");
+    o.add(item: copy frame);
+    return o;
+}
+
+// A frame of the bare world, held: `width` × `height` pixels, every one the world's background, drawn, so none black,
+// and blue over green over red, as the background's colour is.
+fn void heldBare(ref Tally t, const ref string leg, const ref FrameSeen seen, int64 width, int64 height) {
+    int64 w = seen.width;
+    int64 h = seen.height;
+    check(t: t, name: "bare: ${leg}: the frame written is a PNG of the app's window size, ${width} x ${height}",
+          ok: seen.read && w == width && h == height, why: "read ${seen.read}, ${w} x ${h}");
+    int64 covered = seen.covered;
+    int64 all = w * h;
+    check(t: t, name: "bare: ${leg}: the frame is drawn, every pixel the world's background, none the black of a texture nothing drew",
+          ok: all > 0 && covered == all, why: "${covered} of ${all} pixels drawn");
+    int64 r = seen.meanRed;
+    int64 g = seen.meanGreen;
+    int64 b = seen.meanBlue;
+    check(t: t, name: "bare: ${leg}: the background is the world's own colour, blue over green over red",
+          ok: b > g && g > r && b >= 60, why: "its mean colour is ${r} ${g} ${b}");
+}
+
+unsafe fn void bareTests(ref Tally t, ref Setup s) {
+    DynamicArray<string> install = DynamicArray.empty();
+    install.add(item: "pkg");
+    install.add(item: "install");
+    install.add(item: s.fixture(at: "bare/kama.json"));
+    Ran installed = s.kamaRun(argv: install);
+    ranAs(t: t, name: "bare: kama pkg install", r: installed, want: 0, says: "");
+
+    bareNative(t: t, s: s, release: false);
+    bareNative(t: t, s: s, release: true);
+
+    // No camera: the app's start list holds the sun alone, so no view draws the world and no frame can be written.
+    string record = s.fixture(at: "bare/content/app.records.json");
+    write(path: record, text: "{ \"app\": { \"start\": [\"sun\"] } }\n");
+    string frame = s.fixture(at: "bare/out/frames/no-camera.png");
+    erase(path: frame);
+    DynamicArray<string> flags = DynamicArray.empty();
+    Ran r = s.kyoten(command: "run", game: "bare", more: toTheGame(flags: give flags, options: bareOptions(frame: frame)));
+    erase(path: record);
+    ranAs(t: t, name: "bare: natively, with no camera: `--write-frame` ends the run with 1, saying no camera draws the world",
+          r: r, want: 1, says: "kyoten: the frame was not written: no camera draws the world");
+    check(t: t, name: "bare: natively, with no camera: the run ends at once, never waiting out the write's 60 s",
+          ok: !r.says(what: "within 60 s"), why: r.said());
+    check(t: t, name: "bare: natively, with no camera: no frame is written", ok: !has(path: frame), why: "${frame} was written");
+}
+
+// Natively, with no window: the empty world's frame written and held.
+unsafe fn void bareNative(ref Tally t, ref Setup s, bool release) {
+    string mode = release ? "release" : "debug";
+    string leg = "natively, ${mode}";
+    string frame = s.fixture(at: "bare/out/frames/native-" + mode + ".png");
+    erase(path: frame);
+    DynamicArray<string> flags = DynamicArray.empty();
+    if (release) { flags.add(item: "--release"); }
+    Ran r = s.kyoten(command: "run", game: "bare", more: toTheGame(flags: give flags, options: bareOptions(frame: frame)));
+    ranAs(t: t, name: "bare: ${leg}: `--no-window --write-frame` of a world with nothing placed ends with 0 once its frame is written",
+          r: r, want: 0, says: "");
+    FrameSeen seen = frameAt(path: frame);
+    heldBare(t: t, leg: leg, seen: seen, width: 1280, height: 720);
+}
+
+// On the page in `browser`, its canvas the window: the frame printed, written to the path it names, and held as the
+// native one is, at the page's scale.
+unsafe fn void bareBrowserLeg(ref Tally t, ref Setup s, const ref string browser, const ref string kind,
+                              const ref DynamicArray<string> flags, bool release) {
+    string mode = release ? "release" : "debug";
+    string leg = "in ${kind}, ${mode}";
+    string frame = s.fixture(at: "bare/out/frames/" + kind + "-" + mode + ".png");
+    erase(path: frame);
+    DynamicArray<string> kamaFlags = DynamicArray.empty();
+    if (release) { kamaFlags.add(item: "--release"); }
+    kamaFlags.add(item: "--target");
+    kamaFlags.add(item: "WASM");
+    kamaFlags.add(item: "--headless");
+    foreach (const ref string f in flags.iterConst()) { kamaFlags.add(item: copy f); }
+    DynamicArray<string> options = DynamicArray.empty();
+    options.add(item: "--fixed-fps");
+    options.add(item: "60");
+    options.add(item: "--quit-after");
+    options.add(item: "3");
+    options.add(item: "--write-frame");
+    options.add(item: copy frame);
+    Ran drawn = s.kyotenIn(browser: browser, command: "run", game: "bare", more: toTheGame(flags: give kamaFlags, options: options));
+    ranAs(t: t, name: "bare: ${leg}: `--write-frame` of a world with nothing placed, on the page's canvas, ends with 0 once its frame is printed",
+          r: drawn, want: 0, says: "");
+    DynamicArray<string> printed = linesAfter(text: drawn.said(), prefix: "kyoten: frame " + frame + " ");
+    isize lines = printed.length();
+    check(t: t, name: "bare: ${leg}: the run prints the frame once, naming the path it was asked",
+          ok: lines == 1, why: "${lines} such lines in: " + clipped(text: drawn.said(), most: 2000));
+    if (lines != 1) { return; }
+    string why = written(text: printed[0], path: frame);
+    check(t: t, name: "bare: ${leg}: the printed frame is base64, written to the path it names", ok: why.isEmpty(), why: why);
+    float64 scale = scaleIn(flags: flags);
+    int64 width = cast<int64>(1280.0 * scale + 0.5);
+    int64 height = cast<int64>(720.0 * scale + 0.5);
+    FrameSeen seen = frameAt(path: frame);
+    heldBare(t: t, leg: leg, seen: seen, width: width, height: height);
+}

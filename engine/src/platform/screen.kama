@@ -10,17 +10,20 @@
 //   render uploads whole, so nothing is asked again.
 // - **No GPU ends the run:** a request that fails, with a window or without, answers `Refused`, and the loop ends the
 //   run with 1, why printed once (by the renderer, or here for a request of its own), as Bevy's "Unable to find a GPU!".
-// - **A frame written** (`--write-frame`, rendering.md § Decided, 2026-12-03) is read from a render that drew every draw
-//   with its own pipelines (`info().misses` 0), so a frame written while pipelines compile is never one with a box
-//   missing: from the window, asked before the render it reads; from the target, after it. Natively it is written as a
-//   PNG by `@kama/image`; on the web the browser's own encoder writes it, so the encoder adds nothing to a web build.
+// - **A frame written** (`--write-frame`, rendering.md § Decided, 2026-12-03) is read from a render that drew every view
+//   it was asked for, each draw with its own pipelines (`info().misses` 0), so a frame written while pipelines compile
+//   is never one with a box missing: from the window, asked before the render it reads; from the target, after it. A
+//   world with nothing placed draws no instance and is written all the same, its background alone; a world with no
+//   camera has no view to draw, so it writes no frame and the run ends with 1, saying so, never waiting for one.
+//   Natively it is written as a PNG by `@kama/image`; on the web the browser's own encoder writes it, so the encoder
+//   adds nothing to a web build.
 
 import { core::println, std::collections::DynamicArray, std::memory::Shared,
          kyoten::frame::RenderFrame, kyoten::frame::DrawnView,
          gpu::Instance as GpuInstance, gpu::AdapterOptions, gpu::AdapterRequest, gpu::AdapterStatus, gpu::DeviceRequest,
          gpu::DeviceStatus, gpu::DeviceOptions, gpu::GpuError, gpu::PowerPreference,
          graphics::Renderer, graphics::RendererOptions, graphics::RenderTarget, graphics::View, graphics::PixelRead,
-         graphics::PixelStatus, graphics::GpuState, graphics::RenderInfo,
+         graphics::PixelStatus, graphics::GpuState, graphics::RenderInfo, graphics::ViewDrawn,
          image::Image, window::Window,
          Drawing, Presented, FrameWrite, writePng };
 
@@ -40,6 +43,8 @@ type resource Screen {
     bool writing = false;
     Optional<PixelRead> read = Optional::None;
     bool readFromWindow = false;
+    // the frame asked for when no view draws the world: it cannot be written
+    bool noView = false;
 
     // Drawing into `window`, its renderer asking for its own GPU.
     public unsafe ctor onWindow(const ref Window window) {
@@ -79,10 +84,12 @@ type resource Screen {
                     askedNow = true;
                 }
                 this.drawing.viewsInto(into: this.views);
+                if (this.writing && this.views.length() == 0) { this.noView = true; }
                 r.renderViews(views: this.views);
                 ended = r.gpuState() == GpuState::Refused;
                 RenderInfo drew = r.info();
-                bool complete = drew.calls > 0 && drew.misses == 0;
+                // every view drew, and nothing missed: a world with nothing placed draws none of its own and is complete
+                bool complete = this.views.length() > 0 && drew.misses == 0 && everyDrawn(views: this.views);
                 if (this.writing && !this.readFromWindow && this.read.isNone() && complete) {
                     match (this.target) {
                         case Some(value: t): { this.read = Optional::Some(value: r.readRenderTargetPixels(target: copy t)); }
@@ -111,6 +118,13 @@ type resource Screen {
     // Whether the frame asked for is written.
     public unsafe fn FrameWrite frameWritten() {
         if (this.refused) { return FrameWrite::Failed; }
+        if (this.noView) {
+            println(s: "kyoten: the frame was not written: no camera draws the world");
+            this.read = Optional::None;
+            this.writing = false;
+            this.noView = false;
+            return FrameWrite::Failed;
+        }
         PixelStatus s = match (this.read) { case Some(value: p): p.poll(); case None: PixelStatus::Pending; };
         match (give s) {
             case Pending: { return FrameWrite::Pending; }
@@ -168,4 +182,15 @@ type resource Screen {
         println(s: "kyoten: nothing can be drawn: " + why);
         this.refused = true;
     }
+}
+
+// Whether the last render drew every view in `views`: one it drew nothing into, its GPU not ready, its window or its
+// target not drawable this render, says so.
+fn bool everyDrawn(const ref DynamicArray<Shared<View>> views) {
+    for (isize i = 0; i < views.length(); i = i + 1) {
+        Shared<View> v = copy views[i];
+        ViewDrawn d = v.drawn();
+        if (d.width == 0 || d.height == 0) { return false; }
+    }
+    return true;
 }

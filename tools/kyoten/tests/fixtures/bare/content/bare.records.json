@@ -1,0 +1,2 @@
+{ "world": { "Environment": { "background": { "r": 0.1, "g": 0.3, "b": 0.7 } },
+             "note": "a background of the world's own, so a frame drawn is told from one read before anything drew, which a new texture holds black" } }

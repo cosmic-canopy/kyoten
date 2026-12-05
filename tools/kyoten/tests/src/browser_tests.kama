@@ -3,12 +3,13 @@
 // release, drawn on the page's canvas, the window a player's page has. A page writes no file, so `--write-frame` prints
 // the frame as one line, `kyoten: frame <path> <base64 PNG>`, encoded by the browser's own encoder; the case writes it
 // to the path it named and holds it as the native leg holds its file. A browser runs at the device scale the gate hands
-// it, so the frame is the app's window size in the page's pixels.
+// it, so the frame is the app's window size in the page's pixels. The bare fixture's legs run beside spin's, a world with
+// nothing placed whose frame is its background alone (bare_tests.kama).
 
 import { core::println, std::collections::DynamicArray, std::fs::writeFile, std::fs::createDirAll, std::io::IoError,
          std::path::parent, std::fmt::Parseable, std::fmt::ParseError, std::encoding::base64::decode as base64Decode,
          std::encoding::base64::DecodeError,
-         Tally, Setup, Ran, erase, linesAfter, ranAs, check, toTheGame, heldFrame, FrameSeen, frameAt };
+         Tally, Setup, Ran, erase, linesAfter, ranAs, check, toTheGame, heldFrame, FrameSeen, frameAt, bareBrowserLeg };
 
 export { browserTests, askBrowsers, scaleIn, written, clipped };
 
@@ -37,6 +38,8 @@ unsafe fn void browserTests(ref Tally t, ref Setup s) {
         foreach (const ref string f in flags.iterConst()) { if (!f.isEmpty()) { given.add(item: copy f); } }
         browserLeg(t: t, s: s, browser: browser, kind: kind, flags: given, release: false);
         browserLeg(t: t, s: s, browser: browser, kind: kind, flags: given, release: true);
+        bareBrowserLeg(t: t, s: s, browser: browser, kind: kind, flags: given, release: false);
+        bareBrowserLeg(t: t, s: s, browser: browser, kind: kind, flags: given, release: true);
     }
 }
 
