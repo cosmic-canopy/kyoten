@@ -1177,13 +1177,13 @@ forty-fourth). Where the work is:**
 
 **The sixty-second session** (2026-12-04 and 05). Nothing was incoming on any origin. kama's range since the pin was the
 sixty-first's readying's, 0.9.1057 to 0.9.1068 (`41baf742`).
-- **The bump to 0.9.1068** (kyoten `632fc9d`; the owner, "A bump now it definitely fine"), its round of suites the start's
+- **The bump to 0.9.1068** (kyoten `66e698b`; the owner, "A bump now it definitely fine"), its round of suites the start's
   baseline, every suite green at the sixty-first's counts with nothing else changed, `@kama/graphics`' native cube legs
   on RustDesk's display. 0.9.1061 and 0.9.1062 split a view in two at an index chosen at run time and hand the halves to
   two children of a `scope`, so KY-15 is narrowed to its own shape, a chosen element per task. Re-checking the rows
   those versions bore on found KY-5 and KY-13 fixed long since, by 0.9.858 (KR-288) and 0.9.859 (KR-313): both rows
   removed. KY-35, KY-40 and KY-58 re-checked, still open.
-- **Built: step 10, the hello cube** (§ The order of work, step 10; kyoten `a9bc732`, kyoten-example-fps `3409197`;
+- **Built: step 10, the hello cube** (§ The order of work, step 10; kyoten `57124fe`, kyoten-example-fps `3409197`;
   examples.md § Decided, 2026-12-04, its built entry), test-first, its gate green in a worktree holding exactly its
   tree, landed by copy and `cmp`: REFERENCE's fifteen lines in fps, `hello` read as the package's name; the tool's tests
   holding its frame natively, debug and release, and in Edge, Firefox and Chrome for Testing, debug and release, the
@@ -1247,6 +1247,19 @@ sixty-first's readying's, 0.9.1057 to 0.9.1068 (`41baf742`).
     699,050 of them; the renderer asks for the default limits (ROADMAP_DETAIL § GFX-21, for GFX-2);
   - `@kama/graphics`' gate runs its native cube with no timeout (`tools/legs.sh`'s `runCube`, where the browser legs
     are `bounded`), so a lost display stalls it rather than failing it: its own fix, which waits for the owner's word.
+- **Readied at the owner's word** ("when it's green, push and get ready for the next session"). The fetch found the
+  Mac's kyoten commit (`c15e7bc`, `@kama/audio`'s decisions 60 and 61 in audio.md), onto which the session's four
+  commits were rebased (`66e698b`, `57124fe`, `a669004`, `7effc94`), the tree outside audio.md the gated one's, byte
+  for byte, the two hashes the docs quote and the one a message quotes moved to the twins; no gate rerun, the incoming
+  being docs alone. `@kama/audio`'s ten commits from the Mac (AUD-29 step 1.5, `MiniaudioDevice`) fast-forwarded here
+  to `18c8b2b`, and its suite run on this pin, 0.9.1068, where the Mac gated it on 0.9.1056: 431 cases natively and
+  423 on wasm, debug and release, its 3 goldens on each leg, but **its real-output leg's clock case fails on Windows
+  about one run in three**: 24,480 frames at 48 kHz heard 518.8 ms apart where 510 are due, against its ±1 ms bound,
+  and in ten runs by hand three failed, each about one device period (480 frames, 10 ms) off, and seven passed within
+  0.8 ms (`.scratch/s62/logs/gate-kama-audio-readying.log`). The Mac's runs did not show it; it is the Mac's to read
+  in `@kama/audio`, and kyoten does not depend on that package yet. kama's range since the
+  pin is five commits on `dev`, the MSVC ABI's leg and roadmap text (one, `682f9c88`, not yet on its origin), nothing
+  kyoten calls, so no bump is asked. Pushed: kama-graphics `4de8433`, kyoten-example-fps `9b93df0`, and kyoten.
 - **Next session:**
   1. **First, the empty world's frame read** (above): reproduced from `.scratch/s62/v-empty`, its cause found in the
      engine's screen or `@kama/graphics`' window read, and a case written first in whichever holds it.
@@ -1261,6 +1274,10 @@ sixty-first's readying's, 0.9.1057 to 0.9.1068 (`41baf742`).
      `kyoten run` putting wgpu-native on its child's `PATH`, not built until kama's KR-350; the web frame's
      no-`document` answer; the threaded web build's `OffscreenCanvas`; and `kyoten build` passing `-o` through to kama,
      so a developer's absolute `-o` ships their path until kama answers KY-73.
+  5. **On the Mac, at its next session's start:** kyoten's pin is 0.9.1068 (`41baf742`) since this session, where the
+     Mac's is 0.9.1056: rebuild it from a clean clone (AGENTS.kyoten.md § Build) and run `@kama/audio`'s suite on it;
+     then read why the real-output leg's clock case misses by a device period on Windows (the readying, above), with a
+     case that reproduces it before any fix, and never by loosening its bound.
 
 **The sixty-first session** (2026-12-04). The fetch found nothing incoming on any origin. kama's range since the pin
 was the sixtieth's readying's, 0.9.1052 to 0.9.1056 (`349fde25`, roadmap text over `ded5f889`).

@@ -136,7 +136,7 @@ KYR-29 and KYR-40.
     reads them from `examples/games/`. The suite passed on kama `0.9.876+g7ce86d36`.
 
 - **2026-12-04 and 05, built: A1, the hello cube, and its four checks** (the first slice's step 10, KYR-14; the
-  sixty-second session; kyoten `a9bc732`, kyoten-example-fps `3409197`), on kyoten's pin, 0.9.1068, gated by
+  sixty-second session; kyoten `57124fe`, kyoten-example-fps `3409197`), on kyoten's pin, 0.9.1068, gated by
   `tools/test.sh` in a worktree holding exactly its tree and landed by copy and `cmp`. fps is REFERENCE's fifteen lines
   with `hello` read as its package's name, `fps`, its manifest's `modules` and `importsOnly` as the tool requires, and
   its README saying what each file says. The checks were settled by the rules, and are reported for the owner to object to:
