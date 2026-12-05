@@ -47,8 +47,8 @@ fn DynamicArray<string> releaseWeb(const ref string js) {
     return give more;
 }
 
-// `main` loads the content after the turns by hand, and prints this line before the placed world's Output.
-fn string placedMarker() { return "spin: placed world"; }
+// `main` loads the content after the turns by hand, and prints this line before the started world's Output.
+fn string placedMarker() { return "spin: started world"; }
 // And this one before it calls the generated `run`.
 fn string runMarker() { return "spin: the run"; }
 
@@ -95,12 +95,39 @@ fn void loaded(ref Tally t, const ref string leg, const ref Ran r) {
     string placed = after(text: said, marker: placedMarker());
     DynamicArray<string> shown = linesAfter(text: placed, prefix: "shown: ");
     // 2.0 is 0x40000000, 5.0 is 0x40a00000, 4.0 is 0x40800000 and 1.0 is 0x3f800000: `cube` at its prefab's rate,
-    // `fast` at its own over `fastCube`'s, and `quick`, with no values, at `fastCube`'s.
-    bool rows = shown.length() == 3 && shown[0] == "slot 0 rate 1073741824 rotation 0 0 0 1065353216 at 0"
-        && shown[1] == "slot 1 rate 1084227584 rotation 0 0 0 1065353216 at 0"
-        && shown[2] == "slot 2 rate 1082130432 rotation 0 0 0 1065353216 at 0";
-    check(t: t, name: "spin: ${leg}: the first scene's placements become rows, each from its prefab's values, its own over them",
-          ok: rows && r.says(what: "spin: placed world, 6 placed"), why: placed);
+    // `fast` at its own over `fastCube`'s, and `quick`, with no values, at `fastCube`'s. The start list's entities are
+    // made first, in its order (rendering.md § Decided, 2026-12-04, settled item 2): the engine's `camera` and `sun`
+    // take slots 0 and 1, and the scene's cubes the three after them.
+    bool rows = shown.length() == 3 && shown[0] == "slot 2 rate 1073741824 rotation 0 0 0 1065353216 at 0"
+        && shown[1] == "slot 3 rate 1084227584 rotation 0 0 0 1065353216 at 0"
+        && shown[2] == "slot 4 rate 1082130432 rotation 0 0 0 1065353216 at 0";
+    check(t: t, name: "spin: ${leg}: the start list's entities first, then the first scene's placements as rows, each from its prefab's values, its own over them",
+          ok: rows && r.says(what: "spin: started world, 6 made"), why: placed);
+    // The engine's prefabs, which every game builds (rendering.md § Decided, 2026-12-04, (A)): its `camera` 4 m back,
+    // player 1's, with the game's patch laid over it, its far plane, written by the bare name where the engine's content
+    // writes the full path, and a `Glow` of the game's added, which the build's family holds; and its `sun` at 2.5,
+    // though the game declares a `Light` of its own.
+    check(t: t, name: "spin: ${leg}: every game builds the engine's `camera` and `sun`, a game's prefab of the same name laid over the engine's",
+          ok: r.says(what: "loaded: camera z 4 far 500 player 1 glow 3, sun intensity 2.5"), why: said);
+    // The world record (settled item 4): the engine's ambient light, 0.5, in a world the loader starts; none in one made
+    // by hand, which keeps the code default.
+    DynamicArray<string> litStarted = linesAfter(text: placed, prefix: "lit: ");
+    DynamicArray<string> litByHand = linesAfter(text: before(text: said, marker: placedMarker()), prefix: "lit: ");
+    bool startedLit = litStarted.length() == 1 && litStarted[0] == "ambient 0.5";
+    bool handLit = litByHand.length() == 2 && litByHand[0] == "ambient 0" && litByHand[1] == "ambient 0";
+    isize ns = litStarted.length();
+    isize nh = litByHand.length();
+    check(t: t, name: "spin: ${leg}: a world the loader starts lays the engine's world record over its `Environment`; one made by hand keeps its code default",
+          ok: startedLit && handLit, why: "${ns} started and ${nh} by hand: " + said);
+    // Settled item 5: a mod placing a second camera of player 1's default view is refused at load, naming both.
+    check(t: t, name: "spin: ${leg}: two cameras of one player's view are refused at load, the start list's and a placement, naming both",
+          ok: r.says(what: "refused at load: mod/scenes/hello/zone.0.0.records.json: two cameras draw player 1's view -1: `camera` in `app.start` (kyoten/content/app.records.json) and placement `twin`: one camera draws a player's view, so give one of them another `player` or `view`")
+              && !r.says(what: "spin: two cameras started"),
+          why: said);
+    // Settled item 4: the same mod's world record setting what is no world component of the game is refused at load.
+    check(t: t, name: "spin: ${leg}: a world record setting what is no world component of the game is refused at load, naming its file",
+          ok: r.says(what: "refused at load: mod/world.records.json: the world record sets `Weather`, which is no world component of this game"),
+          why: said);
     check(t: t, name: "spin: ${leg}: a mod's misspelt field is refused at load, naming its file, prefab and component",
           ok: r.says(what: "refused at load: mod/cube.records.json: prefab `cube`, `Spin`: unknown field `rat`"), why: said);
     check(t: t, name: "spin: ${leg}: a mod's component with no default and a missing field is refused at load",
@@ -333,6 +360,11 @@ unsafe fn void spinTests(ref Tally t, ref Setup s) {
     check(t: t, name: "spin: a dependency's component record is read: glow's `Glow` requires its `Spark`",
           ok: prefabsText.contains(substring: "// Required by `glow::Glow`.\n    public Spark spark;"),
           why: "prefabs.kama: " + prefabsText);
+    // The engine's content is every game's lowest layer, and its prefabs are built in every game (rendering.md
+    // § Decided, 2026-12-04, (A)): a family each, from the engine's components by their full paths.
+    check(t: t, name: "spin: the engine's `camera` and `sun` are built, a family each, beside the game's own",
+          ok: prefabsText.contains(substring: "type value CameraPrefab {") && prefabsText.contains(substring: "type value SunPrefab {"),
+          why: "prefabs.kama: " + prefabsText);
     check(t: t, name: "spin: actions.kama and prefabs.kama open with the header",
           ok: actionsText.startsWith(prefix: header) && prefabsText.startsWith(prefix: header),
           why: "no header in: ${actionsText}\n${prefabsText}");
@@ -410,6 +442,36 @@ unsafe fn void spinTests(ref Tally t, ref Setup s) {
     write(path: bindingsFile, text: keptBindings);
     ranAs(t: t, name: "spin: native: a misspelled key in the game's bindings ends `run` with 1, refused at load", r: misspelt,
           want: 1, says: "kyoten: refused at load: the keyboard binding of `faster` names `Arrowup`, which is no keyboard control");
+    // The `generated` module imports every prefab's components, the engine's `camera` and `sun` included in every game,
+    // so a module its `importsOnly` lacks is refused by the tool, naming the entry to add, before kama refuses the
+    // generated import. The manifest is read, changed for the one run and written back.
+    string manifestFile = s.fixture(at: "spin/kama.json");
+    string keptManifest = read(path: manifestFile);
+    string narrowed = keptManifest.replace(old: "\"importsOnly\": [\"kyoten::world\", \"kyoten::frame\", \"glow\",",
+                                           with: "\"importsOnly\": [\"kyoten::world\", \"glow\",");
+    check(t: t, name: "spin: the fixture's `generated` module lists kyoten::frame, for the narrowing to drop", ok: narrowed != keptManifest,
+          why: "no `generated` list of kyoten::world, kyoten::frame and glow in " + manifestFile);
+    write(path: manifestFile, text: narrowed);
+    Ran unlisted = s.kyoten(command: "generate", game: "spin", more: none());
+    write(path: manifestFile, text: keptManifest);
+    ranAs(t: t, name: "spin: a module the `generated` module's `importsOnly` lacks, which a prefab's component comes from, is refused, naming the entry to add",
+          r: unlisted, want: 1, says: "comes from `kyoten::frame`, which it does not list: add \"kyoten::frame\" to the `generated` module's `importsOnly`");
+    // A game's prefab of an engine prefab's name lays its values over the engine's, as a higher content layer does, and
+    // drops none of its components, since a family is the build's: a `null` there is refused, pointing to a variant; its
+    // `from` is the one the prefab starts from, as the loader takes the highest layer's, and the file a refusal names;
+    // and one layer still holds a prefab once.
+    string patchFile = s.fixture(at: "spin/content/patch.records.json");
+    write(path: patchFile, text: "{ \"prefabs\": { \"sun\": { \"from\": \"ghost\", \"kyoten::frame::Light\": null }, \"camera\": { \"Camera\": { \"fov\": 50 } } } }");
+    Ran patched = s.kyoten(command: "generate", game: "spin", more: none());
+    erase(path: patchFile);
+    ranAs(t: t, name: "spin: a game's `null` over an engine prefab's component is refused, naming the engine's file",
+          r: patched, want: 1, says: "content/patch.records.json: prefab `sun` drops `kyoten::frame::Light` with `null` over a lower layer's prefab (kyoten: content/render.records.json): a higher layer lays its values over a lower one's and drops none of its components, so start a variant `from` it that drops it");
+    check(t: t, name: "spin: one game layer writing a prefab of the engine's name twice is refused, as any prefab twice",
+          ok: patched.says(what: "content/patch.records.json: prefab `camera` is in content/cube.records.json too: one content layer holds a key once"),
+          why: patched.said());
+    check(t: t, name: "spin: a game's `from` on an engine prefab is the one it starts from, named with the game's file",
+          ok: patched.says(what: "content/patch.records.json: prefab `sun` starts from `ghost`, which is no prefab"),
+          why: patched.said());
     // The engine's content is the lowest layer, opened first (project-database § Decided, 2026-11-08).
     string loader = read(path: s.fixture(at: "spin/src/spin.generated.kama"));
     isize engineAt = match (loader.find(substring: "label: \"kyoten/content\"")) { case Some(value: v): v; case None: -1; };

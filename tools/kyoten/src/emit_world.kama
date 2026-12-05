@@ -22,7 +22,7 @@
 import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::records::Phase, Family, Component,
          Schedule, Processor, Group, Param, Access, headerLine, typeCase };
 
-export { tablesKama, passesKama, worldKama, worldTypeName, ImportSet, tablesFile, passesFile, worldFile };
+export { tablesKama, passesKama, worldKama, worldTypeName, worldFieldsOf, ImportSet, tablesFile, passesFile, worldFile };
 
 // The world type's name, which the fixtures and, at step 7, the generated `run` name.
 fn string worldTypeName() { return "GameWorld"; }
@@ -700,6 +700,15 @@ fn string extractKama(const ref DynamicArray<Family> families, const ref Schedul
     return t;
 }
 
+// Each world component's field in the world, by its full path: what the loader's `startWorld` lays the world record
+// over.
+fn SortedMap<string, string> worldFieldsOf(const ref string game, const ref DynamicArray<Family> families, const ref Schedule s) {
+    ImportSet imports = worldImports(game: game, families: families, s: s);
+    SortedMap<string, string> fields = SortedMap.empty();
+    foreach (const ref string w in s.worldComponents().iterConst()) { fields.put(key: copy w, value: "world_" + imports.nameOf(path: w)); }
+    return fields;
+}
+
 // The names world.kama gives each world component, which passes.kama uses to reach its field.
 fn ImportSet worldImports(const ref string game, const ref DynamicArray<Family> families, const ref Schedule s) {
     ImportSet imports = ImportSet.make(module: copy game);
@@ -724,6 +733,8 @@ fn ImportSet worldImports(const ref string game, const ref DynamicArray<Family> 
         imports.add(path: inRoot(game: game, name: tableType(f: f)));
     }
     foreach (const ref string w in s.worldComponents().iterConst()) { imports.add(path: w); }
+    // The loader's `startWorld` lays the world record over each world component (rendering.md § Decided, 2026-12-04).
+    if (s.worldComponents().length() > 0) { imports.add(path: inRoot(game: game, name: "startWorld")); }
     return imports;
 }
 
@@ -812,6 +823,12 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
     foreach (Phase p in phases()) { t = t + "    friend " + passName(phase: p) + "[" + fields + "];\n"; }
     t = t + "    friend " + requestsPass() + "[" + fields + "];\n";
     t = t + "    friend " + extractPass() + "[" + fields + "];\n";
+    // The loader's `startWorld`, which lays the world record over each world component, reaches those alone.
+    string worldOnly = "";
+    foreach (const ref string w in s.worldComponents().iterConst()) {
+        worldOnly = (worldOnly.isEmpty() ? "" : worldOnly + ", ") + "world_" + imports.nameOf(path: w);
+    }
+    if (!worldOnly.isEmpty()) { t = t + "    friend startWorld[" + worldOnly + "];\n"; }
     t = t + "\n    // Its zones `zoneSize` metres across, the first scene's (`Content.zoneSize`).\n";
     t = t + "    public ctor make(int32 zoneSize) {\n";
     t = t + "        assert(cond: zoneSize > 0, msg: \"a zone is at least 1 metre across\");\n";

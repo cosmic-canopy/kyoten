@@ -27,6 +27,7 @@ type resource AppRecord {
     @field(name: "firstScene") Optional<string> firstSceneField = Optional::None;
     @field(name: "title") Optional<string> titleField = Optional::None;
     @field(name: "window") Optional<WindowRecord> windowField = Optional::None;
+    @field(name: "start") Optional<DynamicArray<string>> startField = Optional::None;
     @field(name: "note", default) string noteField = "";
 
     public default ctor make() { }
@@ -36,6 +37,9 @@ type resource AppRecord {
     // None: the game's name.
     public const fn const ref Optional<string> title() { return this.titleField; }
     public const fn Optional<WindowRecord> window() { return this.windowField; }
+    // The prefabs every world starts with, by name: None when this record names none, so a lower layer's stands. A
+    // higher layer's list replaces a lower's whole (rendering.md § Decided, 2026-11-27, question 4).
+    public const fn const ref Optional<DynamicArray<string>> start() { return this.startField; }
     public const fn const ref string note() { return this.noteField; }
 }
 

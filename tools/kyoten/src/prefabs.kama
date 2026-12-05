@@ -126,16 +126,26 @@ unsafe fn void resolveOwn(const ref Records r, const ref Index idx, ref SortedMa
         string file = copy r.prefabs().getRef(key: p).where();
         string subject = "prefab `" + p + "`";
         SortedMap<string, string> spelled = SortedMap.empty();
+        SortedMap<string, string> spelledIn = SortedMap.empty();
         DynamicArray<string> keys = copy r.prefabs().getRef(key: p).added();
-        foreach (const ref string k in keys.iterConst()) {
-            string path = resolveKey(idx: idx, key: k, subject: subject, file: file, no: no);
+        DynamicArray<string> keyFiles = copy r.prefabs().getRef(key: p).addedIn();
+        isize i = 0;
+        while (i < keys.length()) {
+            string k = copy keys[i];
+            string writer = copy keyFiles[i];
+            i = i + 1;
+            string path = resolveKey(idx: idx, key: k, subject: subject, file: writer, no: no);
             if (path.isEmpty()) { continue; }
+            // One file writing a component twice is refused; a higher layer writing it again lays over the lower's.
             if (spelled.contains(key: path)) {
-                string first = copy spelled.getRef(key: path);
-                no.add(where: file, what: "prefab `${p}` writes `${path}` twice, as `${first}` and `${k}`");
+                if (spelledIn.getRef(key: path) == writer) {
+                    string first = copy spelled.getRef(key: path);
+                    no.add(where: writer, what: "prefab `${p}` writes `${path}` twice, as `${first}` and `${k}`");
+                }
                 continue;
             }
             spelled.put(key: copy path, value: copy k);
+            spelledIn.put(key: copy path, value: copy writer);
         }
         DynamicArray<string> addedPaths = DynamicArray.empty();
         foreach (string s in spelled) { addedPaths.add(item: give s); }

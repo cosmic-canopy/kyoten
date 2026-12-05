@@ -1,0 +1,8 @@
+{ "prefabs": {
+    "camera": { "kyoten::world::Transform": { "position": { "z": 4 } }, "kyoten::frame::Camera": {},
+                "note": "the default makeup's camera (rendering.md § Decided, 2026-11-05 and 2026-12-04): player 1's, 4 m back on +z, looking along -z at the origin; a game moves it by patching this prefab, or starts with its own by replacing `app.start`. Every key is a full path, which no game's own type can make ambiguous" },
+    "sun":    { "kyoten::world::Transform": { "rotation": { "x": -0.3469, "y": 0.30783, "z": 0.12169, "w": 0.87755 } }, "kyoten::frame::Light": { "intensity": 2.5 },
+                "note": "the default makeup's directional light: @kama/graphics' lit cube's (examples/cube), shining from (2, 3, 2.5), above, in front and to the right, toward the origin, a turn of 0.67 rad about y then -0.75 rad about x" } },
+  "world": {
+    "kyoten::frame::Environment": { "ambientIntensity": 0.5 },
+    "note": "the default makeup's ambient light, white at 0.5, and black behind, laid over Environment's code default, which adds nothing" } }

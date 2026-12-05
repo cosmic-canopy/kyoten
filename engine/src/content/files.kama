@@ -8,14 +8,15 @@ import { kyoten::records::AppRecord, kyoten::records::BindingRecord, kyoten::rec
 
 export { ContentFile, ZoneFile, PlacementRecord };
 
-// A content file outside `scenes/`: its app record, its input record, its bindings, and its prefabs, each kept as its
-// JSON object.
+// A content file outside `scenes/`: its app record, its input record, its bindings, its prefabs, and its world record,
+// each prefab and each world component's values kept as its JSON object.
 @generate(Deserializable)
 type resource ContentFile {
     @field(name: "app") Optional<AppRecord> appField = Optional::None;
     @field(name: "input") Optional<InputRecord> inputField = Optional::None;
     @field(name: "bindings", default) SortedMap<string, BindingRecord> bindingsField = SortedMap.empty();
     @field(name: "prefabs", default) SortedMap<string, JsonValue> prefabsField = SortedMap.empty();
+    @field(name: "world", default) SortedMap<string, JsonValue> worldField = SortedMap.empty();
 
     public default ctor make() { }
 
@@ -25,6 +26,9 @@ type resource ContentFile {
     public const fn bool hasInput() { return match (this.inputField) { case Some(value: a): true; case None: false; }; }
     public const fn const ref SortedMap<string, BindingRecord> bindings() { return this.bindingsField; }
     public const fn const ref SortedMap<string, JsonValue> prefabs() { return this.prefabsField; }
+    // The world record: each world component's values by its spelling, laid over its code default (rendering.md
+    // § Decided, 2026-12-04).
+    public const fn const ref SortedMap<string, JsonValue> world() { return this.worldField; }
     // Its bindings, handed over to be laid over the lower layers' and leaving it none.
     public fn SortedMap<string, BindingRecord> takeBindings() {
         SortedMap<string, BindingRecord> none = SortedMap.empty();

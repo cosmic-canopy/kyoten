@@ -15,6 +15,12 @@
 // - **The bindings are laid over layer by layer, device by device** (design/input.md § Decided, question 2): a higher
 //   layer's binding of an action replaces each device's entry it names and keeps the others, so a player rebinding the
 //   keyboard keeps the pad's.
+// - **The start list is the highest layer's `app.start`, replaced whole** (rendering.md § Decided, 2026-11-27,
+//   question 4): the prefabs every world starts with, the engine's `camera` and `sun` until a game writes its own. Each
+//   name is a prefab some layer declares.
+// - **The world record is laid over each world component layer by layer, field by field,** as a prefab is over an
+//   entity's components (rendering.md § Decided, 2026-12-04): `"world": { "Environment": { … } }`, by either spelling,
+//   `note` its own key. Which keys name a world component, the generated half says.
 // - **The first scene** is the one `app.firstScene` names, else the only folder under `scenes/`. Its zone files hold its
 //   placements. Only the zone at the origin, one layer `main` and no layer groups are built yet (KYR-61), so anything
 //   else is refused, in the same words the `kyoten` tool uses at build.
@@ -141,8 +147,13 @@ type resource Content {
     SortedMap<string, BindingRecord> bindingsSet = SortedMap.empty();
     InputRecord inputSet = InputRecord.make();
     int32 zoneSizeSet = 64;
+    DynamicArray<string> startSet = DynamicArray.empty();
+    string startFileSet = "";
+    // The world record, every layer's keys and their values in reading order, lowest layer first.
+    DynamicArray<string> worldKeys = DynamicArray.empty();
+    DynamicArray<Subtree> worldValues = DynamicArray.empty();
 
-    friend readContent[prefabTrees, titleSet, widthSet, heightSet, bindingsSet, inputSet];
+    friend readContent[prefabTrees, titleSet, widthSet, heightSet, bindingsSet, inputSet, startSet, startFileSet, worldKeys, worldValues];
     friend fillScene[sceneName, placementList, zoneSizeSet];
 
     public ctor make() { }
@@ -170,6 +181,39 @@ type resource Content {
     // The window's size in logical pixels, the highest layer's of each; 0 when no layer sets it.
     public const fn int32 windowWidth() { return this.widthSet; }
     public const fn int32 windowHeight() { return this.heightSet; }
+
+    // The start list: the prefabs every world starts with, the highest layer's `app.start`, replaced whole; none when no
+    // layer writes one. And the file of the layer that wrote it, which a refusal names, "" for none.
+    public const fn DynamicArray<string> start() { return copy this.startSet; }
+    public const fn string startFile() { return copy this.startFileSet; }
+
+    // Every subtree of the world record that sets one world component, by any of its spellings, in the order they are
+    // laid: lowest layer first, whichever spelling each layer writes.
+    public const fn DynamicArray<Subtree> worldSubtreesOf(const ref DynamicArray<string> spellings) {
+        DynamicArray<Subtree> made = DynamicArray.empty();
+        isize i = 0;
+        while (i < this.worldKeys.length()) {
+            if (spellings.contains(item: this.worldKeys[i])) {
+                made.add(item: Subtree.of(file: copy this.worldValues[i].file(), subject: copy this.worldValues[i].subject(),
+                                          tree: copy this.worldValues[i].tree()));
+            }
+            i = i + 1;
+        }
+        return made;
+    }
+    // Refuse each world record key that names none of the game's world components, whose spellings the generated
+    // half hands in, naming each file that writes it.
+    public const fn void checkWorld(const ref DynamicArray<string> spellings, ref LoadRefusals no) {
+        string family = componentList(spellings: spellings);
+        isize i = 0;
+        while (i < this.worldKeys.length()) {
+            if (!spellings.contains(item: this.worldKeys[i])) {
+                string k = copy this.worldKeys[i];
+                no.add(where: this.worldValues[i].file(), what: "the world record sets `${k}`, which is no world component of this game: ${family}");
+            }
+            i = i + 1;
+        }
+    }
 
     // Each action's bindings, every layer's laid over the ones below it, device by device.
     public const fn const ref SortedMap<string, BindingRecord> bindings() { return this.bindingsSet; }
@@ -357,6 +401,7 @@ fn Content readContent(const ref LayerStack stack, ref LoadRefusals no) {
         DynamicArray<string> files = stack.layers()[i].files();
         SortedMap<string, string> writtenHere = SortedMap.empty();
         SortedMap<string, string> boundHere = SortedMap.empty();
+        SortedMap<string, string> worldHere = SortedMap.empty();
         foreach (const ref string path in files.iterConst()) {
             if (path.startsWith(prefix: "scenes/")) { continue; }
             string file = label + "/" + path;
@@ -375,6 +420,10 @@ fn Content readContent(const ref LayerStack stack, ref LoadRefusals no) {
                 case Some(value: a): {
                     match (a.firstScene()) { case Some(value: s): { firstScene = copy s; firstSceneFile = copy file; } case None: { } };
                     match (a.title()) { case Some(value: s): { c.titleSet = Optional::Some(value: copy s); } case None: { } };
+                    match (a.start()) {
+                        case Some(value: list): { c.startSet = copy list; c.startFileSet = copy file; }
+                        case None: { }
+                    };
                     match (a.window()) {
                         case Some(value: w): {
                             match (w.width()) {
@@ -431,10 +480,26 @@ fn Content readContent(const ref LayerStack stack, ref LoadRefusals no) {
                 c.prefabTrees.getRefMut(key: p).add(item: Subtree.of(file: copy file, subject: "prefab `" + p + "`",
                                                                      tree: copy cf.prefabs().getRef(key: p)));
             }
+            foreach (string w in cf.world()) {
+                if (w == "note") { continue; }
+                if (worldHere.contains(key: w)) {
+                    string other = copy worldHere.getRef(key: w);
+                    no.add(where: file, what: "the world record's `${w}` is in ${other} too: one content layer holds a key once");
+                    continue;
+                }
+                worldHere.put(key: copy w, value: copy file);
+                c.worldKeys.add(item: copy w);
+                c.worldValues.add(item: Subtree.of(file: copy file, subject: "the world record", tree: copy cf.world().getRef(key: w)));
+            }
         }
         i = i + 1;
     }
     DynamicArray<string> prefabs = c.prefabNames();
+    foreach (const ref string s in c.startSet.iterConst()) {
+        if (!prefabs.contains(item: s)) {
+            no.add(where: c.startFileSet, what: "`app.start` names `${s}`, which no content file declares");
+        }
+    }
     fillScene(stack: stack, c: c, prefabs: prefabs, firstScene: firstScene, firstSceneFile: firstSceneFile, no: no);
     return c;
 }

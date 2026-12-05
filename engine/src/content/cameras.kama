@@ -1,0 +1,38 @@
+// The cameras a world starts with, each by the player and the view it draws (rendering.md § Decided, 2026-12-04, the
+// default prefabs' settled item 5): one camera draws a player's view, so a second of the same player and view number,
+// the default view -1 counted as one, is refused at load, naming both. A camera drawn for no player (`player` below 1)
+// draws nothing, and claims nothing. The generated loader claims each camera it makes, from the start list and the
+// first scene's placements alike.
+
+import { std::collections::DynamicArray, LoadRefusals };
+
+export { CameraClaims };
+
+type resource CameraClaims {
+    DynamicArray<int32> players = DynamicArray.empty();
+    DynamicArray<int32> views = DynamicArray.empty();
+    DynamicArray<string> whats = DynamicArray.empty();
+    DynamicArray<string> files = DynamicArray.empty();
+
+    public ctor make() { }
+
+    // A camera made for `player`'s `view`: `what` names what made it as a refusal says it ("placement `twin`",
+    // "`camera` in `app.start`"), and `file` is the file that wrote it.
+    public fn void claim(int32 player, int32 view, const ref string what, const ref string file, ref LoadRefusals no) {
+        if (player < 1) { return; }
+        isize i = 0;
+        while (i < this.players.length()) {
+            if (this.players[i] == player && this.views[i] == view) {
+                string first = copy this.whats[i];
+                string firstFile = copy this.files[i];
+                no.add(where: file, what: "two cameras draw player ${player}'s view ${view}: ${first} (${firstFile}) and ${what}: one camera draws a player's view, so give one of them another `player` or `view`");
+                return;
+            }
+            i = i + 1;
+        }
+        this.players.add(item: player);
+        this.views.add(item: view);
+        this.whats.add(item: copy what);
+        this.files.add(item: copy file);
+    }
+}

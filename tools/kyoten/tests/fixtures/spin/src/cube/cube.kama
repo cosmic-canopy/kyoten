@@ -1,9 +1,13 @@
 import { kyoten::world::Transform, kyoten::frame::Time, spin::generated::Actions };
-export { Spin, Size, Taps, Aim, SlowAim, Steering, turn, tally, aimTrack, aimTally, steerByKeys, steerByPad };
+export { Spin, Size, Taps, Aim, SlowAim, Steering, Light, turn, tally, aimTrack, aimTally, steerByKeys, steerByPad };
 @generate(Serializable, Deserializable)
 type value Spin { @field public float32 rate = 1; public default ctor make() { } }
 @generate(Serializable, Deserializable)
 type value Size { @field public float32 by = 1; public default ctor make() { } }
+// A game's own `Light`, beside the engine's `kyoten::frame::Light`, so the bare name reads as no one component: the engine's
+// content names its components by full path, and still loads (rendering.md § Decided, 2026-12-04). No prefab holds it.
+@generate(Serializable, Deserializable)
+type value Light { @field public float32 watts = 0; public default ctor make() { } }
 // The presses `tally` saw: a spinning cube's, by requirement; and the code points of `chat` it saw, and the last.
 @generate(Serializable, Deserializable)
 type value Taps {

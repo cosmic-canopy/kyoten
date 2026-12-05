@@ -1,11 +1,15 @@
 // The loader's game-shaped half and the game's `run`, written into the game's root module as
 // `src/<game>.generated.kama` (components § Decided, the loader's four questions of 2026-11-09; target-platforms
 // § Decided, 2026-11-20): the content opened at the platform's folders, the engine's below the game's, each family's
-// prefabs laid from it through kyoten::content, the first scene's placements made rows, and `run`, which a game's
+// prefabs laid from it through kyoten::content, the world started from it (`startWorld`), and `run`, which a game's
 // `main` calls. The root module sits outside the simulation's fence, where reading files and running a loop belong.
 //
 // - **`run` names `OpenPlatform` and no target:** kyoten::platform declares it once per target (the first slice's
 //   step 7), so a check analyzes the game once per configuration and its code names no platform flag.
+// - **`startWorld` starts a world as the content says** (rendering.md § Decided, 2026-12-04): the world record laid
+//   over each world component, which the world grants it alone; the start list's entities, in its order, the engine's
+//   `camera` and `sun` unless a game's list replaces them; then the first scene's placements, in placed-name order.
+//   Each camera claims its player's view as it is made, so two of one view are refused, naming both.
 //
 // - **A component with a `default ctor` starts from it;** one without is read whole from its first subtree. Each is
 //   laid in kyoten::content's order: its prefab chain's base first, each prefab's layers lowest first. A prefab's value
@@ -37,6 +41,18 @@ fn string keysName(const ref Family f, const ref Component c) { return "keys_" +
 fn string familyKeysName(const ref Family f) { return "keys_" + f.root(); }
 fn string prefabFn(const ref Family f) { return "prefab_" + f.root(); }
 fn string placeFn(const ref Family f) { return "place_" + f.root(); }
+fn string makeFn(const ref Family f) { return "make_" + f.root(); }
+// The world record's keys: one world component's, by the field the world holds it in, and every world component's.
+fn string worldKeysName(const ref string field) { return "keys_" + field; }
+fn string allWorldKeysName() { return "keys_world"; }
+
+// A component of the engine's that a camera is: a family holding it claims its player's view as it is made.
+fn string cameraPath() { return "kyoten::frame::Camera"; }
+
+// A world component as the loader matches its record: a `Component` with no field, for `spellingsOf` and `shownName`.
+fn Component worldComponent(const ref string path, const ref Index idx) {
+    return Component.make(path: copy path, name: idx.nameAt(path: path), field: "", requiredBy: "");
+}
 
 // The text that pushes a content folder onto `stack`: `package`'s, at the folder the platform says, `native` the one the
 // generator found. A folder that cannot be opened is refused into `no`, naming where the platform looked.
@@ -51,13 +67,14 @@ fn string pushFolder(const ref string package, const ref string native, const re
 }
 
 // `contentDir` is the game's content folder, made absolute, or "" when the game has none; `engineDir` the engine's, or
-// "" when its package has none.
+// "" when its package has none. `worldFields` is each world component's field in the world, by its full path.
 fn string loaderKama(const ref string game, const ref DynamicArray<Family> families, const ref Index idx,
-                     const ref string contentDir, const ref string engineDir) {
+                     const ref string contentDir, const ref string engineDir,
+                     const ref SortedMap<string, string> worldFields) {
     ImportSet names = ImportSet.make(module: copy game);
     names.declare(name: "openContent");
     names.declare(name: "loadPrefabs");
-    names.declare(name: "placeFirstScene");
+    names.declare(name: "startWorld");
     names.declare(name: "refusedAtLoad");
     names.declare(name: "run");
     names.add(path: "core::println");
@@ -81,9 +98,11 @@ fn string loaderKama(const ref string game, const ref DynamicArray<Family> famil
     names.add(path: game + "::GameWorld");
     if (families.length() > 0) {
         names.add(path: "kyoten::content::Placement");
-        names.add(path: "kyoten::content::layOver");
         names.add(path: "kyoten::frame::Handle");
+        names.add(path: "kyoten::content::CameraClaims");
     }
+    if (families.length() > 0 || worldFields.length() > 0) { names.add(path: "kyoten::content::layOver"); }
+    foreach (string w in worldFields) { names.add(path: w); }
     bool anyWhole = false;
     foreach (const ref Family f in families.iterConst()) {
         string ty = typeCase(s: f.root());
@@ -99,9 +118,9 @@ fn string loaderKama(const ref string game, const ref DynamicArray<Family> famil
     string t = headerLine() + "\n";
     t = t + "// The loader's game-shaped half and the game's `run` (components § Decided, the loader's four questions of\n";
     t = t + "// 2026-11-09; target-platforms § Decided, 2026-11-20): the content opened at the platform's folders, each family's\n";
-    t = t + "// prefabs laid from it through kyoten::content, the first scene's placements made rows, and the loop.\n\n";
+    t = t + "// prefabs laid from it through kyoten::content, the world started from it, and the loop.\n\n";
     t = t + names.block();
-    t = t + "export { openContent, loadPrefabs, placeFirstScene, run };\n\n";
+    t = t + "export { openContent, loadPrefabs, startWorld, run };\n\n";
 
     // Where the content is: the platform says, so this file names no target.
     t = t + "// The content as a stack, lowest first: the engine's, then the game's, each at the folder the platform says (natively\n";
@@ -126,6 +145,14 @@ fn string loaderKama(const ref string game, const ref DynamicArray<Family> famil
         }
         t = t + "fn DynamicArray<string> " + familyKeysName(f: f) + "() {\n" + keysBody(keys: all) + "}\n\n";
     }
+    // The keys each world component's record is matched by, and every one's.
+    DynamicArray<string> worldAll = DynamicArray.empty();
+    foreach (string w in worldFields) {
+        DynamicArray<string> keys = spellingsOf(c: worldComponent(path: w, idx: idx), idx: idx);
+        t = t + "fn DynamicArray<string> " + worldKeysName(field: worldFields.getRef(key: w)) + "() {\n" + keysBody(keys: keys) + "}\n";
+        foreach (const ref string k in keys.iterConst()) { worldAll.add(item: copy k); }
+    }
+    t = t + "fn DynamicArray<string> " + allWorldKeysName() + "() {\n" + keysBody(keys: worldAll) + "}\n\n";
 
     // Each family's prefab, laid from the content.
     foreach (const ref Family f in families.iterConst()) {
@@ -193,11 +220,36 @@ fn string loaderKama(const ref string game, const ref DynamicArray<Family> famil
     t = t + "    return Result::Ok(value: Prefabs.of(" + fill + "));\n";
     t = t + "}\n\n";
 
-    // Each family's placement.
+    // Each family's entity made, and its placement.
     foreach (const ref Family f in families.iterConst()) {
         string ty = names.nameOf(path: game + "::generated::" + typeCase(s: f.root()) + "Prefab");
+        string camera = "";
+        foreach (const ref Component c in f.components().iterConst()) {
+            if (c.path() == cameraPath()) { camera = copy c.field(); }
+        }
+        t = t + "// An entity of `" + f.root() + "`'s family made from `row`, or a refusal when its table is full. `what` names what made\n";
+        t = t + "// it, as a refusal says it, and `file` the file that wrote it" + (camera.isEmpty() ? ".\n" : "; a camera, it claims its player's view.\n");
+        t = t + "fn bool " + makeFn(f: f) + "(ref GameWorld world, " + ty + " row, const ref string what, const ref string file, ref CameraClaims cameras, ref LoadRefusals no) {\n";
+        if (!camera.isEmpty()) {
+            t = t + "    int32 player = row." + camera + ".player;\n";
+            t = t + "    int32 view = row." + camera + ".view;\n";
+        }
+        t = t + "    Optional<Handle> made = world.create_" + f.root() + "(prefab: row);\n";
+        t = t + "    match (made) {\n";
+        if (camera.isEmpty()) {
+            t = t + "        case Some(value: h): { return true; }\n";
+        } else {
+            t = t + "        case Some(value: h): { cameras.claim(player: player, view: view, what: what, file: file, no: no); return true; }\n";
+        }
+        t = t + "        case None: {\n";
+        t = t + "            no.add(where: file, what: what + \": the table of `" + f.root()
+            + "`'s family is full: its budget is one chunk (components § Decided, question 7)\");\n";
+        t = t + "            return false;\n";
+        t = t + "        }\n";
+        t = t + "    };\n";
+        t = t + "}\n\n";
         t = t + "// A placement of `" + f.root() + "`'s family: its prefab's values with its own laid over them, made a row.\n";
-        t = t + "fn bool " + placeFn(f: f) + "(ref GameWorld world, " + ty + " start, const ref Placement p, ref LoadRefusals no) {\n";
+        t = t + "fn bool " + placeFn(f: f) + "(ref GameWorld world, " + ty + " start, const ref Placement p, ref CameraClaims cameras, ref LoadRefusals no) {\n";
         t = t + "    p.checkValues(spellings: " + familyKeysName(f: f) + "(), no: no);\n";
         t = t + "    " + ty + " row = start;\n";
         foreach (const ref Component c in f.components().iterConst()) {
@@ -205,41 +257,61 @@ fn string loaderKama(const ref string game, const ref DynamicArray<Family> famil
             t = t + "    layOver::<" + cty + ">(into: row." + c.field() + ", trees: p.subtreesOf(spellings: " + keysName(f: f, c: c)
                 + "()), component: " + literal(s: shownName(c: c, idx: idx)) + ", no: no);\n";
         }
-        t = t + "    Optional<Handle> made = world.create_" + f.root() + "(prefab: row);\n";
-        t = t + "    match (made) {\n";
-        t = t + "        case Some(value: h): { return true; }\n";
-        t = t + "        case None: {\n";
-        t = t + "            string placed = copy p.placed();\n";
-        t = t + "            no.add(where: p.file(), what: \"placement `\" + placed + \"`: the table of `" + f.root()
-            + "`'s family is full: its budget is one chunk (components § Decided, question 7)\");\n";
-        t = t + "            return false;\n";
-        t = t + "        }\n";
-        t = t + "    };\n";
+        t = t + "    string placed = copy p.placed();\n";
+        t = t + "    return " + makeFn(f: f) + "(world: world, row: row, what: \"placement `\" + placed + \"`\", file: p.file(), cameras: cameras, no: no);\n";
         t = t + "}\n\n";
     }
 
-    // The first scene's placements.
-    t = t + "// The first scene's placements as rows, in placed-name order: how many were made, or every refusal.\n";
-    t = t + "fn Result<isize, LoadRefusals> placeFirstScene(ref GameWorld world, const ref Prefabs prefabs, const ref Content content) {\n";
+    // The world as the content starts it.
+    t = t + "// The world as the content starts it (rendering.md § Decided, 2026-12-04): the world record laid over each world\n";
+    t = t + "// component, the start list's entities in its order, then the first scene's placements in placed-name order, each\n";
+    t = t + "// camera claiming its player's view: how many entities were made, or every refusal.\n";
+    t = t + "fn Result<isize, LoadRefusals> startWorld(ref GameWorld world, const ref Prefabs prefabs, const ref Content content) {\n";
     t = t + "    LoadRefusals no = LoadRefusals.make();\n";
-    t = t + "    isize placed = 0;\n";
-    t = t + "    foreach (const ref Placement p in content.placements().iterConst()) {\n";
-    t = t + "        bool made = false;\n";
+    t = t + "    content.checkWorld(spellings: " + allWorldKeysName() + "(), no: no);\n";
+    foreach (string w in worldFields) {
+        string field = copy worldFields.getRef(key: w);
+        string wty = names.nameOf(path: w);
+        t = t + "    layOver::<" + wty + ">(into: world." + field + ", trees: content.worldSubtreesOf(spellings: " + worldKeysName(field: field)
+            + "()), component: " + literal(s: shownName(c: worldComponent(path: w, idx: idx), idx: idx)) + ", no: no);\n";
+    }
+    t = t + "    isize made = 0;\n";
+    if (families.length() > 0) { t = t + "    CameraClaims cameras = CameraClaims.make();\n"; }
+    t = t + "    DynamicArray<string> starting = content.start();\n";
+    t = t + "    string startFile = content.startFile();\n";
+    t = t + "    foreach (const ref string s in starting.iterConst()) {\n";
+    t = t + "        bool done = false;\n";
+    t = t + "        string what = \"`\" + s + \"` in `app.start`\";\n";
     string chain = "        ";
     foreach (const ref Family f in families.iterConst()) {
         string idTy = names.nameOf(path: game + "::generated::" + typeCase(s: f.root()) + "PrefabId");
         foreach (const ref string m in f.members().iterConst()) {
-            t = t + chain + "if (p.prefab() == " + literal(s: m) + ") { made = " + placeFn(f: f) + "(world: world, start: prefabs."
-                + f.root() + "(id: " + idTy + "." + m + "()), p: p, no: no); }\n";
+            t = t + chain + "if (s == " + literal(s: m) + ") { done = " + makeFn(f: f) + "(world: world, row: prefabs."
+                + f.root() + "(id: " + idTy + "." + m + "()), what: what, file: startFile, cameras: cameras, no: no); }\n";
+            chain = "        else ";
+        }
+    }
+    string notStarted = "{ no.add(where: startFile, what: \"`app.start` names prefab `\" + s + \"`, which is not in this build\"); }\n";
+    if (families.length() == 0) { t = t + "        " + notStarted; } else { t = t + "        else " + notStarted; }
+    t = t + "        if (done) { made = made + 1; }\n";
+    t = t + "    }\n";
+    t = t + "    foreach (const ref Placement p in content.placements().iterConst()) {\n";
+    t = t + "        bool done = false;\n";
+    chain = "        ";
+    foreach (const ref Family f in families.iterConst()) {
+        string idTy = names.nameOf(path: game + "::generated::" + typeCase(s: f.root()) + "PrefabId");
+        foreach (const ref string m in f.members().iterConst()) {
+            t = t + chain + "if (p.prefab() == " + literal(s: m) + ") { done = " + placeFn(f: f) + "(world: world, start: prefabs."
+                + f.root() + "(id: " + idTy + "." + m + "()), p: p, cameras: cameras, no: no); }\n";
             chain = "        else ";
         }
     }
     string notBuilt = "{ no.add(where: p.file(), what: \"placement `\" + p.placed() + \"` names prefab `\" + p.prefab() + \"`, which is not in this build\"); }\n";
     if (families.length() == 0) { t = t + "        " + notBuilt; } else { t = t + "        else " + notBuilt; }
-    t = t + "        if (made) { placed = placed + 1; }\n";
+    t = t + "        if (done) { made = made + 1; }\n";
     t = t + "    }\n";
     t = t + "    if (no.any()) { return Result::Err(error: give no); }\n";
-    t = t + "    return Result::Ok(value: placed);\n";
+    t = t + "    return Result::Ok(value: made);\n";
     t = t + "}\n\n";
 
     // The game's run.
@@ -260,7 +332,7 @@ fn string loaderKama(const ref string game, const ref DynamicArray<Family> famil
     t = t + "    Result<Prefabs, LoadRefusals> loaded = loadPrefabs(content: content);\n";
     t = t + "    Prefabs prefabs = match (give loaded) { case Ok(value: p): give p; case Err(error: e): { refusedAtLoad(no: e); return 1; } };\n";
     t = t + "    GameWorld world = GameWorld.make(zoneSize: content.zoneSize());\n";
-    t = t + "    Result<isize, LoadRefusals> placed = placeFirstScene(world: world, prefabs: prefabs, content: content);\n";
+    t = t + "    Result<isize, LoadRefusals> placed = startWorld(world: world, prefabs: prefabs, content: content);\n";
     t = t + "    match (give placed) { case Ok(value: n): { } case Err(error: e): { refusedAtLoad(no: e); return 1; } };\n";
     t = t + "    int32 width = content.windowWidth();\n";
     t = t + "    int32 height = content.windowHeight();\n";

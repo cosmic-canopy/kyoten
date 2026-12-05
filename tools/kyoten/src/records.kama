@@ -29,15 +29,20 @@ fn string viewMembers() { return " make default equals hash format serialize des
 // Members a prefab's generated id and `Prefabs` have themselves, which no prefab may take.
 fn string prefabMembers() { return " make of index equals hash compareTo format copy serialize deserialize mergeFrom "; }
 
-// One prefab as its record writes it: where it is, what it starts from, and its components' keys as written, those
-// with values and those set to `null`, which a variant drops.
+// One prefab as its records write it: where it is, what it starts from, and its components' keys as written, those
+// with values and those set to `null`, which a variant drops. Across content layers it is laid as the loader lays it
+// (kyoten::content): a higher layer's keys join a lower one's, its `from` wins, and its file is the one a refusal
+// names; each key keeps the file that wrote it, so one file writing a component twice is refused and two layers
+// writing it are not.
 type resource PrefabDecl {
     string file = "";
     string origin = "";
     DynamicArray<string> keys = DynamicArray.empty();
+    DynamicArray<string> keyFiles = DynamicArray.empty();
     DynamicArray<string> nulls = DynamicArray.empty();
 
     public ctor make(string file, string origin, DynamicArray<string> keys, DynamicArray<string> nulls) {
+        foreach (const ref string k in keys.iterConst()) { this.keyFiles.add(item: copy file); }
         this.file = give file;
         this.origin = give origin;
         this.keys = give keys;
@@ -48,7 +53,25 @@ type resource PrefabDecl {
     // The prefab it starts from, or "" for none.
     public const fn const ref string from() { return this.origin; }
     public const fn const ref DynamicArray<string> added() { return this.keys; }
+    // The file that wrote each of `added()`'s keys, in its order.
+    public const fn const ref DynamicArray<string> addedIn() { return this.keyFiles; }
     public const fn const ref DynamicArray<string> dropped() { return this.nulls; }
+
+    // A higher content layer's prefab of the same name, `patch`, laid over this one. A `null` there is refused: the
+    // loader refuses a `null` on a component the family has, and a layer above cannot make a family of its own.
+    public fn void layOver(const ref string name, PrefabDecl patch, ref Refusals no) {
+        foreach (const ref string k in patch.nulls.iterConst()) {
+            no.add(where: patch.file, what: "prefab `${name}` drops `${k}` with `null` over a lower layer's prefab (${this.file}): a higher layer lays its values over a lower one's and drops none of its components, so start a variant `from` it that drops it");
+        }
+        isize i = 0;
+        while (i < patch.keys.length()) {
+            this.keys.add(item: copy patch.keys[i]);
+            this.keyFiles.add(item: copy patch.keyFiles[i]);
+            i = i + 1;
+        }
+        if (!patch.origin.isEmpty()) { this.origin = copy patch.origin; }
+        this.file = copy patch.file;
+    }
 }
 
 // One module's records file, as read: its module, its path from the game's root, and its record.
@@ -79,12 +102,17 @@ type resource Records {
     SortedMap<string, string> viewFiles = SortedMap.empty();
     SortedMap<string, PrefabDecl> prefabDecls = SortedMap.empty();
     SortedMap<string, string> bindingFiles = SortedMap.empty();
-    string appFile = "";
-    string inputFile = "";
     string sceneFirst = "";
     string sceneFirstFile = "";
+    // What the content layer being read holds, so one layer holding a key twice is refused while a higher layer lays
+    // over a lower one: its app record's file, its input record's, and each binding's and prefab's.
+    string appFile = "";
+    string inputFile = "";
+    SortedMap<string, string> layerBindings = SortedMap.empty();
+    SortedMap<string, string> layerPrefabs = SortedMap.empty();
 
-    friend readRecords[codeFiles, depCodeFiles, kindsByAction, addAction, addView, addContent, crossCheck];
+    friend readRecords[codeFiles, depCodeFiles, kindsByAction, addAction, addView, nextLayer, crossCheck];
+    friend readLayer[addContent];
 
     public ctor make() { }
 
@@ -141,6 +169,14 @@ type resource Records {
         this.viewFiles.put(key: copy name, value: copy file);
     }
 
+    // The next content layer starts: what one layer may hold once starts again.
+    fn void nextLayer() {
+        this.appFile = "";
+        this.inputFile = "";
+        this.layerBindings = SortedMap.empty();
+        this.layerPrefabs = SortedMap.empty();
+    }
+
     unsafe fn void addContent(const ref ContentFile c, const ref string file, ref Refusals no) {
         if (c.hasInput()) {
             if (!this.inputFile.isEmpty()) {
@@ -164,22 +200,31 @@ type resource Records {
             };
         }
         foreach (string b in c.bindings()) {
-            if (this.bindingFiles.contains(key: b)) {
-                string other = copy this.bindingFiles.getRef(key: b);
+            if (this.layerBindings.contains(key: b)) {
+                string other = copy this.layerBindings.getRef(key: b);
                 no.add(where: file, what: "the bindings of `${b}` are in ${other} too: one content layer holds a key once");
             } else {
+                this.layerBindings.put(key: copy b, value: copy file);
                 this.bindingFiles.put(key: copy b, value: copy file);
             }
         }
         foreach (string p in c.prefabs()) {
-            if (this.prefabDecls.contains(key: p)) {
-                string other = copy this.prefabDecls.getRef(key: p).where();
+            if (this.layerPrefabs.contains(key: p)) {
+                string other = copy this.layerPrefabs.getRef(key: p);
                 no.add(where: file, what: "prefab `${p}` is in ${other} too: one content layer holds a key once");
+                continue;
+            }
+            this.layerPrefabs.put(key: copy p, value: copy file);
+            PrefabDecl d = declare(name: p, value: c.prefabs().getRef(key: p), file: file, no: no);
+            // A lower layer's prefab of the name: this layer's lays over it.
+            if (this.prefabDecls.contains(key: p)) {
+                string named = copy p;
+                this.prefabDecls.getRefMut(key: p).layOver(name: named, patch: give d, no: no);
                 continue;
             }
             string problem = nameProblem(name: p, taken: prefabMembers(), owner: "a prefab's generated id or `Prefabs`");
             if (!problem.isEmpty()) { no.add(where: file, what: "prefab " + problem); }
-            this.prefabDecls.put(key: copy p, value: declare(name: p, value: c.prefabs().getRef(key: p), file: file, no: no));
+            this.prefabDecls.put(key: copy p, value: give d);
         }
     }
 
@@ -339,18 +384,30 @@ unsafe fn Records readRecords(const ref Manifest game, ref Refusals no) {
             }
         }
     }
-    string content = game.root() + "/content";
-    DynamicArray<string> contents = filesUnder(dir: content);
+    // The content layers, lowest first, as the generated `openContent` stacks them: the engine's, every game's lowest
+    // (project-database § Decided, 2026-11-08), whose prefabs every game builds (rendering.md § Decided, 2026-12-04,
+    // (A)), each of its files named from the engine (`kyoten: content/render.records.json`); then the game's.
+    foreach (const ref Dependency d in game.deps().iterConst()) {
+        if (d.name() != "kyoten") { continue; }
+        readLayer(r: r, root: d.root() + "/content", label: "kyoten: content/", no: no);
+        r.nextLayer();
+    }
+    readLayer(r: r, root: game.root() + "/content", label: "content/", no: no);
+    r.crossCheck(no: no);
+    return r;
+}
+
+// One content layer's files at `root`, outside `scenes/`, each named `label` and its path below the root.
+unsafe fn void readLayer(ref Records r, const ref string root, const ref string label, ref Refusals no) {
+    DynamicArray<string> contents = filesUnder(dir: root);
     foreach (const ref string rel in contents.iterConst()) {
         if (!rel.endsWith(suffix: ".records.json") || rel.startsWith(prefix: "scenes/")) { continue; }
-        string file = "content/" + rel;
+        string file = label + rel;
         ContentFile c = ContentFile.make();
-        string why = mergeContent(path: game.root() + "/" + file, into: c);
+        string why = mergeContent(path: root + "/" + rel, into: c);
         if (!why.isEmpty()) { no.add(where: file, what: why); continue; }
         r.addContent(c: c, file: file, no: no);
     }
-    r.crossCheck(no: no);
-    return r;
 }
 
 unsafe fn string mergeFile(const ref string path, ref ModuleRecord into) {

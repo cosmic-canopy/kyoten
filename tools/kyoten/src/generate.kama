@@ -18,7 +18,7 @@ import { core::println, core::eprintln, std::collections::DynamicArray, std::io:
          StaticEntry, Family, Kept, Schedule, readRecords,
          buildIndex, resolveFamilies, buildSchedule, actionsKama, prefabsStub, prefabsKama, tablesKama, passesKama,
          worldKama, tablesFile, passesFile, worldFile, generatedFiles, checkHeaders, checkFence, checkFlags, writeIfChanged, removeFile, checkZones, loaderKama, loaderFile,
-         actionListLines, viewNameLines };
+         actionListLines, viewNameLines, worldFieldsOf, moduleOfPath, Component, std::collections::SortedMap };
 
 export { generate, clean };
 
@@ -60,6 +60,7 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game) {
     if (!no.any()) {
         refuseStatics(idx: idx, no: no);
         families = resolveFamilies(r: records, idx: idx, no: no);
+        checkGeneratedImports(game: game, r: records, families: families, no: no);
         schedule = buildSchedule(r: records, idx: idx, game: game, families: families, warnings: warnings, no: no);
         checkZones(game: game, r: records, families: families, idx: idx, no: no);
     }
@@ -108,7 +109,8 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game) {
         engineDir = match (give e) { case Ok(value: p): give p; case Err(error: x): d.root() + "/content"; };
     }
     writeIfChanged(path: game.root() + "/" + loader, text: loaderKama(game: gameName, families: families, idx: idx,
-                                                                       contentDir: contentDir, engineDir: engineDir));
+                                                                       contentDir: contentDir, engineDir: engineDir,
+                                                                       worldFields: worldFieldsOf(game: gameName, families: families, s: schedule)));
     written.add(item: give loader);
     foreach (const ref string f in before.iterConst()) {
         if (!written.contains(item: f)) { removeFile(path: game.root() + "/" + f); }
@@ -116,6 +118,33 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game) {
     println(s: "kyoten: generated src/generated/: actions and prefabs; and in the root module, src/${gameName}.generated.kama "
              + "(the loader) and its tables, passes and world");
     return true;
+}
+
+// The `generated` module imports every prefab's components, the engine's `camera` and `sun` included in every game
+// (rendering.md § Decided, 2026-12-04, (A)), so each module they come from must be on its `importsOnly`, as an entry
+// names it: a dependency's module by its full name, one of the game's own by its folder. One it lacks is refused here,
+// naming the entry to add, where kama would refuse the generated import naming neither the prefab nor the fix.
+fn void checkGeneratedImports(const ref Manifest game, const ref Records r, const ref DynamicArray<Family> families, ref Refusals no) {
+    if (!game.hasList(folder: "generated")) { return; }
+    SortedMap<string, bool> named = SortedMap.empty();
+    string own = game.name() + "::";
+    foreach (const ref Family f in families.iterConst()) {
+        foreach (const ref Component c in f.components().iterConst()) {
+            string module = moduleOfPath(path: c.path());
+            string entry = module.startsWith(prefix: own) ? module.substring(start: own.length(), end: module.length()) : copy module;
+            // The generated module's own `Actions` needs no entry; an entry naming a module above it, kama's to judge.
+            bool listed = entry == "generated" || named.contains(key: entry);
+            foreach (const ref string e in game.listOf(folder: "generated").iterConst()) {
+                if (entry == e || entry.startsWith(prefix: e + "::")) { listed = true; }
+            }
+            if (listed) { continue; }
+            named.put(key: copy entry, value: true);
+            string p = copy f.root();
+            string file = copy r.prefabs().getRef(key: p).where();
+            string path = copy c.path();
+            no.add(where: "kama.json", what: "the `generated` module imports every prefab's components, and prefab `${p}`'s `${path}` (${file}) comes from `${module}`, which it does not list: add \"${entry}\" to the `generated` module's `importsOnly`");
+        }
+    }
 }
 
 // Each module `static` in the game's modules is refused: it sits outside the world, so a save, a rollback or a replay

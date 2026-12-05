@@ -3,12 +3,12 @@
 // Output sees of each cube's `faster` (every step since its last frame) and how many presses the 30 Hz `tally` saw.
 
 import { core::println, kyoten::world::Transform, kyoten::frame::Handle, kyoten::frame::Time, kyoten::frame::TextEntry,
-         kyoten::frame::DrawnView, kyoten::frame::Cursor, kyoten::frame::CursorMode, kyoten::frame::PadLock, std::math::Vec2,
+         kyoten::frame::DrawnView, kyoten::frame::Cursor, kyoten::frame::CursorMode, kyoten::frame::PadLock, kyoten::frame::Environment, std::math::Vec2,
          std::math::Vec3,
          spin::cube::Spin,
          spin::cube::Taps, spin::cube::Aim, spin::cube::SlowAim, spin::cube::Steering, spin::generated::Actions };
 
-export { show, seen, aimed, schemed, typing, framed, pointed, released, modeName };
+export { show, seen, aimed, schemed, typing, framed, pointed, released, lit, modeName };
 
 fn void show(const ref Transform t, const ref Spin s, Handle me, const ref Time time) {
     uint32 slot = me.slot();
@@ -107,4 +107,12 @@ fn void released(ref PadLock l, const ref Actions input, Handle me) {
     int32 player = l.player;
     bool letGo = l.letGo;
     println(s: "released: slot ${slot} player ${player} letGo ${letGo}");
+}
+
+// The world's `Environment`, a world component, as an Output processor reads it: its ambient light, which a world the
+// loader starts takes from the engine's world record (rendering.md § Decided, 2026-12-04, settled item 4), and a world
+// made by hand keeps at its code default, none.
+fn void lit(const ref Environment around) {
+    float32 ambient = around.ambientIntensity;
+    println(s: "lit: ambient ${ambient}");
 }

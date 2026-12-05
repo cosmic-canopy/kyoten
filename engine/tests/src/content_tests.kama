@@ -5,9 +5,10 @@
 
 import { Tally, kyoten::content::RecordSource, kyoten::content::FolderSource, kyoten::content::LayerStack,
          kyoten::content::Content, kyoten::content::Placement, kyoten::content::Subtree,
-         kyoten::content::LoadRefusals, kyoten::content::readContent, kyoten::content::readScene, kyoten::content::layOver,
+         kyoten::content::LoadRefusals, kyoten::content::CameraClaims, kyoten::content::readContent, kyoten::content::readScene, kyoten::content::layOver,
          kyoten::content::readWhole, kyoten::content::mergeTree, kyoten::content::readTree,
-         kyoten::world::Transform, kyoten::records::BindingRecord, kyoten::records::ControlEntry,
+         kyoten::world::Transform, kyoten::frame::Camera, kyoten::frame::Light, kyoten::frame::Environment,
+         std::math::Vec3, kyoten::records::BindingRecord, kyoten::records::ControlEntry,
          kyoten::records::FilterRecord, kyoten::records::GestureTimes,
          core::env::programPath, std::memory::Owned, std::io::IoError, std::io::IoErrorKind,
          std::collections::DynamicArray, std::collections::SortedMap, std::fs::writeText, std::fs::createDirAll,
@@ -425,6 +426,152 @@ fn void appWindow(ref Tally t) {
               why: said(no: refused, line: "content/app.records.json: `app.window.height` is -4: a window is at least 1 high"));
 }
 
+// A list of names as text, comma-separated, "" for none.
+fn string namesText(const ref DynamicArray<string> names) {
+    string t = "";
+    foreach (const ref string n in names.iterConst()) { t = t.isEmpty() ? copy n : t + ", " + n; }
+    return t;
+}
+
+// The start list, `app.start`: the prefabs every world starts with, which the engine's content names (`camera` and
+// `sun`) and a game replaces whole, as every plain list is replaced (rendering.md § Decided, 2026-11-27, question 4, and
+// 2026-12-04).
+fn void startList(ref Tally t) {
+    string engineApp = "{ \"app\": { \"start\": [\"camera\", \"sun\"], \"window\": { \"width\": 1280, \"height\": 720 } } }";
+    string enginePrefabs = "{ \"prefabs\": { \"camera\": { \"Transform\": {} }, \"sun\": { \"Transform\": {} } } }";
+
+    MemorySource low = MemorySource.make(label: "kyoten/content");
+    low.put(path: "app.records.json", text: engineApp);
+    low.put(path: "render.records.json", text: enginePrefabs);
+    MemorySource titled = MemorySource.make(label: "content");
+    titled.put(path: "app.records.json", text: "{ \"app\": { \"title\": \"Towers\" } }");
+    LoadRefusals a = LoadRefusals.make();
+    Content kept = readContent(stack: stackOf(low: give low, high: Optional::Some(value: give titled)), no: a);
+    string keptNames = namesText(names: kept.start());
+    string keptFile = kept.startFile();
+    t.verdict(name: "readContent: a layer that writes no start list keeps the one below it, the engine's `camera` and `sun`",
+              why: keptNames == "camera, sun" && keptFile == "kyoten/content/app.records.json" && !a.any() ? ""
+                   : "[${keptNames}] from `${keptFile}`, " + all(no: a));
+
+    MemorySource low2 = MemorySource.make(label: "kyoten/content");
+    low2.put(path: "app.records.json", text: engineApp);
+    low2.put(path: "render.records.json", text: enginePrefabs);
+    MemorySource rig = MemorySource.make(label: "content");
+    rig.put(path: "app.records.json", text: "{ \"app\": { \"start\": [\"rig\"] } }");
+    rig.put(path: "rig.records.json", text: "{ \"prefabs\": { \"rig\": { \"Transform\": {} } } }");
+    LoadRefusals b = LoadRefusals.make();
+    Content replaced = readContent(stack: stackOf(low: give low2, high: Optional::Some(value: give rig)), no: b);
+    string replacedNames = namesText(names: replaced.start());
+    string replacedFile = replaced.startFile();
+    t.verdict(name: "readContent: a higher layer's start list replaces the one below it whole",
+              why: replacedNames == "rig" && replacedFile == "content/app.records.json" && !b.any() ? ""
+                   : "[${replacedNames}] from `${replacedFile}`, " + all(no: b));
+
+    MemorySource low3 = MemorySource.make(label: "kyoten/content");
+    low3.put(path: "app.records.json", text: engineApp);
+    low3.put(path: "render.records.json", text: enginePrefabs);
+    MemorySource bare = MemorySource.make(label: "content");
+    bare.put(path: "app.records.json", text: "{ \"app\": { \"start\": [] } }");
+    LoadRefusals c = LoadRefusals.make();
+    Content emptied = readContent(stack: stackOf(low: give low3, high: Optional::Some(value: give bare)), no: c);
+    isize left = emptied.start().length();
+    t.verdict(name: "readContent: an empty start list starts a world with nothing, which a game with its own rig writes",
+              why: left == 0 && !c.any() ? "" : "${left} left, " + all(no: c));
+
+    MemorySource none = MemorySource.make(label: "content");
+    none.put(path: "cube.records.json", text: "{ \"prefabs\": { } }");
+    LoadRefusals d = LoadRefusals.make();
+    Content unset = readContent(stack: stackOf(low: give none, high: Optional::None), no: d);
+    isize unsetCount = unset.start().length();
+    t.verdict(name: "readContent: with no layer writing a start list, a world starts with nothing",
+              why: unsetCount == 0 && !d.any() ? "" : "${unsetCount} named, " + all(no: d));
+
+    MemorySource ghost = MemorySource.make(label: "kyoten/content");
+    ghost.put(path: "app.records.json", text: "{ \"app\": { \"start\": [\"camera\", \"ghost\"] } }");
+    ghost.put(path: "render.records.json", text: enginePrefabs);
+    LoadRefusals e = LoadRefusals.make();
+    Content named = readContent(stack: stackOf(low: give ghost, high: Optional::None), no: e);
+    t.verdict(name: "readContent: a start list naming a prefab no content file declares is refused, naming its file",
+              why: said(no: e, line: "kyoten/content/app.records.json: `app.start` names `ghost`, which no content file declares"));
+}
+
+// The world record: each world component's values, laid over its code default layer by layer, field by field, as a
+// prefab's are over an entity's (rendering.md § Decided, 2026-12-04, settled item 4).
+fn void worldRecord(ref Tally t) {
+    DynamicArray<string> environment = spellings(a: "Environment", b: "kyoten::frame::Environment");
+    MemorySource low = MemorySource.make(label: "kyoten/content");
+    low.put(path: "render.records.json",
+            text: "{ \"world\": { \"Environment\": { \"ambientIntensity\": 0.5, \"background\": { \"r\": 0.1, \"g\": 0.2, \"b\": 0.3 } } } }");
+    MemorySource high = MemorySource.make(label: "content");
+    high.put(path: "look.records.json", text: "{ \"world\": { \"kyoten::frame::Environment\": { \"ambientIntensity\": 0.25 } } }");
+    LoadRefusals a = LoadRefusals.make();
+    Content c = readContent(stack: stackOf(low: give low, high: Optional::Some(value: give high)), no: a);
+    c.checkWorld(spellings: environment, no: a);
+    Environment laid = Environment.default();
+    layOver::<Environment>(into: laid, trees: c.worldSubtreesOf(spellings: environment), component: "Environment", no: a);
+    float32 strength = laid.ambientIntensity;
+    float32 behind = laid.background.g;
+    t.verdict(name: "readContent: the world record is laid over a world component's default, a higher layer's over a lower's, by either spelling",
+              why: strength == 0.25 && behind == 0.2 && !a.any() ? "" : "ambient ${strength}, background green ${behind}, " + all(no: a));
+
+    MemorySource twice = MemorySource.make(label: "content");
+    twice.put(path: "a.records.json", text: "{ \"world\": { \"Environment\": { \"ambientIntensity\": 0.5 } } }");
+    twice.put(path: "b.records.json", text: "{ \"world\": { \"Environment\": { \"ambientIntensity\": 0.7 } } }");
+    LoadRefusals b = LoadRefusals.make();
+    Content ct = readContent(stack: stackOf(low: give twice, high: Optional::None), no: b);
+    t.verdict(name: "readContent: one layer writing a world component's values twice is refused, naming both files",
+              why: said(no: b, line: "content/b.records.json: the world record's `Environment` is in content/a.records.json too: one content layer holds a key once"));
+
+    MemorySource weather = MemorySource.make(label: "content");
+    weather.put(path: "w.records.json", text: "{ \"world\": { \"Weather\": { \"rain\": 1 } } }");
+    LoadRefusals d = LoadRefusals.make();
+    Content cw = readContent(stack: stackOf(low: give weather, high: Optional::None), no: d);
+    cw.checkWorld(spellings: environment, no: d);
+    t.verdict(name: "the world record setting what is no world component of the game is refused, naming the game's",
+              why: said(no: d, line: "content/w.records.json: the world record sets `Weather`, which is no world component of this game: `Environment`"));
+
+    MemorySource misspelt = MemorySource.make(label: "content");
+    misspelt.put(path: "m.records.json", text: "{ \"world\": { \"Environment\": { \"ambiant\": 1 } } }");
+    LoadRefusals e = LoadRefusals.make();
+    Content cm = readContent(stack: stackOf(low: give misspelt, high: Optional::None), no: e);
+    Environment kept = Environment.default();
+    layOver::<Environment>(into: kept, trees: cm.worldSubtreesOf(spellings: environment), component: "Environment", no: e);
+    t.verdict(name: "the world record's misspelt field is refused, naming its file and component",
+              why: said(no: e, line: "content/m.records.json: the world record, `Environment`: unknown field `ambiant`"));
+}
+
+// The cameras a world starts with (rendering.md § Decided, 2026-12-04, settled item 5): two of one player's view, the
+// default view -1 counted as one, are refused at load, naming both; another view, another player, or a camera drawn
+// for no player is not.
+fn void cameraClaims(ref Tally t) {
+    LoadRefusals a = LoadRefusals.make();
+    CameraClaims two = CameraClaims.make();
+    two.claim(player: 1, view: -1, what: "`camera` in `app.start`", file: "kyoten/content/app.records.json", no: a);
+    two.claim(player: 1, view: -1, what: "placement `twin`", file: "mod/scenes/hello/zone.0.0.records.json", no: a);
+    t.verdict(name: "CameraClaims: two cameras of one player's view are refused, naming both and the second's file",
+              why: a.count() == 1 ? said(no: a, line: "mod/scenes/hello/zone.0.0.records.json: two cameras draw player 1's view -1: `camera` in `app.start` (kyoten/content/app.records.json) and placement `twin`: one camera draws a player's view, so give one of them another `player` or `view`")
+                                  : all(no: a));
+    LoadRefusals b = LoadRefusals.make();
+    CameraClaims apart = CameraClaims.make();
+    apart.claim(player: 1, view: -1, what: "placement `a`", file: "content/scenes/s/zone.0.0.records.json", no: b);
+    apart.claim(player: 1, view: 0, what: "placement `b`", file: "content/scenes/s/zone.0.0.records.json", no: b);
+    apart.claim(player: 2, view: -1, what: "placement `c`", file: "content/scenes/s/zone.0.0.records.json", no: b);
+    apart.claim(player: 0, view: -1, what: "placement `d`", file: "content/scenes/s/zone.0.0.records.json", no: b);
+    apart.claim(player: 0, view: -1, what: "placement `e`", file: "content/scenes/s/zone.0.0.records.json", no: b);
+    t.verdict(name: "CameraClaims: another view, another player, and cameras drawn for no player are not refused",
+              why: b.any() ? all(no: b) : "");
+    LoadRefusals c = LoadRefusals.make();
+    CameraClaims three = CameraClaims.make();
+    three.claim(player: 2, view: 1, what: "placement `x`", file: "content/scenes/s/zone.0.0.records.json", no: c);
+    three.claim(player: 2, view: 1, what: "placement `y`", file: "content/scenes/s/zone.0.0.records.json", no: c);
+    three.claim(player: 2, view: 1, what: "placement `z`", file: "content/scenes/s/zone.0.0.records.json", no: c);
+    bool both = c.count() == 2
+        && c.says(what: "content/scenes/s/zone.0.0.records.json: two cameras draw player 2's view 1: placement `x` (content/scenes/s/zone.0.0.records.json) and placement `y`: one camera draws a player's view, so give one of them another `player` or `view`")
+        && c.says(what: "content/scenes/s/zone.0.0.records.json: two cameras draw player 2's view 1: placement `x` (content/scenes/s/zone.0.0.records.json) and placement `z`: one camera draws a player's view, so give one of them another `player` or `view`");
+    t.verdict(name: "CameraClaims: a third camera of the view is refused against the first, each one named once",
+              why: both ? "" : all(no: c));
+}
+
 // A device's entry as text: its names joined by commas, "none" when absent.
 fn string boundText(const ref Optional<ControlEntry> o) {
     match (o) {
@@ -587,6 +734,68 @@ unsafe fn void engineInput(ref Tally t) {
     };
 }
 
+// The engine's content holds the default makeup's camera, light and ambient light (rendering.md § Decided, 2026-11-05,
+// question 3; 2026-11-27, question 4; 2026-12-04): every world starts with its `camera` and `sun`, the camera 4 m back
+// on +z looking at the origin, the sun `@kama/graphics`' lit cube's, shining from above, in front and to the right, at
+// 2.5, and the ambient light white at 0.5.
+unsafe fn void engineDefaults(ref Tally t) {
+    Result<FolderSource, IoError> opened = FolderSource.open(root: engineContentRoot(), label: "kyoten/content");
+    match (give opened) {
+        case Ok(value: f): {
+            LayerStack stack = LayerStack.make();
+            Owned<RecordSource> boxed = give f;
+            stack.push(source: give boxed);
+            LoadRefusals no = LoadRefusals.make();
+            Content c = readContent(stack: stack, no: no);
+            string started = namesText(names: c.start());
+            t.verdict(name: "the engine's content: every world starts with the engine's `camera` and `sun`",
+                      why: started == "camera, sun" && !no.any() ? "" : "[${started}], " + all(no: no));
+            DynamicArray<string> transform = spellings(a: "Transform", b: "kyoten::world::Transform");
+            Transform eye = Transform.identity();
+            layOver::<Transform>(into: eye, trees: c.subtreesOf(prefab: "camera", spellings: transform, no: no),
+                                 component: "Transform", no: no);
+            Camera lens = Camera.default();
+            layOver::<Camera>(into: lens, trees: c.subtreesOf(prefab: "camera", spellings: spellings(a: "Camera", b: "kyoten::frame::Camera"), no: no),
+                              component: "Camera", no: no);
+            Vec3 looking = eye.rotation.rotate(v: Vec3.of(x: 0.0, y: 0.0, z: -1.0));
+            bool back = eye.position.x == 0.0 && eye.position.y == 0.0 && eye.position.z == 4.0;
+            bool atOrigin = looking.x == 0.0 && looking.y == 0.0 && looking.z == -1.0;
+            int32 player = lens.player;
+            int32 view = lens.view;
+            t.verdict(name: "the engine's `camera`: player 1's, 4 m back on +z, looking along -z at the origin",
+                      why: back && atOrigin && player == 1 && view == -1 && c.hasPrefab(prefab: "camera") ? ""
+                           : "at ${eye.position.x} ${eye.position.y} ${eye.position.z}, looking ${looking.x} ${looking.y} ${looking.z}, player ${player} view ${view}");
+            Transform turn = Transform.identity();
+            layOver::<Transform>(into: turn, trees: c.subtreesOf(prefab: "sun", spellings: transform, no: no),
+                                 component: "Transform", no: no);
+            Light light = Light.default();
+            layOver::<Light>(into: light, trees: c.subtreesOf(prefab: "sun", spellings: spellings(a: "Light", b: "kyoten::frame::Light"), no: no),
+                             component: "Light", no: no);
+            Vec3 shines = turn.rotation.rotate(v: Vec3.of(x: 0.0, y: 0.0, z: -1.0));
+            Vec3 toward = Vec3.of(x: -2.0, y: -3.0, z: -2.5).normalized();
+            float32 off = shines.distance(r: toward);
+            float32 strength = light.intensity;
+            bool white = light.color.r == 1.0 && light.color.g == 1.0 && light.color.b == 1.0;
+            t.verdict(name: "the engine's `sun`: white at 2.5, shining from above, in front and to the right, from (2, 3, 2.5) to the origin",
+                      why: off < 0.001 && strength == 2.5 && white ? ""
+                           : "shining ${shines.x} ${shines.y} ${shines.z}, ${off} off, intensity ${strength}");
+            Environment around = Environment.default();
+            layOver::<Environment>(into: around, trees: c.worldSubtreesOf(spellings: spellings(a: "Environment", b: "kyoten::frame::Environment")),
+                                   component: "Environment", no: no);
+            float32 ambient = around.ambientIntensity;
+            bool whiteAmbient = around.ambient.r == 1.0 && around.ambient.g == 1.0 && around.ambient.b == 1.0;
+            bool black = around.background.r == 0.0 && around.background.g == 0.0 && around.background.b == 0.0;
+            t.verdict(name: "the engine's world record: the ambient light white at 0.5, black behind",
+                      why: ambient == 0.5 && whiteAmbient && black && !no.any() ? "" : "ambient ${ambient}, " + all(no: no));
+        }
+        case Err(error: e): {
+            string m = e.message();
+            t.verdict(name: "the engine's content: every world starts with the engine's `camera` and `sun`",
+                      why: "not opened at " + engineContentRoot() + ": " + m);
+        }
+    };
+}
+
 // The first scene's own record (rendering.md § Decided, 2026-11-27, step 9's kyoten half): its zone size, which the
 // run's world holds, 64 metres when no layer writes one, a higher layer's over a lower's, and a size below a metre
 // refused.
@@ -632,6 +841,10 @@ fn void sceneZoneSize(ref Tally t) {
 unsafe fn void contentTests(ref Tally t) {
     inputLayers(t: t);
     engineInput(t: t);
+    engineDefaults(t: t);
+    startList(t: t);
+    worldRecord(t: t);
+    cameraClaims(t: t);
     folderSource(t: t);
     layers(t: t);
     spelling(t: t);

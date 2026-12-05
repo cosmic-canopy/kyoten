@@ -17,8 +17,10 @@ import { core::println, kyoten::world::Transform, kyoten::frame::Handle, kyoten:
          spin::generated::Views,
          spin::generated::Actions, spin::generated::CubePrefab,
          spin::generated::CubePrefabId, spin::generated::BigCubePrefab, spin::generated::BigCubePrefabId,
+         spin::generated::CameraPrefab, spin::generated::CameraPrefabId, spin::generated::SunPrefab,
+         spin::generated::SunPrefabId,
          spin::generated::Prefabs, kyoten::platform::OpenPlatform, GameWorld, openContent, loadPrefabs,
-         placeFirstScene, run };
+         startWorld, run };
 
 // A mod's content, held in memory: a source the loader is handed like the game's folder (dependencies are injected).
 type resource MemorySource implements RecordSource {
@@ -64,10 +66,15 @@ fn void load() {
             string cubeMode = modeName(mode: cube.cursor.mode);
             string fastMode = modeName(mode: fast.cursor.mode);
             println(s: "loaded: cube's cursor player ${cube.cursor.player} ${cubeMode}, fastCube's player ${fast.cursor.player} ${fastMode}");
+            // The engine's prefabs, which every game builds (rendering.md § Decided, 2026-12-04): its `camera` with
+            // this game's patch laid over it, and its `sun`.
+            CameraPrefab eye = prefabs.camera(id: CameraPrefabId.camera());
+            SunPrefab sun = prefabs.sun(id: SunPrefabId.sun());
+            println(s: "loaded: camera z ${eye.transform.position.z} far ${eye.camera.far} player ${eye.camera.player} glow ${eye.glow.strength}, sun intensity ${sun.light.intensity}");
             GameWorld world = GameWorld.make(zoneSize: 64);
-            Result<isize, LoadRefusals> placed = placeFirstScene(world: world, prefabs: prefabs, content: content);
+            Result<isize, LoadRefusals> placed = startWorld(world: world, prefabs: prefabs, content: content);
             match (give placed) {
-                case Ok(value: n): { println(s: "spin: placed world, ${n} placed"); }
+                case Ok(value: n): { println(s: "spin: started world, ${n} made"); }
                 case Err(error: e): { refused(no: e); }
             };
             int32 baseHz = GameWorld::baseHz;
@@ -98,6 +105,37 @@ fn void loadMod() {
     refused(no: no);
     Result<Prefabs, LoadRefusals> loaded = loadPrefabs(content: content);
     match (give loaded) { case Ok(value: p): { println(s: "the mod loaded"); } case Err(error: e): { refused(no: e); } };
+}
+
+// A mod placing a second camera of player 1's default view, beside the engine's `camera` every world starts with, and
+// setting a world component the game has none of: the start is refused at load, naming each (rendering.md § Decided,
+// 2026-12-04, settled items 4 and 5).
+fn void loadTwoCameras() {
+    OpenPlatform platform = OpenPlatform.make();
+    Result<LayerStack, LoadRefusals> opened = openContent(platform: platform);
+    LayerStack stack = LayerStack.make();
+    match (give opened) { case Ok(value: s): { stack = give s; } case Err(error: no): { refused(no: no); return; } };
+    MemorySource mod = MemorySource.make(label: "mod");
+    mod.put(path: "scenes/hello/zone.0.0.records.json", text: "{ \"place\": { \"twin\": { \"prefab\": \"camera\" } } }");
+    // And a world record setting what is no world component of the game, refused at load the same way.
+    mod.put(path: "world.records.json", text: "{ \"world\": { \"Weather\": { \"rain\": 1 } } }");
+    Owned<RecordSource> boxed = give mod;
+    stack.push(source: give boxed);
+    LoadRefusals no = LoadRefusals.make();
+    Content content = readContent(stack: stack, no: no);
+    if (no.any()) { refused(no: no); return; }
+    Result<Prefabs, LoadRefusals> loaded = loadPrefabs(content: content);
+    match (give loaded) {
+        case Ok(value: prefabs): {
+            GameWorld world = GameWorld.make(zoneSize: content.zoneSize());
+            Result<isize, LoadRefusals> started = startWorld(world: world, prefabs: prefabs, content: content);
+            match (give started) {
+                case Ok(value: n): { println(s: "spin: two cameras started, ${n} made"); }
+                case Err(error: e): { refused(no: e); }
+            };
+        }
+        case Err(error: e): { refused(no: e); }
+    };
 }
 
 // A processor starts a new entity from a prefab's values this way (REFERENCE.md § What a processor takes).
@@ -303,9 +341,11 @@ fn uint8 main() {
     println(s: "spin: base ${baseHz} Hz");
     load();
     loadMod();
-    expectRun(slot: 0, rate: 2, dt: dt, steps: 29);
-    expectRun(slot: 1, rate: 5, dt: dt, steps: 29);
-    expectRun(slot: 2, rate: 4, dt: dt, steps: 29);
+    loadTwoCameras();
+    // The run's world starts with the engine's `camera` and `sun`, slots 0 and 1, then the scene's cubes.
+    expectRun(slot: 2, rate: 2, dt: dt, steps: 29);
+    expectRun(slot: 3, rate: 5, dt: dt, steps: 29);
+    expectRun(slot: 4, rate: 4, dt: dt, steps: 29);
     println(s: "spin: the run");
     return run();
 }
