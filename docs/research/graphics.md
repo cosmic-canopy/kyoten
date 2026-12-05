@@ -597,6 +597,31 @@ the lever is fewer draws: batching a geometry and material in common (GFX-2) and
 With every mesh moved, the record of 192 bytes and its compare (GFX-21's first part) take 33 ms where 112 bytes took 29;
 the upload is GFX-21's part 4, the scatter.
 
+**The scatter's share, measured** (2026-12-05, the sixty-second session; natively on the AMD Radeon 880M on Vulkan,
+wgpu-native v29.0.1.1, `@kama/gpu` at kama-gpu `d52c5c6`, kama 0.9.1068, release; two runs with kama quiet, agreeing
+within about 10 %). The probe (`.scratch/s62/gfx21/share/`): a flat scene's records of 192 bytes in one storage buffer,
+a share of them changed a frame at slots drawn at random, the CPU's copy already packed. The scatter is the package's:
+the count, the slots and the records assembled in one write, a bulk copy a record, then a bind group and
+`@kama/graphics`' own shader dispatched over it, one thread a word. The median frame with the queue drained:
+
+| changed a frame | 10⁴: the whole buffer | 10⁴: the scatter | 10⁵: the whole buffer | 10⁵: the scatter | 10⁵: one `writeBuffer` a record |
+|---|---|---|---|---|---|
+| 0.1 % | 0.24 to 0.25 ms | 0.07 ms | 2.2 to 2.5 ms | 0.07 ms | 0.25 to 0.31 ms |
+| 1 % | 0.23 to 0.25 ms | 0.07 ms | 2.4 to 2.7 ms | 0.12 ms | 2.0 ms |
+| 10 % | 0.24 to 0.25 ms | 0.11 to 0.13 ms | 2.2 to 2.3 ms | 0.52 ms | 26 to 27 ms |
+| 15 % | 0.24 to 0.25 ms | 0.14 ms | 2.2 to 2.3 ms | 0.78 to 0.79 ms | 40 ms |
+| 30 % | 0.25 to 0.26 ms | 0.21 to 0.22 ms | 2.3 to 2.4 ms | 1.9 to 2.0 ms | 85 to 86 ms |
+| 50 % | 0.26 to 0.27 ms | 0.28 to 0.29 ms | 2.4 to 2.5 ms | 3.7 to 3.8 ms | |
+| all | 0.29 ms | 0.47 to 0.48 ms | 2.6 ms | 5.7 to 5.9 ms | |
+
+So the scatter costs what the whole buffer does at about 0.35 of the records at 10⁵ and about 0.42 at 10⁴, each run
+taken alone, and the share's default is 0.35, the larger scene's, where a wrong choice costs more: at 10⁴ either way is
+about a quarter of a millisecond. Bevy's 0.15 writes the whole buffer from under half this share; Unity's Entities
+Graphics, which always scatters, pays about 2.2 times the whole buffer with every record changed at 10⁵. The first
+assembly, a byte at a time, crossed near 0.10 to 0.12 (10⁵ at 15 %: 2.8 ms against the whole buffer's 2.25), and was
+replaced by a bulk copy a record before the share was set. On the web the share is unmeasured: a frame's GPU time can be read there only by timestamps (`@kama/gpu`'s GPU-6)
+or a submit's completion (its GPU-8), so the web takes the native share until one is built.
+
 **What a view hands back.** None of the four hands a program the projection a view was drawn with: Godot's picking is
 `Camera3D::project_ray_origin` in its scene layer, Bevy's `Camera.computed` holds the matrices in the main world, and
 Unity's is `Camera.ScreenPointToRay`. *(unchecked)* kyoten's `DrawnView` comes back from the platform instead, since only

@@ -3344,3 +3344,63 @@ the chat that day.
   - **Settled while building, for the owner to object to:** the engine's content naming its components by full path;
     a `null` in a game's patch of an engine prefab refused; a camera drawn for no player (`player` below 1) claiming no
     view; the tool's refusal of an unlisted import.
+
+- **2026-12-05, built: `@kama/graphics`' GFX-21, its fourth part, the scatter, and its fifth, the numbers at 10⁴** (the
+  sixty-second session; kama-graphics 7b3d8df, its SPEC § The flat scene), on kyoten's pin, `0.9.1068+g41baf742`, gated
+  by the package's `tools/test.sh` on every leg. With it every part of GFX-21 is built.
+  1. **The scatter** (GFX-21's question 2, (A), 2026-11-27):
+     - the CPU keeps a copy of every record, as Bevy's sparse buffer (`sparse_buffer_vec.rs`) keeps its values; a
+       frame's changed records go up in one write, their count, their slots, then the records, and a compute pass
+       places them, one thread a word, 256 a workgroup, in the frame's encoder before any pass reads them;
+     - a dispatch too large for one row goes in rows of 65,535 workgroups (`scatterGroups`), so no frame is too large to
+       scatter, where Bevy's one row falls back to the whole buffer (its `should_perform_full_reupload`'s FIXME);
+     - the whole buffer goes up when it is new, grown or another device's; when more of the records changed than the
+       renderer's share, strictly, as Bevy's test is; and while the scatter's pipeline is not ready. The first render
+       drawing a flat scene asks for it, off the frame, and so does `compileViews(views:)`, whose request waits for it; a
+       refusal is reported once, as `Pipeline`, and every frame then goes whole;
+     - `scatterShare()`/`scatterShareMut()`, a property pair, 0.35 by default; `RenderInfo.scattered`;
+     - every golden and `examples/cube` byte for byte. The cube's player build is 4,984 B more, 188,951 B: every renderer
+       drawing a flat scene can scatter, so the cube carries it, though its one record goes up whole. Its record's reason
+       attributes the 14.2 KB of code before compression, half of it the flat scene's upload inlined into the render.
+  2. **The share, measured** (research/graphics.md § 11): natively on the AMD Radeon 880M, the scatter costs what the
+     whole buffer does at about 0.35 of the records at 10⁵ and about 0.42 at 10⁴. At 10⁵, 0.07 ms for 0.1 % changed,
+     0.52 ms for 10 % and 0.79 ms for 15 %, where the whole buffer takes 2.2 to 2.7 ms and one `writeBuffer` a record,
+     the core's upload before, took 26 to 40 ms.
+  3. **The numbers at 10⁴** (part 5; ROADMAP_DETAIL § GFX-21 holds the table): 10,000 instances on one box, 20,000 draws
+     a frame, the probe run on the commit before part 4 and on part 4. Every instance moved, a flat scene's frame takes
+     12 ms where it took 40, and the scene graph's 14 where it took 43; with 15 % moved, 11 and 12 where they took 15.5
+     and 16 to 17; with nothing moved, 11 and 12 as before. So at 10⁴ the upload no longer costs more than the draws,
+     about 10 ms of the render's CPU whatever moved, which GFX-2's batching and `@kama/gpu`'s render bundles (GPU-7)
+     address.
+  - **Settled while building, for the owner to object to:**
+    - **The share's default is 0.35, measured here, not Bevy's 0.15** ("obtained experimentally" on its own upload): at
+      10⁴ either way costs about a quarter of a millisecond, and at 10⁵ a wrong choice costs more, so the default is the
+      larger scene's crossing. 1 gives Unity's Entities Graphics' way, always scattering, and 0 the whole buffer always;
+      each draws the same frame.
+    - **The web takes the native share** until a frame's GPU time can be read there, by `@kama/gpu`'s timestamps
+      (GPU-6) or a submit's completion (GPU-8); the share is a measured default, and a program may set its own.
+    - **The CPU's copy of every record,** 192 B each, 19.2 MB at 10⁵, so the whole buffer and the scatter read one
+      source and a record is packed once, when it changes.
+    - **One write a frame:** the count, the slots and the records in one buffer, read by the shader as one
+      `array<u32>`, so a scatter is one `writeBuffer` and one dispatch.
+    - **Rows past 65,535 workgroups,** beyond Bevy's one row, so the whole buffer is never forced by a dispatch's size.
+    - **Whole while the pipeline compiles, never a wait,** as every pipeline is compiled off the frame (GFX-1's part 5);
+      `compileViews` waits for it, so a program that compiles first scatters from its first frame that can.
+  - **Mutations:** 16 of 17 caught (`.scratch/s62/gfx21/mutate.sh`). The one left, `compileViews` not waiting for the
+    scatter's pipeline, changes only whether a program's first frames after a compile go up whole, drawing the same
+    frame, and only when the scatter's 12-line compute pipeline compiles after every render pipeline the same request
+    waits for, which natively it never does. One mutation, the compile never asking for the scatter, ran 26 cases to
+    their 10-second deadlines, each a compile request never answered; its first run was stopped as hung, and run again
+    to its end.
+    - **Planning the mutations sharpened a case before any run:** the shader's case dispatched 1 x 2 workgroups, which
+      could not tell a row's stride; 26 records in 2 x 3 can, and caught it.
+    - **The share's first measurement was the assembly's,** a byte at a time, which crossed the whole buffer near 0.10 to
+      0.12; a bulk copy a record replaced it before the share was set.
+  - **Found:**
+    - **KY-74** (filed): a file may import a name and declare a type of the same name, and nothing refuses it until clang
+      does. `scene.kama` declares `@kama/graphics`' `View`, and importing std's `View` there failed the tests' build in
+      clang. The file now names std's view by no name.
+    - **A flat scene's records are bound whole,** and WebGPU's default `maxStorageBufferBindingSize`, 128 MiB, holds
+      699,050 of them, past which the bind group is refused; the renderer asks for the default limits. A scene that large
+      is the level's and beyond (GFX-2), where it is asked: the adapter's own limit asked for, or the records split
+      across bindings.

@@ -99,7 +99,7 @@ KYR-29 and KYR-40.
 
      | Slice | Done when |
      |---|---|
-     | A1, the hello cube (KYR-14) | at most 20 non-blank lines and eight concepts; at most 150 KB of code on the web (wasm plus JS, release, brotli), a gauge that shows growth and holds nothing back (2026-11-20, [rendering.md](rendering.md) § Decided); the same game code on web and native, with no platform flag in it; a headless readback sees the cube |
+     | A1, the hello cube (KYR-14) | at most 20 non-blank lines and eight concepts; at most 150 KB of code on the web (wasm plus JS, release, brotli), a gauge that shows growth and holds nothing back (2026-11-20, [rendering.md](rendering.md) § Decided), retired on 2026-12-05 for its ratchet alone, since it held an engine to a graphics library ([web-and-native.md](web-and-native.md) question 4); the same game code on web and native, with no platform flag in it; a headless readback sees the cube |
      | A2, the level (KYR-11) | the display's rate held on the reference machines, with frame time per phase reported; A1's numbers still hold |
      | B (KYR-12) | one world hash on every leg (three operating systems, wasm, the browser), with Output on and off; the parallel hash equal to the serial one; the default rates measured in its scene and recorded |
      | C (KYR-28) | an agent's record change visible in the running game within a second, with no rebuild (a starting gauge); a human's tuning landing in the same records |
@@ -181,8 +181,12 @@ KYR-29 and KYR-40.
   together 282,281 B. Of the size build's 745 KB of raw code: std's collections 17%, `@kama/graphics` 16%, the
   platform's draw 12%, the generated world with the loader inlined 12%, input's binder 8%, the records' readers 8%
   (the input record's control names alone 38 KB), `@kama/gpu` 5%, content 4%, libc and the runtime about 10%, the
-  game's own code 0.6%. The gauge's question went to the owner with these, the session's question 1; its answer is
-  recorded here when given.
+  game's own code 0.6%. The gauge's question went to the owner with these, the session's question 1. **Answered**
+  (2026-12-05): size never costs a feature or speed ("I don't want to nerf features or negatively impact
+  performance"), KYR-80 the work, and the 150 KB's basis was wrong: "Three.js is NOT an engine", so its peer is
+  `@kama/graphics`, compared since with the same cube on three.js (172,827 B against its 188,951 B); the 150 KB is
+  retired as the hello cube's gauge, which keeps its ratchet alone until engines are measured on each platform
+  (KYR-81; [web-and-native.md](web-and-native.md) § Decided, question 4).
 
   Red first: the tool's tests refused fps before it (25 cases, "its `modules` list no `generated`"), the gate's guards
   holding 0 frames natively and 0 in a browser, and no record at `lines.json`. Then green: the tool's 459 cases, the

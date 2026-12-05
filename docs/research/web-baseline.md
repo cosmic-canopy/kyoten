@@ -197,6 +197,26 @@ other sections.
   less.
   - WebGPU (`three.core` + `three.tsl` + `three.webgpu`): 1,156,004 B raw, 311,035 gzip, **249,502 br**.
   - WebGL (`three.core` + `three.module`): 770,036 B raw, 189,208 gzip, **153,389 br**.
+  - **The same cube as `@kama/graphics`' `examples/cube`, bundled** (2026-12-05, kyoten's sixty-second session, at the
+    owner's word; `.scratch/s62/three-cube/`): a `MeshStandardMaterial` box (0xd0703a, roughness 0.45) under a
+    `DirectionalLight` (2.5) and an `AmbientLight` (0x8090b0, 0.5), AgX, `antialias: true`, 640x400 following the
+    window, `compileAsync` before the frames, turned a degree a frame and tipped 20 degrees. Bundled from the same
+    tarball, tree-shaken and minified, each measured at brotli quality 11 by node's zlib, which gives the whole
+    libraries' two figures above byte for byte:
+
+    | Renderer | Rollup 4.70.0 + terser (`@rollup/plugin-terser` 1.1.0), three.js's own build tools | esbuild 0.28.2 `--bundle --minify` |
+    |---|---|---|
+    | `WebGPURenderer` (`three/webgpu`) | 800,042 B raw, **172,827 br** | 820,592 raw, 182,115 br |
+    | `WebGLRenderer` (`three`) | 527,033 raw, **103,605 br** | 539,249 raw, 111,267 br |
+
+    Each drew its cube in the pinned Chrome for Testing 157, headless on SwiftShader, its 60th frame turned, and the
+    WebGPU renderer logged no fall back to WebGL 2. A cube keeps 69% of the WebGPU library and 68% of the WebGL one: the
+    node system (`sideEffects: ["./src/nodes/**/*"]`) and the renderers' own code stay whole. Beside it,
+    `@kama/graphics`' cube as a player gets it is **188,951 B** (its record, kama 0.9.1068, emcc 6.0.13), a whole
+    program: its library's code the cube reaches, `@kama/gpu`'s binding, `@kama/window`, kama's runtime and std, libc,
+    emscripten's loader, the goldens' file packager kama keeps in (KY-63) and the frame read its player build keeps; so
+    16.1 KB, 9%, more than three.js's WebGPU cube by its own tools and 6.8 KB more than by esbuild, where three.js's
+    leans on the browser's own JavaScript runtime.
 
 ### 2. Crossing cost on the web
 
@@ -380,7 +400,7 @@ A number and a ratchet can be combined. Whichever is chosen, an asset budget nee
 - Startup: download, compile and instantiate times. Only the first repetition's cold cost was seen.
 - Memory, and garbage-collection pauses from BigInt arguments.
 - emmalloc's speed; `-flto` for wasm.
-- A tree-shaken Three.js app; the size of kyoten's or forge's own render code.
+- The size of kyoten's or forge's own render code. (A tree-shaken Three.js app, measured since 2026-12-05, is in the references above.)
 - FFD's and the-mallow-man's web builds. FFD's docs record none, and peers are not built from here.
 
 ## Candidate kama gaps

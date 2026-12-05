@@ -106,6 +106,34 @@ From [../research/kama-for-engines.md](../research/kama-for-engines.md) §§ 2�
       `@kama/graphics`' cube measured 158.7 KB as a player gets it, on a stand-in; its ratchet, built since, holds 169.1
       KB, 6.8 KB of it the goldens' file packager until kama's KY-63). It is arbitrary, and likely raised: "we likely will
       increase the guage and determine if there is something that can be done to lower and get back into range"
+    - **Measured** (2026-12-05): the hello cube's first build is 342,514 B, 2.3 times the gauge ([examples.md](examples.md)
+      § Decided, A1's built entry, with each lever measured alone). **Size never costs a feature or speed** (the owner,
+      answering (A), keep 150 KB as the target: "as long as A doesn't artificially limit us I'm ok with that for now. It
+      is good to be mindful and try to stay small, but if that isn't possible I don't want to nerf features or
+      negatively impact performance"): a saving is taken only when measured to drop no feature and to cost no speed, a
+      frame's or a load's, so building the whole program for size (`-Oz`, 58 KB, at 2.2 to 11 times kama's checked
+      operations' time) is not one. KYR-80 is that work.
+    - **The gauge's basis was wrong, so its peer is re-asked** (the owner, the same day: "Three.js is NOT an engine",
+      "it is a general purpose web graphics library", "our fair comparison would be kama graphics which is our kama
+      analog to Three.js"). The 150 KB held an engine and its game to a graphics library alone. Three.js's peer is
+      `@kama/graphics`: its cube, the whole program as a player gets it, is 189.0 KB beside Three.js's whole
+      libraries, minified and untrimmed, 249.5 KB for WebGPU and 153.4 KB for WebGL
+      ([../research/web-baseline.md](../research/web-baseline.md)). The cube's figure holds its runtime too, kama's,
+      `@kama/gpu`'s and `@kama/window`'s, "all required to run kama graphics so I'd say that is fair to compare to what
+      is required to run Three.js in full" (the owner). Both sides are minimized: the release wasm has no custom
+      section, so no names and no debug information, at `-O3`, and its JS is Closure's, as Three.js's was terser's,
+      each then measured at brotli 11 (checked on the hello cube's build, 2026-12-05).
+    - **Each peer measured as its peer is, asked again and answered** (the owner, the same day, "1 A, 2 A"):
+      1. **`@kama/graphics`' cube is compared with the same cube on three.js,** measured that day: on r187's
+         `WebGPURenderer`, bundled by three.js's own tools (Rollup and terser), **172,827 B**, the cube keeping 69% of
+         the library; 182,115 B by esbuild; 103,605 B on `WebGLRenderer` ([../research/web-baseline.md](../research/web-baseline.md)
+         § 1). `@kama/graphics`' 188,951 B, its runtime in, is 9% more. That cube is its comparison, reported beside its
+         ratchet and never failing (`@kama/graphics`' GFX-20).
+      2. **The hello cube keeps its ratchet alone for now,** since no engine's figure is measured yet: "I don't think
+         we have a fair comparison yet... but we probably could consider one per platform? Unity and Unreal on native
+         for example, For web it would likely be A Three.js web app or babylon.js?" The same game built with an engine
+         on each platform, measured as that engine ships it, is KYR-81, after the FPS work; the 150 KB is retired as
+         the hello cube's gauge.
     - **The free savings first:** Closure (4.6 KB on the triangle; kama's release build does not run it, KY-6),
       `ENVIRONMENT=web`, and kyoten's own page shell (emscripten's is 12.9 KB).
     - **Assets get a budget of their own,** rendering question 6 and KYR-10's.

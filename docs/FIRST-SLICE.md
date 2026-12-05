@@ -22,7 +22,10 @@ the spin fixture runs headless on every leg.
 **The join's step 10, the hello cube, is built** (KYR-14, the sixty-second session): REFERENCE's fifteen lines, A1, in
 `kyoten-example-fps`, drawn natively and in each browser, debug and release, by the tool's tests, its lines and its web
 code held to the example's records by the gate ([design/examples.md](design/examples.md) § Decided, 2026-12-04). Its web
-code, 342,511 B, is 2.3 times the 150 KB gauge, which is the owner's question.
+code is 347,469 B since `@kama/graphics`' scatter; the 150 KB gauge is retired, since three.js is a graphics library
+and not an engine: `@kama/graphics`' cube is compared with the same cube on three.js (172,827 B against its 188,951 B),
+and the hello cube keeps its ratchet alone until engines are measured on each platform (KYR-81;
+[design/web-and-native.md](design/web-and-native.md) § Decided, question 4, 2026-12-05).
 
 **Track 1 is under way, and each package keeps its own order** (`SPEC.md`, `ROADMAP.md`, its detail, and for
 `@kama/gpu` `COVERAGE.md`, 96 of webgpu.h's 206 functions called):
@@ -146,13 +149,15 @@ forty-fourth). Where the work is:**
    - `@kama/image`'s: 1,401 natively and on wasm, the sweep's 197;
    - `@kama/imagediff`'s: 94 natively and on wasm under node, each debug and release, since its first build (the
      forty-second session); it fails until its `tools/fetch-flip.sh` has run once on the machine;
-   - `@kama/graphics`': 685 cases natively, 686 in Firefox and in Chrome for Testing, 661 in Edge, since `gpuState()`
+   - `@kama/graphics`': 715 cases natively, 716 in Firefox and in Chrome for Testing, 691 in Edge, since GFX-21's
+     fourth part, the scatter (the sixty-second session; kama-graphics `7b3d8df`), 685, 686 and 661 since `gpuState()`
      (the sixtieth session; kama-graphics `b1b0f34`), 681, 682 and 657 before it, and
      `examples/cube` on every leg, since GFX-21's third part (the fifty-ninth session); 653, 654 and 629 after its first
      commit; 593, 594 and 569 since its second part (the fifty-eighth session); 554, 555 and 530 after that one's first commit, and
      522, 523 and 498 since its first part (the fifty-seventh session). The cube on the GPU,
      natively and in Edge, is held to its software golden by FLIP, and its player build (`--define CUBE_PLAYER`) is run
-     once in Edge and measured: 184,336 B of wasm and JS after brotli since the bump to 0.9.1056 (the sixty-first
+     once in Edge and measured: 188,951 B of wasm and JS after brotli since GFX-21's fourth part (the sixty-second
+     session, 4,984 B more, its record's reason attributing them), 184,336 B since the bump to 0.9.1056 (the sixty-first
      session, 162 B more wasm from the same source; kama-graphics `23f0e70`), 184,174 B since GFX-21's third part (184,145 B after its
      first commit, 183,424 B after the bump's follow-up, `sameObject`'s calls, the pin's move itself changing nothing),
      183,317 B since its second part (180,675 B after its first commit), 176,750 B since its first part (175,649 B after its first commit), 172,962 B since the pin moved to
@@ -1187,8 +1192,26 @@ sixty-first's readying's, 0.9.1057 to 0.9.1068 (`41baf742`).
   rules and reported for the owner to object to: the checks in kyoten's gate and the records with the example; the
   count's files (comments counted, the manifest not); the readback's bounds; where the legs run; and, for A2, A1's
   checks moving to `kyoten new`'s template (KYR-30). 24 of 24 mutations; the gate in 3,276 s on its final tree.
-- **One question, asked in full: the 150 KB gauge.** The hello cube's web code is 2.3 times it; each lever was
-  measured alone and the bytes attributed (examples.md's built entry). Awaiting the owner's answer.
+- **Built: `@kama/graphics`' GFX-21, its fourth part, the scatter, and its fifth, the numbers at 10⁴** (kama-graphics
+  `7b3d8df`; rendering.md § Decided, 2026-12-05): a frame's changed records and their slots in one write, placed by a
+  compute pass, in rows of at most 65,535 workgroups; the whole buffer above `scatterShare()`, 0.35, measured natively
+  where the scatter costs what the whole buffer does (research/graphics.md § 11), and while its pipeline compiles. At
+  10⁴ instances, every one moved, a frame takes 12 ms where it took 40; what is left is the draws' CPU, GFX-2's and
+  GPU-7's. 30 cases, 16 of 17 mutations, the cube 4,984 B more and fps 4,955 B (its record raised with the reason,
+  kyoten-example-fps `9b93df0`; kyoten's gate green on it in 72 min, the engine's 1151 cases on every leg and the
+  tool's 459). `@kama/graphics`' gate's first run lost the display at 04:21, after the owner disconnected: the cube's
+  GPU run lost its device at its first frame, as `@kama/gpu`'s GPU-18 records for a machine with no display, and the
+  WARP run after it stalled until RustDesk came back at 06:41, since the gate's native cube runs have no timeout.
+  Rerun with the display, green in 23 min 26 s.
+- **The gauge, answered twice the same day** (web-and-native.md § Decided, question 4): (A), keep 150 KB as the
+  target, with the owner's rule "I don't want to nerf features or negatively impact performance" (KYR-80, a saving
+  taken only when measured to cost no feature and no speed); then its basis found wrong, "Three.js is NOT an engine",
+  "it is a general purpose web graphics library", so three.js is `@kama/graphics`' peer. Measured at the owner's word:
+  the same cube on three.js r187's `WebGPURenderer`, bundled by its own tools, 172,827 B, 9% under `@kama/graphics`'
+  whole program, runtime in (research/web-baseline.md § 1; `@kama/graphics`' GFX-20, kama-graphics `4de8433`). The 150
+  KB is retired; the hello cube keeps its ratchet alone until the same game is measured with engines on each platform,
+  the owner's idea (KYR-81: Unity and Unreal natively; on the web Babylon.js or a three.js app, the owner's words, PlayCanvas
+  beside them).
 - **Found, and worked around in the gate: KY-73** (filed): a web build's JS names its data file by the path the build
   was given, the build machine's own folders when `-o` is absolute, as plain `emcc` does. The page runs, but a release
   ships the path, and the hello cube's size moved with its output folder's name. The gate builds an example from inside
@@ -1205,23 +1228,36 @@ sixty-first's readying's, 0.9.1057 to 0.9.1068 (`41baf742`).
   - **a measurement can hold where it was built:** the size ratchet's bytes moved with the output folder's name
     (KY-73). A measured build is made the same way wherever it is made, and a case holds that;
   - **a mutation batch's "caught" is read case by case:** the first batch was all red, every native run crashed by
-    other work's memory pressure, not by its mutation. The driver now counts a run that crashed apart.
+    other work's memory pressure, not by its mutation. The driver now counts a run that crashed apart;
+  - **a size measured after a failed build reads the old build:** the cube's first measurement on part 4 read the
+    last good output, its build having failed on `RenderInfo.of`'s new field. A measurement starts from a removed
+    output folder and a build that is seen to succeed;
+  - **a run spinning on deadlines looks hung, and a killed run loses its last lines:** a mutation that left 26 compile
+    requests unanswered ran each to its 10 s deadline, and its output, piped and buffered, was lost when it was
+    stopped. Rerun alone, it showed the 26 failures;
+  - **a gate that loses its display waits, not fails:** the owner disconnecting took the virtual display away, and the
+    gate stalled for 2 h 20 min. A gate needing a display says so before it starts, and the owner is asked to stay
+    connected for that stretch;
+  - **a comparison has to be like for like:** the spike's gauge held an engine and its game to a graphics library,
+    and two sessions carried it on. Name what each side holds before quoting a ratio.
+- **Found, not yet handled:**
+  - **KY-74** (filed): a file importing `std::collections::View` and declaring its own `View` passes `kama check`, then
+    fails in clang when exported;
+  - `@kama/graphics`' flat scene binds its records whole, and WebGPU's default `maxStorageBufferBindingSize` holds
+    699,050 of them; the renderer asks for the default limits (ROADMAP_DETAIL § GFX-21, for GFX-2);
+  - `@kama/graphics`' gate runs its native cube with no timeout (`tools/legs.sh`'s `runCube`, where the browser legs
+    are `bounded`), so a lost display stalls it rather than failing it: its own fix, which waits for the owner's word.
 - **Next session:**
-  1. **First, the owner's answer to the gauge question,** if the readying has not given it (asked in full in the chat;
-     the numbers in examples.md's built entry): (A) keep 150 KB as the gauge, with a roadmap row toward it, each saving
-     measured and no feature dropped (the web release at size with the per-frame code at speed, then content read at
-     build time for a shipped build, the input record's reader, `@kama/graphics`' WGSL, and fps's `ENVIRONMENT=web`
-     and emmalloc); (B) raise it to the measurement; (C) raise it to what the flags reach and apply them to fps now.
-     The answer goes in web-and-native.md § Decided, question 4, and examples.md's built entry, with the row for (A).
-  2. **Then GFX-21's parts 4 and 5,** the scatter and the numbers at 10⁴, before the level (A2), as the owner ordered on
-     2026-12-03.
-  3. **Then the empty world's frame read** (above): reproduced from `.scratch/s62/v-empty`, its cause found in the
+  1. **First, the empty world's frame read** (above): reproduced from `.scratch/s62/v-empty`, its cause found in the
      engine's screen or `@kama/graphics`' window read, and a case written first in whichever holds it.
-  4. **Then A2, the level** (KYR-11; examples.md question 2): a glTF level, flattened until KYR-62; a first-person
+  2. **Then A2, the level** (KYR-11; examples.md question 2): a glTF level, flattened until KYR-62; a first-person
      controller with simple collision against the level's boxes and ground; keyboard, mouse and gamepad through
      actions. Its questions are laid out from the code first, and A1's checks move to `kyoten new`'s template when fps
-     outgrows the hello cube.
-  5. **Not held by a case yet, to keep in view:** the window path natively; the screen's whole-next pass-through;
+     outgrows the hello cube. GFX-2, the level's side in `@kama/graphics`, meets the 699,050-record binding limit
+     above.
+  3. **To ask on the way, not blocking:** whether `@kama/graphics`' gate bounds its native cube runs (above); and
+     whether GFX-1's and GFX-21's rows leave `@kama/graphics`' ROADMAP now that both are built.
+  4. **Not held by a case yet, to keep in view:** the window path natively; the screen's whole-next pass-through;
      `kyoten run` putting wgpu-native on its child's `PATH`, not built until kama's KR-350; the web frame's
      no-`document` answer; the threaded web build's `OffscreenCanvas`; and `kyoten build` passing `-o` through to kama,
      so a developer's absolute `-o` ships their path until kama answers KY-73.
