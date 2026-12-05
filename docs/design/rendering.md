@@ -3412,7 +3412,11 @@ the chat that day.
      then is stopped, fails its leg and says why, naming a lost display as the usual cause. Why: the sixty-second
      session's RustDesk display went away about 7 minutes into the gate, and the gate sat 2 h 20 min on a native cube
      run with no bound until the owner reconnected; a gate never waits for ever. A run takes seconds. The lost device
-     itself stays `@kama/gpu`'s GPU-18.
+     itself stays `@kama/gpu`'s GPU-18. **Built** (kama-graphics `c4b0a71`): `tools/legs.sh`'s `boundedCube`, 300 s
+     unless `CUBE_BOUND` says otherwise, for `runCube` and the gate's direct FLIP run. Red first, a run of 10⁸ frames
+     under a 10 s bound outliving a 45 s watchdog with the legs before it; then proved by the lost display itself, the
+     first whole run losing it partway, each native cube run stopped at 300 s and failing its leg by name while the
+     gate went on. Green on a display in 1,924 s.
   2. **Question 2, (A): GFX-1 and GFX-21 leave the ROADMAP with their detail sections,** as `@kama/gpu` and
      `@kama/window` drop a shipped row and the package's own check has it ("a shipped row's record is the SPEC or the
      git log"). Both are built: GFX-1's last item was kyoten's hello cube drawn through the library, and GFX-21's five
@@ -3421,3 +3425,58 @@ the chat that day.
      **Done** (kama-graphics `07e2417`): the level, GFX-2, is NOW, its detail taking the binding limit as a question
      and its starting point at 10⁴, 20,000 draws at 11 to 12 ms a frame natively; FEATURES.md's cube `shipped`;
      AGENTS.graphics.md's links to the removed sections pointing here; check-roadmap and check-features passing.
+
+- **2026-12-05, built: an empty world's frame** (the sixty-third session; kyoten `e923d7e`, kyoten-example-fps
+  `eae333c`), the sixty-second session's find: a world with nothing placed, run with `--no-window --write-frame`, ran
+  out of memory natively.
+  - **The cause was the engine's, read from the code and confirmed by the run.** The screen counted a frame complete
+    only when its render drew something (`info().calls > 0`) and nothing missed. A world with nothing placed draws no
+    instance, so under `--no-window` its target read was never asked, and the loop presented each tick for the
+    write's 60 s. Natively with no window nothing paces that loop: its private memory grew by about 380 MB a second, to
+    7.7 GB at 23 s, when wgpu refused a submit ("Not enough memory left"). It was not the window read the sixty-second
+    session guessed: `--no-window` reads the target.
+  - **Settled while building, for the owner to object to:**
+    - **A frame is complete when every view the render was asked for says it drew, and nothing missed;** its draws may
+      be none. A view says so by its `drawn()`, which `@kama/graphics` leaves 0 × 0 when the GPU is not ready, the
+      window or target cannot be drawn this render, or the view's rect rounds to nothing. A world with nothing placed
+      writes its background alone.
+    - **A world with no camera writes no frame:** no view draws it, so `--write-frame` ends the run with 1 at once,
+      printing `kyoten: the frame was not written: no camera draws the world`, rather than waiting out the 60 s or
+      writing a frame nothing drew.
+  - **Its cases** (the tool's tests, `bare_tests.kama`, 48): the `bare` fixture, the engine's camera and sun on a
+    background of blue over green over red and nothing placed.
+    - Natively with no window, debug and release, the run ends with 0 and writes a PNG of the window's size, every
+      pixel the background.
+    - On the page in each browser, debug and release, the same frame is printed and written, and the gate counts its 6
+      frames held.
+    - With the camera taken out of the app's start list, the run ends with 1 at once, says why, and writes nothing.
+    - Red first: 10 of its 12 native cases failed on the code before, each run ending with 1 after the 60 s, no frame
+      written; the old test, put back as a mutation, failed Edge's debug leg the same way, its release leg stopped by
+      the batch's 900 s bound.
+  - **Mutations:** 5 of 6 caught natively, and the old test in Edge too. The one left, every view counted as drawn, is
+    the window path's guard. Under `--no-window` the renderer exists only once its device answered, so every view it
+    draws into its target says it drew, and on the web the page's canvas is acquired every frame, so no leg has a view
+    that drew nothing: it is held by no case yet (FIRST-SLICE). Dropping the test's "some view" term is equivalent,
+    since a frame with no view is refused before its read is polled.
+  - **fps's web code is 226 B more,** 347,695 B, all of it wasm: `View.drawn` linked into every game, and the refusal's
+    message. Its record was raised with that reason, written by `tools/update-web-size.sh`. The gate's first run
+    failed on the record alone, every other leg green.
+  - **The gate green in 4,017 s** on the final tree: the engine's 1151 cases on every leg, the tool's 507, the frames
+    held 2, 6, 6 and 6 (fps natively and in the browsers, spin, bare), fps's 15 lines and its web code held to its
+    records.
+  - **Found, and asked of the owner as the session's question 10: with no window, nothing bounds the frames in flight.**
+    Natively under `--no-window` nothing paces the loop, and `@kama/graphics` waits for the GPU only inside a pixel
+    read, so the CPU runs ahead without limit, each frame's submission holding its memory until the GPU reaches it. The
+    hello cube, 20,000 frames with no window and none written: its private memory grew to 7.7 GB in 12 s, and wgpu
+    refused a submit, ending the run (exit 127). A probe told a queue from a leak (`.scratch/s63/probe-loop.sh`,
+    `@kama/graphics` restored byte for byte):
+    - a device poll after each render that does not wait changed nothing, so wgpu's maintenance was not what was
+      missing;
+    - one that waits for the queue held the run at 335 MB from its third second to its end, 20,000 frames in 18.4 s,
+      ending with 0.
+
+    So it is a queue, not a leak. With a window the surface's acquire bounds it (wgpu's `desired_maximum_frame_latency`,
+    2 in its default configuration). Godot's `frame_queue_size` ("the number of frames to track on the CPU side before
+    stalling to wait for the GPU", 2) and Unity's `maxQueuedFrames` (2 by default, on Direct3D 11 and 12 and Vulkan)
+    bound it in their engines. The gate's runs are a few frames each, so none meets it; any long `--no-window` run does,
+    as a test, a bake or a recording would.

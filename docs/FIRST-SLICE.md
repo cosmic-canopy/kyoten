@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-05, the sixty-second session)
+## Where it stands (2026-12-05, the sixty-third session)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -22,10 +22,11 @@ the spin fixture runs headless on every leg.
 **The join's step 10, the hello cube, is built** (KYR-14, the sixty-second session): REFERENCE's fifteen lines, A1, in
 `kyoten-example-fps`, drawn natively and in each browser, debug and release, by the tool's tests, its lines and its web
 code held to the example's records by the gate ([design/examples.md](design/examples.md) § Decided, 2026-12-04). Its web
-code is 347,469 B since `@kama/graphics`' scatter; the 150 KB gauge is retired, since three.js is a graphics library
-and not an engine: `@kama/graphics`' cube is compared with the same cube on three.js (172,827 B against its 188,951 B),
-and the hello cube keeps its ratchet alone until engines are measured on each platform (KYR-81;
-[design/web-and-native.md](design/web-and-native.md) § Decided, question 4, 2026-12-05).
+code is 347,695 B since the empty world's frame (the sixty-third session), 347,469 B since `@kama/graphics`' scatter;
+the 150 KB gauge is retired, since three.js is a graphics library and not an engine: `@kama/graphics`' cube is compared
+with the same cube on three.js (172,827 B against its 188,951 B), and the hello cube keeps its ratchet alone until
+engines are measured on each platform (KYR-81; [design/web-and-native.md](design/web-and-native.md) § Decided, question
+4, 2026-12-05).
 
 **Track 1 is under way, and each package keeps its own order** (`SPEC.md`, `ROADMAP.md`, its detail, and for
 `@kama/gpu` `COVERAGE.md`, 96 of webgpu.h's 206 functions called):
@@ -117,7 +118,9 @@ forty-fourth). Where the work is:**
    twice on each leg. The closing counts, on 0.9.1068, as on 0.9.1056, 0.9.1051, 0.9.1045, 0.9.1033, 0.9.1027, 0.9.1026, 0.9.1018 and 0.9.978 before:
    - tools/test.sh: engine 1151 native and on wasm, each debug and release, since the null fix (the sixty-first
      session), 1146 since the default prefabs, 1130 since step 9's drawing part (the sixtieth session), 1080 before it;
-     the frame guard, on wasm in both builds; the tool's 459 since step 10 (the sixty-second session), the hello cube
+     the frame guard, on wasm in both builds; the tool's 507 since the empty world's frame (the sixty-third session),
+     the bare world drawn natively and on the page in each browser, debug and release, 6 frames held; 459 since step 10
+     (the sixty-second session), the hello cube
      drawn natively, debug and release, and in Edge, Firefox and Chrome for Testing, debug and release, 2 and 6 frames
      held, 409 since the default prefabs, 387 since the drawing part's web
      half (the sixty-first session), spin drawn on the page in Edge, Firefox and Chrome for Testing, debug and release,
@@ -125,7 +128,8 @@ forty-fourth). Where the work is:**
      among them, since the drawing part, 340 before it, since step 9's third part (the fifty-sixth session), 1061 and
      321 before that; it needs wgpu-native and DXC since the drawing part (AGENTS.kyoten.md § Build), and took 4,212 to
      4,255 s with its browser leg, beside the session's mutation batches (2,869 s before it), and 3,276 to 3,694 s
-     since step 10; kyoten check; the examples' ratchets on their crafted records; fps, the hello cube, its lines and
+     since step 10, 4,017 s since the empty world's frame (6,439 s for its first run, beside other work); kyoten
+     check; the examples' ratchets on their crafted records; fps, the hello cube, its lines and
      its web code held to its records since step 10, native and on wasm in both builds before it; vr checked, since
      step 9's second part (the
      fifty-third session); 1037 and 311 at its start, the five packages' as below, unchanged. It took 22 and 26 min
@@ -1174,6 +1178,57 @@ forty-fourth). Where the work is:**
      the generated `run` in the tool, test-first on its fixtures, `spin` running through it natively and on wasm under
      `--headless --fixed-fps 60 --quit-after N`; `engine/content/`'s first record;
      `folderFor` and its exception removed; REFERENCE's tier picture with `run` in `kyoten::platform`.
+
+**The sixty-third session** (2026-12-05). Nothing was incoming on any origin. kama's range since the pin was five
+commits, the MSVC ABI's leg and roadmap text, so no bump was asked, and no start round of suites ran: the pin and every
+tree were what the sixty-second session gated green.
+- **The owner's four answers** ("All as recommended", asked in full at the start; kyoten `1ec7cb9`): `@kama/graphics`'
+  gate bounds its native cube runs, and GFX-1 and GFX-21 leave its ROADMAP (rendering.md § Decided, 2026-12-05); A2's
+  order is the player first, on box prefabs placed by records, then the glTF level, textures, and the scale and its
+  measurement; and the player collides through Jolt, KYR-17 brought forward, its own package (examples.md § Decided,
+  questions 3 and 4). § The order of work takes A2 as steps 11 to 15.
+- **Built: `@kama/graphics`' bound and its ROADMAP** (kama-graphics `07e2417`, `c4b0a71`): each native run of
+  `examples/cube` stopped at 300 s, failing its leg by name. Red first under a 10 s bound, then proved by a lost
+  display itself: the gate's first whole run lost RustDesk's display partway, and each native cube run that waited was
+  stopped at 300 s while the gate went on. Green on a display in 1,924 s, at its counts.
+- **Built: an empty world's frame** (kyoten `e923d7e`, kyoten-example-fps `eae333c`; rendering.md § Decided, 2026-12-05,
+  its built entry), test-first, its gate green in a worktree holding exactly its tree, landed by copy and `cmp`. The
+  cause was the engine's screen, not the window read guessed: a frame counted complete only when something drew, so an
+  empty world's target read was never asked, and the unpaced loop ran out of memory within the write's 60 s. A frame is
+  now complete when every view says it drew and nothing missed, and a world with no camera ends the run with 1 at once,
+  saying so: both settled and reported for the owner to object to. The tool's `bare` fixture, 48 cases natively and on
+  the page in each browser, debug and release; 5 of 6 mutations, the one left the window path's guard. fps's web code
+  226 B more, its record raised with the reason; the gate green in 4,017 s.
+- **Found, and asked as the session's question 10: nothing bounds the frames in flight with no window** (rendering.md §
+  Decided, 2026-12-05, the built entry's find). Natively under `--no-window` nothing waits for the GPU, so any long run
+  grows its queue until wgpu runs out of memory, the cube at 7.7 GB in 12 s. A probe's wait for the queue after each
+  render held 20,000 frames at 335 MB, and a poll that did not wait changed nothing: a queue, not a leak. Godot and
+  Unity bound the CPU's lead at 2 frames, as wgpu's surface does with a window.
+- **Mistakes to keep:**
+  - **a change to the engine moves every example's web code:** the gate's first run went red after 107 minutes on
+    fps's size record alone, which the fix's own 226 B grew. When engine code changes, measure an example's web code
+    before the gate (`tools/update-web-size.sh`, a few minutes) and write its record with the reason first;
+  - **`kama run` reads `$KAMA_BROWSER` as the browser's path,** not its name: a mutation batch with `edge` there ran no
+    browser, and was run again with `msedge.exe`'s path;
+  - **a sampler writes numbers in the machine's culture:** PowerShell's `-f` put thousands separators into a CSV's
+    columns. A measurement's numbers are formatted invariant;
+  - **a cause read from the code is a guess until a run shows it:** the sixty-second session's guess, the window
+    read, was not the path a `--no-window` run takes; the run's memory, sampled, showed the loop.
+- **Next session:**
+  1. **First, the owner's answers to the session's questions** (asked in full at its end): the Jolt package's five (its
+     name and home, joltc or a seam of its own, its build and `debug.optimize`, threads, determinism held: questions 5
+     to 9), then the bound on frames in flight (question 10). Then step 11, KYR-17's first part, test-first, in the
+     package's repository once the owner creates it: Jolt and joltc vendored and built by kama natively and for wasm,
+     debug and release, a fixed scene's hash equal on every leg; then step 12, the player.
+  2. **The bound, as answered:** if (A), `@kama/gpu`'s `onSubmittedWorkDone` brought forward from GPU-8, then
+     `@kama/graphics`' bound, each test-first, and kyoten's case, a long `--no-window` run ending with 0.
+  3. **`@kama/http` (kama's KR-173) blocks nothing in the first slice:** KYR-10's first version bundles the level with
+     the web build, as the engine's content is packed. It is first needed for content fetched at run time (KYR-61's
+     zones streamed on the web), the backend (KYR-45) and the human tools.
+  4. **Not held by a case yet, to keep in view:** the sixty-second session's list (its item 4), and the screen's
+     guard of a view that drew nothing (`everyDrawn`), which only the window path reaches: a frame not acquired, or a
+     window that cannot be configured.
+  5. **On the Mac:** the sixty-second session's item 5, still to do.
 
 **The sixty-second session** (2026-12-04 and 05). Nothing was incoming on any origin. kama's range since the pin was the
 sixty-first's readying's, 0.9.1057 to 0.9.1068 (`41baf742`).
