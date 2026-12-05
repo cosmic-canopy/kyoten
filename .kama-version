@@ -576,5 +576,36 @@
 #   record was raised with that reason in @kama/graphics' follow-up (kama-graphics 23f0e70), whose gate is green at the
 #   same counts, the cube on every leg, in 1,537 s. @kama/audio's gate is green on it with no change, 403 cases and
 #   its 3 goldens on every leg.
-KAMA_VERSION=0.9.1056
-KAMA_BUILD=g349fde25
+# 2026-12-04: 0.9.1056 -> 0.9.1068 (41baf742), kama's dev HEAD, on its origin's dev too, at the owner's word ("A bump
+# now it definitely fine", the sixty-second session's start, its round of suites the session's baseline too). kama's
+# uncommitted tree that day was a CI leg and docs (KR-462 decision 10), nothing kyoten calls. 349fde25 is still on its
+# history, and the 0.9.1056 binary is kept in .scratch/kama-pin-0.9.1056. What moved, for kyoten:
+#   0.9.1057 (KR-460): a store into a place that owns drops what the place held, from every statement that stores, and
+#           a `for` clause means what the same statement means in the body.
+#   0.9.1061 and 0.9.1062 (KR-3 decision 17): `View.splitAt(index:)` and `ConstView.splitAt(index:)` make two views,
+#           taken apart by `match`, and a view goes to a child of a `scope`, the two halves of a split to two writers.
+#           KY-15 narrowed: .scratch/s62/ky15view (a buffer split at an index chosen at run time) prints "split at 7:
+#           first 1 edge 2 last 2", and .scratch/s62/ky15cols (two columns of a container, each half's to a child)
+#           "column 0 has 1, tag 1; column 3 has 1, tag 2", where 0.9.1056 refuses both ("module `std::collections`
+#           does not export `ViewHalves`"); its own repro, `spawn step(col: ref cols[0])` twice, is refused as before.
+#           KY-5 and KY-13, re-checked for the same rows, were fixed long since, in 0.9.858 (182d84c1, KR-288: children
+#           of one `scope` that only read share a place) and 0.9.859 (4ae1973a, KR-313: an entry takes any number of
+#           arguments): their repros (.scratch/s62/ky5, ky5world, ky13) build and run on 0.9.1056 and 0.9.1068 alike,
+#           and .scratch/s62/ky5view's two children read one `ConstView`, as isolates and as jobs. Both rows removed.
+#   0.9.1063: a long operator chain checks in linear time again.
+#   The rest, none that kyoten calls: a fiber under `count: 1` blocks its thread (0.9.1058, KR-458), macOS binaries
+#           stamped with their deployment target (0.9.1059, KR-455), a `match` payload binding drives inference in a
+#           generic body (0.9.1060, KR-465), a bundled zig's triple on a Windows host (0.9.1064), MSVC's runtime, PDB,
+#           libraries and wgpu drop (0.9.1065 to 0.9.1068, KR-462), and an lldb without Python skipped (41baf742).
+#   KY-58, KY-35 and KY-40 re-checked, still open.
+#   Green on it with nothing else changed, at the sixty-first session's counts: tools/test.sh (the engine's 1151 natively
+#   and on wasm, each debug and release; the frame guard; the tool's 409, spin's browser leg in each browser; kyoten
+#   check; fps natively, and on wasm debug and release; vr checked; 4,784 s beside the packages' suites),
+#   @kama/window's (334, 221 under node, 341 in Edge and Firefox, 352 through the driver), @kama/gpu's (386 natively,
+#   debug, release and without DXC, 354 in Edge, 358 in Firefox and Chrome for Testing), @kama/image's (1,401, the
+#   sweep's 197), @kama/imagediff's (94), @kama/audio's (415, with the seven commits from the Mac fast-forwarded to 33050cc,
+#   its goldens on every leg) and @kama/graphics' (685 natively, 686 in Firefox and Chrome for Testing, 661 in Edge, the cube on every leg,
+#   its native runs on RustDesk's display; the cube's player build 183,967 B, 369 B under its record, left for
+#   @kama/graphics' next record).
+KAMA_VERSION=0.9.1068
+KAMA_BUILD=g41baf742
