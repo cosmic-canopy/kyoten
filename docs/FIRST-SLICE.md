@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-04, the sixty-first session)
+## Where it stands (2026-12-05, the sixty-second session)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -18,6 +18,11 @@ the design doc it settles before building on it.
 **The join's step 7, the platform seam, is built** (KYR-8, the forty-fourth session; item 3): `kyoten::platform`, the
 open platforms on `@kama/window`, the engine's content layer and the generated `run`, which a game's `main` calls and
 the spin fixture runs headless on every leg.
+
+**The join's step 10, the hello cube, is built** (KYR-14, the sixty-second session): REFERENCE's fifteen lines, A1, in
+`kyoten-example-fps`, drawn natively and in each browser, debug and release, by the tool's tests, its lines and its web
+code held to the example's records by the gate ([design/examples.md](design/examples.md) § Decided, 2026-12-04). Its web
+code, 342,511 B, is 2.3 times the 150 KB gauge, which is the owner's question.
 
 **Track 1 is under way, and each package keeps its own order** (`SPEC.md`, `ROADMAP.md`, its detail, and for
 `@kama/gpu` `COVERAGE.md`, 96 of webgpu.h's 206 functions called):
@@ -100,22 +105,26 @@ the spin fixture runs headless on every leg.
 **`@kama/graphics`' GFX-1 is built through its six parts (the forty-third session), and the join's step 7 (the
 forty-fourth). Where the work is:**
 
-1. **At a session's start, run the suites on kyoten's pin, `0.9.1056+g349fde25`** (`.kama-pin/`, through `tools/kama`;
+1. **At a session's start, run the suites on kyoten's pin, `0.9.1068+g41baf742`** (`.kama-pin/`, through `tools/kama`;
    AGENTS.kyoten.md § Build): `tools/test.sh`, then the packages' `tools/test.sh` with `KAMA` set to the pin: `@kama/window`'s,
    `@kama/gpu`'s, `@kama/image`'s, `@kama/imagediff`'s and `@kama/graphics`'. Their browser legs run under `kama run` in Edge, the pinned
    Firefox 160 and, in `@kama/gpu` and `@kama/graphics`, the pinned Chrome for Testing 157.0.8103.50 with its own flags;
    `@kama/window`'s runs that one through its driver (`~/browsers`, its `README.md`). **Every leg runs a debug build and a
    release build** since the thirty-second session (rendering.md § Decided, 2026-11-17), so each count below is held
-   twice on each leg. The closing counts, on 0.9.1056, as on 0.9.1051, 0.9.1045, 0.9.1033, 0.9.1027, 0.9.1026, 0.9.1018 and 0.9.978 before:
+   twice on each leg. The closing counts, on 0.9.1068, as on 0.9.1056, 0.9.1051, 0.9.1045, 0.9.1033, 0.9.1027, 0.9.1026, 0.9.1018 and 0.9.978 before:
    - tools/test.sh: engine 1151 native and on wasm, each debug and release, since the null fix (the sixty-first
      session), 1146 since the default prefabs, 1130 since step 9's drawing part (the sixtieth session), 1080 before it;
-     the frame guard, on wasm in both builds; the tool's 409 since the default prefabs, 387 since the drawing part's web
+     the frame guard, on wasm in both builds; the tool's 459 since step 10 (the sixty-second session), the hello cube
+     drawn natively, debug and release, and in Edge, Firefox and Chrome for Testing, debug and release, 2 and 6 frames
+     held, 409 since the default prefabs, 387 since the drawing part's web
      half (the sixty-first session), spin drawn on the page in Edge, Firefox and Chrome for Testing, debug and release,
      6 frames held, and the engine's JS held to spin's release build by `tools/closure-names.mjs`; 350, its drawing leg
      among them, since the drawing part, 340 before it, since step 9's third part (the fifty-sixth session), 1061 and
      321 before that; it needs wgpu-native and DXC since the drawing part (AGENTS.kyoten.md § Build), and took 4,212 to
-     4,255 s with its browser leg, beside the session's mutation batches (2,869 s before it); kyoten check; fps
-     native, and on wasm in both builds; vr checked, since step 9's second part (the
+     4,255 s with its browser leg, beside the session's mutation batches (2,869 s before it), and 3,276 to 3,694 s
+     since step 10; kyoten check; the examples' ratchets on their crafted records; fps, the hello cube, its lines and
+     its web code held to its records since step 10, native and on wasm in both builds before it; vr checked, since
+     step 9's second part (the
      fifty-third session); 1037 and 311 at its start, the five packages' as below, unchanged. It took 22 and 26 min
      beside one or two mutation batches in the fifty-third session. It takes 15 min beside another gate on 0.9.1027, 17 to 19 min beside two mutation batches, 21 to 23 min
      beside two or three batches and a gate in the fifty-first and fifty-second sessions, 25 to 30 min beside three
@@ -1160,6 +1169,62 @@ forty-fourth). Where the work is:**
      the generated `run` in the tool, test-first on its fixtures, `spin` running through it natively and on wasm under
      `--headless --fixed-fps 60 --quit-after N`; `engine/content/`'s first record;
      `folderFor` and its exception removed; REFERENCE's tier picture with `run` in `kyoten::platform`.
+
+**The sixty-second session** (2026-12-04 and 05). Nothing was incoming on any origin. kama's range since the pin was the
+sixty-first's readying's, 0.9.1057 to 0.9.1068 (`41baf742`).
+- **The bump to 0.9.1068** (kyoten `632fc9d`; the owner, "A bump now it definitely fine"), its round of suites the start's
+  baseline, every suite green at the sixty-first's counts with nothing else changed, `@kama/graphics`' native cube legs
+  on RustDesk's display. 0.9.1061 and 0.9.1062 split a view in two at an index chosen at run time and hand the halves to
+  two children of a `scope`, so KY-15 is narrowed to its own shape, a chosen element per task. Re-checking the rows
+  those versions bore on found KY-5 and KY-13 fixed long since, by 0.9.858 (KR-288) and 0.9.859 (KR-313): both rows
+  removed. KY-35, KY-40 and KY-58 re-checked, still open.
+- **Built: step 10, the hello cube** (§ The order of work, step 10; kyoten `a9bc732`, kyoten-example-fps `3409197`;
+  examples.md § Decided, 2026-12-04, its built entry), test-first, its gate green in a worktree holding exactly its
+  tree, landed by copy and `cmp`: REFERENCE's fifteen lines in fps, `hello` read as the package's name; the tool's tests
+  holding its frame natively, debug and release, and in Edge, Firefox and Chrome for Testing, debug and release, the
+  gate counting the frames held; and the gate holding its lines (15) and its web code (342,514 B) to the records in
+  fps's repository, `tools/update-lines.sh` and `tools/update-web-size.sh` writing them with a reason. Settled by the
+  rules and reported for the owner to object to: the checks in kyoten's gate and the records with the example; the
+  count's files (comments counted, the manifest not); the readback's bounds; where the legs run; and, for A2, A1's
+  checks moving to `kyoten new`'s template (KYR-30). 24 of 24 mutations; the gate in 3,276 s on its final tree.
+- **One question, asked in full: the 150 KB gauge.** The hello cube's web code is 2.3 times it; each lever was
+  measured alone and the bytes attributed (examples.md's built entry). Awaiting the owner's answer.
+- **Found, and worked around in the gate: KY-73** (filed): a web build's JS names its data file by the path the build
+  was given, the build machine's own folders when `-o` is absolute, as plain `emcc` does. The page runs, but a release
+  ships the path, and the hello cube's size moved with its output folder's name. The gate builds an example from inside
+  its output folder, and a case holds its JS names its data file alone. `kyoten build` still passes `-o` through.
+- **Found, not fixed, to keep in view: an empty world's frame read crashes natively.** With `--no-window
+  --write-frame`, a world with nothing to draw ends at `@kama/graphics`' submit in `drawViews` with wgpu's "Not enough
+  memory left"; the same world without `--write-frame` runs, and the cube's frame reads back. The engine's screen asks a
+  window read again each frame that draws nothing (`drew.calls > 0` is its test of a complete frame), so the cause is
+  in that read or in the package's window read of a frame with no draw. Found by two of step 10's mutations;
+  `.scratch/s62/v-empty`, five frames.
+- **Mistakes to keep:**
+  - **node's inline code does not see a path converted:** MSYS converts `/c/...` in a program's arguments, not inside
+    `node -e "..."`, which then read `C:\c\Users\...`. Hand a path to node as an argument;
+  - **a measurement can hold where it was built:** the size ratchet's bytes moved with the output folder's name
+    (KY-73). A measured build is made the same way wherever it is made, and a case holds that;
+  - **a mutation batch's "caught" is read case by case:** the first batch was all red, every native run crashed by
+    other work's memory pressure, not by its mutation. The driver now counts a run that crashed apart.
+- **Next session:**
+  1. **First, the owner's answer to the gauge question,** if the readying has not given it (asked in full in the chat;
+     the numbers in examples.md's built entry): (A) keep 150 KB as the gauge, with a roadmap row toward it, each saving
+     measured and no feature dropped (the web release at size with the per-frame code at speed, then content read at
+     build time for a shipped build, the input record's reader, `@kama/graphics`' WGSL, and fps's `ENVIRONMENT=web`
+     and emmalloc); (B) raise it to the measurement; (C) raise it to what the flags reach and apply them to fps now.
+     The answer goes in web-and-native.md § Decided, question 4, and examples.md's built entry, with the row for (A).
+  2. **Then GFX-21's parts 4 and 5,** the scatter and the numbers at 10⁴, before the level (A2), as the owner ordered on
+     2026-12-03.
+  3. **Then the empty world's frame read** (above): reproduced from `.scratch/s62/v-empty`, its cause found in the
+     engine's screen or `@kama/graphics`' window read, and a case written first in whichever holds it.
+  4. **Then A2, the level** (KYR-11; examples.md question 2): a glTF level, flattened until KYR-62; a first-person
+     controller with simple collision against the level's boxes and ground; keyboard, mouse and gamepad through
+     actions. Its questions are laid out from the code first, and A1's checks move to `kyoten new`'s template when fps
+     outgrows the hello cube.
+  5. **Not held by a case yet, to keep in view:** the window path natively; the screen's whole-next pass-through;
+     `kyoten run` putting wgpu-native on its child's `PATH`, not built until kama's KR-350; the web frame's
+     no-`document` answer; the threaded web build's `OffscreenCanvas`; and `kyoten build` passing `-o` through to kama,
+     so a developer's absolute `-o` ships their path until kama answers KY-73.
 
 **The sixty-first session** (2026-12-04). The fetch found nothing incoming on any origin. kama's range since the pin
 was the sixtieth's readying's, 0.9.1052 to 0.9.1056 (`349fde25`, roadmap text over `ded5f889`).
@@ -3428,7 +3493,10 @@ depth-first through the cube.
    `@kama/graphics`' flat core (rendering question 4, and step 9's questions, 2026-11-27; the library's GFX-21), and the
    engine's default records supply the camera, the light and the material (rendering question 3).
 10. **The hello cube in `kyoten-example-fps`** (KYR-14): its files as REFERENCE has them, and the four checks
-    measured, then held in CI (KYR-13's first legs).
+    measured, then held in CI (KYR-13's first legs). **Built on 2026-12-04** (§ Where it stands;
+    [design/examples.md](design/examples.md) § Decided, its built entry). A2 grows fps past the hello cube while A1's
+    numbers still hold, so A1's checks move to `kyoten new`'s template (KYR-30), whose first content is the hello cube,
+    when fps outgrows it.
 
 ## Questions the owner answers when a step reaches them
 
@@ -3564,6 +3632,9 @@ depth-first through the cube.
 ## kama gaps that touch the first slice
 
 - **KY-28** (kama KR-338, "scheduled, design first"): generated code on a fresh clone. Step 5's wrapper covers it.
+- **KY-73** (filed 2026-12-05, step 10): a web build's JS names its data file by the path the build was given, so a
+  release ships it and the hello cube's size moved with its output folder. The gate builds an example from inside its
+  output folder, and a case holds that its JS names its data file alone.
 - **KY-6, fixed in 0.9.966 and removed:** a wasm release runs Closure, and `--closure` in a flag key is refused. Measure
   the 150 KB on the release build as kama makes it.
 - **Fixed on 2026-11-07 and removed:** KY-37 (kama KR-344, `546dd54e`): a module's `importsOnly` now lists std's,

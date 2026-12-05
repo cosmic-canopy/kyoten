@@ -232,8 +232,11 @@ Decided). *Snapshot reads and queued structural changes were decided at componen
 § Decided); revised on 2026-11-06 so actions belong to a player, and laid out in question 8 part b's record files
 (2026-11-07), with `run` from the game's generated code (target-platforms question 2, 2026-11-07), and with `main` in
 the app's root module and the cube in a module folder, outside and inside the simulation's fence (ai-first-api
-question 3, 2026-11-08), and with `Spin` electing its default (components § Decided, 2026-11-09). A sketch: no engine
-compiles it yet.
+question 3, 2026-11-08), and with `Spin` electing its default (components § Decided, 2026-11-09). **Built at the
+first slice's step 10** (2026-12-04) as `kyoten-example-fps`, A1: these files, with `hello` read as the game's package
+name, which begins every module path, so fps's generated file is `src/fps.generated.kama` and its import
+`fps::generated::Actions`. kyoten's gate draws it natively and in each browser and holds its four checks (A1 in
+[FIRST-SLICE.md](FIRST-SLICE.md)).
 
 ```kama
 // src/app.kama, written by `kyoten new`; `run` is generated beside it, in src/hello.generated.kama
@@ -282,7 +285,8 @@ fn void turn(ref Transform t, ref Spin s, const ref Actions input, const ref Tim
   component, processor, action, player), on web and native, held by CI. This layout is 15, counting its imports and
   its export. The owner (2026-11-07): "The 20-line target is obviously arbitrary but probably a good gauge. It
   shouldn't limit our designs though." CI fails when the count grows, and raising the number is a decision, made
-  with its reason.
+  with its reason. The count takes every non-blank line of the game's own files, a comment's too, and not the
+  manifest, which `kyoten new` writes: so the hello cube's files carry no comments, and its README explains them.
 
 ## What a processor takes
 

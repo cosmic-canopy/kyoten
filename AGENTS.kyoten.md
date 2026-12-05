@@ -50,11 +50,11 @@ compare and measure, then ask.
 ```sh
 tools/kama pkg install kama_workspace.json          # the engine
 tools/kama check engine/kama.json
-tools/kama pkg install examples/games/fps/kama.json # an example, when kyoten-example-fps is cloned there
-tools/kama run examples/games/fps/kama.json         # prints "fps example, on kyoten"
 tools/kama build tools/kyoten/kama.json -o tools/kyoten/out/kyoten   # the kyoten tool
 tools/kyoten/out/kyoten check <game>/kama.json --kama "$(tools/kama --which)"   # generate, then kama check
 tools/kyoten/out/kyoten check engine/kama.json --kama "$(tools/kama --which)"   # the engine's fence, tiers and flags
+tools/kama pkg install examples/games/fps/kama.json # an example, when kyoten-example-fps is cloned there
+tools/kyoten/out/kyoten run examples/games/fps/kama.json --kama "$(tools/kama --which)"   # the hello cube, in a window
 tools/test.sh                                       # the whole suite: the gate before every commit
 ```
 
@@ -110,9 +110,16 @@ the `kyoten` tool's tests (`tools/kyoten/tests/`, on its fixture games, natively
 and release, and spin drawn on the page in each browser `tools/browsers.mjs` names, debug and release, its frame held
 as the native one's; a run holding fewer than two frames a browser fails, and `tools/closure-names.mjs` holds the
 engine's JS to spin's release build), and `kyoten check` on the engine, which holds its modules to the simulation's
-fence, the tiers and the platform flags (KYR-53). Then each cloned example: `examples/games/fps` is checked and run natively and on wasm, debug
-and release, and `examples/games/vr` is checked. A leg with no `emcc` or `node`, or a game that is not cloned, is
-skipped, and says so. Run it from an interactive UCRT64 shell (`bash -lic`) so the wasm legs run.
+fence, the tiers and the platform flags (KYR-53). Then each cloned example. `examples/games/fps` is the hello cube
+(KYR-14): the tool's tests build it through the tool and hold its frame natively with no window, debug and release,
+turned 15 steps later, and on the page in each browser, debug and release (a leg skipped fails), and the gate holds its
+own lines to its `lines.json` (`tools/game-lines.mjs`) and its web code, built at `--release` as a player gets it, to
+its `web-size.json` (`tools/web-size.mjs`), both tools held first to crafted records. That build is made from inside
+its output folder, and its JS must name its data file alone, since emscripten writes the path the build was given into
+it (KY-73). A record sits in the example's own repository and is written on purpose, with its reason, by
+`tools/update-lines.sh` or `tools/update-web-size.sh`. `examples/games/vr` is checked. A leg with no `emcc` or `node`,
+or a game that is not cloned, is skipped, and says so. Run it from an interactive UCRT64 shell (`bash -lic`) so the
+wasm legs run.
 
 **Every wasm leg runs a debug build and a release build,** here and in every package, as every native leg does (the
 owner, 2026-11-17, [design/rendering.md](docs/design/rendering.md) § Decided): since kama 0.9.966 a wasm release runs

@@ -134,3 +134,70 @@ KYR-29 and KYR-40.
     `../../../engine`.
   - **Done the same day:** both games moved, each committed and pushed to its repository's `main`, and `tools/test.sh`
     reads them from `examples/games/`. The suite passed on kama `0.9.876+g7ce86d36`.
+
+- **2026-12-04 and 05, built: A1, the hello cube, and its four checks** (the first slice's step 10, KYR-14; the
+  sixty-second session; kyoten `a9bc732`, kyoten-example-fps `3409197`), on kyoten's pin, 0.9.1068, gated by
+  `tools/test.sh` in a worktree holding exactly its tree and landed by copy and `cmp`. fps is REFERENCE's fifteen lines
+  with `hello` read as its package's name, `fps`, its manifest's `modules` and `importsOnly` as the tool requires, and
+  its README saying what each file says. The checks were settled by the rules, and are reported for the owner to object to:
+  1. **The checks live in kyoten's gate, and the records with the example.** They measure the engine through its
+     example, so `tools/test.sh` holds them when fps is cloned and says it skipped them when it is not. The ratchets are
+     per example (KYR-13), so `lines.json` and `web-size.json` sit in fps's repository, as `@kama/graphics`' record sits
+     beside its cube, and a raise is a commit there with its reason, written by `tools/update-lines.sh` or
+     `tools/update-web-size.sh`.
+  2. **The line count** (`tools/game-lines.mjs`) takes every non-blank line, a comment's too, of the game's
+     `src/**/*.kama` and `src/**/*.records.json`, never a generated file (`src/generated/`, `*.generated.kama`), and of
+     its `content/**/*.records.json`. The manifest is not counted: REFERENCE's 15 does not count it, and `kyoten new`
+     writes it (KYR-30). So fps's files carry no comments, and its README explains them. Recorded at 15; the target
+     stays 20.
+  3. **The readback.** Natively, debug and release, with no window, and on the page in each browser
+     `tools/browsers.mjs` names (Edge, Firefox and Chrome for Testing), debug and release, the frame after 30 fixed
+     steps is a PNG of the window's size at the browser's scale; the cube covers 1% to 20% of it (4.12% on every leg);
+     and its mean colour is neutral and lit, its channels within 12 of each other and each at least 60 (159). Natively,
+     the frame 15 steps later differs in at least half the pixels the cube covered (all of them), so a cube that never
+     turns fails. Coverage and colour are bounds, never bytes, as spin's frame and cosmic-forge's render check are held.
+     The gate counts the frames held, 2 natively and 2 a browser, so a leg skipped fails.
+  4. **Where the legs run:** the frames in the tool's tests program (`example_tests.kama`, which the gate hands
+     `--examples`), since it already builds games through the tool, runs the browsers and decodes frames; the line count
+     and the web size in `tools/test.sh`, through `tools/game-lines.mjs` and `tools/web-size.mjs` (from `@kama/graphics`,
+     its provenance named), each first held to crafted records (33 cases).
+  5. **The same code on web and native** holds by construction: both legs build from one source through the tool,
+     whose `generate` refuses a platform flag in a game (KYR-53).
+  6. **A2, a note:** A2 grows fps past the hello cube while A1's numbers still hold. KYR-30 has `kyoten new` write the
+     hello cube as a game's first content, so A1's checks move to that template when fps outgrows it.
+
+  **Found on the way, and fixed in the gate: a web build's JS names its data file by the path the build was given**
+  (KY-73, filed): `datafile_engine/tests/out/games/fps/web-release/fps.data`, and the builder's absolute folders when
+  `-o` is absolute, as plain `emcc` does. The page fetches `fps.data` by its name, so it runs, but the size moved by
+  14 B of brotli with the output folder's name, which the mutation driver found. The gate and
+  `tools/update-web-size.sh` now build an example from inside its output folder, and a case holds that its JS names
+  its data file alone; red first on the path-carrying build. `kyoten build` itself still passes `-o` through, so a
+  developer's absolute `-o` ships their path until kama's answer.
+
+  **Measured** (2026-12-05, kama 0.9.1068, emcc 6.0.13): the hello cube's web code is **342,514 B** of brotli, wasm
+  320,502 and JS 22,012, 2.3 times the 150 KB gauge, `@kama/graphics`' cube alone 183,967 B. The levers, each alone:
+  `release.optimize: "size"` 284,442 B; size with `@kama/graphics`, `@kama/gpu` and the engine's frame, world and
+  platform at speed 320,918 B; `ENVIRONMENT=web` 341,932 B; emmalloc 339,577 B; size, `ENVIRONMENT=web` and emmalloc
+  together 282,281 B. Of the size build's 745 KB of raw code: std's collections 17%, `@kama/graphics` 16%, the
+  platform's draw 12%, the generated world with the loader inlined 12%, input's binder 8%, the records' readers 8%
+  (the input record's control names alone 38 KB), `@kama/gpu` 5%, content 4%, libc and the runtime about 10%, the
+  game's own code 0.6%. The gauge's question went to the owner with these, the session's question 1; its answer is
+  recorded here when given.
+
+  Red first: the tool's tests refused fps before it (25 cases, "its `modules` list no `generated`"), the gate's guards
+  holding 0 frames natively and 0 in a browser, and no record at `lines.json`. Then green: the tool's 459 cases, the
+  engine's 1151, the frames held 2 and 6, the lines and the web code as their records say, in 3,276 s (vr not cloned in
+  the worktree; checked on main at the bump). 24 of 24 mutations caught, each through the case it targets: in the
+  game, the cube placed out of the camera's sight, `Spin` at rate 0, `turn` turning by nothing, a 16th line, a comment
+  line, the line record lowered, and the size record lowered, its code alone (its consistency check) and with its wasm
+  (the comparison); in the checks, each frame bound, the frame's width, the turn check comparing a frame with itself,
+  `framesApart` counting nothing, and the native release leg and each browser's release leg skipped (the gate's frame
+  counts); in the tools, the counter skipping `content/`, or taking the generated loader or `src/generated/`, the line
+  and size checks each a step loose, the size check failing at its record, and the example built by its folder's path
+  again. Two more, the prefab without its `Mesh` and the zone placing nothing, crashed instead, which found **an empty
+  world's frame read crashing natively**: with `--no-window --write-frame`, a world with nothing to draw ends at
+  `@kama/graphics`' submit in `drawViews` with wgpu's "Not enough memory left", where the same world without
+  `--write-frame` runs, and the engine's screen asks a window read again each frame that draws nothing
+  (`.scratch/s62/v-empty`; not yet found, FIRST-SLICE's next session). The driver's first batch was run again: other
+  work's memory pressure crashed every native run in it with the same words, so the driver counts a run that crashed
+  apart.
