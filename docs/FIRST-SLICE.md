@@ -940,8 +940,10 @@ forty-fourth). Where the work is:**
      entry): the rename (kyoten `6711c3c`); the engine on `@kama/graphics` and the mapping, `Drawing` (`e5ec54f`);
      `Renderer.gpuState()` (kama-graphics `b1b0f34`); and the open platforms drawing through their `Screen`, with a
      window or none, `--write-frame` writing the last frame, and the tool's `--webgpu` (`ceaaf84`). Spin draws a lit box
-     with no window and holds the PNG it writes, natively, debug and release. **Its web half is next:** the browser's
-     encoder for `--write-frame`, and spin's GPU leg in the browsers on the page's canvas. A fail-fast at exit under
+     with no window and holds the PNG it writes, natively, debug and release. **Its web half is built** (the
+     sixty-first session, kyoten `6995170`; rendering.md § Decided, 2026-12-04, its built entry): `--write-frame`
+     through the browser's own encoder, the engine growing its web memory, and spin drawn on the page in Edge, Firefox
+     and Chrome for Testing, debug and release, its frame held as the native one's. A fail-fast at exit under
      GPU contention, found on the way, was AMD's OpenGL driver unloading, fixed in `@kama/gpu` (kama-gpu `d52c5c6`).
    4. **The default prefabs:** the engine's `camera` and `sun`, the `app` record's list of what a world starts with,
       the tool reading the engine's content prefabs, `Environment`'s engine record, and two cameras on one player's view
@@ -965,7 +967,7 @@ forty-fourth). Where the work is:**
 
    **The order from here** (the owner, 2026-12-03, rendering § Decided, question 3, (A)): `@kama/graphics`' GFX-21's
    parts 2 and 3 are built (the fifty-eighth and fifty-ninth sessions), and the platform's drawing part natively (the
-   sixtieth); next its web half and the default prefabs, so the hello cube draws; then GFX-21's parts 4 and 5, the scatter and the numbers at 10⁴, before
+   sixtieth) and on the web (the sixty-first); next the default prefabs, so the hello cube draws; then GFX-21's parts 4 and 5, the scatter and the numbers at 10⁴, before
    the level (A2). **What an
    engine draws into is decided** (the owner, 2026-12-02, rendering § Decided): a public `FlatRenderScene`, a flat
    container of instances, lights and the environment, for drawing alone, which a three.js `Scene` holds one of and

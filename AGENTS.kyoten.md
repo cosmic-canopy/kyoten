@@ -107,8 +107,10 @@ or rebuilt from here.
 engine's tests (`engine/tests/`, one program), native debug and release and on wasm under node, debug and release,
 and the 32 KiB frame guard (`tools/fixtures/frame-guard`, a game whose 40 KB frame must be refused off Windows), and
 the `kyoten` tool's tests (`tools/kyoten/tests/`, on its fixture games, natively and with two built for wasm, debug
-and release), and `kyoten check` on the engine, which holds its modules to the simulation's fence, the tiers and the
-platform flags (KYR-53). Then each cloned example: `examples/games/fps` is checked and run natively and on wasm, debug
+and release, and spin drawn on the page in each browser `tools/browsers.mjs` names, debug and release, its frame held
+as the native one's; a run holding fewer than two frames a browser fails, and `tools/closure-names.mjs` holds the
+engine's JS to spin's release build), and `kyoten check` on the engine, which holds its modules to the simulation's
+fence, the tiers and the platform flags (KYR-53). Then each cloned example: `examples/games/fps` is checked and run natively and on wasm, debug
 and release, and `examples/games/vr` is checked. A leg with no `emcc` or `node`, or a game that is not cloned, is
 skipped, and says so. Run it from an interactive UCRT64 shell (`bash -lic`) so the wasm legs run.
 
@@ -127,14 +129,14 @@ Without it, `emcc.exe` reaches the Windows Store's python alias, and kama report
 shell does not inherit the Windows `PATH` unless `MSYS2_PATH_TYPE=inherit`, so `emsdk activate --permanent` does not
 reach it; set both in the shell's own profile.
 
-**A browser run** (the packages' browser legs, and later the examples') uses pinned browsers in `~/browsers`, beside
-emsdk (the owner, 2026-11-11): Chrome for Testing 157.0.8103.50 and Firefox 160.0, never auto-updated, so a red run
+**A browser run** (the packages' browser legs, kyoten's spin leg, and later the examples') uses pinned browsers in
+`~/browsers`, beside emsdk (the owner, 2026-11-11): Chrome for Testing 157.0.8103.50 and Firefox 160.0, never auto-updated, so a red run
 can be reproduced. Its `README.md` says where each came from and how it was verified. A leg runs headless, in every
 browser each package's `tools/browsers.mjs` names (`KAMA_BROWSER` names one), as the owner decided for WIN-18 on
 2026-11-12 and for the drivers on 2026-11-14 ([design/rendering.md](docs/design/rendering.md) § Decided):
 - **under `kama run --target WASM --headless`** (kama's KR-377), debug and release: Edge and Chrome as installed, as a player's run, on
   their real GPU; the pinned Firefox 160, whose headless adapter `kama run` gives since 0.9.940 (KY-54, fixed); and, in
-  `@kama/gpu` and `@kama/graphics`, the pinned Chrome for Testing, the web's SwiftShader leg. That one alone takes flags,
+  `@kama/gpu`, `@kama/graphics` and kyoten's spin leg, the pinned Chrome for Testing, the web's SwiftShader leg. That one alone takes flags,
   on its own command line (`tools/browsers.mjs flags`, kama 0.9.956's `--chromium-arg`): `--enable-unsafe-webgpu` and
   `--enable-unsafe-swiftshader`, which offer WebGPU SwiftShader, `--disable-features=NetworkServiceSandbox`, without
   which an unzipped Chrome for Testing's sandboxed network service crashes and it loads no page, and `--scale 1.5`.

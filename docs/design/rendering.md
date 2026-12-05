@@ -3260,3 +3260,47 @@ the chat that day.
        values can join with the scene record later.
     5. "Two cameras on one player's view" is two cameras of the same player and view number, the default view -1
        counted as one, refused at load, naming both.
+
+- **2026-12-04, built: step 9's drawing part, its web half** (the sixty-first session; kyoten `6995170`), on kyoten's
+  pin, `0.9.1056+g349fde25`, gated by `tools/test.sh` in a worktree holding exactly its tree and landed by copy and
+  `cmp`.
+  1. **`--write-frame` on the web, through the browser's own encoder:** the engine's `engine/js/frame.js`, in its
+     manifest's `jsLibraries`, declared by `engine/csrc/kyoten_frame.h` (`cincludes`) and reached by an `extern fn`
+     gated to `ARCH_WASM32` in `kyoten::platform`, puts the frame's 8-bit RGBA on a `<canvas>` (`putImageData`),
+     encodes it with `toDataURL('image/png')` and prints `kyoten: frame <path> <base64 PNG>`. The web `writePng`
+     converts a frame of any other format to 8-bit RGBA first; `frame_png.kama`'s stopgap is gone. With no `document`
+     it answers none, and the run says the frame needs a page. A game's web build carries no PNG encoder: spin's
+     release build grows by 1,031 B brotli (878 B wasm, 153 B JS), the encoder's whole cost, against the spike's
+     16,224 B for `@kama/image`'s.
+  2. **The engine grows its web memory:** `engine/kama.json` sets `"emSettings": { "ALLOW_MEMORY_GROWTH": 1 }`, which
+     kama merges into every program on the engine, a game's own manifest winning (kama's `docs/targets.md`, the
+     emscripten pair). spin drawing on a page passed emscripten's fixed 16 MiB at its first frame and aborted
+     (`Cannot enlarge memory arrays`), which the leg's first red run found. spin's release build is 111 B smaller with
+     it.
+  3. **spin's browser leg, in the tool's tests** (`tools/kyoten/tests/src/browser_tests.kama`): the gate hands the
+     program `--browsers tools/browsers.mjs` where `node tools/browsers.mjs run` names one; the program asks it for the
+     browsers, each one's kind and flags, and runs `kyoten run spin --target WASM --headless` with them and
+     `KAMA_BROWSER` set, debug and release, the game's options `--fixed-fps 60 --quit-after 30 --write-frame <file>`;
+     it decodes the printed line to `spin/out/frames/<kind>-<mode>.png` and holds it as the native leg does, at the
+     app's window size times the page's scale: 1920 × 1080 in Edge and Chrome for Testing (SwiftShader), at 1.5, as
+     every Chromium leg runs; 1280 × 720 in Firefox.
+     The gate fails a run that held fewer frames than two a browser it named, and says `skip` with none; then holds
+     the engine's JS to spin's release build with `tools/closure-names.mjs`. `tools/browsers.mjs` is kyoten's own,
+     from `@kama/graphics`', and `tools/closure-names.mjs` from `@kama/gpu`'s, each package keeping its own.
+
+     Red first on the stub: exit 1, "`--write-frame` writes no frame on the web yet" (after the memory fix); green on
+     the encoder, the page's frame the native leg's to the eye (frame 30, the same box at the same angle). 11 of 11
+     mutations caught, each through the gate's own text (its preamble and tool section), in Edge: on the JS, red and
+     blue swapped, the canvas a row short, the data URL's prefix kept, a print answered as none, the path not named;
+     on `frame_png.kama`, width and height swapped and a print taken as a failure; an option Closure renames (caught
+     by `closure-names.mjs`); on the gate, the browsers not handed; on the program, the browsers skipped and only
+     debug run in each, both caught by the gate's count of frames held. The gate green in 4,212 s: the engine's 1130
+     cases natively and on wasm, each debug and release; the tool's 387, 6 frames held; the Closure check's 12 names
+     kept; `kyoten check`; fps natively and on wasm, debug and release, and vr checked.
+  - **Not held by a case, to keep in view:** the no-`document` answer, which only a web build drawing off the page
+    thread reaches; the threaded web build (web-and-native § Decided, question 2) draws on a worker, where a canvas is
+    an `OffscreenCanvas`, whose encoder (`convertToBlob`) answers later, so `--write-frame` there is asynchronous, as
+    the native `FrameWrite::Pending` already allows.
+  - **Settled while building, for the owner to object to:** the engine growing its web memory, as Godot's web build does
+    (`platform/web/detect.py`, `-sALLOW_MEMORY_GROWTH=1`), with emscripten's own initial 16 MiB and 2 GiB ceiling, a
+    game free to set either; the browser leg in the tool's tests, the gate handing it the browsers.
