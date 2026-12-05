@@ -1202,19 +1202,38 @@ was the sixtieth's readying's, 0.9.1052 to 0.9.1056 (`349fde25`, roadmap text ov
     fails there: build it in place and run the binary, as the gate does;
   - **a red run's every refusal is read, not only its count:** the null fix's end-to-end red had two more refusals
     besides the bug's, from an existing case that strips spin's content on purpose, which then listed `stillCube` too.
+- **Readied at the owner's word** ("yes push and get ready for the next session", 2026-12-04). The fetch found:
+  - the Mac's kyoten commit (`c5f014e`), `@kama/audio`'s decisions 58 and 59 where they bind kyoten, in audio.md
+    § Decided. This session's eight kyoten commits were rebased onto it, the 13 hashes their docs quote and the 5 their
+    messages quote moved to the rebased twins, each commit's change otherwise the same. No file outside the docs
+    differs from the null fix's gated tree, so the gate was not run again: one started was stopped at the owner's
+    question ("why did you run the gate again?");
+  - `@kama/audio`'s seven commits from the Mac (step 1.4, output timestamps and the underrun count, its mutation pass,
+    and step 1.5, `MiniaudioDevice`, laid out, to `33050cc`), fast-forwarded here.
+
+  kama's range since the pin grew to `41baf742`, all of it now on kama's origin (item 1 below). Nothing in it closes a
+  gap kyoten waits on, so no bump at the readying; item 1 asks at the start. AGENTS.kyoten.md § Layout's workspace
+  row, which still named only `../kama-window` though the engine has drawn through `@kama/graphics` since the
+  sixtieth session, now names the four packages to clone beside kyoten. kyoten, `@kama/graphics` and both examples
+  pushed.
 - **Next session:**
-  1. **First, whether to bump to 0.9.1068** (`61b1135d`), asked at the start. kama's range since the pin:
+  1. **First, whether to bump to 0.9.1068** (`41baf742`, a test script's change over `61b1135d`), asked at the start.
+     kama's range since the pin, all of it on kama's origin at the readying:
      - 0.9.1057 (`ccb7f566`, KR-460): a store into a place that owns drops what the place held, from every statement
        that stores, and a `for` clause means what the same statement means in the body: a correctness fix every
        program on kama takes;
      - 0.9.1063 (`494be53a`): a long operator chain checks in linear time again, its operand order and literal fold
        asked once a link (the generator's emitters build long `+` chains);
+     - **0.9.1061 and 0.9.1062 (`16dfe289`, `cf196e01`, KR-3 decision 17) bear on KY-5 and KY-15:** a `View` or a
+       `ConstView` may now go to a child of a `scope`, a `ConstView` read and shared by two children, and the two
+       halves of a `View.splitAt(index:)` to two writers, an index chosen at run time. Neither row's repro uses a view
+       (KY-5's readers take a store by `const ref`, KY-15's tasks an element by `ref`), so the bump re-checks each
+       repro, tries its view form, and narrows a row only on what builds;
      - the rest none that kyoten calls: a fiber under `count: 1` blocking its thread (0.9.1058, KR-458), macOS binaries
        stamped with their deployment target (0.9.1059, KR-455), a `match` payload binding driving inference in a
-       generic body (0.9.1060, KR-465), `View.splitAt` (0.9.1061) and views to scope children (0.9.1062), a bundled
-       zig's triple on a Windows host (0.9.1064), and MSVC's runtime, PDB, libraries and wgpu drop (0.9.1065 to
-       0.9.1068, KR-462). kama's origin holds up to 0.9.1063; 0.9.1064 to 0.9.1068 were on this machine only at the
-       readying.
+       generic body (0.9.1060, KR-465), a bundled zig's triple on a Windows host (0.9.1064), MSVC's runtime, PDB,
+       libraries and wgpu drop (0.9.1065 to 0.9.1068, KR-462), and `check-lldb-formatters` skipping an lldb built
+       without Python (`41baf742`).
   2. **Then step 10, the hello cube in `kyoten-example-fps`** (KYR-14; § A1), laid out from the code: fps is
      `src/app.kama` printing one line; REFERENCE § The hello cube gives its files (`src/app.kama`, `src/cube/cube.kama`
      and its records, `content/cube.records.json`, `content/scenes/hello/zone.0.0.records.json`, and the manifest's
