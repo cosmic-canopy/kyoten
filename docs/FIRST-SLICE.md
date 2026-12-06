@@ -1242,10 +1242,10 @@ were what the sixty-third session gated green.
     and not on the body, showed the case did not check its point.
 - **Readied at the owner's word** ("get things ready for the next session and push").
   - **Nothing was incoming** on any origin.
-  - **kama's range since the pin** is 0.9.1069 to 0.9.1074 (`../kama`'s `ffc7c125`, its last three commits not yet
-    pushed there): check fixes (KR-467 to KR-469, and a `give` initializer judged on what it hands), `new give v`
-    (KR-470), any source file's name and Windows' `.exe` (KR-473 to KR-475), and the MSVC ABI's CI leg. None touches an
-    open KY row, so no bump is asked. KR-468, a contract member's signature read in its contract's own file, may meet
+  - **kama's range since the pin** is 0.9.1069 to 0.9.1074 (`ffc7c125`, 17 commits, all pushed): check fixes
+    (KR-467 to KR-469, and a `give` initializer judged on what it hands), `new give v` (KR-470), any source file's
+    name and Windows' `.exe` (KR-473 to KR-475), and the MSVC ABI's CI leg. None touches an open KY row, so no bump
+    is asked. KR-468, a contract member's signature read in its contract's own file, may meet
     the backend contract, which another package implements; if the module meets it, the bump is asked then.
   - **Pushed:** kyoten and kama-jolt.
 - **Next session:**
