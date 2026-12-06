@@ -1,0 +1,2 @@
+{ "components": { "Log": { "store": "World" } },
+  "processors": { "report": { "phase": "Output" } } }

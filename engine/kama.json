@@ -32,7 +32,7 @@
   "dependencies": {
     "@kama/window": { "path": "../../kama-window" },
     "@kama/gpu": { "path": "../../kama-gpu" },
-    "@kama/image": { "path": "../../kama-image" },
+    "@kama/image": { "version": "^0.1.0" },
     "@kama/graphics": { "path": "../../kama-graphics" }
   }
 }

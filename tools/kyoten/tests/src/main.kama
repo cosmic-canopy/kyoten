@@ -8,10 +8,11 @@
 // passes it when that script finds one). `--examples` names the folder the example games are cloned in, each its own
 // repository: a cloned one is built through the tool and held to its milestone (example_tests.kama). The bare fixture, a
 // world with nothing placed, writes its frame natively, and on the page in each browser beside spin (bare_tests.kama).
+// The staged fixtures name a backend for a world component that takes one, or fail to (staged_tests.kama).
 
 import { core::println, core::eprintln, core::env::args, std::collections::DynamicArray, Tally, Setup, spinTests,
          browserTests, scheduleTests, requiresTests, refusalTests, fenceTests, drawnTests, exampleTests,
-         bareTests };
+         bareTests, stagedTests };
 
 fn void usage() {
     eprintln(s: "usage: kyotenclitests <kyoten> <kama> <fixtures> [--wasm [--browsers <browsers.mjs>]] [--examples <dir>]");
@@ -43,6 +44,7 @@ fn uint8 main() {
     requiresTests(t: t, s: s);
     drawnTests(t: t, s: s);
     refusalTests(t: t, s: s);
+    stagedTests(t: t, s: s);
     fenceTests(t: t, s: s);
     exampleTests(t: t, s: s);
     int32 runs = t.count();

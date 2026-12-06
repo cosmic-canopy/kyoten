@@ -110,7 +110,8 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game) {
     }
     writeIfChanged(path: game.root() + "/" + loader, text: loaderKama(game: gameName, families: families, idx: idx,
                                                                        contentDir: contentDir, engineDir: engineDir,
-                                                                       worldFields: worldFieldsOf(game: gameName, families: families, s: schedule)));
+                                                                       worldFields: worldFieldsOf(game: gameName, families: families, s: schedule),
+                                                                       s: schedule));
     written.add(item: give loader);
     foreach (const ref string f in before.iterConst()) {
         if (!written.contains(item: f)) { removeFile(path: game.root() + "/" + f); }

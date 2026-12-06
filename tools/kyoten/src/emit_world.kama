@@ -22,7 +22,7 @@
 import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::records::Phase, Family, Component,
          Schedule, Processor, Group, Param, Access, headerLine, typeCase };
 
-export { tablesKama, passesKama, worldKama, worldTypeName, worldFieldsOf, ImportSet, tablesFile, passesFile, worldFile };
+export { tablesKama, passesKama, worldKama, worldTypeName, worldFieldsOf, worldTypeIn, ImportSet, tablesFile, passesFile, worldFile };
 
 // The world type's name, which the fixtures and, at step 7, the generated `run` name.
 fn string worldTypeName() { return "GameWorld"; }
@@ -53,6 +53,25 @@ fn string moduleSegment(const ref string path) {
         if (path[i] == 58ui8 && path[i - 1] == 58ui8) { return path.substring(start: 0, end: i - 1); }
     }
     return "";
+}
+
+// A type as kama writes it, cut into its words and the marks between them, in order: `a::B<int32, c::D>` gives `a::B`,
+// `<`, `int32`, `,`, ` `, `c::D`, `>`. Joined, they give it back.
+fn DynamicArray<string> typeWords(const ref string written) {
+    DynamicArray<string> words = DynamicArray.empty();
+    isize from = 0;
+    isize i = 0;
+    while (i < written.length()) {
+        uint8 b = written[i];
+        if (b == 60ui8 || b == 62ui8 || b == 44ui8 || b == 32ui8) {
+            if (i > from) { words.add(item: written.substring(start: from, end: i)); }
+            words.add(item: written.substring(start: i, end: i + 1));
+            from = i + 1;
+        }
+        i = i + 1;
+    }
+    if (written.length() > from) { words.add(item: written.substring(start: from, end: written.length())); }
+    return words;
 }
 
 // A path as one name: `spin::cube::Spin` gives `spin_cube_Spin`. kama refuses `__` inside a name, so none is made.
@@ -97,6 +116,23 @@ type resource ImportSet {
         bool shared = this.bareUses.contains(key: bare) && this.bareUses.getRef(key: bare) > 1;
         if (shared || this.declared.contains(key: bare)) { return flat(path: path); }
         return bare;
+    }
+
+    // A type as kama resolves it, which may take type arguments (`staged::sim::Twin<int32, staged::sim::Knobs>`): each
+    // path in it imported.
+    public fn void addType(const ref string written) {
+        foreach (const ref string w in typeWords(written: written).iterConst()) {
+            if (w.contains(substring: "::")) { this.add(path: w); }
+        }
+    }
+
+    // A type as this file writes it, each path in it by the name `nameOf` gives it: `Twin<int32, Knobs>`.
+    public const fn string nameOfType(const ref string written) {
+        string out = "";
+        foreach (const ref string w in typeWords(written: written).iterConst()) {
+            if (w.contains(substring: "::")) { out = out + this.nameOf(path: w); } else { out = out + w; }
+        }
+        return out;
     }
 
     // The file's import block, or "" when it imports nothing.
@@ -275,7 +311,7 @@ fn string columnOf(const ref Family f, const ref string path) {
 }
 
 // One call of a processor, its arguments in its parameters' order: a column's row, a world component, the row's
-// handle, or the step's time.
+// handle, or the step's time. A generic one's type arguments are left to kama to infer.
 fn string callOf(const ref Processor p, const ref Family f, bool perRow, const ref string time,
                  const ref ImportSet worldNames, const ref Schedule sched) {
     string args = "";
@@ -468,7 +504,12 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
     imports.add(path: "kyoten::frame::Scheme");
     imports.add(path: inRoot(game: game, name: worldType));
     foreach (const ref Family f in families.iterConst()) { imports.add(path: inRoot(game: game, name: chunkType(f: f))); }
-    foreach (const ref Processor p in s.processors().iterConst()) { imports.addAs(path: p.path(), alias: runName(path: p.path())); }
+    foreach (const ref Processor p in s.processors().iterConst()) {
+        imports.addAs(path: p.path(), alias: runName(path: p.path()));
+        // Each backend a processor's world components take, imported so kama instantiates a generic one's call
+        // (KY-76's stopgap).
+        foreach (const ref string b in p.backends().iterConst()) { imports.add(path: b); }
+    }
     ImportSet worldNames = worldImports(game: game, families: families, s: s);
     string rateType = imports.nameOf(path: "kyoten::frame::Rate");
     string timeType = imports.nameOf(path: "kyoten::frame::Time");
@@ -709,6 +750,14 @@ fn SortedMap<string, string> worldFieldsOf(const ref string game, const ref Dyna
     return fields;
 }
 
+// A world component's type as `names` writes it: one that takes a backend filled with the one the game names
+// (physics.md § Decided, 2026-12-06, question 10), `Stage<Quick>`.
+fn string worldTypeIn(const ref ImportSet names, const ref Schedule s, const ref string path) {
+    string backend = s.backendOf(path: path);
+    if (backend.isEmpty()) { return names.nameOf(path: path); }
+    return names.nameOf(path: path) + "<" + names.nameOf(path: backend) + ">";
+}
+
 // The names world.kama gives each world component, which passes.kama uses to reach its field.
 fn ImportSet worldImports(const ref string game, const ref DynamicArray<Family> families, const ref Schedule s) {
     ImportSet imports = ImportSet.make(module: copy game);
@@ -732,7 +781,11 @@ fn ImportSet worldImports(const ref string game, const ref DynamicArray<Family> 
         imports.add(path: inFenced(game: game, name: prefabType(f: f)));
         imports.add(path: inRoot(game: game, name: tableType(f: f)));
     }
-    foreach (const ref string w in s.worldComponents().iterConst()) { imports.add(path: w); }
+    foreach (const ref string w in s.worldComponents().iterConst()) {
+        imports.add(path: w);
+        string backend = s.backendOf(path: w);
+        if (!backend.isEmpty()) { imports.add(path: backend); }
+    }
     // The loader's `startWorld` lays the world record over each world component (rendering.md § Decided, 2026-12-04).
     if (s.worldComponents().length() > 0) { imports.add(path: inRoot(game: game, name: "startWorld")); }
     return imports;
@@ -815,24 +868,41 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
     foreach (const ref string w in s.worldComponents().iterConst()) {
         string ty = imports.nameOf(path: w);
         string stampType = imports.nameOf(path: "kyoten::world::ColumnStamp");
-        t = t + "    // The world component `" + w + "`, from its default, and its stamp: the step a processor last took it to write.\n";
-        t = t + "    " + ty + " world_" + ty + " = " + ty + ".default();\n";
+        if (s.madeBefore(path: w)) {
+            t = t + "    // The world component `" + w + "`, made before the world from its settings and handed to `make` (physics.md\n";
+            t = t + "    // § Decided, 2026-12-06, question 11), and its stamp: the step a processor last took it to write.\n";
+            t = t + "    " + worldTypeIn(names: imports, s: s, path: w) + " world_" + ty + ";\n";
+        } else {
+            t = t + "    // The world component `" + w + "`, from its default, and its stamp: the step a processor last took it to write.\n";
+            t = t + "    " + ty + " world_" + ty + " = " + ty + ".default();\n";
+        }
         t = t + "    " + stampType + " " + worldStampOf(name: ty) + " = " + stampType + ".never();\n";
     }
     t = t + "\n";
     foreach (Phase p in phases()) { t = t + "    friend " + passName(phase: p) + "[" + fields + "];\n"; }
     t = t + "    friend " + requestsPass() + "[" + fields + "];\n";
     t = t + "    friend " + extractPass() + "[" + fields + "];\n";
-    // The loader's `startWorld`, which lays the world record over each world component, reaches those alone.
+    // The loader's `startWorld`, which lays the world record over each world component made from its default, reaches
+    // those alone; one made before the world was made from the record already.
     string worldOnly = "";
+    string madeParams = "";
+    string madeTaken = "";
     foreach (const ref string w in s.worldComponents().iterConst()) {
-        worldOnly = (worldOnly.isEmpty() ? "" : worldOnly + ", ") + "world_" + imports.nameOf(path: w);
+        string field = "world_" + imports.nameOf(path: w);
+        if (s.madeBefore(path: w)) {
+            madeParams = madeParams + ", " + worldTypeIn(names: imports, s: s, path: w) + " start_" + field;
+            madeTaken = madeTaken + "        this." + field + " = give start_" + field + ";\n";
+            continue;
+        }
+        worldOnly = (worldOnly.isEmpty() ? "" : worldOnly + ", ") + field;
     }
     if (!worldOnly.isEmpty()) { t = t + "    friend startWorld[" + worldOnly + "];\n"; }
-    t = t + "\n    // Its zones `zoneSize` metres across, the first scene's (`Content.zoneSize`).\n";
-    t = t + "    public ctor make(int32 zoneSize) {\n";
+    t = t + "\n    // Its zones `zoneSize` metres across, the first scene's (`Content.zoneSize`)"
+        + (madeTaken.isEmpty() ? ".\n" : "; and each world component made before it.\n");
+    t = t + "    public ctor make(int32 zoneSize" + madeParams + ") {\n";
     t = t + "        assert(cond: zoneSize > 0, msg: \"a zone is at least 1 metre across\");\n";
     t = t + "        this.zone_size = zoneSize;\n";
+    t = t + madeTaken;
     t = t + "    }\n\n";
     t = t + "    // The game's actions by kind, each kind's in the order of their names, as `Actions` holds them: what each step's\n";
     t = t + "    // hand-off, the world's record and the binder are sized by (the first slice's step 8).\n";

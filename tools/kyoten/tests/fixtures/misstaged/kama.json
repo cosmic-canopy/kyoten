@@ -1,0 +1,19 @@
+{
+  "name": "misstaged",
+  "version": "0.1.0",
+  "license": "MIT OR Apache-2.0",
+  "kind": "executable",
+  "kama": ">=0.9.1068",
+  "description": "a fixture: what the schedule refuses of a game's backends and the world components that take them, each naming the record and the fix, one run naming them all",
+  "entry": "src/app.kama",
+  "preloadFiles": ["content@/misstaged/content"],
+  "dependencies": {
+    "kyoten": { "path": "../../../../../engine" },
+    "solver": { "path": "../solver" }
+  },
+  "modules": {
+    ".": { "visibility": "internal" },
+    "sim": { "visibility": "internal", "importsOnly": ["solver"] },
+    "generated": { "visibility": "internal", "importsOnly": ["kyoten::world", "kyoten::frame", "std::collections", "solver"] }
+  }
+}

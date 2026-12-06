@@ -10,6 +10,11 @@
 //   over each world component, which the world grants it alone; the start list's entities, in its order, the engine's
 //   `camera` and `sun` unless a game's list replaces them; then the first scene's placements, in placed-name order.
 //   Each camera claims its player's view as it is made, so two of one view are refused, naming both.
+// - **A world component that owns something is made before the world** (physics.md § Decided, 2026-12-06, question
+//   11): a `type resource`, or one that takes a backend, filled by the one the game's root records name. Its settings
+//   start from their `default ctor`, the world record is laid over them, and its `make(settings:)` makes it, a refusal
+//   refused at load, naming the record's file and the backend; `run` hands it to the world's constructor, so no world
+//   holds one without its backend. Its record is matched by `worldSpellingsOf`.
 //
 // - **A component with a `default ctor` starts from it;** one without is read whole from its first subtree. Each is
 //   laid in kyoten::content's order: its prefab chain's base first, each prefab's layers lowest first. A prefab's value
@@ -20,7 +25,7 @@
 //   placement naming one. Every refusal names its file, and one load names them all.
 
 import { std::collections::DynamicArray, std::collections::SortedMap, headerLine, typeCase, Family, Component, Index,
-         ImportSet, spellingsOf, shownName };
+         ImportSet, Schedule, spellingsOf, worldSpellingsOf, shownName, worldTypeIn };
 
 export { loaderKama, loaderFile };
 
@@ -45,11 +50,16 @@ fn string makeFn(const ref Family f) { return "make_" + f.root(); }
 // The world record's keys: one world component's, by the field the world holds it in, and every world component's.
 fn string worldKeysName(const ref string field) { return "keys_" + field; }
 fn string allWorldKeysName() { return "keys_world"; }
+// A world component made before the world: the function that makes it, and its value in `run`, handed to the world's
+// constructor by the parameter of the same name.
+fn string makeWorldFn(const ref string field) { return "make_" + field; }
+fn string madeLocal(const ref string field) { return "made_" + field; }
+fn string startParam(const ref string field) { return "start_" + field; }
 
 // A component of the engine's that a camera is: a family holding it claims its player's view as it is made.
 fn string cameraPath() { return "kyoten::frame::Camera"; }
 
-// A world component as the loader matches its record: a `Component` with no field, for `spellingsOf` and `shownName`.
+// A world component as the loader names it in a refusal: a `Component` with no field, for `shownName`.
 fn Component worldComponent(const ref string path, const ref Index idx) {
     return Component.make(path: copy path, name: idx.nameAt(path: path), field: "", requiredBy: "");
 }
@@ -67,16 +77,28 @@ fn string pushFolder(const ref string package, const ref string native, const re
 }
 
 // `contentDir` is the game's content folder, made absolute, or "" when the game has none; `engineDir` the engine's, or
-// "" when its package has none. `worldFields` is each world component's field in the world, by its full path.
+// "" when its package has none. `worldFields` is each world component's field in the world, by its full path, and `s`
+// the schedule, which says which of them is made before the world, from what, and with which backend.
 fn string loaderKama(const ref string game, const ref DynamicArray<Family> families, const ref Index idx,
                      const ref string contentDir, const ref string engineDir,
-                     const ref SortedMap<string, string> worldFields) {
+                     const ref SortedMap<string, string> worldFields, const ref Schedule s) {
     ImportSet names = ImportSet.make(module: copy game);
     names.declare(name: "openContent");
     names.declare(name: "loadPrefabs");
     names.declare(name: "startWorld");
     names.declare(name: "refusedAtLoad");
     names.declare(name: "run");
+    bool anyMade = false;
+    foreach (string w in worldFields) {
+        if (!s.madeBefore(path: w)) { continue; }
+        anyMade = true;
+        names.declare(name: makeWorldFn(field: worldFields.getRef(key: w)));
+        names.addType(written: s.settingsOf(path: w));
+        names.addType(written: s.errorOf(path: w));
+        string backend = s.backendOf(path: w);
+        if (!backend.isEmpty()) { names.add(path: backend); }
+    }
+    if (anyMade) { names.add(path: "kyoten::content::Subtree"); }
     names.add(path: "core::println");
     names.add(path: "std::collections::DynamicArray");
     names.add(path: "kyoten::content::LayerStack");
@@ -148,11 +170,48 @@ fn string loaderKama(const ref string game, const ref DynamicArray<Family> famil
     // The keys each world component's record is matched by, and every one's.
     DynamicArray<string> worldAll = DynamicArray.empty();
     foreach (string w in worldFields) {
-        DynamicArray<string> keys = spellingsOf(c: worldComponent(path: w, idx: idx), idx: idx);
+        DynamicArray<string> keys = worldSpellingsOf(path: w, idx: idx);
         t = t + "fn DynamicArray<string> " + worldKeysName(field: worldFields.getRef(key: w)) + "() {\n" + keysBody(keys: keys) + "}\n";
         foreach (const ref string k in keys.iterConst()) { worldAll.add(item: copy k); }
     }
     t = t + "fn DynamicArray<string> " + allWorldKeysName() + "() {\n" + keysBody(keys: worldAll) + "}\n\n";
+
+    // Each world component made before the world (physics.md § Decided, 2026-12-06, question 11).
+    string rootFile = "src/" + game + ".records.json";
+    foreach (string w in worldFields) {
+        if (!s.madeBefore(path: w)) { continue; }
+        string field = copy worldFields.getRef(key: w);
+        string full = worldTypeIn(names: names, s: s, path: w);
+        string settings = names.nameOfType(written: s.settingsOf(path: w));
+        string error = names.nameOfType(written: s.errorOf(path: w));
+        string backend = s.backendOf(path: w);
+        string maker = backend.isEmpty() ? names.nameOf(path: w) : names.nameOf(path: w) + "::<" + names.nameOf(path: backend) + ">";
+        string by = backend.isEmpty() ? "its constructor" : "its backend `" + backend + "`";
+        t = t + "// The world component `" + w + "`, made before the world: its settings from their `default ctor`, the world\n";
+        t = t + "// record laid over them, then " + (backend.isEmpty() ? "its constructor" : "its constructor, with the backend the game's root records name")
+            + ". None, every refusal in `no`,\n";
+        t = t + "// when the record does not read or the constructor refuses it.\n";
+        t = t + "fn Optional<" + full + "> " + makeWorldFn(field: field) + "(const ref Content content, ref LoadRefusals no) {\n";
+        t = t + "    DynamicArray<Subtree> trees = content.worldSubtreesOf(spellings: " + worldKeysName(field: field) + "());\n";
+        t = t + "    isize before = no.count();\n";
+        t = t + "    " + settings + " settings = " + settings + ".default();\n";
+        t = t + "    layOver::<" + settings + ">(into: settings, trees: trees, component: " + literal(s: w) + ", no: no);\n";
+        t = t + "    if (no.count() > before) { return Optional::None; }\n";
+        t = t + "    Result<" + full + ", " + error + "> made = " + maker + ".make(settings: settings);\n";
+        t = t + "    match (give made) {\n";
+        t = t + "        case Ok(value: v): { return Optional::Some(value: give v); }\n";
+        t = t + "        case Err(error: e): {\n";
+        t = t + "            string why = e.message();\n";
+        t = t + "            if (trees.length() == 0) {\n";
+        t = t + "                no.add(where: " + literal(s: rootFile) + ", what: \"`" + w + "`, from its settings' defaults: " + by + " refuses them: \" + why);\n";
+        t = t + "            } else {\n";
+        t = t + "                no.add(where: trees[trees.length() - 1].file(), what: \"the world record, `" + w + "`: " + by + " refuses it: \" + why);\n";
+        t = t + "            }\n";
+        t = t + "            return Optional::None;\n";
+        t = t + "        }\n";
+        t = t + "    };\n";
+        t = t + "}\n\n";
+    }
 
     // Each family's prefab, laid from the content.
     foreach (const ref Family f in families.iterConst()) {
@@ -264,12 +323,18 @@ fn string loaderKama(const ref string game, const ref DynamicArray<Family> famil
 
     // The world as the content starts it.
     t = t + "// The world as the content starts it (rendering.md § Decided, 2026-12-04): the world record laid over each world\n";
-    t = t + "// component, the start list's entities in its order, then the first scene's placements in placed-name order, each\n";
-    t = t + "// camera claiming its player's view: how many entities were made, or every refusal.\n";
+    if (anyMade) {
+        t = t + "// component made from its default, the start list's entities in its order, then the first scene's placements in\n";
+        t = t + "// placed-name order, each camera claiming its player's view: how many entities were made, or every refusal.\n";
+    } else {
+        t = t + "// component, the start list's entities in its order, then the first scene's placements in placed-name order, each\n";
+        t = t + "// camera claiming its player's view: how many entities were made, or every refusal.\n";
+    }
     t = t + "fn Result<isize, LoadRefusals> startWorld(ref GameWorld world, const ref Prefabs prefabs, const ref Content content) {\n";
     t = t + "    LoadRefusals no = LoadRefusals.make();\n";
     t = t + "    content.checkWorld(spellings: " + allWorldKeysName() + "(), no: no);\n";
     foreach (string w in worldFields) {
+        if (s.madeBefore(path: w)) { continue; }
         string field = copy worldFields.getRef(key: w);
         string wty = names.nameOf(path: w);
         t = t + "    layOver::<" + wty + ">(into: world." + field + ", trees: content.worldSubtreesOf(spellings: " + worldKeysName(field: field)
@@ -331,7 +396,26 @@ fn string loaderKama(const ref string game, const ref DynamicArray<Family> famil
     t = t + "    if (no.any()) { refusedAtLoad(no: no); return 1; }\n";
     t = t + "    Result<Prefabs, LoadRefusals> loaded = loadPrefabs(content: content);\n";
     t = t + "    Prefabs prefabs = match (give loaded) { case Ok(value: p): give p; case Err(error: e): { refusedAtLoad(no: e); return 1; } };\n";
-    t = t + "    GameWorld world = GameWorld.make(zoneSize: content.zoneSize());\n";
+    // Each world component made before the world, then handed to it (physics.md § Decided, 2026-12-06, question 11).
+    string handed = "";
+    if (anyMade) {
+        t = t + "    LoadRefusals early = LoadRefusals.make();\n";
+        foreach (string w in worldFields) {
+            if (!s.madeBefore(path: w)) { continue; }
+            string field = copy worldFields.getRef(key: w);
+            t = t + "    Optional<" + worldTypeIn(names: names, s: s, path: w) + "> " + madeLocal(field: field) + " = "
+                + makeWorldFn(field: field) + "(content: content, no: early);\n";
+        }
+        t = t + "    if (early.any()) { refusedAtLoad(no: early); return 1; }\n";
+        foreach (string w in worldFields) {
+            if (!s.madeBefore(path: w)) { continue; }
+            string field = copy worldFields.getRef(key: w);
+            t = t + "    " + worldTypeIn(names: names, s: s, path: w) + " " + startParam(field: field) + " = match (give " + madeLocal(field: field)
+                + ") { case Some(value: v): give v; case None: { return 1; } };\n";
+            handed = handed + ", " + startParam(field: field) + ": give " + startParam(field: field);
+        }
+    }
+    t = t + "    GameWorld world = GameWorld.make(zoneSize: content.zoneSize()" + handed + ");\n";
     t = t + "    Result<isize, LoadRefusals> placed = startWorld(world: world, prefabs: prefabs, content: content);\n";
     t = t + "    match (give placed) { case Ok(value: n): { } case Err(error: e): { refusedAtLoad(no: e); return 1; } };\n";
     t = t + "    int32 width = content.windowWidth();\n";

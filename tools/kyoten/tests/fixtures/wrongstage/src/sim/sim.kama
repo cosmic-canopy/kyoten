@@ -1,0 +1,5 @@
+// A backend for `solver::Stage` that implements no `Solver`, which kama's check of the generated world refuses (KY-75).
+
+export { Wrong };
+
+type resource Wrong { int32 n = 0; public ctor make() { } }

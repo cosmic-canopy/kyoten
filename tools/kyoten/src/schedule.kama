@@ -4,7 +4,12 @@
 // - **A processor is a function plus its record,** matched by name in its module. Its signature is its access: each
 //   parameter means what its type says. Built: `ref C` and `const ref C` (a component in its entity's table),
 //   `ref W` and `const ref W` (a world component, `"store": "World"`), `Handle` by value and `const ref Time`. Every
-//   other decided parameter is refused as not built yet, and anything else as no parameter.
+//   other decided parameter is refused as not built yet, and anything else as no parameter. A dependency's processors
+//   are scheduled as the game's are (physics.md § Decided, 2026-12-06).
+// - **A world component that takes a backend** is generic, `Physics<B>`: the game's root records file names the type
+//   that fills it (question 10), and the generated `run` makes it, as it does a world component that is a resource,
+//   before the world, by `make(settings:)` from the world record's values (question 11). A dependency's with no backend
+//   named is left out, with its module's processors, and a game reaching its module is refused (question 7).
 // - **A parameter's type is the declaration it resolved to,** which kama's answer names since 0.9.897 (KR-360, closing
 //   KY-39): `const ref Tick` imported `as Tick` is `kyoten::frame::Time`. Until then it was read from the file's
 //   import block (components § Decided, 2026-11-09, step 5.4's question 1).
@@ -20,7 +25,7 @@ import { kyoten::records::Phase, kyoten::records::Store, kyoten::records::Blend,
          kyoten::frame::Scheme,
          kyoten::records::ProcessorGroupRecord, kyoten::records::ComponentRecord, kyoten::frame::Rate,
          std::collections::DynamicArray, std::collections::SortedMap, Records, CodeFile, Index, FunctionEntry,
-         ParamEntry, Family, Component, Refusals, Manifest, inModule, lastOf, moduleOfPath };
+         ParamEntry, CtorEntry, Family, Component, Refusals, Manifest, inModule, lastOf, moduleOfPath, rootRecordsFile };
 
 export { Access, Param, Processor, Group, Schedule, buildSchedule, phaseName };
 
@@ -57,9 +62,10 @@ type resource Processor {
     int32 times = 1;
     DynamicArray<Param> paramList = DynamicArray.empty();
     Optional<Scheme> schemeValue = Optional::None;
+    DynamicArray<string> backendList = DynamicArray.empty();
 
     public ctor make(string path, string recordFile, string codeFile, Phase phase, string group, int32 hz, int32 times,
-                     DynamicArray<Param> params, Optional<Scheme> scheme) {
+                     DynamicArray<Param> params, Optional<Scheme> scheme, DynamicArray<string> backends) {
         this.schemeValue = scheme;
         this.fullPath = give path;
         this.recordFile = give recordFile;
@@ -69,9 +75,14 @@ type resource Processor {
         this.hz = hz;
         this.times = times;
         this.paramList = give params;
+        this.backendList = give backends;
     }
 
     public const fn const ref string path() { return this.fullPath; }
+    // The backends of the world components it takes, by full path. A generic processor's call leaves kama to infer
+    // them, and the passes import each, since an inferred type argument of another module that the calling file does
+    // not import is lost on the way to C (KY-76): a stopgap, dropped when KY-76 closes.
+    public const fn const ref DynamicArray<string> backends() { return this.backendList; }
     public const fn Phase phase() { return this.phaseValue; }
     // Its group's full path, or "" when it has none.
     public const fn const ref string group() { return this.groupPath; }
@@ -132,8 +143,17 @@ type resource Schedule {
     DynamicArray<string> blendList = DynamicArray.empty();
     // Each phase's order: "p:<path>" for a processor, "g:<path>" for a group.
     SortedMap<string, DynamicArray<string>> orders = SortedMap.empty();
+    // Each world component that takes a backend, by full path, to the type the game's root records name for it.
+    SortedMap<string, string> backendList = SortedMap.empty();
+    // Each world component the generated `run` makes before the world, by full path: its settings' type, and the error
+    // its constructor refuses them with.
+    SortedMap<string, string> settingsList = SortedMap.empty();
+    SortedMap<string, string> errorList = SortedMap.empty();
 
-    friend buildSchedule[baseRate, processorList, groupList, worldList, blendList, orders];
+    friend buildSchedule[baseRate, worldList, blendList, orders, backendList, settingsList, errorList];
+    friend ratesAndGroups[groupList];
+    friend processorsOf[processorList];
+    friend orderPhase[groupList];
 
     public ctor make() { }
 
@@ -144,6 +164,23 @@ type resource Schedule {
     public const fn const ref DynamicArray<string> worldComponents() { return this.worldList; }
     // Whether the component at `path` blends, so its table keeps its previous sample.
     public const fn bool blends(const ref string path) { return this.blendList.contains(item: path); }
+    // The backend the game names for the world component at `path`, by full path, or "" when it takes none.
+    public const fn string backendOf(const ref string path) {
+        if (this.backendList.contains(key: path)) { return copy this.backendList.getRef(key: path); }
+        return "";
+    }
+    // Whether the generated `run` makes the world component at `path` before the world, from its settings.
+    public const fn bool madeBefore(const ref string path) { return this.settingsList.contains(key: path); }
+    // Its settings' type and its constructor's error, each as kama resolves it, by full paths, with any type arguments;
+    // "" for one made otherwise.
+    public const fn string settingsOf(const ref string path) {
+        if (this.settingsList.contains(key: path)) { return copy this.settingsList.getRef(key: path); }
+        return "";
+    }
+    public const fn string errorOf(const ref string path) {
+        if (this.errorList.contains(key: path)) { return copy this.errorList.getRef(key: path); }
+        return "";
+    }
 
     // The phase's order of processors and groups, each "p:<path>" or "g:<path>".
     public const fn DynamicArray<string> orderOf(Phase phase) {
@@ -217,6 +254,7 @@ fn string headOf(const ref string written) {
 // refusal naming the fix.
 unsafe fn Optional<Param> classify(const ref ParamEntry p, const ref string game, const ref Index idx,
                                    const ref SortedMap<string, bool> world, const ref SortedMap<string, bool> ownState,
+                                   const ref SortedMap<string, string> unbacked, const ref string rootFile,
                                    Phase phase, const ref string label, const ref string file, ref Refusals no) {
     string written = copy p.type();
     string head = headOf(written: written);
@@ -226,6 +264,14 @@ unsafe fn Optional<Param> classify(const ref ParamEntry p, const ref string game
     // kama gives a parameter's mode as `ref`, `const ref`, or `value` when it is taken by value.
     string mode = p.mode() == "value" ? "" : copy p.mode();
     string shown = mode.isEmpty() ? copy written : mode + " " + written;
+    // A module whose world component takes a backend the game does not name is not in the game (physics.md § Decided,
+    // 2026-12-06, question 7).
+    string reached = moduleOfPath(path: path);
+    if (!path.isEmpty() && unbacked.contains(key: reached)) {
+        string w = copy unbacked.getRef(key: reached);
+        no.add(where: file, what: "processor `${label}` takes `${shown}` (`${path}`), whose module's world component `${w}` takes a backend, and the game names none: " + addBackend(world: w, rootFile: rootFile));
+        return Optional::None;
+    }
     if (path == "kyoten::frame::Time") {
         if (mode == "const ref") { return Optional::Some(value: Param.make(name: copy p.name(), kind: Access::StepTime, writes: false, path: "")); }
         if (mode == "ref") { no.add(where: file, what: "processor `${label}` takes `ref ${written}`: the step's time is handed in to be read: write `const ref ${written}`"); }
@@ -241,7 +287,8 @@ unsafe fn Optional<Param> classify(const ref ParamEntry p, const ref string game
         no.add(where: file, what: "processor `${label}` takes `${shown}`, and `Prefabs` as a parameter is not built yet: it comes with the loader (step 5.5) and `Create<P>`");
         return Optional::None;
     }
-    bool known = idx.kindAt(path: path) == "value";
+    // A component is a `type value`; a world component may be a `type resource` too, or generic, filled by its backend.
+    bool known = idx.kindAt(path: path) == "value" || world.contains(key: path);
     if (!known && decidedNotBuilt(head: head)) {
         no.add(where: file, what: "processor `${label}` takes a `${head}` (`${shown}`), which is decided but not built yet: the queues, the read modes and random keys come with their rows");
         return Optional::None;
@@ -452,10 +499,19 @@ fn int64 nearestFitting(int64 hz, int64 over) {
 // `ownState`, and what is not built yet is refused.
 unsafe fn void componentRecord(const ref string module, const ref string name, const ref ComponentRecord rec,
                                const ref string file, const ref Index idx, ref SortedMap<string, bool> world,
-                               ref SortedMap<string, bool> ownState, ref SortedMap<string, bool> blended, ref Refusals no) {
+                               ref SortedMap<string, string> worldFiles, ref SortedMap<string, bool> ownState,
+                               ref SortedMap<string, bool> blended, ref Refusals no) {
     string path = inModule(module: module, name: name);
-    if (idx.kindAt(path: path) != "value") {
-        no.add(where: file, what: "component record `${name}` names no `type value` in module `${module}`: a component record describes a component its module declares");
+    string kind = idx.kindAt(path: path);
+    bool inWorld = rec.store() == Store::World;
+    // A world component that owns something, as the physics world owns its backend, is a `type resource`, or generic
+    // over its backend (physics.md § Decided, 2026-12-06, question 7); a component in an entity's table is a value.
+    if (kind != "value" && !(inWorld && (kind == "resource" || kind == "generic-type"))) {
+        if (inWorld) {
+            no.add(where: file, what: "component record `${name}` names no `type value` or `type resource` in module `${module}`: a world component is a value its module declares, or one the world owns");
+        } else {
+            no.add(where: file, what: "component record `${name}` names no `type value` in module `${module}`: a component record describes a component its module declares");
+        }
         return;
     }
     if (!idx.exportedAt(path: path)) {
@@ -483,7 +539,10 @@ unsafe fn void componentRecord(const ref string module, const ref string name, c
         }
     };
     match (rec.store()) {
-        case World: { world.put(key: copy path, value: true); }
+        case World: {
+            world.put(key: copy path, value: true);
+            worldFiles.put(key: copy path, value: copy file);
+        }
         case Side: { no.add(where: file, what: "component `${name}` is stored `Side`, and side stores are not built yet: they come with their row"); }
         case Table: { }
     };
@@ -584,7 +643,8 @@ fn bool readsActions(const ref DynamicArray<Param> params, const ref Manifest ga
 
 // One processor's signature, each parameter classified by its resolved type; false when anything is refused.
 unsafe fn bool signature(const ref FunctionEntry found, const ref Manifest game, const ref Index idx,
-                         const ref SortedMap<string, bool> world, const ref SortedMap<string, bool> ownState, Phase phase,
+                         const ref SortedMap<string, bool> world, const ref SortedMap<string, bool> ownState,
+                         const ref SortedMap<string, string> unbacked, const ref string rootFile, Phase phase,
                          ref DynamicArray<Param> params, ref Refusals no) {
     bool ok = true;
     if (found.returns() != "void") {
@@ -595,8 +655,9 @@ unsafe fn bool signature(const ref FunctionEntry found, const ref Manifest game,
     }
     string gameName = copy game.name();
     foreach (const ref ParamEntry p in found.params().iterConst()) {
-        Optional<Param> made = classify(p: p, game: gameName, idx: idx, world: world, ownState: ownState, phase: phase,
-                                        label: found.path(), file: found.file(), no: no);
+        Optional<Param> made = classify(p: p, game: gameName, idx: idx, world: world, ownState: ownState,
+                                        unbacked: unbacked, rootFile: rootFile, phase: phase, label: found.path(),
+                                        file: found.file(), no: no);
         match (give made) { case Some(value: m): { params.add(item: give m); } case None: { ok = false; } };
     }
     return ok;
@@ -604,9 +665,18 @@ unsafe fn bool signature(const ref FunctionEntry found, const ref Manifest game,
 
 // A processor's or a group's place among its siblings: 0 when `first`, 2 when `last`, else 1.
 fn int32 rankIn(const ref Records r, const ref string path, bool isGroup) {
+    int32 own = rankAmong(files: r.code(), path: path, isGroup: isGroup);
+    if (own >= 0) { return own; }
+    int32 theirs = rankAmong(files: r.dependencyCode(), path: path, isGroup: isGroup);
+    if (theirs >= 0) { return theirs; }
+    return 1;
+}
+
+// A processor's or a group's place among `files`' records, or -1 when none of them declares it.
+fn int32 rankAmong(const ref DynamicArray<CodeFile> files, const ref string path, bool isGroup) {
     string module = moduleOfPath(path: path);
     string name = lastOf(path: path);
-    foreach (const ref CodeFile f in r.code().iterConst()) {
+    foreach (const ref CodeFile f in files.iterConst()) {
         if (f.module() != module) { continue; }
         if (isGroup && f.record().groups().contains(key: name)) {
             return rankOf(first: f.record().groups().getRef(key: name).first(), last: f.record().groups().getRef(key: name).last());
@@ -616,7 +686,7 @@ fn int32 rankIn(const ref Records r, const ref string path, bool isGroup) {
                           last: f.record().processors().getRef(key: name).last());
         }
     }
-    return 1;
+    return -1;
 }
 
 // One stated order: `me` runs after (or, `isAfter` false, before) `name`, at its level.
@@ -640,50 +710,124 @@ unsafe fn void checkPair(const ref Processor a, const ref Processor b, const ref
     no.add(where: a.recordFileOf(), what: "`${first}` and `${second}` ${clash} in ${phase}, with no order between them: order one after the other");
 }
 
-// The schedule of every processor the game's records declare, against the functions kama found and the families the
-// prefabs make. Refusals land in `no`, and warnings in `warnings`.
-unsafe fn Schedule buildSchedule(const ref Records r, const ref Index idx, const ref Manifest game,
-                                 const ref DynamicArray<Family> families, ref DynamicArray<string> warnings,
-                                 ref Refusals no) {
-    Schedule s = Schedule.make();
+// What a refusal over a missing backend says to add, in the game's root records file.
+fn string addBackend(const ref string world, const ref string rootFile) {
+    return "add \"backends\": { \"" + world + "\": \"<a type implementing its contract>\" } to its root records file, " + rootFile;
+}
 
-    // The component records, the game's and its dependencies' (the engine's `TextEntry`): world components, Output's own
-    // state, and what is not built yet.
-    SortedMap<string, bool> world = SortedMap.empty();
-    SortedMap<string, bool> ownState = SortedMap.empty();
-    SortedMap<string, bool> blended = SortedMap.empty();
-    foreach (const ref CodeFile f in r.code().iterConst()) {
-        foreach (string c in f.record().components()) {
-            componentRecord(module: f.module(), name: c, rec: f.record().components().getRef(key: c), file: f.file(),
-                            idx: idx, world: world, ownState: ownState, blended: blended, no: no);
-        }
+// The backends of the world components a processor takes: for each that takes one (`Stage<S>`, `Stage<Quick>`), the
+// one the game names for it.
+fn DynamicArray<string> backendsOf(const ref FunctionEntry found, const ref Schedule s) {
+    DynamicArray<string> backends = DynamicArray.empty();
+    foreach (const ref ParamEntry p in found.params().iterConst()) {
+        string backend = s.backendOf(path: headOf(written: p.path()));
+        if (backend.isEmpty()) { continue; }
+        backends.add(item: give backend);
     }
-    foreach (const ref CodeFile f in r.dependencyCode().iterConst()) {
-        foreach (string c in f.record().components()) {
-            componentRecord(module: f.module(), name: c, rec: f.record().components().getRef(key: c), file: f.file(),
-                            idx: idx, world: world, ownState: ownState, blended: blended, no: no);
-        }
-    }
-    DynamicArray<string> worldList = DynamicArray.empty();
-    foreach (string w in world) { worldList.add(item: give w); }
-    s.worldList = give worldList;
-    DynamicArray<string> blendList = DynamicArray.empty();
-    foreach (string b in blended) { blendList.add(item: give b); }
-    s.blendList = give blendList;
-    foreach (const ref Family fam in families.iterConst()) {
-        foreach (const ref Component c in fam.components().iterConst()) {
-            if (!world.contains(key: c.path())) { continue; }
-            string where = copy r.prefabs().getRef(key: fam.root()).where();
-            string prefab = copy fam.root();
-            string named = copy c.name();
-            no.add(where: where, what: "prefab `${prefab}` lists `${named}`, a world component: the world holds one, not each entity");
-        }
-    }
+    return backends;
+}
 
-    // Each module's rate, and the groups.
-    SortedMap<string, string> groupFile = SortedMap.empty();
-    SortedMap<string, int32> moduleRate = SortedMap.empty();
-    foreach (const ref CodeFile f in r.code().iterConst()) {
+// The type arguments of `Result<A, B>` as kama resolves it, each by full path: none when `written` is no `Result`.
+fn DynamicArray<string> resultArgs(const ref string written) {
+    DynamicArray<string> args = DynamicArray.empty();
+    if (!written.startsWith(prefix: "Result<") || !written.endsWith(suffix: ">")) { return args; }
+    string inner = written.substring(start: 7, end: written.length() - 1);
+    int32 depth = 0;
+    isize from = 0;
+    isize i = 0;
+    while (i < inner.length()) {
+        uint8 c = inner[i];
+        if (c == 60ui8) { depth = depth + 1; }
+        if (c == 62ui8) { depth = depth - 1; }
+        if (c == 44ui8 && depth == 0) {
+            args.add(item: inner.substring(start: from, end: i).trim());
+            from = i + 1;
+        }
+        i = i + 1;
+    }
+    args.add(item: inner.substring(start: from, end: inner.length()).trim());
+    return args;
+}
+
+// A world component the generated `run` makes before the world (physics.md § Decided, 2026-12-06, question 11): a
+// `type resource`, or one that takes a backend, made by `make(settings:)` from the world record's values, laid over its
+// settings' `default ctor`, and refused at load when it refuses them. Its settings' type and its error into
+// `settingsList` and `errorList`, or a refusal naming the constructor to declare.
+unsafe fn void madeBefore(const ref string path, bool generic, const ref string file, const ref Index idx,
+                          ref SortedMap<string, string> settingsList, ref SortedMap<string, string> errorList,
+                          ref Refusals no) {
+    string settings = "";
+    string error = "";
+    isize at = idx.ctorAt(type: path, name: "make");
+    if (at >= 0) {
+        borrow idx.ctors()[at] as c {
+            // What the generated code needs of it: that it is public; one parameter, `settings`, whose type it starts from
+            // its `default ctor` (kama refuses a public constructor naming a type its file does not export, so the
+            // generated code can import it); and a `Result`, whose error it names. kama's check of the generated code
+            // holds the rest: that the settings read from a record, and the error is an `Error`.
+            if (c.isPublic() && c.params().length() == 1 && c.params()[0].name() == "settings") {
+                string given = copy c.params()[0].path();
+                if (idx.defaultAt(path: given)) { settings = copy given; }
+            }
+            DynamicArray<string> args = resultArgs(written: c.returns());
+            if (args.length() == 2) { error = copy args[1]; }
+        }
+    }
+    if (!settings.isEmpty() && !error.isEmpty()) {
+        settingsList.put(key: copy path, value: give settings);
+        errorList.put(key: copy path, value: give error);
+        return;
+    }
+    string bare = lastOf(path: path);
+    string self = generic ? bare + "<B>" : copy bare;
+    string what = generic
+        ? "world component `${bare}` takes a backend, which the generated `run` makes it with before the world"
+        : "world component `${bare}` is a `type resource`, which the world owns and the generated `run` makes before it";
+    no.add(where: file, what: what + ", from the world record's values, by a constructor that may fail, a failure refused at load: declare `public ctor Result<${self}, E> make(S settings)`, its settings `S` a type with a `default ctor` and `E` an `Error`");
+}
+
+// The backends the game's root records name (physics.md § Decided, 2026-12-06, question 10): each keyed by a world
+// component that takes one, and naming a type the game or a dependency exports, into `backends`. A key that takes a
+// backend goes into `named` even when its backend is refused, so the game is not refused again for naming none.
+unsafe fn void checkBackends(const ref Records r, const ref Index idx, const ref SortedMap<string, bool> world,
+                             const ref string rootFile, ref SortedMap<string, bool> named,
+                             ref SortedMap<string, string> backends, ref Refusals no) {
+    foreach (string k in r.backends()) {
+        string b = copy r.backends().getRef(key: k);
+        if (!world.contains(key: k)) {
+            no.add(where: rootFile, what: "`backends` names a backend for `${k}`, which is no world component: a backend fills the type parameter of a world component that takes one");
+            continue;
+        }
+        if (idx.kindAt(path: k) != "generic-type") {
+            no.add(where: rootFile, what: "`backends` names a backend for `${k}`, a world component with no type parameter, which takes none");
+            continue;
+        }
+        named.put(key: copy k, value: true);
+        // Whether the type implements the world component's contract, kama's query cannot say across packages (KY-75):
+        // until it can, kama's check of the generated world refuses one that does not.
+        if (!idx.exportedAt(path: b)) {
+            no.add(where: rootFile, what: "`backends` names `${b}` for `${k}`, which is no type the game or its dependencies export: name the type that implements its contract");
+            continue;
+        }
+        backends.put(key: copy k, value: give b);
+    }
+}
+
+// The world component, by full path, whose missing backend leaves out a module a function's parameters reach, or "".
+fn string reachedUnbacked(const ref FunctionEntry found, const ref SortedMap<string, string> unbacked) {
+    foreach (const ref ParamEntry p in found.params().iterConst()) {
+        string module = moduleOfPath(path: headOf(written: p.path()));
+        if (unbacked.contains(key: module)) { return copy unbacked.getRef(key: module); }
+    }
+    return "";
+}
+
+// Each module's rate, and the groups, of `files`' records; none of a module left out for its missing backend.
+unsafe fn void ratesAndGroups(const ref DynamicArray<CodeFile> files, const ref SortedMap<string, string> unbacked,
+                              ref Schedule s, ref SortedMap<string, string> groupFile,
+                              ref SortedMap<string, int32> moduleRate, ref Refusals no) {
+    foreach (const ref CodeFile f in files.iterConst()) {
+        if (unbacked.contains(key: f.module())) { continue; }
         string fileModule = copy f.module();
         match (f.record().rate()) {
             case Some(value: hz): {
@@ -704,15 +848,21 @@ unsafe fn Schedule buildSchedule(const ref Records r, const ref Index idx, const
                                               file: f.file(), no: no));
         }
     }
+}
 
-    // The processors.
-    SortedMap<string, string> groupOf = SortedMap.empty();
-    SortedMap<string, string> recordOf = SortedMap.empty();
-    foreach (const ref CodeFile f in r.code().iterConst()) {
+// The processors of `files`' records. A dependency's (`dependency`) that reaches a module left out for its missing
+// backend is left out too, since that module is not in the game; a game's is refused, naming the backend to add.
+unsafe fn void processorsOf(const ref DynamicArray<CodeFile> files, bool dependency, const ref Index idx,
+                            const ref Manifest game, const ref SortedMap<string, bool> world,
+                            const ref SortedMap<string, bool> ownState, const ref SortedMap<string, string> unbacked,
+                            const ref string rootFile, const ref SortedMap<string, int32> moduleRate, ref Schedule s,
+                            ref SortedMap<string, string> groupOf, ref SortedMap<string, string> recordOf, ref Refusals no) {
+    foreach (const ref CodeFile f in files.iterConst()) {
+        if (dependency && unbacked.contains(key: f.module())) { continue; }
         foreach (string key in f.record().processors()) {
             string module = copy f.module();
             if (key.contains(substring: "::") && moduleOfPath(path: key) != module) {
-                no.add(where: f.file(), what: "processor `${key}`: a processor of another module, tuned from this one, is not built yet: it comes with the engine's own processors (step 9)");
+                no.add(where: f.file(), what: "processor `${key}`: a processor of another module, tuned from this one, is not built yet");
                 continue;
             }
             string path = inModule(module: module, name: key);
@@ -726,6 +876,7 @@ unsafe fn Schedule buildSchedule(const ref Records r, const ref Index idx, const
                 no.add(where: f.file(), what: "processor `${key}` names no function `${path}`: declare it in module `${module}`, and export it");
                 continue;
             }
+            if (dependency && !reachedUnbacked(found: idx.functions()[at], unbacked: unbacked).isEmpty()) { continue; }
             Phase phase = Phase::Update;
             string group = "";
             int32 hz = 0;
@@ -733,7 +884,7 @@ unsafe fn Schedule buildSchedule(const ref Records r, const ref Index idx, const
                                       s: s, moduleRate: moduleRate, phase: phase, group: group, hz: hz, no: no);
             DynamicArray<Param> params = DynamicArray.empty();
             bool typed = signature(found: idx.functions()[at], game: game, idx: idx, world: world, ownState: ownState,
-                                   phase: phase, params: params, no: no);
+                                   unbacked: unbacked, rootFile: rootFile, phase: phase, params: params, no: no);
             groupOf.put(key: copy path, value: copy group);
             if (!ok || !typed) { continue; }
             Optional<Scheme> scheme = f.record().processors().getRef(key: key).scheme();
@@ -741,106 +892,233 @@ unsafe fn Schedule buildSchedule(const ref Records r, const ref Index idx, const
                 no.add(where: f.file(), what: "processor `${key}` names a scheme and reads no `Actions`: it runs over the rows whose player's active scheme it is, and a row's `Actions` names its player");
                 continue;
             }
+            DynamicArray<string> backends = backendsOf(found: idx.functions()[at], s: s);
             s.processorList.add(item: Processor.make(path: copy path, recordFile: copy f.file(),
                                                      codeFile: copy idx.functions()[at].file(), phase: phase,
                                                      group: give group, hz: hz,
                                                      times: f.record().processors().getRef(key: key).iterations(),
-                                                     params: give params, scheme: scheme));
+                                                     params: give params, scheme: scheme, backends: give backends));
+        }
+    }
+}
+
+// The orders `files`' records state in one phase, each between siblings.
+unsafe fn void statedOrders(const ref DynamicArray<CodeFile> files, const ref Schedule s, Phase phase, const ref string ph,
+                            ref Level top, ref SortedMap<string, Level> inner, const ref SortedMap<string, string> groupOf,
+                            ref Refusals no) {
+    foreach (const ref CodeFile f in files.iterConst()) {
+        foreach (string gname in f.record().groups()) {
+            string me = keyOf(isGroup: true, path: inModule(module: f.module(), name: gname));
+            if (!top.has(key: me)) { continue; }
+            string label = "processor group " + gname;
+            foreach (const ref string a in f.record().groups().getRef(key: gname).after().iterConst()) {
+                stateOrder(me: me, name: a, isAfter: true, module: f.module(), level: top, groupOf: groupOf, ownGroup: "",
+                           label: label, phase: ph, file: f.file(), no: no);
+            }
+            foreach (const ref string b in f.record().groups().getRef(key: gname).before().iterConst()) {
+                stateOrder(me: me, name: b, isAfter: false, module: f.module(), level: top, groupOf: groupOf, ownGroup: "",
+                           label: label, phase: ph, file: f.file(), no: no);
+            }
+        }
+        foreach (string pname in f.record().processors()) {
+            string path = inModule(module: f.module(), name: pname);
+            isize at = s.processorAt(path: path);
+            if (at < 0) { continue; }
+            if (s.processors()[at].phase() != phase) { continue; }
+            string own = copy s.processors()[at].group();
+            string me = keyOf(isGroup: false, path: path);
+            string ownName = own.isEmpty() ? "" : lastOf(path: own);
+            foreach (const ref string a in f.record().processors().getRef(key: pname).after().iterConst()) {
+                if (own.isEmpty()) {
+                    stateOrder(me: me, name: a, isAfter: true, module: f.module(), level: top, groupOf: groupOf,
+                               ownGroup: ownName, label: pname, phase: ph, file: f.file(), no: no);
+                } else {
+                    stateOrder(me: me, name: a, isAfter: true, module: f.module(), level: inner.getRefMut(key: own),
+                               groupOf: groupOf, ownGroup: ownName, label: pname, phase: ph, file: f.file(), no: no);
+                }
+            }
+            foreach (const ref string b in f.record().processors().getRef(key: pname).before().iterConst()) {
+                if (own.isEmpty()) {
+                    stateOrder(me: me, name: b, isAfter: false, module: f.module(), level: top, groupOf: groupOf,
+                               ownGroup: ownName, label: pname, phase: ph, file: f.file(), no: no);
+                } else {
+                    stateOrder(me: me, name: b, isAfter: false, module: f.module(), level: inner.getRefMut(key: own),
+                               groupOf: groupOf, ownGroup: ownName, label: pname, phase: ph, file: f.file(), no: no);
+                }
+            }
+        }
+    }
+}
+
+// One phase's order, which it returns, with each of its groups' set, and the no-conflict rule (frame-phases question 5).
+unsafe fn DynamicArray<string> orderPhase(Phase phase, const ref Records r, ref Schedule s,
+                                           const ref SortedMap<string, string> groupOf,
+                                           const ref SortedMap<string, string> recordOf,
+                                           const ref SortedMap<string, string> groupFile, ref Refusals no) {
+    string ph = phaseName(phase: phase);
+    Level top = Level.make();
+    SortedMap<string, Level> inner = SortedMap.empty();
+    foreach (const ref Group g in s.groups().iterConst()) {
+        if (g.phase() != phase) { continue; }
+        top.node(key: keyOf(isGroup: true, path: g.path()), rank: rankIn(r: r, path: g.path(), isGroup: true));
+        Level l = Level.make();
+        foreach (const ref Processor p in s.processors().iterConst()) {
+            if (p.group() == g.path()) { l.node(key: keyOf(isGroup: false, path: p.path()), rank: rankIn(r: r, path: p.path(), isGroup: false)); }
+        }
+        inner.put(key: copy g.path(), value: give l);
+    }
+    foreach (const ref Processor p in s.processors().iterConst()) {
+        if (p.phase() == phase && p.group().isEmpty()) {
+            top.node(key: keyOf(isGroup: false, path: p.path()), rank: rankIn(r: r, path: p.path(), isGroup: false));
+        }
+    }
+    statedOrders(files: r.code(), s: s, phase: phase, ph: ph, top: top, inner: inner, groupOf: groupOf, no: no);
+    statedOrders(files: r.dependencyCode(), s: s, phase: phase, ph: ph, top: top, inner: inner, groupOf: groupOf, no: no);
+    DynamicArray<string> circle = DynamicArray.empty();
+    DynamicArray<string> order = top.sorted(circle: circle);
+    if (circle.length() > 0) { refuseCircle(circle: circle, phase: ph, recordOf: recordOf, groupFile: groupFile, no: no); }
+    foreach (string gp in inner) {
+        DynamicArray<string> ring = DynamicArray.empty();
+        DynamicArray<string> members = inner.getRef(key: gp).sorted(circle: ring);
+        if (ring.length() > 0) { refuseCircle(circle: ring, phase: ph, recordOf: recordOf, groupFile: groupFile, no: no); }
+        DynamicArray<string> paths = DynamicArray.empty();
+        foreach (const ref string m in members.iterConst()) { paths.add(item: pathOfKey(key: m)); }
+        isize gi = s.groupAt(path: gp);
+        s.groupList[gi].setOrder(order: give paths);
+    }
+    // Two processors of the phase with no order between them may not conflict.
+    isize i = 0;
+    while (i < s.processors().length()) {
+        isize j = i + 1;
+        while (j < s.processors().length()) {
+            if (s.processors()[i].phase() == phase && s.processors()[j].phase() == phase) {
+                checkPair(a: s.processors()[i], b: s.processors()[j], top: top, inner: inner, phase: ph, no: no);
+            }
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    return order;
+}
+
+// The schedule of every processor the game's records and its dependencies' declare, against the functions kama found
+// and the families the prefabs make. Refusals land in `no`, and warnings in `warnings`.
+unsafe fn Schedule buildSchedule(const ref Records r, const ref Index idx, const ref Manifest game,
+                                 const ref DynamicArray<Family> families, ref DynamicArray<string> warnings,
+                                 ref Refusals no) {
+    Schedule s = Schedule.make();
+
+    // The component records, the game's and its dependencies' (the engine's `TextEntry`): world components, Output's own
+    // state, and what is not built yet.
+    SortedMap<string, bool> world = SortedMap.empty();
+    SortedMap<string, string> worldFiles = SortedMap.empty();
+    SortedMap<string, bool> ownState = SortedMap.empty();
+    SortedMap<string, bool> blended = SortedMap.empty();
+    foreach (const ref CodeFile f in r.code().iterConst()) {
+        foreach (string c in f.record().components()) {
+            componentRecord(module: f.module(), name: c, rec: f.record().components().getRef(key: c), file: f.file(),
+                            idx: idx, world: world, worldFiles: worldFiles, ownState: ownState, blended: blended, no: no);
+        }
+    }
+    foreach (const ref CodeFile f in r.dependencyCode().iterConst()) {
+        foreach (string c in f.record().components()) {
+            componentRecord(module: f.module(), name: c, rec: f.record().components().getRef(key: c), file: f.file(),
+                            idx: idx, world: world, worldFiles: worldFiles, ownState: ownState, blended: blended, no: no);
         }
     }
 
+    // The backends, and the world (physics.md § Decided, 2026-12-06, questions 7, 10 and 11): a world component that
+    // takes a backend is in the world with the one the game's root records name. A dependency's with none is left out
+    // with its module, and a game reaching that module is refused; a game's own with none is refused. A world component
+    // that is a resource or takes a backend is made before the world, by its constructor from its settings.
+    string rootFile = rootRecordsFile(game: game);
+    SortedMap<string, bool> named = SortedMap.empty();
+    SortedMap<string, string> backends = SortedMap.empty();
+    checkBackends(r: r, idx: idx, world: world, rootFile: rootFile, named: named, backends: backends, no: no);
+    SortedMap<string, string> unbacked = SortedMap.empty();
+    SortedMap<string, bool> inWorld = SortedMap.empty();
+    SortedMap<string, string> settingsList = SortedMap.empty();
+    SortedMap<string, string> errorList = SortedMap.empty();
+    string own = game.name() + "::";
+    foreach (string w in world) {
+        string kind = idx.kindAt(path: w);
+        bool generic = kind == "generic-type";
+        if (generic && !named.contains(key: w)) {
+            if (w.startsWith(prefix: own)) {
+                string bare = lastOf(path: w);
+                no.add(where: worldFiles.getRef(key: w), what: "world component `${bare}` takes a backend, and the game names none: " + addBackend(world: w, rootFile: rootFile));
+            } else {
+                unbacked.put(key: moduleOfPath(path: w), value: copy w);
+            }
+            continue;
+        }
+        if (kind == "resource" || generic) {
+            madeBefore(path: w, generic: generic, file: worldFiles.getRef(key: w), idx: idx, settingsList: settingsList,
+                       errorList: errorList, no: no);
+        }
+        if (generic && !backends.contains(key: w)) { continue; }
+        inWorld.put(key: give w, value: true);
+    }
+    // A module is in the game with every backend it takes: one named while another of its module is not is refused.
+    foreach (string k in named) {
+        string module = moduleOfPath(path: k);
+        if (!unbacked.contains(key: module)) { continue; }
+        string w = copy unbacked.getRef(key: module);
+        no.add(where: rootFile, what: "`backends` names a backend for `${k}`, and none for `${w}`, a world component of its module that takes one too: " + addBackend(world: w, rootFile: rootFile));
+    }
+    s.backendList = give backends;
+    s.settingsList = give settingsList;
+    s.errorList = give errorList;
+    DynamicArray<string> worldList = DynamicArray.empty();
+    foreach (string w in inWorld) { worldList.add(item: give w); }
+    s.worldList = give worldList;
+    DynamicArray<string> blendList = DynamicArray.empty();
+    foreach (string b in blended) { blendList.add(item: give b); }
+    s.blendList = give blendList;
+    foreach (const ref Family fam in families.iterConst()) {
+        foreach (const ref Component c in fam.components().iterConst()) {
+            string where = copy r.prefabs().getRef(key: fam.root()).where();
+            string prefab = copy fam.root();
+            if (world.contains(key: c.path())) {
+                string bare = copy c.name();
+                no.add(where: where, what: "prefab `${prefab}` lists `${bare}`, a world component: the world holds one, not each entity");
+                continue;
+            }
+            string module = moduleOfPath(path: c.path());
+            if (unbacked.contains(key: module)) {
+                string path = copy c.path();
+                string w = copy unbacked.getRef(key: module);
+                no.add(where: where, what: "prefab `${prefab}` lists `${path}`, whose module's world component `${w}` takes a backend, and the game names none: " + addBackend(world: w, rootFile: rootFile));
+            }
+        }
+    }
+
+    // Each module's rate, and the groups, the game's and its dependencies'.
+    SortedMap<string, string> groupFile = SortedMap.empty();
+    SortedMap<string, int32> moduleRate = SortedMap.empty();
+    ratesAndGroups(files: r.code(), unbacked: unbacked, s: s, groupFile: groupFile, moduleRate: moduleRate, no: no);
+    ratesAndGroups(files: r.dependencyCode(), unbacked: unbacked, s: s, groupFile: groupFile, moduleRate: moduleRate, no: no);
+
+    // The processors, the game's and its dependencies'.
+    SortedMap<string, string> groupOf = SortedMap.empty();
+    SortedMap<string, string> recordOf = SortedMap.empty();
+    processorsOf(files: r.code(), dependency: false, idx: idx, game: game, world: inWorld, ownState: ownState,
+                 unbacked: unbacked, rootFile: rootFile, moduleRate: moduleRate, s: s, groupOf: groupOf,
+                 recordOf: recordOf, no: no);
+    processorsOf(files: r.dependencyCode(), dependency: true, idx: idx, game: game, world: inWorld, ownState: ownState,
+                 unbacked: unbacked, rootFile: rootFile, moduleRate: moduleRate, s: s, groupOf: groupOf,
+                 recordOf: recordOf, no: no);
+
     // Each phase's order, and the no-conflict rule (frame-phases question 5).
     foreach (Phase phase in allPhases()) {
-        string ph = phaseName(phase: phase);
-        Level top = Level.make();
-        SortedMap<string, Level> inner = SortedMap.empty();
-        foreach (const ref Group g in s.groupList.iterConst()) {
-            if (g.phase() != phase) { continue; }
-            top.node(key: keyOf(isGroup: true, path: g.path()), rank: rankIn(r: r, path: g.path(), isGroup: true));
-            Level l = Level.make();
-            foreach (const ref Processor p in s.processorList.iterConst()) {
-                if (p.group() == g.path()) { l.node(key: keyOf(isGroup: false, path: p.path()), rank: rankIn(r: r, path: p.path(), isGroup: false)); }
-            }
-            inner.put(key: copy g.path(), value: give l);
-        }
-        foreach (const ref Processor p in s.processorList.iterConst()) {
-            if (p.phase() == phase && p.group().isEmpty()) {
-                top.node(key: keyOf(isGroup: false, path: p.path()), rank: rankIn(r: r, path: p.path(), isGroup: false));
-            }
-        }
-        // The stated orders, each between siblings.
-        foreach (const ref CodeFile f in r.code().iterConst()) {
-            foreach (string gname in f.record().groups()) {
-                string me = keyOf(isGroup: true, path: inModule(module: f.module(), name: gname));
-                if (!top.has(key: me)) { continue; }
-                string label = "processor group " + gname;
-                foreach (const ref string a in f.record().groups().getRef(key: gname).after().iterConst()) {
-                    stateOrder(me: me, name: a, isAfter: true, module: f.module(), level: top, groupOf: groupOf, ownGroup: "",
-                               label: label, phase: ph, file: f.file(), no: no);
-                }
-                foreach (const ref string b in f.record().groups().getRef(key: gname).before().iterConst()) {
-                    stateOrder(me: me, name: b, isAfter: false, module: f.module(), level: top, groupOf: groupOf, ownGroup: "",
-                               label: label, phase: ph, file: f.file(), no: no);
-                }
-            }
-            foreach (string pname in f.record().processors()) {
-                string path = inModule(module: f.module(), name: pname);
-                isize at = s.processorAt(path: path);
-                if (at < 0) { continue; }
-                if (s.processorList[at].phase() != phase) { continue; }
-                string own = copy s.processorList[at].group();
-                string me = keyOf(isGroup: false, path: path);
-                string ownName = own.isEmpty() ? "" : lastOf(path: own);
-                foreach (const ref string a in f.record().processors().getRef(key: pname).after().iterConst()) {
-                    if (own.isEmpty()) {
-                        stateOrder(me: me, name: a, isAfter: true, module: f.module(), level: top, groupOf: groupOf,
-                                   ownGroup: ownName, label: pname, phase: ph, file: f.file(), no: no);
-                    } else {
-                        stateOrder(me: me, name: a, isAfter: true, module: f.module(), level: inner.getRefMut(key: own),
-                                   groupOf: groupOf, ownGroup: ownName, label: pname, phase: ph, file: f.file(), no: no);
-                    }
-                }
-                foreach (const ref string b in f.record().processors().getRef(key: pname).before().iterConst()) {
-                    if (own.isEmpty()) {
-                        stateOrder(me: me, name: b, isAfter: false, module: f.module(), level: top, groupOf: groupOf,
-                                   ownGroup: ownName, label: pname, phase: ph, file: f.file(), no: no);
-                    } else {
-                        stateOrder(me: me, name: b, isAfter: false, module: f.module(), level: inner.getRefMut(key: own),
-                                   groupOf: groupOf, ownGroup: ownName, label: pname, phase: ph, file: f.file(), no: no);
-                    }
-                }
-            }
-        }
-        DynamicArray<string> circle = DynamicArray.empty();
-        DynamicArray<string> order = top.sorted(circle: circle);
-        if (circle.length() > 0) { refuseCircle(circle: circle, phase: ph, recordOf: recordOf, groupFile: groupFile, no: no); }
-        s.orders.put(key: copy ph, value: give order);
-        foreach (string gp in inner) {
-            DynamicArray<string> ring = DynamicArray.empty();
-            DynamicArray<string> members = inner.getRef(key: gp).sorted(circle: ring);
-            if (ring.length() > 0) { refuseCircle(circle: ring, phase: ph, recordOf: recordOf, groupFile: groupFile, no: no); }
-            DynamicArray<string> paths = DynamicArray.empty();
-            foreach (const ref string m in members.iterConst()) { paths.add(item: pathOfKey(key: m)); }
-            isize gi = s.groupAt(path: gp);
-            s.groupList[gi].setOrder(order: give paths);
-        }
-        // Two processors of the phase with no order between them may not conflict.
-        isize i = 0;
-        while (i < s.processorList.length()) {
-            isize j = i + 1;
-            while (j < s.processorList.length()) {
-                if (s.processorList[i].phase() == phase && s.processorList[j].phase() == phase) {
-                    checkPair(a: s.processorList[i], b: s.processorList[j], top: top, inner: inner, phase: ph, no: no);
-                }
-                j = j + 1;
-            }
-            i = i + 1;
-        }
+        DynamicArray<string> order = orderPhase(phase: phase, r: r, s: s, groupOf: groupOf, recordOf: recordOf,
+                                                groupFile: groupFile, no: no);
+        s.orders.put(key: phaseName(phase: phase), value: give order);
     }
 
     // The base clock: the least common multiple of every simulation rate.
     SortedMap<int32, bool> rates = SortedMap.empty();
-    foreach (const ref Processor p in s.processorList.iterConst()) { if (p.rate() > 0) { rates.put(key: p.rate(), value: true); } }
+    foreach (const ref Processor p in s.processors().iterConst()) { if (p.rate() > 0) { rates.put(key: p.rate(), value: true); } }
     DynamicArray<int32> distinct = DynamicArray.empty();
     foreach (int32 hz in rates) { distinct.add(item: hz); }
     int64 shared = 0;

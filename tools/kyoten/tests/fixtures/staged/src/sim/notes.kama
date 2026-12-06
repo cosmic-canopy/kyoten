@@ -1,0 +1,10 @@
+// A type of the game's own that shares its bare name with `solver::Journal`, so the world record names that world
+// component by its full path alone; and one sharing `solver::Stage`'s, which its module does not export, so `Stage`
+// still names that one.
+
+export { Journal };
+
+@generate(Serializable, Deserializable)
+type value Journal { @field public int32 pages = 0; public default ctor make() { } }
+
+type value Stage { public int32 tier = 0; public default ctor make() { } }

@@ -1,0 +1,5 @@
+{ "components": { "Ledger": { "store": "World" }, "Book": { "store": "World" }, "Shelf": { "store": "World" },
+                  "Drawer": { "store": "World" }, "Chest": { "store": "World" }, "Crate": { "store": "World" },
+                  "Pool": { "store": "World" }, "Spare": { "store": "World" }, "Bin": { "store": "World" },
+                  "Loose": {} },
+  "processors": { "peek": { "phase": "Update" } } }

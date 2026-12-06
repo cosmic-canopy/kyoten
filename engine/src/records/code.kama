@@ -130,7 +130,8 @@ type resource ActionRecord {
 }
 
 // A module's records file: the module's own record at the top, and its groups, processors, components, actions and
-// views keyed by name. An engine module states its tier there too, and a library's platform module says it is one.
+// views keyed by name. An engine module states its tier there too, and a library's platform module says it is one. A
+// game's root module's records file holds its wiring, `backends`, and no processor or component.
 @generate(Serializable, Deserializable)
 type resource ModuleRecord {
     @field(name: "rate") Optional<int32> rateField = Optional::None;
@@ -141,6 +142,7 @@ type resource ModuleRecord {
     @field(name: "components", default) SortedMap<string, ComponentRecord> componentsField = SortedMap.empty();
     @field(name: "actions", default) SortedMap<string, ActionRecord> actionsField = SortedMap.empty();
     @field(name: "views", default) SortedMap<string, ViewRecord> viewsField = SortedMap.empty();
+    @field(name: "backends", default) SortedMap<string, string> backendsField = SortedMap.empty();
     @field(name: "note", default) string noteField = "";
 
     public default ctor make() { }
@@ -157,5 +159,9 @@ type resource ModuleRecord {
     public const fn const ref SortedMap<string, ComponentRecord> components() { return this.componentsField; }
     public const fn const ref SortedMap<string, ActionRecord> actions() { return this.actionsField; }
     public const fn const ref SortedMap<string, ViewRecord> views() { return this.viewsField; }
+    // A game's root records' backends: per world component that takes one, by its kama path, the type implementing its
+    // contract (`"kyoten::physics::Physics": "physics_jolt::Jolt"`), which the generated world is made with
+    // (physics.md § Decided, question 10, 2026-12-06). The tool refuses them in any other module's records.
+    public const fn const ref SortedMap<string, string> backends() { return this.backendsField; }
     public const fn const ref string note() { return this.noteField; }
 }

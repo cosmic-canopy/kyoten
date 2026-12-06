@@ -7,7 +7,7 @@
   "description": "the kyoten tool's tests, one program: it runs the built tool on the fixture games beside it, each case printing ok or FAIL with its name, and exits 1 when any failed",
   "entry": "src/main.kama",
   "dependencies": {
-    "@kama/image": { "path": "../../../../kama-image" }
+    "@kama/image": { "version": "^0.1.0" }
   },
   "modules": {
     ".": { "visibility": "internal" }

@@ -1,0 +1,8 @@
+// A module of `solver`'s with no world component that takes a backend, whose processor reaches `solver`'s `Body`: in a
+// game only while `solver` is.
+
+import { solver::Body };
+
+export { touch };
+
+fn void touch(const ref Body body) { }

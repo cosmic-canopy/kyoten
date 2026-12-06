@@ -1,0 +1,6 @@
+{ "rate": 30,
+  "components": { "Stage": { "store": "World" }, "Journal": { "store": "World" }, "Body": {} },
+  "processors": { "settle": { "group": "settling" },
+                  "steady": { "group": "settling", "after": ["settle"] },
+                  "gather": { "phase": "Constraints", "first": true },
+                  "idle": { "phase": "Update" } } }

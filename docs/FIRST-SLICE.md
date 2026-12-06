@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-06, the sixty-fourth session)
+## Where it stands (2026-12-06, the sixty-fifth session)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -34,10 +34,14 @@ for the web, a system, box and sphere shapes, bodies and a step, a fixed scene's
 and release, and at three thread counts ([design/physics.md](design/physics.md) § Decided, 2026-12-05, its built
 entry). **Its second part is built** (the sixty-fourth session; physics.md § Decided, 2026-12-05, its two built
 entries): Jolt's `CharacterVirtual` (kama-jolt `ad443c2`, its JOLT-1) and queries, a ray and a swept shape (kama-jolt
-`d539ee8`, its JOLT-2). Next is kyoten's physics module, a backend contract with Jolt's adapter as its first
-implementation (physics.md § Decided, question 6), its questions answered (physics.md § Decided, 2026-12-06): the
-physics world a world component that owns its backend, which the game names in its records; Jolt's adapter
-`@kyoten/physics_jolt`, beside the engine; and the first components split by who writes them.
+`d539ee8`, its JOLT-2). **kyoten's physics module is under way** (the sixty-fifth session), a backend contract with
+Jolt's adapter as its first implementation (physics.md § Decided, question 6), its questions answered (physics.md
+§ Decided, 2026-12-06, questions 7 to 13): the physics world a world component that owns its backend, which the game's
+root records file names, made before the world; Jolt's adapter `@kyoten/physics_jolt`, beside the engine; the first
+components split by who writes them; bodies following their entities through hooks. **The tool's part is built**
+(physics.md § Decided, 2026-12-06, its built entry): a dependency's processors scheduled, a world component that is a
+resource or generic made before the world, and the backend named. Next are the hooks in the tool, then
+`kyoten::physics` with its fake, then `physics_jolt/`, then step 12.
 
 **Track 1 is under way, and each package keeps its own order** (`SPEC.md`, `ROADMAP.md`, its detail, and for
 `@kama/gpu` `COVERAGE.md`, 96 of webgpu.h's 206 functions called):
@@ -3776,7 +3780,9 @@ depth-first through the cube.
     kama natively and for the web, its cross-platform deterministic mode on and held native against wasm by a
     committed hash, starting from TMM's binding ([design/physics.md](design/physics.md) § Decided, 2026-12-05). Its
     first part, the system, shapes, bodies, a step and the hash on every leg, is built (the sixty-third session), and
-    its second, the character and queries (the sixty-fourth session).
+    its second, the character and queries (the sixty-fourth session). kyoten's physics module follows (physics.md
+    § Decided, questions 6 to 13): the tool's part is built (the sixty-fifth session); its hooks in the tool,
+    `kyoten::physics` with its fake, and `@kyoten/physics_jolt` are next.
 12. **The player, on a level of box prefabs placed by records:** a `CharacterVirtual` against the level's boxes and
     ground as static bodies, in the Constraints phase, with look, move and jump through step 8's actions. The engine
     gives the body, and the game writes the movement. Through kyoten's physics module (physics.md § Decided, questions

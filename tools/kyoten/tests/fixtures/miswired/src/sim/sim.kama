@@ -1,0 +1,5 @@
+// A module whose records name a backend, which only the game's root records file does.
+
+export { Nothing };
+
+type value Nothing { public int32 n = 0; public default ctor make() { } }

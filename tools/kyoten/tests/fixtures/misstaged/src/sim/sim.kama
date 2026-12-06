@@ -1,0 +1,57 @@
+// What the game's backends are refused over: world components that own something with no constructor from their
+// settings the generated `run` can call, one for each way it falls short; a generic one whose backend is no type, one
+// whose backend its module does not export, a generic one with no backend named, and a processor reaching `solver`'s
+// `Body` though `solver::Journal` has no backend, while the root records name one for `solver::Stage`.
+
+import { solver::Body };
+
+export { Fake, Loose, Ledger, Book, Shelf, Drawer, Chest, Crate, Oops, Knobs, Bare, Pool, Spare, Bin, peek };
+
+type resource Fake { int32 n = 0; public ctor make() { } }
+
+// A resource recorded as a component of an entity's table, which holds values alone.
+type resource Loose { int32 n = 0; public ctor make() { } }
+
+// A type its module does not export, which no game can name.
+type resource Hidden { int32 n = 0; public ctor make() { } }
+
+// What a constructor refuses its settings with, and settings: with a `default ctor`, and with none.
+type enum Oops implements Error {
+    Bad;
+    public const fn string message() { match (this) { case Bad: { return "bad settings"; } }; }
+}
+type value Knobs { public int32 n = 0; public default ctor make() { } }
+type value Bare { public int32 n = 0; public ctor of(int32 n) { this.n = n; } }
+
+// World components that own something, each made by no constructor the generated `run` can call: `Ledger`'s takes no
+// settings, `Book`'s settings have no `default ctor`, `Shelf`'s parameter is not `settings`, `Drawer`'s cannot fail,
+// `Chest`'s is not public, and `Crate`'s takes more than its settings.
+type resource Ledger { int32 n = 0; public ctor make() { } }
+type resource Book {
+    int32 n = 0;
+    ctor empty() { }
+    public ctor Result<Book, Oops> make(Bare settings) { return Result::Ok(value: Book.empty()); }
+}
+type resource Shelf {
+    int32 n = 0;
+    ctor empty() { }
+    public ctor Result<Shelf, Oops> make(Knobs config) { return Result::Ok(value: Shelf.empty()); }
+}
+type resource Drawer { int32 n = 0; public ctor make(Knobs settings) { } }
+type resource Chest {
+    int32 n = 0;
+    ctor empty() { }
+    ctor Result<Chest, Oops> make(Knobs settings) { return Result::Ok(value: Chest.empty()); }
+}
+type resource Crate {
+    int32 n = 0;
+    ctor empty() { }
+    public ctor Result<Crate, Oops> make(Knobs settings, int32 more) { return Result::Ok(value: Crate.empty()); }
+}
+
+// World components that take a backend: `Pool`'s names no type, `Spare`'s is not named, and `Bin`'s is not exported.
+type resource Pool<B> { int32 n = 0; public ctor make() { } }
+type resource Spare<B> { int32 n = 0; public ctor make() { } }
+type resource Bin<B> { int32 n = 0; public ctor make() { } }
+
+fn void peek(const ref Body body) { }

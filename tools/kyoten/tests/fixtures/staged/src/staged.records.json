@@ -1,0 +1,2 @@
+{ "backends": { "solver::Journal": "staged::sim::Quick", "solver::Stage": "staged::sim::Quick" },
+  "note": "the game's wiring: the backend each of `solver`'s world components is made with (physics.md § Decided, question 10)" }

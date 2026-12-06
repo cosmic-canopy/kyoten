@@ -1,0 +1,2 @@
+import { run };
+fn uint8 main() { return run(); }

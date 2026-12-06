@@ -1,0 +1,19 @@
+{
+  "name": "wrongstage",
+  "version": "0.1.0",
+  "license": "MIT OR Apache-2.0",
+  "kind": "executable",
+  "kama": ">=0.9.1068",
+  "description": "a fixture: a game naming a backend that implements no contract, which kama's check of the generated world refuses until KY-75 closes",
+  "entry": "src/app.kama",
+  "preloadFiles": ["content@/wrongstage/content"],
+  "dependencies": {
+    "kyoten": { "path": "../../../../../engine" },
+    "solver": { "path": "../solver" }
+  },
+  "modules": {
+    ".": { "visibility": "internal" },
+    "sim": { "visibility": "internal", "importsOnly": ["core", "solver"] },
+    "generated": { "visibility": "internal", "importsOnly": ["kyoten::world", "kyoten::frame", "std::collections", "solver"] }
+  }
+}

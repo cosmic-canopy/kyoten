@@ -1,0 +1,19 @@
+{
+  "name": "miswired",
+  "version": "0.1.0",
+  "license": "MIT OR Apache-2.0",
+  "kind": "executable",
+  "kama": ">=0.9.1068",
+  "description": "a fixture: backends named outside the game's root records file, in a module's records and a dependency's, refused from the records alone",
+  "entry": "src/app.kama",
+  "dependencies": {
+    "kyoten": { "path": "../../../../../engine" },
+    "solver": { "path": "../solver" },
+    "wired": { "path": "../wired" }
+  },
+  "modules": {
+    ".": { "visibility": "internal" },
+    "sim": { "visibility": "internal", "importsOnly": [] },
+    "generated": { "visibility": "internal", "importsOnly": ["kyoten::world", "kyoten::frame", "std::collections"] }
+  }
+}

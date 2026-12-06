@@ -12,7 +12,7 @@ import { kyoten::records::ModuleRecord, kyoten::records::ActionRecord, kyoten::r
          std::serialization::text::json::JsonDeserializer, std::serialization::text::json::JsonValue,
          Manifest, Dependency, readManifest, Refusals, filesUnder, dirOf, nameProblem };
 
-export { Records, PrefabDecl, CodeFile, readRecords };
+export { Records, PrefabDecl, CodeFile, readRecords, rootRecordsFile };
 
 // An action's kind as a records file writes it.
 fn string kindWord(ActionKind kind) {
@@ -104,6 +104,9 @@ type resource Records {
     SortedMap<string, string> bindingFiles = SortedMap.empty();
     string sceneFirst = "";
     string sceneFirstFile = "";
+    // The game's wiring, from its root records file (physics.md § Decided, 2026-12-06, question 10): each world
+    // component that takes a backend, by full path, to the type that fills it.
+    SortedMap<string, string> backendsRead = SortedMap.empty();
     // What the content layer being read holds, so one layer holding a key twice is refused while a higher layer lays
     // over a lower one: its app record's file, its input record's, and each binding's and prefab's.
     string appFile = "";
@@ -111,13 +114,16 @@ type resource Records {
     SortedMap<string, string> layerBindings = SortedMap.empty();
     SortedMap<string, string> layerPrefabs = SortedMap.empty();
 
-    friend readRecords[codeFiles, depCodeFiles, kindsByAction, addAction, addView, nextLayer, crossCheck];
+    friend readRecords[codeFiles, depCodeFiles, kindsByAction, backendsRead, addAction, addView, nextLayer, crossCheck];
     friend readLayer[addContent];
 
     public ctor make() { }
 
     // Each action's declaring module, by name.
     public const fn const ref SortedMap<string, string> actions() { return this.actionModules; }
+    // The backends the game's root records file names: each world component that takes one, by full path, to the type
+    // that fills it, as written.
+    public const fn const ref SortedMap<string, string> backends() { return this.backendsRead; }
     // An action's kind, and whether it is a delta, by its name, which `actions()` lists.
     public const fn ActionKind kindOf(const ref string action) { return this.kindsByAction.getRef(key: action); }
     public const fn bool isDelta(const ref string action) { return this.deltasByAction.getRef(key: action); }
@@ -323,10 +329,15 @@ fn bool refusedInRoot(const ref ModuleRecord record, const ref string file, ref 
     return any;
 }
 
+// The game's root records file, from the game's root: the one file that names its backends (physics.md § Decided,
+// 2026-12-06, question 10).
+fn string rootRecordsFile(const ref Manifest game) { return "src/" + game.name() + ".records.json"; }
+
 // Read every module's records and every content file of the game, refusing what the records alone show is wrong.
 unsafe fn Records readRecords(const ref Manifest game, ref Refusals no) {
     Records r = Records.make();
     string src = game.sourceDir();
+    string rootFile = rootRecordsFile(game: game);
     DynamicArray<string> sources = filesUnder(dir: src);
     foreach (const ref string rel in sources.iterConst()) {
         if (!rel.endsWith(suffix: ".records.json")) { continue; }
@@ -347,10 +358,21 @@ unsafe fn Records readRecords(const ref Manifest game, ref Refusals no) {
             }
         }
         foreach (string v in m.views()) { r.addView(name: v, module: module, file: file, no: no); }
+        // The game's wiring is its root records file's alone, which a reader finds in one place.
+        if (m.backends().length() > 0) {
+            if (game.isLibrary()) {
+                no.add(where: file, what: "`backends` is a game's wiring, read from its root records file alone: a library names none");
+            } else if (file != rootFile) {
+                no.add(where: file, what: "`backends` is the game's wiring, read from its root records file, ${rootFile}, alone: move it there");
+            } else {
+                foreach (string k in m.backends()) { r.backendsRead.put(key: copy k, value: copy m.backends().getRef(key: k)); }
+            }
+        }
         if (!game.isLibrary() && module == game.name() && refusedInRoot(record: m, file: file, no: no)) { continue; }
         r.codeFiles.add(item: CodeFile.of(module: copy module, file: copy file, record: give m));
     }
-    // Each dependency's component records (design/input.md § Decided, 2026-11-25, the fifth part's question 3).
+    // Each dependency's component records (design/input.md § Decided, 2026-11-25, the fifth part's question 3), and its
+    // processors, groups and rates, which a game schedules (physics.md § Decided, 2026-12-06).
     foreach (const ref Dependency d in game.deps().iterConst()) {
         string dep = copy d.name();
         string unread = "";
@@ -364,7 +386,11 @@ unsafe fn Records readRecords(const ref Manifest game, ref Refusals no) {
                     ModuleRecord m = ModuleRecord.make();
                     string why = mergeFile(path: dm.root() + "/src/" + rel, into: m);
                     if (!why.isEmpty()) { no.add(where: file, what: why); continue; }
-                    if (m.components().length() == 0) { continue; }
+                    if (m.backends().length() > 0) {
+                        no.add(where: file, what: "`backends` is a game's wiring, read from its root records file alone: a library names none");
+                    }
+                    bool schedules = m.processors().length() > 0 || m.groups().length() > 0 || m.rate().isSome();
+                    if (m.components().length() == 0 && !schedules) { continue; }
                     r.depCodeFiles.add(item: CodeFile.of(module: dm.moduleOf(folder: dirOf(path: rel)), file: give file,
                                                          record: give m));
                 }

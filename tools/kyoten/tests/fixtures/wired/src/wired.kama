@@ -1,0 +1,5 @@
+// A library naming a backend in its records, refused: a game names its backends.
+
+export { Wire };
+
+type value Wire { public int32 n = 0; public default ctor make() { } }

@@ -1,0 +1,101 @@
+// A module that takes a backend, as kyoten::physics does (physics.md § Decided, questions 7, 10 and 11): a contract
+// its backend implements, made from settings by a constructor that may fail; the world component `Stage`, which owns
+// the backend the game's root records name, made before the world from the world record's settings; a second, `Journal`,
+// over the same backend; a component, and processors generic over the backend, which the generated world calls with the
+// one named. Its records give the module a rate, a group that iterates with an order inside it, a processor `first`
+// ahead of the group, and one that reaches nothing of the module's, so a game schedules a dependency's as it does its
+// own, and leaves out all of them when it names no backend.
+
+import { kyoten::frame::Time };
+
+export { StageSettings, StageRefused, Solver, Stage, JournalSettings, Journal, Body, settle, steady, gather, idle };
+
+// What a stage is made from, which the world record lays its values over.
+@generate(Serializable, Deserializable)
+type value StageSettings { @field public int32 limit = 10; public default ctor make() { } }
+
+// What a backend refuses.
+type enum StageRefused implements Error {
+    TooMany;
+    public const fn string message() {
+        match (this) { case TooMany: { return "the stage's limit is above what its backend holds"; } };
+    }
+}
+
+// What a stage needs of its backend.
+type contract Solver<T is This> for resource {
+    ctor Result<T, StageRefused> make(StageSettings settings);
+    fn void solve(ref Body body);
+    const fn int32 solved();
+}
+
+// The world component that owns its backend, and counts what its processors did besides.
+type resource Stage<S: Solver<S>> {
+    S backend;
+    int32 limitHeld;
+    int32 steadiedCount = 0;
+    int32 gatheredCount = 0;
+
+    public ctor Result<Stage<S>, StageRefused> make(StageSettings settings) {
+        Result<S, StageRefused> made = S.make(settings: settings);
+        match (give made) {
+            case Ok(value: b): { return Result::Ok(value: Stage.of(backend: give b, limit: settings.limit)); }
+            case Err(error: e): { return Result::Err(error: e); }
+        };
+    }
+    ctor of(S backend, int32 limit) {
+        this.backend = give backend;
+        this.limitHeld = limit;
+    }
+
+    public fn void solve(ref Body body) { this.backend.solve(body: body); }
+    public fn void steady() { this.steadiedCount = this.steadiedCount + 1; }
+    public fn void gather() { this.gatheredCount = this.gatheredCount + 1; }
+    public const fn int32 solved() { return this.backend.solved(); }
+    public const fn int32 steadied() { return this.steadiedCount; }
+    public const fn int32 gathered() { return this.gatheredCount; }
+    public const fn int32 limit() { return this.limitHeld; }
+}
+
+// What a journal is made from.
+@generate(Serializable, Deserializable)
+type value JournalSettings { @field public int32 pages = 4; public default ctor make() { } }
+
+// A second world component over the stage's backend, which `gather` notes in.
+type resource Journal<S: Solver<S>> {
+    S backend;
+    int32 notedCount = 0;
+
+    public ctor Result<Journal<S>, StageRefused> make(JournalSettings settings) {
+        StageSettings lowest = StageSettings.make();
+        lowest.limit = 1;
+        Result<S, StageRefused> made = S.make(settings: lowest);
+        match (give made) {
+            case Ok(value: b): { return Result::Ok(value: Journal.of(backend: give b)); }
+            case Err(error: e): { return Result::Err(error: e); }
+        };
+    }
+    ctor of(S backend) { this.backend = give backend; }
+
+    public fn void note() { this.notedCount = this.notedCount + 1; }
+    public const fn int32 noted() { return this.notedCount; }
+}
+
+// A body the stage solves.
+@generate(Serializable, Deserializable)
+type value Body { @field public int32 hits = 0; public default ctor make() { } }
+
+// Each body, solved by the stage's backend, in the group `settling`, first in it.
+fn void settle<S: Solver<S>>(ref Stage<S> stage, ref Body body) { stage.solve(body: body); }
+
+// Once each of the group's iterations, after `settle`.
+fn void steady<S: Solver<S>>(ref Stage<S> stage) { stage.steady(); }
+
+// Once a step, in Constraints, `first`, ahead of the group, noting in the journal: its type parameter is named once.
+fn void gather<S: Solver<S>>(ref Stage<S> stage, ref Journal<S> journal) {
+    stage.gather();
+    journal.note();
+}
+
+// Once a step, in Update, reaching nothing of the module's: in a game only while its module is.
+fn void idle(const ref Time time) { }

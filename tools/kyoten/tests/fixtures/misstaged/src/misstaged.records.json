@@ -1,0 +1,5 @@
+{ "backends": { "solver::Body": "misstaged::sim::Fake",
+                "solver::Stage": "misstaged::sim::Fake",
+                "misstaged::sim::Ledger": "misstaged::sim::Fake",
+                "misstaged::sim::Pool": "misstaged::sim::Nowhere",
+                "misstaged::sim::Bin": "misstaged::sim::Hidden" } }

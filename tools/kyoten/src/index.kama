@@ -19,10 +19,14 @@
 // listed (components § Decided, step 5.5's questions of 2026-11-09), and a processor's parameter is classified by its
 // path.
 //
-// The game's own answer also lists its functions with their parameters (`"params":[{"name","mode","type","path"}]`),
-// which the second pass reads as processors' signatures, so it asks kama nothing more (components § Decided,
-// 2026-11-09, step 5.4's question 1); and its module statics (`"kind":"static"`, with their lines), which the
-// generator refuses (step 5.5).
+// Each answer also lists its functions with their parameters (`"params":[{"name","mode","type","path"}]`), which the
+// second pass reads as processors' signatures, so it asks kama nothing more (components § Decided, 2026-11-09, step
+// 5.4's question 1); a dependency's too, since a module of the engine declares processors a game schedules
+// (physics.md § Decided, 2026-12-06); and each type's constructors, by which the generated `run` makes a world component
+// that owns something before the world (question 11). A generic type is `generic-type` and a generic function
+// `generic-fn`, kama saying neither whether the type is a value or a resource nor its type parameters' bounds (KY-75).
+// The game's answer lists its module statics too (`"kind":"static"`, with their lines), which the generator refuses
+// (step 5.5).
 
 import { core::println, std::memory::replace, std::collections::DynamicArray, std::collections::SortedMap,
          std::io::IoError, std::memory::Owned,
@@ -32,10 +36,11 @@ import { core::println, std::memory::replace, std::collections::DynamicArray, st
          std::serialization::text::json::deserializeJsonBuffer, std::serialization::text::json::serializeJsonBuffer,
          Kama, Manifest, Dependency, Refusals, readManifest, filesUnder, dirOf };
 
-export { TypeEntry, ParamEntry, FunctionEntry, StaticEntry, Index, buildIndex };
+export { TypeEntry, ParamEntry, FunctionEntry, CtorEntry, StaticEntry, Index, buildIndex };
 
 // A type kama says a package declares: its name, its full path (`kyoten::world::Transform`), its kind (`value`,
-// `resource`, `enum`, `view` or `contract`), whether its module exports it, and whether it elects a `default ctor`.
+// `resource`, `enum`, `view`, `contract`, or `generic-type` for a type with type parameters), whether its module
+// exports it, and whether it elects a `default ctor`.
 @generate(Serializable, Deserializable)
 type resource TypeEntry {
     @field(name: "name") string typeName = "";
@@ -65,12 +70,14 @@ type resource TypeEntry {
 // One parameter as kama gives it: its name, its mode (`ref`, `const ref`, or "" by value), its type as written
 // (`Tick`), and the path of the declaration that type resolved to (`kyoten::frame::Time`), type arguments included. A
 // primitive, a type parameter and a name that resolved to nothing keep their spelling, with no `::`.
+@generate(Serializable, Deserializable)
 type resource ParamEntry {
-    string paramName = "";
-    string paramMode = "";
-    string paramType = "";
-    string paramPath = "";
+    @field(name: "name") string paramName = "";
+    @field(name: "mode") string paramMode = "";
+    @field(name: "type") string paramType = "";
+    @field(name: "path") string paramPath = "";
 
+    public default ctor empty() { }
     public ctor make(string name, string mode, string type, string path) {
         this.paramName = give name;
         this.paramMode = give mode;
@@ -84,15 +91,17 @@ type resource ParamEntry {
     public const fn const ref string path() { return this.paramPath; }
 }
 
-// A free function the game declares: its full path, its module, its file from the game's root, its parameters in
-// order, and what it returns.
+// A free function the game or a dependency declares, generic or not: its full path, its module, its file from the
+// game's root (a dependency's prefixed by its name, `kyoten: src/…`), its parameters in order, and what it returns.
+@generate(Serializable, Deserializable)
 type resource FunctionEntry {
-    string fullPath = "";
-    string moduleName = "";
-    string filePath = "";
-    DynamicArray<ParamEntry> paramList = DynamicArray.empty();
-    string returnType = "";
+    @field(name: "path") string fullPath = "";
+    @field(name: "module") string moduleName = "";
+    @field(name: "file") string filePath = "";
+    @field(name: "params", default) DynamicArray<ParamEntry> paramList = DynamicArray.empty();
+    @field(name: "returns") string returnType = "";
 
+    public default ctor empty() { }
     public ctor make(string path, string module, string file, DynamicArray<ParamEntry> params, string returns) {
         this.fullPath = give path;
         this.moduleName = give module;
@@ -106,6 +115,33 @@ type resource FunctionEntry {
     public const fn const ref string file() { return this.filePath; }
     public const fn const ref DynamicArray<ParamEntry> params() { return this.paramList; }
     public const fn const ref string returns() { return this.returnType; }
+}
+
+// A constructor a type declares: its type's full path, its own name (`make`), its parameters in order, what it
+// returns, each type resolved (`Result<solver::Stage<S>, solver::StageRefused>`), and whether it is public.
+@generate(Serializable, Deserializable)
+type resource CtorEntry {
+    @field(name: "type") string typePath = "";
+    @field(name: "name") string ctorName = "";
+    @field(name: "params", default) DynamicArray<ParamEntry> paramList = DynamicArray.empty();
+    @field(name: "returns") string returnsPath = "";
+    @field(name: "public", default) bool publicField = false;
+
+    public default ctor empty() { }
+    public ctor make(string type, string name, DynamicArray<ParamEntry> params, string returns, bool open) {
+        this.typePath = give type;
+        this.ctorName = give name;
+        this.paramList = give params;
+        this.returnsPath = give returns;
+        this.publicField = open;
+    }
+
+    public const fn const ref string type() { return this.typePath; }
+    public const fn const ref string name() { return this.ctorName; }
+    public const fn const ref DynamicArray<ParamEntry> params() { return this.paramList; }
+    public const fn const ref string returns() { return this.returnsPath; }
+    // Whether it is `public`, so code outside its type may call it, as kama's answer marks it `exported`.
+    public const fn bool isPublic() { return this.publicField; }
 }
 
 // A module `static` the game declares: its name, its file from the game's root, and its line. kama allows `static`
@@ -128,8 +164,9 @@ type resource StaticEntry {
 
 // What a cached answer holds, numbered: raise it whenever `TypeEntry` learns something, so an answer cached before is
 // asked again rather than read as if it knew. 1 added each type's `default ctor` (step 5.5); 2 whether it is exported,
-// and the `default ctor` as kama marks it rather than as read from its line (KR-360); before 1, none was written.
-fn int32 cacheFormat() { return 2; }
+// and the `default ctor` as kama marks it rather than as read from its line (KR-360); 3 generic types, the functions,
+// generic or not, and the constructors (physics.md § Decided, 2026-12-06); before 1, none was written.
+fn int32 cacheFormat() { return 3; }
 
 // A dependency's answer, as cached.
 @generate(Serializable, Deserializable)
@@ -137,33 +174,60 @@ type resource CachedAnswer {
     @field(name: "format", default) int32 formatField = 0;
     @field(name: "hash") string hashField = "";
     @field(name: "types", default) DynamicArray<TypeEntry> typesField = DynamicArray.empty();
+    @field(name: "functions", default) DynamicArray<FunctionEntry> functionsField = DynamicArray.empty();
+    @field(name: "ctors", default) DynamicArray<CtorEntry> ctorsField = DynamicArray.empty();
 
     public default ctor empty() { }
-    public ctor make(string hash, DynamicArray<TypeEntry> types) {
+    public ctor make(string hash, DynamicArray<TypeEntry> types, DynamicArray<FunctionEntry> functions,
+                     DynamicArray<CtorEntry> ctors) {
         this.formatField = cacheFormat();
         this.hashField = give hash;
         this.typesField = give types;
+        this.functionsField = give functions;
+        this.ctorsField = give ctors;
     }
 
     public const fn int32 format() { return this.formatField; }
     public const fn const ref string hash() { return this.hashField; }
-    public fn DynamicArray<TypeEntry> take() {
+    public fn DynamicArray<TypeEntry> takeTypes() {
         DynamicArray<TypeEntry> fresh = DynamicArray.empty();
         return replace(place: this.typesField, with: give fresh);
+    }
+    public fn DynamicArray<FunctionEntry> takeFunctions() {
+        DynamicArray<FunctionEntry> fresh = DynamicArray.empty();
+        return replace(place: this.functionsField, with: give fresh);
+    }
+    public fn DynamicArray<CtorEntry> takeCtors() {
+        DynamicArray<CtorEntry> fresh = DynamicArray.empty();
+        return replace(place: this.ctorsField, with: give fresh);
     }
 }
 
 type resource Index {
     DynamicArray<TypeEntry> entries = DynamicArray.empty();
     DynamicArray<FunctionEntry> functionList = DynamicArray.empty();
+    DynamicArray<CtorEntry> ctorList = DynamicArray.empty();
     DynamicArray<StaticEntry> staticList = DynamicArray.empty();
 
     friend buildIndex[staticList];
 
     public ctor make() { }
 
-    // The game's own free functions.
+    // The free functions of the game and its dependencies.
     public const fn const ref DynamicArray<FunctionEntry> functions() { return this.functionList; }
+
+    // The constructors of the types of the game and its dependencies.
+    public const fn const ref DynamicArray<CtorEntry> ctors() { return this.ctorList; }
+
+    // Where the constructor `name` of the type at this full path is in `ctors()`, or -1 when it declares none.
+    public const fn isize ctorAt(const ref string type, const ref string name) {
+        isize i = 0;
+        while (i < this.ctorList.length()) {
+            if (this.ctorList[i].type() == type && this.ctorList[i].name() == name) { return i; }
+            i = i + 1;
+        }
+        return -1;
+    }
 
     // The game's own module statics, which the generator refuses.
     public const fn const ref DynamicArray<StaticEntry> statics() { return this.staticList; }
@@ -183,6 +247,14 @@ type resource Index {
         while (taken.length() > 0) {
             Optional<FunctionEntry> last = taken.pop();
             match (give last) { case Some(value: f): { this.functionList.add(item: give f); } case None: { } };
+        }
+    }
+
+    public unsafe fn void addCtors(DynamicArray<CtorEntry> cs) {
+        DynamicArray<CtorEntry> taken = give cs;
+        while (taken.length() > 0) {
+            Optional<CtorEntry> last = taken.pop();
+            match (give last) { case Some(value: c): { this.ctorList.add(item: give c); } case None: { } };
         }
     }
 
@@ -238,7 +310,7 @@ unsafe fn string canonical(const ref string path) {
 }
 
 fn bool isTypeKind(const ref string k) {
-    return k == "value" || k == "resource" || k == "enum" || k == "view" || k == "contract";
+    return k == "value" || k == "resource" || k == "enum" || k == "view" || k == "contract" || k == "generic-type";
 }
 
 fn bool isGenerated(const ref string rel) {
@@ -261,11 +333,13 @@ unsafe fn string scopeOf(const ref Manifest game, ref DynamicArray<string> modul
     return "";
 }
 
-// The types one package declares, by kama's answer, with its free functions into `functions` and its module statics
-// into `statics`; `skipGenerated` leaves out the generated files' own. `scoped` asks about the modules `scopeOf`
-// names, a game's; a dependency's whole package is asked, and its answer cached.
+// The types one package declares, by kama's answer, with its free functions into `functions`, its types' constructors
+// into `ctors` and its module statics into `statics`; `skipGenerated` leaves out the generated files' own. `scoped`
+// asks about the modules `scopeOf` names, a game's; a dependency's whole package is asked, and its answer cached. A
+// function's file is named from `label`: `src/` for the game's, `<dependency>: src/` for a dependency's.
 unsafe fn Optional<DynamicArray<TypeEntry>> ask(ref Kama kama, const ref Manifest m, bool skipGenerated, bool scoped,
-                                                ref DynamicArray<FunctionEntry> functions,
+                                                const ref string label, ref DynamicArray<FunctionEntry> functions,
+                                                ref DynamicArray<CtorEntry> ctors,
                                                 ref DynamicArray<StaticEntry> statics, ref string why) {
     DynamicArray<string> argv = DynamicArray.empty();
     argv.add(item: "query");
@@ -306,7 +380,7 @@ unsafe fn Optional<DynamicArray<TypeEntry>> ask(ref Kama kama, const ref Manifes
                 case Array(items: xs): {
                     foreach (const ref JsonValue x in xs.iterConst()) {
                         string kind = textAt(doc: x, key: "kind");
-                        bool isFunction = kind == "function";
+                        bool isFunction = kind == "function" || kind == "generic-fn";
                         bool isStatic = kind == "static";
                         bool isCtor = kind == "ctor";
                         if (!isTypeKind(k: kind) && !isFunction && !isStatic && !isCtor) { continue; }
@@ -321,15 +395,24 @@ unsafe fn Optional<DynamicArray<TypeEntry>> ask(ref Kama kama, const ref Manifes
                         }
                         string module = m.moduleOf(folder: dirOf(path: rel));
                         if (isCtor) {
+                            string owner = module + "::" + textAt(doc: x, key: "container");
                             // An elected ctor reads as written, `default ctor make()` (KR-360).
                             if (textAt(doc: x, key: "signature").startsWith(prefix: "default ctor ")) {
-                                defaulted.put(key: module + "::" + textAt(doc: x, key: "container"), value: true);
+                                defaulted.put(key: copy owner, value: true);
                             }
+                            // Its own name follows its type's: `Stage.make`.
+                            string own = match (name.find(substring: ".")) {
+                                case Some(value: at): name.substring(start: at + 1, end: name.length());
+                                case None: copy name;
+                            };
+                            ctors.add(item: CtorEntry.make(type: give owner, name: give own, params: paramsOf(doc: x),
+                                                           returns: textAt(doc: x, key: "returnsPath"),
+                                                           open: flagAt(doc: x, key: "exported")));
                             continue;
                         }
                         string path = module + "::" + name;
                         if (isFunction) {
-                            functions.add(item: FunctionEntry.make(path: give path, module: give module, file: "src/" + rel,
+                            functions.add(item: FunctionEntry.make(path: give path, module: give module, file: label + rel,
                                                                    params: paramsOf(doc: x),
                                                                    returns: textAt(doc: x, key: "returns")));
                             continue;
@@ -417,10 +500,12 @@ unsafe fn string hashOf(const ref string kamaVersion, const ref string root) {
     return encode(bytes: digest.view());
 }
 
-// A dependency's types: from its cache when its hash still matches, else asked of kama and cached.
+// A dependency's types, with its functions into `functions` and its constructors into `ctors`: from its cache when its
+// hash still matches, else asked of kama and cached.
 unsafe fn Optional<DynamicArray<TypeEntry>> dependencyTypes(ref Kama kama, const ref string kamaVersion,
                                                               const ref Manifest game, const ref Dependency d,
-                                                              ref string why) {
+                                                              ref DynamicArray<FunctionEntry> functions,
+                                                              ref DynamicArray<CtorEntry> ctors, ref string why) {
     string root = copy d.root();
     string hash = hashOf(kamaVersion: kamaVersion, root: root);
     string dir = game.root() + "/out/kyoten/components";
@@ -437,7 +522,9 @@ unsafe fn Optional<DynamicArray<TypeEntry>> dependencyTypes(ref Kama kama, const
                             string name = copy d.name();
                             println(s: "kyoten: components of ${name}: cached");
                             CachedAnswer kept = give c;
-                            return Optional::Some(value: kept.take());
+                            functions = kept.takeFunctions();
+                            ctors = kept.takeCtors();
+                            return Optional::Some(value: kept.takeTypes());
                         }
                     }
                     case Err(error: e): { }
@@ -449,14 +536,17 @@ unsafe fn Optional<DynamicArray<TypeEntry>> dependencyTypes(ref Kama kama, const
     Optional<Manifest> dm = readManifest(path: root + "/kama.json", why: why);
     Manifest depManifest = match (give dm) { case Some(value: m): give m; case None: { return Optional::None; } };
     DynamicArray<FunctionEntry> theirFunctions = DynamicArray.empty();
+    DynamicArray<CtorEntry> theirCtors = DynamicArray.empty();
     DynamicArray<StaticEntry> theirStatics = DynamicArray.empty();
-    Optional<DynamicArray<TypeEntry>> asked = ask(kama: kama, m: depManifest, skipGenerated: false, scoped: false, functions: theirFunctions,
-                                                  statics: theirStatics, why: why);
+    string label = d.name() + ": src/";
+    Optional<DynamicArray<TypeEntry>> asked = ask(kama: kama, m: depManifest, skipGenerated: false, scoped: false, label: label,
+                                                  functions: theirFunctions, ctors: theirCtors, statics: theirStatics, why: why);
     DynamicArray<TypeEntry> types = match (give asked) {
         case Some(value: ts): give ts;
         case None: { return Optional::None; }
     };
-    CachedAnswer answer = CachedAnswer.make(hash: give hash, types: give types);
+    CachedAnswer answer = CachedAnswer.make(hash: give hash, types: give types, functions: give theirFunctions,
+                                            ctors: give theirCtors);
     Result<string, Owned<Error>> json = serializeJsonBuffer(v: answer);
     match (give json) {
         case Ok(value: j): {
@@ -467,25 +557,29 @@ unsafe fn Optional<DynamicArray<TypeEntry>> dependencyTypes(ref Kama kama, const
     };
     string name = copy d.name();
     println(s: "kyoten: components of ${name}: asked");
-    return Optional::Some(value: answer.take());
+    functions = answer.takeFunctions();
+    ctors = answer.takeCtors();
+    return Optional::Some(value: answer.takeTypes());
 }
 
-// Every type the game and its dependencies declare, with the generated `Actions`, which a prefab lists by name. A
-// question kama cannot answer is a refusal, with what kama said.
+// Every type the game and its dependencies declare, with the generated `Actions`, which a prefab lists by name, and
+// their functions and constructors. A question kama cannot answer is a refusal, with what kama said.
 unsafe fn Index buildIndex(ref Kama kama, const ref Manifest game, ref Refusals no) {
     Index idx = Index.make();
     string gameName = copy game.name();
     idx.add(e: TypeEntry.make(name: "Actions", path: gameName + "::generated::Actions", kind: "value", exported: true));
     string why = "";
     DynamicArray<FunctionEntry> functions = DynamicArray.empty();
+    DynamicArray<CtorEntry> ctors = DynamicArray.empty();
     DynamicArray<StaticEntry> statics = DynamicArray.empty();
-    Optional<DynamicArray<TypeEntry>> own = ask(kama: kama, m: game, skipGenerated: true, scoped: true, functions: functions,
-                                                statics: statics, why: why);
+    Optional<DynamicArray<TypeEntry>> own = ask(kama: kama, m: game, skipGenerated: true, scoped: true, label: "src/",
+                                                functions: functions, ctors: ctors, statics: statics, why: why);
     match (give own) {
         case Some(value: ts): { idx.addAll(es: give ts); }
         case None: { no.add(where: "kama.json", what: why); return idx; }
     };
     idx.addFunctions(fs: give functions);
+    idx.addCtors(cs: give ctors);
     idx.staticList = give statics;
     DynamicArray<string> versionArgs = DynamicArray.empty();
     versionArgs.add(item: "--version");
@@ -494,12 +588,16 @@ unsafe fn Index buildIndex(ref Kama kama, const ref Manifest game, ref Refusals 
     string kamaVersion = match (give version) { case Some(value: v): give v; case None: ""; };
     foreach (const ref Dependency d in game.deps().iterConst()) {
         string depWhy = "";
+        DynamicArray<FunctionEntry> theirFunctions = DynamicArray.empty();
+        DynamicArray<CtorEntry> theirCtors = DynamicArray.empty();
         Optional<DynamicArray<TypeEntry>> theirs = dependencyTypes(kama: kama, kamaVersion: kamaVersion, game: game, d: d,
-                                                                   why: depWhy);
+                                                                   functions: theirFunctions, ctors: theirCtors, why: depWhy);
         match (give theirs) {
             case Some(value: ts): { idx.addAll(es: give ts); }
             case None: { no.add(where: "kama.json", what: depWhy); }
         };
+        idx.addFunctions(fs: give theirFunctions);
+        idx.addCtors(cs: give theirCtors);
     }
     return idx;
 }

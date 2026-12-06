@@ -1,0 +1,60 @@
+// The game's backend for `solver::Stage` and `solver::Journal`, which its root records name; a world component of the
+// game's own that owns something, made before the world from its settings; and Output's report of them.
+
+import { core::println, solver::Solver, solver::Stage, solver::Journal, solver::StageSettings, solver::StageRefused,
+         solver::Body };
+
+export { Quick, LogSettings, LogRefused, Log, report };
+
+// A backend that counts what it solves, and refuses a limit above 8, so the settings' own 10 is refused when no world
+// record lowers it.
+type resource Quick implements Solver<This> {
+    int32 count;
+
+    ctor empty() { this.count = 0; }
+    public ctor Result<Quick, StageRefused> make(StageSettings settings) {
+        if (settings.limit > 8) { return Result::Err(error: StageRefused::TooMany); }
+        return Result::Ok(value: Quick.empty());
+    }
+
+    public fn void solve(ref Body body) {
+        body.hits = body.hits + 1;
+        this.count = this.count + 1;
+    }
+    public const fn int32 solved() { return this.count; }
+}
+
+// What the log is made from, and what it refuses: an error that takes type arguments, two, as a game's may, which the
+// generated `run` names as kama resolves it.
+@generate(Serializable, Deserializable)
+type value LogSettings { @field public int32 lines = 2; public default ctor make() { } }
+
+type enum LogRefused<Low, High> implements Error {
+    Empty;
+    public const fn string message() { match (this) { case Empty: { return "a log keeps at least one line"; } }; }
+}
+
+// A world component of the game's own that owns something, a `type resource` that takes no backend.
+type resource Log {
+    int32 kept;
+
+    ctor of(int32 lines) { this.kept = lines; }
+    public ctor Result<Log, LogRefused<int32, LogSettings>> make(LogSettings settings) {
+        if (settings.lines < 1) { return Result::Err(error: LogRefused::Empty); }
+        return Result::Ok(value: Log.of(lines: settings.lines));
+    }
+
+    public const fn int32 lines() { return this.kept; }
+}
+
+// Once a frame: how many bodies the stage solved, how often it steadied and gathered, what the journal noted, the limit
+// the world record set, and the log's lines.
+fn void report(const ref Stage<Quick> stage, const ref Journal<Quick> journal, const ref Log log) {
+    int32 solved = stage.solved();
+    int32 steadied = stage.steadied();
+    int32 gathered = stage.gathered();
+    int32 noted = journal.noted();
+    int32 limit = stage.limit();
+    int32 lines = log.lines();
+    println(s: "report: solved ${solved} steadied ${steadied} gathered ${gathered} noted ${noted} limit ${limit} lines ${lines}");
+}

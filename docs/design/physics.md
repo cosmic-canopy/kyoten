@@ -269,6 +269,75 @@
       kama lists, and kama's own check of the generated world refuses one that implements no `PhysicsBackend`, naming
       the generated file rather than the record's line. The tool takes the check over when the gap closes.
 
+- **2026-12-06, the owner: question 13, (A), how the module learns which entities gained or lost a body** (the
+  sixty-fifth session's question, asked in full in the chat; the owner: "A, as recommended"). Laid out from the code:
+  `Physics<B>` owns the backend's bodies, an entity's `Collider` and `Character` each needing one made when it appears
+  and removed when it goes, and the scheduler runs a processor over every row holding its components, with no notion of
+  a row that gained one since it last ran. Entities are made only at load today; `Create<P>`, `Destroy`, `Gain<C>` and
+  `Lose<C>` are decided.
+  13. **Lifecycle hooks named in a component's record,** `"Collider": { "onGain": "addBody", "onLose": "removeBody" }`:
+      each a processor of the component's module, its parameters checked as a processor's are, such as
+      `addBody<B>(ref Physics<B> physics, Handle me, const ref Collider collider, const ref Transform transform)`.
+      - **The gain hook runs for each row that gains the component,** in handle order: at load, and, when they are
+        built, where `Create<P>` and `Gain<C>` apply, at the end of their phase.
+      - **The lose hook runs for each row about to lose it,** where `Destroy` and `Lose<C>` apply, its components still
+        read.
+      - **General:** a module that keeps state per entity outside its components, such as audio voices or network ids,
+        meets the same need the same way. Built now as far as load, since nothing else makes or removes a row yet.
+      - **Why:** it runs when the change happens, sees the row as it goes, and costs nothing on a step where no row
+        changed, as flecs' `OnAdd` and `OnRemove` observers and Bevy's hooks do (Bevy 0.14: hooks run "in response to
+        'component lifecycle events', such as when that component is added, overwritten, or removed", and the team
+        intends "to use hooks and observers to replace RemovedComponents"). Rejected: (B), change detection,
+        processors taking `Added<C>` and `Removed<C>` each step, a stamp per row and component and a log of removed
+        rows, a removal seeing only its handle; (C), a sweep each step, adding a body for any `Collider` the module does
+        not hold and removing those not seen, a lookup per collider every step, a stopgap; (D), stateless, the backend's
+        world rebuilt from the components each step, as Unity Physics "forgoes this caching in favor of simplicity and
+        control", which question 12 already rules out, since the backend keeps state.
+
+- **2026-12-06, built: the tool learns a module that takes a backend** (the sixty-fifth session), in one commit on
+  kyoten's pin, `0.9.1073+g07679969`, gated by `tools/test.sh`, test-first, on fixtures shaped as `kyoten::physics` will
+  be: the library `solver`, whose world components `Stage<S>` and `Journal<S>` each own a backend of its contract
+  `Solver`, the game `staged` naming one, `unstaged` naming none and reaching nothing of `solver`'s, and four refused:
+  `miswired`, the library `wired`, `misstaged` and `wrongstage`. What was settled while building, by the rules, is
+  reported for the owner to object to.
+  - **What it is:**
+    - **A dependency's processors are scheduled as a game's are:** its modules' rates, groups, orders, `first` and
+      `last`, from each of its records files that holds any of them, a component or not. kama's answer about a
+      dependency now keeps its functions and constructors, and the tool's cache of it is format 3.
+    - **A world component may be a `type resource` or generic,** and one that is either is made before the world by
+      `public ctor Result<Self, E> make(S settings)`: its settings start from their `default ctor`, the world record is
+      laid over them, and a refusal is printed at load, naming the record's file, or the root records file when no
+      record names the world component, and the run ends with 1. The world's constructor takes each, so no world holds
+      one unmade. The tool refuses one with no such constructor, naming the one to declare.
+    - **The game's root records file names each backend** (`"backends": { "solver::Stage": "staged::sim::Quick" }`),
+      refused in any other module's records and in a library's. The generated world holds `Stage<Quick>`, and a generic
+      processor handed it is called with kama inferring the backend.
+    - **A module whose world component takes a backend the game names none for is left out,** its processors and those
+      of any dependency module reaching it. A game reaching it, by a prefab or a processor, is refused, naming the line
+      to add to its root records file.
+  - **Settled: a module is in a game with every backend it takes.** A game naming a backend for one of a module's world
+    components and none for another is refused, naming the one to add.
+  - **Settled: the generated passes import the backend of each world component a processor takes.** kama checks a call
+    whose inferred type argument is a type of another module that the calling file does not import, then leaves it
+    uninstantiated in the C (**KY-76**, filed with its repro). **A stopgap, named:** the import goes when KY-76 is
+    fixed. The first build named the type arguments in the call instead (`settle::<Quick>(…)`), in the order the
+    parameters first name them, since kama's answer lists no type parameters (KY-75); the mutation pass showed the
+    import alone suffices, so the call names none and no order is guessed.
+  - **Settled: the world record names a world component by its bare name while one exported type has it,** and by its
+    full path always, as a prefab names a component; `solver::Journal` beside the game's own `Journal` is named by its
+    full path alone.
+  - **Settled: a type with type arguments is written in generated code as kama resolves it,** each path in it imported:
+    a world component's error `LogRefused<int32, LogSettings>`.
+  - **Settled: a dependency library that has dependencies of its own is installed itself,** since the tool asks kama
+    about each dependency from its own root; the engine is, through the workspace.
+  - **Its tests:** the tool's tests program has 567 cases, 60 of them new: `staged` run natively and on wasm, debug
+    and release, its steps, its groups' iterations and its orders held frame by frame, and each refusal on its line.
+    71 of 75 mutations of the tool caught. Two were shown equivalent: an empty backend path, which the import set
+    writes as no entry, and a refused game's generic world component, never emitted since the game is refused first.
+    Two were not caught and showed their code was not needed, so it was removed: the call's type arguments, and the
+    flag saying a function is generic. The engine's records read the root records' `backends`, 2 of its 1153 cases,
+    both caught by one mutation, the field's wire name changed.
+
 - **2026-12-05, built: the Jolt package's queries** (the sixty-fourth session; kama-jolt `d539ee8`, its JOLT-2),
   test-first. What was settled while building, by the rules, is reported for the owner to object to, each recorded
   with its reason in kama-jolt's `AGENTS.jolt.md`.

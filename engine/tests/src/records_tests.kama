@@ -129,7 +129,7 @@ fn void codeDefaults(ref Tally t) {
     ModuleRecord m = ModuleRecord.make();
     string why = mergeModule(m: m, src: "{ \"groups\": { \"g\": { \"phase\": \"Input\" } }, \"processors\": { \"p\": { \"phase\": \"Output\" } }, \"components\": { \"C\": {} } }");
     if (why.isEmpty()) {
-        bool module = noHz(o: m.rate()) && m.note().isEmpty();
+        bool module = noHz(o: m.rate()) && m.note().isEmpty() && m.backends().length() == 0;
         bool group = m.groups().getRef(key: "g").after().length() == 0 && m.groups().getRef(key: "g").before().length() == 0
             && !m.groups().getRef(key: "g").first() && !m.groups().getRef(key: "g").last()
             && m.groups().getRef(key: "g").iterations() == 1 && !m.groups().getRef(key: "g").parallel();
@@ -194,6 +194,24 @@ fn void codeRefusals(ref Tally t) {
     ModuleRecord e = ModuleRecord.make();
     string action = mergeModule(m: e, src: "{ \"actions\": { \"jump\": {} } }");
     refused(t: t, name: "records: an action without its kind is refused", why: action, want: "`actions.jump.kind`");
+}
+
+// A game's root records name its backends (physics.md § Decided, question 10, 2026-12-06): per world component that
+// takes one, the type implementing its contract, by kama path; a value that is no path is refused, naming the key.
+fn void backends(ref Tally t) {
+    ModuleRecord m = ModuleRecord.make();
+    string why = mergeModule(m: m, src: "{ \"backends\": { \"kyoten::physics::Physics\": \"physics_jolt::Jolt\", \"solver::Stage\": \"staged::sim::Quick\" } }");
+    if (why.isEmpty()) {
+        bool ok = m.backends().length() == 2 && m.backends().getRef(key: "kyoten::physics::Physics") == "physics_jolt::Jolt"
+            && m.backends().getRef(key: "solver::Stage") == "staged::sim::Quick";
+        if (!ok) { why = "a backend read wrong"; }
+    }
+    t.verdict(name: "records: a root record's backends read, each world component's by its path", why: why);
+
+    ModuleRecord b = ModuleRecord.make();
+    string notPath = mergeModule(m: b, src: "{ \"backends\": { \"kyoten::physics::Physics\": 3 } }");
+    refused(t: t, name: "records: a backend that is no path is refused, naming its key", why: notPath,
+            want: "backends.kyoten::physics::Physics");
 }
 
 // A module's records merge with another layer's by key, as every content layer does (project-database question 11):
@@ -379,6 +397,7 @@ fn void recordsTests(ref Tally t) {
     outputState(t: t);
     actionKinds(t: t);
     codeRefusals(t: t);
+    backends(t: t);
     tiers(t: t);
     layering(t: t);
     sceneDefaults(t: t);

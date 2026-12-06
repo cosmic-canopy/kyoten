@@ -16,7 +16,7 @@
 import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::records::Store, Records, PrefabDecl,
          CodeFile, Index, Refusals, fieldCase, isReserved, inModule, lastOf, moduleOfPath };
 
-export { Component, Family, resolveFamilies, spellingsOf, shownName };
+export { Component, Family, resolveFamilies, spellingsOf, worldSpellingsOf, shownName };
 
 // A component as a prefab type holds it: its full path, its bare name, its field, and the component whose
 // requirement added it ("" when the prefab lists it).
@@ -358,6 +358,23 @@ fn DynamicArray<string> spellingsOf(const ref Component c, const ref Index idx) 
     DynamicArray<string> keys = DynamicArray.empty();
     if (bareResolves(idx: idx, name: c.name())) { keys.add(item: copy c.name()); }
     keys.add(item: copy c.path());
+    return keys;
+}
+
+// The keys the world record may name a world component by, as the loader matches them: its bare name while exactly
+// one exported type a world component can be has it, a value, a resource or a generic type (physics.md § Decided,
+// 2026-12-06, question 7), and its full path always.
+fn DynamicArray<string> worldSpellingsOf(const ref string path, const ref Index idx) {
+    DynamicArray<string> keys = DynamicArray.empty();
+    string bare = idx.nameAt(path: path);
+    DynamicArray<string> paths = idx.named(name: bare);
+    int32 n = 0;
+    foreach (const ref string p in paths.iterConst()) {
+        string k = idx.kindAt(path: p);
+        if ((k == "value" || k == "resource" || k == "generic-type") && idx.exportedAt(path: p)) { n = n + 1; }
+    }
+    if (n == 1) { keys.add(item: copy bare); }
+    keys.add(item: copy path);
     return keys;
 }
 

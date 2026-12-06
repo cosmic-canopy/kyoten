@@ -1,0 +1,8 @@
+// A component of the game's own, counted each step, so the world holds a processor while `solver`'s are left out.
+
+export { Count, count };
+
+@generate(Serializable, Deserializable)
+type value Count { @field public int32 n = 0; public default ctor make() { } }
+
+fn void count(ref Count c) { c.n = c.n + 1; }

@@ -1,0 +1,19 @@
+{
+  "name": "unstaged",
+  "version": "0.1.0",
+  "license": "MIT OR Apache-2.0",
+  "kind": "executable",
+  "kama": ">=0.9.1068",
+  "description": "a fixture: a game depending on a module whose world component takes a backend, naming none and reaching none of it",
+  "entry": "src/app.kama",
+  "preloadFiles": ["content@/unstaged/content"],
+  "dependencies": {
+    "kyoten": { "path": "../../../../../engine" },
+    "solver": { "path": "../solver" }
+  },
+  "modules": {
+    ".": { "visibility": "internal" },
+    "sim": { "visibility": "internal", "importsOnly": [] },
+    "generated": { "visibility": "internal", "importsOnly": ["kyoten::world", "kyoten::frame", "std::collections", "sim"] }
+  }
+}
