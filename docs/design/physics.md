@@ -168,6 +168,36 @@
     carry none unless asked. The hash's scene gives its character one, as Jolt's determinism scene does.
   - **kyoten's player:** the physics module decides at step 12. Expected then: one, so an enemy's ray hits the player.
 
+- **2026-12-05, built: the Jolt package's character controller** (the sixty-fourth session; kama-jolt `ad443c2`, its
+  JOLT-1), test-first. What was settled while building, by the rules, is reported for the owner to object to, each
+  recorded with its reason in kama-jolt's `AGENTS.jolt.md`.
+  - **What it is:** Jolt's `CharacterVirtual` on a capsule, owned by the system and handed out by id as a body is; its
+    update and extended update (stairs, sticking to the floor); its position, rotation and velocity; the ground's state,
+    position, normal, velocity and body; its contacts; and an inner body when asked, as the owner answered (A).
+  - **The hash's scene gains two characters** walking into the pyramid, one with an inner body, re-recorded for that
+    reason, equal on all four legs and at three thread counts.
+  - **Found reading Jolt, and held by cases, for the player at step 12:**
+    - an update moves a character and leaves its velocity as set, a wall or a landing included, so gravity and stopping
+      are the program's;
+    - only the extended update changes the velocity, on steep ground, cancelling what pushes into the slope;
+    - a character standing on a walkable slope creeps down it by whatever gravity the program gives it while it stands.
+      Jolt's own scene gives one step's worth (0.02 m in half a second on 30 degrees); given none, it holds.
+  - **Settled: the system numbers its characters from 1,** since Jolt's `CharacterID` comes from a process-wide counter,
+    so a program's ids are the same on every run.
+  - **Settled: characters meet each other through Jolt's simple checker,** brute force, as Jolt's samples and
+    determinism scene do. A crowd wants Jolt's advised hierarchical one, kama-jolt's JOLT-11.
+  - **Settled: a character's defaults are read from Jolt through the seam,** since joltc's own reader leaks a shape on
+    every call at its pin.
+  - **Settled: no `updateGroundVelocity` until bodies can be moved;** a character whose inner body Jolt could not make
+    is refused as `BodyLimit`.
+  - **The package's panics are held at last:** the tests program, given `misuse <name>`, makes one misuse, and the gate
+    holds each of the 13 to a failing exit and its message on every leg.
+  - **Its tests:** 142 cases natively and 141 on wasm, debug and release. 107 of 112 mutations caught. The 18 that
+    first survived sharpened the tests and added the misuse leg. Five are left:
+    - back-face mode, enhanced edge removal and hit reduction, which only a triangle mesh shows;
+    - the order of two frees, equivalent;
+    - a refused character's free, a leak no case can see.
+
 - **2026-12-05, built: the Jolt package's first part** (the sixty-third session; kama-jolt `79c2d03`, pushed to
   `cosmic-canopy/kama-jolt`), test-first. What was settled while building, by the rules, was reported, and the
   owner did not object ("This all sounds good"); each is recorded with its reason in kama-jolt's `AGENTS.jolt.md`.

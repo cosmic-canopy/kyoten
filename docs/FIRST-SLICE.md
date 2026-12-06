@@ -32,8 +32,10 @@ engines are measured on each platform (KYR-81; [design/web-and-native.md](design
 `cosmic-canopy/kama-jolt`): `@kama/jolt` over joltc, Jolt v5.6.0 vendored and built by kama natively and
 for the web, a system, box and sphere shapes, bodies and a step, a fixed scene's hash equal natively and on wasm, debug
 and release, and at three thread counts ([design/physics.md](design/physics.md) § Decided, 2026-12-05, its built
-entry). Its second part, `CharacterVirtual` and queries (its JOLT-1 to JOLT-3), comes next, then kyoten's physics
-module, a backend contract with Jolt's adapter as its first implementation (physics.md § Decided, question 6).
+entry). **Its second part is under way** (the sixty-fourth session): Jolt's `CharacterVirtual` is built (kama-jolt
+`ad443c2`, its JOLT-1; physics.md § Decided, 2026-12-05, its built entry); queries (its JOLT-2) come next, then kyoten's
+physics module, a backend contract with Jolt's adapter as its first implementation (physics.md § Decided, question
+6).
 
 **Track 1 is under way, and each package keeps its own order** (`SPEC.md`, `ROADMAP.md`, its detail, and for
 `@kama/gpu` `COVERAGE.md`, 96 of webgpu.h's 206 functions called):
