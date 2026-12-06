@@ -348,3 +348,18 @@ package's design pass answers 1, 2, 4 and 5 in its own `AGENTS.audio.md`, and 3,
     device's rate to well under a millisecond (−15 to +366 µs on the Mac's null device, which runs the same loop),
     where it had missed by up to 10 ms. The absolute moment there is still unmeasured, and AUD-40 replaces it with
     each OS's own clock in its scheduled place. Nothing in the module changes: it reads the same calls.
+- **2026-12-06, the owner: on the web, `@kama/audio`'s device sizes its worklet's stack at the open, stops the render
+  at a close, and gives the stack back once the page's close has resolved; `latencyHint` is a member of
+  `AudioContextOptions`** (its `AGENTS.audio.md` § Decided, 66 to 68, each "(Recommended)"). A close cannot wait for
+  the audio thread on the web, and until the page's close resolves the browser may still call the worklet, which writes
+  to the stack before the device's callback runs. miniaudio keeps its worklet stack forever, and cpal never frees its
+  callback. The package's close now raises a flag the callback reads and waits for a callback already running, so no
+  render follows it. It binds kyoten's audio module (KYR-15) in three ways:
+  - **the module's drop is safe at once:** after the context's close returns, nothing the device's callback names is
+    touched again, on the web as natively;
+  - **to give the stack back, the module drops its context once `state()` reads `closed`,** as a Web Audio program
+    awaits `close()`. A context dropped before then keeps its stack's block, which is never reused, so a hasty drop
+    leaks one block and never corrupts;
+  - **the module chooses the latency the game asks for,** through `AudioContextOptions.latencyHint`, `"interactive"` by
+    default. In Chrome it moves output latency from about 17 to 33 ms; Firefox ignores it, and natively the period
+    stays the one the context asks for until a mapping is built and measured.
