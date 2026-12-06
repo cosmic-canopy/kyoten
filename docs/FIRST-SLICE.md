@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-05, the sixty-third session)
+## Where it stands (2026-12-06, the sixty-fourth session)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -1189,6 +1189,94 @@ forty-fourth). Where the work is:**
      the generated `run` in the tool, test-first on its fixtures, `spin` running through it natively and on wasm under
      `--headless --fixed-fps 60 --quit-after N`; `engine/content/`'s first record;
      `folderFor` and its exception removed; REFERENCE's tier picture with `run` in `kyoten::platform`.
+
+**The sixty-fourth session** (2026-12-05 and 06). Nothing was incoming on any origin. kama's range since the pin was
+the sixty-third's readying's six commits, so no bump was asked, and no start round of suites ran: the pin and every tree
+were what the sixty-third session gated green.
+- **The owner's answer to question 1** ((A), as recommended, asked in full at the start; kama-jolt `50ef59e`, kyoten
+  `c4e1367`; physics.md § Decided, 2026-12-05): a Jolt character may carry an inner rigid body, as Jolt offers it, none
+  unless asked.
+- **Found and fixed: a box or a sphere of infinite size reached Jolt** (kama-jolt `8ed804c`), though SPEC.md says it is
+  refused: `!(radius > 0.0)` refuses a NaN, but infinity is above 0. Every size now goes through one check, above the
+  least size and finite. Four cases red first, 7 of 7 mutations caught.
+- **Built: step 11's second part, its first half, Jolt's `CharacterVirtual`** (kama-jolt `ad443c2`, its JOLT-1; kyoten
+  `ac98a6f`; physics.md § Decided, 2026-12-05, its built entry), test-first, kama-jolt's gate green on kyoten's pin.
+  - **What it is:** a capsule character owned by the system and handed out by id, its update and extended update, its
+    state, the ground's and its contacts, and an inner body when asked. The hash's scene gains two characters,
+    re-recorded.
+  - **Found reading Jolt, for the player:** an update leaves the velocity as set, only the extended update cancels what
+    pushes into steep ground, and a character creeps down a walkable slope by whatever gravity the program gives it
+    while it stands.
+  - **Settled and reported:** the system numbers its characters; Jolt's brute-force checker between characters, a
+    crowd's being kama-jolt's JOLT-11; defaults read through the seam, since joltc's reader leaks; no
+    `updateGroundVelocity` until bodies move.
+  - **Its tests:** the package's 13 panics held by its gate at last, one to a run. 142 cases natively and 141 on wasm;
+    107 of 112 mutations caught, five shown equivalent or out of a test's reach.
+- **Built: its second half, queries** (kama-jolt `d539ee8`, its JOLT-2; kyoten `acf19d5`; physics.md § Decided,
+  2026-12-05, its built entry), test-first, the gate green on kyoten's pin. **Step 11 is built.**
+  - **What it is:** a ray and a swept shape, each answering the closest hit, a character met through its inner body
+    alone. The hash's scene gains 29 rays and two sweeps, every one meeting a body.
+  - **Settled and reported:** two ways to filter, as a layer by the collision table or over a set of layers, the
+    program's choice; queries through the package's own seam, since joltc's filters are process-wide callbacks; Jolt's
+    default settings, but a shape starting inside a body answers its depth; the closest hit only until JOLT-12; a hit
+    names its body, never a character.
+  - **Its tests:** 163 cases natively and 162 on wasm, 15 misuses on every leg; 57 of 60 mutations caught, three shown
+    equivalent.
+- **The owner's answers to questions 2 to 4** ("2 A, 3 A, 4 A", each as recommended, asked in full at a turn's end;
+  kyoten `f2a7b00`; physics.md § Decided, 2026-12-06, its questions 7 to 9). REFERENCE's day-one components and its
+  world component entry say so.
+  - **The physics world** is a world component that owns its backend, `Physics<B implements PhysicsBackend>`, the
+    first that is a `type resource`, its backend named in the game's records.
+  - **Jolt's adapter** is `@kyoten/physics_jolt`, in `physics_jolt/` beside the engine, since `@kyoten/jolt` would
+    import as `@kama/jolt`'s `jolt::`.
+  - **The first components are split by who writes them:** `Collider`, `Character`, `CharacterMotion` (the game's, in
+    Update) and `CharacterGround` (the module's, in Constraints). The player carries Jolt's inner body.
+- **Mistakes to keep:**
+  - **`CHERE_INVOKING` does not hold the folder in a `-lic` shell started from Git Bash:** kama-jolt's gate's first
+    run found no `tools/test.sh`. Put the `cd` inside the `-lic` command.
+  - **A mutation that only the hash catches shows a case that does not hold what it names:** a set filter reading only
+    its first layer turned the hash red and no case, since the set case's answer needed only that layer. It was
+    sharpened so its answer is a body on the set's second layer.
+  - **A shape cast's expectation is geometry, worked out before it is written:** a sphere at a box's centre has no
+    axis to be pushed out along, so the overlap case put it off centre; and a survivor, the point read on the shape
+    and not on the body, showed the case did not check its point.
+- **Readied at the owner's word** ("get things ready for the next session and push").
+  - **Nothing was incoming** on any origin.
+  - **kama's range since the pin** is 0.9.1069 to 0.9.1074 (`../kama`'s `ffc7c125`, its last three commits not yet
+    pushed there): check fixes (KR-467 to KR-469, and a `give` initializer judged on what it hands), `new give v`
+    (KR-470), any source file's name and Windows' `.exe` (KR-473 to KR-475), and the MSVC ABI's CI leg. None touches an
+    open KY row, so no bump is asked. KR-468, a contract member's signature read in its contract's own file, may meet
+    the backend contract, which another package implements; if the module meets it, the bump is asked then.
+  - **Pushed:** kyoten and kama-jolt.
+- **Next session:**
+  1. **kyoten's physics module,** as physics.md § Decided's questions 6 to 9 have it, test-first:
+     - **the tool first,** on its fixtures: scheduling an engine module's processors, which are their package's today
+       (`records.kama`); a world component that is a `type resource`, refused today (`schedule.kama`); and the backend
+       the game's records name, filled into the generated world, refused when missing or when it implements no
+       contract;
+     - **then `kyoten::physics`:** the `PhysicsBackend` contract, as small as step 12 needs and checked against PhysX's,
+       Rapier's and Havok's concepts; a fake backend for the engine's tests; `Physics<B>`; `Collider`, `Character`,
+       `CharacterMotion` and `CharacterGround`; its processors in Constraints; and its own map from body to entity,
+       what it hands games sorted by body id;
+     - **then `physics_jolt/`,** `@kyoten/physics_jolt` on `@kama/jolt`, its tests in kyoten's gate. It and
+       `../kama-jolt` join `kama_workspace.json`'s members, and AGENTS.kyoten.md's layout and build say so. Then
+       `kyoten check` refusing a game module that imports `@kama/jolt`.
+     - **Laid out from the code when it comes up:** the record that names the backend, and its spelling; how
+       `Physics<B>` starts, since a world component starts from its `default ctor` and making a Jolt system can fail;
+       what a save keeps of a world component that is a resource (its record's `saved`); and the frame physics runs in,
+       which KYR-17's direction puts around the simulated zones.
+  2. **Step 12, the player:** fps's level of box prefabs, each a `Collider`, the player a `Character`, its movement
+     written as `CharacterMotion` through step 8's actions, with look and jump. fps names `jolt` in its
+     `debug.optimize`, measured then: whether a root's entry reaches a package the game meets only through the adapter
+     (physics.md § Decided, question 3). fps's web code is measured before the gate, since engine code moves.
+  3. **The bound on frames in flight, as answered (A),** `@kama/graphics`' GFX-22 and kyoten's long `--no-window`
+     case: after the player, since the FPS path comes first and no case of step 12 runs long with no window. The
+     sixty-third session's brief put it after step 11.
+  4. **Whether `@kama/jolt` is first-party** is kama's to rule, relayed by the owner, with KJOLT-1.
+  5. **The sixty-third session's items 4 and 5 stand:** `@kama/http` blocks nothing in the first slice, and what is
+     not held by a case yet.
+  6. **On the Mac:** the sixty-third session's item 6, its kama-jolt JOLT-8 now holding a hash whose scene has two
+     characters and 31 queries in it, which arm64 must equal.
 
 **The sixty-third session** (2026-12-05). Nothing was incoming on any origin. kama's range since the pin was five
 commits, the MSVC ABI's leg and roadmap text, so no bump was asked, and no start round of suites ran: the pin and every
