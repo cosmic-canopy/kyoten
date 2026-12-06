@@ -158,6 +158,16 @@
     package works on Unity Physics' own components. Rejected: (B), the module calling `@kama/jolt` from its own files,
     less code now, but replacing Jolt would rewrite the module's insides and its tests would need Jolt.
 
+- **2026-12-05, the owner: a Jolt character may carry an inner rigid body** (the sixty-fourth session's question 1,
+  JOLT-1's open question, asked in full in the chat; (A), as recommended). Recorded with its reasons in kama-jolt's
+  `AGENTS.jolt.md` § Decided, 6.
+  - **The problem:** a `CharacterVirtual` is not in Jolt's broad phase, so with nothing more a ray, a falling body and
+    a trigger all pass through it. Jolt's inner body is a kinematic body the character moves with itself, which they
+    then meet, and which the character's own sweeps skip.
+  - **The binding offers it as Jolt does:** a character's settings may carry one, its shape and object layer, and
+    carry none unless asked. The hash's scene gives its character one, as Jolt's determinism scene does.
+  - **kyoten's player:** the physics module decides at step 12. Expected then: one, so an enemy's ray hits the player.
+
 - **2026-12-05, built: the Jolt package's first part** (the sixty-third session; kama-jolt `79c2d03`, pushed to
   `cosmic-canopy/kama-jolt`), test-first. What was settled while building, by the rules, was reported, and the
   owner did not object ("This all sounds good"); each is recorded with its reason in kama-jolt's `AGENTS.jolt.md`.
