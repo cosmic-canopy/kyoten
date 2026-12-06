@@ -28,8 +28,8 @@ with the same cube on three.js (172,827 B against its 188,951 B), and the hello 
 engines are measured on each platform (KYR-81; [design/web-and-native.md](design/web-and-native.md) § Decided, question
 4, 2026-12-05).
 
-**Step 11's first part, the Jolt package, is built** (KYR-17, the sixty-third session; kama-jolt `79c2d03`, committed
-locally, its remote the owner's to create): `@kama/jolt` over joltc, Jolt v5.6.0 vendored and built by kama natively and
+**Step 11's first part, the Jolt package, is built** (KYR-17, the sixty-third session; kama-jolt `79c2d03`, pushed to
+`cosmic-canopy/kama-jolt`): `@kama/jolt` over joltc, Jolt v5.6.0 vendored and built by kama natively and
 for the web, a system, box and sphere shapes, bodies and a step, a fixed scene's hash equal natively and on wasm, debug
 and release, and at three thread counts ([design/physics.md](design/physics.md) § Decided, 2026-12-05, its built
 entry). Its second part, `CharacterVirtual` and queries (its JOLT-1 to JOLT-3), comes next, then kyoten's physics
@@ -1272,7 +1272,9 @@ tree were what the sixty-second session gated green.
     behind by that change's bytes.
   - **kama-audio:** five commits from the Mac, fetched; not merged here, since nothing of this session touched it.
   - **No gate rerun,** the incoming being docs and the Mac's record alone. kama's range since the pin is six commits,
-    the MSVC ABI's leg and roadmap text, so no bump is asked. kama-jolt has no remote yet and stays local.
+    the MSVC ABI's leg and roadmap text, so no bump is asked.
+  - **kama-jolt:** the owner created `cosmic-canopy/kama-jolt` and added the remote; `main` was pushed, and its docs
+    say so (`4984937`).
 - **Next session:**
   1. **Step 11's second part,** test-first, in `../kama-jolt`: its JOLT-1, Jolt's `CharacterVirtual` on a capsule
      (built with JOLT-1, ahead of the rest of JOLT-3), and JOLT-2, queries, each added to the hash's scene. Then
@@ -1282,8 +1284,8 @@ tree were what the sixty-second session gated green.
      - **Laid out from the code when it comes up:** the adapter package's name and home (beside `engine/`, as
        `tools/kyoten/` is, or a repository of its own), and `../kama-jolt` joining `kama_workspace.json`'s members, since
        kama admits a path dependency below the top level only between members of one workspace.
-  2. **kama-jolt's remote:** `cosmic-canopy/kama-jolt` is the owner's to create; the local commits are pushed once it
-     exists. Whether `@kama/jolt` is first-party is kama's to rule, relayed by the owner, with KJOLT-1.
+  2. **Whether `@kama/jolt` is first-party** is kama's to rule, relayed by the owner, with KJOLT-1 (its repository,
+     `cosmic-canopy/kama-jolt`, exists and is pushed).
   3. **The bound on frames in flight, as answered (A), after step 11:** `@kama/graphics`' GFX-22, on `@kama/gpu`'s
      `onSubmittedWorkDone` brought forward from GPU-8, each test-first, and kyoten's case, a long `--no-window` run
      ending with 0.
@@ -1296,7 +1298,7 @@ tree were what the sixty-second session gated green.
   6. **On the Mac:** the sixty-second session's item 5, still to do; fps's emcc 7.0.0 web-size entry raised for the empty
      world's frame (`1655064`), measured there with `tools/update-web-size.sh` and its reason, since the Mac's first
      entry predates it and its gate should now find fps larger by about that change's 226 B; and kama-jolt's JOLT-8
-     once its remote exists: its gate on arm64, where the hash must equal the one recorded on Windows, and contact
+     (clone it beside kyoten): its gate on arm64, where the hash must equal the one recorded on Windows, and contact
      constraints' ceiling is read for that target.
 
 **The sixty-second session** (2026-12-04 and 05). Nothing was incoming on any origin. kama's range since the pin was the

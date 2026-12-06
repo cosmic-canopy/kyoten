@@ -158,8 +158,8 @@
     package works on Unity Physics' own components. Rejected: (B), the module calling `@kama/jolt` from its own files,
     less code now, but replacing Jolt would rewrite the module's insides and its tests would need Jolt.
 
-- **2026-12-05, built: the Jolt package's first part** (the sixty-third session; kama-jolt `79c2d03`, committed locally,
-  its remote the owner's to create), test-first. What was settled while building, by the rules, was reported, and the
+- **2026-12-05, built: the Jolt package's first part** (the sixty-third session; kama-jolt `79c2d03`, pushed to
+  `cosmic-canopy/kama-jolt`), test-first. What was settled while building, by the rules, was reported, and the
   owner did not object ("This all sounds good"); each is recorded with its reason in kama-jolt's `AGENTS.jolt.md`.
   - **What it is:** a physics system with its layers and its job system, box and sphere shapes, static, kinematic and
     dynamic bodies added, read back and removed, and a step with its report (kama-jolt's `SPEC.md`).
