@@ -1,0 +1,136 @@
+# Physics: Jolt as `@kama/jolt`, under kyoten's own interface
+
+**Status:** draft. The Jolt package's five questions are decided (2026-12-05, below). Question 6, the seam inside
+kyoten's physics module, is asked.
+
+## What the vision asks
+
+- **Physics runs in the Constraints phase,** which is "a more general term than "physics"" ([../VISION.md](../VISION.md);
+  [frame-phases.md](frame-phases.md) § What the vision asks).
+- **Determinism across platforms is a promise to every game** ([replay-and-determinism.md](replay-and-determinism.md) §
+  Decided, question 1): the same inputs give the same world hash in the browser and natively, in debug and release, on
+  every CPU, so the physics backend runs in its cross-platform mode.
+- **A borrowed backend first, kyoten's own later, and the module's interface stays** (the owner, 2026-11-05;
+  [../REFERENCE.md](../REFERENCE.md)'s tiers). The owner again, on 2026-12-05: "I don't think we should be married to
+  jolt in kyoten though... eventually we probably want our own physics system so kyoten should probably have it's own
+  abstraction around kama jolt up front".
+
+## What already exists
+
+- **The decided model.** Physics is an engine module, `kyoten::physics`. A game touches only its records, its
+  components, its processors in Constraints, and query contracts in the world tier, such as a raycast
+  ([architecture.md](architecture.md) § Decided, 2026-11-04, the module rule). Jolt owns its world and a component
+  holds a body id. Replacing Jolt with kyoten's own solver changes no game ([components.md](components.md), question 3,
+  choice 5).
+- **The player is decided** ([examples.md](examples.md) § Decided, 2026-12-05, question 4): Jolt's `CharacterVirtual`
+  against the level's boxes and ground as static bodies. The engine gives the body and the game writes the movement.
+- **the-mallow-man's `physics/` package** (TMM `70fe7ef`, the owner's code, so no credit line):
+  - 1,878 lines of kama:
+    - `native/jolt.kama` (401 lines), the extern binding over joltc's header;
+    - `world.kama` (1,195), a safe world over it;
+    - `types.kama` (282).
+  - `jolt_seam.cpp` (37 lines) pins layouts the kama side cannot check (`static_assert`s) and brings the C++ runtime
+    into the link.
+  - **Native only:** Jolt and joltc are prebuilt static archives, made by its Makefile through CMake.
+  - **Determinism off,** since only TMM's host simulates.
+  - **Pins:** `tools/fetch-jolt.sh` pins Jolt `v5.6.0` (`e77f175`) and joltc `886e088` ("Update to official
+    JoltPhysics v5.6.0"), the two moving together. joltc has no tags, so it is pinned by commit and verified.
+- **Licences, read in those trees at the pins:** Jolt is MIT ("Copyright 2021 Jorrit Rouwe") and joltc is MIT ("Amer
+  Koleci and Contributors"). Each is notice only. Jolt's `Assets/` folder holds third-party scenes under their own
+  grants; it is sample data and is never vendored.
+- **Jolt's own determinism** (`Docs/Architecture.md` § Deterministic Simulation, at the pin):
+  - **What `CROSS_PLATFORM_DETERMINISTIC` covers.** The simulation is deterministic "regardless of" compiler, Debug or
+    Release configuration, OS, architecture and word size. It is "approximately 8% slower".
+  - **What Jolt's CI verifies on every build:** x86 with SSE2 and with AVX2, ARM with NEON, and WASM32 and WASM64
+    under emscripten in node.
+  - **Its caveats:**
+    - the same source and the same defines on every platform;
+    - API calls in the same order;
+    - broadphase queries are not deterministic;
+    - narrowphase results arrive in no fixed order;
+    - listeners are called from several threads in no fixed order;
+    - `GetActiveBodies` returns no fixed order.
+
+    So kyoten's module sorts what it hands a game.
+- **How the peers put physics behind an interface:**
+  - **Godot:** its `PhysicsServer3D` has Godot Physics and, since 4.4, Jolt behind it, chosen in Project Settings
+    ([Godot's docs](https://docs.godotengine.org/en/stable/tutorials/physics/using_jolt_physics.html)).
+  - **Unity:** Havok Physics for Unity uses Unity Physics' own components and data, so the two backends swap without
+    changing assets or code ([Unity's docs](https://docs.unity3d.com/Packages/com.havok.physics@1.2/manual/index.html)).
+  - **O3DE:** its PhysX gem implements the engine's `AzPhysics` interfaces
+    ([O3DE's API](https://docs.o3de.org/docs/api/gems/physx/class_phys_x_1_1_phys_x_system)).
+  - **The cost of a swap:** behaviour is "similar but not identical" across the swap, Unity's docs say, so tuning moves.
+    Godot's Jolt page lists where its server's API and Jolt differ.
+
+## The questions
+
+1. **The package: its name, its shape and its home.** (The sixty-third session's question 5.)
+2. **joltc, or a C seam of our own.** (Question 6.)
+3. **How kama builds Jolt, and how fast a debug build runs it.** (Question 7.)
+4. **Threads.** (Question 8.)
+5. **How determinism is held.** (Question 9.)
+6. **The seam inside kyoten's physics module.** It is open; asked as the session's question 11.
+   - **Already decided:** games touch kyoten's interface, never Jolt.
+   - **Asked:** whether the module holds a backend contract that Jolt's adapter implements, in a package a game opts
+     into, or calls `@kama/jolt` directly from its own files.
+
+## Decided
+
+- **2026-12-05, the owner: the Jolt package** (the sixty-third session's questions 5 to 9, asked in full in the chat).
+  1. **Question 1, (A): `@kama/jolt`,** a general binding of Jolt for any kama program, in a repository of its own.
+     - **Its home:** `kama-jolt`, seeded locally first, as `@kama/image` was; `cosmic-canopy/kama-jolt` is created by
+       the owner. Whether it is first-party is kama's to rule, relayed by the owner.
+     - **What it binds:** bodies, shapes, the character controller and queries, following Jolt's own names, with
+       ownership in kama's types.
+     - **Its notices:** Jolt's and joltc's MIT notices travel in its `THIRD-PARTY-NOTICES.md`, and into the engine's
+       notices for a game that uses physics.
+     - **The owner:** "I think kama jolt is probably fine for the package that is a jolt wrapper for kama assuming jolt
+       is open source and commercil friendly". Both are MIT, read above.
+     - **kyoten's side, the owner's "not married to jolt",** is the decided model above. How the seam sits inside the
+       module is question 6.
+  2. **Question 2, (A): joltc,** vendored at `886e088` with Jolt `v5.6.0`, the two pins moving together, as TMM's
+     `fetch-jolt.sh` holds them.
+     - **What joltc lacks** goes in a small C++ seam beside it, and is reported upstream.
+     - **Why:** joltc tracks Jolt's releases and is MIT, and TMM's binding already stands on it. A seam of our own
+       would be smaller at first, but every Jolt release would be ours to follow.
+  3. **Question 3, (A): kama builds Jolt from its vendored source,** natively and for the web, with no CMake.
+     - **What is built:** the package's `csources` are Jolt's own sources without its compute shaders, its debug
+       renderer and `ObjectStream`, plus joltc's.
+     - **The vendor script:** `tools/vendor-jolt.sh` writes the tree and the list, as `@kama/window`'s
+       `tools/vendor-sdl.sh` vendors SDL3.
+     - **Debug speed:** a debug build compiles at `-O0`. kama's `debug.optimize` raises a package to the release
+       level, but only the root manifest's applies, by kama's design ("How a program is debugged is the program's
+       choice", its `docs/targets.md`). kama ruled a package's own level a non-goal on 2026-11-15 (its ROADMAP_DETAIL
+       § Verdicts), as Cargo's floor is a hint any root setting overrides.
+     - **So the game names `jolt`:**
+       - `kyoten new`'s template and the examples write it;
+       - `kyoten check` warns a game using physics without it, naming the line, never refusing, since stepping into
+         Jolt at `-O0` is a fair choice;
+       - the package's README says it, as kama's verdict points a package to.
+     - **The gap the question proposed is not filed:** kama has already ruled on it. Bevy gives Cargo's users the same
+       advice for their dependencies in a dev build.
+     - **Measured when built:** whether a root's entry can name a package the game reaches only through the engine.
+  4. **Question 4, (A): threads.**
+     - **Natively:** Jolt's `JobSystemThreadPool`.
+     - **On the web:** no thread, Jolt's single-threaded job system, until kyoten's threaded web build
+       ([web-and-native.md](web-and-native.md)).
+     - **Later:** the engine's own job system through joltc's job-system callbacks, which replaces the pool. The pool
+       is the stopgap, named as one.
+     - **Why the thread count is free:** Jolt's own determinism check runs each scene on all of a runner's threads,
+       whatever the runner has, against one hash (below), and its conditions name no thread count.
+  5. **Question 5, (A): determinism held by a committed hash** ("sounds reasonable so far").
+     - **The test:** a fixed scene stepped a fixed number of times. The hash covers every body's position, rotation and
+       linear and angular velocity, field by field, never struct bytes. It is equal on every leg: native debug and
+       release, wasm debug and release, and the Mac's arm64.
+     - **A change re-records it** with a written reason, as the size ratchets are.
+     - **Jolt holds itself the same way:** its `.github/workflows/determinism_check.yml`, at the pin, commits one hash
+       per scene (`CharacterVirtual`'s among them) and checks it on every platform it builds, emscripten in node
+       included, each run with `-t=max`.
+     - **The configuration:**
+       - `JPH_CROSS_PLATFORM_DETERMINISTIC`;
+       - single precision;
+       - 32-bit object layers, which joltc requires;
+       - no asserts, profiler or debug renderer;
+       - every platform's own vector unit, and SIMD128 on wasm, Jolt's CI having verified SSE2, AVX2, NEON and
+         WASM32 alike.
+     - **"So far":** the configuration reopens if a build measures otherwise.

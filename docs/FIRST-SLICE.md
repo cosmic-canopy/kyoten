@@ -1204,6 +1204,16 @@ tree were what the sixty-second session gated green.
   grows its queue until wgpu runs out of memory, the cube at 7.7 GB in 12 s. A probe's wait for the queue after each
   render held 20,000 frames at 335 MB, and a poll that did not wait changed nothing: a queue, not a leak. Godot and
   Unity bound the CPU's lead at 2 frames, as wgpu's surface does with a window.
+- **The owner's answers to questions 5 to 10** (asked in full at the turn's end; physics.md § Decided, 2026-12-05, and
+  rendering.md § Decided, question 10's answer):
+  - the Jolt package is `@kama/jolt` over joltc, vendored at its pins and built by kama's `csources`;
+  - the game names `jolt` in `debug.optimize`, since kama ruled a package's own level a non-goal, so no gap is filed;
+  - Jolt's thread pool natively, no thread on the web;
+  - determinism held by a committed hash on every leg ("sounds reasonable so far");
+  - `@kama/graphics` bounds its frames in flight with no surface, its GFX-22 (kama-graphics, ROADMAP).
+
+  The owner's "I don't think we should be married to jolt in kyoten" is the decided model. How the seam sits inside
+  kyoten's physics module is physics.md's question 6, asked as the session's question 11.
 - **Mistakes to keep:**
   - **a change to the engine moves every example's web code:** the gate's first run went red after 107 minutes on
     fps's size record alone, which the fix's own 226 B grew. When engine code changes, measure an example's web code
@@ -3609,9 +3619,9 @@ depth-first through the cube.
 **A2, the level** (KYR-11), in the order the owner decided on 2026-12-05 ([design/examples.md](design/examples.md)
 § Decided, questions 3 and 4):
 
-11. **Jolt, a package of its own** (KYR-17, brought forward): its vendored source built by kama natively and for the
-    web, its cross-platform deterministic mode on and held native against wasm, starting from TMM's binding. Its
-    questions are laid out from TMM's `physics/`, Jolt's own build options and kama's C++ support before any code.
+11. **Jolt, a package of its own** (KYR-17, brought forward): `@kama/jolt` over joltc, its vendored source built by
+    kama natively and for the web, its cross-platform deterministic mode on and held native against wasm by a
+    committed hash, starting from TMM's binding ([design/physics.md](design/physics.md) § Decided, 2026-12-05).
 12. **The player, on a level of box prefabs placed by records:** a `CharacterVirtual` against the level's boxes and
     ground as static bodies, in the Constraints phase, with look, move and jump through step 8's actions. The engine
     gives the body, and the game writes the movement.

@@ -3480,3 +3480,18 @@ the chat that day.
     stalling to wait for the GPU", 2) and Unity's `maxQueuedFrames` (2 by default, on Direct3D 11 and 12 and Vulkan)
     bound it in their engines. The gate's runs are a few frames each, so none meets it; any long `--no-window` run does,
     as a test, a bake or a recording would.
+  - **Answered, (A)** (the owner, 2026-12-05, "sounds good"): `@kama/graphics` bounds its frames in flight when it
+    draws with no surface, as its GFX-22.
+    - **The bound:** `framesInFlight`, a getter and setter, 2 by default. Before a frame past it is submitted, the
+      oldest is waited for.
+    - **What it needs:** `@kama/gpu`'s `onSubmittedWorkDone`, brought forward from its GPU-8.
+    - **What stays as it is:** a window's surface already bounds the frames, and on the web the browser paces each one.
+    - **Why:** it is the library's own gap, so every program drawing with no window on it is fixed, not kyoten alone.
+      The rejected (B), kyoten's screen waiting itself, left every other such program exposed. The rejected (C), a
+      `--no-window` run held to real time, slowed every test and fixed nothing in the library.
+    - **Measured for it:** waiting after every frame, a bound of 1, still ran the cube at about 0.9 ms a frame. A bound
+      of 2 lets the CPU and the GPU overlap.
+    - **Its tests:** `@kama/graphics` draws 10,000 frames with no surface at memory that stops growing, and kyoten
+      holds a long `--no-window` run ending with 0.
+    - **When:** after step 11, the Jolt package, which the FPS demo waits on and this does not. The gate's runs are
+      short and never meet the gap.
