@@ -72,6 +72,10 @@
    - **Already decided:** games touch kyoten's interface, never Jolt.
    - **Asked:** whether the module holds a backend contract that Jolt's adapter implements, in a package a game opts
      into, or calls `@kama/jolt` directly from its own files.
+7. **The physics world and its backend: how the module holds one, and how a game names it.** (The sixty-fourth
+   session's question 2.)
+8. **Jolt's adapter: its package's name and its home.** (Question 3.)
+9. **The first components a game writes.** (Question 4.)
 
 ## Decided
 
@@ -167,6 +171,52 @@
   - **The binding offers it as Jolt does:** a character's settings may carry one, its shape and object layer, and
     carry none unless asked. The hash's scene gives its character one, as Jolt's determinism scene does.
   - **kyoten's player:** the physics module decides at step 12. Expected then: one, so an enemy's ray hits the player.
+
+- **2026-12-06, the owner: kyoten's physics module, its backend, its adapter and its first components** (the
+  sixty-fourth session's questions 2 to 4, asked in full in the chat: "2 A, 3 A, 4 A", each as recommended). They shape
+  what question 6 decided, laid out from the code: the tool refuses a component record that names no `type value`
+  (`tools/kyoten/src/schedule.kama`), and schedules no dependency's processors, which are their package's
+  (`records.kama`).
+  7. **Question 7, (A): the physics world is a world component that owns its backend,**
+     `kyoten::physics::Physics<B implements PhysicsBackend>`, the first world component that is a `type resource`: the
+     generated world owns it and never copies it.
+     - **The game names its backend in its records,** as `"backend": "physics_jolt::Jolt"`. Which record holds it is
+       settled when built, and reported.
+     - **Refused by the tool:** a game that uses physics components and names no backend, and a backend that names no
+       type implementing the contract.
+     - **The module's processors are generic over the backend,** and the generated world calls them with the one
+       named, so nothing is dispatched at run time, as question 6 decided.
+     - **What the tool learns for it:** to schedule an engine module's processors, as REFERENCE has the engine's
+       scheduled as a game's are; to hold a world component that is a resource; and to fill in the backend's type.
+     - **Why:** the choice is written where a reader sees it, as Godot's "Physics Engine" project setting and Unity's
+       simulation type are. Rejected: (B), the backend chosen by the package a game depends on, its records declaring
+       it one, as O3DE's gems are: one line less, but the choice implied by a dependency.
+  8. **Question 8, (A): Jolt's adapter lives in kyoten's repository,** `physics_jolt/` beside `engine/`, package
+     `@kyoten/physics_jolt`, imported as `physics_jolt::`.
+     - **Its name:** kama takes a package's import name from the part after its scope, so `@kyoten/jolt` would import
+       as `jolt::`, which is `@kama/jolt`'s, a dependency of the adapter.
+     - **Its home:** it implements kyoten's contract and changes with it, so kyoten's gate tests the two together, as
+       it tests `tools/kyoten`. Godot keeps its Jolt module in Godot's repository since 4.4, and O3DE its PhysX gem in
+       O3DE's.
+     - **The workspace:** it joins `kama_workspace.json`'s members, and so does `../kama-jolt`, cloned beside kyoten,
+       since kama admits a path dependency below the top level only between members of one workspace.
+     - **Rejected:** (B), a repository of its own, versioned alone, as Unity's Havok package is.
+  9. **Question 9, (A): the first components are split by who writes them,** as bevy_rapier's character controller
+     splits what it is asked (`KinematicCharacterController`) from what it answers
+     (`KinematicCharacterControllerOutput`):
+     - **`Collider`:** a shape. On an entity with only a `Transform`, a static body.
+     - **`Character`:** its capsule and walking settings: the maximum slope, the step height, and whether rays and
+       bodies meet it, yes by default, so an enemy's ray hits the player. That settles question 1's "expected then":
+       kyoten's player carries Jolt's inner body.
+     - **`CharacterMotion`:** the velocity the game asks for, written by the game in Update.
+     - **`CharacterGround`:** the module's answer: on the ground, on steep ground or in the air, and the ground's normal
+       and velocity, written by the module in Constraints, as the `Transform` is.
+     - **Later, when a game first needs them:** moving rigid bodies (a `Body`, its motion type and mass) and named
+       collision layers.
+     - **Why:** the scheduler learns who writes what from processors' signatures, so a component with one writer orders
+       itself, and what the game asks never shares a component with what physics answers. Rejected: (B), one component
+       per object, as Godot's `CharacterBody3D` and Unity's `CharacterController` are, the game and the module each
+       writing some of its fields, the line between them a convention only.
 
 - **2026-12-05, built: the Jolt package's queries** (the sixty-fourth session; kama-jolt `d539ee8`, its JOLT-2),
   test-first. What was settled while building, by the rules, is reported for the owner to object to, each recorded

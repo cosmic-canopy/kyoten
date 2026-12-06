@@ -35,7 +35,9 @@ and release, and at three thread counts ([design/physics.md](design/physics.md) 
 entry). **Its second part is built** (the sixty-fourth session; physics.md § Decided, 2026-12-05, its two built
 entries): Jolt's `CharacterVirtual` (kama-jolt `ad443c2`, its JOLT-1) and queries, a ray and a swept shape (kama-jolt
 `d539ee8`, its JOLT-2). Next is kyoten's physics module, a backend contract with Jolt's adapter as its first
-implementation (physics.md § Decided, question 6); its questions are laid out from the code first.
+implementation (physics.md § Decided, question 6), its questions answered (physics.md § Decided, 2026-12-06): the
+physics world a world component that owns its backend, which the game names in its records; Jolt's adapter
+`@kyoten/physics_jolt`, beside the engine; and the first components split by who writes them.
 
 **Track 1 is under way, and each package keeps its own order** (`SPEC.md`, `ROADMAP.md`, its detail, and for
 `@kama/gpu` `COVERAGE.md`, 96 of webgpu.h's 206 functions called):
@@ -3689,7 +3691,9 @@ depth-first through the cube.
     its second, the character and queries (the sixty-fourth session).
 12. **The player, on a level of box prefabs placed by records:** a `CharacterVirtual` against the level's boxes and
     ground as static bodies, in the Constraints phase, with look, move and jump through step 8's actions. The engine
-    gives the body, and the game writes the movement.
+    gives the body, and the game writes the movement. Through kyoten's physics module (physics.md § Decided, questions
+    6 to 9): a box a `Collider`, the player a `Character`, the game writing its `CharacterMotion` and reading its
+    `CharacterGround`.
 13. **The glTF level:** `@kama/graphics`' GFX-2 loader core, KYR-10's first version, and the glTF's node tree flattened
     into the same entities until KYR-62. Where its collision comes from is that step's question.
 14. **Textures:** GFX-2's KTX2 and images, on `@kama/image`'s IMG-4 and IMG-5.
