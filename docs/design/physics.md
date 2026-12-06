@@ -168,6 +168,29 @@
     carry none unless asked. The hash's scene gives its character one, as Jolt's determinism scene does.
   - **kyoten's player:** the physics module decides at step 12. Expected then: one, so an enemy's ray hits the player.
 
+- **2026-12-05, built: the Jolt package's queries** (the sixty-fourth session; kama-jolt `d539ee8`, its JOLT-2),
+  test-first. What was settled while building, by the rules, is reported for the owner to object to, each recorded
+  with its reason in kama-jolt's `AGENTS.jolt.md`.
+  - **What it is:** a ray and a swept shape, each answering the closest hit: the body, the fraction of the way, the
+    point, the normal, and for a shape that starts inside a body how deep it is. A character is met through its inner
+    body alone, so kyoten's player is hit by an enemy's ray only if it carries one.
+  - **Settled: a query meets a body by layer in either of two ways, the program's choice,** since the engines differ
+    and kyoten is general purpose: as a layer, by the system's collision table (Jolt's default filters, Unreal's trace
+    channels), or over a set of layers whatever the table says (Unity's and Godot's layer masks). Bodies are ignored by
+    id on either, such as a character's own inner body.
+  - **Settled: queries go through the package's own C++ seam,** since joltc's casts take their filters as callbacks set
+    once for the whole process, so two filters could not be in use at once.
+  - **Settled: Jolt's default query settings,** but for one: a shape that starts inside a body answers its deepest
+    point and depth, as Unreal's sweep does, so a program can push it out.
+  - **Settled: the closest hit only, for now,** what the player needs. Every hit and overlap tests are the package's
+    JOLT-12; Jolt answers those in no fixed order, so they will be sorted before a program sees them.
+  - **Settled: a hit names its body, never a character.** kyoten's module keeps its own map from body to entity.
+  - **The hash's scene gains 29 rays and two sweeps,** every one meeting a body, re-recorded for that reason, equal on
+    all four legs and at three thread counts.
+  - **Its tests:** 163 cases natively and 162 on wasm, debug and release, and 15 misuses on every leg. 57 of 60
+    mutations caught. One survivor sharpened a case (a shape starting inside a body is now held to the point on the
+    body). Three are shown equivalent: a set's broad-phase pruning, a layer kept twice, and a ray's unread depth.
+
 - **2026-12-05, built: the Jolt package's character controller** (the sixty-fourth session; kama-jolt `ad443c2`, its
   JOLT-1), test-first. What was settled while building, by the rules, is reported for the owner to object to, each
   recorded with its reason in kama-jolt's `AGENTS.jolt.md`.
