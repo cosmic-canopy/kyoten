@@ -607,5 +607,26 @@
 #   its goldens on every leg) and @kama/graphics' (685 natively, 686 in Firefox and Chrome for Testing, 661 in Edge, the cube on every leg,
 #   its native runs on RustDesk's display; the cube's player build 183,967 B, 369 B under its record, left for
 #   @kama/graphics' next record).
-KAMA_VERSION=0.9.1068
-KAMA_BUILD=g41baf742
+# 2026-12-06, Mac: 0.9.1068 -> 0.9.1073 (07679969, the v0.9.1073 tag, on kama's origin dev, whose HEAD 9ec728e5 is a
+# CI commit after it), at the owner's word ("Bump now (Recommended)", the Mac's session start), for @kama/audio, whose
+# four open gaps the range closes. The pin was built from a clean clone (.scratch/kama-pin-src, make -j4, 56 s); the
+# 0.9.1068 binary is kept in .scratch/kama-pin-0.9.1068. What moved:
+#   0.9.1069 (KR-467): an array literal's element is a hand-off into the element type, so `[2^62, 1]` for an int64 array
+#           builds and `[300, 1]` for a uint8 one is refused (kama-audio's KAUD-14, which stored 44).
+#   0.9.1070 (KR-468): a contract member's signature is its contract's file's on every road to it, so a function crosses
+#           an imported contract's fnptr parameter through a generic bound (KAUD-12).
+#   0.9.1071 (KR-469): an element of any raw pointer is a typed receiver, a call's included (KAUD-13).
+#   0.9.1072: a local's initializer marked `give` is judged on the value it hands.
+#   0.9.1073 (KR-470): `new give v` and `new copy v` box a value already made into any box on either heap, placement
+#           included (KAUD-15), so @kama/audio boxes a device and its converter with no raw store.
+#   Nothing kyoten calls changed: KY-14 and KY-74 re-checked on it in their smallest forms, still open.
+#   Green on it with nothing else changed, on the Mac: tools/test.sh (the engine's 1151 natively and on wasm, each
+#   debug and release; the frame guard; the tool's 471; kyoten check; fps, its 15 lines and its 348,127 B on emcc
+#   7.0.0, unchanged by the range and equal to the record kyoten-example-fps d301e2a wrote on 0.9.1068 that morning; vr
+#   checked; 2,385 s), @kama/audio's (437 natively, 427 on wasm, 3 goldens on each leg, the real-output leg debug and
+#   release) and @kama/jolt's (73 natively, 72 on wasm, the hash on every leg). Not run here: @kama/window's,
+#   @kama/gpu's, @kama/image's, @kama/imagediff's and @kama/graphics' suites, since kama-registry's session was moving
+#   those packages to v0.9.1073 in their trees on this machine at the time; the Windows box runs them when it rebuilds
+#   its pin. kama-jolt's KJOLT-1 reproduces on it, on macOS too.
+KAMA_VERSION=0.9.1073
+KAMA_BUILD=g07679969
