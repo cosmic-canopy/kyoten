@@ -363,3 +363,16 @@ package's design pass answers 1, 2, 4 and 5 in its own `AGENTS.audio.md`, and 3,
   - **the module chooses the latency the game asks for,** through `AudioContextOptions.latencyHint`, `"interactive"` by
     default. In Chrome it moves output latency from about 17 to 33 ms; Firefox ignores it, and natively the period
     stays the one the context asks for until a mapping is built and measured.
+- **2026-12-06, the owner: in a build with pthreads, `@kama/audio`'s web device keeps its worklet's stack for good**
+  ("Keep + report (Recommended)", after asking "is option 1 the production answer?"; its `AGENTS.audio.md` § Decided,
+  69, amending 66). A threaded program's `main` runs in a worker, as kyoten's will, and its build is threaded. There,
+  emscripten's worklet start links a thread record from the low end of the stack the device hands it into the
+  program's thread list, and nothing ever unlinks it, so giving the stack back after the context's close let the next
+  context's worklet write into freed memory (seen in both browsers on 2026-12-06). Emscripten's own examples and
+  miniaudio keep the stack forever; the issue goes to emscripten, filed by the owner. It binds kyoten's audio module
+  (KYR-15) in two ways:
+  - **the Budget record for audio counts one worklet stack for each context the game opens,** for the program's life:
+    the frames' share and the render reserve, about 66 KiB at the defaults, and 1 KiB of emscripten's thread record. A
+    game opens one context, and Web Audio's `setSinkId` moves the output to another device with no new context;
+  - **the module's drop is unchanged:** it drops its context once `state()` reads `closed` (decision 66, above), and the
+    device keeps or gives back its stack by the build it is in.
