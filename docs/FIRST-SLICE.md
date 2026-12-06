@@ -1189,7 +1189,7 @@ forty-fourth). Where the work is:**
 **The sixty-third session** (2026-12-05). Nothing was incoming on any origin. kama's range since the pin was five
 commits, the MSVC ABI's leg and roadmap text, so no bump was asked, and no start round of suites ran: the pin and every
 tree were what the sixty-second session gated green.
-- **The owner's four answers** ("All as recommended", asked in full at the start; kyoten `1ec7cb9`): `@kama/graphics`'
+- **The owner's four answers** ("All as recommended", asked in full at the start; kyoten `e83bf5b`): `@kama/graphics`'
   gate bounds its native cube runs, and GFX-1 and GFX-21 leave its ROADMAP (rendering.md § Decided, 2026-12-05); A2's
   order is the player first, on box prefabs placed by records, then the glTF level, textures, and the scale and its
   measurement; and the player collides through Jolt, KYR-17 brought forward, its own package (examples.md § Decided,
@@ -1198,7 +1198,7 @@ tree were what the sixty-second session gated green.
   `examples/cube` stopped at 300 s, failing its leg by name. Red first under a 10 s bound, then proved by a lost
   display itself: the gate's first whole run lost RustDesk's display partway, and each native cube run that waited was
   stopped at 300 s while the gate went on. Green on a display in 1,924 s, at its counts.
-- **Built: an empty world's frame** (kyoten `e923d7e`, kyoten-example-fps `eae333c`; rendering.md § Decided, 2026-12-05,
+- **Built: an empty world's frame** (kyoten `1655064`, kyoten-example-fps `9ced04a`; rendering.md § Decided, 2026-12-05,
   its built entry), test-first, its gate green in a worktree holding exactly its tree, landed by copy and `cmp`. The
   cause was the engine's screen, not the window read guessed: a frame counted complete only when something drew, so an
   empty world's target read was never asked, and the unpaced loop ran out of memory within the write's 60 s. A frame is
@@ -1262,6 +1262,17 @@ tree were what the sixty-second session gated green.
     columns. A measurement's numbers are formatted invariant;
   - **a cause read from the code is a guess until a run shows it:** the sixty-second session's guess, the window
     read, was not the path a `--no-window` run takes; the run's memory, sampled, showed the loop.
+- **Readied at the owner's word** ("you can get things ready for the next session"). The fetch found the Mac's work:
+  - **kyoten:** two commits, `@kama/audio`'s decisions 62, 63 and 65 in audio.md. The session's six commits were rebased
+    onto them, the tree outside audio.md the committed one's byte for byte, and the hashes the docs and two messages
+    quote moved to the twins (`e83bf5b`, `1655064`, `9ced04a`).
+  - **kyoten-example-fps:** the Mac's first web-size entry, for emcc 7.0.0 (`f6dfa0a`, 348,596 B), beside this machine's
+    raised 6.0.13 entry, rebased onto it as `9ced04a`, both entries kept: `tools/web-size.mjs` holds a build to the last
+    entry for its own emcc. The Mac's was measured on the engine before the empty world's frame (`1655064`), so it is
+    behind by that change's bytes.
+  - **kama-audio:** five commits from the Mac, fetched; not merged here, since nothing of this session touched it.
+  - **No gate rerun,** the incoming being docs and the Mac's record alone. kama's range since the pin is six commits,
+    the MSVC ABI's leg and roadmap text, so no bump is asked. kama-jolt has no remote yet and stays local.
 - **Next session:**
   1. **Step 11's second part,** test-first, in `../kama-jolt`: its JOLT-1, Jolt's `CharacterVirtual` on a capsule
      (built with JOLT-1, ahead of the rest of JOLT-3), and JOLT-2, queries, each added to the hash's scene. Then
@@ -1282,9 +1293,11 @@ tree were what the sixty-second session gated green.
   5. **Not held by a case yet, to keep in view:** the sixty-second session's list (its item 4), and the screen's
      guard of a view that drew nothing (`everyDrawn`), which only the window path reaches: a frame not acquired, or a
      window that cannot be configured.
-  6. **On the Mac:** the sixty-second session's item 5, still to do, and kama-jolt's JOLT-8 once its remote exists:
-     its gate on arm64, where the hash must equal the one recorded on Windows, and contact constraints' ceiling is
-     read for that target.
+  6. **On the Mac:** the sixty-second session's item 5, still to do; fps's emcc 7.0.0 web-size entry raised for the empty
+     world's frame (`1655064`), measured there with `tools/update-web-size.sh` and its reason, since the Mac's first
+     entry predates it and its gate should now find fps larger by about that change's 226 B; and kama-jolt's JOLT-8
+     once its remote exists: its gate on arm64, where the hash must equal the one recorded on Windows, and contact
+     constraints' ceiling is read for that target.
 
 **The sixty-second session** (2026-12-04 and 05). Nothing was incoming on any origin. kama's range since the pin was the
 sixty-first's readying's, 0.9.1057 to 0.9.1068 (`41baf742`).

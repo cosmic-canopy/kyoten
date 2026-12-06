@@ -3426,8 +3426,8 @@ the chat that day.
      and its starting point at 10⁴, 20,000 draws at 11 to 12 ms a frame natively; FEATURES.md's cube `shipped`;
      AGENTS.graphics.md's links to the removed sections pointing here; check-roadmap and check-features passing.
 
-- **2026-12-05, built: an empty world's frame** (the sixty-third session; kyoten `e923d7e`, kyoten-example-fps
-  `eae333c`), the sixty-second session's find: a world with nothing placed, run with `--no-window --write-frame`, ran
+- **2026-12-05, built: an empty world's frame** (the sixty-third session; kyoten `1655064`, kyoten-example-fps
+  `9ced04a`), the sixty-second session's find: a world with nothing placed, run with `--no-window --write-frame`, ran
   out of memory natively.
   - **The cause was the engine's, read from the code and confirmed by the run.** The screen counted a frame complete
     only when its render drew something (`info().calls > 0`) and nothing missed. A world with nothing placed draws no
