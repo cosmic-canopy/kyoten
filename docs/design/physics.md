@@ -218,6 +218,57 @@
        per object, as Godot's `CharacterBody3D` and Unity's `CharacterController` are, the game and the module each
        writing some of its fields, the line between them a convention only.
 
+- **2026-12-06, the owner: the backend's record, how the physics world starts, and what a save keeps** (the
+  sixty-fifth session's questions 1 to 3, asked in full in the chat). The owner: "I assume all as recommended is the
+  production answer? if so I agree with your rec." Answered: yes, each is the production answer and none a stopgap; the
+  two stopgaps in this work are the settled items below, each named. Laid out from the code: every world component is a
+  field the generated `GameWorld` makes by its `default()`, in a constructor that cannot fail
+  (`tools/kyoten/src/emit_world.kama`); `@kama/jolt`'s `PhysicsSystem.create` returns a `Result`, refusing settings
+  outside Jolt's limits; and every dependency's world component enters every game.
+  10. **Question 10, (A): the game's root records file holds its wiring,** `src/<game>.records.json`, as
+      `"backends": { "kyoten::physics::Physics": "physics_jolt::Jolt" }`: keyed by the world component the backend
+      fills, naming the type that implements its contract, and refused in any other module's records.
+      - **The platform's choice per configuration** ([target-platforms.md](target-platforms.md) § Decided, question 2)
+        joins the same file when it is built.
+      - **Why:** the root module holds the generated world and `run` the choice shapes, so a reader finds what a game
+        plugs in in one file, as Godot's "Physics Engine" is one project setting. Rejected: (B), any game module's
+        records tuning the engine's component record by its full path
+        (`"components": { "kyoten::physics::Physics": { "backend": "physics_jolt::Jolt" } }`), closer to question 7's
+        spelling, but the choice could sit in any module's file, the tool refusing a second.
+  11. **Question 11, (A): the physics world is made before the world, by its constructor, which may fail,** in the
+      generated `run`: the world record's `kyoten::physics::Physics` entry is laid over its settings, the contract's
+      constructor makes the backend from them, a refusal is printed as a load refusal (`kyoten: refused at load: …`)
+      and the run ends with 1, and the world takes it in its own constructor, as the binder is made and handed to
+      `play`.
+      - **No world holds a physics world without its backend,** so no processor checks for one. A world written by
+        hand for a game with physics, a test's, is handed it.
+      - **REFERENCE's world component entry** says so: a world component that is a resource is made from its record's
+        values before the world.
+      - **Rejected:** (B), started in `startWorld` from an empty default, as every other world component starts:
+        uniform, but a world that never starts it holds one with no backend, and every processor must check. And a
+        backend that cannot fail, clamping or panicking: a bad value in a record, which a content layer can change,
+        would end the program instead of being refused.
+  12. **Question 12, (A): a save keeps the backend's own state, through the contract, built with saves** (KYR-6's
+      saves in `KNUM`, slice B). The backend writes and reads its state, so a loaded world steps bit for bit as the saved one would
+      have, as Jolt's `StateRecorder` does (`SaveState`, `RestoreState`). Nothing is built for it now, and its record
+      leaves `saved` at its default.
+      - **Why:** the physics world holds state no component derives: Jolt's contact cache, which warm-starts its
+        solver, and a character's active contacts. Rebuilt from components, a loaded world would step differently from
+        the saved one, which breaks replay from a save and rollback (KYR-12). Rejected: (B), never saved
+        (`saved: false`), rebuilt from the entities' components at load.
+  - **Settled with them and reported, for the owner to object to:**
+    - **Physics is in a game when its records name the backend.** A game reaching a physics component with none is
+      refused (question 7), so a game without physics compiles no Jolt.
+    - **The frame physics runs in** (components § Decided, question 9, round 2, item 6): `Physics<B>` keeps its
+      frame's centre zone, the origin's, and positions cross into the backend as `Transform.offsetTo` the centre and
+      come back by `place(zone:, position:)`, so a body in another zone of a level lands where it is. **A stopgap,
+      named:** the rebase as the centre moves, the decided answer, is built with KYR-61's streaming sources, the first
+      thing that can move it.
+    - **A kama gap, KY-75:** kama's query cannot say that a type implements a contract another package declares, nor
+      a generic type's kind or bounds. **A stopgap, named:** until it does, the tool refuses a backend naming no type
+      kama lists, and kama's own check of the generated world refuses one that implements no `PhysicsBackend`, naming
+      the generated file rather than the record's line. The tool takes the check over when the gap closes.
+
 - **2026-12-05, built: the Jolt package's queries** (the sixty-fourth session; kama-jolt `d539ee8`, its JOLT-2),
   test-first. What was settled while building, by the rules, is reported for the owner to object to, each recorded
   with its reason in kama-jolt's `AGENTS.jolt.md`.

@@ -330,7 +330,7 @@ fn void fly(ref Transform at, const ref Shot s, Handle me, const ref Previous<Tr
 ## The engine's day-one components
 
 *Decided at components question 8 part b (2026-11-07); the render components' tier at step 9's kyoten half, question 1
-(2026-11-27); the physics components at [design/physics.md](design/physics.md)'s questions 7 and 9 (2026-12-06).* Day one is the first slice. Each module designs its components' fields, and more arrive with their
+(2026-11-27); the physics components at [design/physics.md](design/physics.md)'s questions 7, 9, 10 and 11 (2026-12-06).* Day one is the first slice. Each module designs its components' fields, and more arrive with their
 roadmap rows. The render components start with what the library draws, and each other case of the first cut joins with
 its library row.
 
@@ -348,7 +348,7 @@ its library row.
 | `CharacterGround` | physics | the module's answer, written in Constraints: on the ground, on steep ground or in the air, and the ground's normal and velocity |
 | `Time` (world component) | frame | the step's length and number |
 | `Environment` (world component) | frame tier | ambient light and the clear colour, later sky and fog |
-| `Physics<B>` (world component) | physics | the physics world and its backend `B`, which implements `PhysicsBackend` and which the game names in its records |
+| `Physics<B>` (world component) | physics | the physics world and its backend `B`, which implements `PhysicsBackend` and which the game names in its root records' `backends`; made before the world, refused at load if its settings are |
 
 - **Not yet:** streaming sources, audio, UI and network components arrive with their rows, and physics' moving bodies
   and named layers when a game first needs them. Parent and child
@@ -419,6 +419,7 @@ kyoten-towers/
 | Record | Fields, with their defaults |
 |---|---|
 | Module | `rate` in Hz (the engine's default for the phase) |
+| Root, the game's root module's | `backends`: per world component that takes a backend, the type implementing its contract, by kama path (`"kyoten::physics::Physics": "physics_jolt::Jolt"`), and in no other module's records; no processor or component ([design/physics.md](design/physics.md) § Decided, question 10, 2026-12-06) |
 | Processor group | `phase` (required); `after`, `before` ([]); `first`, `last` (false); `iterations` (1; a Constraints group may raise it); `parallel` (false: serial until measurement says otherwise) |
 | Processor | `phase` or `group` (one is required); `after`, `before`, `first`, `last`; `rate` (its module's); `iterations` (1); `random`, its purposes ([]); `orderBy`, a sort key such as `"towers::Initiative.value"`, ties broken by handle (none); `scheme`, `KeyboardMouse` or `Gamepad`, on an Input or Output processor that reads `Actions`: it runs over the rows whose player's active scheme it is (none: every row; design/input.md, the second part's question 1, 2026-11-23) |
 | Component | `store`, `Table`, `Side` or `World` (Table; `World`: the world holds one, a world component); `blend`, `Snap`, `Linear` or `Custom` (Snap); `history` in steps (0); `saved` (true; false is rebuilt for display); `output` (false; true is Output's own state, which only an Output processor writes and no other phase reads, never saved: design/input.md, the fifth part's question 3, 2026-11-25); `requires` ([]); `combine`, `Sum`, `Min`, `Max` or `First`, needed by a component sent with `Send<C>` (none) |
@@ -596,7 +597,7 @@ words.
 | **Cell** | one value of a world store at one grid point: a voxel, a height sample (Minecraft's block) | decided (question 9, 2026-11-07) |
 | **Section** | a fixed block of cells, 16×16×16 or 16×16: the unit of a world store's memory, encoding, parallel work, streaming and saving, as a chunk is for entities | decided (question 9, 2026-11-07) |
 | **World generator** | a function named in a scene's record that fills a zone, its cells and entities, from the scene's seed, the zone's coordinate and the records. Never recorded; what is not deterministic (an LLM) is input | decided (question 9, 2026-11-07) |
-| **World component** | a component the world or a zone holds one of, rather than each entity: the step's `Time`, the physics world, a spatial grid. It is a field of the generated world or zone, passed only to the processors that name it, never reached globally, and owned by a module. A processor's state between steps lives in one. Its component record says `"store": "World"`, and it starts from its `default ctor`. Most are a `type value`; one that owns something, as the physics world owns its backend, is a `type resource` the world owns and never copies | decided (question 3, choice 2; renamed from "singleton" at question 8 part b, 2026-11-07; declared by `store` on 2026-11-09; a resource at physics.md's question 7, 2026-12-06) |
+| **World component** | a component the world or a zone holds one of, rather than each entity: the step's `Time`, the physics world, a spatial grid. It is a field of the generated world or zone, passed only to the processors that name it, never reached globally, and owned by a module. A processor's state between steps lives in one. Its component record says `"store": "World"`, and it starts from its `default ctor`. Most are a `type value`; one that owns something, as the physics world owns its backend, is a `type resource` the world owns and never copies, made before the world from its record's values by its constructor, which may fail, a failure refused at load, and handed to the world | decided (question 3, choice 2; renamed from "singleton" at question 8 part b, 2026-11-07; declared by `store` on 2026-11-09; a resource at physics.md's question 7, 2026-12-06, made before the world at its question 11) |
 | **Asset** | shared read-only data loaded with a zone, reached by handle: a mesh, a clip, a navmesh | decided |
 | **Asset pack** | the built assets that load together, as a shipped game reads them: a content layer's, split by zone or scene when it streams and by platform, in one file named by its hash, each asset compressed alone in a fixed order. In development each asset is a file of its own, named by its hash | decided (content-delivery-tool questions 3 and 7, 2026-11-16); the name is proposed until question 3 says whether a record pack and an asset pack are one file |
 | **Asset manifest** | maps each asset's id to its SHA-256 and its place (asset pack, offset, length). A lock in the game's repository names its hash, and the stack's identity covers it, so a save or a replay pins asset contents | decided (content-delivery-tool questions 4 and 5, 2026-11-16) |
