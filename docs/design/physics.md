@@ -1,7 +1,6 @@
 # Physics: Jolt as `@kama/jolt`, under kyoten's own interface
 
-**Status:** draft. The Jolt package's five questions are decided (2026-12-05, below), and its first part is built.
-Question 6, the seam inside kyoten's physics module, is asked.
+**Status:** draft. Its six questions are decided (2026-12-05, below), and the Jolt package's first part is built.
 
 ## What the vision asks
 
@@ -69,7 +68,7 @@ Question 6, the seam inside kyoten's physics module, is asked.
 3. **How kama builds Jolt, and how fast a debug build runs it.** (Question 7.)
 4. **Threads.** (Question 8.)
 5. **How determinism is held.** (Question 9.)
-6. **The seam inside kyoten's physics module.** It is open; asked as the session's question 11.
+6. **The seam inside kyoten's physics module.** (Question 11.)
    - **Already decided:** games touch kyoten's interface, never Jolt.
    - **Asked:** whether the module holds a backend contract that Jolt's adapter implements, in a package a game opts
      into, or calls `@kama/jolt` directly from its own files.
@@ -135,9 +134,33 @@ Question 6, the seam inside kyoten's physics module, is asked.
          WASM32 alike.
      - **"So far":** the configuration reopens if a build measures otherwise.
 
+- **2026-12-05, the owner: question 6, (A), a backend contract inside `kyoten::physics`** (the sixty-third session's
+  question 11, asked in full in the chat; the owner: "I think your rec on question 11 is what I was thinking").
+  - **The contract:** a `type contract` in the module holds what it needs of a solver: make and remove bodies, update
+    a character, step, read state, and later queries. It grows only by what a step of work needs, step 12's player
+    first, and each addition is checked against PhysX's, Rapier's and Havok's concepts, so it is not shaped like Jolt
+    alone.
+  - **Its implementations:**
+    - Jolt's adapter is the first, in a package of its own that a game opts into, as architecture question 2 puts
+      anything gated;
+    - a fake backend serves the engine's tests, as the clock and the window are faked (AGENTS.kyoten.md § Rules,
+      dependencies are injected);
+    - kyoten's own solver, later, is a second implementation run beside Jolt against the same cases.
+  - **Chosen at build time:** the game's generated wiring names the backend, so nothing is dispatched at run time. A
+    game without physics compiles no Jolt, since kama compiles a package's C only when the program reaches it; measured
+    when built.
+  - **Order is the module's own:** what it hands games, such as contacts, is sorted (by body id), so no result depends
+    on the order a backend answered in.
+  - **The rule is checked:** `kyoten check` refuses a game module that imports `@kama/jolt`, as it holds a module to the
+    fence and the tiers (KYR-53), so "games never touch Jolt" is the tool's, not a convention.
+  - **Why:** the owner's "not married to jolt" and "our own physics system eventually". Godot puts its own solver and
+    Jolt behind one `PhysicsServer3D`, O3DE's PhysX gem implements its `AzPhysics` interfaces, and Unity's Havok
+    package works on Unity Physics' own components. Rejected: (B), the module calling `@kama/jolt` from its own files,
+    less code now, but replacing Jolt would rewrite the module's insides and its tests would need Jolt.
+
 - **2026-12-05, built: the Jolt package's first part** (the sixty-third session; kama-jolt `79c2d03`, committed locally,
-  its remote the owner's to create), test-first. What was settled while building, by the rules, is reported for the
-  owner to object to; each is recorded with its reason in kama-jolt's `AGENTS.jolt.md`.
+  its remote the owner's to create), test-first. What was settled while building, by the rules, was reported, and the
+  owner did not object ("This all sounds good"); each is recorded with its reason in kama-jolt's `AGENTS.jolt.md`.
   - **What it is:** a physics system with its layers and its job system, box and sphere shapes, static, kinematic and
     dynamic bodies added, read back and removed, and a step with its report (kama-jolt's `SPEC.md`).
   - **The determinism hash holds on every leg:** a floor, a pyramid of ten boxes, three spheres and a turned box,

@@ -32,8 +32,8 @@ engines are measured on each platform (KYR-81; [design/web-and-native.md](design
 locally, its remote the owner's to create): `@kama/jolt` over joltc, Jolt v5.6.0 vendored and built by kama natively and
 for the web, a system, box and sphere shapes, bodies and a step, a fixed scene's hash equal natively and on wasm, debug
 and release, and at three thread counts ([design/physics.md](design/physics.md) § Decided, 2026-12-05, its built
-entry). Its second part, `CharacterVirtual` and queries (its JOLT-1 to JOLT-3), and kyoten's physics module wait on the
-session's question 11.
+entry). Its second part, `CharacterVirtual` and queries (its JOLT-1 to JOLT-3), comes next, then kyoten's physics
+module, a backend contract with Jolt's adapter as its first implementation (physics.md § Decided, question 6).
 
 **Track 1 is under way, and each package keeps its own order** (`SPEC.md`, `ROADMAP.md`, its detail, and for
 `@kama/gpu` `COVERAGE.md`, 96 of webgpu.h's 206 functions called):
@@ -1238,6 +1238,11 @@ tree were what the sixty-second session gated green.
   is found, but Jolt's `Math/Math.h` shadowed `<math.h>` in kama's own C on Windows' case-insensitive file system, and
   a wrapper folder named `csrc/jolt` captured `<Jolt/...>` and included itself. Worked around with one-line wrappers in
   a folder holding no header; `-iquote`, or an entry that opts out, is proposed for kama to decide.
+- **The owner's answer to question 11** ("I think your rec on question 11 is what I was thinking"; physics.md § Decided,
+  question 6): (A), a backend contract inside `kyoten::physics`, Jolt's adapter its first implementation in a package a
+  game opts into, a fake for the engine's tests, kyoten's own solver a second implementation later, chosen at build
+  time, the module sorting what it hands games, and `kyoten check` refusing a game that imports `@kama/jolt`. "This all
+  sounds good": no objection to what the Jolt package settled while building.
 - **Mistakes to keep:**
   - **a `KAMA` set in Git Bash never reaches a UCRT64 shell started from it:** the package's gate fell back to
     `../kama`'s own build until `KAMA` was set inside the `-lic` command. Its gate now names the compiler first, and a
@@ -1258,11 +1263,14 @@ tree were what the sixty-second session gated green.
   - **a cause read from the code is a guess until a run shows it:** the sixty-second session's guess, the window
     read, was not the path a `--no-window` run takes; the run's memory, sampled, showed the loop.
 - **Next session:**
-  1. **First, the owner's answer to question 11**, the seam inside kyoten's physics module (physics.md, question 6),
-     and any objection to what the Jolt package settled while building. Then step 11's second part, test-first, in
-     `../kama-jolt`: its JOLT-1, Jolt's `CharacterVirtual` on a capsule (built with JOLT-1, ahead of the rest of
-     JOLT-3), and JOLT-2, queries, each added to the hash's scene. Then kyoten's physics module, shaped as question 11
-     answers, and step 12, the player, with fps naming `jolt` in its `debug.optimize`.
+  1. **Step 11's second part,** test-first, in `../kama-jolt`: its JOLT-1, Jolt's `CharacterVirtual` on a capsule
+     (built with JOLT-1, ahead of the rest of JOLT-3), and JOLT-2, queries, each added to the hash's scene. Then
+     kyoten's physics module as question 11 was answered (physics.md § Decided, question 6): the backend contract,
+     a fake backend for the engine's tests, Jolt's adapter in a package a game opts into, and `kyoten check` refusing a
+     game that imports `@kama/jolt`. Then step 12, the player, with fps naming `jolt` in its `debug.optimize`.
+     - **Laid out from the code when it comes up:** the adapter package's name and home (beside `engine/`, as
+       `tools/kyoten/` is, or a repository of its own), and `../kama-jolt` joining `kama_workspace.json`'s members, since
+       kama admits a path dependency below the top level only between members of one workspace.
   2. **kama-jolt's remote:** `cosmic-canopy/kama-jolt` is the owner's to create; the local commits are pushed once it
      exists. Whether `@kama/jolt` is first-party is kama's to rule, relayed by the owner, with KJOLT-1.
   3. **The bound on frames in flight, as answered (A), after step 11:** `@kama/graphics`' GFX-22, on `@kama/gpu`'s
