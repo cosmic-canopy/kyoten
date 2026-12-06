@@ -28,6 +28,13 @@ with the same cube on three.js (172,827 B against its 188,951 B), and the hello 
 engines are measured on each platform (KYR-81; [design/web-and-native.md](design/web-and-native.md) § Decided, question
 4, 2026-12-05).
 
+**Step 11's first part, the Jolt package, is built** (KYR-17, the sixty-third session; kama-jolt `79c2d03`, committed
+locally, its remote the owner's to create): `@kama/jolt` over joltc, Jolt v5.6.0 vendored and built by kama natively and
+for the web, a system, box and sphere shapes, bodies and a step, a fixed scene's hash equal natively and on wasm, debug
+and release, and at three thread counts ([design/physics.md](design/physics.md) § Decided, 2026-12-05, its built
+entry). Its second part, `CharacterVirtual` and queries (its JOLT-1 to JOLT-3), and kyoten's physics module wait on the
+session's question 11.
+
 **Track 1 is under way, and each package keeps its own order** (`SPEC.md`, `ROADMAP.md`, its detail, and for
 `@kama/gpu` `COVERAGE.md`, 96 of webgpu.h's 206 functions called):
 - GPU-1, GPU-2 and GPU-13, WIN-1, WIN-2 and WIN-16 are built (the ninth to eleventh sessions, below);
@@ -1214,7 +1221,33 @@ tree were what the sixty-second session gated green.
 
   The owner's "I don't think we should be married to jolt in kyoten" is the decided model. How the seam sits inside
   kyoten's physics module is physics.md's question 6, asked as the session's question 11.
+- **Built: step 11's first part, `@kama/jolt`** (kama-jolt `79c2d03`, its first commit, local; physics.md § Decided,
+  2026-12-05, its built entry), test-first, its gate green on kyoten's pin.
+  - **What it is:** seeded beside kyoten as `../kama-jolt`. Jolt's 130 sources and joltc's 3 are vendored by
+    `tools/vendor-jolt.sh`, read from what Jolt's CMake compiles in the decided configuration, and built by kama with no
+    CMake. A seam pins the configuration at compile time. On top: a system, box and sphere shapes, bodies and a step.
+  - **Its gate:** 73 cases natively and 72 on wasm, debug and release, the hash equal on all four legs and at 1, 4 and
+    the default worker threads. 63 of 66 mutations caught, three shown equivalent.
+  - **Settled by the rules and reported for the owner to object to:**
+    - `-DJPH_NO_DEBUG` in place of `NDEBUG`;
+    - C++ exceptions and RTTI left on, since a package's `cxxflags` reach every C++ file;
+    - settings Jolt would quietly change are refused, and the unreachable error kinds removed;
+    - an x86-64 build needs AVX2, as Jolt's CMake builds.
+- **Found: KJOLT-1, kama puts every `csources` entry's folder on every file's include path** (kama-jolt's
+  `KAMA_GAPS.md`, reproduced on 0.9.1068 with a program of twenty lines). It is kama's design, so a header beside a `.c`
+  is found, but Jolt's `Math/Math.h` shadowed `<math.h>` in kama's own C on Windows' case-insensitive file system, and
+  a wrapper folder named `csrc/jolt` captured `<Jolt/...>` and included itself. Worked around with one-line wrappers in
+  a folder holding no header; `-iquote`, or an entry that opts out, is proposed for kama to decide.
 - **Mistakes to keep:**
+  - **a `KAMA` set in Git Bash never reaches a UCRT64 shell started from it:** the package's gate fell back to
+    `../kama`'s own build until `KAMA` was set inside the `-lic` command. Its gate now names the compiler first, and a
+    gate's log is read for that line before its counts are believed;
+  - **Python's text mode writes CRLF on Windows, and Git Bash's `grep` hides the CR:** edits made with
+    `write_text` turned ten files to CRLF, and the mutation runner's multi-line texts stopped matching. Write a file's
+    bytes (`write_bytes`), and check line endings by bytes, never with `grep $'\r'`;
+  - **a test's expectation is physics, checked against the integrator before it is written:** one step of 1/30 s falls
+    further than two of 1/60 s under semi-implicit Euler, not less far; and Jolt's capacities floor at 4 and share one
+    allocator, so a small `maxBodyPairs` alone fills nothing. Both cases were red on their first run for that reason;
   - **a change to the engine moves every example's web code:** the gate's first run went red after 107 minutes on
     fps's size record alone, which the fix's own 226 B grew. When engine code changes, measure an example's web code
     before the gate (`tools/update-web-size.sh`, a few minutes) and write its record with the reason first;
@@ -1225,20 +1258,25 @@ tree were what the sixty-second session gated green.
   - **a cause read from the code is a guess until a run shows it:** the sixty-second session's guess, the window
     read, was not the path a `--no-window` run takes; the run's memory, sampled, showed the loop.
 - **Next session:**
-  1. **First, the owner's answers to the session's questions** (asked in full at its end): the Jolt package's five (its
-     name and home, joltc or a seam of its own, its build and `debug.optimize`, threads, determinism held: questions 5
-     to 9), then the bound on frames in flight (question 10). Then step 11, KYR-17's first part, test-first, in the
-     package's repository once the owner creates it: Jolt and joltc vendored and built by kama natively and for wasm,
-     debug and release, a fixed scene's hash equal on every leg; then step 12, the player.
-  2. **The bound, as answered:** if (A), `@kama/gpu`'s `onSubmittedWorkDone` brought forward from GPU-8, then
-     `@kama/graphics`' bound, each test-first, and kyoten's case, a long `--no-window` run ending with 0.
-  3. **`@kama/http` (kama's KR-173) blocks nothing in the first slice:** KYR-10's first version bundles the level with
+  1. **First, the owner's answer to question 11**, the seam inside kyoten's physics module (physics.md, question 6),
+     and any objection to what the Jolt package settled while building. Then step 11's second part, test-first, in
+     `../kama-jolt`: its JOLT-1, Jolt's `CharacterVirtual` on a capsule (built with JOLT-1, ahead of the rest of
+     JOLT-3), and JOLT-2, queries, each added to the hash's scene. Then kyoten's physics module, shaped as question 11
+     answers, and step 12, the player, with fps naming `jolt` in its `debug.optimize`.
+  2. **kama-jolt's remote:** `cosmic-canopy/kama-jolt` is the owner's to create; the local commits are pushed once it
+     exists. Whether `@kama/jolt` is first-party is kama's to rule, relayed by the owner, with KJOLT-1.
+  3. **The bound on frames in flight, as answered (A), after step 11:** `@kama/graphics`' GFX-22, on `@kama/gpu`'s
+     `onSubmittedWorkDone` brought forward from GPU-8, each test-first, and kyoten's case, a long `--no-window` run
+     ending with 0.
+  4. **`@kama/http` (kama's KR-173) blocks nothing in the first slice:** KYR-10's first version bundles the level with
      the web build, as the engine's content is packed. It is first needed for content fetched at run time (KYR-61's
      zones streamed on the web), the backend (KYR-45) and the human tools.
-  4. **Not held by a case yet, to keep in view:** the sixty-second session's list (its item 4), and the screen's
+  5. **Not held by a case yet, to keep in view:** the sixty-second session's list (its item 4), and the screen's
      guard of a view that drew nothing (`everyDrawn`), which only the window path reaches: a frame not acquired, or a
      window that cannot be configured.
-  5. **On the Mac:** the sixty-second session's item 5, still to do.
+  6. **On the Mac:** the sixty-second session's item 5, still to do, and kama-jolt's JOLT-8 once its remote exists:
+     its gate on arm64, where the hash must equal the one recorded on Windows, and contact constraints' ceiling is
+     read for that target.
 
 **The sixty-second session** (2026-12-04 and 05). Nothing was incoming on any origin. kama's range since the pin was the
 sixty-first's readying's, 0.9.1057 to 0.9.1068 (`41baf742`).
@@ -3621,7 +3659,9 @@ depth-first through the cube.
 
 11. **Jolt, a package of its own** (KYR-17, brought forward): `@kama/jolt` over joltc, its vendored source built by
     kama natively and for the web, its cross-platform deterministic mode on and held native against wasm by a
-    committed hash, starting from TMM's binding ([design/physics.md](design/physics.md) § Decided, 2026-12-05).
+    committed hash, starting from TMM's binding ([design/physics.md](design/physics.md) § Decided, 2026-12-05). Its
+    first part, the system, shapes, bodies, a step and the hash on every leg, is built (the sixty-third session); its
+    second is the character and queries.
 12. **The player, on a level of box prefabs placed by records:** a `CharacterVirtual` against the level's boxes and
     ground as static bodies, in the Constraints phase, with look, move and jump through step 8's actions. The engine
     gives the body, and the game writes the movement.

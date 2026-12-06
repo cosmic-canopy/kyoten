@@ -1,7 +1,7 @@
 # Physics: Jolt as `@kama/jolt`, under kyoten's own interface
 
-**Status:** draft. The Jolt package's five questions are decided (2026-12-05, below). Question 6, the seam inside
-kyoten's physics module, is asked.
+**Status:** draft. The Jolt package's five questions are decided (2026-12-05, below), and its first part is built.
+Question 6, the seam inside kyoten's physics module, is asked.
 
 ## What the vision asks
 
@@ -134,3 +134,39 @@ kyoten's physics module, is asked.
        - every platform's own vector unit, and SIMD128 on wasm, Jolt's CI having verified SSE2, AVX2, NEON and
          WASM32 alike.
      - **"So far":** the configuration reopens if a build measures otherwise.
+
+- **2026-12-05, built: the Jolt package's first part** (the sixty-third session; kama-jolt `79c2d03`, committed locally,
+  its remote the owner's to create), test-first. What was settled while building, by the rules, is reported for the
+  owner to object to; each is recorded with its reason in kama-jolt's `AGENTS.jolt.md`.
+  - **What it is:** a physics system with its layers and its job system, box and sphere shapes, static, kinematic and
+    dynamic bodies added, read back and removed, and a step with its report (kama-jolt's `SPEC.md`).
+  - **The determinism hash holds on every leg:** a floor, a pyramid of ten boxes, three spheres and a turned box,
+    stepped 240 times, hash the same natively, debug (Jolt at `-O0`) and release, and on wasm under node, debug and
+    release, and at 1, 4 and Jolt's default worker threads.
+  - **Its tests:** 73 cases natively and 72 on wasm. 63 of 66 mutations caught. The other three are shown equivalent
+    from Jolt's code: which broad-phase layer a layer is sorted into, and `optimizeBroadPhase`, which shape only the
+    broad phase's trees.
+  - **Settled: the sources are what Jolt's CMake compiles** in the decided configuration, 130 of Jolt's and joltc's 3,
+    read from its compile commands and copied byte for byte by `tools/vendor-jolt.sh`. The defines it gave each source
+    are checked against kama.json's, so a new pin that defines something new fails the script.
+  - **Settled: `-DJPH_NO_DEBUG` in place of `NDEBUG`,** so a debug and a release build compile the same Jolt and differ
+    only in optimisation, which the hash then holds.
+  - **Settled: C++ exceptions and RTTI stay on.** Jolt's CMake turns both off for their overhead alone, but a package's
+    `cxxflags` reach every C++ file of a program, another package's included.
+  - **Settled: a seam pins the configuration at compile time** (`csrc/seam/`): a build that lost a define or an
+    instruction set fails, naming it. It also answers what joltc lacks: the job system's concurrency, and Jolt's
+    ceilings on a system's capacities.
+  - **Settled: a system is made as asked or refused, never quietly changed.** joltc reads a capacity of 0 as its
+    default, and Jolt raises body pairs and contact constraints below 4 and lowers any capacity above its ceiling, so
+    `create` refuses those settings. Nothing else can fail, since joltc's start and constructors cannot, so the error
+    kinds for them were removed and `PhysicsError` is `@nonExhaustive`.
+  - **Measured: Jolt at `-O0` steps about three times slower,** decision 3's cost: a thousand boxes dropped onto a floor
+    and stepped 600 times take 0.52 s at `-O0` against 0.17 s optimized (this machine, every core). The package's
+    README gives the number with its `debug.optimize` line.
+  - **Settled: an x86-64 build needs AVX2,** as Jolt's CMake builds by default. Decision 5's "every platform's own
+    vector unit" means AVX2, BMI, POPCNT, LZCNT and F16C on x86-64, which the package's README states.
+  - **Found: kama puts every `csources` entry's folder on the include path of every file in the program** (kama-jolt's
+    `KAMA_GAPS.md`, KJOLT-1, reproduced on 0.9.1068 with a program of twenty lines). It is kama's design, so a header
+    beside a `.c` is found, but Jolt's `Math/Math.h` then shadowed `<math.h>` in kama's own C, on a file system that
+    ignores case. The workaround compiles each Jolt source through a one-line wrapper in a folder holding no header.
+    The proposal, kama's to decide: `-iquote` for those folders, or an entry that opts out.
