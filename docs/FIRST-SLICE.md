@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-06, the sixty-fifth session)
+## Where it stands (2026-12-07, the sixty-fifth session)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -48,7 +48,9 @@ a gain hook that may refuse its row, and `ZoneGrid`. **Jolt's adapter is built**
 its built entry): `@kyoten/physics_jolt`, `physics_jolt::Jolt` implementing `PhysicsBackend` on `@kama/jolt`, 31 cases
 natively and on wasm, debug and release, a walk's hash equal on every leg; `kyoten check` refuses a game naming
 `@kama/jolt`; and vendored C++ leaves the engine's frame guard, held by its own suites (components.md § Decided,
-2026-12-07). Next is step 12, the player.
+2026-12-07). Next: the hello cube moves into kyoten as `templates/hello-cube/`, a test project (design/examples.md
+§ Decided, 2026-12-07), then step 12, the player, its camera on a child through KYR-62, brought forward
+(components.md § Decided, 2026-12-07).
 
 **Track 1 is under way, and each package keeps its own order** (`SPEC.md`, `ROADMAP.md`, its detail, and for
 `@kama/gpu` `COVERAGE.md`, 96 of webgpu.h's 206 functions called):
@@ -1256,22 +1258,39 @@ and every tree were what the sixty-fourth session gated green.
     (their capsules do, solid or not), and a 1 m/s rise leaves the floor. Each case was rewritten to the behaviour seen.
   - **The first frame a guard refuses is not the largest:** the question named EPA's 48,256 B; measured whole with the
     guard as a warning, the step's own `ProcessBodyPair` is 72,448 B.
+- **Readied and pushed at the owner's word** ("push all of them and get things ready for the next session"). Two of
+  the Mac's commits had come in: kyoten's audio.md, `@kama/audio`'s decision 69 (`380f99f`), and fps's web-size
+  record, its emcc 7.0.0 entry (`d301e2a`). This session's commits were replayed over them with every quoted hash
+  rewritten, as the sixty-first session did (`.scratch/s65/rebase/`): kyoten's nine, fps's three, the Mac's entry
+  placed in date order before this session's two, and vr's one, whose message quotes kyoten's. Checked before any
+  ref moved: each commit equal to its original but for the hashes and the incoming change, its own change the same
+  size, no old hash left; and the gate's own fps release build passes the merged record, 348,726 B on emcc 7.0.3.
+  Nothing outside `docs/` moved in kyoten, so the gate was not run again. Pushed: kyoten, kama-jolt (`17668b8`),
+  kyoten-example-fps (`73f7fac`), kyoten-example-vr (`bd2919f`) and kama-graphics (`c95da9b`, `@kama/image` from the
+  registry); kama-audio fast-forwarded to the Mac's `90ca23e`.
 - **Next session:**
-  1. **The hello cube into kyoten, `templates/hello-cube/`** (question 18's answer): fps's files, README and records
+  1. **At the start, the bump is asked.** kama's range since the pin is 26 commits, to 0.9.1085 (`30480394`), each
+     commit's subject read at the readying and the body of each that touches kyoten, and it closes four open rows by their content: KY-73 (KR-479, 0.9.1081, and emcc
+     7.0.3's preload check, 0.9.1082), KY-74 (KR-478, 0.9.1079), KY-76 (KR-477, 0.9.1077) and KY-77 (KR-483,
+     0.9.1084); KY-75 in part, a query at a dependency's file answering in its consumer's scope (KR-481, 0.9.1080) and
+     `--impl` finding a generic type that implements a contract (0.9.1085), the rest KR-482, whose brief waits on kama's
+     rulings. The range also names a Windows program `.exe` and a DLL `.dll` (0.9.1074,
+     0.9.1076), lets a source file have any name, gives a program a build mark (0.9.1075), puts a program's header
+     folder on the quote path (0.9.1078), and refuses a `--define` naming a fact kama derives (0.9.1083). A bump is a commit of its own, every suite green
+     on it with nothing else changed, each closed row re-checked in its smallest form and its workaround revisited.
+  2. **The hello cube into kyoten, `templates/hello-cube/`** (question 18's answer): fps's files, README and records
      copied as they are, the gate's and the tool's tests' legs pointed at it, red with the folder missing and green with
      it, AGENTS.kyoten.md's layout and gate text and REFERENCE saying so; fps unchanged until step 12.
-  2. **Step 12, the player,** on the owner's answers to questions 17 and 18 (both above): fps names
+  3. **Step 12, the player,** on the owner's answers to questions 17 and 18 (both above): fps names
      the backend and depends on `@kyoten/physics_jolt`, `jolt` in its `debug.optimize`; a level of box prefabs, each a
      `Collider`; the player a `Character`, its movement written as `CharacterMotion` through step 8's actions, with
      look, jump and the cursor locked. fps's web code is measured before the gate, since Jolt joins it. The camera on
      the player's head, a child: KYR-62's questions laid out from the code and asked first, the player walking and
      colliding while they are answered.
-  3. **The bound on frames in flight, as answered (A),** `@kama/graphics`' GFX-22 and kyoten's long `--no-window` case,
+  4. **The bound on frames in flight, as answered (A),** `@kama/graphics`' GFX-22 and kyoten's long `--no-window` case,
      after the player.
-  4. **Whether `@kama/jolt` is first-party** is kama's to rule, relayed by the owner, with KJOLT-1.
-  5. **On the Mac:** the adapter's legs (its walk's hash on arm64), and the sixty-third session's item 6.
-  6. **Push** kyoten, kama-jolt (`a1239c4`, `bda0817`, `17668b8`) and kyoten-example-fps (`73f7fac`) at the owner's
-     word.
+  5. **Whether `@kama/jolt` is first-party** is kama's to rule, relayed by the owner, with KJOLT-1.
+  6. **On the Mac:** the adapter's legs (its walk's hash on arm64), and the sixty-third session's item 6.
 
 **The sixty-fourth session** (2026-12-05 and 06). Nothing was incoming on any origin. kama's range since the pin was
 the sixty-third's readying's six commits, so no bump was asked, and no start round of suites ran: the pin and every tree
