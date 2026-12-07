@@ -18,7 +18,7 @@ import { core::println, std::collections::DynamicArray, std::collections::Sorted
          std::fs::readText, kyoten::records::Phase, kyoten::records::Tier, Manifest, Dependency, readManifest,
          filesUnder, dirOf, Records, CodeFile, Refusals, readRecords, inModule };
 
-export { checkFence, checkFlags, checkLibrary };
+export { checkFence, checkFlags, checkBehindBackends, checkLibrary };
 
 // std's modules a fenced module may name: each computes from its arguments alone. Read on kyoten's pin,
 // `0.9.899+gf32373ea`, each one's import blocks and C functions; ai-first-api § Decided (2026-11-09) says why each other
@@ -431,6 +431,26 @@ unsafe fn void checkFlags(const ref Manifest pkg, const ref Records r, ref Refus
             case Ok(value: t): { flagsIn(package: name, file: file, text: uncommented(text: t), no: no); }
             case Err(error: e): { no.add(where: file, what: "cannot be read, so its platform flags cannot be checked"); }
         };
+    }
+}
+// The packages a game reaches only through a backend it names in its root records (physics § Decided, question 6):
+// Jolt, which `physics_jolt` wraps, so "games never touch Jolt" is the tool's, not a convention.
+fn DynamicArray<string> behindBackends() {
+    DynamicArray<string> names = DynamicArray.empty();
+    names.add(item: "@kama/jolt");
+    return names;
+}
+
+// A game naming one of them among its dependencies, refused: kama resolves an import against the importing package's
+// own dependencies, so naming it is the one way any of the game's modules could import it.
+fn void checkBehindBackends(const ref Manifest game, ref Refusals no) {
+    DynamicArray<string> behind = behindBackends();
+    foreach (const ref Dependency d in game.deps().iterConst()) {
+        foreach (const ref string b in behind.iterConst()) {
+            if (d.name() != b) { continue; }
+            string name = copy d.name();
+            no.add(where: "kama.json", what: "its dependencies name \"${name}\", which a game reaches through its physics backend alone: name the backend in the game's root records, \"backends\": { \"kyoten::physics::Physics\": \"physics_jolt::Jolt\" }, depend on its package, and remove \"${name}\" (physics § Decided, question 6)");
+        }
     }
 }
 

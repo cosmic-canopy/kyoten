@@ -1,0 +1,19 @@
+{
+  "name": "frameguardcxx",
+  "version": "0.1.0",
+  "license": "MIT OR Apache-2.0",
+  "kind": "executable",
+  "description": "A game with a 40 KB frame in a C++ source, which must build on every target; with --define KAMA_FRAME a 40 KB kama frame too, which the guard must refuse off Windows",
+  "entry": "src/main.kama",
+  "dependencies": {
+    "kyoten": { "path": "../../../engine" }
+  },
+  "flags": {
+    "KAMA_FRAME": {}
+  },
+  "cincludes": ["csrc"],
+  "csources": ["csrc/heavy.cpp"],
+  "modules": {
+    ".": { "visibility": "internal" }
+  }
+}

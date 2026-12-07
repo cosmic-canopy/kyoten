@@ -29,10 +29,11 @@ compare and measure, then ask.
 
 | Path | What it is |
 |---|---|
-| `kama_workspace.json` | the engine's workspace. It names no game, by rule. It lists `../kama-window`, `../kama-gpu` and `../kama-graphics` as members, since the engine depends on `@kama/window`, `@kama/gpu` and `@kama/graphics` by path until the packages publish, and kama admits a path dependency below the top level only between two members of one workspace: clone all three beside kyoten. `@kama/image` is published, so every manifest names it `^0.1.0`, from the registry: kama refuses one package named by a path and by a range in one graph, and a `kama.local.json`'s `overrides` points one machine at a local checkout |
+| `kama_workspace.json` | the engine's workspace. It names no game, by rule. It lists `../kama-window`, `../kama-gpu`, `../kama-graphics` and `../kama-jolt` as members, since the engine depends on `@kama/window`, `@kama/gpu` and `@kama/graphics` by path, and `physics_jolt/` on `@kama/jolt`, until the packages publish, and kama admits a path dependency below the top level only between two members of one workspace: clone all four beside kyoten. `@kama/image` is published, so every manifest names it `^0.1.0`, from the registry: kama refuses one package named by a path and by a range in one graph, and a `kama.local.json`'s `overrides` points one machine at a local checkout |
 | `engine/` | the engine, package `kyoten` (`import { kyoten::… }`): one package with modules, and a package of its own for anything standalone or gated (architecture question 2). Each tier is a module, one folder under `engine/src/` (`frame/` is `kyoten::frame`). `engine/content/` is the engine's content layer, the lowest of the stack, packed for the web by the engine's own `preloadFiles` |
 | `engine/tests/` | the engine's tests, one program depending on the engine by path |
 | `engine/THIRD-PARTY-NOTICES.md` | the notices of code compiled into every program built on kyoten (musl's, through `reproducible-float`) |
+| `physics_jolt/` | kyoten's physics backend on Jolt, package `@kyoten/physics_jolt` (`physics_jolt::Jolt`): `kyoten::physics`' `PhysicsBackend` on `@kama/jolt`, a workspace member. A game names it in its root records and never imports Jolt. Its tests are one program in `physics_jolt/tests/`, and its `THIRD-PARTY-NOTICES.md` holds Jolt's and joltc's, compiled into every game that names it |
 | `tools/test.sh` | the whole suite, the gate before every commit |
 | `tools/kyoten/` | the `kyoten` tool, package `@kyoten/cli`, built with `-o kyoten`: it writes a game's generated kama from its records, then runs kama (`generate`, `check`, `build`, `run`, `clean`). Its tests are one program in `tools/kyoten/tests/`, run on the fixture games there |
 | `examples/<kind>/<name>/` | **one separate repository per example**, git-ignored here and optional, kept by kind (the owner, 2026-11-08): games under `examples/games/`, and later kinds such as a simulation or a graphics sample beside it. The games so far are `examples/games/fps` ([kyoten-example-fps](https://github.com/cosmic-canopy/kyoten-example-fps)) and `examples/games/vr` ([kyoten-example-vr](https://github.com/cosmic-canopy/kyoten-example-vr), Meta Quest). Each is a standalone project that depends on `../../../engine` by path. Commit an example in its own repository, never here |
@@ -50,6 +51,7 @@ compare and measure, then ask.
 ```sh
 tools/kama pkg install kama_workspace.json          # the engine
 tools/kama check engine/kama.json
+tools/kama check physics_jolt/kama.json             # Jolt's adapter; its tests are physics_jolt/tests/kama.json
 tools/kama build tools/kyoten/kama.json -o tools/kyoten/out/kyoten   # the kyoten tool
 tools/kyoten/out/kyoten check <game>/kama.json --kama "$(tools/kama --which)"   # generate, then kama check
 tools/kyoten/out/kyoten check engine/kama.json --kama "$(tools/kama --which)"   # the engine's fence, tiers and flags
@@ -105,7 +107,9 @@ or rebuilt from here.
 
 **`tools/test.sh` is the suite** (§ Rules). It runs `kama check` on the engine and its tests program, then the
 engine's tests (`engine/tests/`, one program), native debug and release and on wasm under node, debug and release,
-and the 32 KiB frame guard (`tools/fixtures/frame-guard`, a game whose 40 KB frame must be refused off Windows), and
+Jolt's adapter's tests (`physics_jolt/tests/`) the same way, and the 32 KiB frame guard (`tools/fixtures/frame-guard`,
+a game whose 40 KB frame must be refused off Windows, and `tools/fixtures/frame-guard-cxx`, whose 40 KB frame in C++
+must build, since vendored C++ is held by its own suites), and
 the `kyoten` tool's tests (`tools/kyoten/tests/`, on its fixture games, natively and with two built for wasm, debug
 and release, and spin drawn on the page in each browser `tools/browsers.mjs` names, debug and release, its frame held
 as the native one's; a run holding fewer than two frames a browser fails, and `tools/closure-names.mjs` holds the
@@ -130,7 +134,8 @@ held to its release build by its `tools/closure-names.mjs`, and a name the brows
 On Windows, drive kama from msys2 UCRT64, as kama's own `docs/platforms/windows.md` describes.
 
 **A web build** (`--target WASM`) needs emscripten's `emcc`; kama's CI and the peer games use the latest emsdk. On
-Windows, emsdk 6.0.13 is verified (2026-11-01, a kama program built and ran under node, debug and release). Put
+Windows, emsdk 6.0.13 is verified (2026-11-01, a kama program built and ran under node, debug and release), and 7.0.3
+since 2026-12-07, when the machine's emsdk moved to it, the whole gate green on it. Put
 `<emsdk>/upstream/emscripten` on `PATH` and set `EMSDK_PYTHON` to emsdk's bundled `python/<version>/python.exe`.
 Without it, `emcc.exe` reaches the Windows Store's python alias, and kama reports `emcc failed (exit 9009)`. A UCRT64
 shell does not inherit the Windows `PATH` unless `MSYS2_PATH_TYPE=inherit`, so `emsdk activate --permanent` does not

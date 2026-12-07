@@ -1,0 +1,16 @@
+{
+  "name": "physicsjolttests",
+  "version": "0.1.0",
+  "license": "MIT OR Apache-2.0",
+  "kind": "executable",
+  "kama": ">=0.9.1073",
+  "description": "@kyoten/physics_jolt's tests, one program: kyoten's physics backend contract held on Jolt, each case printing ok or FAIL with its name, and the exit status 1 when any failed",
+  "entry": "src/main.kama",
+  "modules": {
+    ".": { "visibility": "internal" }
+  },
+  "dependencies": {
+    "@kyoten/physics_jolt": { "path": ".." },
+    "kyoten": { "path": "../../engine" }
+  }
+}

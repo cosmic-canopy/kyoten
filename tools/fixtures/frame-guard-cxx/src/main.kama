@@ -1,0 +1,43 @@
+// A game whose C++ source has a 40,000-byte frame, over the engine's 32 KiB guard (components § Decided, question 6,
+// choice 5, and its entry of 2026-12-07): the guard holds kama's code and C, and vendored C++ is held by its own
+// suites, so tools/test.sh expects it to build on every target. Built with `--define KAMA_FRAME`, its kama code has a
+// 40,000-byte frame too, and tools/test.sh expects that build refused with `frame-larger-than` off Windows, so the
+// guard is shown holding kama's C with C++ in the same build. The array is filled from the argument and summed, so no
+// optimizer can drop it.
+
+import { core::println, kyoten::version };
+
+extern "frameguard_cxx.h";
+
+extern fn int64 frameguard_cxx_heavy(int32 seed);
+
+// The C++ seam: C is outside kama's guarantees, so the call is the boundary.
+unsafe fn int64 cxxHeavy(int32 seed) { return frameguard_cxx_heavy(seed: seed); }
+
+@compileFor(KAMA_FRAME)
+fn int64 heavy(int32 seed) {
+    InlineArray<int32>#(10000) big = [0; 10000];
+    isize i = 0;
+    while (i < 10000) {
+        big[i] = seed + cast<int32>(i % 7);
+        i = i + 1;
+    }
+    int64 sum = 0;
+    i = 0;
+    while (i < 10000) {
+        sum = sum + cast<int64>(big[i]);
+        i = i + 1;
+    }
+    return sum;
+}
+
+@compileFor(!KAMA_FRAME)
+fn int64 heavy(int32 seed) { return cast<int64>(seed); }
+
+fn uint8 main() {
+    int64 c = cxxHeavy(seed: 3);
+    int64 s = heavy(seed: 3);
+    string v = version();
+    println(s: "frame guard C++ fixture on kyoten ${v}: ${c} ${s}");
+    return 0;
+}

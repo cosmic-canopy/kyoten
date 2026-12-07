@@ -66,6 +66,22 @@ unsafe fn void fenceTests(ref Tally t, ref Setup s) {
     says(t: t, name: "flags: a game's mark grants nothing: the marked module's platform flag is still refused", r: p,
          words: allOf(a: "src/show/show.kama:3:", b: "`OS_WINDOWS`", c: ""));
 
+    // Games never touch Jolt (physics § Decided, question 6): a game reaches it only through its physics backend, and
+    // kama resolves an import against the importing package's own dependencies, so a game naming `@kama/jolt` among
+    // its dependencies is the one way any of its modules could import it. `jolted` is `bare` with that one fault, its
+    // dependencies installed, so a tool without the rule generates it.
+    install(t: t, s: s, game: "jolted");
+    eraseDir(path: s.fixture(at: "jolted/src/generated"));
+    Ran j = s.kyoten(command: "generate", game: "jolted", more: none());
+    ranAs(t: t, name: "jolted: refused", r: j, want: 1, says: "");
+    says(t: t, name: "jolted: a game naming `@kama/jolt` among its dependencies is refused, naming the backend that reaches it", r: j,
+         words: allOf(a: "kama.json: its dependencies name \"@kama/jolt\"", b: "through its physics backend alone",
+                      c: "\"backends\": { \"kyoten::physics::Physics\": \"physics_jolt::Jolt\" }"));
+    check(t: t, name: "jolted: its other dependency, the engine, is not refused", ok: j.code() == 1 && !j.says(what: "name \"kyoten\""),
+          why: j.said());
+    check(t: t, name: "jolted: a refusal writes nothing", ok: !has(path: s.fixture(at: "jolted/src/generated/actions.kama")),
+          why: "it wrote actions.kama");
+
     // A library shaped like the engine: `kyoten check` holds its tiers and its flags.
     Ran l = s.kyoten(command: "check", game: "tiers", more: none());
     ranAs(t: t, name: "tiers: refused", r: l, want: 1, says: "");

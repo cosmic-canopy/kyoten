@@ -13,6 +13,9 @@
     { "flag": "-Wframe-larger-than=32768", "compileFor": ["!OS_WINDOWS"] },
     { "flag": "-Werror=frame-larger-than", "compileFor": ["!OS_WINDOWS"] }
   ],
+  "cxxflags": [
+    { "flag": "-Wno-frame-larger-than", "compileFor": ["!OS_WINDOWS"] }
+  ],
   "modules": {
     ".": { "visibility": "public", "importsOnly": [] },
     "frame": { "visibility": "public", "importsOnly": ["std::math", "std::collections"] },

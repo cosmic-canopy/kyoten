@@ -10,7 +10,8 @@
 #     debug and release, and run under node;
 #   - the 32 KiB frame guard: tools/fixtures/frame-guard, a game with a 40 KB frame, refused on every target but
 #     Windows (natively off Windows, and on wasm, debug and release), and built natively on Windows, where the guard is
-#     off;
+#     off; and tools/fixtures/frame-guard-cxx, a 40 KB frame in a C++ source, built on every target, since vendored C++
+#     is held by its own suites, and with --define KAMA_FRAME a 40 KB kama frame beside it, refused off Windows;
 #   - the kyoten tool (tools/kyoten/, built as `kyoten`) and its tests, one program that runs it on the fixture games
 #     in tools/kyoten/tests/fixtures/, natively, with the spin and schedule fixtures' web builds, debug and release,
 #     run under node, and the spin fixture's page drawn in each browser tools/browsers.mjs names, debug and release,
@@ -137,21 +138,68 @@ for mode in debug release; do
     fi
 done
 
+# Jolt's adapter, @kyoten/physics_jolt (physics.md § Decided, 2026-12-06, question 8): its tests are one program on the
+# adapter and the engine, natively and on wasm, debug and release. A walk's hash is held to the one recorded natively
+# on Windows, so each leg also holds Jolt's determinism across platforms on the adapter's own moves.
+PJ=physics_jolt
+PJ_OUT="$PJ/tests/out"
+mkdir -p "$PJ_OUT"
+step "kama check $PJ"
+"$KAMA" pkg install "$PJ/tests/kama.json" > /dev/null
+"$KAMA" check "$PJ/kama.json" || failed=1
+"$KAMA" check "$PJ/tests/kama.json" || failed=1
+for mode in debug release; do
+    step "$PJ tests, native, $mode"
+    flag=""
+    [ "$mode" = release ] && flag="--release"
+    exe="$PJ_OUT/native-$mode/physicsjolttests$EXE"
+    if "$KAMA" build "$PJ/tests/kama.json" $flag -o "$exe" > "$PJ_OUT/build-$mode.log" 2>&1; then
+        "$exe" || failed=1
+    else
+        tail -n 20 "$PJ_OUT/build-$mode.log"
+        failed=1
+    fi
+done
+for mode in debug release; do
+    step "$PJ tests, wasm, $mode, under node"
+    if [ "$wasm" = 1 ]; then
+        flag=""
+        [ "$mode" = release ] && flag="--release"
+        if "$KAMA" build "$PJ/tests/kama.json" $flag --target WASM -o "$PJ_OUT/wasm-$mode/physicsjolttests.js" \
+                > "$PJ_OUT/build-wasm-$mode.log" 2>&1; then
+            # The engine's content rides in every program on it, so node runs from the build's folder, as above.
+            (cd "$PJ_OUT/wasm-$mode" && node physicsjolttests.js) || failed=1
+            if [ "$mode" = release ]; then closured "$PJ_OUT/wasm-$mode/physicsjolttests.js" "$PJ tests, wasm, release"; fi
+        else
+            tail -n 20 "$PJ_OUT/build-wasm-$mode.log"
+            failed=1
+        fi
+    else
+        echo "skip no emcc or node on PATH (run from an interactive UCRT64 shell, bash -lic)"
+    fi
+done
+
 # The 32 KiB frame guard (components § Decided, question 6, choice 5). The engine's manifest sets it on every target
 # but Windows, and a dependency's cflags reach its consumer's build, so it holds for every game without the game
 # saying so. tools/fixtures/frame-guard is a game with a 40 KB frame and no flag of its own: its build must be
 # refused by the guard, and on Windows, where the guard is off, it must build. tools/fixtures/frame-guard-release has
 # that frame in its release build alone: built for the web at --release it must be refused, so the guard holds at the
 # level a game ships, and in debug it must build, so a release leg that lost its `--release` fails.
+# tools/fixtures/frame-guard-cxx has a 40 KB frame in a C++ source, as Jolt's deepest queries do (48,256 bytes in EPA):
+# the guard holds kama's code and C, and vendored C++ is held by its own suites on kama's 256 KiB web stack, so the
+# engine's cxxflags quiet the guard on C++ alone (components § Decided, 2026-12-07), and it must build on every target,
+# debug and release. Built with --define KAMA_FRAME it has a 40 KB kama frame too, which must be refused off Windows,
+# so the guard is shown holding kama's C with C++ in the same build. A refusal counts only when no C++ file was refused.
 FIXTURE=tools/fixtures/frame-guard
 RELEASE_FIXTURE=tools/fixtures/frame-guard-release
+CXX_FIXTURE=tools/fixtures/frame-guard-cxx
 guard_build() {
     local label="$1" want="$2" fixture="$3" why="$4"; shift 4
     local log="$OUT/frame-guard-$label.log"
     if "$KAMA" build "$fixture/kama.json" "$@" > "$log" 2>&1; then
         if [ "$want" = built ]; then echo "ok   frame guard, $label: $why"
         else echo "FAIL frame guard, $label: a 40 KB frame built"; failed=1; fi
-    elif [ "$want" = refused ] && grep -q "frame-larger-than" "$log"; then
+    elif [ "$want" = refused ] && grep -q "frame-larger-than" "$log" && ! grep -q "\.cpp:.*frame-larger-than" "$log"; then
         echo "ok   frame guard, $label: a 40 KB frame is refused"
     else
         tail -n 20 "$log"
@@ -162,17 +210,28 @@ guard_build() {
 step "the frame guard"
 "$KAMA" pkg install "$FIXTURE/kama.json" > /dev/null
 "$KAMA" pkg install "$RELEASE_FIXTURE/kama.json" > /dev/null
+"$KAMA" pkg install "$CXX_FIXTURE/kama.json" > /dev/null
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) guard_build native built "$FIXTURE" "off on Windows, so a 40 KB frame builds" \
         -o "$OUT/frame-guard/native/frameguard$EXE" ;;
-    *) guard_build native refused "$FIXTURE" "" -o "$OUT/frame-guard/native/frameguard$EXE" ;;
+    *) guard_build native refused "$FIXTURE" "" -o "$OUT/frame-guard/native/frameguard$EXE"
+       guard_build native-cxx-with-kama-frame refused "$CXX_FIXTURE" "" --define KAMA_FRAME \
+           -o "$OUT/frame-guard/native-cxx-kama/frameguardcxx$EXE" ;;
 esac
+guard_build native-cxx built "$CXX_FIXTURE" "a 40 KB frame in C++ builds, held by its own suites" \
+    -o "$OUT/frame-guard/native-cxx/frameguardcxx$EXE"
 if [ "$wasm" = 1 ]; then
     guard_build wasm refused "$FIXTURE" "" --target WASM -o "$OUT/frame-guard/wasm/frameguard.js"
     guard_build wasm-release refused "$RELEASE_FIXTURE" "" --release --target WASM \
         -o "$OUT/frame-guard/wasm-release/frameguard.js"
     guard_build wasm-release-fixture-in-debug built "$RELEASE_FIXTURE" \
         "the release fixture's debug build has no 40 KB frame" --target WASM -o "$OUT/frame-guard/wasm-release-debug/frameguard.js"
+    guard_build wasm-cxx built "$CXX_FIXTURE" "a 40 KB frame in C++ builds, held by its own suites" \
+        --target WASM -o "$OUT/frame-guard/wasm-cxx/frameguardcxx.js"
+    guard_build wasm-cxx-release built "$CXX_FIXTURE" "a 40 KB frame in C++ builds at --release, held by its own suites" \
+        --release --target WASM -o "$OUT/frame-guard/wasm-cxx-release/frameguardcxx.js"
+    guard_build wasm-cxx-with-kama-frame refused "$CXX_FIXTURE" "" --define KAMA_FRAME --target WASM \
+        -o "$OUT/frame-guard/wasm-cxx-kama/frameguardcxx.js"
 else
     echo "skip the frame guard on wasm: no emcc or node on PATH"
 fi

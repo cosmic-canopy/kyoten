@@ -17,7 +17,7 @@ import { core::println, core::eprintln, std::collections::DynamicArray, std::io:
          std::fs::exists, std::fs::canonicalPath, std::fs::removeDirAll, Kama, Manifest, Dependency, Refusals, Records, Index,
          StaticEntry, Family, Kept, Schedule, readRecords,
          buildIndex, resolveFamilies, buildSchedule, actionsKama, prefabsStub, prefabsKama, tablesKama, passesKama,
-         worldKama, tablesFile, passesFile, worldFile, generatedFiles, checkHeaders, checkFence, checkFlags, writeIfChanged, removeFile, checkZones, loaderKama, loaderFile,
+         worldKama, tablesFile, passesFile, worldFile, generatedFiles, checkHeaders, checkFence, checkFlags, checkBehindBackends, writeIfChanged, removeFile, checkZones, loaderKama, loaderFile,
          actionListLines, viewNameLines, worldFieldsOf, moduleOfPath, Component, std::collections::SortedMap };
 
 export { generate, clean };
@@ -42,6 +42,7 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game) {
     checkHeaders(game: game, files: before, no: no);
     checkFence(game: game, r: records, no: no);
     checkFlags(pkg: game, r: records, no: no);
+    checkBehindBackends(game: game, no: no);
     if (no.any()) { no.print(); return false; }
 
     string actionsFile = "src/generated/actions.kama";

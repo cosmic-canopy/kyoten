@@ -44,7 +44,11 @@ the scene's zone size read from the world component `ZoneGrid`. **The tool's par
 or generic made before the world, the backend named, and a component's hooks, a row's gain hooks run as it is made at
 load. **`kyoten::physics` is built, with a fake backend** (physics.md § Decided, 2026-12-06, its third built entry):
 the `PhysicsBackend` contract, `Physics<B>`, the four components, their hooks and the two processors in Constraints,
-a gain hook that may refuse its row, and `ZoneGrid`. Next is `physics_jolt/`, then step 12.
+a gain hook that may refuse its row, and `ZoneGrid`. **Jolt's adapter is built** (physics.md § Decided, 2026-12-07,
+its built entry): `@kyoten/physics_jolt`, `physics_jolt::Jolt` implementing `PhysicsBackend` on `@kama/jolt`, 31 cases
+natively and on wasm, debug and release, a walk's hash equal on every leg; `kyoten check` refuses a game naming
+`@kama/jolt`; and vendored C++ leaves the engine's frame guard, held by its own suites (components.md § Decided,
+2026-12-07). Next is step 12, the player.
 
 **Track 1 is under way, and each package keeps its own order** (`SPEC.md`, `ROADMAP.md`, its detail, and for
 `@kama/gpu` `COVERAGE.md`, 96 of webgpu.h's 206 functions called):

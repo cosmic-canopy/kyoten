@@ -318,6 +318,82 @@
   `kyoten::world::ZoneGrid`, which its hooks and processors read as `const ref ZoneGrid`, as
   [components.md](components.md) § Decided, 2026-12-06, records with its reasons.
 
+- **2026-12-07, the owner: question 16, (A), Jolt's C++ under the engine's 32 KiB frame guard** (the sixty-fifth
+  session's question, asked in full in the chat; the owner: "A, as recommended"): the guard holds kama's code and C,
+  and vendored C++ leaves it, held by its own suites on the web's 256 KiB stack, as [components.md](components.md)
+  § Decided, 2026-12-07, records with its reasons and the frames Jolt keeps.
+
+- **2026-12-07, built: Jolt's adapter, `physics_jolt/`** (the sixty-fifth session), in one commit on kyoten's pin,
+  `0.9.1073+g07679969`, gated by `tools/test.sh`, test-first on the contract as `kyoten::physics` calls it, with
+  kama-jolt `a1239c4` beside it. What was settled while building, by the rules, is reported for the owner to object to.
+  - **What it is:** the package `@kyoten/physics_jolt` (`physics_jolt/`, a member of kyoten's workspace with
+    `../kama-jolt`), one module whose `importsOnly` names `std::math`, `std::collections`, `kyoten::physics` and `jolt`.
+    `physics_jolt::Jolt` implements `PhysicsBackend<This>` on `@kama/jolt`: a game names it in its root records and
+    depends on its package, and never imports Jolt. Its tests are one program, `physics_jolt/tests/`, and its
+    `THIRD-PARTY-NOTICES.md` holds Jolt's and joltc's notices, verbatim from kama-jolt's vendored trees.
+  - **Settled: Jolt's two layers, as its HelloWorld lays them:** static bodies in one, and a character and its inner
+    body in the other, which meets both.
+  - **Settled: a character stands on its position, as Jolt's samples stand theirs:** its capsule is raised by half its
+    height (`shapeOffset`), and only contacts below its lower half sphere's centre hold it up (a supporting plane at its
+    radius). A character exactly twice its radius tall is a sphere.
+  - **Settled: a solid character carries an inner body 0.9 of its size,** Jolt's character sample's
+    `cInnerShapeFraction`, in the moving layer, which rays and bodies meet and its own moves pass through; one that is
+    not solid carries none.
+  - **Settled: a move is Jolt's `ExtendedUpdate` at the velocity asked,** with Jolt's defaults and the character's own
+    step height: it climbs a step up to `stepHeight` and keeps to the floor under a walk, 0.5 m down.
+  - **Settled: the velocity it answers is the one asked less what the move met,** as the fake's is (the third built
+    entry's settled velocity): Jolt keeps the velocity asked (`GetLinearVelocity`), and its character sample works the
+    rest out from the ground state, so the adapter works it out once. What pushes into each surface the move met is
+    taken away, relative to that surface's own velocity; a surface too steep to stand on whose normal points up is
+    first held as a wall on its horizontal part, as Jolt's own solver holds it, so a character slides down it and never
+    up; nothing it met lifts it past the velocity asked or the ground's, so sliding up a ramp or over a step's edge is
+    the move's and not the velocity's; and standing on the ground, unless it asked to rise off it, its vertical part is
+    the ground's. Found by the cases: without them a character walking up a ramp kept 1.42 m/s upward, one at a step's
+    edge 1.78, and one thrown into a steep face 26 m/s, each of which a game carrying its fall would have flown on.
+  - **Settled: a placed character finds its contacts again where it was put,** Jolt's `RefreshContacts`, as Jolt advises
+    after a teleport. Found by the cases: an update starts from what the character stood on before it moved, so one set
+    in the air above a floor it stood on stuck back down to it. kama-jolt `a1239c4` binds it,
+    `refreshCharacterContacts`, test-first, its gate green.
+  - **Settled: Jolt's ground states map to kyoten's three:** on the ground is `Ground`, on steep ground `Steep`, and
+    both touching something that does not hold it up and touching nothing are `Air`. In the air, the ground's normal is
+    up and its velocity none.
+  - **Settled: a step is Jolt's update in one collision step per 1/60 s, rounded up,** at most 64, as Jolt advises.
+  - **A stopgap, named: a step's report is not read.** Jolt reports a step that ran out of room for body pairs or
+    contacts; no step of a world of static bodies and characters can, and nothing reaches the module until the
+    contract's step answers it, with dynamic bodies.
+  - **Settled: characters meet each other by their capsules, solid or not,** as `@kama/jolt` gives every character
+    Jolt's `CharacterVsCharacterCollisionSimple`: a walker stops at the two radii apart and Jolt's padding of each, 2 cm.
+    A character's inner body is for rays and bodies, so `solid` decides only those, as `Character` says.
+  - **Its tests:** 31 cases on the contract and on `Physics<Jolt>` run as a generated world runs it: settings refused
+    and made; static boxes refused below Jolt's convex radius, turned as asked, refused at the body limit and freed;
+    characters refused by shape and by the body limit, solid and not, their ids not reused, and meeting one another;
+    standing, the kept fall on the floor, a move in the air, a fall and its landing, a jump, a low jump's hop; a wall
+    and a ceiling; steps climbed and not, a step's edge, a ramp, a jump smaller than a ramp's rise, rising into a
+    ramp's foot, and a steep face; a slope steeper than `maxSlope` and one below it, and its normal; falling beside a
+    wall; jumping off steep ground into it; placed in the air and past a wall; a world in zone (1, 0, 0); and a walk
+    over a level, hashed each step, run twice alike, its hash recorded on Windows natively and held on every leg.
+    22 of 27 mutations of the adapter caught: 19 at first, then 3 after the cases were sharpened (the lift's cap, the
+    ground's vertical part under a small jump, Jolt's cancel before a move). Five are shown equivalent while every
+    body is static and the contract has no queries: gravity, which moves only dynamic bodies; the inner body's size,
+    which characters never meet; the ground's velocity, none on a static body or an inner body, which Jolt places
+    without a velocity (`SetPositionAndRotation`); the collision steps' floor of one, which only a step under
+    1/60,000 s reaches; and a clip at no depth, which subtracts nothing.
+  - **Its legs:** natively and on wasm under node, debug and release, in `tools/test.sh`, 31 of 31 on each, the walk
+    hashing to the one recorded natively on Windows on all four, so Jolt's determinism holds between native and the
+    web on the adapter's own moves, and Closure ran over the release leg's JS. The web legs waited on the frame guard:
+    Jolt's deepest queries keep frames over 32 KiB, which the guard refused until the owner's answer of 2026-12-07
+    (question 16; [components.md](components.md) § Decided, 2026-12-07).
+  - **Built with it: `kyoten check` refuses a game that names `@kama/jolt` among its dependencies** (question 6, games
+    never touch Jolt), naming the backend that reaches it and the root records' `backends` entry. kama resolves an
+    import against the importing package's own dependencies, so naming it is the only way any of a game's modules
+    could import it, and the rule reads the manifest alone. Test-first on the new fixture `jolted`, `bare` with that
+    one fault and its dependencies installed: its three cases red on the tool before the rule, then green; the
+    rule not called and its list emptied are the old tool, and its match inverted was caught once the refusal named
+    the dependency it found, by "its other dependency, the engine, is not refused".
+  - **Found on the way, filed: KY-77,** a manifest's flag cannot be gated on the C compiler's family. The guard's
+    `-Werror=frame-larger-than` is clang's spelling; gcc refuses it on every file, so no kyoten program builds with
+    gcc, as Linux and the Steam Deck name `cc`. Not on the FPS path; nothing changed for it.
+
 - **2026-12-06, built: `kyoten::physics` with a fake backend, a gain hook that may refuse its row, and the zone grid**
   (the sixty-fifth session), in one commit on kyoten's pin, `0.9.1073+g07679969`, gated by `tools/test.sh`,
   test-first: the engine's tests on a fake backend, and the tool's on the new game `physical`, which names a fake

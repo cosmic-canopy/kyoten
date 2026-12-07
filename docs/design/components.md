@@ -2596,3 +2596,38 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
   - **Settled with it, for the owner to object to:** the grid holds the zones' size alone until KYR-61's streaming, the
     first to read their shape, adds it: `ZoneShape` is `kyoten::records`', beside the world tier, not above it, so
     `kyoten::world` cannot name it today.
+- **2026-12-07, the owner: the frame guard holds kama's code and C, and vendored C++ is held by its own suites**
+  (question 6, choice 5; physics.md's question 16, the sixty-fifth session's, asked in full in the chat; the owner: "A,
+  as recommended"). Found building Jolt's adapter for the web: the guard sits in the engine's `cflags`, which reach
+  every file a game compiles, Jolt's C++ included, and Jolt's step and deepest queries keep fixed arrays on the stack,
+  on purpose, so they never allocate. The question named the first each build met; measured whole afterwards, with
+  the guard as a warning over every C++ file of `@kama/jolt` (kyoten's pin; emcc 7.0.3 on wasm, clang 23.1.3 natively), Jolt keeps
+  27 frames over 32 KiB on wasm in debug and 4 in release, and 14 and 7 natively on Windows x86-64. The largest is the
+  step's own `PhysicsSystem::ProcessBodyPair`, run for each pair of bodies that may touch: 72,448 B on wasm in debug
+  and 68,912 B in release. Then EPA's `GetPenetrationDepthStepEPA`, up to 48,256 B in debug,
+  `NarrowPhaseQuery::CollideShapeWithInternalEdgeRemoval`, 38,208 B in release, and the height field's and the
+  mesh's walks, shapes `@kama/jolt` does not offer yet. No Jolt setting shrinks them.
+  1. **The engine's `cxxflags` add `-Wno-frame-larger-than`, gated `!OS_WINDOWS` as the guard is.** `cxxflags` reach a
+     program's C++ files alone, after every `cflags` entry (kama `docs/targets.md` § `csources`), so the guard holds
+     kama's code and C exactly as before, and C++ leaves it; Objective-C++ (`.mm`), which takes `cxxflags`, leaves it
+     too, and Objective-C keeps it. Probed on a 40 KB frame: em++, clang++ 23.1.3 and g++ 16.2.0 each refuse it under
+     the guard's flags and build it with this one after them.
+     - **Vendored C++ is held by its own suites:** kama-jolt's run the step, dynamic bodies meeting included, and every
+       query it offers, characters and casts included, on kama's 256 KiB web stack, debug and release, and its SPEC
+       records Jolt's frames over 32 KiB (kama-jolt `bda0817`). A chain of frames that overruns the stack is KY-22's, as for kama's code.
+     - **What it costs:** any C++ a game compiles, such as a UI library, leaves the guard the same way and is held by
+       its own suites. kyoten writes no C++.
+     - **Why:** the guard is the engine's, so its scope is the engine's to set, and the policy lives where the guard
+       does. Rejected: (B), the flag in `@kama/jolt`'s `cxxflags`, which reach every C++ file of a program too, so the
+       same effect, a package switching off a guard it does not own, and each later C++ library repeating it; (C), the
+       guard raised to 64 KiB for the whole program, which loses the bound on kama's code; (D), Jolt's arrays patched
+       smaller, a fork of Jolt that changes how its deep queries behave.
+  - **Held by the suite:** `tools/fixtures/frame-guard-cxx`, a game whose C++ source has a 40 KB frame, must build on
+    every target, natively and on wasm, debug and release; built with `--define KAMA_FRAME` it has a 40 KB kama frame
+    too, which must be refused off Windows, and a refusal counts only when no C++ file was refused, so the guard is
+    shown holding kama's C with C++ in the same build. Seen red first on the engine before the flag (*"stack frame size
+    (40048) exceeds limit (32768) in 'frameguard_cxx_heavy'"* in `heavy.cpp`, on wasm), then green, on kyoten's pin
+    `0.9.1073+g07679969`, emcc 7.0.3. Three mutations of the engine's manifest, each caught by the gate's legs and
+    restored byte for byte: no `cxxflags` (three legs red), the flag in `cflags` after the guard instead (three: both
+    plain fixtures' refusals and the kama frame's), and the flag gated on Windows alone (three). The flag with no gate
+    is equivalent: on Windows the guard is off, and the flag quiets nothing there.

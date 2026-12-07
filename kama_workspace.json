@@ -2,8 +2,10 @@
   "projects": {
     "engine": { "optional": false },
     "tools/kyoten": { "optional": false },
+    "physics_jolt": { "optional": false },
     "../kama-window": { "optional": false },
     "../kama-gpu": { "optional": false },
-    "../kama-graphics": { "optional": false }
+    "../kama-graphics": { "optional": false },
+    "../kama-jolt": { "optional": false }
   }
 }
