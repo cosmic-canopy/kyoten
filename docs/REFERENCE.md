@@ -304,6 +304,7 @@ The generator reads the types from the compiler and refuses any other.
 | `const ref Prefabs` | the prefab records' values, to start a new entity from | nothing |
 | `const ref <Processor>RandomKeys` | a random key per purpose the processor's record lists, generated into the processor's module | nothing |
 | `const ref Time` | the step's length and number | nothing |
+| `const ref ZoneGrid` | the scene's zone grid: its zones' size, and `offset(from:, to:)` between two transforms in any zones | nothing |
 | `const ref S`, `const ref Current<S>` (S a world store) | its cells by position across loaded zones, as of the last step or live | nothing to wait for, or after S's writers |
 | `ref Edit<S>` | cell edits, applied at the end of the phase in sorted order and combined as S's record says | writes S at the end of the phase |
 | `ref Section<S>` with `const ref Previous<S>` | a processor over the store itself: its own section, and its neighbours as of the last step | writes S, section by section |
@@ -347,6 +348,7 @@ its library row.
 | `CharacterMotion` | physics | the velocity the game asks for, which the game writes in Update |
 | `CharacterGround` | physics | the module's answer, written in Constraints: on the ground, on steep ground or in the air, and the ground's normal and velocity |
 | `Time` (world component) | frame | the step's length and number |
+| `ZoneGrid` (world component) | world tier | the active scene's zone size, which the world sets from the scene and a processor or a hook reads; `offset(from:, to:)` (components § Decided, 2026-12-06) |
 | `Environment` (world component) | frame tier | ambient light and the clear colour, later sky and fog |
 | `Physics<B>` (world component) | physics | the physics world and its backend `B`, which implements `PhysicsBackend` and which the game names in its root records' `backends`; made before the world, refused at load if its settings are |
 
@@ -613,7 +615,7 @@ words.
 | **Cut** | a teleport: `Transform.place(zone:, position:)` draws the new place at once, unblended and with no motion vector | decided (step 9's kyoten half, question 3, 2026-11-27) |
 | **Snapshot** | the world, or the columns other processors read, as it stood at the end of a step. A processor reading other entities sees it by default | decided (question 3, choice 3) |
 | **Command** | a queued change, applied at the end of its phase: structural through `Create<P>`, `Destroy`, `Gain<C>` and `Lose<C>`, or a value sent to another entity through `Send<C>` | decided (question 3, choice 4; the queues at question 8 part b, 2026-11-07) |
-| **Hook** | a processor a component record names to run for each row that gains the component (`onGain`), or is about to lose it (`onLose`, its components still read), in handle order, where the change applies: at load, and at the end of its phase for a command. For a module that keeps state per entity outside its components, as the physics module keeps the backend's bodies, as flecs' observers and Bevy's hooks do | decided (physics.md question 13, 2026-12-06); built the same day as far as load, a row's gain hooks run as it is made, in its components' path order |
+| **Hook** | a processor a component record names to run for each row that gains the component (`onGain`), or is about to lose it (`onLose`, its components still read), in handle order, where the change applies: at load, and at the end of its phase for a command. For a module that keeps state per entity outside its components, as the physics module keeps the backend's bodies, as flecs' observers and Bevy's hooks do. A gain hook may refuse its row, returning `Result<Unit, E>`: at load, the load's refusal | decided (physics.md questions 13 and 14, 2026-12-06); built the same day as far as load, a row's gain hooks run as it is made, in its components' path order |
 | **Action** | a semantic input a game declares (`faster`, a button or an axis). The generator writes one field per action into an `Actions` component, which an entity carries to name the player that drives it; the Input phase fills it each step | decided (question 7, choice 4, revised 2026-11-06) |
 | **Binding** | a record mapping an action to a device's controls, a default per device, rebound by the developer and the player. Keyed by action, then device; a device's entry is a control, a list of controls, or an object with its parts, its filters and its gestures | decided (question 7, choice 4); its shape decided 2026-11-21 ([design/input.md](design/input.md) question 2) |
 | **UI profile** | the HTML and CSS a game's UI documents may use: what `@kama/ui` renders natively, checked at build. It grows as the native renderer does, and a document marked web-only is exempt | decided (web-and-native question 3, 2026-11-07) |

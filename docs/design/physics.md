@@ -294,6 +294,30 @@
         world rebuilt from the components each step, as Unity Physics "forgoes this caching in favor of simplicity and
         control", which question 12 already rules out, since the backend keeps state.
 
+- **2026-12-06, the owner: question 14, (A), what a backend's refusal of a body does at load** (the sixty-fifth
+  session's question, asked in full in the chat; the owner: "A, as recommended"). Laid out from the code: a hook
+  returns nothing as built; `@kama/jolt`'s `addBody` refuses a body past its `maxBodies` (`BodyLimit`, 10,240 by
+  default) and its shapes refuse a size Jolt cannot hold (`ShapeFailed`); and the loader gathers every refusal and ends
+  the run with 1, as it refuses a row whose table is full.
+  14. **A gain hook may fail:** it returns nothing, or `Result<Unit, E>` with `E` an `Error`. At load, a refusal joins
+      the load's refusals, naming what made the row and its file, as a full table does
+      (``placement `crate_10241`: `Collider`'s gain hook `kyoten::physics::addCollider` refused it: the physics world
+      holds its `bodies` already: raise `Physics`' `bodies` in the world record``), and the run ends with 1.
+      - **Where `Create<P>` and `Gain<C>` run hooks,** the refusal is that command's own, decided when they are built.
+      - **A lose hook returns nothing,** since removing a body never fails.
+      - **Why:** kama makes the hook handle its backend's refusal, and content, which a layer can change, is refused at
+        load rather than played with a body missing, as question 11 refuses a bad setting. Peers mostly play on: Godot's
+        Jolt module prints an error once, naming its "max bodies" setting, and leaves the object with no body; Bevy's
+        hooks and flecs' observers cannot fail; Rapier and PhysX grow with no limit to meet.
+      - **Rejected:** (B), the row kept without its body, the refusal printed once and listed by `Physics<B>` for a
+        processor to read, as Godot does: play goes on, with things falling through what has no body. (C), the program
+        ended, which question 11 rejected for content a layer can change.
+
+- **2026-12-06, the owner: question 15, (A), how the module learns the scene's zone size** (the sixty-fifth session's
+  question, asked in full in the chat; the owner: "A, as recommended"): from the world component
+  `kyoten::world::ZoneGrid`, which its hooks and processors read as `const ref ZoneGrid`, as
+  [components.md](components.md) § Decided, 2026-12-06, records with its reasons.
+
 - **2026-12-06, built: hooks in the tool** (the sixty-fifth session), in one commit on kyoten's pin,
   `0.9.1073+g07679969`, gated by `tools/test.sh`, test-first, on the fixtures: `solver`'s `Body` naming both hooks,
   `solver::extra`'s `Spark` one reaching the stage, the game `staged` naming its own, `misstaged` refused over two, and

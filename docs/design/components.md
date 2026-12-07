@@ -2574,3 +2574,25 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
   frames held; fps on every leg, and vr checked.
   - **Settled while fixing, for the owner to object to:** a mod's `null` refused at load rather than ignored, as the
     generator refuses one in a game's own layers; a component added back after a drop starting from its code's values.
+
+- **2026-12-06, the owner: a processor reads the scene's zone size from a world component, `ZoneGrid`** (physics.md's
+  question 15, the sixty-fifth session's, asked in full in the chat; the owner: "A, as recommended"). It answers what
+  question 9's `offsetTo` left "decided when a game first needs `offsetTo` across zones": the physics module is the
+  first, its hooks and processors carrying a `Transform` into its frame and back. Laid out from the code: only the
+  generated world (`GameWorld.make(zoneSize:)`) and the draw know the size; a processor and a hook are handed neither.
+  1. **`kyoten::world::ZoneGrid`, a world component holding the active scene's zone size,** made by the world from the
+     scene's record, so it is there before the first row is made at load, and replaced by a scene change when that is
+     built.
+     - **A processor or a hook reads it as `const ref ZoneGrid`,** as it reads `const ref Time`; a `ref` is refused,
+       since the scene sets it.
+     - **It offers `offset(from:, to:)`,** `offsetTo` at its size, so a processor never passes a size by hand.
+     - **It is not saved:** the scene's record holds it.
+     - **Why:** a scene states its own zone size (question 9, item 5), so the size is the world's to hand out, as
+       Unreal's World Partition sets its grids' cell size per level, in that level's World Settings. Rejected: (B), one
+       zone size per game in the app record, `offsetTo(other:)` losing its parameter, as Minecraft fixes its chunk at 16
+       blocks, which drops per-scene sizes; (C), each module stating the size in its own settings, refused at load when
+       it differs from the scene's, which every module needing it would repeat, and a scene change would have to
+       change in each.
+  - **Settled with it, for the owner to object to:** the grid holds the zones' size alone until KYR-61's streaming, the
+    first to read their shape, adds it: `ZoneShape` is `kyoten::records`', beside the world tier, not above it, so
+    `kyoten::world` cannot name it today.
