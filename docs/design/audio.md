@@ -376,3 +376,15 @@ package's design pass answers 1, 2, 4 and 5 in its own `AGENTS.audio.md`, and 3,
     game opens one context, and Web Audio's `setSinkId` moves the output to another device with no new context;
   - **the module's drop is unchanged:** it drops its context once `state()` reads `closed` (decision 66, above), and the
     device keeps or gives back its stack by the build it is in.
+- **2026-12-07, the owner: on the web, `@kama/audio`'s first-gesture unlock resumes only a device the program has
+  started** ("Only started ones (Rec.)"; its `AGENTS.audio.md` § Decided, 70, AUD-10).
+  - **Measured in Chrome for Testing 157 and Firefox 160:** a `resume()` asked for before the page's first click stays
+    pending after it. Only one called inside the click's own handler starts the sound, so the device's page JS adds a
+    one-shot listener for the first `pointerdown`, `keydown` or `touchend`. That listener resumes the devices whose
+    `start()` was called, and a device opened and not started stays `Stopped` and silent.
+  - **It binds kyoten's audio module (KYR-15):** the module starts its device when the game wants sound, before any
+    gesture, and on the web the first gesture lets it play. Until then `state()` reads `Stopped`, and the module treats
+    that as waiting, not as a fault.
+  - **A Firefox fault the module may meet** (its RESEARCH.md § 18.3, its AUD-41): once in a few hundred runs, Firefox
+    loses a page's first output stream, and no context in that page runs. That looks the same from the module's side.
+    AUD-41 measures whether the device can recover, before the module has to tell the two apart.
