@@ -1,0 +1,18 @@
+{
+  "name": "mishooked",
+  "version": "0.1.0",
+  "license": "MIT OR Apache-2.0",
+  "kind": "executable",
+  "kama": ">=0.9.1068",
+  "description": "a fixture: what the tool refuses of a component's hooks, each naming the record and the fix, one run naming them all",
+  "entry": "src/app.kama",
+  "preloadFiles": ["content@/mishooked/content"],
+  "dependencies": {
+    "kyoten": { "path": "../../../../../engine" }
+  },
+  "modules": {
+    ".": { "visibility": "internal" },
+    "sim": { "visibility": "internal", "importsOnly": ["kyoten::frame"] },
+    "generated": { "visibility": "internal", "importsOnly": ["kyoten::world", "kyoten::frame", "std::collections", "sim"] }
+  }
+}

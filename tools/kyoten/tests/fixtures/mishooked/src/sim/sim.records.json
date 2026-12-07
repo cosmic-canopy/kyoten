@@ -1,0 +1,10 @@
+{ "components": { "A": { "onGain": "nothing", "onLose": "nowhere" },
+                  "B": { "onGain": "writeRow" },
+                  "C": { "onGain": "timed" },
+                  "D": { "onGain": "twice" },
+                  "E": { "onGain": "needsF" },
+                  "F": {},
+                  "G": { "onLose": "valued" },
+                  "H": { "onGain": "mishooked::other::thing" },
+                  "W": { "store": "World", "onGain": "worldly" } },
+  "processors": { "twice": { "phase": "Update" } } }

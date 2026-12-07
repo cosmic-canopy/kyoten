@@ -1,0 +1,36 @@
+// A component's hooks (physics.md § Decided, question 13, 2026-12-06): a component record names a processor of its
+// module run for each row that gains the component, `onGain`, and one for each row about to lose it, `onLose`, each
+// checked as a processor is. `staged` runs its gain hooks at load (staged_tests.kama); `mishooked` is refused, one run
+// naming every refusal: a hook naming no function, or another module's, one that writes its row, takes the step's time,
+// returns a value, or is scheduled too, a world component naming one, and a prefab that does not hold a component its
+// hook takes, while one that does is not refused.
+
+import { Tally, Setup, Ran, ranAs, check, none, says, allOf, install };
+
+export { hookedTests };
+
+unsafe fn void hookedTests(ref Tally t, ref Setup s) {
+    install(t: t, s: s, game: "mishooked");
+    Ran mis = s.kyoten(command: "generate", game: "mishooked", more: none());
+    ranAs(t: t, name: "mishooked: refused", r: mis, want: 1, says: "");
+    says(t: t, name: "mishooked: a gain hook naming no function is refused, naming the function to declare", r: mis,
+         words: allOf(a: "src/sim/sim.records.json: component `A`'s `onGain` names no function `mishooked::sim::nothing`: declare it in module `mishooked::sim`, and export it", b: "", c: ""));
+    says(t: t, name: "mishooked: a lose hook naming no function is refused, naming the function to declare", r: mis,
+         words: allOf(a: "src/sim/sim.records.json: component `A`'s `onLose` names no function `mishooked::sim::nowhere`: declare it in module `mishooked::sim`, and export it", b: "", c: ""));
+    says(t: t, name: "mishooked: a hook taking its row's component by `ref` is refused: it reads the row and writes world components", r: mis,
+         words: allOf(a: "src/sim/sim.kama: hook `mishooked::sim::writeRow`, `B`'s `onGain`, takes `ref B`: a hook reads the row it runs for, `const ref B`, and writes world components alone", b: "", c: ""));
+    says(t: t, name: "mishooked: a hook taking the step's time is refused: it runs outside a step", r: mis,
+         words: allOf(a: "src/sim/sim.kama: hook `mishooked::sim::timed`, `C`'s `onGain`, takes `const ref Time`: a hook runs as a row is made or removed, outside a step, so it takes no step's time", b: "", c: ""));
+    says(t: t, name: "mishooked: a hook scheduled as a processor too is refused", r: mis,
+         words: allOf(a: "src/sim/sim.records.json: processor `twice` is `D`'s `onGain` hook, and is scheduled too: a hook runs as a row gains or loses its component, not each step: remove it from `processors`", b: "", c: ""));
+    says(t: t, name: "mishooked: a prefab holding a component whose hook takes one it does not hold is refused, naming the component to add", r: mis,
+         words: allOf(a: "content/mishooked.records.json: prefab `lonely` lists `E`, whose hook `mishooked::sim::needsF` takes `F` (`mishooked::sim::F`), which the prefab does not hold: add it to `E`'s `requires`, or to the prefab", b: "", c: ""));
+    check(t: t, name: "mishooked: a prefab holding every component its components' hooks take is not refused",
+          ok: !mis.says(what: "prefab `paired`"), why: mis.said());
+    says(t: t, name: "mishooked: a lose hook is checked as a processor is: one returning a value is refused", r: mis,
+         words: allOf(a: "src/sim/sim.kama: processor `mishooked::sim::valued` returns `int32`: a processor returns nothing", b: "", c: ""));
+    says(t: t, name: "mishooked: a hook naming another module's function is refused, naming the module it is declared in", r: mis,
+         words: allOf(a: "src/sim/sim.records.json: component `H`'s `onGain` names `mishooked::other::thing`: a hook is a processor of its component's own module: name one declared in `mishooked::sim`", b: "", c: ""));
+    says(t: t, name: "mishooked: a world component naming a hook is refused: no row gains or loses it", r: mis,
+         words: allOf(a: "src/sim/sim.records.json: world component `W` names an `onGain`: the world holds one, not a row, so no row gains or loses it", b: "", c: ""));
+}

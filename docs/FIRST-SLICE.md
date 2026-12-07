@@ -39,9 +39,9 @@ Jolt's adapter as its first implementation (physics.md § Decided, question 6), 
 § Decided, 2026-12-06, questions 7 to 13): the physics world a world component that owns its backend, which the game's
 root records file names, made before the world; Jolt's adapter `@kyoten/physics_jolt`, beside the engine; the first
 components split by who writes them; bodies following their entities through hooks. **The tool's part is built**
-(physics.md § Decided, 2026-12-06, its built entry): a dependency's processors scheduled, a world component that is a
-resource or generic made before the world, and the backend named. Next are the hooks in the tool, then
-`kyoten::physics` with its fake, then `physics_jolt/`, then step 12.
+(physics.md § Decided, 2026-12-06, its two built entries): a dependency's processors scheduled, a world component that
+is a resource or generic made before the world, the backend named, and a component's hooks, a row's gain hooks run as
+it is made at load. Next is `kyoten::physics` with its fake, then `physics_jolt/`, then step 12.
 
 **Track 1 is under way, and each package keeps its own order** (`SPEC.md`, `ROADMAP.md`, its detail, and for
 `@kama/gpu` `COVERAGE.md`, 96 of webgpu.h's 206 functions called):
@@ -3781,7 +3781,7 @@ depth-first through the cube.
     committed hash, starting from TMM's binding ([design/physics.md](design/physics.md) § Decided, 2026-12-05). Its
     first part, the system, shapes, bodies, a step and the hash on every leg, is built (the sixty-third session), and
     its second, the character and queries (the sixty-fourth session). kyoten's physics module follows (physics.md
-    § Decided, questions 6 to 13): the tool's part is built (the sixty-fifth session); its hooks in the tool,
+    § Decided, questions 6 to 13): the tool's part is built, its hooks too (the sixty-fifth session);
     `kyoten::physics` with its fake, and `@kyoten/physics_jolt` are next.
 12. **The player, on a level of box prefabs placed by records:** a `CharacterVirtual` against the level's boxes and
     ground as static bodies, in the Constraints phase, with look, move and jump through step 8's actions. The engine

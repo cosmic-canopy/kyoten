@@ -13,7 +13,7 @@
   },
   "modules": {
     ".": { "visibility": "internal" },
-    "sim": { "visibility": "internal", "importsOnly": ["core", "solver"] },
-    "generated": { "visibility": "internal", "importsOnly": ["kyoten::world", "kyoten::frame", "std::collections", "solver"] }
+    "sim": { "visibility": "internal", "importsOnly": ["core", "kyoten::frame", "solver"] },
+    "generated": { "visibility": "internal", "importsOnly": ["kyoten::world", "kyoten::frame", "std::collections", "solver", "sim"] }
   }
 }

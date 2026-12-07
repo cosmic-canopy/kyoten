@@ -6,17 +6,21 @@
 // - `staged` names `staged::sim::Quick` for both: its run schedules `solver`'s processors at their module's rate, in
 //   their group and their order, and Output reports what the stage and the journal did, the limit the world record set,
 //   and the lines of `Log`, the game's own `type resource` world component, whose error takes type arguments, natively
-//   and on wasm, debug and release. A world record a constructor refuses, one that does not read, one naming a world
-//   component by a bare name another type shares, or none when the backend refuses the settings' defaults, is refused
-//   at load, every refusal named, and the run ends with 1.
+//   and on wasm, debug and release. Each row's gain hooks run as it is made at load (question 13): `solver::Body`'s and
+//   the game's `Mark`'s, heard by the stage in handle order, a row's in its components' path order. A world record a
+//   constructor refuses, one that does not read, one naming a world component by a bare name another type shares, or
+//   none when the backend refuses the settings' defaults, is refused at load, every refusal named, and the run ends
+//   with 1.
 // - `unstaged` names none and reaches nothing of `solver`'s: `solver`'s world components and processors, and those of
-//   its module `solver::extra`, which reach `solver`'s `Body`, are left out, and the game checks.
+//   its module `solver::extra`, which reach `solver`'s `Body`, are left out, and the game checks. So is `leftout`'s,
+//   whose hook names no function, unchecked.
 // - `miswired` names backends in a module's records and a dependency's, and `wired`, a library, in its own: each refused
 //   from the records alone.
-// - `misstaged` is refused, one run naming every refusal: a component or a processor reaching a module whose world
-//   component has no backend, a backend named for one world component of a module and none for another, a game's own
-//   such world component with none named, `backends` keyed by what takes no backend or naming no type the game
-//   reaches, a resource world component with no constructor from its settings, and a resource in an entity's table.
+// - `misstaged` is refused, one run naming every refusal: a component, a processor or a hook reaching a module whose
+//   world component has no backend, a backend named for one world component of a module and none for another, a
+//   game's own such world component with none named, `backends` keyed by what takes no backend or naming no type the
+//   game reaches, a resource world component with no constructor from its settings, and a resource in an entity's
+//   table.
 // - `wrongstage` names a backend that implements no contract: kama's check of the generated world refuses it, until
 //   kama's query can say what a type implements (KY-75).
 
@@ -41,8 +45,13 @@ fn DynamicArray<string> stagedOptions() {
 // 10, and the log's 3 lines over its settings' 2. `solver`'s records set its modules' rate, 30 Hz, the game's base
 // clock, since no other processor of the game's takes one; the clock starts at the first frame's time, so frame `i` of
 // 60 a second comes after `k = i / 2` steps. Each step runs `gather`, `first` in Constraints, once, noting in the
-// journal, then the group `settling` twice, each time `settle` on both crates and `steady` after it: frame `i` reports
-// `4k` solved, `2k` steadied, and `k` gathered and noted.
+// journal, then the group `settling` twice, each time `settle` on the three bodies, two crates and a barrel, and
+// `steady` after it: frame `i` reports `6k` solved, `2k` steadied, and `k` gathered and noted. Each frame reports what
+// the hooks heard at load, once: the engine's start list makes its camera and sun first, slots 0 and 1, then the
+// placements in placed-name order, `left`, `middle` and `right`, a crate, a barrel and a crate, slots 2 to 4. Every
+// body's hook runs as its row is made, in handle order across the two families, and the barrel's row runs its
+// components' in their full paths' order, `solver::Body`'s, `staged::sim::Aim`'s, then `staged::sim::Mark`'s, though
+// its `aim` column comes first; its `Quiet`'s lose hook runs nowhere.
 fn void reported(ref Tally t, const ref string leg, const ref Ran r) {
     DynamicArray<string> lines = linesAfter(text: r.said(), prefix: "report: ");
     isize n = lines.length();
@@ -56,7 +65,7 @@ fn void reported(ref Tally t, const ref string leg, const ref Ran r) {
     isize i = 0;
     while (i < n) {
         isize k = i / 2;
-        isize solved = 4 * k;
+        isize solved = 6 * k;
         isize steadied = 2 * k;
         string want = "solved ${solved} steadied ${steadied} gathered ${k} noted ${k} limit 7 lines 3";
         if (lines[i] != want && wrong.isEmpty()) {
@@ -67,12 +76,20 @@ fn void reported(ref Tally t, const ref string leg, const ref Ran r) {
     }
     check(t: t, name: "staged: ${leg}: `solver`'s processors, generic over the backend, run through the named one at their module's rate, in their group's iterations and their order",
           ok: wrong.isEmpty(), why: wrong);
+    DynamicArray<string> heard = linesAfter(text: r.said(), prefix: "heard: ");
+    isize h = heard.length();
+    string unheard = h == 30 ? "" : "${h} heard lines in: " + r.said();
+    foreach (const ref string line in heard.iterConst()) {
+        if (line != "body 2, body 3, aim 3, mark 3, body 4" && unheard.isEmpty()) { unheard = "the hooks heard `" + line + "`"; }
+    }
+    check(t: t, name: "staged: ${leg}: each row's gain hooks ran as it was made at load, in handle order across families, a row's in its components' path order",
+          ok: unheard.isEmpty(), why: unheard);
 }
 
 // The world record `staged` holds, which the tests write over for one run each, then put back. It names the stage and
 // the log by their bare names, which read as one world component each though `Stage` is generic.
 fn string heldRecord() {
-    return "{ \"prefabs\": { \"crate\": { \"Body\": {} } },\n"
+    return "{ \"prefabs\": { \"crate\": { \"Body\": {} }, \"barrel\": { \"Body\": {}, \"Mark\": {}, \"Aim\": {}, \"Quiet\": {} } },\n"
         + "  \"world\": { \"Stage\": { \"limit\": 7 }, \"Log\": { \"lines\": 3 },\n"
         + "             \"note\": \"laid over `StageSettings` and `LogSettings`, which `Stage` and `Log` are made from before the world starts\" } }\n";
 }
@@ -103,6 +120,10 @@ unsafe fn void stagedRuns(ref Tally t, ref Setup s) {
     check(t: t, name: "staged: a dependency's processors are scheduled from records files holding no component, its group's and its rate's in files of their own",
           ok: passes.contains(substring: "run_solver_extra_touch(") && passes.contains(substring: "run_solver_idle("),
           why: "no call of `solver::extra::touch` or `solver::idle` in: " + passes);
+    check(t: t, name: "staged: a lose hook is checked and called nowhere until `Destroy` and `Lose<C>` are built",
+          ok: passes.contains(substring: "run_solver_track(") && !passes.contains(substring: "untrack")
+              && !passes.contains(substring: "hushed"),
+          why: "a call of `solver::track`, and none of `solver::untrack` or `staged::sim::hushed`, wanted in: " + passes);
     DynamicArray<string> release = DynamicArray.empty();
     release.add(item: "--release");
     Ran nativeRelease = s.kyoten(command: "run", game: "staged", more: toTheGame(flags: give release, options: stagedOptions()));
@@ -142,7 +163,7 @@ unsafe fn void stagedRuns(ref Tally t, ref Setup s) {
           says: "kyoten: refused at load: content/staged.records.json: the world record sets `Journal`, which is no world component of this game");
     // No world record: each world component's settings' defaults, the stage's limit of 10, which `Quick` refuses, naming
     // the game's root records file, where its backend is named.
-    write(path: record, text: "{ \"prefabs\": { \"crate\": { \"Body\": {} } } }\n");
+    write(path: record, text: "{ \"prefabs\": { \"crate\": { \"Body\": {} }, \"barrel\": { \"Body\": {}, \"Mark\": {}, \"Aim\": {}, \"Quiet\": {} } } }\n");
     DynamicArray<string> bare = DynamicArray.empty();
     Ran defaults = s.kyoten(command: "run", game: "staged", more: toTheGame(flags: give bare, options: stagedOptions()));
     write(path: record, text: heldRecord());
@@ -182,6 +203,7 @@ unsafe fn void stagedOnTheWeb(ref Tally t, ref Setup s) {
 
 // No backend named, and nothing of the module's reached: left out, and the game checks.
 unsafe fn void unstagedTests(ref Tally t, ref Setup s) {
+    install(t: t, s: s, game: "leftout");
     install(t: t, s: s, game: "unstaged");
     Ran unstaged = s.kyoten(command: "check", game: "unstaged", more: none());
     ranAs(t: t, name: "unstaged: a game naming no backend for a module it reaches nothing of checks", r: unstaged, want: 0, says: "");
@@ -191,6 +213,8 @@ unsafe fn void unstagedTests(ref Tally t, ref Setup s) {
           why: "no call of `count` in: " + passes);
     check(t: t, name: "unstaged: `solver`'s processors, and `solver::extra`'s, which reach `solver`'s `Body`, are left out, and the world holds none of `solver`'s world components",
           ok: !passes.contains(substring: "solver") && !world.contains(substring: "solver"), why: passes + world);
+    check(t: t, name: "unstaged: a left-out module's hooks are left out with it unchecked, as its processors are",
+          ok: !unstaged.says(what: "nowhere"), why: unstaged.said());
 }
 
 // `backends` outside the game's root records file, refused from the records alone, before kama is asked anything.
@@ -214,6 +238,12 @@ unsafe fn void misstagedTests(ref Tally t, ref Setup s) {
     says(t: t, name: "misstaged: a prefab reaching a module whose world component has no backend is refused, naming the record to add", r: mis,
          words: allOf(a: "content/misstaged.records.json: prefab `crate` lists `solver::Body`, whose module's world component `solver::Journal` takes a backend, and the game names none",
                       b: "add \"backends\": { \"solver::Journal\": \"<a type implementing its contract>\" } to its root records file, src/misstaged.records.json", c: ""));
+    says(t: t, name: "misstaged: a prefab listing a dependency's component whose hook reaches a module with no backend is refused, naming the record to add", r: mis,
+         words: allOf(a: "content/misstaged.records.json: prefab `spark` lists `solver::extra::Spark`, whose hook `solver::extra::spark` reaches `solver`, whose world component `solver::Journal` takes a backend, and the game names none",
+                      b: "add \"backends\": { \"solver::Journal\": \"<a type implementing its contract>\" } to its root records file, src/misstaged.records.json", c: ""));
+    says(t: t, name: "misstaged: a game's own hook reaching a module whose world component has no backend is refused as its processors are", r: mis,
+         words: allOf(a: "src/sim/sim.kama: processor `misstaged::sim::tagged` takes `ref Stage<S>` (`solver::Stage`), whose module's world component `solver::Journal` takes a backend, and the game names none",
+                      b: "", c: ""));
     says(t: t, name: "misstaged: a backend named for one world component of a module and none for another is refused, naming the one to add", r: mis,
          words: allOf(a: "src/misstaged.records.json: `backends` names a backend for `solver::Stage`, and none for `solver::Journal`, a world component of its module that takes one too",
                       b: "add \"backends\": { \"solver::Journal\": \"<a type implementing its contract>\" } to its root records file, src/misstaged.records.json", c: ""));

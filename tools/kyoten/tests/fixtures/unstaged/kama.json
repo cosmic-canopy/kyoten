@@ -4,12 +4,13 @@
   "license": "MIT OR Apache-2.0",
   "kind": "executable",
   "kama": ">=0.9.1068",
-  "description": "a fixture: a game depending on a module whose world component takes a backend, naming none and reaching none of it",
+  "description": "a fixture: a game depending on modules whose world components take a backend, naming none and reaching none of them",
   "entry": "src/app.kama",
   "preloadFiles": ["content@/unstaged/content"],
   "dependencies": {
     "kyoten": { "path": "../../../../../engine" },
-    "solver": { "path": "../solver" }
+    "solver": { "path": "../solver" },
+    "leftout": { "path": "../leftout" }
   },
   "modules": {
     ".": { "visibility": "internal" },

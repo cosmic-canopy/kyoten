@@ -10,6 +10,6 @@
   },
   "modules": {
     ".": { "visibility": "public", "importsOnly": ["kyoten::frame"] },
-    "extra": { "visibility": "public", "importsOnly": ["."] }
+    "extra": { "visibility": "public", "importsOnly": [".", "kyoten::frame"] }
   }
 }

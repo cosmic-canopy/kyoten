@@ -294,6 +294,37 @@
         world rebuilt from the components each step, as Unity Physics "forgoes this caching in favor of simplicity and
         control", which question 12 already rules out, since the backend keeps state.
 
+- **2026-12-06, built: hooks in the tool** (the sixty-fifth session), in one commit on kyoten's pin,
+  `0.9.1073+g07679969`, gated by `tools/test.sh`, test-first, on the fixtures: `solver`'s `Body` naming both hooks,
+  `solver::extra`'s `Spark` one reaching the stage, the game `staged` naming its own, `misstaged` refused over two, and
+  `mishooked` refused over each way a hook falls short. What was settled while building, by the rules, is reported for
+  the owner to object to.
+  - **What it is:** a component record names its hooks, `"onGain"` and `"onLose"`, each a processor of its module by
+    name, which the engine's records read. The tool checks each as a processor, its parameters and that it returns
+    nothing, and runs a row's gain hooks as the row is made at load: the generated world's `gained(who:)`, which the
+    loader calls after each row it makes, so they run in handle order across families, and which `Create<P>` and
+    `Gain<C>` call when they are built. A lose hook is checked and called nowhere until `Destroy` and `Lose<C>` are.
+  - **Settled: a row's hooks run in its components' full paths' order,** not its columns', so a row runs them in the
+    same order whichever family holds it.
+  - **Settled: a hook reads the row it runs for and writes world components:** a row's component by `ref` is refused,
+    naming `const ref`, since a hook keeps state outside the row, which question 13 makes it for. Bevy's hooks and
+    flecs' observers may write the entity; a hook that writes its row is a widening when a game needs one, breaking
+    nothing.
+  - **Settled: a hook takes no step's time,** since it runs as a row is made or removed, outside a step, and **is not
+    scheduled too,** refused naming the processor to take out of `processors`.
+  - **Settled: a prefab holds every component its components' hooks take,** refused naming the component to add to the
+    hooked component's `requires` or to the prefab, since a row whose hook could not be called would gain no body and
+    say nothing.
+  - **Settled: a dependency's hook reaching a module left out for its missing backend leaves its component out:** a
+    prefab listing it is refused, naming the backend to add, as a prefab reaching that module is; a game's own is
+    refused as its processors are. A world component names no hook, since no row gains or loses it, and a hook names a
+    function of its component's own module.
+  - **Its tests:** the tool's 588 cases, 21 new, 20 of 22 mutations caught. Two are shown equivalent: the returns
+    after a hook's signature is refused and after its parameters are, since a refused hook is never called, the run
+    refused already. One, a left-out library's hooks checked all the same, was caught only once a fixture was added,
+    the library `leftout`, whose component's hook names no function. The engine's 1154, its 1 new caught by 2
+    mutations, each hook's wire name changed.
+
 - **2026-12-06, built: the tool learns a module that takes a backend** (the sixty-fifth session), in one commit on
   kyoten's pin, `0.9.1073+g07679969`, gated by `tools/test.sh`, test-first, on fixtures shaped as `kyoten::physics` will
   be: the library `solver`, whose world components `Stage<S>` and `Journal<S>` each own a backend of its contract

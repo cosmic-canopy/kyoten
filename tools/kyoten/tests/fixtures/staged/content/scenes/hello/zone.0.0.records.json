@@ -1,1 +1,1 @@
-{ "place": { "left": { "prefab": "crate" }, "right": { "prefab": "crate" } } }
+{ "place": { "left": { "prefab": "crate" }, "middle": { "prefab": "barrel" }, "right": { "prefab": "crate" } } }

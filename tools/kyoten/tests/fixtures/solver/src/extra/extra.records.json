@@ -1,1 +1,2 @@
-{ "processors": { "touch": { "phase": "Update" } } }
+{ "components": { "Spark": { "onGain": "spark" } },
+  "processors": { "touch": { "phase": "Update" } } }

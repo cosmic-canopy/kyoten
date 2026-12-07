@@ -22,7 +22,7 @@
 import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::records::Phase, Family, Component,
          Schedule, Processor, Group, Param, Access, headerLine, typeCase };
 
-export { tablesKama, passesKama, worldKama, worldTypeName, worldFieldsOf, worldTypeIn, ImportSet, tablesFile, passesFile, worldFile };
+export { tablesKama, passesKama, worldKama, worldTypeName, worldFieldsOf, worldTypeIn, gainHooksIn, ImportSet, tablesFile, passesFile, worldFile };
 
 // The world type's name, which the fixtures and, at step 7, the generated `run` name.
 fn string worldTypeName() { return "GameWorld"; }
@@ -202,6 +202,8 @@ fn string tablesKama(const ref string game, const ref DynamicArray<Family> famil
     foreach (Phase p in phases()) { imports.add(path: inRoot(game: game, name: passName(phase: p))); }
     imports.add(path: inRoot(game: game, name: requestsPass()));
     imports.add(path: inRoot(game: game, name: extractPass()));
+    bool gains = anyGain(families: families, s: s);
+    if (gains) { imports.add(path: inRoot(game: game, name: gainedPass())); }
     string handle = imports.nameOf(path: "kyoten::frame::Handle");
     string chunkSize = imports.nameOf(path: "kyoten::world::ChunkSize");
     string lookupType = imports.nameOf(path: "kyoten::world::Lookup");
@@ -254,6 +256,7 @@ fn string tablesKama(const ref string game, const ref DynamicArray<Family> famil
         foreach (Phase p in phases()) { t = t + "    friend " + passName(phase: p) + "[chunks];\n"; }
         t = t + "    friend " + requestsPass() + "[chunks];\n";
         t = t + "    friend " + extractPass() + "[chunks];\n";
+        if (gains) { t = t + "    friend " + gainedPass() + "[chunks];\n"; }
         t = t + "\n    public ctor make(isize count) { this.chunks = " + fixed + ".make(size: count); }\n\n";
         t = t + "    // A row from a prefab's values, with the handle the lookup issues at its place, or none when every chunk is\n";
         t = t + "    // full: the budget refuses (components § Decided, question 6).\n";
@@ -285,6 +288,45 @@ fn string tablesKama(const ref string game, const ref DynamicArray<Family> famil
 
 // The alias a processor is imported under in passes.kama: `run_` and its path made one name.
 fn string runName(const ref string path) { return "run_" + flat(path: path); }
+
+// The function that runs a made row's gain hooks, which the world's `gained` calls (physics.md § Decided, 2026-12-06,
+// question 13).
+fn string gainedPass() { return "pass_gained"; }
+
+// The gain hooks of a family's components, by their index in the schedule's hooks, in the order of the components'
+// full paths.
+fn DynamicArray<isize> gainHooksIn(const ref Family f, const ref Schedule s) {
+    SortedMap<string, isize> byPath = SortedMap.empty();
+    foreach (const ref Component c in f.components().iterConst()) {
+        isize at = s.gainHookAt(path: c.path());
+        if (at >= 0) { byPath.put(key: copy c.path(), value: at); }
+    }
+    DynamicArray<isize> found = DynamicArray.empty();
+    foreach (string path in byPath) { found.add(item: byPath.getRef(key: path)); }
+    return found;
+}
+
+// Whether any family's component has a gain hook, so the world runs them as a row is made.
+fn bool anyGain(const ref DynamicArray<Family> families, const ref Schedule s) {
+    foreach (const ref Family f in families.iterConst()) { if (gainHooksIn(f: f, s: s).length() > 0) { return true; } }
+    return false;
+}
+
+// One call of a hook for the row at chunk `k`, row `i` of the family's table: a column's row, a world component, or the
+// row's handle, `who`. A hook takes no step's time.
+fn string hookCallOf(const ref Processor p, const ref Family f, const ref ImportSet worldNames) {
+    string args = "";
+    foreach (const ref Param a in p.params().iterConst()) {
+        string value = match (a.access()) {
+            case TableComponent: "w." + tableField(f: f) + ".chunks[k]." + columnOf(f: f, path: a.path()) + "[i]";
+            case WorldComponent: "w.world_" + worldNames.nameOf(path: a.path());
+            case EntityHandle: "who";
+            case StepTime: "";
+        };
+        args = args.isEmpty() ? a.name() + ": " + value : args + ", " + a.name() + ": " + value;
+    }
+    return runName(path: p.path()) + "(" + args + ");";
+}
 
 // The families a processor runs on: each whose components include every table component it names.
 fn DynamicArray<isize> familiesFor(const ref Processor p, const ref DynamicArray<Family> families) {
@@ -485,6 +527,20 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
     foreach (Phase p in phases()) { imports.declare(name: passName(phase: p)); }
     imports.declare(name: requestsPass());
     imports.declare(name: extractPass());
+    bool gains = anyGain(families: families, s: s);
+    if (gains) {
+        imports.declare(name: gainedPass());
+        imports.add(path: "kyoten::frame::Handle");
+        imports.add(path: "kyoten::world::Place");
+        foreach (const ref Family f in families.iterConst()) {
+            DynamicArray<isize> hooks = gainHooksIn(f: f, s: s);
+            foreach (isize h in hooks) {
+                imports.addAs(path: s.hooks()[h].processor().path(), alias: runName(path: s.hooks()[h].processor().path()));
+                // KY-76's stopgap, as for a processor.
+                foreach (const ref string b in s.hooks()[h].processor().backends().iterConst()) { imports.add(path: b); }
+            }
+        }
+    }
     imports.add(path: "kyoten::frame::Requests");
     imports.add(path: "kyoten::frame::RenderFrame");
     imports.add(path: "kyoten::frame::FrameTime");
@@ -523,7 +579,8 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
     t = t + "// whose family has the components it names. Output runs once a display frame. Only this file imports processors.\n";
     t = t + "// The generator's own names: no game writes them.\n\n";
     t = t + imports.block();
-    t = t + "export { pass_input, pass_update, pass_constraints, pass_output, " + requestsPass() + ", " + extractPass() + " };\n";
+    t = t + "export { pass_input, pass_update, pass_constraints, pass_output, " + requestsPass() + ", " + extractPass()
+        + (gains ? ", " + gainedPass() : "") + " };\n";
     int32 counter = 0;
     foreach (Phase phase in phases()) {
         if (phase == Phase::Input) {
@@ -632,6 +689,37 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
         t = t + "    }\n";
     }
     t = t + "}\n";
+    if (gains) {
+        t = t + "\n// The gain hooks of the row `who` names, as it is made (physics.md § Decided, 2026-12-06, question 13): each of its\n";
+        t = t + "// components' `onGain`, in the order of their full paths.\n";
+        t = t + "fn void " + gainedPass() + "(ref " + world + " w, " + imports.nameOf(path: "kyoten::frame::Handle") + " who) {\n";
+        t = t + "    Optional<" + imports.nameOf(path: "kyoten::world::Place") + "> found = w.lookup.locate(who: who);\n";
+        t = t + "    match (found) {\n";
+        t = t + "        case Some(value: at): {\n";
+        isize n = 0;
+        foreach (const ref Family f in families.iterConst()) {
+            DynamicArray<isize> hooks = gainHooksIn(f: f, s: s);
+            if (hooks.length() > 0) {
+                t = t + "            if (at.table == ${n}) {\n";
+                bool rows = false;
+                foreach (isize h in hooks) { if (s.hooks()[h].processor().tableComponents().length() > 0) { rows = true; } }
+                if (rows) {
+                    t = t + "                isize k = cast<isize>(at.chunk);\n";
+                    t = t + "                isize i = cast<isize>(at.row);\n";
+                }
+                foreach (isize h in hooks) {
+                    t = t + "                " + hookCallOf(p: s.hooks()[h].processor(), f: f, worldNames: worldNames) + "\n";
+                }
+                t = t + "            }\n";
+            }
+            n = n + 1;
+        }
+        t = t + "        }\n";
+        t = t + "        // A handle the world has just issued always has its place.\n";
+        t = t + "        case None: { }\n";
+        t = t + "    };\n";
+        t = t + "}\n";
+    }
     t = t + extractKama(families: families, s: s, imports: imports, worldNames: worldNames, world: world);
     return t;
 }
@@ -788,6 +876,7 @@ fn ImportSet worldImports(const ref string game, const ref DynamicArray<Family> 
     }
     // The loader's `startWorld` lays the world record over each world component (rendering.md § Decided, 2026-12-04).
     if (s.worldComponents().length() > 0) { imports.add(path: inRoot(game: game, name: "startWorld")); }
+    if (anyGain(families: families, s: s)) { imports.add(path: inRoot(game: game, name: gainedPass())); }
     return imports;
 }
 
@@ -882,6 +971,8 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
     foreach (Phase p in phases()) { t = t + "    friend " + passName(phase: p) + "[" + fields + "];\n"; }
     t = t + "    friend " + requestsPass() + "[" + fields + "];\n";
     t = t + "    friend " + extractPass() + "[" + fields + "];\n";
+    bool gains = anyGain(families: families, s: s);
+    if (gains) { t = t + "    friend " + gainedPass() + "[" + fields + ", lookup];\n"; }
     // The loader's `startWorld`, which lays the world record over each world component made from its default, reaches
     // those alone; one made before the world was made from the record already.
     string worldOnly = "";
@@ -947,6 +1038,11 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
         t = t + "        return this." + tableField(f: f) + ".add(lookup: this.lookup, table: ${k}, row: prefab);\n";
         t = t + "    }\n";
         k = k + 1;
+    }
+    if (gains) {
+        t = t + "\n    // The gain hooks of the row `who` names, as it is made: what the loader calls after each `create_` (physics.md\n";
+        t = t + "    // § Decided, 2026-12-06, question 13), and `Create<P>` and `Gain<C>` will where they apply.\n";
+        t = t + "    public fn void gained(" + handle + " who) { " + gainedPass() + "(w: this, who: who); }\n";
     }
     t = t + "}\n";
     return t;

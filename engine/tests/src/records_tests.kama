@@ -145,7 +145,8 @@ fn void codeDefaults(ref Tally t) {
             && m.components().getRef(key: "C").history() == 0 && m.components().getRef(key: "C").saved()
             && !m.components().getRef(key: "C").output()
             && m.components().getRef(key: "C").requires().length() == 0
-            && noCombine(o: m.components().getRef(key: "C").combine());
+            && noCombine(o: m.components().getRef(key: "C").combine())
+            && m.components().getRef(key: "C").onGain().isEmpty() && m.components().getRef(key: "C").onLose().isEmpty();
         if (!module) { why = "a module default is wrong"; }
         else if (!group) { why = "a processor group default is wrong"; }
         else if (!processor) { why = "a processor default is wrong"; }
@@ -212,6 +213,20 @@ fn void backends(ref Tally t) {
     string notPath = mergeModule(m: b, src: "{ \"backends\": { \"kyoten::physics::Physics\": 3 } }");
     refused(t: t, name: "records: a backend that is no path is refused, naming its key", why: notPath,
             want: "backends.kyoten::physics::Physics");
+}
+
+// A component record names its hooks (physics.md § Decided, question 13, 2026-12-06): a processor of its module run
+// for each row that gains the component, and one for each row about to lose it.
+fn void hooks(ref Tally t) {
+    ModuleRecord m = ModuleRecord.make();
+    string why = mergeModule(m: m, src: "{ \"components\": { \"Collider\": { \"onGain\": \"addBody\", \"onLose\": \"removeBody\" }, \"Mark\": { \"onGain\": \"marked\" } } }");
+    if (why.isEmpty()) {
+        bool ok = m.components().getRef(key: "Collider").onGain() == "addBody"
+            && m.components().getRef(key: "Collider").onLose() == "removeBody"
+            && m.components().getRef(key: "Mark").onGain() == "marked" && m.components().getRef(key: "Mark").onLose().isEmpty();
+        if (!ok) { why = "a hook read wrong"; }
+    }
+    t.verdict(name: "records: a component record names its hooks, `onGain` and `onLose`, each alone or both", why: why);
 }
 
 // A module's records merge with another layer's by key, as every content layer does (project-database question 11):
@@ -398,6 +413,7 @@ fn void recordsTests(ref Tally t) {
     actionKinds(t: t);
     codeRefusals(t: t);
     backends(t: t);
+    hooks(t: t);
     tiers(t: t);
     layering(t: t);
     sceneDefaults(t: t);

@@ -18,6 +18,9 @@
 //   with no order between them may not conflict: neither may write what the other reads or writes (question 5).
 // - **Rates are whole hertz on one base clock,** their least common multiple, warned of above 1,000 Hz with the nearest
 //   rates that fit (question 2). Output runs once a display frame and takes no rate.
+// - **A component's hooks** (physics.md § Decided, 2026-12-06, question 13) are processors of its module its record
+//   names, `onGain` and `onLose`, checked as a processor is and run for each row that gains the component or is about
+//   to lose it, never scheduled. A hook reads the row it runs for and writes world components, and takes no step's time.
 //
 // Every problem is named, with its record's or its code's file and the fix, and one run names them all.
 
@@ -27,7 +30,7 @@ import { kyoten::records::Phase, kyoten::records::Store, kyoten::records::Blend,
          std::collections::DynamicArray, std::collections::SortedMap, Records, CodeFile, Index, FunctionEntry,
          ParamEntry, CtorEntry, Family, Component, Refusals, Manifest, inModule, lastOf, moduleOfPath, rootRecordsFile };
 
-export { Access, Param, Processor, Group, Schedule, buildSchedule, phaseName };
+export { Access, Param, Processor, Hook, Group, Schedule, buildSchedule, phaseName };
 
 // What a parameter is handed.
 type enum Access { TableComponent, WorldComponent, EntityHandle, StepTime }
@@ -113,6 +116,26 @@ type resource Processor {
     }
 }
 
+// A component's hook (physics.md § Decided, 2026-12-06, question 13): a processor of its module, run for each row that
+// gains the component, or for each row about to lose it, its components still read.
+type resource Hook {
+    string componentPath = "";
+    bool gaining = true;
+    Processor runs;
+
+    public ctor make(string component, bool gain, Processor runs) {
+        this.componentPath = give component;
+        this.gaining = gain;
+        this.runs = give runs;
+    }
+
+    // The component's full path.
+    public const fn const ref string component() { return this.componentPath; }
+    // True for its `onGain`, false for its `onLose`.
+    public const fn bool gains() { return this.gaining; }
+    public const fn const ref Processor processor() { return this.runs; }
+}
+
 type resource Group {
     string fullPath = "";
     Phase phaseValue = Phase::Update;
@@ -149,10 +172,13 @@ type resource Schedule {
     // its constructor refuses them with.
     SortedMap<string, string> settingsList = SortedMap.empty();
     SortedMap<string, string> errorList = SortedMap.empty();
+    // The components' hooks, in the order of their records.
+    DynamicArray<Hook> hookList = DynamicArray.empty();
 
     friend buildSchedule[baseRate, worldList, blendList, orders, backendList, settingsList, errorList];
     friend ratesAndGroups[groupList];
     friend processorsOf[processorList];
+    friend hookOf[hookList];
     friend orderPhase[groupList];
 
     public ctor make() { }
@@ -160,6 +186,16 @@ type resource Schedule {
     public const fn int32 baseHz() { return this.baseRate; }
     public const fn const ref DynamicArray<Processor> processors() { return this.processorList; }
     public const fn const ref DynamicArray<Group> groups() { return this.groupList; }
+    public const fn const ref DynamicArray<Hook> hooks() { return this.hookList; }
+    // The index of the gain hook of the component at `path` in `hooks()`, or -1 when it has none.
+    public const fn isize gainHookAt(const ref string path) {
+        isize i = 0;
+        while (i < this.hookList.length()) {
+            if (this.hookList[i].gains() && this.hookList[i].component() == path) { return i; }
+            i = i + 1;
+        }
+        return -1;
+    }
     // The world components, by full path, sorted.
     public const fn const ref DynamicArray<string> worldComponents() { return this.worldList; }
     // Whether the component at `path` blends, so its table keeps its previous sample.
@@ -902,6 +938,97 @@ unsafe fn void processorsOf(const ref DynamicArray<CodeFile> files, bool depende
     }
 }
 
+// One of a component's hooks, `name` from its record's `onGain` (`gain`) or `onLose` (physics.md § Decided, 2026-12-06,
+// question 13): a processor of the component's module, checked as a processor is, which reads the row it runs for,
+// writes world components, takes no step's time, and is not scheduled too. A dependency's that reaches a module left
+// out for its missing backend is left out, and its component is held in `blocked`, with why, so a prefab listing it is
+// refused; a game's is refused as its processors are.
+unsafe fn void hookOf(const ref string module, const ref string c, bool gain, const ref string name, const ref string file,
+                      bool dependency, const ref Index idx, const ref Manifest game, const ref SortedMap<string, bool> world,
+                      const ref SortedMap<string, bool> worldAll, const ref SortedMap<string, bool> ownState,
+                      const ref SortedMap<string, string> unbacked, const ref string rootFile,
+                      const ref SortedMap<string, string> recordOf, ref Schedule s, ref SortedMap<string, string> blocked,
+                      ref Refusals no) {
+    if (name.isEmpty()) { return; }
+    string event = gain ? "onGain" : "onLose";
+    string component = inModule(module: module, name: c);
+    if (worldAll.contains(key: component)) {
+        no.add(where: file, what: "world component `${c}` names an `${event}`: the world holds one, not a row, so no row gains or loses it");
+        return;
+    }
+    if (name.contains(substring: "::")) {
+        no.add(where: file, what: "component `${c}`'s `${event}` names `${name}`: a hook is a processor of its component's own module: name one declared in `${module}`");
+        return;
+    }
+    string path = inModule(module: module, name: name);
+    isize at = idx.functionAt(path: path);
+    if (at < 0) {
+        no.add(where: file, what: "component `${c}`'s `${event}` names no function `${path}`: declare it in module `${module}`, and export it");
+        return;
+    }
+    string reached = reachedUnbacked(found: idx.functions()[at], unbacked: unbacked);
+    if (dependency && !reached.isEmpty()) {
+        string other = moduleOfPath(path: reached);
+        blocked.put(key: copy component, value: "whose hook `${path}` reaches `${other}`, whose world component `${reached}` takes a backend, and the game names none: " + addBackend(world: reached, rootFile: rootFile));
+        return;
+    }
+    if (recordOf.contains(key: path)) {
+        no.add(where: recordOf.getRef(key: path), what: "processor `${name}` is `${c}`'s `${event}` hook, and is scheduled too: a hook runs as a row gains or loses its component, not each step: remove it from `processors`");
+        return;
+    }
+    DynamicArray<Param> params = DynamicArray.empty();
+    bool typed = signature(found: idx.functions()[at], game: game, idx: idx, world: world, ownState: ownState,
+                           unbacked: unbacked, rootFile: rootFile, phase: Phase::Update, params: params, no: no);
+    if (!typed) { return; }
+    string code = copy idx.functions()[at].file();
+    bool ok = true;
+    isize i = 0;
+    while (i < params.length()) {
+        string written = copy idx.functions()[at].params()[i].type();
+        if (params[i].access() == Access::StepTime) {
+            no.add(where: code, what: "hook `${path}`, `${c}`'s `${event}`, takes `const ref ${written}`: a hook runs as a row is made or removed, outside a step, so it takes no step's time");
+            ok = false;
+        }
+        if (params[i].access() == Access::TableComponent && params[i].writes()) {
+            no.add(where: code, what: "hook `${path}`, `${c}`'s `${event}`, takes `ref ${written}`: a hook reads the row it runs for, `const ref ${written}`, and writes world components alone");
+            ok = false;
+        }
+        i = i + 1;
+    }
+    if (!ok) { return; }
+    DynamicArray<string> backends = backendsOf(found: idx.functions()[at], s: s);
+    s.hookList.add(item: Hook.make(component: give component, gain: gain,
+                                   runs: Processor.make(path: give path, recordFile: copy file, codeFile: give code,
+                                                        phase: Phase::Update, group: "", hz: 0, times: 1, params: give params,
+                                                        scheme: Optional::None, backends: give backends)));
+}
+
+// The hooks of `files`' component records; none of a dependency's module left out for its missing backend.
+unsafe fn void hooksOf(const ref DynamicArray<CodeFile> files, bool dependency, const ref Index idx,
+                       const ref Manifest game, const ref SortedMap<string, bool> world,
+                       const ref SortedMap<string, bool> worldAll, const ref SortedMap<string, bool> ownState,
+                       const ref SortedMap<string, string> unbacked, const ref string rootFile,
+                       const ref SortedMap<string, string> recordOf, ref Schedule s, ref SortedMap<string, string> blocked,
+                       ref Refusals no) {
+    foreach (const ref CodeFile f in files.iterConst()) {
+        if (dependency && unbacked.contains(key: f.module())) { continue; }
+        foreach (string c in f.record().components()) {
+            hookOf(module: f.module(), c: c, gain: true, name: f.record().components().getRef(key: c).onGain(), file: f.file(),
+                   dependency: dependency, idx: idx, game: game, world: world, worldAll: worldAll, ownState: ownState,
+                   unbacked: unbacked, rootFile: rootFile, recordOf: recordOf, s: s, blocked: blocked, no: no);
+            hookOf(module: f.module(), c: c, gain: false, name: f.record().components().getRef(key: c).onLose(), file: f.file(),
+                   dependency: dependency, idx: idx, game: game, world: world, worldAll: worldAll, ownState: ownState,
+                   unbacked: unbacked, rootFile: rootFile, recordOf: recordOf, s: s, blocked: blocked, no: no);
+        }
+    }
+}
+
+// Whether a family holds the component at `path`.
+fn bool holds(const ref Family fam, const ref string path) {
+    foreach (const ref Component c in fam.components().iterConst()) { if (c.path() == path) { return true; } }
+    return false;
+}
+
 // The orders `files`' records state in one phase, each between siblings.
 unsafe fn void statedOrders(const ref DynamicArray<CodeFile> files, const ref Schedule s, Phase phase, const ref string ph,
                             ref Level top, ref SortedMap<string, Level> inner, const ref SortedMap<string, string> groupOf,
@@ -1108,6 +1235,36 @@ unsafe fn Schedule buildSchedule(const ref Records r, const ref Index idx, const
     processorsOf(files: r.dependencyCode(), dependency: true, idx: idx, game: game, world: inWorld, ownState: ownState,
                  unbacked: unbacked, rootFile: rootFile, moduleRate: moduleRate, s: s, groupOf: groupOf,
                  recordOf: recordOf, no: no);
+
+    // The components' hooks, the game's and its dependencies' (physics.md § Decided, 2026-12-06, question 13). A prefab
+    // holds every component its components' hooks take, and lists none whose hook is left out.
+    SortedMap<string, string> blocked = SortedMap.empty();
+    hooksOf(files: r.code(), dependency: false, idx: idx, game: game, world: inWorld, worldAll: world, ownState: ownState,
+            unbacked: unbacked, rootFile: rootFile, recordOf: recordOf, s: s, blocked: blocked, no: no);
+    hooksOf(files: r.dependencyCode(), dependency: true, idx: idx, game: game, world: inWorld, worldAll: world,
+            ownState: ownState, unbacked: unbacked, rootFile: rootFile, recordOf: recordOf, s: s, blocked: blocked, no: no);
+    foreach (const ref Family fam in families.iterConst()) {
+        string where = copy r.prefabs().getRef(key: fam.root()).where();
+        string prefab = copy fam.root();
+        foreach (const ref Component c in fam.components().iterConst()) {
+            if (blocked.contains(key: c.path())) {
+                string path = copy c.path();
+                no.add(where: where, what: "prefab `${prefab}` lists `${path}`, " + blocked.getRef(key: c.path()));
+                continue;
+            }
+            foreach (const ref Hook h in s.hooks().iterConst()) {
+                if (h.component() != c.path()) { continue; }
+                foreach (const ref Param p in h.processor().params().iterConst()) {
+                    if (p.access() != Access::TableComponent || holds(fam: fam, path: p.path())) { continue; }
+                    string bare = copy c.name();
+                    string hook = copy h.processor().path();
+                    string needs = lastOf(path: p.path());
+                    string needsPath = copy p.path();
+                    no.add(where: where, what: "prefab `${prefab}` lists `${bare}`, whose hook `${hook}` takes `${needs}` (`${needsPath}`), which the prefab does not hold: add it to `${bare}`'s `requires`, or to the prefab");
+                }
+            }
+        }
+    }
 
     // Each phase's order, and the no-conflict rule (frame-phases question 5).
     foreach (Phase phase in allPhases()) {

@@ -82,6 +82,8 @@ type resource ComponentRecord {
     @field(name: "output", default) bool outputField = false;
     @field(name: "requires", default) DynamicArray<string> requiresField = DynamicArray.empty();
     @field(name: "combine") Optional<Combine> combineField = Optional::None;
+    @field(name: "onGain", default) string onGainField = "";
+    @field(name: "onLose", default) string onLoseField = "";
     @field(name: "note", default) string noteField = "";
 
     public default ctor make() { }
@@ -100,6 +102,10 @@ type resource ComponentRecord {
     public const fn const ref DynamicArray<string> requires() { return this.requiresField; }
     // Needed by a component sent with `Send<C>`.
     public const fn Optional<Combine> combine() { return this.combineField; }
+    // Its hooks (physics.md § Decided, question 13, 2026-12-06): a processor of its module, by name, run for each row
+    // that gains it, and one for each row about to lose it, its components still read; "" when it has none.
+    public const fn const ref string onGain() { return this.onGainField; }
+    public const fn const ref string onLose() { return this.onLoseField; }
     public const fn const ref string note() { return this.noteField; }
 }
 

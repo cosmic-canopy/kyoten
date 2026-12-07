@@ -1,8 +1,15 @@
 // A module of `solver`'s with no world component that takes a backend, whose processor reaches `solver`'s `Body`: in a
-// game only while `solver` is.
+// game only while `solver` is. Its `Spark`'s gain hook reaches `solver`'s stage, so a game listing it names the stage's
+// backend.
 
-import { solver::Body };
+import { kyoten::frame::Handle, solver::Body, solver::Solver, solver::Stage };
 
-export { touch };
+export { Spark, touch, spark };
+
+@generate(Serializable, Deserializable)
+type value Spark { @field public int32 n = 0; public default ctor make() { } }
 
 fn void touch(const ref Body body) { }
+
+// `Spark`'s gain hook.
+fn void spark<S: Solver<S>>(ref Stage<S> stage, Handle me) { stage.hear(what: "spark", slot: me.slot()); }

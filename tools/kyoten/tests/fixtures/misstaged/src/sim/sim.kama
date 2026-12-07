@@ -3,9 +3,9 @@
 // whose backend its module does not export, a generic one with no backend named, and a processor reaching `solver`'s
 // `Body` though `solver::Journal` has no backend, while the root records name one for `solver::Stage`.
 
-import { solver::Body };
+import { kyoten::frame::Handle, solver::Body, solver::Solver, solver::Stage };
 
-export { Fake, Loose, Ledger, Book, Shelf, Drawer, Chest, Crate, Oops, Knobs, Bare, Pool, Spare, Bin, peek };
+export { Fake, Loose, Ledger, Book, Shelf, Drawer, Chest, Crate, Oops, Knobs, Bare, Pool, Spare, Bin, Tag, peek, tagged };
 
 type resource Fake { int32 n = 0; public ctor make() { } }
 
@@ -55,3 +55,9 @@ type resource Spare<B> { int32 n = 0; public ctor make() { } }
 type resource Bin<B> { int32 n = 0; public ctor make() { } }
 
 fn void peek(const ref Body body) { }
+
+// A tag of the game's own, whose gain hook reaches `solver`'s stage.
+@generate(Serializable, Deserializable)
+type value Tag { @field public int32 n = 0; public default ctor make() { } }
+
+fn void tagged<S: Solver<S>>(ref Stage<S> stage, Handle me) { }

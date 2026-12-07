@@ -4,11 +4,13 @@
 // over the same backend; a component, and processors generic over the backend, which the generated world calls with the
 // one named. Its records give the module a rate, a group that iterates with an order inside it, a processor `first`
 // ahead of the group, and one that reaches nothing of the module's, so a game schedules a dependency's as it does its
-// own, and leaves out all of them when it names no backend.
+// own, and leaves out all of them when it names no backend. `Body`'s record names its hooks (question 13), which the
+// stage hears, as the physics module keeps a body for each collider.
 
-import { kyoten::frame::Time };
+import { kyoten::frame::Time, kyoten::frame::Handle };
 
-export { StageSettings, StageRefused, Solver, Stage, JournalSettings, Journal, Body, settle, steady, gather, idle };
+export { StageSettings, StageRefused, Solver, Stage, JournalSettings, Journal, Body, settle, steady, gather, idle, track,
+         untrack };
 
 // What a stage is made from, which the world record lays its values over.
 @generate(Serializable, Deserializable)
@@ -29,12 +31,13 @@ type contract Solver<T is This> for resource {
     const fn int32 solved();
 }
 
-// The world component that owns its backend, and counts what its processors did besides.
+// The world component that owns its backend, and counts what its processors did besides, and what its hooks heard.
 type resource Stage<S: Solver<S>> {
     S backend;
     int32 limitHeld;
     int32 steadiedCount = 0;
     int32 gatheredCount = 0;
+    string heardList = "";
 
     public ctor Result<Stage<S>, StageRefused> make(StageSettings settings) {
         Result<S, StageRefused> made = S.make(settings: settings);
@@ -55,6 +58,12 @@ type resource Stage<S: Solver<S>> {
     public const fn int32 steadied() { return this.steadiedCount; }
     public const fn int32 gathered() { return this.gatheredCount; }
     public const fn int32 limit() { return this.limitHeld; }
+    // A hook's word for a row, by its handle's slot, in the order heard: `body 2, mark 2`.
+    public fn void hear(const ref string what, uint32 slot) {
+        string one = "${what} ${slot}";
+        this.heardList = this.heardList.isEmpty() ? copy one : this.heardList + ", " + one;
+    }
+    public const fn const ref string heard() { return this.heardList; }
 }
 
 // What a journal is made from.
@@ -99,3 +108,9 @@ fn void gather<S: Solver<S>>(ref Stage<S> stage, ref Journal<S> journal) {
 
 // Once a step, in Update, reaching nothing of the module's: in a game only while its module is.
 fn void idle(const ref Time time) { }
+
+// `Body`'s gain hook: the stage hears each body as its row is made.
+fn void track<S: Solver<S>>(ref Stage<S> stage, Handle me, const ref Body body) { stage.hear(what: "body", slot: me.slot()); }
+
+// `Body`'s lose hook, checked as a processor is, and called nowhere until `Destroy` and `Lose<C>` are built.
+fn void untrack<S: Solver<S>>(ref Stage<S> stage, Handle me) { stage.hear(what: "lost", slot: me.slot()); }

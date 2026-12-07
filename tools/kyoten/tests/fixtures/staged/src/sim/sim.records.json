@@ -1,2 +1,3 @@
-{ "components": { "Log": { "store": "World" } },
+{ "components": { "Log": { "store": "World" }, "Mark": { "onGain": "marked" }, "Aim": { "onGain": "aimed" },
+                  "Quiet": { "onLose": "hushed" } },
   "processors": { "report": { "phase": "Output" } } }

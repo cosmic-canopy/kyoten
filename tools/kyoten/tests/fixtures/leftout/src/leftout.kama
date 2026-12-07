@@ -1,0 +1,10 @@
+// A module a game leaves out when it names no backend for `Pool`: its component `Ripple`'s hook names no function, which
+// a game holding the module would be refused over, and one leaving it out never checks, as it never checks the
+// module's processors.
+
+export { Pool, Ripple };
+
+type resource Pool<B> { int32 n = 0; public ctor make() { } }
+
+@generate(Serializable, Deserializable)
+type value Ripple { @field public int32 n = 0; public default ctor make() { } }

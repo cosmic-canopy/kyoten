@@ -1,5 +1,5 @@
 { "rate": 30,
-  "components": { "Stage": { "store": "World" }, "Journal": { "store": "World" }, "Body": {} },
+  "components": { "Stage": { "store": "World" }, "Journal": { "store": "World" }, "Body": { "onGain": "track", "onLose": "untrack" } },
   "processors": { "settle": { "group": "settling" },
                   "steady": { "group": "settling", "after": ["settle"] },
                   "gather": { "phase": "Constraints", "first": true },
