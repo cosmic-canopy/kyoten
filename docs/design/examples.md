@@ -243,3 +243,26 @@ KYR-29 and KYR-40.
      and its gravity.
   - **Waits for its part:** where the level's collision comes from once it is glTF (its nodes' names, glTF's physics
     extensions, or every triangle), laid out when the glTF level comes up, on question 4's answer.
+- **2026-12-07, the owner: the hello cube lives in kyoten, `templates/hello-cube/`, a test project, and fps grows into
+  the FPS demo** (the sixty-fifth session's question 18, asked twice in the chat; the owner: "A, as recommended. Yes
+  hello cube is more of a "test" project than an actual "example" demo game project."). Asked first as where A1's
+  checks go when fps outgrows the cube, which was not clear; the owner set the two apart: "The hello cube is the most
+  basic example we want to present for people to get started and for our tests. The FPS demo is our first example
+  project that is desiged to show how you would make a particular type of game." Until now `kyoten-example-fps` held
+  the hello cube alone, since question 2 (2026-11-07) made it A's first milestone there, and step 12 grows fps past it.
+  1. **The hello cube moves into kyoten's own repository, `templates/hello-cube/`,** its files, its README and its line
+     and web-size records as they are, and the gate's checks hold it there: its frame natively and in each browser,
+     debug and release, turned 15 steps later, its lines and its web code. KYR-30's `kyoten new` later writes it out
+     as a new game's first content, which is how people start.
+  2. **It is a test project first,** never offered as an example game. The examples the engine manager offers are the
+     demo games, each its own repository.
+  3. **fps grows into the FPS demo** with its own records, each raise with its reason; its frame checks are A2's. A2's
+     "A1's numbers still hold" is held on the hello cube in kyoten.
+  4. **Why:** it is always present, so the gate never skips the engine's most basic test because a repository is not
+     cloned. The peers keep their starter with the engine and their genre samples apart: kama and Bevy keep their basic
+     examples in their own repositories (read), and Unreal ships its starter templates in its own `Templates/` folder,
+     while its Lyra and Godot's demo projects are separate downloads *(general knowledge, not checked here)*, as fps
+     and vr are.
+  - **Rejected:** (B) a repository of its own, as fps and vr, which the gate would skip wherever it is not cloned.
+  - **Settles the 2026-12-04 built entry's item 6,** "A1's checks move to that template when fps outgrows it": the
+    cube and its checks move first, before step 12 grows fps.

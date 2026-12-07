@@ -236,7 +236,8 @@ question 3, 2026-11-08), and with `Spin` electing its default (components § Dec
 first slice's step 10** (2026-12-04) as `kyoten-example-fps`, A1: these files, with `hello` read as the game's package
 name, which begins every module path, so fps's generated file is `src/fps.generated.kama` and its import
 `fps::generated::Actions`. kyoten's gate draws it natively and in each browser and holds its four checks (A1 in
-[FIRST-SLICE.md](FIRST-SLICE.md)).
+[FIRST-SLICE.md](FIRST-SLICE.md)). It moves into kyoten as `templates/hello-cube/`, a test project and `kyoten new`'s
+first content, before fps grows into the FPS demo (examples § Decided, 2026-12-07).
 
 ```kama
 // src/app.kama, written by `kyoten new`; `run` is generated beside it, in src/hello.generated.kama

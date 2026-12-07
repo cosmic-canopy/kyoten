@@ -1240,8 +1240,10 @@ and every tree were what the sixty-fourth session gated green.
 - **The owner's answer to question 17** ("yes we need a transform hierarchy"; components.md § Decided, 2026-12-07):
   the first-person camera sits on the player's head, a child at eye height, so KYR-62 is built for step 12. Question 18
   was not clear as asked. The owner: the hello cube is the most basic example, for people to get started and for the
-  tests, and the FPS demo is the first example of how to make a kind of game, with another queued after it (vr's). It
-  was asked again in the chat: where the hello cube lives once fps grows past it.
+  tests, and the FPS demo is the first example of how to make a kind of game, with another queued after it (vr's). Asked
+  again, where the hello cube lives once fps grows past it, and answered (A) ("A, as recommended. Yes hello cube is
+  more of a "test" project than an actual "example" demo game project."; examples.md § Decided, 2026-12-07): it moves
+  into kyoten as `templates/hello-cube/`, and fps grows into the FPS demo.
 - **Filed: KY-77,** a manifest's flag cannot be gated on the C compiler's family, so the guard's clang spelling stops
   every gcc build (Linux, the Steam Deck). Not on the FPS path.
 - **Mistakes to keep:**
@@ -1255,18 +1257,20 @@ and every tree were what the sixty-fourth session gated green.
   - **The first frame a guard refuses is not the largest:** the question named EPA's 48,256 B; measured whole with the
     guard as a warning, the step's own `ProcessBodyPair` is 72,448 B.
 - **Next session:**
-  1. **Step 12, the player,** on the owner's answers to questions 17 and 18 (asked at this session's end; 17 answered,
-     above): fps names
+  1. **The hello cube into kyoten, `templates/hello-cube/`** (question 18's answer): fps's files, README and records
+     copied as they are, the gate's and the tool's tests' legs pointed at it, red with the folder missing and green with
+     it, AGENTS.kyoten.md's layout and gate text and REFERENCE saying so; fps unchanged until step 12.
+  2. **Step 12, the player,** on the owner's answers to questions 17 and 18 (both above): fps names
      the backend and depends on `@kyoten/physics_jolt`, `jolt` in its `debug.optimize`; a level of box prefabs, each a
      `Collider`; the player a `Character`, its movement written as `CharacterMotion` through step 8's actions, with
      look, jump and the cursor locked. fps's web code is measured before the gate, since Jolt joins it. The camera on
      the player's head, a child: KYR-62's questions laid out from the code and asked first, the player walking and
      colliding while they are answered.
-  2. **The bound on frames in flight, as answered (A),** `@kama/graphics`' GFX-22 and kyoten's long `--no-window` case,
+  3. **The bound on frames in flight, as answered (A),** `@kama/graphics`' GFX-22 and kyoten's long `--no-window` case,
      after the player.
-  3. **Whether `@kama/jolt` is first-party** is kama's to rule, relayed by the owner, with KJOLT-1.
-  4. **On the Mac:** the adapter's legs (its walk's hash on arm64), and the sixty-third session's item 6.
-  5. **Push** kyoten, kama-jolt (`a1239c4`, `bda0817`, `17668b8`) and kyoten-example-fps (`73f7fac`) at the owner's
+  4. **Whether `@kama/jolt` is first-party** is kama's to rule, relayed by the owner, with KJOLT-1.
+  5. **On the Mac:** the adapter's legs (its walk's hash on arm64), and the sixty-third session's item 6.
+  6. **Push** kyoten, kama-jolt (`a1239c4`, `bda0817`, `17668b8`) and kyoten-example-fps (`73f7fac`) at the owner's
      word.
 
 **The sixty-fourth session** (2026-12-05 and 06). Nothing was incoming on any origin. kama's range since the pin was
@@ -3845,8 +3849,9 @@ depth-first through the cube.
 10. **The hello cube in `kyoten-example-fps`** (KYR-14): its files as REFERENCE has them, and the four checks
     measured, then held in CI (KYR-13's first legs). **Built on 2026-12-04** (§ Where it stands;
     [design/examples.md](design/examples.md) § Decided, its built entry). A2 grows fps past the hello cube while A1's
-    numbers still hold, so A1's checks move to `kyoten new`'s template (KYR-30), whose first content is the hello cube,
-    when fps outgrows it.
+    numbers still hold, so the hello cube moves into kyoten as `templates/hello-cube/`, a test project, with its checks,
+    before step 12 grows fps ([design/examples.md](design/examples.md) § Decided, 2026-12-07), and KYR-30's `kyoten new`
+    writes it out as a game's first content.
 
 **A2, the level** (KYR-11), in the order the owner decided on 2026-12-05 ([design/examples.md](design/examples.md)
 § Decided, questions 3 and 4):
