@@ -1266,8 +1266,8 @@ and every tree were what the sixty-fourth session gated green.
   ref moved: each commit equal to its original but for the hashes and the incoming change, its own change the same
   size, no old hash left; and the gate's own fps release build passes the merged record, 348,726 B on emcc 7.0.3.
   Nothing outside `docs/` moved in kyoten, so the gate was not run again. Pushed: kyoten, kama-jolt (`17668b8`),
-  kyoten-example-fps (`73f7fac`), kyoten-example-vr (`bd2919f`) and kama-graphics (`c95da9b`, `@kama/image` from the
-  registry); kama-audio fast-forwarded to the Mac's `90ca23e`.
+  kyoten-example-fps (`73f7fac`), kyoten-example-vr (`bd2919f`), kama-graphics (`c95da9b`, `@kama/image` from the
+  registry) and kama-imagediff (`02add0f`, DIFF-11's Windows leg on 0.9.1073); kama-audio fast-forwarded to the Mac's `90ca23e`.
 - **Next session:**
   1. **At the start, the bump is asked.** kama's range since the pin is 26 commits, to 0.9.1085 (`30480394`), each
      commit's subject read at the readying and the body of each that touches kyoten, and it closes four open rows by their content: KY-73 (KR-479, 0.9.1081, and emcc
