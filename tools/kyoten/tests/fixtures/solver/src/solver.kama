@@ -5,7 +5,7 @@
 // one named. Its records give the module a rate, a group that iterates with an order inside it, a processor `first`
 // ahead of the group, and one that reaches nothing of the module's, so a game schedules a dependency's as it does its
 // own, and leaves out all of them when it names no backend. `Body`'s record names its hooks (question 13), which the
-// stage hears, as the physics module keeps a body for each collider.
+// stage hears, as the physics module keeps a body for each collider, refusing one past its limit (question 14).
 
 import { kyoten::frame::Time, kyoten::frame::Handle };
 
@@ -18,9 +18,12 @@ type value StageSettings { @field public int32 limit = 10; public default ctor m
 
 // What a backend refuses.
 type enum StageRefused implements Error {
-    TooMany;
+    TooMany, Full;
     public const fn string message() {
-        match (this) { case TooMany: { return "the stage's limit is above what its backend holds"; } };
+        match (this) {
+            case TooMany: { return "the stage's limit is above what its backend holds"; }
+            case Full: { return "the stage holds its limit already: raise `Stage`'s `limit` in the world record"; }
+        };
     }
 }
 
@@ -38,6 +41,8 @@ type resource Stage<S: Solver<S>> {
     int32 steadiedCount = 0;
     int32 gatheredCount = 0;
     string heardList = "";
+    int32 bodiesHeld = 0;
+    int32 zonesHeard = 0;
 
     public ctor Result<Stage<S>, StageRefused> make(StageSettings settings) {
         Result<S, StageRefused> made = S.make(settings: settings);
@@ -64,6 +69,15 @@ type resource Stage<S: Solver<S>> {
         this.heardList = this.heardList.isEmpty() ? copy one : this.heardList + ", " + one;
     }
     public const fn const ref string heard() { return this.heardList; }
+    // A body kept, as a backend keeps one, or refused past the limit.
+    public fn Result<Unit, StageRefused> keep() {
+        if (this.bodiesHeld >= this.limitHeld) { return Result::Err(error: StageRefused::Full); }
+        this.bodiesHeld = this.bodiesHeld + 1;
+        return Result::Ok(value: Unit::Unit);
+    }
+    // The zone size a hook read from the scene's grid, and what it read.
+    public fn void hearZones(int32 size) { this.zonesHeard = size; }
+    public const fn int32 zones() { return this.zonesHeard; }
 }
 
 // What a journal is made from.
@@ -109,8 +123,15 @@ fn void gather<S: Solver<S>>(ref Stage<S> stage, ref Journal<S> journal) {
 // Once a step, in Update, reaching nothing of the module's: in a game only while its module is.
 fn void idle(const ref Time time) { }
 
-// `Body`'s gain hook: the stage hears each body as its row is made.
-fn void track<S: Solver<S>>(ref Stage<S> stage, Handle me, const ref Body body) { stage.hear(what: "body", slot: me.slot()); }
+// `Body`'s gain hook: the stage keeps and hears each body as its row is made, and refuses one past its limit.
+fn Result<Unit, StageRefused> track<S: Solver<S>>(ref Stage<S> stage, Handle me, const ref Body body) {
+    Result<Unit, StageRefused> kept = stage.keep();
+    match (kept) {
+        case Ok(value: done): { stage.hear(what: "body", slot: me.slot()); }
+        case Err(error: e): { }
+    };
+    return kept;
+}
 
 // `Body`'s lose hook, checked as a processor is, and called nowhere until `Destroy` and `Lose<C>` are built.
 fn void untrack<S: Solver<S>>(ref Stage<S> stage, Handle me) { stage.hear(what: "lost", slot: me.slot()); }

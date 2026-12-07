@@ -92,7 +92,8 @@ type resource ParamEntry {
 }
 
 // A free function the game or a dependency declares, generic or not: its full path, its module, its file from the
-// game's root (a dependency's prefixed by its name, `kyoten: src/…`), its parameters in order, and what it returns.
+// game's root (a dependency's prefixed by its name, `kyoten: src/…`), its parameters in order, and what it returns, as
+// written and with each type resolved (`Result<Unit, kyoten::physics::PhysicsRefused>`).
 @generate(Serializable, Deserializable)
 type resource FunctionEntry {
     @field(name: "path") string fullPath = "";
@@ -100,14 +101,17 @@ type resource FunctionEntry {
     @field(name: "file") string filePath = "";
     @field(name: "params", default) DynamicArray<ParamEntry> paramList = DynamicArray.empty();
     @field(name: "returns") string returnType = "";
+    @field(name: "returnsPath", default) string returnPath = "";
 
     public default ctor empty() { }
-    public ctor make(string path, string module, string file, DynamicArray<ParamEntry> params, string returns) {
+    public ctor make(string path, string module, string file, DynamicArray<ParamEntry> params, string returns,
+                     string returnsPath) {
         this.fullPath = give path;
         this.moduleName = give module;
         this.filePath = give file;
         this.paramList = give params;
         this.returnType = give returns;
+        this.returnPath = give returnsPath;
     }
 
     public const fn const ref string path() { return this.fullPath; }
@@ -115,6 +119,7 @@ type resource FunctionEntry {
     public const fn const ref string file() { return this.filePath; }
     public const fn const ref DynamicArray<ParamEntry> params() { return this.paramList; }
     public const fn const ref string returns() { return this.returnType; }
+    public const fn const ref string returnsPath() { return this.returnPath; }
 }
 
 // A constructor a type declares: its type's full path, its own name (`make`), its parameters in order, what it
@@ -165,8 +170,9 @@ type resource StaticEntry {
 // What a cached answer holds, numbered: raise it whenever `TypeEntry` learns something, so an answer cached before is
 // asked again rather than read as if it knew. 1 added each type's `default ctor` (step 5.5); 2 whether it is exported,
 // and the `default ctor` as kama marks it rather than as read from its line (KR-360); 3 generic types, the functions,
-// generic or not, and the constructors (physics.md § Decided, 2026-12-06); before 1, none was written.
-fn int32 cacheFormat() { return 3; }
+// generic or not, and the constructors (physics.md § Decided, 2026-12-06); 4 a function's return type resolved, which a
+// hook that may fail names (physics.md § Decided, 2026-12-06, question 14); before 1, none was written.
+fn int32 cacheFormat() { return 4; }
 
 // A dependency's answer, as cached.
 @generate(Serializable, Deserializable)
@@ -414,7 +420,8 @@ unsafe fn Optional<DynamicArray<TypeEntry>> ask(ref Kama kama, const ref Manifes
                         if (isFunction) {
                             functions.add(item: FunctionEntry.make(path: give path, module: give module, file: label + rel,
                                                                    params: paramsOf(doc: x),
-                                                                   returns: textAt(doc: x, key: "returns")));
+                                                                   returns: textAt(doc: x, key: "returns"),
+                                                                   returnsPath: textAt(doc: x, key: "returnsPath")));
                             continue;
                         }
                         found.add(item: TypeEntry.make(name: give name, path: give path, kind: give kind,

@@ -286,7 +286,8 @@ fn string loaderKama(const ref string game, const ref DynamicArray<Family> famil
         foreach (const ref Component c in f.components().iterConst()) {
             if (c.path() == cameraPath()) { camera = copy c.field(); }
         }
-        t = t + "// An entity of `" + f.root() + "`'s family made from `row`, or a refusal when its table is full. `what` names what made\n";
+        string full = gainHooksIn(f: f, s: s).length() > 0 ? "its table is full or a gain hook refuses it" : "its table is full";
+        t = t + "// An entity of `" + f.root() + "`'s family made from `row`, or a refusal when " + full + ". `what` names what made\n";
         t = t + "// it, as a refusal says it, and `file` the file that wrote it" + (camera.isEmpty() ? ".\n" : "; a camera, it claims its player's view.\n");
         t = t + "fn bool " + makeFn(f: f) + "(ref GameWorld world, " + ty + " row, const ref string what, const ref string file, ref CameraClaims cameras, ref LoadRefusals no) {\n";
         if (!camera.isEmpty()) {
@@ -294,14 +295,18 @@ fn string loaderKama(const ref string game, const ref DynamicArray<Family> famil
             t = t + "    int32 view = row." + camera + ".view;\n";
         }
         t = t + "    Optional<Handle> made = world.create_" + f.root() + "(prefab: row);\n";
-        // A made row's gain hooks run as it is made, so they run in handle order (physics.md § Decided, 2026-12-06,
-        // question 13).
-        string gained = gainHooksIn(f: f, s: s).length() > 0 ? "world.gained(who: h); " : "";
+        // A made row's gain hooks run as it is made, so they run in handle order, and what refuses it is the load's
+        // refusal, naming what made it (physics.md § Decided, 2026-12-06, questions 13 and 14).
+        bool hooked = gainHooksIn(f: f, s: s).length() > 0;
+        string gained = hooked
+            ? "DynamicArray<string> refused = world.gained(who: h); foreach (const ref string r in refused.iterConst()) { no.add(where: file, what: what + \": \" + r); } "
+            : "";
+        string took = hooked ? "return refused.length() == 0;" : "return true;";
         t = t + "    match (made) {\n";
         if (camera.isEmpty()) {
-            t = t + "        case Some(value: h): { " + gained + "return true; }\n";
+            t = t + "        case Some(value: h): { " + gained + took + " }\n";
         } else {
-            t = t + "        case Some(value: h): { " + gained + "cameras.claim(player: player, view: view, what: what, file: file, no: no); return true; }\n";
+            t = t + "        case Some(value: h): { " + gained + "cameras.claim(player: player, view: view, what: what, file: file, no: no); " + took + " }\n";
         }
         t = t + "        case None: {\n";
         t = t + "            no.add(where: file, what: what + \": the table of `" + f.root()

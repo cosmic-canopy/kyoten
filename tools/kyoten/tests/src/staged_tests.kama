@@ -84,6 +84,14 @@ fn void reported(ref Tally t, const ref string leg, const ref Ran r) {
     }
     check(t: t, name: "staged: ${leg}: each row's gain hooks ran as it was made at load, in handle order across families, a row's in its components' path order",
           ok: unheard.isEmpty(), why: unheard);
+    DynamicArray<string> zones = linesAfter(text: r.said(), prefix: "zones: ");
+    isize z = zones.length();
+    string unzoned = z == 30 ? "" : "${z} zones lines in: " + r.said();
+    foreach (const ref string line in zones.iterConst()) {
+        if (line != "grid 32 hook 32" && unzoned.isEmpty()) { unzoned = "the zones read `" + line + "`"; }
+    }
+    check(t: t, name: "staged: ${leg}: a processor and a hook read the scene's zone grid, its own 32 m, not the default 64",
+          ok: unzoned.isEmpty(), why: unzoned);
 }
 
 // The world record `staged` holds, which the tests write over for one run each, then put back. It names the stage and
@@ -161,6 +169,19 @@ unsafe fn void stagedRuns(ref Tally t, ref Setup s) {
     ranAs(t: t, name: "staged: a world component's bare name another exported type shares does not name it in the world record",
           r: twoJournals, want: 1,
           says: "kyoten: refused at load: content/staged.records.json: the world record sets `Journal`, which is no world component of this game");
+    // A stage that holds two bodies, where the scene places three: the third body's gain hook refuses its row (question
+    // 14), which the load refuses, naming the placement, its file, the component, the hook and why.
+    write(path: record, text: heldRecord().replace(old: "\"limit\": 7", with: "\"limit\": 2"));
+    DynamicArray<string> fewer = DynamicArray.empty();
+    Ran full = s.kyoten(command: "run", game: "staged", more: toTheGame(flags: give fewer, options: stagedOptions()));
+    write(path: record, text: heldRecord());
+    ranAs(t: t, name: "staged: a gain hook's refusal is the load's, naming the placement, its file, the component, the hook and why",
+          r: full, want: 1,
+          says: "kyoten: refused at load: content/scenes/hello/zone.0.0.records.json: placement `right`: `Body`'s gain hook `solver::track` refused it: the stage holds its limit already: raise `Stage`'s `limit` in the world record");
+    check(t: t, name: "staged: the rows a gain hook took are not refused, and a world one refused never runs",
+          ok: full.says(what: "kyoten: refused at load: ") && !full.says(what: "placement `left`")
+              && !full.says(what: "placement `middle`") && !full.says(what: "report: "),
+          why: full.said());
     // No world record: each world component's settings' defaults, the stage's limit of 10, which `Quick` refuses, naming
     // the game's root records file, where its backend is named.
     write(path: record, text: "{ \"prefabs\": { \"crate\": { \"Body\": {} }, \"barrel\": { \"Body\": {}, \"Mark\": {}, \"Aim\": {}, \"Quiet\": {} } } }\n");

@@ -1,0 +1,101 @@
+// kyoten's physics module through the tool (physics.md § Decided, 2026-12-06): `physical` names a fake backend of its
+// own in its root records, so the module's hooks make a static body for each wall and a character for the player as
+// their rows are made at load, and its processors move the player, its `Transform` and `CharacterGround` written, then
+// step the world, in Constraints, each step; and its load refuses a row past the world record's `bodies`, naming the
+// placement, the hook and the setting to raise (question 14).
+//
+// The game's processors run at 60 Hz, the base clock, which starts at the first frame's time, so frame `i` of 60 a
+// second comes after `i` steps. Output reads the player's `Transform` blended between its last two steps, as it is
+// drawn, so the first frame shows the player where it was placed, and each later one trails the backend by up to a
+// step.
+
+import { std::collections::DynamicArray, Tally, Setup, Ran, read, write, linesAfter, ranAs, check, toTheGame, says, allOf,
+         install };
+
+export { physicalTests };
+
+fn DynamicArray<string> physicalOptions() {
+    DynamicArray<string> o = DynamicArray.empty();
+    o.add(item: "--no-window");
+    o.add(item: "--no-draw");
+    o.add(item: "--fixed-fps");
+    o.add(item: "60");
+    o.add(item: "--quit-after");
+    o.add(item: "30");
+    return o;
+}
+
+// The content record `physical` holds, which a test writes over for one run, then puts back.
+fn string physicalRecord() {
+    return "{ \"prefabs\": { \"wall\": { \"Collider\": {} }, \"player\": { \"Character\": {} } },\n"
+        + "  \"world\": { \"Physics\": { \"bodies\": 4 },\n"
+        + "             \"note\": \"laid over `PhysicsSettings`: room for the scene's three walls and the player's own body\" } }\n";
+}
+
+unsafe fn void physicalTests(ref Tally t, ref Setup s) {
+    install(t: t, s: s, game: "physical");
+    string record = s.fixture(at: "physical/content/physical.records.json");
+    check(t: t, name: "physical: its content record is the one the tests put back", ok: read(path: record) == physicalRecord(),
+          why: record + " was changed: restore it from git");
+
+    DynamicArray<string> debug = DynamicArray.empty();
+    Ran r = s.kyoten(command: "run", game: "physical", more: toTheGame(flags: give debug, options: physicalOptions()));
+    ranAs(t: t, name: "physical: natively, debug: the run ends with 0", r: r, want: 0, says: "");
+    string passes = read(path: s.fixture(at: "physical/src/physical.passes.generated.kama"));
+    check(t: t, name: "physical: the physics module's gain hooks run as rows are made, and its processors each step",
+          ok: r.code() == 0 && passes.contains(substring: "run_kyoten_physics_addCollider(") && passes.contains(substring: "run_kyoten_physics_addCharacter(")
+              && passes.contains(substring: "run_kyoten_physics_moveCharacters(") && passes.contains(substring: "run_kyoten_physics_simulate("),
+          why: "a call of each of `kyoten::physics`' hooks and processors wanted in: " + passes);
+
+    DynamicArray<string> counts = linesAfter(text: r.said(), prefix: "physics: ");
+    isize n = counts.length();
+    string uncounted = n == 30 ? "" : "${n} physics lines in: " + r.said();
+    foreach (const ref string line in counts.iterConst()) {
+        if (!line.startsWith(prefix: "bodies 3 characters 1 statics 3 steps ") && uncounted.isEmpty()) {
+            uncounted = "the world reported `" + line + "`";
+        }
+    }
+    check(t: t, name: "physical: each wall placed gained its static body and the player its character, once, at load",
+          ok: uncounted.isEmpty(), why: uncounted);
+    string unstepped = n == 30 ? "" : "${n} physics lines";
+    isize f = 0;
+    while (f < n && unstepped.isEmpty()) {
+        if (!counts[f].endsWith(suffix: " steps ${f}")) {
+            string line = copy counts[f];
+            unstepped = "frame ${f} reported `" + line + "`";
+        }
+        f = f + 1;
+    }
+    check(t: t, name: "physical: the physics world steps once a step: frame i of 60 a second reports i steps",
+          ok: unstepped.isEmpty(), why: unstepped);
+
+    DynamicArray<string> player = linesAfter(text: r.said(), prefix: "player: ");
+    isize p = player.length();
+    string first = p > 0 ? copy player[0] : "";
+    string second = p > 1 ? copy player[1] : "";
+    string last = p > 0 ? copy player[p - 1] : "";
+    check(t: t, name: "physical: the player stands where it was placed until the first step, in the air",
+          ok: p == 30 && first == "x 0 y 100 on air", why: "${p} player lines, the first `${first}`");
+    check(t: t, name: "physical: the player falls through the air at the game's gravity, its transform written from the backend's answer",
+          ok: second.endsWith(suffix: " on air") && !second.startsWith(prefix: "x 0 ") && !second.contains(substring: " y 100 "),
+          why: "the second player line: `${second}`");
+    check(t: t, name: "physical: the player lands, standing on the ground, and walks on along it",
+          ok: last.endsWith(suffix: " y 0 on ground") && !last.startsWith(prefix: "x 0 "),
+          why: "the last player line: `${last}`");
+
+    // Room for two bodies: the floor and the north wall take them, in placed-name order, and the player's own body and
+    // the south wall are refused, each naming its hook and the setting to raise.
+    write(path: record, text: physicalRecord().replace(old: "\"bodies\": 4", with: "\"bodies\": 2"));
+    DynamicArray<string> again = DynamicArray.empty();
+    Ran full = s.kyoten(command: "run", game: "physical", more: toTheGame(flags: give again, options: physicalOptions()));
+    write(path: record, text: physicalRecord());
+    ranAs(t: t, name: "physical: a collider past the physics world's `bodies` is refused at load, naming the placement, the hook and the setting to raise",
+          r: full, want: 1,
+          says: "kyoten: refused at load: content/scenes/hello/zone.0.0.records.json: placement `south`: `Collider`'s gain hook `kyoten::physics::addCollider` refused it: the physics world holds its `bodies` already: raise `Physics`' `bodies` in the world record");
+    says(t: t, name: "physical: a character whose own body is past `bodies` is refused in the same load", r: full,
+         words: allOf(a: "placement `player`: `Character`'s gain hook `kyoten::physics::addCharacter` refused it: the physics world holds its `bodies` already", b: "", c: ""));
+    check(t: t, name: "physical: the rows the physics world took are not refused, and a world refused at load never runs",
+          ok: full.says(what: "kyoten: refused at load: ") && !full.says(what: "placement `floor`")
+              && !full.says(what: "placement `north`") && !full.says(what: "physics: "),
+          why: full.said());
+}

@@ -6,5 +6,8 @@
                   "F": {},
                   "G": { "onLose": "valued" },
                   "H": { "onGain": "mishooked::other::thing" },
+                  "I": { "onGain": "counted" },
+                  "J": { "onLose": "unbound" },
+                  "K": { "onGain": "regrid" },
                   "W": { "store": "World", "onGain": "worldly" } },
-  "processors": { "twice": { "phase": "Update" } } }
+  "processors": { "twice": { "phase": "Update" }, "gridded": { "phase": "Update" } } }

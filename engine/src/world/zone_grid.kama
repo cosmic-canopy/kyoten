@@ -1,0 +1,33 @@
+// kyoten::world::ZoneGrid — the active scene's zone grid, a world component (components § Decided, 2026-12-06,
+// physics.md's question 15): its zones' size in whole metres, which a processor or a hook reads as
+// `const ref ZoneGrid`, as it reads `const ref Time`, to take the vector between two transforms in any zones.
+//
+// - The world makes it from the scene's record, so it is there before the first row is made at load; a scene change
+//   replaces it when that is built. A processor never writes it, so a `ref` is refused.
+// - It is not saved: the scene's record holds it.
+// - The zones' shape, `Square` or `Cube`, joins it with KYR-61's streaming, the first to read it: `ZoneShape` is
+//   `kyoten::records`', beside this tier, not above it.
+
+import { std::math::Vec3, Transform };
+
+export { ZoneGrid };
+
+type value ZoneGrid {
+    int32 sizeMetres = 64;
+
+    // The scene record's default, 64 m zones.
+    public default ctor make() { }
+
+    // A grid of zones `size` metres across, at least 1.
+    public ctor of(int32 size) {
+        assert(cond: size > 0, msg: "a zone is at least 1 metre across");
+        this.sizeMetres = size;
+    }
+
+    public const fn int32 size() { return this.sizeMetres; }
+
+    // The vector from `from` to `to`, in metres: `Transform.offsetTo` at this grid's size.
+    public const fn Vec3 offset(const ref Transform from, const ref Transform to) {
+        return from.offsetTo(other: to, zoneSize: this.sizeMetres);
+    }
+}

@@ -1,11 +1,14 @@
 // What a component's hooks are refused over (physics.md § Decided, question 13), one component for each way a hook
 // falls short: `A`'s name no function, `B`'s writes its row, `C`'s takes the step's time, `D`'s is scheduled too, `E`'s
-// takes `F`, which the prefab `lonely` does not hold and `paired` does, `G`'s returns a value, `H`'s names another
-// module's, and the world component `W` names one.
+// takes `F`, which the prefab `lonely` does not hold and `paired` does, `G`'s, a lose hook, returns a value, `H`'s names
+// another module's, and the world component `W` names one; and, since a gain hook may fail (question 14), `I`'s gain
+// hook returns a `Result` holding a value, `J`'s lose hook a `Result`, and `K`'s writes the scene's zone grid, which the
+// processor `gridded` takes by value.
 
-import { kyoten::frame::Time, kyoten::frame::Handle };
+import { kyoten::frame::Time, kyoten::frame::Handle, kyoten::world::ZoneGrid };
 
-export { A, B, C, D, E, F, G, H, W, writeRow, timed, twice, needsF, valued, worldly };
+export { A, B, C, D, E, F, G, H, I, J, K, W, Nope, writeRow, timed, twice, needsF, valued, counted, unbound, regrid,
+         gridded, worldly };
 
 @generate(Serializable, Deserializable)
 type value A { @field public int32 n = 0; public default ctor make() { } }
@@ -24,11 +27,26 @@ type value G { @field public int32 n = 0; public default ctor make() { } }
 @generate(Serializable, Deserializable)
 type value H { @field public int32 n = 0; public default ctor make() { } }
 @generate(Serializable, Deserializable)
+type value I { @field public int32 n = 0; public default ctor make() { } }
+@generate(Serializable, Deserializable)
+type value J { @field public int32 n = 0; public default ctor make() { } }
+@generate(Serializable, Deserializable)
+type value K { @field public int32 n = 0; public default ctor make() { } }
+@generate(Serializable, Deserializable)
 type value W { @field public int32 n = 0; public default ctor make() { } }
+
+type enum Nope implements Error {
+    No;
+    public const fn string message() { match (this) { case No: { return "no"; } }; }
+}
 
 fn void writeRow(ref B b) { }
 fn void timed(const ref Time time, const ref C c) { }
 fn void twice(const ref D d) { }
 fn void needsF(Handle me, const ref E e, const ref F f) { }
 fn int32 valued(const ref G g) { return 0; }
+fn Result<int32, Nope> counted(const ref I i) { return Result::Ok(value: 1); }
+fn Result<Unit, Nope> unbound(const ref J j) { return Result::Ok(value: Unit::Unit); }
+fn void regrid(ref ZoneGrid grid, const ref K k) { }
+fn void gridded(ZoneGrid grid) { }
 fn void worldly(ref W w) { }

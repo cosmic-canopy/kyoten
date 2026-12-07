@@ -24,6 +24,7 @@
     "content": { "visibility": "public",
                  "importsOnly": ["std::fs", "std::io", "std::memory", "std::collections", "std::serialization::text::json",
                                  "records"] },
+    "physics": { "visibility": "public", "importsOnly": ["std::math", "std::collections", "frame", "world"] },
     "platform": { "visibility": "public",
                   "importsOnly": ["core", "core::env", "std::app", "std::fmt", "std::memory", "std::collections", "std::time", "std::math",
                                   "std::fs", "std::io", "std::path", "frame",

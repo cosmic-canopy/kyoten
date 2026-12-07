@@ -343,14 +343,14 @@ its library row.
 | `Camera` | frame tier | a perspective or orthographic projection, near and far, and a `target`, the screen by default: a view is an entity with a Camera |
 | `Light` | frame tier | `Directional`, `Point` or `Spot`, with colour, intensity and range |
 | `Actions` | input | generated per game; the engine fixes `player` |
-| `Collider` | physics | a shape; on an entity with only a `Transform`, a static body |
-| `Character` | physics | a capsule, the maximum slope, the step height, and whether rays and bodies meet it (yes) |
-| `CharacterMotion` | physics | the velocity the game asks for, which the game writes in Update |
-| `CharacterGround` | physics | the module's answer, written in Constraints: on the ground, on steep ground or in the air, and the ground's normal and velocity |
+| `Collider` | physics | a shape, `Box`: a unit box its `Transform` scales, as a `Mesh`'s is; on an entity with only a `Transform`, a static body, which its hooks make and remove |
+| `Character` | physics | a capsule standing on its entity's origin, so its `Transform` is at its feet: `height` (1.8 m), `radius` (0.3 m), `maxSlope` (50 degrees), `stepHeight` (0.4 m), and `solid`, whether rays and bodies meet it (yes) |
+| `CharacterMotion` | physics | the velocity the game asks for, gravity included, which the game writes in Update |
+| `CharacterGround` | physics | the module's answer, written in Constraints: on the ground, on steep ground or in the air, the ground's normal and velocity, and the character's velocity after its move |
 | `Time` (world component) | frame | the step's length and number |
 | `ZoneGrid` (world component) | world tier | the active scene's zone size, which the world sets from the scene and a processor or a hook reads; `offset(from:, to:)` (components § Decided, 2026-12-06) |
 | `Environment` (world component) | frame tier | ambient light and the clear colour, later sky and fog |
-| `Physics<B>` (world component) | physics | the physics world and its backend `B`, which implements `PhysicsBackend` and which the game names in its root records' `backends`; made before the world, refused at load if its settings are |
+| `Physics<B>` (world component) | physics | the physics world and its backend `B`, which implements `PhysicsBackend` (static bodies, a character moved and placed, a step) and which the game names in its root records' `backends`; made before the world, refused at load if its settings are |
 
 - **Not yet:** streaming sources, audio, UI and network components arrive with their rows, and physics' moving bodies
   and named layers when a game first needs them. Parent and child

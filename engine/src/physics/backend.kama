@@ -1,0 +1,117 @@
+// kyoten::physics' backend contract (physics.md § Decided, 2026-12-05, question 6; 2026-12-06, questions 7, 11 and 14):
+// what the module needs of a solver, which Jolt's adapter implements, a test's fake does, and kyoten's own solver
+// will. Chosen at build time: the game's root records name the backend, so nothing is dispatched at run time.
+//
+// It grows only by what a step of work needs, step 12's player first, and each member is one PhysX, Rapier and Havok
+// each have, so it is not Jolt's shape alone:
+// - made from settings, refusing what it cannot hold (PhysX's `PxScene` from `PxSceneDesc`, Rapier's sets, Havok's
+//   `hknpWorldCinfo`);
+// - a static body of a shape at a place (`PxRigidStatic`, a fixed `RigidBody` with its `Collider`, a static body);
+// - a character moved by a velocity for a time, answering where it is and what it stands on (`PxController.move`,
+//   Rapier's `KinematicCharacterController.move_shape`, Havok's character proxy), and placed at once
+//   (`PxController.setPosition`, Rapier's position being the caller's, Havok's `setPosition`);
+// - a step of a given length (`PxScene.simulate`, `PhysicsPipeline.step`, `hknpWorld.stepSync`).
+//
+// Positions are in the physics world's frame, metres from its centre zone's centre; `Physics<B>` carries them across.
+
+import { std::math::Vec3, std::math::Quat, Character, ColliderShape, CharacterGround };
+
+export { PhysicsSettings, PhysicsRefused, BodyId, CharacterId, BodyShape, CharacterMoved, PhysicsBackend };
+
+// What a physics world is made from, which the world record's `Physics` entry lays its values over. The capacities
+// are what a backend with fixed pools, as Jolt's are, holds at most, and what one that grows reserves: Jolt's defaults.
+@generate(Serializable, Deserializable)
+type value PhysicsSettings {
+    // The pull on bodies, and down for a character, in metres a second squared.
+    @field public Vec3 gravity = Vec3.of(x: 0.0, y: -9.81, z: 0.0);
+    // The most bodies it holds, a character's own body included.
+    @field public int32 bodies = 10240;
+    // The most pairs of bodies near enough to be tested at once, and the most contacts held between them.
+    @field public int32 bodyPairs = 65536;
+    @field public int32 contacts = 10240;
+
+    public default ctor make() { }
+}
+
+// What a backend refuses. Each message names what to change.
+type enum PhysicsRefused implements Error {
+    Settings, BodyLimit, Shape;
+
+    public const fn string message() {
+        match (this) {
+            case Settings: {
+                return "the physics world cannot be made with these settings: a capacity below 1 or above what its backend holds";
+            }
+            case BodyLimit: {
+                return "the physics world holds its `bodies` already: raise `Physics`' `bodies` in the world record";
+            }
+            case Shape: {
+                return "the backend cannot hold this shape: a size not above 0, too small for it, or not finite";
+            }
+        };
+    }
+}
+
+// A body, as its backend numbers it: kyoten keeps it beside the entity's handle, and never reads it.
+type value BodyId implements Equatable<This> {
+    uint64 id;
+
+    public ctor of(uint64 raw) { this.id = raw; }
+    public const fn uint64 raw() { return this.id; }
+    public const fn bool equals(const ref BodyId other) { return this.id == other.id; }
+}
+
+// A character, as its backend numbers it.
+type value CharacterId implements Equatable<This> {
+    uint64 id;
+
+    public ctor of(uint64 raw) { this.id = raw; }
+    public const fn uint64 raw() { return this.id; }
+    public const fn bool equals(const ref CharacterId other) { return this.id == other.id; }
+}
+
+// A shape in metres, as a backend is asked to make it: a collider's, scaled by its entity's transform.
+type value BodyShape {
+    public ColliderShape kind;
+    // A box's half size on each axis.
+    public Vec3 halfExtent;
+
+    public ctor box(Vec3 halfExtent) {
+        this.kind = ColliderShape::Box;
+        this.halfExtent = halfExtent;
+    }
+}
+
+// What a character's move answers: where it ended, in the physics world's frame, and what it stands on.
+type value CharacterMoved {
+    public Vec3 position;
+    public CharacterGround ground;
+
+    public ctor of(Vec3 position, CharacterGround ground) {
+        this.position = position;
+        this.ground = ground;
+    }
+}
+
+type contract PhysicsBackend<T is This> for resource {
+    // Made from `settings`, or refused: a capacity it cannot hold.
+    ctor Result<T, PhysicsRefused> make(PhysicsSettings settings);
+
+    // A body that never moves, of `shape`, at `position` turned by `rotation`, or refused: no room, or a shape it
+    // cannot hold.
+    fn Result<BodyId, PhysicsRefused> addStatic(BodyShape shape, Vec3 position, Quat rotation);
+    fn void removeBody(BodyId body);
+
+    // A character, standing at `position`, or refused: no room for its body, when it is solid.
+    fn Result<CharacterId, PhysicsRefused> addCharacter(const ref Character character, Vec3 position);
+    fn void removeCharacter(CharacterId character);
+    // Puts `character` at `position` at once, as a teleport: nothing between is met.
+    fn void placeCharacter(CharacterId character, Vec3 position);
+
+    // Moves `character` at `velocity` for `dt` seconds, sliding along what it meets, climbing steps and keeping to the
+    // ground below it as its settings allow, the settings' gravity its down.
+    fn CharacterMoved moveCharacter(CharacterId character, Vec3 velocity, float32 dt);
+
+    // Advances the bodies by `dt` seconds.
+    fn void step(float32 dt);
+}

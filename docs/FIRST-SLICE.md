@@ -36,12 +36,15 @@ entry). **Its second part is built** (the sixty-fourth session; physics.md § De
 entries): Jolt's `CharacterVirtual` (kama-jolt `ad443c2`, its JOLT-1) and queries, a ray and a swept shape (kama-jolt
 `d539ee8`, its JOLT-2). **kyoten's physics module is under way** (the sixty-fifth session), a backend contract with
 Jolt's adapter as its first implementation (physics.md § Decided, question 6), its questions answered (physics.md
-§ Decided, 2026-12-06, questions 7 to 13): the physics world a world component that owns its backend, which the game's
+§ Decided, 2026-12-06, questions 7 to 15): the physics world a world component that owns its backend, which the game's
 root records file names, made before the world; Jolt's adapter `@kyoten/physics_jolt`, beside the engine; the first
-components split by who writes them; bodies following their entities through hooks. **The tool's part is built**
-(physics.md § Decided, 2026-12-06, its two built entries): a dependency's processors scheduled, a world component that
-is a resource or generic made before the world, the backend named, and a component's hooks, a row's gain hooks run as
-it is made at load. Next is `kyoten::physics` with its fake, then `physics_jolt/`, then step 12.
+components split by who writes them; bodies following their entities through hooks, a gain hook's refusal the load's;
+the scene's zone size read from the world component `ZoneGrid`. **The tool's part is built** (physics.md § Decided,
+2026-12-06, its first two built entries): a dependency's processors scheduled, a world component that is a resource
+or generic made before the world, the backend named, and a component's hooks, a row's gain hooks run as it is made at
+load. **`kyoten::physics` is built, with a fake backend** (physics.md § Decided, 2026-12-06, its third built entry):
+the `PhysicsBackend` contract, `Physics<B>`, the four components, their hooks and the two processors in Constraints,
+a gain hook that may refuse its row, and `ZoneGrid`. Next is `physics_jolt/`, then step 12.
 
 **Track 1 is under way, and each package keeps its own order** (`SPEC.md`, `ROADMAP.md`, its detail, and for
 `@kama/gpu` `COVERAGE.md`, 96 of webgpu.h's 206 functions called):
@@ -3781,8 +3784,8 @@ depth-first through the cube.
     committed hash, starting from TMM's binding ([design/physics.md](design/physics.md) § Decided, 2026-12-05). Its
     first part, the system, shapes, bodies, a step and the hash on every leg, is built (the sixty-third session), and
     its second, the character and queries (the sixty-fourth session). kyoten's physics module follows (physics.md
-    § Decided, questions 6 to 13): the tool's part is built, its hooks too (the sixty-fifth session);
-    `kyoten::physics` with its fake, and `@kyoten/physics_jolt` are next.
+    § Decided, questions 6 to 15): the tool's part is built, its hooks too, and `kyoten::physics` with a fake backend
+    (the sixty-fifth session); `@kyoten/physics_jolt` is next.
 12. **The player, on a level of box prefabs placed by records:** a `CharacterVirtual` against the level's boxes and
     ground as static bodies, in the Constraints phase, with look, move and jump through step 8's actions. The engine
     gives the body, and the game writes the movement. Through kyoten's physics module (physics.md § Decided, questions

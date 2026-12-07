@@ -1,0 +1,347 @@
+// kyoten::physics (physics.md § Decided, 2026-12-06, questions 7, 9, 11, 13, 14 and 15): the physics world over a fake
+// backend, as the clock and the window are faked (AGENTS.kyoten.md § Rules, dependencies are injected). Its hooks and
+// processors are called as the generated world calls them, with the fake for the backend the game would name.
+
+import {
+    Tally, std::math::Vec3, std::math::Quat, std::collections::SortedMap, std::collections::DynamicArray,
+    kyoten::frame::Handle, kyoten::frame::ZoneCoord, kyoten::frame::Time,
+    kyoten::world::Transform, kyoten::world::ZoneGrid,
+    kyoten::physics::PhysicsBackend, kyoten::physics::PhysicsSettings, kyoten::physics::PhysicsRefused,
+    kyoten::physics::BodyId, kyoten::physics::CharacterId, kyoten::physics::BodyShape,
+    kyoten::physics::CharacterMoved, kyoten::physics::Physics, kyoten::physics::Collider,
+    kyoten::physics::Character, kyoten::physics::CharacterMotion, kyoten::physics::CharacterGround,
+    kyoten::physics::GroundState,
+    kyoten::physics::addCollider, kyoten::physics::removeCollider, kyoten::physics::addCharacter,
+    kyoten::physics::removeCharacter, kyoten::physics::moveCharacters, kyoten::physics::simulate,
+};
+
+export { physicsTests };
+
+// A backend that says what it was asked, a line each, keeps the last values it was handed, and moves a character as a
+// point over a floor at y = 0: standing on it at or below it, in the air above. It holds `bodies` bodies at most, a
+// solid character's own included, refuses a box with a half size not above 0, and a world of no bodies.
+type resource FakeBackend implements PhysicsBackend<This> {
+    int32 limit;
+    int32 held = 0;
+    uint64 next = 1;
+    DynamicArray<string> asked;
+    SortedMap<uint64, Vec3> where;
+    BodyShape lastShapeHeld;
+    Vec3 lastAtHeld;
+    Quat lastTurnHeld;
+    float32 lastDtHeld = 0.0;
+    int32 stepsHeld = 0;
+
+    ctor of(int32 limit) {
+        this.limit = limit;
+        this.asked = DynamicArray.empty();
+        this.where = SortedMap.empty();
+        this.lastShapeHeld = BodyShape.box(halfExtent: Vec3.zero());
+        this.lastAtHeld = Vec3.zero();
+        this.lastTurnHeld = Quat.identity();
+    }
+
+    public ctor Result<FakeBackend, PhysicsRefused> make(PhysicsSettings settings) {
+        if (settings.bodies < 1) { return Result::Err(error: PhysicsRefused::Settings); }
+        return Result::Ok(value: FakeBackend.of(limit: settings.bodies));
+    }
+
+    public fn Result<BodyId, PhysicsRefused> addStatic(BodyShape shape, Vec3 position, Quat rotation) {
+        Vec3 h = shape.halfExtent;
+        if (!(h.x > 0.0 && h.y > 0.0 && h.z > 0.0)) { return Result::Err(error: PhysicsRefused::Shape); }
+        if (this.held >= this.limit) { return Result::Err(error: PhysicsRefused::BodyLimit); }
+        this.held = this.held + 1;
+        uint64 id = this.next;
+        this.next = this.next + 1;
+        this.asked.add(item: "static ${id}");
+        this.lastShapeHeld = shape;
+        this.lastAtHeld = position;
+        this.lastTurnHeld = rotation;
+        return Result::Ok(value: BodyId.of(raw: id));
+    }
+
+    public fn void removeBody(BodyId body) {
+        uint64 id = body.raw();
+        this.held = this.held - 1;
+        this.asked.add(item: "remove body ${id}");
+    }
+
+    public fn Result<CharacterId, PhysicsRefused> addCharacter(const ref Character character, Vec3 position) {
+        if (character.solid) {
+            if (this.held >= this.limit) { return Result::Err(error: PhysicsRefused::BodyLimit); }
+            this.held = this.held + 1;
+        }
+        uint64 id = this.next;
+        this.next = this.next + 1;
+        this.asked.add(item: "character ${id}");
+        this.where.put(key: id, value: position);
+        this.lastAtHeld = position;
+        return Result::Ok(value: CharacterId.of(raw: id));
+    }
+
+    public fn void removeCharacter(CharacterId character) {
+        uint64 id = character.raw();
+        Optional<Vec3> gone = this.where.remove(key: id);
+        this.asked.add(item: "remove character ${id}");
+    }
+
+    public fn void placeCharacter(CharacterId character, Vec3 position) {
+        uint64 id = character.raw();
+        this.where.put(key: id, value: position);
+        this.asked.add(item: "place character ${id}");
+        this.lastAtHeld = position;
+    }
+
+    public fn CharacterMoved moveCharacter(CharacterId character, Vec3 velocity, float32 dt) {
+        uint64 id = character.raw();
+        Vec3 from = this.where.getRef(key: id);
+        Vec3 to = from + velocity * dt;
+        CharacterGround ground = CharacterGround.make();
+        ground.velocity = velocity;
+        if (to.y <= 0.0) {
+            to.y = 0.0;
+            ground.state = GroundState::Ground;
+            ground.velocity.y = 0.0;
+        }
+        this.where.put(key: id, value: to);
+        this.asked.add(item: "move character ${id}");
+        this.lastDtHeld = dt;
+        return CharacterMoved.of(position: to, ground: ground);
+    }
+
+    public fn void step(float32 dt) {
+        this.stepsHeld = this.stepsHeld + 1;
+        this.lastDtHeld = dt;
+        this.asked.add(item: "step");
+    }
+
+    // What it was asked, in order, joined by ", ".
+    public const fn string said() {
+        string all = "";
+        foreach (const ref string a in this.asked.iterConst()) { all = all.isEmpty() ? copy a : all + ", " + a; }
+        return all;
+    }
+    public const fn BodyShape lastShape() { return this.lastShapeHeld; }
+    public const fn Vec3 lastAt() { return this.lastAtHeld; }
+    public const fn Quat lastTurn() { return this.lastTurnHeld; }
+    public const fn float32 lastDt() { return this.lastDtHeld; }
+    public const fn int32 steps() { return this.stepsHeld; }
+}
+
+fn bool near(float32 a, float32 b) {
+    float32 d = a - b;
+    if (d < 0.0) { d = 0.0 - d; }
+    return d <= 0.0001;
+}
+
+fn bool nearVec(Vec3 a, Vec3 b) { return near(a: a.x, b: b.x) && near(a: a.y, b: b.y) && near(a: a.z, b: b.z); }
+
+fn string shown(Vec3 v) {
+    float32 x = v.x;
+    float32 y = v.y;
+    float32 z = v.z;
+    return "(${x}, ${y}, ${z})";
+}
+
+// A physics world over the fake, at its default settings.
+fn Physics<FakeBackend> world() {
+    Result<Physics<FakeBackend>, PhysicsRefused> made = Physics::<FakeBackend>.make(settings: PhysicsSettings.make());
+    match (give made) {
+        case Ok(value: p): { return give p; }
+        case Err(error: e): { panic(msg: "the fake refused its default settings"); }
+    };
+}
+
+// A transform in zone (1, 0, 0), 20 m back toward the origin's zone, 1 m up, as the question's crate.
+fn Transform crate() {
+    Transform t = Transform.identity();
+    t.zone = ZoneCoord.of(x: 1, y: 0, z: 0);
+    t.position = Vec3.of(x: -20.0, y: 1.0, z: 0.0);
+    return t;
+}
+
+fn void makeWorld(ref Tally t) {
+    PhysicsSettings none = PhysicsSettings.make();
+    none.bodies = 0;
+    Result<Physics<FakeBackend>, PhysicsRefused> refused = Physics::<FakeBackend>.make(settings: none);
+    string why = "";
+    match (refused) {
+        case Ok(value: p): { why = "made with no bodies"; }
+        case Err(error: e): {
+            if (e != PhysicsRefused::Settings) { why = "refused as " + e.message(); }
+        }
+    };
+    Physics<FakeBackend> p = world();
+    if (why.isEmpty() && (p.bodies() != 0 || p.characters() != 0)) { why = "a new world keeps bodies already"; }
+    PhysicsSettings d = PhysicsSettings.make();
+    if (why.isEmpty() && !(d.bodies == 10240 && d.bodyPairs == 65536 && d.contacts == 10240
+                           && nearVec(a: d.gravity, b: Vec3.of(x: 0.0, y: -9.81, z: 0.0)))) {
+        why = "its default settings are not Jolt's";
+    }
+    t.verdict(name: "physics: a physics world is made by its backend from its settings, or refused as its backend refuses them",
+              why: why);
+}
+
+fn void colliders(ref Tally t) {
+    Physics<FakeBackend> p = world();
+    Transform at = crate();
+    at.scale = Vec3.of(x: 2.0, y: 4.0, z: -6.0);
+    at.rotateY(by: 0.5);
+    Handle me = Handle.of(slot: 3, generation: 1);
+    Result<Unit, PhysicsRefused> added = addCollider(physics: p, grid: ZoneGrid.of(size: 64), me: me,
+                                                     collider: Collider.make(), transform: at);
+    string why = "";
+    match (added) { case Ok(value: u): { } case Err(error: e): { why = "refused: " + e.message(); } };
+    BodyShape shape = p.solver().lastShape();
+    Vec3 placed = p.solver().lastAt();
+    Quat turn = p.solver().lastTurn();
+    if (why.isEmpty() && !nearVec(a: shape.halfExtent, b: Vec3.of(x: 1.0, y: 2.0, z: 3.0))) {
+        why = "half sizes " + shown(v: shape.halfExtent) + ", wanted half the scale's magnitudes, (1, 2, 3)";
+    }
+    if (why.isEmpty() && !nearVec(a: placed, b: Vec3.of(x: 44.0, y: 1.0, z: 0.0))) {
+        why = "at " + shown(v: placed) + ", wanted (44, 1, 0): zone 1's centre 64 m along, then 20 m back";
+    }
+    if (why.isEmpty() && !(turn.x == at.rotation.x && turn.y == at.rotation.y && turn.z == at.rotation.z
+                           && turn.w == at.rotation.w)) {
+        why = "not turned as its transform is";
+    }
+    string said = p.solver().said();
+    if (why.isEmpty() && (said != "static 1" || p.bodies() != 1)) { why = "asked `${said}`"; }
+    t.verdict(name: "physics: a collider gains a static box where its transform puts it, half its scale's magnitudes on each side, in the frame of the origin's zone",
+              why: why);
+
+    Physics<FakeBackend> wide = world();
+    Result<Unit, PhysicsRefused> wider = addCollider(physics: wide, grid: ZoneGrid.of(size: 128), me: me,
+                                                     collider: Collider.make(), transform: crate());
+    Vec3 there = wide.solver().lastAt();
+    t.verdict(name: "physics: a collider's place in the frame takes the scene's zone size from its grid",
+              why: nearVec(a: there, b: Vec3.of(x: 108.0, y: 1.0, z: 0.0)) ? "" : "at " + shown(v: there) + ", wanted (108, 1, 0) with 128 m zones");
+
+    removeCollider(physics: p, me: me);
+    removeCollider(physics: p, me: me);
+    string gone = p.solver().said();
+    t.verdict(name: "physics: a collider lost removes its body once, and a row with none removes nothing",
+              why: gone == "static 1, remove body 1" && p.bodies() == 0 ? "" : "asked `${gone}`");
+}
+
+fn void refusals(ref Tally t) {
+    PhysicsSettings one = PhysicsSettings.make();
+    one.bodies = 1;
+    Result<Physics<FakeBackend>, PhysicsRefused> made = Physics::<FakeBackend>.make(settings: one);
+    Physics<FakeBackend> p = world();
+    match (give made) { case Ok(value: m): { p = give m; } case Err(error: e): { } };
+    Result<Unit, PhysicsRefused> first = addCollider(physics: p, grid: ZoneGrid.make(), me: Handle.of(slot: 1, generation: 1),
+                                                     collider: Collider.make(), transform: crate());
+    Result<Unit, PhysicsRefused> second = addCollider(physics: p, grid: ZoneGrid.make(), me: Handle.of(slot: 2, generation: 1),
+                                                      collider: Collider.make(), transform: crate());
+    string why = "";
+    match (first) { case Ok(value: u): { } case Err(error: e): { why = "the first refused: " + e.message(); } };
+    match (second) {
+        case Ok(value: u): { if (why.isEmpty()) { why = "the second made past `bodies`"; } }
+        case Err(error: e): {
+            string said = e.message();
+            if (why.isEmpty() && (e != PhysicsRefused::BodyLimit || !said.contains(substring: "`bodies`")
+                                  || !said.contains(substring: "world record"))) {
+                why = "refused as `${said}`";
+            }
+        }
+    };
+    if (why.isEmpty() && p.bodies() != 1) { why = "keeps a body it was refused"; }
+    t.verdict(name: "physics: a backend's refusal of a body is the hook's, naming the setting to raise, and nothing is kept for it",
+              why: why);
+
+    Physics<FakeBackend> q = world();
+    Transform flat = crate();
+    flat.scale = Vec3.of(x: 1.0, y: 0.0, z: 1.0);
+    Result<Unit, PhysicsRefused> none = addCollider(physics: q, grid: ZoneGrid.make(), me: Handle.of(slot: 1, generation: 1),
+                                                    collider: Collider.make(), transform: flat);
+    string whyShape = "made";
+    match (none) {
+        case Ok(value: u): { }
+        case Err(error: e): { whyShape = e == PhysicsRefused::Shape && q.bodies() == 0 ? "" : "refused as " + e.message(); }
+    };
+    t.verdict(name: "physics: a box its backend cannot hold is refused as its backend refuses it", why: whyShape);
+}
+
+fn void characters(ref Tally t) {
+    Physics<FakeBackend> p = world();
+    ZoneGrid grid = ZoneGrid.of(size: 64);
+    Handle me = Handle.of(slot: 5, generation: 2);
+    Transform at = crate();
+    at.position.y = 0.5;
+    Result<Unit, PhysicsRefused> added = addCharacter(physics: p, grid: grid, me: me, character: Character.make(),
+                                                      transform: at);
+    string why = "";
+    match (added) { case Ok(value: u): { } case Err(error: e): { why = "refused: " + e.message(); } };
+    Vec3 stood = p.solver().lastAt();
+    if (why.isEmpty() && !nearVec(a: stood, b: Vec3.of(x: 44.0, y: 0.5, z: 0.0))) {
+        why = "stands at " + shown(v: stood) + ", wanted (44, 0.5, 0)";
+    }
+    if (why.isEmpty() && p.characters() != 1) { why = "keeps no character"; }
+    t.verdict(name: "physics: a character gains its character where its transform stands, in the frame of the origin's zone",
+              why: why);
+
+    CharacterMotion motion = CharacterMotion.make();
+    motion.velocity = Vec3.of(x: 1.0, y: 2.0, z: 0.0);
+    CharacterGround ground = CharacterGround.make();
+    uint32 cuts = at.cuts();
+    moveCharacters(physics: p, grid: grid, me: me, motion: motion, transform: at, ground: ground,
+                   time: Time.of(dt: 0.5, step: 1));
+    string whyMove = "";
+    if (!(at.zone.x == 1 && at.zone.y == 0 && at.zone.z == 0)) { whyMove = "left its zone"; }
+    if (whyMove.isEmpty() && !nearVec(a: at.position, b: Vec3.of(x: -19.5, y: 1.5, z: 0.0))) {
+        whyMove = "at " + shown(v: at.position) + " in its zone, wanted (-19.5, 1.5, 0): half a second at (1, 2, 0)";
+    }
+    if (whyMove.isEmpty() && at.cuts() != cuts) { whyMove = "placed, so its move would not blend"; }
+    if (whyMove.isEmpty() && !(ground.state == GroundState::Air && nearVec(a: ground.velocity, b: motion.velocity))) {
+        whyMove = "its ground is not the backend's answer, in the air at the velocity asked";
+    }
+    t.verdict(name: "physics: a character moves at its motion's velocity, its transform written in its own zone so it blends, and its ground the backend's answer",
+              why: whyMove);
+
+    motion.velocity = Vec3.of(x: 0.0, y: -8.0, z: 0.0);
+    moveCharacters(physics: p, grid: grid, me: me, motion: motion, transform: at, ground: ground,
+                   time: Time.of(dt: 0.5, step: 2));
+    bool landed = ground.state == GroundState::Ground && near(a: at.position.y, b: 0.0) && near(a: ground.velocity.y, b: 0.0);
+    t.verdict(name: "physics: a character's ground says where the backend stood it", why: landed ? "" : "not on the ground after falling to it");
+
+    at.place(zone: ZoneCoord.of(x: 0, y: 0, z: 0), position: Vec3.of(x: 3.0, y: 4.0, z: 5.0));
+    motion.velocity = Vec3.zero();
+    moveCharacters(physics: p, grid: grid, me: me, motion: motion, transform: at, ground: ground,
+                   time: Time.of(dt: 0.5, step: 3));
+    string said = p.solver().said();
+    string whyPlace = "";
+    if (said != "character 1, move character 1, move character 1, place character 1, move character 1") {
+        whyPlace = "asked `${said}`";
+    }
+    if (whyPlace.isEmpty() && !nearVec(a: at.position, b: Vec3.of(x: 3.0, y: 4.0, z: 5.0))) {
+        whyPlace = "at " + shown(v: at.position) + ", wanted (3, 4, 5), where it was placed";
+    }
+    moveCharacters(physics: p, grid: grid, me: me, motion: motion, transform: at, ground: ground,
+                   time: Time.of(dt: 0.5, step: 4));
+    string again = p.solver().said();
+    if (whyPlace.isEmpty() && again != said + ", move character 1") { whyPlace = "placed again: `${again}`"; }
+    t.verdict(name: "physics: a character's transform placed by the game places its character before its next move, once",
+              why: whyPlace);
+
+    removeCharacter(physics: p, me: me);
+    removeCharacter(physics: p, me: me);
+    string gone = p.solver().said();
+    t.verdict(name: "physics: a character lost removes its character once, and a row with none removes nothing",
+              why: gone == again + ", remove character 1" && p.characters() == 0 ? "" : "asked `${gone}`");
+}
+
+fn void steps(ref Tally t) {
+    Physics<FakeBackend> p = world();
+    simulate(physics: p, time: Time.of(dt: 0.25, step: 7));
+    bool stepped = p.solver().steps() == 1 && p.solver().lastDt() == 0.25 && p.solver().said() == "step";
+    t.verdict(name: "physics: the bodies step once a step by the step's length", why: stepped ? "" : "not stepped as asked");
+}
+
+fn void physicsTests(ref Tally t) {
+    makeWorld(t: t);
+    colliders(t: t);
+    refusals(t: t);
+    characters(t: t);
+    steps(t: t);
+}

@@ -3,7 +3,7 @@
 // A failing case prints its name, and the exit status is 1 when any case failed.
 
 import { core::println, Tally, timeTests, rateTests, clockTests, driverTests, worldTests, lookupTests, recordsTests,
-         inputTests, binderTests, contentTests, platformTests, renderTests, drawTests };
+         inputTests, binderTests, contentTests, platformTests, renderTests, drawTests, physicsTests };
 
 fn uint8 main() {
     Tally t = Tally.make();
@@ -20,6 +20,7 @@ fn uint8 main() {
     platformTests(t: t);
     renderTests(t: t);
     drawTests(t: t);
+    physicsTests(t: t);
     int32 runs = t.count();
     int32 failed = t.failed();
     println(s: "engine tests: ${runs} cases, ${failed} failed");

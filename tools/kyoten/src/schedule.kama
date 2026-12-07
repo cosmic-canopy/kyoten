@@ -33,7 +33,7 @@ import { kyoten::records::Phase, kyoten::records::Store, kyoten::records::Blend,
 export { Access, Param, Processor, Hook, Group, Schedule, buildSchedule, phaseName };
 
 // What a parameter is handed.
-type enum Access { TableComponent, WorldComponent, EntityHandle, StepTime }
+type enum Access { TableComponent, WorldComponent, EntityHandle, StepTime, Grid }
 
 type resource Param {
     string paramName = "";
@@ -51,7 +51,7 @@ type resource Param {
     public const fn const ref string name() { return this.paramName; }
     public const fn Access access() { return this.kind; }
     public const fn bool writes() { return this.writing; }
-    // The component's or world component's full path; "" for a handle or the step's time.
+    // The component's or world component's full path; "" for a handle, the step's time or the scene's zone grid.
     public const fn const ref string path() { return this.fullPath; }
 }
 
@@ -121,11 +121,13 @@ type resource Processor {
 type resource Hook {
     string componentPath = "";
     bool gaining = true;
+    string errorPath = "";
     Processor runs;
 
-    public ctor make(string component, bool gain, Processor runs) {
+    public ctor make(string component, bool gain, string error, Processor runs) {
         this.componentPath = give component;
         this.gaining = gain;
+        this.errorPath = give error;
         this.runs = give runs;
     }
 
@@ -133,6 +135,9 @@ type resource Hook {
     public const fn const ref string component() { return this.componentPath; }
     // True for its `onGain`, false for its `onLose`.
     public const fn bool gains() { return this.gaining; }
+    // The error a gain hook that may fail returns, `Result<Unit, E>`'s `E`, resolved; "" for one that returns nothing
+    // (question 14).
+    public const fn const ref string error() { return this.errorPath; }
     public const fn const ref Processor processor() { return this.runs; }
 }
 
@@ -312,6 +317,13 @@ unsafe fn Optional<Param> classify(const ref ParamEntry p, const ref string game
         if (mode == "const ref") { return Optional::Some(value: Param.make(name: copy p.name(), kind: Access::StepTime, writes: false, path: "")); }
         if (mode == "ref") { no.add(where: file, what: "processor `${label}` takes `ref ${written}`: the step's time is handed in to be read: write `const ref ${written}`"); }
         else { no.add(where: file, what: "processor `${label}` takes `${shown}`: the step's time is handed in by reference: write `const ref ${written}`"); }
+        return Optional::None;
+    }
+    // The scene's zone grid (components § Decided, 2026-12-06): the scene sets it, so it is handed in to be read.
+    if (path == "kyoten::world::ZoneGrid") {
+        if (mode == "const ref") { return Optional::Some(value: Param.make(name: copy p.name(), kind: Access::Grid, writes: false, path: "")); }
+        if (mode == "ref") { no.add(where: file, what: "processor `${label}` takes `ref ${written}`: the scene sets its zone grid, which is handed in to be read: write `const ref ${written}`"); }
+        else { no.add(where: file, what: "processor `${label}` takes `${shown}`: the scene's zone grid is handed in by reference: write `const ref ${written}`"); }
         return Optional::None;
     }
     if (path == "kyoten::frame::Handle") {
@@ -677,13 +689,14 @@ fn bool readsActions(const ref DynamicArray<Param> params, const ref Manifest ga
     return false;
 }
 
-// One processor's signature, each parameter classified by its resolved type; false when anything is refused.
+// One processor's signature, each parameter classified by its resolved type; false when anything is refused. A hook's
+// return is `hookOf`'s to check, so `hook` leaves it.
 unsafe fn bool signature(const ref FunctionEntry found, const ref Manifest game, const ref Index idx,
                          const ref SortedMap<string, bool> world, const ref SortedMap<string, bool> ownState,
-                         const ref SortedMap<string, string> unbacked, const ref string rootFile, Phase phase,
+                         const ref SortedMap<string, string> unbacked, const ref string rootFile, Phase phase, bool hook,
                          ref DynamicArray<Param> params, ref Refusals no) {
     bool ok = true;
-    if (found.returns() != "void") {
+    if (!hook && found.returns() != "void") {
         string label = copy found.path();
         string returned = copy found.returns();
         no.add(where: found.file(), what: "processor `${label}` returns `${returned}`: a processor returns nothing, and writes what it changes through its `ref` parameters");
@@ -920,7 +933,8 @@ unsafe fn void processorsOf(const ref DynamicArray<CodeFile> files, bool depende
                                       s: s, moduleRate: moduleRate, phase: phase, group: group, hz: hz, no: no);
             DynamicArray<Param> params = DynamicArray.empty();
             bool typed = signature(found: idx.functions()[at], game: game, idx: idx, world: world, ownState: ownState,
-                                   unbacked: unbacked, rootFile: rootFile, phase: phase, params: params, no: no);
+                                   unbacked: unbacked, rootFile: rootFile, phase: phase, hook: false, params: params,
+                                   no: no);
             groupOf.put(key: copy path, value: copy group);
             if (!ok || !typed) { continue; }
             Optional<Scheme> scheme = f.record().processors().getRef(key: key).scheme();
@@ -940,7 +954,8 @@ unsafe fn void processorsOf(const ref DynamicArray<CodeFile> files, bool depende
 
 // One of a component's hooks, `name` from its record's `onGain` (`gain`) or `onLose` (physics.md § Decided, 2026-12-06,
 // question 13): a processor of the component's module, checked as a processor is, which reads the row it runs for,
-// writes world components, takes no step's time, and is not scheduled too. A dependency's that reaches a module left
+// writes world components, takes no step's time, is not scheduled too, and returns nothing, or, a gain hook,
+// `Result<Unit, E>`, its refusal the row's (question 14). A dependency's that reaches a module left
 // out for its missing backend is left out, and its component is held in `blocked`, with why, so a prefab listing it is
 // refused; a game's is refused as its processors are.
 unsafe fn void hookOf(const ref string module, const ref string c, bool gain, const ref string name, const ref string file,
@@ -978,9 +993,26 @@ unsafe fn void hookOf(const ref string module, const ref string c, bool gain, co
     }
     DynamicArray<Param> params = DynamicArray.empty();
     bool typed = signature(found: idx.functions()[at], game: game, idx: idx, world: world, ownState: ownState,
-                           unbacked: unbacked, rootFile: rootFile, phase: Phase::Update, params: params, no: no);
-    if (!typed) { return; }
+                           unbacked: unbacked, rootFile: rootFile, phase: Phase::Update, hook: true, params: params,
+                           no: no);
     string code = copy idx.functions()[at].file();
+    // A gain hook may fail, returning `Result<Unit, E>`, its refusal the row's (question 14); a lose hook returns
+    // nothing, since what a row held is removed whatever it would say.
+    string returned = copy idx.functions()[at].returns();
+    string error = "";
+    if (returned != "void") {
+        DynamicArray<string> args = resultArgs(written: idx.functions()[at].returnsPath());
+        if (gain && args.length() == 2 && args[0] == "Unit") {
+            error = copy args[1];
+        } else if (gain) {
+            no.add(where: code, what: "hook `${path}`, `${c}`'s `${event}`, returns `${returned}`: a gain hook returns nothing, or `Result<Unit, E>` with `E` an `Error`, its refusal the row's, refused at load");
+            typed = false;
+        } else {
+            no.add(where: code, what: "hook `${path}`, `${c}`'s `${event}`, returns `${returned}`: a lose hook returns nothing, since what a row held is removed whatever it would say");
+            typed = false;
+        }
+    }
+    if (!typed) { return; }
     bool ok = true;
     isize i = 0;
     while (i < params.length()) {
@@ -997,7 +1029,7 @@ unsafe fn void hookOf(const ref string module, const ref string c, bool gain, co
     }
     if (!ok) { return; }
     DynamicArray<string> backends = backendsOf(found: idx.functions()[at], s: s);
-    s.hookList.add(item: Hook.make(component: give component, gain: gain,
+    s.hookList.add(item: Hook.make(component: give component, gain: gain, error: give error,
                                    runs: Processor.make(path: give path, recordFile: copy file, codeFile: give code,
                                                         phase: Phase::Update, group: "", hz: 0, times: 1, params: give params,
                                                         scheme: Optional::None, backends: give backends)));

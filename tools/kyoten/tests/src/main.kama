@@ -13,7 +13,7 @@
 
 import { core::println, core::eprintln, core::env::args, std::collections::DynamicArray, Tally, Setup, spinTests,
          browserTests, scheduleTests, requiresTests, refusalTests, fenceTests, drawnTests, exampleTests,
-         bareTests, stagedTests, hookedTests };
+         bareTests, stagedTests, hookedTests, physicalTests };
 
 fn void usage() {
     eprintln(s: "usage: kyotenclitests <kyoten> <kama> <fixtures> [--wasm [--browsers <browsers.mjs>]] [--examples <dir>]");
@@ -47,6 +47,7 @@ fn uint8 main() {
     refusalTests(t: t, s: s);
     stagedTests(t: t, s: s);
     hookedTests(t: t, s: s);
+    physicalTests(t: t, s: s);
     fenceTests(t: t, s: s);
     exampleTests(t: t, s: s);
     int32 runs = t.count();

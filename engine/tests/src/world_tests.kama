@@ -1,7 +1,7 @@
 // kyoten::world (components § Decided): `Transform` (question 9: a zone and a float32 offset, on std::math, Y up and
 // right-handed), the 8-byte `Handle` (question 8, part a, choice 3) and the chunk-size rule (question 6, choice 4).
 
-import { Tally, kyoten::world::Transform, kyoten::frame::ZoneCoord, kyoten::frame::Handle, kyoten::world::ChunkSize,
+import { Tally, kyoten::world::Transform, kyoten::world::ZoneGrid, kyoten::frame::ZoneCoord, kyoten::frame::Handle, kyoten::world::ChunkSize,
          kyoten::world::ColumnStamp, kyoten::frame::FrameTime,
          std::math::Vec3, std::math::Quat, std::serialization::text::json::JsonDeserializer, std::memory::Owned };
 
@@ -147,6 +147,21 @@ fn void offsetNeighbour(ref Tally t) {
     bool ok = d.equals(other: Vec3.of(x: 2.0, y: 0.0, z: -54.0));
     float32 x = d.x; float32 y = d.y; float32 z = d.z;
     t.verdict(name: "Transform: offsetTo across a zone border adds the zones' difference times the size",
+              why: ok ? "" : "got ${x}, ${y}, ${z}");
+}
+
+// The scene's zone grid (components § Decided, 2026-12-06): its size, the scene record's 64 m by default, and the vector
+// between two transforms at that size, which `offsetTo` takes as handed.
+fn void zoneGrid(ref Tally t) {
+    Transform a = Transform.identity();
+    Transform b = Transform.identity();
+    a.place(zone: ZoneCoord.of(x: 0, y: 0, z: 0), position: Vec3.of(x: 31.0, y: 0.0, z: 0.0));
+    b.place(zone: ZoneCoord.of(x: 1, y: 0, z: -1), position: Vec3.of(x: -31.0, y: 0.0, z: 10.0));
+    ZoneGrid wide = ZoneGrid.of(size: 128);
+    Vec3 d = wide.offset(from: a, to: b);
+    float32 x = d.x; float32 y = d.y; float32 z = d.z;
+    bool ok = ZoneGrid.make().size() == 64 && wide.size() == 128 && d.equals(other: Vec3.of(x: 66.0, y: 0.0, z: -118.0));
+    t.verdict(name: "ZoneGrid: a grid is the scene record's 64 m by default, and its offset is offsetTo at its own size",
               why: ok ? "" : "got ${x}, ${y}, ${z}");
 }
 
@@ -448,6 +463,7 @@ fn void worldTests(ref Tally t) {
     offsetSameZone(t: t);
     offsetNeighbour(t: t);
     offsetExtremes(t: t);
+    zoneGrid(t: t);
     place(t: t);
     zoneCoord(t: t);
     handle(t: t);

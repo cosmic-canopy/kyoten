@@ -318,6 +318,75 @@
   `kyoten::world::ZoneGrid`, which its hooks and processors read as `const ref ZoneGrid`, as
   [components.md](components.md) § Decided, 2026-12-06, records with its reasons.
 
+- **2026-12-06, built: `kyoten::physics` with a fake backend, a gain hook that may refuse its row, and the zone grid**
+  (the sixty-fifth session), in one commit on kyoten's pin, `0.9.1073+g07679969`, gated by `tools/test.sh`,
+  test-first: the engine's tests on a fake backend, and the tool's on the new game `physical`, which names a fake
+  backend of its own, and on `staged` and `mishooked`. What was settled while building, by the rules, is reported for
+  the owner to object to.
+  - **What it is:**
+    - **The engine module `kyoten::physics`** (`engine/src/physics/`, tier Module, importing `std::math`,
+      `std::collections`, the frame tier and the world tier): the contract `PhysicsBackend`, the world component
+      `Physics<B>`, the components of question 9, two hooks for each of `Collider` and `Character`, and two processors
+      in Constraints, `moveCharacters` then `simulate`.
+    - **The contract, as small as step 12 needs:** a fallible constructor from `PhysicsSettings` (gravity, and the
+      bodies, body pairs and contacts it holds); a static body added, a box at a position and rotation, and removed; a
+      character added from its `Character` at a position, removed, placed, and moved at a velocity for a step's length,
+      answering where it ended and what it stands on; and a step. Each add may refuse, `PhysicsRefused`: settings, the
+      bodies it holds, or a shape it cannot hold, each naming what to change.
+    - **`Physics<B>`** keeps each entity's body and character beside its handle, and its frame's centre, the origin's
+      zone (the stopgap question 11's settled items name).
+    - **Question 14 in the tool:** a gain hook may return `Result<Unit, E>`; the generated world's `gained(who:)`
+      returns each refusal, which the loader adds to the load's, naming what made the row and its file, and the run
+      ends with 1. A gain hook returning anything else, and a lose hook returning anything, are refused on the record's
+      line. kama's answer now carries a function's resolved return type, and the tool's cache of it is format 4.
+    - **Question 15:** `kyoten::world::ZoneGrid`, the generated world's `grid` in place of its zone size, made from the
+      scene's; a processor or hook takes it as `const ref ZoneGrid`, and `ref` or by value is refused, naming
+      `const ref`.
+  - **Settled: a `Collider`'s `Box` is a unit box its entity's `Transform` scales, as a `Mesh`'s `Box` is,** so what is
+    drawn is what collides; turned as its transform is, and sized by its scale's magnitudes, so a mirrored scale sizes
+    it as the unmirrored one.
+  - **Settled: a `Character` stands on its entity's origin, so its `Transform` is at its feet,** and keeps its own
+    sizes, which its transform's scale does not change: 1.8 m tall, a person's height; a 0.3 m radius, ground up to 50
+    degrees and steps up to 0.4 m, Jolt's; and solid.
+  - **Settled: gravity is the game's,** in the velocity it writes into `CharacterMotion`, as Jolt's character sample adds
+    it, so a game chooses how its player falls; `PhysicsSettings`' gravity is the bodies'.
+  - **Settled: `CharacterGround` also holds the character's velocity after its move,** what it asked less what it met,
+    so a game carries its fall in it without asking where the character stands, as Godot's `move_and_slide` leaves
+    `velocity` slid along what it met and Unreal's character movement drops a landing's fall. Jolt keeps the velocity
+    asked (`GetLinearVelocity`), and its character sample works the rest out from the ground state, so a backend on
+    Jolt works it out once, for every game.
+  - **Settled: the module writes a moved character's position into its own zone, as an offset, without placing it,** so
+    the move blends; a game's `place`, a teleport, advances the transform's cuts, and the module places the character
+    there before its next move.
+  - **Settled: `PhysicsSettings`' sizes are Jolt's samples'** (10,240 bodies, 65,536 body pairs, 10,240 contacts), set
+    in the world record's `Physics`.
+  - **Settled: the tool cannot ask that a gain hook's `E` is an `Error`** (KY-75), so kama's check of the generated
+    passes refuses one with no `message()`, naming the generated file, the stopgap KY-75 already names.
+  - **Settled, found while testing: Output sees a character's `Transform` blended between its last two steps,** as it
+    is drawn, as every transform written in Constraints is: the first frame shows the player where it was placed, and
+    each later one trails the backend by up to a step. Step 12's camera, which follows the player, reads it the same way.
+  - **Its tests:** the engine's 1167 cases, 13 new, on a fake backend that logs what it is asked and moves a point over a
+    floor, its 21 mutations each caught. The tool's 610 cases, 22 new, each seen red against the tool before it:
+    `physical` run natively, its player placed, falling to the floor and walking on, its three static bodies and its
+    character counted each frame, frame `i` after `i` steps, and refused at load over its `bodies`, naming the two rows
+    refused and not the two before them; `staged`'s hooks and processors reading the grid, 32 m and not the default, and
+    its load refused over its stage's limit; and `mishooked` refused over a gain hook returning a value, a lose hook
+    returning a `Result`, and the grid taken by `ref` and by value. 19 of 20 mutations of the tool caught; one is shown
+    equivalent, a loader's row made counted when a hook refused it, since a refused load discards its count. The grid's
+    two mutations, a fresh 64 m grid handed to a hook and to a processor, were first caught only by kama refusing the
+    generated file, which did not import `ZoneGrid`; run again with the import added, a control with the import alone
+    green, each was caught on the value. The red run against the old tool also found three cases that passed with
+    nothing generated, reading the files an earlier run left or saying only what was not refused; each now holds that
+    its run got as far as it says.
+  - **fps's web code is 27 B more,** 347,722 B, all of it wasm: the zone size's assert now sits in `ZoneGrid.of`, so
+    its location names `zone_grid.kama` in place of the generated world's file, which compressed beside the other
+    generated files' names (13 B more raw). The world the tool before it generates, built on the same engine, measures
+    the record's 347,695 B, so the grid is the whole of it. Its record was raised with that reason, written by
+    `tools/update-web-size.sh`. The gate's first run failed on the record alone, every other leg green: the engine's
+    1167 cases on every leg, the tool's 610, `kyoten check`, fps's frames and its 15 lines.
+  - **The gate green in 4,846 s** on the final tree: the engine's 1167 cases on every leg, the tool's 610, the frames
+    held 2, 6, 6 and 6 (fps natively and in the browsers, spin, bare), fps's 15 lines and its web code held to its
+    records.
 - **2026-12-06, built: hooks in the tool** (the sixty-fifth session), in one commit on kyoten's pin,
   `0.9.1073+g07679969`, gated by `tools/test.sh`, test-first, on the fixtures: `solver`'s `Body` naming both hooks,
   `solver::extra`'s `Spark` one reaching the stage, the game `staged` naming its own, `misstaged` refused over two, and

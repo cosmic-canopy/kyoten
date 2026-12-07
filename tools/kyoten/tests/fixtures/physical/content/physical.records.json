@@ -1,0 +1,3 @@
+{ "prefabs": { "wall": { "Collider": {} }, "player": { "Character": {} } },
+  "world": { "Physics": { "bodies": 4 },
+             "note": "laid over `PhysicsSettings`: room for the scene's three walls and the player's own body" } }

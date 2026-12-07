@@ -2,8 +2,9 @@
 // module run for each row that gains the component, `onGain`, and one for each row about to lose it, `onLose`, each
 // checked as a processor is. `staged` runs its gain hooks at load (staged_tests.kama); `mishooked` is refused, one run
 // naming every refusal: a hook naming no function, or another module's, one that writes its row, takes the step's time,
-// returns a value, or is scheduled too, a world component naming one, and a prefab that does not hold a component its
-// hook takes, while one that does is not refused.
+// returns what it may not, or is scheduled too, a world component naming one, and a prefab that does not hold a
+// component its hook takes, while one that does is not refused. A gain hook may return `Result<Unit, E>` (question 14),
+// and a hook or a processor reads the scene's zone grid by `const ref` alone (components § Decided, 2026-12-06).
 
 import { Tally, Setup, Ran, ranAs, check, none, says, allOf, install };
 
@@ -27,8 +28,16 @@ unsafe fn void hookedTests(ref Tally t, ref Setup s) {
          words: allOf(a: "content/mishooked.records.json: prefab `lonely` lists `E`, whose hook `mishooked::sim::needsF` takes `F` (`mishooked::sim::F`), which the prefab does not hold: add it to `E`'s `requires`, or to the prefab", b: "", c: ""));
     check(t: t, name: "mishooked: a prefab holding every component its components' hooks take is not refused",
           ok: !mis.says(what: "prefab `paired`"), why: mis.said());
-    says(t: t, name: "mishooked: a lose hook is checked as a processor is: one returning a value is refused", r: mis,
-         words: allOf(a: "src/sim/sim.kama: processor `mishooked::sim::valued` returns `int32`: a processor returns nothing", b: "", c: ""));
+    says(t: t, name: "mishooked: a lose hook returning a value is refused: it returns nothing", r: mis,
+         words: allOf(a: "src/sim/sim.kama: hook `mishooked::sim::valued`, `G`'s `onLose`, returns `int32`: a lose hook returns nothing, since what a row held is removed whatever it would say", b: "", c: ""));
+    says(t: t, name: "mishooked: a lose hook returning a `Result` is refused: removing what a row held does not fail", r: mis,
+         words: allOf(a: "src/sim/sim.kama: hook `mishooked::sim::unbound`, `J`'s `onLose`, returns `Result<Unit, Nope>`: a lose hook returns nothing", b: "", c: ""));
+    says(t: t, name: "mishooked: a gain hook returning a `Result` that holds a value is refused, naming what it may return", r: mis,
+         words: allOf(a: "src/sim/sim.kama: hook `mishooked::sim::counted`, `I`'s `onGain`, returns `Result<int32, Nope>`: a gain hook returns nothing, or `Result<Unit, E>` with `E` an `Error`, its refusal the row's, refused at load", b: "", c: ""));
+    says(t: t, name: "mishooked: a hook taking the scene's zone grid by `ref` is refused: the scene sets it", r: mis,
+         words: allOf(a: "src/sim/sim.kama: processor `mishooked::sim::regrid` takes `ref ZoneGrid`: the scene sets its zone grid, which is handed in to be read: write `const ref ZoneGrid`", b: "", c: ""));
+    says(t: t, name: "mishooked: a processor taking the scene's zone grid by value is refused, naming `const ref`", r: mis,
+         words: allOf(a: "src/sim/sim.kama: processor `mishooked::sim::gridded` takes `ZoneGrid`: the scene's zone grid is handed in by reference: write `const ref ZoneGrid`", b: "", c: ""));
     says(t: t, name: "mishooked: a hook naming another module's function is refused, naming the module it is declared in", r: mis,
          words: allOf(a: "src/sim/sim.records.json: component `H`'s `onGain` names `mishooked::other::thing`: a hook is a processor of its component's own module: name one declared in `mishooked::sim`", b: "", c: ""));
     says(t: t, name: "mishooked: a world component naming a hook is refused: no row gains or loses it", r: mis,

@@ -20,7 +20,7 @@
 // no record's name has, so none can meet one a game chose.
 
 import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::records::Phase, Family, Component,
-         Schedule, Processor, Group, Param, Access, headerLine, typeCase };
+         Schedule, Processor, Group, Param, Access, headerLine, typeCase, lastOf };
 
 export { tablesKama, passesKama, worldKama, worldTypeName, worldFieldsOf, worldTypeIn, gainHooksIn, ImportSet, tablesFile, passesFile, worldFile };
 
@@ -312,8 +312,8 @@ fn bool anyGain(const ref DynamicArray<Family> families, const ref Schedule s) {
     return false;
 }
 
-// One call of a hook for the row at chunk `k`, row `i` of the family's table: a column's row, a world component, or the
-// row's handle, `who`. A hook takes no step's time.
+// One call of a hook for the row at chunk `k`, row `i` of the family's table, with no `;`: a column's row, a world
+// component, the row's handle, `who`, or the scene's zone grid. A hook takes no step's time.
 fn string hookCallOf(const ref Processor p, const ref Family f, const ref ImportSet worldNames) {
     string args = "";
     foreach (const ref Param a in p.params().iterConst()) {
@@ -322,11 +322,15 @@ fn string hookCallOf(const ref Processor p, const ref Family f, const ref Import
             case WorldComponent: "w.world_" + worldNames.nameOf(path: a.path());
             case EntityHandle: "who";
             case StepTime: "";
+            case Grid: "w." + gridField();
         };
         args = args.isEmpty() ? a.name() + ": " + value : args + ", " + a.name() + ": " + value;
     }
-    return runName(path: p.path()) + "(" + args + ");";
+    return runName(path: p.path()) + "(" + args + ")";
 }
+
+// The world's field holding the scene's zone grid (components § Decided, 2026-12-06).
+fn string gridField() { return "grid"; }
 
 // The families a processor runs on: each whose components include every table component it names.
 fn DynamicArray<isize> familiesFor(const ref Processor p, const ref DynamicArray<Family> families) {
@@ -365,6 +369,7 @@ fn string callOf(const ref Processor p, const ref Family f, bool perRow, const r
             case WorldComponent: "w.world_" + worldNames.nameOf(path: a.path());
             case EntityHandle: "c." + handleColumn() + "[i]";
             case StepTime: copy time;
+            case Grid: "w." + gridField();
         };
         args = args.isEmpty() ? a.name() + ": " + value : args + ", " + a.name() + ": " + value;
     }
@@ -488,7 +493,7 @@ fn string processorBlock(const ref Processor p, const ref DynamicArray<Family> f
                 string column = columnOf(f: families[fi], path: path);
                 t = t + body + "        " + names.nameOf(path: path) + " " + shownOf(field: column) + " = " + names.nameOf(path: "kyoten::frame::blended")
                     + "::<" + names.nameOf(path: path) + ">(from: c." + previousColumn(field: column) + "[i], to: c." + column + "[i], at: " + alphaOf(field: column)
-                    + ", zoneSize: w.zone_size);\n";
+                    + ", zoneSize: w.grid.size());\n";
             }
             string call = callOf(p: p, f: families[fi], perRow: true, time: time, worldNames: worldNames, sched: sched);
             match (p.scheme()) {
@@ -532,12 +537,14 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
         imports.declare(name: gainedPass());
         imports.add(path: "kyoten::frame::Handle");
         imports.add(path: "kyoten::world::Place");
+        imports.add(path: "std::collections::DynamicArray");
         foreach (const ref Family f in families.iterConst()) {
             DynamicArray<isize> hooks = gainHooksIn(f: f, s: s);
             foreach (isize h in hooks) {
                 imports.addAs(path: s.hooks()[h].processor().path(), alias: runName(path: s.hooks()[h].processor().path()));
                 // KY-76's stopgap, as for a processor.
                 foreach (const ref string b in s.hooks()[h].processor().backends().iterConst()) { imports.add(path: b); }
+                if (!s.hooks()[h].error().isEmpty()) { imports.addType(written: s.hooks()[h].error()); }
             }
         }
     }
@@ -690,9 +697,11 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
     }
     t = t + "}\n";
     if (gains) {
-        t = t + "\n// The gain hooks of the row `who` names, as it is made (physics.md § Decided, 2026-12-06, question 13): each of its\n";
-        t = t + "// components' `onGain`, in the order of their full paths.\n";
-        t = t + "fn void " + gainedPass() + "(ref " + world + " w, " + imports.nameOf(path: "kyoten::frame::Handle") + " who) {\n";
+        t = t + "\n// The gain hooks of the row `who` names, as it is made (physics.md § Decided, 2026-12-06, questions 13 and 14):\n";
+        t = t + "// each of its components' `onGain`, in the order of their full paths, and what each that refuses the row says,\n";
+        t = t + "// into `refused`.\n";
+        t = t + "fn void " + gainedPass() + "(ref " + world + " w, " + imports.nameOf(path: "kyoten::frame::Handle")
+            + " who, ref " + imports.nameOf(path: "std::collections::DynamicArray") + "<string> refused) {\n";
         t = t + "    Optional<" + imports.nameOf(path: "kyoten::world::Place") + "> found = w.lookup.locate(who: who);\n";
         t = t + "    match (found) {\n";
         t = t + "        case Some(value: at): {\n";
@@ -707,8 +716,22 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
                     t = t + "                isize k = cast<isize>(at.chunk);\n";
                     t = t + "                isize i = cast<isize>(at.row);\n";
                 }
+                isize r = 0;
                 foreach (isize h in hooks) {
-                    t = t + "                " + hookCallOf(p: s.hooks()[h].processor(), f: f, worldNames: worldNames) + "\n";
+                    string call = hookCallOf(p: s.hooks()[h].processor(), f: f, worldNames: worldNames);
+                    if (s.hooks()[h].error().isEmpty()) {
+                        t = t + "                " + call + ";\n";
+                        continue;
+                    }
+                    string error = imports.nameOfType(written: s.hooks()[h].error());
+                    string said = "`" + lastOf(path: s.hooks()[h].component()) + "`'s gain hook `"
+                        + s.hooks()[h].processor().path() + "` refused it: ";
+                    t = t + "                Result<Unit, " + error + "> hooked${r} = " + call + ";\n";
+                    t = t + "                match (hooked${r}) {\n";
+                    t = t + "                    case Ok(value: done): { }\n";
+                    t = t + "                    case Err(error: e): { refused.add(item: \"" + said + "\" + e.message()); }\n";
+                    t = t + "                };\n";
+                    r = r + 1;
                 }
                 t = t + "            }\n";
             }
@@ -746,7 +769,7 @@ fn string drawnRows(const ref string kind, const ref string entry, const ref str
     t = t + "        while (" + row + " < c." + handleColumn() + ".length()) {\n";
     if (blends) {
         t = t + "            " + transformType + " " + shown + " = " + blendCall + "::<" + transformType + ">(from: c." + previousColumn(field: transform) + "[" + row
-            + "], to: c." + transform + "[" + row + "], at: alpha, zoneSize: w.zone_size);\n";
+            + "], to: c." + transform + "[" + row + "], at: alpha, zoneSize: w.grid.size());\n";
     } else {
         t = t + "            " + transformType + " " + shown + " = c." + transform + "[" + row + "];\n";
     }
@@ -777,7 +800,7 @@ fn string extractKama(const ref DynamicArray<Family> families, const ref Schedul
     t = t + "// changed.\n";
     t = t + "fn void " + extractPass() + "(ref " + world + " w, ref " + listType + " into, const ref " + timeType + " at) {\n";
     t = t + "    bool whole = into.whole();\n";
-    t = t + "    into.setZoneSize(metres: w.zone_size);\n";
+    t = t + "    into.setZoneSize(metres: w.grid.size());\n";
     t = t + "    int64 last = w." + listedAt() + ".step;\n";
     foreach (const ref Family f in families.iterConst()) {
         string mesh = columnOf(f: f, path: "kyoten::frame::Mesh");
@@ -857,6 +880,7 @@ fn ImportSet worldImports(const ref string game, const ref DynamicArray<Family> 
     imports.add(path: "kyoten::frame::RenderFrame");
     imports.add(path: "kyoten::frame::FrameTime");
     imports.add(path: "kyoten::world::ColumnStamp");
+    imports.add(path: "kyoten::world::ZoneGrid");
     imports.add(path: "kyoten::frame::Time");
     imports.add(path: "kyoten::frame::World");
     imports.add(path: "kyoten::frame::Handoff");
@@ -909,7 +933,7 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
     string listType = imports.nameOf(path: "kyoten::frame::ActionList");
     int32 window = actionsWindow(game: game, s: s);
     // Every field a pass reaches.
-    string fields = "player_actions, output_step, zone_size, " + listedAt();
+    string fields = "player_actions, output_step, " + gridField() + ", " + listedAt();
     foreach (const ref Family f in families.iterConst()) { fields = fields.isEmpty() ? tableField(f: f) : fields + ", " + tableField(f: f); }
     foreach (const ref string w in s.worldComponents().iterConst()) {
         string field = "world_" + imports.nameOf(path: w);
@@ -942,9 +966,10 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
         + worldType + "::actions(), window: " + worldType + "::window);\n";
     t = t + "    int64 output_step = -1;\n";
     string frameTime = imports.nameOf(path: "kyoten::frame::FrameTime");
-    t = t + "    // The run's zone size in whole metres, the first scene's, which the extract blends a position across zones by;\n";
-    t = t + "    // and the frame time of the last render list (step 9).\n";
-    t = t + "    int32 zone_size;\n";
+    string gridType = imports.nameOf(path: "kyoten::world::ZoneGrid");
+    t = t + "    // The run's zone grid, the first scene's, which the extract blends a position across zones by and a processor\n";
+    t = t + "    // or a hook reads (components § Decided, 2026-12-06); and the frame time of the last render list (step 9).\n";
+    t = t + "    " + gridType + " " + gridField() + ";\n";
     t = t + "    " + frameTime + " " + listedAt() + " = " + frameTime + ".of(step: -1, fraction: 0.0);\n";
     string lookupType = imports.nameOf(path: "kyoten::world::Lookup");
     t = t + "    " + lookupType + " lookup = " + lookupType + ".make();\n";
@@ -991,8 +1016,7 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
     t = t + "\n    // Its zones `zoneSize` metres across, the first scene's (`Content.zoneSize`)"
         + (madeTaken.isEmpty() ? ".\n" : "; and each world component made before it.\n");
     t = t + "    public ctor make(int32 zoneSize" + madeParams + ") {\n";
-    t = t + "        assert(cond: zoneSize > 0, msg: \"a zone is at least 1 metre across\");\n";
-    t = t + "        this.zone_size = zoneSize;\n";
+    t = t + "        this." + gridField() + " = " + gridType + ".of(size: zoneSize);\n";
     t = t + madeTaken;
     t = t + "    }\n\n";
     t = t + "    // The game's actions by kind, each kind's in the order of their names, as `Actions` holds them: what each step's\n";
@@ -1040,9 +1064,15 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
         k = k + 1;
     }
     if (gains) {
+        string arrayOf = imports.nameOf(path: "std::collections::DynamicArray");
         t = t + "\n    // The gain hooks of the row `who` names, as it is made: what the loader calls after each `create_` (physics.md\n";
-        t = t + "    // § Decided, 2026-12-06, question 13), and `Create<P>` and `Gain<C>` will where they apply.\n";
-        t = t + "    public fn void gained(" + handle + " who) { " + gainedPass() + "(w: this, who: who); }\n";
+        t = t + "    // § Decided, 2026-12-06, questions 13 and 14), and `Create<P>` and `Gain<C>` will where they apply. What each\n";
+        t = t + "    // hook that refused the row says, none when every one took it.\n";
+        t = t + "    public fn " + arrayOf + "<string> gained(" + handle + " who) {\n";
+        t = t + "        " + arrayOf + "<string> refused = " + arrayOf + ".empty();\n";
+        t = t + "        " + gainedPass() + "(w: this, who: who, refused: refused);\n";
+        t = t + "        return refused;\n";
+        t = t + "    }\n";
     }
     t = t + "}\n";
     return t;

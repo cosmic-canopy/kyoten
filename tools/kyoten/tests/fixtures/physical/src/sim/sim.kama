@@ -1,0 +1,101 @@
+// The game's backend for kyoten's physics world, a fake that holds `bodies` bodies and moves a character as a point over
+// a floor at y = 0, so the module's hooks and processors run through the generated world with no solver; a processor
+// that walks the player, its gravity the game's; and Output's report of them.
+
+import {
+    core::println, std::math::Vec3, std::math::Quat, kyoten::frame::Time, kyoten::world::Transform,
+    kyoten::physics::PhysicsBackend, kyoten::physics::PhysicsSettings, kyoten::physics::PhysicsRefused,
+    kyoten::physics::BodyId, kyoten::physics::CharacterId, kyoten::physics::BodyShape, kyoten::physics::CharacterMoved,
+    kyoten::physics::Physics, kyoten::physics::Character, kyoten::physics::CharacterMotion,
+    kyoten::physics::CharacterGround, kyoten::physics::GroundState,
+};
+
+export { Fake, walk, report, counted };
+
+type resource Fake implements PhysicsBackend<This> {
+    int32 limit;
+    int32 held = 0;
+    int32 staticCount = 0;
+    int32 stepCount = 0;
+    uint64 next = 1;
+    Vec3 at;
+
+    ctor of(int32 limit) {
+        this.limit = limit;
+        this.at = Vec3.zero();
+    }
+
+    public ctor Result<Fake, PhysicsRefused> make(PhysicsSettings settings) {
+        if (settings.bodies < 1) { return Result::Err(error: PhysicsRefused::Settings); }
+        return Result::Ok(value: Fake.of(limit: settings.bodies));
+    }
+
+    public fn Result<BodyId, PhysicsRefused> addStatic(BodyShape shape, Vec3 position, Quat rotation) {
+        Vec3 h = shape.halfExtent;
+        if (!(h.x > 0.0 && h.y > 0.0 && h.z > 0.0)) { return Result::Err(error: PhysicsRefused::Shape); }
+        if (this.held >= this.limit) { return Result::Err(error: PhysicsRefused::BodyLimit); }
+        this.held = this.held + 1;
+        this.staticCount = this.staticCount + 1;
+        uint64 id = this.next;
+        this.next = this.next + 1;
+        return Result::Ok(value: BodyId.of(raw: id));
+    }
+
+    public fn void removeBody(BodyId body) { this.held = this.held - 1; }
+
+    public fn Result<CharacterId, PhysicsRefused> addCharacter(const ref Character character, Vec3 position) {
+        if (character.solid) {
+            if (this.held >= this.limit) { return Result::Err(error: PhysicsRefused::BodyLimit); }
+            this.held = this.held + 1;
+        }
+        this.at = position;
+        uint64 id = this.next;
+        this.next = this.next + 1;
+        return Result::Ok(value: CharacterId.of(raw: id));
+    }
+
+    public fn void removeCharacter(CharacterId character) { }
+
+    public fn void placeCharacter(CharacterId character, Vec3 position) { this.at = position; }
+
+    public fn CharacterMoved moveCharacter(CharacterId character, Vec3 velocity, float32 dt) {
+        Vec3 to = this.at + velocity * dt;
+        CharacterGround ground = CharacterGround.make();
+        ground.velocity = velocity;
+        if (to.y <= 0.0) {
+            to.y = 0.0;
+            ground.state = GroundState::Ground;
+            ground.velocity.y = 0.0;
+        }
+        this.at = to;
+        return CharacterMoved.of(position: to, ground: ground);
+    }
+
+    public fn void step(float32 dt) { this.stepCount = this.stepCount + 1; }
+
+    public const fn int32 statics() { return this.staticCount; }
+    public const fn int32 steps() { return this.stepCount; }
+}
+
+// Each character walks along +X at 1 m/s, falling at the game's own 10 m/s² until it stands.
+fn void walk(ref CharacterMotion motion, const ref CharacterGround ground, const ref Time time) {
+    float32 fall = ground.state == GroundState::Ground ? 0.0 : ground.velocity.y - 10.0 * time.dt;
+    motion.velocity = Vec3.of(x: 1.0, y: fall, z: 0.0);
+}
+
+// Once a frame, each character: where it stands, in whole centimetres, and on what.
+fn void report(const ref Character character, const ref Transform transform, const ref CharacterGround ground) {
+    int32 x = cast<int32>(transform.position.x * 100.0);
+    int32 y = cast<int32>(transform.position.y * 100.0);
+    string on = match (ground.state) { case Ground: "ground"; case Steep: "steep"; case Air: "air"; };
+    println(s: "player: x ${x} y ${y} on ${on}");
+}
+
+// Once a frame: the bodies and characters the physics world keeps for entities, and what its backend was asked.
+fn void counted(const ref Physics<Fake> physics) {
+    isize bodies = physics.bodies();
+    isize characters = physics.characters();
+    int32 statics = physics.solver().statics();
+    int32 steps = physics.solver().steps();
+    println(s: "physics: bodies ${bodies} characters ${characters} statics ${statics} steps ${steps}");
+}

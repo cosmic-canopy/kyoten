@@ -1,9 +1,9 @@
 // The game's backend for `solver::Stage` and `solver::Journal`, which its root records name; a world component of the
 // game's own that owns something, made before the world from its settings; a component of the game's own with a gain
-// hook; and Output's report of them.
+// hook, one reading the scene's zone grid; and Output's report of them.
 
-import { core::println, kyoten::frame::Handle, solver::Solver, solver::Stage, solver::Journal, solver::StageSettings,
-         solver::StageRefused, solver::Body };
+import { core::println, kyoten::frame::Handle, kyoten::world::ZoneGrid, solver::Solver, solver::Stage, solver::Journal,
+         solver::StageSettings, solver::StageRefused, solver::Body };
 
 export { Quick, LogSettings, LogRefused, Log, Mark, marked, Aim, aimed, Quiet, hushed, report };
 
@@ -55,11 +55,14 @@ type value Mark { @field public int32 n = 0; public default ctor make() { } }
 fn void marked(ref Stage<Quick> stage, Handle me, const ref Mark mark) { stage.hear(what: "mark", slot: me.slot()); }
 
 // An aim, whose full path sorts after `solver::Body`'s and its field before `body`: a row's hooks run in their
-// components' path order, not their columns'.
+// components' path order, not their columns'. Its hook reads the scene's zone grid, as a hook may.
 @generate(Serializable, Deserializable)
 type value Aim { @field public int32 n = 0; public default ctor make() { } }
 
-fn void aimed(ref Stage<Quick> stage, Handle me) { stage.hear(what: "aim", slot: me.slot()); }
+fn void aimed(ref Stage<Quick> stage, const ref ZoneGrid grid, Handle me) {
+    stage.hear(what: "aim", slot: me.slot());
+    stage.hearZones(size: grid.size());
+}
 
 // A component with a lose hook alone, which no row runs at load.
 @generate(Serializable, Deserializable)
@@ -68,8 +71,9 @@ type value Quiet { @field public int32 n = 0; public default ctor make() { } }
 fn void hushed(ref Stage<Quick> stage, Handle me) { stage.hear(what: "hushed", slot: me.slot()); }
 
 // Once a frame: how many bodies the stage solved, how often it steadied and gathered, what the journal noted, the limit
-// the world record set, and the log's lines.
-fn void report(const ref Stage<Quick> stage, const ref Journal<Quick> journal, const ref Log log) {
+// the world record set, and the log's lines; and the zone size the scene's grid holds, and the one `aimed` read.
+fn void report(const ref Stage<Quick> stage, const ref Journal<Quick> journal, const ref Log log,
+               const ref ZoneGrid grid) {
     int32 solved = stage.solved();
     int32 steadied = stage.steadied();
     int32 gathered = stage.gathered();
@@ -79,4 +83,7 @@ fn void report(const ref Stage<Quick> stage, const ref Journal<Quick> journal, c
     println(s: "report: solved ${solved} steadied ${steadied} gathered ${gathered} noted ${noted} limit ${limit} lines ${lines}");
     string heard = copy stage.heard();
     println(s: "heard: ${heard}");
+    int32 size = grid.size();
+    int32 hooked = stage.zones();
+    println(s: "zones: grid ${size} hook ${hooked}");
 }

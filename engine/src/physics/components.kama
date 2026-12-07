@@ -1,0 +1,69 @@
+// kyoten::physics' components (physics.md § Decided, 2026-12-06, question 9): split by who writes them, as bevy_rapier
+// splits what its character controller is asked from what it answers, so the scheduler orders each by its one writer.
+//
+// - `Collider`: a shape. On an entity with only a `Transform`, a static body. A `Box` is a unit cube about the entity's
+//   origin which its `Transform` scales, as `Mesh`'s `Box` is, so what is drawn is what collides. Other shapes join
+//   when a game first needs one.
+// - `Character`: a capsule standing on its entity's origin, so a character's `Transform` is at its feet, and its walking
+//   settings. Its own sizes: its `Transform`'s scale does not scale it.
+// - `CharacterMotion`: the velocity the game asks for, gravity included, written by the game in Update.
+// - `CharacterGround`: the module's answer, written in Constraints with the `Transform`: where the character stands,
+//   and its velocity after its move, which a game reads to carry its fall, as Jolt's character sample reads
+//   `GetLinearVelocity`.
+
+import { std::math::Vec3 };
+
+export { ColliderShape, Collider, Character, CharacterMotion, GroundState, CharacterGround };
+
+// A collider's built-in shape, read and written by its case name.
+@generate(Serializable, Deserializable)
+type enum ColliderShape { Box }
+
+@generate(Serializable, Deserializable)
+type value Collider {
+    @field public ColliderShape shape = ColliderShape::Box;
+
+    // A unit box.
+    public default ctor make() { }
+}
+
+// A character's capsule and how it walks. The defaults are Jolt's and a person's: 1.8 m tall, 0.3 m across its radius,
+// standing on ground up to 50 degrees, climbing a step up to 0.4 m.
+@generate(Serializable, Deserializable)
+type value Character {
+    // From the soles to the top of the head, in metres, at least twice its radius.
+    @field public float32 height = 1.8;
+    @field public float32 radius = 0.3;
+    // The steepest ground it stands on, in degrees; steeper, it slides.
+    @field public float32 maxSlope = 50.0;
+    // The highest step it climbs without a jump, in metres.
+    @field public float32 stepHeight = 0.4;
+    // Whether rays and bodies meet it, through a body that moves with it: yes, so an enemy's ray hits the player.
+    @field public bool solid = true;
+
+    public default ctor make() { }
+}
+
+// The velocity the game asks a character for, in metres a second, gravity included.
+@generate(Serializable, Deserializable)
+type value CharacterMotion {
+    @field public Vec3 velocity = Vec3.zero();
+
+    public default ctor make() { }
+}
+
+// Where a character stands: on ground it can stand on, on ground too steep to, or on nothing, in the air.
+@generate(Serializable, Deserializable)
+type enum GroundState { Ground, Steep, Air }
+
+@generate(Serializable, Deserializable)
+type value CharacterGround {
+    @field public GroundState state = GroundState::Air;
+    // The ground's normal, pointing away from it, and its velocity, as of the last move; up and still in the air.
+    @field public Vec3 normal = Vec3.unitY();
+    @field public Vec3 groundVelocity = Vec3.zero();
+    // The character's own velocity after its move: what it asked, less what it met.
+    @field public Vec3 velocity = Vec3.zero();
+
+    public default ctor make() { }
+}

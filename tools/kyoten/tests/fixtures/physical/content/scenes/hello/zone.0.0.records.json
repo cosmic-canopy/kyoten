@@ -1,0 +1,5 @@
+{ "place": {
+    "floor": { "prefab": "wall", "values": { "Transform": { "position": { "y": -0.5 }, "scale": { "x": 20, "y": 1, "z": 20 } } } },
+    "north": { "prefab": "wall", "values": { "Transform": { "position": { "z": -10 }, "scale": { "x": 20, "y": 4, "z": 1 } } } },
+    "south": { "prefab": "wall", "values": { "Transform": { "position": { "z": 10 }, "scale": { "x": 20, "y": 4, "z": 1 } } } },
+    "player": { "prefab": "player", "values": { "Transform": { "position": { "y": 1 } } } } } }

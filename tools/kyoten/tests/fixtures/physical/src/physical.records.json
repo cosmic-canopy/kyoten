@@ -1,0 +1,2 @@
+{ "backends": { "kyoten::physics::Physics": "physical::sim::Fake" },
+  "note": "the game's wiring: its own fake backend for kyoten's physics world (physics.md § Decided, question 10)" }

@@ -1,0 +1,150 @@
+// kyoten::physics::Physics — the physics world, a world component that owns its backend (physics.md § Decided,
+// 2026-12-06, questions 7, 11, 13 and 14): made before the world from its settings, the world record laid over them,
+// by the backend's constructor, which may refuse them, so no world holds one without its backend.
+//
+// - Its hooks make and remove a body for each `Collider` and a character for each `Character`, as rows gain and lose
+//   them, and keep each beside its entity's handle; a backend's refusal is the hook's, refused at load.
+// - The frame physics runs in is its centre zone's: positions cross into the backend as the offset from that zone's
+//   centre, and come back into the entity's own zone, written, so they blend. The centre is the origin's zone until
+//   KYR-61's streaming sources move it, which rebases the frame (a stopgap, named in physics.md § Decided, 2026-12-06).
+// - A character's `Transform` placed by the game, a teleport, places its character before its next move.
+
+import {
+    std::math::Vec3, std::math::Quat, std::collections::SortedMap, kyoten::frame::Handle, kyoten::frame::ZoneCoord,
+    kyoten::world::Transform, kyoten::world::ZoneGrid,
+    PhysicsBackend, PhysicsSettings, PhysicsRefused, BodyId, CharacterId, BodyShape, CharacterMoved,
+    Collider, ColliderShape, Character, CharacterMotion, CharacterGround,
+};
+
+export { Physics };
+
+// A character as the world keeps it: its backend's id, and the cuts its transform had when the module last wrote it.
+type value Kept {
+    public CharacterId id;
+    public uint32 cuts;
+
+    public ctor of(CharacterId id, uint32 cuts) {
+        this.id = id;
+        this.cuts = cuts;
+    }
+}
+
+type resource Physics<B: PhysicsBackend<B>> {
+    B backend;
+    ZoneCoord centreZone;
+    SortedMap<Handle, BodyId> bodyOf;
+    SortedMap<Handle, Kept> characterOf;
+
+    // Made from `settings` by the backend, or its refusal.
+    public ctor Result<Physics<B>, PhysicsRefused> make(PhysicsSettings settings) {
+        Result<B, PhysicsRefused> made = B.make(settings: settings);
+        match (give made) {
+            case Ok(value: b): { return Result::Ok(value: Physics.of(backend: give b)); }
+            case Err(error: e): { return Result::Err(error: e); }
+        };
+    }
+    ctor of(B backend) {
+        this.backend = give backend;
+        this.centreZone = ZoneCoord.origin();
+        this.bodyOf = SortedMap.empty();
+        this.characterOf = SortedMap.empty();
+    }
+
+    // The zone its frame is centred on.
+    public const fn ZoneCoord centre() { return this.centreZone; }
+
+    // Where `t` is in this world's frame: metres from its centre zone's centre.
+    public const fn Vec3 inFrame(const ref ZoneGrid grid, const ref Transform t) {
+        Transform from = Transform.identity();
+        from.zone = this.centreZone;
+        return grid.offset(from: from, to: t);
+    }
+
+    // `position`, in this world's frame, as an offset in `zone`.
+    public const fn Vec3 inZone(const ref ZoneGrid grid, ZoneCoord zone, Vec3 position) {
+        Transform at = Transform.identity();
+        at.zone = zone;
+        return position - this.inFrame(grid: grid, t: at);
+    }
+
+    // A static body for `who`'s collider, where its transform puts it, sized by its scale; or the backend's refusal.
+    public fn Result<Unit, PhysicsRefused> addCollider(const ref ZoneGrid grid, Handle who, const ref Collider collider,
+                                                       const ref Transform transform) {
+        assert(cond: !this.bodyOf.contains(key: who), msg: "an entity gains its collider once");
+        BodyShape shape = BodyShape.box(halfExtent: magnitudes(v: transform.scale) * 0.5);
+        Vec3 at = this.inFrame(grid: grid, t: transform);
+        Result<BodyId, PhysicsRefused> added = this.backend.addStatic(shape: shape, position: at, rotation: transform.rotation);
+        match (added) {
+            case Ok(value: id): {
+                this.bodyOf.put(key: who, value: id);
+                return Result::Ok(value: Unit::Unit);
+            }
+            case Err(error: e): { return Result::Err(error: e); }
+        };
+    }
+
+    // `who`'s body removed, when it has one.
+    public fn void removeCollider(Handle who) {
+        Optional<BodyId> gone = this.bodyOf.remove(key: who);
+        match (gone) {
+            case Some(value: id): { this.backend.removeBody(body: id); }
+            case None: { }
+        };
+    }
+
+    // A character for `who`, standing where its transform puts it; or the backend's refusal.
+    public fn Result<Unit, PhysicsRefused> addCharacter(const ref ZoneGrid grid, Handle who, const ref Character character,
+                                                        const ref Transform transform) {
+        assert(cond: !this.characterOf.contains(key: who), msg: "an entity gains its character once");
+        Vec3 at = this.inFrame(grid: grid, t: transform);
+        Result<CharacterId, PhysicsRefused> added = this.backend.addCharacter(character: character, position: at);
+        match (added) {
+            case Ok(value: id): {
+                this.characterOf.put(key: who, value: Kept.of(id: id, cuts: transform.cuts()));
+                return Result::Ok(value: Unit::Unit);
+            }
+            case Err(error: e): { return Result::Err(error: e); }
+        };
+    }
+
+    // `who`'s character removed, when it has one.
+    public fn void removeCharacter(Handle who) {
+        Optional<Kept> gone = this.characterOf.remove(key: who);
+        match (gone) {
+            case Some(value: k): { this.backend.removeCharacter(character: k.id); }
+            case None: { }
+        };
+    }
+
+    // Moves `who`'s character at its motion's velocity for `dt` seconds, then writes where it ended into its transform,
+    // in its own zone, and what it stands on into its ground. A transform placed since the last move places the
+    // character there first.
+    public fn void moveCharacter(const ref ZoneGrid grid, Handle who, const ref CharacterMotion motion,
+                                 ref Transform transform, ref CharacterGround ground, float32 dt) {
+        Kept kept = this.characterOf.getRef(key: who);
+        if (kept.cuts != transform.cuts()) {
+            Vec3 placed = this.inFrame(grid: grid, t: transform);
+            this.backend.placeCharacter(character: kept.id, position: placed);
+            kept.cuts = transform.cuts();
+            this.characterOf.put(key: who, value: kept);
+        }
+        CharacterMoved moved = this.backend.moveCharacter(character: kept.id, velocity: motion.velocity, dt: dt);
+        transform.position = this.inZone(grid: grid, zone: transform.zone, position: moved.position);
+        ground = moved.ground;
+    }
+
+    // Advances the bodies by `dt` seconds.
+    public fn void step(float32 dt) { this.backend.step(dt: dt); }
+
+    // How many bodies and characters it keeps for entities.
+    public const fn isize bodies() { return this.bodyOf.length(); }
+    public const fn isize characters() { return this.characterOf.length(); }
+
+    // Its backend, read: a test's fake says what it was asked.
+    public const fn const ref B solver() { return this.backend; }
+}
+
+// `v` with each component made non-negative: a mirrored scale sizes a box as the unmirrored one does.
+fn Vec3 magnitudes(Vec3 v) {
+    return Vec3.of(x: v.x < 0.0 ? -v.x : v.x, y: v.y < 0.0 ? -v.y : v.y, z: v.z < 0.0 ? -v.z : v.z);
+}
