@@ -354,7 +354,8 @@ its library row.
 
 - **Not yet:** streaming sources, audio, UI and network components arrive with their rows, and physics' moving bodies
   and named layers when a game first needs them. Parent and child
-  (the transform hierarchy) is KYR-62; until then a glTF level is flattened at load.
+  (the transform hierarchy) is KYR-62, built next for the first-person camera, which sits on the player's head, a child
+  at eye height (components § Decided, 2026-12-07); until then a glTF level is flattened at load.
 - **No `Name` component:** the loader maps placed names to handles.
 - **Transform keeps a quaternion,** which glTF, WebXR, OpenXR and Jolt all speak. A geometric-algebra rotor is the
   same four numbers; a rotor or motor type can be tried later beside it.

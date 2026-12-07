@@ -2631,3 +2631,26 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
     restored byte for byte: no `cxxflags` (three legs red), the flag in `cflags` after the guard instead (three: both
     plain fixtures' refusals and the kama frame's), and the flag gated on Windows alone (three). The flag with no gate
     is equivalent: on Windows the guard is off, and the flag quiets nothing there.
+- **2026-12-07, the owner: the first-person camera sits on a child of the player, so the transform hierarchy (KYR-62)
+  is built for step 12** (the sixty-fifth session's question 17, asked in full in the chat; the owner: "yes we need a
+  transform hierarchy"). Found preparing step 12: a `Character`'s `Transform` is at its feet (physics.md § Decided), and
+  a `Camera` draws from its own entity's `Transform`, so a camera on the player looks out from the floor, and a pitch
+  written into the player's rotation would tilt its body. Nothing built answers it: `Camera` has no offset from its
+  entity, a prefab has no children, and no processor reads another entity's `Transform` (`Current<C>` is decided and
+  not built).
+  1. **(A), the production answer: KYR-62 is brought forward for the player.** The player's prefab holds a child, its
+     head at eye height, which carries the `Camera`. A child's `Transform` is relative to its parent's, a world
+     transform is computed from the chain each step, parents before children, in a sorted order (question 8,
+     2026-11-07), and the draw reads it. Turning turns the body, and looking up and down turns the head.
+  2. **Why:** it is what the peers do, read at their source: Godot's first-person demo puts a `Head` node 1.6 m up as
+     the body's child and the camera under it, yaw on the body and pitch on the head, clamped at about ±89°; Bevy's
+     `first_person_view_model` example makes its cameras child entities of the player; and Unreal's first-person
+     tutorial attaches the camera to the capsule at eye height, its pitch the controller's. The FPS demo needs the
+     hierarchy again soon after: a weapon held in view, and the glTF level's node tree, flattened at load until it.
+  3. **Rejected:** (B) a camera's own offset and pitch, as Unreal's camera location relative to the capsule, a stopgap
+     that (A) replaces, with two ways to place a camera until then; (C) a camera entity of its own following the player
+     through `Current<Transform>`, general for a third-person or a cutscene camera, but a step behind the body unless
+     ordered with care, its pitch still wanting a home.
+  4. **Its own questions come first,** laid out from the code when step 12 starts: how a prefab writes its children,
+     what a processor sees of a parent and its children, and whether a child may carry a collider. The player walks and
+     collides first, held by cases with no window, while they are answered.

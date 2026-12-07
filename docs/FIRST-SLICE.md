@@ -1237,6 +1237,11 @@ and every tree were what the sixty-fourth session gated green.
   had no 7.0.3 entry, written then by `tools/update-web-size.sh` with its reason (kyoten-example-fps `73f7fac`, 348,726
   B, the same game as 6.0.13's 347,722 B), and the gate's example section rerun green; the docs that named 6.0.13 for
   the day's measurements corrected (kama-jolt `17668b8`).
+- **The owner's answer to question 17** ("yes we need a transform hierarchy"; components.md § Decided, 2026-12-07):
+  the first-person camera sits on the player's head, a child at eye height, so KYR-62 is built for step 12. Question 18
+  was not clear as asked. The owner: the hello cube is the most basic example, for people to get started and for the
+  tests, and the FPS demo is the first example of how to make a kind of game, with another queued after it (vr's). It
+  was asked again in the chat: where the hello cube lives once fps grows past it.
 - **Filed: KY-77,** a manifest's flag cannot be gated on the C compiler's family, so the guard's clang spelling stops
   every gcc build (Linux, the Steam Deck). Not on the FPS path.
 - **Mistakes to keep:**
@@ -1250,10 +1255,13 @@ and every tree were what the sixty-fourth session gated green.
   - **The first frame a guard refuses is not the largest:** the question named EPA's 48,256 B; measured whole with the
     guard as a warning, the step's own `ProcessBodyPair` is 72,448 B.
 - **Next session:**
-  1. **Step 12, the player,** on the owner's answers to questions 17 and 18 (asked at this session's end): fps names
+  1. **Step 12, the player,** on the owner's answers to questions 17 and 18 (asked at this session's end; 17 answered,
+     above): fps names
      the backend and depends on `@kyoten/physics_jolt`, `jolt` in its `debug.optimize`; a level of box prefabs, each a
      `Collider`; the player a `Character`, its movement written as `CharacterMotion` through step 8's actions, with
-     look, jump and the cursor locked. fps's web code is measured before the gate, since Jolt joins it.
+     look, jump and the cursor locked. fps's web code is measured before the gate, since Jolt joins it. The camera on
+     the player's head, a child: KYR-62's questions laid out from the code and asked first, the player walking and
+     colliding while they are answered.
   2. **The bound on frames in flight, as answered (A),** `@kama/graphics`' GFX-22 and kyoten's long `--no-window` case,
      after the player.
   3. **Whether `@kama/jolt` is first-party** is kama's to rule, relayed by the owner, with KJOLT-1.
@@ -3854,7 +3862,9 @@ depth-first through the cube.
     ground as static bodies, in the Constraints phase, with look, move and jump through step 8's actions. The engine
     gives the body, and the game writes the movement. Through kyoten's physics module (physics.md § Decided, questions
     6 to 9): a box a `Collider`, the player a `Character`, the game writing its `CharacterMotion` and reading its
-    `CharacterGround`.
+    `CharacterGround`. The camera sits on the player's head, a child at eye height, so KYR-62's transform hierarchy is
+    built here (components.md § Decided, 2026-12-07): turning turns the body, and looking up and down the head. Its
+    own questions are asked first, from the code, and the player walks and collides while they are answered.
 13. **The glTF level:** `@kama/graphics`' GFX-2 loader core, KYR-10's first version, and the glTF's node tree flattened
     into the same entities until KYR-62. Where its collision comes from is that step's question.
 14. **Textures:** GFX-2's KTX2 and images, on `@kama/image`'s IMG-4 and IMG-5.
