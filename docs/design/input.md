@@ -1061,3 +1061,29 @@ WIN-11, and a pad's sensors, WIN-22) are KYR-54's later parts.
   the component holds, a view as drawn, and a game's code never sees two types spelled `View` (kama's `View<T>` and
   kyoten's); (B) bump and rename it `View`, as question 1's answer wrote it; (C) no bump. The owner: "yes you can bump",
   taken as (A).
+- **2026-12-07, the owner: a game's cases get their input from a scripted virtual device, a run option on every
+  platform** (the sixty-sixth session's question 7, asked in the chat; the owner: "A sounds good to me... I'm sure we
+  will want to test both fake input and replay anyway."). Step 12's player is the first game code the gate cannot hold
+  without input: a run with no window (`--no-window --fixed-fps 60 --quit-after N --write-frame …`) has no keyboard,
+  mouse or pad, so the player lands, and can neither walk nor jump. The decided way to test play, `kyoten test
+  --replay` on a recorded session ([replay-and-determinism.md](replay-and-determinism.md) § Decided), is slice B's.
+  1. **(A), chosen: a script of device samples by frame, named by a run option,** which the loop adds to the
+     platform's own each tick, so a case runs the bindings, the actions, the processor and the physics on the path a
+     player's key takes, natively and in each browser. It is AGENTS.kyoten.md's rule, a fake or a virtual device covers
+     what a test can, for the keyboard, the mouse and the pad. Its form is proposed from the code when it is built,
+     first in step 12, before the walk (KYR-84).
+  2. **It stays beside the replay,** which holds each player's actions after the binding, and so never tests a
+     binding. A script is written by hand and read, and an agent drives a game with it.
+  3. **The peers offer both,** read at their documentation on 2026-12-07. Unity's `InputTestFixture` adds a virtual
+     device and presses it (`var gamepad = InputSystem.AddDevice<Gamepad>(); Press(gamepad.buttonSouth);`: "You can
+     drive input entirely from code, without any dependencies on platform backends and physical hardware devices"),
+     its `Trigger` performs an action "without having to know what it is bound to", and its `InputEventTrace` records
+     and replays. Godot's `Input.parse_input_event` "feeds an InputEvent to the game" and `Input.action_press` sets an
+     action; its command line has no input option, so a script comes from the project's own code. Bevy's own test
+     presses a key in the key-state resource and steps the app (`tests/how_to_test_systems.rs`). Unreal's Enhanced
+     Input injects an action (`InjectInputForAction`) or a key (the console's `Input.+key`), and its Automation Driver
+     "simulates input at the platform layer"; its C++ reference pages did not load, so that call's exact signature is
+     not confirmed.
+  4. **Rejected:** (B), recording and replay brought forward from slice B, which needs someone playing in a window for
+     each recording, made again when the level or the walk changes, and tests no binding; and (C), holding only what
+     needs no input until slice B, which leaves the player's own code out of the gate.

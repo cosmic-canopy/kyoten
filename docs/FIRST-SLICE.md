@@ -1219,6 +1219,13 @@ read again at their source.
   slot (KYR-83).
 - **Question 5, a collider on a child** (physics.md § Decided, 2026-12-07): any entity may carry one; one whose chain
   moves is refused at build until moving bodies are built, KYR-82, right after the player and before the glTF level.
+- **Question 6, how a processor writes "any transform"** (components.md § Decided, 2026-12-07, the last entry; "A
+  sounds fine to me I think"), asked while the bump's suites ran, from the sketch step 12 wanted first: kama refuses
+  a concrete kind by `ref` to a contract parameter, so a processor writes `Transform t` and reads `const Transform
+  t`, (B) a bound `<T: Transform>(ref T t)` rejected, the two measured alike.
+- **Question 7, how step 12's cases get their input** (input.md § Decided, 2026-12-07; "A sounds good to me... I'm
+  sure we will want to test both fake input and replay anyway."): a scripted virtual device, a run option on every
+  platform, KYR-84, built first in step 12, before the walk; the replay stays slice B's, beside it.
 - **Settled in the plan, for the owner to object to:** the hello cube's package in kyoten is `hello`, as REFERENCE
   writes it; KY-77's gcc spelling of the frame guard is not written until a leg can run it, since the guard is off on
   Windows and the Mac and the web build with clang; and `@kama/graphics` keeps reaching std's `View` unnamed.
@@ -1228,6 +1235,10 @@ read again at their source.
     component is drawn or collides" hard-coded physics, one kind of constraint; and "a writer names its kind" was
     undone by the owner's interface. Read how each peer writes the plain case, and ask what the rule would hard-code,
     before recommending.
+  - **`ref Transform` was written into the record of the owner's design and never compiled.** It was kyoten's rule
+    for a component carried over to an interface; kama refuses it, and the sketch found so only afterwards, which
+    cost a question. A spelling goes into a decision's record after kama has built it. The owner asked why `ref`
+    came first, and that is the answer given.
   - **The owner answers in prose, and asks back.** A dialog of choices was declined four times of six; the full
     question in the chat, then a short dialog with one option per answer, was the form that was used.
 
@@ -3913,7 +3924,8 @@ depth-first through the cube.
     6 to 9): a box a `Collider`, the player a `Character`, the game writing its `CharacterMotion` and reading its
     `CharacterGround`. The camera sits on the player's head, a child at eye height, so KYR-62's transform hierarchy is
     built here (components.md § Decided, 2026-12-07): turning turns the body, and looking up and down the head. Its
-    own questions are answered (components.md § Decided, 2026-12-07, KYR-62's own questions): the player walks and
+    own questions are answered (components.md § Decided, 2026-12-07, KYR-62's own questions): the scripted virtual
+    device first (KYR-84; input.md § Decided, 2026-12-07), so each case below has its input, then the player walks and
     collides first, then its head, a `RelativeTransform` child written in the prefab's `children`, then
     `Current<C>` and `Send<C>`, first used by the look written at the root. Moving bodies follow, KYR-82, before
     step 13 (physics.md § Decided, 2026-12-07).

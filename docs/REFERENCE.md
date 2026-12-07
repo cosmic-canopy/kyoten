@@ -361,7 +361,8 @@ its library row.
   `children` in an object keyed by name, each child as a prefab is written, `from` making one a nested prefab;
   `Transform` becomes the interface over two kinds, `WorldTransform`, already the world's, and `RelativeTransform`,
   relative to the nearest ancestor that has a transform, its world place cached by the engine at a step's end, and
-  a read says which space, `world()` or `relative()`; a processor still sees its own entity, and reaches another,
+  a read says which space, `world()` or `relative()`; a processor writes any transform as `Transform t` and reads
+  one as `const Transform t` (question 6, the same day); a processor still sees its own entity, and reaches another,
   a child included, through `Current<C>` and `Send<C>`; and a slot drives a held thing's `WorldTransform` (KYR-83).
 - **No `Name` component:** the loader maps placed names to handles.
 - **Transform keeps a quaternion,** which glTF, WebXR, OpenXR and Jolt all speak. A geometric-algebra rotor is the

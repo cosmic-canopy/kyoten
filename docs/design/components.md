@@ -2724,7 +2724,8 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
        the like, which change the entity's own value. A world transform answers its value to both readers; a relative
        one answers its cached world place and its relative value. So a processor takes `ref Transform` or
        `const ref Transform` and serves either kind, the hello cube's `turn` unchanged, and it names a kind only where
-       the kind matters: `Character` wants the world kind.
+       the kind matters: `Character` wants the world kind. (kama refuses that spelling: the next entry, question 6,
+       decides it, `Transform t` to write and `const Transform t` to read, the cube's `turn` taking its first.)
      - **`WorldTransform` is already the world's, and caches nothing.** It sits on a root, and on a child that is
        grouped under a parent and does not move with it, as Godot's `top_level` is ("the node does not inherit its
        transformations from its parent"), which Unity cannot say. It keeps the zone and the cut count.
@@ -2760,3 +2761,27 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
      - **Built at step 12,** after the player walks and collides: a sketch of the interface on kama first, and if kama
        cannot spell it, the spelling comes back to the owner before any engine code. It refines item 1 of the entry
        above, whose "a child's `Transform` is relative to its parent's" is the relative kind.
+- **2026-12-07, the owner: a processor writes "any transform" as `Transform t`, and reads one as `const Transform t`**
+  (the sixty-sixth session's question 6, asked in the chat from a sketch on kama 0.9.1085; the owner: "A sounds fine to
+  me I think"). The entry above wrote a processor taking `ref Transform` or `const ref Transform`: kyoten's rule for a
+  component, carried over to the interface and never compiled. The sketch that entry asks for found that kama refuses
+  it.
+  1. **What kama says.** A contract parameter by `ref` reseats the caller's contract variable, as C#'s does, so a
+     concrete kind is refused: *"cannot pass 'WorldTransform' by `ref`/`out` to contract parameter 'transform'; bind it
+     to a `Transform` first"*, and `const ref` alike (`.scratch/s66/sketch`, its `probe_*.kama`). Two spellings build,
+     and ran over a column of each kind, a relative one's cache refreshed from its parent between the runs.
+  2. **(A), chosen: the interface is the parameter's type.** `fn void turn(Transform t, ref Spin s, …)` writes, and
+     `fn void report(const Transform t)` reads: kama refuses a mover called on a `const Transform`, *"cannot call
+     non-const contract method `rotateY` on a const receiver"*. The scheduler reads a bare `Transform` as a write and a
+     `const Transform` as a read. It is the shortest, and it keeps generics out of the hello cube's `turn`. Its cost is
+     a second access rule beside a component's `ref` and `const ref`.
+  3. **(B), rejected: the interface as a bound,** `fn void turn<T: Transform>(ref T t, …)`, which keeps the one access
+     rule and puts `<T: Transform>` on every processor that serves either kind, the first a newcomer reads included.
+  4. **Under either,** a processor may name a kind, `ref WorldTransform t`, and serve that kind alone; and through the
+     interface only its methods are reached, never a field.
+  5. **Measured, and no reason for either:** the engine's `rotateY`, a quaternion product renormalized, called 20
+     million times from another module over a column of each kind (`.scratch/s66/sketch/two`, kama 0.9.1085, clang,
+     the machine running its gates beside it): in release 37 to 43 ms called directly, 39 to 44 through the bound and
+     39 to 42 through the interface; in debug 3.3 s, 3.2 s and 3.2 s.
+  6. **The tool refuses `ref Transform` and `const ref Transform` at the processor's own line,** saying what to write,
+     since an author from C# or Unity will write it, and kama's own refusal would name the generated passes.
