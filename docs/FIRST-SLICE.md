@@ -131,15 +131,18 @@ natively and on wasm, debug and release, a walk's hash equal on every leg; `kyot
 **`@kama/graphics`' GFX-1 is built through its six parts (the forty-third session), and the join's step 7 (the
 forty-fourth). Where the work is:**
 
-1. **At a session's start, run the suites on kyoten's pin, `0.9.1068+g41baf742`** (`.kama-pin/`, through `tools/kama`;
+1. **At a session's start, run the suites on kyoten's pin, `0.9.1073+g07679969`** (`.kama-pin/`, through `tools/kama`;
    AGENTS.kyoten.md § Build): `tools/test.sh`, then the packages' `tools/test.sh` with `KAMA` set to the pin: `@kama/window`'s,
    `@kama/gpu`'s, `@kama/image`'s, `@kama/imagediff`'s and `@kama/graphics`'. Their browser legs run under `kama run` in Edge, the pinned
    Firefox 160 and, in `@kama/gpu` and `@kama/graphics`, the pinned Chrome for Testing 157.0.8103.50 with its own flags;
    `@kama/window`'s runs that one through its driver (`~/browsers`, its `README.md`). **Every leg runs a debug build and a
    release build** since the thirty-second session (rendering.md § Decided, 2026-11-17), so each count below is held
    twice on each leg. The closing counts, on 0.9.1068, as on 0.9.1056, 0.9.1051, 0.9.1045, 0.9.1033, 0.9.1027, 0.9.1026, 0.9.1018 and 0.9.978 before:
-   - tools/test.sh: engine 1151 native and on wasm, each debug and release, since the null fix (the sixty-first
-     session), 1146 since the default prefabs, 1130 since step 9's drawing part (the sixtieth session), 1080 before it;
+   - tools/test.sh, on 0.9.1073 and, on Windows, emcc 7.0.3 since 2026-12-07 (the sixty-fifth session): engine 1167
+     native and on wasm, each debug and release, since `kyoten::physics`; Jolt's adapter's 31, the same four legs, a
+     walk's hash held on each; the frame guard's eight legs, a 40 KB frame in C++ built and kama's refused; the tool's
+     615 since `kyoten check` refused a game naming `@kama/jolt`, 610 since `kyoten::physics`; fps's web code 348,726 B
+     on emcc 7.0.3. Before it: engine 1151 since the null fix (the sixty-first session), 1146 since the default prefabs, 1130 since step 9's drawing part (the sixtieth session), 1080 before it;
      the frame guard, on wasm in both builds; the tool's 507 since the empty world's frame (the sixty-third session),
      the bare world drawn natively and on the page in each browser, debug and release, 6 frames held; 459 since step 10
      (the sixty-second session), the hello cube
@@ -1200,6 +1203,63 @@ forty-fourth). Where the work is:**
      the generated `run` in the tool, test-first on its fixtures, `spin` running through it natively and on wasm under
      `--headless --fixed-fps 60 --quit-after N`; `engine/content/`'s first record;
      `folderFor` and its exception removed; REFERENCE's tier picture with `run` in `kyoten::platform`.
+
+**The sixty-fifth session** (2026-12-06 and 07). Nothing was incoming on any origin. kama's range since the pin was
+17 commits to 0.9.1074, none touching an open KY row, so no bump was asked, and no start round of suites ran: the pin
+and every tree were what the sixty-fourth session gated green.
+- **The owner's answers to questions 1 to 3** ("I assume all as recommended is the production answer? if so I agree
+  with your rec.", answered yes, none a stopgap; kyoten `602c5ef`; physics.md § Decided, 2026-12-06, its questions 10
+  to 12): the game's root records file names its backend, `"backends": { "kyoten::physics::Physics":
+  "physics_jolt::Jolt" }`; the physics world is made before the world by a constructor that may fail, refused at load;
+  a save keeps the backend's own state through the contract, built with saves. KY-75 filed: kama's query cannot say a
+  type implements another package's contract.
+- **Built: the tool learns a module that takes a backend** (kyoten `1f4f6c3`; physics.md § Decided, 2026-12-06, its
+  first built entry): a dependency's processors scheduled, a world component that is a resource or generic, made
+  before the world, and the backend named in the root records, each refusal test-first on fixtures.
+- **Built: hooks** (kyoten `5df3929`, physics.md's question 13): a component record names `onGain` and `onLose`, and a
+  row's gain hooks run as it is made at load.
+- **The owner's answers to questions 14 and 15** (each "A, as recommended"; kyoten `4ac6825`): a gain hook may refuse
+  its row, a refusal at load; and the scene's zone size is the world component `kyoten::world::ZoneGrid`.
+- **Built: `kyoten::physics` with a fake backend** (kyoten `bb85088`; physics.md § Decided, 2026-12-06, its third built
+  entry): the `PhysicsBackend` contract, `Physics<B>`, `Collider`, `Character`, `CharacterMotion` and `CharacterGround`,
+  their hooks and the two processors in Constraints, and `ZoneGrid`. The engine's 1167 cases, the tool's 610.
+- **Built: Jolt's adapter, `physics_jolt/`** (kyoten `d83ff9c`, kama-jolt `a1239c4`; physics.md § Decided, 2026-12-07,
+  its built entry): `@kyoten/physics_jolt`, `physics_jolt::Jolt` on `@kama/jolt`, 31 cases natively and on wasm, debug
+  and release, a walk's hash equal on every leg; 22 of 27 mutations caught, five shown equivalent while every body is
+  static. With it, `kyoten check` refuses a game naming `@kama/jolt` (the fixture `jolted`).
+- **The owner's answer to question 16** ("A, as recommended"; components.md § Decided, 2026-12-07): the engine's frame
+  guard holds kama's code and C, and vendored C++ leaves it, held by its own suites: the engine's `cxxflags` add
+  `-Wno-frame-larger-than` off Windows, held by `tools/fixtures/frame-guard-cxx`, three of three mutations caught.
+  Jolt's frames over 32 KiB measured whole, the largest the step's `ProcessBodyPair`, 72,448 B on wasm in debug, and
+  recorded in kama-jolt's SPEC (`bda0817`).
+- **Found at the gate: this Windows machine's emsdk moved from 6.0.13 to 7.0.3** on 2026-12-07 (05:45, outside this
+  session), so every web run of the day was on emcc 7.0.3: the whole gate green on it but fps's web-size record, which
+  had no 7.0.3 entry, written then by `tools/update-web-size.sh` with its reason (kyoten-example-fps `73f7fac`, 348,726
+  B, the same game as 6.0.13's 347,722 B), and the gate's example section rerun green; the docs that named 6.0.13 for
+  the day's measurements corrected (kama-jolt `17668b8`).
+- **Filed: KY-77,** a manifest's flag cannot be gated on the C compiler's family, so the guard's clang spelling stops
+  every gcc build (Linux, the Steam Deck). Not on the FPS path.
+- **Mistakes to keep:**
+  - **A refusal case is hollow when the fixture fails for another reason first:** `jolted`'s cases passed on the old
+    tool until the fixture's dependencies were installed, since kama refused it before the tool could. Install first,
+    and see each case red on the tool before the change.
+  - **A message that names the rule's own list, not what it found, hides an inverted match:** naming `b` and not the
+    dependency let the inverted match through; the refusal now names the dependency it found.
+  - **A case's premise about Jolt is measured, not assumed:** the inner body did not set where two characters meet
+    (their capsules do, solid or not), and a 1 m/s rise leaves the floor. Each case was rewritten to the behaviour seen.
+  - **The first frame a guard refuses is not the largest:** the question named EPA's 48,256 B; measured whole with the
+    guard as a warning, the step's own `ProcessBodyPair` is 72,448 B.
+- **Next session:**
+  1. **Step 12, the player,** on the owner's answers to questions 17 and 18 (asked at this session's end): fps names
+     the backend and depends on `@kyoten/physics_jolt`, `jolt` in its `debug.optimize`; a level of box prefabs, each a
+     `Collider`; the player a `Character`, its movement written as `CharacterMotion` through step 8's actions, with
+     look, jump and the cursor locked. fps's web code is measured before the gate, since Jolt joins it.
+  2. **The bound on frames in flight, as answered (A),** `@kama/graphics`' GFX-22 and kyoten's long `--no-window` case,
+     after the player.
+  3. **Whether `@kama/jolt` is first-party** is kama's to rule, relayed by the owner, with KJOLT-1.
+  4. **On the Mac:** the adapter's legs (its walk's hash on arm64), and the sixty-third session's item 6.
+  5. **Push** kyoten, kama-jolt (`a1239c4`, `bda0817`, `17668b8`) and kyoten-example-fps (`73f7fac`) at the owner's
+     word.
 
 **The sixty-fourth session** (2026-12-05 and 06). Nothing was incoming on any origin. kama's range since the pin was
 the sixty-third's readying's six commits, so no bump was asked, and no start round of suites ran: the pin and every tree
