@@ -1206,6 +1206,31 @@ forty-fourth). Where the work is:**
      `--headless --fixed-fps 60 --quit-after N`; `engine/content/`'s first record;
      `folderFor` and its exception removed; REFERENCE's tier picture with `run` in `kyoten::platform`.
 
+**The sixty-sixth session** (2026-12-07). Nothing was incoming on any origin, and kama's range since the pin was the
+readying's 26 commits, to 0.9.1085, its tree holding KR-482's work uncommitted. Five questions were asked at the start,
+in full in the chat, and answered over several rounds, each recommendation revised on the owner's replies and the peers
+read again at their source.
+- **Question 1, the bump** ("bump"): the pin moves to 0.9.1085 first, a commit of its own.
+- **Questions 2 to 4, KYR-62's own** (components.md § Decided, 2026-12-07, KYR-62's own questions): a prefab writes
+  its `children` in an object keyed by name, each child as a prefab is written, `from` making one a nested prefab; a
+  processor sees its own entity, and `Current<C>` and `Send<C>` stay the one way between entities, built right after
+  the head, the player granular until then; and the transform is the owner's own design, two explicit kinds under the
+  `Transform` interface, `WorldTransform` and `RelativeTransform`, a read saying which space, a held thing driven by a
+  slot (KYR-83).
+- **Question 5, a collider on a child** (physics.md § Decided, 2026-12-07): any entity may carry one; one whose chain
+  moves is refused at build until moving bodies are built, KYR-82, right after the player and before the glTF level.
+- **Settled in the plan, for the owner to object to:** the hello cube's package in kyoten is `hello`, as REFERENCE
+  writes it; KY-77's gcc spelling of the frame guard is not written until a leg can run it, since the guard is off on
+  Windows and the Mac and the web build with clang; and `@kama/graphics` keeps reaching std's `View` unnamed.
+- **Mistakes to keep:**
+  - **A recommendation was built on a peer read too quickly, four times in one question.** Each child as a reference
+    to another prefab was nested prefabs alone; a world transform on every entity was Bevy's redundancy; "kept where a
+    component is drawn or collides" hard-coded physics, one kind of constraint; and "a writer names its kind" was
+    undone by the owner's interface. Read how each peer writes the plain case, and ask what the rule would hard-code,
+    before recommending.
+  - **The owner answers in prose, and asks back.** A dialog of choices was declined four times of six; the full
+    question in the chat, then a short dialog with one option per answer, was the form that was used.
+
 **The sixty-fifth session** (2026-12-06 and 07). Nothing was incoming on any origin. kama's range since the pin was
 17 commits to 0.9.1074, none touching an open KY row, so no bump was asked, and no start round of suites ran: the pin
 and every tree were what the sixty-fourth session gated green.
@@ -3888,7 +3913,10 @@ depth-first through the cube.
     6 to 9): a box a `Collider`, the player a `Character`, the game writing its `CharacterMotion` and reading its
     `CharacterGround`. The camera sits on the player's head, a child at eye height, so KYR-62's transform hierarchy is
     built here (components.md § Decided, 2026-12-07): turning turns the body, and looking up and down the head. Its
-    own questions are asked first, from the code, and the player walks and collides while they are answered.
+    own questions are answered (components.md § Decided, 2026-12-07, KYR-62's own questions): the player walks and
+    collides first, then its head, a `RelativeTransform` child written in the prefab's `children`, then
+    `Current<C>` and `Send<C>`, first used by the look written at the root. Moving bodies follow, KYR-82, before
+    step 13 (physics.md § Decided, 2026-12-07).
 13. **The glTF level:** `@kama/graphics`' GFX-2 loader core, KYR-10's first version, and the glTF's node tree flattened
     into the same entities until KYR-62. Where its collision comes from is that step's question.
 14. **Textures:** GFX-2's KTX2 and images, on `@kama/image`'s IMG-4 and IMG-5.

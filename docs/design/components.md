@@ -2654,3 +2654,109 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
   4. **Its own questions come first,** laid out from the code when step 12 starts: how a prefab writes its children,
      what a processor sees of a parent and its children, and whether a child may carry a collider. The player walks and
      collides first, held by cases with no window, while they are answered.
+- **2026-12-07, the owner: KYR-62's own questions, how a prefab writes its children, what a processor sees of them,
+  and the two kinds of transform** (the sixty-sixth session's questions 2 to 4, asked in full in the chat over several
+  rounds, each recommendation revised on the owner's replies; question 5, a collider on a child, is
+  [physics.md](physics.md) § Decided, 2026-12-07). The peers were read at their source for each round: Unity's prefab
+  file (`m_LocalPosition`, `m_Children`, `m_Father`) and its manual, Godot's scene file format, `Node3D.xml` and
+  `node_3d.cpp`, Bevy's `bevy_ecs/src/hierarchy.rs` and `bevy_transform`, flecs's query manual, and Unity's Entities
+  manual.
+  1. **A prefab writes its children in a `children` object keyed by name** (question 2, (A)). Each child is written
+     as a prefab is, its components and its own `children`, and `from` in a child makes it an instance of another
+     prefab, a nested prefab, by the key a variant already uses. The owner: "I like that prefabs are treated the same
+     as any other child and that they are still differentiable with "from"".
+
+     ```json
+     "player": {
+       "Character": {}, "Actions": { "player": 1 },
+       "children": {
+         "head": { "RelativeTransform": { "position": { "y": 1.6 } }, "Camera": {}, "Actions": { "player": 1 } }
+       }
+     }
+     ```
+     - **A child is overridden by its name:** a variant or a higher content layer lays its own fields over one child,
+       and drops one with `null`, as it drops a component.
+     - **Order means nothing.** Children are made in the order of their names, as placements are. Where an order
+       matters, a UI's layout or a 2D draw order, it is a field of its own, as Godot's `index` is.
+     - **A child need not have a transform:** grouping is logical, and never forces a place in the world. The owner:
+       "I also like that we have "children" vs how Unity uses transform's which always felt a bit forced as some
+       things do not have a physical presence in the world."
+     - **Why an object and not an array:** the owner: "indexing children by array is error prone and probably
+       shouldn't be supported". A name is unique among siblings, so a refusal says `player/head`, a layer overrides
+       one child where an array is replaced whole, as `app.start` is, and a child can later be found by its path.
+       The peers do both: Godot's and Unity's children are named and ordered, Bevy's `Children` is a list with no
+       names, and glTF's is an array. kama's JSON object keeps the written order (`OrderedMap`), and JSON promises none.
+     - **Rejected:** each child a reference to another prefab with `values`, as a zone places one, the first
+       recommendation, which is nested prefabs alone (the owner: "We are not talking about nested prefabs for this
+       particular example but nested prefabs will also be supported"; Unity and Godot write a child in place, and a
+       nested prefab or an instanced scene is one kind of child); an array; and a `parent` key on a scene's placement
+       alone, which a level's layout may still gain, the glTF level's question.
+     - **Settled with it, for the owner to object to:** the link is a component on the child holding its parent's
+       handle, filled at load, since records never hold handles (question 8 part a); a prefab that contains itself
+       through its children is refused; and destroying a parent destroys its children once `Destroy` is built, as
+       Unity, Godot, Bevy (`linked_spawn`) and flecs do.
+  2. **A processor sees its own entity, and `Current<C>` and `Send<C>` stay the one way between entities, a compound
+     entity's levels included** (question 3). The owner: "I'm not necessarily saying that we need something other than
+     Current and Send for a compound instance's interactions with it's children/parent... in some cases granular logic
+     at each level makes sense and in some cases where coordinated things need to happen it may be cleaner at the
+     root. I don't want to break our ultra concurrency capabilities".
+     - **Step 12's player is granular:** the body turns itself and the head tilts itself, each reading the `Actions`
+       it carries, which needs nothing new, since the generated passes hand every row with `Actions` its player's.
+     - **`Current<C>`, `Send<C>` and a root's way to a child's handle by its name are built right after the head,**
+       KYR-62's second part. The owner: "I think it will be needed so we need to build Current and Send as soon as
+       possible so we work out what it does and if it satisfies what we need." Their first consumer is the player's
+       look written at the root, compared with the granular form. A case they do not serve is brought to the owner
+       with its example.
+     - **Rejected:** a root processor that writes its own children's components directly, the third round's
+       recommendation. It is sound for rows run in parallel, since a child has one parent, but it is a second way to
+       do what `Current<C>` and `Send<C>` are decided to do, and it was withdrawn. Also a parameter that reads the
+       parent's component, as a flecs query's `.parent()` term does.
+  3. **Two explicit kinds of transform under one interface, the owner's design** (question 4). The recommendations it
+     replaced: a world transform on every entity, as Bevy's `GlobalTransform`, which every `Transform` requires, and
+     Unity Entities' `LocalToWorld` are (the owner: a root's transform is its place, so "I don't see the benifit of
+     having each of them gain a redundant node"); one on children alone, as Godot caches a global transform on every
+     `Node3D`; and one kept only where the tool finds a reader, first by a list of components that are drawn or
+     collide (the owner: ""Collide" is basically just a part of the constraint phase. Physics is just a particular
+     type of constraint so I don't know if we can hard code that concept"). Then the owner: "What if we have 2
+     explicit transform types... WorldTransform and RelativeTransform... In Kyoten not everything has a transform so
+     logically grouping doesn't require physical grouping."
+     - **`Transform` is the interface over both kinds:** `world()`, `relative()`, and the movers, `rotateY(by:)` and
+       the like, which change the entity's own value. A world transform answers its value to both readers; a relative
+       one answers its cached world place and its relative value. So a processor takes `ref Transform` or
+       `const ref Transform` and serves either kind, the hello cube's `turn` unchanged, and it names a kind only where
+       the kind matters: `Character` wants the world kind.
+     - **`WorldTransform` is already the world's, and caches nothing.** It sits on a root, and on a child that is
+       grouped under a parent and does not move with it, as Godot's `top_level` is ("the node does not inherit its
+       transformations from its parent"), which Unity cannot say. It keeps the zone and the cut count.
+     - **`RelativeTransform` is relative to the nearest ancestor that has a transform,** ancestors with none skipped,
+       and holds its relative value and its cached world place. The engine refreshes the cache at a step's end, where
+       its chain moved, parents before children, in a sorted order (question 8), and nothing else writes it. One with
+       no placed ancestor is refused at build. It has no zone and no cut count of its own, its ancestor's.
+     - **A read says which space.** The interface has no bare position. Every peer has both readings and a caller
+       picks one: Unity's `position` and `localPosition`, Godot's `global_position` and `position`, Bevy's
+       `GlobalTransform` and `Transform`; Unity's short name is the world's and Godot's the parent's. The owner: "when
+       you are asking for a position are you always considering either world space or relative space anyway and thus
+       know which one you want to call? if so it may actually work better than the Unity model anyway as everything
+       is more explicit."
+     - **A slot is a constraint,** KYR-83: something that is attached and let go, a rifle, keeps its `WorldTransform`
+       whether it lies in the level or is held, and a slot drives it each step to the slot's world place, position and
+       rotation alone, in the same parents-first pass, so it trails nothing. The owner: "A rifle that is parented to
+       another object has one extra level of indirection. The rifle still has only it's WorldTransform but that
+       transform is being actively updated by the "slot" or whatever we want to call it that is moving it around."
+       It is Godot's `RemoteTransform3D` ("pushes its own Transform3D to another Node3D") and Unity's Parent Constraint
+       ("moves and rotates a GameObject as if it is the child of another GameObject", and "doesn't affect scale").
+       Picking up and dropping changes no kind, so `RelativeTransform` is for a compound entity's fixed parts: a head,
+       a wheel, the slot itself. Built with the first held thing.
+     - **What was examined:** something used both as a root and as a child would be written for one kind, which the
+       interface's movers and the slot answer; shear, a relative chain under a parent scaled unevenly and turned,
+       which a position, a rotation and a scale cannot hold, is asked when the cache is built, with the level's
+       stretched boxes as its case (Bevy caches an affine matrix, Unity's `lossyScale` drops it, and a slot handing
+       over no scale meets none); and today's `Transform` becomes `WorldTransform` in the records and the code that
+       name it.
+     - **Settled with it, for the owner to object to:** a component that needs a place, `Mesh` or `Camera`, adds the
+       world kind on a root and the relative kind on a child when the record lists neither; a record names the kind,
+       `"WorldTransform": { "position": … }`, its fields plain; and `Character` requires the world kind, so one on a
+       relative child is refused by the rule that an entity has one kind.
+     - **Built at step 12,** after the player walks and collides: a sketch of the interface on kama first, and if kama
+       cannot spell it, the spelling comes back to the owner before any engine code. It refines item 1 of the entry
+       above, whose "a child's `Transform` is relative to its parent's" is the relative kind.

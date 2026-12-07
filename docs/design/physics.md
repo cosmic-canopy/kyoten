@@ -323,6 +323,32 @@
   and vendored C++ leaves it, held by its own suites on the web's 256 KiB stack, as [components.md](components.md)
   § Decided, 2026-12-07, records with its reasons and the frames Jolt keeps.
 
+- **2026-12-07, the owner: any entity may carry a collider, and moving bodies are built right after the player** (the
+  sixty-sixth session's question 5, asked in full in the chat with KYR-62's, [components.md](components.md) § Decided,
+  2026-12-07). The first recommendation refused `Collider` and `Character` on a child. The owner: "I would imagine any
+  node cuold have a collider... In unity you could have a collider on the hand of a character for example right?"
+  1. **Any entity may carry a `Collider`,** placed in physics at its world place, a relative child's read through
+     `Transform`'s `world()`. One whose chain never moves, a glTF level's child node, is a static body as today.
+  2. **One whose chain moves is refused at build, naming what moves, until moving bodies are built:** a stopgap, named
+     (the owner: "So basically a stopgap until we build it?"), in place of a collider left where it was made. What
+     replaces it is KYR-82: question 9's `Body`, its motion type and mass, kinematic and dynamic, and several shapes
+     on one body, `@kama/jolt`'s JOLT-3. `@kama/jolt` already adds static, kinematic and dynamic bodies; the
+     `PhysicsBackend` contract has `addStatic` alone.
+  3. **KYR-82 is built right after the player, its head and `Current<C>` and `Send<C>`, before the glTF level** (the
+     owner: "Yes, right after the player", and "I agree we build what we need as soon as reasonable"), its own
+     questions asked at its start: who writes a moving body's transform, mass, and named collision layers.
+  4. **What the peers do with a collider on a child,** read in Unity's manual and Godot's scene format: under a
+     Rigidbody on the root it is part of that body, a compound collider ("When physics forces move the Rigidbody
+     parent, the child colliders move along with it", with "only one Rigidbody, which should be on the root"); on a
+     node with a kinematic Rigidbody of its own it follows that node, a hand or a hit box; with no Rigidbody it is a
+     static collider, which Unity says is "not designed to be moving". Godot's `CollisionShape3D` is always its
+     body's child.
+  5. **The character already collides** (the owner asked): with every static `Collider` and with other characters,
+     the adapter's 31 cases. Only a `Collider` that itself moves is not built.
+  6. **`Character` stays on a world-placed entity:** it requires the world kind of transform, which the module writes.
+  - **Rejected:** (B) moving bodies built before the player walks, which the player does not need; (C) a child's
+    collider read once at load, right for a level that never moves and silently wrong the moment a parent does.
+
 - **2026-12-07, built: Jolt's adapter, `physics_jolt/`** (the sixty-fifth session), in one commit on kyoten's pin,
   `0.9.1073+g07679969`, gated by `tools/test.sh`, test-first on the contract as `kyoten::physics` calls it, with
   kama-jolt `a1239c4` beside it. What was settled while building, by the rules, is reported for the owner to object to.
