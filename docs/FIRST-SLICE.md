@@ -1253,6 +1253,9 @@ read again at their source.
   it is waiting on machines and we shouldn't be greedy", and "kama replaces and I think we should too for now... the
   latest run is what matters": a newer push cancels the run before it, as kama's CI does, and a change to docs alone
   runs nothing (web-and-native.md § Decided; kyoten `805949e`).
+- **Question 11, which kama a package's CI builds** (web-and-native.md § Decided, 2026-12-08; "I would like to
+  minimize CI time as much as reasonable... We should only test against the bumped kama version for each project."):
+  each project's own pin, and no job at the oldest kama its `kama.json` declares, as tokio's `minrust` would be.
 - **The owner's concern, time lost to builds** ("My main concern is about efficiency and we lose a lot of time to
   builds. If we haven't done any work and are just bumping kama do we need to run full builds for that?"). The bump's
   round of every suite took about 2 h 40 min, and the packages' gates 95 min more, and found nothing in kama's range.
@@ -1354,7 +1357,9 @@ read again at their source.
      tool's groups the change touches); CI runs the whole suite on `main`'s newest commit; a bump runs the smoke and
      each closed gap's repro, then pushes; and the whole suite here is for what CI cannot run, Edge and Chrome as
      installed, before a readying, until the Mac's runner does.
-  1. **The packages' CI,** on question 11's answer: which kama each builds with.
+  1. **The packages' CI** (question 11, the owner, 2026-12-08: "We should only test against the bumped kama version
+     for each project"; web-and-native.md § Decided): each package's own `.kama-version`, its suite on CI as kyoten's,
+     a newer push cancelling the run before it and a change to docs alone running nothing.
   2. **KYR-62's next pieces:** `RelativeTransform`, its own value a position, a rotation and a scale and its cached
      world place a matrix (question 8); `world()` and `relative()`; the `children` key in the tool and the loader, the
      link component, and the refusals (a cycle, a relative child with no placed ancestor, `Character` on one, a

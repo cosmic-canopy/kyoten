@@ -277,3 +277,10 @@ From [../research/kama-for-engines.md](../research/kama-for-engines.md) §§ 2�
     commits since the last green one. Its cost, for now: a gate of hours finishes only once no push follows it for
     that long. Waiting instead, a push while the gate runs held until it ends (Bevy's spelling), was proposed and set
     aside. A change to docs alone runs nothing, since the gate reads no doc.
+  - **Each project's CI builds its own pinned kama, and no other** (the owner, 2026-12-08, question 11 of the
+    sixty-sixth session: "I would like to minimize CI time as much as reasonable... We should only test against the
+    bumped kama version for each project."). Each package gains a `.kama-version`, as kyoten's, moved by each bump,
+    and its CI builds that commit, as Go's `toolchain` line and Rust's `rust-toolchain.toml` name the exact compiler a
+    project builds with. Set aside: a second job at the oldest kama a package's `kama.json` declares, as tokio's
+    `minrust` job and serde's old-compiler jobs test theirs (read 2026-12-08), which would make that declared minimum a
+    checked one; and kama's latest release, which turns a run red with nothing in the package changed.
