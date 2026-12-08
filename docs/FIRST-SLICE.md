@@ -1447,7 +1447,17 @@ read again at their source.
   - **A smoke wrote outside what it checked:** `kama pkg install` left a lock file in two packages, and
     `tools/fetch-browsers.sh`, run bare, fetched 806 MB into msys2's home. Each was removed; a smoke names its
     folders, and `git status` is read after it.
+- **Readied at the owner's word** ("can you get things ready for the next session"): nothing incoming on any origin,
+  every tree clean and pushed (kyoten `a011bcf`). CI's run on `b8f68b2`, the first with the pin cached, was going on
+  Linux and Windows, and its macOS job was again not given a runner, GitHub's notice naming capacity for macOS arm64 at
+  large (`macos-26` is generally available since 2026-02-26, so not a preview's limit). That is question 14's cost
+  showing: while it lasts, the browser legs run on the runner least often given, and the Mac Mini as a self-hosted
+  runner (question 10) is what removes it. kama's `HEAD` is `8baec336`, 20 commits past the pin, to 0.9.1091; its
+  0.9.1086 makes `kama query` name the contracts a type implements and a generic's kind (`--json` schema 2), KY-75's
+  remainder, and its KR-485 is kama's own CI on Windows dying with no failure (exit 3840).
 - **Next session:**
+  - **At its start:** `b8f68b2`'s run, read from its annotations; and whether to bump to kama's newest for KY-75,
+    asked first, a bump moving kyoten's and every package's `.kama-version` and manifests (question 12).
   0. **What CI found, fixed first,** each test-first (above, what the first runs found): `@kama/window`'s
      `tools/vendor-sdl.sh` writes `SDL_revision.h`, and `.siblings` moves to it; the tool's emitter splits a game's
      `run()`, as `7e3784e` split its own loader; the browser legs on macOS's runner alone (question 14), left out on
