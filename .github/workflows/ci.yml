@@ -7,20 +7,24 @@ name: ci
 # does (Mesa's lavapipe on Linux, Windows' own WARP, Metal on macOS's runners), and the browser legs run in the pinned
 # Chrome for Testing, on SwiftShader, and the pinned Firefox. Edge and Chrome as installed run on a real GPU, so they
 # are left out by name (KAMA_BROWSERS_INSTALLED=0); the Mac Mini as a self-hosted runner for them is KYR-13's second
-# part. Every push to main is gated here, and the next session starts while it runs (AGENTS.kyoten.md § Rules).
+# part. Main's newest commit is gated here, a newer push cancelling the run before it, and the next session starts
+# while it runs.
 
+# A change to docs alone runs nothing: the gate reads no doc.
 on:
   push:
     branches: [main]
+    paths-ignore: ['docs/**', '**/*.md']
   pull_request:
     branches: [main]
+    paths-ignore: ['docs/**', '**/*.md']
   workflow_dispatch:
 
-# Every push to main runs to its end, since the gate takes hours and the next session pushes while it runs: a push
-# cancelling the run before it would leave CI finishing only when a session stops. A pull request's newer push cancels
-# its older run.
+# A newer push cancels the run before it, as kama's own CI does: the latest run is what matters (the owner,
+# 2026-12-08: "kama replaces and I think we should too for now... the latest run is what matters"; web-and-native.md
+# § Decided). A red run's cause is in the commits since the last green one.
 concurrency:
-  group: ci-${{ github.ref }}-${{ github.event_name == 'push' && github.sha || 'pr' }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:

@@ -267,6 +267,13 @@ From [../research/kama-for-engines.md](../research/kama-for-engines.md) §§ 2�
     its version.
   - **The practice it changes** (AGENTS.kyoten.md § Rules, once CI first runs green): before a push, each commit's own
     cases, red first, then green, then its mutations, and the smoke (the engine's and the tool's tests natively, in
-    debug); CI runs the whole suite on every push to `main`, on every leg, the next session starts while it runs, and
+    debug); CI runs the whole suite on `main`'s newest commit, on every leg, the next session starts while it runs, and
     a red run is fixed first. A bump runs the smoke alone and leaves the rest to CI. The packages gain CI the same way,
     each running its own suite.
+  - **The latest run is what matters** (the owner, 2026-12-08, seeing four runs at once: "I'm betting it is waiting on
+    machines and we shouldn't be greedy", then "kama replaces and I think we should too for now... the latest run is
+    what matters"). A push to `main` cancels the run before it, as kama's CI does (its `ci.yml`) and Godot's (its
+    `runner.yml`, read 2026-12-08), so one run holds the shared runners at a time, and a red run's cause is among the
+    commits since the last green one. Its cost, for now: a gate of hours finishes only once no push follows it for
+    that long. Waiting instead, a push while the gate runs held until it ends (Bevy's spelling), was proposed and set
+    aside. A change to docs alone runs nothing, since the gate reads no doc.
