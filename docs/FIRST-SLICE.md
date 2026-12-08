@@ -67,6 +67,26 @@ cached by its commit, and every manifest's `"kama"` minimum is that pin; `@kama/
 every leg. Next: what CI found, fixed first, then `RelativeTransform`, its cached world place, `children`, and fps's
 head child with the camera.
 
+**Three machines work the slice** (the owner, 2026-12-08: "Would it help to start splitting some tasks between my
+Linux or Mac machines? I would like to try and speed up development a bit if possible."), each claiming a row in its
+repository's `ROADMAP.md` before its work starts and pushing the claim first (ROADMAP.md's header, as kama's), pulling
+before work and pushing after each commit:
+- **the Windows box**, this mini PC: the FPS path (KYR-11, KYR-62, KYR-82, steps 13 to 15), CI's fixes but the Mac's,
+  and `.siblings`;
+- **the Mac**, the Mac Mini (§ Build's macOS notes in AGENTS.kyoten.md): native drawing on macOS, which no window on a
+  Mac has today, `@kama/window`'s WIN-12 Cocoa half and `@kama/gpu`'s GPU-11 Metal surface; fps's generated `run()`,
+  a frame over the guard on arm64, which fires there and not here (KYR-13's, in `tools/kyoten/src/emit_loader.kama`,
+  as `7e3784e` split the tool's own loader); and `@kama/audio`, its own since 2026-11-13;
+- **the Linux box**, an Ubuntu VM on Fedora Silverblue, always on, an RTX 4090 passed through to it: first a bring-up,
+  as the Mac's was, CI's Linux steps its recipe (kyoten's pin from a clean clone, emsdk 7.0.3 and node, the pinned
+  browsers by `tools/fetch-browsers.sh`, wgpu-native by kama's `tools/fetch-webgpu.sh`, `tools/test.sh` green), what
+  it needs written into AGENTS.kyoten.md § Build beside the Mac's, and whether the pinned browsers offer WebGPU
+  headless on its GPU (Chrome on NVIDIA by default since 147, on Wayland). Then native drawing on Linux, WIN-12's X11
+  and Wayland half and GPU-11's Vulkan surface, toward the Steam Deck.
+
+Each machine records its session in the docs of the repository it worked in, and here under a heading of its own,
+pulling first.
+
 **Track 1 is under way, and each package keeps its own order** (`SPEC.md`, `ROADMAP.md`, its detail, and for
 `@kama/gpu` `COVERAGE.md`, 96 of webgpu.h's 206 functions called):
 - GPU-1, GPU-2 and GPU-13, WIN-1, WIN-2 and WIN-16 are built (the ninth to eleventh sessions, below);
@@ -1465,8 +1485,8 @@ read again at their source.
     and KYR-62 are the Windows box's. Each package's `ROADMAP.md` gains kama's paragraph in its next commit (item 1),
     before another machine starts in it.
   0. **What CI found, fixed first,** each test-first (above, what the first runs found): `@kama/window`'s
-     `tools/vendor-sdl.sh` writes `SDL_revision.h`, and `.siblings` moves to it; the tool's emitter splits a game's
-     `run()`, as `7e3784e` split its own loader; the browser legs on macOS's runner alone (question 14), left out on
+     `tools/vendor-sdl.sh` writes `SDL_revision.h`, and `.siblings` moves to it; the tool's emitter splitting a game's
+     `run()` is the Mac's (above); the browser legs on macOS's runner alone (question 14), left out on
      Linux and Windows by a named switch, each skip printed, and the macOS leg failing if it skips one. Once every leg
      is green, AGENTS.kyoten.md's rules change (question 10): before a push, each commit's own cases, red, then green,
      then its mutations, with the smoke (`kama check` on the engine and the tool, the engine's tests natively, the
