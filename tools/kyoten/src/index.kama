@@ -67,7 +67,7 @@ type resource TypeEntry {
     public fn void markDefault() { this.defaulted = true; }
 }
 
-// One parameter as kama gives it: its name, its mode (`ref`, `const ref`, or "" by value), its type as written
+// One parameter as kama gives it: its name, its mode (`ref`, `const ref`, `value`, or `const` by value and const), its type as written
 // (`Tick`), and the path of the declaration that type resolved to (`kyoten::frame::Time`), type arguments included. A
 // primitive, a type parameter and a name that resolved to nothing keep their spelling, with no `::`.
 @generate(Serializable, Deserializable)
@@ -411,7 +411,7 @@ unsafe fn Optional<DynamicArray<TypeEntry>> ask(ref Kama kama, const ref Manifes
                                 case Some(value: at): name.substring(start: at + 1, end: name.length());
                                 case None: copy name;
                             };
-                            ctors.add(item: CtorEntry.make(type: give owner, name: give own, params: paramsOf(doc: x),
+                            ctors.add(item: CtorEntry.make(type: give owner, name: give own, params: paramsOf(doc: x, signature: ""),
                                                            returns: textAt(doc: x, key: "returnsPath"),
                                                            open: flagAt(doc: x, key: "exported")));
                             continue;
@@ -419,7 +419,7 @@ unsafe fn Optional<DynamicArray<TypeEntry>> ask(ref Kama kama, const ref Manifes
                         string path = module + "::" + name;
                         if (isFunction) {
                             functions.add(item: FunctionEntry.make(path: give path, module: give module, file: label + rel,
-                                                                   params: paramsOf(doc: x),
+                                                                   params: paramsOf(doc: x, signature: textAt(doc: x, key: "signature")),
                                                                    returns: textAt(doc: x, key: "returns"),
                                                                    returnsPath: textAt(doc: x, key: "returnsPath")));
                             continue;
@@ -437,16 +437,53 @@ unsafe fn Optional<DynamicArray<TypeEntry>> ask(ref Kama kama, const ref Manifes
     return Optional::Some(value: give found);
 }
 
-// A function's parameters from its entry in kama's answer, in order.
-fn DynamicArray<ParamEntry> paramsOf(const ref JsonValue doc) {
+// The names of a signature's parameters that are taken by value and written `const` (`const Transform t`), from the
+// signature as kama prints it, `fn void f(const Transform t, ref Spin s)`. A stopgap for KY-78: kama's `mode` says
+// `value` for both, and the signature's text is the one place the `const` shows; a flag in `params` replaces it.
+fn DynamicArray<string> constByValue(const ref string signature) {
+    DynamicArray<string> found = DynamicArray.empty();
+    isize open = match (signature.find(substring: "(")) { case Some(value: at): at; case None: cast<isize>(-1); };
+    if (open < 0 || !signature.endsWith(suffix: ")")) { return found; }
+    string inside = signature.substring(start: open + 1, end: signature.length() - 1);
+    // Split at the commas outside any `<…>` or `(…)`.
+    DynamicArray<string> parts = DynamicArray.empty();
+    isize depth = 0;
+    isize start = 0;
+    isize i = 0;
+    while (i < inside.length()) {
+        uint8 b = inside[i];
+        if (b == 60 || b == 40) { depth = depth + 1; }
+        if (b == 62 || b == 41) { depth = depth - 1; }
+        if (b == 44 && depth == 0) { parts.add(item: inside.substring(start: start, end: i)); start = i + 1; }
+        i = i + 1;
+    }
+    parts.add(item: inside.substring(start: start, end: inside.length()));
+    foreach (const ref string part in parts.iterConst()) {
+        string p = part.trim();
+        if (!p.startsWith(prefix: "const ")) { continue; }
+        // Its name is what follows its last space.
+        isize at = p.length() - 1;
+        while (at >= 0 && p[at] != 32) { at = at - 1; }
+        found.add(item: p.substring(start: at + 1, end: p.length()));
+    }
+    return found;
+}
+
+// A function's parameters from its entry in kama's answer, in order. `signature` is the entry's own, or "": one
+// it writes `const` by value has the mode `const`.
+fn DynamicArray<ParamEntry> paramsOf(const ref JsonValue doc, const ref string signature) {
     DynamicArray<ParamEntry> made = DynamicArray.empty();
+    DynamicArray<string> consts = constByValue(signature: signature);
     Optional<JsonValue> ps = doc.get(key: "params");
     match (ps) {
         case Some(value: p): {
             match (p) {
                 case Array(items: xs): {
                     foreach (const ref JsonValue x in xs.iterConst()) {
-                        made.add(item: ParamEntry.make(name: textAt(doc: x, key: "name"), mode: textAt(doc: x, key: "mode"),
+                        string name = textAt(doc: x, key: "name");
+                        string mode = textAt(doc: x, key: "mode");
+                        if (mode == "value" && consts.contains(item: name)) { mode = "const"; }
+                        made.add(item: ParamEntry.make(name: give name, mode: give mode,
                                                        type: textAt(doc: x, key: "type"), path: textAt(doc: x, key: "path")));
                     }
                 }

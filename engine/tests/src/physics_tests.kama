@@ -5,7 +5,7 @@
 import {
     Tally, std::math::Vec3, std::math::Quat, std::collections::SortedMap, std::collections::DynamicArray,
     kyoten::frame::Handle, kyoten::frame::ZoneCoord, kyoten::frame::Time,
-    kyoten::world::Transform, kyoten::world::ZoneGrid,
+    kyoten::world::WorldTransform, kyoten::world::ZoneGrid,
     kyoten::physics::PhysicsBackend, kyoten::physics::PhysicsSettings, kyoten::physics::PhysicsRefused,
     kyoten::physics::BodyId, kyoten::physics::CharacterId, kyoten::physics::BodyShape,
     kyoten::physics::CharacterMoved, kyoten::physics::Physics, kyoten::physics::Collider,
@@ -153,8 +153,8 @@ fn Physics<FakeBackend> world() {
 }
 
 // A transform in zone (1, 0, 0), 20 m back toward the origin's zone, 1 m up, as the question's crate.
-fn Transform crate() {
-    Transform t = Transform.identity();
+fn WorldTransform crate() {
+    WorldTransform t = WorldTransform.identity();
     t.zone = ZoneCoord.of(x: 1, y: 0, z: 0);
     t.position = Vec3.of(x: -20.0, y: 1.0, z: 0.0);
     return t;
@@ -184,7 +184,7 @@ fn void makeWorld(ref Tally t) {
 
 fn void colliders(ref Tally t) {
     Physics<FakeBackend> p = world();
-    Transform at = crate();
+    WorldTransform at = crate();
     at.scale = Vec3.of(x: 2.0, y: 4.0, z: -6.0);
     at.rotateY(by: 0.5);
     Handle me = Handle.of(slot: 3, generation: 1);
@@ -251,7 +251,7 @@ fn void refusals(ref Tally t) {
               why: why);
 
     Physics<FakeBackend> q = world();
-    Transform flat = crate();
+    WorldTransform flat = crate();
     flat.scale = Vec3.of(x: 1.0, y: 0.0, z: 1.0);
     Result<Unit, PhysicsRefused> none = addCollider(physics: q, grid: ZoneGrid.make(), me: Handle.of(slot: 1, generation: 1),
                                                     collider: Collider.make(), transform: flat);
@@ -267,7 +267,7 @@ fn void characters(ref Tally t) {
     Physics<FakeBackend> p = world();
     ZoneGrid grid = ZoneGrid.of(size: 64);
     Handle me = Handle.of(slot: 5, generation: 2);
-    Transform at = crate();
+    WorldTransform at = crate();
     at.position.y = 0.5;
     Result<Unit, PhysicsRefused> added = addCharacter(physics: p, grid: grid, me: me, character: Character.make(),
                                                       transform: at);

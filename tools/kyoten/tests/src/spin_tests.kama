@@ -511,24 +511,24 @@ unsafe fn void spinTests(ref Tally t, ref Setup s) {
     // row's bytes, and a row added its own previous sample.
     check(t: t, name: "spin: each column of a chunk keeps its stamp, its change version",
           ok: tables.contains(substring: "    public ColumnStamp stamp_spin = ColumnStamp.never();\n")
-              && tables.contains(substring: "    public ColumnStamp stamp_transform = ColumnStamp.never();\n")
+              && tables.contains(substring: "    public ColumnStamp stamp_worldTransform = ColumnStamp.never();\n")
               && tables.contains(substring: "    public ColumnStamp stamp_actions = ColumnStamp.never();\n"),
           why: tables);
-    check(t: t, name: "spin: Transform, which blends, keeps its previous sample beside it, counted in a row's bytes, and nothing else does",
-          ok: tables.contains(substring: "    public InlineDynamicArray<Transform>#(rows_cube) previous_transform = InlineDynamicArray.empty();\n")
-              && tables.contains(substring: "sizeof(Transform) + sizeof(Transform) + sizeof(Handle)")
-              && occurrences(text: tables, what: "previous_") == occurrences(text: tables, what: "previous_transform"),
+    check(t: t, name: "spin: WorldTransform, which blends, keeps its previous sample beside it, counted in a row's bytes, and nothing else does",
+          ok: tables.contains(substring: "    public InlineDynamicArray<WorldTransform>#(rows_cube) previous_worldTransform = InlineDynamicArray.empty();\n")
+              && tables.contains(substring: "sizeof(WorldTransform) + sizeof(WorldTransform) + sizeof(Handle)")
+              && occurrences(text: tables, what: "previous_") == occurrences(text: tables, what: "previous_worldTransform"),
           why: tables);
     check(t: t, name: "spin: a row added is its own previous sample",
-          ok: tables.contains(substring: ".previous_transform.add(item: row.transform);"), why: tables);
+          ok: tables.contains(substring: ".previous_worldTransform.add(item: row.worldTransform);"), why: tables);
     // Each `ref` hand-off stamps its column: `turn` writes Transform and Spin over the two families that have them, and
     // its Transform is copied to the previous sample at its first hand-off of a step; `show` reads them and stamps none.
-    isize copies = occurrences(text: passes, what: "if (c.stamp_transform.movesAt(step: time.step)) { c.previous_transform = c.transform; }\n");
-    isize transformOuts = occurrences(text: passes, what: "c.stamp_transform.handOut(step: time.step);\n");
+    isize copies = occurrences(text: passes, what: "if (c.stamp_worldTransform.movesAt(step: time.step)) { c.previous_worldTransform = c.worldTransform; }\n");
+    isize transformOuts = occurrences(text: passes, what: "c.stamp_worldTransform.handOut(step: time.step);\n");
     isize spinOuts = occurrences(text: passes, what: "c.stamp_spin.handOut(step: time.step);\n");
     check(t: t, name: "spin: a processor taking a component by `ref` stamps its column as each chunk is handed to it, a blending one copied first",
           ok: copies == 2 && transformOuts == 2 && spinOuts == 2
-              && passes.contains(substring: "if (c.stamp_transform.movesAt(step: time.step)) { c.previous_transform = c.transform; }\n            c.stamp_transform.handOut(step: time.step);\n"),
+              && passes.contains(substring: "if (c.stamp_worldTransform.movesAt(step: time.step)) { c.previous_worldTransform = c.worldTransform; }\n            c.stamp_worldTransform.handOut(step: time.step);\n"),
           why: "copies ${copies}, Transform's stamps ${transformOuts}, Spin's ${spinOuts}: " + passes);
     drawnLeg(t: t, s: s, leg: "native", release: false);
     drawnLeg(t: t, s: s, leg: "native release", release: true);

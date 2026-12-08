@@ -20,7 +20,7 @@
 // no record's name has, so none can meet one a game chose.
 
 import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::records::Phase, Family, Component,
-         Schedule, Processor, Group, Param, Access, headerLine, typeCase, lastOf };
+         Schedule, Processor, Group, Param, Access, headerLine, typeCase, lastOf, heldAs, worldTransform };
 
 export { tablesKama, passesKama, worldKama, worldTypeName, worldFieldsOf, worldTypeIn, gainHooksIn, ImportSet, tablesFile, passesFile, worldFile };
 
@@ -340,9 +340,7 @@ fn DynamicArray<isize> familiesFor(const ref Processor p, const ref DynamicArray
     while (i < families.length()) {
         bool all = true;
         foreach (const ref string n in needs.iterConst()) {
-            bool has = false;
-            foreach (const ref Component c in families[i].components().iterConst()) { if (c.path() == n) { has = true; } }
-            if (!has) { all = false; }
+            if (heldAs(fam: families[i], path: n).isEmpty()) { all = false; }
         }
         if (all) { found.add(item: i); }
         i = i + 1;
@@ -350,9 +348,10 @@ fn DynamicArray<isize> familiesFor(const ref Processor p, const ref DynamicArray
     return found;
 }
 
-// The column of a family that holds the component at `path`.
+// The column of a family that holds the component at `path`, the transform's interface being the kind it holds.
 fn string columnOf(const ref Family f, const ref string path) {
-    foreach (const ref Component c in f.components().iterConst()) { if (c.path() == path) { return copy c.field(); } }
+    string held = heldAs(fam: f, path: path);
+    foreach (const ref Component c in f.components().iterConst()) { if (c.path() == held) { return copy c.field(); } }
     return "";
 }
 
@@ -554,7 +553,7 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
     imports.add(path: "kyoten::frame::DrawnLight");
     imports.add(path: "kyoten::frame::Pose");
     imports.add(path: "kyoten::frame::blended");
-    imports.add(path: "kyoten::world::Transform");
+    imports.add(path: worldTransform());
     foreach (const ref Processor p in s.processors().iterConst()) {
         DynamicArray<string> reads = blendedReads(p: p, s: s);
         foreach (const ref string path in reads.iterConst()) { imports.add(path: path); }
@@ -787,8 +786,8 @@ fn string extractKama(const ref DynamicArray<Family> families, const ref Schedul
     string listType = imports.nameOf(path: "kyoten::frame::RenderFrame");
     string timeType = imports.nameOf(path: "kyoten::frame::FrameTime");
     string pose = imports.nameOf(path: "kyoten::frame::Pose");
-    string transformType = imports.nameOf(path: "kyoten::world::Transform");
-    string transformPath = "kyoten::world::Transform";
+    string transformType = imports.nameOf(path: worldTransform());
+    string transformPath = worldTransform();
     string t = "\n// What is drawn this frame, into `into`, at the frame's time `at` (rendering.md § Decided, 2026-11-27 and\n";
     t = t + "// 2026-12-02): each family's drawn rows that entered or changed since the last list, or every one when the list is\n";
     t = t + "// whole, each placed as blended at `at`, one of its writer's periods behind; and the world's `Environment` when it\n";

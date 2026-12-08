@@ -7,7 +7,7 @@
 //   it blended at the frame's time, which no camera changes, so each view subtracts its own camera's zone as it draws
 //   (question 2 of the kyoten half), and its cut count, which the platform compares with the one it last drew, so a
 //   teleport in any step since is seen (question 3).
-// - **It names no world type,** since the frame tier names no other tier: an entry carries a `Transform`'s fields as a
+// - **It names no world type,** since the frame tier names no other tier: an entry carries a `WorldTransform`'s fields as a
 //   `Pose`, its scale and its cut count, and the render components as they are (question 1 of the kyoten half).
 // - **What left** is listed once `Destroy` is built; until then nothing leaves a world.
 // - **It carries the world's zone size,** which the extract writes each frame, so the platform's flat scene keeps cells

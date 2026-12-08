@@ -129,7 +129,7 @@ fn void colorForms(ref Tally t) {
               why: ok ? "" : "a channel is wrong");
 }
 
-// The same bytes on every target, as `Transform`'s: the native and wasm legs run this same case, and a chunk's rows
+// The same bytes on every target, as `WorldTransform`'s: the native and wasm legs run this same case, and a chunk's rows
 // come from these sizes.
 fn void sizes(ref Tally t) {
     usize mesh = sizeof(Mesh);

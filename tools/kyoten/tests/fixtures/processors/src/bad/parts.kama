@@ -1,12 +1,12 @@
 // Every signature the second pass refuses, and processors whose records it refuses. Each reads `Hp`, so none conflicts
 // with another, but `hitA` and `hitB`, which both write `Armor` with no order between them.
 
-import { kyoten::frame::Time, kyoten::frame::TextEntry, kyoten::frame::Handle, std::math::Vec3 };
+import { kyoten::frame::Time, kyoten::frame::TextEntry, kyoten::frame::Handle, kyoten::world::Transform, kyoten::world::WorldTransform, std::math::Vec3 };
 
 export { Hp, Armor, Mark, Score, Ghostly, refTime, timeByValue, handleByRef, byValue, notKyoten, notBuilt,
          writesInOutput, returns, both, neither, lost, tooSlow, outputRated, iterates, randomly, sorted, nowhere, loopA,
          loopB, hitA, hitB, outer, inner, seven, eleven, padInUpdate, schemeBlind, Panel, drawsPanel, readsPanel, setsPanel,
-         readsTyping, Lamp };
+         readsTyping, Lamp, refTransform, constRefTransform, turnsInOutput, seesInOutput, movesA, movesB, readsA, readsB };
 
 type value Hp { public int32 hp = 10; public default ctor make() { } }
 type value Armor { public int32 points = 0; public default ctor make() { } }
@@ -52,3 +52,16 @@ fn void drawsPanel(ref Panel p) { }
 fn void readsPanel(const ref Panel p) { }
 fn void setsPanel(ref Panel p) { }
 fn void readsTyping(const ref TextEntry e) { }
+// The transform's interface (components § Decided, 2026-12-07, questions 4 and 6) is taken as it is, `Transform t` to
+// write and `const Transform t` to read: kama refuses a kind passed by reference to it, so the tool says so first.
+fn void refTransform(const ref Hp h, ref Transform t) { }
+fn void constRefTransform(const ref Hp h, const ref Transform t) { }
+fn void turnsInOutput(const ref Hp h, Transform t) { }
+fn void seesInOutput(const ref Hp h, const Transform t) { }
+// The interface is whichever kind a row holds, so a writer of it and a writer of a kind conflict.
+fn void movesA(Transform t) { }
+fn void movesB(ref WorldTransform t) { }
+// Two readers, one through the interface, need no order between them: in Constraints, where nothing here writes a
+// transform.
+fn void readsA(const Transform t) { }
+fn void readsB(const ref WorldTransform t) { }

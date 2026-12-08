@@ -1,13 +1,13 @@
 // kyoten::physics' components (physics.md § Decided, 2026-12-06, question 9): split by who writes them, as bevy_rapier
 // splits what its character controller is asked from what it answers, so the scheduler orders each by its one writer.
 //
-// - `Collider`: a shape. On an entity with only a `Transform`, a static body. A `Box` is a unit cube about the entity's
-//   origin which its `Transform` scales, as `Mesh`'s `Box` is, so what is drawn is what collides. Other shapes join
+// - `Collider`: a shape. On an entity with only a `WorldTransform`, a static body. A `Box` is a unit cube about the entity's
+//   origin which its `WorldTransform` scales, as `Mesh`'s `Box` is, so what is drawn is what collides. Other shapes join
 //   when a game first needs one.
-// - `Character`: a capsule standing on its entity's origin, so a character's `Transform` is at its feet, and its walking
-//   settings. Its own sizes: its `Transform`'s scale does not scale it.
+// - `Character`: a capsule standing on its entity's origin, so a character's `WorldTransform` is at its feet, and its walking
+//   settings. Its own sizes: its `WorldTransform`'s scale does not scale it.
 // - `CharacterMotion`: the velocity the game asks for, gravity included, written by the game in Update.
-// - `CharacterGround`: the module's answer, written in Constraints with the `Transform`: where the character stands,
+// - `CharacterGround`: the module's answer, written in Constraints with the `WorldTransform`: where the character stands,
 //   and its velocity after its move, which a game reads to carry its fall, as Jolt's character sample reads
 //   `GetLinearVelocity`.
 

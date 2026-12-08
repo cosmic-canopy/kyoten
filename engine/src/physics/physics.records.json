@@ -3,7 +3,7 @@
     "Physics": { "store": "World", "note": "the physics world and its backend, which the game names in its root records' `backends`: made before the world from its settings, the world record laid over them, and refused at load when its backend refuses them" },
     "Collider": { "requires": ["kyoten::world::Transform"], "onGain": "addCollider", "onLose": "removeCollider",
                   "note": "a shape, a unit box its transform scales: on an entity with only a transform, a static body, made as the row is" },
-    "Character": { "requires": ["kyoten::world::Transform", "kyoten::physics::CharacterMotion", "kyoten::physics::CharacterGround"],
+    "Character": { "requires": ["kyoten::world::WorldTransform", "kyoten::physics::CharacterMotion", "kyoten::physics::CharacterGround"],
                    "onGain": "addCharacter", "onLose": "removeCharacter",
                    "note": "a capsule standing on its entity's origin, and how it walks: moved in Constraints at its motion's velocity" },
     "CharacterMotion": { "note": "the velocity the game asks a character for, gravity included, which the game writes in Update" },

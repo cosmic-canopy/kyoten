@@ -7,11 +7,11 @@
 // - The frame physics runs in is its centre zone's: positions cross into the backend as the offset from that zone's
 //   centre, and come back into the entity's own zone, written, so they blend. The centre is the origin's zone until
 //   KYR-61's streaming sources move it, which rebases the frame (a stopgap, named in physics.md § Decided, 2026-12-06).
-// - A character's `Transform` placed by the game, a teleport, places its character before its next move.
+// - A character's `WorldTransform` placed by the game, a teleport, places its character before its next move.
 
 import {
     std::math::Vec3, std::math::Quat, std::collections::SortedMap, kyoten::frame::Handle, kyoten::frame::ZoneCoord,
-    kyoten::world::Transform, kyoten::world::ZoneGrid,
+    kyoten::world::WorldTransform, kyoten::world::ZoneGrid,
     PhysicsBackend, PhysicsSettings, PhysicsRefused, BodyId, CharacterId, BodyShape, CharacterMoved,
     Collider, ColliderShape, Character, CharacterMotion, CharacterGround,
 };
@@ -54,22 +54,22 @@ type resource Physics<B: PhysicsBackend<B>> {
     public const fn ZoneCoord centre() { return this.centreZone; }
 
     // Where `t` is in this world's frame: metres from its centre zone's centre.
-    public const fn Vec3 inFrame(const ref ZoneGrid grid, const ref Transform t) {
-        Transform from = Transform.identity();
+    public const fn Vec3 inFrame(const ref ZoneGrid grid, const ref WorldTransform t) {
+        WorldTransform from = WorldTransform.identity();
         from.zone = this.centreZone;
         return grid.offset(from: from, to: t);
     }
 
     // `position`, in this world's frame, as an offset in `zone`.
     public const fn Vec3 inZone(const ref ZoneGrid grid, ZoneCoord zone, Vec3 position) {
-        Transform at = Transform.identity();
+        WorldTransform at = WorldTransform.identity();
         at.zone = zone;
         return position - this.inFrame(grid: grid, t: at);
     }
 
     // A static body for `who`'s collider, where its transform puts it, sized by its scale; or the backend's refusal.
     public fn Result<Unit, PhysicsRefused> addCollider(const ref ZoneGrid grid, Handle who, const ref Collider collider,
-                                                       const ref Transform transform) {
+                                                       const ref WorldTransform transform) {
         assert(cond: !this.bodyOf.contains(key: who), msg: "an entity gains its collider once");
         BodyShape shape = BodyShape.box(halfExtent: magnitudes(v: transform.scale) * 0.5);
         Vec3 at = this.inFrame(grid: grid, t: transform);
@@ -94,7 +94,7 @@ type resource Physics<B: PhysicsBackend<B>> {
 
     // A character for `who`, standing where its transform puts it; or the backend's refusal.
     public fn Result<Unit, PhysicsRefused> addCharacter(const ref ZoneGrid grid, Handle who, const ref Character character,
-                                                        const ref Transform transform) {
+                                                        const ref WorldTransform transform) {
         assert(cond: !this.characterOf.contains(key: who), msg: "an entity gains its character once");
         Vec3 at = this.inFrame(grid: grid, t: transform);
         Result<CharacterId, PhysicsRefused> added = this.backend.addCharacter(character: character, position: at);
@@ -120,7 +120,7 @@ type resource Physics<B: PhysicsBackend<B>> {
     // in its own zone, and what it stands on into its ground. A transform placed since the last move places the
     // character there first.
     public fn void moveCharacter(const ref ZoneGrid grid, Handle who, const ref CharacterMotion motion,
-                                 ref Transform transform, ref CharacterGround ground, float32 dt) {
+                                 ref WorldTransform transform, ref CharacterGround ground, float32 dt) {
         Kept kept = this.characterOf.getRef(key: who);
         if (kept.cuts != transform.cuts()) {
             Vec3 placed = this.inFrame(grid: grid, t: transform);

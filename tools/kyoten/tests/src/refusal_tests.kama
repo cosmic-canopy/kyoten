@@ -184,6 +184,22 @@ unsafe fn void refusalTests(ref Tally t, ref Setup s) {
          words: allOf(a: "`processors::bad::notKyoten`", b: "`std::math::Vec3`", c: "`const ref Time`"));
     says(t: t, name: "processors: a decided parameter not built yet is refused as such", r: p,
          words: allOf(a: "`processors::bad::notBuilt`", b: "`Destroy`", c: "not built yet"));
+    // The transform's interface (components § Decided, 2026-12-07, questions 4 and 6).
+    says(t: t, name: "processors: `ref Transform` is refused at the processor's line, naming what to write", r: p,
+         words: allOf(a: "`processors::bad::refTransform` takes `ref Transform`", b: "`Transform t` to write", c: "`const Transform t` to read"));
+    says(t: t, name: "processors: `const ref Transform` is refused the same way", r: p,
+         words: allOf(a: "`processors::bad::constRefTransform` takes `const ref Transform`", b: "`Transform t` to write", c: "`const Transform t` to read"));
+    says(t: t, name: "processors: `Transform t` is a write, refused in Output, naming `const Transform`", r: p,
+         words: allOf(a: "`processors::bad::turnsInOutput` is in Output and takes `Transform`", b: "never writes", c: "`const Transform`"));
+    check(t: t, name: "processors: `const Transform t` is a read, so an Output processor may take it",
+          ok: !p.says(what: "processors::bad::seesInOutput"), why: "refused: " + p.said());
+    says(t: t, name: "processors: a writer of `Transform` and a writer of a kind conflict, the interface being whichever kind a row holds", r: p,
+         words: allOf(a: "`processors::bad::movesA` and `processors::bad::movesB`", b: "both write `kyoten::world::Transform`", c: "no order"));
+    check(t: t, name: "processors: a reader of `const Transform` and a reader of a kind need no order, the interface read as a read",
+          ok: !p.says(what: "`processors::bad::readsA` and `processors::bad::readsB`")
+              && !p.says(what: "`processors::bad::readsB` and `processors::bad::readsA`"), why: "refused: " + p.said());
+    says(t: t, name: "processors: a prefab that lists the interface is refused, naming the kind to write", r: p,
+         words: allOf(a: "prefab `placed` names `Transform`, the interface over an entity's transform", b: "`WorldTransform`", c: ""));
     says(t: t, name: "processors: a write in Output is refused", r: p,
          words: allOf(a: "`processors::bad::writesInOutput`", b: "Output", c: "never writes"));
     // Output's own state (design/input.md § Decided, 2026-11-25, the fifth part's question 3): Output writes it, and no

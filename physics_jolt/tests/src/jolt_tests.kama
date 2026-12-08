@@ -6,7 +6,7 @@
 import {
     Tally, core::println, std::math::Vec3, std::math::Quat,
     kyoten::frame::Handle, kyoten::frame::ZoneCoord, kyoten::frame::Time,
-    kyoten::world::Transform, kyoten::world::ZoneGrid,
+    kyoten::world::WorldTransform, kyoten::world::ZoneGrid,
     kyoten::physics::PhysicsSettings, kyoten::physics::PhysicsRefused, kyoten::physics::BodyId,
     kyoten::physics::CharacterId, kyoten::physics::BodyShape, kyoten::physics::CharacterMoved,
     kyoten::physics::Physics, kyoten::physics::Collider, kyoten::physics::Character, kyoten::physics::CharacterMotion,
@@ -589,13 +589,13 @@ fn void worldCases(ref Tally t) {
     };
     ZoneGrid grid = ZoneGrid.of(size: 64);
     ZoneCoord zone = ZoneCoord.of(x: 1, y: 0, z: 0);
-    Transform floor = Transform.identity();
+    WorldTransform floor = WorldTransform.identity();
     floor.zone = zone;
     floor.position = Vec3.of(x: 0.0, y: -0.5, z: 0.0);
     floor.scale = Vec3.of(x: 40.0, y: 1.0, z: 40.0);
     Result<Unit, PhysicsRefused> laid = addCollider(physics: ref p, grid: grid, me: Handle.of(slot: 1, generation: 1),
                                                     collider: Collider.make(), transform: floor);
-    Transform player = Transform.identity();
+    WorldTransform player = WorldTransform.identity();
     player.zone = zone;
     player.position = Vec3.of(x: 0.0, y: 0.5, z: 0.0);
     Handle who = Handle.of(slot: 2, generation: 1);

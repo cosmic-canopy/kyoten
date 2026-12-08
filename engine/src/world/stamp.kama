@@ -7,7 +7,7 @@
 //   comparing values, as Unity's Entities keeps one per chunk ("updated even when another job or system that has
 //   declared write access to a component does not actually change the component value"). The extract lists a chunk's
 //   rows when its column was written after the last list.
-// - For a component that blends (`Transform`, frame-phases § Decided, 2026-11-04), it is also the two samples' times:
+// - For a component that blends (`WorldTransform`, frame-phases § Decided, 2026-11-04), it is also the two samples' times:
 //   the step the newest was written at and the step the one before it was. The first hand-off at a new step moves the
 //   samples, and the generated world copies the column into its previous one before the processor writes; a second
 //   processor writing it at the same step moves nothing, so the previous sample is the value before that step.

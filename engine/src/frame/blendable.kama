@@ -2,7 +2,7 @@
 // rendering.md § Decided, 2026-12-02). A component whose record declares a blend implements it: the engine hands its
 // sample before, `this`, its newest, `to`, how far between them the frame is drawn, `at`, from 0 to 1 (one of its
 // writer's periods behind, `kyoten::world::ColumnStamp.blendAt`), and the run's zone size, for one that holds a
-// position. The engine's `Transform` blends linearly (`"blend": "Linear"`, its position by `offsetTo` across zones and
+// position. The engine's `WorldTransform` blends linearly (`"blend": "Linear"`, its position by `offsetTo` across zones and
 // its rotation by slerp), and a game's component by its own curve (`"blend": "Custom"`), as
 // bevy_transform_interpolation's custom easing backends do.
 

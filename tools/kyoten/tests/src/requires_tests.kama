@@ -41,7 +41,7 @@ unsafe fn void requiresTests(ref Tally t, ref Setup s) {
     string cart = typeText(text: prefabs, name: "CartPrefab");
     check(t: t, name: "requires: a requirement adds what a prefab lacks, through a chain, and its field says so",
           ok: cart.contains(substring: "// Required by `requires::parts::Wheel`.\n    public Axle axle;")
-              && cart.contains(substring: "// Required by `requires::parts::Axle`.\n    public Transform transform;"),
+              && cart.contains(substring: "// Required by `requires::parts::Axle`.\n    public WorldTransform worldTransform;"),
           why: "prefabs.kama: " + prefabs);
     check(t: t, name: "requires: a variant that lists only what its base requires stays in its base's family",
           ok: prefabs.contains(substring: "public ctor oiled()") && !prefabs.contains(substring: "OiledPrefab"),
@@ -49,7 +49,7 @@ unsafe fn void requiresTests(ref Tally t, ref Setup s) {
     string mill = typeText(text: prefabs, name: "MillPrefab");
     check(t: t, name: "requires: a required component the prefab lists is the prefab's, not the requirement's",
           ok: mill.contains(substring: "    public Axle axle;") && !mill.contains(substring: "Required by `requires::parts::Hub`")
-              && mill.contains(substring: "// Required by `requires::parts::Axle`.\n    public Transform transform;"),
+              && mill.contains(substring: "// Required by `requires::parts::Axle`.\n    public WorldTransform worldTransform;"),
           why: "prefabs.kama: " + prefabs);
     string carter = typeText(text: prefabs, name: "CarterPrefab");
     check(t: t, name: "requires: a required component with no default ctor, listed, is taken",
@@ -62,18 +62,18 @@ unsafe fn void requiresTests(ref Tally t, ref Setup s) {
     // The engine's render components (rendering.md § Decided, 2026-11-27, step 9's kyoten half): the frame tier's `Mesh`
     // requires the world tier's `Transform` and the frame tier's `Material`, so a prefab listing only a mesh is drawn.
     string crate = typeText(text: prefabs, name: "CratePrefab");
-    check(t: t, name: "requires: the engine's Mesh brings a Transform, the world tier's, and a Material, the frame tier's, each saying so",
+    check(t: t, name: "requires: the engine's Mesh, which requires the interface `Transform`, brings the world kind, `WorldTransform`, the world tier's, and a Material, the frame tier's, each saying so",
           ok: crate.contains(substring: "// Required by `kyoten::frame::Mesh`.\n    public Material material;")
-              && crate.contains(substring: "// Required by `kyoten::frame::Mesh`.\n    public Transform transform;")
+              && crate.contains(substring: "// Required by `kyoten::frame::Mesh`.\n    public WorldTransform worldTransform;")
               && crate.contains(substring: "\n    public Mesh mesh;"),
           why: "prefabs.kama: " + prefabs);
     check(t: t, name: "requires: loaded, a prefab listing only a mesh is a unit box in the lit default material",
           ok: ran.says(what: "requires loaded: crate's mesh a box true, its roughness 0.5, its scale 1"), why: ran.said());
     string lens = typeText(text: prefabs, name: "LensPrefab");
     string beam = typeText(text: prefabs, name: "BeamPrefab");
-    check(t: t, name: "requires: the engine's Camera and Light each bring a Transform, saying so",
-          ok: lens.contains(substring: "// Required by `kyoten::frame::Camera`.\n    public Transform transform;")
-              && beam.contains(substring: "// Required by `kyoten::frame::Light`.\n    public Transform transform;"),
+    check(t: t, name: "requires: the engine's Camera and Light each bring a WorldTransform for their `Transform` requirement, saying so",
+          ok: lens.contains(substring: "// Required by `kyoten::frame::Camera`.\n    public WorldTransform worldTransform;")
+              && beam.contains(substring: "// Required by `kyoten::frame::Light`.\n    public WorldTransform worldTransform;"),
           why: "prefabs.kama: " + prefabs);
     check(t: t, name: "requires: loaded, a camera's and a light's records are laid over their defaults, each with its transform",
           ok: ran.says(what: "requires loaded: lens's fov 75, its scale 1; beam's intensity 3, its scale 1"), why: ran.said());

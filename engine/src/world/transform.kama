@@ -1,11 +1,15 @@
-// kyoten::world::Transform — where an entity is, which way it faces and how large it is (components § Decided,
-// question 8 part b's day-one set, and question 9's coordinates).
+// kyoten::world::Transform and WorldTransform — where an entity is, which way it faces and how large it is (components
+// § Decided, question 8 part b's day-one set, question 9's coordinates, and 2026-12-07, KYR-62's questions 4 and 6).
 //
+// - `Transform` is the interface over an entity's transform, of either kind: a processor takes it as it is, `Transform
+//   t` to write and `const Transform t` to read, and serves a root and a child alike. Through it only its methods are
+//   reached, never a field. `WorldTransform` is the kind that is already the world's, a root's; `RelativeTransform`, a
+//   child's, comes with the hierarchy (KYR-62), and the reads, `world()` and `relative()`, with it.
 // - A position is a zone and a float32 offset from the zone's centre, so every processor does ordinary float32 maths
 //   and precision is the same everywhere in a world of any size (question 9, item 1).
 // - Y up, right-handed, metres, as glTF has it (item 4).
 // - On kama's std::math, `Vec3` and `Quat`, so there is one way across kama (question 8, part b, item 4). A record
-//   holds only what differs: `"Transform": { "position": { "x": -20 } }`, laid over `identity()` with `mergeFrom`.
+//   holds only what differs: `"WorldTransform": { "position": { "x": -20 } }`, laid over `identity()` with `mergeFrom`.
 // - It blends (frame-phases § Decided, 2026-11-04; its records declare `"blend": "Linear"`): the generated world keeps
 //   its two newest samples, and what draws it blends them at the frame's time, position linearly, rotation by slerp
 //   (`blendedTo`). A teleport, `place`, cuts the blend, so the new place is drawn at once (rendering.md § Decided,
@@ -13,10 +17,16 @@
 
 import { std::math::Vec3, std::math::Quat, kyoten::frame::ZoneCoord, kyoten::frame::Blendable };
 
-export { Transform };
+export { Transform, WorldTransform };
+
+// An entity's transform, of either kind. Its movers change the entity's own value.
+type contract Transform for value {
+    // Turn about the transform's own Y axis by `by` radians.
+    fn void rotateY(float32 by);
+}
 
 @generate(Serializable, Deserializable)
-type value Transform implements Blendable<This> {
+type value WorldTransform implements Transform, Blendable<This> {
     @field public ZoneCoord zone = ZoneCoord.origin();
     @field public Vec3 position = Vec3.zero();
     @field public Quat rotation = Quat.identity();
@@ -41,7 +51,7 @@ type value Transform implements Blendable<This> {
     // `zoneSize`, whole metres) plus the offsets' difference (question 9, item 5). The zone part is taken in int64, so
     // no two zones overflow it, and converted to float32 once: near things are exact, and far ones lose only what does
     // not matter at that distance.
-    public const fn Vec3 offsetTo(const ref Transform other, int32 zoneSize) {
+    public const fn Vec3 offsetTo(const ref WorldTransform other, int32 zoneSize) {
         assert(cond: zoneSize > 0, msg: "a zone is at least 1 m");
         int64 size = cast<int64>(zoneSize);
         int64 dx = (cast<int64>(other.zone.x) - cast<int64>(this.zone.x)) * size;
@@ -69,11 +79,11 @@ type value Transform implements Blendable<This> {
     // in `to`'s zone, its offset `to`'s plus the blended difference taken by `offsetTo` (zones `zoneSize` metres
     // across), so two samples in neighbouring zones blend as the near places they are. `at` is held to [0, 1], and at 1,
     // or when a cut lies between them, the result is `to`, bit for bit.
-    public const fn Transform blendedTo(const ref Transform to, float32 at, int32 zoneSize) {
+    public const fn WorldTransform blendedTo(const ref WorldTransform to, float32 at, int32 zoneSize) {
         if (at >= 1.0 || to.cutCount != this.cutCount) { return to; }
         float32 t = at < 0.0 ? 0.0 : at;
         Vec3 back = to.offsetTo(other: this, zoneSize: zoneSize);
-        Transform made = to;
+        WorldTransform made = to;
         made.position = Vec3.lerp(a: to.position + back, b: to.position, t: t);
         made.rotation = Quat.slerp(a: this.rotation, b: to.rotation, t: t);
         made.scale = Vec3.lerp(a: this.scale, b: to.scale, t: t);

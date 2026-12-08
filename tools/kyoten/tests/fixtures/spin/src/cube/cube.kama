@@ -16,7 +16,7 @@ type value Taps {
     @field public int32 last = 0;
     public default ctor make() { }
 }
-fn void turn(ref Transform t, ref Spin s, const ref Actions input, const ref Time time) {
+fn void turn(Transform t, ref Spin s, const ref Actions input, const ref Time time) {
     if (input.faster.held) { s.rate = s.rate + time.dt; }
     t.rotateY(by: s.rate * time.dt);
 }

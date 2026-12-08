@@ -1,5 +1,5 @@
 // kyoten::frame::Mesh — what an entity draws (the first slice's step 9, KYR-9; rendering.md § Decided, 2026-11-07,
-// question 2's first cut, and 2026-11-27, step 9's kyoten half). Its records require a `Transform`, where it is drawn,
+// question 2's first cut, and 2026-11-27, step 9's kyoten half). Its records require a `WorldTransform`, where it is drawn,
 // and a `Material`, how its surface looks, so a prefab that lists only a mesh is drawn: `"Mesh": { "shape": "Box" }`.
 //
 // It offers only what `@kama/graphics` draws, so a record cannot ask for a mesh nothing draws: the `Box` shape. The
@@ -12,7 +12,7 @@
 export { Mesh, MeshShape };
 
 // A built-in shape, read and written by its case name. `Box` is a unit cube about the entity's origin, 1 m on each side
-// as three.js's default `BoxGeometry`, which the entity's `Transform` scales.
+// as three.js's default `BoxGeometry`, which the entity's `WorldTransform` scales.
 @generate(Serializable, Deserializable)
 type enum MeshShape { Box }
 

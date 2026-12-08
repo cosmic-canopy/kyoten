@@ -8,7 +8,7 @@
 // - The zones' shape, `Square` or `Cube`, joins it with KYR-61's streaming, the first to read it: `ZoneShape` is
 //   `kyoten::records`', beside this tier, not above it.
 
-import { std::math::Vec3, Transform };
+import { std::math::Vec3, WorldTransform };
 
 export { ZoneGrid };
 
@@ -26,8 +26,8 @@ type value ZoneGrid {
 
     public const fn int32 size() { return this.sizeMetres; }
 
-    // The vector from `from` to `to`, in metres: `Transform.offsetTo` at this grid's size.
-    public const fn Vec3 offset(const ref Transform from, const ref Transform to) {
+    // The vector from `from` to `to`, in metres: `WorldTransform.offsetTo` at this grid's size.
+    public const fn Vec3 offset(const ref WorldTransform from, const ref WorldTransform to) {
         return from.offsetTo(other: to, zoneSize: this.sizeMetres);
     }
 }

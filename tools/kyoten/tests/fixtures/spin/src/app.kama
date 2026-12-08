@@ -5,7 +5,7 @@
 // last it calls the generated `run`, as a game's `main` does (step 7), which the tests run under
 // `--no-window --no-draw --fixed-fps 60 --quit-after 30`.
 
-import { core::println, kyoten::world::Transform, kyoten::frame::Handle, kyoten::frame::Time, kyoten::frame::Rate,
+import { core::println, kyoten::world::WorldTransform, kyoten::frame::Handle, kyoten::frame::Time, kyoten::frame::Rate,
          kyoten::frame::FrameTime, kyoten::frame::Clock, kyoten::frame::Owed, kyoten::world::ColumnStamp,
          kyoten::platform::fixedTimestamp,
          kyoten::frame::step, kyoten::frame::Handoff, kyoten::frame::Digital, kyoten::content::RecordSource, kyoten::content::LayerStack, kyoten::content::Content,
@@ -70,7 +70,7 @@ fn void load() {
             // this game's patch laid over it, and its `sun`.
             CameraPrefab eye = prefabs.camera(id: CameraPrefabId.camera());
             SunPrefab sun = prefabs.sun(id: SunPrefabId.sun());
-            println(s: "loaded: camera z ${eye.transform.position.z} far ${eye.camera.far} player ${eye.camera.player} glow ${eye.glow.strength}, sun intensity ${sun.light.intensity}");
+            println(s: "loaded: camera z ${eye.worldTransform.position.z} far ${eye.camera.far} player ${eye.camera.player} glow ${eye.glow.strength}, sun intensity ${sun.light.intensity}");
             GameWorld world = GameWorld.make(zoneSize: 64);
             Result<isize, LoadRefusals> placed = startWorld(world: world, prefabs: prefabs, content: content);
             match (give placed) {
@@ -96,7 +96,7 @@ fn void load() {
 // with no default missing a field, and a prefab no build knows.
 fn void loadMod() {
     MemorySource mod = MemorySource.make(label: "mod");
-    mod.put(path: "cube.records.json", text: "{ \"prefabs\": { \"cube\": { \"Transform\": {}, \"Spin\": { \"rat\": 3 }, \"Actions\": {} }, \"fastCube\": { \"from\": \"cube\" }, \"bigCube\": { \"from\": \"cube\", \"spin::cube::Size\": {}, \"Glow\": {}, \"Glw\": {} }, \"extra\": { \"Spin\": {} } } }");
+    mod.put(path: "cube.records.json", text: "{ \"prefabs\": { \"cube\": { \"WorldTransform\": {}, \"Spin\": { \"rat\": 3 }, \"Actions\": {} }, \"fastCube\": { \"from\": \"cube\" }, \"bigCube\": { \"from\": \"cube\", \"spin::cube::Size\": {}, \"Glow\": {}, \"Glw\": {} }, \"extra\": { \"Spin\": {} } } }");
     LayerStack stack = LayerStack.make();
     Owned<RecordSource> boxed = give mod;
     stack.push(source: give boxed);
@@ -154,8 +154,8 @@ fn float32 drawnAt(int64 last, float32 fraction) {
 // `turn`, by hand: `steps` steps at `dt` from a rate of 2, with `faster` held from step `heldFrom` on, drawn as Output
 // reads it, its last two turns blended half a step past the last (rendering.md § Decided, 2026-12-02).
 fn void expect(uint32 slot, int64 heldFrom, float32 dt, int64 steps) {
-    Transform t = Transform.default();
-    Transform before = Transform.default();
+    WorldTransform t = WorldTransform.default();
+    WorldTransform before = WorldTransform.default();
     float32 rate = 2;
     int64 i = 0;
     while (i < steps) {
@@ -164,7 +164,7 @@ fn void expect(uint32 slot, int64 heldFrom, float32 dt, int64 steps) {
         t.rotateY(by: rate * dt);
         i = i + 1;
     }
-    Transform shown = before.blendedTo(to: t, at: drawnAt(last: steps - 1, fraction: 0.5), zoneSize: 64);
+    WorldTransform shown = before.blendedTo(to: t, at: drawnAt(last: steps - 1, fraction: 0.5), zoneSize: 64);
     uint32 r = bitcast<uint32>(rate);
     uint32 x = bitcast<uint32>(shown.rotation.x);
     uint32 y = bitcast<uint32>(shown.rotation.y);
@@ -190,15 +190,15 @@ fn float32 runFraction(int64 frames) {
 // What `run` shows of a placed cube at `rate` after `steps` steps, its `faster` never held, by hand: `show`'s line, its
 // last two turns blended at the last frame's fraction, as Output reads it (rendering.md § Decided, 2026-12-02).
 fn void expectRun(uint32 slot, float32 rate, float32 dt, int64 steps) {
-    Transform t = Transform.default();
-    Transform before = Transform.default();
+    WorldTransform t = WorldTransform.default();
+    WorldTransform before = WorldTransform.default();
     int64 i = 0;
     while (i < steps) {
         before = t;
         t.rotateY(by: rate * dt);
         i = i + 1;
     }
-    Transform shown = before.blendedTo(to: t, at: drawnAt(last: steps - 1, fraction: runFraction(frames: steps + 1)),
+    WorldTransform shown = before.blendedTo(to: t, at: drawnAt(last: steps - 1, fraction: runFraction(frames: steps + 1)),
                                        zoneSize: 64);
     uint32 r = bitcast<uint32>(rate);
     uint32 x = bitcast<uint32>(shown.rotation.x);
@@ -215,13 +215,13 @@ fn uint8 main() {
     bool held = a.faster.held;
     CubePrefab c = CubePrefab.of(actions: a, aim: Aim.default(), cursor: Cursor.default(), drawnView: DrawnView.default(), padLock: PadLock.default(), slowAim: SlowAim.default(),
                                  spin: Spin.default(), steering: Steering.default(), taps: Taps.default(),
-                                 textEntry: TextEntry.default(), transform: Transform.default());
+                                 textEntry: TextEntry.default(), worldTransform: WorldTransform.default());
     float32 rate = c.spin.rate;
     BigCubePrefab b = BigCubePrefab.of(actions: a, aim: Aim.default(), cursor: Cursor.default(), drawnView: DrawnView.default(), glow: Glow.default(), padLock: PadLock.default(),
                                        size: Size.default(),
                                        slowAim: SlowAim.default(), spark: Spark.default(), spin: Spin.default(),
                                        steering: Steering.default(),
-                                       taps: Taps.default(), textEntry: TextEntry.default(), transform: Transform.default());
+                                       taps: Taps.default(), textEntry: TextEntry.default(), worldTransform: WorldTransform.default());
     float32 by = b.size.by;
     float32 strength = b.glow.strength;
     bool differ = CubePrefabId.fastCube() != CubePrefabId.default();
@@ -266,11 +266,11 @@ fn uint8 main() {
     Optional<Handle> one = world.create_cube(prefab: CubePrefab.of(actions: calm, aim: Aim.default(), cursor: idle, drawnView: unseen, padLock: holding,
                                                                    slowAim: SlowAim.default(), spin: two,
                                                                    steering: Steering.default(), taps: Taps.default(),
-                                                                   textEntry: TextEntry.default(), transform: Transform.default()));
+                                                                   textEntry: TextEntry.default(), worldTransform: WorldTransform.default()));
     Optional<Handle> other = world.create_cube(prefab: CubePrefab.of(actions: pressed, aim: Aim.default(), cursor: aiming, drawnView: seen, padLock: unnamed,
                                                                      slowAim: SlowAim.default(), spin: two,
                                                                      steering: Steering.default(), taps: Taps.default(),
-                                                                     textEntry: typist, transform: Transform.default()));
+                                                                     textEntry: typist, worldTransform: WorldTransform.default()));
     int32 baseHz = GameWorld::baseHz;
     Rate clock = Rate.of(hz: baseHz, over: baseHz);
     Handoff input = Handoff.make(players: GameWorld::players, actions: GameWorld::actions());

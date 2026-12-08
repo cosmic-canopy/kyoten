@@ -3,10 +3,10 @@
 //
 // - The hooks: a row gaining a `Collider` gains its static body, and one gaining a `Character` its character; a row
 //   about to lose one loses it. A gain hook returns the backend's refusal, which the load refuses.
-// - In Constraints: each character moves, its `Transform` and `CharacterGround` written; then the bodies step.
+// - In Constraints: each character moves, its `WorldTransform` and `CharacterGround` written; then the bodies step.
 
 import {
-    kyoten::frame::Handle, kyoten::frame::Time, kyoten::world::Transform, kyoten::world::ZoneGrid,
+    kyoten::frame::Handle, kyoten::frame::Time, kyoten::world::WorldTransform, kyoten::world::ZoneGrid,
     PhysicsBackend, PhysicsRefused, Physics, Collider, Character, CharacterMotion, CharacterGround,
 };
 
@@ -15,7 +15,7 @@ export { addCollider, removeCollider, addCharacter, removeCharacter, moveCharact
 // `Collider`'s gain hook.
 fn Result<Unit, PhysicsRefused> addCollider<B: PhysicsBackend<B>>(ref Physics<B> physics, const ref ZoneGrid grid,
                                                                   Handle me, const ref Collider collider,
-                                                                  const ref Transform transform) {
+                                                                  const ref WorldTransform transform) {
     return physics.addCollider(grid: grid, who: me, collider: collider, transform: transform);
 }
 
@@ -25,7 +25,7 @@ fn void removeCollider<B: PhysicsBackend<B>>(ref Physics<B> physics, Handle me) 
 // `Character`'s gain hook.
 fn Result<Unit, PhysicsRefused> addCharacter<B: PhysicsBackend<B>>(ref Physics<B> physics, const ref ZoneGrid grid,
                                                                    Handle me, const ref Character character,
-                                                                   const ref Transform transform) {
+                                                                   const ref WorldTransform transform) {
     return physics.addCharacter(grid: grid, who: me, character: character, transform: transform);
 }
 
@@ -35,7 +35,7 @@ fn void removeCharacter<B: PhysicsBackend<B>>(ref Physics<B> physics, Handle me)
 // Each character, in Constraints: moved at the velocity its game asked, then where it ended and what it stands on
 // written.
 fn void moveCharacters<B: PhysicsBackend<B>>(ref Physics<B> physics, const ref ZoneGrid grid, Handle me,
-                                             const ref CharacterMotion motion, ref Transform transform,
+                                             const ref CharacterMotion motion, ref WorldTransform transform,
                                              ref CharacterGround ground, const ref Time time) {
     physics.moveCharacter(grid: grid, who: me, motion: motion, transform: transform, ground: ground, dt: time.dt);
 }

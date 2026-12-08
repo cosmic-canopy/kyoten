@@ -7,7 +7,7 @@ import { Tally, kyoten::content::RecordSource, kyoten::content::FolderSource, ky
          kyoten::content::Content, kyoten::content::Placement, kyoten::content::Subtree,
          kyoten::content::LoadRefusals, kyoten::content::CameraClaims, kyoten::content::readContent, kyoten::content::readScene, kyoten::content::layOver,
          kyoten::content::readWhole, kyoten::content::mergeTree, kyoten::content::readTree,
-         kyoten::world::Transform, kyoten::frame::Camera, kyoten::frame::Light, kyoten::frame::Environment,
+         kyoten::world::WorldTransform, kyoten::frame::Camera, kyoten::frame::Light, kyoten::frame::Environment,
          std::math::Vec3, kyoten::records::BindingRecord, kyoten::records::ControlEntry,
          kyoten::records::FilterRecord, kyoten::records::GestureTimes,
          core::env::programPath, std::memory::Owned, std::io::IoError, std::io::IoErrorKind,
@@ -193,8 +193,8 @@ fn void spelling(ref Tally t) {
 // A variant drops a component with `null` where it is declared, which its family, built without it, does not hold; a
 // higher layer lays values over a prefab and drops none of its components, as the generator refuses in a game's own.
 fn void variantDrops(ref Tally t) {
-    string cubes = "{ \"prefabs\": { \"cube\": { \"Transform\": {}, \"Spin\": { \"rate\": 6 } }, \"still\": { \"from\": \"cube\", \"hello::cube::Spin\": null } } }";
-    DynamicArray<string> transform = spellings(a: "Transform", b: "kyoten::world::Transform");
+    string cubes = "{ \"prefabs\": { \"cube\": { \"WorldTransform\": {}, \"Spin\": { \"rate\": 6 } }, \"still\": { \"from\": \"cube\", \"hello::cube::Spin\": null } } }";
+    DynamicArray<string> transform = spellings(a: "WorldTransform", b: "kyoten::world::WorldTransform");
     MemorySource game = MemorySource.make(label: "content");
     game.put(path: "cube.records.json", text: cubes);
     LoadRefusals no = LoadRefusals.make();
@@ -206,12 +206,12 @@ fn void variantDrops(ref Tally t) {
     MemorySource low = MemorySource.make(label: "content");
     low.put(path: "cube.records.json", text: cubes);
     MemorySource mod = MemorySource.make(label: "mod");
-    mod.put(path: "drop.records.json", text: "{ \"prefabs\": { \"still\": { \"Transform\": null, \"Spin\": null } } }");
+    mod.put(path: "drop.records.json", text: "{ \"prefabs\": { \"still\": { \"WorldTransform\": null, \"Spin\": null } } }");
     LoadRefusals patched = LoadRefusals.make();
     Content d = readContent(stack: stackOf(low: give low, high: Optional::Some(value: give mod)), no: patched);
     d.checkPrefab(prefab: "still", spellings: transform, no: patched);
     t.verdict(name: "checkPrefab: a higher layer's `null` on a component the family holds is refused, naming the layer it is over",
-              why: said(no: patched, line: "mod/drop.records.json: prefab `still` drops `Transform` with `null` over a lower layer's prefab (content/cube.records.json): a higher layer lays its values over a lower one's and drops none of its components"));
+              why: said(no: patched, line: "mod/drop.records.json: prefab `still` drops `WorldTransform` with `null` over a lower layer's prefab (content/cube.records.json): a higher layer lays its values over a lower one's and drops none of its components"));
     t.verdict(name: "checkPrefab: a higher layer's `null` on a component the family does not hold is refused alike",
               why: said(no: patched, line: "mod/drop.records.json: prefab `still` drops `Spin` with `null` over a lower layer's prefab (content/cube.records.json): a higher layer lays its values over a lower one's and drops none of its components"));
     isize n = patched.lines().length();
@@ -399,16 +399,16 @@ fn JsonValue parsed(const ref string text) {
 // KY-48's answer (kama KR-364): a subtree of a parsed tree is read in place, through the tree's own strict reader, with
 // nothing written back to text.
 fn void subtrees(ref Tally t) {
-    JsonValue doc = parsed(text: "{\"p\": {\"Transform\": {\"position\": {\"x\": -20, \"y\": 0.5}, \"scale\": {\"x\": 2}}}}");
-    Transform tr = Transform.identity();
-    string why = mergeTree::<Transform>(tree: doc.getRef(key: "p").getRef(key: "Transform"), into: tr);
+    JsonValue doc = parsed(text: "{\"p\": {\"WorldTransform\": {\"position\": {\"x\": -20, \"y\": 0.5}, \"scale\": {\"x\": 2}}}}");
+    WorldTransform tr = WorldTransform.identity();
+    string why = mergeTree::<WorldTransform>(tree: doc.getRef(key: "p").getRef(key: "WorldTransform"), into: tr);
     bool same = tr.position.x == -20 && tr.position.y == 0.5 && tr.scale.x == 2 && tr.scale.y == 1 && tr.rotation.w == 1;
-    t.verdict(name: "mergeTree: a nested subtree of a parsed tree, laid over Transform.identity(), sets what it names and keeps the rest",
+    t.verdict(name: "mergeTree: a nested subtree of a parsed tree, laid over WorldTransform.identity(), sets what it names and keeps the rest",
               why: why.isEmpty() && same ? "" : "said `${why}`; position.x ${tr.position.x}, scale.y ${tr.scale.y}");
 
     JsonValue typo = parsed(text: "{\"position\": {\"x\": -20}, \"positon\": {\"y\": 3}}");
-    Transform kept = Transform.identity();
-    string refused = mergeTree::<Transform>(tree: typo, into: kept);
+    WorldTransform kept = WorldTransform.identity();
+    string refused = mergeTree::<WorldTransform>(tree: typo, into: kept);
     t.verdict(name: "mergeTree: a misspelt field is refused by name, and the value is left as it was",
               why: refused == "unknown field `positon`" && kept.position.x == 0 ? "" : "said `${refused}`; position.x ${kept.position.x}");
 
@@ -478,7 +478,7 @@ fn string namesText(const ref DynamicArray<string> names) {
 // 2026-12-04).
 fn void startList(ref Tally t) {
     string engineApp = "{ \"app\": { \"start\": [\"camera\", \"sun\"], \"window\": { \"width\": 1280, \"height\": 720 } } }";
-    string enginePrefabs = "{ \"prefabs\": { \"camera\": { \"Transform\": {} }, \"sun\": { \"Transform\": {} } } }";
+    string enginePrefabs = "{ \"prefabs\": { \"camera\": { \"WorldTransform\": {} }, \"sun\": { \"WorldTransform\": {} } } }";
 
     MemorySource low = MemorySource.make(label: "kyoten/content");
     low.put(path: "app.records.json", text: engineApp);
@@ -498,7 +498,7 @@ fn void startList(ref Tally t) {
     low2.put(path: "render.records.json", text: enginePrefabs);
     MemorySource rig = MemorySource.make(label: "content");
     rig.put(path: "app.records.json", text: "{ \"app\": { \"start\": [\"rig\"] } }");
-    rig.put(path: "rig.records.json", text: "{ \"prefabs\": { \"rig\": { \"Transform\": {} } } }");
+    rig.put(path: "rig.records.json", text: "{ \"prefabs\": { \"rig\": { \"WorldTransform\": {} } } }");
     LoadRefusals b = LoadRefusals.make();
     Content replaced = readContent(stack: stackOf(low: give low2, high: Optional::Some(value: give rig)), no: b);
     string replacedNames = namesText(names: replaced.start());
@@ -790,10 +790,10 @@ unsafe fn void engineDefaults(ref Tally t) {
             string started = namesText(names: c.start());
             t.verdict(name: "the engine's content: every world starts with the engine's `camera` and `sun`",
                       why: started == "camera, sun" && !no.any() ? "" : "[${started}], " + all(no: no));
-            DynamicArray<string> transform = spellings(a: "Transform", b: "kyoten::world::Transform");
-            Transform eye = Transform.identity();
-            layOver::<Transform>(into: eye, trees: c.subtreesOf(prefab: "camera", spellings: transform, no: no),
-                                 component: "Transform", no: no);
+            DynamicArray<string> transform = spellings(a: "WorldTransform", b: "kyoten::world::WorldTransform");
+            WorldTransform eye = WorldTransform.identity();
+            layOver::<WorldTransform>(into: eye, trees: c.subtreesOf(prefab: "camera", spellings: transform, no: no),
+                                 component: "WorldTransform", no: no);
             Camera lens = Camera.default();
             layOver::<Camera>(into: lens, trees: c.subtreesOf(prefab: "camera", spellings: spellings(a: "Camera", b: "kyoten::frame::Camera"), no: no),
                               component: "Camera", no: no);
@@ -805,9 +805,9 @@ unsafe fn void engineDefaults(ref Tally t) {
             t.verdict(name: "the engine's `camera`: player 1's, 4 m back on +z, looking along -z at the origin",
                       why: back && atOrigin && player == 1 && view == -1 && c.hasPrefab(prefab: "camera") ? ""
                            : "at ${eye.position.x} ${eye.position.y} ${eye.position.z}, looking ${looking.x} ${looking.y} ${looking.z}, player ${player} view ${view}");
-            Transform turn = Transform.identity();
-            layOver::<Transform>(into: turn, trees: c.subtreesOf(prefab: "sun", spellings: transform, no: no),
-                                 component: "Transform", no: no);
+            WorldTransform turn = WorldTransform.identity();
+            layOver::<WorldTransform>(into: turn, trees: c.subtreesOf(prefab: "sun", spellings: transform, no: no),
+                                 component: "WorldTransform", no: no);
             Light light = Light.default();
             layOver::<Light>(into: light, trees: c.subtreesOf(prefab: "sun", spellings: spellings(a: "Light", b: "kyoten::frame::Light"), no: no),
                              component: "Light", no: no);

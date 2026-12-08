@@ -1,5 +1,5 @@
 { "prefabs": {
-    "cube":     { "Transform": {}, "Spin": { "rate": 2 }, "Actions": { "player": 1 }, "TextEntry": { "player": 1 },
+    "cube":     { "WorldTransform": {}, "Spin": { "rate": 2 }, "Actions": { "player": 1 }, "TextEntry": { "player": 1 },
                 "DrawnView": { "player": 1, "view": 1 }, "Cursor": { "player": 1, "mode": "Locked" },
                 "PadLock": { "player": 1, "letGo": true } },
     "fastCube": { "from": "cube", "Spin": { "rate": 4 }, "DrawnView": { "player": 2, "view": 1 }, "Cursor": { "player": 2 },
@@ -9,7 +9,7 @@
                   "note": "a variant that adds components: a family of its own, one key by its full path" },
     "stillCube": { "from": "cube", "Spin": null,
                    "note": "a variant that drops a component: a family of its own without it, and without what only it required, which the loader loads as any other, every run" },
-    "box":      { "Transform": { "rotation": { "x": 0.1898, "y": 0.28963, "z": -0.05871, "w": 0.9363 } }, "Mesh": { "shape": "Box" },
+    "box":      { "WorldTransform": { "rotation": { "x": 0.1898, "y": 0.28963, "z": -0.05871, "w": 0.9363 } }, "Mesh": { "shape": "Box" },
                   "Material": { "color": { "r": 0.82, "g": 0.44, "b": 0.23 } },
                   "note": "a box turned 0.6 rad about y, then 0.4 about x, which the drawing leg's frame holds, seen by the engine's default `camera` and lit by its `sun` and ambient light, which every world starts with; spin's own cubes draw nothing" },
     "camera":   { "Camera": { "far": 500 }, "Glow": { "strength": 3 },

@@ -16,7 +16,8 @@
 import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::records::Store, Records, PrefabDecl,
          CodeFile, Index, Refusals, fieldCase, isReserved, inModule, lastOf, moduleOfPath };
 
-export { Component, Family, resolveFamilies, spellingsOf, worldSpellingsOf, shownName };
+export { Component, Family, resolveFamilies, spellingsOf, worldSpellingsOf, shownName, transformInterface, worldTransform,
+         relativeTransform, isTransformKind, heldAs };
 
 // A component as a prefab type holds it: its full path, its bare name, its field, and the component whose
 // requirement added it ("" when the prefab lists it).
@@ -65,11 +66,49 @@ unsafe fn void notExported(const ref string subject, const ref string key, const
     no.add(where: file, what: "${subject} names `${key}`, which module `${module}` does not export: add `${name}` to its file's `export { … }`, since a component is an exported `type value`");
 }
 
+// The transform's interface and its kinds (components § Decided, 2026-12-07, questions 4 and 6). `Transform` is a
+// contract over the kinds, and an entity holds one kind: a processor's `Transform t` is the kind its family holds, and
+// a requirement of the interface is met by either kind. The tool knows the three by path, as it knows `Time` and
+// `Handle`. `RelativeTransform`, a child's, comes with the hierarchy (KYR-62).
+fn string transformInterface() { return "kyoten::world::Transform"; }
+fn string worldTransform() { return "kyoten::world::WorldTransform"; }
+fn string relativeTransform() { return "kyoten::world::RelativeTransform"; }
+fn bool isTransformKind(const ref string path) { return path == worldTransform() || path == relativeTransform(); }
+
+// The component a family holds for the path a parameter or a requirement names: the path itself, or for the
+// transform's interface the kind the family holds; "" when it holds none.
+fn string heldAs(const ref Family fam, const ref string path) {
+    foreach (const ref Component c in fam.components().iterConst()) {
+        if (c.path() == path) { return copy path; }
+        if (path == transformInterface() && isTransformKind(path: c.path())) { return copy c.path(); }
+    }
+    return "";
+}
+
+// Whether a key names the transform's interface: its full path, or `Transform` bare where no exported `type value`
+// has that name.
+fn bool namesInterface(const ref Index idx, const ref string key) {
+    if (key == transformInterface()) { return true; }
+    if (key != "Transform") { return false; }
+    DynamicArray<string> paths = idx.named(name: key);
+    bool found = false;
+    foreach (const ref string p in paths.iterConst()) {
+        if (p == transformInterface()) { found = true; }
+        else if (idx.kindAt(path: p) == "value" && idx.exportedAt(path: p)) { return false; }
+    }
+    return found;
+}
+
 // The full path a key names, or "" when it names none, which is refused. `subject` is what names it, as a refusal
 // opens: "prefab `tower`", or "component `Gate`'s `requires`". A bare name resolves among the exported `type value`s,
 // since no other module can name a type its module keeps, and kama says which are exported (KR-360).
 unsafe fn string resolveKey(const ref Index idx, const ref string key, const ref string subject, const ref string file,
                             ref Refusals no) {
+    // The interface is no component: an entity holds a kind.
+    if (namesInterface(idx: idx, key: key)) {
+        no.add(where: file, what: "${subject} names `${key}`, the interface over an entity's transform, which no entity holds: name the kind, `WorldTransform`, a root's (`RelativeTransform`, a child's, comes with the hierarchy)");
+        return "";
+    }
     if (key.contains(substring: "::")) {
         string kind = idx.kindAt(path: key);
         if (kind.isEmpty()) {
@@ -203,7 +242,9 @@ unsafe fn void requiredIn(const ref DynamicArray<CodeFile> files, const ref Inde
             string subject = "component `" + c + "`'s `requires`";
             DynamicArray<string> resolved = DynamicArray.empty();
             foreach (const ref string w in wanted.iterConst()) {
-                string to = resolveKey(idx: idx, key: w, subject: subject, file: f.file(), no: no);
+                // A requirement may name the transform's interface: either kind meets it.
+                string to = namesInterface(idx: idx, key: w) ? transformInterface()
+                    : resolveKey(idx: idx, key: w, subject: subject, file: f.file(), no: no);
                 if (to.isEmpty()) { continue; }
                 if (world.contains(key: to)) {
                     no.add(where: f.file(), what: "${subject} names `${w}`, a world component: the world holds one, not each entity");
@@ -248,7 +289,9 @@ fn DynamicArray<string> closed(const ref DynamicArray<string> listed,
     while (i < queue.length()) {
         string c = copy queue[i];
         if (requires.contains(key: c)) {
-            foreach (const ref string needed in requires.getRef(key: c).iterConst()) {
+            foreach (const ref string wanted in requires.getRef(key: c).iterConst()) {
+                // The transform's interface adds the world kind, a root's, where the prefab holds none.
+                string needed = wanted == transformInterface() ? worldTransform() : copy wanted;
                 if (have.contains(key: needed)) { continue; }
                 have.put(key: copy needed, value: true);
                 requiredBy.put(key: copy needed, value: copy c);

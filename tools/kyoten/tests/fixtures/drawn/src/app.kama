@@ -5,7 +5,7 @@
 // world's 16 m zones while it moves, blended across them. A mesh is `S@X`, its entity's slot and its x as drawn, `zN`
 // its zone's x when not 0, `+C` its cuts and `*` when it entered; a camera is `S:fov`, a light `S:intensity`.
 
-import { core::println, kyoten::world::Transform, kyoten::frame::Rate, kyoten::frame::step, kyoten::frame::Handoff,
+import { core::println, kyoten::world::WorldTransform, kyoten::frame::Rate, kyoten::frame::step, kyoten::frame::Handoff,
          kyoten::frame::RenderFrame, kyoten::frame::FrameTime, kyoten::frame::DrawnMesh, kyoten::frame::DrawnCamera,
          kyoten::frame::DrawnLight, drawn::show::Shine, kyoten::frame::Mesh, kyoten::frame::Material, kyoten::frame::Camera,
          kyoten::frame::Light, kyoten::frame::Environment, kyoten::frame::Handle, std::math::Vec3,
@@ -86,8 +86,8 @@ fn void stepAt(ref GameWorld world, int64 at, float32 fraction) {
     world.output(time: clock.at(step: at), newest: none, at: FrameTime.of(step: at, fraction: fraction));
 }
 
-fn Transform atX(float32 x) {
-    Transform t = Transform.default();
+fn WorldTransform atX(float32 x) {
+    WorldTransform t = WorldTransform.default();
     t.position = Vec3.of(x: x, y: 0.0, z: 0.0);
     return t;
 }
@@ -97,20 +97,20 @@ fn uint8 main() {
     println(s: "drawn: base ${baseHz} Hz");
     GameWorld world = GameWorld.make(zoneSize: 16);
     Optional<Handle> still = world.create_still(prefab: StillPrefab.of(material: Material.default(), mesh: Mesh.default(),
-                                                                         still: Still.default(), transform: atX(x: 0.0)));
+                                                                         still: Still.default(), worldTransform: atX(x: 0.0)));
     Optional<Handle> rock = world.create_rock(prefab: RockPrefab.of(material: Material.default(), mesh: Mesh.default(),
-                                                                      rock: Rock.default(), transform: atX(x: 0.0)));
+                                                                      rock: Rock.default(), worldTransform: atX(x: 0.0)));
     Optional<Handle> fast = world.create_fast(prefab: FastPrefab.of(fast: Fast.default(), material: Material.default(),
-                                                                      mesh: Mesh.default(), transform: atX(x: 0.0)));
+                                                                      mesh: Mesh.default(), worldTransform: atX(x: 0.0)));
     Optional<Handle> slow = world.create_slow(prefab: SlowPrefab.of(material: Material.default(), mesh: Mesh.default(),
-                                                                      slow: Slow.default(), transform: atX(x: 0.0)));
+                                                                      slow: Slow.default(), worldTransform: atX(x: 0.0)));
     Optional<Handle> hopper = world.create_hopper(prefab: HopperPrefab.of(hop: Hop.default(), material: Material.default(),
-                                                                            mesh: Mesh.default(), transform: atX(x: 0.0)));
-    Optional<Handle> eye = world.create_eye(prefab: EyePrefab.of(camera: Camera.default(), transform: atX(x: 0.0)));
-    Optional<Handle> sun = world.create_sun(prefab: SunPrefab.of(light: Light.default(), transform: atX(x: 0.0)));
+                                                                            mesh: Mesh.default(), worldTransform: atX(x: 0.0)));
+    Optional<Handle> eye = world.create_eye(prefab: EyePrefab.of(camera: Camera.default(), worldTransform: atX(x: 0.0)));
+    Optional<Handle> sun = world.create_sun(prefab: SunPrefab.of(light: Light.default(), worldTransform: atX(x: 0.0)));
     Optional<Handle> crosser = world.create_crosser(prefab: CrosserPrefab.of(cross: Cross.default(), material: Material.default(),
                                                                                mesh: Mesh.default(), shine: Shine.default(),
-                                                                               transform: atX(x: 7.0)));
+                                                                               worldTransform: atX(x: 7.0)));
 
     RenderFrame list = RenderFrame.make();
     listAt(world: world, list: list, whole: true, at: -1, fraction: 0.0, label: "whole");
@@ -127,7 +127,7 @@ fn uint8 main() {
     stepAt(world: world, at: 4, fraction: 0.0);
     listAt(world: world, list: list, whole: false, at: 4, fraction: 0.0, label: "4");
     Optional<Handle> late = world.create_still(prefab: StillPrefab.of(material: Material.default(), mesh: Mesh.default(),
-                                                                        still: Still.default(), transform: atX(x: 7.0)));
+                                                                        still: Still.default(), worldTransform: atX(x: 7.0)));
     listAt(world: world, list: list, whole: false, at: 4, fraction: 0.5, label: "4.5, a still cube entered");
     listAt(world: world, list: list, whole: true, at: 4, fraction: 0.5, label: "4.5 whole");
     return 0;

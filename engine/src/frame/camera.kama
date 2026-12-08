@@ -1,6 +1,6 @@
 // kyoten::frame::Camera — a view of the world, drawn for a player (the first slice's step 9, KYR-9; rendering.md
 // § Decided, 2026-11-07, question 2's first cut, and 2026-11-27, step 9's two questions and its kyoten half; input.md
-// § Decided, 2026-11-26, the sixth part's question 1). Its records require a `Transform`: the camera is where its
+// § Decided, 2026-11-26, the sixth part's question 1). Its records require a `WorldTransform`: the camera is where its
 // entity is, looking along its own −Z, y up, as three.js's, Bevy's and Godot's cameras look.
 //
 // - `player` is the player it is drawn for, numbered from 1, and `view` which of the game's views it is (the generated

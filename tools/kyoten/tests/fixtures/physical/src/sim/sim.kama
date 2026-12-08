@@ -3,7 +3,7 @@
 // that walks the player, its gravity the game's; and Output's report of them.
 
 import {
-    core::println, std::math::Vec3, std::math::Quat, kyoten::frame::Time, kyoten::world::Transform,
+    core::println, std::math::Vec3, std::math::Quat, kyoten::frame::Time, kyoten::world::WorldTransform,
     kyoten::physics::PhysicsBackend, kyoten::physics::PhysicsSettings, kyoten::physics::PhysicsRefused,
     kyoten::physics::BodyId, kyoten::physics::CharacterId, kyoten::physics::BodyShape, kyoten::physics::CharacterMoved,
     kyoten::physics::Physics, kyoten::physics::Character, kyoten::physics::CharacterMotion,
@@ -84,7 +84,7 @@ fn void walk(ref CharacterMotion motion, const ref CharacterGround ground, const
 }
 
 // Once a frame, each character: where it stands, in whole centimetres, and on what.
-fn void report(const ref Character character, const ref Transform transform, const ref CharacterGround ground) {
+fn void report(const ref Character character, const ref WorldTransform transform, const ref CharacterGround ground) {
     int32 x = cast<int32>(transform.position.x * 100.0);
     int32 y = cast<int32>(transform.position.y * 100.0);
     string on = match (ground.state) { case Ground: "ground"; case Steep: "steep"; case Air: "air"; };

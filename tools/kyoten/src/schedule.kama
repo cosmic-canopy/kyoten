@@ -28,7 +28,8 @@ import { kyoten::records::Phase, kyoten::records::Store, kyoten::records::Blend,
          kyoten::frame::Scheme,
          kyoten::records::ProcessorGroupRecord, kyoten::records::ComponentRecord, kyoten::frame::Rate,
          std::collections::DynamicArray, std::collections::SortedMap, Records, CodeFile, Index, FunctionEntry,
-         ParamEntry, CtorEntry, Family, Component, Refusals, Manifest, inModule, lastOf, moduleOfPath, rootRecordsFile };
+         ParamEntry, CtorEntry, Family, Component, Refusals, Manifest, inModule, lastOf, moduleOfPath, rootRecordsFile,
+         transformInterface, worldTransform, isTransformKind, heldAs };
 
 export { Access, Param, Processor, Hook, Group, Schedule, buildSchedule, phaseName };
 
@@ -198,7 +199,12 @@ type resource Schedule {
     // The world components, by full path, sorted.
     public const fn const ref DynamicArray<string> worldComponents() { return this.worldList; }
     // Whether the component at `path` blends, so its table keeps its previous sample.
-    public const fn bool blends(const ref string path) { return this.blendList.contains(item: path); }
+    // The transform's interface blends as its kinds do: a writer of `Transform t` keeps the previous sample, as one of
+    // `ref WorldTransform` does.
+    public const fn bool blends(const ref string path) {
+        if (path == transformInterface()) { return this.blendList.contains(item: worldTransform()); }
+        return this.blendList.contains(item: path);
+    }
     // The backend the game names for the world component at `path`, by full path, or "" when it takes none.
     public const fn string backendOf(const ref string path) {
         if (this.backendList.contains(key: path)) { return copy this.backendList.getRef(key: path); }
@@ -297,8 +303,10 @@ unsafe fn Optional<Param> classify(const ref ParamEntry p, const ref string game
     string resolved = headOf(written: p.path());
     string path = resolved.contains(substring: "::") ? copy resolved : "";
     // kama gives a parameter's mode as `ref`, `const ref`, or `value` when it is taken by value.
-    string mode = p.mode() == "value" ? "" : copy p.mode();
-    string shown = mode.isEmpty() ? copy written : mode + " " + written;
+    // A by-value parameter written `const` reads as the mode `const` (index.kama, KY-78's stopgap).
+    bool constValue = p.mode() == "const";
+    string mode = p.mode() == "value" || constValue ? "" : copy p.mode();
+    string shown = mode.isEmpty() ? (constValue ? "const " + written : copy written) : mode + " " + written;
     // A module whose world component takes a backend the game does not name is not in the game (physics.md § Decided,
     // 2026-12-06, question 7).
     string reached = moduleOfPath(path: path);
@@ -329,6 +337,20 @@ unsafe fn Optional<Param> classify(const ref ParamEntry p, const ref string game
         no.add(where: file, what: "processor `${label}` takes `${shown}`, and `Prefabs` as a parameter is not built yet: it comes with the loader (step 5.5) and `Create<P>`");
         return Optional::None;
     }
+    // The transform's interface (components § Decided, 2026-12-07, questions 4 and 6): taken as it is, `Transform t` a
+    // write and `const Transform t` a read, since kama refuses a kind passed by reference to a contract parameter, and
+    // its own refusal would name the generated passes.
+    if (path == transformInterface()) {
+        if (!mode.isEmpty()) {
+            no.add(where: file, what: "processor `${label}` takes `${shown}`: `${written}` is the interface over an entity's transform, of either kind, and is taken as it is: write `${written} t` to write it or `const ${written} t` to read it; to serve one kind alone, name the kind, `${mode} WorldTransform`");
+            return Optional::None;
+        }
+        if (!constValue && phase == Phase::Output) {
+            no.add(where: file, what: "processor `${label}` is in Output and takes `${written}`, which writes it: Output reads the simulation and never writes it: write `const ${written}`");
+            return Optional::None;
+        }
+        return Optional::Some(value: Param.make(name: copy p.name(), kind: Access::TableComponent, writes: !constValue, path: give path));
+    }
     // A component is a `type value`; a world component may be a `type resource` too, or generic, filled by its backend.
     bool known = idx.kindAt(path: path) == "value" || world.contains(key: path);
     if (!known && decidedNotBuilt(head: head)) {
@@ -341,7 +363,7 @@ unsafe fn Optional<Param> classify(const ref ParamEntry p, const ref string game
         return Optional::None;
     }
     if (mode.isEmpty()) {
-        no.add(where: file, what: "processor `${label}` takes `${written}` by value: a component is taken by `ref` to write it or `const ref` to read it");
+        no.add(where: file, what: "processor `${label}` takes `${shown}` by value: a component is taken by `ref` to write it or `const ref` to read it");
         return Optional::None;
     }
     bool writes = mode == "ref";
@@ -569,7 +591,7 @@ unsafe fn void componentRecord(const ref string module, const ref string name, c
     match (rec.blend()) {
         case Snap: { }
         case Linear: {
-            if (path == "kyoten::world::Transform") { blended.put(key: copy path, value: true); }
+            if (path == worldTransform()) { blended.put(key: copy path, value: true); }
             else { no.add(where: file, what: "component `${name}` declares the `Linear` blend, which is the engine's own, for its `Transform`: a game's component blends by its own curve, `\"blend\": \"Custom\"`, its type implementing `kyoten::frame::Blendable`"); }
         }
         case Custom: {
@@ -1353,7 +1375,11 @@ fn string conflict(const ref Processor a, const ref Processor b) {
         if (pa.path().isEmpty()) { continue; }
         string what = copy pa.path();
         foreach (const ref Param pb in b.params().iterConst()) {
-            if (pa.path() != pb.path()) { continue; }
+            // The transform's interface is whichever kind a row holds, so it meets either kind.
+            bool same = pa.path() == pb.path()
+                || (pa.path() == transformInterface() && isTransformKind(path: pb.path()))
+                || (pb.path() == transformInterface() && isTransformKind(path: pa.path()));
+            if (!same) { continue; }
             if (pa.writes() && pb.writes()) { return "both write `${what}`"; }
             if (pa.writes()) { return "conflict: the first writes `${what}`, which the second reads,"; }
             if (pb.writes()) { return "conflict: the second writes `${what}`, which the first reads,"; }

@@ -252,7 +252,7 @@ import { kyoten::world::Transform, kyoten::frame::Time, hello::generated::Action
 export { Spin, turn };
 @generate(Serializable, Deserializable)
 type value Spin { @field public float32 rate = 1; public default ctor make() { } }
-fn void turn(ref Transform t, ref Spin s, const ref Actions input, const ref Time time) {
+fn void turn(Transform t, ref Spin s, const ref Actions input, const ref Time time) {
     if (input.faster.held) { s.rate = s.rate + time.dt; }
     t.rotateY(by: s.rate * time.dt);
 }
@@ -313,7 +313,7 @@ The generator reads the types from the compiler and refuses any other.
 | `ref Section<S>` with `const ref Previous<S>` | a processor over the store itself: its own section, and its neighbours as of the last step | writes S, section by section |
 
 ```kama
-fn void fly(ref Transform at, const ref Shot s, Handle me, const ref Previous<Transform> others,
+fn void fly(Transform at, const ref Shot s, Handle me, const ref Previous<WorldTransform> others,
             ref Send<Damage> damage, ref Destroy destroy, const ref FlyRandomKeys random, const ref Time time) {
     match (others.get(of: s.target)) {
         case Here(value: goal): { … if (random.crit.chance(who: me, p: 0.25)) { power = power * 2; } … }
@@ -340,7 +340,8 @@ its library row.
 
 | Component | Tier or module | Holds |
 |---|---|---|
-| `Transform` | world tier | `zone` (a `ZoneCoord`, an `int32` per axis), `position` (the `float32` offset from the zone's centre) and `scale` (`std::math::Vec3`, scale 1), `rotation` (`std::math::Quat`); `rotateY(by:)` (about its own Y axis), `offsetTo(other:, zoneSize:)`, `place(zone:, position:)`, a teleport, which cuts the blend (2026-11-27) |
+| `Transform` | world tier | the interface over an entity's transform, of either kind, which no entity holds: a processor takes it as it is, `Transform t` to write and `const Transform t` to read, and reaches its methods, `rotateY(by:)`, never a field (2026-12-07) |
+| `WorldTransform` | world tier | the kind that is already the world's, a root's: `zone` (a `ZoneCoord`, an `int32` per axis), `position` (the `float32` offset from the zone's centre) and `scale` (`std::math::Vec3`, scale 1), `rotation` (`std::math::Quat`); `rotateY(by:)` (about its own Y axis), `offsetTo(other:, zoneSize:)`, `place(zone:, position:)`, a teleport, which cuts the blend (2026-11-27) |
 | `Mesh` | frame tier | a built-in `shape` (`Box`, `Sphere`, `Plane`…) or a glTF mesh; requires a Transform and a Material |
 | `Material` | frame tier | a lit material (base colour, metallic, roughness), or a glTF one |
 | `Camera` | frame tier | a perspective or orthographic projection, near and far, and a `target`, the screen by default: a view is an entity with a Camera |
@@ -361,11 +362,12 @@ its library row.
   at eye height (components § Decided, 2026-12-07); until then a glTF level is flattened at load.
   *Decided for it, not yet built* (components § Decided, 2026-12-07, KYR-62's own questions): a prefab writes its
   `children` in an object keyed by name, each child as a prefab is written, `from` making one a nested prefab;
-  `Transform` becomes the interface over two kinds, `WorldTransform`, already the world's, and `RelativeTransform`,
+  `Transform` is the interface over two kinds, `WorldTransform`, already the world's, and `RelativeTransform`,
   relative to the nearest ancestor that has a transform, its world place cached by the engine at a step's end, and
   a read says which space, `world()` or `relative()`; a processor writes any transform as `Transform t` and reads
   one as `const Transform t` (question 6, the same day); a processor still sees its own entity, and reaches another,
   a child included, through `Current<C>` and `Send<C>`; and a slot drives a held thing's `WorldTransform` (KYR-83).
+  *Built of it:* the interface, its mover `rotateY`, and `WorldTransform`, which records and prefabs name.
 - **No `Name` component:** the loader maps placed names to handles.
 - **Transform keeps a quaternion,** which glTF, WebXR, OpenXR and Jolt all speak. A geometric-algebra rotor is the
   same four numbers; a rotor or motor type can be tried later beside it.
@@ -414,7 +416,7 @@ kyoten-towers/
 - **Records hold only what differs from the defaults,** enum values are kama's case names (`"Update"`), rates are
   whole hertz, and a `note` string replaces comments, which kama's JSON refuses.
 - **A component is an exported `type value` that a prefab or a processor names,** found by asking the compiler, so it
-  needs no record of its own. Its defaults are its `default ctor` (`Transform.identity()`), and a record is laid over
+  needs no record of its own. Its defaults are its `default ctor` (`WorldTransform.identity()`), and a record is laid over
   them. A component without one, such as `Actions`, is listed in every prefab that has it (components § Decided,
   2026-11-09).
 - **A module may split its records across files;** they merge by key, and a key twice in one content layer is refused.
@@ -456,8 +458,8 @@ content/
 ```
 ```json
 { "prefabs": {
-    "tower":  { "Transform": {}, "Turret": { "cooldown": 2 }, "Health": { "hp": 100 } },
-    "bullet": { "Transform": {}, "Shot": { "power": 12 } },
+    "tower":  { "WorldTransform": {}, "Turret": { "cooldown": 2 }, "Health": { "hp": 100 } },
+    "bullet": { "WorldTransform": {}, "Shot": { "power": 12 } },
     "keep":   { "from": "tower", "Health": { "hp": 300 }, "note": "the boss tower" } } }
 ```
 ```json
@@ -465,9 +467,9 @@ content/
 ```
 ```json
 { "place": {
-    "tower-west": { "prefab": "tower", "values": { "Transform": { "position": { "x": -20 } }, "Turret": { "target": "tower-east" } } },
+    "tower-west": { "prefab": "tower", "values": { "WorldTransform": { "position": { "x": -20 } }, "Turret": { "target": "tower-east" } } },
     "tower-east": { "prefab": "keep", "group": "boss",
-                    "values": { "Transform": { "position": { "x": 20 } }, "Turret": { "target": "tower-west" } } } } }
+                    "values": { "WorldTransform": { "position": { "x": 20 } }, "Turret": { "target": "tower-west" } } } } }
 ```
 
 | Record | Fields, with their defaults |

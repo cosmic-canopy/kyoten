@@ -81,6 +81,15 @@
       "js": 21901,
       "code": 350872,
       "why": "The scripted virtual device (kyoten's docs/design/input.md § Decided, 2026-12-07, question 7; built as KYR-84 in its sixty-sixth session): --input is a run option on every platform, so every game's platform module holds the script's reader and its player, which hands the entries of a frame to the input module as a device's samples. Measured on the same kama (0.9.1085) and emcc (7.0.3) as the entry before, which is the commit before with nothing else between them, so the device is the whole of the difference; the gate's ratchet found it, at the tip of four commits gated together."
+    },
+    {
+      "date": "2026-12-07",
+      "kama": "0.9.1085+g30480394",
+      "emcc": "7.0.3",
+      "wasm": 329028,
+      "js": 21920,
+      "code": 350948,
+      "why": "The transform's interface (kyoten's docs/design/components.md § Decided, 2026-12-07, questions 4, 6 and 8; KYR-62's first piece): kyoten::world::Transform is a contract over the kinds, and the component it was is kyoten::world::WorldTransform, so the generated code names the world kind, its column worldTransform, and a processor taking Transform t is handed the row's WorldTransform. Measured on the same kama (0.9.1085) and emcc (7.0.3) as the entry before, with nothing else between them."
     }
   ]
 }

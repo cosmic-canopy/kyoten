@@ -15,7 +15,7 @@
 //   default, half of it for a split screen, a corner for a minimap, a letterboxed box.
 // - `size` is the view's own width and height in its own units: a 2D layer's virtual pixels (1440 × 810), the place a
 //   `Vector2` reads running from (0, 0) at its bottom-left corner to `size` at its top-right, y up.
-// - `zone`, `position` and `rotation` are its camera's pose, the world from the view, as a `Transform` places an
+// - `zone`, `position` and `rotation` are its camera's pose, the world from the view, as a `WorldTransform` places an
 //   entity: y up, right-handed, the camera looking along its −Z.
 // - `viewFromClip` is the inverse of its projection: clip space to the camera's own space. Depth is reversed, as
 //   `@kama/graphics` draws it, the near plane at clip depth 1 and the far at 0, which may be at infinity. A 2D layer is

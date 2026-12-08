@@ -1,5 +1,5 @@
 // kyoten::frame::Light — a light that shines on the world (the first slice's step 9, KYR-9; rendering.md § Decided,
-// 2026-11-07, question 2's first cut, and 2026-11-27, step 9's kyoten half). Its records require a `Transform`.
+// 2026-11-07, question 2's first cut, and 2026-11-27, step 9's kyoten half). Its records require a `WorldTransform`.
 //
 // It offers what `@kama/graphics` draws: a directional light, the sun's, shining along its entity's own −Z, as Bevy's
 // and Godot's directional lights shine, from everywhere at once, so the entity's place does not matter, only its turn.
