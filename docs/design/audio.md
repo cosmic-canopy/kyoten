@@ -388,3 +388,19 @@ package's design pass answers 1, 2, 4 and 5 in its own `AGENTS.audio.md`, and 3,
   - **A Firefox fault the module may meet** (its RESEARCH.md § 18.3, its AUD-41): once in a few hundred runs, Firefox
     loses a page's first output stream, and no context in that page runs. That looks the same from the module's side.
     AUD-41 measures whether the device can recover, before the module has to tell the two apart.
+- **2026-12-08, the owner: on a page that cannot be isolated, `@kama/audio` runs its engine as the program's own
+  second instance in the worklet, over the node's port** (the page route; "It sounds like your recommendations are the
+  best bet", and "Under kama run (Rec.)" for its gate; its `AGENTS.audio.md` § Decided, 71 to 75, its RESEARCH.md
+  § 18.4 and § 18.5). Without COOP and COEP a page has no shared memory, so the audio thread cannot see the program's;
+  until now the package played nothing in such a build. One `AudioContext` now drives its audio side either in place
+  (natively, an isolated page, offline) or by message: a flush is one transferred buffer, and the far side posts its
+  events and the snapshot's changes after every quantum (about 0.3 % of the audio thread, measured); a buffer's samples
+  ride in the flush and are copied in at most 1 MiB a quantum, the flush landing whole once they have. It binds
+  kyoten's audio module (KYR-15) in two ways:
+  - **a game's single-threaded web build** (web-and-native.md § Decided, item 5, the loader picking it on a page that
+    is not isolated) **is the program twice:** its page build, and the template's worklet build of the same game, with
+    `ENVIRONMENT` `worklet` and a flag that keeps the game's `main` and page code out, since emscripten's HTML5 library
+    names `document` as it loads. The generator writes that target and flag for a game, until kama builds the second
+    artifact (the package's KAUD-5); the threaded build is unchanged;
+  - **the module's code is the same in both builds:** the context's link is chosen by the device at its open, by the
+    build. Nothing in the module asks which route it is on.
