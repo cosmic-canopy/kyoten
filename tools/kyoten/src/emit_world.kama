@@ -542,8 +542,6 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
             DynamicArray<isize> hooks = gainHooksIn(f: f, s: s);
             foreach (isize h in hooks) {
                 imports.addAs(path: s.hooks()[h].processor().path(), alias: runName(path: s.hooks()[h].processor().path()));
-                // KY-76's stopgap, as for a processor.
-                foreach (const ref string b in s.hooks()[h].processor().backends().iterConst()) { imports.add(path: b); }
                 if (!s.hooks()[h].error().isEmpty()) { imports.addType(written: s.hooks()[h].error()); }
             }
         }
@@ -569,9 +567,6 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
     foreach (const ref Family f in families.iterConst()) { imports.add(path: inRoot(game: game, name: chunkType(f: f))); }
     foreach (const ref Processor p in s.processors().iterConst()) {
         imports.addAs(path: p.path(), alias: runName(path: p.path()));
-        // Each backend a processor's world components take, imported so kama instantiates a generic one's call
-        // (KY-76's stopgap).
-        foreach (const ref string b in p.backends().iterConst()) { imports.add(path: b); }
     }
     ImportSet worldNames = worldImports(game: game, families: families, s: s);
     string rateType = imports.nameOf(path: "kyoten::frame::Rate");

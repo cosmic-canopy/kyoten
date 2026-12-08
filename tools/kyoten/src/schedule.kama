@@ -65,10 +65,9 @@ type resource Processor {
     int32 times = 1;
     DynamicArray<Param> paramList = DynamicArray.empty();
     Optional<Scheme> schemeValue = Optional::None;
-    DynamicArray<string> backendList = DynamicArray.empty();
 
     public ctor make(string path, string recordFile, string codeFile, Phase phase, string group, int32 hz, int32 times,
-                     DynamicArray<Param> params, Optional<Scheme> scheme, DynamicArray<string> backends) {
+                     DynamicArray<Param> params, Optional<Scheme> scheme) {
         this.schemeValue = scheme;
         this.fullPath = give path;
         this.recordFile = give recordFile;
@@ -78,14 +77,9 @@ type resource Processor {
         this.hz = hz;
         this.times = times;
         this.paramList = give params;
-        this.backendList = give backends;
     }
 
     public const fn const ref string path() { return this.fullPath; }
-    // The backends of the world components it takes, by full path. A generic processor's call leaves kama to infer
-    // them, and the passes import each, since an inferred type argument of another module that the calling file does
-    // not import is lost on the way to C (KY-76): a stopgap, dropped when KY-76 closes.
-    public const fn const ref DynamicArray<string> backends() { return this.backendList; }
     public const fn Phase phase() { return this.phaseValue; }
     // Its group's full path, or "" when it has none.
     public const fn const ref string group() { return this.groupPath; }
@@ -764,18 +758,6 @@ fn string addBackend(const ref string world, const ref string rootFile) {
     return "add \"backends\": { \"" + world + "\": \"<a type implementing its contract>\" } to its root records file, " + rootFile;
 }
 
-// The backends of the world components a processor takes: for each that takes one (`Stage<S>`, `Stage<Quick>`), the
-// one the game names for it.
-fn DynamicArray<string> backendsOf(const ref FunctionEntry found, const ref Schedule s) {
-    DynamicArray<string> backends = DynamicArray.empty();
-    foreach (const ref ParamEntry p in found.params().iterConst()) {
-        string backend = s.backendOf(path: headOf(written: p.path()));
-        if (backend.isEmpty()) { continue; }
-        backends.add(item: give backend);
-    }
-    return backends;
-}
-
 // The type arguments of `Result<A, B>` as kama resolves it, each by full path: none when `written` is no `Result`.
 fn DynamicArray<string> resultArgs(const ref string written) {
     DynamicArray<string> args = DynamicArray.empty();
@@ -942,12 +924,11 @@ unsafe fn void processorsOf(const ref DynamicArray<CodeFile> files, bool depende
                 no.add(where: f.file(), what: "processor `${key}` names a scheme and reads no `Actions`: it runs over the rows whose player's active scheme it is, and a row's `Actions` names its player");
                 continue;
             }
-            DynamicArray<string> backends = backendsOf(found: idx.functions()[at], s: s);
             s.processorList.add(item: Processor.make(path: copy path, recordFile: copy f.file(),
                                                      codeFile: copy idx.functions()[at].file(), phase: phase,
                                                      group: give group, hz: hz,
                                                      times: f.record().processors().getRef(key: key).iterations(),
-                                                     params: give params, scheme: scheme, backends: give backends));
+                                                     params: give params, scheme: scheme));
         }
     }
 }
@@ -1028,11 +1009,10 @@ unsafe fn void hookOf(const ref string module, const ref string c, bool gain, co
         i = i + 1;
     }
     if (!ok) { return; }
-    DynamicArray<string> backends = backendsOf(found: idx.functions()[at], s: s);
     s.hookList.add(item: Hook.make(component: give component, gain: gain, error: give error,
                                    runs: Processor.make(path: give path, recordFile: copy file, codeFile: give code,
                                                         phase: Phase::Update, group: "", hz: 0, times: 1, params: give params,
-                                                        scheme: Optional::None, backends: give backends)));
+                                                        scheme: Optional::None)));
 }
 
 // The hooks of `files`' component records; none of a dependency's module left out for its missing backend.

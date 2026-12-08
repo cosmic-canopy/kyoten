@@ -548,7 +548,9 @@
     uninstantiated in the C (**KY-76**, filed with its repro). **A stopgap, named:** the import goes when KY-76 is
     fixed. The first build named the type arguments in the call instead (`settle::<Quick>(…)`), in the order the
     parameters first name them, since kama's answer lists no type parameters (KY-75); the mutation pass showed the
-    import alone suffices, so the call names none and no order is guessed.
+    import alone suffices, so the call names none and no order is guessed. **Gone on 2026-12-07:** kama 0.9.1077
+    (its KR-477) instantiates the call, the pin moved to 0.9.1085, and the passes import no backend, which a case of
+    the tool's tests holds on the `staged` fixture (red with the import, green without it).
   - **Settled: the world record names a world component by its bare name while one exported type has it,** and by its
     full path always, as a prefab names a component; `solver::Journal` beside the game's own `Journal` is named by its
     full path alone.

@@ -132,6 +132,9 @@ unsafe fn void stagedRuns(ref Tally t, ref Setup s) {
           ok: passes.contains(substring: "run_solver_track(") && !passes.contains(substring: "untrack")
               && !passes.contains(substring: "hushed"),
           why: "a call of `solver::track`, and none of `solver::untrack` or `staged::sim::hushed`, wanted in: " + passes);
+    check(t: t, name: "staged: the generated passes import no backend, a generic processor called with the world component alone",
+          ok: !passes.contains(substring: "staged::sim::Quick"),
+          why: "`staged::sim::Quick`, the backend the game names, is imported in: " + passes);
     DynamicArray<string> release = DynamicArray.empty();
     release.add(item: "--release");
     Ran nativeRelease = s.kyoten(command: "run", game: "staged", more: toTheGame(flags: give release, options: stagedOptions()));
