@@ -60,8 +60,10 @@ the `Transform` interface over `WorldTransform`, is on `main` (kyoten `cb573e4`,
 (KYR-13's first part, brought forward: web-and-native.md § Decided, 2026-12-08): `tools/test.sh` on GitHub's hosted
 runners, Linux, Windows and macOS, on `main`'s newest commit, a newer push cancelling the run before it. It has not yet
 run green on every leg: Linux's ran the gate to its end, every leg green but the browsers' (the sixty-sixth session's
-record, below). Next: what CI finds, first, then `RelativeTransform`, its cached world place, `children`, and fps's head
-child with the camera.
+record, below). **The packages run their own gates on CI the same way** (questions 11 and 12, the same session): each
+builds the kama its own `.kama-version` pins, kyoten's 0.9.1085 today, cached by its commit, and every manifest's
+`"kama"` minimum is that pin. Next: what CI finds, first, then `RelativeTransform`, its cached world place,
+`children`, and fps's head child with the camera.
 
 **Track 1 is under way, and each package keeps its own order** (`SPEC.md`, `ROADMAP.md`, its detail, and for
 `@kama/gpu` `COVERAGE.md`, 96 of webgpu.h's 206 functions called):
@@ -1328,6 +1330,40 @@ read again at their source.
     sorts what it packs, and the content is LF on both.
   - **One engine frame near the guard:** std's `BTreeNode<string, BindingRecord>::make__into`, 27,080 B on x64, under
     32 KiB on arm64 today, the engine's own tests passing there; a larger `BindingRecord` would trip it.
+- **Built: the packages' CI** (questions 11 and 12; kama-jolt `6149bba`, kama-image `290b516` and `2269bcc`,
+  kama-imagediff `abf0501`, kama-window `f589820`, kama-gpu `a7e5973`, kama-graphics `fbdf755`, kama-audio `3d64480`):
+  each package's `.github/workflows/ci.yml`, its gate on the same three runners as kyoten's, on `main`'s newest commit,
+  a newer push cancelling the run before it and a change to docs alone running nothing, but the docs a gate holds (the
+  roadmap everywhere, `COVERAGE.md` in `@kama/gpu`, `FEATURES.md` in `@kama/graphics` and `@kama/audio`). Each builds
+  the kama its new `.kama-version` pins, 0.9.1085, kept in the Actions cache by its commit and saved as soon as it is
+  built, so a runner builds it once a bump, and refuses a run whose `emcc` or `node` is missing rather than skip its
+  wasm legs. Every manifest's `"kama"` minimum is raised to the pin. The packages that draw or open windows fetch the
+  pinned browsers (`tools/fetch-browsers.sh`, kyoten's) and leave Edge and Chrome as installed out, each
+  `tools/browsers.mjs` gaining kyoten's `KAMA_BROWSERS_INSTALLED` switch, its case in each gate red here first (it named
+  this machine's Edge), green after; their gates run under Xvfb on Linux, on lavapipe, WARP or Metal natively.
+  `@kama/gpu` and `@kama/graphics` check out the packages they build beside at the commits their `.siblings` records
+  (`tools/siblings.sh`, kyoten's, with its ten crafted cases; 5 mutations, each caught), and fetch wgpu-native by kama's
+  own `tools/fetch-webgpu.sh` at the pin, DXC on Windows, and for `@kama/gpu` emscripten's emdawnwebgpu port before its
+  bindings check. Found on the way, by reading the modes git holds: `@kama/image`'s, `@kama/window`'s and `@kama/gpu`'s
+  gate scripts were not executable, which Windows never notices and Linux and macOS refuse (`@kama/image`'s fixed in
+  `2269bcc`, its first run cancelled by that push; the others before their first). First runs: `@kama/jolt` and
+  `@kama/image` green on every leg, `@kama/imagediff` on Linux and Windows, its macOS job never given a runner; the rest
+  running at the readying.
+  Found and open:
+  - **Why the web code measures less on Linux, its JS half:** Closure ends its lines with the host's line ending
+    (`@kama/graphics`' `tools/web-size.mjs` says so). The hello cube's record, made here, holds its JS at 21,920 B
+    after brotli, exactly this machine's build with its 137 carriage returns; the same file without them is
+    21,845 B. Its wasm differs too, probably by the source paths a build embeds. A record a host can hold exactly
+    measures the JS with its line endings made one, and the wasm without paths; to be laid out with kyoten's CI.
+  - **`tools/fetch-browsers.sh` fetches into `$HOME/browsers`,** which msys2 makes `C:/msys64/home/<user>`, where
+    `tools/browsers.mjs`, reading node's home directory, never looks: harmless in CI, which names the folder, and a
+    second copy on a Windows machine that runs it bare (this session's smoke did, and removed it). In kyoten's and
+    each package's copy.
+  - **`@kama/graphics` names WARP's golden for every Firefox leg** (`tools/legs.sh`' `runGolden`), which holds on
+    Windows alone; its first Linux and macOS runs will say what Firefox's adapter is there.
+  - **Runners are shared:** GitHub limits the jobs an organization runs at once (on its Free plan, 20, 5 of them
+    macOS; this organization's plan not read), and macOS arm64 jobs carried GitHub's capacity notice all evening.
+    Seven packages and kyoten make 24 jobs when each moves at once.
 - **Mistakes to keep:**
   - **A recommendation was built on a peer read too quickly, four times in one question.** Each child as a reference
     to another prefab was nested prefabs alone; a world transform on every entity was Bevy's redundancy; "kept where a
@@ -1352,6 +1388,12 @@ read again at their source.
     failure say why in what can be read.
   - **Every push ran to its end, four runs at once,** greedy on shared runners, and the owner set it right: the latest
     run is what matters.
+  - **A gate that runs here can still be refused on a runner.** msys2 runs a script with a shebang whatever its mode in
+    git, so three packages' gates had never been executable, and `@kama/image`'s CI was pushed before its modes were
+    read. Before a first run, read the modes git holds for every script the workflow or the gate calls.
+  - **A smoke wrote outside what it checked:** `kama pkg install` left a lock file in two packages, and
+    `tools/fetch-browsers.sh`, run bare, fetched 806 MB into msys2's home. Each was removed; a smoke names its
+    folders, and `git status` is read after it.
 - **Next session:**
   0. **What CI finds, first:** `805949e`'s run, read from its annotations, beginning with the browser legs on Linux
      (`tools/fixtures/page` says first whether each browser starts), then what Windows and macOS find. Once every leg
@@ -1360,9 +1402,9 @@ read again at their source.
      tool's groups the change touches); CI runs the whole suite on `main`'s newest commit; a bump runs the smoke and
      each closed gap's repro, then pushes; and the whole suite here is for what CI cannot run, Edge and Chrome as
      installed, before a readying, until the Mac's runner does.
-  1. **The packages' CI** (question 11, the owner, 2026-12-08: "We should only test against the bumped kama version
-     for each project"; web-and-native.md § Decided): each package's own `.kama-version`, its suite on CI as kyoten's,
-     a newer push cancelling the run before it and a change to docs alone running nothing.
+  1. **The packages' CI is built** (above): their first runs, read from their annotations, and what they find fixed
+     in each package, `@kama/audio`'s on the Mac, whose next session pulls it first; `@kama/imagediff`'s macOS job
+     run again; `tools/fetch-browsers.sh`'s folder under msys2, in kyoten's copy and each package's, test-first.
   2. **KYR-62's next pieces:** `RelativeTransform`, its own value a position, a rotation and a scale and its cached
      world place a matrix (question 8); `world()` and `relative()`; the `children` key in the tool and the loader, the
      link component, and the refusals (a cycle, a relative child with no placed ancestor, `Character` on one, a
