@@ -2818,3 +2818,26 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
   - **Left to their rows:** a collider under skew is the nearest fit, as Unity warns, settled with moving bodies
     (KYR-82); how a relative child is blended between its two samples, laid out from the code when the cache is built;
     and what a slot hands over, KYR-83's.
+- **2026-12-07, the owner: a slot says what it drives, and may hand over its whole world place, skew included** (the
+  sixty-sixth session's question 9, the owner's own, asked back on question 8's answer: "Should we also support skew
+  on slot bound objects as well?"; answered in full in the chat, the peers read at their source; the owner: "yes, add it
+  to KYR-83 as recommended."). Its case is squash and stretch: a cartoon character's hand slot skews as it jumps, and
+  the sword it holds may deform with it or keep its shape.
+  1. **A slot names what it drives:** position and rotation, its default, as decided (a rifle keeps its own shape);
+     scale too, for a thing that grows with its holder; or its whole world place, skew included, where a prop deforms
+     with the hand.
+  2. **With the whole place, the matrix is the binding's, never the transform's.** The held thing keeps its
+     `WorldTransform`, holding the nearest position, rotation and scale, which physics and every read use; the slot
+     writes the matrix it is drawn with on the component that binds it to the slot. So only a held thing pays for a
+     matrix, and a root's `WorldTransform` stays 10 numbers. Let go, it keeps that nearest fit, and its skew is gone.
+  3. **The peers differ, read at their source:**
+     - Godot's `RemoteTransform3D` hands over the whole matrix by default: its `update_position`, `update_rotation` and
+       `update_scale` are each `default="true"` (`doc/classes/RemoteTransform3D.xml`), and with all three it calls
+       `target_node->set_global_transform(our_trans);` (`scene/3d/remote_transform_3d.cpp`). With rotation alone it
+       sets each column to `our_col.normalized() * target_col.length()`, which keeps the angle between them, so a
+       skewed slot's skew passes then too: read from the code, not documented.
+     - Unity's Parent Constraint "doesn't affect scale", and its Scale Constraint "resizes a GameObject to match the
+       scale of its source GameObjects" (its manual), a scale a transform holds as three numbers, so a constrained
+       object is never skewed.
+  - **Built with the first held thing,** KYR-83. Nothing in the hierarchy's work closes it, since question 8's matrix
+    is what a slot hands over.
