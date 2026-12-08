@@ -112,11 +112,13 @@ jobs:
           echo "KAMA_BROWSERS=$dir" >> "$GITHUB_ENV"
           KAMA_BROWSERS="$dir" tools/fetch-browsers.sh
 
+      # Each FAIL line is also an annotation as it is printed (GitHub keeps ten a step), so a failure can be read, and
+      # worked on, while the rest of the gate runs.
       - name: The gate, tools/test.sh
         timeout-minutes: 330
         run: |
           set -o pipefail
-          tools/test.sh 2>&1 | tee ../gate.log
+          tools/test.sh 2>&1 | tee ../gate.log | awk '{ print } /^FAIL/ { gsub(/%/, "%25"); print "::error title=gate (${{ matrix.name }})::" $0 } { fflush() }'
 
       # What failed, as annotations, which anyone can read without signing in, and the gate's end in the summary.
       - name: What failed
