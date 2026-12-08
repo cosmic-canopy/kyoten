@@ -1261,6 +1261,17 @@ read again at their source.
 - **Question 12, what a package declares as its oldest kama** (web-and-native.md § Decided, 2026-12-08; "B, raise it
   to the pin with each bump. We can revisit later when we decide we are stable enough to go with min versions."):
   the pin, every manifest's `"kama"` moved with the package's `.kama-version` at each bump.
+- **Question 13, what to show first** (2026-12-08; the owner's testers will build games with Claude, and
+  the-mallow-man's fidelity impressed them; asked between A, fidelity pulled forward onto the FPS path, B, the order
+  as it stands, and C, `@kama/graphics` first: "If there is a compelling reason to go with our current path ( B ) I
+  feel it is probably best to stay on that path... Unless you genuinely think A is better?"): **B, the order stands,**
+  steps 12 to 15, then the fidelity a showcase needs. The reasons, given in the chat: `Current<C>` and `Send<C>` test
+  the concurrency model everything after rests on, so they come before more is built on it; moving bodies come before
+  step 13 asks where a level's collision comes from; and shadows draw the scene again for each cascade, so they follow
+  step 15's instancing and culling rather than being built on a renderer without them. To raise when step 15 is done:
+  image-based lighting, sun shadows and bloom (`@kama/graphics`' GFX-3 and GFX-4), a hosted web build of fps, and the
+  agent bootstrap for the owner's testers: a setup script made from the CI workflows, KYR-30's `kyoten new` writing a
+  game-maker's agent brief, and a fresh Claude session building a small game from them alone as its check.
 - **The owner's concern, time lost to builds** ("My main concern is about efficiency and we lose a lot of time to
   builds. If we haven't done any work and are just bumping kama do we need to run full builds for that?"). The bump's
   round of every suite took about 2 h 40 min, and the packages' gates 95 min more, and found nothing in kama's range.
