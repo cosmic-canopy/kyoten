@@ -123,6 +123,16 @@ printf 'line %s\n' 1 2 3 > "$OUT/crafted-build.log"
 gateCase "a failed build shows its log's end, then is named, and the gate goes on" \
     $'line 1\nline 2\nline 3\n'"FAIL the crafted program did not build: its log is $OUT/crafted-build.log"$'\n'"failed=1" \
     "$(failed=0; buildFailed "the crafted program" "$OUT/crafted-build.log"; echo "failed=$failed")"
+# CI's annotations (.github/annotate.awk): each FAIL line carries the lines after it, a failed run's own output.
+annotated() { awk -v title=t -f .github/annotate.awk; }
+gateCase "CI annotates a FAIL line with the lines after it, up to the next verdict, and passes every line through" \
+    "ok   a"$'\n'"FAIL b: exit 1"$'\n'"said 50%"$'\n'"::error title=t::FAIL b: exit 1%0Asaid 50%25"$'\n'"== next" \
+    "$(printf 'ok   a\nFAIL b: exit 1\nsaid 50%%\n== next\n' | annotated)"
+gateCase "CI annotates the last FAIL line at the output's end, each line's carriage return dropped" \
+    "::error title=t::FAIL c%0Ax%0Ay" "$(printf 'FAIL c\nx\r\ny\n' | annotated | grep '^::error')"
+gateCase "CI's annotation keeps a FAIL line's last 24 lines, each cut to 150 characters" \
+    "::error title=t::FAIL d$(for i in $(seq 8 30); do printf '%%0Al%s' "$i"; done)%0A$(printf '%150s' '' | tr ' ' y)" \
+    "$({ echo "FAIL d"; seq 1 30 | sed 's/^/l/'; printf '%200s\n' '' | tr ' ' y; } | annotated | grep '^::error')"
 gateCase "a program runs in its own folder, and the gate stays where it was" "$ROOT/$OUT"$'\n'"$ROOT" \
     "$(inDir "$OUT" pwd; pwd)"
 

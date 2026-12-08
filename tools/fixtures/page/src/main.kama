@@ -1,0 +1,9 @@
+// One line printed, under `kama run --target WASM --headless` in each pinned browser: CI's step before the gate
+// (.github/workflows/ci.yml), which tells a browser that cannot start on a runner from one that cannot draw.
+
+import { core::println };
+
+fn uint8 main() {
+    println(s: "page: ran");
+    return 0;
+}

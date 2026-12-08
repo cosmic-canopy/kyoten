@@ -1,0 +1,11 @@
+{
+  "name": "page",
+  "version": "0.1.0",
+  "license": "MIT OR Apache-2.0",
+  "kind": "executable",
+  "description": "A page printing one line: CI runs it in each pinned browser before the gate, so a browser that cannot start on a runner says so in minutes",
+  "entry": "src/main.kama",
+  "modules": {
+    ".": { "visibility": "internal" }
+  }
+}

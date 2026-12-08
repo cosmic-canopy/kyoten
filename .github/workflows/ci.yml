@@ -120,13 +120,36 @@ jobs:
           echo "KAMA_BROWSERS=$dir" >> "$GITHUB_ENV"
           KAMA_BROWSERS="$dir" tools/fetch-browsers.sh
 
-      # Each FAIL line is also an annotation as it is printed (GitHub keeps ten a step), so a failure can be read, and
-      # worked on, while the rest of the gate runs.
+      # Each pinned browser runs a page before the gate (tools/fixtures/page, one line printed under `kama run --target
+      # WASM --headless`), so a browser that cannot start on a runner says so in minutes, with kama's whole output, not
+      # hours into the gate. It stops nothing: the gate's own browser legs are the verdict.
+      - name: Each browser runs a page
+        continue-on-error: true
+        run: |
+          list="$(node tools/browsers.mjs run | tr -d '\r')" || {
+            echo "::error title=browser (${{ matrix.name }})::tools/browsers.mjs names no browser"; exit 1; }
+          status=0
+          while IFS= read -r b; do
+            kind="$(node tools/browsers.mjs kind "$b" | tr -d '\r')"
+            flags=($(node tools/browsers.mjs flags "$b" | tr -d '\r'))
+            if out="$(KAMA_BROWSER="$b" tools/kama run tools/fixtures/page/kama.json --target WASM --headless ${flags[@]+"${flags[@]}"} 2>&1)" \
+                && grep -q '^page: ran' <<< "$out"; then
+              echo "ok   $kind runs a page"
+            else
+              echo "$out"
+              echo "::error title=browser (${{ matrix.name }}) $kind::$(tail -n 30 <<< "$out" | cut -c1-150 | awk 'BEGIN { ORS = "%0A" } { gsub(/%/, "%25"); sub(/[[:cntrl:]]+$/, ""); print }')"
+              status=1
+            fi
+          done <<< "$list"
+          exit "$status"
+
+      # Each FAIL line is also an annotation as it is printed, carrying the run's own output after it
+      # (.github/annotate.awk; GitHub keeps ten a step), so a failure can be read, and worked on, while the gate runs.
       - name: The gate, tools/test.sh
         timeout-minutes: 330
         run: |
           set -o pipefail
-          tools/test.sh 2>&1 | tee ../gate.log | awk '{ print } /^FAIL/ { gsub(/%/, "%25"); print "::error title=gate (${{ matrix.name }})::" $0 } { fflush() }'
+          tools/test.sh 2>&1 | tee ../gate.log | awk -v title="gate (${{ matrix.name }})" -f .github/annotate.awk
 
       # What failed, as annotations, which anyone can read without signing in: a setup step's last lines when the gate
       # never started, else the gate's FAIL lines and its last lines; and the gate's end in the summary.
