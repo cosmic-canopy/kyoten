@@ -1437,6 +1437,12 @@ read again at their source.
   doing."): **the browser legs run on one runner,** macOS's, where both pinned browsers drew every page leg, Linux and
   Windows leaving them out by a named switch, each skip printed, the macOS leg failing if it skips one. macOS is this
   record's choice, open to the owner's objection, since their word was any one runner.
+- - **Question 15, whether the Linux box becomes a CI runner** (web-and-native.md § Decided, 2026-12-08; asked with (A)
+  a self-hosted runner after its bring-up, recommended, (B) development alone, the Mac Mini a runner later, and (C)
+  after its native window work): "non of these boxes should be considered CI runners... But they CAN run the full suite
+  when needed to test as we go especially if the CI run fails." No machine of the owner's is a runner, the Mac Mini's
+  planned one set aside with KYR-13's second part. Each machine runs the full suite when needed: to fix a red CI run, as
+  the work goes, and for a real GPU and Edge and Chrome as installed, before a readying.
 - **Mistakes to keep:**
   - **A recommendation was built on a peer read too quickly, four times in one question.** Each child as a reference
     to another prefab was nested prefabs alone; a world transform on every entity was Bevy's redundancy; "kept where a
@@ -1467,12 +1473,12 @@ read again at their source.
   - **A smoke wrote outside what it checked:** `kama pkg install` left a lock file in two packages, and
     `tools/fetch-browsers.sh`, run bare, fetched 806 MB into msys2's home. Each was removed; a smoke names its
     folders, and `git status` is read after it.
-- **Readied at the owner's word** ("can you get things ready for the next session"): nothing incoming on any origin,
+- - **Readied at the owner's word** ("can you get things ready for the next session"): nothing incoming on any origin,
   every tree clean and pushed (kyoten `a011bcf`). CI's run on `b8f68b2`, the first with the pin cached, was going on
   Linux and Windows, and its macOS job was again not given a runner, GitHub's notice naming capacity for macOS arm64 at
   large (`macos-26` is generally available since 2026-02-26, so not a preview's limit). That is question 14's cost
-  showing: while it lasts, the browser legs run on the runner least often given, and the Mac Mini as a self-hosted
-  runner (question 10) is what removes it. kama's `HEAD` is `8baec336`, 20 commits past the pin, to 0.9.1091; its
+  showing: while it lasts, the browser legs run on the runner least often given, and a run that lacks them is made up by
+  a machine's own full suite (question 15). kama's `HEAD` is `8baec336`, 20 commits past the pin, to 0.9.1091; its
   0.9.1086 makes `kama query` name the contracts a type implements and a generic's kind (`--json` schema 2), KY-75's
   remainder, and its KR-485 is kama's own CI on Windows dying with no failure (exit 3840).
 - **Next session:**
@@ -1491,8 +1497,10 @@ read again at their source.
      is green, AGENTS.kyoten.md's rules change (question 10): before a push, each commit's own cases, red, then green,
      then its mutations, with the smoke (`kama check` on the engine and the tool, the engine's tests natively, the
      tool's groups the change touches); CI runs the whole suite on `main`'s newest commit; a bump runs the smoke and
-     each closed gap's repro, then pushes; and the whole suite here is for what CI cannot run, Edge and Chrome as
-     installed, before a readying, until the Mac's runner does.
+     each closed gap's repro, then pushes; and each machine runs the whole suite when needed, to fix a red run, as
+     the work goes, and for what CI cannot run, a real GPU and Edge and Chrome as installed, before a readying
+     (question 15); `.github/workflows/ci.yml`'s comment naming the Mac Mini as a runner goes with the switch's
+     change, since a change to the workflow starts a run.
   1. **The packages' CI** (above): what their first runs found, fixed in each package: every gate's `must` and
      `buildFailed`, so no failure is silent; the cases that assume Windows's native handle, rumble or a hardware GPU
      held where those exist; the browser legs on macOS alone, as kyoten's, so `@kama/window`'s macOS browser failures

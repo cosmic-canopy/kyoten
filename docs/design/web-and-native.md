@@ -307,3 +307,11 @@ From [../research/kama-for-engines.md](../research/kama-for-engines.md) §§ 2�
     job is not given a runner, as happened several times on 2026-12-08, has no browser leg until a re-run or the next
     push. Revisited when a Linux runner's browsers draw, since Linux's runners are the plentiful ones. The packages'
     CI does the same.
+  - - **No machine of the owner's is a CI runner; each runs the full suite when needed** (the owner, 2026-12-08,
+    question 15 of the sixty-sixth session, asked when the Linux box, always on with an RTX 4090, was proposed as a
+    self-hosted runner: "non of these boxes should be considered CI runners... But they CAN run the full suite when
+    needed to test as we go especially if the CI run fails."). CI is GitHub's hosted runners alone. This sets aside
+    (C)'s second half above, the Mac Mini as a self-hosted runner for the legs only a real GPU answers, and with it
+    KYR-13's second part. What a hosted runner cannot run, a real GPU and Edge and Chrome as installed, runs in a
+    machine's own full suite: to reproduce and fix a red CI run, to test as the work goes, and before a readying. The
+    Windows box, the Mac and the Linux box each can.
