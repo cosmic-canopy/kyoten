@@ -731,9 +731,10 @@ Whether the simulation is also bit-identical across platforms is
 - **The footprint is computed:** the generator sums every ceiling per scope, snapshots, staging and command buffers
   included, and shows the result.
 - **Nothing large travels on the stack.** Chunks live in heap blocks reached by `ref`, and the engine's manifest
-  carries a 32 KiB frame guard on every arm but Windows, over kama's code and C in every game. Vendored C++, such as
-  Jolt's, leaves it and is held by its own suites (components.md § Decided, 2026-12-07). A bound on the whole chain is
-  asked of kama (KY-22).
+  carries a 64 KiB frame guard on every arm but Windows, over kama's code and C in every game: a quarter of the web's
+  stack, which it pins at 256 KiB (components.md § Decided, 2026-12-08). Vendored C++, such as Jolt's, leaves it and
+  is held by its own suites (components.md § Decided, 2026-12-07). A bound on the whole chain is asked of kama
+  (KY-22).
 - **Simulation budgets are game rules,** chosen by the sole authority or agreed at matchmaking; Output's vary per
   machine.
 

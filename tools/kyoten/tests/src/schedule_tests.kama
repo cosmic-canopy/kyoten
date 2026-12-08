@@ -27,7 +27,7 @@ fn void reported(ref Tally t, const ref string leg, const ref Ran r) {
     check(t: t, name: "schedule: ${leg}: Output ran once a frame, 61 frames", ok: n == 61, why: "${n} reports");
     check(t: t, name: "schedule: ${leg}: the base clock is 300 Hz, the rates' least common multiple, and every step ran",
           ok: r.says(what: "schedule: base 300 Hz") && r.says(what: "schedule: settled 300, discarded 0"), why: said);
-    // `crate`'s chunk is at the 16 KiB target; on wasm the 32 KiB frame guard is on, so this run also shows the chunk is
+    // `crate`'s chunk is at the 16 KiB target; on wasm the 64 KiB frame guard is on, so this run also shows the chunk is
     // built in its table's block, not on the stack.
     check(t: t, name: "schedule: ${leg}: a second family's table, its chunk at 16 KiB, takes the lookup's next slot",
           ok: r.says(what: "schedule: crate slot 1"), why: said);

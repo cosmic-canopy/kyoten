@@ -3,10 +3,13 @@
   "version": "0.1.0",
   "license": "MIT OR Apache-2.0",
   "kind": "executable",
-  "description": "A game with a 40 KB frame and no flag of its own: the engine's 32 KiB frame guard must refuse its build on every target but Windows",
+  "description": "A game with a 68 KB frame: the engine's 64 KiB frame guard must refuse it on every target but Windows; with --define WITHIN its frame is 60 KB, which must build everywhere",
   "entry": "src/main.kama",
   "dependencies": {
     "kyoten": { "path": "../../../engine" }
+  },
+  "flags": {
+    "WITHIN": {}
   },
   "modules": {
     ".": { "visibility": "internal" }

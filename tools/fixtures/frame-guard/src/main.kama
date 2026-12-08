@@ -1,19 +1,39 @@
-// A function whose frame is 40,000 bytes, over the engine's 32 KiB guard (components § Decided, question 6, choice
-// 5). tools/test.sh builds it and expects the build to be refused with `frame-larger-than`, on every target but
-// Windows. The array is filled from the argument and summed, so no optimizer can drop it.
+// A function whose frame is 68,000 bytes, over the engine's 64 KiB guard (components § Decided, question 6, choice 5,
+// and its entry of 2026-12-08). tools/test.sh builds it and expects the build to be refused with `frame-larger-than`,
+// on every target but Windows. Built with `--define WITHIN`, the frame is 60,000 bytes, under the guard, and the build
+// must succeed on every target: so the two together hold the guard between 60,000 and 68,000 bytes. The array is
+// filled from the argument and summed, so no optimizer can drop it.
 
 import { core::println, kyoten::version };
 
+@compileFor(!WITHIN)
 fn int64 heavy(int32 seed) {
-    InlineArray<int32>#(10000) big = [0; 10000];
+    InlineArray<int32>#(17000) big = [0; 17000];
     isize i = 0;
-    while (i < 10000) {
+    while (i < 17000) {
         big[i] = seed + cast<int32>(i % 7);
         i = i + 1;
     }
     int64 sum = 0;
     i = 0;
-    while (i < 10000) {
+    while (i < 17000) {
+        sum = sum + cast<int64>(big[i]);
+        i = i + 1;
+    }
+    return sum;
+}
+
+@compileFor(WITHIN)
+fn int64 heavy(int32 seed) {
+    InlineArray<int32>#(15000) big = [0; 15000];
+    isize i = 0;
+    while (i < 15000) {
+        big[i] = seed + cast<int32>(i % 7);
+        i = i + 1;
+    }
+    int64 sum = 0;
+    i = 0;
+    while (i < 15000) {
         sum = sum + cast<int64>(big[i]);
         i = i + 1;
     }

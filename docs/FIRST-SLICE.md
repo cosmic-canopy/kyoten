@@ -1400,7 +1400,8 @@ read again at their source.
 - **What the first runs found** (kyoten `805949e` on all three runners, and each package's first run to its end but the
   macOS jobs of `@kama/gpu`, `@kama/graphics` and `@kama/imagediff`; read from their annotations). None is fixed yet:
   - **kyoten, macOS: green but fps natively.** Its generated `run()` has a frame of 33,376 B on arm64, over the 32 KiB
-    guard (`fps.generated.kama:459`). The tool's emitter writes it (`tools/kyoten/src/emit_loader.kama`): a game's
+    guard (`fps.generated.kama:459`). **Closed on 2026-12-08, the Mac's item, by the guard's move to 64 KiB** (components.md
+    § Decided, 2026-12-08): 33,376 B is under it, and fps builds natively on the Mac's gate with the emitter unchanged. The tool's emitter writes it (`tools/kyoten/src/emit_loader.kama`): a game's
     loader, as `7e3784e` split the tool's own. The browsers' legs pass there, Firefox and Chrome for Testing.
   - **kyoten, Windows: nothing built on `@kama/window` natively builds** (the engine's tests, spin): its vendored SDL's
     `SDL.c` includes `SDL3/SDL_revision.h`, which SDL's CMake writes and `tools/vendor-sdl.sh` does not. This machine
@@ -3966,7 +3967,7 @@ commit:
     decided parameter refused as not built yet.
   - `Digital` actions in `kyoten::input`, and required components added with their defaults.
   - The module `static` refusal.
-  - The 32 KiB frame guard on every target but Windows.
+  - The frame guard on every target but Windows: 32 KiB, 64 KiB since 2026-12-08 (components.md § Decided).
   - Content loaded from one layer, into one zone and the layer `main`.
 - **Left to later rows:**
   - side stores, `Previous` and `Current`, the queues, random keys and world stores;

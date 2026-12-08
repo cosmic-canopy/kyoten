@@ -8,10 +8,12 @@
 #   - `kama check` on the engine and on its tests program;
 #   - the engine's tests (engine/tests/, one program), built debug and release and run natively, then built for wasm,
 #     debug and release, and run under node;
-#   - the 32 KiB frame guard: tools/fixtures/frame-guard, a game with a 40 KB frame, refused on every target but
+#   - the 64 KiB frame guard: tools/fixtures/frame-guard, a game with a 68 KB frame, refused on every target but
 #     Windows (natively off Windows, and on wasm, debug and release), and built natively on Windows, where the guard is
-#     off; and tools/fixtures/frame-guard-cxx, a 40 KB frame in a C++ source, built on every target, since vendored C++
-#     is held by its own suites, and with --define KAMA_FRAME a 40 KB kama frame beside it, refused off Windows;
+#     off; with --define WITHIN a 60 KB frame, built on every target; the web's stack pinned at 256 KiB, read from its
+#     debug build; and tools/fixtures/frame-guard-cxx, a 40 KB frame in a C++ source, built on every target, since
+#     vendored C++ is held by its own suites, and with --define KAMA_FRAME a 68 KB kama frame beside it, refused off
+#     Windows;
 #   - the kyoten tool (tools/kyoten/, built as `kyoten`) and its tests, one program that runs it on the fixture games
 #     in tools/kyoten/tests/fixtures/, natively, with the spin and schedule fixtures' web builds, debug and release,
 #     run under node, and the spin fixture's page drawn in each browser tools/browsers.mjs names, debug and release,
@@ -285,17 +287,21 @@ for mode in debug release; do
     fi
 done
 
-# The 32 KiB frame guard (components § Decided, question 6, choice 5). The engine's manifest sets it on every target
-# but Windows, and a dependency's cflags reach its consumer's build, so it holds for every game without the game
-# saying so. tools/fixtures/frame-guard is a game with a 40 KB frame and no flag of its own: its build must be
-# refused by the guard, and on Windows, where the guard is off, it must build. tools/fixtures/frame-guard-release has
-# that frame in its release build alone: built for the web at --release it must be refused, so the guard holds at the
-# level a game ships, and in debug it must build, so a release leg that lost its `--release` fails.
-# tools/fixtures/frame-guard-cxx has a 40 KB frame in a C++ source, as Jolt's deepest queries do (48,256 bytes in EPA):
-# the guard holds kama's code and C, and vendored C++ is held by its own suites on kama's 256 KiB web stack, so the
-# engine's cxxflags quiet the guard on C++ alone (components § Decided, 2026-12-07), and it must build on every target,
-# debug and release. Built with --define KAMA_FRAME it has a 40 KB kama frame too, which must be refused off Windows,
-# so the guard is shown holding kama's C with C++ in the same build. A refusal counts only when no C++ file was refused.
+# The 64 KiB frame guard (components § Decided, question 6, choice 5, and its entry of 2026-12-08), a quarter of the
+# web's stack, which the engine's manifest pins at 256 KiB. The engine's manifest sets the guard on every target but
+# Windows, and a dependency's cflags reach its consumer's build, so it holds for every game without the game saying so.
+# tools/fixtures/frame-guard is a game with a 68 KB frame and no flag of its own: its build must be refused by the
+# guard, and on Windows, where the guard is off, it must build. Built with --define WITHIN its frame is 60 KB, under
+# the guard, and it must build on every target, so the two hold the guard between 60,000 and 68,000 bytes; its debug
+# web build must state the pinned stack, 262144 bytes, as emscripten's stack check names it.
+# tools/fixtures/frame-guard-release has the 68 KB frame in its release build alone: built for the web at --release
+# it must be refused, so the guard holds at the level a game ships, and in debug it must build, so a release leg that
+# lost its `--release` fails. tools/fixtures/frame-guard-cxx has a 40 KB frame in a C++ source, as Jolt's deepest
+# queries do (48,256 bytes in EPA): the guard holds kama's code and C, and vendored C++ is held by its own suites on
+# the 256 KiB web stack, so the engine's cxxflags quiet the guard on C++ alone (components § Decided, 2026-12-07), and
+# it must build on every target, debug and release. Built with --define KAMA_FRAME it has a 68 KB kama frame too, which
+# must be refused off Windows, so the guard is shown holding kama's C with C++ in the same build. A refusal counts only
+# when no C++ file was refused.
 FIXTURE=tools/fixtures/frame-guard
 RELEASE_FIXTURE=tools/fixtures/frame-guard-release
 CXX_FIXTURE=tools/fixtures/frame-guard-cxx
@@ -304,9 +310,9 @@ guard_build() {
     local log="$OUT/frame-guard-$label.log"
     if "$KAMA" build "$fixture/kama.json" "$@" > "$log" 2>&1; then
         if [ "$want" = built ]; then echo "ok   frame guard, $label: $why"
-        else echo "FAIL frame guard, $label: a 40 KB frame built"; failed=1; fi
+        else echo "FAIL frame guard, $label: a 68 KB frame built"; failed=1; fi
     elif [ "$want" = refused ] && grep -q "frame-larger-than" "$log" && ! grep -q "\.cpp:.*frame-larger-than" "$log"; then
-        echo "ok   frame guard, $label: a 40 KB frame is refused"
+        echo "ok   frame guard, $label: a 68 KB frame is refused"
     else
         tail -n 20 "$log"
         echo "FAIL frame guard, $label: the build failed, but not by the guard"
@@ -318,20 +324,33 @@ step "the frame guard"
 "$KAMA" pkg install "$RELEASE_FIXTURE/kama.json" > /dev/null
 "$KAMA" pkg install "$CXX_FIXTURE/kama.json" > /dev/null
 case "$(uname -s)" in
-    MINGW*|MSYS*|CYGWIN*) guard_build native built "$FIXTURE" "off on Windows, so a 40 KB frame builds" \
+    MINGW*|MSYS*|CYGWIN*) guard_build native built "$FIXTURE" "off on Windows, so a 68 KB frame builds" \
         -o "$OUT/frame-guard/native/frameguard$EXE" ;;
     *) guard_build native refused "$FIXTURE" "" -o "$OUT/frame-guard/native/frameguard$EXE"
        guard_build native-cxx-with-kama-frame refused "$CXX_FIXTURE" "" --define KAMA_FRAME \
            -o "$OUT/frame-guard/native-cxx-kama/frameguardcxx$EXE" ;;
 esac
+guard_build native-within built "$FIXTURE" "a 60 KB frame builds, under the 64 KiB guard" --define WITHIN \
+    -o "$OUT/frame-guard/native-within/frameguard$EXE"
 guard_build native-cxx built "$CXX_FIXTURE" "a 40 KB frame in C++ builds, held by its own suites" \
     -o "$OUT/frame-guard/native-cxx/frameguardcxx$EXE"
 if [ "$wasm" = 1 ]; then
     guard_build wasm refused "$FIXTURE" "" --target WASM -o "$OUT/frame-guard/wasm/frameguard.js"
+    guard_build wasm-within built "$FIXTURE" "a 60 KB frame builds, under the 64 KiB guard" --define WITHIN \
+        --target WASM -o "$OUT/frame-guard/wasm-within/frameguard.js"
+    # The web's stack, as emscripten's stack check names it in a debug build: the engine pins it at 256 KiB, so the
+    # guard stays a quarter of it whatever kama's default becomes.
+    stack="$(grep -o "STACK_SIZE (currently set to [0-9]*)" "$OUT/frame-guard/wasm-within/frameguard.js" 2>/dev/null \
+        | head -n 1 | grep -o "[0-9]*" || true)"
+    if [ "$stack" = 262144 ]; then echo "ok   frame guard, wasm-stack: the web's stack is pinned at 262144 bytes"
+    else
+        echo "FAIL frame guard, wasm-stack: the web's stack is '${stack:-not stated}', not the 262144 bytes the engine pins"
+        failed=1
+    fi
     guard_build wasm-release refused "$RELEASE_FIXTURE" "" --release --target WASM \
         -o "$OUT/frame-guard/wasm-release/frameguard.js"
     guard_build wasm-release-fixture-in-debug built "$RELEASE_FIXTURE" \
-        "the release fixture's debug build has no 40 KB frame" --target WASM -o "$OUT/frame-guard/wasm-release-debug/frameguard.js"
+        "the release fixture's debug build has no 68 KB frame" --target WASM -o "$OUT/frame-guard/wasm-release-debug/frameguard.js"
     guard_build wasm-cxx built "$CXX_FIXTURE" "a 40 KB frame in C++ builds, held by its own suites" \
         --target WASM -o "$OUT/frame-guard/wasm-cxx/frameguardcxx.js"
     guard_build wasm-cxx-release built "$CXX_FIXTURE" "a 40 KB frame in C++ builds at --release, held by its own suites" \

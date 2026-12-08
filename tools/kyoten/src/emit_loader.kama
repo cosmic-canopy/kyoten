@@ -79,7 +79,7 @@ fn string pushFolder(const ref string package, const ref string native, const re
 // `contentDir` is the game's content folder, made absolute, or "" when the game has none; `engineDir` the engine's, or
 // "" when its package has none. `worldFields` is each world component's field in the world, by its full path, and `s`
 // the schedule, which says which of them is made before the world, from what, and with which backend.
-// Written a function a section, so no one frame nears the engine's 32 KiB frame guard, which
+// Written a function a section, so no one frame nears the engine's frame guard (64 KiB, 32 KiB until 2026-12-08), which
 // reaches this tool through its dependency on the engine (components § Decided, question 6, choice 5): whole, it
 // measured 38,352 bytes on macOS arm64 in kyoten's CI, 2026-12-08.
 fn string loaderKama(const ref string game, const ref DynamicArray<Family> families, const ref Index idx,

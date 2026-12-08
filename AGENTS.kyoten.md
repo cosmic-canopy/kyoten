@@ -91,7 +91,7 @@ or rebuilt from here.
   cases native debug and release and on wasm, the frame guard refused natively and on wasm, the tool's 192, `kyoten
   check`, fps native and wasm, vr checked. What the Mac needs that Windows does not:
   - **emsdk wants Python 3.10 or newer**, and the system's is 3.9: install one with `uv python install 3.13` (uv comes
-    through mise) and export `EMSDK_PYTHON` to it, then `source ~/emsdk/emsdk_env.sh`. emsdk 7.0.0 is verified.
+    through mise) and export `EMSDK_PYTHON` to it, then `source ~/emsdk/emsdk_env.sh`. emsdk 7.0.0 was verified, and 7.0.4 since 2026-12-08, when the Mac moved to it at the owner's word (the emsdk kama's own session on the machine uses; `@kama/gpu`'s bindings checked against its WebGPU header).
   - **The packages' native legs find Homebrew's GLFW and SDL 3** only with `CPATH=/opt/homebrew/include` and
     `LIBRARY_PATH=/opt/homebrew/lib`, which Apple's clang does not search on Apple silicon.
   - **`@kama/gpu` natively needs wgpu-native for macOS:** `KAMA_WGPU_DIR=$PWD/third_party/wgpu/Darwin-arm64
@@ -113,9 +113,10 @@ or rebuilt from here.
 
 **`tools/test.sh` is the suite** (§ Rules). It runs `kama check` on the engine and its tests program, then the
 engine's tests (`engine/tests/`, one program), native debug and release and on wasm under node, debug and release,
-Jolt's adapter's tests (`physics_jolt/tests/`) the same way, and the 32 KiB frame guard (`tools/fixtures/frame-guard`,
-a game whose 40 KB frame must be refused off Windows, and `tools/fixtures/frame-guard-cxx`, whose 40 KB frame in C++
-must build, since vendored C++ is held by its own suites), and
+Jolt's adapter's tests (`physics_jolt/tests/`) the same way, and the 64 KiB frame guard, a quarter of the web's stack,
+which the engine pins at 256 KiB (`tools/fixtures/frame-guard`, a game whose 68 KB frame must be refused off Windows
+and whose 60 KB one must build, and `tools/fixtures/frame-guard-cxx`, whose 40 KB frame in C++ must build, since
+vendored C++ is held by its own suites), and
 the `kyoten` tool's tests (`tools/kyoten/tests/`, on its fixture games, natively and with two built for wasm, debug
 and release, and spin drawn on the page in each browser `tools/browsers.mjs` names, debug and release, its frame held
 as the native one's; a run holding fewer than two frames a browser fails, and `tools/closure-names.mjs` holds the

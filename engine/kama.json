@@ -8,9 +8,9 @@
   "preloadFiles": ["content@/kyoten/content"],
   "cincludes": ["csrc"],
   "jsLibraries": ["js/frame.js"],
-  "emSettings": { "ALLOW_MEMORY_GROWTH": 1 },
+  "emSettings": { "ALLOW_MEMORY_GROWTH": 1, "STACK_SIZE": 262144 },
   "cflags": [
-    { "flag": "-Wframe-larger-than=32768", "compileFor": ["!OS_WINDOWS"] },
+    { "flag": "-Wframe-larger-than=65536", "compileFor": ["!OS_WINDOWS"] },
     { "flag": "-Werror=frame-larger-than", "compileFor": ["!OS_WINDOWS"] }
   ],
   "cxxflags": [

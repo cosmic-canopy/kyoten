@@ -613,7 +613,8 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
     - **Large data is reached by `ref`.** Chunks live only in heap blocks, the world sits behind `Owned`, and a snapshot
       copies block to block (probed on 0.9.845).
     - **A frame guard in every manifest, on every arm but Windows:** `-Wframe-larger-than=32768
-      -Werror=frame-larger-than`, as friendly-fire-department sets it. On Windows, kama's own path helpers fail it.
+      -Werror=frame-larger-than`, as friendly-fire-department sets it. Raised to 64 KiB on 2026-12-08, the web's stack
+      pinned at 256 KiB (below). On Windows, kama's own path helpers fail it.
       Reading a file stops the build at *"stack frame size (65688) exceeds limit (32768) in 'kama__open'"* (probed
       below), which kama keeps deliberately (kama `docs/platforms/windows.md`). The-mallow-man checks Windows with its
       own `tools/check-frames`.
@@ -2841,3 +2842,34 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
        object is never skewed.
   - **Built with the first held thing,** KYR-83. Nothing in the hierarchy's work closes it, since question 8's matrix
     is what a slot hands over.
+- **2026-12-08, the owner: the frame guard is 64 KiB, a quarter of the web's stack, which the engine pins at 256 KiB;
+  and kama is asked to schedule KR-336** (question 6, choice 5; asked in the Mac's session, when kyoten's gate there
+  found the `kyoten` tool over the 32 KiB guard: `loaderKama`, 38,352 bytes on macOS arm64, which the Windows box had
+  already split that morning, `7e3784e`, from the same finding in CI). The owner, weighing it for the developers who
+  will build on kyoten: "I want to give a reasonably good size but still have safety", then "64 KB with the stack
+  pinned, and ask kama for KR-336".
+  - **Why 32 KiB had been chosen:** friendly-fire-department's number, half of its wasm stack, which it pins at 64 KiB
+    (its `docs/WORKING.md`: "half the wasm stack, for one frame"). kyoten pinned no stack, so it ran on kama's own
+    256 KiB (kama `docs/SPEC.md` § The stack): the number was inherited, not set for kyoten.
+  - **The stacks kyoten's code runs on:** 256 KiB on the web, the main thread and, by inheritance, every isolate, and a
+    fiber that states none; 8 MiB natively. The least anything below kyoten runs on is 64 KiB: emscripten's own
+    default, the least a stated thread stack may be in kama, and `@kama/audio`'s audio thread reserve, where only that
+    package's render runs.
+  - **The guard bounds one frame, never a chain** (choice 5's probe: ten 28 KB frames passed 32 KiB and overflowed the
+    256 KiB web stack). At 64 KiB four frames at the guard fill the web's stack, where eight did at 32 KiB; a chain's
+    real bound is KR-336's (KY-22), a computed depth per entry point, which kama's roadmap holds unclaimed behind its
+    KR-79 design pass. Until it lands, a debug build reports an overflow at run time on the web ("Stack overflow
+    detected") and natively (kama names the isolate's), so the tests catch a chain on the paths they run.
+  - **The stack is pinned** in the engine's `emSettings`, `"STACK_SIZE": 262144`, so the guard stays a quarter of it
+    whatever kama's default becomes. A game may still state its own, since a program wins an `emSettings` scalar.
+  - **The 2026-12-07 entry's rejected (C)** was the guard raised to 64 KiB *for Jolt*, whose largest frame is 72,448 B,
+    so it admitted nothing and loosened kama's code for no gain. Vendored C++ still leaves the guard as that entry
+    decided; what moves here is kama's code and C, for its own sake.
+  - **Held by the suite:** `tools/fixtures/frame-guard` has a 68,000-byte frame, refused off Windows, natively and on
+    wasm, and with `--define WITHIN` a 60,000-byte one, which builds on every target, so the two hold the guard between
+    them; its debug web build states `STACK_SIZE (currently set to 262144)`, which the gate reads. The release and C++
+    fixtures' kama frames are 68,000 bytes too. Seen red first on the engine at 32 KiB, kama `0.9.1085+g30480394`
+    (*"stack frame size (60144) exceeds limit (32768)"* natively, 60,048 on wasm), then green. Three mutations of the
+    engine's manifest, each restored byte for byte: the stack at 131072 (the stack's case red), the guard at 131072
+    (five refusals red), and the guard at 32768 (both `WITHIN` builds red, the first run). The pin removed is
+    equivalent while kama's default is 256 KiB; the case catches the day it is not.
