@@ -92,7 +92,7 @@ jobs:
           build="$(sed -n 's/^KAMA_BUILD=g//p' .kama-version)"
           git clone -q --filter=blob:none --no-checkout https://github.com/cosmic-canopy/kama.git ../kama
           git -C ../kama checkout -q "$build"
-          make -C ../kama -j4
+          make -C ../kama -j4 > ../kama-build.log 2>&1 || { tail -n 30 ../kama-build.log; exit 1; }
           plat="$(sh ../kama/tools/platform.sh)"
           mkdir -p .kama-pin
           cp "../kama/out/$plat/"kama* .kama-pin/
@@ -135,11 +135,11 @@ jobs:
         run: |
           enc() { awk 'BEGIN { ORS = "%0A" } { gsub(/%/, "%25"); sub(/[[:cntrl:]]+$/, ""); print }'; }
           if [ ! -f ../gate.log ]; then
-            [ -f ../setup.log ] && echo "::error title=setup (${{ matrix.name }}) its last lines::$(tail -n 60 ../setup.log | enc)"
+            [ -f ../setup.log ] && echo "::error title=setup (${{ matrix.name }}) its last lines::$(tail -n 25 ../setup.log | cut -c1-150 | enc)"
             exit 0
           fi
-          echo "::error title=gate (${{ matrix.name }}) FAIL lines::$(grep -E '^(FAIL|test: )' ../gate.log | head -60 | enc)"
-          echo "::error title=gate (${{ matrix.name }}) its last lines::$(tail -n 60 ../gate.log | enc)"
+          echo "::error title=gate (${{ matrix.name }}) FAIL lines::$(grep -E '^(FAIL|test: )' ../gate.log | head -25 | cut -c1-150 | enc)"
+          echo "::error title=gate (${{ matrix.name }}) its last lines::$(tail -n 25 ../gate.log | cut -c1-150 | enc)"
       - name: The gate's end
         if: always()
         run: |
