@@ -628,5 +628,43 @@
 #   @kama/gpu's, @kama/image's, @kama/imagediff's and @kama/graphics' suites, since kama-registry's session was moving
 #   those packages to v0.9.1073 in their trees on this machine at the time; the Windows box runs them when it rebuilds
 #   its pin. kama-jolt's KJOLT-1 reproduces on it, on macOS too.
-KAMA_VERSION=0.9.1073
-KAMA_BUILD=g07679969
+# 2026-12-07: 0.9.1073 -> 0.9.1085 (30480394), kama's dev HEAD, at the owner's word ("bump", the sixty-sixth
+# session's question 1). kama's uncommitted tree that day was KR-482's work, outside the range. The pin was built from
+# a clean clone (.scratch/kama-pin-src-1085, make -j8 in UCRT64); the 0.9.1073 binary is kept in
+# .scratch/kama-pin-0.9.1073. What moved, for kyoten:
+#   0.9.1074 (KR-473 to KR-475): a source file may have any name, and a Windows program is named `.exe` by kama.
+#   0.9.1075 (KR-472): a program carries a build mark, which the debugger reads with no tool.
+#   0.9.1076 (KR-476): on Windows a DLL named with no extension is `<name>.dll`.
+#   0.9.1077 (KR-477): a generic's type argument, inferred from a type another file declares, instantiates the call,
+#           and a silent inference failure is refused. KY-76 closed: .scratch/s65/ky76 builds, and the generated
+#           passes' import of each backend, its stopgap, goes in the commit after this one.
+#   0.9.1078 (KR-480): a folder kama adds for a program's own headers is on the quote path.
+#   0.9.1079 (KR-478): a file that imports a name and declares one of the same name is refused at the import. KY-74
+#           closed; @kama/graphics keeps its renamed import, which is its own tree's.
+#   0.9.1080 (KR-481) and 0.9.1085: a query at a dependency's file answers in its consumer's scope, and `kama query
+#           --impl` finds a generic type that implements a contract. KY-75 narrowed to what is left, KR-482's: an
+#           answer lists no type parameters.
+#   0.9.1081 and 0.9.1082 (KR-479): a web build names its preloaded data file by the name the page fetches. KY-73
+#           closed: an absolute `-o` gives `datafile_hello-cube.data`, and the gate's build from inside its output
+#           folder, its workaround, goes in a commit after this one.
+#   0.9.1083: a fact kama derives is set only by what derives it.
+#   0.9.1084 (KR-483): a build flag may gate on the C compiler's family. KY-77 closed; kyoten writes no gcc spelling
+#           of the frame guard until a leg runs gcc with the guard on (Windows has it off, the Mac and the web are clang).
+#   KY-14, KY-58, KY-35 and KY-40 re-checked in their smallest forms, still open.
+#   Green on it with nothing else changed: tools/test.sh (the engine's 1167 natively and on wasm, each debug and
+#   release; Jolt's adapter's 31 on each; the frame guard; the tool's 615, the hello cube, spin and bare in each
+#   browser; kyoten check; fps, its 15 lines and its 348,606 B on emcc 7.0.3, 120 B under its record; vr checked;
+#   9,714 s beside the packages' suites and the session's other builds), @kama/window's (334, 221 under node, 341 in
+#   Edge and Firefox, 352 through the driver), @kama/image's (1,401, the sweep's 197), @kama/imagediff's (94),
+#   @kama/jolt's (166 natively, 165 on wasm) and @kama/audio's (440 natively, 431 on wasm, the real output's case, the
+#   web device's 13 in each of 12 browser legs; 550 s run alone. Run beside the other suites, three of its wall-clock
+#   cases failed in one leg each, the null device's rate 1.15 ms off its 1 ms bound, the real output's 10 ms off, and
+#   Edge's closes in debug: the load's, since all pass alone).
+#   Not green, and neither kama's: this machine's emsdk moved from 6.0.13 to 7.0.3 that morning, outside the session.
+#   @kama/graphics' cases pass (715 natively, 716 in Firefox and Chrome for Testing, 691 in Edge) and its cube's size
+#   record had no entry for emcc 7.0.3: 189,137 B on 0.9.1073 and 189,191 B on 0.9.1085 under it, the entry written
+#   in its tree. @kama/gpu's cases pass (386 natively, debug, release and without DXC, 354 in Edge, 358 in Firefox
+#   and Chrome for Testing) and its check-bindings fails, emscripten's emdawnwebgpu header having gained declarations;
+#   0.9.1073 fails it the same way, and the regenerated bindings are @kama/gpu's own commit.
+KAMA_VERSION=0.9.1085
+KAMA_BUILD=g30480394
