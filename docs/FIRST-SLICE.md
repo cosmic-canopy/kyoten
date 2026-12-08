@@ -1410,7 +1410,13 @@ read again at their source.
 - **Pushed with the readying:** kyoten `4bbed6e`, kyoten's CI caching the pin by its commit as the packages' does, and
   `a0561e2`, `.siblings` moved to the packages' CI commits (their ranges add CI and raise the manifests' minimum to the
   pin; no source moved; `kama check` on the engine OK on them).
-- **Question 14, asked at the readying:** what the Linux leg does with Firefox, which offers no WebGPU there.
+- **Question 14, what the Linux leg does with Firefox,** which offers no WebGPU there (web-and-native.md § Decided,
+  2026-12-08; asked at the readying, with (A) its legs holding the refusal a player sees, recommended, (B) its pref
+  turned on, and (C) leaving it out on Linux; "Doesn't linux browsers support WebGPU? I really don't mind the browser
+  test running on a different OS if needed. we shouldn't need to run the browser test on each OS if that is what we are
+  doing."): **the browser legs run on one runner,** macOS's, where both pinned browsers drew every page leg, Linux and
+  Windows leaving them out by a named switch, each skip printed, the macOS leg failing if it skips one. macOS is this
+  record's choice, open to the owner's objection, since their word was any one runner.
 - **Mistakes to keep:**
   - **A recommendation was built on a peer read too quickly, four times in one question.** Each child as a reference
     to another prefab was nested prefabs alone; a world transform on every entity was Bevy's redundancy; "kept where a
@@ -1444,16 +1450,17 @@ read again at their source.
 - **Next session:**
   0. **What CI found, fixed first,** each test-first (above, what the first runs found): `@kama/window`'s
      `tools/vendor-sdl.sh` writes `SDL_revision.h`, and `.siblings` moves to it; the tool's emitter splits a game's
-     `run()`, as `7e3784e` split its own loader; the Linux browser legs on question 14's answer, and Chrome for
-     Testing's window read there; why no browser offers WebGPU on the Windows runner. Once every leg is green,
-     AGENTS.kyoten.md's rules change (question 10): before a push, each commit's own cases, red, then green, then its
-     mutations, with the smoke (`kama check` on the engine and the tool, the engine's tests natively, the tool's groups
-     the change touches); CI runs the whole suite on `main`'s newest commit; a bump runs the smoke and each closed gap's
-     repro, then pushes; and the whole suite here is for what CI cannot run, Edge and Chrome as installed, before a
-     readying, until the Mac's runner does.
+     `run()`, as `7e3784e` split its own loader; the browser legs on macOS's runner alone (question 14), left out on
+     Linux and Windows by a named switch, each skip printed, and the macOS leg failing if it skips one. Once every leg
+     is green, AGENTS.kyoten.md's rules change (question 10): before a push, each commit's own cases, red, then green,
+     then its mutations, with the smoke (`kama check` on the engine and the tool, the engine's tests natively, the
+     tool's groups the change touches); CI runs the whole suite on `main`'s newest commit; a bump runs the smoke and
+     each closed gap's repro, then pushes; and the whole suite here is for what CI cannot run, Edge and Chrome as
+     installed, before a readying, until the Mac's runner does.
   1. **The packages' CI** (above): what their first runs found, fixed in each package: every gate's `must` and
      `buildFailed`, so no failure is silent; the cases that assume Windows's native handle, rumble or a hardware GPU
-     held where those exist; `@kama/audio`'s on the Mac, whose next session pulls it first; the macOS jobs run again;
+     held where those exist; the browser legs on macOS alone, as kyoten's, so `@kama/window`'s macOS browser failures
+     come first; `@kama/audio`'s on the Mac, whose next session pulls it first; the macOS jobs run again;
      `tools/fetch-browsers.sh`'s folder under msys2, in kyoten's copy and each package's, test-first.
   2. **KYR-62's next pieces:** `RelativeTransform`, its own value a position, a rotation and a scale and its cached
      world place a matrix (question 8); `world()` and `relative()`; the `children` key in the tool and the loader, the

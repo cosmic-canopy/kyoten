@@ -291,3 +291,19 @@ From [../research/kama-for-engines.md](../research/kama-for-engines.md) §§ 2�
     the compiler its CI passed on, as kama's guidance asks ("Raise it in the same commit that starts using a newer
     feature"). Set aside for now: each minimum left as written, which nothing tests; and raised only when a package
     publishes. Revisited when the packages are stable enough for a real minimum, with a job testing it.
+  - **The browser legs run on one runner, not on each** (the owner, 2026-12-08, question 14 of the sixty-sixth session,
+    asked when the first runs found Firefox with no WebGPU on Linux: "Doesn't linux browsers support WebGPU? I really
+    don't mind the browser test running on a different OS if needed. we shouldn't need to run the browser test on each
+    OS if that is what we are doing."). Linux's browsers offer WebGPU only in part: Chrome turned it on by default
+    there for Intel's Gen12 and later in 144 and NVIDIA's on Wayland in 147, other GPUs behind a flag, and Firefox's
+    stable releases still leave it off on Linux (`dom.webgpu.enabled`), on in Nightly (read 2026-12-08); a hosted
+    runner has no GPU besides, so Chrome draws there only on SwiftShader, by its flags. The first runs agree: no
+    `navigator.gpu` in Firefox 160 on Linux, Chrome for Testing aborting there (exit 134), and no adapter in either
+    browser on the Windows runner. **macOS's runner runs them,** the one where both pinned browsers drew kyoten's
+    every page leg on `805949e`, with a GPU (Metal) and an audio output, which `@kama/audio`'s web device needs; the
+    owner's word was any one runner, so this choice is open to their objection. Linux and Windows run the native legs
+    and wasm under node, the browser legs left out by a named switch, each skip printed, and the macOS leg fails if it
+    skips one. Edge and Chrome as installed still run on this machine before a readying. Its cost: a run whose macOS
+    job is not given a runner, as happened several times on 2026-12-08, has no browser leg until a re-run or the next
+    push. Revisited when a Linux runner's browsers draw, since Linux's runners are the plentiful ones. The packages'
+    CI does the same.
