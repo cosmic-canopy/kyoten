@@ -1237,11 +1237,11 @@ read again at their source.
   platform, KYR-84, built first in step 12, before the walk; the replay stays slice B's, beside it.
 - **Question 8, a child's cached world place** (components.md § Decided, 2026-12-07, asked in full in the chat, the
   peers read at their source; "A sounds correct. So I assume that chnages the cached type for the
-  RelativeTransform?", answered yes; kyoten `65c5e8e`): a `RelativeTransform` caches its world place as a zone,
+  RelativeTransform?", answered yes; kyoten `eb40c77`): a `RelativeTransform` caches its world place as a zone,
   a 3 × 3 part and an offset, skew included, as Godot's and Bevy's caches are. `WorldTransform` stores its position,
   rotation and scale and caches nothing, since no parent composes with it.
 - **Question 9, the owner's own** (components.md § Decided, 2026-12-07; "yes, add it to KYR-83 as recommended.";
-  kyoten `3d71a60`): a slot names what it drives, position and rotation by default, scale too, or its whole world
+  kyoten `1b3a440`): a slot names what it drives, position and rotation by default, scale too, or its whole world
   place, skew included; the matrix is written on the component binding the held thing to its slot, never on its
   `WorldTransform`.
 - **Question 10, CI** (web-and-native.md § Decided, 2026-12-08, question 7; "C, build the hosted runners first. Kyoten
@@ -1260,19 +1260,19 @@ read again at their source.
 - **Settled in the plan, for the owner to object to:** the hello cube's package in kyoten is `hello`, as REFERENCE
   writes it; KY-77's gcc spelling of the frame guard is not written until a leg can run it, since the guard is off on
   Windows and the Mac and the web build with clang; and `@kama/graphics` keeps reaching std's `View` unnamed.
-- **Built, the bump** (kyoten `49a6670`; KY-73, KY-74, KY-76 and KY-77 closed, KY-75 narrowed): the gate green on
+- **Built, the bump** (kyoten `bb621f4`; KY-73, KY-74, KY-76 and KY-77 closed, KY-75 narrowed): the gate green on
   0.9.1085 with nothing else changed, and every package's suite, `@kama/graphics`' and `@kama/gpu`'s one failure each
   this machine's emsdk, moved from 6.0.13 to 7.0.3 that morning, shown on the old pin.
-- **Built, five commits gated as one batch** (`tools/test.sh` green at the tip, `edb575a`: the engine's 1,197 cases on
+- **Built, five commits gated as one batch** (`tools/test.sh` green at the tip, `1fd5a4d`: the engine's 1,197 cases on
   four legs, Jolt's adapter's 31, the tool's 685, the hello cube and fps held to their records):
-  - KY-76's stopgap gone, the generated passes importing no backend (`c219397`);
-  - KY-73's workaround out of the gate, a game's web build named by its absolute path (`d456ce1`);
-  - the hello cube in kyoten, `templates/hello-cube/`, its package `hello`, never skipped (`035ffd2`; examples.md
+  - KY-76's stopgap gone, the generated passes importing no backend (`3481a35`);
+  - KY-73's workaround out of the gate, a game's web build named by its absolute path (`1078e3e`);
+  - the hello cube in kyoten, `templates/hello-cube/`, its package `hello`, never skipped (`2a4a7f5`; examples.md
     § Decided, its built entry);
-  - KYR-84, the scripted virtual device, `--input <frame>:<device>.<control>=<value>,…` on every platform (`c7682e0`;
+  - KYR-84, the scripted virtual device, `--input <frame>:<device>.<control>=<value>,…` on every platform (`5ad3c95`;
     input.md § Decided, its built entry): 30 cases, 37 mutations, and 2,138 B of every game's web code, which the
     batch's gate found (below);
-  - step 12's first part, the player walks in fps (`edb575a`, kyoten-example-fps `ebe493e`; examples.md and physics.md
+  - step 12's first part, the player walks in fps (`1fd5a4d`, kyoten-example-fps `ebe493e`; examples.md and physics.md
     § Decided, their built entries): it lands, walks into the crate and stops, walks past it, jumps once, turns with
     the mouse and plays from a pad as from the keys, 18 cases a mode natively and the walk in each browser, debug and
     release; 13 mutations of the game, 13 caught; 41 lines and 604,420 B of web code, Jolt in it.
@@ -1280,7 +1280,7 @@ read again at their source.
   functions called); kama-jolt `4b68be8`, its modules' `importsOnly`, so the fence passes a game with Jolt behind it,
   and `122d19d`, its README naming `"@kama/jolt"` in a game's `debug.optimize` (kama refuses the import root `jolt`,
   50 s into a build). `@kama/graphics`' cube web-size entry for emcc 7.0.3 is left uncommitted for the readying.
-- **Built, not gated: KYR-62's first piece** (committed in the worktree `../kyoten-s66` as `b852318` over `3d71a60`, and
+- **Built, not gated: KYR-62's first piece** (committed in the worktree `../kyoten-s66` as `cf10715` over `1b3a440`, and
   in its fps clone as `4447435` over `ebe493e`; both saved as patches in `.scratch/s66/b1/held/`, on this machine only):
   `Transform` the interface, its mover `rotateY`, over `WorldTransform`, today's component renamed through the engine,
   its tests, the adapter's, the tool's fixtures, the hello cube and fps. The tool takes `Transform t` as a write and
@@ -1313,7 +1313,7 @@ read again at their source.
   - **kama's own suite ran beside these for hours,** so this session's wall-clock times are not comparable.
 - **Next session:**
   0. **CI first** (question 10), then KYR-62's first piece is the first commit it gates.
-  1. **KYR-62's first piece, its gate, then onto `main`:** on this machine `b852318` and fps's `4447435` from
+  1. **KYR-62's first piece, its gate, then onto `main`:** on this machine `cf10715` and fps's `4447435` from
      `../kyoten-s66`, or the patches in `.scratch/s66/b1/held/`; on the Mac it is redone from its record (above), since
      a scratch file does not travel.
   2. **KYR-62's next pieces:** `RelativeTransform`, its own value a position, a rotation and a scale and its cached
