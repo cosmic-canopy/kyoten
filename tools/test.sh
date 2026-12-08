@@ -80,6 +80,23 @@ esac
 
 failed=0
 step() { echo; echo "== $*"; }
+# Every failure the gate meets is a FAIL line, which CI annotates as it is printed: kama's own errors, a build's log
+# and a program's crash print none. `must` runs a command the gate holds to pass and names it when it does not;
+# `buildFailed` shows a failed build's last lines, then names it.
+must() {
+    local what="$1"; shift
+    "$@" && return 0
+    echo "FAIL $what: exit $?"
+    failed=1
+}
+buildFailed() {
+    local what="$1" log="$2"
+    tail -n 20 "$log"
+    echo "FAIL $what did not build: its log is $log"
+    failed=1
+}
+# `inDir` runs a program in its own folder, the gate staying where it was.
+inDir() { local dir="$1"; shift; (cd "$dir" && "$@"); }
 wasm=0
 if command -v emcc >/dev/null 2>&1 && command -v node >/dev/null 2>&1; then wasm=1; fi
 
@@ -90,6 +107,24 @@ OUT="$TESTS/out"
 mkdir -p "$OUT"
 
 echo "test: $("$KAMA" --version)"
+
+# The gate's own failure lines: a failure that prints no FAIL line goes unannotated in CI, as a failed build of the
+# kyoten tool did on CI's macOS leg (2026-12-08), where a log that was not there then stopped the gate under `set -e`.
+step "the gate's failure lines (must, buildFailed, inDir), crafted"
+gateCase() {
+    local name="$1" want="$2" got="$3"
+    if [ "$got" = "$want" ]; then echo "ok   gate: $name"
+    else echo "FAIL gate: $name: said '$got', where '$want'"; failed=1; fi
+}
+gateCase "a command that passes says nothing" "failed=0" "$(failed=0; must "a pass" true; echo "failed=$failed")"
+gateCase "a command that fails is named with its exit status, and the gate goes on" \
+    "FAIL a refusal: exit 3"$'\n'"failed=1" "$(failed=0; must "a refusal" sh -c 'exit 3'; echo "failed=$failed")"
+printf 'line %s\n' 1 2 3 > "$OUT/crafted-build.log"
+gateCase "a failed build shows its log's end, then is named, and the gate goes on" \
+    $'line 1\nline 2\nline 3\n'"FAIL the crafted program did not build: its log is $OUT/crafted-build.log"$'\n'"failed=1" \
+    "$(failed=0; buildFailed "the crafted program" "$OUT/crafted-build.log"; echo "failed=$failed")"
+gateCase "a program runs in its own folder, and the gate stays where it was" "$ROOT/$OUT"$'\n'"$ROOT" \
+    "$(inDir "$OUT" pwd; pwd)"
 
 # The repositories kyoten builds beside, at the commits .siblings records (KYR-13; web-and-native.md § Decided,
 # 2026-12-08): CI checks each out where the gate finds it, and here the gate warns when one is not the commit recorded,
@@ -154,9 +189,9 @@ sibCase "checkout: a path already there is refused, left as it was" \
 
 step "kama check"
 "$KAMA" pkg install kama_workspace.json > /dev/null
-"$KAMA" check engine/kama.json || failed=1
+must "kama check engine/kama.json" "$KAMA" check engine/kama.json
 "$KAMA" pkg install "$TESTS/kama.json" > /dev/null
-"$KAMA" check "$TESTS/kama.json" || failed=1
+must "kama check $TESTS/kama.json" "$KAMA" check "$TESTS/kama.json"
 
 for mode in debug release; do
     step "engine tests, native, $mode"
@@ -164,10 +199,9 @@ for mode in debug release; do
     [ "$mode" = release ] && flag="--release"
     exe="$OUT/native-$mode/kyotentests$EXE"
     if "$KAMA" build "$TESTS/kama.json" $flag -o "$exe" > "$OUT/build-$mode.log" 2>&1; then
-        "$exe" || failed=1
+        must "engine tests, native, $mode" "$exe"
     else
-        tail -n 20 "$OUT/build-$mode.log"
-        failed=1
+        buildFailed "engine tests, native, $mode" "$OUT/build-$mode.log"
     fi
 done
 
@@ -192,11 +226,10 @@ for mode in debug release; do
                 > "$OUT/build-wasm-$mode.log" 2>&1; then
             # Under node, emscripten looks for a program's `.data` (the engine's content, which its manifest's
             # `preloadFiles` packs into every program on it) in the working directory, so node runs from the build's folder.
-            (cd "$OUT/wasm-$mode" && node kyotentests.js) || failed=1
+            must "engine tests, wasm, $mode" inDir "$OUT/wasm-$mode" node kyotentests.js
             if [ "$mode" = release ]; then closured "$OUT/wasm-$mode/kyotentests.js" "engine tests, wasm, release"; fi
         else
-            tail -n 20 "$OUT/build-wasm-$mode.log"
-            failed=1
+            buildFailed "engine tests, wasm, $mode" "$OUT/build-wasm-$mode.log"
         fi
     else
         echo "skip no emcc or node on PATH (run from an interactive UCRT64 shell, bash -lic)"
@@ -211,18 +244,17 @@ PJ_OUT="$PJ/tests/out"
 mkdir -p "$PJ_OUT"
 step "kama check $PJ"
 "$KAMA" pkg install "$PJ/tests/kama.json" > /dev/null
-"$KAMA" check "$PJ/kama.json" || failed=1
-"$KAMA" check "$PJ/tests/kama.json" || failed=1
+must "kama check $PJ/kama.json" "$KAMA" check "$PJ/kama.json"
+must "kama check $PJ/tests/kama.json" "$KAMA" check "$PJ/tests/kama.json"
 for mode in debug release; do
     step "$PJ tests, native, $mode"
     flag=""
     [ "$mode" = release ] && flag="--release"
     exe="$PJ_OUT/native-$mode/physicsjolttests$EXE"
     if "$KAMA" build "$PJ/tests/kama.json" $flag -o "$exe" > "$PJ_OUT/build-$mode.log" 2>&1; then
-        "$exe" || failed=1
+        must "$PJ tests, native, $mode" "$exe"
     else
-        tail -n 20 "$PJ_OUT/build-$mode.log"
-        failed=1
+        buildFailed "$PJ tests, native, $mode" "$PJ_OUT/build-$mode.log"
     fi
 done
 for mode in debug release; do
@@ -233,11 +265,10 @@ for mode in debug release; do
         if "$KAMA" build "$PJ/tests/kama.json" $flag --target WASM -o "$PJ_OUT/wasm-$mode/physicsjolttests.js" \
                 > "$PJ_OUT/build-wasm-$mode.log" 2>&1; then
             # The engine's content rides in every program on it, so node runs from the build's folder, as above.
-            (cd "$PJ_OUT/wasm-$mode" && node physicsjolttests.js) || failed=1
+            must "$PJ tests, wasm, $mode" inDir "$PJ_OUT/wasm-$mode" node physicsjolttests.js
             if [ "$mode" = release ]; then closured "$PJ_OUT/wasm-$mode/physicsjolttests.js" "$PJ tests, wasm, release"; fi
         else
-            tail -n 20 "$PJ_OUT/build-wasm-$mode.log"
-            failed=1
+            buildFailed "$PJ tests, wasm, $mode" "$PJ_OUT/build-wasm-$mode.log"
         fi
     else
         echo "skip no emcc or node on PATH (run from an interactive UCRT64 shell, bash -lic)"
@@ -331,13 +362,20 @@ fi
 TOOL=tools/kyoten
 step "the kyoten tool"
 "$KAMA" pkg install "$TOOL/kama.json" > /dev/null
-"$KAMA" check "$TOOL/kama.json" || failed=1
+must "kama check $TOOL/kama.json" "$KAMA" check "$TOOL/kama.json"
 "$KAMA" pkg install "$TOOL/tests/kama.json" > /dev/null
-"$KAMA" check "$TOOL/tests/kama.json" || failed=1
+must "kama check $TOOL/tests/kama.json" "$KAMA" check "$TOOL/tests/kama.json"
 tool_exe="$TOOL/out/kyoten$EXE"
 tool_tests="$TOOL/tests/out/kyotenclitests$EXE"
-if "$KAMA" build "$TOOL/kama.json" -o "$tool_exe" > "$OUT/build-tool.log" 2>&1 &&
-        "$KAMA" build "$TOOL/tests/kama.json" -o "$tool_tests" > "$OUT/build-tool-tests.log" 2>&1; then
+tool_built=0
+if ! "$KAMA" build "$TOOL/kama.json" -o "$tool_exe" > "$OUT/build-tool.log" 2>&1; then
+    buildFailed "the kyoten tool" "$OUT/build-tool.log"
+elif ! "$KAMA" build "$TOOL/tests/kama.json" -o "$tool_tests" > "$OUT/build-tool-tests.log" 2>&1; then
+    buildFailed "the kyoten tool's tests" "$OUT/build-tool-tests.log"
+else
+    tool_built=1
+fi
+if [ "$tool_built" = 1 ]; then
     web=()
     browsed=0
     if [ "$wasm" = 1 ]; then
@@ -421,10 +459,7 @@ if "$KAMA" build "$TOOL/kama.json" -o "$tool_exe" > "$OUT/build-tool.log" 2>&1 &
     fi
     # The engine held to its own rules (KYR-53): the simulation's fence, the tiers and the platform flags, then kama.
     step "kyoten check engine/kama.json"
-    "$tool_exe" check engine/kama.json --kama "$KAMA" || failed=1
-else
-    tail -n 20 "$OUT/build-tool.log" "$OUT/build-tool-tests.log"
-    failed=1
+    must "kyoten check engine/kama.json" "$tool_exe" check engine/kama.json --kama "$KAMA"
 fi
 
 # The examples' ratchets (the first slice's step 10; KYR-13, a size ratchet per example; KYR-14, the hello cube's
@@ -608,6 +643,7 @@ heldGame() {
         read -r wasmBytes jsBytes <<< "$(measureExampleWeb "$js")"
         node tools/web-size.mjs check "$game/web-size.json" "$wasmBytes" "$jsBytes" "$(emccVersion)" || failed=1
     else
+        echo "FAIL $game, wasm, release did not build through the tool: its log is $OUT/games/$name-web-release.log"
         failed=1
     fi
 }
@@ -635,10 +671,10 @@ for game in fps vr; do
     fi
     "$KAMA" pkg install "$GAMES/$game/kama.json" > /dev/null
     if [ "$game" = vr ]; then
-        "$KAMA" check "$GAMES/$game/kama.json" || failed=1
+        must "kama check $GAMES/$game/kama.json" "$KAMA" check "$GAMES/$game/kama.json"
         continue
     fi
-    "$tool_exe" check "$GAMES/fps/kama.json" --kama "$KAMA" || failed=1
+    must "kyoten check $GAMES/fps/kama.json" "$tool_exe" check "$GAMES/fps/kama.json" --kama "$KAMA"
     heldGame "$GAMES/fps"
 done
 echo
