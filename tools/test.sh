@@ -91,6 +91,67 @@ mkdir -p "$OUT"
 
 echo "test: $("$KAMA" --version)"
 
+# The repositories kyoten builds beside, at the commits .siblings records (KYR-13; web-and-native.md § Decided,
+# 2026-12-08): CI checks each out where the gate finds it, and here the gate warns when one is not the commit recorded,
+# as tools/kama warns of the compiler. tools/siblings.sh held first to crafted repositories, then this machine's warned of.
+step "the repositories beside kyoten (tools/siblings.sh, crafted, then .siblings)"
+SIB="$OUT/siblings"
+rm -rf "$SIB"
+mkdir -p "$SIB/remote" "$SIB/root"
+git init -q --bare "$SIB/remote/pkg.git"
+git init -q "$SIB/pkg"
+sibCommit() { git -C "$SIB/pkg" -c user.name=gate -c user.email=gate@kyoten.invalid commit -q --allow-empty -m "$1"; }
+sibCommit one
+git -C "$SIB/pkg" remote add origin "$SIB/remote/pkg.git"
+git -C "$SIB/pkg" push -q origin HEAD:refs/heads/main 2>/dev/null
+git -C "$SIB/pkg" fetch -q origin
+pushed="$(git -C "$SIB/pkg" rev-parse HEAD)"
+sibCommit two
+local_="$(git -C "$SIB/pkg" rev-parse HEAD)"
+short() { printf '%s' "${1:0:12}"; }
+sibRecord() { printf '# the repositories beside a crafted root\n%s\n' "$1" > "$SIB/root/.siblings"; }
+sibRun() { KYOTEN_SIBLINGS_ROOT="$SIB/root" "$ROOT/tools/siblings.sh" "$@" 2>&1; echo "exit $?"; }
+sibCase() {
+    local name="$1" want="$2" got="$3"
+    got="${got//$SIB\//<sib>/}"
+    if [ "$got" = "$want" ]; then echo "ok   siblings: $name"
+    else echo "FAIL siblings: $name: said '$got', where '$want'"; failed=1; fi
+}
+sibRecord "../pkg pkg $pushed"
+sibCase "check: a checkout at another commit than the record warns, naming both" \
+    "warning: ../pkg is at $(short "$local_"), where .siblings records $(short "$pushed"): CI builds the commit recorded"$'\nexit 0' \
+    "$(sibRun check)"
+git -C "$SIB/pkg" checkout -q --detach "$pushed"
+sibCase "check: a clean checkout at the commit recorded says nothing" "exit 0" "$(sibRun check)"
+touch "$SIB/pkg/loose"
+sibCase "check: a checkout holding changes not committed warns" \
+    "warning: ../pkg holds changes not committed, which CI builds without"$'\nexit 0' "$(sibRun check)"
+sibCase "record: a checkout holding changes is refused, and the record is left as it was" \
+    "siblings: ../pkg holds changes not committed: commit and push them first"$'\nexit 1\n'"../pkg pkg $pushed" \
+    "$(sibRun record; grep -v '^#' "$SIB/root/.siblings")"
+rm "$SIB/pkg/loose"
+sibRecord "examples/games/absent pkg $pushed"
+sibCase "check: a repository not checked out here is named" \
+    "note: examples/games/absent is not checked out here"$'\nexit 0' "$(sibRun check)"
+git -C "$SIB/pkg" checkout -q --detach "$local_"
+sibRecord "../pkg pkg $pushed"
+sibCase "record: a commit no remote branch holds is refused, since CI could not fetch it" \
+    "siblings: ../pkg is at $(short "$local_"), which no remote branch holds: push it first"$'\nexit 1' "$(sibRun record)"
+git -C "$SIB/pkg" push -q origin HEAD:refs/heads/main 2>/dev/null
+git -C "$SIB/pkg" fetch -q origin
+sibCase "record: a clean, pushed checkout's commit is written, the comments kept" \
+    "siblings: ../pkg pkg $(short "$local_")"$'\nexit 0\n'"# the repositories beside a crafted root"$'\n'"../pkg pkg $local_" \
+    "$(sibRun record; cat "$SIB/root/.siblings")"
+sibCase "record: a commit already recorded says nothing" "exit 0" "$(sibRun record)"
+sibRecord "../fresh pkg $pushed"
+sibCase "checkout: each repository is cloned at its commit where it belongs" \
+    "siblings: ../fresh at $(short "$pushed"), from <sib>/remote/pkg.git"$'\nexit 0\n'"$pushed" \
+    "$(KYOTEN_SIBLINGS_BASE="$SIB/remote" sibRun checkout; git -C "$SIB/fresh" rev-parse HEAD 2>&1)"
+sibCase "checkout: a path already there is refused, left as it was" \
+    "siblings: ../fresh is already there: checkout makes each where nothing is"$'\nexit 1' \
+    "$(KYOTEN_SIBLINGS_BASE="$SIB/remote" sibRun checkout)"
+"$ROOT/tools/siblings.sh" check
+
 step "kama check"
 "$KAMA" pkg install kama_workspace.json > /dev/null
 "$KAMA" check engine/kama.json || failed=1
@@ -238,6 +299,26 @@ if [ "$wasm" = 1 ]; then
         -o "$OUT/frame-guard/wasm-cxx-kama/frameguardcxx.js"
 else
     echo "skip the frame guard on wasm: no emcc or node on PATH"
+fi
+
+# The browsers the gate names (tools/browsers.mjs): KAMA_BROWSERS_INSTALLED=0 leaves Edge and Chrome as installed out,
+# since they run as a player's, on a real GPU, which a hosted runner has none of (web-and-native.md § Decided,
+# 2026-12-08); the pinned browsers stay, Chrome for Testing on SwiftShader. Held with nothing pinned: it names none.
+step "the browsers the gate names (tools/browsers.mjs)"
+if command -v node >/dev/null 2>&1; then
+    mkdir -p "$OUT/browsers-none"
+    said="$(KAMA_BROWSERS_INSTALLED=0 KAMA_BROWSERS="$OUT/browsers-none" node tools/browsers.mjs run 2>/dev/null; echo "exit $?")"
+    if [ "$said" = "exit 3" ]; then
+        echo "ok   browsers: KAMA_BROWSERS_INSTALLED=0 names no browser as installed, so with none pinned it names none"
+    else
+        echo "FAIL browsers: KAMA_BROWSERS_INSTALLED=0 with none pinned said '$said', where 'exit 3'"
+        failed=1
+    fi
+    if [ "${KAMA_BROWSERS_INSTALLED:-}" = 0 ]; then
+        echo "skip Edge and Chrome as installed: KAMA_BROWSERS_INSTALLED=0, a runner with no GPU (web-and-native.md § Decided, 2026-12-08)"
+    fi
+else
+    echo "skip no node on PATH"
 fi
 
 # The kyoten tool (components § Decided, step 5.3): built as `kyoten`, then its tests, one program that runs the tool

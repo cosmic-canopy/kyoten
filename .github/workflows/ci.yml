@@ -1,0 +1,133 @@
+name: ci
+
+# kyoten's gate, tools/test.sh, on GitHub's hosted runners: KYR-13's first part (web-and-native.md § Decided,
+# 2026-12-08). Each leg builds the compiler .kama-version names, checks out the repositories .siblings records beside
+# kyoten, fetches what a machine fetches once (wgpu-native, DXC on Windows, emsdk, node, the pinned browsers), and runs
+# the gate as it stands. A hosted runner has no GPU, so the native legs draw on a software adapter, as wgpu's own CI
+# does (Mesa's lavapipe on Linux, Windows' own WARP, Metal on macOS's runners), and the browser legs run in the pinned
+# Chrome for Testing, on SwiftShader, and the pinned Firefox. Edge and Chrome as installed run on a real GPU, so they
+# are left out by name (KAMA_BROWSERS_INSTALLED=0); the Mac Mini as a self-hosted runner for them is KYR-13's second
+# part. Every push to main is gated here, and the next session starts while it runs (AGENTS.kyoten.md § Rules).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:                 # a newer push to the same ref cancels the run before it
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: gate (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-26.04, name: linux-x64, shell: bash }
+          - { os: windows-2025, name: windows-x64, shell: 'msys2 {0}' }
+          - { os: macos-26, name: macos-arm64, shell: bash }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+        working-directory: kyoten
+    env:
+      KAMA_BROWSERS_INSTALLED: '0'      # Edge and Chrome as installed want a real GPU (tools/browsers.mjs)
+      WGPU_NATIVE_VERSION: v29.0.1.1    # the wgpu-native @kama/gpu is built and held on
+    steps:
+      - uses: actions/checkout@v7
+        with: { path: kyoten }
+
+      # On Windows the gate runs in msys2 UCRT64, as it does on the machine that develops kyoten (AGENTS.kyoten.md
+      # § Build), with the Windows PATH inherited so emsdk's and node's own setup steps reach it.
+      - uses: msys2/setup-msys2@v2
+        if: runner.os == 'Windows'
+        with:
+          msystem: UCRT64
+          update: true
+          path-type: inherit
+          install: >-
+            make bison flex diffutils git unzip
+            mingw-w64-ucrt-x86_64-clang mingw-w64-ucrt-x86_64-glfw
+
+      # GLFW for @kama/window's native window, Mesa's lavapipe for a Vulkan adapter on a runner with no GPU, and
+      # unprivileged user namespaces for an unzipped Chrome for Testing's sandbox, which Ubuntu's AppArmor refuses.
+      - name: Tools (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flex bison make clang unzip xz-utils libglfw3-dev mesa-vulkan-drivers libvulkan1
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      # Homebrew's GLFW, which Apple's clang finds only through CPATH and LIBRARY_PATH (AGENTS.kyoten.md § Build).
+      - name: Tools (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew untap aws/tap 2>/dev/null || true
+          brew install bison flex glfw
+          echo "$(brew --prefix flex)/bin" >> "$GITHUB_PATH"
+          echo "CPATH=/opt/homebrew/include" >> "$GITHUB_ENV"
+          echo "LIBRARY_PATH=/opt/homebrew/lib" >> "$GITHUB_ENV"
+
+      - name: The repositories beside kyoten, at the commits .siblings records
+        run: tools/siblings.sh checkout
+
+      # The pin, made as AGENTS.kyoten.md § Build makes it: a clean clone of kama at the commit .kama-version names,
+      # built, its binary copied with the trees it reads. tools/kama then runs it, and warns if it is another.
+      - name: kama at the commit .kama-version names
+        run: |
+          build="$(sed -n 's/^KAMA_BUILD=g//p' .kama-version)"
+          git clone -q --filter=blob:none --no-checkout https://github.com/cosmic-canopy/kama.git ../kama
+          git -C ../kama checkout -q "$build"
+          make -C ../kama -j4
+          plat="$(sh ../kama/tools/platform.sh)"
+          mkdir -p .kama-pin
+          cp "../kama/out/$plat/"kama* .kama-pin/
+          cp -R ../kama/lib ../kama/include ../kama/prelude .kama-pin/
+          tools/kama --version
+
+      - uses: emscripten-core/setup-emsdk@v16
+        with: { version: 7.0.3 }
+      - uses: actions/setup-node@v7
+        with: { node-version: '24' }
+
+      # wgpu-native where the gate looks for it, beside @kama/gpu; on Windows DXC beside it (rendering.md § Decided,
+      # 2026-11-18), each by the script that fetches it on a machine.
+      - name: wgpu-native, and DXC on Windows
+        run: |
+          plat="$(sh ../kama/tools/platform.sh)"
+          KAMA_WGPU_DIR="../kama-gpu/third_party/wgpu/$plat" bash ../kama/tools/fetch-webgpu.sh
+          if [ "$RUNNER_OS" = Windows ]; then bash ../kama-gpu/tools/fetch-dxc.sh; fi
+
+      - name: The pinned browsers
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then dir="$(cygpath -m "$RUNNER_TEMP")/browsers"; else dir="$RUNNER_TEMP/browsers"; fi
+          echo "KAMA_BROWSERS=$dir" >> "$GITHUB_ENV"
+          KAMA_BROWSERS="$dir" tools/fetch-browsers.sh
+
+      - name: The gate, tools/test.sh
+        timeout-minutes: 330
+        run: |
+          set -o pipefail
+          tools/test.sh 2>&1 | tee ../gate.log
+
+      # What failed, as annotations, which anyone can read without signing in, and the gate's end in the summary.
+      - name: What failed
+        if: failure()
+        run: |
+          [ -f ../gate.log ] || exit 0
+          enc() { awk 'BEGIN { ORS = "%0A" } { gsub(/%/, "%25"); sub(/[[:cntrl:]]+$/, ""); print }'; }
+          echo "::error title=gate (${{ matrix.name }}) FAIL lines::$(grep -E '^(FAIL|test: )' ../gate.log | head -60 | enc)"
+          echo "::error title=gate (${{ matrix.name }}) its last lines::$(tail -n 60 ../gate.log | enc)"
+      - name: The gate's end
+        if: always()
+        run: |
+          [ -f ../gate.log ] || exit 0
+          { echo '```'; tail -n 40 ../gate.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
