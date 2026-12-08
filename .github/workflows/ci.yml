@@ -16,8 +16,11 @@ on:
     branches: [main]
   workflow_dispatch:
 
-concurrency:                 # a newer push to the same ref cancels the run before it
-  group: ci-${{ github.ref }}
+# Every push to main runs to its end, since the gate takes hours and the next session pushes while it runs: a push
+# cancelling the run before it would leave CI finishing only when a session stops. A pull request's newer push cancels
+# its older run.
+concurrency:
+  group: ci-${{ github.ref }}-${{ github.event_name == 'push' && github.sha || 'pr' }}
   cancel-in-progress: true
 
 permissions:
