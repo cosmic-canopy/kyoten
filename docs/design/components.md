@@ -2785,3 +2785,36 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
      39 to 42 through the interface; in debug 3.3 s, 3.2 s and 3.2 s.
   6. **The tool refuses `ref Transform` and `const ref Transform` at the processor's own line,** saying what to write,
      since an author from C# or Unity will write it, and kama's own refusal would name the generated passes.
+- **2026-12-07, the owner: a relative transform caches its world place as a matrix, skew included** (the sixty-sixth
+  session's question 8, asked in full in the chat, the peers read at their source; the owner: "A sounds correct. So I
+  assume that chnages the cached type for the RelativeTransform?", answered yes). The entry of questions 4 and 6
+  left shear to be asked when the cache is built: a child turned under a parent scaled unevenly, a sign turned 30° on
+  a wall scaled 10 × 3 × 0.5, has a world place that a position, a rotation and a scale cannot hold.
+  1. **(A), chosen: the cache is a full matrix, as Godot's and Bevy's are.** `RelativeTransform` keeps its own value as
+     a position, a rotation and a scale, what a record writes and a mover changes, and caches its world place as a zone,
+     a 3 × 3 linear part (its rotation and scale with its ancestors', skew included) and an offset: 12 numbers and the
+     zone, where the form decided before held 10. The child is drawn as composed. `WorldTransform` is unchanged: it
+     caches nothing, and its world place is its own value.
+  2. **A read of the world place says what it can.** Its position is exact. A rotation or a scale read out of a skewed
+     place is the nearest fit, and documented so, as each peer's is: Godot's rotation "Assumes that the matrix can be
+     decomposed into a proper rotation and scaling matrix as M = R.S" (`core/math/basis.cpp`), Bevy's reads say "The
+     transform is expected to be non-degenerate and without shearing, or the output will be invalid"
+     (`crates/bevy_transform/src/components/global_transform.rs`), and Unity's `lossyScale` "attempts to match the
+     actual world scale as much as it can".
+  3. **The peers, read at their source** (Godot's and Bevy's trees as fetched on 2026-12-07, Unity 6000.6's manual):
+     - Godot caches a full matrix, `mutable Transform3D global_transform;` (`scene/3d/node_3d.h`), composed as
+       `new_global = data.parent->get_global_transform() * data.local_transform;` (`node_3d.cpp`);
+     - Bevy's is `pub struct GlobalTransform(Affine3A);`;
+     - Unity's `lossyScale` page: a parent's scale under an arbitrarily rotated child "can not be represented correctly
+       in a 3 component vector but only a 3x3 matrix", and its manual warns that "a skewed Box Collider doesn't match
+       the shape of the rendered mesh accurately";
+     - Unreal's `FTransform` is a "Transform composed of Scale, Rotation (as a quaternion), and
+       Translation" (its archived 4.27 API page). That composing two drops the skew is inferred: its source
+       was not read.
+  4. **Rejected:** (B) a position, a rotation and a scale, as Unreal's `FTransform`, which draws a child under a
+     stretched parent otherwise than its authoring tool shows it; and (C) refusing at build a relative child turned
+     under an unevenly scaled ancestor, which no build can check once a rotation changes as the game runs, and which
+     forbids ordinary layouts.
+  - **Left to their rows:** a collider under skew is the nearest fit, as Unity warns, settled with moving bodies
+    (KYR-82); how a relative child is blended between its two samples, laid out from the code when the cache is built;
+    and what a slot hands over, KYR-83's.
