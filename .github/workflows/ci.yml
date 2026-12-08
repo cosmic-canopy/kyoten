@@ -52,6 +52,18 @@ jobs:
       - uses: actions/checkout@v7
         with: { path: kyoten }
 
+      # The pin's commit is the cache's key: a runner builds kama once a bump, and restores it after, as the packages' CI
+      # does (the owner, 2026-12-08: "minimize CI time as much as reasonable").
+      - name: The kama .kama-version pins
+        id: pin
+        shell: bash
+        run: echo "build=$(sed -n 's/^KAMA_BUILD=//p' .kama-version)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v6
+        id: cache
+        with:
+          path: kyoten/.kama-pin
+          key: kama-${{ runner.os }}-${{ runner.arch }}-${{ steps.pin.outputs.build }}
+
       # On Windows the gate runs in msys2 UCRT64, as it does on the machine that develops kyoten (AGENTS.kyoten.md
       # § Build), with the Windows PATH inherited so emsdk's and node's own setup steps reach it.
       - uses: msys2/setup-msys2@v2
@@ -73,13 +85,17 @@ jobs:
           sudo apt-get install -y flex bison make clang unzip xz-utils libglfw3-dev mesa-vulkan-drivers libvulkan1
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 
-      # Homebrew's GLFW, which Apple's clang finds only through CPATH and LIBRARY_PATH (AGENTS.kyoten.md § Build).
+      # Homebrew's GLFW, which Apple's clang finds only through CPATH and LIBRARY_PATH (AGENTS.kyoten.md § Build), and
+      # its bison and flex, which kama's build alone wants: none on a cache hit.
       - name: Tools (macOS)
         if: runner.os == 'macOS'
         run: |
           brew untap aws/tap 2>/dev/null || true
-          brew install bison flex glfw
-          echo "$(brew --prefix flex)/bin" >> "$GITHUB_PATH"
+          brew install glfw
+          if [ "${{ steps.cache.outputs.cache-hit }}" != true ]; then
+            brew install bison flex
+            echo "$(brew --prefix flex)/bin" >> "$GITHUB_PATH"
+          fi
           echo "CPATH=/opt/homebrew/include" >> "$GITHUB_ENV"
           echo "LIBRARY_PATH=/opt/homebrew/lib" >> "$GITHUB_ENV"
 
@@ -89,19 +105,29 @@ jobs:
           tools/siblings.sh checkout
 
       # The pin, made as AGENTS.kyoten.md § Build makes it: a clean clone of kama at the commit .kama-version names,
-      # built, its binary copied with the trees it reads. tools/kama then runs it, and warns if it is another.
+      # built, its binary copied with the trees it reads, and cached at once, so a red gate keeps it. On a cache hit the
+      # clone gives only kama's tools/, which the steps below run. tools/kama then runs the pin, and warns if it is another.
       - name: kama at the commit .kama-version names
         run: |
           exec > >(tee -a ../setup.log) 2>&1
-          build="$(sed -n 's/^KAMA_BUILD=g//p' .kama-version)"
+          build="${{ steps.pin.outputs.build }}"
           git clone -q --filter=blob:none --no-checkout https://github.com/cosmic-canopy/kama.git ../kama
-          git -C ../kama checkout -q "$build"
-          make -C ../kama -j4 > ../kama-build.log 2>&1 || { tail -n 30 ../kama-build.log; exit 1; }
-          plat="$(sh ../kama/tools/platform.sh)"
-          mkdir -p .kama-pin
-          cp "../kama/out/$plat/"kama* .kama-pin/
-          cp -R ../kama/lib ../kama/include ../kama/prelude .kama-pin/
+          if [ "${{ steps.cache.outputs.cache-hit }}" = true ]; then
+            git -C ../kama checkout -q "${build#g}" -- tools
+          else
+            git -C ../kama checkout -q "${build#g}"
+            make -C ../kama -j4 > ../kama-build.log 2>&1 || { tail -n 30 ../kama-build.log; exit 1; }
+            plat="$(sh ../kama/tools/platform.sh)"
+            mkdir -p .kama-pin
+            cp "../kama/out/$plat/"kama* .kama-pin/
+            cp -R ../kama/lib ../kama/include ../kama/prelude .kama-pin/
+          fi
           tools/kama --version
+      - uses: actions/cache/save@v6
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: kyoten/.kama-pin
+          key: kama-${{ runner.os }}-${{ runner.arch }}-${{ steps.pin.outputs.build }}
 
       - uses: emscripten-core/setup-emsdk@v16
         with: { version: 7.0.3 }
