@@ -54,7 +54,7 @@ jobs:
           update: true
           path-type: inherit
           install: >-
-            make bison flex diffutils git unzip
+            make bison flex diffutils git unzip curl mingw-w64-ucrt-x86_64-curl
             mingw-w64-ucrt-x86_64-clang mingw-w64-ucrt-x86_64-glfw
 
       # GLFW for @kama/window's native window, Mesa's lavapipe for a Vulkan adapter on a runner with no GPU, and
@@ -77,12 +77,15 @@ jobs:
           echo "LIBRARY_PATH=/opt/homebrew/lib" >> "$GITHUB_ENV"
 
       - name: The repositories beside kyoten, at the commits .siblings records
-        run: tools/siblings.sh checkout
+        run: |
+          exec > >(tee -a ../setup.log) 2>&1
+          tools/siblings.sh checkout
 
       # The pin, made as AGENTS.kyoten.md § Build makes it: a clean clone of kama at the commit .kama-version names,
       # built, its binary copied with the trees it reads. tools/kama then runs it, and warns if it is another.
       - name: kama at the commit .kama-version names
         run: |
+          exec > >(tee -a ../setup.log) 2>&1
           build="$(sed -n 's/^KAMA_BUILD=g//p' .kama-version)"
           git clone -q --filter=blob:none --no-checkout https://github.com/cosmic-canopy/kama.git ../kama
           git -C ../kama checkout -q "$build"
@@ -102,12 +105,14 @@ jobs:
       # 2026-11-18), each by the script that fetches it on a machine.
       - name: wgpu-native, and DXC on Windows
         run: |
+          exec > >(tee -a ../setup.log) 2>&1
           plat="$(sh ../kama/tools/platform.sh)"
           KAMA_WGPU_DIR="../kama-gpu/third_party/wgpu/$plat" bash ../kama/tools/fetch-webgpu.sh
           if [ "$RUNNER_OS" = Windows ]; then bash ../kama-gpu/tools/fetch-dxc.sh; fi
 
       - name: The pinned browsers
         run: |
+          exec > >(tee -a ../setup.log) 2>&1
           if [ "$RUNNER_OS" = Windows ]; then dir="$(cygpath -m "$RUNNER_TEMP")/browsers"; else dir="$RUNNER_TEMP/browsers"; fi
           echo "KAMA_BROWSERS=$dir" >> "$GITHUB_ENV"
           KAMA_BROWSERS="$dir" tools/fetch-browsers.sh
@@ -120,12 +125,16 @@ jobs:
           set -o pipefail
           tools/test.sh 2>&1 | tee ../gate.log | awk '{ print } /^FAIL/ { gsub(/%/, "%25"); print "::error title=gate (${{ matrix.name }})::" $0 } { fflush() }'
 
-      # What failed, as annotations, which anyone can read without signing in, and the gate's end in the summary.
+      # What failed, as annotations, which anyone can read without signing in: a setup step's last lines when the gate
+      # never started, else the gate's FAIL lines and its last lines; and the gate's end in the summary.
       - name: What failed
         if: failure()
         run: |
-          [ -f ../gate.log ] || exit 0
           enc() { awk 'BEGIN { ORS = "%0A" } { gsub(/%/, "%25"); sub(/[[:cntrl:]]+$/, ""); print }'; }
+          if [ ! -f ../gate.log ]; then
+            [ -f ../setup.log ] && echo "::error title=setup (${{ matrix.name }}) its last lines::$(tail -n 60 ../setup.log | enc)"
+            exit 0
+          fi
           echo "::error title=gate (${{ matrix.name }}) FAIL lines::$(grep -E '^(FAIL|test: )' ../gate.log | head -60 | enc)"
           echo "::error title=gate (${{ matrix.name }}) its last lines::$(tail -n 60 ../gate.log | enc)"
       - name: The gate's end
