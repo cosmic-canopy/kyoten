@@ -59,11 +59,13 @@ questions are answered (components.md § Decided, 2026-12-07, questions 2 to 4, 
 the `Transform` interface over `WorldTransform`, is on `main` (kyoten `cb573e4`, fps `4447435`). **CI runs the gate**
 (KYR-13's first part, brought forward: web-and-native.md § Decided, 2026-12-08): `tools/test.sh` on GitHub's hosted
 runners, Linux, Windows and macOS, on `main`'s newest commit, a newer push cancelling the run before it. It has not yet
-run green on every leg: Linux's ran the gate to its end, every leg green but the browsers' (the sixty-sixth session's
-record, below). **The packages run their own gates on CI the same way** (questions 11 and 12, the same session): each
-builds the kama its own `.kama-version` pins, kyoten's 0.9.1085 today, cached by its commit, and every manifest's
-`"kama"` minimum is that pin. Next: what CI finds, first, then `RelativeTransform`, its cached world place,
-`children`, and fps's head child with the camera.
+run green on every leg: macOS's is green but fps's generated `run()` frame, Linux's but its browsers, and Windows's
+builds nothing on `@kama/window` natively, its vendored SDL wanting a header msys2 supplies here (the sixty-sixth
+session's record, below, what the first runs found). **The packages run their own gates on CI the same way**
+(questions 11 and 12, the same session): each builds the kama its own `.kama-version` pins, kyoten's 0.9.1085 today,
+cached by its commit, and every manifest's `"kama"` minimum is that pin; `@kama/jolt` and `@kama/image` are green on
+every leg. Next: what CI found, fixed first, then `RelativeTransform`, its cached world place, `children`, and fps's
+head child with the camera.
 
 **Track 1 is under way, and each package keeps its own order** (`SPEC.md`, `ROADMAP.md`, its detail, and for
 `@kama/gpu` `COVERAGE.md`, 96 of webgpu.h's 206 functions called):
@@ -1375,6 +1377,40 @@ read again at their source.
   - **Runners are shared:** GitHub limits the jobs an organization runs at once (on its Free plan, 20, 5 of them
     macOS; this organization's plan not read), and macOS arm64 jobs carried GitHub's capacity notice all evening.
     Seven packages and kyoten make 24 jobs when each moves at once.
+- **What the first runs found** (kyoten `805949e` on all three runners, and each package's first run to its end but the
+  macOS jobs of `@kama/gpu`, `@kama/graphics` and `@kama/imagediff`; read from their annotations). None is fixed yet:
+  - **kyoten, macOS: green but fps natively.** Its generated `run()` has a frame of 33,376 B on arm64, over the 32 KiB
+    guard (`fps.generated.kama:459`). The tool's emitter writes it (`tools/kyoten/src/emit_loader.kama`): a game's
+    loader, as `7e3784e` split the tool's own. The browsers' legs pass there, Firefox and Chrome for Testing.
+  - **kyoten, Windows: nothing built on `@kama/window` natively builds** (the engine's tests, spin): its vendored SDL's
+    `SDL.c` includes `SDL3/SDL_revision.h`, which SDL's CMake writes and `tools/vendor-sdl.sh` does not. This machine
+    builds only because msys2's `sdl3` package puts one in `/ucrt64/include`. `@kama/gpu`'s native build and
+    `@kama/graphics`' native debug build fail on Windows too, saying nothing of why, probably the same. The FAIL lines'
+    annotation stops at 24 lines, so whether Windows's browsers draw is read on the next run.
+  - **kyoten, Linux: green but the browsers'.** Firefox 160 offers no WebGPU on Linux (`navigator.gpu` is not
+    available, in the packages' runs), so every Firefox leg fails. Chrome for Testing exits 134 on spin, bare and the
+    hello cube; in the packages' runs it draws, and a read of the window's frame fails (`mapAsync`: "A valid external
+    Instance reference no…"), which `--write-frame` makes. Firefox on Linux is question 14, below.
+  - **No browser offers WebGPU on the Windows runner:** `requestAdapter` returns null in Firefox and in Chrome for
+    Testing with SwiftShader's flags, in `@kama/gpu` and `@kama/graphics` alike, where both draw on this machine. A
+    hosted runner has no GPU; why SwiftShader is not offered there is not yet read.
+  - **`@kama/window`:** off Windows, the native handle case and four rumble cases assume what Windows alone has; on
+    macOS, Firefox's `kama run` never says its build mode and the Chrome for Testing driver fails; on Windows the gate
+    fails with no FAIL line, a `|| failed=1` printing nothing. Each package's gate wants kyoten's `must` and
+    `buildFailed`.
+  - **`@kama/gpu`, Linux:** natively no surface (the window's native handle is Windows's alone), and the case holding
+    that an adapter asked for without `forceFallbackAdapter` is not the fallback one assumes a hardware GPU, where the
+    runner's one adapter is llvmpipe, a CPU's: 357 cases, 4 failed natively. **`@kama/graphics`, Linux:** the same
+    missing surface (the cube, two window cases), and the browsers as kyoten's.
+  - **`@kama/audio`:** a hosted runner has no audio output, so on Linux and Windows no browser reads a destination's
+    channels and every web device case answers NotSupported, and on Linux the default output does not open; on Windows
+    two stall-watch cases find no process list. On macOS, which has an output, two timing cases miss, by 1.01 and
+    4.25 ms, the worklet's stack case's closes never resolve, and one case in a worker fails. A virtual output on Linux
+    and the timing cases on a shared machine are `@kama/audio`'s to lay out, on the Mac.
+- **Pushed with the readying:** kyoten `4bbed6e`, kyoten's CI caching the pin by its commit as the packages' does, and
+  `a0561e2`, `.siblings` moved to the packages' CI commits (their ranges add CI and raise the manifests' minimum to the
+  pin; no source moved; `kama check` on the engine OK on them).
+- **Question 14, asked at the readying:** what the Linux leg does with Firefox, which offers no WebGPU there.
 - **Mistakes to keep:**
   - **A recommendation was built on a peer read too quickly, four times in one question.** Each child as a reference
     to another prefab was nested prefabs alone; a world transform on every entity was Bevy's redundancy; "kept where a
@@ -1406,16 +1442,19 @@ read again at their source.
     `tools/fetch-browsers.sh`, run bare, fetched 806 MB into msys2's home. Each was removed; a smoke names its
     folders, and `git status` is read after it.
 - **Next session:**
-  0. **What CI finds, first:** `805949e`'s run, read from its annotations, beginning with the browser legs on Linux
-     (`tools/fixtures/page` says first whether each browser starts), then what Windows and macOS find. Once every leg
-     is green, AGENTS.kyoten.md's rules change (question 10): before a push, each commit's own cases, red, then green,
-     then its mutations, with the smoke (`kama check` on the engine and the tool, the engine's tests natively, the
-     tool's groups the change touches); CI runs the whole suite on `main`'s newest commit; a bump runs the smoke and
-     each closed gap's repro, then pushes; and the whole suite here is for what CI cannot run, Edge and Chrome as
-     installed, before a readying, until the Mac's runner does.
-  1. **The packages' CI is built** (above): their first runs, read from their annotations, and what they find fixed
-     in each package, `@kama/audio`'s on the Mac, whose next session pulls it first; `@kama/imagediff`'s macOS job
-     run again; `tools/fetch-browsers.sh`'s folder under msys2, in kyoten's copy and each package's, test-first.
+  0. **What CI found, fixed first,** each test-first (above, what the first runs found): `@kama/window`'s
+     `tools/vendor-sdl.sh` writes `SDL_revision.h`, and `.siblings` moves to it; the tool's emitter splits a game's
+     `run()`, as `7e3784e` split its own loader; the Linux browser legs on question 14's answer, and Chrome for
+     Testing's window read there; why no browser offers WebGPU on the Windows runner. Once every leg is green,
+     AGENTS.kyoten.md's rules change (question 10): before a push, each commit's own cases, red, then green, then its
+     mutations, with the smoke (`kama check` on the engine and the tool, the engine's tests natively, the tool's groups
+     the change touches); CI runs the whole suite on `main`'s newest commit; a bump runs the smoke and each closed gap's
+     repro, then pushes; and the whole suite here is for what CI cannot run, Edge and Chrome as installed, before a
+     readying, until the Mac's runner does.
+  1. **The packages' CI** (above): what their first runs found, fixed in each package: every gate's `must` and
+     `buildFailed`, so no failure is silent; the cases that assume Windows's native handle, rumble or a hardware GPU
+     held where those exist; `@kama/audio`'s on the Mac, whose next session pulls it first; the macOS jobs run again;
+     `tools/fetch-browsers.sh`'s folder under msys2, in kyoten's copy and each package's, test-first.
   2. **KYR-62's next pieces:** `RelativeTransform`, its own value a position, a rotation and a scale and its cached
      world place a matrix (question 8); `world()` and `relative()`; the `children` key in the tool and the loader, the
      link component, and the refusals (a cycle, a relative child with no placed ancestor, `Character` on one, a
