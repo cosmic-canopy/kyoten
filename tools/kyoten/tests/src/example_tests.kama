@@ -1,0 +1,255 @@
+// The examples' legs (examples.md § Decided, 2026-11-07 and 2026-12-07; the first slice's step 12, KYR-11): an
+// example game is its own repository, cloned under examples/games/ or skipped, said so. `fps` is the FPS demo: a
+// player on kyoten's physics, Jolt behind it, walking a yard of boxes. It is built through the tool as a developer
+// builds it and played by script, `--input` (KYR-84), with no window: each case is what the player's own camera sees
+// at a frame of the run, read by colour, the yard's crate blue and its floor green.
+//
+// - Natively, debug and release, the game is built once and its program run for each case: the player lands on the
+//   floor, walks into the crate and stops there, walks past it when it sidesteps first, jumps and comes down, turns
+//   with the mouse, and does each from a pad as from the keyboard, frame for frame.
+// - On the page in each browser the gate names, debug and release: one run, the walk into the crate.
+//
+// The camera rides the player's own entity, at its feet, until the player's head is a child of it (KYR-62), so the
+// floor is seen only from the air.
+
+import { core::println, std::collections::DynamicArray, Tally, Setup, Ran, erase, has, ranAs, check, toTheGame,
+         Tint, tintAt, framesApart, askBrowsers, scaleIn, written, clipped, linesAfter };
+
+export { exampleTests };
+
+unsafe fn void exampleTests(ref Tally t, ref Setup s) {
+    if (s.examples().isEmpty()) { return; }
+    string game = s.examples() + "/fps";
+    string manifest = game + "/kama.json";
+    if (!has(path: manifest)) {
+        println(s: "skip fps: ${game} is not cloned (it is its own repository, kyoten-example-fps)");
+        return;
+    }
+    DynamicArray<string> install = DynamicArray.empty();
+    install.add(item: "pkg");
+    install.add(item: "install");
+    install.add(item: copy manifest);
+    Ran installed = s.kamaRun(argv: install);
+    ranAs(t: t, name: "fps: kama pkg install", r: installed, want: 0, says: "");
+    DynamicArray<string> nothing = DynamicArray.empty();
+    Ran checked = s.kyotenOn(command: "check", manifest: manifest, more: nothing);
+    ranAs(t: t, name: "fps: `kyoten check` generates its code and refuses nothing, its player fenced with Jolt behind it",
+          r: checked, want: 0, says: "");
+    fpsNative(t: t, s: s, game: game, manifest: manifest, release: false);
+    fpsNative(t: t, s: s, game: game, manifest: manifest, release: true);
+    fpsBrowsers(t: t, s: s, game: game, manifest: manifest);
+}
+
+// The built game run with no window, `--fixed-fps 60 --quit-after <frames> --write-frame <frame>`, and played by
+// `script` where it is not "". What it saw, measured; a run that did not end with 0 is a failed case of its own.
+unsafe fn Tint played(ref Tally t, ref Setup s, const ref string leg, const ref string program, const ref string game,
+                      const ref string name, const ref string frames, const ref string script) {
+    string frame = game + "/out/frames/" + name + ".png";
+    erase(path: frame);
+    DynamicArray<string> o = DynamicArray.empty();
+    o.add(item: "--no-window");
+    o.add(item: "--fixed-fps");
+    o.add(item: "60");
+    o.add(item: "--quit-after");
+    o.add(item: copy frames);
+    o.add(item: "--write-frame");
+    o.add(item: copy frame);
+    if (!script.isEmpty()) {
+        o.add(item: "--input");
+        o.add(item: copy script);
+    }
+    Ran r = s.runProgram(program: program, argv: o);
+    if (r.code() != 0) {
+        ranAs(t: t, name: "fps: ${leg}: the run `${name}`, ${frames} frames of `${script}`, ends with 0", r: r, want: 0, says: "");
+    }
+    return tintAt(path: frame);
+}
+
+unsafe fn void fpsNative(ref Tally t, ref Setup s, const ref string game, const ref string manifest, bool release) {
+    string mode = release ? "release" : "debug";
+    string leg = "natively, ${mode}";
+    string program = game + "/out/played/native-" + mode + "/fps";
+    DynamicArray<string> more = DynamicArray.empty();
+    if (release) { more.add(item: "--release"); }
+    more.add(item: "-o");
+    more.add(item: copy program);
+    Ran built = s.kyotenOn(command: "build", manifest: manifest, more: more);
+    ranAs(t: t, name: "fps: ${leg}: `kyoten build` builds it, Jolt behind its physics", r: built, want: 0, says: "");
+    if (built.code() != 0) { return; }
+    string at = game + "/out/frames/";
+    string n = "native-" + mode + "-";
+
+    // It starts a metre up, and lands.
+    Tint air = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "air", frames: "2", script: "");
+    Tint rest = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "rest", frames: "60", script: "");
+    Tint later = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "later", frames: "90", script: "");
+    int64 w = rest.width;
+    int64 h = rest.height;
+    check(t: t, name: "fps: ${leg}: the frame written is a PNG of the app's window size, 1280 x 720",
+          ok: rest.read && w == 1280 && h == 720, why: "read ${rest.read}, ${w} x ${h}");
+    int64 airGreen = air.greenBasisPoints();
+    int64 airY = air.blueY;
+    check(t: t, name: "fps: ${leg}: at its second frame the player is in the air: its camera sees the floor below, and the crate ahead at the frame's middle",
+          ok: airGreen >= 1000 && air.blue > 0 && airY * 10 >= h * 4 && airY * 10 <= h * 6,
+          why: "green covers ${airGreen} hundredths of a percent, and the crate's middle is at row ${airY} of ${h}");
+    int64 restY = rest.blueY;
+    check(t: t, name: "fps: ${leg}: a second later it has landed: its camera is at the floor, the crate above the frame's middle",
+          ok: rest.blue > 0 && restY * 8 <= h * 3, why: "the crate's middle is at row ${restY} of ${h}");
+    int64 settled = framesApart(first: at + n + "rest.png", second: at + n + "later.png");
+    check(t: t, name: "fps: ${leg}: landed, it stands still: half a second later the frame is the same, pixel for pixel",
+          ok: settled == 0, why: "${settled} pixels differ");
+
+    // W walks it forward, into the crate, which stops it.
+    Tint walking = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "walk-60", frames: "60",
+                          script: "30:keyboard.KeyW=1");
+    Tint stopped = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "walk-120", frames: "120",
+                          script: "30:keyboard.KeyW=1");
+    Tint still = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "walk-150", frames: "150",
+                        script: "30:keyboard.KeyW=1");
+    int64 restBlue = rest.blue;
+    int64 walkBlue = walking.blue;
+    check(t: t, name: "fps: ${leg}: W held from frame 30 walks it toward the crate, which covers at least twice as much of the frame by frame 60",
+          ok: restBlue > 0 && walkBlue >= restBlue * 2, why: "the crate covers ${walkBlue} pixels, where it covered ${restBlue} at rest");
+    int64 stoppedShare = stopped.blueBasisPoints();
+    check(t: t, name: "fps: ${leg}: it walks into the crate and is stopped at its face, which fills the frame above the floor: from 40% to 60% of it",
+          ok: stoppedShare >= 4000 && stoppedShare <= 6000, why: "the crate covers ${stoppedShare} hundredths of a percent");
+    int64 held = framesApart(first: at + n + "walk-120.png", second: at + n + "walk-150.png");
+    check(t: t, name: "fps: ${leg}: W still held, it stays there: half a second later the frame is the same, pixel for pixel",
+          ok: held == 0 && still.read, why: "${held} pixels differ");
+
+    // D first, and it walks past the crate.
+    Tint past = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "past", frames: "150",
+                       script: "30:keyboard.KeyD=1,60:keyboard.KeyD=0,60:keyboard.KeyW=1");
+    int64 pastBlue = past.blue;
+    check(t: t, name: "fps: ${leg}: D for half a second, then W: it walks past the crate, which is behind it, out of the frame",
+          ok: past.read && pastBlue == 0, why: "read ${past.read}, and the crate covers ${pastBlue} pixels");
+
+    // Space jumps, and it comes down.
+    Tint up = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "jump-50", frames: "50",
+                     script: "30:keyboard.Space=1,31:keyboard.Space=0");
+    Tint down = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "jump-90", frames: "90",
+                       script: "30:keyboard.Space=1,31:keyboard.Space=0");
+    int64 upY = up.blueY;
+    int64 upGreen = up.greenBasisPoints();
+    check(t: t, name: "fps: ${leg}: Space at frame 30 jumps: at frame 50 its camera is up, the crate lower in the frame and the floor in sight",
+          ok: upY >= restY + h / 20 && upGreen >= 1000, why: "the crate's middle is at row ${upY}, where it was at ${restY} at rest, and green covers ${upGreen} hundredths of a percent");
+    int64 downY = down.blueY;
+    int64 fallen = downY > restY ? downY - restY : restY - downY;
+    check(t: t, name: "fps: ${leg}: a second after the jump it is down again, the crate where it was at rest, within 2 rows",
+          ok: down.blue > 0 && fallen <= 2, why: "the crate's middle is at row ${downY}, where it was at ${restY} at rest");
+
+    Tint twice = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "jump-twice-90", frames: "90",
+                        script: "30:keyboard.Space=1,31:keyboard.Space=0,40:keyboard.Space=1,41:keyboard.Space=0");
+    int64 asOnce = framesApart(first: at + n + "jump-90.png", second: at + n + "jump-twice-90.png");
+    check(t: t, name: "fps: ${leg}: Space pressed again in the air does nothing: a second after the jump the frame is the one jump's, pixel for pixel",
+          ok: asOnce == 0 && twice.read, why: "${asOnce} pixels differ");
+    Tint heldDown = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "jump-held-90", frames: "90",
+                           script: "30:keyboard.Space=1");
+    int64 asTapped = framesApart(first: at + n + "jump-90.png", second: at + n + "jump-held-90.png");
+    check(t: t, name: "fps: ${leg}: Space held down jumps once, on its press: a second later the frame is the tapped jump's, pixel for pixel",
+          ok: asTapped == 0 && heldDown.read, why: "${asTapped} pixels differ");
+
+    // The mouse turns it.
+    Tint turned = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "look", frames: "40",
+                         script: "30:mouse.MotionX=200");
+    Tint other = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "look-left", frames: "40",
+                        script: "30:mouse.MotionX=-200");
+    int64 restX = rest.blueX;
+    int64 rightX = turned.blueX;
+    int64 leftX = other.blueX;
+    check(t: t, name: "fps: ${leg}: the mouse moved right turns it right, the crate a tenth of the frame or more to the left of where it was; moved left, to the right",
+          ok: turned.blue > 0 && other.blue > 0 && rightX + w / 10 <= restX && leftX >= restX + w / 10,
+          why: "the crate's middle is at column ${rightX} after a move right and ${leftX} after a move left, where it was at ${restX}");
+    Tint away = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "look-away", frames: "80",
+                       script: "30:mouse.MotionX=1571,35:keyboard.KeyW=1,65:keyboard.KeyW=0,70:mouse.MotionX=-1571");
+    int64 awayBlue = away.blue;
+    check(t: t, name: "fps: ${leg}: it walks the way it faces: turned about, W for half a second, turned back, and the crate is farther, covering half of what it did or less",
+          ok: awayBlue > 0 && awayBlue * 2 <= restBlue, why: "the crate covers ${awayBlue} pixels, where it covered ${restBlue} at rest");
+
+    // A pad plays it as the keyboard does, once a button has made it player 1's.
+    Tint padWalk = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "pad-walk-60", frames: "60",
+                          script: "10:gamepad.North=1,11:gamepad.North=0,30:gamepad.LeftY=-1");
+    int64 asKeys = framesApart(first: at + n + "walk-60.png", second: at + n + "pad-walk-60.png");
+    check(t: t, name: "fps: ${leg}: a pad's left stick pushed up walks it as W does, the frame the same, pixel for pixel",
+          ok: asKeys == 0 && padWalk.read, why: "${asKeys} pixels differ");
+    Tint padJump = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "pad-jump-50", frames: "50",
+                          script: "30:gamepad.South=1,31:gamepad.South=0");
+    int64 asSpace = framesApart(first: at + n + "jump-50.png", second: at + n + "pad-jump-50.png");
+    check(t: t, name: "fps: ${leg}: a pad's South jumps it as Space does, the frame the same, pixel for pixel",
+          ok: asSpace == 0 && padJump.read, why: "${asSpace} pixels differ");
+    Tint padLook = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "pad-look", frames: "40",
+                          script: "10:gamepad.North=1,11:gamepad.North=0,30:gamepad.RightX=1");
+    int64 padX = padLook.blueX;
+    check(t: t, name: "fps: ${leg}: a pad's right stick pushed right turns it right, the crate to the left of where it was",
+          ok: padLook.blue > 0 && padX + w / 20 <= restX, why: "the crate's middle is at column ${padX}, where it was at ${restX}");
+}
+
+// On the page's canvas in each browser the gate's tools/browsers.mjs names, debug and release: the walk into the
+// crate, played by the same script through `kyoten run`, its frame printed as base64 and held as the native one is.
+unsafe fn void fpsBrowsers(ref Tally t, ref Setup s, const ref string game, const ref string manifest) {
+    if (!s.wasm()) { return; }
+    if (s.browsers().isEmpty()) {
+        println(s: "skip fps in a browser: no browsers handed (tools/test.sh hands its tools/browsers.mjs where it finds one)");
+        return;
+    }
+    DynamicArray<string> listing = DynamicArray.empty();
+    listing.add(item: copy s.browsers());
+    listing.add(item: "run");
+    Ran listed = s.runProgram(program: "node", argv: listing);
+    DynamicArray<string> browsers = linesAfter(text: listed.said(), prefix: "");
+    foreach (const ref string browser in browsers.iterConst()) {
+        if (browser.isEmpty()) { continue; }
+        string kind = askBrowsers(s: s, what: "kind", browser: browser);
+        DynamicArray<string> flags = linesAfter(text: askBrowsers(s: s, what: "flags", browser: browser), prefix: "");
+        DynamicArray<string> given = DynamicArray.empty();
+        foreach (const ref string f in flags.iterConst()) { if (!f.isEmpty()) { given.add(item: copy f); } }
+        fpsPage(t: t, s: s, game: game, manifest: manifest, browser: browser, kind: kind, flags: given, release: false);
+        fpsPage(t: t, s: s, game: game, manifest: manifest, browser: browser, kind: kind, flags: given, release: true);
+    }
+}
+
+unsafe fn void fpsPage(ref Tally t, ref Setup s, const ref string game, const ref string manifest,
+                       const ref string browser, const ref string kind, const ref DynamicArray<string> flags,
+                       bool release) {
+    string mode = release ? "release" : "debug";
+    string leg = "in ${kind}, ${mode}";
+    string frame = game + "/out/frames/" + kind + "-" + mode + "-walk-120.png";
+    erase(path: frame);
+    DynamicArray<string> kamaFlags = DynamicArray.empty();
+    if (release) { kamaFlags.add(item: "--release"); }
+    kamaFlags.add(item: "--target");
+    kamaFlags.add(item: "WASM");
+    kamaFlags.add(item: "--headless");
+    foreach (const ref string f in flags.iterConst()) { kamaFlags.add(item: copy f); }
+    DynamicArray<string> options = DynamicArray.empty();
+    options.add(item: "--fixed-fps");
+    options.add(item: "60");
+    options.add(item: "--quit-after");
+    options.add(item: "120");
+    options.add(item: "--input");
+    options.add(item: "30:keyboard.KeyW=1");
+    options.add(item: "--write-frame");
+    options.add(item: copy frame);
+    Ran drawn = s.kyotenOnIn(browser: browser, command: "run", manifest: manifest,
+                             more: toTheGame(flags: give kamaFlags, options: options));
+    ranAs(t: t, name: "fps: ${leg}: played on the page's canvas, the run ends with 0 once the last frame is printed",
+          r: drawn, want: 0, says: "");
+    DynamicArray<string> printed = linesAfter(text: drawn.said(), prefix: "kyoten: frame " + frame + " ");
+    isize lines = printed.length();
+    check(t: t, name: "fps: ${leg}: the run prints the frame once, `kyoten: frame <path> <base64 PNG>`, naming the path it was asked",
+          ok: lines == 1, why: "${lines} such lines in: " + clipped(text: drawn.said(), most: 2000));
+    if (lines != 1) { return; }
+    string why = written(text: printed[0], path: frame);
+    check(t: t, name: "fps: ${leg}: the printed frame is base64, written to the path it names", ok: why.isEmpty(), why: why);
+    float64 scale = scaleIn(flags: flags);
+    int64 width = cast<int64>(1280.0 * scale + 0.5);
+    int64 height = cast<int64>(720.0 * scale + 0.5);
+    Tint seen = tintAt(path: frame);
+    int64 w = seen.width;
+    int64 h = seen.height;
+    check(t: t, name: "fps: ${leg}: the frame written is a PNG of the app's window size, ${width} x ${height}",
+          ok: seen.read && w == width && h == height, why: "read ${seen.read}, ${w} x ${h}");
+    int64 share = seen.blueBasisPoints();
+    check(t: t, name: "fps: ${leg}: W held from frame 30, it has walked into the crate and is stopped at its face by frame 120, which fills from 40% to 60% of the frame",
+          ok: share >= 4000 && share <= 6000, why: "the crate covers ${share} hundredths of a percent");
+}

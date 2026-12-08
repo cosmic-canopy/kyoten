@@ -27,9 +27,10 @@
 #     a test project in this repository: its own lines held to its lines.json (tools/game-lines.mjs) and its web
 #     code, built through the kyoten tool at --release as a player gets it, to its web-size.json
 #     (tools/web-size.mjs), Closure held to have run over it and its JS to name its data file alone;
-#   - each example game that is cloned under examples/games/: `examples/games/fps`, checked through the tool and
-#     held to its own two records the same way; `examples/games/vr` checked. A game that is not cloned is skipped,
-#     and says so.
+#   - each example game that is cloned under examples/games/: `examples/games/fps`, the FPS demo (KYR-11), built
+#     and played by script by the tool's tests above (example_tests.kama), natively and in each browser named,
+#     debug and release, then checked through the tool and held to its own two records the same way;
+#     `examples/games/vr` checked. A game that is not cloned is skipped, and says so.
 #
 # Every wasm leg runs a debug build and a release build, as every native leg does (rendering.md § Decided,
 # 2026-11-17): a wasm release runs Closure over its JS since kama 0.9.966 (KR-289), and a game ships that build. A
@@ -270,7 +271,34 @@ if "$KAMA" build "$TOOL/kama.json" -o "$tool_exe" > "$OUT/build-tool.log" 2>&1 &
         echo "skip the spin fixture on wasm: no emcc or node on PATH"
     fi
     "$tool_tests" "$tool_exe" "$KAMA" "$TOOL/tests/fixtures" ${web[@]+"${web[@]}"} --templates "$TEMPLATES" \
-        | tee "$OUT/tool-tests.log" || failed=1
+        --examples "$GAMES" | tee "$OUT/tool-tests.log" || failed=1
+    # The whole program ran: `--only <group>` is the developer's switch, and a gate that took it held one group.
+    if grep -q "^kyoten tool tests: [0-9]* cases, " "$OUT/tool-tests.log"; then
+        echo "ok   the tool's tests ran every group"
+    else
+        echo "FAIL the tool's tests did not run every group: no \`kyoten tool tests: <n> cases\` line"
+        failed=1
+    fi
+    # fps, where kyoten-example-fps is cloned: played natively, debug and release, and in each browser named,
+    # debug and release, so a leg skipped by accident fails.
+    if [ -f "$GAMES/fps/kama.json" ]; then
+        held="$(grep -c "^ok   fps: natively, .*: the frame written is a PNG" "$OUT/tool-tests.log" || true)"
+        if [ "$held" = 2 ]; then
+            echo "ok   fps natively: played, debug and release"
+        else
+            echo "FAIL fps natively: $held legs played, want 2, debug and release"
+            failed=1
+        fi
+        if [ "$browsed" -gt 0 ]; then
+            held="$(grep -c "^ok   fps: in .*: the frame written is a PNG" "$OUT/tool-tests.log" || true)"
+            if [ "$held" = "$((browsed * 2))" ]; then
+                echo "ok   fps in a browser: $held frames held, debug and release in each browser named"
+            else
+                echo "FAIL fps in a browser: $held frames held, where $browsed named, debug and release, want $((browsed * 2))"
+                failed=1
+            fi
+        fi
+    fi
     # The hello cube, templates/hello-cube: its frame held natively, debug and release, and in each browser named,
     # debug and release, so a leg skipped by accident fails, as a template that is not there does.
     held="$(grep -c "^ok   the hello cube: natively, .*: the frame written is a PNG" "$OUT/tool-tests.log" || true)"
@@ -515,8 +543,9 @@ else
     failed=1
 fi
 
-# The example games, each its own repository, cloned or skipped. fps holds the hello cube's code until the first
-# slice's step 12 gives it a player: checked through the tool, and held to its own two records.
+# The example games, each its own repository, cloned or skipped. fps is the FPS demo (the first slice's step 12): built
+# and played by script by the tool's tests above (example_tests.kama); here checked through the tool, and held to its
+# own two records.
 for game in fps vr; do
     step "$GAMES/$game"
     if [ ! -f "$GAMES/$game/kama.json" ]; then

@@ -287,3 +287,63 @@ KYR-29 and KYR-40.
      with its reason: the same game under its old name measures 348,606 B on the same compilers, 120 B under that
      entry, and the two trees differ in the names alone.
   5. **fps is unchanged until step 12** gives it a player and records of its own.
+
+- **2026-12-07, built: the player walks in fps, A2's first part** (the sixty-sixth session; the first slice's step
+  12, its first part), on kama 0.9.1085, with no hierarchy yet: the camera rides the player's own entity, at its
+  feet, until its head is a child of it (KYR-62), and the cases and fps's README say so.
+  1. **The game is 41 lines of its own,** where the hello cube it was is 15:
+     - `main` (2), and the record naming its backend, `"backends": { "kyoten::physics::Physics":
+       "physics_jolt::Jolt" }` (1);
+     - the `player` module (24, and its record's 2): `Walker`, a component of four numbers (its speed, its jump, its
+       gravity, and the radians a unit of look turns it), and `walk`, an Update processor. Look turns the body about
+       the vertical, and `CharacterMotion.velocity` is `move` along the way the body faces, the fall carried from
+       `CharacterGround.velocity` less gravity, and a jump on `jump.pressed` from the ground;
+     - the content's root record (6): `app` with its title and `start: ["sun"]`, the camera being the player's; a
+       `block` prefab (`Collider`, and `Mesh` a box), sized and coloured where it is placed; a `player` prefab
+       (`Character`, `Walker`, `Camera`, `Actions { player: 1 }`, `Cursor` locked); and the bindings of `move`
+       (W, A, S and D, the left stick), `look` (the mouse's motion, the right stick scaled by 1500) and `jump`
+       (Space, a pad's South);
+     - the yard's one zone (6): a floor 20 m square, a crate 2 m on a side 5 m ahead, and the player a metre up.
+
+     It imports nothing of Jolt. Its manifest depends on `@kyoten/physics_jolt` by path, and `kyoten check` holds
+     its `player` module to the simulation's fence.
+  2. **Its cases play it by script, with no window and no person** (`tools/kyoten/tests/src/example_tests.kama`, on
+     KYR-84's `--input`; a game that is not cloned is skipped, and the run says so). The tool's tests build it once
+     natively in debug and once in release, run the program again for each case with `--no-window --fixed-fps 60
+     --quit-after <n> --write-frame`, and read each frame by colour (`Tint` in `frame_check.kama`: the pixels the
+     crate's blue and the floor's green cover, and where the blue's middle is). 18 cases a mode:
+     - it starts in the air, lands, and stands still, a frame half a second later the same pixel for pixel;
+     - W walks it toward the crate, which stops it at its face, and it stays there, pixel for pixel; D for half a
+       second, then W, and it walks past;
+     - Space jumps, and it comes down where it stood; a second press in the air and a key held down are each the
+       one jump's frame, pixel for pixel;
+     - the mouse turns it each way, and turned about it walks away from the crate;
+     - a pad, once a button has made it player 1's, walks, jumps and turns it, the walk and the jump the
+       keyboard's frames pixel for pixel.
+
+     In each browser the gate names, debug and release, one run: W from frame 30, and it stands at the crate's face
+     by frame 120.
+  3. **13 mutations of the game's own code and content, 13 caught,** each restored byte for byte: it never walks
+     forward, never sidesteps, never jumps, never falls; forward is backward; the look turns it the other way; it
+     jumps in the air, and while Space is held; the crate has no collider; a pad's South is not jump, its left stick
+     is turned a quarter, its right stick does not look; and it walks along the world's axes, not the way it faces.
+     The first batch caught 12: no case walked after a turn, so the last one passed, and the case that turns about
+     and walks away was added and catches it.
+  4. **Found on the way.**
+     - **`kyoten check` refused the game** until `@kama/jolt` declared its modules' `importsOnly` (kama-jolt
+       `4b68be8`): the fence reads what each module a game reaches may import, and Jolt's package said nothing. The
+       package saying so is the general answer, where the fence excepting a backend would not have been.
+     - **A game's `debug.optimize` names the package, `"@kama/jolt"`.** kama refuses an import root the program
+       does not itself import (`jolt`), about 50 s into a build, and `kama check` does not look; `@kama/jolt`'s
+       README says so now (kama-jolt `122d19d`).
+     - **The first run failed 4 of 32 on the measure, never the game:** the floor's green led its red by 39 where
+       `Tint` asks 40, and the floor was recoloured.
+  5. **Its two records, in its own repository** (kyoten-example-fps `ebe493e`): 41 lines, and **604,420 B** of web
+     code (wasm 582,456, JS 21,964) on kama 0.9.1085 and emcc 7.0.3, where the hello cube is 348,734 B on the same
+     compilers. The 255,686 B between them is what a physics world with a character in it costs a game on the web
+     today, a measurement and never a cap.
+  6. **The tool's tests take `--only <group>`,** a developer's switch that runs one group (`--only example` is fps
+     alone, about 4 minutes natively), and the gate fails a run that took it: it wants the line `kyoten tool tests:
+     <n> cases`, which an `--only` run does not print, shown on such a run's log.
+  - **Noted, not built:** several frames written in one run, since each case runs the program again; and a script
+    read from a file.

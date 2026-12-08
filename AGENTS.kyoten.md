@@ -59,7 +59,7 @@ tools/kyoten/out/kyoten check engine/kama.json --kama "$(tools/kama --which)"   
 tools/kama pkg install templates/hello-cube/kama.json   # the hello cube, kyoten's own test project
 tools/kyoten/out/kyoten run templates/hello-cube/kama.json --kama "$(tools/kama --which)"   # the hello cube, in a window
 tools/kama pkg install examples/games/fps/kama.json # an example, when kyoten-example-fps is cloned there
-tools/kyoten/out/kyoten check examples/games/fps/kama.json --kama "$(tools/kama --which)"
+tools/kyoten/out/kyoten run examples/games/fps/kama.json --kama "$(tools/kama --which)"   # the FPS demo, in a window
 tools/test.sh                                       # the whole suite: the gate before every commit
 ```
 
@@ -125,10 +125,13 @@ skipped fails, and so does a template that is not there), and the gate holds its
 (`tools/web-size.mjs`), both tools held first to crafted records. That build is named by its absolute path, and its
 JS must name its data file alone all the same, as kama names it since 0.9.1081 (KY-73, closed). A record is written
 on purpose, with its reason, by `tools/update-lines.sh` or `tools/update-web-size.sh`. Then each cloned example:
-`examples/games/fps` is checked through the tool and held to its own two records the same way, each in the example's
-own repository, and `examples/games/vr` is checked. A leg with no `emcc` or `node`, or a game that is not cloned, is
-skipped, and says so. Run it from an interactive UCRT64 shell (`bash -lic`) so the
-wasm legs run.
+`examples/games/fps`, the FPS demo (KYR-11), is built by the tool's tests and played by script (`example_tests.kama`,
+on `--input`), natively with no window, debug and release, and on the page in each browser, debug and release (a leg
+skipped fails), then checked through the tool and held to its own two records the same way, each in the example's
+own repository, and `examples/games/vr` is checked. The tool's tests take `--only <group>` for one group while
+working (`--only example` is fps alone), and the gate fails a run that took it. A leg with no `emcc` or `node`, or a
+game that is not cloned, is skipped, and says so. Run it from an interactive UCRT64 shell (`bash -lic`) so the wasm
+legs run.
 
 **Every wasm leg runs a debug build and a release build,** here and in every package, as every native leg does (the
 owner, 2026-11-17, [design/rendering.md](docs/design/rendering.md) § Decided): since kama 0.9.966 a wasm release runs

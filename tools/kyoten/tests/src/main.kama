@@ -2,21 +2,25 @@
 // builds with and the fixtures folder, all injected, so a test never finds either program by itself:
 //
 //   kyotenclitests <kyoten> <kama> <fixtures> [--wasm [--browsers <browsers.mjs>]] [--templates <templates>]
+//                  [--examples <examples/games>] [--only <group>]
 //
 // `--wasm` adds the spin fixture's web build, run under node (tools/test.sh passes it when emcc and node are there), and
 // `--browsers` its page in each browser the gate's tools/browsers.mjs names, drawing on the page's canvas (tools/test.sh
 // passes it when that script finds one). `--templates` names kyoten's templates folder: each template is built
-// through the tool and held to its milestone, and one that is missing fails (template_tests.kama). The bare fixture, a
+// through the tool and held to its milestone, and one that is missing fails (template_tests.kama). `--examples` names
+// the folder the example games are cloned in, each its own repository: a cloned one is built through the tool and
+// played by script (example_tests.kama), and one that is not cloned is skipped, said so. `--only <group>` runs one
+// group's cases, for the developer at work on it: its last line says so, and the gate fails a run that did. The bare fixture, a
 // world with nothing placed, writes its frame natively, and on the page in each browser beside spin (bare_tests.kama).
 // The staged fixtures name a backend for a world component that takes one, or fail to (staged_tests.kama), and mishooked
 // names hooks the tool refuses (hooked_tests.kama).
 
 import { core::println, core::eprintln, core::env::args, std::collections::DynamicArray, Tally, Setup, spinTests,
-         browserTests, scheduleTests, requiresTests, refusalTests, fenceTests, drawnTests, templateTests,
+         browserTests, scheduleTests, requiresTests, refusalTests, fenceTests, drawnTests, templateTests, exampleTests,
          bareTests, stagedTests, hookedTests, physicalTests };
 
 fn void usage() {
-    eprintln(s: "usage: kyotenclitests <kyoten> <kama> <fixtures> [--wasm [--browsers <browsers.mjs>]] [--templates <dir>]");
+    eprintln(s: "usage: kyotenclitests <kyoten> <kama> <fixtures> [--wasm [--browsers <browsers.mjs>]] [--templates <dir>] [--examples <dir>] [--only <group>]");
 }
 
 fn uint8 main() {
@@ -26,33 +30,39 @@ fn uint8 main() {
     bool wasm = false;
     string browsers = "";
     string templates = "";
+    string examples = "";
+    string only = "";
     isize i = 3;
     while (i < all.length()) {
         if (all[i] == "--wasm") { wasm = true; i = i + 1; continue; }
         if (all[i] == "--browsers" && i + 1 < all.length()) { browsers = copy all[i + 1]; i = i + 2; continue; }
         if (all[i] == "--templates" && i + 1 < all.length()) { templates = copy all[i + 1]; i = i + 2; continue; }
+        if (all[i] == "--examples" && i + 1 < all.length()) { examples = copy all[i + 1]; i = i + 2; continue; }
+        if (all[i] == "--only" && i + 1 < all.length()) { only = copy all[i + 1]; i = i + 2; continue; }
         usage();
         return 2;
     }
     if (!browsers.isEmpty() && !wasm) { usage(); return 2; }
     Setup s = Setup.make(kyoten: copy all[0], kama: copy all[1], fixtures: copy all[2], wasm: wasm, browsers: give browsers,
-                       templates: give templates);
+                       templates: give templates, examples: give examples);
     Tally t = Tally.make();
-    spinTests(t: t, s: s);
-    bareTests(t: t, s: s);
-    browserTests(t: t, s: s);
-    scheduleTests(t: t, s: s);
-    requiresTests(t: t, s: s);
-    drawnTests(t: t, s: s);
-    refusalTests(t: t, s: s);
-    stagedTests(t: t, s: s);
-    hookedTests(t: t, s: s);
-    physicalTests(t: t, s: s);
-    fenceTests(t: t, s: s);
-    templateTests(t: t, s: s);
+    if (only.isEmpty() || only == "spin") { spinTests(t: t, s: s); }
+    if (only.isEmpty() || only == "bare") { bareTests(t: t, s: s); }
+    if (only.isEmpty() || only == "browser") { browserTests(t: t, s: s); }
+    if (only.isEmpty() || only == "schedule") { scheduleTests(t: t, s: s); }
+    if (only.isEmpty() || only == "requires") { requiresTests(t: t, s: s); }
+    if (only.isEmpty() || only == "drawn") { drawnTests(t: t, s: s); }
+    if (only.isEmpty() || only == "refusal") { refusalTests(t: t, s: s); }
+    if (only.isEmpty() || only == "staged") { stagedTests(t: t, s: s); }
+    if (only.isEmpty() || only == "hooked") { hookedTests(t: t, s: s); }
+    if (only.isEmpty() || only == "physical") { physicalTests(t: t, s: s); }
+    if (only.isEmpty() || only == "fence") { fenceTests(t: t, s: s); }
+    if (only.isEmpty() || only == "template") { templateTests(t: t, s: s); }
+    if (only.isEmpty() || only == "example") { exampleTests(t: t, s: s); }
     int32 runs = t.count();
     int32 failed = t.failed();
-    println(s: "kyoten tool tests: ${runs} cases, ${failed} failed");
+    if (only.isEmpty()) { println(s: "kyoten tool tests: ${runs} cases, ${failed} failed"); }
+    else { println(s: "kyoten tool tests, only ${only}: ${runs} cases, ${failed} failed"); }
     if (failed > 0) { return 1; }
     return 0;
 }

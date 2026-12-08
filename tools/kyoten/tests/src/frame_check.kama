@@ -6,7 +6,7 @@
 import { std::collections::DynamicArray, std::fs::readFile, std::io::IoError,
          image::Image, image::ImageError, image::PixelFormat, image::DecodeOptions, image::png::decode as pngDecode };
 
-export { FrameSeen, frameAt, framesApart };
+export { FrameSeen, frameAt, framesApart, Tint, tintAt };
 
 type value FrameSeen {
     public bool read = false;
@@ -114,5 +114,72 @@ fn void measure(const ref Image img, ref FrameSeen seen) {
         seen.meanRed = r / seen.covered;
         seen.meanGreen = g / seen.covered;
         seen.meanBlue = b / seen.covered;
+    }
+}
+
+// Where a colour is in a frame: a pixel is blue, or green, when that channel leads each of the other two by 40 or
+// more, which a lit surface of that colour keeps on every GPU and black, grey and white never have. A level coloured
+// so, a blue crate on a green floor, is read by what the camera sees of each.
+type value Tint {
+    public bool read = false;
+    public int64 width = 0;
+    public int64 height = 0;
+    public int64 blue = 0;
+    public int64 green = 0;
+    // The blue pixels' middle, its column from the left and its row from the top; 0 where the frame has none.
+    public int64 blueX = 0;
+    public int64 blueY = 0;
+
+    public ctor none() { }
+
+    // The share of the frame that is blue, and green, in hundredths of a percent.
+    public const fn int64 blueBasisPoints() {
+        if (this.width * this.height == 0) { return 0; }
+        return this.blue * 10000 / (this.width * this.height);
+    }
+    public const fn int64 greenBasisPoints() {
+        if (this.width * this.height == 0) { return 0; }
+        return this.green * 10000 / (this.width * this.height);
+    }
+}
+
+// The PNG at `path` read back and its blue and green measured; `read` false when it is missing or not a PNG.
+fn Tint tintAt(const ref string path) {
+    Tint seen = Tint.none();
+    Optional<Image> img = rgbaAt(path: path);
+    match (give img) {
+        case Some(value: eight): { tinted(img: eight, seen: seen); }
+        case None: { }
+    };
+    return seen;
+}
+
+fn void tinted(const ref Image img, ref Tint seen) {
+    seen.read = true;
+    seen.width = cast<int64>(img.width());
+    seen.height = cast<int64>(img.height());
+    if (seen.width == 0) { return; }
+    int64 columns = 0;
+    int64 rows = 0;
+    borrow img.samples8() as px {
+        isize i = 0;
+        int64 at = 0;
+        while (i + 3 < px.length()) {
+            int64 r = cast<int64>(px[i]);
+            int64 g = cast<int64>(px[i + 1]);
+            int64 b = cast<int64>(px[i + 2]);
+            if (b >= r + 40 && b >= g + 40) {
+                seen.blue = seen.blue + 1;
+                columns = columns + at % seen.width;
+                rows = rows + at / seen.width;
+            }
+            if (g >= r + 40 && g >= b + 40) { seen.green = seen.green + 1; }
+            i = i + 4;
+            at = at + 1;
+        }
+    }
+    if (seen.blue > 0) {
+        seen.blueX = columns / seen.blue;
+        seen.blueY = rows / seen.blue;
     }
 }

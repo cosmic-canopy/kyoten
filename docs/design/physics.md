@@ -349,6 +349,16 @@
   - **Rejected:** (B) moving bodies built before the player walks, which the player does not need; (C) a child's
     collider read once at load, right for a level that never moves and silently wrong the moment a parent does.
 
+- **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
+  [examples.md](examples.md) § Decided, 2026-12-07, its built entry, has the game, its cases and its mutations). What
+  it showed of the module:
+  - a game names the backend in one record and depends on `@kyoten/physics_jolt`, and its own code touches the
+    character's components alone, `CharacterMotion` written and `CharacterGround` read, never Jolt;
+  - `@kama/jolt` declares its modules' `importsOnly` (kama-jolt `4b68be8`), so the tool's fence passes a game with
+    Jolt behind it;
+  - a game's debug build compiles Jolt optimized by naming `"@kama/jolt"` in its `debug.optimize`;
+  - the game's web code with Jolt in it is 604,420 B, 255,686 B over the hello cube's on the same compilers.
+
 - **2026-12-07, built: Jolt's adapter, `physics_jolt/`** (the sixty-fifth session), in one commit on kyoten's pin,
   `0.9.1073+g07679969`, gated by `tools/test.sh`, test-first on the contract as `kyoten::physics` calls it, with
   kama-jolt `a1239c4` beside it. What was settled while building, by the rules, is reported for the owner to object to.

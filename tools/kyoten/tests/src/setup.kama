@@ -26,22 +26,27 @@ type resource Setup {
     bool web = false;
     string browsersScript = "";
     string templatesDir = "";
+    string examplesDir = "";
 
     // `browsers`: the gate's tools/browsers.mjs, which names the browsers the spin fixture's page runs in, "" for none.
     // `templates`: kyoten's templates folder (templates), "" when the caller hands none; the gate always does.
-    public ctor make(string kyoten, string kama, string fixtures, bool wasm, string browsers, string templates) {
+    // `examples`: the folder the example games are cloned in (examples/games), "" when the caller hands none.
+    public ctor make(string kyoten, string kama, string fixtures, bool wasm, string browsers, string templates,
+                     string examples) {
         this.kyotenPath = give kyoten;
         this.kamaPath = give kama;
         this.fixturesDir = give fixtures;
         this.web = wasm;
         this.browsersScript = give browsers;
         this.templatesDir = give templates;
+        this.examplesDir = give examples;
     }
 
     public const fn const ref string kama() { return this.kamaPath; }
     public const fn bool wasm() { return this.web; }
     public const fn const ref string browsers() { return this.browsersScript; }
     public const fn const ref string templates() { return this.templatesDir; }
+    public const fn const ref string examples() { return this.examplesDir; }
 
     // A path inside the fixtures folder: `fixture(at: "spin/kama.json")`.
     public const fn string fixture(const ref string at) { return this.fixturesDir + "/" + at; }
