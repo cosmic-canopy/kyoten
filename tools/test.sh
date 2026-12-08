@@ -95,7 +95,7 @@ echo "test: $("$KAMA" --version)"
 # 2026-12-08): CI checks each out where the gate finds it, and here the gate warns when one is not the commit recorded,
 # as tools/kama warns of the compiler. tools/siblings.sh held first to crafted repositories, then this machine's warned of.
 step "the repositories beside kyoten (tools/siblings.sh, crafted, then .siblings)"
-SIB="$OUT/siblings"
+SIB="$ROOT/$OUT/siblings"   # absolute, since a remote named by a relative path is read from inside the repository
 rm -rf "$SIB"
 mkdir -p "$SIB/remote" "$SIB/root"
 git init -q --bare "$SIB/remote/pkg.git"
