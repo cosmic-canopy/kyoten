@@ -26,7 +26,7 @@
 #   - each example game that is cloned under examples/games/: `examples/games/fps`, the hello cube (the first slice's
 #     step 10, KYR-14), its own lines held to its lines.json (tools/game-lines.mjs) and its web code, built through the
 #     kyoten tool at --release as a player gets it, to its web-size.json (tools/web-size.mjs), Closure held to have
-#     run over it and its JS to name its data file alone (KY-73); `examples/games/vr` checked. A game that is not
+#     run over it and its JS to name its data file alone, built by an absolute path; `examples/games/vr` checked. A game that is not
 #     cloned is skipped, and says so.
 #
 # Every wasm leg runs a debug build and a release build, as every native leg does (rendering.md § Decided,

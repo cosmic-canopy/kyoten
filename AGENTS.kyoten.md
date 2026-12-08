@@ -118,9 +118,9 @@ fence, the tiers and the platform flags (KYR-53). Then each cloned example. `exa
 (KYR-14): the tool's tests build it through the tool and hold its frame natively with no window, debug and release,
 turned 15 steps later, and on the page in each browser, debug and release (a leg skipped fails), and the gate holds its
 own lines to its `lines.json` (`tools/game-lines.mjs`) and its web code, built at `--release` as a player gets it, to
-its `web-size.json` (`tools/web-size.mjs`), both tools held first to crafted records. That build is made from inside
-its output folder, and its JS must name its data file alone, since emscripten writes the path the build was given into
-it (KY-73). A record sits in the example's own repository and is written on purpose, with its reason, by
+its `web-size.json` (`tools/web-size.mjs`), both tools held first to crafted records. That build is named by its
+absolute path, and its JS must name its data file alone all the same, as kama names it since 0.9.1081 (KY-73, closed).
+A record sits in the example's own repository and is written on purpose, with its reason, by
 `tools/update-lines.sh` or `tools/update-web-size.sh`. `examples/games/vr` is checked. A leg with no `emcc` or `node`,
 or a game that is not cloned, is skipped, and says so. Run it from an interactive UCRT64 shell (`bash -lic`) so the
 wasm legs run.

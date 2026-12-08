@@ -172,7 +172,10 @@ KYR-29 and KYR-40.
   14 B of brotli with the output folder's name, which the mutation driver found. The gate and
   `tools/update-web-size.sh` now build an example from inside its output folder, and a case holds that its JS names
   its data file alone; red first on the path-carrying build. `kyoten build` itself still passes `-o` through, so a
-  developer's absolute `-o` ships their path until kama's answer.
+  developer's absolute `-o` ships their path until kama's answer. **Answered on 2026-12-07:** kama names a preloaded
+  data file by the name the page fetches since 0.9.1081 (its KR-479), and the pin is at 0.9.1085, so the gate and
+  `tools/update-web-size.sh` build by an absolute `-o` again and the case holds kama's fix on that build: red on
+  0.9.1073, whose JS carried the builder's folders, and green on 0.9.1085 (`datafile_hello-cube.data`).
 
   **Measured** (2026-12-05, kama 0.9.1068, emcc 6.0.13): the hello cube's web code is **342,514 B** of brotli, wasm
   320,502 and JS 22,012, 2.3 times the 150 KB gauge, `@kama/graphics`' cube alone 183,967 B. The levers, each alone:

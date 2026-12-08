@@ -40,7 +40,7 @@ name="$(basename "$game")"
 js="engine/tests/out/games/$name/web-release/$name.js"
 buildExampleWeb "$game" "$js" "engine/tests/out/games/$name-web-release.log"
 dataNamedAlone "$js" || {
-    echo "update-web-size: $js names its data file by a folder, so its size depends on where it was built (KY-73)" >&2
+    echo "update-web-size: $js names its data file by a folder, so its size depends on where it was built (kama names it alone since 0.9.1081)" >&2
     exit 1
 }
 read -r wasmBytes jsBytes <<< "$(measureExampleWeb "$js")"
