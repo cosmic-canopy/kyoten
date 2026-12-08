@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-07, the sixty-sixth session)
+## Where it stands (2026-12-08, the sixty-sixth session)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -56,10 +56,12 @@ natively and on wasm, debug and release, a walk's hash equal on every leg; `kyot
 yard of box prefabs on Jolt, played by script with KYR-84's `--input`, natively and in each browser, debug and
 release. Its camera rides the player's own entity until its head is a child of it. **KYR-62 is under way:** its
 questions are answered (components.md § Decided, 2026-12-07, questions 2 to 4, 6, 8 and 9), and its first piece,
-the `Transform` interface over `WorldTransform`, is built and waits for its gate (the sixty-sixth session's record,
-below). **First, CI** (KYR-13's first part, brought forward: web-and-native.md § Decided, 2026-12-08): GitHub's
-hosted runners running `tools/test.sh` on every push. Then `RelativeTransform`, its cached world place, `children`, and
-fps's head child with the camera.
+the `Transform` interface over `WorldTransform`, is on `main` (kyoten `cb573e4`, fps `4447435`). **CI runs the gate**
+(KYR-13's first part, brought forward: web-and-native.md § Decided, 2026-12-08): `tools/test.sh` on GitHub's hosted
+runners, Linux, Windows and macOS, on `main`'s newest commit, a newer push cancelling the run before it. It has not yet
+run green on every leg: Linux's ran the gate to its end, every leg green but the browsers' (the sixty-sixth session's
+record, below). Next: what CI finds, first, then `RelativeTransform`, its cached world place, `children`, and fps's head
+child with the camera.
 
 **Track 1 is under way, and each package keeps its own order** (`SPEC.md`, `ROADMAP.md`, its detail, and for
 `@kama/gpu` `COVERAGE.md`, 96 of webgpu.h's 206 functions called):
@@ -1215,7 +1217,7 @@ forty-fourth). Where the work is:**
      `--headless --fixed-fps 60 --quit-after N`; `engine/content/`'s first record;
      `folderFor` and its exception removed; REFERENCE's tier picture with `run` in `kyoten::platform`.
 
-**The sixty-sixth session** (2026-12-07). Nothing was incoming on any origin, and kama's range since the pin was the
+**The sixty-sixth session** (2026-12-07 and 08). Nothing was incoming on any origin, and kama's range since the pin was the
 readying's 26 commits, to 0.9.1085, its tree holding KR-482's work uncommitted. Five questions were asked at the start,
 in full in the chat, and answered over several rounds, each recommendation revised on the owner's replies and the peers
 read again at their source.
@@ -1247,7 +1249,10 @@ read again at their source.
 - **Question 10, CI** (web-and-native.md § Decided, 2026-12-08, question 7; "C, build the hosted runners first. Kyoten
   and all of the packages are public open source repos so they can be pushed and gain CI as well."): KYR-13's first
   part, brought forward, before step 12 goes on. The owner's practice with kama answers the concern below: push, start
-  the next session while CI runs the whole suite, and fix what it finds.
+  the next session while CI runs the whole suite, and fix what it finds. Then, seeing four runs at once: "I'm betting
+  it is waiting on machines and we shouldn't be greedy", and "kama replaces and I think we should too for now... the
+  latest run is what matters": a newer push cancels the run before it, as kama's CI does, and a change to docs alone
+  runs nothing (web-and-native.md § Decided; kyoten `805949e`).
 - **The owner's concern, time lost to builds** ("My main concern is about efficiency and we lose a lot of time to
   builds. If we haven't done any work and are just bumping kama do we need to run full builds for that?"). The bump's
   round of every suite took about 2 h 40 min, and the packages' gates 95 min more, and found nothing in kama's range.
@@ -1280,8 +1285,8 @@ read again at their source.
   functions called); kama-jolt `4b68be8`, its modules' `importsOnly`, so the fence passes a game with Jolt behind it,
   and `122d19d`, its README naming `"@kama/jolt"` in a game's `debug.optimize` (kama refuses the import root `jolt`,
   50 s into a build). `@kama/graphics`' cube web-size entry for emcc 7.0.3 is left uncommitted for the readying.
-- **Built, not gated: KYR-62's first piece** (committed in the worktree `../kyoten-s66` as `cf10715` over `1b3a440`, and
-  in its fps clone as `4447435` over `ebe493e`; both saved as patches in `.scratch/s66/b1/held/`, on this machine only):
+- **Built: KYR-62's first piece** (kyoten `cb573e4`, fps `4447435`, `.siblings` moving fps with it; built in the worktree
+  `../kyoten-s66` over `1b3a440`, replayed onto `main`'s tip unchanged, and the worktree removed):
   `Transform` the interface, its mover `rotateY`, over `WorldTransform`, today's component renamed through the engine,
   its tests, the adapter's, the tool's fixtures, the hello cube and fps. The tool takes `Transform t` as a write and
   `const Transform t` as a read, refuses `ref Transform` and `const ref Transform` at the processor's line, refuses a
@@ -1291,7 +1296,32 @@ read again at their source.
   expectations of the old generated names corrected after the run, and 459 with the case added; 13 mutations, 11 caught,
   the third after a case was added for it (two readers of a transform, one through the interface), and 2 shown
   equivalent and the lines they mutated removed. The hello cube's web code measures 350,948 B (76 B more, the world
-  kind's longer names) and fps's 604,735 B, each recorded with that reason. Its gate did not fit this session.
+  kind's longer names) and fps's 604,735 B, each recorded with that reason. Before its push, the smoke on `main`'s tip:
+  `kama check` on the engine, its tests, the adapter and the tool, the engine's 1,197 cases natively, and the tool's
+  refusal (113), spin (108), template (15) and example (38) groups; CI runs the rest.
+- **Built: CI, KYR-13's first part** (web-and-native.md § Decided, 2026-12-08; kyoten `549b2f7` to `805949e`, kama-gpu
+  `caa5e5a`): `.github/workflows/ci.yml`, the gate on GitHub's hosted runners, Linux (ubuntu-26.04), Windows
+  (windows-2025, msys2's UCRT64) and macOS (macos-26, arm64), each leg building kama at `.kama-version`, checking out
+  `.siblings`' commits (`tools/siblings.sh`, 11 crafted cases, 11 mutations caught), fetching the pinned browsers
+  (`tools/fetch-browsers.sh`), and running `tools/test.sh`. A failure reads without signing in: each FAIL line is an
+  annotation carrying the run's own output after it (`.github/annotate.awk`; 3 crafted cases, 10 mutations, 9 caught
+  and the tenth, a carriage return's drop, equivalent here, since msys2's gawk drops it on input), every failure the
+  gate meets prints a FAIL line (`must` and `buildFailed`; 4 crafted cases, 8 mutations caught), and before the gate
+  each pinned browser runs `tools/fixtures/page`, one line printed. What the runs found, each fixed: the siblings
+  cases' remotes named by a relative path (`11fbb1c`); `@kama/gpu`'s DXC fetch on Windows, msys2's unzip matching no
+  name in a zip written with backslashes (kama-gpu `caa5e5a`); the tool's loader, one frame of 38,352 B on macOS arm64,
+  over the engine's 32 KiB guard, which is off on Windows, now written a function a section, what it writes unchanged
+  byte for byte (`7e3784e`); and the gate stopping under `set -e`, with no FAIL line, when the tool did not build
+  (`218d57c`). Linux's run on `d0d61b2` held the gate to its end, every leg green but the browsers': spin, bare and the
+  hello cube in Firefox (exit 1) and in Chrome for Testing (exit 134), debug and release, the reason not shown until
+  `108debf`. Found and open:
+  - **macOS runners** were not given three times ("not acquired by Runner of type hosted even after multiple
+    attempts"), GitHub's capacity; a later push runs the leg again.
+  - **The web code measures less on Linux:** the hello cube 65 B and fps 51 B under their records, the wasm identical
+    and the JS smaller, so the ratchet holds a record exactly on Windows alone. Not yet found why: emscripten's packager
+    sorts what it packs, and the content is LF on both.
+  - **One engine frame near the guard:** std's `BTreeNode<string, BindingRecord>::make__into`, 27,080 B on x64, under
+    32 KiB on arm64 today, the engine's own tests passing there; a larger `BindingRecord` would trip it.
 - **Mistakes to keep:**
   - **A recommendation was built on a peer read too quickly, four times in one question.** Each child as a reference
     to another prefab was nested prefabs alone; a world transform on every entity was Bevy's redundancy; "kept where a
@@ -1311,11 +1341,20 @@ read again at their source.
     fixtures still naming the old column, on a loaded machine. The cheap check that a tree builds, `kyoten check` on
     each fixture, comes before the long run.
   - **kama's own suite ran beside these for hours,** so this session's wall-clock times are not comparable.
+  - **CI's first runs were blind.** A FAIL line without the run's output, a build failure without a FAIL line, and a
+    step's log readable only signed in: each finding cost a round trip of hours. Before a first run, make every
+    failure say why in what can be read.
+  - **Every push ran to its end, four runs at once,** greedy on shared runners, and the owner set it right: the latest
+    run is what matters.
 - **Next session:**
-  0. **CI first** (question 10), then KYR-62's first piece is the first commit it gates.
-  1. **KYR-62's first piece, its gate, then onto `main`:** on this machine `cf10715` and fps's `4447435` from
-     `../kyoten-s66`, or the patches in `.scratch/s66/b1/held/`; on the Mac it is redone from its record (above), since
-     a scratch file does not travel.
+  0. **What CI finds, first:** `805949e`'s run, read from its annotations, beginning with the browser legs on Linux
+     (`tools/fixtures/page` says first whether each browser starts), then what Windows and macOS find. Once every leg
+     is green, AGENTS.kyoten.md's rules change (question 10): before a push, each commit's own cases, red, then green,
+     then its mutations, with the smoke (`kama check` on the engine and the tool, the engine's tests natively, the
+     tool's groups the change touches); CI runs the whole suite on `main`'s newest commit; a bump runs the smoke and
+     each closed gap's repro, then pushes; and the whole suite here is for what CI cannot run, Edge and Chrome as
+     installed, before a readying, until the Mac's runner does.
+  1. **The packages' CI,** on question 11's answer: which kama each builds with.
   2. **KYR-62's next pieces:** `RelativeTransform`, its own value a position, a rotation and a scale and its cached
      world place a matrix (question 8); `world()` and `relative()`; the `children` key in the tool and the loader, the
      link component, and the refusals (a cycle, a relative child with no placed ancestor, `Character` on one, a
@@ -1326,10 +1365,9 @@ read again at their source.
      root and compared with the granular form.
   4. **Then KYR-82, moving bodies,** its questions at its start; KYR-83 with the first held thing; GFX-22 after the
      player.
-  5. **The owner's word on the efficiency rule** (above), then AGENTS.kyoten.md's two rules.
-  6. **On the Mac:** emsdk to 7.0.3, or `@kama/gpu`'s bindings check fails there; the adapter's legs (its walk's
+  5. **On the Mac:** emsdk to 7.0.3, or `@kama/gpu`'s bindings check fails there; the adapter's legs (its walk's
      hash on arm64).
-  7. **Whether `@kama/jolt` is first-party** is kama's to rule, relayed by the owner.
+  6. **Whether `@kama/jolt` is first-party** is kama's to rule, relayed by the owner.
 
 **The sixty-fifth session** (2026-12-06 and 07). Nothing was incoming on any origin. kama's range since the pin was
 17 commits to 0.9.1074, none touching an open KY row, so no bump was asked, and no start round of suites ran: the pin
