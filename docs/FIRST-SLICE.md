@@ -1256,6 +1256,9 @@ read again at their source.
 - **Question 11, which kama a package's CI builds** (web-and-native.md § Decided, 2026-12-08; "I would like to
   minimize CI time as much as reasonable... We should only test against the bumped kama version for each project."):
   each project's own pin, and no job at the oldest kama its `kama.json` declares, as tokio's `minrust` would be.
+- **Question 12, what a package declares as its oldest kama** (web-and-native.md § Decided, 2026-12-08; "B, raise it
+  to the pin with each bump. We can revisit later when we decide we are stable enough to go with min versions."):
+  the pin, every manifest's `"kama"` moved with the package's `.kama-version` at each bump.
 - **The owner's concern, time lost to builds** ("My main concern is about efficiency and we lose a lot of time to
   builds. If we haven't done any work and are just bumping kama do we need to run full builds for that?"). The bump's
   round of every suite took about 2 h 40 min, and the packages' gates 95 min more, and found nothing in kama's range.

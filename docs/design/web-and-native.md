@@ -284,3 +284,10 @@ From [../research/kama-for-engines.md](../research/kama-for-engines.md) §§ 2�
     project builds with. Set aside: a second job at the oldest kama a package's `kama.json` declares, as tokio's
     `minrust` job and serde's old-compiler jobs test theirs (read 2026-12-08), which would make that declared minimum a
     checked one; and kama's latest release, which turns a run red with nothing in the package changed.
+  - **A package declares the pin as its oldest kama, raised at each bump** (the owner, 2026-12-08, question 12: "B,
+    raise it to the pin with each bump. We can revisit later when we decide we are stable enough to go with min
+    versions. right now we are moving fast and could break things."). The bump's commit in a package moves its
+    `.kama-version` and every one of its manifests' `"kama": ">=…"` to the same version, so what a package declares is
+    the compiler its CI passed on, as kama's guidance asks ("Raise it in the same commit that starts using a newer
+    feature"). Set aside for now: each minimum left as written, which nothing tests; and raised only when a package
+    publishes. Revisited when the packages are stable enough for a real minimum, with a job testing it.
