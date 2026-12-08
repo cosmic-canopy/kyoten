@@ -79,10 +79,31 @@ fn string pushFolder(const ref string package, const ref string native, const re
 // `contentDir` is the game's content folder, made absolute, or "" when the game has none; `engineDir` the engine's, or
 // "" when its package has none. `worldFields` is each world component's field in the world, by its full path, and `s`
 // the schedule, which says which of them is made before the world, from what, and with which backend.
+// Written a function a section, so no one frame nears the engine's 32 KiB frame guard, which
+// reaches this tool through its dependency on the engine (components § Decided, question 6, choice 5): whole, it
+// measured 38,352 bytes on macOS arm64 in kyoten's CI, 2026-12-08.
 fn string loaderKama(const ref string game, const ref DynamicArray<Family> families, const ref Index idx,
                      const ref string contentDir, const ref string engineDir,
                      const ref SortedMap<string, string> worldFields, const ref Schedule s) {
     ImportSet names = ImportSet.make(module: copy game);
+    bool anyMade = loaderImports(names: names, game: game, families: families, idx: idx, contentDir: contentDir,
+                                 engineDir: engineDir, worldFields: worldFields, s: s);
+    string t = loaderHead(names: names, game: game, contentDir: contentDir, engineDir: engineDir);
+    t = t + loaderKeys(families: families, idx: idx, worldFields: worldFields);
+    t = t + loaderWorldMakers(names: names, game: game, worldFields: worldFields, s: s);
+    t = t + loaderPrefabFns(names: names, game: game, families: families, idx: idx);
+    t = t + loaderLoadPrefabs(names: names, game: game, families: families);
+    t = t + loaderMakeAndPlace(names: names, game: game, families: families, idx: idx, s: s);
+    t = t + loaderStartWorld(names: names, game: game, families: families, idx: idx, worldFields: worldFields, s: s,
+                             anyMade: anyMade);
+    t = t + loaderRun(names: names, game: game, worldFields: worldFields, s: s, anyMade: anyMade);
+    return t;
+}
+
+// The names the loader's file imports and declares; whether any world component is made before the world.
+fn bool loaderImports(ref ImportSet names, const ref string game, const ref DynamicArray<Family> families,
+                      const ref Index idx, const ref string contentDir, const ref string engineDir,
+                      const ref SortedMap<string, string> worldFields, const ref Schedule s) {
     names.declare(name: "openContent");
     names.declare(name: "loadPrefabs");
     names.declare(name: "startWorld");
@@ -136,7 +157,12 @@ fn string loaderKama(const ref string game, const ref DynamicArray<Family> famil
         }
     }
     if (anyWhole) { names.add(path: "kyoten::content::readWhole"); }
+    return anyMade;
+}
 
+// The file's head, its imports, and `openContent`.
+fn string loaderHead(const ref ImportSet names, const ref string game, const ref string contentDir,
+                     const ref string engineDir) {
     string t = headerLine() + "\n";
     t = t + "// The loader's game-shaped half and the game's `run` (components § Decided, the loader's four questions of\n";
     t = t + "// 2026-11-09; target-platforms § Decided, 2026-11-20): the content opened at the platform's folders, each family's\n";
@@ -156,7 +182,12 @@ fn string loaderKama(const ref string game, const ref DynamicArray<Family> famil
     t = t + "    if (no.any()) { return Result::Err(error: give no); }\n";
     t = t + "    return Result::Ok(value: give stack);\n";
     t = t + "}\n\n";
+    return t;
+}
 
+fn string loaderKeys(const ref DynamicArray<Family> families, const ref Index idx,
+                     const ref SortedMap<string, string> worldFields) {
+    string t = "";
     // The keys each component is matched by.
     foreach (const ref Family f in families.iterConst()) {
         DynamicArray<string> all = DynamicArray.empty();
@@ -175,7 +206,12 @@ fn string loaderKama(const ref string game, const ref DynamicArray<Family> famil
         foreach (const ref string k in keys.iterConst()) { worldAll.add(item: copy k); }
     }
     t = t + "fn DynamicArray<string> " + allWorldKeysName() + "() {\n" + keysBody(keys: worldAll) + "}\n\n";
+    return t;
+}
 
+fn string loaderWorldMakers(const ref ImportSet names, const ref string game,
+                            const ref SortedMap<string, string> worldFields, const ref Schedule s) {
+    string t = "";
     // Each world component made before the world (physics.md § Decided, 2026-12-06, question 11).
     string rootFile = "src/" + game + ".records.json";
     foreach (string w in worldFields) {
@@ -212,7 +248,12 @@ fn string loaderKama(const ref string game, const ref DynamicArray<Family> famil
         t = t + "    };\n";
         t = t + "}\n\n";
     }
+    return t;
+}
 
+fn string loaderPrefabFns(const ref ImportSet names, const ref string game, const ref DynamicArray<Family> families,
+                          const ref Index idx) {
+    string t = "";
     // Each family's prefab, laid from the content.
     foreach (const ref Family f in families.iterConst()) {
         string ty = names.nameOf(path: game + "::generated::" + typeCase(s: f.root()) + "Prefab");
@@ -244,7 +285,11 @@ fn string loaderKama(const ref string game, const ref DynamicArray<Family> famil
         t = t + "    return Optional::Some(value: " + ty + ".of(" + args + "));\n";
         t = t + "}\n\n";
     }
+    return t;
+}
 
+fn string loaderLoadPrefabs(const ref ImportSet names, const ref string game, const ref DynamicArray<Family> families) {
+    string t = "";
     // Every family's prefabs.
     t = t + "// Each family's prefabs, in its members' order, read from `content`: every refusal named, and none when one is.\n";
     t = t + "fn Result<Prefabs, LoadRefusals> loadPrefabs(const ref Content content) {\n";
@@ -278,7 +323,12 @@ fn string loaderKama(const ref string game, const ref DynamicArray<Family> famil
     t = t + "    if (no.any()) { return Result::Err(error: give no); }\n";
     t = t + "    return Result::Ok(value: Prefabs.of(" + fill + "));\n";
     t = t + "}\n\n";
+    return t;
+}
 
+fn string loaderMakeAndPlace(const ref ImportSet names, const ref string game, const ref DynamicArray<Family> families,
+                             const ref Index idx, const ref Schedule s) {
+    string t = "";
     // Each family's entity made, and its placement.
     foreach (const ref Family f in families.iterConst()) {
         string ty = names.nameOf(path: game + "::generated::" + typeCase(s: f.root()) + "Prefab");
@@ -328,7 +378,13 @@ fn string loaderKama(const ref string game, const ref DynamicArray<Family> famil
         t = t + "    return " + makeFn(f: f) + "(world: world, row: row, what: \"placement `\" + placed + \"`\", file: p.file(), cameras: cameras, no: no);\n";
         t = t + "}\n\n";
     }
+    return t;
+}
 
+fn string loaderStartWorld(const ref ImportSet names, const ref string game, const ref DynamicArray<Family> families,
+                           const ref Index idx, const ref SortedMap<string, string> worldFields, const ref Schedule s,
+                           bool anyMade) {
+    string t = "";
     // The world as the content starts it.
     t = t + "// The world as the content starts it (rendering.md § Decided, 2026-12-04): the world record laid over each world\n";
     if (anyMade) {
@@ -386,7 +442,12 @@ fn string loaderKama(const ref string game, const ref DynamicArray<Family> famil
     t = t + "    if (no.any()) { return Result::Err(error: give no); }\n";
     t = t + "    return Result::Ok(value: made);\n";
     t = t + "}\n\n";
+    return t;
+}
 
+fn string loaderRun(const ref ImportSet names, const ref string game, const ref SortedMap<string, string> worldFields,
+                    const ref Schedule s, bool anyMade) {
+    string t = "";
     // The game's run.
     t = t + "fn void refusedAtLoad(const ref LoadRefusals no) {\n";
     t = t + "    foreach (const ref string l in no.lines().iterConst()) { println(s: \"kyoten: refused at load: \" + l); }\n";
