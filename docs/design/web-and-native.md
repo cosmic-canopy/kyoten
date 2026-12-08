@@ -1,6 +1,6 @@
 # Web first, native at parity
 
-**Status:** questions 1–6 and 8 decided on 2026-11-07; 7 waits for KYR-13.
+**Status:** questions 1–6 and 8 decided on 2026-11-07; 7 on 2026-12-08, CI brought forward as KYR-13's first part.
 
 ## What the vision asks
 
@@ -70,7 +70,7 @@ From [../research/kama-for-engines.md](../research/kama-for-engines.md) §§ 2�
    capability one target lacks (kama's `@compileFor` gates whole declarations, so per-platform types)?
 6. **The cost of crossing into JS.** *(Decided 2026-11-07, below.)* Measure the `wgpu*` call cost on the web before designing a renderer that makes
    thousands of calls per frame ([rendering.md](rendering.md)).
-7. **CI for the web.** kama's wasm leg runs under node, not a browser. kyoten needs a browser leg (headless Chrome)
+7. **CI for the web.** *(Decided 2026-12-08, below.)* kama's wasm leg runs under node, not a browser. kyoten needs a browser leg (headless Chrome)
    to test COOP/COEP, workers and WebGPU for real.
 8. **A third family: the headset.** *(Decided 2026-11-07, below.)* Meta Quest is either a browser (WebXR) or an Android
    device (OpenXR). kama's Android target shipped in 0.9.830, and its installable app (KR-283) is next ([xr.md](xr.md)).
@@ -244,3 +244,29 @@ From [../research/kama-for-engines.md](../research/kama-for-engines.md) §§ 2�
      **Players reach Quest natively first,** through OpenXR on Android, once kama's installable app (KY-2) lands. The
      Quest browser serves development until WebGPU in WebXR ships without its flag, and the owner's Quest prototype
      (KYR-4) may revisit this with what it finds on the headset. This answers [xr.md](xr.md) question 1.
+- **2026-12-08, the owner: question 7, CI, brought forward as KYR-13's first part** (the sixty-sixth session's question
+  10, asked in full in the chat with wgpu's own CI read at its source; "C, build the hosted runners first. Kyoten and all
+  of the packages are public open source repos so they can be pushed and gain CI as well.").
+  - **Why now.** The owner's practice with kama: "we often will push to CI and then start the next session while we
+    watch CI so we don't tie up the development with a build and fix whatever breaks in CI." kyoten had no CI, so every
+    batch cost about three hours of this machine before a push, and slowed the session beside it.
+  - **(C), the hosted runners first.** GitHub's hosted runners, Linux, Windows and macOS, each running `tools/test.sh` as
+    it stands, its wasm legs and the pinned browsers with it; then the Mac Mini as a self-hosted runner for the legs only
+    a real GPU answers, once the owner works on it. Rejected: the Mac alone, one platform and a machine that must stay
+    on; and no CI, the suite run in the background here at this machine's speed.
+  - **A software GPU where a runner has none,** as wgpu's own CI does (its `ci.yml`, read 2026-12-08): Mesa's lavapipe on
+    Linux, Windows' own adapter, and Metal on GitHub's macOS runners; in a browser, the pinned Chrome for Testing on
+    SwiftShader, as the gate already runs it. A frame is held to bounds, never to bytes (the tool's tests'
+    `frame_check.kama`), so a software adapter's pixels pass where a GPU's do. Edge and Chrome as installed run as a
+    player's, on a real GPU, so a hosted runner leaves them out by name, and this machine runs them before a readying
+    until the Mac's runner does.
+  - **What CI builds against is recorded.** The compiler by `.kama-version`, built at its commit; the repositories kyoten
+    builds beside (`@kama/window`, `@kama/gpu`, `@kama/graphics`, `@kama/jolt`) and the example games by `.siblings`,
+    their commits, which a run checks out beside kyoten. The gate warns when a checkout here differs from it, as
+    `tools/kama` warns of the compiler. A stopgap for the packages until they publish, when `kama.lock` pins each by
+    its version.
+  - **The practice it changes** (AGENTS.kyoten.md § Rules, once CI first runs green): before a push, each commit's own
+    cases, red first, then green, then its mutations, and the smoke (the engine's and the tool's tests natively, in
+    debug); CI runs the whole suite on every push to `main`, on every leg, the next session starts while it runs, and
+    a red run is fixed first. A bump runs the smoke alone and leaves the rest to CI. The packages gain CI the same way,
+    each running its own suite.

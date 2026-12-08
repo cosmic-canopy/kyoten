@@ -57,7 +57,9 @@ yard of box prefabs on Jolt, played by script with KYR-84's `--input`, natively 
 release. Its camera rides the player's own entity until its head is a child of it. **KYR-62 is under way:** its
 questions are answered (components.md § Decided, 2026-12-07, questions 2 to 4, 6, 8 and 9), and its first piece,
 the `Transform` interface over `WorldTransform`, is built and waits for its gate (the sixty-sixth session's record,
-below). Next: `RelativeTransform`, its cached world place, `children`, and fps's head child with the camera.
+below). **First, CI** (KYR-13's first part, brought forward: web-and-native.md § Decided, 2026-12-08): GitHub's
+hosted runners running `tools/test.sh` on every push. Then `RelativeTransform`, its cached world place, `children`, and
+fps's head child with the camera.
 
 **Track 1 is under way, and each package keeps its own order** (`SPEC.md`, `ROADMAP.md`, its detail, and for
 `@kama/gpu` `COVERAGE.md`, 96 of webgpu.h's 206 functions called):
@@ -1242,6 +1244,10 @@ read again at their source.
   kyoten `3d71a60`): a slot names what it drives, position and rotation by default, scale too, or its whole world
   place, skew included; the matrix is written on the component binding the held thing to its slot, never on its
   `WorldTransform`.
+- **Question 10, CI** (web-and-native.md § Decided, 2026-12-08, question 7; "C, build the hosted runners first. Kyoten
+  and all of the packages are public open source repos so they can be pushed and gain CI as well."): KYR-13's first
+  part, brought forward, before step 12 goes on. The owner's practice with kama answers the concern below: push, start
+  the next session while CI runs the whole suite, and fix what it finds.
 - **The owner's concern, time lost to builds** ("My main concern is about efficiency and we lose a lot of time to
   builds. If we haven't done any work and are just bumping kama do we need to run full builds for that?"). The bump's
   round of every suite took about 2 h 40 min, and the packages' gates 95 min more, and found nothing in kama's range.
@@ -1306,6 +1312,7 @@ read again at their source.
     each fixture, comes before the long run.
   - **kama's own suite ran beside these for hours,** so this session's wall-clock times are not comparable.
 - **Next session:**
+  0. **CI first** (question 10), then KYR-62's first piece is the first commit it gates.
   1. **KYR-62's first piece, its gate, then onto `main`:** on this machine `b852318` and fps's `4447435` from
      `../kyoten-s66`, or the patches in `.scratch/s66/b1/held/`; on the Mac it is redone from its record (above), since
      a scratch file does not travel.
