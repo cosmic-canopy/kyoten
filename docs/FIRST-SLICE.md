@@ -1457,7 +1457,13 @@ read again at their source.
   remainder, and its KR-485 is kama's own CI on Windows dying with no failure (exit 3840).
 - **Next session:**
   - **At its start:** `b8f68b2`'s run, read from its annotations; and whether to bump to kama's newest for KY-75,
-    asked first, a bump moving kyoten's and every package's `.kama-version` and manifests (question 12).
+    asked first, a bump moving kyoten's and every package's `.kama-version` and manifests (question 12). kama is to
+    move its emsdk past 7.0.3 too (the owner, 2026-12-08): when the pin carries it, kyoten's and each package's CI
+    (`setup-emsdk`'s version), this machine's emsdk and the Mac's move with it, and each web-size record takes an entry
+    with that reason, as on 2026-12-07.
+  - **Rows are claimed before work starts** (ROADMAP.md's header, the owner, 2026-12-08, as kama does): KYR-11, KYR-13
+    and KYR-62 are the Windows box's. Each package's `ROADMAP.md` gains kama's paragraph in its next commit (item 1),
+    before another machine starts in it.
   0. **What CI found, fixed first,** each test-first (above, what the first runs found): `@kama/window`'s
      `tools/vendor-sdl.sh` writes `SDL_revision.h`, and `.siblings` moves to it; the tool's emitter splits a game's
      `run()`, as `7e3784e` split its own loader; the browser legs on macOS's runner alone (question 14), left out on
@@ -1470,8 +1476,9 @@ read again at their source.
   1. **The packages' CI** (above): what their first runs found, fixed in each package: every gate's `must` and
      `buildFailed`, so no failure is silent; the cases that assume Windows's native handle, rumble or a hardware GPU
      held where those exist; the browser legs on macOS alone, as kyoten's, so `@kama/window`'s macOS browser failures
-     come first; `@kama/audio`'s on the Mac, whose next session pulls it first; the macOS jobs run again;
-     `tools/fetch-browsers.sh`'s folder under msys2, in kyoten's copy and each package's, test-first.
+     come first; `@kama/audio`'s on the Mac, whose next session pulls it first; the macOS jobs run again; kama's claim
+     paragraph in each `ROADMAP.md`; `tools/fetch-browsers.sh`'s folder under msys2, in kyoten's copy and each
+     package's, test-first.
   2. **KYR-62's next pieces:** `RelativeTransform`, its own value a position, a rotation and a scale and its cached
      world place a matrix (question 8); `world()` and `relative()`; the `children` key in the tool and the loader, the
      link component, and the refusals (a cycle, a relative child with no placed ancestor, `Character` on one, a
