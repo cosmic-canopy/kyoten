@@ -233,11 +233,11 @@ Decided). *Snapshot reads and queued structural changes were decided at componen
 (2026-11-07), with `run` from the game's generated code (target-platforms question 2, 2026-11-07), and with `main` in
 the app's root module and the cube in a module folder, outside and inside the simulation's fence (ai-first-api
 question 3, 2026-11-08), and with `Spin` electing its default (components § Decided, 2026-11-09). **Built at the
-first slice's step 10** (2026-12-04) as `kyoten-example-fps`, A1: these files, with `hello` read as the game's package
-name, which begins every module path, so fps's generated file is `src/fps.generated.kama` and its import
-`fps::generated::Actions`. kyoten's gate draws it natively and in each browser and holds its four checks (A1 in
-[FIRST-SLICE.md](FIRST-SLICE.md)). It moves into kyoten as `templates/hello-cube/`, a test project and `kyoten new`'s
-first content, before fps grows into the FPS demo (examples § Decided, 2026-12-07).
+first slice's step 10** (2026-12-04), A1, first in `kyoten-example-fps` with its package named `fps`, and **since
+2026-12-07 in kyoten itself, `templates/hello-cube/`**, these files as written here, its package `hello`: a test
+project the gate never skips, and `kyoten new`'s first content (examples § Decided, 2026-12-07). kyoten's gate draws
+it natively and in each browser and holds its four checks (A1 in [FIRST-SLICE.md](FIRST-SLICE.md)), and fps grows
+into the FPS demo.
 
 ```kama
 // src/app.kama, written by `kyoten new`; `run` is generated beside it, in src/hello.generated.kama

@@ -36,6 +36,7 @@ compare and measure, then ask.
 | `physics_jolt/` | kyoten's physics backend on Jolt, package `@kyoten/physics_jolt` (`physics_jolt::Jolt`): `kyoten::physics`' `PhysicsBackend` on `@kama/jolt`, a workspace member. A game names it in its root records and never imports Jolt. Its tests are one program in `physics_jolt/tests/`, and its `THIRD-PARTY-NOTICES.md` holds Jolt's and joltc's, compiled into every game that names it |
 | `tools/test.sh` | the whole suite, the gate before every commit |
 | `tools/kyoten/` | the `kyoten` tool, package `@kyoten/cli`, built with `-o kyoten`: it writes a game's generated kama from its records, then runs kama (`generate`, `check`, `build`, `run`, `clean`). Its tests are one program in `tools/kyoten/tests/`, run on the fixture games there |
+| `templates/<name>/` | kyoten's own test projects, tracked here and always present, so the gate never skips one (the owner, 2026-12-07, [design/examples.md](docs/design/examples.md) § Decided). `templates/hello-cube` is the hello cube, package `hello`, depending on `../../engine` by path: the gate holds its frame, its lines and its web code, and KYR-30's `kyoten new` later writes it out as a new game's first content. A template is never offered as an example game |
 | `examples/<kind>/<name>/` | **one separate repository per example**, git-ignored here and optional, kept by kind (the owner, 2026-11-08): games under `examples/games/`, and later kinds such as a simulation or a graphics sample beside it. The games so far are `examples/games/fps` ([kyoten-example-fps](https://github.com/cosmic-canopy/kyoten-example-fps)) and `examples/games/vr` ([kyoten-example-vr](https://github.com/cosmic-canopy/kyoten-example-vr), Meta Quest). Each is a standalone project that depends on `../../../engine` by path. Commit an example in its own repository, never here |
 | `docs/VISION.md` | the owner's brief |
 | `docs/SPIKE.md` | the design spike: what it decided, then its brief as written |
@@ -55,8 +56,10 @@ tools/kama check physics_jolt/kama.json             # Jolt's adapter; its tests 
 tools/kama build tools/kyoten/kama.json -o tools/kyoten/out/kyoten   # the kyoten tool
 tools/kyoten/out/kyoten check <game>/kama.json --kama "$(tools/kama --which)"   # generate, then kama check
 tools/kyoten/out/kyoten check engine/kama.json --kama "$(tools/kama --which)"   # the engine's fence, tiers and flags
+tools/kama pkg install templates/hello-cube/kama.json   # the hello cube, kyoten's own test project
+tools/kyoten/out/kyoten run templates/hello-cube/kama.json --kama "$(tools/kama --which)"   # the hello cube, in a window
 tools/kama pkg install examples/games/fps/kama.json # an example, when kyoten-example-fps is cloned there
-tools/kyoten/out/kyoten run examples/games/fps/kama.json --kama "$(tools/kama --which)"   # the hello cube, in a window
+tools/kyoten/out/kyoten check examples/games/fps/kama.json --kama "$(tools/kama --which)"
 tools/test.sh                                       # the whole suite: the gate before every commit
 ```
 
@@ -114,15 +117,17 @@ the `kyoten` tool's tests (`tools/kyoten/tests/`, on its fixture games, natively
 and release, and spin drawn on the page in each browser `tools/browsers.mjs` names, debug and release, its frame held
 as the native one's; a run holding fewer than two frames a browser fails, and `tools/closure-names.mjs` holds the
 engine's JS to spin's release build), and `kyoten check` on the engine, which holds its modules to the simulation's
-fence, the tiers and the platform flags (KYR-53). Then each cloned example. `examples/games/fps` is the hello cube
-(KYR-14): the tool's tests build it through the tool and hold its frame natively with no window, debug and release,
-turned 15 steps later, and on the page in each browser, debug and release (a leg skipped fails), and the gate holds its
-own lines to its `lines.json` (`tools/game-lines.mjs`) and its web code, built at `--release` as a player gets it, to
-its `web-size.json` (`tools/web-size.mjs`), both tools held first to crafted records. That build is named by its
-absolute path, and its JS must name its data file alone all the same, as kama names it since 0.9.1081 (KY-73, closed).
-A record sits in the example's own repository and is written on purpose, with its reason, by
-`tools/update-lines.sh` or `tools/update-web-size.sh`. `examples/games/vr` is checked. A leg with no `emcc` or `node`,
-or a game that is not cloned, is skipped, and says so. Run it from an interactive UCRT64 shell (`bash -lic`) so the
+fence, the tiers and the platform flags (KYR-53). Then the hello cube, `templates/hello-cube` (KYR-14), a test
+project of this repository and never skipped: the tool's tests build it through the tool and hold its frame natively
+with no window, debug and release, turned 15 steps later, and on the page in each browser, debug and release (a leg
+skipped fails, and so does a template that is not there), and the gate holds its own lines to its `lines.json`
+(`tools/game-lines.mjs`) and its web code, built at `--release` as a player gets it, to its `web-size.json`
+(`tools/web-size.mjs`), both tools held first to crafted records. That build is named by its absolute path, and its
+JS must name its data file alone all the same, as kama names it since 0.9.1081 (KY-73, closed). A record is written
+on purpose, with its reason, by `tools/update-lines.sh` or `tools/update-web-size.sh`. Then each cloned example:
+`examples/games/fps` is checked through the tool and held to its own two records the same way, each in the example's
+own repository, and `examples/games/vr` is checked. A leg with no `emcc` or `node`, or a game that is not cloned, is
+skipped, and says so. Run it from an interactive UCRT64 shell (`bash -lic`) so the
 wasm legs run.
 
 **Every wasm leg runs a debug build and a release build,** here and in every package, as every native leg does (the

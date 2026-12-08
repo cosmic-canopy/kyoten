@@ -1,22 +1,22 @@
 // The kyoten tool's tests, one program. tools/test.sh builds the tool, then runs this with the tool, the kama it
 // builds with and the fixtures folder, all injected, so a test never finds either program by itself:
 //
-//   kyotenclitests <kyoten> <kama> <fixtures> [--wasm [--browsers <browsers.mjs>]] [--examples <examples/games>]
+//   kyotenclitests <kyoten> <kama> <fixtures> [--wasm [--browsers <browsers.mjs>]] [--templates <templates>]
 //
 // `--wasm` adds the spin fixture's web build, run under node (tools/test.sh passes it when emcc and node are there), and
 // `--browsers` its page in each browser the gate's tools/browsers.mjs names, drawing on the page's canvas (tools/test.sh
-// passes it when that script finds one). `--examples` names the folder the example games are cloned in, each its own
-// repository: a cloned one is built through the tool and held to its milestone (example_tests.kama). The bare fixture, a
+// passes it when that script finds one). `--templates` names kyoten's templates folder: each template is built
+// through the tool and held to its milestone, and one that is missing fails (template_tests.kama). The bare fixture, a
 // world with nothing placed, writes its frame natively, and on the page in each browser beside spin (bare_tests.kama).
 // The staged fixtures name a backend for a world component that takes one, or fail to (staged_tests.kama), and mishooked
 // names hooks the tool refuses (hooked_tests.kama).
 
 import { core::println, core::eprintln, core::env::args, std::collections::DynamicArray, Tally, Setup, spinTests,
-         browserTests, scheduleTests, requiresTests, refusalTests, fenceTests, drawnTests, exampleTests,
+         browserTests, scheduleTests, requiresTests, refusalTests, fenceTests, drawnTests, templateTests,
          bareTests, stagedTests, hookedTests, physicalTests };
 
 fn void usage() {
-    eprintln(s: "usage: kyotenclitests <kyoten> <kama> <fixtures> [--wasm [--browsers <browsers.mjs>]] [--examples <dir>]");
+    eprintln(s: "usage: kyotenclitests <kyoten> <kama> <fixtures> [--wasm [--browsers <browsers.mjs>]] [--templates <dir>]");
 }
 
 fn uint8 main() {
@@ -25,18 +25,18 @@ fn uint8 main() {
     if (all.length() < 3) { usage(); return 2; }
     bool wasm = false;
     string browsers = "";
-    string examples = "";
+    string templates = "";
     isize i = 3;
     while (i < all.length()) {
         if (all[i] == "--wasm") { wasm = true; i = i + 1; continue; }
         if (all[i] == "--browsers" && i + 1 < all.length()) { browsers = copy all[i + 1]; i = i + 2; continue; }
-        if (all[i] == "--examples" && i + 1 < all.length()) { examples = copy all[i + 1]; i = i + 2; continue; }
+        if (all[i] == "--templates" && i + 1 < all.length()) { templates = copy all[i + 1]; i = i + 2; continue; }
         usage();
         return 2;
     }
     if (!browsers.isEmpty() && !wasm) { usage(); return 2; }
     Setup s = Setup.make(kyoten: copy all[0], kama: copy all[1], fixtures: copy all[2], wasm: wasm, browsers: give browsers,
-                       examples: give examples);
+                       templates: give templates);
     Tally t = Tally.make();
     spinTests(t: t, s: s);
     bareTests(t: t, s: s);
@@ -49,7 +49,7 @@ fn uint8 main() {
     hookedTests(t: t, s: s);
     physicalTests(t: t, s: s);
     fenceTests(t: t, s: s);
-    exampleTests(t: t, s: s);
+    templateTests(t: t, s: s);
     int32 runs = t.count();
     int32 failed = t.failed();
     println(s: "kyoten tool tests: ${runs} cases, ${failed} failed");

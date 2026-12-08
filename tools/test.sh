@@ -17,17 +17,19 @@
 #     run under node, and the spin fixture's page drawn in each browser tools/browsers.mjs names, debug and release,
 #     its frame held, and the bare fixture's, a world with nothing placed, beside it (a run that skipped a browser
 #     where there is one fails); then the engine's JS held to the spin
-#     fixture's release build by tools/closure-names.mjs. When examples/games/fps is cloned, the same program builds
-#     it through the tool and holds the hello cube's frame (example_tests.kama): natively with no window, debug and
-#     release, turned 15 steps later, and on the page in each browser named, debug and release;
+#     fixture's release build by tools/closure-names.mjs. The same program builds templates/hello-cube through the
+#     tool and holds the hello cube's frame (template_tests.kama): natively with no window, debug and release,
+#     turned 15 steps later, and on the page in each browser named, debug and release, never skipped;
 #   - `kyoten check engine/kama.json`: the engine held to the simulation's fence, its tiers and the platform flags
 #     (KYR-53), then `kama check`;
-#   - tools/web-size.mjs and tools/game-lines.mjs, the examples' ratchets, held to crafted records;
-#   - each example game that is cloned under examples/games/: `examples/games/fps`, the hello cube (the first slice's
-#     step 10, KYR-14), its own lines held to its lines.json (tools/game-lines.mjs) and its web code, built through the
-#     kyoten tool at --release as a player gets it, to its web-size.json (tools/web-size.mjs), Closure held to have
-#     run over it and its JS to name its data file alone, built by an absolute path; `examples/games/vr` checked. A game that is not
-#     cloned is skipped, and says so.
+#   - tools/web-size.mjs and tools/game-lines.mjs, a game's ratchets, held to crafted records;
+#   - `templates/hello-cube`, the hello cube (the first slice's step 10, KYR-14; examples.md § Decided, 2026-12-07),
+#     a test project in this repository: its own lines held to its lines.json (tools/game-lines.mjs) and its web
+#     code, built through the kyoten tool at --release as a player gets it, to its web-size.json
+#     (tools/web-size.mjs), Closure held to have run over it and its JS to name its data file alone;
+#   - each example game that is cloned under examples/games/: `examples/games/fps`, checked through the tool and
+#     held to its own two records the same way; `examples/games/vr` checked. A game that is not cloned is skipped,
+#     and says so.
 #
 # Every wasm leg runs a debug build and a release build, as every native leg does (rendering.md § Decided,
 # 2026-11-17): a wasm release runs Closure over its JS since kama 0.9.966 (KR-289), and a game ships that build. A
@@ -82,6 +84,7 @@ if command -v emcc >/dev/null 2>&1 && command -v node >/dev/null 2>&1; then wasm
 
 TESTS=engine/tests
 GAMES=examples/games
+TEMPLATES=templates
 OUT="$TESTS/out"
 mkdir -p "$OUT"
 
@@ -266,26 +269,24 @@ if "$KAMA" build "$TOOL/kama.json" -o "$tool_exe" > "$OUT/build-tool.log" 2>&1 &
     else
         echo "skip the spin fixture on wasm: no emcc or node on PATH"
     fi
-    "$tool_tests" "$tool_exe" "$KAMA" "$TOOL/tests/fixtures" ${web[@]+"${web[@]}"} --examples "$GAMES" \
+    "$tool_tests" "$tool_exe" "$KAMA" "$TOOL/tests/fixtures" ${web[@]+"${web[@]}"} --templates "$TEMPLATES" \
         | tee "$OUT/tool-tests.log" || failed=1
-    # The hello cube, where kyoten-example-fps is cloned: its frame held natively, debug and release, and in each browser
-    # named, debug and release, so a leg skipped by accident fails.
-    if [ -f "$GAMES/fps/kama.json" ]; then
-        held="$(grep -c "^ok   the hello cube: natively, .*: the frame written is a PNG" "$OUT/tool-tests.log" || true)"
-        if [ "$held" = 2 ]; then
-            echo "ok   the hello cube natively: $held frames held, debug and release"
+    # The hello cube, templates/hello-cube: its frame held natively, debug and release, and in each browser named,
+    # debug and release, so a leg skipped by accident fails, as a template that is not there does.
+    held="$(grep -c "^ok   the hello cube: natively, .*: the frame written is a PNG" "$OUT/tool-tests.log" || true)"
+    if [ "$held" = 2 ]; then
+        echo "ok   the hello cube natively: $held frames held, debug and release"
+    else
+        echo "FAIL the hello cube natively: $held frames held, want 2, debug and release"
+        failed=1
+    fi
+    if [ "$browsed" -gt 0 ]; then
+        held="$(grep -c "^ok   the hello cube: in .*: the frame written is a PNG" "$OUT/tool-tests.log" || true)"
+        if [ "$held" = "$((browsed * 2))" ]; then
+            echo "ok   the hello cube in a browser: $held frames held, debug and release in each browser named"
         else
-            echo "FAIL the hello cube natively: $held frames held, want 2, debug and release"
+            echo "FAIL the hello cube in a browser: $held frames held, where $browsed named, debug and release, want $((browsed * 2))"
             failed=1
-        fi
-        if [ "$browsed" -gt 0 ]; then
-            held="$(grep -c "^ok   the hello cube: in .*: the frame written is a PNG" "$OUT/tool-tests.log" || true)"
-            if [ "$held" = "$((browsed * 2))" ]; then
-                echo "ok   the hello cube in a browser: $held frames held, debug and release in each browser named"
-            else
-                echo "FAIL the hello cube in a browser: $held frames held, where $browsed named, debug and release, want $((browsed * 2))"
-                failed=1
-            fi
         fi
     fi
     if [ "$browsed" -gt 0 ]; then
@@ -474,6 +475,48 @@ else
            node -e 'const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); console.log(r.history.map(e => e.lines + ":" + e.why).join(","))' "$dir/record.json" 2>&1; echo "exit $?")"
 fi
 
+# A game's two ratchets (the first slice's step 10, KYR-14): its own lines held to its lines.json, and its web code,
+# built through the kyoten tool at --release as a player gets it, to its web-size.json, Closure held to have run over
+# it and its JS to name its data file alone, whatever folder it was built in.
+heldGame() {
+    local game="$1" name js wasmBytes jsBytes
+    name="$(basename "$game")"
+    node tools/game-lines.mjs check "$game/lines.json" "$game" || failed=1
+    if [ "$wasm" != 1 ]; then
+        echo "skip $game's web code: no emcc or node on PATH"
+        return
+    fi
+    KYOTEN="$tool_exe"
+    js="$OUT/games/$name/web-release/$name.js"
+    if buildExampleWeb "$game" "$js" "$OUT/games/$name-web-release.log"; then
+        closured "$js" "$game, wasm, release"
+        if dataNamedAlone "$js"; then
+            echo "ok   $game, wasm, release: its JS names its data file alone, not the folder it was built in"
+        else
+            echo "FAIL $game, wasm, release: its JS names its data file by a folder ($(grep -o 'datafile_[^"]*' "$js" | head -1)), so it ships that folder and measures differently wherever it is built"
+            failed=1
+        fi
+        read -r wasmBytes jsBytes <<< "$(measureExampleWeb "$js")"
+        node tools/web-size.mjs check "$game/web-size.json" "$wasmBytes" "$jsBytes" "$(emccVersion)" || failed=1
+    else
+        failed=1
+    fi
+}
+
+# The hello cube (the first slice's step 10, KYR-14; examples.md § Decided, 2026-12-07): a test project in this
+# repository, so never skipped. Built through the tool, checked and drawn natively and in each browser by the tool's
+# tests above (template_tests.kama); here its two ratchets.
+step "$TEMPLATES/hello-cube"
+if [ -f "$TEMPLATES/hello-cube/kama.json" ]; then
+    "$KAMA" pkg install "$TEMPLATES/hello-cube/kama.json" > /dev/null
+    heldGame "$TEMPLATES/hello-cube"
+else
+    echo "FAIL $TEMPLATES/hello-cube is not there: it is this repository's own, and the gate never skips it"
+    failed=1
+fi
+
+# The example games, each its own repository, cloned or skipped. fps holds the hello cube's code until the first
+# slice's step 12 gives it a player: checked through the tool, and held to its own two records.
 for game in fps vr; do
     step "$GAMES/$game"
     if [ ! -f "$GAMES/$game/kama.json" ]; then
@@ -485,31 +528,9 @@ for game in fps vr; do
         "$KAMA" check "$GAMES/$game/kama.json" || failed=1
         continue
     fi
-    # The hello cube (the first slice's step 10, KYR-14; examples.md § Decided, question 3). Built through the tool,
-    # checked and drawn natively and in each browser by the tool's tests above (example_tests.kama); here its two
-    # ratchets: its own lines, and its web code as a player gets it.
-    node tools/game-lines.mjs check "$GAMES/fps/lines.json" "$GAMES/fps" || failed=1
-    if [ "$wasm" = 1 ]; then
-        KYOTEN="$tool_exe"
-        js="$OUT/games/fps/web-release/fps.js"
-        if buildExampleWeb "$GAMES/fps" "$js" "$OUT/games/fps-web-release.log"; then
-            closured "$js" "examples/games/fps, wasm, release"
-            if dataNamedAlone "$js"; then
-                echo "ok   examples/games/fps, wasm, release: its JS names its data file alone, not the folder it was built in"
-            else
-                echo "FAIL examples/games/fps, wasm, release: its JS names its data file by a folder ($(grep -o 'datafile_[^"]*' "$js" | head -1)), so it ships that folder and measures differently wherever it is built (KY-73)"
-                failed=1
-            fi
-            read -r wasmBytes jsBytes <<< "$(measureExampleWeb "$js")"
-            node tools/web-size.mjs check "$GAMES/fps/web-size.json" "$wasmBytes" "$jsBytes" "$(emccVersion)" || failed=1
-        else
-            failed=1
-        fi
-    else
-        echo "skip $GAMES/fps's web code: no emcc or node on PATH"
-    fi
+    "$tool_exe" check "$GAMES/fps/kama.json" --kama "$KAMA" || failed=1
+    heldGame "$GAMES/fps"
 done
-
 echo
 if [ "$failed" = 0 ]; then echo "test: all passed"; else echo "test: FAILED" >&2; fi
 exit "$failed"

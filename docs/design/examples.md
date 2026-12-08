@@ -269,3 +269,21 @@ KYR-29 and KYR-40.
   - **Rejected:** (B) a repository of its own, as fps and vr, which the gate would skip wherever it is not cloned.
   - **Settles the 2026-12-04 built entry's item 6,** "A1's checks move to that template when fps outgrows it": the
     cube and its checks move first, before step 12 grows fps.
+- **2026-12-07, built: the hello cube is in kyoten, `templates/hello-cube/`** (the sixty-sixth session), on kama
+  0.9.1085.
+  1. **The game's files are fps's as they stood** (kyoten-example-fps `73f7fac`), but for the name and the depth: its
+     package is `hello`, as REFERENCE § The hello cube writes it, so its import is `hello::generated::Actions` and its
+     content is preloaded at `/hello/content`; it depends on `../../engine`; its README and CLAUDE.md are rewritten
+     for a test project inside kyoten. It is no workspace member, as no game or fixture is. Its own licence files and
+     `.gitattributes` did not come, the root's covering them.
+  2. **The tool's tests find it, and never skip it:** `template_tests.kama` (`example_tests.kama`, renamed) takes
+     `--templates <folder>` and fails when `hello-cube/kama.json` is not in it. Red with a folder holding no template
+     (the tool's 400 cases natively, 1 failed), green with kyoten's (414, 0 failed).
+  3. **The gate holds it as it held fps:** its frames counted with no condition, natively and in each browser, and a
+     step of its own for its lines and its web code, which fails if the template is gone. `heldGame` is the two
+     ratchets as one function, which fps keeps for its own records, with `kyoten check`.
+  4. **Its records keep their history from fps.** 15 lines, unchanged, so `lines.json` gains no entry. Its web code
+     is **348,734 B** on kama 0.9.1085 and emcc 7.0.3 (wasm 326,758, JS 21,976), 8 B over the entry before, recorded
+     with its reason: the same game under its old name measures 348,606 B on the same compilers, 120 B under that
+     entry, and the two trees differ in the names alone.
+  5. **fps is unchanged until step 12** gives it a player and records of its own.

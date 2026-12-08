@@ -1,25 +1,25 @@
-// The examples' legs (the first slice's step 10, KYR-14; examples.md § Decided, question 3): an example game cloned
-// beside the engine, its own repository, built through the tool as a developer builds it and held to its milestone.
-// kyoten-example-fps holds A1, the hello cube (REFERENCE.md § The hello cube): its last frame, drawn natively with no
-// window and on the page in each browser the gate names, debug and release, shows the cube, a white box lit by the
-// engine's sun and ambient light and seen by its camera; and natively the frame 15 steps later shows it turned. The
-// line count and the web size are the gate's own (tools/test.sh, held to the example's records), and the same code on
-// web and native is held by building both legs from one source through the tool, whose `generate` refuses a platform
-// flag in a game.
-
+// The templates' legs (examples.md § Decided, 2026-12-07; the first slice's step 10, KYR-14): a template is a test
+// project in kyoten's own repository, under templates/, built through the tool as a developer builds it and held to
+// its milestone. It is always there, so its legs are never skipped: a template the gate hands and this program cannot
+// find fails. templates/hello-cube holds A1, the hello cube (REFERENCE.md § The hello cube): its last frame, drawn
+// natively with no window and on the page in each browser the gate names, debug and release, shows the cube, a white
+// box lit by the engine's sun and ambient light and seen by its camera; and natively the frame 15 steps later shows it
+// turned. The line count and the web size are the gate's own (tools/test.sh, held to the template's records), and the
+// same code on web and native is held by building both legs from one source through the tool, whose `generate`
+// refuses a platform flag in a game.
 import { core::println, std::collections::DynamicArray, Tally, Setup, Ran, erase, has, ranAs, check, toTheGame,
          FrameSeen, frameAt, framesApart, askBrowsers, scaleIn, written, clipped, linesAfter };
 
-export { exampleTests };
+export { templateTests };
 
-unsafe fn void exampleTests(ref Tally t, ref Setup s) {
-    if (s.examples().isEmpty()) { return; }
-    string game = s.examples() + "/fps";
+unsafe fn void templateTests(ref Tally t, ref Setup s) {
+    if (s.templates().isEmpty()) { return; }
+    string game = s.templates() + "/hello-cube";
     string manifest = game + "/kama.json";
-    if (!has(path: manifest)) {
-        println(s: "skip the hello cube: ${game} is not cloned (it is its own repository, kyoten-example-fps)");
-        return;
-    }
+    bool there = has(path: manifest);
+    check(t: t, name: "the hello cube: the template is in the folder handed, `hello-cube/kama.json`", ok: there,
+          why: "no ${manifest}");
+    if (!there) { return; }
     DynamicArray<string> install = DynamicArray.empty();
     install.add(item: "pkg");
     install.add(item: "install");

@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# tools/update-web-size.sh — writes an example game's web-size record, run on purpose with the reason for its new size
+# tools/update-web-size.sh — writes a game's web-size record, a template's or an example's, run on purpose with the reason for its new size
 # (the first slice's step 10, KYR-14; web-and-native.md § Decided, question 4). The gate never writes it: tools/test.sh
 # builds the game for the web through the kyoten tool at --release, as a player gets it, measures its wasm plus its JS
 # at brotli quality 11 (tools/web-size.mjs) and fails when that is above the record. This builds and measures the same
 # way (tools/examples.sh), and appends the measurement to <game>/web-size.json with the date, the kama and emcc it was
 # built with and the reason. A raise is never refused, and takes its reason; so does a drop, so the record keeps
-# identifying growth. Review the change in its diff, run tools/test.sh, which must pass, and commit the record in the
-# example's own repository.
+# identifying growth. Review the change in its diff, run tools/test.sh, which must pass, and commit the record where
+# the game lives: here for a template, in the example's own repository for an example.
 #
+#   tools/update-web-size.sh templates/hello-cube "<why>"
 #   tools/update-web-size.sh examples/games/fps "<why>"
 #
 # It needs emcc and node, as the gate's web legs do (run it from an interactive UCRT64 shell on Windows, bash -lic), and

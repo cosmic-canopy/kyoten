@@ -1,0 +1,77 @@
+{
+  "measures": "the game as a player gets it: built for the web through the kyoten tool at --release (`kyoten build <game>/kama.json --release --target WASM`); its wasm plus its JS, each at brotli quality 11, without the page shell or assets (tools/web-size.mjs in kyoten, research/web-baseline.md § Method). Each entry is a size the build had on the emcc it names, and why.",
+  "history": [
+    {
+      "date": "2026-12-05",
+      "kama": "0.9.1068+g41baf742",
+      "emcc": "6.0.13",
+      "wasm": 320502,
+      "js": 22012,
+      "code": 342514,
+      "why": "A1, the hello cube (the first slice's step 10, KYR-14): the first measurement, a gauge against KYR-14's 150 KB, the ratchet per example (KYR-13)"
+    },
+    {
+      "date": "2026-12-05",
+      "kama": "0.9.1068+g41baf742",
+      "emcc": "6.0.13",
+      "wasm": 325323,
+      "js": 22146,
+      "code": 347469,
+      "why": "GFX-21's part 4, @kama/graphics' scatter (kama-graphics 7b3d8df), on the same kama and emcc: 4,955 B more, 4,821 of wasm and 134 of JS. Every renderer that draws a flat scene can scatter, so the hello cube carries it though its one record goes up whole; @kama/graphics' cube record attributes its 4,984 B (a flat scene's gathering and dispatch, createComputePipelineAsync and its callback, the scatter's pipeline asked for, a pipeline slot's compute half)"
+    },
+    {
+      "date": "2026-12-05",
+      "kama": "0.9.1068+g41baf742",
+      "emcc": "7.0.0",
+      "wasm": 326557,
+      "js": 22039,
+      "code": 348596,
+      "why": "The Mac Mini's first measurement: kyoten's gate on the Mac builds with emsdk 7.0.0 (AGENTS.kyoten.md § Build, On macOS), where the Windows box's entries are emcc 6.0.13; the same kama (0.9.1068) and the same game as 9b93df0"
+    },
+    {
+      "date": "2026-12-05",
+      "kama": "0.9.1068+g41baf742",
+      "emcc": "6.0.13",
+      "wasm": 325549,
+      "js": 22146,
+      "code": 347695,
+      "why": "The empty world's frame (kyoten's docs/design/rendering.md § Decided, 2026-12-05, built in the sixty-third session): a frame is complete when every view drew and nothing missed, its draws possibly none, and a world with no camera writes no frame and says why, so every game links View.drawn and the refusal's message: 226 B more of wasm on the same kama (0.9.1068) and emcc (6.0.13), the JS unchanged"
+    },
+    {
+      "date": "2026-12-06",
+      "kama": "0.9.1068+g41baf742",
+      "emcc": "7.0.0",
+      "wasm": 326088,
+      "js": 22039,
+      "code": 348127,
+      "why": "The empty world's frame (kyoten's docs/design/rendering.md § Decided, 2026-12-05, built in its sixty-third session, kyoten 1655064) on emcc 7.0.0: 469 B less of wasm on the same kama (0.9.1068) and emcc, the JS unchanged, where on emcc 6.0.13 it is 226 B more (the entry before). Measured on the Mac with only that change undone (engine/src/platform/screen.kama at kyoten 2cad245): 348,596 B, this emcc's first entry to the byte, so the change alone moves it, by opposite signs on the two emcc versions"
+    },
+    {
+      "date": "2026-12-06",
+      "kama": "0.9.1073+g07679969",
+      "emcc": "6.0.13",
+      "wasm": 325576,
+      "js": 22146,
+      "code": 347722,
+      "why": "The zone grid (kyoten's docs/design/components.md § Decided, 2026-12-06, its physics.md's question 15, built in the sixty-fifth session): the generated world holds the scene's zone size as the world component kyoten::world::ZoneGrid, made by ZoneGrid.of, where it held an int32 it checked itself, so the zone-size assert's location names zone_grid.kama in place of fps.world.generated.kama, which compressed beside the other generated files' names: 27 B more of wasm after brotli, 13 B more raw, on kama 0.9.1073 and emcc 6.0.13, the JS unchanged. The world the committed tool generates, built on the same engine, measures the last record's 347,695 B, so the grid is the whole of it"
+    },
+    {
+      "date": "2026-12-07",
+      "kama": "0.9.1073+g07679969",
+      "emcc": "7.0.3",
+      "wasm": 326834,
+      "js": 21892,
+      "code": 348726,
+      "why": "This Windows machine's emsdk moved from 6.0.13 to 7.0.3 on 2026-12-07 (05:45, outside kyoten's session), so the gate's web legs now build with emcc 7.0.3: its first measurement here, on the same kama (0.9.1073) and the same game as the 6.0.13 entry of 2026-12-06 (e3cab38). Nothing in kyoten's change of that day reaches fps's web code: the engine's new cxxflags reach C++ files alone, and fps compiles none."
+    },
+    {
+      "date": "2026-12-07",
+      "kama": "0.9.1085+g30480394",
+      "emcc": "7.0.3",
+      "wasm": 326758,
+      "js": 21976,
+      "code": 348734,
+      "why": "The hello cube moved into kyoten as templates/hello-cube (kyoten's docs/design/examples.md § Decided, 2026-12-07; its sixty-sixth session), its package renamed from fps to hello and its build's output from fps to hello-cube, measured on kama 0.9.1085, kyoten's pin since that day. The same game under its old name, kyoten-example-fps 73f7fac, measures 348,606 B on this kama and emcc (wasm 326,714, JS 21,892), 120 B under the entry before, which is the kama range's part; the two trees differ in the names alone, the package's in every module path and generated file and the output's in the data file the JS fetches, so the names are the rest: 44 B of wasm and 84 B of JS after brotli."
+    }
+  ]
+}

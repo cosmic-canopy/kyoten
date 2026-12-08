@@ -21,6 +21,9 @@ kama pkg install kama_workspace.json          # the engine
 tools/test.sh                                 # the whole suite
 ```
 
+**The hello cube is here**, [templates/hello-cube](templates/hello-cube/): the smallest game on kyoten, fifteen lines,
+and the test project the suite draws natively and in each browser. Its README says how to build and run it.
+
 **Each example is its own repository**, so you can take only the one you want, and the engine manager can offer each
 as a project to start from. They are optional, and sit under `examples/` by kind: clone a game into
 `examples/games/<name>`, which this repository ignores, so an engine-only checkout never downloads them. The first two
@@ -30,7 +33,8 @@ are an FPS, [kyoten-example-fps](https://github.com/cosmic-canopy/kyoten-example
 ```sh
 git clone https://github.com/cosmic-canopy/kyoten-example-fps.git examples/games/fps
 kama pkg install examples/games/fps/kama.json
-kama run examples/games/fps/kama.json         # prints "fps example, on kyoten"
+kama build tools/kyoten/kama.json -o tools/kyoten/out/kyoten      # the kyoten tool, which builds a game
+tools/kyoten/out/kyoten run examples/games/fps/kama.json --kama "$(command -v kama)"
 ```
 
 | | |
