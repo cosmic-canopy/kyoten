@@ -72,6 +72,15 @@
       "js": 21976,
       "code": 348734,
       "why": "The hello cube moved into kyoten as templates/hello-cube (kyoten's docs/design/examples.md § Decided, 2026-12-07; its sixty-sixth session), its package renamed from fps to hello and its build's output from fps to hello-cube, measured on kama 0.9.1085, kyoten's pin since that day. The same game under its old name, kyoten-example-fps 73f7fac, measures 348,606 B on this kama and emcc (wasm 326,714, JS 21,892), 120 B under the entry before, which is the kama range's part; the two trees differ in the names alone, the package's in every module path and generated file and the output's in the data file the JS fetches, so the names are the rest: 44 B of wasm and 84 B of JS after brotli."
+    },
+    {
+      "date": "2026-12-07",
+      "kama": "0.9.1085+g30480394",
+      "emcc": "7.0.3",
+      "wasm": 328971,
+      "js": 21901,
+      "code": 350872,
+      "why": "The scripted virtual device (kyoten's docs/design/input.md § Decided, 2026-12-07, question 7; built as KYR-84 in its sixty-sixth session): --input is a run option on every platform, so every game's platform module holds the script's reader and its player, which hands the entries of a frame to the input module as a device's samples. Measured on the same kama (0.9.1085) and emcc (7.0.3) as the entry before, which is the commit before with nothing else between them, so the device is the whole of the difference; the gate's ratchet found it, at the tip of four commits gated together."
     }
   ]
 }

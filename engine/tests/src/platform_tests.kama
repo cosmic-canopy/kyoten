@@ -4,6 +4,8 @@
 // asked for once on `SurfaceReady`, `Resumed` after `Suspended` owing no burst, and each way the run ends. And the
 // input (the first slice's step 8): the loop handing its source each tick's samples, at a fixed tick's own timestamp
 // under `--fixed-fps`, and the open platforms' pump turning a headless window's events into samples at their times.
+// And the scripted virtual device (KYR-84; design/input.md § Decided, 2026-12-07): `--input`'s script read and
+// refused, and each of its samples added to the platform's own in its frame, at the frame's timestamp.
 
 import { Tally, std::app::Lifecycle, std::collections::DynamicArray, std::memory::Shared, std::time::Instant,
          std::time::Duration, std::time::monotonicNow, kyoten::frame::World, kyoten::frame::Time, kyoten::frame::Handoff, kyoten::frame::ActionList,
@@ -39,6 +41,7 @@ type resource Log {
     int64 outputCount = 0;
     DynamicArray<Sample> toPump = DynamicArray.empty();   // handed in at the next pump
     string takenAt = "";                                  // each sample the source took, at its time
+    string takenAs = "";                                  // and spelled, as `sampleText` spells one
     bool asking = false;                                  // whether the world asks that player 1 types
     string entries = "";                                  // each text entry handed on: `S1+@t` the source's, `P1+` the platform's
     bool drawing = false;                                 // whether the world draws player 1's view 0, at `drawnX`
@@ -84,9 +87,11 @@ type resource Log {
             int64 at = s.at;
             string was = copy this.takenAt;
             this.takenAt = "${was}${at} ";
+            this.takenAs = this.takenAs + sampleText(s: s) + " ";
         }
     }
     public const fn string taken() { return copy this.takenAt; }
+    public const fn string takenSpelled() { return copy this.takenAs; }
     // Each answer in turn, then the last again; 0 with none.
     public fn int64 time() {
         isize n = this.timeList.length();
@@ -333,6 +338,8 @@ fn string readFrom(const ref string line) {
             int32 f = o.fixedFps();
             string read = "${w} ${d} quit-after ${q} fixed-fps ${f}";
             if (!o.writeFrame().isEmpty()) { read = read + " write-frame " + o.writeFrame(); }
+            isize scripted = o.scripted();
+            if (scripted > 0) { read = read + " input ${scripted}"; }
             return read;
         }
         case Err(error: e): { string w = e.message(); return "refused: " + w; }
@@ -624,6 +631,110 @@ fn void inputCases(ref Tally t) {
     t.verdict(name: "loop: under `--fixed-fps`, a tick's samples are taken at its own timestamp",
               why: stamped == "16666667 " ? "" : "took `${stamped}`");
 }
+
+// The scripted virtual device's option (KYR-84): `--input <script>`, entries `<frame>:<device>.<control>=<value>` with
+// commas between, a frame counted from 1, the run's first. What is read is counted in entries.
+fn void scriptOptionCases(ref Tally t) {
+    expectRead(t: t, name: "script: `--input` reads its entries, `<frame>:<device>.<control>=<value>`, commas between",
+               line: "--input 2:keyboard.KeyW=1,4:keyboard.KeyW=0,4:mouse.MotionX=200",
+               want: "windowed drawn quit-after 0 fixed-fps 0 input 3");
+    expectRead(t: t, name: "script: `--input` given twice plays both scripts",
+               line: "--input 2:keyboard.KeyW=1 --quit-after 9 --input 4:keyboard.KeyW=0",
+               want: "windowed drawn quit-after 9 fixed-fps 0 input 2");
+    expectRead(t: t, name: "script: a pad's button, its trigger part way, its axis and its connection are read, each an entry",
+               line: "--input 2:gamepad.South=1,2:gamepad.RightTrigger=0.5,3:gamepad.LeftX=-1,9:gamepad.Connected=0",
+               want: "windowed drawn quit-after 0 fixed-fps 0 input 4");
+    expectRefused(t: t, name: "script: `--input` with nothing after it is refused", line: "--input",
+                  words: "`--input` wants a script after it");
+    expectRefused(t: t, name: "script: `--input=<script>` is refused, as every option written with `=` is",
+                  line: "--input=2:keyboard.KeyW=1", words: "as two arguments");
+    expectRefused(t: t, name: "script: a device that is none of the three is refused, naming them",
+                  line: "--input 2:joystick.A=1", words: "`joystick` is no device: `keyboard`, `mouse` or `gamepad`");
+    expectRefused(t: t, name: "script: a key that is no key is refused by name", line: "--input 2:keyboard.KeyQQ=1",
+                  words: "`KeyQQ`");
+    expectRefused(t: t, name: "script: a pad control that is no button, axis or `Connected` is refused by name",
+                  line: "--input 2:gamepad.Middle=1", words: "`Middle`");
+    expectRefused(t: t, name: "script: frame 0 is refused, since the run's first frame is 1",
+                  line: "--input 0:keyboard.KeyW=1", words: "counted from 1");
+    expectRefused(t: t, name: "script: a frame that is no number is refused", line: "--input two:keyboard.KeyW=1",
+                  words: "counted from 1");
+    expectRefused(t: t, name: "script: an entry with no value is refused", line: "--input 2:keyboard.KeyW",
+                  words: "`<frame>:<device>.<control>=<value>`");
+    expectRefused(t: t, name: "script: an entry with no control is refused", line: "--input 2:keyboardKeyW=1",
+                  words: "`<frame>:<device>.<control>=<value>`");
+    expectRefused(t: t, name: "script: a dot in the value alone names no control", line: "--input 2:keyboardKeyW=1.5",
+                  words: "`<frame>:<device>.<control>=<value>`");
+    expectRefused(t: t, name: "script: an empty entry is refused", line: "--input 2:keyboard.KeyW=1,",
+                  words: "an empty entry");
+    expectRefused(t: t, name: "script: a value that is no number is refused", line: "--input 2:keyboard.KeyW=down",
+                  words: "`down` is no number");
+    expectRefused(t: t, name: "script: a key is down or up, so half down is refused", line: "--input 2:keyboard.KeyW=0.5",
+                  words: "down, 1, or up, 0");
+    expectRefused(t: t, name: "script: a mouse button is down or up", line: "--input 2:mouse.Left=2",
+                  words: "down, 1, or up, 0");
+    expectRefused(t: t, name: "script: a pad button's travel is from 0 to 1", line: "--input 2:gamepad.South=1.5",
+                  words: "from 0 to 1");
+    expectRefused(t: t, name: "script: a stick's axis is from -1 to 1", line: "--input 2:gamepad.LeftX=-2",
+                  words: "a stick's axis is from -1 to 1");
+    expectRefused(t: t, name: "script: the cursor's place is from -1 to 1", line: "--input 2:mouse.CursorY=1.5",
+                  words: "the cursor's place is from -1 to 1");
+    expectRefused(t: t, name: "script: the cursor is locked or let go", line: "--input 2:mouse.Locked=0.5",
+                  words: "locked, 1, or let go, 0");
+    expectRefused(t: t, name: "script: a pad is connected or not", line: "--input 2:gamepad.Connected=2",
+                  words: "connected, 1, or not, 0");
+    expectRefused(t: t, name: "script: typed text is a whole code point", line: "--input 2:keyboard.Text=65.5",
+                  words: "`65.5` is no code point");
+    expectRefused(t: t, name: "script: a surrogate is no code point to type", line: "--input 2:keyboard.Text=55296",
+                  words: "`55296` is no code point");
+    expectRefused(t: t, name: "script: an entry after `--quit-after`'s last frame would never play, and is refused",
+                  line: "--input 4:keyboard.KeyW=1 --quit-after 3", words: "frame 4 is after `--quit-after 3`");
+}
+
+// A loop on `line`, ticked `ticks` times from the host's start: each sample its source took, spelled.
+fn string scriptedRun(const ref string line, int32 ticks) {
+    Shared<Log> log = new Log.make();
+    Play<Counter, FakePlatform, Taker> p = loopOn(log: copy log, line: line);
+    hostStarts(p: p);
+    int32 i = 0;
+    while (i < ticks) { p.tick(); i = i + 1; }
+    return log.deref().takenSpelled();
+}
+
+// The script's samples in the loop (KYR-84): each added in its frame, at the frame's timestamp, after the platform's
+// own; frames in order whatever order the script was written in, and one frame's entries in the order written.
+fn void scriptLoopCases(ref Tally t) {
+    string keys = scriptedRun(line: "--fixed-fps 60 --quit-after 6 --input 4:mouse.MotionX=200,2:keyboard.KeyW=1,4:keyboard.KeyW=0", ticks: 6);
+    t.verdict(name: "script: each entry is a sample in its frame, at the frame's timestamp, one frame's in the order written",
+              why: keys == "K26=1@16 D0=200@50 K26=0@50 " ? "" : "took `${keys}`");
+
+    string pad = scriptedRun(line: "--fixed-fps 60 --quit-after 4 --input 2:gamepad.South=1,3:gamepad.South=0,3:gamepad.LeftY=-1,3:gamepad.RightTrigger=0.5", ticks: 4);
+    t.verdict(name: "script: a pad connects at its first entry; a button's edge comes before its travel, as a pump's does; an axis and a trigger part way are values",
+              why: pad == "P0+@16 P0:0=1@16 T0:0=1@16 P0:0=0@33 T0:0=0@33 A0:1=-1@33 T0:7=0.5@33 " ? "" : "took `${pad}`");
+
+    string lost = scriptedRun(line: "--fixed-fps 60 --quit-after 3 --input 1:gamepad.Connected=1,2:gamepad.Connected=0,3:gamepad.East=1", ticks: 3);
+    t.verdict(name: "script: `gamepad.Connected` connects and disconnects the pad, and its next entry connects it again",
+              why: lost == "P0+@0 P0-@16 P0+@33 P0:1=1@33 T0:1=1@33 " ? "" : "took `${lost}`");
+
+    string mouse = scriptedRun(line: "--fixed-fps 60 --quit-after 3 --input 1:mouse.CursorX=0.5,1:mouse.CursorY=-0.25,1:mouse.Locked=1,2:mouse.Left=1,2:mouse.MotionY=-3,3:keyboard.Text=65", ticks: 3);
+    t.verdict(name: "script: the mouse's place, its lock, a button and its motion, and a typed code point",
+              why: mouse == "C0=0.5@0 C1=-0.25@0 L=1@0 M0=1@16 D1=-3@16 X65@33 " ? "" : "took `${mouse}`");
+
+    Shared<Log> log = new Log.make();
+    DynamicArray<int64> times = DynamicArray.empty();
+    times.add(item: T0);
+    times.add(item: T0 + STEP);
+    log.derefMut().takeTimes(times: give times);
+    Play<Counter, FakePlatform, Taker> p = loopOn(log: copy log, line: "--input 2:keyboard.KeyW=1");
+    hostStarts(p: p);
+    p.tick();
+    log.derefMut().pumpNext(s: Sample.make(device: Device::Keyboard, slot: 0, control: 82, value: 1.0, at: T0 + 7));
+    p.tick();
+    p.tick();
+    string beside = log.deref().takenSpelled();
+    t.verdict(name: "script: on the host's clock its samples follow the platform's own in their frame, at the frame's timestamp, and none after its last",
+              why: beside == "K82=1@5000 K26=1@5016 " ? "" : "took `${beside}`");
+}
+
 
 // What the world asks of its devices after each frame (design/input.md § Decided, 2026-11-25, the fifth part's question
 // 3): each change in a player's text entry handed to the source at the frame's timestamp and to the platform, and an
@@ -1204,6 +1315,8 @@ fn void platformTests(ref Tally t) {
     playCases(t: t);
     openCases(t: t);
     inputCases(t: t);
+    scriptOptionCases(t: t);
+    scriptLoopCases(t: t);
     pumpCases(t: t);
     valuePumpCases(t: t);
     cursorPumpCases(t: t);

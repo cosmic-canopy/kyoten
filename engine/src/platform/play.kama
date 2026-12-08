@@ -16,7 +16,8 @@
 // - **Input** (the first slice's step 8, KYR-54): each tick the platform's pump hands in its samples, which go to the
 //   input source the loop was given (the engine's binder, from the generated `run`), and `frame` hands each owed step
 //   its hand-off. Under `--fixed-fps`, whose timestamps are made up, a tick's samples are taken at its own timestamp,
-//   so they land in its last owed step.
+//   so they land in its last owed step. `--input`'s scripted samples (script.kama, KYR-84) join each tick's own, after
+//   them, at the frame's timestamp.
 // - **What the game asks of its devices** (`Requests`): after each frame the loop reads them from the world, and hands
 //   each change to the input source at the frame's timestamp and to the platform, so a player's text entry turned on in
 //   one frame takes what they type from the next (design/input.md § Decided, 2026-11-25, the fifth part's question 3).
@@ -151,6 +152,7 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
                 i = i + 1;
             }
         } else { now = this.platform.now(); }
+        this.options.playScript(frame: this.frames + 1, at: now, into: this.samples);
         this.input.take(samples: this.samples);
         bool last = this.options.quitAfter() > 0 && this.frames + 1 >= this.options.quitAfter();
         if (last && !this.options.writeFrame().isEmpty()) {

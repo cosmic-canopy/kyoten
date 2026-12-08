@@ -1087,3 +1087,38 @@ WIN-11, and a pad's sensors, WIN-22) are KYR-54's later parts.
   4. **Rejected:** (B), recording and replay brought forward from slice B, which needs someone playing in a window for
      each recording, made again when the level or the walk changes, and tests no binding; and (C), holding only what
      needs no input until slice B, which leaves the player's own code out of the gate.
+- **2026-12-07, built: the scripted virtual device, `--input <script>`** (KYR-84, the sixty-sixth session), in
+  `kyoten::platform` (`script.kama`, with the option in `options.kama` and one line of the loop, `play.kama`), on kama
+  0.9.1085. Its form, proposed from the code as the decision above left it, **for the owner to object to:**
+  1. **A script is entries with commas between, each `<frame>:<device>.<control>=<value>`,** holding no space, so it
+     is one argument on a command line: `--input 30:keyboard.KeyW=1,90:keyboard.KeyW=0`. Given twice, both play.
+  2. **A frame is the run's, counted from 1,** as `--quit-after` counts them; under `--fixed-fps` at the base rate each
+     frame is one step. Frames play in order whatever order the script was written in, and one frame's entries in the
+     order written. An entry after `--quit-after`'s last frame would never play, and is refused.
+  3. **A device is `keyboard`, `mouse` or `gamepad`,** the bindings record's own keys, and a control is named as a
+     binding names it, by `@kama/window`'s names: `keyboard.<Key>` and `mouse.<PointerButton>` down, 1, or up, 0;
+     `keyboard.Text` a typed code point; `mouse.MotionX` and `MotionY` a distance moved; `mouse.CursorX` and `CursorY`
+     the cursor's place, -1 to 1; `mouse.Locked` the window holding the cursor; `gamepad.<PadButton>` its travel, 0
+     to 1, fully down and fully up its edge too, the edge first as a pump hands them in; `gamepad.<PadAxis>` -1 to 1;
+     `gamepad.Connected`. A pad's entry on a pad not connected connects it first, in slot 0.
+  4. **A value is as the device reports it,** so the binder turns a Y over as it does a real device's, and a script
+     tests the binding's own arithmetic.
+  5. **The loop plays a frame's entries after the platform's own samples, at the frame's timestamp,** before the
+     input source takes them, so they land in the frame's step as a tick's own do under `--fixed-fps`. It names no
+     window and no target, so every platform's run takes it alike, with a window or with none.
+  6. **Every entry is checked as the options are read,** and a refusal ends the run with its words: a shape that is
+     not `<frame>:<device>.<control>=<value>`, frame 0, a value that is no number, a key or a button part way down,
+     a travel past 1, an axis past -1, a cursor's place past 1, a fraction of a code point, a control or a device
+     that is none. `--input=<script>` is refused as every option written with `=` is.
+  - **Not built, each named:** a key's system repeat; a second pad; a script read from a file, for one too long for
+    a command line.
+  - **Held by** 30 cases of the engine's tests (`platform_tests.kama`, "script: …"), natively and on wasm, debug and
+    release: the option's reading and each refusal, and the loop's own, a fake platform's samples and the script's
+    taken by a recording source in their frames. The engine's tests are 1,197 cases. **37 mutations, one at a time,
+    each caught,** one by a trap, the code restored byte for byte after each and shown to pass first. A first batch
+    was void and run again: a stopped run had left one mutation in the loop, which every later mutation then ran on
+    top of. The runner now proves the code as written passes before it mutates anything.
+  - **What it measures: 2,138 B of every game's web code.** The hello cube's is 350,872 B with it (wasm 328,971, JS
+    21,901) and 348,734 B the commit before, on kama 0.9.1085 and emcc 7.0.3, recorded in its `web-size.json` with
+    this reason. The gate's ratchet found it, red on that line alone at the tip of four commits gated together: the
+    record had not been measured again when the option entered the platform module.

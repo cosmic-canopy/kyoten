@@ -209,8 +209,8 @@ browser each package's `tools/browsers.mjs` names (`KAMA_BROWSER` names one), as
     a case turn red, then restore the code byte for byte. A mutation kama refuses to compile is not caught; a hang is.
     One the tests cannot notice is shown equivalent and dropped, or the tests are sharpened. A switch that makes a
     run skip cases needs a guard that fails the run if it skips one. The count goes in the row's Built record.
-  - **A fake or a virtual device covers what a test can,** such as a replaced system read, SDL's virtual pad or a
-    headless window. Real hardware answers only what nothing else can, in one short numbered block of the owner's time
+  - **A fake or a virtual device covers what a test can,** such as a replaced system read, SDL's virtual pad, a
+    headless window, or for a game's own cases the engine's scripted device, `--input <script>` (KYR-84). Real hardware answers only what nothing else can, in one short numbered block of the owner's time
     at a session's start.
 - **A test or a probe never takes the focus** (the owner, 2026-11-10: "it fights for focus"). The owner works while
   suites run. A window a test opens takes `quietly()`'s options (`tests/src/quiet.kama` in `@kama/window` and

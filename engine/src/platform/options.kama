@@ -9,12 +9,15 @@
 // - `--fixed-fps F`: each frame's timestamp moves by exactly 1/F second instead of reading the host's clock, so N
 //   frames owe an exact count of steps;
 // - `--write-frame <file>`: the last frame `--quit-after` runs, read back and written as a PNG, natively to the file,
-//   on the web as one printed line (rendering.md § Decided, 2026-12-03); the run ends with 0 once it is written.
+//   on the web as one printed line (rendering.md § Decided, 2026-12-03); the run ends with 0 once it is written;
+// - `--input <script>`: a scripted keyboard, mouse and pad, each entry a device's sample in a frame of the run
+//   (`30:keyboard.KeyW=1,90:keyboard.KeyW=0`), which the loop adds to the platform's own (script.kama; KYR-84,
+//   design/input.md § Decided, 2026-12-07). Given twice, both scripts play.
 //
 // Every other argument is the game's. A malformed option is refused, and the run prints it and ends with 2 before its
 // loop starts. `--headless`, renamed away, is refused by name.
 
-import { std::collections::DynamicArray, std::fmt::Parseable, std::fmt::ParseError };
+import { std::collections::DynamicArray, std::fmt::Parseable, std::fmt::ParseError, kyoten::frame::Sample, InputScript };
 
 export { RunOptions, RunOptionError };
 
@@ -25,8 +28,9 @@ type resource RunOptions {
     int64 frames = 0;
     int32 fps = 0;
     string framePath = "";
+    InputScript script = InputScript.empty();
 
-    // No option given: a window, drawn, no limit, the host's clock, no frame written.
+    // No option given: a window, drawn, no limit, the host's clock, no frame written, no script.
     public ctor empty() { }
 
     // The options among `args`, the command line after the program's name; the rest is left to the game.
@@ -51,6 +55,14 @@ type resource RunOptions {
                 i = i + 1;
                 continue;
             }
+            if (a == "--input") {
+                if (i >= args.length()) { return Result::Err(error: RunOptionError.of(words: "`--input` wants a script after it, as `--input 30:keyboard.KeyW=1,90:keyboard.KeyW=0`")); }
+                string why = "";
+                bool read = o.script.add(text: args[i], why: why);
+                if (!read) { return Result::Err(error: RunOptionError.of(words: "`--input`: " + why)); }
+                i = i + 1;
+                continue;
+            }
             if (a == "--quit-after" || a == "--fixed-fps") {
                 if (i >= args.length()) { return Result::Err(error: RunOptionError.of(words: "`" + a + "` wants a number after it")); }
                 string given = copy args[i];
@@ -67,12 +79,17 @@ type resource RunOptions {
                 }
                 continue;
             }
-            if (a.startsWith(prefix: "--quit-after=") || a.startsWith(prefix: "--fixed-fps=") || a.startsWith(prefix: "--write-frame=")) {
+            if (a.startsWith(prefix: "--quit-after=") || a.startsWith(prefix: "--fixed-fps=") || a.startsWith(prefix: "--write-frame=") || a.startsWith(prefix: "--input=")) {
                 return Result::Err(error: RunOptionError.of(words: "`" + a + "`: write the option and its value as two arguments, `--quit-after 30`"));
             }
         }
         if (!o.framePath.isEmpty() && o.frames == 0) {
             return Result::Err(error: RunOptionError.of(words: "`--write-frame` writes the run's last frame, so it wants `--quit-after N`"));
+        }
+        if (o.frames > 0 && o.script.lastFrame() > o.frames) {
+            int64 late = o.script.lastFrame();
+            int64 most = o.frames;
+            return Result::Err(error: RunOptionError.of(words: "`--input`: frame ${late} is after `--quit-after ${most}`'s last frame, so its entry would never play"));
         }
         if (!o.framePath.isEmpty() && o.drawless) {
             return Result::Err(error: RunOptionError.of(words: "`--write-frame` reads back a drawn frame, and `--no-draw` draws none"));
@@ -89,6 +106,12 @@ type resource RunOptions {
     public const fn int32 fixedFps() { return this.fps; }
     // Where the last frame is written, "" for nowhere (`--write-frame`).
     public const fn const ref string writeFrame() { return this.framePath; }
+    // How many entries `--input`'s scripts hold, and frame `frame`'s, counted from 1, played into `into` as samples
+    // at `at`, the frame's timestamp.
+    public const fn isize scripted() { return this.script.length(); }
+    public fn void playScript(int64 frame, int64 at, ref DynamicArray<Sample> into) {
+        this.script.play(frame: frame, at: at, into: into);
+    }
 }
 
 // What a malformed option said, which the run prints before it ends with 2.

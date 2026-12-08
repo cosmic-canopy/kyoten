@@ -1,0 +1,235 @@
+// kyoten::platform's scripted virtual device (KYR-84; design/input.md § Decided, 2026-12-07): a keyboard, a mouse and a
+// pad that a run's `--input <script>` plays, so a test, CI or an agent drives a game with no person and no device, on
+// the path a player's key takes: the loop adds each sample to the platform's own in its frame, and the game's bindings
+// make its actions of them. It names no window and no target, so every platform's run takes it alike.
+//
+// - **A script is entries with commas between,** each `<frame>:<device>.<control>=<value>`, and holds no space, so it
+//   is one argument on a command line and in a page's query: `--input 30:keyboard.KeyW=1,90:keyboard.KeyW=0`.
+// - **A frame is the run's, counted from 1,** as `--quit-after` counts them. Under `--fixed-fps` at the base rate each
+//   frame is one step. Frames play in order whatever order the script was written in, and one frame's entries in the
+//   order written.
+// - **A device is `keyboard`, `mouse` or `gamepad`,** the bindings record's keys, and a control is named as a binding
+//   names it, by `@kama/window`'s names:
+//   - `keyboard.<Key>`: down, 1, or up, 0. `keyboard.Text` types a code point, its Unicode scalar value.
+//   - `mouse.<PointerButton>`: down or up. `mouse.MotionX` and `mouse.MotionY`: a distance moved, right and down the
+//     window positive, as the device reports it. `mouse.CursorX` and `mouse.CursorY`: the cursor's place, -1 to 1
+//     across the window and up it. `mouse.Locked`: the window holding the cursor, 1, or letting it go, 0.
+//   - `gamepad.<PadButton>`: its travel, 0 to 1; fully down and fully up are its edge too, the edge first, as a pump
+//     hands them in. `gamepad.<PadAxis>`: -1 to 1, right and down positive. `gamepad.Connected`: the pad connecting,
+//     1, or disconnecting, 0; a pad's entry on a pad not connected connects it first. The pad is slot 0's.
+// - **Not scripted yet:** a key's system repeat, and a second pad.
+//
+// A value is as the device reports it: the binder turns a Y over, as it does a real device's.
+
+import { std::collections::DynamicArray, std::memory::Owned, std::fmt::Parseable, std::fmt::ParseError,
+         std::serialization::text::json::deserializeJsonBuffer, kyoten::frame::Sample, kyoten::frame::Device,
+         window::Key, window::PointerButton, window::PadButton, window::PadAxis };
+
+export { InputScript };
+
+// What an entry plays.
+type enum ScriptedKind { Edge, Typed, Motion, CursorPlace, CursorLock, PadConnection, PadTravel, PadAxis }
+
+// One entry: the frame it plays in, counted from 1, what it plays, on which device, its control's number and its value.
+type value Scripted {
+    public int64 frame;
+    public ScriptedKind kind;
+    public Device device;
+    public int32 control;
+    public float32 value;
+
+    public ctor make(int64 frame, ScriptedKind kind, Device device, int32 control, float32 value) {
+        this.frame = frame;
+        this.kind = kind;
+        this.device = device;
+        this.control = control;
+        this.value = value;
+    }
+}
+
+type resource InputScript {
+    // In frame order, one frame's in the order written.
+    DynamicArray<Scripted> entries = DynamicArray.empty();
+    // The first entry not yet played, and whether the pad is connected as the run stands.
+    isize next = 0;
+    bool padOn = false;
+
+    // No script: nothing plays.
+    public ctor empty() { }
+
+    public const fn isize length() { return this.entries.length(); }
+    // The last frame an entry plays in, 0 with none.
+    public const fn int64 lastFrame() {
+        isize n = this.entries.length();
+        if (n == 0) { return 0; }
+        return this.entries[n - 1].frame;
+    }
+
+    // `text`'s entries added to the script. False when one is refused, with `why` saying which and what to write.
+    public fn bool add(const ref string text, ref string why) {
+        foreach (string entry in text.split(separator: ",")) {
+            if (entry.isEmpty()) {
+                why = "an empty entry in `" + text + "`: entries are `<frame>:<device>.<control>=<value>` with one comma between";
+                return false;
+            }
+            Optional<Scripted> read = entryOf(entry: entry, why: why);
+            match (read) {
+                case Some(value: s): {
+                    isize at = this.entries.length();
+                    while (at > 0 && this.entries[at - 1].frame > s.frame) { at = at - 1; }
+                    this.entries.insertAt(index: at, item: s);
+                }
+                case None: { return false; }
+            };
+        }
+        return true;
+    }
+
+    // Frame `frame`'s samples added to `into`, each at `at`, the frame's timestamp: every entry not yet played whose
+    // frame has come. The loop asks for each frame in turn.
+    public fn void play(int64 frame, int64 at, ref DynamicArray<Sample> into) {
+        while (this.next < this.entries.length() && this.entries[this.next].frame <= frame) {
+            Scripted s = this.entries[this.next];
+            this.next = this.next + 1;
+            if (s.device == Device::Gamepad && s.kind != ScriptedKind::PadConnection && !this.padOn) {
+                into.add(item: Sample.padConnected(slot: 0, at: at));
+                this.padOn = true;
+            }
+            match (s.kind) {
+                case Edge: { into.add(item: Sample.make(device: s.device, slot: 0, control: s.control, value: s.value, at: at)); }
+                case Typed: {
+                    Optional<char> point = try cast<char>(s.control);
+                    match (point) { case Some(value: c): { into.add(item: Sample.typed(point: c, at: at)); } case None: { } };
+                }
+                case Motion: { into.add(item: Sample.mouseMotion(index: s.control, value: s.value, at: at)); }
+                case CursorPlace: { into.add(item: Sample.cursorAt(index: s.control, value: s.value, at: at)); }
+                case CursorLock: { into.add(item: Sample.cursorLock(locked: s.value >= 0.5, at: at)); }
+                case PadConnection: {
+                    if (s.value >= 0.5) { into.add(item: Sample.padConnected(slot: 0, at: at)); }
+                    else { into.add(item: Sample.padDisconnected(slot: 0, at: at)); }
+                    this.padOn = s.value >= 0.5;
+                }
+                case PadTravel: {
+                    if (s.value == 1.0 || s.value == 0.0) {
+                        into.add(item: Sample.make(device: Device::Gamepad, slot: 0, control: s.control, value: s.value, at: at));
+                    }
+                    into.add(item: Sample.padTravel(slot: 0, button: s.control, value: s.value, at: at));
+                }
+                case PadAxis: { into.add(item: Sample.padAxis(slot: 0, index: s.control, value: s.value, at: at)); }
+            };
+        }
+    }
+}
+
+fn string shape() { return "an entry is `<frame>:<device>.<control>=<value>`, as `30:keyboard.KeyW=1`"; }
+
+// One entry read, or none with `why` saying what is wrong with it.
+fn Optional<Scripted> entryOf(const ref string entry, ref string why) {
+    string named = "`" + entry + "`: ";
+    isize n = entry.length();
+    isize colon = match (entry.find(substring: ":")) { case Some(value: v): v; case None: -1; };
+    isize equal = colon < 0 ? -1 : match (entry.findFrom(substring: "=", start: colon + 1)) { case Some(value: v): v; case None: -1; };
+    isize dot = colon < 0 ? -1 : match (entry.findFrom(substring: ".", start: colon + 1)) { case Some(value: v): v; case None: -1; };
+    if (colon < 0 || equal < 0 || dot < 0 || dot > equal) {
+        why = named + shape();
+        return Optional::None;
+    }
+    string frameText = entry.substring(start: 0, end: colon);
+    string device = entry.substring(start: colon + 1, end: dot);
+    string control = entry.substring(start: dot + 1, end: equal);
+    string valueText = entry.substring(start: equal + 1, end: n);
+    Result<int64, ParseError> f = Parseable::<int64>.parse(text: frameText);
+    int64 frame = match (f) { case Ok(value: x): x; case Err(error: e): 0; };
+    if (frame < 1) {
+        why = named + "`" + frameText + "` is no frame: a frame is a whole number counted from 1, the run's first";
+        return Optional::None;
+    }
+    Result<float32, ParseError> parsed = Parseable::<float32>.parse(text: valueText);
+    float32 value = 0.0;
+    match (parsed) {
+        case Ok(value: x): { value = x; }
+        case Err(error: e): {
+            why = named + "`" + valueText + "` is no number";
+            return Optional::None;
+        }
+    };
+    bool onOrOff = value == 1.0 || value == 0.0;
+    string quoted = "\"" + control + "\"";
+    if (device == "keyboard") {
+        if (control == "Text") {
+            int32 scalar = value >= 0.0 && value <= 1114111.0 ? cast<int32>(value) : -1;
+            Optional<char> point = try cast<char>(scalar);
+            bool whole = scalar >= 0 && cast<float32>(scalar) == value;
+            match (point) {
+                case Some(value: c): { if (whole) { return Optional::Some(value: Scripted.make(frame: frame, kind: ScriptedKind::Typed, device: Device::Keyboard, control: scalar, value: 0.0)); } }
+                case None: { }
+            };
+            why = named + "`" + valueText + "` is no code point: `keyboard.Text` types one, by its Unicode scalar value, `65` for A";
+            return Optional::None;
+        }
+        Result<Key, Owned<Error>> k = deserializeJsonBuffer::<Key>(src: copy quoted, strict: true);
+        match (give k) {
+            case Ok(value: key): {
+                if (!onOrOff) { why = named + "a key is down, 1, or up, 0"; return Optional::None; }
+                return Optional::Some(value: Scripted.make(frame: frame, kind: ScriptedKind::Edge, device: Device::Keyboard, control: cast<int32>(key), value: value));
+            }
+            case Err(error: e): {
+                why = named + "`" + control + "` is no key, nor `Text`: " + e.message();
+                return Optional::None;
+            }
+        };
+    }
+    if (device == "mouse") {
+        if (control == "MotionX" || control == "MotionY") {
+            return Optional::Some(value: Scripted.make(frame: frame, kind: ScriptedKind::Motion, device: Device::Mouse, control: control == "MotionX" ? 0 : 1, value: value));
+        }
+        if (control == "CursorX" || control == "CursorY") {
+            if (value < -1.0 || value > 1.0) { why = named + "the cursor's place is from -1 to 1, across the window and up it"; return Optional::None; }
+            return Optional::Some(value: Scripted.make(frame: frame, kind: ScriptedKind::CursorPlace, device: Device::Mouse, control: control == "CursorX" ? 0 : 1, value: value));
+        }
+        if (control == "Locked") {
+            if (!onOrOff) { why = named + "the cursor is locked, 1, or let go, 0"; return Optional::None; }
+            return Optional::Some(value: Scripted.make(frame: frame, kind: ScriptedKind::CursorLock, device: Device::Mouse, control: 0, value: value));
+        }
+        Result<PointerButton, Owned<Error>> b = deserializeJsonBuffer::<PointerButton>(src: copy quoted, strict: true);
+        match (give b) {
+            case Ok(value: button): {
+                if (!onOrOff) { why = named + "a mouse button is down, 1, or up, 0"; return Optional::None; }
+                return Optional::Some(value: Scripted.make(frame: frame, kind: ScriptedKind::Edge, device: Device::Mouse, control: cast<int32>(button), value: value));
+            }
+            case Err(error: e): {
+                why = named + "`" + control + "` is no mouse button, nor `MotionX`, `MotionY`, `CursorX`, `CursorY` or `Locked`: " + e.message();
+                return Optional::None;
+            }
+        };
+    }
+    if (device == "gamepad") {
+        if (control == "Connected") {
+            if (!onOrOff) { why = named + "a pad is connected, 1, or not, 0"; return Optional::None; }
+            return Optional::Some(value: Scripted.make(frame: frame, kind: ScriptedKind::PadConnection, device: Device::Gamepad, control: 0, value: value));
+        }
+        Result<PadButton, Owned<Error>> p = deserializeJsonBuffer::<PadButton>(src: copy quoted, strict: true);
+        match (give p) {
+            case Ok(value: button): {
+                if (value < 0.0 || value > 1.0) { why = named + "a pad button's travel is from 0 to 1"; return Optional::None; }
+                return Optional::Some(value: Scripted.make(frame: frame, kind: ScriptedKind::PadTravel, device: Device::Gamepad, control: cast<int32>(button), value: value));
+            }
+            case Err(error: e): {
+                string asButton = e.message();
+                Result<PadAxis, Owned<Error>> x = deserializeJsonBuffer::<PadAxis>(src: copy quoted, strict: true);
+                match (give x) {
+                    case Ok(value: axis): {
+                        if (value < -1.0 || value > 1.0) { why = named + "a stick's axis is from -1 to 1"; return Optional::None; }
+                        return Optional::Some(value: Scripted.make(frame: frame, kind: ScriptedKind::PadAxis, device: Device::Gamepad, control: cast<int32>(axis), value: value));
+                    }
+                    case Err(error: g): {
+                        why = named + "`" + control + "` is no pad button (" + asButton + "), no stick's axis (" + g.message() + "), nor `Connected`";
+                        return Optional::None;
+                    }
+                };
+            }
+        };
+    }
+    why = named + "`" + device + "` is no device: `keyboard`, `mouse` or `gamepad`";
+    return Optional::None;
+}
