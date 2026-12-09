@@ -15,7 +15,7 @@
 #     vendored C++ is held by its own suites, and with --define KAMA_FRAME a 68 KB kama frame beside it, refused off
 #     Windows;
 #   - the kyoten tool (tools/kyoten/, built as `kyoten`) and its tests, one program that runs it on the fixture games
-#     in tools/kyoten/tests/fixtures/, natively, with the spin and schedule fixtures' web builds, debug and release,
+#     in tools/kyoten/tests/fixtures/, a group at a time, each its own process and step (toolGroups), natively, with the spin and schedule fixtures' web builds, debug and release,
 #     run under node, and the spin fixture's page drawn in each browser tools/browsers.mjs names, debug and release,
 #     its frame held, and the bare fixture's, a world with nothing placed, beside it (a run that skipped a browser
 #     where there is one fails); then the engine's JS held to the spin
@@ -174,6 +174,72 @@ gateCase "a step the output ends in is still going, as when CI's time limit stop
 gateCase "a line like a step's with no time is not one, and a carriage return is dropped" \
     $'9 s  one\n1 s  two\n10 s  in all' \
     "$(printf '== one (at 0 s)\r\n== no time\n== two (at 9 s)\r\n== the gate'"'"'s end (at 10 s)\r\n' | stepTimes)"
+
+# `toolGroups <log folder> <tests program> <its arguments…>` runs the kyoten tool's tests a group at a time, each its
+# own process and its own step, so CI's step times say what each group costs, in the order the program names them
+# (`--groups`, whose list the gate also holds, below, so a group the program drops fails). Each group's output is
+# printed, kept in its own log and appended to `tool-tests.log`, which the gate's counts read; a group whose run does
+# not reach its tally line fails, as does a program that names none. Its groups run one after another, as before: this
+# is the measurement a parallel run is shaped from, each group's cost on each leg of CI.
+toolGroups() {
+    local dir="$1" prog="$2" groups g n=0
+    shift 2
+    : > "$dir/tool-tests.log"
+    groups="$("$prog" --groups)" || groups=""
+    for g in $groups; do
+        n=$((n + 1))
+        step "the kyoten tool's tests: $g"
+        logged "the tool's tests, $g" "$dir/tool-tests-$g.log" "$prog" "$@" --only "$g"
+        cat "$dir/tool-tests-$g.log" >> "$dir/tool-tests.log"
+        if ! grep -Eq "^kyoten tool tests, only $g: [0-9]+ cases, [0-9]+ failed" "$dir/tool-tests-$g.log"; then
+            echo "FAIL the tool's tests, $g: the run never reached its tally, \`kyoten tool tests, only $g: <n> cases\`"
+            failed=1
+        fi
+    done
+    if [ "$n" = 0 ]; then
+        echo "FAIL the tool's tests named no group: \`--groups\` failed or printed none"
+        failed=1
+    else
+        echo "ok   the tool's tests ran each of their $n groups"
+    fi
+}
+# A tests program for the cases below: `--groups` names `one` and `two`, and a group's run prints a case and its tally.
+# FAKE_GROUPS replaces the list and FAKE_GROUPS_EXIT the listing's status, and FAKE_QUIET, FAKE_EXIT and FAKE_OTHER name
+# a group that prints nothing, exits 3, or tallies as another group.
+fakeGroups() {
+    if [ "$1" = --groups ]; then printf '%s' "${FAKE_GROUPS-$'one\ntwo\n'}"; return "${FAKE_GROUPS_EXIT:-0}"; fi
+    local g="" tallied
+    while [ $# -gt 0 ]; do [ "$1" = --only ] && g="$2"; shift; done
+    [ "$g" = "${FAKE_QUIET:-}" ] && return 0
+    tallied="$g"
+    [ "$g" = "${FAKE_OTHER:-}" ] && tallied=another
+    echo "ok   $g: a case, $g"
+    echo "kyoten tool tests, only $tallied: 1 cases, 0 failed"
+    [ "$g" = "${FAKE_EXIT:-}" ] && return 3
+    return 0
+}
+groupsRun() { mkdir -p "$OUT/crafted-groups"; (failed=0; toolGroups "$OUT/crafted-groups" fakeGroups a b; echo "failed=$failed") | sed -E 's/ \(at [0-9]+ s\)$//'; }
+gateCase "the tool's tests run a group at a time, each its own step, in the order the program names them" \
+    $'\n== the kyoten tool\'s tests: one\nok   one: a case, one\nkyoten tool tests, only one: 1 cases, 0 failed\n\n== the kyoten tool\'s tests: two\nok   two: a case, two\nkyoten tool tests, only two: 1 cases, 0 failed\nok   the tool\'s tests ran each of their 2 groups\nfailed=0' \
+    "$(groupsRun)"
+gateCase "each group's output is kept in one log, in the order they ran, for the gate's counts" \
+    $'ok   one: a case, one\nkyoten tool tests, only one: 1 cases, 0 failed\nok   two: a case, two\nkyoten tool tests, only two: 1 cases, 0 failed' \
+    "$(groupsRun > /dev/null; cat "$OUT/crafted-groups/tool-tests.log")"
+gateCase "a group whose run never reaches its tally fails, naming it" \
+    "FAIL the tool's tests, two: the run never reached its tally, \`kyoten tool tests, only two: <n> cases\`"$'\n'"failed=1" \
+    "$(FAKE_QUIET=two groupsRun | grep -E '^FAIL|^failed=')"
+gateCase "a group whose run tallies another group fails, naming it" \
+    "FAIL the tool's tests, two: the run never reached its tally, \`kyoten tool tests, only two: <n> cases\`"$'\n'"failed=1" \
+    "$(FAKE_OTHER=two groupsRun | grep -E '^FAIL|^failed=')"
+gateCase "a group that fails is named with its exit status" \
+    "FAIL the tool's tests, one: exit 3"$'\n'"failed=1" \
+    "$(FAKE_EXIT=one groupsRun | grep -E '^FAIL|^failed=')"
+gateCase "a tests program that names no group fails the run" \
+    "FAIL the tool's tests named no group: \`--groups\` failed or printed none"$'\n'"failed=1" \
+    "$(FAKE_GROUPS="" groupsRun)"
+gateCase "a tests program whose listing fails names no group, whatever it printed" \
+    "FAIL the tool's tests named no group: \`--groups\` failed or printed none"$'\n'"failed=1" \
+    "$(FAKE_GROUPS_EXIT=2 groupsRun)"
 
 # The repositories kyoten builds beside, at the commits .siblings records (KYR-13; web-and-native.md § Decided,
 # 2026-12-08): CI checks each out where the gate finds it, and here the gate warns when one is not the commit recorded,
@@ -538,15 +604,18 @@ if [ "$tool_built" = 1 ]; then
         echo "FAIL the browser legs: tools/browsers.mjs named a browser, and the gate counts none to hold"
         failed=1
     fi
-    logged "the tool's tests" "$OUT/tool-tests.log" "$tool_tests" "$tool_exe" "$KAMA" "$TOOL/tests/fixtures" \
+    # The program names its groups, in the order they run, and refuses a name none has. The list is held here too, so a
+    # group dropped from the program fails rather than leaving the gate unseen.
+    gateCase "the tool's tests name their 13 groups, one a line, in the order they run" \
+        "spin bare browser schedule requires drawn refusal staged hooked physical fence template example" \
+        "$("$tool_tests" --groups | tr '\n' ' ' | sed 's/ $//')"
+    gateCase "the tool's tests refuse a lone argument that is not --groups" "exit 2" \
+        "$("$tool_tests" --group > /dev/null 2>&1; echo "exit $?")"
+    gateCase "the tool's tests refuse a group none is named" "exit 2" \
+        "$("$tool_tests" "$tool_exe" "$KAMA" "$TOOL/tests/fixtures" --only no-such-group > /dev/null 2>&1; echo "exit $?")"
+    # Each group its own process and step (toolGroups, above), so CI's step times say what each costs.
+    toolGroups "$OUT" "$tool_tests" "$tool_exe" "$KAMA" "$TOOL/tests/fixtures" \
         ${web[@]+"${web[@]}"} --templates "$TEMPLATES" --examples "$GAMES"
-    # The whole program ran: `--only <group>` is the developer's switch, and a gate that took it held one group.
-    if grep -q "^kyoten tool tests: [0-9]* cases, " "$OUT/tool-tests.log"; then
-        echo "ok   the tool's tests ran every group"
-    else
-        echo "FAIL the tool's tests did not run every group: no \`kyoten tool tests: <n> cases\` line"
-        failed=1
-    fi
     # fps, where kyoten-example-fps is cloned: played natively, debug and release, and in each browser named,
     # debug and release, so a leg skipped by accident fails.
     if [ -f "$GAMES/fps/kama.json" ]; then

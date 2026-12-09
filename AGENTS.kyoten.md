@@ -132,8 +132,10 @@ on purpose, with its reason, by `tools/update-lines.sh` or `tools/update-web-siz
 `examples/games/fps`, the FPS demo (KYR-11), is built by the tool's tests and played by script (`example_tests.kama`,
 on `--input`), natively with no window, debug and release, and on the page in each browser, debug and release (a leg
 skipped fails), then checked through the tool and held to its own two records the same way, each in the example's
-own repository, and `examples/games/vr` is checked. The tool's tests take `--only <group>` for one group while
-working (`--only example` is fps alone), and the gate fails a run that took it. A leg with no `emcc` or `node`, or a
+own repository, and `examples/games/vr` is checked. The tool's tests take `--only <group>` for one group
+(`--only example` is fps alone), and `--groups` lists the groups in the order they run: the gate runs each as its own
+process and its own step, so CI's step times say what each group costs, holds the list itself, and fails a group whose
+run never reaches its tally. A leg with no `emcc` or `node`, or a
 game that is not cloned, is skipped, and says so. Run it from an interactive UCRT64 shell (`bash -lic`) so the wasm
 legs run.
 
