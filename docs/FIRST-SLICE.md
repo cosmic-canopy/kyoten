@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-09, the sixty-seventh session)
+## Where it stands (2026-12-09, the sixty-eighth session)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -67,14 +67,17 @@ and the smoke, the engine's and the tool's tests natively in debug (AGENTS.kyote
 green). **The packages run their own gates on CI the same way** (questions 11 and 12, the sixty-sixth session): each
 builds the kama its own `.kama-version` pins, kyoten's, 0.9.1103 since the sixty-seventh session's bump, cached by its
 commit, and every manifest's `"kama"` minimum is that pin; `@kama/graphics`' macOS leg waits on a rerun of the Mac's
-fix (kama-graphics `bd42661`). **Next** (KYR-13's row, in the order the owner's answers to the sixty-seventh session's
-questions 6 and 7 set, web-and-native.md § Decided, 2026-12-09): read CI on `928b374`, its step times each group's
-cost, and fix it first if red; the tool's tests' `--only <group>:<fixture>`, then the port's mutations not yet
-proved, each on its own fixture (below); a web-size entry's JS measured with LF line endings; Firefox's update policy
-in kyoten's, `@kama/window`'s and `@kama/gpu`'s `fetch-browsers.sh`; the tool's groups in parallel on each runner from
-CI's times; then KYR-62: `RelativeTransform`, its cached world place, `children`, and fps's head child with the
-camera. Sessions are kept short: a commit's long runs go on after its push, and the session moves on (the owner,
-2026-12-09).
+fix (kama-graphics `bd42661`). **The sixty-eighth session built** KYR-13's next two pieces: the tool's tests'
+`--only <group>:<fixture>` (`be069cb`), and the pinned Firefox kept from updating itself, a Firefox of another
+version refused, in kyoten (`17c4ddd`) and each package, after this machine's own was found at 161.0.1. **Next:**
+the owner's answers to the sixty-eighth session's questions 2 to 4 (below): the bump to kama 0.9.1104, KY-79's fix,
+in place of the LF stopgap, with the web-size entries for emcc 7.0.4; then KYR-62's next piece, test-first, as
+questions 3 and 4 shape it: `RelativeTransform`, its cached world place, `world()` and `relative()`, `children`, the
+end-of-step pass and the blend, and fps's head child with the camera. Beside it, KYR-13's rest: the port's mutations'
+verdicts, read; a generic backend refused at its record, with a fixture, which `implements-takes-when` asks for; and
+the tool's groups in parallel from CI's per-group times, the example group's 9,616 s on Windows read first; and
+`@kama/window`'s Linux leg on `03ee60c` rerun, then `.siblings` moved to the three packages' Firefox commits. Sessions are kept short: a commit's long runs go on after its push, and the
+session moves on (the owner, 2026-12-09).
 
 **Three machines work the slice** (the owner, 2026-12-08: "Would it help to start splitting some tasks between my
 Linux or Mac machines? I would like to try and speed up development a bit if possible."), each claiming a row in its
@@ -1249,6 +1252,66 @@ forty-fourth). Where the work is:**
      the generated `run` in the tool, test-first on its fixtures, `spin` running through it natively and on wasm under
      `--headless --fixed-fps 60 --quit-after N`; `engine/content/`'s first record;
      `folderFor` and its exception removed; REFERENCE's tier picture with `run` in `kyoten::platform`.
+
+**The sixty-eighth session** (2026-12-09, the Windows box). Nothing was incoming at its start: kyoten, the four
+packages, fps and vr matched their origins and `.siblings`, and kama's two commits since the pin were roadmap lines.
+During it kama shipped 0.9.1104 (`9498693b`), KY-79's fix (question 2), and the Mac's three
+records of its own session arrived, docs alone, this session's commits rebased onto them.
+- **CI on `928b374`** (the bump to 0.9.1103 and its record): green on Linux in 6,627 s and on macOS in 9,310 s;
+  green on Windows in 17,754 s, ending at 22:22 UTC, so CI is green on every leg on kama 0.9.1103. Each of the tool's groups was its own step for the first time (`05a2268`), so the run gives each one's
+  cost, in seconds on Linux, macOS and Windows: spin 902, 921, 1,300; bare 336, 320, 557; browser 0, 1,369 (macOS's
+  runner alone runs the browser legs), 0; schedule 596, 578, 760; requires 254, 192, 319; drawn
+  260, 222, 324; refusal 146, 145, 125; staged 1,018, 994, 1,299; hooked 38, 42, 51; physical 301,
+  215, 395; fence 75, 70, 132; template 405, 1,034, 818; example 672, 1,395, 9,616. The parallel
+  run is shaped from these, and they say where to look first: **the example group took 9,616 s on Windows,** 2 h 40 min,
+  over half its gate step, where Linux took 672 and macOS 1,395, and here natively 430.
+- **Question 1, this machine's Firefox** (asked at the start; "A (Recommended)"): `~/browsers/firefox-160.0` held
+  161.0.1, updated by itself on 2026-12-03, with 162.0 half-staged beside it on 2026-12-08, so every local Firefox leg
+  since had run 161.0.1 where CI runs 160.0, the failure kama-graphics `bd42661` met on macOS's runner. **(A), chosen:**
+  the folder removed and fetched again by the new `tools/fetch-browsers.sh`, held to Mozilla's SHA256SUMS, its policy
+  written before its first launch; after a page ran in it headless it was still 160.0, nothing staged
+  (`~/browsers/README.md`). (B), the policy alone, would have kept 161.0.1.
+- **Built: Firefox never updates itself** (`17c4ddd`; KYR-13's row): `tools/fetch-browsers.sh` writes the enterprise
+  policy `DisableAppUpdate` beside the pinned Firefox, and refuses one whose `application.ini` names another version than
+  the pin, one with no `application.ini`, and one whose policy cannot be written, each naming the folder to remove, since
+  a policy stops a download and undoes no update already applied. `$KAMA_BROWSERS_PLATFORM` names the platform, so the
+  gate holds each platform's layout on any machine. 8 crafted cases, red 8 of 8 before; 10 mutations, 9 caught, the
+  tenth, the version read keeping a CR, equivalent under msys2's sed and held on Linux's and macOS's runners. The same
+  script and cases in `@kama/window` `03ee60c`, `@kama/gpu` `038a350` and `@kama/graphics` `76de832`, each pushed. Their
+  CI: green on `@kama/gpu` and `@kama/graphics`; `@kama/window`'s Linux leg failed in its native debug run, *"a system
+  window for the handle cases: it would not open"*, where its fetch cases and its other two legs passed, a first
+  (`3eb61f3` before it was green), the commit touching only the fetch script, its cases and a sentence of AGENTS.
+  Its rerun waits for the next session, which has no `gh` here to ask for one; `.siblings` stays on the bump's
+  commits until all three are green, so the gate warns of the three checkouts until then.
+- **Built: `--only <group>:<fixture>`** (`be069cb`; web-and-native.md § Decided, 2026-12-09, its built part (2)): the
+  29 fixtures each run alone, green, their counts adding up to their groups'; most take a second or two where their
+  group takes minutes. No case asks `kyoten check` instead: each of the 33 build and run calls feeds a case that reads
+  the built program. 10 program cases, red 6 of 10 before; 15 mutations, 14 caught, one a hang, and the browser group's
+  pick of spin not held, its legs run only on macOS's runner, whole.
+- **The port's mutations, each on its own fixture** (the sixty-seventh session's 20 not finished): run after the push, as the owner's
+  answer to question 7 has it, a baseline first, green on its nine fixtures. typeParamsOf-none, written again as kama
+  compiles it (it refused a `give` on one path), is caught on staged:wrongstage in seconds; the rest were still
+  running at the readying, their verdicts the next session's record. Of the three the whole group missed: the two
+  keys renamed, `bounds` and `typeParams`, are caught by a case added for them (`d210549`), the answer cached for
+  `solver` holding its keys as its format says, since a key renamed on both sides round-trips within one build; and
+  `implements-takes-when` is not equivalent: a `when` implementation exists only on a generic type, a backend named
+  by its path has no type arguments, and the tool has no refusal of a generic backend at its record, so the
+  production answer is that refusal, with a fixture, the next session's.
+- **The smoke before the push:** `kama check` on the engine, its tests, the tool and Jolt's adapter; the engine's
+  1,197 cases natively in debug; the tool's tests natively in debug, every fixture its own run.
+- **KYR-62's next piece, sketched first** (`.scratch/s68/sketch/place.kama`, kama 0.9.1103), as components.md § Decided
+  (2026-12-07, question 8) asks before any engine code. A world place as a 3 × 3 part and an offset composes parent by
+  child on `std::math`'s `Mat3` and `Quat`, and draws as composed: `@kama/graphics` places a node by a `Mat4` and a cell
+  (`scene.kama`), and only kyoten's platform builds that matrix from a pose and a scale (`draw.kama`). Measured: the sign
+  on the wall (10 × 3 × 0.5, the sign turned 30°) is skewed 53°, and drawn as the nearest position, rotation and scale
+  its corner lands 500 mm from where the composed matrix puts it, its position read exactly; and a hand 0.51 m from a
+  first-person camera, the head's child, blended between two samples of a 24° turn as a world place is, is 10.3 mm from
+  where its chain puts it at the blend's middle, 9.5 mm nearer the camera, on every step of a turn. **KY-81 filed:**
+  std::math has no quaternion from a rotation matrix, which a rotation read from a world place needs, the camera's
+  included. Questions 3 and 4 (below) come from it.
+- **Questions asked at the session's end, in full in the chat:** 2, the bump to kama 0.9.1104 in place of the LF
+  stopgap; 3, what `world()` and `relative()` give, and how the render list carries a drawn place; 4, how a relative
+  child is drawn between its two samples.
 
 **The sixty-seventh session** (2026-12-08 and 09, the Windows box). Nothing was incoming at its start; the Mac's
 commits arrived during it (below). kama's range since the pin is 20 commits to 0.9.1091 (`8baec336`), as at the readying.

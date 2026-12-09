@@ -356,3 +356,10 @@ From [../research/kama-for-engines.md](../research/kama-for-engines.md) §§ 2�
     macOS ships, LF as git stores text. **A stopgap:** a build made on Windows still ships CRLF until KY-79's fix,
     kama passing emcc `--output-eol linux`, makes every build LF, and the conversion goes with it. Set aside: the
     larger of the two forms by hand, each build made and measured twice (B); and an entry per host (C).
+  - **Built, part (2)** (the sixty-eighth session, `be069cb`): `--only <group>:<fixture>`, each fixture named by its
+    folder, a group's setup run before the fixtures picked, `--fixtures` listing the 29 from the lines that run them,
+    and an `--only` naming nothing the program has refused before anything runs. Every fixture ran alone, green. **No
+    case qualified for `kyoten check`:** each of the tool's tests' 33 `kyoten build` and `run` calls feeds a case that
+    reads what only the built program gives, its output, its exit at load or its frame. **The stopgap of question 6 is
+    not built:** kama 0.9.1104 (`9498693b`, the same day) passes emcc `--output-eol linux`, KY-79's fix, so the bump
+    to it is asked in its place (the sixty-eighth session's question 2).
