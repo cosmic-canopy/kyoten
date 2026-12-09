@@ -326,3 +326,33 @@ From [../research/kama-for-engines.md](../research/kama-for-engines.md) §§ 2�
     KYR-13's second part. What a hosted runner cannot run, a real GPU and Edge and Chrome as installed, runs in a
     machine's own full suite: to reproduce and fix a red CI run, to test as the work goes, and before a readying. The
     Windows box, the Mac and the Linux box each can.
+- **2026-12-09, the owner: the gate's time and a web build's line endings** (the sixty-seventh session's questions 5 to
+  7, each asked in full in the chat).
+  - **Measured first** (question 5: "yes we can break tests into more parallel tasks or multiple runners if that makes
+    more sense", then "I don't want trial and error"). On `fe74319`, CI's first run green on every leg, the tool's tests
+    took 14,871 s of Windows's 16,195-second gate step, 8,040 of macOS's 9,563 and 5,290 of Linux's 6,769, one group
+    after another in one program. The gate runs each group as its own process and step (`05a2268`), so a run gives
+    each group's cost on each leg, and what follows is shaped from those numbers.
+  - **The tool's tests in parallel, and a mutation on its own fixture** (question 7, "7 A"; the owner: "I'm all for
+    optimizing our CI and test usage", and of mutations, "it sounds like mutations are granular and can be tested when
+    we develop the particular test and isolated on running that test alone? why run the entire suite?"). Three parts:
+    (1) the groups run several at a time on each runner, as kama's `run_tests.sh` runs its fixtures, each build on one
+    core (`KAMA_BUILD_JOBS=1`), the schedule taken from CI's per-group times, since it can take no less than its longest
+    group; (2) `--only <group>:<fixture>` runs one fixture's function with its own setup, and a case that needs only the
+    generator's verdict asks `kyoten check`, compiling no C, so CI's runs are shorter too; (3) a commit's mutations each
+    run on the fixture of the case they prove, widened to its group only when that case misses one, and after the push,
+    the session moving on (the owner, the same day: "I would like to start pushing and getting things ready for the
+    next session and working on the next tasks while we wait on CI. we burn hours of time waiting on builds"). The
+    sixty-seventh session's 31 mutations each reran a 65-case group, about 15 minutes apiece, 2.5 hours in all.
+    Mutations stay off CI: one proves a case once, as it is written, where CI checks the code on every push. Set aside:
+    a job per group across runners (B), each building the pinned kama first, the owner having said a runner per
+    platform is enough for now; and the tests as they are, mutations alone moved after the push (C).
+  - **A web-size entry measures the JS with LF line endings on every host** (question 6, "6 A"; the owner: "I assume
+    A means we go with LF only? I believe that is the standard for git correct?", then "So 6A is a stop gap until the
+    kama gap is fixed?"). emcc writes a web build's JS with the host's line endings, CRLF on Windows (KY-79), and after
+    brotli the two forms differ either way: kyoten's games' CRLF JS by 46 to 118 B more on 0.9.1103, `@kama/graphics`'
+    cube's by 13 B less, so an entry written on one host failed on another with nothing changed. `tools/web-size.mjs`
+    turns CRLF into LF before it measures, so a build measures one number on every host, the one a build on Linux or
+    macOS ships, LF as git stores text. **A stopgap:** a build made on Windows still ships CRLF until KY-79's fix,
+    kama passing emcc `--output-eol linux`, makes every build LF, and the conversion goes with it. Set aside: the
+    larger of the two forms by hand, each build made and measured twice (B); and an entry per host (C).

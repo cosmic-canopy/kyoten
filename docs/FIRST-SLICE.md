@@ -67,9 +67,14 @@ and the smoke, the engine's and the tool's tests natively in debug (AGENTS.kyote
 green). **The packages run their own gates on CI the same way** (questions 11 and 12, the sixty-sixth session): each
 builds the kama its own `.kama-version` pins, kyoten's, 0.9.1103 since the sixty-seventh session's bump, cached by its
 commit, and every manifest's `"kama"` minimum is that pin; `@kama/graphics`' macOS leg waits on a rerun of the Mac's
-fix (kama-graphics `bd42661`). Next: CI on the bump, Firefox's update policy in kyoten's, `@kama/window`'s and
-`@kama/gpu`'s `fetch-browsers.sh` as `bd42661` writes it, the tool's tests' parallel run from CI's step times, then
-`RelativeTransform`, its cached world place, `children`, and fps's head child with the camera.
+fix (kama-graphics `bd42661`). **Next** (KYR-13's row, in the order the owner's answers to the sixty-seventh session's
+questions 6 and 7 set, web-and-native.md § Decided, 2026-12-09): read CI on `928b374`, its step times each group's
+cost, and fix it first if red; the tool's tests' `--only <group>:<fixture>`, then the port's mutations not yet
+proved, each on its own fixture (below); a web-size entry's JS measured with LF line endings; Firefox's update policy
+in kyoten's, `@kama/window`'s and `@kama/gpu`'s `fetch-browsers.sh`; the tool's groups in parallel on each runner from
+CI's times; then KYR-62: `RelativeTransform`, its cached world place, `children`, and fps's head child with the
+camera. Sessions are kept short: a commit's long runs go on after its push, and the session moves on (the owner,
+2026-12-09).
 
 **Three machines work the slice** (the owner, 2026-12-08: "Would it help to start splitting some tasks between my
 Linux or Mac machines? I would like to try and speed up development a bit if possible."), each claiming a row in its
@@ -1460,6 +1465,18 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   `@kama/gpu`'s `fetch-browsers.sh` fetch the same Firefox with no policy, so the same update can end a macOS leg of
   theirs: the policy goes to each, test-first, next. The run on `bd42661` gave its macOS leg no runner (GitHub's "not
   acquired"), so the fix waits on a rerun there.
+- **The mutations, stopped at the session's end** (the owner, 2026-12-09: "If we have anything running right now we
+  should likely stop it and if we need to test a specific mutation you can do that"): 11 of the port's 31 finished,
+  8 caught. Three were not: `implements-takes-when`, which no fixture reaches, and `bounds-wrong-key` and
+  `typeParams-wrong-key`, which rename a key of the tool's own cache that the same code writes and reads, so equivalent
+  unless a case reads a cache written before, to be shown or sharpened. The other 20 run next, each on its own fixture,
+  once `--only <group>:<fixture>` is built; their list is the Windows box's `.scratch/s67/mut-verdicts.txt` beside the
+  session's mutation runner.
+- **The owner's answers to questions 6 and 7** (web-and-native.md § Decided, 2026-12-09): "6 A, 7 A". A web-size
+  entry measures the JS with LF line endings on every host, a stopgap until KY-79's fix; the tool's groups run in
+  parallel on each runner, scheduled from CI's per-group times; `--only <group>:<fixture>` runs one fixture's function;
+  a case needing only the generator's verdict asks `kyoten check`; and a mutation runs on the fixture of the case it
+  proves, after the push. KYR-13's row has the order.
 
 **The Mac's second session of 2026-12-08** (`@kama/audio`'s step 2.4, its second part). Nothing was incoming on any
 origin, every sibling matched `.siblings`, and kama's `dev` had not moved past the last read. What it did here:
