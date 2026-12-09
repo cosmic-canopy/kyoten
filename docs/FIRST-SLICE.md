@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-08, the sixty-sixth session)
+## Where it stands (2026-12-09, the sixty-seventh session)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -23,7 +23,8 @@ the spin fixture runs headless on every leg.
 first in `kyoten-example-fps` and since the sixty-sixth session in kyoten as `templates/hello-cube/`, a test project the
 gate never skips, drawn natively and in each browser, debug and release, by the tool's tests, its lines and its web code
 held to its records by the gate ([design/examples.md](design/examples.md) § Decided, 2026-12-04). Its web code is
-350,872 B since the scripted device (the sixty-sixth session), 347,695 B since the empty world's frame, 347,469 B since
+351,469 B on emcc 7.0.4 since the bump to kama 0.9.1103 (the sixty-seventh session), 350,872 B since the scripted device
+(the sixty-sixth session), 347,695 B since the empty world's frame, 347,469 B since
 `@kama/graphics`' scatter; the 150 KB gauge is retired, since three.js is a graphics library and not an engine:
 `@kama/graphics`' cube is compared with the same cube on three.js (172,827 B against its 188,951 B), and the hello cube
 keeps its ratchet alone until engines are measured on each platform (KYR-81;
@@ -58,15 +59,17 @@ release. Its camera rides the player's own entity until its head is a child of i
 questions are answered (components.md § Decided, 2026-12-07, questions 2 to 4, 6, 8 and 9), and its first piece,
 the `Transform` interface over `WorldTransform`, is on `main` (kyoten `cb573e4`, fps `4447435`). **CI runs the gate**
 (KYR-13's first part, brought forward: web-and-native.md § Decided, 2026-12-08): `tools/test.sh` on GitHub's hosted
-runners, Linux, Windows and macOS, on `main`'s newest commit, a newer push cancelling the run before it. It is green on
-Linux and macOS (`d5029b2`, the browser legs on macOS's runner alone), and Windows's passed every case it reached before
-the gate step's 330-minute limit stopped it near the gate's end (the sixty-seventh session's record, below, and its
-question 5). **The packages run their own gates on CI the same way** (questions 11 and 12, the sixty-sixth session):
-each builds the kama its own `.kama-version` pins, kyoten's 0.9.1085 today, cached by its commit, and every manifest's
-`"kama"` minimum is that pin; `@kama/window`, `@kama/gpu`, `@kama/jolt`, `@kama/image` and `@kama/imagediff` are green
-on every leg, `@kama/graphics` on Windows, its macOS leg waiting on the Mac. Next: Windows's leg within its time, then
-the bump to kama's newest (question 1 of the sixty-seventh session), then `RelativeTransform`, its cached world place,
-`children`, and fps's head child with the camera.
+runners, Linux, Windows and macOS, on `main`'s newest commit, a newer push cancelling the run before it, the browser
+legs on macOS's runner alone. It ran green on every leg first on `fe74319`, Windows's in 4 h 33 min, the tool's tests
+92% of its gate; the gate now runs those a group at a time, each its own step, so a run says what each group costs, and
+their parallel run is shaped from that (the sixty-seventh session's question 5). Before a push, each commit's own cases
+and the smoke, the engine's and the tool's tests natively in debug (AGENTS.kyoten.md § Rules, since `fe74319`'s
+green). **The packages run their own gates on CI the same way** (questions 11 and 12, the sixty-sixth session): each
+builds the kama its own `.kama-version` pins, kyoten's, 0.9.1103 since the sixty-seventh session's bump, cached by its
+commit, and every manifest's `"kama"` minimum is that pin; `@kama/graphics`' macOS leg waits on a rerun of the Mac's
+fix (kama-graphics `bd42661`). Next: CI on the bump, Firefox's update policy in kyoten's, `@kama/window`'s and
+`@kama/gpu`'s `fetch-browsers.sh` as `bd42661` writes it, the tool's tests' parallel run from CI's step times, then
+`RelativeTransform`, its cached world place, `children`, and fps's head child with the camera.
 
 **Three machines work the slice** (the owner, 2026-12-08: "Would it help to start splitting some tasks between my
 Linux or Mac machines? I would like to try and speed up development a bit if possible."), each claiming a row in its
@@ -1385,13 +1388,78 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   hold every host (KY-79, corrected; question 6). Each entry is now the LF form (kama-graphics `47a70aa`), and kyoten's
   own on B hold it, their LF forms smaller. macOS's leg there waits on the Mac: `swiftshader-arm64.png`, and Firefox's
   exit 129. `@kama/audio` is the Mac's.
-- **Each step's time, readable without signing in** (this commit): a job's log needs signing in, and the annotations
+- **Each step's time, readable without signing in** (`df4a312`): a job's log needs signing in, and the annotations
   said what failed, not where 5.5 hours went. Each step of `tools/test.sh` says when it started, in the gate's seconds
   (`== <step> (at <n> s)`), and the last, `the gate's end`, when it ended; `.github/step-times.awk` gives each step's
   time and the whole run's, a step the output ends in still going, and CI's end step, run on every outcome, puts them in
   a notice and the summary. 4 crafted cases, red first; 7 mutations, 6 caught, the CR strip equivalent under this
   machine's gawk, which reads a CRLF line without its CR, and kept for mawk and BSD awk. The gate's own last `step` is
   held by CI's notice, which would show its last step still going.
+- **CI on `fe74319`, green on every leg for the first time** (2026-12-09): Linux in 1 h 54 min, macOS 2 h 43 min and
+  Windows 4 h 33 min, its gate step 16,195 s, 59 minutes under the limit that stopped `d5029b2`'s. The step times say
+  where it goes: the kyoten tool's tests are 14,871 s of Windows's 16,195, 8,040 s of macOS's 9,563 and 5,290 s of
+  Linux's 6,769, and every other step takes about as long on Windows as on Linux, so the tool's tests alone run
+  nearly three times slower there. `@kama/graphics` on `47a70aa`: green on Linux and Windows, the cube's LF entry
+  holding; its macOS leg red as before, waiting on the Mac: `swiftshader-arm64.png` ("no golden yet", the per-architecture
+  golden of question 4 to be written and reviewed on an arm64 machine), and Firefox's debug run exiting 129 with no
+  output while its release run passes, not diagnosed, since it cannot be reproduced here.
+- **The owner on question 5** (2026-12-09: "yes we can break tests into more parallel tasks or multiple runners if
+  that makes more sense. I'm surprised as we do parallel with kama which has a LARGE test suite but we don't even need
+  yet to break it across runners apart from per platorm.", then "I don't want trial and error"): kama's `run_tests.sh`
+  builds and runs each fixture as its own process, as many at once as the runner has cores, each build told to use one
+  (`KAMA_BUILD_JOBS=1`, since `kama build` compiles on every core by default), and tallies them in order; kyoten's
+  tool's tests run their 13 groups one after another in one program, each build compiling on every core between
+  serial steps. **Built, the measurement first** (`05a2268`): the program lists its groups in the order they run
+  (`--groups`, from the same lines that run them) and refuses a name none has, and the gate runs each group as its own
+  process and its own step (`toolGroups`), so the next CI run gives each group's cost on each leg; a parallel run is
+  shaped from those numbers, since it can take no less than its longest group, and never by trial. The gate holds the
+  13 names, so a group the program drops fails. Groups share no state but the disk: the setup holds paths alone, and
+  each group's fixtures are its own but `spin`, which `browser` also builds, and the dependencies two fixtures share.
+  7 crafted cases on the gate's runner, and 3 on the program, red on the binary before it; 11 mutations of the
+  runner, all caught once a case for a group tallying another was added, and 10 of the program, all caught once its
+  cases held the whole list and a lone argument, and a mutation kama refused was rewritten.
+- **Step 4, the rules** (AGENTS.kyoten.md § Rules, as web-and-native.md § Decided, 2026-12-08, recorded): before a
+  push, each commit's own cases, red first, then green, then its mutations, and the smoke, the engine's and the tool's
+  tests natively in debug; CI the whole suite on `main`'s newest commit, the next session starting while it runs and a
+  red run fixed first; a bump the smoke alone; and no machine of the owner's a CI runner, each running the full suite
+  when needed. This brief's own rules line says the same.
+- **Step 4, the bump** (question 1, B; `.kama-version`'s 2026-12-09 entry): kama 0.9.1085 to 0.9.1103 (`a664c29b`),
+  built from a clean clone, the old binary kept, the first bump under the rules above, its smoke here and CI the rest.
+  **The tool's port,** test-first: on 0.9.1103 before it, the staged group failed 24 of its 53 cases. A type's kind,
+  its type parameters with their bounds, and the contracts it implements are read from `kama query`'s schema 2, so
+  KY-75 is closed: a backend that does not implement the bound of the type parameter it fills is refused at the
+  record's line (`wrongstage`), where kama's check of the generated world refused it. A parameter's `const` is read
+  from schema 3, so KY-78 is closed and `constByValue` is gone; the cache's format is 5. **Found on the way, KY-80:**
+  fps was refused, the first game to name a backend from a scoped package, since kama spells such a package's
+  declarations by its name, `kyoten::physics::PhysicsBackend<@kyoten/physics_jolt::Jolt>`, where its imports and a
+  game's records name its root module. The tool reads every path it takes from kama by the module's name
+  (`unscoped`), held by `farstaged`, a game naming the backend of a scoped fixture, `@kyoten/farback`, for solver's
+  world components and for the package's own, `Rope`, bound by its own contract, made from its own settings and
+  refusing by its own error, its crate holding the package's `Knot`, which the package hooks; red on the tool before,
+  first at the backend and then at `Rope`'s constructor. **Found beside it:** a scoped package's components were never
+  cached, their file named by the package's name, whose slash names a folder nobody made, so each of fps's runs asked
+  kama of Jolt's adapter again; the tool makes the file's own folder, held by a second `check` of `farstaged`, red
+  before. The port's 31 mutations run on after the push, at the owner's word (2026-12-09: "I would like to start
+  pushing and getting things ready for the next session and working on the next tasks while we wait on CI"), their
+  verdicts in the next commit: at the push, 6 of the 7 finished caught, and `implements-takes-when` not: only a
+  generic type implements a contract `when` its arguments do, and no fixture names one as a backend, so it is shown
+  equivalent or a case is added. **The packages** moved too, each a commit of its own, its
+  smoke green natively, and CI green on every leg on it but `@kama/graphics`' macOS, its golden and Firefox since fixed
+  by the Mac (kama-graphics `2dd016c` and `bd42661`): kama-window `3eb61f3` (239 cases), kama-gpu `7892455` (390),
+  kama-graphics `82e6809` (691 and 716, and the cube on its WARP golden), kama-jolt `8def2eb` (166), kama-image
+  `42bdeb0` (1,401) and kama-imagediff `c6b8efd` (94), each CI's emsdk at 7.0.4, as kyoten's. **The smoke here:** the
+  engine's 1,197 cases natively in debug, Jolt's adapter's 31, the tool's 463 in its 13 groups natively, each group
+  its own run, as the gate now runs them, and `kyoten check` on the engine. **The web code** grows with kama alone, the
+  games' source unchanged: the hello cube 351,469 B on 7.0.4, 651 B more, 572 B of it wasm, and fps 605,377 B, 629 B
+  more (fps `d8150de`), each the CRLF form built here, the larger of the two, so it holds every host (KY-79); kama's
+  change across its 18 versions is not bisected.
+- **The Mac's fixes for `@kama/graphics`' macOS leg** (kama-graphics `2dd016c` and `bd42661`, pushed during this
+  session): the cube's SwiftShader golden for arm64, and Firefox's exit 129 found: the pinned Firefox 160.0 updated
+  itself on the runner, downloading 162.0 during one leg and applying it at the next launch, and the package's
+  `tools/fetch-browsers.sh` writes Firefox's `DisableAppUpdate` policy beside it. kyoten's, `@kama/window`'s and
+  `@kama/gpu`'s `fetch-browsers.sh` fetch the same Firefox with no policy, so the same update can end a macOS leg of
+  theirs: the policy goes to each, test-first, next. The run on `bd42661` gave its macOS leg no runner (GitHub's "not
+  acquired"), so the fix waits on a rerun there.
 
 **The Mac's second session of 2026-12-08** (`@kama/audio`'s step 2.4, its second part). Nothing was incoming on any
 origin, every sibling matched `.siblings`, and kama's `dev` had not moved past the last read. What it did here:
