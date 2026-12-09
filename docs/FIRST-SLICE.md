@@ -58,14 +58,15 @@ release. Its camera rides the player's own entity until its head is a child of i
 questions are answered (components.md § Decided, 2026-12-07, questions 2 to 4, 6, 8 and 9), and its first piece,
 the `Transform` interface over `WorldTransform`, is on `main` (kyoten `cb573e4`, fps `4447435`). **CI runs the gate**
 (KYR-13's first part, brought forward: web-and-native.md § Decided, 2026-12-08): `tools/test.sh` on GitHub's hosted
-runners, Linux, Windows and macOS, on `main`'s newest commit, a newer push cancelling the run before it. It has not yet
-run green on every leg: macOS's is green but fps's generated `run()` frame, Linux's but its browsers, and Windows's
-builds nothing on `@kama/window` natively, its vendored SDL wanting a header msys2 supplies here (the sixty-sixth
-session's record, below, what the first runs found). **The packages run their own gates on CI the same way**
-(questions 11 and 12, the same session): each builds the kama its own `.kama-version` pins, kyoten's 0.9.1085 today,
-cached by its commit, and every manifest's `"kama"` minimum is that pin; `@kama/jolt` and `@kama/image` are green on
-every leg. Next: what CI found, fixed first, then `RelativeTransform`, its cached world place, `children`, and fps's
-head child with the camera.
+runners, Linux, Windows and macOS, on `main`'s newest commit, a newer push cancelling the run before it. It is green on
+Linux and macOS (`d5029b2`, the browser legs on macOS's runner alone), and Windows's passed every case it reached before
+the gate step's 330-minute limit stopped it near the gate's end (the sixty-seventh session's record, below, and its
+question 5). **The packages run their own gates on CI the same way** (questions 11 and 12, the sixty-sixth session):
+each builds the kama its own `.kama-version` pins, kyoten's 0.9.1085 today, cached by its commit, and every manifest's
+`"kama"` minimum is that pin; `@kama/window`, `@kama/gpu`, `@kama/jolt`, `@kama/image` and `@kama/imagediff` are green
+on every leg, `@kama/graphics` on Windows, its macOS leg waiting on the Mac. Next: Windows's leg within its time, then
+the bump to kama's newest (question 1 of the sixty-seventh session), then `RelativeTransform`, its cached world place,
+`children`, and fps's head child with the camera.
 
 **Three machines work the slice** (the owner, 2026-12-08: "Would it help to start splitting some tasks between my
 Linux or Mac machines? I would like to try and speed up development a bit if possible."), each claiming a row in its
@@ -1256,6 +1257,141 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   `SDL3/SDL_revision.h` not found, and nothing else; Linux's browser legs failed as on `805949e` (Firefox's canvas given
   no WebGPU context, Chrome for Testing aborting in `GPUShaderModule.getCompilationInfo()`), its job cancelled at 00:23
   UTC by the run on the Mac's push, `c96ce2f`; macOS was given no runner.
+- **Step 1, `@kama/window`'s vendored SDL** (kama-window `f6ba7c4`; the OK to rerun `tools/vendor-sdl.sh`, which
+  builds downloaded code, asked first): the script keeps each header SDL's configuration generates and the sources
+  reach, `SDL3/SDL_revision.h` now among them, under the path it is included by, and fails on one it does not place;
+  rerun at its pins, every other vendored file byte for byte. The gate holds every `SDL3/` header the vendored sources
+  reach to `third_party/` (`clang -M` over 234 C and 3 C++ sources), red before, naming `/ucrt64/include`'s; 4
+  mutations caught. `.siblings` here moved to it (`7ce8f20`).
+- **Item 0 here** (both pushed with the record of question 1 as `d5029b2`'s range, after `c96ce2f`'s run was read):
+  - **The browser legs switch** (`11a68d5`; question 14 built, web-and-native.md § Decided's built entry):
+    `KAMA_BROWSER_LEGS`, read by `tools/browsers.mjs`, `0` leaving every browser leg out with a skip line each, `1`
+    failing a run that would skip one, unset running what a machine has, another value refused; `ci.yml` sets `0` on
+    Linux and Windows and `1` on macOS, where alone the pinned browsers are fetched; its header no longer names the Mac
+    Mini (question 15). `tools/fetch-browsers.sh` takes its folder from `tools/browsers.mjs dir`, which under msys2 was
+    msys2's own `$HOME`. 13 crafted cases, 13 mutations, each caught.
+  - **Every failure a FAIL line** (`d5029b2`): the tool's tests through `logged`, ten `kama pkg install`s through `must`
+    and `quiet`, the closure-names, game-lines and web-size checks through `must`. 3 crafted cases, 3 mutations caught.
+- **Item 1, the packages,** each claim paragraph first (kama-window `ae32218`, kama-gpu `5186355`, kama-graphics
+  `e14094f`, kama-jolt `01f16b5`, kama-image `5a9bdaa`, kama-imagediff `ca95d6b`), each fix test-first:
+  - **`@kama/jolt`, `@kama/image`, `@kama/imagediff`:** `must`, `quiet` and `buildFailed` at their silent sites
+    (`d71f1e1`, `8b44ce8`, `452d76b`; 3, 4 and 4 crafted cases, 3, 5 and 5 mutations, each caught). Green on every leg.
+  - **`@kama/window`** (`fb7278d`): the switch, the folder, `must` at its silent sites, and the Win32-only cases held
+    per platform, so WIN-12 turns them red: the native handle, the four rumble cases, and the focus cases, given the
+    focus by a Win32 message. 30 crafted cases, 21 mutations, each caught. **Green on every leg** on `bdb0cff`.
+  - **`@kama/gpu`** (`27b6060`): the switch, the folder, `must` at 15 sites; off Win32 a window's surface refused, in
+    its words, until GPU-11, which turns the holds red; the case holding a request without `forceFallbackAdapter` is not
+    the fallback adapter judged by the adapters the machine offers, a hosted runner's being CPUs. 17 mutations, each
+    caught. Then (`0ffd37c`) Firefox's fallback adapter held to Windows. 8 mutations, 7 caught, one equivalent. Then
+    (`62aa9d5`) question 2's stopgap, below.
+  - **`@kama/graphics`** (`2d20bc2`): the switch, the folder, `must` at its silent sites; off Win32 the window cases and
+    the cube's native run held to the missing surface (`noSurfaceYet()` by `@compileFor(OS_WINDOWS)`); Firefox's golden
+    named by the adapter it offers, WARP on Windows alone, FLIP to SwiftShader's elsewhere. 22 mutations, 21 caught, one
+    equivalent. Then (`0f81aaf`) the cube's web-size entry on emcc 7.0.4, and (`9f7d612`) Firefox off Windows at a scale
+    of 1.5: macOS's runner holds its cube by FLIP to SwiftShader's golden, drawn at 1.5, and Firefox took no scale, so
+    FLIP refused a 640 × 400 frame against a 960 × 600 one. 4 crafted cases, 3 mutations, each caught. Then (`76ca38a`)
+    its depth textures made for rendering alone: it had made each with TextureBinding as well, its own way round the
+    read-only depth on Direct3D 12, on every backend and on the web, and question 3's bench found that costly at its 4×
+    MSAA on Vulkan, this machine's main path: the depth pre-pass 1,124 µs to 5,732 µs, the shaded pass's test 8 µs to
+    361 µs. One `depthTexture` makes both a render target's and a view's, held by a case on the device, red first (usage
+    bits 20, not 16) and green on Vulkan (691 cases) and on WARP (716, its shaded pass reading the depth read-only
+    through `@kama/gpu`'s stopgap), the cube's golden byte for byte; 2 mutations, each caught.
+- **Question 2, the read-only depth on Direct3D 12** (2026-12-08; asked with (A) the package adds TextureBinding under
+  a depth or stencil texture made for rendering, natively on Direct3D 12 below wgpu 30, recommended as a stopgap with
+  its cost to be measured, (B) the case held to "drawn or lost" alone, (C) waiting for a release on wgpu 30, its
+  request alongside A, and (D) building wgpu-native ourselves; "So basically A is to work around it as a temp stopgap
+  until the new release is live and we can update? I'm fine with that."): **built** (kama-gpu `62aa9d5`, its
+  AGENTS.gpu.md item 13): the texture's `usage()` and its copies' report the asked usage, a view made with no usage
+  takes the asked one, so binding it to a shader is refused as WebGPU refuses it, and it retires itself at wgpu-native
+  30, the facts' `rodepth` holding both halves, GPU-21 taking the code out with the move. Red first: 388 cases, 1
+  failed, the device lost; green: 390 natively, 362 in the pinned Chrome for Testing; 13 mutations, each caught.
+  **Its cost, measured** (a C bench on wgpu-native v29.0.1.1, the AMD Radeon 880M, 2560 × 1440, GPU timestamps, the
+  variants interleaved): a depth pre-pass over uneven depth, 16 layers of small triangles, takes 751 µs on a texture
+  made for rendering alone and 1,545 µs with TextureBinding, 2.1×, Vulkan the same; 128 full-screen layers 88 µs
+  either way. Question 3. A comment for wgpu-native's PR #630 asking for the release is drafted for the owner; its
+  trunk is still on wgpu 29.0.1, and its maintainers put a v31 release first (2026-11-30).
+- **Found on the way:**
+  - **wgpu-native v29 leaves `wgpuDeviceGetAdapterInfo` unimplemented,** a panic ("not implemented"), so the seam asks
+    the adapter at the device request.
+  - **macOS's "never said build":** every package gate read a log through `tr -d '\r' < log | grep -qx`, and under
+    `pipefail` `grep -q`'s early exit cut the writer off once a log outgrew the pipe, so a line found failed;
+    reproduced here on a 2 MB log. `hasLine` reads the file (`@kama/window` `bdb0cff`, `@kama/gpu` `0ffd37c`,
+    `@kama/graphics` `2d20bc2`; 4 crafted cases each; dropping its CR alternative is equivalent under msys2's grep,
+    which reads a CRLF line without its CR, and it stays for macOS's and Linux's). kyoten's gate already read files.
+  - **Firefox's fallback adapter is WARP, Direct3D 12's,** so off Windows its leg offers none: on macOS's runner
+    `requestAdapter({forceFallbackAdapter: true})` answers null.
+  - **`@kama/gpu`'s Windows leg:** CI's runner has no Vulkan, so wgpu-native draws through Direct3D 12 on WARP, and the
+    read-only depth pass case loses the device, every case after it on that device failing with it: the bug the
+    package recorded on 2026-11-14 (its item 13), which it had met only on the fallback adapter. wgpu fixed it in PR
+    #9346 (2026-03-31), first in wgpu 30.0.0; it was never backported to 29.0.x, and every wgpu-native release, trunk
+    included, builds on wgpu 29.0.1. Reproduced here with the seam's backends at Direct3D 12 alone: 386 cases, 48
+    failed, CI's names; with TextureBinding added to a depth or stencil render attachment, 0 failed. Question 2.
+  - **This machine's emsdk moved to 7.0.4** at 14:44, outside the session: `@kama/gpu`'s `tools/check-bindings.sh`
+    found no emdawnwebgpu port in its new cache until the gate's own web build fetched it, and `@kama/graphics`' cube
+    took a 7.0.4 entry. CI stays on 7.0.3 until the bump.
+  - **msys2's `bash.exe`, started from the agent's Git Bash, receives none of the variables prefixed to it,** so the
+    packages' smokes ran on `../kama`'s 0.9.1101 rather than the pin, and in every browser; the mutations' drivers,
+    started from Python, ran on the pin. Their shell needs msys2's own `HOME`, without which its profile put no `emcc`
+    on `PATH`: one web mutation's baseline skipped its browsers and passed, and it was counted again once seen.
+  - **`@kama/window`'s macOS DevTools driver's focus cases** failed on `fb7278d`'s run and passed on `bdb0cff`'s; the
+    cause is not established from the annotations, and the Mac watches its next runs.
+  - **A web build's JS takes the host's line endings** (KY-79): emcc's `--output-eol` defaults to the host's and kama
+    passes none, so this machine's JS ends every line in CRLF, 74 to 75 B more after brotli than the Mac's for the same
+    game, the wasm the same to the byte, and the Mac's 7.0.4 entries failed here before any change. An entry written
+    on Windows holds every host until kama passes `--output-eol linux`; CI's Linux and macOS runners write LF.
+- **The web-size records on the new packages,** each measured here at the packages' commits before and after, on each
+  emcc, the commits before reproducing the 7.0.3 entries to the byte: the hello cube 350,853 B on 7.0.3, 95 B less,
+  and 351,343 B on 7.0.4, 509 B more; fps (kyoten-example-fps `cbca4bc`) 604,767 B on 7.0.3, 32 B more, and 604,745 B
+  on 7.0.4, 92 B less. The smoke on them, natively: the engine's tests, 1,197 cases, and the tool's spin, template
+  and example groups, 108, 15 and 38, none failed; `.siblings` moved to them (window `bdb0cff`, gpu `9b47ee4`,
+  graphics `76ca38a`, jolt `d71f1e1`, fps `cbca4bc`).
+- **Question 3, A's cost** (2026-12-08; asked with (A) as built, (B) the attachment begun writable where it would be
+  lost, loaded and stored, and a pipeline writing what it holds refused in the package's words, recommended, and (C) A
+  until wgpu-native 30 with the cost written down; "Sounds like 3 B take your rec."): **built** (kama-gpu `e8b9aa1`, its
+  AGENTS.gpu.md item 13, in A's place): natively on Direct3D 12 below wgpu-native 30, a depth-stencil attachment
+  read-only in every aspect its format has, on a texture made without TextureBinding, is begun writable, each aspect
+  loaded and stored, and the pass refuses at `setPipeline` a pipeline that writes an aspect it holds, as WebGPU refuses
+  one where the attachment is read-only (depth where `depthWriteEnabled`; stencil where its write mask is not 0 and a
+  face it does not cull changes stencil, wgpu's `StencilState::is_read_only`). Every texture is made as asked, and
+  nothing costs anything: a pass loading and storing a depth it does not write keeps its compression. Red first on A:
+  399 cases, 5 failed; green: 420 natively, held on WARP alone (this machine's first adapter is Vulkan), and 392 in the
+  pinned Chrome for Testing. 32 mutations, 31 caught; the 32nd, a view whose texture's usage the package never saw taken
+  as made without TextureBinding, is equivalent, since such a view is one made elsewhere, whose format the package does
+  not know either, or a surface's, which is colour. The comment for wgpu-native's PR #630 says so.
+- **Question 4, the cube's SwiftShader golden on Apple silicon** (2026-12-08; asked with (A) one golden per
+  architecture, picked by the leg, recommended, (B) FLIP on SwiftShader, and (C) a tolerance of a step; "4 A"):
+  **built** (kama-graphics `c4cd134`, its AGENTS.graphics.md): off x86-64 the cube's legs name its golden for the
+  machine's architecture, `swiftshader-arm64.png` beside `swiftshader.png` (`tools/legs.sh`' `cubeGolden`, arm64 for
+  Linux's aarch64 too), every comparison exact; the tests' goldens stay one per GPU, FLIP's reference the GPU's own;
+  `tools/update-goldens.sh`'s records keep a golden's name whole. 13 crafted cases, 11 red on the committed legs, and 9
+  native ones on WARP, 8 red on the committed cube; 13 mutations, each caught, the gate's own use of the name equivalent
+  on x86-64 and held by macOS's runner. **The Mac writes `examples/cube/goldens/swiftshader-arm64.png`** with
+  `tools/update-goldens.sh`, reviews it and pushes; until then the cube's SwiftShader legs on macOS's runner fail on "no
+  golden yet", as they failed by a texel before.
+- **The web-size records on B,** each measured here against the entry before, the same game at kama-gpu `9b47ee4`,
+  `@kama/graphics`' `c4cd134` changing its tests and its cube alone: the hello cube 350,818 B on 7.0.4, 525 B less, the
+  record lowered as the ratchet asks, and 350,933 B on 7.0.3, 80 B more; fps (kyoten-example-fps `9109092`) 604,748 B on
+  7.0.4, 3 B more, and 604,956 B on 7.0.3, 189 B more. The smoke on them, natively: the engine's tests, 1,197 cases, and
+  the tool's spin, template and example groups, 108, 15 and 38, none failed; `.siblings` moved to them (gpu `e8b9aa1`,
+  graphics `c4cd134`, fps `9109092`).
+- **CI:** kyoten's run on `d5029b2` green on Linux (1 h 33 min) and macOS (2 h 19 min), the browser legs on macOS's
+  runner alone; Windows's passed every case it reached and was stopped by the gate step's 330-minute limit in fps's
+  native release cases, the tool's tests' last group, the examples' checks and web builds still to come. This box runs
+  the whole gate in 72 to 107 minutes; a hosted runner has 4 cores. Question 5. The packages: `@kama/window`,
+  `@kama/gpu` (on `e8b9aa1`, B), `@kama/jolt`, `@kama/image` and `@kama/imagediff` green on every leg; `@kama/graphics`
+  green on Windows on `c4cd134`, its Linux and macOS legs 13 B over the cube's 7.0.3 entry, written here: the cube's JS
+  made LF measures 20,335 B, CI's to the byte, and the CRLF form this machine's emcc writes 20,322 B, brotli giving the
+  CRLF form fewer bytes for this JS where kyoten's games' take 66 to 79 B more, so an entry written on Windows does not
+  hold every host (KY-79, corrected; question 6). Each entry is now the LF form (kama-graphics `47a70aa`), and kyoten's
+  own on B hold it, their LF forms smaller. macOS's leg there waits on the Mac: `swiftshader-arm64.png`, and Firefox's
+  exit 129. `@kama/audio` is the Mac's.
+- **Each step's time, readable without signing in** (this commit): a job's log needs signing in, and the annotations
+  said what failed, not where 5.5 hours went. Each step of `tools/test.sh` says when it started, in the gate's seconds
+  (`== <step> (at <n> s)`), and the last, `the gate's end`, when it ended; `.github/step-times.awk` gives each step's
+  time and the whole run's, a step the output ends in still going, and CI's end step, run on every outcome, puts them in
+  a notice and the summary. 4 crafted cases, red first; 7 mutations, 6 caught, the CR strip equivalent under this
+  machine's gawk, which reads a CRLF line without its CR, and kept for mawk and BSD awk. The gate's own last `step` is
+  held by CI's notice, which would show its last step still going.
 
 **The Mac's second session of 2026-12-08** (`@kama/audio`'s step 2.4, its second part). Nothing was incoming on any
 origin, every sibling matched `.siblings`, and kama's `dev` had not moved past the last read. What it did here:
