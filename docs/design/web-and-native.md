@@ -307,6 +307,16 @@ From [../research/kama-for-engines.md](../research/kama-for-engines.md) §§ 2�
     job is not given a runner, as happened several times on 2026-12-08, has no browser leg until a re-run or the next
     push. Revisited when a Linux runner's browsers draw, since Linux's runners are the plentiful ones. The packages'
     CI does the same.
+    **Built** (the sixty-seventh session): the switch is `KAMA_BROWSER_LEGS`, read by `tools/browsers.mjs`. `0` leaves
+    every browser leg out, `run` naming none (exit 4) whatever is pinned or `KAMA_BROWSER` names, and the gate prints a
+    skip line for each leg (spin and bare, the hello cube, fps); `1` holds them to run, `run` exiting 5 with an empty
+    list and the gate failing, as it does with no `emcc` to build their pages; unset, a machine runs the browsers it
+    has; any other value is refused (exit 2), so a typo never reads as unset. CI sets it per leg, `0` on Linux and
+    Windows, `1` on macOS, where alone the pinned browsers are fetched and each runs a page first. The gate's
+    `browserLegs` reads it, held by 11 crafted cases on a folder with one pinned Firefox and an empty one, and a
+    guard fails a run whose named browsers reach no count. Beside it, `tools/fetch-browsers.sh` takes its folder from
+    `tools/browsers.mjs dir`, since under msys2 its `$HOME` was msys2's own, where nothing looked (2 cases). 13
+    mutations, each caught.
   - **No machine of the owner's is a CI runner; each runs the full suite when needed** (the owner, 2026-12-08,
     question 15 of the sixty-sixth session, asked when the Linux box, always on with an RTX 4090, was proposed as a
     self-hosted runner: "non of these boxes should be considered CI runners... But they CAN run the full suite when

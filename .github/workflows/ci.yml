@@ -4,11 +4,13 @@ name: ci
 # 2026-12-08). Each leg builds the compiler .kama-version names, checks out the repositories .siblings records beside
 # kyoten, fetches what a machine fetches once (wgpu-native, DXC on Windows, emsdk, node, the pinned browsers), and runs
 # the gate as it stands. A hosted runner has no GPU, so the native legs draw on a software adapter, as wgpu's own CI
-# does (Mesa's lavapipe on Linux, Windows' own WARP, Metal on macOS's runners), and the browser legs run in the pinned
-# Chrome for Testing, on SwiftShader, and the pinned Firefox. Edge and Chrome as installed run on a real GPU, so they
-# are left out by name (KAMA_BROWSERS_INSTALLED=0); the Mac Mini as a self-hosted runner for them is KYR-13's second
-# part. Main's newest commit is gated here, a newer push cancelling the run before it, and the next session starts
-# while it runs.
+# does (Mesa's lavapipe on Linux, Windows' own WARP, Metal on macOS's runners). The browser legs run on macOS's runner
+# alone, in the pinned Chrome for Testing and the pinned Firefox, which drew every page leg there; Linux's and Windows'
+# leave them out by name, each skip printed, and macOS's fails if it skips one (KAMA_BROWSER_LEGS; web-and-native.md
+# § Decided, 2026-12-08, question 14). Edge and Chrome as installed run on a real GPU, so they are left out by name
+# (KAMA_BROWSERS_INSTALLED=0), and run in a machine's own full suite before a readying: no machine of the owner's is a
+# runner (question 15). Main's newest commit is gated here, a newer push cancelling the run before it, and the next
+# session starts while it runs.
 
 # A change to docs alone runs nothing: the gate reads no doc.
 on:
@@ -37,9 +39,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-26.04, name: linux-x64, shell: bash }
-          - { os: windows-2025, name: windows-x64, shell: 'msys2 {0}' }
-          - { os: macos-26, name: macos-arm64, shell: bash }
+          - { os: ubuntu-26.04, name: linux-x64, shell: bash, legs: '0' }
+          - { os: windows-2025, name: windows-x64, shell: 'msys2 {0}', legs: '0' }
+          - { os: macos-26, name: macos-arm64, shell: bash, legs: '1' }
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -47,6 +49,7 @@ jobs:
         working-directory: kyoten
     env:
       KAMA_BROWSERS_INSTALLED: '0'      # Edge and Chrome as installed want a real GPU (tools/browsers.mjs)
+      KAMA_BROWSER_LEGS: ${{ matrix.legs }}   # the browser legs on macOS's runner alone (tools/browsers.mjs)
       WGPU_NATIVE_VERSION: v29.0.1.1    # the wgpu-native @kama/gpu is built and held on
     steps:
       - uses: actions/checkout@v7
@@ -76,14 +79,15 @@ jobs:
             make bison flex diffutils git unzip curl mingw-w64-ucrt-x86_64-curl
             mingw-w64-ucrt-x86_64-clang mingw-w64-ucrt-x86_64-glfw
 
-      # GLFW for @kama/window's native window, Mesa's lavapipe for a Vulkan adapter on a runner with no GPU, and
-      # unprivileged user namespaces for an unzipped Chrome for Testing's sandbox, which Ubuntu's AppArmor refuses.
+      # GLFW for @kama/window's native window, Mesa's lavapipe for a Vulkan adapter on a runner with no GPU, and, where
+      # the browser legs run, unprivileged user namespaces for an unzipped Chrome for Testing's sandbox, which Ubuntu's
+      # AppArmor refuses.
       - name: Tools (Linux)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y flex bison make clang unzip xz-utils libglfw3-dev mesa-vulkan-drivers libvulkan1
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          if [ "$KAMA_BROWSER_LEGS" != 0 ]; then sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; fi
 
       # Homebrew's GLFW, which Apple's clang finds only through CPATH and LIBRARY_PATH (AGENTS.kyoten.md § Build), and
       # its bison and flex, which kama's build alone wants: none on a cache hit.
@@ -143,7 +147,9 @@ jobs:
           KAMA_WGPU_DIR="../kama-gpu/third_party/wgpu/$plat" bash ../kama/tools/fetch-webgpu.sh
           if [ "$RUNNER_OS" = Windows ]; then bash ../kama-gpu/tools/fetch-dxc.sh; fi
 
+      # Where the browser legs run alone (KAMA_BROWSER_LEGS): elsewhere the gate leaves them out, saying so.
       - name: The pinned browsers
+        if: matrix.legs == '1'
         run: |
           exec > >(tee -a ../setup.log) 2>&1
           if [ "$RUNNER_OS" = Windows ]; then dir="$(cygpath -m "$RUNNER_TEMP")/browsers"; else dir="$RUNNER_TEMP/browsers"; fi
@@ -154,6 +160,7 @@ jobs:
       # WASM --headless`), so a browser that cannot start on a runner says so in minutes, with kama's whole output, not
       # hours into the gate. It stops nothing: the gate's own browser legs are the verdict.
       - name: Each browser runs a page
+        if: matrix.legs == '1'
         continue-on-error: true
         run: |
           list="$(node tools/browsers.mjs run | tr -d '\r')" || {

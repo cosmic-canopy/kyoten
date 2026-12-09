@@ -34,6 +34,10 @@
 #     debug and release, then checked through the tool and held to its own two records the same way;
 #     `examples/games/vr` checked. A game that is not cloned is skipped, and says so.
 #
+# The browser legs run in each browser tools/browsers.mjs names; KAMA_BROWSER_LEGS=0 leaves every one out, each skip
+# printed, and =1 fails a run that would skip one, as CI's Linux and Windows runners and its macOS runner set them
+# (web-and-native.md § Decided, 2026-12-08, question 14).
+#
 # Every wasm leg runs a debug build and a release build, as every native leg does (rendering.md § Decided,
 # 2026-11-17): a wasm release runs Closure over its JS since kama 0.9.966 (KR-289), and a game ships that build. A
 # release build's JS that still names emscripten's `UTF8ToString` was not run through Closure, and fails.
@@ -367,7 +371,8 @@ fi
 step "the browsers the gate names (tools/browsers.mjs)"
 if command -v node >/dev/null 2>&1; then
     mkdir -p "$OUT/browsers-none"
-    said="$(KAMA_BROWSERS_INSTALLED=0 KAMA_BROWSERS="$OUT/browsers-none" node tools/browsers.mjs run 2>/dev/null; echo "exit $?")"
+    said="$(unset KAMA_BROWSER KAMA_BROWSER_LEGS
+            KAMA_BROWSERS_INSTALLED=0 KAMA_BROWSERS="$OUT/browsers-none" node tools/browsers.mjs run 2>/dev/null; echo "exit $?")"
     if [ "$said" = "exit 3" ]; then
         echo "ok   browsers: KAMA_BROWSERS_INSTALLED=0 names no browser as installed, so with none pinned it names none"
     else
@@ -377,6 +382,87 @@ if command -v node >/dev/null 2>&1; then
     if [ "${KAMA_BROWSERS_INSTALLED:-}" = 0 ]; then
         echo "skip Edge and Chrome as installed: KAMA_BROWSERS_INSTALLED=0, a runner with no GPU (web-and-native.md § Decided, 2026-12-08)"
     fi
+    # tools/fetch-browsers.sh fills the folder tools/browsers.mjs reads, $KAMA_BROWSERS unset: under msys2 its $HOME
+    # is msys2's own, not the Windows profile node reads, and a fetch there was never found. $HOME is a crafted folder
+    # here, so the case holds whatever home the shell was started with; elsewhere node reads $HOME too.
+    samePath() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else printf '%s\n' "$1"; fi; }
+    pinned="$(unset KAMA_BROWSERS; HOME="$ROOT/$OUT/home" node tools/browsers.mjs dir | tr -d '\r')"
+    gateCase "tools/browsers.mjs names the folder it reads the pinned browsers from" "a folder" "${pinned:+a folder}"
+    gateCase "tools/fetch-browsers.sh fills the folder tools/browsers.mjs reads" "$(samePath "$pinned")" \
+        "$(samePath "$(unset KAMA_BROWSERS; HOME="$ROOT/$OUT/home" tools/fetch-browsers.sh --dir)")"
+    if command -v cygpath >/dev/null 2>&1; then
+        gateCase "under msys2, tools/fetch-browsers.sh writes that folder as msys2's tools take it" "/" \
+            "$(unset KAMA_BROWSERS; tools/fetch-browsers.sh --dir | cut -c1)"
+    fi
+else
+    echo "skip no node on PATH"
+fi
+
+# The browser legs, and what the gate says when they do not run (browserLegs, below): KAMA_BROWSER_LEGS=0 leaves every
+# one out, each skip printed, as CI's Linux and Windows runners run; =1 fails a leg that would be skipped, as CI's macOS
+# runner runs, which holds them (web-and-native.md § Decided, 2026-12-08, question 14); unset, each machine runs the
+# browsers it has. Held on a crafted folder with one pinned Firefox in it, and on an empty one.
+step "the browser legs switch (KAMA_BROWSER_LEGS, browserLegs), crafted"
+LEGS_LEFT_OUT="KAMA_BROWSER_LEGS=0, left out on this runner (web-and-native.md § Decided, 2026-12-08)"
+browserLegs() {
+    browsers=""
+    if ! command -v node >/dev/null 2>&1; then
+        if [ "${KAMA_BROWSER_LEGS:-}" = 1 ]; then echo "FAIL the browser legs: KAMA_BROWSER_LEGS=1, and there is no node on PATH"; failed=1
+        else echo "skip the browser legs: no node on PATH"; fi
+        return 0
+    fi
+    local said status=0
+    said="$(node tools/browsers.mjs run 2> "$OUT/browsers-run.err")" || status=$?
+    case "$status" in
+        0)  if [ "$wasm" = 1 ]; then browsers="$(tr -d '\r' <<< "$said")"
+            elif [ "${KAMA_BROWSER_LEGS:-}" = 1 ]; then
+                echo "FAIL the browser legs: KAMA_BROWSER_LEGS=1, and there is no emcc on PATH to build their pages"; failed=1
+            else echo "skip the browser legs: no emcc or node on PATH"; fi ;;
+        3)  echo "skip the browser legs: tools/browsers.mjs finds no browser (pin one under ~/browsers, or set KAMA_BROWSER)" ;;
+        4)  for leg in "spin and bare" "the hello cube" "fps"; do echo "skip $leg in a browser: $LEGS_LEFT_OUT"; done ;;
+        5)  echo "FAIL the browser legs: KAMA_BROWSER_LEGS=1, and tools/browsers.mjs finds no browser"; failed=1 ;;
+        *)  echo "FAIL tools/browsers.mjs run: exit $status: $(head -n 1 "$OUT/browsers-run.err" | tr -d '\r')"; failed=1 ;;
+    esac
+}
+if command -v node >/dev/null 2>&1; then
+    fake="$OUT/browsers-fake/firefox-160.0"
+    mkdir -p "$fake/core" "$fake/firefox" "$fake/Firefox.app/Contents/MacOS" "$OUT/browsers-none"
+    : > "$fake/core/firefox.exe"; : > "$fake/firefox/firefox"; : > "$fake/Firefox.app/Contents/MacOS/firefox"
+    # A case: its name, what the gate must say, then KAMA_BROWSER_LEGS (or "unset"), the pinned folder, $wasm, and the
+    # browser KAMA_BROWSER names, if any.
+    legsCase() {
+        local name="$1" want="$2" legs="$3" pinned="$4" haswasm="$5" named="${6:-}"
+        gateCase "$name" "$want" "$(failed=0; wasm="$haswasm"
+            if [ -n "$named" ]; then export KAMA_BROWSER="$named"; else unset KAMA_BROWSER; fi
+            export KAMA_BROWSERS_INSTALLED=0 KAMA_BROWSERS="$pinned"
+            if [ "$legs" = unset ]; then unset KAMA_BROWSER_LEGS; else export KAMA_BROWSER_LEGS="$legs"; fi
+            browserLegs > "$OUT/legs-said.txt"
+            cat "$OUT/legs-said.txt"; echo "failed=$failed named=$(grep -c . <<< "$browsers" || true)")"
+    }
+    leftOut="skip spin and bare in a browser: $LEGS_LEFT_OUT"$'\n'"skip the hello cube in a browser: $LEGS_LEFT_OUT"
+    leftOut+=$'\n'"skip fps in a browser: $LEGS_LEFT_OUT"
+    legsCase "unset, a pinned browser is named" "failed=0 named=1" unset "$OUT/browsers-fake" 1
+    legsCase "unset, none pinned: the legs are skipped, saying so" \
+        "skip the browser legs: tools/browsers.mjs finds no browser (pin one under ~/browsers, or set KAMA_BROWSER)"$'\n'"failed=0 named=0" \
+        unset "$OUT/browsers-none" 1
+    legsCase "0 leaves every browser leg out though one is pinned, each skip printed" "$leftOut"$'\n'"failed=0 named=0" \
+        0 "$OUT/browsers-fake" 1
+    legsCase "0 leaves them out with no emcc too, saying why" "$leftOut"$'\n'"failed=0 named=0" 0 "$OUT/browsers-fake" 0
+    legsCase "0 leaves out a browser KAMA_BROWSER names" "$leftOut"$'\n'"failed=0 named=0" 0 "$OUT/browsers-none" 1 \
+        "$fake/core/firefox.exe"
+    legsCase "unset, KAMA_BROWSER alone is named" "failed=0 named=1" unset "$OUT/browsers-none" 1 "$fake/core/firefox.exe"
+    legsCase "1 with a pinned browser names it" "failed=0 named=1" 1 "$OUT/browsers-fake" 1
+    legsCase "1 with none pinned fails" \
+        "FAIL the browser legs: KAMA_BROWSER_LEGS=1, and tools/browsers.mjs finds no browser"$'\n'"failed=1 named=0" \
+        1 "$OUT/browsers-none" 1
+    legsCase "1 with no emcc fails, a skipped leg" \
+        "FAIL the browser legs: KAMA_BROWSER_LEGS=1, and there is no emcc on PATH to build their pages"$'\n'"failed=1 named=0" \
+        1 "$OUT/browsers-fake" 0
+    legsCase "unset with no emcc skips, saying so" "skip the browser legs: no emcc or node on PATH"$'\n'"failed=0 named=0" \
+        unset "$OUT/browsers-fake" 0
+    legsCase "another value is refused, never read as unset" \
+        "FAIL tools/browsers.mjs run: exit 2: browsers: KAMA_BROWSER_LEGS is '2', where 0, 1 or unset"$'\n'"failed=1 named=0" \
+        2 "$OUT/browsers-fake" 1
 else
     echo "skip no node on PATH"
 fi
@@ -407,16 +493,17 @@ fi
 if [ "$tool_built" = 1 ]; then
     web=()
     browsed=0
-    if [ "$wasm" = 1 ]; then
-        web=(--wasm)
-        if node tools/browsers.mjs run > /dev/null 2>&1; then
-            web+=(--browsers "$ROOT/tools/browsers.mjs")
-            browsed="$(node tools/browsers.mjs run | tr -d '\r' | grep -c .)"
-        else
-            echo "skip spin in a browser: tools/browsers.mjs finds none (pin one under ~/browsers, or set KAMA_BROWSER)"
-        fi
-    else
-        echo "skip the spin fixture on wasm: no emcc or node on PATH"
+    if [ "$wasm" = 1 ]; then web=(--wasm); else echo "skip the spin fixture on wasm: no emcc or node on PATH"; fi
+    browserLegs
+    if [ -n "$browsers" ]; then
+        web+=(--browsers "$ROOT/tools/browsers.mjs")
+        browsed="$(grep -c . <<< "$browsers")"
+    fi
+    # Each browser named is held below, a frame per leg; a run held to its browser legs that named one and counts none
+    # would hold none of them.
+    if [ -n "$browsers" ] && [ "$browsed" = 0 ]; then
+        echo "FAIL the browser legs: tools/browsers.mjs named a browser, and the gate counts none to hold"
+        failed=1
     fi
     "$tool_tests" "$tool_exe" "$KAMA" "$TOOL/tests/fixtures" ${web[@]+"${web[@]}"} --templates "$TEMPLATES" \
         --examples "$GAMES" | tee "$OUT/tool-tests.log" || failed=1
