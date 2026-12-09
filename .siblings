@@ -4,7 +4,7 @@
 # out once each is pushed. Moving one is a commit of kyoten's, as a bump of .kama-version is.
 #
 # The packages the engine depends on by path until they publish, when kama.lock pins each by its version:
-../kama-window cosmic-canopy/kama-window f589820499a07fd9788551c5d455f9f1622cc112
+../kama-window cosmic-canopy/kama-window f6ba7c439de966dd7db3d3011209c20079f061c0
 ../kama-gpu cosmic-canopy/kama-gpu b17ac5b98c20058e904aeae753d1732353e72d59
 ../kama-graphics cosmic-canopy/kama-graphics fbdf755f595825eec6314c7f1bdb2dac8c4be3da
 ../kama-jolt cosmic-canopy/kama-jolt 6149bba88693995334658cc1a73ca38328313c72
