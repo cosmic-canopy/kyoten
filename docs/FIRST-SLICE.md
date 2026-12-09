@@ -1504,8 +1504,9 @@ fixes the package's KAUD-16 (KR-484) and 0.9.1104 its KAUD-17 (KR-488). What it 
   its root settings, was put to the owner with it, who took the package's target (above).
 - **The Mac's CI items** (`@kama/graphics`' arm64 golden, Firefox's update policy) were taken by the owner's agent on
   the Mac (kama-graphics `bd42661`, in `.siblings` since `035772a`).
-- **Next on the Mac:** `@kama/audio`'s mutation pass on the far side's code, running at this record's push, its
-  verdicts in the package's next commit; its gesture cases with `main` in a worker, which KAUD-16 held back; then WAV
+- **The far side's code is proved by mutation** (kama-audio `f55f939`): 26 of 34, after a case was made stereo; the 8
+  left are out of reach of the package's own calls, memory only, or the node's connection, held by review.
+- **Next on the Mac:** `@kama/audio`'s gesture cases with `main` in a worker, which KAUD-16 held back; then WAV
   through dr_wav (AUD-21); then native drawing on macOS, each row claimed first. kyoten's gate was not run on the Mac
   on 0.9.1103 this session; CI's macOS leg runs it on each push.
 
