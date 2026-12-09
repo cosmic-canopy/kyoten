@@ -332,6 +332,14 @@ unsafe fn void wrongstageTests(ref Tally t, ref Setup s) {
          words: allOf(a: "src/wrongstage.records.json: `backends` names `wrongstage::sim::Wrong` for `solver::Journal`, which does not implement `solver::Solver<wrongstage::sim::Wrong>`, the bound of its type parameter `S`: name a type that implements it",
                       b: "src/wrongstage.records.json: `backends` names `wrongstage::sim::Wrong` for `solver::Stage`, which does not implement `solver::Solver<wrongstage::sim::Wrong>`, the bound of its type parameter `S`: name a type that implements it",
                       c: ""));
+    // The answer cached for `solver` names its keys as its format says. A key renamed without raising `cacheFormat()`
+    // would read an answer cached before the rename as if it knew, a type parameter's bounds read as none and a backend
+    // that implements none of them let through.
+    string cached = read(path: s.fixture(at: "wrongstage/out/kyoten/components/solver.json"));
+    check(t: t, name: "wrongstage: the answer cached for `solver` names its keys as its format says, a type parameter's bounds among them",
+          ok: cached.startsWith(prefix: "{\"format\":5,")
+              && cached.contains(substring: "{\"name\":\"Journal\",\"path\":\"solver::Journal\",\"kind\":\"resource\",\"exported\":true,\"default\":false,\"typeParams\":[{\"name\":\"S\",\"bounds\":[\"solver::Solver<S>\"]}],\"implements\":[]}"),
+          why: "out/kyoten/components/solver.json holds: " + cached);
 }
 
 // A backend from a scoped package: kama says `farback::Far` implements `solver::Solver<@kyoten/farback::Far>`, that
