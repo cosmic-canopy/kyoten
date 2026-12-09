@@ -88,6 +88,7 @@ failed=0
 step() { echo; echo "== $*"; }
 # Every failure the gate meets is a FAIL line, which CI annotates as it is printed: kama's own errors, a build's log
 # and a program's crash print none. `must` runs a command the gate holds to pass and names it when it does not;
+# `logged` does that for a program whose output the gate reads after, printing it as it comes and keeping it in a log;
 # `buildFailed` shows a failed build's last lines, then names it.
 must() {
     local what="$1"; shift
@@ -95,6 +96,13 @@ must() {
     echo "FAIL $what: exit $?"
     failed=1
 }
+logged() {
+    local what="$1" log="$2" status=0; shift 2
+    "$@" 2>&1 | tee "$log" || status="${PIPESTATUS[0]}"
+    if [ "$status" != 0 ]; then echo "FAIL $what: exit $status"; failed=1; fi
+}
+# `quiet` runs a command with its output dropped, so a FAIL line `must` prints for it is not.
+quiet() { "$@" > /dev/null; }
 buildFailed() {
     local what="$1" log="$2"
     tail -n 20 "$log"
@@ -116,7 +124,7 @@ echo "test: $("$KAMA" --version)"
 
 # The gate's own failure lines: a failure that prints no FAIL line goes unannotated in CI, as a failed build of the
 # kyoten tool did on CI's macOS leg (2026-12-08), where a log that was not there then stopped the gate under `set -e`.
-step "the gate's failure lines (must, buildFailed, inDir), crafted"
+step "the gate's failure lines (must, logged, quiet, buildFailed, inDir), crafted"
 gateCase() {
     local name="$1" want="$2" got="$3"
     if [ "$got" = "$want" ]; then echo "ok   gate: $name"
@@ -125,6 +133,15 @@ gateCase() {
 gateCase "a command that passes says nothing" "failed=0" "$(failed=0; must "a pass" true; echo "failed=$failed")"
 gateCase "a command that fails is named with its exit status, and the gate goes on" \
     "FAIL a refusal: exit 3"$'\n'"failed=1" "$(failed=0; must "a refusal" sh -c 'exit 3'; echo "failed=$failed")"
+gateCase "a quiet command's output is dropped, and its failure still named" \
+    "FAIL a quiet refusal: exit 4"$'\n'"failed=1" \
+    "$(failed=0; must "a quiet refusal" quiet sh -c 'echo said; exit 4'; echo "failed=$failed")"
+gateCase "a logged program is printed as it runs and kept in its log" "said"$'\n'"said"$'\n'"failed=0" \
+    "$(failed=0; logged "a pass" "$OUT/crafted-run.log" echo said; cat "$OUT/crafted-run.log"; echo "failed=$failed")"
+gateCase "a logged program that fails is named with its own exit status, after its output" \
+    "said"$'\n'"FAIL a crash: exit 134"$'\n'"said"$'\n'"failed=1" \
+    "$(failed=0; logged "a crash" "$OUT/crafted-run.log" sh -c 'echo said; exit 134'
+       cat "$OUT/crafted-run.log"; echo "failed=$failed")"
 printf 'line %s\n' 1 2 3 > "$OUT/crafted-build.log"
 gateCase "a failed build shows its log's end, then is named, and the gate goes on" \
     $'line 1\nline 2\nline 3\n'"FAIL the crafted program did not build: its log is $OUT/crafted-build.log"$'\n'"failed=1" \
@@ -204,9 +221,9 @@ sibCase "checkout: a path already there is refused, left as it was" \
 "$ROOT/tools/siblings.sh" check
 
 step "kama check"
-"$KAMA" pkg install kama_workspace.json > /dev/null
+must "kama pkg install kama_workspace.json" quiet "$KAMA" pkg install kama_workspace.json
 must "kama check engine/kama.json" "$KAMA" check engine/kama.json
-"$KAMA" pkg install "$TESTS/kama.json" > /dev/null
+must "kama pkg install $TESTS/kama.json" quiet "$KAMA" pkg install "$TESTS/kama.json"
 must "kama check $TESTS/kama.json" "$KAMA" check "$TESTS/kama.json"
 
 for mode in debug release; do
@@ -259,7 +276,7 @@ PJ=physics_jolt
 PJ_OUT="$PJ/tests/out"
 mkdir -p "$PJ_OUT"
 step "kama check $PJ"
-"$KAMA" pkg install "$PJ/tests/kama.json" > /dev/null
+must "kama pkg install $PJ/tests/kama.json" quiet "$KAMA" pkg install "$PJ/tests/kama.json"
 must "kama check $PJ/kama.json" "$KAMA" check "$PJ/kama.json"
 must "kama check $PJ/tests/kama.json" "$KAMA" check "$PJ/tests/kama.json"
 for mode in debug release; do
@@ -324,9 +341,9 @@ guard_build() {
     fi
 }
 step "the frame guard"
-"$KAMA" pkg install "$FIXTURE/kama.json" > /dev/null
-"$KAMA" pkg install "$RELEASE_FIXTURE/kama.json" > /dev/null
-"$KAMA" pkg install "$CXX_FIXTURE/kama.json" > /dev/null
+must "kama pkg install $FIXTURE/kama.json" quiet "$KAMA" pkg install "$FIXTURE/kama.json"
+must "kama pkg install $RELEASE_FIXTURE/kama.json" quiet "$KAMA" pkg install "$RELEASE_FIXTURE/kama.json"
+must "kama pkg install $CXX_FIXTURE/kama.json" quiet "$KAMA" pkg install "$CXX_FIXTURE/kama.json"
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) guard_build native built "$FIXTURE" "off on Windows, so a 68 KB frame builds" \
         -o "$OUT/frame-guard/native/frameguard$EXE" ;;
@@ -386,7 +403,7 @@ if command -v node >/dev/null 2>&1; then
     # is msys2's own, not the Windows profile node reads, and a fetch there was never found. $HOME is a crafted folder
     # here, so the case holds whatever home the shell was started with; elsewhere node reads $HOME too.
     samePath() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else printf '%s\n' "$1"; fi; }
-    pinned="$(unset KAMA_BROWSERS; HOME="$ROOT/$OUT/home" node tools/browsers.mjs dir | tr -d '\r')"
+    pinned="$(unset KAMA_BROWSERS; HOME="$ROOT/$OUT/home" node tools/browsers.mjs dir 2>/dev/null | tr -d '\r' || true)"
     gateCase "tools/browsers.mjs names the folder it reads the pinned browsers from" "a folder" "${pinned:+a folder}"
     gateCase "tools/fetch-browsers.sh fills the folder tools/browsers.mjs reads" "$(samePath "$pinned")" \
         "$(samePath "$(unset KAMA_BROWSERS; HOME="$ROOT/$OUT/home" tools/fetch-browsers.sh --dir)")"
@@ -476,9 +493,9 @@ fi
 # leg is never skipped by accident.
 TOOL=tools/kyoten
 step "the kyoten tool"
-"$KAMA" pkg install "$TOOL/kama.json" > /dev/null
+must "kama pkg install $TOOL/kama.json" quiet "$KAMA" pkg install "$TOOL/kama.json"
 must "kama check $TOOL/kama.json" "$KAMA" check "$TOOL/kama.json"
-"$KAMA" pkg install "$TOOL/tests/kama.json" > /dev/null
+must "kama pkg install $TOOL/tests/kama.json" quiet "$KAMA" pkg install "$TOOL/tests/kama.json"
 must "kama check $TOOL/tests/kama.json" "$KAMA" check "$TOOL/tests/kama.json"
 tool_exe="$TOOL/out/kyoten$EXE"
 tool_tests="$TOOL/tests/out/kyotenclitests$EXE"
@@ -505,8 +522,8 @@ if [ "$tool_built" = 1 ]; then
         echo "FAIL the browser legs: tools/browsers.mjs named a browser, and the gate counts none to hold"
         failed=1
     fi
-    "$tool_tests" "$tool_exe" "$KAMA" "$TOOL/tests/fixtures" ${web[@]+"${web[@]}"} --templates "$TEMPLATES" \
-        --examples "$GAMES" | tee "$OUT/tool-tests.log" || failed=1
+    logged "the tool's tests" "$OUT/tool-tests.log" "$tool_tests" "$tool_exe" "$KAMA" "$TOOL/tests/fixtures" \
+        ${web[@]+"${web[@]}"} --templates "$TEMPLATES" --examples "$GAMES"
     # The whole program ran: `--only <group>` is the developer's switch, and a gate that took it held one group.
     if grep -q "^kyoten tool tests: [0-9]* cases, " "$OUT/tool-tests.log"; then
         echo "ok   the tool's tests ran every group"
@@ -571,7 +588,8 @@ if [ "$tool_built" = 1 ]; then
     fi
     if [ "$wasm" = 1 ]; then
         # The engine's JS keeps the names the browser reads through Closure, held to the build a game ships.
-        node tools/closure-names.mjs engine/js/frame.js "$TOOL/tests/fixtures/spin/out/web-release/spin.js" || failed=1
+        must "spin's release build keeps engine/js/frame.js's names" \
+            node tools/closure-names.mjs engine/js/frame.js "$TOOL/tests/fixtures/spin/out/web-release/spin.js"
     fi
     # The engine held to its own rules (KYR-53): the simulation's fence, the tiers and the platform flags, then kama.
     step "kyoten check engine/kama.json"
@@ -741,7 +759,7 @@ fi
 heldGame() {
     local game="$1" name js wasmBytes jsBytes
     name="$(basename "$game")"
-    node tools/game-lines.mjs check "$game/lines.json" "$game" || failed=1
+    must "$game's lines against its lines.json" node tools/game-lines.mjs check "$game/lines.json" "$game"
     if [ "$wasm" != 1 ]; then
         echo "skip $game's web code: no emcc or node on PATH"
         return
@@ -757,7 +775,8 @@ heldGame() {
             failed=1
         fi
         read -r wasmBytes jsBytes <<< "$(measureExampleWeb "$js")"
-        node tools/web-size.mjs check "$game/web-size.json" "$wasmBytes" "$jsBytes" "$(emccVersion)" || failed=1
+        must "$game's web code against its web-size.json" \
+            node tools/web-size.mjs check "$game/web-size.json" "$wasmBytes" "$jsBytes" "$(emccVersion)"
     else
         echo "FAIL $game, wasm, release did not build through the tool: its log is $OUT/games/$name-web-release.log"
         failed=1
@@ -769,7 +788,7 @@ heldGame() {
 # tests above (template_tests.kama); here its two ratchets.
 step "$TEMPLATES/hello-cube"
 if [ -f "$TEMPLATES/hello-cube/kama.json" ]; then
-    "$KAMA" pkg install "$TEMPLATES/hello-cube/kama.json" > /dev/null
+    must "kama pkg install $TEMPLATES/hello-cube/kama.json" quiet "$KAMA" pkg install "$TEMPLATES/hello-cube/kama.json"
     heldGame "$TEMPLATES/hello-cube"
 else
     echo "FAIL $TEMPLATES/hello-cube is not there: it is this repository's own, and the gate never skips it"
@@ -785,7 +804,7 @@ for game in fps vr; do
         echo "skip $GAMES/$game is not cloned (it is its own repository, kyoten-example-$game)"
         continue
     fi
-    "$KAMA" pkg install "$GAMES/$game/kama.json" > /dev/null
+    must "kama pkg install $GAMES/$game/kama.json" quiet "$KAMA" pkg install "$GAMES/$game/kama.json"
     if [ "$game" = vr ]; then
         must "kama check $GAMES/$game/kama.json" "$KAMA" check "$GAMES/$game/kama.json"
         continue
