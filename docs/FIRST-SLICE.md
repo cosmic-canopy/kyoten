@@ -1241,6 +1241,20 @@ forty-fourth). Where the work is:**
      `--headless --fixed-fps 60 --quit-after N`; `engine/content/`'s first record;
      `folderFor` and its exception removed; REFERENCE's tier picture with `run` in `kyoten::platform`.
 
+**The Mac's second session of 2026-12-08** (`@kama/audio`'s step 2.4, its second part). Nothing was incoming on any
+origin, every sibling matched `.siblings`, and kama's `dev` had not moved past the last read. What it did here:
+- **The gate is green on the Mac** at `c96ce2f`, on 0.9.1085 and emsdk 7.0.4, in 59 minutes beside the package's
+  builds: the engine's 1,197 cases on every leg, the tool's 646, Jolt's 31, fps and the hello cube natively and in both
+  browsers.
+- **`@kama/audio`'s page route by message is built** (its step 2.4's second part, decisions 71 to 73; kama-audio
+  `a96a9ad`): a context whose device carries a page port reaches its audio side, the far side, by messages, run natively
+  and under node through the manual device's in-process port, the `loop-exact` golden's graph playing as offline, bit
+  for bit. Its web end, the page's and the processor's JS, is the third part.
+- **Decided on the way** (its decision 76, the owner: "Floor now, report next (Rec.)"): a buffer the worklet's memory
+  has no room for is refused and counted, its sources silent, as a floor; the package's AUD-42 reports it per buffer
+  (audio.md § Decided).
+- **Next on the Mac:** step 2.4's third part, the web; then native drawing on macOS, each row claimed first.
+
 **The Mac's session of 2026-12-08** (`@kama/audio`'s step 2.4, and the Mac's items above). It started on the pin
 0.9.1073; the Windows box's bump to 0.9.1085 (`bb621f4`) arrived mid-session, and the Mac rebuilt the pin from a clean
 clone (61 s). What it did here:

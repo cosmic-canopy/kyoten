@@ -404,3 +404,9 @@ package's design pass answers 1, 2, 4 and 5 in its own `AGENTS.audio.md`, and 3,
     artifact (the package's KAUD-5); the threaded build is unchanged;
   - **the module's code is the same in both builds:** the context's link is chosen by the device at its open, by the
     build. Nothing in the module asks which route it is on.
+- **2026-12-08, the owner: on the page route, a buffer the worklet's memory has no room for is refused, its sources
+  silent, as a floor, and the package reports it per buffer next** (its `AGENTS.audio.md` § Decided, 76, and its AUD-42;
+  "Floor now, report next (Rec.)", after being told that the floor alone is not the production answer, since a program
+  cannot see it). The far side copies each buffer's samples into the worklet instance's own memory, which can run out;
+  nothing traps and nothing else is held back. It binds kyoten's audio module (KYR-15) once AUD-42 lands: the module
+  surfaces the package's per-buffer report, so a game learns which sound failed to load rather than hearing silence.
