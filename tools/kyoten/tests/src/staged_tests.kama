@@ -30,7 +30,7 @@
 //   `@kyoten/farback::Pull<P>`, `@kyoten/farback::RopeSettings`, `Result<Unit, @kyoten/farback::Snag>`), and the tool
 //   reads them by the module's name, so the backend is taken and the generated world checks.
 
-import { std::collections::DynamicArray, Tally, Setup, Ran, read, write, linesAfter, ranAs, check, none, toTheGame,
+import { std::collections::DynamicArray, Tally, Setup, Pick, Ran, read, write, linesAfter, ranAs, check, none, toTheGame,
          releaseWeb, closured, says, allOf, install };
 
 export { stagedTests };
@@ -108,16 +108,26 @@ fn string heldRecord() {
         + "             \"note\": \"laid over `StageSettings` and `LogSettings`, which `Stage` and `Log` are made from before the world starts\" } }\n";
 }
 
-unsafe fn void stagedTests(ref Tally t, ref Setup s) {
+// Its fixtures, each named by the fixture game its cases are about, after the group's setup.
+unsafe fn void stagedTests(ref Tally t, ref Setup s, ref Pick p) {
+    bool staged = p.fixture(name: "staged");
+    bool unstaged = p.fixture(name: "unstaged");
+    bool miswired = p.fixture(name: "miswired");
+    bool misstaged = p.fixture(name: "misstaged");
+    bool wrongstage = p.fixture(name: "wrongstage");
+    bool farstaged = p.fixture(name: "farstaged");
+    if (!p.running()) { return; }
     // `solver` depends on the engine, and the tool asks kama about each dependency from its own root.
     install(t: t, s: s, game: "solver");
-    stagedRuns(t: t, s: s);
-    stagedOnTheWeb(t: t, s: s);
-    unstagedTests(t: t, s: s);
-    miswiredTests(t: t, s: s);
-    misstagedTests(t: t, s: s);
-    wrongstageTests(t: t, s: s);
-    farstagedTests(t: t, s: s);
+    if (staged) {
+        stagedRuns(t: t, s: s);
+        stagedOnTheWeb(t: t, s: s);
+    }
+    if (unstaged) { unstagedTests(t: t, s: s); }
+    if (miswired) { miswiredTests(t: t, s: s); }
+    if (misstaged) { misstagedTests(t: t, s: s); }
+    if (wrongstage) { wrongstageTests(t: t, s: s); }
+    if (farstaged) { farstagedTests(t: t, s: s); }
 }
 
 // `staged` natively, and what its load refuses.

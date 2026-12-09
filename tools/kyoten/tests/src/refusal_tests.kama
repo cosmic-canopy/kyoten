@@ -1,7 +1,7 @@
 // What the generator refuses, each naming the record and the fix (components § Decided: the naming rule of
 // 2026-11-07, a create queue's family, and step 5.3's questions of 2026-11-09). A refusal writes nothing.
 
-import { Tally, Setup, Ran, has, erase, eraseDir, ranAs, none, check, std::collections::DynamicArray };
+import { Tally, Setup, Pick, Ran, has, erase, eraseDir, ranAs, none, check, std::collections::DynamicArray };
 
 export { refusalTests, says, allOf, install };
 
@@ -33,7 +33,19 @@ unsafe fn void install(ref Tally t, ref Setup s, const ref string game) {
     ranAs(t: t, name: "${game}: kama pkg install", r: r, want: 0, says: "");
 }
 
-unsafe fn void refusalTests(ref Tally t, ref Setup s) {
+// Its fixtures, each its own function, named by the fixture game its cases are about. None needs a setup of the
+// group's.
+unsafe fn void refusalTests(ref Tally t, ref Setup s, ref Pick p) {
+    if (p.fixture(name: "lostdep")) { lostdepFixture(t: t, s: s); }
+    if (p.fixture(name: "names")) { namesFixture(t: t, s: s); }
+    if (p.fixture(name: "components")) { componentsFixture(t: t, s: s); }
+    if (p.fixture(name: "processors")) { processorsFixture(t: t, s: s); }
+    if (p.fixture(name: "zones")) { zonesFixture(t: t, s: s); }
+    if (p.fixture(name: "nogen")) { nogenFixture(t: t, s: s); }
+    if (p.fixture(name: "nopreload")) { nopreloadFixture(t: t, s: s); }
+}
+
+unsafe fn void lostdepFixture(ref Tally t, ref Setup s) {
     // A dependency whose kama.json cannot be read (design/input.md § Decided, 2026-11-25, the fifth part's question 3):
     // its component records cannot be read either, so it is refused, naming it, before kama is asked anything.
     Ran lost = s.kyoten(command: "generate", game: "lostdep", more: none());
@@ -42,6 +54,9 @@ unsafe fn void refusalTests(ref Tally t, ref Setup s) {
          words: allOf(a: "dependency `nowhere`", b: "cannot be read", c: "its component records cannot be read"));
     says(t: t, name: "lostdep: a dependency's records file that does not read is refused, naming the dependency's file", r: lost,
          words: allOf(a: "misread: src/misread.records.json", b: "`colour`", c: ""));
+}
+
+unsafe fn void namesFixture(ref Tally t, ref Setup s) {
     // Names, refused from the records alone, before kama is asked anything.
     install(t: t, s: s, game: "names");
     eraseDir(path: s.fixture(at: "names/src/generated"));
@@ -93,7 +108,9 @@ unsafe fn void refusalTests(ref Tally t, ref Setup s) {
     bool wrote = has(path: s.fixture(at: "names/src/generated/actions.kama"));
     if (wrote) { t.verdict(name: "names: a refusal writes nothing", why: "it wrote actions.kama"); }
     else { t.verdict(name: "names: a refusal writes nothing", why: ""); }
+}
 
+unsafe fn void componentsFixture(ref Tally t, ref Setup s) {
     // Components, refused once kama has said which types the game and its dependencies declare.
     install(t: t, s: s, game: "components");
     eraseDir(path: s.fixture(at: "components/src/generated"));
@@ -162,7 +179,9 @@ unsafe fn void refusalTests(ref Tally t, ref Setup s) {
                 || has(path: s.fixture(at: "components/src/generated/prefabs.kama"));
     if (left) { t.verdict(name: "components: a refusal after kama has answered leaves nothing written", why: "it left the first pass's files"); }
     else { t.verdict(name: "components: a refusal after kama has answered leaves nothing written", why: ""); }
+}
 
+unsafe fn void processorsFixture(ref Tally t, ref Setup s) {
     // The second pass: processors, their records and the world components, refused once kama has answered (step 5.4).
     install(t: t, s: s, game: "processors");
     eraseDir(path: s.fixture(at: "processors/src/generated"));
@@ -270,7 +289,9 @@ unsafe fn void refusalTests(ref Tally t, ref Setup s) {
                       || has(path: s.fixture(at: "processors/src/generated/actions.kama"));
     if (wroteWorld) { t.verdict(name: "processors: a refusal of the second pass leaves nothing written", why: "it left generated files"); }
     else { t.verdict(name: "processors: a refusal of the second pass leaves nothing written", why: ""); }
+}
 
+unsafe fn void zonesFixture(ref Tally t, ref Setup s) {
     // The first scene's zone files, checked at build with the loader's own code, so each is refused in its words
     // (components § Decided, the loader's question 4 of 2026-11-09). The scene `app.firstScene` does not name is not read.
     install(t: t, s: s, game: "zones");
@@ -296,13 +317,17 @@ unsafe fn void refusalTests(ref Tally t, ref Setup s) {
           ok: quiet, why: z.said());
     t.verdict(name: "zones: a refusal writes nothing",
               why: has(path: s.fixture(at: "zones/src/zones.generated.kama")) ? "it wrote the loader" : "");
+}
 
+unsafe fn void nogenFixture(ref Tally t, ref Setup s) {
     // A game must list its generated module, or kama gives its folder to the nearest module above it.
     install(t: t, s: s, game: "nogen");
     Ran g = s.kyoten(command: "generate", game: "nogen", more: none());
     ranAs(t: t, name: "nogen: a manifest that does not list `generated` is refused, naming the fix", r: g, want: 1,
           says: "\"generated\"");
+}
 
+unsafe fn void nopreloadFixture(ref Tally t, ref Setup s) {
     // A game with `content/` must preload it, or a web build never sees it (components § Decided, the loader's
     // question 3 of 2026-11-09, kept after std::asset was probed). Preloading something else is not enough.
     install(t: t, s: s, game: "nopreload");

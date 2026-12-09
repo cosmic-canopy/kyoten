@@ -1,0 +1,49 @@
+// Which of the tests a run runs: every group, one (`--only <group>`), or one fixture of one (`--only <group>:<fixture>`,
+// web-and-native.md § Decided, 2026-12-09, question 7), so a mutation runs on the fixture of the case it proves. The
+// program first goes through every group listing, running nothing, which notes each group's and each fixture's name
+// from the same lines that run them: `--groups` and `--fixtures` print those, and `--only` is held to them before
+// anything runs. A group with fixtures of its own asks for each by name before its setup, then runs its setup when it is
+// running, then the fixtures picked.
+
+import { std::collections::DynamicArray };
+
+export { Pick };
+
+type resource Pick {
+    bool listing = false;
+    string onlyGroup = "";
+    string onlyFixture = "";
+    string current = "";
+    DynamicArray<string> groupNames;
+    DynamicArray<string> fixtureNames;
+
+    // `group` and `fixture` empty for every one; `listing` to run nothing and note the names alone.
+    public ctor make(bool listing, string group, string fixture) {
+        this.listing = listing;
+        this.onlyGroup = give group;
+        this.onlyFixture = give fixture;
+        this.groupNames = DynamicArray.empty();
+        this.fixtureNames = DynamicArray.empty();
+    }
+
+    // Whether to go into the group `name`, noting it: when every group runs, as while listing, so each group's fixtures
+    // are noted, or when this one is asked for. Each group is asked for once a pass.
+    public fn bool group(const ref string name) {
+        this.groupNames.add(item: copy name);
+        this.current = copy name;
+        return this.onlyGroup.isEmpty() || this.onlyGroup == name;
+    }
+
+    // Whether to run the fixture `name` of the group gone into last, noting it as `group:fixture`: never while listing,
+    // else when every fixture of the group runs or this one is asked for. Each fixture is asked for once a pass.
+    public fn bool fixture(const ref string name) {
+        this.fixtureNames.add(item: this.current + ":" + name);
+        return !this.listing && (this.onlyFixture.isEmpty() || this.onlyFixture == name);
+    }
+
+    // Whether this pass runs anything: a group's setup waits on it, after the group has asked for its fixtures.
+    public const fn bool running() { return !this.listing; }
+
+    public const fn const ref DynamicArray<string> groups() { return this.groupNames; }
+    public const fn const ref DynamicArray<string> fixtures() { return this.fixtureNames; }
+}

@@ -2,8 +2,9 @@
 // builds with and the fixtures folder, all injected, so a test never finds either program by itself:
 //
 //   kyotenclitests <kyoten> <kama> <fixtures> [--wasm [--browsers <browsers.mjs>]] [--templates <templates>]
-//                  [--examples <examples/games>] [--only <group>]
+//                  [--examples <examples/games>] [--only <group>[:<fixture>]]
 //   kyotenclitests --groups
+//   kyotenclitests --fixtures
 //
 // `--wasm` adds the spin fixture's web build, run under node (tools/test.sh passes it when emcc and node are there), and
 // `--browsers` its page in each browser the gate's tools/browsers.mjs names, drawing on the page's canvas (tools/test.sh
@@ -11,34 +12,61 @@
 // through the tool and held to its milestone, and one that is missing fails (template_tests.kama). `--examples` names
 // the folder the example games are cloned in, each its own repository: a cloned one is built through the tool and
 // played by script (example_tests.kama), and one that is not cloned is skipped, said so. `--only <group>` runs one
-// group's cases: its last line says so, and a name no group has is refused (exit 2). `--groups` prints the groups,
-// one a line, in the order they run, from the same lines that run them; the gate runs each so, as its own process and
-// its own step, so CI's step times say what each group costs. The bare fixture, a world with nothing placed, writes
-// its frame natively, and on the page in each browser beside spin (bare_tests.kama). The staged fixtures name a backend
-// for a world component that takes one, or fail to (staged_tests.kama), and mishooked names hooks the tool refuses
-// (hooked_tests.kama).
+// group's cases, and `--only <group>:<fixture>` one fixture's, after its group's own setup, so a mutation runs on the
+// fixture of the case it proves (web-and-native.md § Decided, 2026-12-09, question 7): its last line says which, and a
+// name no group or fixture has is refused before anything runs (exit 2). `--groups` prints the groups, one a line, in
+// the order they run, and `--fixtures` each group's fixtures as `group:fixture`, both from the same lines that run them
+// (pick.kama); the gate runs each group so, as its own process and its own step, so CI's step times say what each group
+// costs. The bare fixture, a world with nothing placed, writes its frame natively, and on the page in each browser
+// beside spin (bare_tests.kama). The staged fixtures name a backend for a world component that takes one, or fail to
+// (staged_tests.kama), and mishooked names hooks the tool refuses (hooked_tests.kama).
 
-import { core::println, core::eprintln, core::env::args, std::collections::DynamicArray, Tally, Setup, spinTests,
+import { core::println, core::eprintln, core::env::args, std::collections::DynamicArray, Tally, Setup, Pick, spinTests,
          browserTests, scheduleTests, requiresTests, refusalTests, fenceTests, drawnTests, templateTests, exampleTests,
          bareTests, stagedTests, hookedTests, physicalTests };
 
 fn void usage() {
-    eprintln(s: "usage: kyotenclitests <kyoten> <kama> <fixtures> [--wasm [--browsers <browsers.mjs>]] [--templates <dir>] [--examples <dir>] [--only <group>]");
+    eprintln(s: "usage: kyotenclitests <kyoten> <kama> <fixtures> [--wasm [--browsers <browsers.mjs>]] [--templates <dir>] [--examples <dir>] [--only <group>[:<fixture>]]");
     eprintln(s: "       kyotenclitests --groups");
+    eprintln(s: "       kyotenclitests --fixtures");
 }
 
-// Whether to run `group`: none while listing, else every group when `only` is empty, or the one it names. Each group
-// asked is noted in `named`, so `--groups` lists them from the lines that run them, in their order, and `--only` refuses
-// a name none has.
-fn bool picked(const ref string group, const ref string only, bool listing, ref DynamicArray<string> named) {
-    named.add(item: copy group);
-    return !listing && (only.isEmpty() || only == group);
+// Every group, in the order they run, each asked of `p` first; a group with fixtures of its own asks for each itself.
+unsafe fn void groups(ref Tally t, ref Setup s, ref Pick p) {
+    if (p.group(name: "spin") && p.fixture(name: "spin")) { spinTests(t: t, s: s); }
+    if (p.group(name: "bare") && p.fixture(name: "bare")) { bareTests(t: t, s: s); }
+    if (p.group(name: "browser")) { browserTests(t: t, s: s, p: p); }
+    if (p.group(name: "schedule") && p.fixture(name: "schedule")) { scheduleTests(t: t, s: s); }
+    if (p.group(name: "requires") && p.fixture(name: "requires")) { requiresTests(t: t, s: s); }
+    if (p.group(name: "drawn") && p.fixture(name: "drawn")) { drawnTests(t: t, s: s); }
+    if (p.group(name: "refusal")) { refusalTests(t: t, s: s, p: p); }
+    if (p.group(name: "staged")) { stagedTests(t: t, s: s, p: p); }
+    if (p.group(name: "hooked") && p.fixture(name: "mishooked")) { hookedTests(t: t, s: s); }
+    if (p.group(name: "physical") && p.fixture(name: "physical")) { physicalTests(t: t, s: s); }
+    if (p.group(name: "fence")) { fenceTests(t: t, s: s, p: p); }
+    if (p.group(name: "template") && p.fixture(name: "hello-cube")) { templateTests(t: t, s: s); }
+    if (p.group(name: "example") && p.fixture(name: "fps")) { exampleTests(t: t, s: s); }
+}
+
+// The fixtures `group` has, as its refusal names them: `a, b, c`.
+fn string fixturesOf(const ref DynamicArray<string> fixtures, const ref string group) {
+    string prefix = group + ":";
+    string list = "";
+    foreach (const ref string f in fixtures.iterConst()) {
+        if (f.startsWith(prefix: prefix)) {
+            string name = f.substring(start: prefix.length(), end: f.length());
+            list = list.isEmpty() ? copy name : list + ", " + name;
+        }
+    }
+    return list;
 }
 
 fn uint8 main() {
     DynamicArray<string> all = DynamicArray.empty();
     foreach (string a in args()) { all.add(item: give a); }
-    bool listing = all.length() == 1 && all[0] == "--groups";
+    bool listGroups = all.length() == 1 && all[0] == "--groups";
+    bool listFixtures = all.length() == 1 && all[0] == "--fixtures";
+    bool listing = listGroups || listFixtures;
     if (all.length() < 3 && !listing) { usage(); return 2; }
     bool wasm = false;
     string browsers = "";
@@ -56,6 +84,17 @@ fn uint8 main() {
         return 2;
     }
     if (!browsers.isEmpty() && !wasm) { usage(); return 2; }
+    // `--only <group>:<fixture>` split at its colon; a colon with no fixture after it names none.
+    string onlyGroup = copy only;
+    string onlyFixture = "";
+    match (only.find(substring: ":")) {
+        case Some(value: colon): {
+            onlyGroup = only.substring(start: 0, end: colon);
+            onlyFixture = only.substring(start: colon + 1, end: only.length());
+            if (onlyFixture.isEmpty()) { usage(); return 2; }
+        }
+        case None: { }
+    };
     string kyoten = "";
     string kama = "";
     string fixtures = "";
@@ -67,28 +106,28 @@ fn uint8 main() {
     Setup s = Setup.make(kyoten: give kyoten, kama: give kama, fixtures: give fixtures, wasm: wasm, browsers: give browsers,
                        templates: give templates, examples: give examples);
     Tally t = Tally.make();
-    DynamicArray<string> named = DynamicArray.empty();
-    if (picked(group: "spin", only: only, listing: listing, named: named)) { spinTests(t: t, s: s); }
-    if (picked(group: "bare", only: only, listing: listing, named: named)) { bareTests(t: t, s: s); }
-    if (picked(group: "browser", only: only, listing: listing, named: named)) { browserTests(t: t, s: s); }
-    if (picked(group: "schedule", only: only, listing: listing, named: named)) { scheduleTests(t: t, s: s); }
-    if (picked(group: "requires", only: only, listing: listing, named: named)) { requiresTests(t: t, s: s); }
-    if (picked(group: "drawn", only: only, listing: listing, named: named)) { drawnTests(t: t, s: s); }
-    if (picked(group: "refusal", only: only, listing: listing, named: named)) { refusalTests(t: t, s: s); }
-    if (picked(group: "staged", only: only, listing: listing, named: named)) { stagedTests(t: t, s: s); }
-    if (picked(group: "hooked", only: only, listing: listing, named: named)) { hookedTests(t: t, s: s); }
-    if (picked(group: "physical", only: only, listing: listing, named: named)) { physicalTests(t: t, s: s); }
-    if (picked(group: "fence", only: only, listing: listing, named: named)) { fenceTests(t: t, s: s); }
-    if (picked(group: "template", only: only, listing: listing, named: named)) { templateTests(t: t, s: s); }
-    if (picked(group: "example", only: only, listing: listing, named: named)) { exampleTests(t: t, s: s); }
-    if (listing) {
-        foreach (const ref string g in named.iterConst()) { println(s: copy g); }
+    // Every name first, from the lines that run them, running nothing.
+    Pick names = Pick.make(listing: true, group: "", fixture: "");
+    groups(t: t, s: s, p: names);
+    if (listGroups) {
+        foreach (const ref string g in names.groups().iterConst()) { println(s: copy g); }
         return 0;
     }
-    if (!only.isEmpty() && !named.contains(item: only)) {
-        eprintln(s: "kyotenclitests: no group is named `${only}`: `--groups` lists them");
+    if (listFixtures) {
+        foreach (const ref string f in names.fixtures().iterConst()) { println(s: copy f); }
+        return 0;
+    }
+    if (!onlyGroup.isEmpty() && !names.groups().contains(item: onlyGroup)) {
+        eprintln(s: "kyotenclitests: no group is named `${onlyGroup}`: `--groups` lists them");
         return 2;
     }
+    if (!onlyFixture.isEmpty() && !names.fixtures().contains(item: only)) {
+        string theirs = fixturesOf(fixtures: names.fixtures(), group: onlyGroup);
+        eprintln(s: "kyotenclitests: group `${onlyGroup}` has no fixture `${onlyFixture}`: its fixtures are ${theirs}");
+        return 2;
+    }
+    Pick p = Pick.make(listing: false, group: give onlyGroup, fixture: give onlyFixture);
+    groups(t: t, s: s, p: p);
     int32 runs = t.count();
     int32 failed = t.failed();
     if (only.isEmpty()) { println(s: "kyoten tool tests: ${runs} cases, ${failed} failed"); }

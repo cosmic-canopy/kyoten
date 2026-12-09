@@ -240,6 +240,44 @@ gateCase "a tests program that names no group fails the run" \
 gateCase "a tests program whose listing fails names no group, whatever it printed" \
     "FAIL the tool's tests named no group: \`--groups\` failed or printed none"$'\n'"failed=1" \
     "$(FAKE_GROUPS_EXIT=2 groupsRun)"
+# `toolProgramCases <tests program> <tool> <kama> <fixtures>`, run once the tool and its tests are built (below): the
+# program names its groups, and each group's fixtures as `group:fixture`, in the order they run, from the same lines
+# that run them, and refuses a name none has before it runs anything. Both lists are held here, so a group or a fixture
+# dropped from the program fails rather than leaving the gate unseen. `--only <group>:<fixture>` runs that fixture's
+# cases alone, after its group's own setup, so a mutation runs on the fixture of the case it proves (web-and-native.md
+# § Decided, 2026-12-09, question 7): `refusal:nogen` and `fence:jolted` have no setup, and `staged:wrongstage`'s group
+# installs `solver`.
+toolProgramCases() {
+    local prog="$1" tool="$2" kama="$3" fixtures="$4"
+    gateCase "the tool's tests name their 13 groups, one a line, in the order they run" \
+        "spin bare browser schedule requires drawn refusal staged hooked physical fence template example" \
+        "$("$prog" --groups | tr -d '\r' | tr '\n' ' ' | sed 's/ $//')"
+    gateCase "the tool's tests name each group's fixtures, group:fixture, one a line, in the order they run" \
+        "spin:spin bare:bare browser:spin browser:bare schedule:schedule requires:requires drawn:drawn refusal:lostdep refusal:names refusal:components refusal:processors refusal:zones refusal:nogen refusal:nopreload staged:staged staged:unstaged staged:miswired staged:misstaged staged:wrongstage staged:farstaged hooked:mishooked physical:physical fence:fence fence:flags fence:jolted fence:tiers fence:engine template:hello-cube example:fps" \
+        "$("$prog" --fixtures | tr -d '\r' | tr '\n' ' ' | sed 's/ $//')"
+    gateCase "the tool's tests refuse a lone argument that is neither --groups nor --fixtures" "exit 2" \
+        "$("$prog" --group > /dev/null 2>&1; echo "exit $?")"
+    gateCase "the tool's tests refuse a group none is named, running nothing" \
+        "kyotenclitests: no group is named \`no-such-group\`: \`--groups\` lists them"$'\n'"exit 2" \
+        "$("$prog" "$tool" "$kama" "$fixtures" --only no-such-group 2>&1 | tr -d '\r'; echo "exit ${PIPESTATUS[0]}")"
+    gateCase "the tool's tests refuse a fixture its group does not have, naming the group's, running nothing" \
+        "kyotenclitests: group \`staged\` has no fixture \`no-such\`: its fixtures are staged, unstaged, miswired, misstaged, wrongstage, farstaged"$'\n'"exit 2" \
+        "$("$prog" "$tool" "$kama" "$fixtures" --only staged:no-such 2>&1 | tr -d '\r'; echo "exit ${PIPESTATUS[0]}")"
+    gateCase "the tool's tests refuse a fixture of a group none is named, running nothing" \
+        "kyotenclitests: no group is named \`no-such\`: \`--groups\` lists them"$'\n'"exit 2" \
+        "$("$prog" "$tool" "$kama" "$fixtures" --only no-such:spin 2>&1 | tr -d '\r'; echo "exit ${PIPESTATUS[0]}")"
+    gateCase "the tool's tests refuse an --only naming no fixture after its colon" "exit 2" \
+        "$("$prog" "$tool" "$kama" "$fixtures" --only staged: > /dev/null 2>&1; echo "exit $?")"
+    gateCase "--only <group>:<fixture> runs that fixture's cases alone, its tally naming both" \
+        "kyoten tool tests, only refusal:nogen: 2 cases, 0 failed" \
+        "$("$prog" "$tool" "$kama" "$fixtures" --only refusal:nogen 2>&1 | tr -d '\r' | grep -v '^ok   nogen: ')"
+    gateCase "--only <group>:<fixture> runs its group's own setup, then that fixture's cases alone" \
+        "kyoten tool tests, only staged:wrongstage: 4 cases, 0 failed" \
+        "$("$prog" "$tool" "$kama" "$fixtures" --only staged:wrongstage 2>&1 | tr -d '\r' | grep -Ev '^ok   (solver|wrongstage): ')"
+    gateCase "--only <group>:<fixture> runs one fence fixture's cases alone" \
+        "kyoten tool tests, only fence:jolted: 5 cases, 0 failed" \
+        "$("$prog" "$tool" "$kama" "$fixtures" --only fence:jolted 2>&1 | tr -d '\r' | grep -v '^ok   jolted: ')"
+}
 
 # The repositories kyoten builds beside, at the commits .siblings records (KYR-13; web-and-native.md § Decided,
 # 2026-12-08): CI checks each out where the gate finds it, and here the gate warns when one is not the commit recorded,
@@ -668,15 +706,7 @@ if [ "$tool_built" = 1 ]; then
         echo "FAIL the browser legs: tools/browsers.mjs named a browser, and the gate counts none to hold"
         failed=1
     fi
-    # The program names its groups, in the order they run, and refuses a name none has. The list is held here too, so a
-    # group dropped from the program fails rather than leaving the gate unseen.
-    gateCase "the tool's tests name their 13 groups, one a line, in the order they run" \
-        "spin bare browser schedule requires drawn refusal staged hooked physical fence template example" \
-        "$("$tool_tests" --groups | tr '\n' ' ' | sed 's/ $//')"
-    gateCase "the tool's tests refuse a lone argument that is not --groups" "exit 2" \
-        "$("$tool_tests" --group > /dev/null 2>&1; echo "exit $?")"
-    gateCase "the tool's tests refuse a group none is named" "exit 2" \
-        "$("$tool_tests" "$tool_exe" "$KAMA" "$TOOL/tests/fixtures" --only no-such-group > /dev/null 2>&1; echo "exit $?")"
+    toolProgramCases "$tool_tests" "$tool_exe" "$KAMA" "$TOOL/tests/fixtures"
     # Each group its own process and step (toolGroups, above), so CI's step times say what each costs.
     toolGroups "$OUT" "$tool_tests" "$tool_exe" "$KAMA" "$TOOL/tests/fixtures" \
         ${web[@]+"${web[@]}"} --templates "$TEMPLATES" --examples "$GAMES"

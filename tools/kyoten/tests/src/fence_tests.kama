@@ -3,11 +3,21 @@
 // `kyoten generate` refuses before kama is asked anything; and on a library, the engine, its tiers too, which
 // `kyoten check` holds before kama checks it.
 
-import { Tally, Setup, Ran, has, eraseDir, ranAs, none, check, says, allOf, install, std::collections::DynamicArray };
+import { Tally, Setup, Pick, Ran, has, eraseDir, ranAs, none, check, says, allOf, install, std::collections::DynamicArray };
 
 export { fenceTests };
 
-unsafe fn void fenceTests(ref Tally t, ref Setup s) {
+// Its fixtures, each its own function, named by the fixture game its cases are about, and `engine`, the engine
+// itself. None needs a setup of the group's.
+unsafe fn void fenceTests(ref Tally t, ref Setup s, ref Pick p) {
+    if (p.fixture(name: "fence")) { fenceFixture(t: t, s: s); }
+    if (p.fixture(name: "flags")) { flagsFixture(t: t, s: s); }
+    if (p.fixture(name: "jolted")) { joltedFixture(t: t, s: s); }
+    if (p.fixture(name: "tiers")) { tiersFixture(t: t, s: s); }
+    if (p.fixture(name: "engine")) { engineFixture(t: t, s: s); }
+}
+
+unsafe fn void fenceFixture(ref Tally t, ref Setup s) {
     // Simulation modules whose lists break the fence, each a different way, refused in one run; and modules whose lists
     // hold it, which are not.
     install(t: t, s: s, game: "fence");
@@ -45,7 +55,9 @@ unsafe fn void fenceTests(ref Tally t, ref Setup s) {
           ok: f.code() == 1 && !f.says(what: "module \"fine\"") && !f.says(what: "module \"pure\""), why: f.said());
     check(t: t, name: "fence: a refusal writes nothing", ok: !has(path: s.fixture(at: "fence/src/generated/actions.kama")),
           why: "it wrote actions.kama");
+}
 
+unsafe fn void flagsFixture(ref Tally t, ref Setup s) {
     // Platform flags in a game's source, in any of its modules; and flags that are not the platform's.
     install(t: t, s: s, game: "flags");
     Ran p = s.kyoten(command: "generate", game: "flags", more: none());
@@ -65,7 +77,9 @@ unsafe fn void fenceTests(ref Tally t, ref Setup s) {
          words: allOf(a: "src/show/show.records.json:", b: "marks module \"show\" as a platform module", c: "only a library"));
     says(t: t, name: "flags: a game's mark grants nothing: the marked module's platform flag is still refused", r: p,
          words: allOf(a: "src/show/show.kama:3:", b: "`OS_WINDOWS`", c: ""));
+}
 
+unsafe fn void joltedFixture(ref Tally t, ref Setup s) {
     // Games never touch Jolt (physics § Decided, question 6): a game reaches it only through its physics backend, and
     // kama resolves an import against the importing package's own dependencies, so a game naming `@kama/jolt` among
     // its dependencies is the one way any of its modules could import it. `jolted` is `bare` with that one fault, its
@@ -81,7 +95,9 @@ unsafe fn void fenceTests(ref Tally t, ref Setup s) {
           why: j.said());
     check(t: t, name: "jolted: a refusal writes nothing", ok: !has(path: s.fixture(at: "jolted/src/generated/actions.kama")),
           why: "it wrote actions.kama");
+}
 
+unsafe fn void tiersFixture(ref Tally t, ref Setup s) {
     // A library shaped like the engine: `kyoten check` holds its tiers and its flags.
     Ran l = s.kyoten(command: "check", game: "tiers", more: none());
     ranAs(t: t, name: "tiers: refused", r: l, want: 1, says: "");
@@ -110,7 +126,9 @@ unsafe fn void fenceTests(ref Tally t, ref Setup s) {
     Ran gen = s.kyoten(command: "generate", game: "tiers", more: none());
     ranAs(t: t, name: "tiers: a library has nothing generated, and `kyoten generate` on one says so", r: gen, want: 2,
           says: "is a library");
+}
 
+unsafe fn void engineFixture(ref Tally t, ref Setup s) {
     // The engine itself: its lists hold the fence and the tiers, and its platform flags are all in kyoten::platform,
     // its marked platform module, with no exception (target-platforms § Decided, 2026-11-20), so `kyoten check` passes
     // it on to kama.

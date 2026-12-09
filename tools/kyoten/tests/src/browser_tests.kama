@@ -9,11 +9,15 @@
 import { core::println, std::collections::DynamicArray, std::fs::writeFile, std::fs::createDirAll, std::io::IoError,
          std::path::parent, std::fmt::Parseable, std::fmt::ParseError, std::encoding::base64::decode as base64Decode,
          std::encoding::base64::DecodeError,
-         Tally, Setup, Ran, erase, linesAfter, ranAs, check, toTheGame, heldFrame, FrameSeen, frameAt, bareBrowserLeg };
+         Tally, Setup, Pick, Ran, erase, linesAfter, ranAs, check, toTheGame, heldFrame, FrameSeen, frameAt, bareBrowserLeg };
 
 export { browserTests, askBrowsers, scaleIn, written, clipped };
 
-unsafe fn void browserTests(ref Tally t, ref Setup s) {
+// Its fixtures: `spin`, and `bare`, whose legs run beside spin's in each browser.
+unsafe fn void browserTests(ref Tally t, ref Setup s, ref Pick p) {
+    bool spin = p.fixture(name: "spin");
+    bool bare = p.fixture(name: "bare");
+    if (!p.running()) { return; }
     if (!s.wasm()) { return; }
     if (s.browsers().isEmpty()) {
         println(s: "skip spin in a browser: no browsers handed (tools/test.sh hands its tools/browsers.mjs where it finds one)");
@@ -36,10 +40,14 @@ unsafe fn void browserTests(ref Tally t, ref Setup s) {
         DynamicArray<string> flags = linesAfter(text: askBrowsers(s: s, what: "flags", browser: browser), prefix: "");
         DynamicArray<string> given = DynamicArray.empty();
         foreach (const ref string f in flags.iterConst()) { if (!f.isEmpty()) { given.add(item: copy f); } }
-        browserLeg(t: t, s: s, browser: browser, kind: kind, flags: given, release: false);
-        browserLeg(t: t, s: s, browser: browser, kind: kind, flags: given, release: true);
-        bareBrowserLeg(t: t, s: s, browser: browser, kind: kind, flags: given, release: false);
-        bareBrowserLeg(t: t, s: s, browser: browser, kind: kind, flags: given, release: true);
+        if (spin) {
+            browserLeg(t: t, s: s, browser: browser, kind: kind, flags: given, release: false);
+            browserLeg(t: t, s: s, browser: browser, kind: kind, flags: given, release: true);
+        }
+        if (bare) {
+            bareBrowserLeg(t: t, s: s, browser: browser, kind: kind, flags: given, release: false);
+            bareBrowserLeg(t: t, s: s, browser: browser, kind: kind, flags: given, release: true);
+        }
     }
 }
 
