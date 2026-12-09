@@ -117,6 +117,24 @@
       "js": 21943,
       "code": 351343,
       "why": "@kama/gpu's read-only depth stopgap (kama-gpu 62aa9d5, its AGENTS.gpu.md item 13: on wgpu-native before 30, natively on Direct3D 12 alone, a depth or stencil texture made for rendering alone gains TextureBinding, its reported usage unchanged; the web build carries the check, which adds nothing there) and @kama/graphics' render depth made for rendering alone (kama-graphics 76ca38a, its depthTexture, without the TextureBinding it added as its own workaround), on the same kama (0.9.1085). Measured on the Windows box against the same game at the packages' commits before (kama-gpu b17ac5b, kama-graphics fbdf755), 350,834 B there: 509 B more, 486 of wasm and 23 of JS. The rest of the step from the entry before (350,759 B, measured on the Mac) is the host: emcc writes the JS with CRLF line endings on Windows and LF elsewhere (its --output-eol defaults to the host's; kyoten's KY-79), 75 B more after brotli for the same game, the wasm the same to the byte, so this entry holds every host."
+    },
+    {
+      "date": "2026-12-09",
+      "kama": "0.9.1085+g30480394",
+      "emcc": "7.0.4",
+      "wasm": 328943,
+      "js": 21875,
+      "code": 350818,
+      "why": "@kama/gpu's read-only depth held writable on Direct3D 12, B in its stopgap A's place (kama-gpu e8b9aa1, its AGENTS.gpu.md item 13; question 3 of kyoten's sixty-seventh session): natively on Direct3D 12 below wgpu-native 30 a read-only depth-stencil attachment on a texture made without TextureBinding is begun writable, loaded and stored, and a pipeline writing what it holds is refused, every texture made as asked. Its hold, the pipeline's write facts and the view's texture usage are compiled into every build, though only a native Direct3D 12 device holds an attachment, and go with GPU-21. On the same kama (0.9.1085) and @kama/graphics' same source (its c4cd134 changes its tests and its cube alone), measured on the Windows box against the entry before, the same game at kama-gpu 9b47ee4: 525 B less on 7.0.4, wasm 329,400 to 328,943 and JS 21,943 to 21,875; the record lowered, as the ratchet asks."
+    },
+    {
+      "date": "2026-12-09",
+      "kama": "0.9.1085+g30480394",
+      "emcc": "7.0.3",
+      "wasm": 329058,
+      "js": 21875,
+      "code": 350933,
+      "why": "@kama/gpu's read-only depth held writable on Direct3D 12, B in its stopgap A's place (kama-gpu e8b9aa1, its AGENTS.gpu.md item 13; question 3 of kyoten's sixty-seventh session): natively on Direct3D 12 below wgpu-native 30 a read-only depth-stencil attachment on a texture made without TextureBinding is begun writable, loaded and stored, and a pipeline writing what it holds is refused, every texture made as asked. Its hold, the pipeline's write facts and the view's texture usage are compiled into every build, though only a native Direct3D 12 device holds an attachment, and go with GPU-21. On the same kama (0.9.1085) and @kama/graphics' same source (its c4cd134 changes its tests and its cube alone), measured on the Windows box against the entry before, the same game at kama-gpu 9b47ee4: 80 B more on 7.0.3, wasm 328,910 to 329,058 and JS 21,943 to 21,875."
     }
   ]
 }

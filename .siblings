@@ -5,9 +5,9 @@
 #
 # The packages the engine depends on by path until they publish, when kama.lock pins each by its version:
 ../kama-window cosmic-canopy/kama-window bdb0cffcc86e4f9c1389f5ff5a66c6a206349d14
-../kama-gpu cosmic-canopy/kama-gpu 9b47ee4852076617a571683b8350d045a0d77486
-../kama-graphics cosmic-canopy/kama-graphics 76ca38a33e2ca70a5eabdd980f43a9e5793ba7d0
+../kama-gpu cosmic-canopy/kama-gpu e8b9aa13a90e842d230f6df071b658f89f8ba617
+../kama-graphics cosmic-canopy/kama-graphics c4cd1345666b82cd3859863e9b6f5bbb09ab3be6
 ../kama-jolt cosmic-canopy/kama-jolt d71f1e18f1296a4016e2cf38abfacfdfe18d6607
 # The example games, each its own repository, which the gate builds and plays where they are cloned:
-examples/games/fps cosmic-canopy/kyoten-example-fps cbca4bca6d15216b940e685dadfbbbdff09f444d
+examples/games/fps cosmic-canopy/kyoten-example-fps 91090927f9990c069be9ddc996d1d832b97bb329
 examples/games/vr cosmic-canopy/kyoten-example-vr bd2919f4e8959404f587d7498262451cc3625764
