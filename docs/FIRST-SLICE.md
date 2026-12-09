@@ -1481,7 +1481,9 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
 **The Mac's session of 2026-12-09** (`@kama/audio`'s step 2.4, its third part, the web). The Windows box's pushes
 arrived while it read and later (kyoten to `fe74319`, then to `8b43836`, the bump among them), each sibling
 fast-forwarded to its origin, at `.siblings`' commit but `../kama-graphics`, one past it (`f57f951`). kama's `dev` was read from `30eaefdf` to `7adb6bdb` (0.9.1092 to 0.9.1106): 0.9.1097
-fixes the package's KAUD-16 (KR-484) and 0.9.1104 its KAUD-17 (KR-488). What it did here:
+fixes the package's KAUD-16 (KR-484). Past `a664c29b` that read was `../kama`'s own `dev`, kama's Mac session's
+commits not yet pushed, KR-488's fix of KAUD-17 among them; origin's `dev` is read to `b6fd6099` (its 0.9.1104 is
+`9498693b`, LF line endings on every host, KY-79). What it did here:
 - **The gate is green on the Mac** at `fe74319`, on 0.9.1085 and emsdk 7.0.4, in 70.6 minutes: the engine's 1,197
   cases on every leg, the tool's 646, Jolt's 31, fps and the hello cube natively and in both browsers.
 - **`@kama/audio`'s page route on the web is built** (its step 2.4's third part, decisions 71 to 76; kama-audio
@@ -1506,9 +1508,13 @@ fixes the package's KAUD-16 (KR-484) and 0.9.1104 its KAUD-17 (KR-488). What it 
   the Mac (kama-graphics `bd42661`, in `.siblings` since `035772a`).
 - **The far side's code is proved by mutation** (kama-audio `f55f939`): 26 of 34, after a case was made stereo; the 8
   left are out of reach of the package's own calls, memory only, or the node's connection, held by review.
-- **Next on the Mac:** `@kama/audio`'s gesture cases with `main` in a worker, which KAUD-16 held back; then WAV
-  through dr_wav (AUD-21); then native drawing on macOS, each row claimed first. kyoten's gate was not run on the Mac
-  on 0.9.1103 this session; CI's macOS leg runs it on each push.
+- **Next on the Mac** (readied at the owner's word, "get things ready for the next session"): first `@kama/audio`'s CI,
+  red on every runner since it was added (kama-audio `3d64480`) and unread until the readying. The failures are those
+  this record's 2026-12-08 list gave, plus two page-route cases on macOS from this session (its `AGENTS.audio.md` has
+  each, with its lead). The fix starts with kyoten's `KAMA_BROWSER_LEGS`, which the package's gate lacks. Then the
+  gesture cases with `main` in a worker, which KAUD-16 held back; then WAV through dr_wav (AUD-21); then native
+  drawing on macOS, each row claimed first. kyoten's gate was not run on the Mac on 0.9.1103 this session; CI's macOS
+  leg runs it on each push.
 
 **The Mac's second session of 2026-12-08** (`@kama/audio`'s step 2.4, its second part). Nothing was incoming on any
 origin, every sibling matched `.siblings`, and kama's `dev` had not moved past the last read. What it did here:
