@@ -147,7 +147,12 @@ On Windows, drive kama from msys2 UCRT64, as kama's own `docs/platforms/windows.
 
 **A web build** (`--target WASM`) needs emscripten's `emcc`; kama's CI and the peer games use the latest emsdk. On
 Windows, emsdk 6.0.13 is verified (2026-11-01, a kama program built and ran under node, debug and release), and 7.0.3
-since 2026-12-07, when the machine's emsdk moved to it, the whole gate green on it. Put
+since 2026-12-07, when the machine's emsdk moved to it, the whole gate green on it, and 7.0.4 since 2026-12-08, when it
+moved again outside kyoten's session, as kama was to move past 7.0.3 (the Mac's too, at the owner's word). CI's legs
+stay on 7.0.3 until the bump moves them, so a web-size record keeps an entry for each: the Windows box keeps emsdk
+7.0.3 in `.scratch/emsdk-703`, activated in a shell of its own, to write CI's. A JS built on Windows ends its lines in
+CRLF (KY-79), 74 to 75 B more after brotli than the same game's on macOS or Linux, the wasm the same, so an entry
+written on Windows holds every host and one written elsewhere fails here by that much. Put
 `<emsdk>/upstream/emscripten` on `PATH` and set `EMSDK_PYTHON` to emsdk's bundled `python/<version>/python.exe`.
 Without it, `emcc.exe` reaches the Windows Store's python alias, and kama reports `emcc failed (exit 9009)`. A UCRT64
 shell does not inherit the Windows `PATH` unless `MSYS2_PATH_TYPE=inherit`, so `emsdk activate --permanent` does not
