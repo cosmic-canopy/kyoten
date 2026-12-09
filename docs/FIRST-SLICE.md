@@ -1241,6 +1241,22 @@ forty-fourth). Where the work is:**
      `--headless --fixed-fps 60 --quit-after N`; `engine/content/`'s first record;
      `folderFor` and its exception removed; REFERENCE's tier picture with `run` in `kyoten::platform`.
 
+**The sixty-seventh session** (2026-12-08 and 09, the Windows box). Nothing was incoming at its start; the Mac's
+commits arrived during it (below). kama's range since the pin is 20 commits to 0.9.1091 (`8baec336`), as at the readying.
+- **Question 1, when to bump** (2026-12-08; asked at the start with (A) now, the tool's port and the full suites here
+  since CI is red, (B) once CI is green on every leg, recommended, and (C) held until kama ships something the FPS path
+  needs; "B: after CI is green"): **kyoten bumps to kama's newest once CI is green on every leg,** the smoke here and CI
+  the rest, as web-and-native.md § Decided has a bump run, and a red run after it is the bump's alone. The bump is not
+  the compiler alone: 0.9.1086's KR-482 moves `kama query --json` to schema 2, retiring the kinds `generic-type` and
+  `generic-fn` that the tool reads in six places (`index.kama`, `prefabs.kama`, `schedule.kama`), two of them deciding
+  whether a world component is generic, so the tool is ported in the bump's commit, from `typeParams`; and KY-75's
+  check comes with it, a backend that implements no `PhysicsBackend` refused at its record's line, from `implements`.
+  Every package's `.kama-version` and manifests move with it (question 12).
+- **CI's run on `b8f68b2`:** Windows failed, every native build on `@kama/window` stopping at `SDL.c:22`,
+  `SDL3/SDL_revision.h` not found, and nothing else; Linux's browser legs failed as on `805949e` (Firefox's canvas given
+  no WebGPU context, Chrome for Testing aborting in `GPUShaderModule.getCompilationInfo()`), its job cancelled at 00:23
+  UTC by the run on the Mac's push, `c96ce2f`; macOS was given no runner.
+
 **The Mac's second session of 2026-12-08** (`@kama/audio`'s step 2.4, its second part). Nothing was incoming on any
 origin, every sibling matched `.siblings`, and kama's `dev` had not moved past the last read. What it did here:
 - **The gate is green on the Mac** at `c96ce2f`, on 0.9.1085 and emsdk 7.0.4, in 59 minutes beside the package's
@@ -1471,7 +1487,7 @@ read again at their source.
   doing."): **the browser legs run on one runner,** macOS's, where both pinned browsers drew every page leg, Linux and
   Windows leaving them out by a named switch, each skip printed, the macOS leg failing if it skips one. macOS is this
   record's choice, open to the owner's objection, since their word was any one runner.
-- - **Question 15, whether the Linux box becomes a CI runner** (web-and-native.md § Decided, 2026-12-08; asked with (A)
+- **Question 15, whether the Linux box becomes a CI runner** (web-and-native.md § Decided, 2026-12-08; asked with (A)
   a self-hosted runner after its bring-up, recommended, (B) development alone, the Mac Mini a runner later, and (C)
   after its native window work): "non of these boxes should be considered CI runners... But they CAN run the full suite
   when needed to test as we go especially if the CI run fails." No machine of the owner's is a runner, the Mac Mini's
@@ -1507,7 +1523,7 @@ read again at their source.
   - **A smoke wrote outside what it checked:** `kama pkg install` left a lock file in two packages, and
     `tools/fetch-browsers.sh`, run bare, fetched 806 MB into msys2's home. Each was removed; a smoke names its
     folders, and `git status` is read after it.
-- - **Readied at the owner's word** ("can you get things ready for the next session"): nothing incoming on any origin,
+- **Readied at the owner's word** ("can you get things ready for the next session"): nothing incoming on any origin,
   every tree clean and pushed (kyoten `a011bcf`). CI's run on `b8f68b2`, the first with the pin cached, was going on
   Linux and Windows, and its macOS job was again not given a runner, GitHub's notice naming capacity for macOS arm64 at
   large (`macos-26` is generally available since 2026-02-26, so not a preview's limit). That is question 14's cost

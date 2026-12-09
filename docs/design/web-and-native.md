@@ -307,7 +307,7 @@ From [../research/kama-for-engines.md](../research/kama-for-engines.md) §§ 2�
     job is not given a runner, as happened several times on 2026-12-08, has no browser leg until a re-run or the next
     push. Revisited when a Linux runner's browsers draw, since Linux's runners are the plentiful ones. The packages'
     CI does the same.
-  - - **No machine of the owner's is a CI runner; each runs the full suite when needed** (the owner, 2026-12-08,
+  - **No machine of the owner's is a CI runner; each runs the full suite when needed** (the owner, 2026-12-08,
     question 15 of the sixty-sixth session, asked when the Linux box, always on with an RTX 4090, was proposed as a
     self-hosted runner: "non of these boxes should be considered CI runners... But they CAN run the full suite when
     needed to test as we go especially if the CI run fails."). CI is GitHub's hosted runners alone. This sets aside
