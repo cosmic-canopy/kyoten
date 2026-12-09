@@ -85,7 +85,8 @@ case "$(uname -s)" in
 esac
 
 failed=0
-step() { echo; echo "== $*"; }
+# A step says when it started, in the gate's seconds (bash's SECONDS), so CI can say where a leg's time goes.
+step() { echo; echo "== $* (at $SECONDS s)"; }
 # Every failure the gate meets is a FAIL line, which CI annotates as it is printed: kama's own errors, a build's log
 # and a program's crash print none. `must` runs a command the gate holds to pass and names it when it does not;
 # `logged` does that for a program whose output the gate reads after, printing it as it comes and keeping it in a log;
@@ -158,6 +159,21 @@ gateCase "CI's annotation keeps a FAIL line's last 24 lines, each cut to 150 cha
     "$({ echo "FAIL d"; seq 1 30 | sed 's/^/l/'; printf '%200s\n' '' | tr ' ' y; } | annotated | grep '^::error')"
 gateCase "a program runs in its own folder, and the gate stays where it was" "$ROOT/$OUT"$'\n'"$ROOT" \
     "$(inDir "$OUT" pwd; pwd)"
+# Each step says when it started, in the gate's seconds, and CI's summary lists each step's time from them
+# (.github/step-times.awk), a notice anyone can read without signing in: where a leg's time goes, even when CI's time
+# limit stops it.
+stepTimes() { awk -f .github/step-times.awk; }
+gateCase "a step says when it started, in the gate's seconds" "a step, timed" \
+    "$(step "a step" | grep -Eqx '== a step \(at [0-9]+ s\)' && echo "a step, timed")"
+gateCase "each step's time is from its start to the next's, the last's to the gate's end, then the whole run's" \
+    $'100 s  one\n250 s  two\n50 s  three\n400 s  in all' \
+    "$(printf '== one (at 0 s)\nok   x\n== two (at 100 s)\n== three (at 350 s)\nFAIL y\n== the gate'"'"'s end (at 400 s)\ntest: FAILED\n' | stepTimes)"
+gateCase "a step the output ends in is still going, as when CI's time limit stops the gate" \
+    $'100 s  one\ntwo: started at 100 s, still going when the output ended' \
+    "$(printf '== one (at 0 s)\n== two (at 100 s)\nok   y\n' | stepTimes)"
+gateCase "a line like a step's with no time is not one, and a carriage return is dropped" \
+    $'9 s  one\n1 s  two\n10 s  in all' \
+    "$(printf '== one (at 0 s)\r\n== no time\n== two (at 9 s)\r\n== the gate'"'"'s end (at 10 s)\r\n' | stepTimes)"
 
 # The repositories kyoten builds beside, at the commits .siblings records (KYR-13; web-and-native.md § Decided,
 # 2026-12-08): CI checks each out where the gate finds it, and here the gate warns when one is not the commit recorded,
@@ -812,6 +828,6 @@ for game in fps vr; do
     must "kyoten check $GAMES/fps/kama.json" "$tool_exe" check "$GAMES/fps/kama.json" --kama "$KAMA"
     heldGame "$GAMES/fps"
 done
-echo
+step "the gate's end"
 if [ "$failed" = 0 ]; then echo "test: all passed"; else echo "test: FAILED" >&2; fi
 exit "$failed"

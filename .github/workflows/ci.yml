@@ -200,8 +200,12 @@ jobs:
           fi
           echo "::error title=gate (${{ matrix.name }}) FAIL lines::$(grep -E '^(FAIL|test: )' ../gate.log | head -25 | cut -c1-150 | enc)"
           echo "::error title=gate (${{ matrix.name }}) its last lines::$(tail -n 25 ../gate.log | cut -c1-150 | enc)"
+      # Each step's time, from the gate's step lines (.github/step-times.awk), as a notice anyone can read without signing
+      # in, on a green run too and on one CI's time limit stopped: where each leg's time goes.
       - name: The gate's end
         if: always()
         run: |
           [ -f ../gate.log ] || exit 0
-          { echo '```'; tail -n 40 ../gate.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          times="$(awk -f .github/step-times.awk ../gate.log)"
+          echo "::notice title=gate (${{ matrix.name }}) its steps' times::$(cut -c1-150 <<< "$times" | awk 'BEGIN { ORS = "%0A" } { gsub(/%/, "%25"); print }')"
+          { echo '```'; echo "$times"; echo; tail -n 40 ../gate.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
