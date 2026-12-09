@@ -302,8 +302,8 @@ unsafe fn Optional<Param> classify(const ref ParamEntry p, const ref string game
     // A type that resolved to nothing, a primitive or a type parameter keeps its spelling, with no `::`.
     string resolved = headOf(written: p.path());
     string path = resolved.contains(substring: "::") ? copy resolved : "";
-    // kama gives a parameter's mode as `ref`, `const ref`, or `value` when it is taken by value.
-    // A by-value parameter written `const` reads as the mode `const` (index.kama, KY-78's stopgap).
+    // A parameter's mode is `ref`, `const ref`, `out`, `value`, or `const` for one taken by value and written `const`
+    // (index.kama's paramsOf, from kama's schema 3).
     bool constValue = p.mode() == "const";
     string mode = p.mode() == "value" || constValue ? "" : copy p.mode();
     string shown = mode.isEmpty() ? (constValue ? "const " + written : copy written) : mode + " " + written;
@@ -569,8 +569,10 @@ unsafe fn void componentRecord(const ref string module, const ref string name, c
     string kind = idx.kindAt(path: path);
     bool inWorld = rec.store() == Store::World;
     // A world component that owns something, as the physics world owns its backend, is a `type resource`, or generic
-    // over its backend (physics.md § Decided, 2026-12-06, question 7); a component in an entity's table is a value.
-    if (kind != "value" && !(inWorld && (kind == "resource" || kind == "generic-type"))) {
+    // over its backend (physics.md § Decided, 2026-12-06, question 7); a component in an entity's table is a value that
+    // takes no type parameter.
+    bool generic = idx.genericAt(path: path);
+    if (!(kind == "value" && !generic) && !(inWorld && (kind == "value" || kind == "resource"))) {
         if (inWorld) {
             no.add(where: file, what: "component record `${name}` names no `type value` or `type resource` in module `${module}`: a world component is a value its module declares, or one the world owns");
         } else {
@@ -851,15 +853,23 @@ unsafe fn void checkBackends(const ref Records r, const ref Index idx, const ref
             no.add(where: rootFile, what: "`backends` names a backend for `${k}`, which is no world component: a backend fills the type parameter of a world component that takes one");
             continue;
         }
-        if (idx.kindAt(path: k) != "generic-type") {
+        if (!idx.genericAt(path: k)) {
             no.add(where: rootFile, what: "`backends` names a backend for `${k}`, a world component with no type parameter, which takes none");
             continue;
         }
         named.put(key: copy k, value: true);
-        // Whether the type implements the world component's contract, kama's query cannot say across packages (KY-75):
-        // until it can, kama's check of the generated world refuses one that does not.
         if (!idx.exportedAt(path: b)) {
             no.add(where: rootFile, what: "`backends` names `${b}` for `${k}`, which is no type the game or its dependencies export: name the type that implements its contract");
+            continue;
+        }
+        // The backend implements every bound of the type parameter it fills, by kama's answer of what it implements
+        // (schema 2's `implements`, KR-482, closing KY-75), so the refusal names the record and not the generated world.
+        string param = "";
+        DynamicArray<string> unmet = idx.unmetBounds(component: k, backend: b, param: param);
+        if (unmet.length() > 0) {
+            foreach (const ref string contract in unmet.iterConst()) {
+                no.add(where: rootFile, what: "`backends` names `${b}` for `${k}`, which does not implement `${contract}`, the bound of its type parameter `${param}`: name a type that implements it");
+            }
             continue;
         }
         backends.put(key: copy k, value: give b);
@@ -1203,7 +1213,7 @@ unsafe fn Schedule buildSchedule(const ref Records r, const ref Index idx, const
     string own = game.name() + "::";
     foreach (string w in world) {
         string kind = idx.kindAt(path: w);
-        bool generic = kind == "generic-type";
+        bool generic = idx.genericAt(path: w);
         if (generic && !named.contains(key: w)) {
             if (w.startsWith(prefix: own)) {
                 string bare = lastOf(path: w);

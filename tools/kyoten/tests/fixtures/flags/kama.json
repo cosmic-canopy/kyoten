@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "license": "MIT OR Apache-2.0",
   "kind": "executable",
-  "kama": ">=0.9.899",
+  "kama": ">=0.9.1103",
   "description": "a fixture: platform flags in a game's source, each refused by kyoten generate, beside a build type, a declared flag and a comment, which are not",
   "entry": "src/app.kama",
   "dependencies": {

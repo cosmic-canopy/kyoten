@@ -267,7 +267,11 @@
     - **A kama gap, KY-75:** kama's query cannot say that a type implements a contract another package declares, nor
       a generic type's kind or bounds. **A stopgap, named:** until it does, the tool refuses a backend naming no type
       kama lists, and kama's own check of the generated world refuses one that implements no `PhysicsBackend`, naming
-      the generated file rather than the record's line. The tool takes the check over when the gap closes.
+      the generated file rather than the record's line. The tool takes the check over when the gap closes. **Gone on
+      2026-12-09:** kama 0.9.1086's `kama query --json` schema 2 lists the contracts a type implements and a generic
+      type's own kind and type parameters with their bounds (its KR-482), the pin moved to 0.9.1103, and the tool
+      refuses a backend that does not implement the bound of the type parameter it fills at the record's line, once for
+      each world component it is named for, which the tool's tests' `wrongstage` case holds.
 
 - **2026-12-06, the owner: question 13, (A), how the module learns which entities gained or lost a body** (the
   sixty-fifth session's question, asked in full in the chat; the owner: "A, as recommended"). Laid out from the code:
@@ -473,7 +477,9 @@
   - **Settled: `PhysicsSettings`' sizes are Jolt's samples'** (10,240 bodies, 65,536 body pairs, 10,240 contacts), set
     in the world record's `Physics`.
   - **Settled: the tool cannot ask that a gain hook's `E` is an `Error`** (KY-75), so kama's check of the generated
-    passes refuses one with no `message()`, naming the generated file, the stopgap KY-75 already names.
+    passes refuses one with no `message()`, naming the generated file, the stopgap KY-75 already names. KY-75 is
+    closed since 2026-12-09, and the tool's check of a hook's `E`, from what kama says it implements, is not yet
+    written: until it is, kama's refusal still names the generated file.
   - **Settled, found while testing: Output sees a character's `Transform` blended between its last two steps,** as it
     is drawn, as every transform written in Constraints is: the first frame shows the player where it was placed, and
     each later one trails the backend by up to a step. Step 12's camera, which follows the player, reads it the same way.

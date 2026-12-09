@@ -21,8 +21,14 @@
 //   game's own such world component with none named, `backends` keyed by what takes no backend or naming no type the
 //   game reaches, a resource world component with no constructor from its settings, and a resource in an entity's
 //   table.
-// - `wrongstage` names a backend that implements no contract: kama's check of the generated world refuses it, until
-//   kama's query can say what a type implements (KY-75).
+// - `wrongstage` names a backend that implements no contract its world components' type parameter is bound by: refused at
+//   its record, from what kama's query says the type implements (KY-75, closed by kama 0.9.1086's schema 2).
+// - `farstaged` names `farback::Far`, a backend in the scoped package `@kyoten/farback`, as fps names Jolt's adapter in
+//   `@kyoten/physics_jolt`, for `solver`'s world components and for `farback::Rope`, the package's own, bound by its own
+//   contract and made from its own settings, and its crate holds `farback::Knot`, whose gain hook may refuse the row by
+//   the package's own error: kama spells each of those types by the scoped name (`solver::Solver<@kyoten/farback::Far>`,
+//   `@kyoten/farback::Pull<P>`, `@kyoten/farback::RopeSettings`, `Result<Unit, @kyoten/farback::Snag>`), and the tool
+//   reads them by the module's name, so the backend is taken and the generated world checks.
 
 import { std::collections::DynamicArray, Tally, Setup, Ran, read, write, linesAfter, ranAs, check, none, toTheGame,
          releaseWeb, closured, says, allOf, install };
@@ -111,6 +117,7 @@ unsafe fn void stagedTests(ref Tally t, ref Setup s) {
     miswiredTests(t: t, s: s);
     misstagedTests(t: t, s: s);
     wrongstageTests(t: t, s: s);
+    farstagedTests(t: t, s: s);
 }
 
 // `staged` natively, and what its load refuses.
@@ -305,11 +312,34 @@ unsafe fn void misstagedTests(ref Tally t, ref Setup s) {
          words: allOf(a: "src/sim/sim.records.json: component record `Loose` names no `type value` in module `misstaged::sim`: a component record describes a component its module declares", b: "", c: ""));
 }
 
-// A backend that implements no contract: kama's check of the generated world refuses it (KY-75's stopgap).
+// A backend that implements no contract its world component's type parameter is bound by: refused at its record, for
+// each world component it is named for, before any generated code (KY-75, closed by kama 0.9.1086's schema 2).
 unsafe fn void wrongstageTests(ref Tally t, ref Setup s) {
     install(t: t, s: s, game: "wrongstage");
-    Ran wrong = s.kyoten(command: "check", game: "wrongstage", more: none());
-    ranAs(t: t, name: "wrongstage: a backend implementing no contract is refused by kama's check of the generated world, naming it and the contract",
-          r: wrong, want: 1, says: "Solver");
-    check(t: t, name: "wrongstage: kama's refusal names the backend", ok: wrong.says(what: "Wrong"), why: wrong.said());
+    Ran wrong = s.kyoten(command: "generate", game: "wrongstage", more: none());
+    ranAs(t: t, name: "wrongstage: refused", r: wrong, want: 1, says: "");
+    says(t: t, name: "wrongstage: a backend implementing no contract its world component's type parameter is bound by is refused at its record, for each world component it is named for", r: wrong,
+         words: allOf(a: "src/wrongstage.records.json: `backends` names `wrongstage::sim::Wrong` for `solver::Journal`, which does not implement `solver::Solver<wrongstage::sim::Wrong>`, the bound of its type parameter `S`: name a type that implements it",
+                      b: "src/wrongstage.records.json: `backends` names `wrongstage::sim::Wrong` for `solver::Stage`, which does not implement `solver::Solver<wrongstage::sim::Wrong>`, the bound of its type parameter `S`: name a type that implements it",
+                      c: ""));
+}
+
+// A backend from a scoped package: kama says `farback::Far` implements `solver::Solver<@kyoten/farback::Far>`, that
+// `farback::Rope`'s parameter is bound by `@kyoten/farback::Pull<P>`, that its `make` takes a
+// `@kyoten/farback::RopeSettings`, and that `Knot`'s hook `tie` takes a `@kyoten/farback::Knot` and returns
+// `Result<Unit, @kyoten/farback::Snag>`. The tool, which names a scoped package's root module by the part after its slash
+// (manifest.kama), must read each by that name, or it refuses the backend as fps's `physics_jolt::Jolt` was refused, the
+// first time a game named one, or the world component's constructor, or the hook, or writes a name kama cannot read.
+unsafe fn void farstagedTests(ref Tally t, ref Setup s) {
+    install(t: t, s: s, game: "farback");
+    install(t: t, s: s, game: "farstaged");
+    Ran far = s.kyoten(command: "check", game: "farstaged", more: none());
+    ranAs(t: t, name: "farstaged: a scoped package's backend, world component and hook are taken by its module's name, and the generated world checks",
+          r: far, want: 0, says: "");
+    // Its components are cached by the package's name, `@kyoten/farback`, whose slash names a folder: a cache file
+    // written beside the others' was never written, and each run asked kama again, as each of fps's runs asked of Jolt's
+    // adapter.
+    Ran again = s.kyoten(command: "check", game: "farstaged", more: none());
+    ranAs(t: t, name: "farstaged: a scoped package's components are cached by one run and read from the cache by the next",
+          r: again, want: 0, says: "kyoten: components of @kyoten/farback: cached");
 }

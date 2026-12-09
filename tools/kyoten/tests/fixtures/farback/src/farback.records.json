@@ -1,0 +1,1 @@
+{ "components": { "Rope": { "store": "World" }, "Knot": { "onGain": "tie" } } }

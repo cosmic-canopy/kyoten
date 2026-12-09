@@ -1,0 +1,73 @@
+// A scoped package, `@kyoten/farback`, whose root module is `farback`, as Jolt's adapter is `@kyoten/physics_jolt` and
+// `physics_jolt::Jolt`: kama spells its types by the package's name, and a game's records name them by the module's.
+// - `Far`, a backend for `solver`'s world components: kama says it implements `solver::Solver<@kyoten/farback::Far>`.
+// - `Rope`, a world component of its own, bound by its own contract: kama spells the bound `@kyoten/farback::Pull<P>`,
+//   its settings `@kyoten/farback::RopeSettings`, and its constructor's return `Result<@kyoten/farback::Rope<P>,
+//   @kyoten/farback::Snag>`.
+// - `Knot`, a component whose gain hook may refuse a row by this package's own error: kama spells the hook's return
+//   `Result<Unit, @kyoten/farback::Snag>`, and its parameter `@kyoten/farback::Knot`.
+
+import { kyoten::frame::Handle, solver::Solver, solver::StageSettings, solver::StageRefused, solver::Body };
+
+export { Far, Pull, Rope, RopeSettings, Knot, Snag, tie };
+
+// What a rope is made from.
+@generate(Serializable, Deserializable)
+type value RopeSettings { @field public int32 length = 1; public default ctor make() { } }
+
+// What a rope needs of its backend.
+type contract Pull<T is This> for resource {
+    ctor Result<T, Snag> pulled(RopeSettings settings);
+}
+
+// A world component over a backend bound by this package's own contract, made before the world from its settings.
+type resource Rope<P: Pull<P>> {
+    P backend;
+
+    public ctor Result<Rope<P>, Snag> make(RopeSettings settings) {
+        Result<P, Snag> made = P.pulled(settings: settings);
+        match (give made) {
+            case Ok(value: b): { return Result::Ok(value: Rope.of(backend: give b)); }
+            case Err(error: e): { return Result::Err(error: e); }
+        };
+    }
+    ctor of(P backend) { this.backend = give backend; }
+}
+
+type resource Far implements Solver<This>, Pull<This> {
+    int32 count;
+
+    ctor empty() { this.count = 0; }
+    public ctor Result<Far, StageRefused> make(StageSettings settings) { return Result::Ok(value: Far.empty()); }
+    public ctor Result<Far, Snag> pulled(RopeSettings settings) {
+        if (settings.length <= 0) { return Result::Err(error: Snag::Frayed); }
+        return Result::Ok(value: Far.empty());
+    }
+
+    public fn void solve(ref Body body) {
+        body.hits = body.hits + 1;
+        this.count = this.count + 1;
+    }
+    public const fn int32 solved() { return this.count; }
+}
+
+// A knot a row holds, which its gain hook refuses when it is untied.
+@generate(Serializable, Deserializable)
+type value Knot { @field public int32 turns = 1; public default ctor make() { } }
+
+// What a rope's backend and `tie` refuse.
+type enum Snag implements Error {
+    Frayed, Loose;
+    public const fn string message() {
+        match (this) {
+            case Frayed: { return "a rope of no length pulls nothing: give `Rope` a `length` above 0 in the world record"; }
+            case Loose: { return "a knot of no turns holds nothing: give `Knot` a `turns` above 0"; }
+        };
+    }
+}
+
+// `Knot`'s gain hook: a row's knot is refused when it has no turns.
+fn Result<Unit, Snag> tie(Handle me, const ref Knot knot) {
+    if (knot.turns <= 0) { return Result::Err(error: Snag::Loose); }
+    return Result::Ok(value: Unit::Unit);
+}

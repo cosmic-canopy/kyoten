@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "license": "MIT OR Apache-2.0",
   "kind": "executable",
-  "kama": ">=0.9.886",
+  "kama": ">=0.9.1103",
   "description": "a fixture: a dependency whose folder is gone, and one whose records file is misspelt, each refused from the records alone",
   "entry": "src/app.kama",
   "dependencies": {

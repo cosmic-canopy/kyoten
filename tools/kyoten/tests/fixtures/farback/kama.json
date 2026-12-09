@@ -1,0 +1,15 @@
+{
+  "name": "@kyoten/farback",
+  "version": "0.1.0",
+  "license": "MIT OR Apache-2.0",
+  "kind": "library",
+  "kama": ">=0.9.1103",
+  "description": "a fixture: a scoped package, as `@kyoten/physics_jolt` is: a backend for solver's world components, a world component bound by its own contract, a component hooked by its own error",
+  "dependencies": {
+    "kyoten": { "path": "../../../../../engine" },
+    "solver": { "path": "../solver" }
+  },
+  "modules": {
+    ".": { "visibility": "public" }
+  }
+}

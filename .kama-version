@@ -666,5 +666,45 @@
 #   in its tree. @kama/gpu's cases pass (386 natively, debug, release and without DXC, 354 in Edge, 358 in Firefox
 #   and Chrome for Testing) and its check-bindings fails, emscripten's emdawnwebgpu header having gained declarations;
 #   0.9.1073 fails it the same way, and the regenerated bindings are @kama/gpu's own commit.
-KAMA_VERSION=0.9.1085
-KAMA_BUILD=g30480394
+#
+# 2026-12-09: 0.9.1085 -> 0.9.1103 (a664c29b), at the owner's word ("B: after CI is green", the sixty-seventh session's
+# question 1), once kyoten's CI ran green on every leg (fe74319). kama's HEAD that day, 49c02d21, moved only kama's own
+# fiber scheduler check and its docs (KR-489: the check failed once on kama's windows-x64 leg, as a664c29b's run shows;
+# kyoten runs no fiber), so the pin is the compiler at HEAD. It was built from a clean clone
+# (.scratch/kama-pin-src-1103, make -j8 in UCRT64); the 0.9.1085 binary is kept in .scratch/kama-pin-0.9.1085. The
+# first bump under the rule written that day (AGENTS.kyoten.md § Rules): the smoke here, CI the rest. What moved, for
+# kyoten:
+#   0.9.1086 (KR-482): `kama query --json` schema 2. A type lists the contracts it implements, and a generic type its
+#           own kind (`value`, `resource`, ...) and its type parameters with their bounds; the kinds `generic-type`
+#           and `generic-fn` are gone. KY-75 closed. The tool is ported in this commit, and refuses a backend that does
+#           not implement the bound of the type parameter it fills at the record's line, where kama's check of the
+#           generated world refused it before (the tool's tests' `wrongstage` case, red on 0.9.1103 before the port).
+#           The port found KY-80: kama's answer spells a scoped package's declarations by the package's name,
+#           `@kyoten/physics_jolt::Jolt`, where an import names its root module, so fps, the first game naming a
+#           backend from one, was refused until the tool read every path it takes from kama by the module's name
+#           (the tool's tests' `farstaged` case, on the scoped fixture `@kyoten/farback`).
+#   0.9.1101 (KR-486): schema 3. A parameter's `mode` is `value`, `ref` or `out`, beside `const` and `hardware` flags,
+#           so a `const ref` one is `ref` and const. KY-78 closed: the tool's `constByValue`, which read `const` out of
+#           the signature's text, is gone. The old tool on 0.9.1103 read every `const ref Time` as `ref`.
+#   0.9.1087 and 0.9.1088: a target's pointer width and byte order as gates, and a flag that implies others.
+#   0.9.1090 and 0.9.1091 (KR-3 decision 8): `spawn job(stack: n)`, a `parallel_for`'s chunks on stacks of that size,
+#           and the locals its body captures found by `kama query`.
+#   0.9.1097 (KR-484): `std::app::runner`'s `input` answers a `main` running in a worker.
+#   0.9.1098 to 0.9.1100 (KR-487, KR-459): a call holds the views it is handed apart, and a package splits its own
+#           storage across children with `@disjoint`.
+#   Also 0.9.1089 (a bundled install's Linux host build on any CPU), 0.9.1092 to 0.9.1096 and 0.9.1102 to 0.9.1103 (the
+#   Xbox as the Win32 family, `IoErrorKind::Unsupported`, a package's target adopted with `from`, a platform port's
+#   hooks, its step program and its packager), none of which kyoten uses, and kama's check of emscripten's settings
+#   reading them where emsdk 7.0.4 moved them, which carries kama past emsdk 7.0.3: kyoten's CI moves to 7.0.4 with
+#   this bump, as the sixty-sixth session recorded it would.
+#   KY-14, KY-58, KY-35 and KY-40 re-checked in their smallest forms, still open; KY-79 too, kama passing emcc no
+#   `--output-eol`.
+# Green on it, the smoke on the Windows box, natively: the engine's 1,197 cases in debug, Jolt's adapter's 31, the
+#   tool's 463 in its 13 groups, each its own run as the gate now runs them, and `kyoten check` on the engine; each
+#   package's own suite in its own bump commit. CI runs the rest. Found beside KY-80: a scoped package's components
+#   were never cached, its cache file named by the package's name, whose slash names a folder the tool never made,
+#   so each of fps's runs asked kama of Jolt's adapter again; the tool makes the file's own folder. The web code on
+#   emsdk 7.0.4 grows with kama alone, the games unchanged: the hello cube 351,469 B, 651 B more, and fps 605,377 B,
+#   629 B more, each recorded with its reason (templates/hello-cube/web-size.json, fps d8150de).
+KAMA_VERSION=0.9.1103
+KAMA_BUILD=ga664c29b

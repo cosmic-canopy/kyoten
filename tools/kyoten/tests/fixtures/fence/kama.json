@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "license": "MIT OR Apache-2.0",
   "kind": "executable",
-  "kama": ">=0.9.899",
+  "kama": ">=0.9.1103",
   "description": "a fixture: simulation modules whose importsOnly break the fence, refused by kyoten generate in one run, beside modules whose lists hold it",
   "entry": "src/app.kama",
   "dependencies": {

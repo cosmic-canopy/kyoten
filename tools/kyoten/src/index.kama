@@ -23,8 +23,10 @@
 // second pass reads as processors' signatures, so it asks kama nothing more (components § Decided, 2026-11-09, step
 // 5.4's question 1); a dependency's too, since a module of the engine declares processors a game schedules
 // (physics.md § Decided, 2026-12-06); and each type's constructors, by which the generated `run` makes a world component
-// that owns something before the world (question 11). A generic type is `generic-type` and a generic function
-// `generic-fn`, kama saying neither whether the type is a value or a resource nor its type parameters' bounds (KY-75).
+// that owns something before the world (question 11). Since kama 0.9.1086's schema 2 (KR-482, closing KY-75) a generic
+// type or function has its own kind and lists its type parameters with their bounds (`typeParams`), and a type the
+// contracts it implements (`implements`); since 0.9.1101's schema 3 (closing KY-78) a parameter's mode is `value`,
+// `ref` or `out`, and whether it is `const` a flag of its own.
 // The game's answer lists its module statics too (`"kind":"static"`, with their lines), which the generator refuses
 // (step 5.5).
 
@@ -36,11 +38,28 @@ import { core::println, std::memory::replace, std::collections::DynamicArray, st
          std::serialization::text::json::deserializeJsonBuffer, std::serialization::text::json::serializeJsonBuffer,
          Kama, Manifest, Dependency, Refusals, readManifest, filesUnder, dirOf };
 
-export { TypeEntry, ParamEntry, FunctionEntry, CtorEntry, StaticEntry, Index, buildIndex };
+export { TypeEntry, TypeParamEntry, ParamEntry, FunctionEntry, CtorEntry, StaticEntry, Index, buildIndex };
+
+// A type parameter as kama gives it (schema 2, KR-482): its name, and the contracts that bound it, by full path, each
+// with its own type arguments as written (`solver::Solver<S>`).
+@generate(Serializable, Deserializable)
+type resource TypeParamEntry {
+    @field(name: "name") string paramName = "";
+    @field(name: "bounds", default) DynamicArray<string> boundList = DynamicArray.empty();
+
+    public default ctor empty() { }
+    public ctor make(string name, DynamicArray<string> bounds) {
+        this.paramName = give name;
+        this.boundList = give bounds;
+    }
+
+    public const fn const ref string name() { return this.paramName; }
+    public const fn const ref DynamicArray<string> bounds() { return this.boundList; }
+}
 
 // A type kama says a package declares: its name, its full path (`kyoten::world::Transform`), its kind (`value`,
-// `resource`, `enum`, `view`, `contract`, or `generic-type` for a type with type parameters), whether its module
-// exports it, and whether it elects a `default ctor`.
+// `resource`, `enum`, `view` or `contract`), whether its module exports it, whether it elects a `default ctor`, its
+// type parameters, and the contracts it implements.
 @generate(Serializable, Deserializable)
 type resource TypeEntry {
     @field(name: "name") string typeName = "";
@@ -48,6 +67,8 @@ type resource TypeEntry {
     @field(name: "kind") string typeKind = "";
     @field(name: "exported", default) bool exportedField = false;
     @field(name: "default", default) bool defaulted = false;
+    @field(name: "typeParams", default) DynamicArray<TypeParamEntry> typeParamList = DynamicArray.empty();
+    @field(name: "implements", default) DynamicArray<string> implementedList = DynamicArray.empty();
 
     public default ctor empty() { }
     public ctor make(string name, string path, string kind, bool exported) {
@@ -65,6 +86,16 @@ type resource TypeEntry {
     // Whether the type elects a `default ctor`, which kama's answer marks (KR-360).
     public const fn bool electsDefault() { return this.defaulted; }
     public fn void markDefault() { this.defaulted = true; }
+    // Its type parameters, none when it takes none.
+    public const fn const ref DynamicArray<TypeParamEntry> typeParams() { return this.typeParamList; }
+    public const fn bool isGeneric() { return this.typeParamList.length() > 0; }
+    // The contracts it implements whatever its type arguments, by full path with their own
+    // (`solver::Solver<staged::sim::Quick>`).
+    public const fn const ref DynamicArray<string> implemented() { return this.implementedList; }
+    public fn void learn(DynamicArray<TypeParamEntry> params, DynamicArray<string> contracts) {
+        this.typeParamList = give params;
+        this.implementedList = give contracts;
+    }
 }
 
 // One parameter as kama gives it: its name, its mode (`ref`, `const ref`, `value`, or `const` by value and const), its type as written
@@ -171,8 +202,10 @@ type resource StaticEntry {
 // asked again rather than read as if it knew. 1 added each type's `default ctor` (step 5.5); 2 whether it is exported,
 // and the `default ctor` as kama marks it rather than as read from its line (KR-360); 3 generic types, the functions,
 // generic or not, and the constructors (physics.md § Decided, 2026-12-06); 4 a function's return type resolved, which a
-// hook that may fail names (physics.md § Decided, 2026-12-06, question 14); before 1, none was written.
-fn int32 cacheFormat() { return 4; }
+// hook that may fail names (physics.md § Decided, 2026-12-06, question 14); 5 a type's own kind, generic or not, its
+// type parameters and the contracts it implements, and a parameter's `const` as kama marks it (schema 2 and 3, closing
+// KY-75 and KY-78); before 1, none was written.
+fn int32 cacheFormat() { return 5; }
 
 // A dependency's answer, as cached.
 @generate(Serializable, Deserializable)
@@ -295,6 +328,40 @@ type resource Index {
         return false;
     }
 
+    // Whether the type at this full path takes type parameters; false when none is there.
+    public const fn bool genericAt(const ref string path) {
+        foreach (const ref TypeEntry e in this.entries.iterConst()) { if (e.path() == path) { return e.isGeneric(); } }
+        return false;
+    }
+
+    // The bounds of the first type parameter of the type at `component` that the type at `backend` does not implement,
+    // each filled by the backend (`solver::Solver<staged::sim::Quick>`), with that parameter's name into `param`: what
+    // a backend named for a world component must implement (KY-75).
+    public const fn DynamicArray<string> unmetBounds(const ref string component, const ref string backend, ref string param) {
+        DynamicArray<string> unmet = DynamicArray.empty();
+        foreach (const ref TypeEntry c in this.entries.iterConst()) {
+            if (c.path() != component) { continue; }
+            foreach (const ref TypeParamEntry tp in c.typeParams().iterConst()) {
+                param = copy tp.name();
+                foreach (const ref string bound in tp.bounds().iterConst()) {
+                    string wanted = filled(bound: bound, param: tp.name(), filler: backend);
+                    if (!this.implementsAt(type: backend, contract: wanted)) { unmet.add(item: copy wanted); }
+                }
+                break;
+            }
+            break;
+        }
+        return unmet;
+    }
+
+    // Whether the type at this full path implements `contract`, whatever its type arguments.
+    public const fn bool implementsAt(const ref string type, const ref string contract) {
+        foreach (const ref TypeEntry e in this.entries.iterConst()) {
+            if (e.path() == type) { return e.implemented().contains(item: contract); }
+        }
+        return false;
+    }
+
     // The kind of the type at this full path, or "" when none is there.
     public const fn string kindAt(const ref string path) {
         foreach (const ref TypeEntry e in this.entries.iterConst()) { if (e.path() == path) { return copy e.kind(); } }
@@ -316,7 +383,31 @@ unsafe fn string canonical(const ref string path) {
 }
 
 fn bool isTypeKind(const ref string k) {
-    return k == "value" || k == "resource" || k == "enum" || k == "view" || k == "contract" || k == "generic-type";
+    return k == "value" || k == "resource" || k == "enum" || k == "view" || k == "contract";
+}
+
+// `bound` with each whole occurrence of the type parameter `param` in it replaced by `filler`: `solver::Solver<S>`
+// filled by `staged::sim::Quick` is `solver::Solver<staged::sim::Quick>`, as kama spells the contract that type
+// implements.
+fn string filled(const ref string bound, const ref string param, const ref string filler) {
+    string made = "";
+    isize start = 0;
+    isize i = 0;
+    while (i <= bound.length()) {
+        bool edge = i == bound.length();
+        if (!edge) {
+            uint8 b = bound[i];
+            edge = b == 60 || b == 62 || b == 44 || b == 32;
+        }
+        if (edge) {
+            string token = bound.substring(start: start, end: i);
+            if (token == param) { made = made + filler; } else { made = made + token; }
+            if (i < bound.length()) { made = made + bound.substring(start: i, end: i + 1); }
+            start = i + 1;
+        }
+        i = i + 1;
+    }
+    return made;
 }
 
 fn bool isGenerated(const ref string rel) {
@@ -386,7 +477,7 @@ unsafe fn Optional<DynamicArray<TypeEntry>> ask(ref Kama kama, const ref Manifes
                 case Array(items: xs): {
                     foreach (const ref JsonValue x in xs.iterConst()) {
                         string kind = textAt(doc: x, key: "kind");
-                        bool isFunction = kind == "function" || kind == "generic-fn";
+                        bool isFunction = kind == "function";
                         bool isStatic = kind == "static";
                         bool isCtor = kind == "ctor";
                         if (!isTypeKind(k: kind) && !isFunction && !isStatic && !isCtor) { continue; }
@@ -411,21 +502,23 @@ unsafe fn Optional<DynamicArray<TypeEntry>> ask(ref Kama kama, const ref Manifes
                                 case Some(value: at): name.substring(start: at + 1, end: name.length());
                                 case None: copy name;
                             };
-                            ctors.add(item: CtorEntry.make(type: give owner, name: give own, params: paramsOf(doc: x, signature: ""),
-                                                           returns: textAt(doc: x, key: "returnsPath"),
+                            ctors.add(item: CtorEntry.make(type: give owner, name: give own, params: paramsOf(doc: x),
+                                                           returns: unscoped(path: textAt(doc: x, key: "returnsPath")),
                                                            open: flagAt(doc: x, key: "exported")));
                             continue;
                         }
                         string path = module + "::" + name;
                         if (isFunction) {
                             functions.add(item: FunctionEntry.make(path: give path, module: give module, file: label + rel,
-                                                                   params: paramsOf(doc: x, signature: textAt(doc: x, key: "signature")),
+                                                                   params: paramsOf(doc: x),
                                                                    returns: textAt(doc: x, key: "returns"),
-                                                                   returnsPath: textAt(doc: x, key: "returnsPath")));
+                                                                   returnsPath: unscoped(path: textAt(doc: x, key: "returnsPath"))));
                             continue;
                         }
-                        found.add(item: TypeEntry.make(name: give name, path: give path, kind: give kind,
-                                                       exported: flagAt(doc: x, key: "exported")));
+                        TypeEntry entry = TypeEntry.make(name: give name, path: give path, kind: give kind,
+                                                         exported: flagAt(doc: x, key: "exported"));
+                        entry.learn(params: typeParamsOf(doc: x), contracts: implementedOf(doc: x));
+                        found.add(item: give entry);
                     }
                 }
                 case _: { }
@@ -437,43 +530,11 @@ unsafe fn Optional<DynamicArray<TypeEntry>> ask(ref Kama kama, const ref Manifes
     return Optional::Some(value: give found);
 }
 
-// The names of a signature's parameters that are taken by value and written `const` (`const Transform t`), from the
-// signature as kama prints it, `fn void f(const Transform t, ref Spin s)`. A stopgap for KY-78: kama's `mode` says
-// `value` for both, and the signature's text is the one place the `const` shows; a flag in `params` replaces it.
-fn DynamicArray<string> constByValue(const ref string signature) {
-    DynamicArray<string> found = DynamicArray.empty();
-    isize open = match (signature.find(substring: "(")) { case Some(value: at): at; case None: cast<isize>(-1); };
-    if (open < 0 || !signature.endsWith(suffix: ")")) { return found; }
-    string inside = signature.substring(start: open + 1, end: signature.length() - 1);
-    // Split at the commas outside any `<…>` or `(…)`.
-    DynamicArray<string> parts = DynamicArray.empty();
-    isize depth = 0;
-    isize start = 0;
-    isize i = 0;
-    while (i < inside.length()) {
-        uint8 b = inside[i];
-        if (b == 60 || b == 40) { depth = depth + 1; }
-        if (b == 62 || b == 41) { depth = depth - 1; }
-        if (b == 44 && depth == 0) { parts.add(item: inside.substring(start: start, end: i)); start = i + 1; }
-        i = i + 1;
-    }
-    parts.add(item: inside.substring(start: start, end: inside.length()));
-    foreach (const ref string part in parts.iterConst()) {
-        string p = part.trim();
-        if (!p.startsWith(prefix: "const ")) { continue; }
-        // Its name is what follows its last space.
-        isize at = p.length() - 1;
-        while (at >= 0 && p[at] != 32) { at = at - 1; }
-        found.add(item: p.substring(start: at + 1, end: p.length()));
-    }
-    return found;
-}
-
-// A function's parameters from its entry in kama's answer, in order. `signature` is the entry's own, or "": one
-// it writes `const` by value has the mode `const`.
-fn DynamicArray<ParamEntry> paramsOf(const ref JsonValue doc, const ref string signature) {
+// A function's parameters from its entry in kama's answer, in order, each with its mode as the generator spells it:
+// `ref`, `const ref`, `out`, `value`, or `const` for one taken by value and written `const` (`const Transform t`),
+// from schema 3's `mode` and `const`.
+fn DynamicArray<ParamEntry> paramsOf(const ref JsonValue doc) {
     DynamicArray<ParamEntry> made = DynamicArray.empty();
-    DynamicArray<string> consts = constByValue(signature: signature);
     Optional<JsonValue> ps = doc.get(key: "params");
     match (ps) {
         case Some(value: p): {
@@ -482,9 +543,97 @@ fn DynamicArray<ParamEntry> paramsOf(const ref JsonValue doc, const ref string s
                     foreach (const ref JsonValue x in xs.iterConst()) {
                         string name = textAt(doc: x, key: "name");
                         string mode = textAt(doc: x, key: "mode");
-                        if (mode == "value" && consts.contains(item: name)) { mode = "const"; }
+                        if (flagAt(doc: x, key: "const")) { mode = mode == "value" ? "const" : "const " + mode; }
                         made.add(item: ParamEntry.make(name: give name, mode: give mode,
-                                                       type: textAt(doc: x, key: "type"), path: textAt(doc: x, key: "path")));
+                                                       type: textAt(doc: x, key: "type"), path: unscoped(path: textAt(doc: x, key: "path"))));
+                    }
+                }
+                case _: { }
+            };
+        }
+        case None: { }
+    };
+    return made;
+}
+
+// A type's type parameters from its entry in kama's answer (schema 2's `typeParams`), each with its bounds.
+fn DynamicArray<TypeParamEntry> typeParamsOf(const ref JsonValue doc) {
+    DynamicArray<TypeParamEntry> made = DynamicArray.empty();
+    Optional<JsonValue> ps = doc.get(key: "typeParams");
+    match (ps) {
+        case Some(value: p): {
+            match (p) {
+                case Array(items: xs): {
+                    foreach (const ref JsonValue x in xs.iterConst()) {
+                        DynamicArray<string> written = textsAt(doc: x, key: "bounds");
+                        DynamicArray<string> bounds = DynamicArray.empty();
+                        foreach (const ref string b in written.iterConst()) { bounds.add(item: unscoped(path: b)); }
+                        made.add(item: TypeParamEntry.make(name: textAt(doc: x, key: "name"), bounds: give bounds));
+                    }
+                }
+                case _: { }
+            };
+        }
+        case None: { }
+    };
+    return made;
+}
+
+// The contracts a type implements whatever its type arguments, from its entry in kama's answer (schema 2's
+// `implements`, each `{"path"}`); one that holds only `when` its type arguments do is left to kama's own check.
+fn DynamicArray<string> implementedOf(const ref JsonValue doc) {
+    DynamicArray<string> made = DynamicArray.empty();
+    Optional<JsonValue> is = doc.get(key: "implements");
+    match (is) {
+        case Some(value: i): {
+            match (i) {
+                case Array(items: xs): {
+                    foreach (const ref JsonValue x in xs.iterConst()) {
+                        Optional<JsonValue> when = x.get(key: "when");
+                        if (!when.isSome()) { made.add(item: unscoped(path: textAt(doc: x, key: "path"))); }
+                    }
+                }
+                case _: { }
+            };
+        }
+        case None: { }
+    };
+    return made;
+}
+
+// `path` as the tool names it. kama spells a type of a scoped package by the package's name,
+// `kyoten::physics::PhysicsBackend<@kyoten/physics_jolt::Jolt>`, where a game's records and the tool name the package's
+// root module, the part after the slash (manifest.kama), `physics_jolt::Jolt`: each `@<scope>/` is dropped, a type
+// argument's too. Every path the tool reads from kama's answer goes through it: a parameter's, a return's, a bound's and
+// a contract's.
+fn string unscoped(const ref string path) {
+    string made = "";
+    isize i = 0;
+    while (i < path.length()) {
+        if (path[i] == 64) {
+            isize j = i;
+            while (j < path.length() && path[j] != 47) { j = j + 1; }
+            if (j < path.length()) {
+                i = j + 1;
+                continue;
+            }
+        }
+        made = made + path.substring(start: i, end: i + 1);
+        i = i + 1;
+    }
+    return made;
+}
+
+// The strings of an array in kama's answer, none when it is not there.
+fn DynamicArray<string> textsAt(const ref JsonValue doc, const ref string key) {
+    DynamicArray<string> made = DynamicArray.empty();
+    Optional<JsonValue> v = doc.get(key: key);
+    match (v) {
+        case Some(value: j): {
+            match (j) {
+                case Array(items: xs): {
+                    foreach (const ref JsonValue x in xs.iterConst()) {
+                        match (x) { case String(value: t): { made.add(item: copy t); } case _: { } };
                     }
                 }
                 case _: { }
@@ -594,7 +743,8 @@ unsafe fn Optional<DynamicArray<TypeEntry>> dependencyTypes(ref Kama kama, const
     Result<string, Owned<Error>> json = serializeJsonBuffer(v: answer);
     match (give json) {
         case Ok(value: j): {
-            Result<Unit, IoError> made = createDirAll(path: dir);
+            // The file's own folder: a scoped package's name, `@kyoten/physics_jolt`, names one below `dir`.
+            Result<Unit, IoError> made = createDirAll(path: dirOf(path: cacheFile));
             Result<isize, IoError> wrote = writeText(path: cacheFile, text: j);
         }
         case Err(error: e): { }

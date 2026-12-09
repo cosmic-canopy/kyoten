@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "license": "MIT OR Apache-2.0",
   "kind": "library",
-  "kama": ">=0.9.1073",
+  "kama": ">=0.9.1103",
   "description": "kyoten's physics backend on Jolt Physics: kyoten::physics' PhysicsBackend contract implemented on @kama/jolt, which a game names in its root records and never imports",
   "reproducible-float": true,
   "modules": {

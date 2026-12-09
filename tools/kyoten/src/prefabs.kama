@@ -414,7 +414,7 @@ fn DynamicArray<string> worldSpellingsOf(const ref string path, const ref Index 
     int32 n = 0;
     foreach (const ref string p in paths.iterConst()) {
         string k = idx.kindAt(path: p);
-        if ((k == "value" || k == "resource" || k == "generic-type") && idx.exportedAt(path: p)) { n = n + 1; }
+        if ((k == "value" || k == "resource") && idx.exportedAt(path: p)) { n = n + 1; }
     }
     if (n == 1) { keys.add(item: copy bare); }
     keys.add(item: copy path);
