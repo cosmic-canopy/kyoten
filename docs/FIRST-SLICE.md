@@ -1478,6 +1478,37 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   a case needing only the generator's verdict asks `kyoten check`; and a mutation runs on the fixture of the case it
   proves, after the push. KYR-13's row has the order.
 
+**The Mac's session of 2026-12-09** (`@kama/audio`'s step 2.4, its third part, the web). The Windows box's pushes
+arrived while it read and later (kyoten to `fe74319`, then to `8b43836`, the bump among them), each sibling
+fast-forwarded to its origin, at `.siblings`' commit but `../kama-graphics`, one past it (`f57f951`). kama's `dev` was read from `30eaefdf` to `7adb6bdb` (0.9.1092 to 0.9.1106): 0.9.1097
+fixes the package's KAUD-16 (KR-484) and 0.9.1104 its KAUD-17 (KR-488). What it did here:
+- **The gate is green on the Mac** at `fe74319`, on 0.9.1085 and emsdk 7.0.4, in 70.6 minutes: the engine's 1,197
+  cases on every leg, the tool's 646, Jolt's 31, fps and the hello cube natively and in both browsers.
+- **`@kama/audio`'s page route on the web is built** (its step 2.4's third part, decisions 71 to 76; kama-audio
+  `1c9e6ee`): a build without shared memory, on a page that cannot be isolated, plays through the worklet's own instance
+  of the program, in Firefox 160 and Chrome for Testing 157, debug and release.
+- **Then rebuilt twice at the owner's word** (audio.md § Decided, 2026-12-08, its built entry). Its first build listed
+  the far side's entry points in the package's `emSettings`, which kama applies to every build of every consumer, so a
+  minimal consumer on the shared route grew 5,242 B with brotli. The owner: "My main concern is keeping settings where
+  they belong in packages ... easy to use correctly and hard to use incorrectly", then "yes, build it with the package
+  flag" (kama-audio `a161963`): the entry points behind a flag of the package's, and that consumer 219 B over its size
+  before the page route. Then, the pin past kama's adopted targets (below), "Package's target (Rec.)" (kama-audio
+  `72c7214`): the package declares the instance's whole build as its own target, `AUDIO_WORKLET_INSTANCE`, which a
+  game adopts with one line and builds with `--target` alone. audio.md's entry gives the shape the generator writes for
+  a game (KYR-15).
+- **kama 0.9.1103 on the Mac:** the pin rebuilt from a clean clone (58 s), 0.9.1085 kept in `.scratch/kama-pin-0.9.1085`,
+  and `@kama/audio` bumped to it (kama-audio `933c2a3`), its gate green on it; KAUD-16 retired, so its gesture cases
+  with `main` in a worker, kyoten's placement, can run.
+- **Measured on 0.9.1103, then asked:** kama's adopted targets (0.9.1094, `from`) let a package declare a whole build its
+  consumer takes by name (the package's `.scratch/aud-page/adopt/`); the cost, that a game tunes that build only through
+  its root settings, was put to the owner with it, who took the package's target (above).
+- **The Mac's CI items** (`@kama/graphics`' arm64 golden, Firefox's update policy) were taken by the owner's agent on
+  the Mac (kama-graphics `bd42661`, in `.siblings` since `035772a`).
+- **Next on the Mac:** `@kama/audio`'s mutation pass on the far side's code, running at this record's push, its
+  verdicts in the package's next commit; its gesture cases with `main` in a worker, which KAUD-16 held back; then WAV
+  through dr_wav (AUD-21); then native drawing on macOS, each row claimed first. kyoten's gate was not run on the Mac
+  on 0.9.1103 this session; CI's macOS leg runs it on each push.
+
 **The Mac's second session of 2026-12-08** (`@kama/audio`'s step 2.4, its second part). Nothing was incoming on any
 origin, every sibling matched `.siblings`, and kama's `dev` had not moved past the last read. What it did here:
 - **The gate is green on the Mac** at `c96ce2f`, on 0.9.1085 and emsdk 7.0.4, in 59 minutes beside the package's

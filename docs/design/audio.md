@@ -404,6 +404,18 @@ package's design pass answers 1, 2, 4 and 5 in its own `AGENTS.audio.md`, and 3,
     artifact (the package's KAUD-5); the threaded build is unchanged;
   - **the module's code is the same in both builds:** the context's link is chosen by the device at its open, by the
     build. Nothing in the module asks which route it is on.
+  - **Built on 2026-12-09, the instance the package's own target** (kama-audio `72c7214`, its `AGENTS.audio.md`
+    § Decided, 74, revised twice at the owner's word: "keeping settings where they belong in packages ... easy to use
+    correctly and hard to use incorrectly"; then, once kyoten's pin passed kama's adopted targets, "Package's target
+    (Rec.)"). `@kama/audio` declares the worklet instance's whole build as its own target, `AUDIO_WORKLET_INSTANCE`,
+    and its far side is compiled for that target alone, so no other build of a game carries it. What the generator
+    writes for a game's single-threaded web build, as the package's `tests/kama.json` is (its SPEC.md § The template):
+    `"AUDIO_WORKLET_INSTANCE": { "from": "@kama/audio" }` under the game's `select.TARGET`; the game's `main` and every
+    file that imports `std::app` gated `!AUDIO_WORKLET_INSTANCE`, beside a stub `main`; and the instance built first,
+    `--target AUDIO_WORKLET_INSTANCE` alone, its URL handed to `WebAudioDevice.make(module:)`. A game tunes that build
+    only through its root settings (a cap on the instance's memory is a root `MAXIMUM_MEMORY`, raised again in a target
+    that needs more), since kama refuses a setting beside `from`. A worklet build made any other way has no far side,
+    and says so in the browser's console, its device reading `Closed`.
 - **2026-12-08, the owner: on the page route, a buffer the worklet's memory has no room for is refused, its sources
   silent, as a floor, and the package reports it per buffer next** (its `AGENTS.audio.md` § Decided, 76, and its AUD-42;
   "Floor now, report next (Rec.)", after being told that the floor alone is not the production answer, since a program
