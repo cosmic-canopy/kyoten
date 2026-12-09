@@ -269,7 +269,8 @@ From [../research/kama-for-engines.md](../research/kama-for-engines.md) §§ 2�
     cases, red first, then green, then its mutations, and the smoke (the engine's and the tool's tests natively, in
     debug); CI runs the whole suite on `main`'s newest commit, on every leg, the next session starts while it runs, and
     a red run is fixed first. A bump runs the smoke alone and leaves the rest to CI. The packages gain CI the same way,
-    each running its own suite.
+    each running its own suite. **Written into AGENTS.kyoten.md § Rules** on 2026-12-09, when kyoten's CI first ran
+    green on every leg (`fe74319`).
   - **The latest run is what matters** (the owner, 2026-12-08, seeing four runs at once: "I'm betting it is waiting on
     machines and we shouldn't be greedy", then "kama replaces and I think we should too for now... the latest run is
     what matters"). A push to `main` cancels the run before it, as kama's CI does (its `ci.yml`) and Godot's (its

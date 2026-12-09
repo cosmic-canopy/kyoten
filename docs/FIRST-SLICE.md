@@ -4558,6 +4558,7 @@ depth-first through the cube.
   repository's root, or `-lic` for `emcc`. **git runs from Git Bash.**
 - **A decision goes in its design doc's *Decided*** with its reason, and the work it creates becomes a roadmap row.
 - **Test-driven, with injected dependencies** (AGENTS.kyoten.md § Rules, the owner, 2026-11-08). The test comes
-  first and is seen to fail, a bug's fix starts with the test that reproduces it, and the full suite passes before
-  every commit. Code takes what it depends on as a parameter or a contract, so a test hands it a fake.
+  first and is seen to fail, a bug's fix starts with the test that reproduces it, and before a push each commit's own
+  cases and the smoke pass, CI running the full suite on `main`'s newest commit. Code takes what it depends on as a
+  parameter or a contract, so a test hands it a fake.
 - **Commit each step on `main`,** with the Co-Authored-By line; push when the owner says.

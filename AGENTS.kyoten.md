@@ -34,7 +34,7 @@ compare and measure, then ask.
 | `engine/tests/` | the engine's tests, one program depending on the engine by path |
 | `engine/THIRD-PARTY-NOTICES.md` | the notices of code compiled into every program built on kyoten (musl's, through `reproducible-float`) |
 | `physics_jolt/` | kyoten's physics backend on Jolt, package `@kyoten/physics_jolt` (`physics_jolt::Jolt`): `kyoten::physics`' `PhysicsBackend` on `@kama/jolt`, a workspace member. A game names it in its root records and never imports Jolt. Its tests are one program in `physics_jolt/tests/`, and its `THIRD-PARTY-NOTICES.md` holds Jolt's and joltc's, compiled into every game that names it |
-| `tools/test.sh` | the whole suite, the gate before every commit |
+| `tools/test.sh` | the whole suite, the gate CI runs on `main`'s newest commit (§ Rules) |
 | `.github/workflows/ci.yml` | CI, KYR-13's first part (web-and-native.md § Decided, 2026-12-08): `tools/test.sh` on GitHub's hosted runners, Linux, Windows and macOS, on `main`'s newest commit, a newer push cancelling the run before it and a change to docs alone running nothing, the native legs on a software adapter and the browser legs in the pinned browsers, Edge and Chrome as installed left out by name (`KAMA_BROWSERS_INSTALLED=0`), each first running `tools/fixtures/page`, one line printed, so a browser that cannot start says so in minutes. Each FAIL line is an annotation, readable without signing in, carrying the output printed after it (`.github/annotate.awk`) |
 | `.siblings`, `tools/siblings.sh` | the commits of the repositories kyoten builds beside, the four packages by path and the example games, which CI checks out (`checkout`). The gate warns when a checkout here differs (`check`), as `tools/kama` warns of the compiler, and `record` writes the commits checked out once each is clean and pushed. Moving one is a commit of kyoten's |
 | `tools/fetch-browsers.sh` | the pinned browsers, Chrome for Testing and Firefox, fetched for this platform into `$KAMA_BROWSERS`, else `~/browsers`: CI, or a new machine |
@@ -63,7 +63,7 @@ tools/kama pkg install templates/hello-cube/kama.json   # the hello cube, kyoten
 tools/kyoten/out/kyoten run templates/hello-cube/kama.json --kama "$(tools/kama --which)"   # the hello cube, in a window
 tools/kama pkg install examples/games/fps/kama.json # an example, when kyoten-example-fps is cloned there
 tools/kyoten/out/kyoten run examples/games/fps/kama.json --kama "$(tools/kama --which)"   # the FPS demo, in a window
-tools/test.sh                                       # the whole suite: the gate before every commit
+tools/test.sh                                       # the whole suite: CI's gate, and a machine's when needed
 ```
 
 **kyoten builds with its own copy of kama, `.kama-pin/`** (the owner, 2026-11-08: kama "will rebuild as it develops
@@ -215,7 +215,14 @@ browser each package's `tools/browsers.mjs` names (`KAMA_BROWSER` names one), as
   full suite of tests as well so we keep kyoten on track and regression free").
   - A change starts with a test that fails without it. A bug is fixed only after a test reproduces it.
   - `tools/test.sh` at the root runs the whole suite: the engine's tests, the generator's, and every example's check
-    and run, natively and on wasm. It passes before every commit, and CI (KYR-13) runs the same script.
+    and run, natively and on wasm. **CI runs it** (KYR-13) on `main`'s newest commit, on every leg, a newer push
+    cancelling the run before it ([design/web-and-native.md](docs/design/web-and-native.md) § Decided, 2026-12-08).
+  - **Before a push:** each commit's own cases, red first, then green, then its mutations, and the smoke, the engine's
+    and the tool's tests natively in debug. The next session starts while CI runs, and a red run is fixed first. A
+    bump runs the smoke alone and leaves the rest to CI.
+  - **No machine of the owner's is a CI runner; each runs the full suite when needed:** to reproduce and fix a red
+    run, to test as the work goes, and for what a hosted runner cannot run, a real GPU and Edge and Chrome as
+    installed, before a readying.
   - A test that fails is never deleted or loosened to pass. A ratchet is loosened only as a decision, with its reason.
   - **A case green on its first run is proved by mutation:** change the code under it, one mutation at a time, and see
     a case turn red, then restore the code byte for byte. A mutation kama refuses to compile is not caught; a hang is.
