@@ -1241,6 +1241,25 @@ forty-fourth). Where the work is:**
      `--headless --fixed-fps 60 --quit-after N`; `engine/content/`'s first record;
      `folderFor` and its exception removed; REFERENCE's tier picture with `run` in `kyoten::platform`.
 
+**The Mac's session of 2026-12-08** (`@kama/audio`'s step 2.4, and the Mac's items above). It started on the pin
+0.9.1073; the Windows box's bump to 0.9.1085 (`bb621f4`) arrived mid-session, and the Mac rebuilt the pin from a clean
+clone (61 s). What it did here:
+- **The frame guard is 64 KiB, the web's stack pinned at 256 KiB** (components.md § Decided, 2026-12-08; `91d4345`):
+  asked when the Mac's gate found the tool's `loaderKama` over 32 KiB, which the Windows box had split that morning. It
+  closes fps's generated `run()`, the Mac's item (33,376 B), and the owner asked kama to schedule KR-336 (KY-22).
+- **emsdk 7.0.4 on the Mac,** the owner's choice ("the same as we are on the same box", kama's own session using the
+  newest): 7.0.0 failed every web build on the GPU since `@kama/gpu`'s bindings follow 7.0.3's header, and
+  `@kama/gpu`'s `tools/check-bindings.sh` is green against 7.0.4's. **CI still pins 7.0.3** in kyoten and the seven
+  packages; moving the pins is open, the Windows box's or the Mac's (the owner: "the other box will likely update CI or
+  we can if not"). The hello cube's and fps's web-size records gained 7.0.4 entries (`08f9125`, fps `49604ee`).
+- **The gate is green on the Mac** on 0.9.1085 and 7.0.4: the engine's 1,197 cases on every leg, the tool's 646, the
+  frame guard's 12, `kyoten check`, fps and the hello cube natively and in both browsers.
+- **`@kama/audio`'s step 2.4, the page route, is decided** (its decisions 71 to 75; audio.md § Decided, 2026-12-08)
+  and its first part, the seam, is built; its KAUD-17 is filed (a dependency's `EXPORTED_FUNCTIONS` silently stops
+  the consumer's `main` on the web).
+- **Next on the Mac:** step 2.4's second part, from its brief's layout; then native drawing on macOS, each row
+  claimed first.
+
 **The sixty-sixth session** (2026-12-07 and 08). Nothing was incoming on any origin, and kama's range since the pin was the
 readying's 26 commits, to 0.9.1085, its tree holding KR-482's work uncommitted. Five questions were asked at the start,
 in full in the chat, and answered over several rounds, each recommendation revised on the owner's replies and the peers
