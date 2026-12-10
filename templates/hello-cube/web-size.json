@@ -153,6 +153,15 @@
       "js": 21836,
       "code": 351351,
       "why": "kyoten's bump to kama 0.9.1111 from 0.9.1103 (its sixty-ninth session's question 1; kyoten's .kama-version), the game's own source and its packages' code unchanged: a web build's JS now ends its lines in LF on every host (kama's KR-490, 0.9.1104, closing kyoten's KY-79), so its JS built on the Windows box is 21,836 B, 118 B under the entry before's CRLF form, and its wasm the same to the byte: 351,351 B, the LF form the entry before measured, one number on every host. Nothing else in the eight versions moved it."
+    },
+    {
+      "date": "2026-12-10",
+      "kama": "0.9.1111+g6e2992f4",
+      "emcc": "7.0.4",
+      "wasm": 329555,
+      "js": 21836,
+      "code": 351391,
+      "why": "KYR-62's next piece in the engine (kyoten 3cef4c2, 9406f1d and cb5dc8b), the game's own source and its packages' code unchanged and none of it named by the game: 40 B of wasm over the entry before, the JS the same. Bisected by commit: the frame tier's WorldPlace moved nothing; world() and relative() on the Transform interface and WorldTransform, -391 B; RelativeTransform and placeChild, +431 B. The game reaches its transform through `Transform t`, which kama lowers to an object pointer and a vtable (the emitted C read), and RelativeTransform's vtables sit beside WorldTransform's in the transform file; fps moved down by the same two commits (-58 B, then -252 B), so the bytes are the optimizer's over the changed file, not code either game runs. Whether RelativeTransform's vtables survive into the wasm was not read."
     }
   ]
 }
