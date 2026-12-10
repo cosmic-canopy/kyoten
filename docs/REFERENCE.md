@@ -364,10 +364,13 @@ its library row.
   `children` in an object keyed by name, each child as a prefab is written, `from` making one a nested prefab;
   `Transform` is the interface over two kinds, `WorldTransform`, already the world's, and `RelativeTransform`,
   relative to the nearest ancestor that has a transform, its world place cached by the engine at a step's end, and
-  a read says which space, `world()` or `relative()`; a processor writes any transform as `Transform t` and reads
+  a read says which space, `world()` or `relative()`: `world()` is a `WorldPlace`, a zone, a 3 × 3 part and an
+  offset, its position exact and its rotation and scale the nearest fit under a parent's skew, and `relative()` the
+  transform's own value, a `RelativePlace` (2026-12-09); a processor writes any transform as `Transform t` and reads
   one as `const Transform t` (question 6, the same day); a processor still sees its own entity, and reaches another,
   a child included, through `Current<C>` and `Send<C>`; and a slot drives a held thing's `WorldTransform` (KYR-83).
-  *Built of it:* the interface, its mover `rotateY`, and `WorldTransform`, which records and prefabs name.
+  *Built of it:* the interface, its mover `rotateY`, and `WorldTransform`, which records and prefabs name; and the
+  frame tier's `WorldPlace` and `RelativePlace`, a place composed parent first, its rotation std's `Quat.nearestTo`.
 - **No `Name` component:** the loader maps placed names to handles.
 - **Transform keeps a quaternion,** which glTF, WebXR, OpenXR and Jolt all speak. A geometric-algebra rotor is the
   same four numbers; a rotor or motor type can be tried later beside it.
