@@ -1619,6 +1619,42 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   a case needing only the generator's verdict asks `kyoten check`; and a mutation runs on the fixture of the case it
   proves, after the push. KYR-13's row has the order.
 
+**The Mac's second session of 2026-12-09** (`@kama/audio`'s CI, red on every runner since it was added). Every
+repository was even with its origin at the start, kama's origin `dev` still at `b6fd6099`, and the package's gate green on
+0.9.1103 in 8 min 45 s. Its CI, read from the annotations of the runs on `f55f939` and `72c7214`, was fixed in order, each
+fix red first and proved by mutation (kama-audio's `AGENTS.audio.md` has each with its counts):
+- **The browser leg on macOS's runner alone** (kama-audio `35d08c8`): kyoten's `KAMA_BROWSER_LEGS`, as kama-graphics took
+  it. **The pinned Firefox never updates itself** (`8e511c7`): kama-graphics' `tools/fetch-browsers.sh` byte for byte,
+  with one case more, the folder `browsers.mjs dir` names being the home node reads, which the other packages' two folder
+  cases never held, since each asks `browsers.mjs` itself. **stall-watch's cases ask the script what a machine lists**
+  (`1680744`): the Windows failures came from msys2's `pgrep`, reproduced on the Mac with a crafted `uname`.
+- **The output timestamp is held to what the context has rendered** (`0546a09`, kama-audio's decision 77, the owner's
+  "Cap in the context (Rec.)" after asking what other libraries do: Chromium caps its own at `currentTime`). The page
+  route read the browser's live timestamp against a snapshot a quantum old.
+- **AUD-40's Linux half and CI's virtual outputs** (`dc5c0c0`, decisions 61 revised, 78 and 79, each at the owner's
+  word): Linux's runner runs the real-output leg on PipeWire's null sink, PulseAudio's having starved the stream; the seam
+  stamps each callback from PulseAudio's own timing info; and every runner, whose output is virtual and runs 0.35 to
+  1.7 % off its nominal rate, leaves the leg's 1 ms rate bound out by `KAMA_AUDIO_OUTPUT_VIRTUAL=1`, which every
+  machine's full suite holds on hardware ("Is option 1 the production answer?", then "Named switch on CI (Rec.)").
+  Reproduced and proved in a podman container on the Mac (kama-dev's Ubuntu 24.04, kama built there at the pin):
+  `podman` runs Linux here when a Linux failure needs reproducing.
+- **CI on `dc5c0c0`:** Linux and Windows green, the first green Linux run; macOS red on the page route's posts' buffers
+  case alone.
+- **A web device closed while its worklet starts has its page's close made once the start has ended** (kama-audio
+  `df5b139`, decision 80, the owner's "Close after the start (Rec.)"): CI's macOS runner had the stack-sizing case's
+  devices never reading `Closed`. Reproduced on the Mac beside kama's session's iOS sweep and a build of kama, a step
+  marked in the case's words showed Chrome's worklet never answering the processor's registration for a context
+  closed meanwhile, which decision 66 waits on for memory safety. 0 hangs in 16 runs beside a compile storm after.
+- **Left on macOS's runner:** the posts' buffers case (the far side's spare pool keeps 32 buffers, handed back once a
+  frame, so a runner's slow frames make the audio thread allocate), next on the Mac, with the package's move to
+  0.9.1111 once its CI is green, then the gesture cases with `main` in a worker and AUD-21.
+- **The null device's 1 ms rate bound** missed by 1.04 ms once on the Mac's gate on `df5b139`, beside another session's
+  load near 100, as CI's macOS and Windows runners missed it on `72c7214` (2.2 and 1.0 ms): a timing bound, the owner's
+  to move, put to them with its measurement.
+- **kyoten's pin, moved to 0.9.1111 by the Windows box** (`8ff620c`), was rebuilt on the Mac from a clean clone (78 s);
+  0.9.1103 is kept in `.scratch/kama-pin-0.9.1103` for `@kama/audio`'s gate until its bump. kyoten's gate was not run
+  on the Mac this session.
+
 **The Mac's session of 2026-12-09** (`@kama/audio`'s step 2.4, its third part, the web). The Windows box's pushes
 arrived while it read and later (kyoten to `fe74319`, then to `8b43836`, the bump among them), each sibling
 fast-forwarded to its origin, at `.siblings`' commit but `../kama-graphics`, one past it (`f57f951`). kama's `dev` was read from `30eaefdf` to `7adb6bdb` (0.9.1092 to 0.9.1106): 0.9.1097
