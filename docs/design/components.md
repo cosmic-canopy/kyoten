@@ -2938,3 +2938,52 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
     refusal.
   - **Next:** `children` and the link component, the end-of-step pass, the render list's place and the per-level
     blend, then fps's head child carrying the camera.
+- **2026-12-10, the owner: the link between a child and its parent is a component, `ChildOf`** (the seventieth
+  session's question 1, asked in full in the chat; the owner asked back first, "what are the "nodes" type right now?
+  Does it make more sense in kama to have the component as you recommend or to have a property on the "node" as Unity
+  and Godot?", then: "A: ChildOf"). The 2026-12-07 entry settled, for the owner to object to, a component on the child
+  holding its parent's handle, filled at load, since records never hold handles; its name and its place were open.
+  1. **kyoten has no node.** An entity is a `Handle`, 8 bytes, a slot and a generation; a slot in the world's
+     `Lookup`, its table, chunk and row; and a row in its family's table, a column per component. No object holds an
+     entity's fields, so a property "on the node" would be either a hidden column every table carries, as the row's own
+     handle is, or a field in the lookup's slot. Either way every entity pays 8 bytes, roots included, and most entities
+     are roots, and no processor can name it, since a processor's parameters are components.
+  2. **A component, chosen:** only children pay; being a child is a fact about a table, known at build, so the pass
+     that places children and the draw walk the child tables alone, with no per-row test; and a processor names it as
+     any component, so the scheduler sees every reader, and the day reparenting comes, an ordinary write.
+  3. **The peers, read at their source on 2026-12-10:** the engines built on objects keep it on the object, Godot's
+     `Node::Data` holding `Node *parent = nullptr;` and a `HashMap<StringName, Node *> children` (`scene/main/node.h`),
+     as Unity's GameObjects have `transform.parent`; every data-oriented one keeps it in a component: Unity Entities
+     1.3's `Unity.Transforms.Parent`, "This component specifies the parent entity in a transform hierarchy", with a
+     `Child` buffer the engine adds to the parent; Bevy's `pub struct ChildOf(pub Entity)`, read by `parent()`
+     (`bevy_ecs/src/hierarchy.rs`, its doc alias `"Parent"`, its earlier name); and flecs's `EcsChildOf`, "Used to
+     express parent-child relationships" (`flecs.h`).
+  4. **Named `ChildOf`** ((A), chosen): it reads from the entity that holds it, the head a child of the player, so a
+     processor's list says what it runs on. **Rejected:** (B) `Parent`, Unity Entities' name and Bevy's before its
+     rename, shorter, but on the child "every entity with `Parent`" reads as every parent.
+  - **Settled with it, for the owner to object to:** `ChildOf` holds the parent's `Handle`, read by `parent()`; a
+    processor may read it and the tool refuses one taking it by `ref`, since reparenting is not designed; children are
+    made right after their parent, depth-first by name, before the next placement, so handles follow that order. The
+    parent's side, a root finding a child by its name, is KYR-62's second part, with `Current<C>` and `Send<C>`.
+- **2026-12-10, the owner: a child that needs a place and names no kind of transform is refused where two kinds fit**
+  (the seventieth session's question 2, the owner's own, asked mid-turn: "I wonder if we would want to error on
+  required components rather than assume one?"; laid out in full in the chat; the owner: "B: Refuse"). The 2026-12-07
+  entry settled, for the owner to object to, that a component needing a place adds the world kind on a root and the
+  relative kind on a child when the record lists neither.
+  1. **The 2026-11-06 rule stands:** a required component with defaults is added, and one without must be listed
+     ("If a comonent doesn't have defaults it must be explicitly added").
+  2. **A requirement of the interface has no single default where both kinds fit.** `Mesh`, `Camera`, `Light` and
+     `Collider` require a transform, which either kind satisfies, and the kind is a choice of behaviour, not a value:
+     `RelativeTransform` moves with its ancestor, and `WorldTransform` stays where it was placed, as Godot's
+     `top_level` does.
+     - **On a root,** where a relative transform is refused, and **on a child with no placed ancestor,** where it is
+       refused too, only the world kind fits, so it is added, as today: the hello cube and fps's prefabs are
+       unchanged.
+     - **On a child under an ancestor that has a transform,** naming neither kind is refused at build, naming both and
+       what each does: "child `player/head/gun` holds `Mesh`, which requires a transform, and two kinds fit: list
+       `RelativeTransform` to move with `player/head`, or `WorldTransform` to stay where it is placed". It costs such a
+       child one line, and fps's head, which names `RelativeTransform` for its 1.6 m, nothing.
+     - `Character` names `WorldTransform` in its own `requires`, so it is added wherever it is.
+  3. **Rejected:** (A) the relative kind assumed, every peer's default (a child follows its parent in Unity, in Godot
+     unless `top_level` is set, and in Bevy whenever it has `ChildOf`), where a child meant to stay put follows its
+     parent, found only by watching it move.

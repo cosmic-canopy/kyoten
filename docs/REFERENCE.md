@@ -369,6 +369,10 @@ its library row.
   transform's own value, a `RelativePlace` (2026-12-09); a processor writes any transform as `Transform t` and reads
   one as `const Transform t` (question 6, the same day); a processor still sees its own entity, and reaches another,
   a child included, through `Current<C>` and `Send<C>`; and a slot drives a held thing's `WorldTransform` (KYR-83).
+  A child holds `ChildOf`, its parent's handle, read by `parent()`, which the loader fills, since records never hold
+  handles (2026-12-10); and a child under an ancestor that has a transform names its kind wherever a component needs a
+  place, since both kinds fit there, a root and a child with no placed ancestor gaining `WorldTransform` as today
+  (2026-12-10).
   *Built of it:* the interface, its mover `rotateY` and its reads `world()` and `relative()`; `WorldTransform`,
   which records and prefabs name; `RelativeTransform`, its own value blended as a world transform's is and its world
   place written by the engine's `placeChild` alone, which no prefab's own entity may hold until `children` come; and the
