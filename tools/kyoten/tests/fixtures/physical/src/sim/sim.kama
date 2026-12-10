@@ -7,10 +7,10 @@ import {
     kyoten::physics::PhysicsBackend, kyoten::physics::PhysicsSettings, kyoten::physics::PhysicsRefused,
     kyoten::physics::BodyId, kyoten::physics::CharacterId, kyoten::physics::BodyShape, kyoten::physics::CharacterMoved,
     kyoten::physics::Physics, kyoten::physics::Character, kyoten::physics::CharacterMotion,
-    kyoten::physics::CharacterGround, kyoten::physics::GroundState,
+    kyoten::physics::CharacterGround, kyoten::physics::GroundState, kyoten::physics::Collider,
 };
 
-export { Fake, walk, report, counted };
+export { Fake, walk, report, counted, looked };
 
 type resource Fake implements PhysicsBackend<This> {
     int32 limit;
@@ -103,3 +103,7 @@ fn void counted(const ref Physics<Fake> physics) {
     int32 steps = physics.solver().steps();
     println(s: "physics: bodies ${bodies} characters ${characters} statics ${statics} steps ${steps}");
 }
+
+// Once a frame, each collider's transform read: a reader moves nothing, so a collider read here is no collider that
+// moves.
+fn void looked(const ref Collider collider, const ref WorldTransform transform) { }

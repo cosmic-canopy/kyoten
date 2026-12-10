@@ -376,6 +376,8 @@ unsafe fn void kinshipFixture(ref Tally t, ref Setup s) {
          words: allOf(a: kin + "child `bare/arm` names `RelativeTransform`, relative to its nearest ancestor that has a transform, and no ancestor of it has one: list `WorldTransform`, a root's, in its place", b: "", c: ""));
     says(t: t, name: "kinship: a child under a placed ancestor that needs a transform and lists no kind is refused, naming both and what each does", r: k,
          words: allOf(a: kin + "child `body/gun` holds `Marker`, which requires a transform, and two kinds fit: list `RelativeTransform` to move with `body`, or `WorldTransform` to stay where it is placed", b: "", c: ""));
+    says(t: t, name: "kinship: such a child under a relative parent names that parent to move with, the nearest ancestor that has a transform", r: k,
+         words: allOf(a: kin + "child `body/arm/grip` holds `Marker`, which requires a transform, and two kinds fit: list `RelativeTransform` to move with `body/arm`, or `WorldTransform` to stay where it is placed", b: "", c: ""));
     says(t: t, name: "kinship: an entity holding both kinds of transform is refused", r: k,
          words: allOf(a: kin + "child `body/both` holds both kinds of transform, `WorldTransform` and `RelativeTransform`: an entity holds one kind", b: "", c: ""));
     says(t: t, name: "kinship: a record naming the link to a parent is refused, since the loader fills it", r: k,

@@ -1,1 +1,2 @@
-{ "processors": { "walk": { "phase": "Update" }, "report": { "phase": "Output" }, "counted": { "phase": "Output" } } }
+{ "processors": { "walk": { "phase": "Update" }, "report": { "phase": "Output" }, "counted": { "phase": "Output" },
+                  "looked": { "phase": "Output", "note": "reads each collider's transform, which moves nothing" } } }

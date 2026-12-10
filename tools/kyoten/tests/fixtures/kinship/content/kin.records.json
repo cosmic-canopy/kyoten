@@ -4,5 +4,7 @@
     "body": { "WorldTransform": {},
               "children": {
                 "gun":  { "Marker": {}, "note": "requires a transform under a placed parent, and lists neither kind" },
+                "arm":  { "RelativeTransform": {},
+                          "children": { "grip": { "Marker": {}, "note": "the same under a relative parent, the nearest that has a transform" } } },
                 "both": { "RelativeTransform": {}, "WorldTransform": {}, "note": "an entity holds one kind" },
                 "tied": { "ChildOf": {}, "note": "the loader fills the link" } } } } }

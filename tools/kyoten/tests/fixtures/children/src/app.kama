@@ -31,7 +31,8 @@ fn uint8 main() {
     Rate clock = Rate.of(hz: baseHz, over: baseHz);
     Handoff none = Handoff.make(players: GameWorld::players, actions: GameWorld::actions());
     world.output(time: clock.at(step: 0), newest: none, at: FrameTime.of(step: 0, fraction: 0.0));
-    // Step 1: the movers slide `rig`, `tall` and `post/light` in Update, and the step's end places each chain that moved.
+    // Step 1: the movers slide `rig` and `tall` in Update and `post/light` in Constraints, and the step's end, after
+    // Constraints' processors, places each chain that moved.
     world.update(time: clock.at(step: 1));
     world.constraints(time: clock.at(step: 1));
     println(s: "children: step 1");
