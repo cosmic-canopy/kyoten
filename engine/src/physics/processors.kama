@@ -6,17 +6,19 @@
 // - In Constraints: each character moves, its `WorldTransform` and `CharacterGround` written; then the bodies step.
 
 import {
-    kyoten::frame::Handle, kyoten::frame::Time, kyoten::world::WorldTransform, kyoten::world::ZoneGrid,
+    kyoten::frame::Handle, kyoten::frame::Time, kyoten::frame::WorldPlace, kyoten::world::Transform, kyoten::world::WorldTransform, kyoten::world::ZoneGrid,
     PhysicsBackend, PhysicsRefused, Physics, Collider, Character, CharacterMotion, CharacterGround,
 };
 
 export { addCollider, removeCollider, addCharacter, removeCharacter, moveCharacters, simulate };
 
-// `Collider`'s gain hook.
+// `Collider`'s gain hook: a static body at its entity's world place, of either kind of transform, a relative child's
+// as its chain composed it (physics.md § Decided, 2026-12-07, item 1).
 fn Result<Unit, PhysicsRefused> addCollider<B: PhysicsBackend<B>>(ref Physics<B> physics, const ref ZoneGrid grid,
                                                                   Handle me, const ref Collider collider,
-                                                                  const ref WorldTransform transform) {
-    return physics.addCollider(grid: grid, who: me, collider: collider, transform: transform);
+                                                                  const Transform transform) {
+    WorldPlace place = transform.world();
+    return physics.addCollider(grid: grid, who: me, collider: collider, place: place);
 }
 
 // `Collider`'s lose hook.

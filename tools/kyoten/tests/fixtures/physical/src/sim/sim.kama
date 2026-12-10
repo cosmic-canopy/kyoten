@@ -36,6 +36,10 @@ type resource Fake implements PhysicsBackend<This> {
         if (this.held >= this.limit) { return Result::Err(error: PhysicsRefused::BodyLimit); }
         this.held = this.held + 1;
         this.staticCount = this.staticCount + 1;
+        int32 x = cast<int32>(position.x * 100.0);
+        int32 y = cast<int32>(position.y * 100.0);
+        int32 z = cast<int32>(position.z * 100.0);
+        println(s: "static: at ${x} ${y} ${z}");
         uint64 id = this.next;
         this.next = this.next + 1;
         return Result::Ok(value: BodyId.of(raw: id));

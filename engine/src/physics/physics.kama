@@ -11,6 +11,7 @@
 
 import {
     std::math::F32Vec3, std::math::F32Quat, std::collections::SortedMap, kyoten::frame::Handle, kyoten::frame::ZoneCoord,
+    kyoten::frame::WorldPlace,
     kyoten::world::WorldTransform, kyoten::world::ZoneGrid,
     PhysicsBackend, PhysicsSettings, PhysicsRefused, BodyId, CharacterId, BodyShape, CharacterMoved,
     Collider, ColliderShape, Character, CharacterMotion, CharacterGround,
@@ -67,13 +68,18 @@ type resource Physics<B: PhysicsBackend<B>> {
         return position - this.inFrame(grid: grid, t: at);
     }
 
-    // A static body for `who`'s collider, where its transform puts it, sized by its scale; or the backend's refusal.
+    // A static body for `who`'s collider at `place`, its entity's world place, of either kind of transform (physics.md
+    // § Decided, 2026-12-07, item 1), sized by its scale; or the backend's refusal. The place's rotation and scale are
+    // its nearest fit, so a mirrored scale's sign moves to its first axis, the same box.
     public fn Result<Unit, PhysicsRefused> addCollider(const ref ZoneGrid grid, Handle who, const ref Collider collider,
-                                                       const ref WorldTransform transform) {
+                                                       const ref WorldPlace place) {
         assert(cond: !this.bodyOf.contains(key: who), msg: "an entity gains its collider once");
-        BodyShape shape = BodyShape.box(halfExtent: magnitudes(v: transform.scale) * 0.5);
-        F32Vec3 at = this.inFrame(grid: grid, t: transform);
-        Result<BodyId, PhysicsRefused> added = this.backend.addStatic(shape: shape, position: at, rotation: transform.rotation);
+        BodyShape shape = BodyShape.box(halfExtent: magnitudes(v: place.scale()) * 0.5);
+        WorldTransform there = WorldTransform.identity();
+        there.zone = place.zone();
+        there.position = place.position();
+        F32Vec3 at = this.inFrame(grid: grid, t: there);
+        Result<BodyId, PhysicsRefused> added = this.backend.addStatic(shape: shape, position: at, rotation: place.rotation());
         match (added) {
             case Ok(value: id): {
                 this.bodyOf.put(key: who, value: id);

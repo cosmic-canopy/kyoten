@@ -5,7 +5,7 @@
 import {
     Tally, std::math::F32Vec3, std::math::F32Quat, std::collections::SortedMap, std::collections::DynamicArray,
     kyoten::frame::Handle, kyoten::frame::ZoneCoord, kyoten::frame::Time,
-    kyoten::world::WorldTransform, kyoten::world::ZoneGrid,
+    kyoten::world::WorldTransform, kyoten::world::RelativeTransform, kyoten::world::placeChild, kyoten::world::ZoneGrid,
     kyoten::physics::PhysicsBackend, kyoten::physics::PhysicsSettings, kyoten::physics::PhysicsRefused,
     kyoten::physics::BodyId, kyoten::physics::CharacterId, kyoten::physics::BodyShape,
     kyoten::physics::CharacterMoved, kyoten::physics::Physics, kyoten::physics::Collider,
@@ -136,6 +136,16 @@ fn bool near(float32 a, float32 b) {
 
 fn bool nearVec(F32Vec3 a, F32Vec3 b) { return near(a: a.x, b: b.x) && near(a: a.y, b: b.y) && near(a: a.z, b: b.z); }
 
+// Whether a box turned by `turn` has each of its axes along that of one turned by `want`, either way: a box turned a
+// half turn about one of its own axes is the same box.
+fn bool sameBoxTurn(F32Quat turn, F32Quat want) {
+    return alongEither(a: turn.rotate(v: F32Vec3.unitX()), b: want.rotate(v: F32Vec3.unitX()))
+        && alongEither(a: turn.rotate(v: F32Vec3.unitY()), b: want.rotate(v: F32Vec3.unitY()))
+        && alongEither(a: turn.rotate(v: F32Vec3.unitZ()), b: want.rotate(v: F32Vec3.unitZ()));
+}
+
+fn bool alongEither(F32Vec3 a, F32Vec3 b) { return nearVec(a: a, b: b) || nearVec(a: a, b: F32Vec3.zero() - b); }
+
 fn string shown(F32Vec3 v) {
     float32 x = v.x;
     float32 y = v.y;
@@ -201,14 +211,46 @@ fn void colliders(ref Tally t) {
     if (why.isEmpty() && !nearVec(a: placed, b: F32Vec3.of(x: 44.0, y: 1.0, z: 0.0))) {
         why = "at " + shown(v: placed) + ", wanted (44, 1, 0): zone 1's centre 64 m along, then 20 m back";
     }
-    if (why.isEmpty() && !(turn.x == at.rotation.x && turn.y == at.rotation.y && turn.z == at.rotation.z
-                           && turn.w == at.rotation.w)) {
-        why = "not turned as its transform is";
+    // Its world place reads a mirrored scale's sign on its first axis, so the box may be turned a half turn about one
+    // of its axes from the transform's own rotation: the same box.
+    if (why.isEmpty() && !sameBoxTurn(turn: turn, want: at.rotation)) {
+        why = "not turned as its transform is: each axis of its box along its transform's, either way";
     }
     string said = p.solver().said();
     if (why.isEmpty() && (said != "static 1" || p.bodies() != 1)) { why = "asked `${said}`"; }
     t.verdict(name: "physics: a collider gains a static box where its transform puts it, half its scale's magnitudes on each side, in the frame of the origin's zone",
               why: why);
+
+    // A collider on a relative child (physics.md § Decided, 2026-12-07, item 1): a static box at its world place, its
+    // chain composed. Its parent is the crate turned a quarter about Y, and the child 2 m along the parent's own X, which
+    // the quarter turn puts along the world's -Z; the box's axes are the parent's, turned.
+    Physics<FakeBackend> kin = world();
+    WorldTransform parent = crate();
+    parent.rotateY(by: 1.5707964);
+    RelativeTransform child = RelativeTransform.identity();
+    child.position = F32Vec3.of(x: 2.0, y: 0.0, z: 0.0);
+    child.scale = F32Vec3.of(x: 2.0, y: 4.0, z: 6.0);
+    placeChild(child: child, under: parent.world());
+    Result<Unit, PhysicsRefused> held = addCollider(physics: kin, grid: ZoneGrid.of(size: 64), me: me,
+                                                    collider: Collider.make(), transform: child);
+    string whyKin = "";
+    match (held) { case Ok(value: u): { } case Err(error: e): { whyKin = "refused: " + e.message(); } };
+    BodyShape kinShape = kin.solver().lastShape();
+    F32Vec3 kinAt = kin.solver().lastAt();
+    F32Quat kinTurn = kin.solver().lastTurn();
+    if (whyKin.isEmpty() && !nearVec(a: kinShape.halfExtent, b: F32Vec3.of(x: 1.0, y: 2.0, z: 3.0))) {
+        whyKin = "half sizes " + shown(v: kinShape.halfExtent) + ", wanted half its scale, (1, 2, 3)";
+    }
+    if (whyKin.isEmpty() && !nearVec(a: kinAt, b: F32Vec3.of(x: 44.0, y: 1.0, z: -2.0))) {
+        whyKin = "at " + shown(v: kinAt) + ", wanted (44, 1, -2): the crate's place, then 2 m along the world's -Z";
+    }
+    if (whyKin.isEmpty() && !(nearVec(a: kinTurn.rotate(v: F32Vec3.unitX()), b: F32Vec3.of(x: 0.0, y: 0.0, z: -1.0))
+                              && nearVec(a: kinTurn.rotate(v: F32Vec3.unitY()), b: F32Vec3.unitY())
+                              && nearVec(a: kinTurn.rotate(v: F32Vec3.unitZ()), b: F32Vec3.unitX()))) {
+        whyKin = "not turned as its parent is: its X along the world's -Z, its Z along the world's X";
+    }
+    t.verdict(name: "physics: a collider on a relative child gains a static box at its world place, its chain composed",
+              why: whyKin);
 
     Physics<FakeBackend> wide = world();
     Result<Unit, PhysicsRefused> wider = addCollider(physics: wide, grid: ZoneGrid.of(size: 128), me: me,

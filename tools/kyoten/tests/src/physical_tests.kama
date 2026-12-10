@@ -32,6 +32,15 @@ fn string physicalRecord() {
         + "             \"note\": \"laid over `PhysicsSettings`: room for the scene's three walls and the player's own body\" } }\n";
 }
 
+// The content record a run writes over `physical`'s to give each wall a child, `post`, 2 m up its own Y, with a
+// collider of its own: a relative child nothing moves, a static body at its world place (physics.md § Decided,
+// 2026-12-07, item 1). Room for the three walls, their posts and the player's own body.
+fn string postRecord() {
+    return physicalRecord().replace(old: "\"wall\": { \"Collider\": {} }",
+        with: "\"wall\": { \"Collider\": {}, \"children\": { \"post\": { \"RelativeTransform\": { \"position\": { \"y\": 2 } }, \"Collider\": {} } } }")
+        .replace(old: "\"bodies\": 4", with: "\"bodies\": 7");
+}
+
 unsafe fn void physicalTests(ref Tally t, ref Setup s) {
     install(t: t, s: s, game: "physical");
     string record = s.fixture(at: "physical/content/physical.records.json");
@@ -98,4 +107,19 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
           ok: full.says(what: "kyoten: refused at load: ") && !full.says(what: "placement `floor`")
               && !full.says(what: "placement `north`") && !full.says(what: "physics: "),
           why: full.said());
+
+    // A collider on a relative child nothing moves: placed by the loader before its row is made, so its gain hook reads
+    // its world place, its wall's place and scale composed with its own 2 m up.
+    write(path: record, text: postRecord());
+    DynamicArray<string> posted = DynamicArray.empty();
+    Ran post = s.kyoten(command: "run", game: "physical", more: toTheGame(flags: give posted, options: physicalOptions()));
+    write(path: record, text: physicalRecord());
+    ranAs(t: t, name: "physical: a collider on a relative child nothing moves is made at load", r: post, want: 0, says: "");
+    DynamicArray<string> statics = linesAfter(text: post.said(), prefix: "static: at ");
+    string where = "";
+    foreach (const ref string l in statics.iterConst()) { where = where + "(" + l + ") "; }
+    check(t: t, name: "physical: a collider on a relative child gains its static body at its world place: its wall's, then 2 m up the wall's own scaled Y",
+          ok: statics.contains(item: "0 150 0") && statics.contains(item: "0 800 -1000") && statics.contains(item: "0 800 1000")
+              && statics.length() == 6,
+          why: "six static bodies wanted, the posts at (0 150 0), (0 800 -1000) and (0 800 1000) in centimetres; made at " + where);
 }

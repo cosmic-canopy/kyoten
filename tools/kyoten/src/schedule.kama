@@ -1075,12 +1075,6 @@ unsafe fn void hooksOf(const ref DynamicArray<CodeFile> files, bool dependency, 
     }
 }
 
-// Whether a family holds the component at `path`.
-fn bool holds(const ref Family fam, const ref string path) {
-    foreach (const ref Component c in fam.components().iterConst()) { if (c.path() == path) { return true; } }
-    return false;
-}
-
 // The orders `files`' records state in one phase, each between siblings.
 unsafe fn void statedOrders(const ref DynamicArray<CodeFile> files, const ref Schedule s, Phase phase, const ref string ph,
                             ref Level top, ref SortedMap<string, Level> inner, const ref SortedMap<string, string> groupOf,
@@ -1306,8 +1300,9 @@ unsafe fn Schedule buildSchedule(const ref Records r, const ref Index idx, const
             }
             foreach (const ref Hook h in s.hooks().iterConst()) {
                 if (h.component() != c.path()) { continue; }
+                // A hook taking the transform's interface is handed the kind the family holds, as a processor is.
                 foreach (const ref Param p in h.processor().params().iterConst()) {
-                    if (p.access() != Access::TableComponent || holds(fam: fam, path: p.path())) { continue; }
+                    if (p.access() != Access::TableComponent || !heldAs(fam: fam, path: p.path()).isEmpty()) { continue; }
                     string bare = copy c.name();
                     string hook = copy h.processor().path();
                     string needs = lastOf(path: p.path());
