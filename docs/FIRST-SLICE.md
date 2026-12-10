@@ -56,7 +56,8 @@ natively and on wasm, debug and release, a walk's hash equal on every leg; `kyot
 § Decided, 2026-12-07, its built entry): in `kyoten-example-fps` the player walks, jumps, turns and collides in a
 yard of box prefabs on Jolt, played by script with KYR-84's `--input`, natively and in each browser, debug and
 release. Its camera rides the player's own entity until its head is a child of it. **KYR-62 is under way:** its
-questions are answered (components.md § Decided, 2026-12-07, questions 2 to 4, 6, 8 and 9), and its first piece,
+questions are answered (components.md § Decided, 2026-12-07, questions 2 to 4, 6, 8 and 9, and 2026-12-09, the
+sixty-eighth session's questions 3 and 4), and its first piece,
 the `Transform` interface over `WorldTransform`, is on `main` (kyoten `cb573e4`, fps `4447435`). **CI runs the gate**
 (KYR-13's first part, brought forward: web-and-native.md § Decided, 2026-12-08): `tools/test.sh` on GitHub's hosted
 runners, Linux, Windows and macOS, on `main`'s newest commit, a newer push cancelling the run before it, the browser
@@ -69,14 +70,19 @@ builds the kama its own `.kama-version` pins, kyoten's, 0.9.1103 since the sixty
 commit, and every manifest's `"kama"` minimum is that pin; `@kama/graphics`' macOS leg waits on a rerun of the Mac's
 fix (kama-graphics `bd42661`). **The sixty-eighth session built** KYR-13's next two pieces: the tool's tests'
 `--only <group>:<fixture>` (`be069cb`), and the pinned Firefox kept from updating itself, a Firefox of another
-version refused, in kyoten (`17c4ddd`) and each package, after this machine's own was found at 161.0.1. **Next:**
-the owner's answers to the sixty-eighth session's questions 2 to 4 (below): the bump to kama 0.9.1104, KY-79's fix,
-in place of the LF stopgap, with the web-size entries for emcc 7.0.4; then KYR-62's next piece, test-first, as
-questions 3 and 4 shape it: `RelativeTransform`, its cached world place, `world()` and `relative()`, `children`, the
-end-of-step pass and the blend, and fps's head child with the camera. Beside it, KYR-13's rest: the port's mutations'
-verdicts, read; a generic backend refused at its record, with a fixture, which `implements-takes-when` asks for; and
-the tool's groups in parallel from CI's per-group times, the example group's 9,616 s on Windows read first; and
-`@kama/window`'s Linux leg on `03ee60c` rerun, then `.siblings` moved to the three packages' Firefox commits. Sessions are kept short: a commit's long runs go on after its push, and the
+version refused, in kyoten (`17c4ddd`) and each package, after this machine's own was found at 161.0.1; and CI on
+`b2fd7d8`, red on the gate's count of wrongstage's cases, which `d210549` had raised, is fixed (`056a4e5`). **Next**
+(the owner's answers to the sixty-eighth session's questions 2 to 4, "2 A, 3 A, 4 A"): CI on `056a4e5`'s push read
+first, and fixed if red; then the bump to kama 0.9.1104, KY-79's fix, as its own commit, the hello cube's and fps's
+web-size entries for emcc 7.0.4 written on it (web-and-native.md § Decided, 2026-12-09); then KYR-62's next piece,
+test-first, as components.md § Decided (2026-12-09, questions 3 and 4) shapes it: `RelativeTransform` and its
+`WorldPlace`, `world()` and `relative()`, the render list carrying a mesh's world place, a quaternion from a matrix
+written in kyoten until KY-81, a child drawn by blending each level and composing its chain, `children`, the end-of-step
+pass, and fps's head child carrying the camera. Beside it, KYR-13's rest: the port's four mutations no case catches,
+each shown equivalent or its case sharpened; a generic backend refused at its record, with a fixture, which
+`implements-takes-when` asks for; the tool's groups in parallel from CI's per-group times, the example group's 9,616 s
+on Windows read first; and `@kama/window`'s Linux leg on `03ee60c` rerun, still red at the readying, then `.siblings`
+moved to the three packages' Firefox commits. Sessions are kept short: a commit's long runs go on after its push, and the
 session moves on (the owner, 2026-12-09).
 
 **Three machines work the slice** (the owner, 2026-12-08: "Would it help to start splitting some tasks between my
@@ -1290,8 +1296,14 @@ records of its own session arrived, docs alone, this session's commits rebased o
   pick of spin not held, its legs run only on macOS's runner, whole.
 - **The port's mutations, each on its own fixture** (the sixty-seventh session's 20 not finished): run after the push, as the owner's
   answer to question 7 has it, a baseline first, green on its nine fixtures. typeParamsOf-none, written again as kama
-  compiles it (it refused a `give` on one path), is caught on staged:wrongstage in seconds; the rest were still
-  running at the readying, their verdicts the next session's record. Of the three the whole group missed: the two
+  compiles it (it refused a `give` on one path), is caught on staged:wrongstage in seconds; the rest finished after the
+  push, 16 of the 20 caught in all (`.scratch/s68/mutate_port_fix.out`, each run's log in `mut-logs/`):
+  backends-key-generic-unchecked, unmet-skipped and const-ref-read-as-ref on staged:wrongstage or misstaged;
+  world-refuses-resource and schedule-generic-false on misstaged; the seven `unscoped-*` and cache-dir-flat on
+  farstaged; cacheFormat-4 on spin; prefabs-value-only on physical. **Four no case catches, even by its whole group:**
+  table-takes-generic-value (staged's 65 cases and refusal's 113), const-value-read-as-value (staged and schedule),
+  world-refuses-value (requires' 14) and unmet-no-continue (staged), each to be shown equivalent or its case sharpened.
+  Of the three the whole group missed: the two
   keys renamed, `bounds` and `typeParams`, are caught by a case added for them (`d210549`), the answer cached for
   `solver` holding its keys as its format says, since a key renamed on both sides round-trips within one build; and
   `implements-takes-when` is not equivalent: a `when` implementation exists only on a generic type, a backend named
@@ -1311,7 +1323,20 @@ records of its own session arrived, docs alone, this session's commits rebased o
   included. Questions 3 and 4 (below) come from it.
 - **Questions asked at the session's end, in full in the chat:** 2, the bump to kama 0.9.1104 in place of the LF
   stopgap; 3, what `world()` and `relative()` give, and how the render list carries a drawn place; 4, how a relative
-  child is drawn between its two samples.
+  child is drawn between its two samples. **Answered the same day, "2 A, 3 A, 4 A",** each as recommended: the bump
+  the next session's first commit, KY-79 closed by it and the stopgap never built (web-and-native.md § Decided,
+  2026-12-09); `world()` a `WorldPlace`, exact in position and the nearest fit in rotation and scale, `relative()` the
+  transform's own value, the render list carrying a mesh's world place, a camera and a light a pose, and a relative child
+  drawn by blending each level's own value and composing its chain at the frame's time (components.md § Decided,
+  2026-12-09).
+- **CI on `b2fd7d8`** (this session's commits pushed): red on macOS, its one FAIL line the gate's hold of
+  `--only staged:wrongstage` at 4 cases, where `d210549` had added the fifth, and Linux and Windows bound to fail the
+  same way when the fix's push cancelled them. The smoke had run the tool's tests, not the gate's program cases, with
+  `d210549`. **Fixed at the readying** (`056a4e5`): the count 5, and a comment over the three tallies saying a case
+  added to one of their fixtures raises its count there; red first on the program cases alone
+  (`.scratch/s69/program_cases.sh`), 1 of 10 failing with CI's words, then 10 of 10. macOS's run measured the hello
+  cube's web code at 351,351 B and fps's at 605,331 B, 118 B and 46 B under their records, its JS LF as built there,
+  which the bump's entries hold on every host.
 
 **The sixty-seventh session** (2026-12-08 and 09, the Windows box). Nothing was incoming at its start; the Mac's
 commits arrived during it (below). kama's range since the pin is 20 commits to 0.9.1091 (`8baec336`), as at the readying.

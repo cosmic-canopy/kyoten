@@ -2873,3 +2873,36 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
     engine's manifest, each restored byte for byte: the stack at 131072 (the stack's case red), the guard at 131072
     (five refusals red), and the guard at 32768 (both `WITHIN` builds red, the first run). The pin removed is
     equivalent while kama's default is 256 KiB; the case catches the day it is not.
+- **2026-12-09, the owner: what a transform's `world()` and `relative()` give, how a drawn mesh is placed, and how a
+  relative child is drawn between its two samples** (the sixty-eighth session's questions 3 and 4, asked in full in the
+  chat after a sketch on kama 0.9.1103, `.scratch/s68/sketch/place.kama`, as question 8 asked before any engine code;
+  the owner: "3 A, 4 A"). The 2026-12-07 entries decided the `Transform` interface's two reads and question 8's cached
+  matrix, not what either read returns, and left the blend to be laid out from the code.
+  1. **`world()` returns a `WorldPlace`** (question 3, (A), chosen): the zone, a 3 × 3 part and an offset, which is what
+     a relative child caches; a `WorldTransform` builds one from its own value. Its reads say what they can, as question
+     8's point 2 has it: `position()` and `point(local:)` are exact, `rotation()` and `scale()` the nearest fit, as
+     Godot's and Bevy's are documented.
+  2. **`relative()` returns the transform's own position, rotation and scale,** the values its record writes and its
+     movers change: a relative child's relative to its nearest ancestor with a transform, a world transform's to its
+     zone's centre.
+  3. **The render list carries a drawn mesh's world place,** the zone, the 3 × 3 part and the offset, a root's and a
+     child's alike, and the platform builds from it the `Mat4` that `@kama/graphics` already places a node by
+     (`scene.kama`), where today `DrawnMesh` carries a pose and a scale and `draw.kama`'s `poseMatrix` builds the matrix
+     from those. Measured on the sketch: the sign turned 30° on a wall scaled 10 × 3 × 0.5 is skewed 53°, and drawn as
+     its nearest position, rotation and scale its corner lands 500 mm from where its composed place puts it.
+  4. **A camera and a light keep a pose,** read from a world place as the nearest fit, since a view has no use for skew.
+  5. **The rotation read needs a quaternion from a matrix, which std::math has not** (KY-81): kyoten writes its own
+     beside the transform, Shepperd's method as the sketch's, a stopgap named so, until kama has one.
+  6. **A relative child is drawn by blending each level's own value, then composing the chain at the frame's time,
+     parents first** (question 4, (A), chosen): position and scale linearly and rotation by slerp, as a `WorldTransform`
+     is blended. A hand stays where its chain puts it on every frame, and a root's teleport moves the whole chain at
+     once, for one 3 × 3 multiply a drawn child a frame.
+  - **Set aside:** for question 3, (B) `world()` returning the nearest-fit `WorldTransform`, with a `worldMatrix()`
+    beside it: most reads shorter, but code that passes the place on drops the skew without a word, which question 8's
+    matrix was chosen to keep, and the render list would need the matrix all the same. For question 4, (B) a child's
+    two cached world places blended as a world transform's are: measured on the sketch, a hand 0.51 m from a
+    first-person camera, the head's child, through a flick of 24° a 60 Hz step, is 10.3 mm from where its chain puts it
+    at the blend's middle, 9.5 mm nearer the camera, on every step of a turn, a wobble a player sees; and a skewed place
+    has no rotation to slerp.
+  - **Built with KYR-62's next piece,** test-first: `RelativeTransform`, `WorldPlace`, `world()` and `relative()`,
+    `children`, the end-of-step pass, the blend, the render list's place, and fps's head child carrying the camera.

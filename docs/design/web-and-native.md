@@ -363,3 +363,11 @@ From [../research/kama-for-engines.md](../research/kama-for-engines.md) §§ 2�
     reads what only the built program gives, its output, its exit at load or its frame. **The stopgap of question 6 is
     not built:** kama 0.9.1104 (`9498693b`, the same day) passes emcc `--output-eol linux`, KY-79's fix, so the bump
     to it is asked in its place (the sixty-eighth session's question 2).
+- **2026-12-09, the owner: kyoten bumps to kama 0.9.1104, KY-79's fix, in place of the LF stopgap** (the sixty-eighth
+  session's question 2, asked in full in the chat; the owner: "2 A"). kama 0.9.1104 (`9498693b`) passes emcc
+  `--output-eol linux`, so a web build's JS and HTML end their lines in LF on every host and a web-size entry measures
+  one number wherever it is built, which question 6's stopgap was to give. **(A), chosen:** the bump is the next
+  session's first commit, its own, the smoke here and CI the rest, as a bump runs; KY-79 closes with it, the stopgap is
+  never built, and the hello cube's and fps's web-size entries for emcc 7.0.4 are written on it. Set aside: (B) the
+  stopgap built anyway and taken out at the bump; and (C) staying on 0.9.1103, an entry holding the larger of the two
+  forms by hand meanwhile.
