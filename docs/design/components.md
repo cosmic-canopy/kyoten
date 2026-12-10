@@ -2906,3 +2906,13 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
     has no rotation to slerp.
   - **Built with KYR-62's next piece,** test-first: `RelativeTransform`, `WorldPlace`, `world()` and `relative()`,
     `children`, the end-of-step pass, the blend, the render list's place, and fps's head child carrying the camera.
+- **2026-12-09, the owner: a world place's rotation is std::math's `Quat.nearestTo`, and kyoten writes no quaternion
+  from a matrix** (the sixty-ninth session's question 1, web-and-native.md § Decided, 2026-12-09; the owner: "A:
+  0.9.1110"). kama 0.9.1110 (KR-492, `109a5274`) closes KY-81: `Quat.fromMat3` and `Quat.fromMat4` turn a rotation
+  matrix back into its quaternion, and `Quat.nearestTo` gives the rotation of a matrix's polar decomposition, `m = R P`,
+  by Higham's scaled Newton iteration, for a matrix with scale or shear in it. So the entry before's point 5 is never
+  built: **`WorldPlace.rotation()` is `Quat.nearestTo` of its 3 × 3 part,** a mirrored part's sign taken out first,
+  since `nearestTo`'s precondition is a positive determinant. It is the nearest rotation in the strict sense, the same
+  whichever axis is listed first, where the sketch's orthonormalization, Godot's `Basis::get_rotation_quaternion`'s,
+  keeps the first column and bends the others to it, so a skewed place's two answers differ. A camera and a light on a
+  relative child are posed from it (point 4).

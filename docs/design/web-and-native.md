@@ -371,3 +371,16 @@ From [../research/kama-for-engines.md](../research/kama-for-engines.md) §§ 2�
   never built, and the hello cube's and fps's web-size entries for emcc 7.0.4 are written on it. Set aside: (B) the
   stopgap built anyway and taken out at the bump; and (C) staying on 0.9.1103, an entry holding the larger of the two
   forms by hand meanwhile.
+- **2026-12-09, the owner: the bump goes to kama's newest, past 0.9.1104** (the sixty-ninth session's question 1, asked
+  in full in the chat at its start; the owner: "A: 0.9.1110"). Since that answer kama shipped six versions past
+  0.9.1104, two of them fixes of kyoten's gaps: 0.9.1109 (KR-491, `cb2f5c64`) gives every `kama query --json` answer an
+  `imports` map, each package's name for each package it can import, KY-80's ask; and 0.9.1110 (KR-492, `109a5274`)
+  gives `Quat.fromMat3`, `Quat.fromMat4` and `Quat.nearestTo`, the rotation of a matrix's polar decomposition, KY-81's
+  ask. **(A), chosen:** one bump to kama's newest, KY-79 closed by it, KY-81's stopgap never written (components.md §
+  Decided, 2026-12-09), and KY-80's stopgap, the tool's `unscoped`, kept until the tool reads `imports`, a side item of
+  KYR-13's. Nothing else in the range touches kyoten or its four packages by path: no `out` argument (KR-494, KR-495),
+  `Arena` (KR-493), `@onPanic` or `EXPORTED_FUNCTIONS` (KR-488) is named in them. **The pin is 0.9.1111** (`6e2992f4`),
+  which shipped while it was being made: 0.9.1110 and one driver fix, a packager kama starts on Windows quoted (a target
+  with a packager, which kyoten has none of), taken as kama's newest, which (A) asked for. Set aside: (B) 0.9.1104 as
+  decided, then a second bump before KYR-62 reads a rotation from a place; and (C) 0.9.1104, with kyoten's own
+  quaternion from a matrix as the sixty-eighth session's answer to question 3 had it, to be taken out at the next bump.

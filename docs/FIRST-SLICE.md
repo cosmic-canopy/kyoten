@@ -73,17 +73,18 @@ fix (kama-graphics `bd42661`). **The sixty-eighth session built** KYR-13's next 
 version refused, in kyoten (`17c4ddd`) and each package, after this machine's own was found at 161.0.1; and CI on
 `b2fd7d8`, red on the gate's count of wrongstage's cases, which `d210549` had raised, is fixed (`056a4e5`). **Next**
 (the owner's answers to the sixty-eighth session's questions 2 to 4, "2 A, 3 A, 4 A"): CI on `056a4e5`'s push read
-first, and fixed if red; then the bump to kama 0.9.1104, KY-79's fix, as its own commit, the hello cube's and fps's
-web-size entries for emcc 7.0.4 written on it (web-and-native.md § Decided, 2026-12-09); then KYR-62's next piece,
-test-first, as components.md § Decided (2026-12-09, questions 3 and 4) shapes it: `RelativeTransform` and its
-`WorldPlace`, `world()` and `relative()`, the render list carrying a mesh's world place, a quaternion from a matrix
-written in kyoten until KY-81, a child drawn by blending each level and composing its chain, `children`, the end-of-step
-pass, and fps's head child carrying the camera. Beside it, KYR-13's rest: the port's four mutations no case catches,
-each shown equivalent or its case sharpened; a generic backend refused at its record, with a fixture, which
+first, and fixed if red; then the bump to kama's newest, 0.9.1111 (the sixty-ninth session's question 1, in place of
+0.9.1104), KY-79's fix and KY-81's, as its own commit, the hello cube's and fps's web-size entries for emcc 7.0.4
+written on it (web-and-native.md § Decided, 2026-12-09); then KYR-62's next piece, test-first, as
+components.md § Decided (2026-12-09, questions 3 and 4) shapes it: `RelativeTransform` and its `WorldPlace`,
+`world()` and `relative()`, the render list carrying a mesh's world place, the rotation read by std's `Quat.nearestTo`
+(components.md § Decided, 2026-12-09), a child drawn by blending each level and composing its chain, `children`, the
+end-of-step pass, and fps's head child carrying the camera. Beside it, KYR-13's rest: the port's four mutations no case
+catches, each shown equivalent or its case sharpened; a generic backend refused at its record, with a fixture, which
 `implements-takes-when` asks for; the tool's groups in parallel from CI's per-group times, the example group's 9,616 s
 on Windows read first; and `@kama/window`'s Linux leg on `03ee60c` rerun, still red at the readying, then `.siblings`
-moved to the three packages' Firefox commits. Sessions are kept short: a commit's long runs go on after its push, and the
-session moves on (the owner, 2026-12-09).
+moved to the three packages' Firefox commits. Sessions are kept short: a commit's long runs go on after its push, and
+the session moves on (the owner, 2026-12-09).
 
 **Three machines work the slice** (the owner, 2026-12-08: "Would it help to start splitting some tasks between my
 Linux or Mac machines? I would like to try and speed up development a bit if possible."), each claiming a row in its
