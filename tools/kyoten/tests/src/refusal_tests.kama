@@ -219,6 +219,8 @@ unsafe fn void processorsFixture(ref Tally t, ref Setup s) {
               && !p.says(what: "`processors::bad::readsB` and `processors::bad::readsA`"), why: "refused: " + p.said());
     says(t: t, name: "processors: a prefab that lists the interface is refused, naming the kind to write", r: p,
          words: allOf(a: "prefab `placed` names `Transform`, the interface over an entity's transform", b: "`WorldTransform`", c: ""));
+    says(t: t, name: "processors: a prefab whose own entity holds `RelativeTransform`, a child's, is refused, naming `WorldTransform` and `children`", r: p,
+         words: allOf(a: "prefab `hand` names `RelativeTransform`, a child's transform", b: "holds `WorldTransform`", c: "`children`"));
     says(t: t, name: "processors: a write in Output is refused", r: p,
          words: allOf(a: "`processors::bad::writesInOutput`", b: "Output", c: "never writes"));
     // Output's own state (design/input.md § Decided, 2026-11-25, the fifth part's question 3): Output writes it, and no

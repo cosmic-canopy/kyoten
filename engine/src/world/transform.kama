@@ -1,10 +1,12 @@
-// kyoten::world::Transform and WorldTransform — where an entity is, which way it faces and how large it is (components
-// § Decided, question 8 part b's day-one set, question 9's coordinates, and 2026-12-07, KYR-62's questions 4 and 6).
+// kyoten::world::Transform, WorldTransform and RelativeTransform — where an entity is, which way it faces and how large
+// it is (components § Decided, question 8 part b's day-one set, question 9's coordinates, and 2026-12-07, KYR-62's
+// questions 4, 6 and 8).
 //
 // - `Transform` is the interface over an entity's transform, of either kind: a processor takes it as it is, `Transform
 //   t` to write and `const Transform t` to read, and serves a root and a child alike. Through it only its methods are
-//   reached, never a field. `WorldTransform` is the kind that is already the world's, a root's; `RelativeTransform`, a
-//   child's, comes with the hierarchy (KYR-62).
+//   reached, never a field. `WorldTransform` is the kind that is already the world's, a root's; `RelativeTransform`
+//   is a child's, relative to its nearest ancestor that has a transform, and no entity holds one until a prefab's
+//   `children` come (KYR-62).
 // - A read names its space (KYR-62's question 4, 2026-12-07; 2026-12-09, question 3): `world()` is where the transform
 //   is in the world, a `WorldPlace`, its position exact and its rotation and scale the nearest fit under a parent's
 //   skew; `relative()` is its own value, a `RelativePlace`, what its record writes and its movers change.
@@ -21,7 +23,7 @@
 import { std::math::Vec3, std::math::Quat, kyoten::frame::ZoneCoord, kyoten::frame::Blendable, kyoten::frame::WorldPlace,
          kyoten::frame::RelativePlace };
 
-export { Transform, WorldTransform };
+export { Transform, WorldTransform, RelativeTransform, placeChild };
 
 // An entity's transform, of either kind. Its movers change the entity's own value.
 type contract Transform for value {
@@ -108,4 +110,62 @@ type value WorldTransform implements Transform, Blendable<This> {
         made.scale = Vec3.lerp(a: this.scale, b: to.scale, t: t);
         return made;
     }
+}
+
+// A child's transform, relative to its nearest ancestor that has a transform (components § Decided, 2026-12-07,
+// KYR-62's questions 4 and 8): its own value, a position, a rotation and a scale, which its record writes and its
+// movers change, and its world place, its chain composed root first, which the engine writes at a step's end where its
+// chain moved, parents before children, and nothing else writes. It has no zone and no cut count of its own: its place
+// is in its root's zone, and a root's teleport moves its whole chain at once.
+@generate(Serializable, Deserializable)
+type value RelativeTransform implements Transform, Blendable<This> {
+    @field public Vec3 position = Vec3.zero();
+    @field public Quat rotation = Quat.identity();
+    @field public Vec3 scale = Vec3.one();
+    // Its world place as the step's end left it. No record sets it.
+    @skip WorldPlace placed = WorldPlace.identity();
+
+    friend placeChild[placed];
+
+    // No offset from its ancestor, no rotation, scale 1; its world place the origin zone's centre until the engine
+    // first places it.
+    public default ctor identity() { }
+
+    // Turn about the transform's own Y axis by `by` radians, renormalized, as a world transform turns.
+    public fn void rotateY(float32 by) {
+        Quat turn = Quat.fromAxisAngle(axis: Vec3.unitY(), rad: by);
+        Quat turned = this.rotation * turn;
+        this.rotation = turned.normalized();
+    }
+
+    // Its world place: its chain composed, root first, as the step's end left it. A mover changes its own value, and
+    // this at the next step's end.
+    public const fn WorldPlace world() { return this.placed; }
+
+    // Its own position, rotation and scale, relative to its nearest ancestor with a transform.
+    public const fn RelativePlace relative() {
+        return RelativePlace.of(position: this.position, rotation: this.rotation, scale: this.scale);
+    }
+
+    // This sample blended toward `to` by `at`, as a relative child is drawn (components § Decided, 2026-12-09,
+    // question 4): its own value, position and scale linearly and rotation by slerp, and what draws it composes the
+    // chain from each level's blended value at the frame's time. Its world place is `to`'s, the step's. A relative
+    // position is in its ancestor's space, never across zones, so `zoneSize` goes unread. `at` is held to [0, 1], and
+    // at 1 the result is `to`, bit for bit.
+    public const fn RelativeTransform blendedTo(const ref RelativeTransform to, float32 at, int32 zoneSize) {
+        if (at >= 1.0) { return to; }
+        float32 t = at < 0.0 ? 0.0 : at;
+        RelativeTransform made = to;
+        made.position = Vec3.lerp(a: this.position, b: to.position, t: t);
+        made.rotation = Quat.slerp(a: this.rotation, b: to.rotation, t: t);
+        made.scale = Vec3.lerp(a: this.scale, b: to.scale, t: t);
+        return made;
+    }
+}
+
+// The engine's write of a relative transform's world place at a step's end: its own value composed under `under`, its
+// parent's world place. The generated world calls it where a chain moved, parents before children; nothing else
+// writes the place.
+fn void placeChild(ref RelativeTransform child, const ref WorldPlace under) {
+    child.placed = under.then(child: child.relative());
 }

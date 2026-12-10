@@ -1,3 +1,4 @@
 { "prefabs": { "unit": { "Hp": {}, "Armor": {}, "Score": {}, "note": "lists a world component, which is refused" },
                "placed": { "Hp": {}, "Transform": {}, "note": "lists the transform's interface, which no entity holds: a prefab names a kind" },
+               "hand": { "Hp": {}, "RelativeTransform": {}, "note": "lists a child's transform on a prefab's own entity, a root" },
                "rootish": { "Rooted": {}, "note": "lists a component only the root module declares, which is refused" } } }

@@ -175,6 +175,12 @@ unsafe fn void resolveOwn(const ref Records r, const ref Index idx, ref SortedMa
             i = i + 1;
             string path = resolveKey(idx: idx, key: k, subject: subject, file: writer, no: no);
             if (path.isEmpty()) { continue; }
+            // A prefab's own entity is a root: a relative transform is a child's, under a prefab's `children` (components
+            // § Decided, 2026-12-07, KYR-62's question 4: one with no placed ancestor is refused at build).
+            if (path == relativeTransform()) {
+                no.add(where: writer, what: "prefab `${p}` names `${k}`, a child's transform, relative to its nearest ancestor that has one: a prefab's own entity is a root and holds `WorldTransform`, and a child, which holds `RelativeTransform`, comes with a prefab's `children` (KYR-62)");
+                continue;
+            }
             // One file writing a component twice is refused; a higher layer writing it again lays over the lower's.
             if (spelled.contains(key: path)) {
                 if (spelledIn.getRef(key: path) == writer) {

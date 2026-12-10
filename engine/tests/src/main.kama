@@ -4,7 +4,7 @@
 
 import { core::println, Tally, timeTests, rateTests, clockTests, driverTests, worldTests, lookupTests, recordsTests,
          inputTests, binderTests, contentTests, platformTests, renderTests, drawTests, physicsTests, placeTests,
-         transformReadTests };
+         transformReadTests, relativeTests };
 
 fn uint8 main() {
     Tally t = Tally.make();
@@ -15,6 +15,7 @@ fn uint8 main() {
     worldTests(t: t);
     placeTests(t: t);
     transformReadTests(t: t);
+    relativeTests(t: t);
     lookupTests(t: t);
     recordsTests(t: t);
     inputTests(t: t);

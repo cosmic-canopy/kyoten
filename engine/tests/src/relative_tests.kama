@@ -1,0 +1,224 @@
+// kyoten::world::RelativeTransform (components § Decided, 2026-12-07, KYR-62's questions 4 and 8; 2026-12-09, the
+// sixty-eighth session's questions 3 and 4): a child's own value, its world place as the step's end left it, which
+// only `placeChild` writes, and its blend. Every expected value is worked by hand, never by the code it checks.
+
+import { Tally, kyoten::world::Transform, kyoten::world::WorldTransform, kyoten::world::RelativeTransform,
+         kyoten::world::placeChild, kyoten::frame::WorldPlace, kyoten::frame::RelativePlace, kyoten::frame::ZoneCoord, std::math::Vec3, std::math::Quat, std::serialization::text::json::JsonDeserializer,
+         std::memory::Owned };
+
+export { relativeTests };
+
+fn bool bitsOf(float32 a, float32 b) { return bitcast<uint32>(a) == bitcast<uint32>(b); }
+
+fn bool bitsVec(const ref Vec3 a, const ref Vec3 b) { return bitsOf(a: a.x, b: b.x) && bitsOf(a: a.y, b: b.y) && bitsOf(a: a.z, b: b.z); }
+
+fn bool bitsQuat(const ref Quat a, const ref Quat b) {
+    return bitsOf(a: a.x, b: b.x) && bitsOf(a: a.y, b: b.y) && bitsOf(a: a.z, b: b.z) && bitsOf(a: a.w, b: b.w);
+}
+
+fn bool close(float32 a, float32 b, float32 tol) {
+    float32 d = a - b;
+    if (d < 0.0) { d = 0.0 - d; }
+    return d <= tol;
+}
+
+fn bool closeVec(const ref Vec3 a, const ref Vec3 b, float32 tol) {
+    return close(a: a.x, b: b.x, tol: tol) && close(a: a.y, b: b.y, tol: tol) && close(a: a.z, b: b.z, tol: tol);
+}
+
+fn bool closeQuat(const ref Quat a, const ref Quat b, float32 tol) {
+    return close(a: a.x, b: b.x, tol: tol) && close(a: a.y, b: b.y, tol: tol) && close(a: a.z, b: b.z, tol: tol)
+        && close(a: a.w, b: b.w, tol: tol);
+}
+
+fn string text(const ref Vec3 v) {
+    float32 x = v.x; float32 y = v.y; float32 z = v.z;
+    return "(${x}, ${y}, ${z})";
+}
+
+// A quarter turn about +Y, which takes +X to -Z and -Z to -X.
+fn Quat quarter() { return Quat.fromAxisAngle(axis: Vec3.unitY(), rad: 1.5707964); }
+
+// A root at (1, 2, 3) in zone (5, 0, -2), turned a quarter about +Y and scaled 2.
+fn WorldPlace rootPlace() {
+    WorldTransform w = WorldTransform.identity();
+    w.zone = ZoneCoord.of(x: 5, y: 0, z: -2);
+    w.position = Vec3.of(x: 1.0, y: 2.0, z: 3.0);
+    w.rotation = quarter();
+    w.scale = Vec3.of(x: 2.0, y: 2.0, z: 2.0);
+    return w.world();
+}
+
+// A child 1 m along its root's +X.
+fn RelativeTransform child() {
+    RelativeTransform c = RelativeTransform.identity();
+    c.position = Vec3.unitX();
+    return c;
+}
+
+fn WorldPlace worldOf(const Transform t) { return t.world(); }
+
+fn RelativePlace relativeOf(const Transform t) { return t.relative(); }
+
+fn void identityCase(ref Tally t) {
+    RelativeTransform c = RelativeTransform.identity();
+    WorldPlace p = c.world();
+    Vec3 at = p.point(local: Vec3.of(x: 1.0, y: 2.0, z: 3.0));
+    bool ok = c.position.equals(other: Vec3.zero()) && bitsQuat(a: c.rotation, b: Quat.identity())
+        && c.scale.equals(other: Vec3.one()) && p.zone().equals(other: ZoneCoord.origin())
+        && p.position().equals(other: Vec3.zero()) && at.equals(other: Vec3.of(x: 1.0, y: 2.0, z: 3.0));
+    t.verdict(name: "RelativeTransform: identity() is no offset, no rotation, scale 1, placed at the origin zone's centre",
+              why: ok ? "" : "position " + text(v: c.position) + ", placed at " + text(v: at));
+}
+
+fn void relativeCase(ref Tally t) {
+    RelativeTransform c = child();
+    c.rotation = quarter();
+    c.scale = Vec3.of(x: 1.0, y: 3.0, z: 0.5);
+    RelativePlace own = c.relative();
+    bool ok = bitsVec(a: own.position, b: Vec3.unitX()) && bitsQuat(a: own.rotation, b: quarter())
+        && bitsVec(a: own.scale, b: Vec3.of(x: 1.0, y: 3.0, z: 0.5));
+    t.verdict(name: "RelativeTransform: relative() is its own position, rotation and scale, bit for bit",
+              why: ok ? "" : "position " + text(v: own.position) + ", scale " + text(v: own.scale));
+}
+
+// From a tilt about +X, so a turn about its own Y and one about the parent's differ.
+fn void turnsAsWorld(ref Tally t) {
+    RelativeTransform c = RelativeTransform.identity();
+    WorldTransform w = WorldTransform.identity();
+    c.rotation = Quat.fromAxisAngle(axis: Vec3.unitX(), rad: 0.7);
+    w.rotation = Quat.fromAxisAngle(axis: Vec3.unitX(), rad: 0.7);
+    c.rotateY(by: 0.5);
+    w.rotateY(by: 0.5);
+    c.rotateY(by: 0.25);
+    w.rotateY(by: 0.25);
+    t.verdict(name: "RelativeTransform: rotateY turns about its own Y axis as a world transform's turns, bit for bit",
+              why: bitsQuat(a: c.rotation, b: w.rotation) ? "" : "the two rotations differ");
+}
+
+// The child's own (1, 0, 0) scales by 2 to (2, 0, 0) and turns to (0, 0, -2), so it is placed at (1, 2, 1) in the
+// root's zone, and its own +Y, scaled to (0, 2, 0) and unturned by a turn about Y, lands at (1, 4, 1).
+fn void placedUnder(ref Tally t) {
+    RelativeTransform c = child();
+    placeChild(child: c, under: rootPlace());
+    WorldPlace p = c.world();
+    Vec3 pos = p.position();
+    Vec3 up = p.point(local: Vec3.unitY());
+    bool ok = p.zone().equals(other: ZoneCoord.of(x: 5, y: 0, z: -2))
+        && closeVec(a: pos, b: Vec3.of(x: 1.0, y: 2.0, z: 1.0), tol: 0.000001)
+        && closeVec(a: up, b: Vec3.of(x: 1.0, y: 4.0, z: 1.0), tol: 0.000001);
+    t.verdict(name: "RelativeTransform: placeChild composes its own value under its parent's place, in the parent's zone",
+              why: ok ? "" : "position " + text(v: pos) + ", its +Y at " + text(v: up));
+}
+
+// The mover changes the own value at once and the world place at the next placing: the child's own +X, turned a
+// quarter to (0, 0, -1), scaled to (0, 0, -2) and turned by the root to (-2, 0, 0), lands at (-1, 2, 1) once placed
+// again, and at (1, 2, -1), where it was, before.
+fn void placeAfterMove(ref Tally t) {
+    RelativeTransform c = child();
+    placeChild(child: c, under: rootPlace());
+    c.rotateY(by: 1.5707964);
+    WorldPlace before = c.world();
+    Vec3 was = before.point(local: Vec3.unitX());
+    placeChild(child: c, under: rootPlace());
+    WorldPlace after = c.world();
+    Vec3 now = after.point(local: Vec3.unitX());
+    bool ok = closeVec(a: was, b: Vec3.of(x: 1.0, y: 2.0, z: -1.0), tol: 0.000001)
+        && closeVec(a: now, b: Vec3.of(x: -1.0, y: 2.0, z: 1.0), tol: 0.000001);
+    t.verdict(name: "RelativeTransform: a mover changes its own value, and its world place only when it is placed again",
+              why: ok ? "" : "its +X at " + text(v: was) + " before, " + text(v: now) + " after");
+}
+
+// Halfway from no offset, no turn and scale 1 to (2, 0, 0), a quarter turn and scale (3, 1, 1): (1, 0, 0), an eighth
+// turn, (0, sin 22.5°, 0, cos 22.5°), and scale (2, 1, 1); its world place the newer sample's.
+fn void blendsOwnValue(ref Tally t) {
+    RelativeTransform from = RelativeTransform.identity();
+    RelativeTransform to = RelativeTransform.identity();
+    to.position = Vec3.of(x: 2.0, y: 0.0, z: 0.0);
+    to.rotation = quarter();
+    to.scale = Vec3.of(x: 3.0, y: 1.0, z: 1.0);
+    placeChild(child: to, under: rootPlace());
+    RelativeTransform mid = from.blendedTo(to: to, at: 0.5, zoneSize: 64);
+    WorldPlace midPlace = mid.world();
+    WorldPlace toPlace = to.world();
+    Vec3 midAt = midPlace.position();
+    Vec3 toAt = toPlace.position();
+    bool ok = closeVec(a: mid.position, b: Vec3.of(x: 1.0, y: 0.0, z: 0.0), tol: 0.000001)
+        && closeQuat(a: mid.rotation, b: Quat.of(x: 0.0, y: 0.38268343, z: 0.0, w: 0.9238795), tol: 0.000001)
+        && closeVec(a: mid.scale, b: Vec3.of(x: 2.0, y: 1.0, z: 1.0), tol: 0.000001)
+        && bitsVec(a: midAt, b: toAt) && midPlace.zone().equals(other: toPlace.zone());
+    t.verdict(name: "RelativeTransform: blendedTo blends its own value, position and scale linearly and rotation by slerp, its place the newer's",
+              why: ok ? "" : "position " + text(v: mid.position) + ", scale " + text(v: mid.scale) + ", placed at " + text(v: midAt));
+}
+
+fn void blendEnds(ref Tally t) {
+    RelativeTransform from = child();
+    RelativeTransform to = child();
+    to.position = Vec3.of(x: 0.25, y: 0.5, z: 0.75);
+    to.rotation = quarter();
+    placeChild(child: to, under: rootPlace());
+    RelativeTransform end = from.blendedTo(to: to, at: 1.0, zoneSize: 64);
+    RelativeTransform past = from.blendedTo(to: to, at: 1.5, zoneSize: 64);
+    RelativeTransform start = from.blendedTo(to: to, at: -1.0, zoneSize: 64);
+    WorldPlace endPlace = end.world();
+    WorldPlace toPlace = to.world();
+    Vec3 endAt = endPlace.position();
+    Vec3 toAt = toPlace.position();
+    bool ok = bitsVec(a: end.position, b: to.position) && bitsQuat(a: end.rotation, b: to.rotation)
+        && bitsVec(a: endAt, b: toAt) && bitsVec(a: past.position, b: to.position) && bitsQuat(a: past.rotation, b: to.rotation)
+        && bitsVec(a: start.position, b: from.position)
+        && bitsQuat(a: start.rotation, b: from.rotation);
+    t.verdict(name: "RelativeTransform: blendedTo at 1 and past it is the newer sample bit for bit, and below 0 is held to the older",
+              why: ok ? "" : "at 1 " + text(v: end.position) + ", at 1.5 " + text(v: past.position) + ", below 0 " + text(v: start.position));
+}
+
+fn void readsThrough(ref Tally t) {
+    RelativeTransform c = child();
+    placeChild(child: c, under: rootPlace());
+    WorldPlace p = worldOf(t: c);
+    RelativePlace own = relativeOf(t: c);
+    Vec3 pos = p.position();
+    bool ok = closeVec(a: pos, b: Vec3.of(x: 1.0, y: 2.0, z: 1.0), tol: 0.000001) && bitsVec(a: own.position, b: Vec3.unitX());
+    t.verdict(name: "Transform: a reader of the interface sees a relative transform's world place and its own value",
+              why: ok ? "" : "placed at " + text(v: pos) + ", own " + text(v: own.position));
+}
+
+fn void recordForm(ref Tally t) {
+    RelativeTransform c = RelativeTransform.identity();
+    JsonDeserializer r = JsonDeserializer.make(src: "{\"position\": {\"y\": 1.6}}", strict: true);
+    Result<Unit, Owned<Error>> m = c.mergeFrom(r: r);
+    string why = match (m) {
+        case Ok(value: u): "";
+        case Err(error: e): e.message();
+    };
+    if (why.isEmpty()) {
+        bool ok = c.position.equals(other: Vec3.of(x: 0.0, y: 1.6, z: 0.0)) && c.rotation.w == 1.0
+            && c.scale.equals(other: Vec3.one());
+        if (!ok) { why = "a field the record leaves out lost its default"; }
+    }
+    t.verdict(name: "RelativeTransform: a record holds only what differs, laid over the defaults", why: why);
+}
+
+fn void placeUnread(ref Tally t) {
+    RelativeTransform c = RelativeTransform.identity();
+    JsonDeserializer r = JsonDeserializer.make(src: "{\"placed\": {}}", strict: true);
+    Result<Unit, Owned<Error>> m = c.mergeFrom(r: r);
+    string why = match (m) {
+        case Ok(value: u): "accepted";
+        case Err(error: e): e.message().contains(substring: "unknown field `placed`") ? "" : e.message();
+    };
+    t.verdict(name: "RelativeTransform: no record sets its world place, which only the engine writes", why: why);
+}
+
+fn void relativeTests(ref Tally t) {
+    identityCase(t: t);
+    relativeCase(t: t);
+    turnsAsWorld(t: t);
+    placedUnder(t: t);
+    placeAfterMove(t: t);
+    blendsOwnValue(t: t);
+    blendEnds(t: t);
+    readsThrough(t: t);
+    recordForm(t: t);
+    placeUnread(t: t);
+}
