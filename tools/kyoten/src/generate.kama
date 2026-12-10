@@ -16,7 +16,7 @@
 import { core::println, core::eprintln, std::collections::DynamicArray, std::io::IoError, std::fs::removeDir,
          std::fs::exists, std::fs::canonicalPath, std::fs::removeDirAll, Kama, Manifest, Dependency, Refusals, Records, Index,
          StaticEntry, Family, Kept, Schedule, readRecords,
-         buildIndex, resolveFamilies, buildSchedule, actionsKama, prefabsStub, prefabsKama, tablesKama, passesKama,
+         buildIndex, resolveFamilies, buildSchedule, refuseMovingColliders, actionsKama, prefabsStub, prefabsKama, tablesKama, passesKama,
          worldKama, tablesFile, passesFile, worldFile, generatedFiles, checkHeaders, checkFence, checkFlags, checkBehindBackends, writeIfChanged, removeFile, checkZones, loaderKama, loaderFile,
          actionListLines, viewNameLines, worldFieldsOf, moduleOfPath, Component, std::collections::SortedMap, childOf,
          kyoten::content::subjectOf };
@@ -64,6 +64,7 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game) {
         families = resolveFamilies(r: records, idx: idx, no: no);
         checkGeneratedImports(game: game, r: records, families: families, no: no);
         schedule = buildSchedule(r: records, idx: idx, game: game, families: families, warnings: warnings, no: no);
+        refuseMovingColliders(r: records, families: families, s: schedule, no: no);
         checkZones(game: game, r: records, families: families, idx: idx, no: no);
     }
     foreach (const ref string w in warnings.iterConst()) { eprintln(s: "kyoten: warning: ${w}"); }

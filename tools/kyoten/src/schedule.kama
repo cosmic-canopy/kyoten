@@ -29,9 +29,10 @@ import { kyoten::records::Phase, kyoten::records::Store, kyoten::records::Blend,
          kyoten::records::ProcessorGroupRecord, kyoten::records::ComponentRecord, kyoten::frame::Rate,
          std::collections::DynamicArray, std::collections::SortedMap, Records, CodeFile, Index, FunctionEntry,
          ParamEntry, CtorEntry, Family, Component, Refusals, Manifest, inModule, lastOf, moduleOfPath, rootRecordsFile,
-         transformInterface, worldTransform, relativeTransform, isTransformKind, heldAs, childOf, kyoten::content::subjectOf };
+         transformInterface, worldTransform, relativeTransform, isTransformKind, heldAs, childOf, kyoten::content::subjectOf,
+         kyoten::content::parentOf, familiesFor };
 
-export { Access, Param, Processor, Hook, Group, Schedule, buildSchedule, phaseName };
+export { Access, Param, Processor, Hook, Group, Schedule, buildSchedule, phaseName, refuseMovingColliders };
 
 // What a parameter is handed.
 type enum Access { TableComponent, WorldComponent, EntityHandle, StepTime, Grid }
@@ -1397,6 +1398,80 @@ fn string conflict(const ref Processor a, const ref Processor b) {
             if (pa.writes()) { return "conflict: the first writes `${what}`, which the second reads,"; }
             if (pb.writes()) { return "conflict: the second writes `${what}`, which the first reads,"; }
         }
+    }
+    return "";
+}
+
+// The physics module's collider, a static body until moving bodies are built.
+fn string colliderPath() { return "kyoten::physics::Collider"; }
+
+// A collider whose chain moves is refused at build, naming what moves (physics.md § Decided, 2026-12-07, item 2): a
+// static body never follows its entity, so until moving bodies are built, KYR-82's `Body`, which replaces this
+// stopgap, a collider sits only where nothing moves it. An entity's chain moves when a processor that writes a
+// transform is handed the family of one of its members: the entity itself, then, for a relative transform, its nearest
+// ancestor that has one, and on up from there, since a relative child moves with it. A world transform stays where it
+// was placed, so the chain ends with it.
+fn void refuseMovingColliders(const ref Records r, const ref DynamicArray<Family> families, const ref Schedule s,
+                              ref Refusals no) {
+    // The processor that writes each family's transform, the first the schedule holds, by the family's root.
+    SortedMap<string, string> mover = SortedMap.empty();
+    foreach (const ref Processor p in s.processors().iterConst()) {
+        bool writes = false;
+        foreach (const ref Param a in p.params().iterConst()) {
+            if (a.access() == Access::TableComponent && a.writes()
+                && (a.path() == transformInterface() || isTransformKind(path: a.path()))) {
+                writes = true;
+            }
+        }
+        if (!writes) { continue; }
+        DynamicArray<isize> handed = familiesFor(p: p, families: families);
+        foreach (isize i in handed) {
+            if (!mover.contains(key: families[i].root())) { mover.put(key: copy families[i].root(), value: copy p.path()); }
+        }
+    }
+    SortedMap<string, isize> familyOf = SortedMap.empty();
+    isize f = 0;
+    while (f < families.length()) {
+        foreach (const ref string m in families[f].members().iterConst()) { familyOf.put(key: copy m, value: f); }
+        f = f + 1;
+    }
+    f = 0;
+    while (f < families.length()) {
+        if (!heldAs(fam: families[f], path: colliderPath()).isEmpty()) {
+            foreach (const ref string m in families[f].members().iterConst()) {
+                string moved = movedIn(entity: m, families: families, familyOf: familyOf, mover: mover);
+                if (moved.isEmpty()) { continue; }
+                isize mi = familyOf.getRef(key: moved);
+                string who = copy mover.getRef(key: families[mi].root());
+                string where = copy r.declOf(entity: m).where();
+                string subject = subjectOf(path: m);
+                string stays = ": a collider that moves is not built yet, so hold one only where nothing moves it";
+                if (moved == m) {
+                    no.add(where: where, what: "${subject} holds `Collider`, and processor `${who}` writes its transform" + stays);
+                } else {
+                    no.add(where: where, what: "${subject} holds `Collider`, and moves with `${moved}`, whose transform processor `${who}` writes" + stays);
+                }
+            }
+        }
+        f = f + 1;
+    }
+}
+
+// The member of `entity`'s chain whose transform a processor writes, or "" when nothing moves it: the entity itself,
+// then, while the member holds a relative transform, its nearest ancestor that has a transform.
+fn string movedIn(const ref string entity, const ref DynamicArray<Family> families,
+                  const ref SortedMap<string, isize> familyOf, const ref SortedMap<string, string> mover) {
+    string e = copy entity;
+    while (!e.isEmpty() && familyOf.contains(key: e)) {
+        isize fi = familyOf.getRef(key: e);
+        if (mover.contains(key: families[fi].root())) { return e; }
+        if (heldAs(fam: families[fi], path: relativeTransform()).isEmpty()) { return ""; }
+        string up = parentOf(path: e);
+        while (!up.isEmpty() && familyOf.contains(key: up)
+               && heldAs(fam: families[familyOf.getRef(key: up)], path: transformInterface()).isEmpty()) {
+            up = parentOf(path: up);
+        }
+        e = give up;
     }
     return "";
 }

@@ -23,7 +23,8 @@ import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::re
          Schedule, Processor, Group, Param, Access, headerLine, typeCase, lastOf, heldAs, worldTransform, childOf,
          relativeTransform };
 
-export { tablesKama, passesKama, worldKama, worldTypeName, worldFieldsOf, worldTypeIn, gainHooksIn, ImportSet, tablesFile, passesFile, worldFile };
+export { tablesKama, passesKama, worldKama, worldTypeName, worldFieldsOf, worldTypeIn, gainHooksIn, ImportSet, tablesFile, passesFile, worldFile,
+         familiesFor };
 
 // The world type's name, which the fixtures and, at step 7, the generated `run` name.
 fn string worldTypeName() { return "GameWorld"; }

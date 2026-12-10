@@ -10,7 +10,7 @@
 // step.
 
 import { std::collections::DynamicArray, Tally, Setup, Ran, read, write, linesAfter, ranAs, check, toTheGame, says, allOf,
-         install };
+         install, none };
 
 export { physicalTests };
 
@@ -39,6 +39,18 @@ fn string postRecord() {
     return physicalRecord().replace(old: "\"wall\": { \"Collider\": {} }",
         with: "\"wall\": { \"Collider\": {}, \"children\": { \"post\": { \"RelativeTransform\": { \"position\": { \"y\": 2 } }, \"Collider\": {} } } }")
         .replace(old: "\"bodies\": 4", with: "\"bodies\": 7");
+}
+
+// The content record a run writes over `physical`'s to hold colliders on the player, which the physics module's
+// `moveCharacters` moves, and on its children: `hand` and its `tip` move with it, `pin` too past `kit`, a group with no
+// transform, and `badge`, a world transform, stays where it is placed.
+fn string movingRecord() {
+    return physicalRecord().replace(old: "\"player\": { \"Character\": {} }",
+        with: "\"player\": { \"Character\": {}, \"Collider\": {},\n"
+            + "                            \"children\": { \"hand\": { \"RelativeTransform\": {}, \"Collider\": {},\n"
+            + "                                                    \"children\": { \"tip\": { \"RelativeTransform\": {}, \"Collider\": {} } } },\n"
+            + "                                          \"kit\": { \"children\": { \"pin\": { \"RelativeTransform\": {}, \"Collider\": {} } } },\n"
+            + "                                          \"badge\": { \"WorldTransform\": {}, \"Collider\": {} } } }");
 }
 
 unsafe fn void physicalTests(ref Tally t, ref Setup s) {
@@ -122,4 +134,33 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
           ok: statics.contains(item: "0 150 0") && statics.contains(item: "0 800 -1000") && statics.contains(item: "0 800 1000")
               && statics.length() == 6,
           why: "six static bodies wanted, the posts at (0 150 0), (0 800 -1000) and (0 800 1000) in centimetres; made at " + where);
+
+    // A collider whose chain moves is refused at build, naming what moves, until moving bodies are built (physics.md
+    // § Decided, 2026-12-07, item 2): its own transform written by a processor, or a relative child's nearest ancestor
+    // that has a transform, and on up. A world transform stays where it is placed, so a collider there is not refused.
+    write(path: record, text: movingRecord());
+    Ran moving = s.kyoten(command: "generate", game: "physical", more: none());
+    write(path: record, text: physicalRecord());
+    ranAs(t: t, name: "physical: a collider whose chain moves is refused at build", r: moving, want: 1, says: "");
+    string at = "content/physical.records.json: ";
+    string stays = ": a collider that moves is not built yet, so hold one only where nothing moves it";
+    says(t: t, name: "physical: a collider on an entity a processor moves is refused, naming the processor", r: moving,
+         words: allOf(a: at + "prefab `player` holds `Collider`, and processor `kyoten::physics::moveCharacters` writes its transform" + stays,
+                      b: "", c: ""));
+    says(t: t, name: "physical: a collider on a relative child is refused when its parent moves, naming the parent and the processor",
+         r: moving,
+         words: allOf(a: at + "child `player/hand` holds `Collider`, and moves with `player`, whose transform processor `kyoten::physics::moveCharacters` writes" + stays,
+                      b: "", c: ""));
+    says(t: t, name: "physical: a collider on a relative child is refused when an ancestor two levels up moves, through a relative parent",
+         r: moving,
+         words: allOf(a: at + "child `player/hand/tip` holds `Collider`, and moves with `player`, whose transform processor `kyoten::physics::moveCharacters` writes" + stays,
+                      b: "", c: ""));
+    says(t: t, name: "physical: a collider on a relative child is refused when its ancestor moves past a group with no transform",
+         r: moving,
+         words: allOf(a: at + "child `player/kit/pin` holds `Collider`, and moves with `player`, whose transform processor `kyoten::physics::moveCharacters` writes" + stays,
+                      b: "", c: ""));
+    check(t: t, name: "physical: a collider on a world transform under a moving entity is not refused, since it stays where it is placed",
+          ok: moving.says(what: "child `player/hand` holds") && !moving.says(what: "player/badge"), why: moving.said());
+    check(t: t, name: "physical: a collider nothing moves is not refused, a wall's", ok: !moving.says(what: "prefab `wall`"),
+          why: moving.said());
 }
