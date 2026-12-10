@@ -706,5 +706,32 @@
 #   so each of fps's runs asked kama of Jolt's adapter again; the tool makes the file's own folder. The web code on
 #   emsdk 7.0.4 grows with kama alone, the games unchanged: the hello cube 351,469 B, 651 B more, and fps 605,377 B,
 #   629 B more, each recorded with its reason (templates/hello-cube/web-size.json, fps d8150de).
-KAMA_VERSION=0.9.1103
-KAMA_BUILD=ga664c29b
+#
+# 2026-12-09: 0.9.1103 -> 0.9.1111 (6e2992f4), kama's newest, at the owner's word ("A: 0.9.1110", the sixty-ninth
+# session's question 1, over the 0.9.1104 decided earlier that day; web-and-native.md § Decided, 2026-12-09). 0.9.1111
+# shipped while the pin was made, 0.9.1110 and one driver fix kyoten does not reach, and was taken as kama's newest.
+# Built from a clean clone (.scratch/kama-pin-src-1111, make -j8 in UCRT64); the 0.9.1103 binary is kept in
+# .scratch/kama-pin-0.9.1103. CI on f098e1f, the run the rule waits on, was still going when it was made, and the
+# push waits for it (the sixty-seventh session's question 1). What moved, for kyoten:
+#   0.9.1104 (KR-490): kama passes emcc `--output-eol linux`, so a web build's JS and HTML end their lines in LF on
+#           every host. KY-79 closed: the hello cube's JS built here ends no line in CR LF, and a web-size entry
+#           measures one number wherever it is built; the stopgap was never built.
+#   0.9.1109 (KR-491): every `kama query --json` answer carries `imports`, each package's name for each package it can
+#           import; `path` stays the identity and `schema` stays 3, and the tool reads no `schema`. KY-80 closed
+#           upstream; the tool's `unscoped` stays until it reads the map (KYR-13).
+#   0.9.1110 (KR-492): `Quat.fromMat3`, `Quat.fromMat4` and `Quat.nearestTo`, the polar decomposition's rotation. KY-81
+#           closed: `WorldPlace.rotation()` is `nearestTo` (KYR-62), and kyoten writes no quaternion from a matrix.
+#   Also 0.9.1105 (KR-488, kama lists a wasm `main` in EXPORTED_FUNCTIONS itself), 0.9.1106 (KR-298, a channel's
+#   `trySend` and `sendTimeout`), 0.9.1107 (KR-493, an Arena's rule checked at run time), 0.9.1108 (KR-494 and KR-495,
+#   `@onPanic` recovery bounded and an `out` argument filling only a hole) and 0.9.1111 (a packager kama starts on
+#   Windows quoted): kyoten and its four packages by path name no `out`, `Arena`, `@onPanic` or EXPORTED_FUNCTIONS.
+#   KY-58, KY-35 and KY-40 re-checked, still open.
+# Green on it, the smoke on the Windows box, natively in debug: `kama check` on the engine, its tests, the tool, its
+# tests, Jolt's adapter and its tests; the engine's 1,197 cases; `kyoten check` on the engine; Jolt's adapter's 31
+# cases; and the tool's tests, each of their 29 fixtures its own run, 469 cases; none failed. CI runs the rest. The web
+# code on emsdk 7.0.4, its JS now LF here as everywhere, the wasm the same to the byte: the hello cube 351,351 B, 118 B
+# less, and fps 605,331 B, 46 B less, each the LF form the entry before measured (templates/hello-cube/web-size.json,
+# fps b65bf54). 0.9.1109 to 0.9.1111 were not yet on kama's GitHub when the pin was made, and every CI clones kama from
+# there: the packages' bump commits, pushed, ran red at their first step, and no push here goes before kama's.
+KAMA_VERSION=0.9.1111
+KAMA_BUILD=g6e2992f4

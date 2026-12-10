@@ -4,10 +4,10 @@
 # out once each is pushed. Moving one is a commit of kyoten's, as a bump of .kama-version is.
 #
 # The packages the engine depends on by path until they publish, when kama.lock pins each by its version:
-../kama-window cosmic-canopy/kama-window 3eb61f393cf85affbaf6c0f8cba4d31515b6dce1
-../kama-gpu cosmic-canopy/kama-gpu 7892455a331e16be1d90bf9f389b66fe27825f55
-../kama-graphics cosmic-canopy/kama-graphics bd426616b76244b23c0284429c46e656715c5702
-../kama-jolt cosmic-canopy/kama-jolt 8def2eb429542478ac2a681207165d8ab0d5e873
+../kama-window cosmic-canopy/kama-window 7a538644e547f27288bd3164947414fdd0061d0f
+../kama-gpu cosmic-canopy/kama-gpu fadc75cb3e19aba418ca9e67753d9f5bc520526e
+../kama-graphics cosmic-canopy/kama-graphics 60ab939423bdc5c25e283280a751959d5a780058
+../kama-jolt cosmic-canopy/kama-jolt 389b047ae29516b57178227da8598717488492b5
 # The example games, each its own repository, which the gate builds and plays where they are cloned:
-examples/games/fps cosmic-canopy/kyoten-example-fps d8150deb6c42f651e529c7e165c288c9022f1fb8
+examples/games/fps cosmic-canopy/kyoten-example-fps b65bf54721b618b9a6086b01395e1f1bc5c4da4b
 examples/games/vr cosmic-canopy/kyoten-example-vr bd2919f4e8959404f587d7498262451cc3625764

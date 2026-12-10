@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "license": "MIT OR Apache-2.0",
   "kind": "executable",
-  "kama": ">=0.9.1103",
+  "kama": ">=0.9.1111",
   "description": "a fixture: a game on kyoten's physics module, its backend a fake of its own, so the module's hooks and processors run through the generated world with no solver",
   "entry": "src/app.kama",
   "preloadFiles": ["content@/physical/content"],
