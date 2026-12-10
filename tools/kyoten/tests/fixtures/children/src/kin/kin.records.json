@@ -2,5 +2,8 @@
     "showLink":  { "phase": "Output", "note": "each child's link to its parent" },
     "showPlace": { "phase": "Output", "note": "each relative child's world place" },
     "showRoot":  { "phase": "Output", "note": "each world transform's place" },
-    "showAny":   { "phase": "Output", "note": "every placed entity's world place, of either kind, read through the interface" } },
-  "components": { "Marker": { "requires": ["kyoten::world::Transform"], "note": "requires a transform, of either kind" } } }
+    "showAny":   { "phase": "Output", "note": "every placed entity's world place, of either kind, read through the interface" },
+    "slideRoot":  { "phase": "Update", "note": "slides a root along X" },
+    "slideChild": { "phase": "Update", "note": "slides a relative child along X, its own value" } },
+  "components": { "Marker": { "requires": ["kyoten::world::Transform"], "note": "requires a transform, of either kind" },
+                  "Slider": { "note": "how far a mover slides its entity along X each step" } } }

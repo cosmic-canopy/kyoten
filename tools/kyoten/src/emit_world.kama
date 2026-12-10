@@ -20,7 +20,8 @@
 // no record's name has, so none can meet one a game chose.
 
 import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::records::Phase, Family, Component,
-         Schedule, Processor, Group, Param, Access, headerLine, typeCase, lastOf, heldAs, worldTransform, childOf };
+         Schedule, Processor, Group, Param, Access, headerLine, typeCase, lastOf, heldAs, worldTransform, childOf,
+         relativeTransform };
 
 export { tablesKama, passesKama, worldKama, worldTypeName, worldFieldsOf, worldTypeIn, gainHooksIn, ImportSet, tablesFile, passesFile, worldFile };
 
@@ -203,7 +204,12 @@ fn string tablesKama(const ref string game, const ref DynamicArray<Family> famil
     imports.add(path: inRoot(game: game, name: requestsPass()));
     imports.add(path: inRoot(game: game, name: extractPass()));
     bool gains = anyGain(families: families, s: s);
+    bool placing = anyRelative(families: families);
     if (gains) { imports.add(path: inRoot(game: game, name: gainedPass())); }
+    if (placing) {
+        imports.add(path: inRoot(game: game, name: placePass()));
+        imports.add(path: inRoot(game: game, name: placeAbove()));
+    }
     string handle = imports.nameOf(path: "kyoten::frame::Handle");
     string chunkSize = imports.nameOf(path: "kyoten::world::ChunkSize");
     string lookupType = imports.nameOf(path: "kyoten::world::Lookup");
@@ -249,7 +255,12 @@ fn string tablesKama(const ref string game, const ref DynamicArray<Family> famil
         }
         t = t + "    public " + inlineArray + "<" + handle + ">#(" + rows + ") " + handleColumn() + " = " + inlineArray + ".empty();\n";
         t = t + "    // Its rows as of the last render list: the rows past them entered since (step 9).\n";
-        t = t + "    public int32 " + listedRows() + " = 0;\n\n";
+        t = t + "    public int32 " + listedRows() + " = 0;\n";
+        if (!columnOf(f: f, path: relativeTransform()).isEmpty()) {
+            t = t + "    // The step the end-of-step pass last wrote a row's world place at, -1 never: what the chains below it read.\n";
+            t = t + "    public int64 " + placedStep() + " = -1;\n";
+        }
+        t = t + "\n";
         t = t + "    public default ctor empty() { }\n}\n\n";
         t = t + "type resource " + tableType(f: f) + " {\n";
         t = t + "    " + fixed + "<" + chunkType(f: f) + "> chunks;\n\n";
@@ -257,6 +268,10 @@ fn string tablesKama(const ref string game, const ref DynamicArray<Family> famil
         t = t + "    friend " + requestsPass() + "[chunks];\n";
         t = t + "    friend " + extractPass() + "[chunks];\n";
         if (gains) { t = t + "    friend " + gainedPass() + "[chunks];\n"; }
+        if (placing) {
+            t = t + "    friend " + placePass() + "[chunks];\n";
+            t = t + "    friend " + placeAbove() + "[chunks];\n";
+        }
         t = t + "\n    public ctor make(isize count) { this.chunks = " + fixed + ".make(size: count); }\n\n";
         t = t + "    // A row from a prefab's values, with the handle the lookup issues at its place, or none when every chunk is\n";
         t = t + "    // full: the budget refuses (components § Decided, question 6)" + (f.linked() ? "; a child's link beside them.\n" : ".\n");
@@ -570,6 +585,15 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
             foreach (const ref string path in reads.iterConst()) { imports.add(path: heldAs(fam: families[fi], path: path)); }
         }
     }
+    bool placing = anyRelative(families: families);
+    if (placing) {
+        imports.declare(name: placePass());
+        imports.declare(name: placeAbove());
+        imports.add(path: "kyoten::frame::Handle");
+        imports.add(path: "kyoten::frame::WorldPlace");
+        imports.add(path: "kyoten::world::Place");
+        imports.add(path: "kyoten::world::placeChild");
+    }
     imports.add(path: "kyoten::frame::Rate");
     imports.add(path: "kyoten::frame::Time");
     imports.add(path: "kyoten::frame::Handoff");
@@ -593,7 +617,7 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
     t = t + "// The generator's own names: no game writes them.\n\n";
     t = t + imports.block();
     t = t + "export { pass_input, pass_update, pass_constraints, pass_output, " + requestsPass() + ", " + extractPass()
-        + (gains ? ", " + gainedPass() : "") + " };\n";
+        + (gains ? ", " + gainedPass() : "") + (placing ? ", " + placePass() + ", " + placeAbove() : "") + " };\n";
     int32 counter = 0;
     foreach (Phase phase in phases()) {
         if (phase == Phase::Input) {
@@ -637,6 +661,10 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
             }
             t = t + "        " + round + " = " + round + " + 1;\n";
             t = t + "    }\n";
+        }
+        if (phase == Phase::Constraints && placing) {
+            t = t + "    // Each relative child's world place, where its chain moved this step, after every processor of the step.\n";
+            t = t + "    " + placePass() + "(w: w, step: time.step);\n";
         }
         if (phase == Phase::Output) {
             t = t + "    // The step this frame's Output saw up to, where the next frame's window starts.\n";
@@ -749,7 +777,133 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
         t = t + "    };\n";
         t = t + "}\n";
     }
+    if (placing) { t = t + placeKama(families: families, imports: imports, world: world); }
     t = t + extractKama(families: families, s: s, imports: imports, worldNames: worldNames, world: world);
+    return t;
+}
+
+// The end-of-step pass (components § Decided, 2026-12-07, KYR-62's question 4): the function Constraints calls last, and
+// the one each child's place is found by.
+fn string placePass() { return "pass_place"; }
+fn string placeAbove() { return "place_above"; }
+// A chunk's step its rows were last placed at, by the pass; an underscore, as a stamp's, so it meets no column.
+fn string placedStep() { return "placed_step"; }
+
+// Whether any family holds the relative kind, so the world places children at each step's end.
+fn bool anyRelative(const ref DynamicArray<Family> families) {
+    foreach (const ref Family f in families.iterConst()) { if (!columnOf(f: f, path: relativeTransform()).isEmpty()) { return true; } }
+    return false;
+}
+
+// How deep an entity's path is: a prefab's own entity 0, its child 1.
+fn isize depthOf(const ref string path) {
+    isize n = 0;
+    foreach (uint8 b in path) { if (b == 47) { n = n + 1; } }
+    return n;
+}
+
+// The pass and its finder. `place_above` follows a child's link to its nearest ancestor that has a transform, past any
+// with none, and says whether that ancestor's place moved at the step: a world transform's column handed to a writer
+// at it, or a relative one placed by this pass at it. `pass_place` places each relative child whose own value was
+// handed to a writer at the step or whose ancestor's place moved: by depth, parents first, so a child is composed
+// under the step's place of its ancestor, a family whose members sit at several depths placed at each of them. It
+// writes the place through `placeChild` alone, so the column's stamp and its previous sample, the blend's, are
+// untouched.
+fn string placeKama(const ref DynamicArray<Family> families, const ref ImportSet imports, const ref string world) {
+    string handle = imports.nameOf(path: "kyoten::frame::Handle");
+    string place = imports.nameOf(path: "kyoten::frame::WorldPlace");
+    string at = imports.nameOf(path: "kyoten::world::Place");
+    string placeChild = imports.nameOf(path: "kyoten::world::placeChild");
+    isize deepest = 0;
+    foreach (const ref Family f in families.iterConst()) {
+        foreach (const ref string m in f.members().iterConst()) { isize d = depthOf(path: m); if (d > deepest) { deepest = d; } }
+    }
+    string t = "\n// The world place a child's own value is composed under, its nearest ancestor's that has a transform, found through\n";
+    t = t + "// its link and past an ancestor with none through that one's; `moved` set when that place moved at `step`. None when\n";
+    t = t + "// no ancestor has one, which the build refuses for a relative child.\n";
+    t = t + "fn Optional<" + place + "> " + placeAbove() + "(const ref " + world + " w, " + handle + " parent, int64 step, ref bool moved) {\n";
+    t = t + "    " + handle + " up = parent;\n";
+    t = t + "    isize climbed = 0;\n";
+    t = t + "    while (climbed < ${deepest}) {\n";
+    t = t + "        climbed = climbed + 1;\n";
+    t = t + "        Optional<" + at + "> found = w.lookup.locate(who: up);\n";
+    t = t + "        bool climbing = false;\n";
+    t = t + "        match (found) {\n";
+    t = t + "            case Some(value: a): {\n";
+    t = t + "                isize k = cast<isize>(a.chunk);\n";
+    t = t + "                isize i = cast<isize>(a.row);\n";
+    isize n = 0;
+    foreach (const ref Family f in families.iterConst()) {
+        string table = "w." + tableField(f: f) + ".chunks[k]";
+        string worldColumn = columnOf(f: f, path: worldTransform());
+        string relativeColumn = columnOf(f: f, path: relativeTransform());
+        if (!worldColumn.isEmpty()) {
+            t = t + "                if (a.table == ${n}) {\n";
+            t = t + "                    if (" + table + "." + stampOf(field: worldColumn) + ".newest() == step) { moved = true; }\n";
+            t = t + "                    return Optional::Some(value: " + table + "." + worldColumn + "[i].world());\n";
+            t = t + "                }\n";
+        } else if (!relativeColumn.isEmpty()) {
+            t = t + "                if (a.table == ${n}) {\n";
+            t = t + "                    if (" + table + "." + placedStep() + " == step) { moved = true; }\n";
+            t = t + "                    return Optional::Some(value: " + table + "." + relativeColumn + "[i].world());\n";
+            t = t + "                }\n";
+        } else if (f.linked()) {
+            t = t + "                if (a.table == ${n}) {\n";
+            t = t + "                    up = " + table + "." + columnOf(f: f, path: childOf()) + "[i].parent();\n";
+            t = t + "                    climbing = true;\n";
+            t = t + "                }\n";
+        }
+        n = n + 1;
+    }
+    t = t + "            }\n";
+    t = t + "            case None: { }\n";
+    t = t + "        };\n";
+    t = t + "        if (!climbing) { return Optional::None; }\n";
+    t = t + "    }\n";
+    t = t + "    return Optional::None;\n";
+    t = t + "}\n";
+    t = t + "\n// Each relative child's world place at the step's end, where its chain moved, parents first.\n";
+    t = t + "fn void " + placePass() + "(ref " + world + " w, int64 step) {\n";
+    isize round = 0;
+    isize d = 1;
+    while (d <= deepest) {
+        foreach (const ref Family f in families.iterConst()) {
+            string column = columnOf(f: f, path: relativeTransform());
+            if (column.isEmpty()) { continue; }
+            bool here = false;
+            foreach (const ref string m in f.members().iterConst()) { if (depthOf(path: m) == d) { here = true; } }
+            if (!here) { continue; }
+            round = round + 1;
+            string k = "k${round}";
+            string i = "i${round}";
+            string chunk = "w." + tableField(f: f) + ".chunks[" + k + "]";
+            string link = columnOf(f: f, path: childOf());
+            t = t + "    // `" + f.root() + "`'s family, at depth ${d}\n";
+            t = t + "    isize " + k + " = 0;\n";
+            t = t + "    while (" + k + " < w." + tableField(f: f) + ".chunks.length()) {\n";
+            t = t + "        bool own${round} = " + chunk + "." + stampOf(field: column) + ".newest() == step;\n";
+            t = t + "        isize " + i + " = 0;\n";
+            t = t + "        while (" + i + " < " + chunk + "." + handleColumn() + ".length()) {\n";
+            t = t + "            bool moved${round} = own${round};\n";
+            t = t + "            Optional<" + place + "> under${round} = " + placeAbove() + "(w: w, parent: " + chunk + "." + link + "[" + i
+                + "].parent(), step: step, moved: moved${round});\n";
+            t = t + "            match (under${round}) {\n";
+            t = t + "                case Some(value: p): {\n";
+            t = t + "                    if (moved${round}) {\n";
+            t = t + "                        " + placeChild + "(child: " + chunk + "." + column + "[" + i + "], under: p);\n";
+            t = t + "                        " + chunk + "." + placedStep() + " = step;\n";
+            t = t + "                    }\n";
+            t = t + "                }\n";
+            t = t + "                case None: { }\n";
+            t = t + "            };\n";
+            t = t + "            " + i + " = " + i + " + 1;\n";
+            t = t + "        }\n";
+            t = t + "        " + k + " = " + k + " + 1;\n";
+            t = t + "    }\n";
+        }
+        d = d + 1;
+    }
+    t = t + "}\n";
     return t;
 }
 
@@ -909,6 +1063,10 @@ fn ImportSet worldImports(const ref string game, const ref DynamicArray<Family> 
     // The loader's `startWorld` lays the world record over each world component (rendering.md § Decided, 2026-12-04).
     if (s.worldComponents().length() > 0) { imports.add(path: inRoot(game: game, name: "startWorld")); }
     if (anyGain(families: families, s: s)) { imports.add(path: inRoot(game: game, name: gainedPass())); }
+    if (anyRelative(families: families)) {
+        imports.add(path: inRoot(game: game, name: placePass()));
+        imports.add(path: inRoot(game: game, name: placeAbove()));
+    }
     return imports;
 }
 
@@ -1006,6 +1164,10 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
     t = t + "    friend " + extractPass() + "[" + fields + "];\n";
     bool gains = anyGain(families: families, s: s);
     if (gains) { t = t + "    friend " + gainedPass() + "[" + fields + ", lookup];\n"; }
+    if (anyRelative(families: families)) {
+        t = t + "    friend " + placePass() + "[" + fields + "];\n";
+        t = t + "    friend " + placeAbove() + "[" + fields + ", lookup];\n";
+    }
     // The loader's `startWorld`, which lays the world record over each world component made from its default, reaches
     // those alone; one made before the world was made from the record already.
     string worldOnly = "";

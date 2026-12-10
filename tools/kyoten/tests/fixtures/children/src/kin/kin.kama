@@ -4,10 +4,19 @@
 import { core::println, std::math::F32Vec3, kyoten::frame::Handle, kyoten::frame::WorldPlace, kyoten::world::ChildOf,
          kyoten::world::WorldTransform, kyoten::world::RelativeTransform, kyoten::world::Transform };
 
-export { Marker, showLink, showPlace, showRoot, showAny };
+export { Marker, Slider, showLink, showPlace, showRoot, showAny, slideRoot, slideChild };
 
 @generate(Serializable, Deserializable)
 type value Marker { @field public int32 n = 0; public default ctor make() { } }
+
+// How far a mover slides its entity along X each step it runs.
+@generate(Serializable, Deserializable)
+type value Slider { @field public float32 dx = 0.0; public default ctor make() { } }
+
+// A root's mover and a relative child's: each slides its own value, and the end-of-step pass places the chains below.
+fn void slideRoot(const ref Slider s, ref WorldTransform t) { t.position = F32Vec3.of(x: t.position.x + s.dx, y: t.position.y, z: t.position.z); }
+
+fn void slideChild(const ref Slider s, ref RelativeTransform t) { t.position = F32Vec3.of(x: t.position.x + s.dx, y: t.position.y, z: t.position.z); }
 
 fn void showLink(const ref ChildOf link, Handle me) {
     uint32 slot = me.slot();

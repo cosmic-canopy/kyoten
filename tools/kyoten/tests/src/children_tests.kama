@@ -19,6 +19,22 @@ fn string missing(const ref Ran ran, const ref DynamicArray<string> lines) {
     return "";
 }
 
+// What the run printed after its step 1 began.
+fn string afterStep(const ref string said) {
+    match (said.find(substring: "children: step 1")) {
+        case Some(value: at): { return said.substring(start: at, end: said.length()); }
+        case None: { return ""; }
+    };
+}
+
+// Whether `text` holds every line of `lines`, and if not, what it holds.
+fn string lacking(const ref string text, const ref DynamicArray<string> lines) {
+    foreach (const ref string l in lines.iterConst()) {
+        if (!text.contains(substring: l)) { return "no `${l}` after step 1 in: ${text}"; }
+    }
+    return "";
+}
+
 fn DynamicArray<string> linesOf(const ref string a, const ref string b, const ref string c, const ref string d) {
     DynamicArray<string> ls = DynamicArray.empty();
     ls.add(item: copy a);
@@ -66,6 +82,21 @@ unsafe fn void childrenTests(ref Tally t, ref Setup s) {
                                                      c: "link: slot 9 under slot 8", d: "link: slot 10 under slot 9")));
     t.verdict(name: "children: a child with no placed ancestor is a root of the world, with its link",
               why: missing(ran: ran, lines: linesOf(a: "world: slot 12 at 0 0 0", b: "link: slot 12 under slot 11", c: "", d: "")));
+
+    // Step 1 (components § Decided, 2026-12-07, KYR-62's question 4): the step's end places each child where its chain
+    // moved, parents first, so what reads it after sees the step's place.
+    string after = afterStep(said: ran.said());
+    t.verdict(name: "children: a root's mover moves its children and grandchildren at the step's end",
+              why: lacking(text: after, lines: linesOf(a: "world: slot 0 at 11 0 0", b: "relative: slot 1 at 11 2 0",
+                                                       c: "relative: slot 2 at 11 2 3", d: "")));
+    t.verdict(name: "children: a child under a group with no transform moves with its nearest ancestor that has one",
+              why: lacking(text: after, lines: linesOf(a: "relative: slot 4 at 12 0 0", b: "", c: "", d: "")));
+    t.verdict(name: "children: a variant's mover moves the child it lays over and that child's own",
+              why: lacking(text: after, lines: linesOf(a: "world: slot 5 at 11 0 0", b: "relative: slot 6 at 11 5 0",
+                                                       c: "relative: slot 7 at 11 5 3", d: "")));
+    t.verdict(name: "children: a child's own mover moves it, and its child in another family, under an ancestor that did not move",
+              why: lacking(text: after, lines: linesOf(a: "world: slot 8 at 0 0 7", b: "relative: slot 9 at 1 4 7",
+                                                       c: "relative: slot 10 at 1 5 7", d: "")));
 
     string prefabs = read(path: s.fixture(at: "children/src/generated/prefabs.kama"));
     string arm = typeText(text: prefabs, name: "Rig_armPrefab");
