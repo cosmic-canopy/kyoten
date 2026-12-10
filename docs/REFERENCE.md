@@ -369,7 +369,8 @@ its library row.
   transform's own value, a `RelativePlace` (2026-12-09); a processor writes any transform as `Transform t` and reads
   one as `const Transform t` (question 6, the same day); a processor still sees its own entity, and reaches another,
   a child included, through `Current<C>` and `Send<C>`; and a slot drives a held thing's `WorldTransform` (KYR-83).
-  *Built of it:* the interface, its mover `rotateY`, and `WorldTransform`, which records and prefabs name; and the
+  *Built of it:* the interface, its mover `rotateY` and its reads `world()` and `relative()`, and `WorldTransform`,
+  which records and prefabs name; and the
   frame tier's `WorldPlace` and `RelativePlace`, a place composed parent first, its rotation std's `Quat.nearestTo`.
 - **No `Name` component:** the loader maps placed names to handles.
 - **Transform keeps a quaternion,** which glTF, WebXR, OpenXR and Jolt all speak. A geometric-algebra rotor is the

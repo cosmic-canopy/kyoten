@@ -4,7 +4,10 @@
 // - `Transform` is the interface over an entity's transform, of either kind: a processor takes it as it is, `Transform
 //   t` to write and `const Transform t` to read, and serves a root and a child alike. Through it only its methods are
 //   reached, never a field. `WorldTransform` is the kind that is already the world's, a root's; `RelativeTransform`, a
-//   child's, comes with the hierarchy (KYR-62), and the reads, `world()` and `relative()`, with it.
+//   child's, comes with the hierarchy (KYR-62).
+// - A read names its space (KYR-62's question 4, 2026-12-07; 2026-12-09, question 3): `world()` is where the transform
+//   is in the world, a `WorldPlace`, its position exact and its rotation and scale the nearest fit under a parent's
+//   skew; `relative()` is its own value, a `RelativePlace`, what its record writes and its movers change.
 // - A position is a zone and a float32 offset from the zone's centre, so every processor does ordinary float32 maths
 //   and precision is the same everywhere in a world of any size (question 9, item 1).
 // - Y up, right-handed, metres, as glTF has it (item 4).
@@ -15,7 +18,8 @@
 //   (`blendedTo`). A teleport, `place`, cuts the blend, so the new place is drawn at once (rendering.md § Decided,
 //   2026-11-27, step 9's kyoten half, question 3).
 
-import { std::math::Vec3, std::math::Quat, kyoten::frame::ZoneCoord, kyoten::frame::Blendable };
+import { std::math::Vec3, std::math::Quat, kyoten::frame::ZoneCoord, kyoten::frame::Blendable, kyoten::frame::WorldPlace,
+         kyoten::frame::RelativePlace };
 
 export { Transform, WorldTransform };
 
@@ -23,6 +27,12 @@ export { Transform, WorldTransform };
 type contract Transform for value {
     // Turn about the transform's own Y axis by `by` radians.
     fn void rotateY(float32 by);
+    // Where the transform is in the world: its zone, its position and a point through it exact, its rotation and scale
+    // the nearest fit, which under a parent's skew is not the whole of it.
+    const fn WorldPlace world();
+    // Its own position, rotation and scale: a relative child's relative to its nearest ancestor with a transform, a
+    // world transform's to its zone's centre.
+    const fn RelativePlace relative();
 }
 
 @generate(Serializable, Deserializable)
@@ -73,6 +83,15 @@ type value WorldTransform implements Transform, Blendable<This> {
 
     // How many times `place` has cut its blend, wrapping.
     public const fn uint32 cuts() { return this.cutCount; }
+
+    // Its own value in its zone: a world transform has no parent to skew it, so its rotation and scale read back as
+    // written, to rounding.
+    public const fn WorldPlace world() { return WorldPlace.make(zone: this.zone, own: this.relative()); }
+
+    // Its own position, rotation and scale, the position from its zone's centre.
+    public const fn RelativePlace relative() {
+        return RelativePlace.of(position: this.position, rotation: this.rotation, scale: this.scale);
+    }
 
     // This transform blended toward `to` by `at`, from 0, this one, to 1, `to`, as a moving entity is drawn between its
     // two samples (frame-phases § Decided, 2026-11-04): position linearly, rotation by slerp, scale linearly. The result is
