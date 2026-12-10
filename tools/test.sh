@@ -246,7 +246,8 @@ gateCase "a tests program whose listing fails names no group, whatever it printe
 # dropped from the program fails rather than leaving the gate unseen. `--only <group>:<fixture>` runs that fixture's
 # cases alone, after its group's own setup, so a mutation runs on the fixture of the case it proves (web-and-native.md
 # § Decided, 2026-12-09, question 7): `refusal:nogen` and `fence:jolted` have no setup, and `staged:wrongstage`'s group
-# installs `solver`.
+# installs `solver`. Each tally below counts that fixture's own cases, so a case added to one of the three raises its
+# count here, as `d210549`'s answer cached for `solver` raised wrongstage's to 5: run these cases with it.
 toolProgramCases() {
     local prog="$1" tool="$2" kama="$3" fixtures="$4"
     gateCase "the tool's tests name their 13 groups, one a line, in the order they run" \
@@ -272,7 +273,7 @@ toolProgramCases() {
         "kyoten tool tests, only refusal:nogen: 2 cases, 0 failed" \
         "$("$prog" "$tool" "$kama" "$fixtures" --only refusal:nogen 2>&1 | tr -d '\r' | grep -v '^ok   nogen: ')"
     gateCase "--only <group>:<fixture> runs its group's own setup, then that fixture's cases alone" \
-        "kyoten tool tests, only staged:wrongstage: 4 cases, 0 failed" \
+        "kyoten tool tests, only staged:wrongstage: 5 cases, 0 failed" \
         "$("$prog" "$tool" "$kama" "$fixtures" --only staged:wrongstage 2>&1 | tr -d '\r' | grep -Ev '^ok   (solver|wrongstage): ')"
     gateCase "--only <group>:<fixture> runs one fence fixture's cases alone" \
         "kyoten tool tests, only fence:jolted: 5 cases, 0 failed" \
