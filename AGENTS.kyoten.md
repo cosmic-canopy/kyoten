@@ -98,8 +98,11 @@ or rebuilt from here.
     WGPU_NATIVE_VERSION=v29.0.1.1 <kama clone>/tools/fetch-webgpu.sh` from `../kama-gpu`.
   - **The pinned browsers** are the same versions, mac-arm64 builds, in `~/browsers` (its `README.md`). Safari has no
     headless mode, so a Safari run waits for the owner.
-- **Bump the pin as a commit of its own:** rebuild at the new commit, run `tools/test.sh` and both packages' suites on
-  it with no other change, then update `.kama-version` with what moved and re-check `docs/KAMA_GAPS.md`'s entries.
+- **Bump the pin as a commit of its own, at a commit on kama's GitHub `dev`:** every CI clones kama from GitHub and
+  checks out the commit `.kama-version` names, so one only in `../kama`'s own clone builds here and fails there at its
+  first step (`git -C ../kama ls-remote origin dev` names the pushed head, and a commit at or below it is public).
+  Rebuild at the new commit, run the smoke (§ Rules) with no other change, then update `.kama-version` with what moved
+  and re-check `docs/KAMA_GAPS.md`'s entries; CI runs the rest.
 - **The packages' suites take `KAMA`,** so run them on kyoten's pin:
   `KAMA=$PWD/.kama-pin/kama.exe ../kama-gpu/tools/test.sh`.
 - **On Windows, `@kama/gpu`'s and `@kama/graphics`' gates need DXC** (rendering.md § Decided, 2026-11-18): run
