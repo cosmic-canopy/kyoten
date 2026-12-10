@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-10, the seventieth session)
+## Where it stands (2026-12-10, the seventy-first session)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -66,7 +66,11 @@ place written by the engine's `placeChild` alone (`3cef4c2`, `9406f1d`, `cb5dc8b
 (the seventieth session; components.md § Decided, 2026-12-10, its built entry): a prefab's `children` in the content
 reader and the tool, each child an entity named by its path, `ChildOf`, filled by the generated loader, a relative
 child placed by `placeChild` as it is made, `RelativeTransform`'s `Linear` blend, and the refusals the two questions
-of 2026-12-10 settled (`ecd0dd0`, `5635708`, `0a5e97b`). **CI runs the gate** (KYR-13's first
+of 2026-12-10 settled (`ecd0dd0`, `5635708`, `0a5e97b`). Its part 2 is built (the seventy-first session;
+components.md § Decided, 2026-12-10, its second built entry): the end-of-step pass, each relative child placed where
+its chain moved, parents first, after Constraints' processors (`090be16`), with physics.md's items 1 and 2 of
+2026-12-07 (physics.md § Decided, 2026-12-10): a collider at its world place, and one whose chain moves refused at
+build, naming what moves (`a8c6ef9`, `d9498d6`). **CI runs the gate** (KYR-13's first
 part, brought forward: web-and-native.md § Decided, 2026-12-08): `tools/test.sh` on GitHub's hosted runners, Linux,
 Windows and macOS, on `main`'s newest commit, a newer push cancelling the run before it, the browser legs on macOS's
 runner alone. It ran green on every leg first on `fe74319`, Windows's in 4 h 33 min, the tool's tests 92% of its gate;
@@ -81,23 +85,18 @@ session built** KYR-62's next piece's part 1 (above) and the bump to kama 0.9.11
 names every std::math type by its element (its KR-343), `Vec3`, `Quat` and `Mat4` now `F32Vec3`, `F32Quat` and
 `F32Mat4`, renamed in every tracked `.kama` file here and in both packages (kama-graphics `f0ef706`, kama-jolt
 `374baf0`, fps `ae02392`), and KY-35 and KY-40 are fixed and removed. Both packages' runs on 0.9.1113 are green;
-`@kama/imagediff` 0.1.0 is released on 0.9.1111 by the Mac (its DIFF-11). **Next:** CI read on `cfb66dd`, under way
-since 19:33 UTC, the first run on part 1 and on 0.9.1113 (`dd5be46`'s was cancelled by it); `@kama/window`'s,
-`@kama/gpu`'s and `@kama/image`'s runs on their 0.9.1111 bump commits re-run, since none has run past the clone of
-kama (each repository's Actions page; this machine has no `gh`), `@kama/window`'s Linux leg included, red on `03ee60c`
-before. Then KYR-62's part 1 tool mutations, 27 drafted in `.scratch/s70/mut/mutations_b.py`, run on a worktree at
-`cfb66dd` (`../kyoten-wt-a`, `git checkout --detach`, then `kama pkg install` on the tests and fixtures; a copy
-freezes the package junctions and its mutations falsely survive). Then part 2, the end-of-step pass, drafted
-test-first: `.scratch/s70/part2_tests.py` adds a mover on a root and on a relative child to the `children` fixture,
-with the places a step later, red before `.scratch/s70/part2_code.py`, which generates `pass_place`, parents first by
-depth, re-placing a relative row where its own value or an ancestor's moved this step, at Constraints' end; both apply
-to `cfb66dd` as they are. Then part 3, the render list carrying a mesh's world place and a child drawn by blending each
-level and composing its chain, and part 4, fps's head child carrying the camera. Beside it, KYR-13's rest: the port's
-other two mutations, each with a sharpened case, drafted in `.scratch/s69/generic_value.py`; a generic backend
-refused at its record, with a fixture; `unscoped` replaced by the answer's `imports` map; and the tool's groups in
-parallel from CI's per-group times. `../kyoten-mut`, a copy made for mutations, holds junctions into the package
-trees and is removed with care (`dir /s /al` first, never PowerShell's `Remove-Item`). Sessions are kept short: a
-commit's long runs go on after its push, and the session moves on (the owner, 2026-12-09).
+`@kama/imagediff` 0.1.0 is released on 0.9.1111 by the Mac (its DIFF-11). **The seventy-first session built**
+KYR-62's part 2 and the collider's two items (above); fps's web code is 611,640 B since, written with its reason (fps
+`2edcc95`). **Next:** CI on the seventy-first session's push, which covers `cfb66dd`'s macOS leg, never acquired by a
+runner (GitHub's arm64 capacity); `cfb66dd`'s Linux leg is green in 1 h 21 min. `@kama/window`'s, `@kama/gpu`'s and
+`@kama/image`'s runs on their 0.9.1111 bump commits are still to re-run, since none has run past the clone of kama
+(each repository's Actions page, "Re-run all jobs"; this machine has no `gh`), `@kama/window`'s Linux leg included,
+red on `03ee60c` before. Then part 3, the render
+list carrying a mesh's world place and a child drawn by blending each level and composing its chain, and part 4, fps's
+head child carrying the camera. Beside it, KYR-13's rest: the port's other two mutations, each with a sharpened case,
+drafted in `.scratch/s69/generic_value.py`; a generic backend refused at its record, with a fixture; `unscoped`
+replaced by the answer's `imports` map; and the tool's groups in parallel from CI's per-group times. Sessions are kept
+short: a commit's long runs go on after its push, and the session moves on (the owner, 2026-12-09).
 
 **Three machines work the slice** (the owner, 2026-12-08: "Would it help to start splitting some tasks between my
 Linux or Mac machines? I would like to try and speed up development a bit if possible."), each claiming a row in its
@@ -1272,6 +1271,33 @@ forty-fourth). Where the work is:**
      the generated `run` in the tool, test-first on its fixtures, `spin` running through it natively and on wasm under
      `--headless --fixed-fps 60 --quit-after N`; `engine/content/`'s first record;
      `folderFor` and its exception removed; REFERENCE's tier picture with `run` in `kyoten::platform`.
+
+**The seventy-first session** (2026-12-10, the Windows box). Nothing was incoming at its start: kyoten at `26ed498`,
+the four packages by path, fps and vr matched their origins. kama was at 0.9.1118 on its `dev`, its five versions past
+the pin closing no KY entry, so no bump was asked.
+- **CI on `cfb66dd`**, the first run on part 1 and on 0.9.1113: Linux green in 1 h 21 min; macOS never acquired by a
+  runner ("The job was not acquired by Runner of type hosted even after multiple attempts", GitHub's arm64 capacity),
+  which the session's push covers. `@kama/window`'s, `@kama/gpu`'s and `@kama/image`'s runs on their 0.9.1111 bump
+  commits, red at the clone of kama before its commit was public, were left to the owner to re-run.
+- **Part 1's tool mutations** (components.md § Decided, 2026-12-10, part 1's built entry), on a worktree: 27 run, 21
+  caught, one refused by kama and rewritten, one survivor sharpened (`4f82482`), three equivalent and one not
+  reachable by any build the tool makes today, a child's values laid from a layer under the game's.
+- **Built: KYR-62's part 2** (`090be16`; components.md § Decided, 2026-12-10, its second built entry): the end-of-step
+  pass, `pass_place`, after Constraints' processors, parents first; the `children` fixture's four new cases.
+- **Built: physics.md's items 1 and 2 of 2026-12-07** (`a8c6ef9`, `d9498d6`; physics.md § Decided, 2026-12-10): a
+  collider at its world place, read through the transform's interface, and one whose chain moves refused at build,
+  naming what moves; the engine's 1,267 cases, the `physical` fixture's eight new. fps's web code grew 729 B with the
+  first, to 611,640 B, written with its reason (fps `2edcc95`); the hello cube holds.
+- **Settled at the step, for the owner to object to,** each in its entry: what moved is known by chunk; a family at
+  several depths walked whole at each; the refusal's words; a processor writing a transform counted as moving it; the
+  first such processor named; and the engine's case on a mirrored scale holding the box's axes either way round, where
+  it held the rotation bit for bit.
+- **The fixtures sharpened** for the mutations, tests alone (`4f82482`): a grandchild under a relative parent in
+  `kinship`, `slideChild` in Constraints, and `looked`, a processor reading a collider's transform.
+- **Mutations** on `../kyoten-wt-a` at `4f82482`: the tool's 19 (part 2's eight, the hook's one, the refusal's eight,
+  and part 1's two re-run) and the engine's four, all caught.
+- **`../kyoten-mut` removed,** 13 GB: its 123 links unlinked each alone first, every repository they reached unchanged.
+  `dir /s /al` follows junctions, so the links were listed by Git Bash's `find -type l`.
 
 **The seventieth session** (2026-12-10, the Windows box). Nothing was incoming at its start: kyoten at `dd5be46`, the
 four packages by path, fps and vr matched their origins and `.siblings`, and kama had only two roadmap lines past the

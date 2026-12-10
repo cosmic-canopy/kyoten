@@ -3035,9 +3035,48 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
     its mutations falsely survive): 17 caught at once, two malformed and caught when rewritten, and of five that
     survived, four caught by new cases with `5635708`'s fix, whose own mutation is caught, and one equivalent
     (made-as-null-counts: a chain reaches a member every layer drops only past one a layer writes as an object, since a
-    child is inherited only where no layer drops it). The tool's 27 mutations are drafted and run in the next session.
+    child is inherited only where no layer drops it). The tool's 27 mutations, run in the seventy-first session on a
+    worktree, each on its own fixture's group: 21 caught at once; one refused by kama (`DynamicArray` has no `insert`)
+    and rewritten with `pop`, then caught; one survived, a placed parent counted only when it holds the world kind, since every
+    placed parent in the cases did, sharpened by a grandchild under a relative parent (`4f82482`), then caught; three equivalent
+    (a child's start read from its written `from` before its parent's origin, which `originOf` already does, and the
+    interface's blend and its held kind read as the world kind's, since both kinds' records blend `Linear`); and one
+    not reachable by any build the tool makes today (child-layer-not-laid: a child's values laid from a layer under
+    the game's, where the only such layer is the engine's, which declares no prefab), left open until a layer below a
+    game's declares one.
   - **The web code** grew with it: the hello cube's 351,391 B to 357,109 B and fps's 605,021 B to 610,911 B on emcc
     7.0.4, the content reader reading a prefab's children, linked into every game, and the loader's tree functions,
     built together with the std::math rename and not bisected; each record is written with that reason.
   - **Next:** the end-of-step pass (part 2), drafted test-first; the render list's place and the per-level blend
     (part 3); then fps's head child carrying the camera (part 4).
+- **2026-12-10, built: the end-of-step pass** (KYR-62's next piece, part 2, the seventy-first session, `090be16`, its
+  fixture sharpened by `4f82482`), test-first on kama 0.9.1113, as the 2026-12-07 entry's question 4 and the
+  2026-12-09 entry's questions 3 and 4 shape it. With it, physics.md § Decided's items 1 and 2 of 2026-12-07 are built
+  (its entry of 2026-12-10): a collider at its world place, and one whose chain moves refused at build.
+  - **The generated world's `pass_place`,** called last in Constraints, after every processor of the step, so what
+    reads a child after it, Output's processors and the render list, sees the step's place. By depth, parents first,
+    each family holding `RelativeTransform` is walked, and a row is placed by the engine's `placeChild` under its
+    nearest ancestor that has a transform, where its own value was handed to a writer at the step or that ancestor's
+    place moved.
+  - **`place_above`** follows a child's `ChildOf` to that ancestor, past a group with no transform, and says whether
+    its place moved: a world transform's column handed to a writer at the step, or a relative one this pass placed at
+    it, which its chunk's `placed_step` records.
+  - The place is written through `placeChild` alone, so a column's stamp and its previous sample, the blend's, are
+    untouched. The pass is generated only where a family holds the relative kind, so fps and the hello cube regenerate
+    byte for byte as before.
+  - **Settled at the step, for the owner to object to:**
+    1. **What moved is known by chunk,** as the stamps know it: a column handed to a writer at the step counts every
+       row of its chunk as moved, whether or not the writer changed it. Placing a row that did not move gives the
+       place it had, so it costs work and never a wrong place.
+    2. **A family whose members sit at several depths is walked whole at each,** since a row does not record its
+       depth; placing a row again under its parent's final place gives the same place, so it ends on its chain's.
+  - **Tested:** the `children` fixture gains `Slider` and two movers, `slideRoot` on its roots in Update and
+    `slideChild` on a relative child in Constraints, run one step, and four cases hold the places after it, each red
+    before the pass: a root's mover moving its children and grandchildren; a child under a group with no transform
+    moving with its nearest placed ancestor; a variant's mover moving the child it lays over and that child's own; and
+    a child's own mover moving it and its child in another family under an ancestor that did not move. A fifth,
+    drafted with them, a world-kind entity nothing moved keeping its place, held nothing the pass could change and was
+    dropped. The group 21 cases. Its eight mutations, on a worktree after the push, all caught: the pass run at
+    Update's end by `slideChild` in Constraints (`4f82482`), sharpened for it.
+  - **Next:** the render list's place and the per-level blend (part 3); then fps's head child carrying the camera
+    (part 4).

@@ -353,6 +353,50 @@
   - **Rejected:** (B) moving bodies built before the player walks, which the player does not need; (C) a child's
     collider read once at load, right for a level that never moves and silently wrong the moment a parent does.
 
+- **2026-12-10, built: a collider at its world place, and one whose chain moves refused at build** (items 1 and 2 of
+  2026-12-07, the seventy-first session, `a8c6ef9` and `d9498d6`, a fixture sharpened by `4f82482`), test-first on
+  kama 0.9.1113, after KYR-62's children and its end-of-step pass ([components.md](components.md) § Decided,
+  2026-12-10, its two built entries).
+  1. **A collider at its world place, of either kind of transform** (`a8c6ef9`). `Collider`'s gain hook,
+     `addCollider`, takes the transform's interface, `const Transform transform` (components.md § Decided, 2026-12-07,
+     question 6), and hands the physics world its world place: `Physics.addCollider` takes a `WorldPlace`, the box half
+     its scale's magnitudes, at its zone and position in the world's frame, turned by its rotation, std::math's
+     `nearestTo` of its 3 × 3 part. A relative child's place is its chain composed, which the loader writes before the
+     child's row is made, so its gain hook reads it.
+     - The kyoten tool's check that a component's hooks are handed what its family holds read a parameter's type as
+       written, so a hook taking the interface was refused; it reads the kind the family holds, as a processor's
+       parameters are matched.
+     - **Settled at the step, for the owner to object to:** a place's mirrored scale is read with its sign on its first
+       axis (`WorldPlace.scale()`), so a world transform scaled (2, 4, −6) is the same box turned a half turn about Y
+       from its own rotation. The engine's case that held the body's rotation equal to the transform's, bit for bit,
+       now holds each axis of the box along the transform's, either way round: the same box.
+  2. **A collider whose chain moves is refused at build, naming what moves** (`d9498d6`), the stopgap until KYR-82:
+     the tool's `refuseMovingColliders`, run once the schedule is built. An entity's chain moves when a processor that
+     writes a transform (`Transform t`, `ref WorldTransform` or `ref RelativeTransform`, an engine module's processors
+     among them) is handed the family of one of its members: the entity itself, then, while a member holds a relative
+     transform, its nearest ancestor that has a transform, past a group with none, and on up. A world transform stays
+     where it was placed, so the chain ends with it.
+     - **Settled at the step, for the owner to object to:** the words, "prefab `player` holds `Collider`, and
+       processor `kyoten::physics::moveCharacters` writes its transform: a collider that moves is not built yet, so
+       hold one only where nothing moves it", and for a child "child `player/hand` holds `Collider`, and moves with
+       `player`, whose transform processor `kyoten::physics::moveCharacters` writes: …"; a processor that writes a
+       transform counts as moving it whether or not it changes it, as a build can only know; and the first such
+       processor the schedule holds is the one named.
+  - **Tested:** the engine's case, a collider on a relative child under a crate turned a quarter about Y gaining its
+    box at (44, 1, −2), 2 m along the world's −Z, its axes its parent's turned, worked by hand and red on a stub that
+    read the child's own value; the engine's 1,267 cases. The tool's `physical` fixture: the fake prints each static
+    body's place, and a wall's relative child `post` is made at load with its body at its wall's place composed, two
+    cases red before; then a content record holding colliders on the player, which `moveCharacters` moves, on
+    `player/hand`, on `player/hand/tip`, on `player/kit/pin` past a group with no transform, and on `player/badge`, a
+    world transform: the four moving ones each refused in its words, the badge and the walls not, and a processor
+    reading a collider's transform (`looked`, `4f82482`) moving nothing. Six cases, each red before the refusal but
+    the walls', which the refusal's mutations hold. The group 21 cases. The tool's nine mutations, on a worktree after the
+    push, all caught: a reader counted as a mover by `looked`, sharpened for it. The engine's four, the hook
+    handed no place, the zone dropped, the scale's sign kept in the box and the rotation dropped, all caught.
+  - **fps's web code** is 611,640 B on emcc 7.0.4, 729 B over 610,911 B, written with its reason (fps `2edcc95`):
+    the hook's place and `nearestTo`, linked in through its walls' colliders. The hello cube holds no collider and
+    holds its record.
+
 - **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
   [examples.md](examples.md) § Decided, 2026-12-07, its built entry, has the game, its cases and its mutations). What
   it showed of the module:
