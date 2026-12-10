@@ -994,6 +994,42 @@ fn void children(ref Tally t) {
               why: patched.count() == before ? "" : all(no: patched));
 }
 
+// The edges of a prefab's children their reader holds: a higher layer's `from` on a child over a lower one's, a
+// grandchild under a dropped child, two children made from one prefab, and a child a variant dropped that a higher layer
+// writes again, declaring it there, so that layer's `null` drops its child.
+fn void childEdges(ref Tally t) {
+    string box = "\"box\": { \"Spin\": {}, \"children\": { \"lid\": { \"Spin\": { \"rate\": 2 } } } }";
+    string crate = "\"crate\": { \"Spin\": { \"rate\": 5 } }";
+    string pair = "\"pair\": { \"Spin\": {}, \"children\": { \"left\": { \"from\": \"box\" }, \"right\": { \"from\": \"box\" } } }";
+    string holder = "\"holder\": { \"Spin\": {}, \"children\": { \"slot\": { \"from\": \"box\" }, \"arm\": { \"Spin\": {}, \"children\": { \"tip\": { \"Spin\": {} } } } } }";
+    string bare = "\"bare\": { \"from\": \"holder\", \"children\": { \"arm\": null } }";
+    string armless = "\"armless\": { \"from\": \"holder\", \"children\": { \"arm\": null } }";
+    MemorySource low = MemorySource.make(label: "content");
+    low.put(path: "kin.records.json", text: "{ \"prefabs\": { " + box + ", " + crate + ", " + pair + ", " + holder + ", " + bare + ", " + armless + " } }");
+    MemorySource mod = MemorySource.make(label: "mod");
+    mod.put(path: "kin.records.json", text: "{ \"prefabs\": { \"holder\": { \"children\": { \"slot\": { \"from\": \"crate\" } } }, \"bare\": { \"children\": { \"arm\": { \"Spin\": { \"rate\": 4 }, \"children\": { \"tip\": null } } } } } }");
+    LoadRefusals no = LoadRefusals.make();
+    Content c = readContent(stack: stackOf(low: give low, high: Optional::Some(value: give mod)), no: no);
+
+    string slotOrigin = c.originOf(entity: "holder/slot");
+    t.verdict(name: "originOf: a higher layer's `from` on a child is the one it starts from", why: slotOrigin == "crate" ? "" : "`${slotOrigin}`");
+    string held = namesText(names: c.entitiesOf(prefab: "holder", no: no));
+    t.verdict(name: "entitiesOf: a child a higher layer makes from another prefab has that prefab's children, not the lower one's",
+              why: held == "holder, holder/arm, holder/arm/tip, holder/slot" ? "" : "got `" + held + "`");
+
+    t.verdict(name: "hasEntity: a grandchild under a dropped child is no entity, though its base child has it",
+              why: !c.hasEntity(entity: "armless/arm/tip") && c.hasEntity(entity: "holder/arm/tip") ? "" : "wrong");
+
+    string paired = namesText(names: c.entitiesOf(prefab: "pair", no: no));
+    t.verdict(name: "entitiesOf: two children made from one prefab each hold its children, neither refused for the other",
+              why: paired == "pair, pair/left, pair/left/lid, pair/right, pair/right/lid" ? "" : "got `" + paired + "`");
+
+    string bared = namesText(names: c.entitiesOf(prefab: "bare", no: no));
+    t.verdict(name: "entitiesOf: a child a variant dropped that a higher layer writes again is declared there, its `null` dropping a child",
+              why: bared == "bare, bare/arm, bare/slot" ? "" : "got `" + bared + "`");
+    t.verdict(name: "childEdges: nothing refused", why: no.any() ? all(no: no) : "");
+}
+
 // What a prefab's children may not be: `children` that is no object, a child that is no object or `null`, a child's
 // key naming no component, a child `from` no prefab, and a prefab that contains itself through its children, directly,
 // through a variant or through a nested prefab, each refused once with its file and its path.
@@ -1042,6 +1078,7 @@ fn void childRefusals(ref Tally t) {
 
 unsafe fn void contentTests(ref Tally t) {
     children(t: t);
+    childEdges(t: t);
     childRefusals(t: t);
     inputLayers(t: t);
     engineInput(t: t);

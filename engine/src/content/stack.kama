@@ -321,8 +321,8 @@ type resource Content {
     }
 
     // An entity's children by name, sorted: its origin's, with the ones its own records write added, and those its
-    // declaring layer, its lowest, sets to `null` dropped. A higher layer's `null` drops nothing, and `checkPrefab`
-    // refuses it.
+    // declaring layer, the lowest that writes it as an object, sets to `null` dropped. A higher layer's `null` drops
+    // nothing, and is refused as it is read (`addChildren`).
     const fn DynamicArray<string> namesIn(const ref string entity, ref DynamicArray<string> visiting) {
         DynamicArray<string> made = DynamicArray.empty();
         if (visiting.contains(item: entity)) { return made; }
@@ -350,7 +350,10 @@ type resource Content {
                 }
                 case None: { }
             };
-            declaring = false;
+            // The declaring layer is the lowest that writes the entity as an object: a variant's `null` below it dropped
+            // it there, and the layer that writes it again declares it, as `addChildren` reads it.
+            bool written = match (layer.tree()) { case Object(members: o): true; case _: false; };
+            if (written) { declaring = false; }
         }
         Optional<string> done = visiting.pop();
         foreach (string n in names) { made.add(item: give n); }
