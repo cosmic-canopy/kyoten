@@ -2916,3 +2916,25 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
   whichever axis is listed first, where the sketch's orthonormalization, Godot's `Basis::get_rotation_quaternion`'s,
   keeps the first column and bends the others to it, so a skewed place's two answers differ. A camera and a light on a
   relative child are posed from it (point 4).
+- **2026-12-09, built: a world place, the reads and `RelativeTransform`** (KYR-62's next piece, the sixty-ninth
+  session, `3cef4c2`, `9406f1d` and `cb5dc8b`), test-first on kama 0.9.1111.
+  - `kyoten::frame`'s `WorldPlace`, a zone, a 3 × 3 part and an offset, and `RelativePlace`, a transform's own value,
+    beside `Pose` and `ZoneCoord`, so the render list can carry one without naming a world type. `then(child:)`
+    composes a child's own value after a place, parent first, its skew kept; `position()` and `point(local:)` are
+    exact, `rotation()` is `Quat.nearestTo` (the entry above), and `scale()` its columns' lengths, the first signed by
+    the determinant.
+  - `world()` and `relative()` on the `Transform` interface and on `WorldTransform`, whose world place is its own value
+    in its zone.
+  - `RelativeTransform`: its own value, and its world place as the step's end left it, which only
+    `placeChild(child:, under:)` writes, through a `friend` grant. It blends its own value as a world transform's is
+    blended, its place the newer sample's, since what draws a child composes its chain (point 6). It has no zone and no
+    cut count of its own.
+  - **Settled at the step, for the owner to object to:** the write is named `placeChild` and exported for the generated
+    world; and the tool refuses a prefab's own entity naming `RelativeTransform`, a root, until `children` come, as
+    decided for one with no placed ancestor. Its record, `"blend": "Linear"`, comes with `children`, the first time a
+    case can see it.
+  - **Tested:** 23 cases, every expected value worked by hand, each piece red first against stubs; 40 mutations, 39
+    caught, two of them after their cases were sharpened, and one refused by kama; the tool's case red without its
+    refusal.
+  - **Next:** `children` and the link component, the end-of-step pass, the render list's place and the per-level
+    blend, then fps's head child carrying the camera.

@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-09, the sixty-eighth session)
+## Where it stands (2026-12-10, the sixty-ninth session)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -23,8 +23,9 @@ the spin fixture runs headless on every leg.
 first in `kyoten-example-fps` and since the sixty-sixth session in kyoten as `templates/hello-cube/`, a test project the
 gate never skips, drawn natively and in each browser, debug and release, by the tool's tests, its lines and its web code
 held to its records by the gate ([design/examples.md](design/examples.md) § Decided, 2026-12-04). Its web code is
-351,469 B on emcc 7.0.4 since the bump to kama 0.9.1103 (the sixty-seventh session), 350,872 B since the scripted device
-(the sixty-sixth session), 347,695 B since the empty world's frame, 347,469 B since
+351,391 B on emcc 7.0.4 since KYR-62's second piece (the sixty-ninth session), 351,351 B since the bump to
+kama 0.9.1111, its JS LF on every host, 351,469 B since the bump to kama 0.9.1103 (the sixty-seventh session),
+350,872 B since the scripted device (the sixty-sixth session), 347,695 B since the empty world's frame, 347,469 B since
 `@kama/graphics`' scatter; the 150 KB gauge is retired, since three.js is a graphics library and not an engine:
 `@kama/graphics`' cube is compared with the same cube on three.js (172,827 B against its 188,951 B), and the hello cube
 keeps its ratchet alone until engines are measured on each platform (KYR-81;
@@ -52,39 +53,42 @@ natively and on wasm, debug and release, a walk's hash equal on every leg; `kyot
 `@kama/jolt`; and vendored C++ leaves the engine's frame guard, held by its own suites (components.md § Decided,
 2026-12-07).
 
-**Step 12's first part is built** (KYR-11, the sixty-sixth session; [design/examples.md](design/examples.md)
-§ Decided, 2026-12-07, its built entry): in `kyoten-example-fps` the player walks, jumps, turns and collides in a
-yard of box prefabs on Jolt, played by script with KYR-84's `--input`, natively and in each browser, debug and
-release. Its camera rides the player's own entity until its head is a child of it. **KYR-62 is under way:** its
-questions are answered (components.md § Decided, 2026-12-07, questions 2 to 4, 6, 8 and 9, and 2026-12-09, the
-sixty-eighth session's questions 3 and 4), and its first piece,
-the `Transform` interface over `WorldTransform`, is on `main` (kyoten `cb573e4`, fps `4447435`). **CI runs the gate**
-(KYR-13's first part, brought forward: web-and-native.md § Decided, 2026-12-08): `tools/test.sh` on GitHub's hosted
-runners, Linux, Windows and macOS, on `main`'s newest commit, a newer push cancelling the run before it, the browser
-legs on macOS's runner alone. It ran green on every leg first on `fe74319`, Windows's in 4 h 33 min, the tool's tests
-92% of its gate; the gate now runs those a group at a time, each its own step, so a run says what each group costs, and
-their parallel run is shaped from that (the sixty-seventh session's question 5). Before a push, each commit's own cases
-and the smoke, the engine's and the tool's tests natively in debug (AGENTS.kyoten.md § Rules, since `fe74319`'s
-green). **The packages run their own gates on CI the same way** (questions 11 and 12, the sixty-sixth session): each
-builds the kama its own `.kama-version` pins, kyoten's, 0.9.1103 since the sixty-seventh session's bump, cached by its
-commit, and every manifest's `"kama"` minimum is that pin; `@kama/graphics`' macOS leg waits on a rerun of the Mac's
-fix (kama-graphics `bd42661`). **The sixty-eighth session built** KYR-13's next two pieces: the tool's tests'
-`--only <group>:<fixture>` (`be069cb`), and the pinned Firefox kept from updating itself, a Firefox of another
-version refused, in kyoten (`17c4ddd`) and each package, after this machine's own was found at 161.0.1; and CI on
-`b2fd7d8`, red on the gate's count of wrongstage's cases, which `d210549` had raised, is fixed (`056a4e5`). **Next**
-(the owner's answers to the sixty-eighth session's questions 2 to 4, "2 A, 3 A, 4 A"): CI on `056a4e5`'s push read
-first, and fixed if red; then the bump to kama's newest, 0.9.1111 (the sixty-ninth session's question 1, in place of
-0.9.1104), KY-79's fix and KY-81's, as its own commit, the hello cube's and fps's web-size entries for emcc 7.0.4
-written on it (web-and-native.md § Decided, 2026-12-09); then KYR-62's next piece, test-first, as
-components.md § Decided (2026-12-09, questions 3 and 4) shapes it: `RelativeTransform` and its `WorldPlace`,
-`world()` and `relative()`, the render list carrying a mesh's world place, the rotation read by std's `Quat.nearestTo`
-(components.md § Decided, 2026-12-09), a child drawn by blending each level and composing its chain, `children`, the
-end-of-step pass, and fps's head child carrying the camera. Beside it, KYR-13's rest: the port's four mutations no case
-catches, each shown equivalent or its case sharpened; a generic backend refused at its record, with a fixture, which
-`implements-takes-when` asks for; the tool's groups in parallel from CI's per-group times, the example group's 9,616 s
-on Windows read first; and `@kama/window`'s Linux leg on `03ee60c` rerun, still red at the readying, then `.siblings`
-moved to the three packages' Firefox commits. Sessions are kept short: a commit's long runs go on after its push, and
-the session moves on (the owner, 2026-12-09).
+**Step 12's first part is built** (KYR-11, the sixty-sixth session; [design/examples.md](design/examples.md) § Decided,
+2026-12-07, its built entry): in `kyoten-example-fps` the player walks, jumps, turns and collides in a yard of box
+prefabs on Jolt, played by script with KYR-84's `--input`, natively and in each browser, debug and release. Its camera
+rides the player's own entity until its head is a child of it. **KYR-62 is under way:** its questions are answered
+(components.md § Decided, 2026-12-07, questions 2 to 4, 6, 8 and 9, and 2026-12-09, the sixty-eighth session's questions
+3 and 4), and its first piece, the `Transform` interface over `WorldTransform`, is on `main` (kyoten `cb573e4`, fps
+`4447435`). Its second is built (the sixty-ninth session; components.md § Decided, 2026-12-09, its built entry): the
+frame tier's `WorldPlace` and `RelativePlace`, the reads `world()` and `relative()`, and `RelativeTransform`, its world
+place written by the engine's `placeChild` alone (`3cef4c2`, `9406f1d`, `cb5dc8b`), local until kama's pin is on its
+GitHub (below). **CI runs the gate** (KYR-13's first part, brought forward: web-and-native.md § Decided, 2026-12-08):
+`tools/test.sh` on GitHub's hosted runners, Linux, Windows and macOS, on `main`'s newest commit, a newer push cancelling
+the run before it, the browser legs on macOS's runner alone. It ran green on every leg first on `fe74319`, Windows's in
+4 h 33 min, the tool's tests 92% of its gate; the gate now runs those a group at a time, each its own step, so a run
+says what each group costs, and their parallel run is shaped from that (the sixty-seventh session's question 5). Before
+a push, each commit's own cases and the smoke, the engine's and the tool's tests natively in debug (AGENTS.kyoten.md §
+Rules, since `fe74319`'s green). **The packages run their own gates on CI the same way** (questions 11 and 12, the
+sixty-sixth session): each builds the kama its own `.kama-version` pins, kyoten's, 0.9.1111 since the sixty-ninth
+session's bump, cached by its commit, and every manifest's `"kama"` minimum is that pin. **The sixty-ninth session
+built** the bump to kama 0.9.1111 (`8ff620c`; web-and-native.md § Decided, 2026-12-09), KY-79's fix, KY-80's and
+KY-81's, and KYR-62's second piece (above), and showed two of the port's four uncaught mutations caught or equivalent
+(KYR-13's row). **Its commits wait on kama's GitHub** (AGENTS.kyoten.md § Build, `4ea08a6`): the pin, `6e2992f4`, is a
+commit of `../kama`'s own clone, whose `dev` on GitHub is at 0.9.1108 (`3cdec8a8`), so the six packages' bump commits,
+pushed, ran red at their first step, the clone of kama, and kyoten's eight commits from `e154f2d` to this record are
+held, local, until kama's session pushes 0.9.1109 to 0.9.1111 as they are. **Next:** once kama's are pushed, the
+packages' runs rerun and kyoten pushed, CI read on each, `@kama/window`'s Linux leg included, red on `03ee60c` and not
+yet run past the setup since, the packages' bump commits already the ones `.siblings` names. Then KYR-62's next piece,
+test-first: `children` and the link component, `RelativeTransform`'s record and its `Linear` blend, with their refusals
+(a cycle, a relative child with no placed ancestor, `Character` on a relative child, a collider whose chain moves); the
+end-of-step pass calling `placeChild`, parents first, where a chain moved; the render list carrying a mesh's world
+place; a child drawn by blending each level and composing its chain; and fps's head child carrying the camera. Beside
+it, KYR-13's rest: the port's other two mutations, each with a sharpened case, drafted in
+`.scratch/s69/generic_value.py` (a generic `type value` refused as an entity's component at its record, in a prefab and
+in a requirement, and taken as a world component, refused only for its backend); a generic backend refused at its
+record, with a fixture; `unscoped` replaced by the answer's `imports` map; and the tool's groups in parallel from CI's
+per-group times, the example group's 9,616 s on Windows read first. Sessions are kept short: a commit's long runs go on
+after its push, and the session moves on (the owner, 2026-12-09).
 
 **Three machines work the slice** (the owner, 2026-12-08: "Would it help to start splitting some tasks between my
 Linux or Mac machines? I would like to try and speed up development a bit if possible."), each claiming a row in its
@@ -1259,6 +1263,54 @@ forty-fourth). Where the work is:**
      the generated `run` in the tool, test-first on its fixtures, `spin` running through it natively and on wasm under
      `--headless --fixed-fps 60 --quit-after N`; `engine/content/`'s first record;
      `folderFor` and its exception removed; REFERENCE's tier picture with `run` in `kyoten::platform`.
+
+**The sixty-ninth session** (2026-12-09 and 10, the Windows box). Nothing was incoming at its start: kyoten, the four
+packages by path, fps and vr matched their origins. kama had moved to 0.9.1110 (`109a5274`), KY-80's ask (KR-491,
+0.9.1109) and KY-81's (KR-492, 0.9.1110) shipped since the decision of the day before, and 0.9.1111 (`6e2992f4`) shipped
+while the pin was made.
+- **CI on `f098e1f`** (the sixty-eighth session's readying, `056a4e5`'s fix in it): green on every leg, Windows's
+  ending at 06:14 UTC.
+- **Question 1, the bump's target** (asked at the start; "A: 0.9.1110 (Recommended)"): kama's newest, in place of
+  0.9.1104, KY-79, KY-80 and KY-81 fixed in one bump and KY-81's stopgap never written; the pin made at 0.9.1111, which
+  adds one fix of a packager's quoting on Windows that kyoten does not reach (`e154f2d`; web-and-native.md § Decided,
+  2026-12-09). Set aside: (B) 0.9.1104, then a second bump; (C) 0.9.1104, with kyoten's own quaternion from a matrix.
+- **Question 2, `@kama/window`'s red Linux leg on `03ee60c`** ("B: The bump's push reruns it"): the bump's run went red
+  at its setup (below), so the leg is not yet run again past it.
+- **Built: the bump** (`8ff620c`): the pin from a clean clone at `6e2992f4`, `.kama-version`'s history, and the
+  `"kama"` minimum `>=0.9.1111` in 36 manifests; KY-79, KY-80 and KY-81 each run in its smallest form on the old binary
+  and the new, and closed. On emcc 7.0.4 the hello cube's web code is 351,351 B, its JS LF; fps's 605,331 B (fps
+  `b65bf54`); `@kama/graphics`' cube 189,833 B, 59 B under its CRLF entry. The six packages are each bumped in a commit
+  of their own and pushed (kama-window `7a53864`, kama-gpu `fadc75c`, kama-graphics `60ab939`, kama-jolt `389b047`,
+  kama-image `1672bc5`, kama-imagediff `e22dec9`), and `.siblings` names them. The smoke green: `kama check` on the
+  engine, its tests, the tool and Jolt's adapter, and the engine's and the tool's tests natively in debug.
+- **The pin is not on kama's GitHub.** Each package's run failed at its first step, the clone of kama at the commit its
+  `.kama-version` names: `../kama`'s `dev` is five commits past its GitHub's, at 0.9.1108 (`3cdec8a8`), 0.9.1109 to
+  0.9.1111 not pushed, and nothing is pushed to kama from here. AGENTS.kyoten.md § Build now says a bump's pin is a
+  commit on kama's GitHub `dev`, checked with `git -C ../kama ls-remote origin dev` (`4ea08a6`). kyoten's commits are
+  held until kama's are pushed; no new pin is needed if they are pushed as they are.
+- **Built: KYR-62's second piece** (`3cef4c2`, `9406f1d`, `cb5dc8b`; components.md § Decided, 2026-12-09, its built
+  entry): `WorldPlace` and `RelativePlace` in `kyoten::frame`, the reads `world()` and `relative()`, `RelativeTransform`
+  and `placeChild`, and the tool's refusal of a prefab's own entity naming `RelativeTransform`. The engine's cases went
+  from 1,197 to 1,220. 23 cases, each piece red first against stubs; 40 mutations, 39 caught, two after their cases
+  were sharpened (a tilt about X before `rotateY`, and a blend at 1.5), and one refused by kama (the cached place as a
+  `@field`, `WorldPlace` having no serializer).
+- **The web code's records** (`dd8a985`, fps `8031904`): the hello cube 351,391 B, 40 B over, and fps 605,021 B, 310 B
+  under, neither game's source changed. Bisected by commit, each game built at each commit's engine: `WorldPlace` moved
+  neither; the reads moved the hello cube −391 B and fps −58 B; `RelativeTransform` +431 B and −252 B. Each game reaches
+  its transform through `Transform t`, which kama lowers to an object pointer and a vtable, so one change moving the two
+  games opposite ways is the optimizer's over the changed file. Each entry is written with that reason, as the gate
+  asks.
+- **The port's four uncaught mutations** (KYR-13's row): `const-value-read-as-value` is caught on `refusal:processors`,
+  which no earlier run used; `unmet-no-continue` is equivalent, its `continue` reaching only the lists the emit step
+  reads, which never runs once a refusal is recorded; `table-takes-generic-value` and `world-refuses-value` each need a
+  sharpened case, drafted for the next session.
+- **Windows restarted the machine** at 19:44 PST, Windows Update's orchestrator (a planned service-pack restart, then a
+  planned upgrade at 19:47), outside the active hours 0 to 17, stopping a run of the tool's tests on `cb5dc8b` after its
+  spin, bare and schedule groups had passed; the web code's records were finished after it, and the rest of the tests
+  are left to CI (the owner, 2026-12-10).
+- **For the Mac's record:** kama's KR-493 (0.9.1111's range) traps an arena reset with live blocks, which `@kama/audio`'s
+  `tests/src/nodes_tests.kama:162-183` (`readyMade`) does, so its bump past 0.9.1103 meets it; and KR-494 turns
+  recovery off in its `crossing.kama:133` (`drain`).
 
 **The sixty-eighth session** (2026-12-09, the Windows box). Nothing was incoming at its start: kyoten, the four
 packages, fps and vr matched their origins and `.siblings`, and kama's two commits since the pin were roadmap lines.
