@@ -32,8 +32,8 @@ import { std::collections::DynamicArray, std::collections::SortedMap, std::io::I
          kyoten::records::SceneRecord, RecordSource, ContentFile, ZoneFile,
          PlacementRecord, subtreeText, mergeText, readTree };
 
-export { LoadRefusals, LayerStack, Subtree, Placement, Content, readContent, readScene, notMainLayer, componentList,
-         listed };
+export { LoadRefusals, LayerStack, Subtree, Placement, Content, readContent, readScene, addPrefab, notMainLayer,
+         componentList, listed, subjectOf, parentOf };
 
 // What a read refused, each as `<file>: <what>`. A line already there is not added again, so a refusal met once per
 // component is named once. It is an `Error`, so a load returns it in a `Result`; its message is every line.
@@ -139,6 +139,10 @@ type resource Placement {
 // What the stack holds once read.
 type resource Content {
     SortedMap<string, DynamicArray<Subtree>> prefabTrees = SortedMap.empty();
+    // Each child's tree in every layer that writes it, by its path (`player/head`), lowest layer first; a layer's
+    // `null` for a child is kept as written (components § Decided, 2026-12-07, KYR-62's question 2).
+    SortedMap<string, DynamicArray<Subtree>> childTrees = SortedMap.empty();
+    DynamicArray<Subtree> noTrees = DynamicArray.empty();
     string sceneName = "";
     DynamicArray<Placement> placementList = DynamicArray.empty();
     Optional<string> titleSet = Optional::None;
@@ -153,7 +157,8 @@ type resource Content {
     DynamicArray<string> worldKeys = DynamicArray.empty();
     DynamicArray<Subtree> worldValues = DynamicArray.empty();
 
-    friend readContent[prefabTrees, titleSet, widthSet, heightSet, bindingsSet, inputSet, startSet, startFileSet, worldKeys, worldValues];
+    friend readContent[titleSet, widthSet, heightSet, bindingsSet, inputSet, startSet, startFileSet, worldKeys, worldValues];
+    friend addPrefab[prefabTrees, addChildren];
     friend fillScene[sceneName, placementList, zoneSizeSet];
 
     public ctor make() { }
@@ -166,12 +171,14 @@ type resource Content {
     }
     public const fn bool hasPrefab(const ref string prefab) { return this.prefabTrees.contains(key: prefab); }
 
-    // The file of the highest layer that writes the prefab, or "" when none does.
+    // The file of the highest layer that writes the prefab, or a child by its path; a child no layer writes, one its
+    // parent has from its base, is named by its parent's file. "" when none does.
     public const fn string fileOf(const ref string prefab) {
-        if (!this.prefabTrees.contains(key: prefab)) { return ""; }
-        isize n = this.prefabTrees.getRef(key: prefab).length();
-        if (n == 0) { return ""; }
-        return copy this.prefabTrees.getRef(key: prefab)[n - 1].file();
+        isize n = this.treesOf(entity: prefab).length();
+        if (n > 0) { return copy this.treesOf(entity: prefab)[n - 1].file(); }
+        string parent = parentOf(path: prefab);
+        if (parent.isEmpty()) { return ""; }
+        return this.fileOf(prefab: parent);
     }
 
     // The window's title: the highest layer's `app.title`, else `fallback`, the game's name.
@@ -227,13 +234,68 @@ type resource Content {
     // the ones below it: 64 when none writes one (components § Decided, question 9).
     public const fn int32 zoneSize() { return this.zoneSizeSet; }
 
-    // The prefab it starts `from`, as the highest layer that says so writes it, or "".
-    const fn string fromOf(const ref string prefab) {
-        if (!this.prefabTrees.contains(key: prefab)) { return ""; }
-        isize i = this.prefabTrees.getRef(key: prefab).length();
+    // The trees that write an entity, lowest layer first: a prefab's, or a child's by its path, where a variant's `null`
+    // dropping the child is one; none when no layer writes it, as for a child its parent has from its base.
+    public const fn const ref DynamicArray<Subtree> treesOf(const ref string entity) {
+        if (this.prefabTrees.contains(key: entity)) { return this.prefabTrees.getRef(key: entity); }
+        if (this.childTrees.contains(key: entity)) { return this.childTrees.getRef(key: entity); }
+        return this.noTrees;
+    }
+
+    // Each child a tree writes, by its path below `path`, its own children after it, refusing `children` that is no
+    // object, a child that is neither an object nor `null`, and a `null` for a child in a layer above the one that
+    // declares `path`, its lowest: a higher layer lays its values over a lower one's and drops none of its children.
+    // The tree is `path`'s newest, the layers below it already read.
+    fn void addChildren(const ref string path, const ref JsonValue tree, const ref string file, ref LoadRefusals no) {
+        Optional<JsonValue> kids = tree.get(key: "children");
+        match (give kids) {
+            case Some(value: k): {
+                bool isObject = match (k) { case Object(members: m): true; case _: false; };
+                if (!isObject) {
+                    no.add(where: file, what: subjectOf(path: path) + ": `children` holds each child by its name, an object of its components or `null`");
+                    return;
+                }
+                // The layer that declares `path`: the lowest of the ones below this tree's that writes it.
+                string declared = "";
+                isize below = this.treesOf(entity: path).length() - 1;
+                isize i = 0;
+                while (i < below && declared.isEmpty()) {
+                    bool gone = match (this.treesOf(entity: path)[i].tree()) { case Null: true; case _: false; };
+                    if (!gone) { declared = copy this.treesOf(entity: path)[i].file(); }
+                    i = i + 1;
+                }
+                string kind = parentOf(path: path).isEmpty() ? "prefab" : "child";
+                DynamicArray<string> names = DynamicArray.empty();
+                match (k) { case Object(members: m): { foreach (string n in m.iterator()) { names.add(item: give n); } } case _: { } };
+                foreach (const ref string n in names.iterConst()) {
+                    string child = path + "/" + n;
+                    Optional<JsonValue> v = k.get(key: n);
+                    JsonValue value = match (give v) { case Some(value: j): give j; case None: JsonValue::Null; };
+                    bool childObject = match (value) { case Object(members: o): true; case _: false; };
+                    bool dropped = match (value) { case Null: true; case _: false; };
+                    if (!childObject && !dropped) {
+                        no.add(where: file, what: "child `${child}` is no object of components: a child is written as a prefab is, or `null` to drop it");
+                        continue;
+                    }
+                    if (dropped && !declared.isEmpty()) {
+                        no.add(where: file, what: subjectOf(path: path) + " drops child `${n}` with `null` over a lower layer's ${kind} (${declared}): a higher layer lays its values over a lower one's and drops none of its children, so start a variant `from` it that drops it");
+                        continue;
+                    }
+                    if (!this.childTrees.contains(key: child)) { this.childTrees.put(key: copy child, value: DynamicArray.empty()); }
+                    this.childTrees.getRefMut(key: child).add(item: Subtree.of(file: copy file, subject: subjectOf(path: child), tree: copy value));
+                    if (childObject) { this.addChildren(path: child, tree: value, file: file, no: no); }
+                }
+            }
+            case None: { }
+        };
+    }
+
+    // The prefab an entity's own records say it starts `from`, as the highest layer that says so writes it, or "".
+    const fn string writtenFrom(const ref string entity) {
+        isize i = this.treesOf(entity: entity).length();
         while (i > 0) {
             i = i - 1;
-            Optional<JsonValue> f = this.prefabTrees.getRef(key: prefab)[i].tree().get(key: "from");
+            Optional<JsonValue> f = this.treesOf(entity: entity)[i].tree().get(key: "from");
             match (f) {
                 case Some(value: v): { match (v) { case String(value: s): { return copy s; } case _: { } }; }
                 case None: { }
@@ -242,21 +304,166 @@ type resource Content {
         return "";
     }
 
-    // A prefab's chain, base first: the prefab it starts from, through a chain, then itself. A base that no layer
-    // writes, or a circle, is refused and ends the chain.
+    // What an entity starts from: the prefab its records name `from`; else, for a child, its parent's origin's child of
+    // the same name, which a variant's child is laid over and a nested prefab's child comes from; else "".
+    // `visiting` holds the entities whose children are being gathered, so a circle of variants ends.
+    const fn string originIn(const ref string entity, ref DynamicArray<string> visiting) {
+        string written = this.writtenFrom(entity: entity);
+        if (!written.isEmpty()) { return written; }
+        string parent = parentOf(path: entity);
+        if (parent.isEmpty()) { return ""; }
+        string above = this.originIn(entity: parent, visiting: visiting);
+        if (above.isEmpty()) { return ""; }
+        string leaf = leafOf(path: entity);
+        DynamicArray<string> names = this.namesIn(entity: above, visiting: visiting);
+        if (names.contains(item: leaf)) { return above + "/" + leaf; }
+        return "";
+    }
+
+    // An entity's children by name, sorted: its origin's, with the ones its own records write added, and those its
+    // declaring layer, its lowest, sets to `null` dropped. A higher layer's `null` drops nothing, and `checkPrefab`
+    // refuses it.
+    const fn DynamicArray<string> namesIn(const ref string entity, ref DynamicArray<string> visiting) {
+        DynamicArray<string> made = DynamicArray.empty();
+        if (visiting.contains(item: entity)) { return made; }
+        visiting.add(item: copy entity);
+        SortedMap<string, bool> names = SortedMap.empty();
+        string origin = this.originIn(entity: entity, visiting: visiting);
+        if (!origin.isEmpty()) {
+            DynamicArray<string> inherited = this.namesIn(entity: origin, visiting: visiting);
+            foreach (const ref string n in inherited.iterConst()) { names.put(key: copy n, value: true); }
+        }
+        bool declaring = true;
+        foreach (const ref Subtree layer in this.treesOf(entity: entity).iterConst()) {
+            Optional<JsonValue> kids = layer.tree().get(key: "children");
+            match (give kids) {
+                case Some(value: k): {
+                    DynamicArray<string> written = DynamicArray.empty();
+                    match (k) { case Object(members: m): { foreach (string n in m.iterator()) { written.add(item: give n); } } case _: { } };
+                    foreach (const ref string n in written.iterConst()) {
+                        Optional<JsonValue> v = k.get(key: n);
+                        bool dropped = match (v) { case Some(value: j): match (j) { case Null: true; case _: false; }; case None: false; };
+                        bool shaped = match (v) { case Some(value: j): match (j) { case Object(members: o): true; case _: false; }; case None: false; };
+                        if (dropped && declaring) { Optional<bool> was = names.remove(key: n); }
+                        if (shaped) { names.put(key: copy n, value: true); }
+                    }
+                }
+                case None: { }
+            };
+            declaring = false;
+        }
+        Optional<string> done = visiting.pop();
+        foreach (string n in names) { made.add(item: give n); }
+        return made;
+    }
+
+    // What an entity starts from (`originIn`), the prefab its records name `from` or its parent's origin's child of the
+    // same name, or "" for none.
+    public const fn string originOf(const ref string entity) {
+        DynamicArray<string> visiting = DynamicArray.empty();
+        return this.originIn(entity: entity, visiting: visiting);
+    }
+
+    // An entity's children by name, sorted (`namesIn`).
+    public const fn DynamicArray<string> childNamesOf(const ref string entity) {
+        DynamicArray<string> visiting = DynamicArray.empty();
+        return this.namesIn(entity: entity, visiting: visiting);
+    }
+
+    // Whether the content makes an entity of this path: a prefab some layer declares, or a child of one.
+    public const fn bool hasEntity(const ref string entity) {
+        string parent = parentOf(path: entity);
+        if (parent.isEmpty()) { return this.prefabTrees.contains(key: entity); }
+        if (!this.hasEntity(entity: parent)) { return false; }
+        DynamicArray<string> names = this.childNamesOf(entity: parent);
+        return names.contains(item: leafOf(path: entity));
+    }
+
+    // The entities a prefab makes, each named by its path: the prefab, then each child by name, each child's own before
+    // the next. A child is made as the nearest of its chain that some layer writes (`madeAs`); one made as one of its
+    // ancestors is would make that ancestor again below itself, without end, so it is refused, once, and left out with
+    // what it would hold (components § Decided, 2026-12-07, KYR-62's question 2's settled refusal). Its chain alone
+    // reaching an ancestor ends: a variant that drops the child it would repeat through holds a finite tree. None for a
+    // prefab no layer declares.
+    public const fn DynamicArray<string> entitiesOf(const ref string prefab, ref LoadRefusals no) {
+        DynamicArray<string> made = DynamicArray.empty();
+        if (!this.prefabTrees.contains(key: prefab)) { return made; }
+        made.add(item: copy prefab);
+        DynamicArray<string> aboveNames = DynamicArray.empty();
+        DynamicArray<string> above = DynamicArray.empty();
+        this.addDescendants(entity: prefab, root: prefab, aboveNames: aboveNames, above: above, into: made, no: no);
+        return made;
+    }
+
+    // What a child is made as: the nearest member of its chain, itself first, that some layer writes; itself when none
+    // does. A child its parent's records name is written; one they do not is made as its origin is.
+    const fn string madeAs(const ref string child, ref LoadRefusals quiet) {
+        DynamicArray<string> chain = this.chainOf(prefab: child, no: quiet);
+        isize i = chain.length();
+        while (i > 0) {
+            i = i - 1;
+            foreach (const ref Subtree layer in this.treesOf(entity: chain[i]).iterConst()) {
+                bool shaped = match (layer.tree()) { case Object(members: m): true; case _: false; };
+                if (shaped) { return copy chain[i]; }
+            }
+        }
+        return copy child;
+    }
+
+    // `entity`'s children into `into`, each followed by its own. `aboveNames` holds `entity` and its ancestors below the
+    // prefab, by path, and `above` what each is made as, in the same order.
+    const fn void addDescendants(const ref string entity, const ref string root, ref DynamicArray<string> aboveNames,
+                                 ref DynamicArray<string> above, ref DynamicArray<string> into, ref LoadRefusals no) {
+        DynamicArray<string> names = this.childNamesOf(entity: entity);
+        foreach (const ref string n in names.iterConst()) {
+            string child = entity + "/" + n;
+            LoadRefusals quiet = LoadRefusals.make();
+            string made = this.madeAs(child: child, quiet: quiet);
+            string ancestor = "";
+            isize i = 0;
+            while (i < above.length()) {
+                if (above[i] == made) { ancestor = copy aboveNames[i]; }
+                i = i + 1;
+            }
+            if (!ancestor.isEmpty()) {
+                no.add(where: this.fileOf(prefab: child), what: "prefab `${root}` would hold children without end: `${child}` is made from `${made}`, as its ancestor `${ancestor}` is");
+                continue;
+            }
+            into.add(item: copy child);
+            aboveNames.add(item: copy child);
+            above.add(item: copy made);
+            this.addDescendants(entity: child, root: root, aboveNames: aboveNames, above: above, into: into, no: no);
+            Optional<string> doneName = aboveNames.pop();
+            Optional<string> doneAs = above.pop();
+        }
+    }
+
+    // Every entity the content makes, prefab by prefab in name order, each as `entitiesOf` gives it.
+    public const fn DynamicArray<string> entityNames(ref LoadRefusals no) {
+        DynamicArray<string> made = DynamicArray.empty();
+        foreach (string p in this.prefabTrees) {
+            DynamicArray<string> each = this.entitiesOf(prefab: p, no: no);
+            foreach (const ref string e in each.iterConst()) { made.add(item: copy e); }
+        }
+        return made;
+    }
+
+    // An entity's chain, base first: what it starts from (`originOf`), through a chain, then itself. A prefab named
+    // `from` that no layer writes, or a circle, is refused and ends the chain.
     public const fn DynamicArray<string> chainOf(const ref string prefab, ref LoadRefusals no) {
         DynamicArray<string> up = DynamicArray.empty();
         up.add(item: copy prefab);
         string at = copy prefab;
         while (true) {
-            string start = this.fromOf(prefab: at);
+            string start = this.originOf(entity: at);
             if (start.isEmpty()) { break; }
-            if (!this.prefabTrees.contains(key: start)) {
-                no.add(where: this.fileOf(prefab: at), what: "prefab `${at}` starts `from` `${start}`, which no content file declares");
+            bool written = !this.writtenFrom(entity: at).isEmpty();
+            if (written && !this.prefabTrees.contains(key: start)) {
+                no.add(where: this.fileOf(prefab: at), what: subjectOf(path: at) + " starts `from` `${start}`, which no content file declares");
                 break;
             }
             if (up.contains(item: start)) {
-                no.add(where: this.fileOf(prefab: at), what: "prefab `${at}` starts `from` `${start}`, which starts from it in turn: a variant chain ends at a base");
+                no.add(where: this.fileOf(prefab: at), what: subjectOf(path: at) + " starts `from` `${start}`, which starts from it in turn: a variant chain ends at a base");
                 break;
             }
             up.add(item: copy start);
@@ -271,16 +478,16 @@ type resource Content {
         return chain;
     }
 
-    // Every subtree that sets one component of a prefab, by any of its spellings, in the order they are laid: the
-    // chain's base first, and each prefab's layers lowest first. A `null` is a variant dropping the component, so a
-    // variant further down that adds it again starts from its code's values, none laid before the drop.
+    // Every subtree that sets one component of an entity, a prefab or a child by its path, by any of its spellings, in
+    // the order they are laid: the chain's base first, and each entity's layers lowest first. A `null` is a variant
+    // dropping the component, so a variant further down that adds it again starts from its code's values, none laid
+    // before the drop.
     public const fn DynamicArray<Subtree> subtreesOf(const ref string prefab, const ref DynamicArray<string> spellings,
                                                      ref LoadRefusals no) {
         DynamicArray<Subtree> made = DynamicArray.empty();
         DynamicArray<string> chain = this.chainOf(prefab: prefab, no: no);
         foreach (const ref string p in chain.iterConst()) {
-            if (!this.prefabTrees.contains(key: p)) { continue; }
-            foreach (const ref Subtree layer in this.prefabTrees.getRef(key: p).iterConst()) {
+            foreach (const ref Subtree layer in this.treesOf(entity: p).iterConst()) {
                 foreach (const ref string s in spellings.iterConst()) {
                     Optional<JsonValue> v = layer.tree().get(key: s);
                     match (give v) {
@@ -297,16 +504,20 @@ type resource Content {
         return made;
     }
 
-    // Refuse what a prefab's keys say that its family cannot hold: a key naming none of its components (whose
+    // Refuse what an entity's keys say that its family cannot hold: a key naming none of its components (whose
     // spellings the generated half hands in), a layer other than `main`, and a `null` on a component it has. `from`,
-    // `layer` and `note` are a prefab's own keys. A `null` in the layer that declares the prefab, its lowest, on a
-    // component its family does not hold is a variant's drop, which the build resolved and built the family without;
-    // a higher layer's `null` is refused, as the generator refuses one in a game's own layers.
+    // `layer`, `note` and `children` are an entity's own keys. A `null` in the layer that declares the entity, its
+    // lowest, on a component its family does not hold is a variant's drop, which the build resolved and built the family
+    // without; a higher layer's `null` is refused, as the generator refuses one in a game's own layers. A higher layer's
+    // `null` for a child is refused as it is read (`addChildren`).
     public const fn void checkPrefab(const ref string prefab, const ref DynamicArray<string> spellings, ref LoadRefusals no) {
-        if (!this.prefabTrees.contains(key: prefab)) { return; }
         string family = componentList(spellings: spellings);
+        string subject = subjectOf(path: prefab);
+        string kind = parentOf(path: prefab).isEmpty() ? "prefab" : "child";
         string declared = "";
-        foreach (const ref Subtree layer in this.prefabTrees.getRef(key: prefab).iterConst()) {
+        foreach (const ref Subtree layer in this.treesOf(entity: prefab).iterConst()) {
+            bool gone = match (layer.tree()) { case Null: true; case _: false; };
+            if (gone) { continue; }
             bool declaring = declared.isEmpty();
             if (declaring) { declared = copy layer.file(); }
             match (layer.tree()) {
@@ -315,29 +526,30 @@ type resource Content {
                         if (k == "from" || k == "note") { continue; }
                         Optional<JsonValue> v = layer.tree().get(key: k);
                         JsonValue value = match (give v) { case Some(value: j): give j; case None: JsonValue::Null; };
+                        if (k == "children") { continue; }
                         if (k == "layer") {
                             string named = match (value) { case String(value: s): copy s; case _: subtreeText(of: value); };
                             if (named != "main") {
-                                no.add(where: layer.file(), what: notMainLayer(subject: "prefab `" + prefab + "`", layer: named));
+                                no.add(where: layer.file(), what: notMainLayer(subject: subject, layer: named));
                             }
                             continue;
                         }
                         bool isNull = match (value) { case Null: true; case _: false; };
                         if (isNull && !declaring) {
-                            no.add(where: layer.file(), what: "prefab `${prefab}` drops `${k}` with `null` over a lower layer's prefab (${declared}): a higher layer lays its values over a lower one's and drops none of its components");
+                            no.add(where: layer.file(), what: subject + " drops `${k}` with `null` over a lower layer's ${kind} (${declared}): a higher layer lays its values over a lower one's and drops none of its components");
                             continue;
                         }
                         if (isNull && !spellings.contains(item: k)) { continue; }
                         if (!spellings.contains(item: k)) {
-                            no.add(where: layer.file(), what: "prefab `${prefab}` names `${k}`, which is no component of its family: ${family}");
+                            no.add(where: layer.file(), what: subject + " names `${k}`, which is no component of its family: ${family}");
                             continue;
                         }
                         if (isNull) {
-                            no.add(where: layer.file(), what: "prefab `${prefab}` drops `${k}` with `null`, which its family has: a variant that drops a component is a family of its own, which a build decides");
+                            no.add(where: layer.file(), what: subject + " drops `${k}` with `null`, which its family has: a variant that drops a component is a family of its own, which a build decides");
                         }
                     }
                 }
-                case _: { no.add(where: layer.file(), what: "prefab `${prefab}` is no object of components"); }
+                case _: { no.add(where: layer.file(), what: subject + " is no object of components"); }
             };
         }
     }
@@ -371,6 +583,24 @@ fn string componentList(const ref DynamicArray<string> spellings) {
     return listed(items: shown);
 }
 
+// The path of an entity's parent, "" for a prefab's own entity: `player/head` gives `player`.
+fn string parentOf(const ref string path) {
+    isize i = path.length();
+    while (i > 0) {
+        i = i - 1;
+        if (path[i] == 47ui8) { return path.substring(start: 0, end: i); }
+    }
+    return "";
+}
+
+// The last name of an entity's path: `player/head` gives `head`.
+fn string leafOf(const ref string path) { return fileNameOf(path: path); }
+
+// How a refusal names an entity: `prefab `player``, or `child `player/head`` by its path.
+fn string subjectOf(const ref string path) {
+    return parentOf(path: path).isEmpty() ? "prefab `" + path + "`" : "child `" + path + "`";
+}
+
 fn string lastPart(const ref string path) {
     isize i = path.length();
     while (i > 1) {
@@ -400,6 +630,16 @@ fn string fileNameOf(const ref string path) {
 // What a refusal says of a layer other than `main`, for a prefab or a placement: the loader and the tool say it alike.
 fn string notMainLayer(const ref string subject, const ref string layer) {
     return subject + " names layer `" + layer + "`, and only `main` is built yet: more layers come with their row (KYR-61)";
+}
+
+// One layer's tree of a prefab, laid above what the layers below it wrote, with each child it writes by its path: what
+// `readContent` does for each prefab a layer holds, and what the `kyoten` tool does as it reads the same records at
+// build, so the two refuse a prefab's children in the same words.
+fn void addPrefab(ref Content into, const ref string prefab, const ref JsonValue tree, const ref string file,
+                  ref LoadRefusals no) {
+    if (!into.prefabTrees.contains(key: prefab)) { into.prefabTrees.put(key: copy prefab, value: DynamicArray.empty()); }
+    into.prefabTrees.getRefMut(key: prefab).add(item: Subtree.of(file: copy file, subject: "prefab `" + prefab + "`", tree: copy tree));
+    into.addChildren(path: prefab, tree: tree, file: file, no: no);
 }
 
 // Every content file of every layer, lowest first, and the first scene's placements.
@@ -488,9 +728,7 @@ fn Content readContent(const ref LayerStack stack, ref LoadRefusals no) {
                     continue;
                 }
                 writtenHere.put(key: copy p, value: copy file);
-                if (!c.prefabTrees.contains(key: p)) { c.prefabTrees.put(key: copy p, value: DynamicArray.empty()); }
-                c.prefabTrees.getRefMut(key: p).add(item: Subtree.of(file: copy file, subject: "prefab `" + p + "`",
-                                                                     tree: copy cf.prefabs().getRef(key: p)));
+                addPrefab(into: c, prefab: p, tree: cf.prefabs().getRef(key: p), file: file, no: no);
             }
             foreach (string w in cf.world()) {
                 if (w == "note") { continue; }

@@ -1,7 +1,7 @@
 // kyoten::world (components § Decided): `WorldTransform` (question 9: a zone and a float32 offset, on std::math, Y up and
 // right-handed), the 8-byte `Handle` (question 8, part a, choice 3) and the chunk-size rule (question 6, choice 4).
 
-import { Tally, kyoten::world::WorldTransform, kyoten::world::ZoneGrid, kyoten::frame::ZoneCoord, kyoten::frame::Handle, kyoten::world::ChunkSize,
+import { Tally, kyoten::world::WorldTransform, kyoten::world::ChildOf, kyoten::world::ZoneGrid, kyoten::frame::ZoneCoord, kyoten::frame::Handle, kyoten::world::ChunkSize,
          kyoten::world::ColumnStamp, kyoten::frame::FrameTime,
          std::math::Vec3, std::math::Quat, std::serialization::text::json::JsonDeserializer, std::memory::Owned };
 
@@ -440,9 +440,24 @@ fn void blendAtCases(ref Tally t) {
               why: slow == 0.5 ? "" : "${slow}");
 }
 
+// A child's link to its parent (components § Decided, 2026-12-10, question 1): the parent's handle, as the loader fills
+// it, and 8 bytes a child, a handle's, on every target.
+fn void childOf(ref Tally t) {
+    Handle parent = Handle.of(slot: 3, generation: 2);
+    ChildOf link = ChildOf.of(parent: parent);
+    Handle read = link.parent();
+    uint32 slot = read.slot();
+    uint32 generation = read.generation();
+    t.verdict(name: "ChildOf: parent() is the handle it was made with",
+              why: read.equals(other: parent) ? "" : "slot ${slot}, generation ${generation}");
+    usize size = sizeof(ChildOf);
+    t.verdict(name: "ChildOf: 8 bytes, a handle's, on every target", why: size == 8 ? "" : "${size} bytes");
+}
+
 fn void worldTests(ref Tally t) {
     defaults(t: t);
     sizes(t: t);
+    childOf(t: t);
     stampNever(t: t);
     stampSteps(t: t);
     stampChanged(t: t);

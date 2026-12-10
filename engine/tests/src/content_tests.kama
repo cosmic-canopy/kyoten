@@ -878,7 +878,171 @@ fn void sceneZoneSize(ref Tally t) {
                    && words.contains(substring: "`zoneSize`") ? "" : "refused: " + words);
 }
 
+// A Spin laid from an entity's subtrees, as "rate R, limit L", for a case's expected text.
+fn string spinOf(const ref Content c, const ref string entity, ref LoadRefusals no) {
+    Spin s = Spin.default();
+    layOver::<Spin>(into: s, trees: c.subtreesOf(prefab: entity, spellings: spellings(a: "Spin", b: "hello::cube::Spin"), no: no),
+                    component: "Spin", no: no);
+    return "rate ${s.rate}, limit ${s.limit}";
+}
+
+// A prefab's children (components § Decided, 2026-12-07, KYR-62's question 2, and 2026-12-10): an object keyed by
+// name, each child written as a prefab is, with its own children, `from` making it a nested prefab; a variant inherits
+// its base's children, lays its own over one by name and drops one with `null`; a higher layer lays over a child by
+// name. Each child is an entity named by its path, made depth-first by name.
+fn void children(ref Tally t) {
+    string player = "\"player\": { \"Spin\": {}, \"children\": { \"head\": { \"Spin\": { \"rate\": 2 }, \"children\": { \"eye\": { \"Spin\": { \"rate\": 3 } } } }, \"hand\": { \"Spin\": {} } } }";
+    string tall = "\"tall\": { \"from\": \"player\", \"children\": { \"head\": { \"Spin\": { \"limit\": 4 } } } }";
+    string stub = "\"stubby\": { \"from\": \"player\", \"children\": { \"hand\": null } }";
+    string same = "\"twin\": { \"from\": \"player\" }";
+    string lamp = "\"lamp\": { \"Spin\": { \"rate\": 7 }, \"children\": { \"bulb\": { \"Spin\": { \"rate\": 8 } } } }";
+    string post = "\"post\": { \"Spin\": {}, \"children\": { \"light\": { \"from\": \"lamp\", \"Spin\": { \"limit\": 1 } } } }";
+    MemorySource game = MemorySource.make(label: "content");
+    game.put(path: "kin.records.json", text: "{ \"prefabs\": { " + player + ", " + tall + ", " + stub + ", " + same + ", " + lamp + ", " + post + " } }");
+    LoadRefusals no = LoadRefusals.make();
+    Content c = readContent(stack: stackOf(low: give game, high: Optional::None), no: no);
+    t.verdict(name: "readContent: a prefab's children read with nothing refused", why: no.any() ? all(no: no) : "");
+
+    DynamicArray<string> made = c.entitiesOf(prefab: "player", no: no);
+    string madeText = namesText(names: made);
+    t.verdict(name: "entitiesOf: a prefab, then each child by name, each child's own children before the next (depth-first)",
+              why: madeText == "player, player/hand, player/head, player/head/eye" ? "" : "got `" + madeText + "`");
+    string head = spinOf(c: c, entity: "player/head", no: no);
+    t.verdict(name: "subtreesOf: a child's component is laid from the child's own record", why: head == "rate 2, limit 9" ? "" : head);
+    string eye = spinOf(c: c, entity: "player/head/eye", no: no);
+    t.verdict(name: "subtreesOf: a grandchild's from its own", why: eye == "rate 3, limit 9" ? "" : eye);
+    LoadRefusals fine = LoadRefusals.make();
+    c.checkPrefab(prefab: "player", spellings: spellings(a: "Spin", b: ""), no: fine);
+    c.checkPrefab(prefab: "player/head", spellings: spellings(a: "Spin", b: ""), no: fine);
+    t.verdict(name: "checkPrefab: `children` is a prefab's own key, and a child's", why: fine.any() ? all(no: fine) : "");
+
+    string twin = namesText(names: c.entitiesOf(prefab: "twin", no: no));
+    t.verdict(name: "entitiesOf: a variant has its base's children, by the same names",
+              why: twin == "twin, twin/hand, twin/head, twin/head/eye" ? "" : "got `" + twin + "`");
+    string twinOrigin = c.originOf(entity: "twin/head");
+    t.verdict(name: "originOf: a variant's inherited child starts from its base's child of the name",
+              why: twinOrigin == "player/head" ? "" : "`${twinOrigin}`");
+    string twinHead = spinOf(c: c, entity: "twin/head", no: no);
+    t.verdict(name: "subtreesOf: an inherited child is laid as its base's child", why: twinHead == "rate 2, limit 9" ? "" : twinHead);
+    string twinFile = c.fileOf(prefab: "twin/head");
+    t.verdict(name: "fileOf: an inherited child no record writes is named by its parent's file",
+              why: twinFile == "content/kin.records.json" ? "" : "`${twinFile}`");
+
+    string tallHead = spinOf(c: c, entity: "tall/head", no: no);
+    t.verdict(name: "subtreesOf: a variant lays its own values over its base's child by name (rate 2, limit 4)",
+              why: tallHead == "rate 2, limit 4" ? "" : tallHead);
+    string tallEye = spinOf(c: c, entity: "tall/head/eye", no: no);
+    t.verdict(name: "subtreesOf: a child a variant lays over keeps its base child's children", why: tallEye == "rate 3, limit 9" ? "" : tallEye);
+
+    string stubby = namesText(names: c.entitiesOf(prefab: "stubby", no: no));
+    t.verdict(name: "entitiesOf: a variant drops a child with `null`", why: stubby == "stubby, stubby/head, stubby/head/eye" ? "" : "got `" + stubby + "`");
+    t.verdict(name: "hasEntity: a dropped child is no entity, an inherited one is",
+              why: !c.hasEntity(entity: "stubby/hand") && c.hasEntity(entity: "stubby/head") && c.hasEntity(entity: "player/hand") ? "" : "wrong");
+    t.verdict(name: "hasEntity: a child no record writes and no base has is no entity", why: !c.hasEntity(entity: "player/foot") ? "" : "an entity");
+
+    string postMade = namesText(names: c.entitiesOf(prefab: "post", no: no));
+    t.verdict(name: "entitiesOf: a child `from` a prefab is a nested prefab, with that prefab's children",
+              why: postMade == "post, post/light, post/light/bulb" ? "" : "got `" + postMade + "`");
+    string light = spinOf(c: c, entity: "post/light", no: no);
+    t.verdict(name: "subtreesOf: a nested prefab's child lays its own values over the prefab it is from (rate 7, limit 1)",
+              why: light == "rate 7, limit 1" ? "" : light);
+    string bulb = spinOf(c: c, entity: "post/light/bulb", no: no);
+    t.verdict(name: "subtreesOf: a nested prefab's own children come with it", why: bulb == "rate 8, limit 9" ? "" : bulb);
+    string bulbOrigin = c.originOf(entity: "post/light/bulb");
+    t.verdict(name: "originOf: a nested prefab's child starts from that prefab's child of the name",
+              why: bulbOrigin == "lamp/bulb" ? "" : "`${bulbOrigin}`");
+
+    DynamicArray<string> every = c.entityNames(no: no);
+    string everyText = namesText(names: every);
+    t.verdict(name: "entityNames: every prefab's entities, prefab by prefab",
+              why: everyText == "lamp, lamp/bulb, player, player/hand, player/head, player/head/eye, post, post/light, post/light/bulb, stubby, stubby/head, stubby/head/eye, tall, tall/hand, tall/head, tall/head/eye, twin, twin/hand, twin/head, twin/head/eye" ? "" : "got `" + everyText + "`");
+    t.verdict(name: "children: nothing refused while reading them", why: no.any() ? all(no: no) : "");
+
+    // A variant's own child, one its base lacks, beside its base's.
+    MemorySource own = MemorySource.make(label: "content");
+    own.put(path: "kin.records.json", text: "{ \"prefabs\": { " + player + ", \"capped\": { \"from\": \"player\", \"children\": { \"cap\": { \"Spin\": {} } } } } }");
+    LoadRefusals ownNo = LoadRefusals.make();
+    Content o = readContent(stack: stackOf(low: give own, high: Optional::None), no: ownNo);
+    string capOrigin = o.originOf(entity: "capped/cap");
+    t.verdict(name: "originOf: a variant's own child, one its base lacks, starts from nothing", why: capOrigin.isEmpty() ? "" : "`${capOrigin}`");
+    string capped = namesText(names: o.entitiesOf(prefab: "capped", no: ownNo));
+    t.verdict(name: "entitiesOf: a variant adds a child of its own beside its base's",
+              why: capped == "capped, capped/cap, capped/hand, capped/head, capped/head/eye" ? "" : "got `" + capped + "`");
+
+    // A higher layer lays over a child by name, and its `null` on a child is refused, as on a component.
+    MemorySource low = MemorySource.make(label: "content");
+    low.put(path: "kin.records.json", text: "{ \"prefabs\": { " + player + " } }");
+    MemorySource mod = MemorySource.make(label: "mod");
+    mod.put(path: "kin.records.json", text: "{ \"prefabs\": { \"player\": { \"children\": { \"head\": { \"Spin\": { \"limit\": 6 }, \"children\": { \"eye\": null } }, \"hand\": null } } } }");
+    LoadRefusals patched = LoadRefusals.make();
+    Content d = readContent(stack: stackOf(low: give low, high: Optional::Some(value: give mod)), no: patched);
+    t.verdict(name: "readContent: a higher layer's `null` on a child is refused as it is read, naming the layer it is over",
+              why: said(no: patched, line: "mod/kin.records.json: prefab `player` drops child `hand` with `null` over a lower layer's prefab (content/kin.records.json): a higher layer lays its values over a lower one's and drops none of its children, so start a variant `from` it that drops it"));
+    t.verdict(name: "readContent: a higher layer's `null` on a grandchild is refused, naming the child's lower layer",
+              why: said(no: patched, line: "mod/kin.records.json: child `player/head` drops child `eye` with `null` over a lower layer's child (content/kin.records.json): a higher layer lays its values over a lower one's and drops none of its children, so start a variant `from` it that drops it"));
+    string modHead = spinOf(c: d, entity: "player/head", no: patched);
+    t.verdict(name: "subtreesOf: a higher layer lays its values over a child by name (rate 2, limit 6)",
+              why: modHead == "rate 2, limit 6" ? "" : modHead);
+    string modFile = d.fileOf(prefab: "player/head");
+    t.verdict(name: "fileOf: a child is named by the highest layer that writes it", why: modFile == "mod/kin.records.json" ? "" : "`${modFile}`");
+    string kept = namesText(names: d.entitiesOf(prefab: "player", no: patched));
+    t.verdict(name: "entitiesOf: a higher layer's `null` drops no child", why: kept == "player, player/hand, player/head, player/head/eye" ? "" : "got `" + kept + "`");
+    isize before = patched.count();
+    d.checkPrefab(prefab: "player", spellings: spellings(a: "Spin", b: ""), no: patched);
+    d.checkPrefab(prefab: "player/head", spellings: spellings(a: "Spin", b: ""), no: patched);
+    t.verdict(name: "checkPrefab: `children` is its own key in a higher layer too, its `null`s refused once, as read",
+              why: patched.count() == before ? "" : all(no: patched));
+}
+
+// What a prefab's children may not be: `children` that is no object, a child that is no object or `null`, a child's
+// key naming no component, a child `from` no prefab, and a prefab that contains itself through its children, directly,
+// through a variant or through a nested prefab, each refused once with its file and its path.
+fn void childRefusals(ref Tally t) {
+    MemorySource game = MemorySource.make(label: "content");
+    game.put(path: "kin.records.json", text: "{ \"prefabs\": { \"list\": { \"children\": [] }, \"three\": { \"children\": { \"x\": 3 } }, \"typo\": { \"Spin\": {}, \"children\": { \"arm\": { \"Spinn\": {} } } }, \"lost\": { \"children\": { \"arm\": { \"from\": \"nowhere\" } } } } }");
+    LoadRefusals no = LoadRefusals.make();
+    Content c = readContent(stack: stackOf(low: give game, high: Optional::None), no: no);
+    t.verdict(name: "readContent: `children` that is no object is refused",
+              why: said(no: no, line: "content/kin.records.json: prefab `list`: `children` holds each child by its name, an object of its components or `null`"));
+    t.verdict(name: "readContent: a child that is no object or `null` is refused, named by its path",
+              why: said(no: no, line: "content/kin.records.json: child `three/x` is no object of components: a child is written as a prefab is, or `null` to drop it"));
+    c.checkPrefab(prefab: "typo/arm", spellings: spellings(a: "Spin", b: ""), no: no);
+    t.verdict(name: "checkPrefab: a child's key naming no component of its family is refused, named by its path",
+              why: said(no: no, line: "content/kin.records.json: child `typo/arm` names `Spinn`, which is no component of its family: `Spin`"));
+    DynamicArray<Subtree> lost = c.subtreesOf(prefab: "lost/arm", spellings: spellings(a: "Spin", b: ""), no: no);
+    t.verdict(name: "subtreesOf: a child `from` no prefab is refused, named by its path",
+              why: said(no: no, line: "content/kin.records.json: child `lost/arm` starts `from` `nowhere`, which no content file declares"));
+
+    MemorySource loops = MemorySource.make(label: "content");
+    loops.put(path: "loop.records.json", text: "{ \"prefabs\": { \"loop\": { \"Spin\": {}, \"children\": { \"again\": { \"from\": \"loop\" } } }, \"loopy\": { \"from\": \"loop\" }, \"base\": { \"children\": { \"c\": { \"from\": \"var\" } } }, \"var\": { \"from\": \"base\" }, \"outer\": { \"children\": { \"b\": { \"from\": \"inner\" } } }, \"inner\": { \"children\": { \"x\": { \"from\": \"outer\" } } }, \"doll\": { \"Spin\": {}, \"children\": { \"inner\": { \"from\": \"hollow\" } } }, \"hollow\": { \"from\": \"doll\", \"children\": { \"inner\": null } } } }");
+    LoadRefusals round = LoadRefusals.make();
+    Content l = readContent(stack: stackOf(low: give loops, high: Optional::None), no: round);
+    string direct = namesText(names: l.entitiesOf(prefab: "loop", no: round));
+    t.verdict(name: "entitiesOf: a prefab whose child is made from it is refused where it would repeat, and what it would hold left out",
+              why: direct == "loop, loop/again" ? said(no: round, line: "content/loop.records.json: prefab `loop` would hold children without end: `loop/again/again` is made from `loop/again`, as its ancestor `loop/again` is") : "got `" + direct + "`");
+    string viaVariant = namesText(names: l.entitiesOf(prefab: "base", no: round));
+    t.verdict(name: "entitiesOf: a prefab whose child is made from its own variant is refused",
+              why: viaVariant == "base, base/c" ? said(no: round, line: "content/loop.records.json: prefab `base` would hold children without end: `base/c/c` is made from `base/c`, as its ancestor `base/c` is") : "got `" + viaVariant + "`");
+    string viaNested = namesText(names: l.entitiesOf(prefab: "outer", no: round));
+    t.verdict(name: "entitiesOf: a prefab a nested prefab's child is made from is refused where it repeats",
+              why: viaNested == "outer, outer/b, outer/b/x" ? said(no: round, line: "content/loop.records.json: prefab `outer` would hold children without end: `outer/b/x/b` is made from `outer/b`, as its ancestor `outer/b` is") : "got `" + viaNested + "`");
+    string loopy = namesText(names: l.entitiesOf(prefab: "loopy", no: round));
+    t.verdict(name: "entitiesOf: a variant of a prefab that would hold children without end is refused too, and ends",
+              why: loopy == "loopy, loopy/again" ? said(no: round, line: "content/loop.records.json: prefab `loopy` would hold children without end: `loopy/again/again` is made from `loop/again`, as its ancestor `loopy/again` is") : "got `" + loopy + "`");
+    string doll = namesText(names: l.entitiesOf(prefab: "doll", no: round));
+    bool dollQuiet = true;
+    foreach (const ref string line in round.lines().iterConst()) { if (line.contains(substring: "prefab `doll`")) { dollQuiet = false; } }
+    t.verdict(name: "entitiesOf: a child made from a variant of its own ancestor that drops the child it would repeat through is made, nothing refused",
+              why: doll == "doll, doll/inner" && dollQuiet ? "" : "got `" + doll + "`: " + all(no: round));
+    isize before = round.count();
+    DynamicArray<string> again = l.entitiesOf(prefab: "loop", no: round);
+    isize after = round.count();
+    t.verdict(name: "entitiesOf: a refusal is named once, however often it is met", why: before == after ? "" : all(no: round));
+}
+
 unsafe fn void contentTests(ref Tally t) {
+    children(t: t);
+    childRefusals(t: t);
     inputLayers(t: t);
     engineInput(t: t);
     engineDefaults(t: t);

@@ -1,2 +1,3 @@
 { "tier": "World",
-  "components": { "WorldTransform": { "blend": "Linear", "note": "where an entity is, which way it faces and how large it is: drawn between its two newest samples at the frame's time, position linearly and rotation by slerp, a place cutting the blend" } } }
+  "components": { "WorldTransform": { "blend": "Linear", "note": "where an entity is, which way it faces and how large it is: drawn between its two newest samples at the frame's time, position linearly and rotation by slerp, a place cutting the blend" },
+    "ChildOf": { "note": "a child's link to its parent, the parent's handle, which the loader fills as it makes a prefab's children: no record names it, and a processor reads it" } } }

@@ -1,0 +1,24 @@
+// kyoten::world::ChildOf — a child's link to its parent (components § Decided, 2026-12-07, KYR-62's question 2, and
+// 2026-12-10, question 1): the parent's handle, on the child.
+//
+// - A component, as every data-oriented peer keeps it (Unity Entities' `Parent`, Bevy's and flecs's `ChildOf`): only
+//   children pay its 8 bytes, being a child is a fact about a table, known at build, and the scheduler sees every
+//   processor that reads it.
+// - The loader fills it as it makes a prefab's children, since records never hold handles, so no record names it and
+//   no prefab's values hold it: a child's row is made with it beside them.
+// - A processor reads it, `const ref ChildOf link`, and the tool refuses one taking it by `ref`, since reparenting is not
+//   designed. The parent's side, a root finding a child by its name, comes with `Current<C>` and `Send<C>`.
+
+import { kyoten::frame::Handle };
+
+export { ChildOf };
+
+type value ChildOf {
+    Handle parentHandle;
+
+    // The link to `parent`, as the loader makes it.
+    public ctor of(Handle parent) { this.parentHandle = parent; }
+
+    // The parent's handle.
+    public const fn Handle parent() { return this.parentHandle; }
+}
