@@ -2,17 +2,17 @@
 // 2026-12-09, question 3). Expected values worked by hand.
 
 import { Tally, kyoten::world::Transform, kyoten::world::WorldTransform, kyoten::frame::WorldPlace,
-         kyoten::frame::RelativePlace, kyoten::frame::ZoneCoord, std::math::Vec3, std::math::Quat };
+         kyoten::frame::RelativePlace, kyoten::frame::ZoneCoord, std::math::F32Vec3, std::math::F32Quat };
 
 export { transformReadTests };
 
 fn bool bitsEqual(float32 a, float32 b) { return bitcast<uint32>(a) == bitcast<uint32>(b); }
 
-fn bool sameVec(const ref Vec3 a, const ref Vec3 b) {
+fn bool sameVec(const ref F32Vec3 a, const ref F32Vec3 b) {
     return bitsEqual(a: a.x, b: b.x) && bitsEqual(a: a.y, b: b.y) && bitsEqual(a: a.z, b: b.z);
 }
 
-fn bool sameQuat(const ref Quat a, const ref Quat b) {
+fn bool sameQuat(const ref F32Quat a, const ref F32Quat b) {
     return bitsEqual(a: a.x, b: b.x) && bitsEqual(a: a.y, b: b.y) && bitsEqual(a: a.z, b: b.z) && bitsEqual(a: a.w, b: b.w);
 }
 
@@ -22,11 +22,11 @@ fn bool nearly(float32 a, float32 b, float32 tol) {
     return d <= tol;
 }
 
-fn bool nearlyVec(const ref Vec3 a, const ref Vec3 b, float32 tol) {
+fn bool nearlyVec(const ref F32Vec3 a, const ref F32Vec3 b, float32 tol) {
     return nearly(a: a.x, b: b.x, tol: tol) && nearly(a: a.y, b: b.y, tol: tol) && nearly(a: a.z, b: b.z, tol: tol);
 }
 
-fn string vecText(const ref Vec3 v) {
+fn string vecText(const ref F32Vec3 v) {
     float32 x = v.x; float32 y = v.y; float32 z = v.z;
     return "(${x}, ${y}, ${z})";
 }
@@ -36,9 +36,9 @@ fn string vecText(const ref Vec3 v) {
 fn WorldTransform placed() {
     WorldTransform w = WorldTransform.identity();
     w.zone = ZoneCoord.of(x: 2, y: 0, z: 1);
-    w.position = Vec3.of(x: 1.0, y: 2.0, z: 3.0);
-    w.rotation = Quat.fromAxisAngle(axis: Vec3.unitY(), rad: 1.5707964);
-    w.scale = Vec3.of(x: 2.0, y: 3.0, z: 4.0);
+    w.position = F32Vec3.of(x: 1.0, y: 2.0, z: 3.0);
+    w.rotation = F32Quat.fromAxisAngle(axis: F32Vec3.unitY(), rad: 1.5707964);
+    w.scale = F32Vec3.of(x: 2.0, y: 3.0, z: 4.0);
     return w;
 }
 
@@ -50,10 +50,10 @@ fn RelativePlace relativeThrough(const Transform t) { return t.relative(); }
 fn void worldRead(ref Tally t) {
     WorldTransform w = placed();
     WorldPlace p = w.world();
-    Vec3 pos = p.position();
-    Vec3 at = p.point(local: Vec3.one());
+    F32Vec3 pos = p.position();
+    F32Vec3 at = p.point(local: F32Vec3.one());
     bool ok = p.zone().equals(other: w.zone) && sameVec(a: pos, b: w.position)
-        && nearlyVec(a: at, b: Vec3.of(x: 5.0, y: 5.0, z: 1.0), tol: 0.00001);
+        && nearlyVec(a: at, b: F32Vec3.of(x: 5.0, y: 5.0, z: 1.0), tol: 0.00001);
     t.verdict(name: "WorldTransform: world() is its own value in its zone: its position bit for bit, its own (1, 1, 1) at (5, 5, 1)",
               why: ok ? "" : "position " + vecText(v: pos) + ", point " + vecText(v: at));
 }
@@ -71,10 +71,10 @@ fn void readsThrough(ref Tally t) {
     WorldTransform w = placed();
     WorldPlace p = worldThrough(t: w);
     RelativePlace own = relativeThrough(t: w);
-    Vec3 pos = p.position();
-    Vec3 at = p.point(local: Vec3.one());
+    F32Vec3 pos = p.position();
+    F32Vec3 at = p.point(local: F32Vec3.one());
     bool ok = p.zone().equals(other: w.zone) && sameVec(a: pos, b: w.position)
-        && nearlyVec(a: at, b: Vec3.of(x: 5.0, y: 5.0, z: 1.0), tol: 0.00001)
+        && nearlyVec(a: at, b: F32Vec3.of(x: 5.0, y: 5.0, z: 1.0), tol: 0.00001)
         && sameVec(a: own.position, b: w.position) && sameVec(a: own.scale, b: w.scale);
     t.verdict(name: "Transform: a reader of the interface sees a world transform's world() and relative()",
               why: ok ? "" : "position " + vecText(v: pos) + ", own " + vecText(v: own.position));

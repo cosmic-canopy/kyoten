@@ -3,16 +3,16 @@
 // only `placeChild` writes, and its blend. Every expected value is worked by hand, never by the code it checks.
 
 import { Tally, kyoten::world::Transform, kyoten::world::WorldTransform, kyoten::world::RelativeTransform,
-         kyoten::world::placeChild, kyoten::frame::WorldPlace, kyoten::frame::RelativePlace, kyoten::frame::ZoneCoord, std::math::Vec3, std::math::Quat, std::serialization::text::json::JsonDeserializer,
+         kyoten::world::placeChild, kyoten::frame::WorldPlace, kyoten::frame::RelativePlace, kyoten::frame::ZoneCoord, std::math::F32Vec3, std::math::F32Quat, std::serialization::text::json::JsonDeserializer,
          std::memory::Owned };
 
 export { relativeTests };
 
 fn bool bitsOf(float32 a, float32 b) { return bitcast<uint32>(a) == bitcast<uint32>(b); }
 
-fn bool bitsVec(const ref Vec3 a, const ref Vec3 b) { return bitsOf(a: a.x, b: b.x) && bitsOf(a: a.y, b: b.y) && bitsOf(a: a.z, b: b.z); }
+fn bool bitsVec(const ref F32Vec3 a, const ref F32Vec3 b) { return bitsOf(a: a.x, b: b.x) && bitsOf(a: a.y, b: b.y) && bitsOf(a: a.z, b: b.z); }
 
-fn bool bitsQuat(const ref Quat a, const ref Quat b) {
+fn bool bitsQuat(const ref F32Quat a, const ref F32Quat b) {
     return bitsOf(a: a.x, b: b.x) && bitsOf(a: a.y, b: b.y) && bitsOf(a: a.z, b: b.z) && bitsOf(a: a.w, b: b.w);
 }
 
@@ -22,37 +22,37 @@ fn bool close(float32 a, float32 b, float32 tol) {
     return d <= tol;
 }
 
-fn bool closeVec(const ref Vec3 a, const ref Vec3 b, float32 tol) {
+fn bool closeVec(const ref F32Vec3 a, const ref F32Vec3 b, float32 tol) {
     return close(a: a.x, b: b.x, tol: tol) && close(a: a.y, b: b.y, tol: tol) && close(a: a.z, b: b.z, tol: tol);
 }
 
-fn bool closeQuat(const ref Quat a, const ref Quat b, float32 tol) {
+fn bool closeQuat(const ref F32Quat a, const ref F32Quat b, float32 tol) {
     return close(a: a.x, b: b.x, tol: tol) && close(a: a.y, b: b.y, tol: tol) && close(a: a.z, b: b.z, tol: tol)
         && close(a: a.w, b: b.w, tol: tol);
 }
 
-fn string text(const ref Vec3 v) {
+fn string text(const ref F32Vec3 v) {
     float32 x = v.x; float32 y = v.y; float32 z = v.z;
     return "(${x}, ${y}, ${z})";
 }
 
 // A quarter turn about +Y, which takes +X to -Z and -Z to -X.
-fn Quat quarter() { return Quat.fromAxisAngle(axis: Vec3.unitY(), rad: 1.5707964); }
+fn F32Quat quarter() { return F32Quat.fromAxisAngle(axis: F32Vec3.unitY(), rad: 1.5707964); }
 
 // A root at (1, 2, 3) in zone (5, 0, -2), turned a quarter about +Y and scaled 2.
 fn WorldPlace rootPlace() {
     WorldTransform w = WorldTransform.identity();
     w.zone = ZoneCoord.of(x: 5, y: 0, z: -2);
-    w.position = Vec3.of(x: 1.0, y: 2.0, z: 3.0);
+    w.position = F32Vec3.of(x: 1.0, y: 2.0, z: 3.0);
     w.rotation = quarter();
-    w.scale = Vec3.of(x: 2.0, y: 2.0, z: 2.0);
+    w.scale = F32Vec3.of(x: 2.0, y: 2.0, z: 2.0);
     return w.world();
 }
 
 // A child 1 m along its root's +X.
 fn RelativeTransform child() {
     RelativeTransform c = RelativeTransform.identity();
-    c.position = Vec3.unitX();
+    c.position = F32Vec3.unitX();
     return c;
 }
 
@@ -63,10 +63,10 @@ fn RelativePlace relativeOf(const Transform t) { return t.relative(); }
 fn void identityCase(ref Tally t) {
     RelativeTransform c = RelativeTransform.identity();
     WorldPlace p = c.world();
-    Vec3 at = p.point(local: Vec3.of(x: 1.0, y: 2.0, z: 3.0));
-    bool ok = c.position.equals(other: Vec3.zero()) && bitsQuat(a: c.rotation, b: Quat.identity())
-        && c.scale.equals(other: Vec3.one()) && p.zone().equals(other: ZoneCoord.origin())
-        && p.position().equals(other: Vec3.zero()) && at.equals(other: Vec3.of(x: 1.0, y: 2.0, z: 3.0));
+    F32Vec3 at = p.point(local: F32Vec3.of(x: 1.0, y: 2.0, z: 3.0));
+    bool ok = c.position.equals(other: F32Vec3.zero()) && bitsQuat(a: c.rotation, b: F32Quat.identity())
+        && c.scale.equals(other: F32Vec3.one()) && p.zone().equals(other: ZoneCoord.origin())
+        && p.position().equals(other: F32Vec3.zero()) && at.equals(other: F32Vec3.of(x: 1.0, y: 2.0, z: 3.0));
     t.verdict(name: "RelativeTransform: identity() is no offset, no rotation, scale 1, placed at the origin zone's centre",
               why: ok ? "" : "position " + text(v: c.position) + ", placed at " + text(v: at));
 }
@@ -74,10 +74,10 @@ fn void identityCase(ref Tally t) {
 fn void relativeCase(ref Tally t) {
     RelativeTransform c = child();
     c.rotation = quarter();
-    c.scale = Vec3.of(x: 1.0, y: 3.0, z: 0.5);
+    c.scale = F32Vec3.of(x: 1.0, y: 3.0, z: 0.5);
     RelativePlace own = c.relative();
-    bool ok = bitsVec(a: own.position, b: Vec3.unitX()) && bitsQuat(a: own.rotation, b: quarter())
-        && bitsVec(a: own.scale, b: Vec3.of(x: 1.0, y: 3.0, z: 0.5));
+    bool ok = bitsVec(a: own.position, b: F32Vec3.unitX()) && bitsQuat(a: own.rotation, b: quarter())
+        && bitsVec(a: own.scale, b: F32Vec3.of(x: 1.0, y: 3.0, z: 0.5));
     t.verdict(name: "RelativeTransform: relative() is its own position, rotation and scale, bit for bit",
               why: ok ? "" : "position " + text(v: own.position) + ", scale " + text(v: own.scale));
 }
@@ -86,8 +86,8 @@ fn void relativeCase(ref Tally t) {
 fn void turnsAsWorld(ref Tally t) {
     RelativeTransform c = RelativeTransform.identity();
     WorldTransform w = WorldTransform.identity();
-    c.rotation = Quat.fromAxisAngle(axis: Vec3.unitX(), rad: 0.7);
-    w.rotation = Quat.fromAxisAngle(axis: Vec3.unitX(), rad: 0.7);
+    c.rotation = F32Quat.fromAxisAngle(axis: F32Vec3.unitX(), rad: 0.7);
+    w.rotation = F32Quat.fromAxisAngle(axis: F32Vec3.unitX(), rad: 0.7);
     c.rotateY(by: 0.5);
     w.rotateY(by: 0.5);
     c.rotateY(by: 0.25);
@@ -102,11 +102,11 @@ fn void placedUnder(ref Tally t) {
     RelativeTransform c = child();
     placeChild(child: c, under: rootPlace());
     WorldPlace p = c.world();
-    Vec3 pos = p.position();
-    Vec3 up = p.point(local: Vec3.unitY());
+    F32Vec3 pos = p.position();
+    F32Vec3 up = p.point(local: F32Vec3.unitY());
     bool ok = p.zone().equals(other: ZoneCoord.of(x: 5, y: 0, z: -2))
-        && closeVec(a: pos, b: Vec3.of(x: 1.0, y: 2.0, z: 1.0), tol: 0.000001)
-        && closeVec(a: up, b: Vec3.of(x: 1.0, y: 4.0, z: 1.0), tol: 0.000001);
+        && closeVec(a: pos, b: F32Vec3.of(x: 1.0, y: 2.0, z: 1.0), tol: 0.000001)
+        && closeVec(a: up, b: F32Vec3.of(x: 1.0, y: 4.0, z: 1.0), tol: 0.000001);
     t.verdict(name: "RelativeTransform: placeChild composes its own value under its parent's place, in the parent's zone",
               why: ok ? "" : "position " + text(v: pos) + ", its +Y at " + text(v: up));
 }
@@ -119,12 +119,12 @@ fn void placeAfterMove(ref Tally t) {
     placeChild(child: c, under: rootPlace());
     c.rotateY(by: 1.5707964);
     WorldPlace before = c.world();
-    Vec3 was = before.point(local: Vec3.unitX());
+    F32Vec3 was = before.point(local: F32Vec3.unitX());
     placeChild(child: c, under: rootPlace());
     WorldPlace after = c.world();
-    Vec3 now = after.point(local: Vec3.unitX());
-    bool ok = closeVec(a: was, b: Vec3.of(x: 1.0, y: 2.0, z: -1.0), tol: 0.000001)
-        && closeVec(a: now, b: Vec3.of(x: -1.0, y: 2.0, z: 1.0), tol: 0.000001);
+    F32Vec3 now = after.point(local: F32Vec3.unitX());
+    bool ok = closeVec(a: was, b: F32Vec3.of(x: 1.0, y: 2.0, z: -1.0), tol: 0.000001)
+        && closeVec(a: now, b: F32Vec3.of(x: -1.0, y: 2.0, z: 1.0), tol: 0.000001);
     t.verdict(name: "RelativeTransform: a mover changes its own value, and its world place only when it is placed again",
               why: ok ? "" : "its +X at " + text(v: was) + " before, " + text(v: now) + " after");
 }
@@ -134,18 +134,18 @@ fn void placeAfterMove(ref Tally t) {
 fn void blendsOwnValue(ref Tally t) {
     RelativeTransform from = RelativeTransform.identity();
     RelativeTransform to = RelativeTransform.identity();
-    to.position = Vec3.of(x: 2.0, y: 0.0, z: 0.0);
+    to.position = F32Vec3.of(x: 2.0, y: 0.0, z: 0.0);
     to.rotation = quarter();
-    to.scale = Vec3.of(x: 3.0, y: 1.0, z: 1.0);
+    to.scale = F32Vec3.of(x: 3.0, y: 1.0, z: 1.0);
     placeChild(child: to, under: rootPlace());
     RelativeTransform mid = from.blendedTo(to: to, at: 0.5, zoneSize: 64);
     WorldPlace midPlace = mid.world();
     WorldPlace toPlace = to.world();
-    Vec3 midAt = midPlace.position();
-    Vec3 toAt = toPlace.position();
-    bool ok = closeVec(a: mid.position, b: Vec3.of(x: 1.0, y: 0.0, z: 0.0), tol: 0.000001)
-        && closeQuat(a: mid.rotation, b: Quat.of(x: 0.0, y: 0.38268343, z: 0.0, w: 0.9238795), tol: 0.000001)
-        && closeVec(a: mid.scale, b: Vec3.of(x: 2.0, y: 1.0, z: 1.0), tol: 0.000001)
+    F32Vec3 midAt = midPlace.position();
+    F32Vec3 toAt = toPlace.position();
+    bool ok = closeVec(a: mid.position, b: F32Vec3.of(x: 1.0, y: 0.0, z: 0.0), tol: 0.000001)
+        && closeQuat(a: mid.rotation, b: F32Quat.of(x: 0.0, y: 0.38268343, z: 0.0, w: 0.9238795), tol: 0.000001)
+        && closeVec(a: mid.scale, b: F32Vec3.of(x: 2.0, y: 1.0, z: 1.0), tol: 0.000001)
         && bitsVec(a: midAt, b: toAt) && midPlace.zone().equals(other: toPlace.zone());
     t.verdict(name: "RelativeTransform: blendedTo blends its own value, position and scale linearly and rotation by slerp, its place the newer's",
               why: ok ? "" : "position " + text(v: mid.position) + ", scale " + text(v: mid.scale) + ", placed at " + text(v: midAt));
@@ -154,7 +154,7 @@ fn void blendsOwnValue(ref Tally t) {
 fn void blendEnds(ref Tally t) {
     RelativeTransform from = child();
     RelativeTransform to = child();
-    to.position = Vec3.of(x: 0.25, y: 0.5, z: 0.75);
+    to.position = F32Vec3.of(x: 0.25, y: 0.5, z: 0.75);
     to.rotation = quarter();
     placeChild(child: to, under: rootPlace());
     RelativeTransform end = from.blendedTo(to: to, at: 1.0, zoneSize: 64);
@@ -162,8 +162,8 @@ fn void blendEnds(ref Tally t) {
     RelativeTransform start = from.blendedTo(to: to, at: -1.0, zoneSize: 64);
     WorldPlace endPlace = end.world();
     WorldPlace toPlace = to.world();
-    Vec3 endAt = endPlace.position();
-    Vec3 toAt = toPlace.position();
+    F32Vec3 endAt = endPlace.position();
+    F32Vec3 toAt = toPlace.position();
     bool ok = bitsVec(a: end.position, b: to.position) && bitsQuat(a: end.rotation, b: to.rotation)
         && bitsVec(a: endAt, b: toAt) && bitsVec(a: past.position, b: to.position) && bitsQuat(a: past.rotation, b: to.rotation)
         && bitsVec(a: start.position, b: from.position)
@@ -177,8 +177,8 @@ fn void readsThrough(ref Tally t) {
     placeChild(child: c, under: rootPlace());
     WorldPlace p = worldOf(t: c);
     RelativePlace own = relativeOf(t: c);
-    Vec3 pos = p.position();
-    bool ok = closeVec(a: pos, b: Vec3.of(x: 1.0, y: 2.0, z: 1.0), tol: 0.000001) && bitsVec(a: own.position, b: Vec3.unitX());
+    F32Vec3 pos = p.position();
+    bool ok = closeVec(a: pos, b: F32Vec3.of(x: 1.0, y: 2.0, z: 1.0), tol: 0.000001) && bitsVec(a: own.position, b: F32Vec3.unitX());
     t.verdict(name: "Transform: a reader of the interface sees a relative transform's world place and its own value",
               why: ok ? "" : "placed at " + text(v: pos) + ", own " + text(v: own.position));
 }
@@ -192,8 +192,8 @@ fn void recordForm(ref Tally t) {
         case Err(error: e): e.message();
     };
     if (why.isEmpty()) {
-        bool ok = c.position.equals(other: Vec3.of(x: 0.0, y: 1.6, z: 0.0)) && c.rotation.w == 1.0
-            && c.scale.equals(other: Vec3.one());
+        bool ok = c.position.equals(other: F32Vec3.of(x: 0.0, y: 1.6, z: 0.0)) && c.rotation.w == 1.0
+            && c.scale.equals(other: F32Vec3.one());
         if (!ok) { why = "a field the record leaves out lost its default"; }
     }
     t.verdict(name: "RelativeTransform: a record holds only what differs, laid over the defaults", why: why);

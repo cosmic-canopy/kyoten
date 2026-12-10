@@ -19,7 +19,7 @@
 // - **Each camera's view** comes back as its `DrawnView` once a render has drawn it: where it sits, its drawn size, its
 //   camera's pose, and the inverse of the projection it drew with.
 
-import { std::collections::DynamicArray, std::memory::Shared, std::math::Vec2, std::math::Vec3, std::math::Mat4,
+import { std::collections::DynamicArray, std::memory::Shared, std::math::F32Vec2, std::math::F32Vec3, std::math::F32Mat4,
          std::math::radians,
          kyoten::frame::RenderFrame, kyoten::frame::DrawnMesh, kyoten::frame::DrawnCamera, kyoten::frame::DrawnLight,
          kyoten::frame::Handle, kyoten::frame::Pose, kyoten::frame::ZoneCoord, kyoten::frame::Material,
@@ -55,7 +55,7 @@ type resource KeptMesh {
     public const fn const ref Instance drawn() { return this.instance; }
 
     // Placed again, as of list `seen`; a cut count unlike the one last drawn drawn as a teleport. True when it was one.
-    public unsafe fn bool moved(Mat4 world, Cell cell, uint32 cuts, int64 seen) {
+    public unsafe fn bool moved(F32Mat4 world, Cell cell, uint32 cuts, int64 seen) {
         this.instance.place(world: world, cell: cell);
         this.seen = seen;
         if (cuts == this.cuts) { return false; }
@@ -85,7 +85,7 @@ type resource KeptLight {
     public const fn const ref LightInstance shining() { return this.light; }
 
     public unsafe fn void shine(const ref Pose pose, const ref FrameColor color, float32 intensity, int64 seen) {
-        this.light.place(world: poseMatrix(pose: pose, scale: Vec3.one()), cell: cellOf(zone: pose.zone));
+        this.light.place(world: poseMatrix(pose: pose, scale: F32Vec3.one()), cell: cellOf(zone: pose.zone));
         this.light.setColor(color: libraryColor(c: color));
         this.light.setIntensity(intensity: intensity);
         this.seen = seen;
@@ -115,7 +115,7 @@ type resource KeptCamera {
         this.view.derefMut().farMut() = camera.far;
         this.view.derefMut().exposureMut() = camera.exposure;
         this.view.derefMut().toneMappingMut() = curveOf(t: camera.toneMapping);
-        this.view.derefMut().place(world: poseMatrix(pose: pose, scale: Vec3.one()), cell: cellOf(zone: pose.zone));
+        this.view.derefMut().place(world: poseMatrix(pose: pose, scale: F32Vec3.one()), cell: cellOf(zone: pose.zone));
         this.camera = camera;
         this.pose = pose;
         this.seen = seen;
@@ -242,8 +242,8 @@ type resource Drawing {
     // The cuts drawn so far, each a `teleport()`.
     public const fn int64 cutsDrawn() { return this.cutCount; }
     // What is kept for `entity`, if anything; an entity whose slot holds another is not kept.
-    public const fn Optional<Mat4> worldOf(Handle entity) {
-        Optional<Mat4> found = Optional::None;
+    public const fn Optional<F32Mat4> worldOf(Handle entity) {
+        Optional<F32Mat4> found = Optional::None;
         if (!this.keepsMesh(entity: entity)) { return found; }
         match (this.meshes[cast<isize>(entity.slot())]) { case Some(value: k): { found = Optional::Some(value: k.drawn().world()); } case None: { } };
         return found;
@@ -316,7 +316,7 @@ type resource Drawing {
     unsafe fn void keepMesh(const ref DrawnMesh m) {
         isize slot = cast<isize>(m.entity.slot());
         grow(table: this.meshes, to: slot);
-        Mat4 world = poseMatrix(pose: m.pose, scale: m.scale);
+        F32Mat4 world = poseMatrix(pose: m.pose, scale: m.scale);
         Cell cell = cellOf(zone: m.pose.zone);
         if (!this.keepsMesh(entity: m.entity)) {
             this.dropMeshAt(slot: slot);
@@ -521,8 +521,8 @@ fn bool sameColor(const ref FrameColor a, const ref FrameColor b) {
 }
 
 // A pose's matrix within its zone: its position, its rotation and `scale`, as three.js's `compose`.
-fn Mat4 poseMatrix(const ref Pose pose, Vec3 scale) {
-    return Mat4.translation(t: pose.position) * pose.orientation.toMat4() * Mat4.scale(s: scale);
+fn F32Mat4 poseMatrix(const ref Pose pose, F32Vec3 scale) {
+    return F32Mat4.translation(t: pose.position) * pose.orientation.toMat4() * F32Mat4.scale(s: scale);
 }
 
 // A zone as the flat scene's cell.
@@ -547,7 +547,7 @@ fn DrawnView drawnViewOf(const ref Camera camera, const ref Pose pose, ViewRect 
     v.view = camera.view;
     v.at = rect.at;
     v.span = rect.span;
-    v.size = Vec2.of(x: cast<float32>(drawn.width), y: cast<float32>(drawn.height));
+    v.size = F32Vec2.of(x: cast<float32>(drawn.width), y: cast<float32>(drawn.height));
     v.zone = pose.zone;
     v.position = pose.position;
     v.rotation = pose.orientation;

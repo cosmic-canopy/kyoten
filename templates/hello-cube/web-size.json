@@ -162,6 +162,15 @@
       "js": 21836,
       "code": 351391,
       "why": "KYR-62's next piece in the engine (kyoten 3cef4c2, 9406f1d and cb5dc8b), the game's own source and its packages' code unchanged and none of it named by the game: 40 B of wasm over the entry before, the JS the same. Bisected by commit: the frame tier's WorldPlace moved nothing; world() and relative() on the Transform interface and WorldTransform, -391 B; RelativeTransform and placeChild, +431 B. The game reaches its transform through `Transform t`, which kama lowers to an object pointer and a vtable (the emitted C read), and RelativeTransform's vtables sit beside WorldTransform's in the transform file; fps moved down by the same two commits (-58 B, then -252 B), so the bytes are the optimizer's over the changed file, not code either game runs. Whether RelativeTransform's vtables survive into the wasm was not read."
+    },
+    {
+      "date": "2026-12-10",
+      "kama": "0.9.1113+gec35da78",
+      "emcc": "7.0.4",
+      "wasm": 335299,
+      "js": 21810,
+      "code": 357109,
+      "why": "KYR-62 part 1 (ecd0dd0, 5635708, 0a5e97b): the content reader reads a prefab's children, linked into every game, and the loader makes each entity through a tree function; with kama 0.9.1113, whose std::math types are renamed F32Vec3 and the like. Built together, not bisected; the game's own source is unchanged"
     }
   ]
 }

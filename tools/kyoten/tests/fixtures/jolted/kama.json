@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "license": "MIT OR Apache-2.0",
   "kind": "executable",
-  "kama": ">=0.9.1111",
+  "kama": ">=0.9.1113",
   "description": "a fixture: a game naming @kama/jolt among its dependencies, which a game reaches only through its physics backend, refused from its manifest alone",
   "entry": "src/app.kama",
   "preloadFiles": ["content@/jolted/content"],

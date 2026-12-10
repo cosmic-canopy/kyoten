@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "license": "MIT OR Apache-2.0",
   "kind": "executable",
-  "kama": ">=0.9.1111",
+  "kama": ">=0.9.1113",
   "description": "a fixture: a game naming `farback::Far` of the scoped `@kyoten/farback` for solver's world components and the package's own, its crate holding a component the package hooks",
   "entry": "src/app.kama",
   "preloadFiles": ["content@/farstaged/content"],

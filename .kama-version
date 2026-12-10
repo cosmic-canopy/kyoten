@@ -733,5 +733,17 @@
 # less, and fps 605,331 B, 46 B less, each the LF form the entry before measured (templates/hello-cube/web-size.json,
 # fps b65bf54). 0.9.1109 to 0.9.1111 were not yet on kama's GitHub when the pin was made, and every CI clones kama from
 # there: the packages' bump commits, pushed, ran red at their first step, and no push here goes before kama's.
-KAMA_VERSION=0.9.1111
-KAMA_BUILD=g6e2992f4
+#
+# 2026-12-10: 0.9.1111 -> 0.9.1113 (ec35da78), kama's newest, at the owner's word ("bump graphics and jolt to 0.9.1113...
+# kyoten will be using the latest kama as well", the seventieth session), so @kama/graphics and @kama/jolt can be
+# published on a kama that compiles them. Built from a clean clone (.scratch/kama-pin-src-1113, make -j8 in UCRT64); the
+# 0.9.1111 binary's tree is .scratch/kama-pin-src-1111. CI runs the suite, as the owner asked for this bump. What moved,
+# for kyoten:
+#   0.9.1112 (KR-343): std::math names every type by its element, a source break taken before 1.0 with no aliases:
+#           Vec2/3/4, Quat and Mat2/3/4 are F32Vec2/3/4, F32Quat and F32Mat2/3/4, beside new float64 and integer
+#           vectors. Renamed as whole words in every tracked .kama file here, the tool's emitted text with them, in fps,
+#           and in @kama/graphics and @kama/jolt (f0ef706, 374baf0), each bumped with it; every method keeps its name.
+#   0.9.1113: std::num's Wide64 is WideU64, which nothing here names.
+#   Every manifest's "kama" minimum is raised to >=0.9.1113, the owner's rule of 2026-12-08.
+KAMA_VERSION=0.9.1113
+KAMA_BUILD=gec35da78

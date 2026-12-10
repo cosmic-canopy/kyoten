@@ -10,7 +10,7 @@
 // - A character's `WorldTransform` placed by the game, a teleport, places its character before its next move.
 
 import {
-    std::math::Vec3, std::math::Quat, std::collections::SortedMap, kyoten::frame::Handle, kyoten::frame::ZoneCoord,
+    std::math::F32Vec3, std::math::F32Quat, std::collections::SortedMap, kyoten::frame::Handle, kyoten::frame::ZoneCoord,
     kyoten::world::WorldTransform, kyoten::world::ZoneGrid,
     PhysicsBackend, PhysicsSettings, PhysicsRefused, BodyId, CharacterId, BodyShape, CharacterMoved,
     Collider, ColliderShape, Character, CharacterMotion, CharacterGround,
@@ -54,14 +54,14 @@ type resource Physics<B: PhysicsBackend<B>> {
     public const fn ZoneCoord centre() { return this.centreZone; }
 
     // Where `t` is in this world's frame: metres from its centre zone's centre.
-    public const fn Vec3 inFrame(const ref ZoneGrid grid, const ref WorldTransform t) {
+    public const fn F32Vec3 inFrame(const ref ZoneGrid grid, const ref WorldTransform t) {
         WorldTransform from = WorldTransform.identity();
         from.zone = this.centreZone;
         return grid.offset(from: from, to: t);
     }
 
     // `position`, in this world's frame, as an offset in `zone`.
-    public const fn Vec3 inZone(const ref ZoneGrid grid, ZoneCoord zone, Vec3 position) {
+    public const fn F32Vec3 inZone(const ref ZoneGrid grid, ZoneCoord zone, F32Vec3 position) {
         WorldTransform at = WorldTransform.identity();
         at.zone = zone;
         return position - this.inFrame(grid: grid, t: at);
@@ -72,7 +72,7 @@ type resource Physics<B: PhysicsBackend<B>> {
                                                        const ref WorldTransform transform) {
         assert(cond: !this.bodyOf.contains(key: who), msg: "an entity gains its collider once");
         BodyShape shape = BodyShape.box(halfExtent: magnitudes(v: transform.scale) * 0.5);
-        Vec3 at = this.inFrame(grid: grid, t: transform);
+        F32Vec3 at = this.inFrame(grid: grid, t: transform);
         Result<BodyId, PhysicsRefused> added = this.backend.addStatic(shape: shape, position: at, rotation: transform.rotation);
         match (added) {
             case Ok(value: id): {
@@ -96,7 +96,7 @@ type resource Physics<B: PhysicsBackend<B>> {
     public fn Result<Unit, PhysicsRefused> addCharacter(const ref ZoneGrid grid, Handle who, const ref Character character,
                                                         const ref WorldTransform transform) {
         assert(cond: !this.characterOf.contains(key: who), msg: "an entity gains its character once");
-        Vec3 at = this.inFrame(grid: grid, t: transform);
+        F32Vec3 at = this.inFrame(grid: grid, t: transform);
         Result<CharacterId, PhysicsRefused> added = this.backend.addCharacter(character: character, position: at);
         match (added) {
             case Ok(value: id): {
@@ -123,7 +123,7 @@ type resource Physics<B: PhysicsBackend<B>> {
                                  ref WorldTransform transform, ref CharacterGround ground, float32 dt) {
         Kept kept = this.characterOf.getRef(key: who);
         if (kept.cuts != transform.cuts()) {
-            Vec3 placed = this.inFrame(grid: grid, t: transform);
+            F32Vec3 placed = this.inFrame(grid: grid, t: transform);
             this.backend.placeCharacter(character: kept.id, position: placed);
             kept.cuts = transform.cuts();
             this.characterOf.put(key: who, value: kept);
@@ -145,6 +145,6 @@ type resource Physics<B: PhysicsBackend<B>> {
 }
 
 // `v` with each component made non-negative: a mirrored scale sizes a box as the unmirrored one does.
-fn Vec3 magnitudes(Vec3 v) {
-    return Vec3.of(x: v.x < 0.0 ? -v.x : v.x, y: v.y < 0.0 ? -v.y : v.y, z: v.z < 0.0 ? -v.z : v.z);
+fn F32Vec3 magnitudes(F32Vec3 v) {
+    return F32Vec3.of(x: v.x < 0.0 ? -v.x : v.x, y: v.y < 0.0 ? -v.y : v.y, z: v.z < 0.0 ? -v.z : v.z);
 }

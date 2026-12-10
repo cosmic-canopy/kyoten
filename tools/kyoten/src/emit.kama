@@ -22,13 +22,13 @@ export { actionsKama, prefabsStub, prefabsKama, actionListLines, viewNameLines }
 // The type of an action's field, its value before any input, and the `PlayerActions` reader that views it, by kind.
 fn string fieldType(ActionKind k) {
     return match (k) {
-        case Digital: "Digital"; case Analog: "float32"; case Vector2: "Vec2"; case Vector3: "Vec3"; case Pose: "Pose";
+        case Digital: "Digital"; case Analog: "float32"; case Vector2: "F32Vec2"; case Vector3: "F32Vec3"; case Pose: "Pose";
         case Text: "Text";
     };
 }
 fn string atRest(ActionKind k) {
     return match (k) {
-        case Digital: "Digital.default()"; case Analog: "0.0"; case Vector2: "Vec2.zero()"; case Vector3: "Vec3.zero()";
+        case Digital: "Digital.default()"; case Analog: "0.0"; case Vector2: "F32Vec2.zero()"; case Vector3: "F32Vec3.zero()";
         case Pose: "Pose.default()"; case Text: "Text.default()";
     };
 }
@@ -54,7 +54,7 @@ fn bool anyOf(const ref Records r, ActionKind k) {
 fn string actionsKama(const ref Records r) {
     string t = headerLine() + "\n";
     t = t + "// The game's actions, a field each, of its kind's type (components § Decided; design/input.md § Decided): a\n";
-    t = t + "// `Digital`, an analog's `float32`, a `Vector2`'s `Vec2`, a `Vector3`'s `Vec3`, a `Pose` or a `Text`. The passes\n";
+    t = t + "// `Digital`, an analog's `float32`, a `Vector2`'s `F32Vec2`, a `Vector3`'s `F32Vec3`, a `Pose` or a `Text`. The passes\n";
     t = t + "// fill them from the player the entity names before each processor that reads them runs, as that run sees them:\n";
     t = t + "// each edge, and each code point typed, once, on its first run at or after the step it landed in; a state as of\n";
     t = t + "// its step; and a delta, a distance moved, summed over every step since its last run (the first slice's step 8).\n\n";
@@ -63,8 +63,8 @@ fn string actionsKama(const ref Records r) {
     if (anyOf(r: r, k: ActionKind::Digital)) { names = "kyoten::frame::Digital, "; }
     if (anyOf(r: r, k: ActionKind::Pose)) { names = names + "kyoten::frame::Pose, "; }
     if (anyOf(r: r, k: ActionKind::Text)) { names = names + "kyoten::frame::Text, "; }
-    if (anyOf(r: r, k: ActionKind::Vector2)) { names = names + "std::math::Vec2, "; }
-    if (anyOf(r: r, k: ActionKind::Vector3)) { names = names + "std::math::Vec3, "; }
+    if (anyOf(r: r, k: ActionKind::Vector2)) { names = names + "std::math::F32Vec2, "; }
+    if (anyOf(r: r, k: ActionKind::Vector3)) { names = names + "std::math::F32Vec3, "; }
     if (any) { t = t + "import { " + names + "kyoten::frame::PlayerActions, kyoten::frame::Handoff };\n\n"; }
     t = t + "export { Actions, Views };\n\n";
     t = t + "@generate(Serializable, Deserializable)\ntype value Actions {\n";

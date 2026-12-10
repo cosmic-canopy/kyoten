@@ -3,7 +3,7 @@
 // that walks the player, its gravity the game's; and Output's report of them.
 
 import {
-    core::println, std::math::Vec3, std::math::Quat, kyoten::frame::Time, kyoten::world::WorldTransform,
+    core::println, std::math::F32Vec3, std::math::F32Quat, kyoten::frame::Time, kyoten::world::WorldTransform,
     kyoten::physics::PhysicsBackend, kyoten::physics::PhysicsSettings, kyoten::physics::PhysicsRefused,
     kyoten::physics::BodyId, kyoten::physics::CharacterId, kyoten::physics::BodyShape, kyoten::physics::CharacterMoved,
     kyoten::physics::Physics, kyoten::physics::Character, kyoten::physics::CharacterMotion,
@@ -18,11 +18,11 @@ type resource Fake implements PhysicsBackend<This> {
     int32 staticCount = 0;
     int32 stepCount = 0;
     uint64 next = 1;
-    Vec3 at;
+    F32Vec3 at;
 
     ctor of(int32 limit) {
         this.limit = limit;
-        this.at = Vec3.zero();
+        this.at = F32Vec3.zero();
     }
 
     public ctor Result<Fake, PhysicsRefused> make(PhysicsSettings settings) {
@@ -30,8 +30,8 @@ type resource Fake implements PhysicsBackend<This> {
         return Result::Ok(value: Fake.of(limit: settings.bodies));
     }
 
-    public fn Result<BodyId, PhysicsRefused> addStatic(BodyShape shape, Vec3 position, Quat rotation) {
-        Vec3 h = shape.halfExtent;
+    public fn Result<BodyId, PhysicsRefused> addStatic(BodyShape shape, F32Vec3 position, F32Quat rotation) {
+        F32Vec3 h = shape.halfExtent;
         if (!(h.x > 0.0 && h.y > 0.0 && h.z > 0.0)) { return Result::Err(error: PhysicsRefused::Shape); }
         if (this.held >= this.limit) { return Result::Err(error: PhysicsRefused::BodyLimit); }
         this.held = this.held + 1;
@@ -43,7 +43,7 @@ type resource Fake implements PhysicsBackend<This> {
 
     public fn void removeBody(BodyId body) { this.held = this.held - 1; }
 
-    public fn Result<CharacterId, PhysicsRefused> addCharacter(const ref Character character, Vec3 position) {
+    public fn Result<CharacterId, PhysicsRefused> addCharacter(const ref Character character, F32Vec3 position) {
         if (character.solid) {
             if (this.held >= this.limit) { return Result::Err(error: PhysicsRefused::BodyLimit); }
             this.held = this.held + 1;
@@ -56,10 +56,10 @@ type resource Fake implements PhysicsBackend<This> {
 
     public fn void removeCharacter(CharacterId character) { }
 
-    public fn void placeCharacter(CharacterId character, Vec3 position) { this.at = position; }
+    public fn void placeCharacter(CharacterId character, F32Vec3 position) { this.at = position; }
 
-    public fn CharacterMoved moveCharacter(CharacterId character, Vec3 velocity, float32 dt) {
-        Vec3 to = this.at + velocity * dt;
+    public fn CharacterMoved moveCharacter(CharacterId character, F32Vec3 velocity, float32 dt) {
+        F32Vec3 to = this.at + velocity * dt;
         CharacterGround ground = CharacterGround.make();
         ground.velocity = velocity;
         if (to.y <= 0.0) {
@@ -80,7 +80,7 @@ type resource Fake implements PhysicsBackend<This> {
 // Each character walks along +X at 1 m/s, falling at the game's own 10 m/s² until it stands.
 fn void walk(ref CharacterMotion motion, const ref CharacterGround ground, const ref Time time) {
     float32 fall = ground.state == GroundState::Ground ? 0.0 : ground.velocity.y - 10.0 * time.dt;
-    motion.velocity = Vec3.of(x: 1.0, y: fall, z: 0.0);
+    motion.velocity = F32Vec3.of(x: 1.0, y: fall, z: 0.0);
 }
 
 // Once a frame, each character: where it stands, in whole centimetres, and on what.

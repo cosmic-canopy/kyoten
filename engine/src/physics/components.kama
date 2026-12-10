@@ -11,7 +11,7 @@
 //   and its velocity after its move, which a game reads to carry its fall, as Jolt's character sample reads
 //   `GetLinearVelocity`.
 
-import { std::math::Vec3 };
+import { std::math::F32Vec3 };
 
 export { ColliderShape, Collider, Character, CharacterMotion, GroundState, CharacterGround };
 
@@ -47,7 +47,7 @@ type value Character {
 // The velocity the game asks a character for, in metres a second, gravity included.
 @generate(Serializable, Deserializable)
 type value CharacterMotion {
-    @field public Vec3 velocity = Vec3.zero();
+    @field public F32Vec3 velocity = F32Vec3.zero();
 
     public default ctor make() { }
 }
@@ -60,10 +60,10 @@ type enum GroundState { Ground, Steep, Air }
 type value CharacterGround {
     @field public GroundState state = GroundState::Air;
     // The ground's normal, pointing away from it, and its velocity, as of the last move; up and still in the air.
-    @field public Vec3 normal = Vec3.unitY();
-    @field public Vec3 groundVelocity = Vec3.zero();
+    @field public F32Vec3 normal = F32Vec3.unitY();
+    @field public F32Vec3 groundVelocity = F32Vec3.zero();
     // The character's own velocity after its move: what it asked, less what it met.
-    @field public Vec3 velocity = Vec3.zero();
+    @field public F32Vec3 velocity = F32Vec3.zero();
 
     public default ctor make() { }
 }

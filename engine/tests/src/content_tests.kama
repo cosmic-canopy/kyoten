@@ -8,7 +8,7 @@ import { Tally, kyoten::content::RecordSource, kyoten::content::FolderSource, ky
          kyoten::content::LoadRefusals, kyoten::content::CameraClaims, kyoten::content::readContent, kyoten::content::readScene, kyoten::content::layOver,
          kyoten::content::readWhole, kyoten::content::mergeTree, kyoten::content::readTree,
          kyoten::world::WorldTransform, kyoten::frame::Camera, kyoten::frame::Light, kyoten::frame::Environment,
-         std::math::Vec3, kyoten::records::BindingRecord, kyoten::records::ControlEntry,
+         std::math::F32Vec3, kyoten::records::BindingRecord, kyoten::records::ControlEntry,
          kyoten::records::FilterRecord, kyoten::records::GestureTimes,
          core::env::programPath, std::memory::Owned, std::io::IoError, std::io::IoErrorKind,
          std::collections::DynamicArray, std::collections::SortedMap, std::fs::writeText, std::fs::createDirAll,
@@ -797,7 +797,7 @@ unsafe fn void engineDefaults(ref Tally t) {
             Camera lens = Camera.default();
             layOver::<Camera>(into: lens, trees: c.subtreesOf(prefab: "camera", spellings: spellings(a: "Camera", b: "kyoten::frame::Camera"), no: no),
                               component: "Camera", no: no);
-            Vec3 looking = eye.rotation.rotate(v: Vec3.of(x: 0.0, y: 0.0, z: -1.0));
+            F32Vec3 looking = eye.rotation.rotate(v: F32Vec3.of(x: 0.0, y: 0.0, z: -1.0));
             bool back = eye.position.x == 0.0 && eye.position.y == 0.0 && eye.position.z == 4.0;
             bool atOrigin = looking.x == 0.0 && looking.y == 0.0 && looking.z == -1.0;
             int32 player = lens.player;
@@ -811,8 +811,8 @@ unsafe fn void engineDefaults(ref Tally t) {
             Light light = Light.default();
             layOver::<Light>(into: light, trees: c.subtreesOf(prefab: "sun", spellings: spellings(a: "Light", b: "kyoten::frame::Light"), no: no),
                              component: "Light", no: no);
-            Vec3 shines = turn.rotation.rotate(v: Vec3.of(x: 0.0, y: 0.0, z: -1.0));
-            Vec3 toward = Vec3.of(x: -2.0, y: -3.0, z: -2.5).normalized();
+            F32Vec3 shines = turn.rotation.rotate(v: F32Vec3.of(x: 0.0, y: 0.0, z: -1.0));
+            F32Vec3 toward = F32Vec3.of(x: -2.0, y: -3.0, z: -2.5).normalized();
             float32 off = shines.distance(r: toward);
             float32 strength = light.intensity;
             bool white = light.color.r == 1.0 && light.color.g == 1.0 && light.color.b == 1.0;

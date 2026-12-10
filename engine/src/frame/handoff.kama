@@ -4,7 +4,7 @@
 // question 2), so a rebind cannot move the world.
 //
 // - **Each kind its own values,** numbered as `ActionList` numbers them: a `Digital`, an analog's `float32`, a
-//   `Vector2`'s `Vec2`, a `Vector3`'s `Vec3`, a `Pose` and a `Text`, the code points that entered in the step's window.
+//   `Vector2`'s `F32Vec2`, a `Vector3`'s `F32Vec3`, a `Pose` and a `Text`, the code points that entered in the step's window.
 // - **Its edges and its deltas are the step's own:** `pressed` when a press landed in this step's window, `released`
 //   when a release did, and a delta the motion that landed in it; `kyoten::frame::PlayerActions` turns them into each
 //   processor's view, whatever its rate.
@@ -13,7 +13,7 @@
 // - **It is made by an `InputSource`:** the engine's binder (`kyoten::input`), a replay's log, or a test's script.
 // - **Sized once,** for the game's players and actions, so a step allocates nothing.
 
-import { std::collections::DynamicArray, std::math::Vec2, std::math::Vec3, Digital, Pose, Text, ActionList, Scheme };
+import { std::collections::DynamicArray, std::math::F32Vec2, std::math::F32Vec3, Digital, Pose, Text, ActionList, Scheme };
 
 export { Handoff };
 
@@ -28,8 +28,8 @@ type resource Handoff {
     // Player p's action a of a kind with n actions at (p - 1) × n + a.
     DynamicArray<Digital> digitals = DynamicArray.empty();
     DynamicArray<float32> analogs = DynamicArray.empty();
-    DynamicArray<Vec2> vector2s = DynamicArray.empty();
-    DynamicArray<Vec3> vector3s = DynamicArray.empty();
+    DynamicArray<F32Vec2> vector2s = DynamicArray.empty();
+    DynamicArray<F32Vec3> vector3s = DynamicArray.empty();
     DynamicArray<Pose> poses = DynamicArray.empty();
     DynamicArray<Text> texts = DynamicArray.empty();
     // Player p's active scheme at p - 1.
@@ -51,9 +51,9 @@ type resource Handoff {
         i = 0;
         while (i < p * cast<int64>(this.analogCount)) { this.analogs.add(item: 0.0); i = i + 1; }
         i = 0;
-        while (i < p * cast<int64>(this.vector2Count)) { this.vector2s.add(item: Vec2.zero()); i = i + 1; }
+        while (i < p * cast<int64>(this.vector2Count)) { this.vector2s.add(item: F32Vec2.zero()); i = i + 1; }
         i = 0;
-        while (i < p * cast<int64>(this.vector3Count)) { this.vector3s.add(item: Vec3.zero()); i = i + 1; }
+        while (i < p * cast<int64>(this.vector3Count)) { this.vector3s.add(item: F32Vec3.zero()); i = i + 1; }
         i = 0;
         while (i < p * cast<int64>(this.poseCount)) { this.poses.add(item: Pose.identity()); i = i + 1; }
         i = 0;
@@ -80,12 +80,12 @@ type resource Handoff {
         if (!this.holds(player: player, action: action, count: this.analogCount)) { return 0.0; }
         return this.analogs[this.at(player: player, action: action, count: this.analogCount)];
     }
-    public const fn Vec2 vector2(int32 player, int32 action) {
-        if (!this.holds(player: player, action: action, count: this.vector2Count)) { return Vec2.zero(); }
+    public const fn F32Vec2 vector2(int32 player, int32 action) {
+        if (!this.holds(player: player, action: action, count: this.vector2Count)) { return F32Vec2.zero(); }
         return this.vector2s[this.at(player: player, action: action, count: this.vector2Count)];
     }
-    public const fn Vec3 vector3(int32 player, int32 action) {
-        if (!this.holds(player: player, action: action, count: this.vector3Count)) { return Vec3.zero(); }
+    public const fn F32Vec3 vector3(int32 player, int32 action) {
+        if (!this.holds(player: player, action: action, count: this.vector3Count)) { return F32Vec3.zero(); }
         return this.vector3s[this.at(player: player, action: action, count: this.vector3Count)];
     }
     public const fn Pose pose(int32 player, int32 action) {
@@ -108,12 +108,12 @@ type resource Handoff {
                msg: "a hand-off has room for this player's analog action");
         this.analogs[this.at(player: player, action: action, count: this.analogCount)] = value;
     }
-    public fn void setVector2(int32 player, int32 action, Vec2 value) {
+    public fn void setVector2(int32 player, int32 action, F32Vec2 value) {
         assert(cond: this.holds(player: player, action: action, count: this.vector2Count),
                msg: "a hand-off has room for this player's vector2 action");
         this.vector2s[this.at(player: player, action: action, count: this.vector2Count)] = value;
     }
-    public fn void setVector3(int32 player, int32 action, Vec3 value) {
+    public fn void setVector3(int32 player, int32 action, F32Vec3 value) {
         assert(cond: this.holds(player: player, action: action, count: this.vector3Count),
                msg: "a hand-off has room for this player's vector3 action");
         this.vector3s[this.at(player: player, action: action, count: this.vector3Count)] = value;
@@ -136,9 +136,9 @@ type resource Handoff {
         i = 0;
         while (i < this.analogs.length()) { this.analogs[i] = 0.0; i = i + 1; }
         i = 0;
-        while (i < this.vector2s.length()) { this.vector2s[i] = Vec2.zero(); i = i + 1; }
+        while (i < this.vector2s.length()) { this.vector2s[i] = F32Vec2.zero(); i = i + 1; }
         i = 0;
-        while (i < this.vector3s.length()) { this.vector3s[i] = Vec3.zero(); i = i + 1; }
+        while (i < this.vector3s.length()) { this.vector3s[i] = F32Vec3.zero(); i = i + 1; }
         i = 0;
         while (i < this.poses.length()) { this.poses[i] = Pose.identity(); i = i + 1; }
         i = 0;

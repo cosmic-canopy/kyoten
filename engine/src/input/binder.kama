@@ -99,12 +99,12 @@
 // It is tier `Module`, outside the simulation's fence, as the module that reads devices must be, and names
 // `kyoten::frame` and `kyoten::records` alone of the engine; the generated `run` builds it and hands it to the loop.
 
-import { std::collections::DynamicArray, std::collections::SortedMap, std::memory::Owned, std::math::Vec2,
-         std::math::Vec3, std::math::sqrt, std::serialization::text::json::deserializeJsonBuffer,
+import { std::collections::DynamicArray, std::collections::SortedMap, std::memory::Owned, std::math::F32Vec2,
+         std::math::F32Vec3, std::math::sqrt, std::serialization::text::json::deserializeJsonBuffer,
          kyoten::frame::Digital, kyoten::frame::Handoff, kyoten::frame::Sample, kyoten::frame::SampleKind,
          kyoten::frame::Device, kyoten::frame::InputSource, kyoten::frame::ActionList, kyoten::frame::Time,
          kyoten::frame::Scheme, kyoten::frame::Text, kyoten::frame::PlayerActions, kyoten::frame::DrawnView,
-         kyoten::frame::Pose, kyoten::frame::CursorMode, std::math::Vec4, std::math::Quat,
+         kyoten::frame::Pose, kyoten::frame::CursorMode, std::math::F32Vec4, std::math::F32Quat,
          kyoten::records::BindingRecord, kyoten::records::ControlEntry, kyoten::records::ActionKind,
          kyoten::records::FilterRecord, kyoten::records::FilterKind, kyoten::records::InputRecord, std::math::exp,
          std::math::pow, std::math::floor, kyoten::records::GestureRecord, kyoten::records::GestureKind,
@@ -362,8 +362,8 @@ type resource Binder implements InputSource {
     // steps' path and on Output's, by filter.
     DynamicArray<FilterRecord> filters = DynamicArray.empty();
     DynamicArray<float32> points = DynamicArray.empty();
-    DynamicArray<Vec3> smoothSteps = DynamicArray.empty();
-    DynamicArray<Vec3> smoothShown = DynamicArray.empty();
+    DynamicArray<F32Vec3> smoothSteps = DynamicArray.empty();
+    DynamicArray<F32Vec3> smoothShown = DynamicArray.empty();
     // The `input` record's dead zones, where it names them.
     Optional<FilterRecord> stickZone = Optional::None;
     Optional<FilterRecord> triggerZone = Optional::None;
@@ -406,7 +406,7 @@ type resource Binder implements InputSource {
     DynamicArray<string> viewNames = DynamicArray.empty();
     DynamicArray<CursorBinding> cursorBindings = DynamicArray.empty();
     DynamicArray<Drawn> drawnViews = DynamicArray.empty();
-    Vec2 cursorPlace = Vec2.zero();
+    F32Vec2 cursorPlace = F32Vec2.zero();
     bool cursorLocked = false;
     // Player 1's cursor mode the game asks, from `modeSince` on, and as it was before (the sixth part's question 4).
     CursorMode modeNow = CursorMode::Normal;
@@ -625,7 +625,7 @@ type resource Binder implements InputSource {
     // centre while the window holds it locked, through its view as drawn by `at`; at rest while that view is not drawn,
     // or is drawn with no area.
     fn void handCursor(bool forOutput, int64 at) {
-        Vec2 place = this.cursorLocked ? Vec2.zero() : this.cursorPlace;
+        F32Vec2 place = this.cursorLocked ? F32Vec2.zero() : this.cursorPlace;
         isize c = 0;
         while (c < this.cursorBindings.length()) {
             CursorBinding binding = this.cursorBindings[c];
@@ -638,7 +638,7 @@ type resource Binder implements InputSource {
                             if (forOutput) { this.view.setPose(player: 1, action: binding.action, value: ray); }
                             else { this.out.setPose(player: 1, action: binding.action, value: ray); }
                         } else {
-                            Vec2 there = placeIn(drawing: d, place: place);
+                            F32Vec2 there = placeIn(drawing: d, place: place);
                             if (forOutput) { this.view.setVector2(player: 1, action: binding.action, value: there); }
                             else { this.out.setVector2(player: 1, action: binding.action, value: there); }
                         }
@@ -800,11 +800,11 @@ type resource Binder implements InputSource {
                 e = e + 1;
                 continue;
             }
-            Vec3 parts = this.entryValue(e: entry, forOutput: forOutput);
-            Vec3 v = this.filtered(e: entry, value: parts, forOutput: forOutput);
+            F32Vec3 parts = this.entryValue(e: entry, forOutput: forOutput);
+            F32Vec3 v = this.filtered(e: entry, value: parts, forOutput: forOutput);
             bool delta = this.isDelta(kind: entry.kind, action: entry.action);
             if (delta && !entry.motion) {
-                v = Vec3.of(x: v.x * this.seconds, y: v.y * this.seconds, z: v.z * this.seconds);
+                v = F32Vec3.of(x: v.x * this.seconds, y: v.y * this.seconds, z: v.z * this.seconds);
             }
             match (entry.kind) {
                 case Analog: {
@@ -814,15 +814,15 @@ type resource Binder implements InputSource {
                     else { this.out.setAnalog(player: 1, action: entry.action, value: now); }
                 }
                 case Vector2: {
-                    Vec2 had = forOutput ? this.view.vector2(player: 1, action: entry.action) : this.out.vector2(player: 1, action: entry.action);
-                    Vec2 mine = Vec2.of(x: v.x, y: v.y);
-                    Vec2 now = delta ? had + mine : (v.x * v.x + v.y * v.y > had.x * had.x + had.y * had.y ? mine : had);
+                    F32Vec2 had = forOutput ? this.view.vector2(player: 1, action: entry.action) : this.out.vector2(player: 1, action: entry.action);
+                    F32Vec2 mine = F32Vec2.of(x: v.x, y: v.y);
+                    F32Vec2 now = delta ? had + mine : (v.x * v.x + v.y * v.y > had.x * had.x + had.y * had.y ? mine : had);
                     if (forOutput) { this.view.setVector2(player: 1, action: entry.action, value: now); }
                     else { this.out.setVector2(player: 1, action: entry.action, value: now); }
                 }
                 case Vector3: {
-                    Vec3 had = forOutput ? this.view.vector3(player: 1, action: entry.action) : this.out.vector3(player: 1, action: entry.action);
-                    Vec3 now = delta ? had + v : (lengthSquared(v: v) > lengthSquared(v: had) ? v : had);
+                    F32Vec3 had = forOutput ? this.view.vector3(player: 1, action: entry.action) : this.out.vector3(player: 1, action: entry.action);
+                    F32Vec3 now = delta ? had + v : (lengthSquared(v: v) > lengthSquared(v: had) ? v : had);
                     if (forOutput) { this.view.setVector3(player: 1, action: entry.action, value: now); }
                     else { this.out.setVector3(player: 1, action: entry.action, value: now); }
                 }
@@ -834,28 +834,28 @@ type resource Binder implements InputSource {
 
     // An entry's value through its filters, in the order written, each on the axes its kind reads (an `Analog` 1, a
     // `Vector2` 2, a `Vector3` 3), the others held at 0.
-    fn Vec3 filtered(Entry e, Vec3 value, bool forOutput) {
+    fn F32Vec3 filtered(Entry e, F32Vec3 value, bool forOutput) {
         int32 dims = match (e.kind) { case Analog: 1; case Vector2: 2; case _: 3; };
-        Vec3 v = value;
+        F32Vec3 v = value;
         isize i = e.filterFrom;
         while (i < e.filterTo) {
             FilterRecord f = this.filters[i];
             match (f.kind) {
                 case DeadZone: { v = deadZoned(v: v, f: f); }
-                case Scale: { v = Vec3.of(x: v.x * f.a, y: v.y * f.b, z: v.z * f.c); }
-                case Invert: { v = Vec3.of(x: invertedBy(x: v.x, by: f.a), y: invertedBy(x: v.y, by: f.b), z: invertedBy(x: v.z, by: f.c)); }
+                case Scale: { v = F32Vec3.of(x: v.x * f.a, y: v.y * f.b, z: v.z * f.c); }
+                case Invert: { v = F32Vec3.of(x: invertedBy(x: v.x, by: f.a), y: invertedBy(x: v.y, by: f.b), z: invertedBy(x: v.z, by: f.c)); }
                 case Curve: {
                     if (f.points) {
-                        v = Vec3.of(x: this.throughPoints(x: v.x, f: f), y: this.throughPoints(x: v.y, f: f),
+                        v = F32Vec3.of(x: this.throughPoints(x: v.x, f: f), y: this.throughPoints(x: v.y, f: f),
                                     z: this.throughPoints(x: v.z, f: f));
                     } else {
-                        v = Vec3.of(x: powered(x: v.x, e: f.a), y: powered(x: v.y, e: f.b), z: powered(x: v.z, e: f.c));
+                        v = F32Vec3.of(x: powered(x: v.x, e: f.a), y: powered(x: v.y, e: f.b), z: powered(x: v.z, e: f.c));
                     }
                 }
                 case Clamp: { v = clampedBy(v: v, f: f); }
-                case Remap: { v = Vec3.of(x: remapped(x: v.x, f: f), y: remapped(x: v.y, f: f), z: remapped(x: v.z, f: f)); }
+                case Remap: { v = F32Vec3.of(x: remapped(x: v.x, f: f), y: remapped(x: v.y, f: f), z: remapped(x: v.z, f: f)); }
                 case Normalize: { if (f.on) { v = unit(v: v); } }
-                case Digital: { if (f.on) { v = Vec3.of(x: signOf(x: v.x), y: signOf(x: v.y), z: signOf(x: v.z)); } }
+                case Digital: { if (f.on) { v = F32Vec3.of(x: signOf(x: v.x), y: signOf(x: v.y), z: signOf(x: v.z)); } }
                 case Smooth: { v = this.smoothed(i: i, v: v, f: f, motion: e.motion, forOutput: forOutput); }
                 case Threshold: { }
             };
@@ -893,16 +893,16 @@ type resource Binder implements InputSource {
 
     // `v` smoothed by `f`'s time: moved toward its value by the share of it `this.seconds` makes, from the path's last
     // value; the mouse's motion as a speed, so how far it moves is kept whatever the step.
-    fn Vec3 smoothed(isize i, Vec3 v, FilterRecord f, bool motion, bool forOutput) {
+    fn F32Vec3 smoothed(isize i, F32Vec3 v, FilterRecord f, bool motion, bool forOutput) {
         float32 dt = this.seconds;
-        Vec3 had = forOutput ? this.smoothShown[i] : this.smoothSteps[i];
+        F32Vec3 had = forOutput ? this.smoothShown[i] : this.smoothSteps[i];
         if (dt <= 0.0) { return motion ? v : had; }
         float32 share = 1.0 - exp(x: 0.0 - dt / f.a);
-        Vec3 target = motion ? Vec3.of(x: v.x / dt, y: v.y / dt, z: v.z / dt) : v;
-        Vec3 now = Vec3.of(x: had.x + (target.x - had.x) * share, y: had.y + (target.y - had.y) * share,
+        F32Vec3 target = motion ? F32Vec3.of(x: v.x / dt, y: v.y / dt, z: v.z / dt) : v;
+        F32Vec3 now = F32Vec3.of(x: had.x + (target.x - had.x) * share, y: had.y + (target.y - had.y) * share,
                            z: had.z + (target.z - had.z) * share);
         if (forOutput) { this.smoothShown[i] = now; } else { this.smoothSteps[i] = now; }
-        return motion ? Vec3.of(x: now.x * dt, y: now.y * dt, z: now.z * dt) : now;
+        return motion ? F32Vec3.of(x: now.x * dt, y: now.y * dt, z: now.z * dt) : now;
     }
 
     const fn bool isDelta(ActionKind kind, int32 action) {
@@ -917,7 +917,7 @@ type resource Binder implements InputSource {
 
     // An entry's value from its parts, as a three-component value (an `Analog` its x, a `Vector2` its x and y); the
     // mouse's motion since the last step, or since Output's last frame.
-    const fn Vec3 entryValue(Entry e, bool forOutput) {
+    const fn F32Vec3 entryValue(Entry e, bool forOutput) {
         float32 p0 = this.partValue(e: e, part: 0, forOutput: forOutput);
         float32 p1 = this.partValue(e: e, part: 1, forOutput: forOutput);
         float32 p2 = this.partValue(e: e, part: 2, forOutput: forOutput);
@@ -925,12 +925,12 @@ type resource Binder implements InputSource {
         float32 p4 = this.partValue(e: e, part: 4, forOutput: forOutput);
         float32 p5 = this.partValue(e: e, part: 5, forOutput: forOutput);
         return match (e.shape) {
-            case One: Vec3.of(x: p0, y: 0.0, z: 0.0);
-            case Pair: Vec3.of(x: p0 - p1, y: 0.0, z: 0.0);
-            case Keys2: clamped(v: Vec3.of(x: p3 - p2, y: p0 - p1, z: 0.0));
-            case Axes2: Vec3.of(x: p0, y: p1, z: 0.0);
-            case Keys3: clamped(v: Vec3.of(x: p3 - p2, y: p0 - p1, z: p5 - p4));
-            case Axes3: Vec3.of(x: p0, y: p1, z: p2);
+            case One: F32Vec3.of(x: p0, y: 0.0, z: 0.0);
+            case Pair: F32Vec3.of(x: p0 - p1, y: 0.0, z: 0.0);
+            case Keys2: clamped(v: F32Vec3.of(x: p3 - p2, y: p0 - p1, z: 0.0));
+            case Axes2: F32Vec3.of(x: p0, y: p1, z: 0.0);
+            case Keys3: clamped(v: F32Vec3.of(x: p3 - p2, y: p0 - p1, z: p5 - p4));
+            case Axes3: F32Vec3.of(x: p0, y: p1, z: p2);
         };
     }
 
@@ -995,8 +995,8 @@ type resource Binder implements InputSource {
             case Cursor: {
                 this.schemeNow = Scheme::KeyboardMouse;
                 if (this.cursorLocked) { return; }
-                if (s.control == 0) { this.cursorPlace = Vec2.of(x: s.value, y: this.cursorPlace.y); }
-                else { this.cursorPlace = Vec2.of(x: this.cursorPlace.x, y: s.value); }
+                if (s.control == 0) { this.cursorPlace = F32Vec2.of(x: s.value, y: this.cursorPlace.y); }
+                else { this.cursorPlace = F32Vec2.of(x: this.cursorPlace.x, y: s.value); }
                 return;
             }
             case Lock: {
@@ -2004,8 +2004,8 @@ type resource Binder implements InputSource {
             match (this.stickZone) {
                 case Some(value: f): {
                     this.filters.add(item: f);
-                    this.smoothSteps.add(item: Vec3.zero());
-                    this.smoothShown.add(item: Vec3.zero());
+                    this.smoothSteps.add(item: F32Vec3.zero());
+                    this.smoothShown.add(item: F32Vec3.zero());
                 }
                 case None: { }
             };
@@ -2045,8 +2045,8 @@ type resource Binder implements InputSource {
                 f.pointsTo = this.points.length();
             }
             this.filters.add(item: f);
-            this.smoothSteps.add(item: Vec3.zero());
-            this.smoothShown.add(item: Vec3.zero());
+            this.smoothSteps.add(item: F32Vec3.zero());
+            this.smoothShown.add(item: F32Vec3.zero());
         }
         return fine;
     }
@@ -2507,8 +2507,8 @@ fn float32 powered(float32 x, float32 e) {
 fn float32 remapped(float32 x, FilterRecord f) { return f.c + (x - f.a) / (f.b - f.a) * (f.d - f.c); }
 
 // `v` on its first `dims` axes, the others 0.
-fn Vec3 masked(Vec3 v, int32 dims) {
-    return Vec3.of(x: v.x, y: dims >= 2 ? v.y : 0.0, z: dims >= 3 ? v.z : 0.0);
+fn F32Vec3 masked(F32Vec3 v, int32 dims) {
+    return F32Vec3.of(x: v.x, y: dims >= 2 ? v.y : 0.0, z: dims >= 3 ? v.z : 0.0);
 }
 
 // A clip depth a hair above the far plane's 0, which reversed depth puts at infinity where a projection's far is: an
@@ -2565,56 +2565,56 @@ fn string cursorRefusal(const ref ControlEntry entry, ActionKind kind) {
 
 // The fraction of `drawing`'s rect the window's place `place` (-1 to 1 across and up) is at, (0, 0) at its bottom-left
 // corner and (1, 1) at its top-right; past its edges beyond 0 and 1.
-fn Vec2 withinRect(const ref DrawnView drawing, Vec2 place) {
+fn F32Vec2 withinRect(const ref DrawnView drawing, F32Vec2 place) {
     float32 across = (place.x + 1.0) * 0.5;
     float32 up = (place.y + 1.0) * 0.5;
-    return Vec2.of(x: (across - drawing.at.x) / drawing.span.x, y: (up - drawing.at.y) / drawing.span.y);
+    return F32Vec2.of(x: (across - drawing.at.x) / drawing.span.x, y: (up - drawing.at.y) / drawing.span.y);
 }
 
 // The cursor's place in a view's own size and units, (0, 0) at its rect's bottom-left corner, y up (the sixth part's
 // question 1).
-fn Vec2 placeIn(const ref DrawnView drawing, Vec2 place) {
-    Vec2 local = withinRect(drawing: drawing, place: place);
-    return Vec2.of(x: local.x * drawing.size.x, y: local.y * drawing.size.y);
+fn F32Vec2 placeIn(const ref DrawnView drawing, F32Vec2 place) {
+    F32Vec2 local = withinRect(drawing: drawing, place: place);
+    return F32Vec2.of(x: local.x * drawing.size.x, y: local.y * drawing.size.y);
 }
 
 // The ray from a view's camera through the cursor's place, as OpenXR's aim pose is: −Z along the ray, its roll the
 // camera's, starting where it leaves the near plane (clip depth 1), in the camera's zone. Its direction is taken toward
 // a clip depth a hair above 0, the projection's inverse and the camera's pose applied one after the other, as Bevy's
 // `viewport_to_world` does.
-fn Pose rayThrough(const ref DrawnView drawing, Vec2 place) {
-    Vec2 local = withinRect(drawing: drawing, place: place);
+fn Pose rayThrough(const ref DrawnView drawing, F32Vec2 place) {
+    F32Vec2 local = withinRect(drawing: drawing, place: place);
     float32 cx = local.x * 2.0 - 1.0;
     float32 cy = local.y * 2.0 - 1.0;
-    Vec4 nearClip = Vec4.of(x: cx, y: cy, z: 1.0, w: 1.0);
-    Vec4 farClip = Vec4.of(x: cx, y: cy, z: FAR_DEPTH, w: 1.0);
-    Vec4 nearH = drawing.viewFromClip.transform(v: nearClip);
-    Vec4 farH = drawing.viewFromClip.transform(v: farClip);
-    Vec3 near = Vec3.of(x: nearH.x / nearH.w, y: nearH.y / nearH.w, z: nearH.z / nearH.w);
-    Vec3 far = Vec3.of(x: farH.x / farH.w, y: farH.y / farH.w, z: farH.z / farH.w);
-    Vec3 along = unit(v: Vec3.of(x: far.x - near.x, y: far.y - near.y, z: far.z - near.z));
-    Vec3 offset = drawing.rotation.rotate(v: near);
+    F32Vec4 nearClip = F32Vec4.of(x: cx, y: cy, z: 1.0, w: 1.0);
+    F32Vec4 farClip = F32Vec4.of(x: cx, y: cy, z: FAR_DEPTH, w: 1.0);
+    F32Vec4 nearH = drawing.viewFromClip.transform(v: nearClip);
+    F32Vec4 farH = drawing.viewFromClip.transform(v: farClip);
+    F32Vec3 near = F32Vec3.of(x: nearH.x / nearH.w, y: nearH.y / nearH.w, z: nearH.z / nearH.w);
+    F32Vec3 far = F32Vec3.of(x: farH.x / farH.w, y: farH.y / farH.w, z: farH.z / farH.w);
+    F32Vec3 along = unit(v: F32Vec3.of(x: far.x - near.x, y: far.y - near.y, z: far.z - near.z));
+    F32Vec3 offset = drawing.rotation.rotate(v: near);
     Pose ray = Pose.identity();
     ray.zone = drawing.zone;
-    ray.position = Vec3.of(x: drawing.position.x + offset.x, y: drawing.position.y + offset.y, z: drawing.position.z + offset.z);
-    Quat turned = drawing.rotation * arcFromForward(to: along);
+    ray.position = F32Vec3.of(x: drawing.position.x + offset.x, y: drawing.position.y + offset.y, z: drawing.position.z + offset.z);
+    F32Quat turned = drawing.rotation * arcFromForward(to: along);
     ray.orientation = turned.normalized();
     return ray;
 }
 
 // The shortest turn of −Z onto the unit `to`; half a turn about Y when `to` is +Z.
-fn Quat arcFromForward(Vec3 to) {
+fn F32Quat arcFromForward(F32Vec3 to) {
     float32 cosine = 0.0 - to.z;
-    if (cosine < -0.999999) { return Quat.of(x: 0.0, y: 1.0, z: 0.0, w: 0.0); }
-    Quat q = Quat.of(x: to.y, y: 0.0 - to.x, z: 0.0, w: 1.0 + cosine);
+    if (cosine < -0.999999) { return F32Quat.of(x: 0.0, y: 1.0, z: 0.0, w: 0.0); }
+    F32Quat q = F32Quat.of(x: to.y, y: 0.0 - to.x, z: 0.0, w: 1.0 + cosine);
     return q.normalized();
 }
 
-fn Vec3 unit(Vec3 v) {
+fn F32Vec3 unit(F32Vec3 v) {
     float32 l2 = lengthSquared(v: v);
     if (l2 == 0.0) { return v; }
     float32 l = sqrt(x: l2);
-    return Vec3.of(x: v.x / l, y: v.y / l, z: v.z / l);
+    return F32Vec3.of(x: v.x / l, y: v.y / l, z: v.z / l);
 }
 
 // A dead zone's one number: 0 inside its lower end; past its upper, 1 scaled or the upper end itself unscaled; between,
@@ -2626,27 +2626,27 @@ fn float32 zoned(float32 size, FilterRecord f) {
 }
 
 // `v` through a dead zone: on its length, its direction kept, or on each axis apart.
-fn Vec3 deadZoned(Vec3 v, FilterRecord f) {
+fn F32Vec3 deadZoned(F32Vec3 v, FilterRecord f) {
     if (f.radial) {
         float32 l2 = lengthSquared(v: v);
         if (l2 == 0.0) { return v; }
         float32 l = sqrt(x: l2);
         float32 to = zoned(size: l, f: f);
-        return Vec3.of(x: v.x / l * to, y: v.y / l * to, z: v.z / l * to);
+        return F32Vec3.of(x: v.x / l * to, y: v.y / l * to, z: v.z / l * to);
     }
-    return Vec3.of(x: signOf(x: v.x) * zoned(size: absOf(x: v.x), f: f), y: signOf(x: v.y) * zoned(size: absOf(x: v.y), f: f),
+    return F32Vec3.of(x: signOf(x: v.x) * zoned(size: absOf(x: v.x), f: f), y: signOf(x: v.y) * zoned(size: absOf(x: v.y), f: f),
                    z: signOf(x: v.z) * zoned(size: absOf(x: v.z), f: f));
 }
 
 // `v` held to a clamp: each axis between its least and its most, or its length to the longest.
-fn Vec3 clampedBy(Vec3 v, FilterRecord f) {
+fn F32Vec3 clampedBy(F32Vec3 v, FilterRecord f) {
     if (f.byLength) {
         float32 l2 = lengthSquared(v: v);
         if (l2 <= f.c * f.c) { return v; }
         float32 l = sqrt(x: l2);
-        return Vec3.of(x: v.x / l * f.c, y: v.y / l * f.c, z: v.z / l * f.c);
+        return F32Vec3.of(x: v.x / l * f.c, y: v.y / l * f.c, z: v.z / l * f.c);
     }
-    return Vec3.of(x: clampedOne(x: v.x, f: f), y: clampedOne(x: v.y, f: f), z: clampedOne(x: v.z, f: f));
+    return F32Vec3.of(x: clampedOne(x: v.x, f: f), y: clampedOne(x: v.y, f: f), z: clampedOne(x: v.z, f: f));
 }
 
 fn float32 clampedOne(float32 x, FilterRecord f) {
@@ -2713,14 +2713,14 @@ fn string filterRefusal(const ref FilterRecord f, const ref DynamicArray<float32
     };
     return "";
 }
-fn float32 lengthSquared(Vec3 v) { return v.x * v.x + v.y * v.y + v.z * v.z; }
+fn float32 lengthSquared(F32Vec3 v) { return v.x * v.x + v.y * v.y + v.z * v.z; }
 
 // A direction no longer than 1: keys pressed together, a diagonal.
-fn Vec3 clamped(Vec3 v) {
+fn F32Vec3 clamped(F32Vec3 v) {
     float32 l2 = lengthSquared(v: v);
     if (l2 <= 1.0) { return v; }
     float32 l = sqrt(x: l2);
-    return Vec3.of(x: v.x / l, y: v.y / l, z: v.z / l);
+    return F32Vec3.of(x: v.x / l, y: v.y / l, z: v.z / l);
 }
 
 // A stick's direction by kyoten's own name: its axis, turned over for a Y so up is positive, and its half.

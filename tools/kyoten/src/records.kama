@@ -473,14 +473,14 @@ unsafe fn Records readRecords(const ref Manifest game, ref Refusals no) {
             case None: { no.add(where: "kama.json", what: "dependency `${dep}`: ${unread}, so its component records cannot be read"); }
         };
     }
-    // A `Vector2` or `Vector3` action is std::math's `Vec2` or `Vec3` in the generated `Actions`, which the game's
+    // A `Vector2` or `Vector3` action is std::math's `F32Vec2` or `F32Vec3` in the generated `Actions`, which the game's
     // `generated` module must be allowed to import (design/input.md § Decided, 2026-11-23).
     if (game.hasList(folder: "generated") && !game.listOf(folder: "generated").contains(item: "std::math")) {
         foreach (string a in r.kindsByAction) {
             ActionKind k = r.kindsByAction.getRef(key: a);
             if (k == ActionKind::Vector2 || k == ActionKind::Vector3) {
                 string word = kindWord(kind: k);
-                string vec = k == ActionKind::Vector2 ? "Vec2" : "Vec3";
+                string vec = k == ActionKind::Vector2 ? "F32Vec2" : "F32Vec3";
                 no.add(where: "kama.json", what: "action `${a}` is a `${word}`, which the generated `Actions` holds as std::math's `${vec}`: add \"std::math\" to the `generated` module's `importsOnly`");
             }
         }

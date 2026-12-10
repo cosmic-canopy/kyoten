@@ -4,7 +4,7 @@
 
 import { core::println, kyoten::frame::Handle, kyoten::frame::Blendable, kyoten::world::WorldTransform, kyoten::frame::Mesh, kyoten::frame::MeshShape, kyoten::frame::Material,
          kyoten::frame::Camera, kyoten::frame::Light, kyoten::frame::Environment, kyoten::frame::Time,
-         kyoten::frame::ZoneCoord, std::math::Vec3 };
+         kyoten::frame::ZoneCoord, std::math::F32Vec3 };
 
 export { Still, Rock, Fast, Slow, Hop, Cross, Shine, spin, walk, hop, cross, fade, remesh, zoom, brighten, dim, charge, glow,
          seenAt };
@@ -36,22 +36,22 @@ type value Shine implements Blendable<This> {
 }
 
 // 1 m along x a run.
-fn void spin(ref WorldTransform t, const ref Fast f) { t.position = t.position + Vec3.of(x: 1.0, y: 0.0, z: 0.0); }
-fn void walk(ref WorldTransform t, const ref Slow s) { t.position = t.position + Vec3.of(x: 1.0, y: 0.0, z: 0.0); }
+fn void spin(ref WorldTransform t, const ref Fast f) { t.position = t.position + F32Vec3.of(x: 1.0, y: 0.0, z: 0.0); }
+fn void walk(ref WorldTransform t, const ref Slow s) { t.position = t.position + F32Vec3.of(x: 1.0, y: 0.0, z: 0.0); }
 
 // 1 m along x a step, but at step 3 placed at x 100 in its zone: a teleport, which cuts the blend.
 fn void hop(ref WorldTransform t, const ref Hop h, const ref Time time) {
-    if (time.step == 3) { t.place(zone: t.zone, position: Vec3.of(x: 100.0, y: 0.0, z: 0.0)); }
-    else { t.position = t.position + Vec3.of(x: 1.0, y: 0.0, z: 0.0); }
+    if (time.step == 3) { t.place(zone: t.zone, position: F32Vec3.of(x: 100.0, y: 0.0, z: 0.0)); }
+    else { t.position = t.position + F32Vec3.of(x: 1.0, y: 0.0, z: 0.0); }
 }
 
 // Half a metre along x a step, in the fixture's 16 m zones: past the zone's edge, 8 m from its centre, it is in the
 // next zone, its offset taken back by a zone, as the engine's rebasing will be (no cut).
 fn void cross(ref WorldTransform t, const ref Cross c) {
-    t.position = t.position + Vec3.of(x: 0.5, y: 0.0, z: 0.0);
+    t.position = t.position + F32Vec3.of(x: 0.5, y: 0.0, z: 0.0);
     if (t.position.x > 8.0) {
         t.zone = ZoneCoord.of(x: t.zone.x + 1, y: t.zone.y, z: t.zone.z);
-        t.position = t.position - Vec3.of(x: 16.0, y: 0.0, z: 0.0);
+        t.position = t.position - F32Vec3.of(x: 16.0, y: 0.0, z: 0.0);
     }
 }
 

@@ -8,11 +8,11 @@
 import { Tally, spelled, std::collections::DynamicArray, std::collections::SortedMap, std::memory::Owned,
          std::serialization::text::json::deserializeJsonBuffer,
          kyoten::frame::Digital, kyoten::frame::Sample, kyoten::frame::Device, kyoten::frame::ActionList, kyoten::frame::CursorMode,
-         std::math::Vec2, std::math::Vec3, std::math::sqrt, std::math::exp, std::math::floor, kyoten::frame::Time, kyoten::frame::Scheme,
+         std::math::F32Vec2, std::math::F32Vec3, std::math::sqrt, std::math::exp, std::math::floor, kyoten::frame::Time, kyoten::frame::Scheme,
          kyoten::records::BindingRecord, kyoten::records::InputRecord,
          kyoten::input::Binder, kyoten::input::BindingError, kyoten::frame::Text, lineOf, kyoten::frame::DrawnView,
-         kyoten::frame::ZoneCoord, kyoten::frame::Pose, kyoten::frame::Handoff, std::math::Vec4, std::math::Quat,
-         std::math::Mat4 };
+         kyoten::frame::ZoneCoord, kyoten::frame::Pose, kyoten::frame::Handoff, std::math::F32Vec4, std::math::F32Quat,
+         std::math::F32Mat4 };
 
 export { binderTests, binderFor };
 
@@ -198,7 +198,7 @@ fn void typingCases(ref Tally t) {
     expectText(t: t, name: "typing: a key held when the entry turns on lets go then", got: letGo, want: "--R");
     expectText(t: t, name: "typing: a key marked `typing` held then stays held", got: kept, want: "H--");
     hand(b: b, s: key(control: 40, down: false, at: 205));
-    Vec2 still = b.handoff(index: 2, until: 300).vector2(player: 1, action: 0);
+    F32Vec2 still = b.handoff(index: 2, until: 300).vector2(player: 1, action: 0);
     t.verdict(name: "typing: a value's key held then lets go too", why: still.y == 0.0 ? "" : "move ${still.y}");
     hand(b: b, s: key(control: 26, down: false, at: 310));
     hand(b: b, s: key(control: 26, down: true, at: 320));
@@ -206,7 +206,7 @@ fn void typingCases(ref Tally t) {
     hand(b: b, s: key(control: 82, down: true, at: 340));
     string w = "";
     string enter = "";
-    Vec2 moved = Vec2.zero();
+    F32Vec2 moved = F32Vec2.zero();
     float32 throttle = 0.0;
     borrow b.handoff(index: 3, until: 400) as h {
         w = spelled(d: h.digital(player: 1, action: 0));
@@ -415,7 +415,7 @@ fn void bindingCases(ref Tally t) {
     int32 analogs = b.handoff(index: 9, until: 900).analogActions();
     int32 vector2s = b.handoff(index: 9, until: 900).vector2Actions();
     float32 throttle = b.handoff(index: 9, until: 900).analog(player: 1, action: 0);
-    Vec2 look = b.handoff(index: 9, until: 900).vector2(player: 1, action: 0);
+    F32Vec2 look = b.handoff(index: 9, until: 900).vector2(player: 1, action: 0);
     bool rested = analogs == 1 && vector2s == 2 && throttle == 0.0 && look.x == 0.0 && look.y == 0.0;
     t.verdict(name: "binder: its hand-off has room for every kind, each value at rest", why: rested ? "" : "other sizes or values");
     isize none = b.valueEntries();
@@ -728,13 +728,13 @@ fn void expectFloat(ref Tally t, const ref string name, float32 got, float32 wan
     t.verdict(name: name, why: got == want ? "" : "got ${got}, want ${want}");
 }
 
-fn void expectVec2(ref Tally t, const ref string name, Vec2 got, float32 x, float32 y) {
+fn void expectVec2(ref Tally t, const ref string name, F32Vec2 got, float32 x, float32 y) {
     float32 gx = got.x;
     float32 gy = got.y;
     t.verdict(name: name, why: gx == x && gy == y ? "" : "got (${gx}, ${gy}), want (${x}, ${y})");
 }
 
-fn void expectVec3(ref Tally t, const ref string name, Vec3 got, float32 x, float32 y, float32 z) {
+fn void expectVec3(ref Tally t, const ref string name, F32Vec3 got, float32 x, float32 y, float32 z) {
     float32 gx = got.x;
     float32 gy = got.y;
     float32 gz = got.z;
@@ -743,9 +743,9 @@ fn void expectVec3(ref Tally t, const ref string name, Vec3 got, float32 x, floa
 
 // Action `throttle`, `move`, `look` or `fly` in step `step`'s hand-off up to `until`.
 fn float32 throttleAt(ref Binder b, int64 step, int64 until) { return b.handoff(index: step, until: until).analog(player: 1, action: 0); }
-fn Vec2 moveAt(ref Binder b, int64 step, int64 until) { return b.handoff(index: step, until: until).vector2(player: 1, action: 0); }
-fn Vec2 lookAt(ref Binder b, int64 step, int64 until) { return b.handoff(index: step, until: until).vector2(player: 1, action: 1); }
-fn Vec3 flyAt(ref Binder b, int64 step, int64 until) { return b.handoff(index: step, until: until).vector3(player: 1, action: 0); }
+fn F32Vec2 moveAt(ref Binder b, int64 step, int64 until) { return b.handoff(index: step, until: until).vector2(player: 1, action: 0); }
+fn F32Vec2 lookAt(ref Binder b, int64 step, int64 until) { return b.handoff(index: step, until: until).vector2(player: 1, action: 1); }
+fn F32Vec3 flyAt(ref Binder b, int64 step, int64 until) { return b.handoff(index: step, until: until).vector3(player: 1, action: 0); }
 
 // A value action's parts make its value (the second part of step 8): an analog's positive less its negative, keys a
 // direction no longer than 1, a stick's axes with its Y turned over, up positive.
@@ -947,20 +947,20 @@ fn void newestCases(ref Tally t) {
 
     Binder m = binderFor(json: "{ \"look\": { \"mouse\": \"Motion\" } }");
     hand(b: m, s: motion(index: 0, value: 3.0, at: 30));
-    Vec2 first = m.newest(seconds: 0.5).vector2(player: 1, action: 1);
+    F32Vec2 first = m.newest(seconds: 0.5).vector2(player: 1, action: 1);
     expectVec2(t: t, name: "binder: Output's newest holds the mouse's motion since its last frame", got: first, x: 3.0, y: 0.0);
-    Vec2 again = m.newest(seconds: 0.5).vector2(player: 1, action: 1);
+    F32Vec2 again = m.newest(seconds: 0.5).vector2(player: 1, action: 1);
     expectVec2(t: t, name: "binder: and none it has shown already", got: again, x: 0.0, y: 0.0);
     hand(b: m, s: motion(index: 0, value: 2.0, at: 40));
     expectVec2(t: t, name: "binder: the next step takes all the motion since the last step, shown or not",
                got: lookAt(b: m, step: 0, until: 100), x: 5.0, y: 0.0);
-    Vec2 after = m.newest(seconds: 0.5).vector2(player: 1, action: 1);
+    F32Vec2 after = m.newest(seconds: 0.5).vector2(player: 1, action: 1);
     expectVec2(t: t, name: "binder: and Output the motion since its own last frame", got: after, x: 2.0, y: 0.0);
 
     Binder s = binderFor(json: "{ \"look\": { \"gamepad\": { \"x\": \"RightX\", \"y\": \"RightY\" } } }");
     hand(b: s, s: pad(slot: 0, control: 0, value: 1.0, at: 5));
     hand(b: s, s: stick(slot: 0, index: 2, value: 1.0, at: 10));
-    Vec2 turned = s.newest(seconds: 0.5).vector2(player: 1, action: 1);
+    F32Vec2 turned = s.newest(seconds: 0.5).vector2(player: 1, action: 1);
     expectVec2(t: t, name: "binder: a stick held in a delta turns its value times the frame's seconds for Output", got: turned,
                x: 0.5, y: 0.0);
     Scheme scheme = s.newest(seconds: 0.5).scheme(player: 1);
@@ -990,7 +990,7 @@ fn void expectNear(ref Tally t, const ref string name, float32 got, float32 want
     t.verdict(name: name, why: absOf(x: got - want) <= 0.000001 ? "" : "got ${got}, want ${want}");
 }
 
-fn void expectVec2Near(ref Tally t, const ref string name, Vec2 got, float32 x, float32 y) {
+fn void expectVec2Near(ref Tally t, const ref string name, F32Vec2 got, float32 x, float32 y) {
     float32 gx = got.x;
     float32 gy = got.y;
     bool near = absOf(x: gx - x) <= 0.000001 && absOf(x: gy - y) <= 0.000001;
@@ -999,7 +999,7 @@ fn void expectVec2Near(ref Tally t, const ref string name, Vec2 got, float32 x, 
 
 // `move` bound to the left stick through `filters`, its pad locked, then the stick at (`x`, `y`) as the W3C reports
 // it (down positive), read in the next step.
-fn Vec2 stickThrough(const ref string filters, float32 x, float32 y) {
+fn F32Vec2 stickThrough(const ref string filters, float32 x, float32 y) {
     Binder b = binderFor(json: "{ \"move\": { \"gamepad\": { \"x\": \"LeftX\", \"y\": \"LeftY\", \"filters\": " + filters + " } } }");
     hand(b: b, s: pad(slot: 0, control: 0, value: 1.0, at: 5));
     hand(b: b, s: stick(slot: 0, index: 0, value: x, at: 10));
@@ -1104,7 +1104,7 @@ fn void filterOrderCases(ref Tally t) {
     hand(b: o, s: pad(slot: 0, control: 0, value: 1.0, at: 5));
     hand(b: o, s: stick(slot: 0, index: 0, value: 0.45, at: 10));
     hand(b: o, s: stick(slot: 0, index: 1, value: 0.6, at: 20));
-    Vec2 shown = o.newest(seconds: 0.5).vector2(player: 1, action: 0);
+    F32Vec2 shown = o.newest(seconds: 0.5).vector2(player: 1, action: 0);
     expectVec2Near(t: t, name: "binder: Output's newest is filtered too", got: shown, x: 0.375, y: -0.5);
 
     float32 tau = 0.05;
@@ -1255,7 +1255,7 @@ fn string refusalWith(const ref string json, const ref string input) {
 
 // `move` bound to the left stick by `entry` (its parts and filters), with the engine's defaults, its pad locked, then
 // the stick at (`x`, `y`) as the W3C reports it, read in the next step.
-fn Vec2 stickWithDefaults(const ref string entry, float32 x, float32 y) {
+fn F32Vec2 stickWithDefaults(const ref string entry, float32 x, float32 y) {
     Binder b = binderWith(json: "{ \"move\": { \"gamepad\": " + entry + " } }", input: defaults());
     hand(b: b, s: pad(slot: 0, control: 0, value: 1.0, at: 5));
     hand(b: b, s: stick(slot: 0, index: 0, value: x, at: 10));
@@ -1865,7 +1865,7 @@ fn string fasterAndMove(ref Binder b, int64 step, int64 until) {
     string got = "";
     borrow b.handoff(index: step, until: until) as h {
         Digital f = h.digital(player: 1, action: 0);
-        Vec2 m = h.vector2(player: 1, action: 0);
+        F32Vec2 m = h.vector2(player: 1, action: 0);
         int32 x = cast<int32>(m.x);
         int32 y = cast<int32>(m.y);
         got = spelled(d: f) + " ${x},${y}";
@@ -2261,24 +2261,24 @@ fn DrawnView hudView(float32 fromX, float32 spanX, float32 wide, float32 high) {
     DrawnView v = DrawnView.default();
     v.player = 1;
     v.view = 0;
-    v.at = Vec2.of(x: fromX, y: 0.0);
-    v.span = Vec2.of(x: spanX, y: 1.0);
-    v.size = Vec2.of(x: wide, y: high);
+    v.at = F32Vec2.of(x: fromX, y: 0.0);
+    v.span = F32Vec2.of(x: spanX, y: 1.0);
+    v.size = F32Vec2.of(x: wide, y: high);
     return v;
 }
 
 // Player 1's `world`: a perspective a quarter turn wide and high, its near plane 0.1 m away, reversed and infinite, as
 // `@kama/graphics` draws (clip depth 1 at the near plane, 0 at infinity); its camera at (0, 1, 5) in zone (2, 0, -1),
 // turned by `turn`. Its `viewFromClip` takes clip (x, y, z, w) to the camera's (x, y, -w, 10 z).
-fn DrawnView worldView(Quat turn) {
+fn DrawnView worldView(F32Quat turn) {
     DrawnView v = DrawnView.default();
     v.player = 1;
     v.view = 1;
     v.zone = ZoneCoord.of(x: 2, y: 0, z: -1);
-    v.position = Vec3.of(x: 0.0, y: 1.0, z: 5.0);
+    v.position = F32Vec3.of(x: 0.0, y: 1.0, z: 5.0);
     v.rotation = turn;
-    v.viewFromClip = Mat4.fromCols(c0: Vec4.of(x: 1.0, y: 0.0, z: 0.0, w: 0.0), c1: Vec4.of(x: 0.0, y: 1.0, z: 0.0, w: 0.0),
-                                   c2: Vec4.of(x: 0.0, y: 0.0, z: 0.0, w: 10.0), c3: Vec4.of(x: 0.0, y: 0.0, z: -1.0, w: 0.0));
+    v.viewFromClip = F32Mat4.fromCols(c0: F32Vec4.of(x: 1.0, y: 0.0, z: 0.0, w: 0.0), c1: F32Vec4.of(x: 0.0, y: 1.0, z: 0.0, w: 0.0),
+                                   c2: F32Vec4.of(x: 0.0, y: 0.0, z: 0.0, w: 10.0), c3: F32Vec4.of(x: 0.0, y: 0.0, z: -1.0, w: 0.0));
     return v;
 }
 
@@ -2287,14 +2287,14 @@ fn string cursorJson() {
         + "\"hand\": { \"mouse\": { \"control\": \"Cursor\", \"view\": \"world\" } } }";
 }
 
-fn Vec2 placeAt(ref Binder b, int64 step, int64 until) { return b.handoff(index: step, until: until).vector2(player: 1, action: 0); }
+fn F32Vec2 placeAt(ref Binder b, int64 step, int64 until) { return b.handoff(index: step, until: until).vector2(player: 1, action: 0); }
 fn Pose rayAt(ref Binder b, int64 step, int64 until) { return b.handoff(index: step, until: until).pose(player: 1, action: 0); }
 
 fn bool closeTo(float32 got, float32 want) { return absOf(x: got - want) <= 0.00001; }
 
 // A ray from `origin` along `along` (a unit vector), in zone `zone`, -Z its orientation's forward.
-fn void expectRay(ref Tally t, const ref string name, Pose got, ZoneCoord zone, Vec3 origin, Vec3 along) {
-    Vec3 forward = got.orientation.rotate(v: Vec3.of(x: 0.0, y: 0.0, z: -1.0));
+fn void expectRay(ref Tally t, const ref string name, Pose got, ZoneCoord zone, F32Vec3 origin, F32Vec3 along) {
+    F32Vec3 forward = got.orientation.rotate(v: F32Vec3.of(x: 0.0, y: 0.0, z: -1.0));
     bool ok = got.zone.equals(other: zone) && closeTo(got: got.position.x, want: origin.x)
         && closeTo(got: got.position.y, want: origin.y) && closeTo(got: got.position.z, want: origin.z)
         && closeTo(got: forward.x, want: along.x) && closeTo(got: forward.y, want: along.y) && closeTo(got: forward.z, want: along.z);
@@ -2312,7 +2312,7 @@ fn void expectRay(ref Tally t, const ref string name, Pose got, ZoneCoord zone, 
 // its end, Output through the view as last drawn.
 fn void cursorCases(ref Tally t) {
     Binder b = binderFor(json: cursorJson());
-    Vec2 before = placeAt(b: b, step: 0, until: 4);
+    F32Vec2 before = placeAt(b: b, step: 0, until: 4);
     t.verdict(name: "binder: before its view is drawn, the cursor's place is 0", why: before.x == 0.0 && before.y == 0.0 ? "" : "it is not");
     Binder r = binderFor(json: cursorJson());
     Pose rest = rayAt(b: r, step: 0, until: 4);
@@ -2320,7 +2320,7 @@ fn void cursorCases(ref Tally t) {
               && rest.position.z == 0.0 && rest.orientation.w == 1.0 ? "" : "it is not");
 
     b.drawn(view: hudView(fromX: 0.0, spanX: 1.0, wide: 1440.0, high: 810.0), at: 5);
-    b.drawn(view: worldView(turn: Quat.identity()), at: 5);
+    b.drawn(view: worldView(turn: F32Quat.identity()), at: 5);
     hand(b: b, s: cursor(index: 0, value: 0.5, at: 7));
     hand(b: b, s: cursor(index: 1, value: -0.5, at: 7));
     expectVec2(t: t, name: "binder: the cursor's place in its view's own units, from the view's bottom-left corner, y up",
@@ -2338,7 +2338,7 @@ fn void cursorCases(ref Tally t) {
     expectVec2(t: t, name: "binder: a place left of the view's rect is past its edge, still computed",
                got: placeAt(b: b, step: 5, until: 50), x: -540.0, y: 101.25);
     b.drawn(view: hudView(fromX: 0.0, spanX: 1.0, wide: 1440.0, high: 810.0), at: 60);
-    Vec2 shown = b.newest(seconds: 0.0).vector2(player: 1, action: 0);
+    F32Vec2 shown = b.newest(seconds: 0.0).vector2(player: 1, action: 0);
     expectVec2(t: t, name: "binder: Output reads the cursor through its view as last drawn", got: shown, x: 180.0, y: 202.5);
 
     Binder ahead = binderFor(json: cursorJson());
@@ -2353,21 +2353,21 @@ fn void cursorCases(ref Tally t) {
     expectVec2(t: t, name: "binder: and the step after it, through the later", got: placeAt(b: ahead, step: 2, until: 35), x: 540.0, y: 101.25);
 
     Binder w = binderFor(json: cursorJson());
-    w.drawn(view: worldView(turn: Quat.identity()), at: 5);
+    w.drawn(view: worldView(turn: F32Quat.identity()), at: 5);
     hand(b: w, s: cursor(index: 0, value: 0.5, at: 7));
     hand(b: w, s: cursor(index: 1, value: -0.5, at: 7));
     expectRay(t: t, name: "binder: a pose through a view is the ray from its camera through the cursor, from its near plane",
-              got: rayAt(b: w, step: 0, until: 10), zone: ZoneCoord.of(x: 2, y: 0, z: -1), origin: Vec3.of(x: 0.05, y: 0.95, z: 4.9),
-              along: Vec3.of(x: 0.40824829, y: -0.40824829, z: -0.81649658));
+              got: rayAt(b: w, step: 0, until: 10), zone: ZoneCoord.of(x: 2, y: 0, z: -1), origin: F32Vec3.of(x: 0.05, y: 0.95, z: 4.9),
+              along: F32Vec3.of(x: 0.40824829, y: -0.40824829, z: -0.81649658));
     Binder turned = binderFor(json: cursorJson());
-    turned.drawn(view: worldView(turn: Quat.fromAxisAngle(axis: Vec3.unitY(), rad: 1.57079633)), at: 5);
+    turned.drawn(view: worldView(turn: F32Quat.fromAxisAngle(axis: F32Vec3.unitY(), rad: 1.57079633)), at: 5);
     hand(b: turned, s: cursor(index: 0, value: 0.0, at: 7));
     hand(b: turned, s: cursor(index: 1, value: 0.0, at: 7));
     expectRay(t: t, name: "binder: and turned as its camera is: a quarter turn left, the centre's ray along -X",
-              got: rayAt(b: turned, step: 0, until: 10), zone: ZoneCoord.of(x: 2, y: 0, z: -1), origin: Vec3.of(x: -0.1, y: 1.0, z: 5.0),
-              along: Vec3.of(x: -1.0, y: 0.0, z: 0.0));
+              got: rayAt(b: turned, step: 0, until: 10), zone: ZoneCoord.of(x: 2, y: 0, z: -1), origin: F32Vec3.of(x: -0.1, y: 1.0, z: 5.0),
+              along: F32Vec3.of(x: -1.0, y: 0.0, z: 0.0));
     Pose level = rayAt(b: turned, step: 1, until: 20);
-    Vec3 up = level.orientation.rotate(v: Vec3.unitY());
+    F32Vec3 up = level.orientation.rotate(v: F32Vec3.unitY());
     t.verdict(name: "binder: its roll the camera's: the centre's ray keeps the camera's up", why: closeTo(got: up.y, want: 1.0) ? "" : "rolled");
 
     Binder l = binderFor(json: cursorJson());

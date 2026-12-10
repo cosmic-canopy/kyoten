@@ -7,7 +7,7 @@ import { Tally, kyoten::frame::Mesh, kyoten::frame::MeshShape, kyoten::frame::Ma
          kyoten::frame::ToneMapping, kyoten::frame::Light, kyoten::frame::Environment, kyoten::frame::Color,
          std::serialization::text::json::JsonDeserializer, std::memory::Owned, std::math::log2,
          kyoten::frame::RenderFrame, kyoten::frame::DrawnMesh, kyoten::frame::DrawnCamera, kyoten::frame::DrawnLight,
-         kyoten::frame::Handle, kyoten::frame::Pose, kyoten::frame::ZoneCoord, std::math::Vec3, std::math::Quat };
+         kyoten::frame::Handle, kyoten::frame::Pose, kyoten::frame::ZoneCoord, std::math::F32Vec3, std::math::F32Quat };
 
 export { renderTests };
 
@@ -150,12 +150,12 @@ fn void listCases(ref Tally t) {
         && list.environment().isNone() && list.leftCount() == 0;
     t.verdict(name: "RenderFrame: a new list is whole and empty", why: first ? "" : "not whole and empty");
 
-    Pose placed = Pose.of(zone: ZoneCoord.of(x: 1, y: 0, z: -2), position: Vec3.of(x: 0.5, y: 1.0, z: 2.0),
-                          orientation: Quat.identity());
+    Pose placed = Pose.of(zone: ZoneCoord.of(x: 1, y: 0, z: -2), position: F32Vec3.of(x: 0.5, y: 1.0, z: 2.0),
+                          orientation: F32Quat.identity());
     Material red = Material.default();
     red.color = Color.of(red: 1.0, green: 0.0, blue: 0.0);
     list.addMesh(entry: DrawnMesh.of(entity: Handle.of(slot: 3, generation: 2), pose: placed,
-                                     scale: Vec3.of(x: 2.0, y: 2.0, z: 2.0), cuts: 1, mesh: Mesh.default(), material: red,
+                                     scale: F32Vec3.of(x: 2.0, y: 2.0, z: 2.0), cuts: 1, mesh: Mesh.default(), material: red,
                                      entered: true));
     list.addCamera(entry: DrawnCamera.of(entity: Handle.of(slot: 4, generation: 0), pose: placed, cuts: 0,
                                          camera: Camera.default(), entered: false));

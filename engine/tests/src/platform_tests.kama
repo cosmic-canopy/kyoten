@@ -14,7 +14,7 @@ import { Tally, std::app::Lifecycle, std::collections::DynamicArray, std::memory
          kyoten::platform::Ending, kyoten::platform::Play, kyoten::platform::play, kyoten::platform::fixedTimestamp,
          kyoten::platform::OpenPlatform, kyoten::platform::pumpInto, kyoten::platform::PadReadings, window::Window,
          window::Event, window::Key, window::Pointer, window::PointerKind, window::PointerButton, window::PadButton,
-         window::PadAxis, window::Gamepad, kyoten::frame::Requests, kyoten::frame::DrawnView, std::math::Vec3, window::Size,
+         window::PadAxis, window::Gamepad, kyoten::frame::Requests, kyoten::frame::DrawnView, std::math::F32Vec3, window::Size,
          kyoten::frame::CursorMode, kyoten::platform::CursorAsk, kyoten::platform::askCursor, kyoten::platform::windowMode,
          window::CursorMode as WindowCursor, modeWord, kyoten::input::Binder, binderFor, spelled, kyoten::frame::Digital,
          kyoten::frame::RenderFrame, kyoten::frame::FrameTime, kyoten::frame::DrawnLight, kyoten::frame::Handle,
@@ -213,7 +213,7 @@ fn DrawnView viewAt(int32 player, int32 view, float32 x) {
     DrawnView v = DrawnView.default();
     v.player = player;
     v.view = view;
-    v.position = Vec3.of(x: x, y: 0.0, z: 0.0);
+    v.position = F32Vec3.of(x: x, y: 0.0, z: 0.0);
     return v;
 }
 
@@ -238,7 +238,7 @@ type resource Counter implements World {
             DrawnView v = DrawnView.default();
             v.player = 1;
             v.view = 0;
-            v.position = Vec3.of(x: this.log.deref().drawnAt(), y: 0.0, z: 0.0);
+            v.position = F32Vec3.of(x: this.log.deref().drawnAt(), y: 0.0, z: 0.0);
             into.setView(view: v);
         }
         if (this.log.deref().drawsSecond()) {

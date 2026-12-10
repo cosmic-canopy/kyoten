@@ -21,7 +21,7 @@
 //   no player runs none (design/input.md § Decided, the second part's question 1).
 // - **It is world state, made only from hand-offs,** so a replay of the hand-offs makes the same views.
 
-import { std::collections::DynamicArray, std::math::Vec2, std::math::Vec3, Digital, Handoff, Pose, Text, ActionList,
+import { std::collections::DynamicArray, std::math::F32Vec2, std::math::F32Vec3, Digital, Handoff, Pose, Text, ActionList,
          Clock, Scheme };
 
 export { PlayerActions };
@@ -53,8 +53,8 @@ type resource PlayerActions {
     int64 keep;
     DynamicArray<int64> slotSteps = DynamicArray.empty();
     DynamicArray<float32> analogs = DynamicArray.empty();
-    DynamicArray<Vec2> vector2s = DynamicArray.empty();
-    DynamicArray<Vec3> vector3s = DynamicArray.empty();
+    DynamicArray<F32Vec2> vector2s = DynamicArray.empty();
+    DynamicArray<F32Vec3> vector3s = DynamicArray.empty();
     DynamicArray<Pose> poses = DynamicArray.empty();
     DynamicArray<Text> texts = DynamicArray.empty();
     // Player p's active scheme as of the last step taken, at p - 1.
@@ -92,9 +92,9 @@ type resource PlayerActions {
         i = 0;
         while (i < this.keep * p * cast<int64>(this.analogCount)) { this.analogs.add(item: 0.0); i = i + 1; }
         i = 0;
-        while (i < this.keep * p * cast<int64>(this.vector2Count)) { this.vector2s.add(item: Vec2.zero()); i = i + 1; }
+        while (i < this.keep * p * cast<int64>(this.vector2Count)) { this.vector2s.add(item: F32Vec2.zero()); i = i + 1; }
         i = 0;
-        while (i < this.keep * p * cast<int64>(this.vector3Count)) { this.vector3s.add(item: Vec3.zero()); i = i + 1; }
+        while (i < this.keep * p * cast<int64>(this.vector3Count)) { this.vector3s.add(item: F32Vec3.zero()); i = i + 1; }
         i = 0;
         while (i < this.keep * p * cast<int64>(this.poseCount)) { this.poses.add(item: Pose.identity()); i = i + 1; }
         i = 0;
@@ -206,14 +206,14 @@ type resource PlayerActions {
     }
 
     // The same for a vector2 action.
-    public const fn Vec2 vector2(int32 player, int32 action, int64 after, int64 upTo) {
-        if (!this.holds(player: player, action: action, count: this.vector2Count)) { return Vec2.zero(); }
+    public const fn F32Vec2 vector2(int32 player, int32 action, int64 after, int64 upTo) {
+        if (!this.holds(player: player, action: action, count: this.vector2Count)) { return F32Vec2.zero(); }
         if (!this.vector2Deltas[cast<isize>(action)]) {
             isize slot = this.slotOf(step: upTo);
-            if (slot < 0) { return Vec2.zero(); }
+            if (slot < 0) { return F32Vec2.zero(); }
             return this.vector2s[this.inSlot(slot: slot, player: player, action: action, count: this.vector2Count)];
         }
-        Vec2 sum = Vec2.zero();
+        F32Vec2 sum = F32Vec2.zero();
         int64 s = this.oldest(after: after, upTo: upTo);
         while (s <= upTo) {
             isize slot = this.slotOf(step: s);
@@ -224,14 +224,14 @@ type resource PlayerActions {
     }
 
     // The same for a vector3 action.
-    public const fn Vec3 vector3(int32 player, int32 action, int64 after, int64 upTo) {
-        if (!this.holds(player: player, action: action, count: this.vector3Count)) { return Vec3.zero(); }
+    public const fn F32Vec3 vector3(int32 player, int32 action, int64 after, int64 upTo) {
+        if (!this.holds(player: player, action: action, count: this.vector3Count)) { return F32Vec3.zero(); }
         if (!this.vector3Deltas[cast<isize>(action)]) {
             isize slot = this.slotOf(step: upTo);
-            if (slot < 0) { return Vec3.zero(); }
+            if (slot < 0) { return F32Vec3.zero(); }
             return this.vector3s[this.inSlot(slot: slot, player: player, action: action, count: this.vector3Count)];
         }
-        Vec3 sum = Vec3.zero();
+        F32Vec3 sum = F32Vec3.zero();
         int64 s = this.oldest(after: after, upTo: upTo);
         while (s <= upTo) {
             isize slot = this.slotOf(step: s);

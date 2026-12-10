@@ -8,7 +8,7 @@
 import { core::println, kyoten::world::WorldTransform, kyoten::frame::Rate, kyoten::frame::step, kyoten::frame::Handoff,
          kyoten::frame::RenderFrame, kyoten::frame::FrameTime, kyoten::frame::DrawnMesh, kyoten::frame::DrawnCamera,
          kyoten::frame::DrawnLight, drawn::show::Shine, kyoten::frame::Mesh, kyoten::frame::Material, kyoten::frame::Camera,
-         kyoten::frame::Light, kyoten::frame::Environment, kyoten::frame::Handle, std::math::Vec3,
+         kyoten::frame::Light, kyoten::frame::Environment, kyoten::frame::Handle, std::math::F32Vec3,
          drawn::show::Still, drawn::show::Rock, drawn::show::Fast, drawn::show::Slow, drawn::show::Hop, drawn::show::Cross,
          drawn::generated::CrosserPrefab,
          drawn::generated::StillPrefab, drawn::generated::RockPrefab, drawn::generated::FastPrefab,
@@ -88,7 +88,7 @@ fn void stepAt(ref GameWorld world, int64 at, float32 fraction) {
 
 fn WorldTransform atX(float32 x) {
     WorldTransform t = WorldTransform.default();
-    t.position = Vec3.of(x: x, y: 0.0, z: 0.0);
+    t.position = F32Vec3.of(x: x, y: 0.0, z: 0.0);
     return t;
 }
 

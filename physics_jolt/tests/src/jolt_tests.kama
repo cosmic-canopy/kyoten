@@ -4,7 +4,7 @@
 // kept, with gravity added, and nothing else, since the velocity kept is the one asked less what the move met.
 
 import {
-    Tally, core::println, std::math::Vec3, std::math::Quat,
+    Tally, core::println, std::math::F32Vec3, std::math::F32Quat,
     kyoten::frame::Handle, kyoten::frame::ZoneCoord, kyoten::frame::Time,
     kyoten::world::WorldTransform, kyoten::world::ZoneGrid,
     kyoten::physics::PhysicsSettings, kyoten::physics::PhysicsRefused, kyoten::physics::BodyId,
@@ -35,7 +35,7 @@ type value Fnv {
         this.h = x * 1099511628211;
     }
     public fn void real(float32 f) { uint32 bits = bitcast<uint32>(f); this.word(w: bits); }
-    public fn void vec(Vec3 v) { this.real(f: v.x); this.real(f: v.y); this.real(f: v.z); }
+    public fn void vec(F32Vec3 v) { this.real(f: v.x); this.real(f: v.y); this.real(f: v.z); }
     public const fn uint64 value() { return this.h; }
 }
 
@@ -44,12 +44,12 @@ fn bool near(float32 a, float32 b, float32 within) {
     return d <= within && d >= 0.0 - within;
 }
 
-fn bool nearVec(Vec3 a, Vec3 b, float32 within) {
+fn bool nearVec(F32Vec3 a, F32Vec3 b, float32 within) {
     return near(a: a.x, b: b.x, within: within) && near(a: a.y, b: b.y, within: within)
         && near(a: a.z, b: b.z, within: within);
 }
 
-fn string shown(Vec3 v) {
+fn string shown(F32Vec3 v) {
     float32 x = v.x;
     float32 y = v.y;
     float32 z = v.z;
@@ -91,16 +91,16 @@ fn string madeAs(PhysicsSettings settings) {
     };
 }
 
-fn string staticAs(ref Jolt j, Vec3 half, Vec3 at) {
+fn string staticAs(ref Jolt j, F32Vec3 half, F32Vec3 at) {
     Result<BodyId, PhysicsRefused> added = j.addStatic(shape: BodyShape.box(halfExtent: half), position: at,
-                                                       rotation: Quat.identity());
+                                                       rotation: F32Quat.identity());
     match (added) {
         case Ok(value: id): { return "added"; }
         case Err(error: e): { return refusal(e: e); }
     };
 }
 
-fn BodyId boxAt(ref Jolt j, Vec3 half, Vec3 at, Quat turned) {
+fn BodyId boxAt(ref Jolt j, F32Vec3 half, F32Vec3 at, F32Quat turned) {
     Result<BodyId, PhysicsRefused> added = j.addStatic(shape: BodyShape.box(halfExtent: half), position: at, rotation: turned);
     match (added) {
         case Ok(value: id): { return id; }
@@ -110,19 +110,19 @@ fn BodyId boxAt(ref Jolt j, Vec3 half, Vec3 at, Quat turned) {
 
 // A floor 40 m across whose top is at y = 0.
 fn BodyId floorOf(ref Jolt j) {
-    return boxAt(j: ref j, half: Vec3.of(x: 20.0, y: 0.5, z: 20.0), at: Vec3.of(x: 0.0, y: -0.5, z: 0.0),
-                 turned: Quat.identity());
+    return boxAt(j: ref j, half: F32Vec3.of(x: 20.0, y: 0.5, z: 20.0), at: F32Vec3.of(x: 0.0, y: -0.5, z: 0.0),
+                 turned: F32Quat.identity());
 }
 
 fn string characterAs(ref Jolt j, const ref Character c) {
-    Result<CharacterId, PhysicsRefused> added = j.addCharacter(character: c, position: Vec3.of(x: 0.0, y: 5.0, z: 0.0));
+    Result<CharacterId, PhysicsRefused> added = j.addCharacter(character: c, position: F32Vec3.of(x: 0.0, y: 5.0, z: 0.0));
     match (added) {
         case Ok(value: id): { return "added"; }
         case Err(error: e): { return refusal(e: e); }
     };
 }
 
-fn CharacterId walkerAt(ref Jolt j, const ref Character c, Vec3 at) {
+fn CharacterId walkerAt(ref Jolt j, const ref Character c, F32Vec3 at) {
     Result<CharacterId, PhysicsRefused> added = j.addCharacter(character: c, position: at);
     match (added) {
         case Ok(value: id): { return id; }
@@ -132,9 +132,9 @@ fn CharacterId walkerAt(ref Jolt j, const ref Character c, Vec3 at) {
 
 // One step of `c` as a game drives it: walking at `walk`'s horizontal part, its fall the last move's kept velocity's
 // with gravity added; then the bodies' step. `last` becomes this move's ground.
-fn CharacterMoved stride(ref Jolt j, CharacterId c, Vec3 walk, ref CharacterGround last) {
+fn CharacterMoved stride(ref Jolt j, CharacterId c, F32Vec3 walk, ref CharacterGround last) {
     float32 fall = last.velocity.y - 9.81 * DT;
-    CharacterMoved m = j.moveCharacter(character: c, velocity: Vec3.of(x: walk.x, y: fall, z: walk.z), dt: DT);
+    CharacterMoved m = j.moveCharacter(character: c, velocity: F32Vec3.of(x: walk.x, y: fall, z: walk.z), dt: DT);
     j.step(dt: DT);
     last = m.ground;
     return m;
@@ -166,18 +166,18 @@ fn void staticCases(ref Tally t) {
     PhysicsSettings one = PhysicsSettings.make();
     one.bodies = 1;
     Jolt j = madeWith(settings: one);
-    Vec3 half = Vec3.of(x: 1.0, y: 1.0, z: 1.0);
-    BodyId first = boxAt(j: ref j, half: half, at: Vec3.zero(), turned: Quat.identity());
-    string full = staticAs(j: ref j, half: half, at: Vec3.of(x: 5.0, y: 0.0, z: 0.0));
+    F32Vec3 half = F32Vec3.of(x: 1.0, y: 1.0, z: 1.0);
+    BodyId first = boxAt(j: ref j, half: half, at: F32Vec3.zero(), turned: F32Quat.identity());
+    string full = staticAs(j: ref j, half: half, at: F32Vec3.of(x: 5.0, y: 0.0, z: 0.0));
     j.removeBody(body: first);
-    string freed = staticAs(j: ref j, half: half, at: Vec3.of(x: 5.0, y: 0.0, z: 0.0));
+    string freed = staticAs(j: ref j, half: half, at: F32Vec3.of(x: 5.0, y: 0.0, z: 0.0));
     t.verdict(name: "jolt: a static box is added for a collider, refused as `BodyLimit` past the bodies it holds, and removed, freeing its room",
               why: full == "BodyLimit" && freed == "added" ? "" : "past the limit ${full}, after the removal ${freed}");
 
     Jolt k = fresh();
-    string thin = staticAs(j: ref k, half: Vec3.of(x: 0.04, y: 1.0, z: 1.0), at: Vec3.zero());
-    string flat = staticAs(j: ref k, half: Vec3.of(x: 1.0, y: 0.0, z: 1.0), at: Vec3.zero());
-    string edge = staticAs(j: ref k, half: Vec3.of(x: 0.06, y: 1.0, z: 1.0), at: Vec3.zero());
+    string thin = staticAs(j: ref k, half: F32Vec3.of(x: 0.04, y: 1.0, z: 1.0), at: F32Vec3.zero());
+    string flat = staticAs(j: ref k, half: F32Vec3.of(x: 1.0, y: 0.0, z: 1.0), at: F32Vec3.zero());
+    string edge = staticAs(j: ref k, half: F32Vec3.of(x: 0.06, y: 1.0, z: 1.0), at: F32Vec3.zero());
     t.verdict(name: "jolt: a box thinner than Jolt's 0.05 m convex radius on a side's half, or of no size, is refused as `Shape`, and one just thicker is added",
               why: thin == "Shape" && flat == "Shape" && edge == "added" ? "" : "0.04 ${thin}, 0 ${flat}, 0.06 ${edge}");
 }
@@ -189,14 +189,14 @@ fn void characterCases(ref Tally t) {
     Character ghost = Character.make();
     ghost.solid = false;
     Jolt filled = madeWith(settings: one);
-    BodyId taken = boxAt(j: ref filled, half: Vec3.of(x: 1.0, y: 1.0, z: 1.0), at: Vec3.zero(), turned: Quat.identity());
+    BodyId taken = boxAt(j: ref filled, half: F32Vec3.of(x: 1.0, y: 1.0, z: 1.0), at: F32Vec3.zero(), turned: F32Quat.identity());
     string solidFull = characterAs(j: ref filled, c: solid);
     string ghostFull = characterAs(j: ref filled, c: ghost);
     Jolt empty = madeWith(settings: one);
-    CharacterId body = walkerAt(j: ref empty, c: solid, at: Vec3.of(x: 0.0, y: 5.0, z: 0.0));
-    string after = staticAs(j: ref empty, half: Vec3.of(x: 1.0, y: 1.0, z: 1.0), at: Vec3.zero());
+    CharacterId body = walkerAt(j: ref empty, c: solid, at: F32Vec3.of(x: 0.0, y: 5.0, z: 0.0));
+    string after = staticAs(j: ref empty, half: F32Vec3.of(x: 1.0, y: 1.0, z: 1.0), at: F32Vec3.zero());
     empty.removeCharacter(character: body);
-    string freed = staticAs(j: ref empty, half: Vec3.of(x: 1.0, y: 1.0, z: 1.0), at: Vec3.zero());
+    string freed = staticAs(j: ref empty, half: F32Vec3.of(x: 1.0, y: 1.0, z: 1.0), at: F32Vec3.zero());
     t.verdict(name: "jolt: a solid character carries a body of its own, refused as `BodyLimit` with no room for it, freed with it; one not solid needs none",
               why: solidFull == "BodyLimit" && ghostFull == "added" && after == "BodyLimit" && freed == "added" ? ""
                    : "solid in a full world ${solidFull}, not solid ${ghostFull}, a box beside a solid one ${after}, after its removal ${freed}");
@@ -215,9 +215,9 @@ fn void characterCases(ref Tally t) {
               why: a == "Shape" && b == "Shape" && c == "added" ? "" : "0.5 m tall ${a}, no radius ${b}, 0.6 m tall ${c}");
 
     Jolt k = fresh();
-    CharacterId first = walkerAt(j: ref k, c: solid, at: Vec3.of(x: 0.0, y: 5.0, z: 0.0));
+    CharacterId first = walkerAt(j: ref k, c: solid, at: F32Vec3.of(x: 0.0, y: 5.0, z: 0.0));
     k.removeCharacter(character: first);
-    CharacterId second = walkerAt(j: ref k, c: solid, at: Vec3.of(x: 0.0, y: 5.0, z: 0.0));
+    CharacterId second = walkerAt(j: ref k, c: solid, at: F32Vec3.of(x: 0.0, y: 5.0, z: 0.0));
     uint64 was = first.raw();
     uint64 now = second.raw();
     t.verdict(name: "jolt: a removed character's id names nothing after: the next takes another",
@@ -231,11 +231,11 @@ fn float32 meetWalk(bool solid) {
     BodyId floor = floorOf(j: ref j);
     Character still = Character.make();
     still.solid = solid;
-    CharacterId post = walkerAt(j: ref j, c: still, at: Vec3.of(x: 2.0, y: 0.0, z: 0.0));
-    CharacterId c = walkerAt(j: ref j, c: Character.make(), at: Vec3.zero());
+    CharacterId post = walkerAt(j: ref j, c: still, at: F32Vec3.of(x: 2.0, y: 0.0, z: 0.0));
+    CharacterId c = walkerAt(j: ref j, c: Character.make(), at: F32Vec3.zero());
     CharacterGround last = CharacterGround.make();
-    CharacterMoved m = stride(j: ref j, c: c, walk: Vec3.zero(), last: ref last);
-    for (int32 i = 0; i < 90; i = i + 1) { m = stride(j: ref j, c: c, walk: Vec3.of(x: 2.0, y: 0.0, z: 0.0), last: ref last); }
+    CharacterMoved m = stride(j: ref j, c: c, walk: F32Vec3.zero(), last: ref last);
+    for (int32 i = 0; i < 90; i = i + 1) { m = stride(j: ref j, c: c, walk: F32Vec3.of(x: 2.0, y: 0.0, z: 0.0), last: ref last); }
     return m.position.x;
 }
 
@@ -252,15 +252,15 @@ fn void meetCases(ref Tally t) {
 fn void standCases(ref Tally t) {
     Jolt j = fresh();
     BodyId floor = floorOf(j: ref j);
-    CharacterId c = walkerAt(j: ref j, c: Character.make(), at: Vec3.of(x: 0.0, y: 0.5, z: 0.0));
+    CharacterId c = walkerAt(j: ref j, c: Character.make(), at: F32Vec3.of(x: 0.0, y: 0.5, z: 0.0));
     CharacterGround last = CharacterGround.make();
-    CharacterMoved m = stride(j: ref j, c: c, walk: Vec3.zero(), last: ref last);
+    CharacterMoved m = stride(j: ref j, c: c, walk: F32Vec3.zero(), last: ref last);
     // A second to land and settle, then a second standing, its kept fall watched.
-    for (int32 i = 0; i < 60; i = i + 1) { m = stride(j: ref j, c: c, walk: Vec3.zero(), last: ref last); }
+    for (int32 i = 0; i < 60; i = i + 1) { m = stride(j: ref j, c: c, walk: F32Vec3.zero(), last: ref last); }
     float32 lowest = 0.0;
     bool stood = true;
     for (int32 i = 0; i < 60; i = i + 1) {
-        m = stride(j: ref j, c: c, walk: Vec3.zero(), last: ref last);
+        m = stride(j: ref j, c: c, walk: F32Vec3.zero(), last: ref last);
         if (m.ground.velocity.y < lowest) { lowest = m.ground.velocity.y; }
         if (m.ground.state != GroundState::Ground || !near(a: m.position.y, b: 0.0, within: 0.005)) { stood = false; }
     }
@@ -269,46 +269,46 @@ fn void standCases(ref Tally t) {
     string normal = shown(v: m.ground.normal);
     string kept = shown(v: m.ground.velocity);
     t.verdict(name: "jolt: dropped onto the floor, a character stands on it at its feet, on the ground, its normal up and still",
-              why: nearVec(a: m.position, b: Vec3.zero(), within: 0.005) && m.ground.state == GroundState::Ground
-                   && nearVec(a: m.ground.normal, b: Vec3.unitY(), within: 0.0001)
-                   && nearVec(a: m.ground.groundVelocity, b: Vec3.zero(), within: 0.0)
+              why: nearVec(a: m.position, b: F32Vec3.zero(), within: 0.005) && m.ground.state == GroundState::Ground
+                   && nearVec(a: m.ground.normal, b: F32Vec3.unitY(), within: 0.0001)
+                   && nearVec(a: m.ground.groundVelocity, b: F32Vec3.zero(), within: 0.0)
                    ? "" : "at ${at}, ${state}, normal ${normal}");
     t.verdict(name: "jolt: standing a second on the floor, the velocity kept loses the fall the floor stops each step, so a game carrying it never falls faster",
               why: stood && near(a: lowest, b: 0.0, within: 0.000001)
                    ? "" : "stood ${stood}, its kept fall reached ${lowest}");
 
     Jolt k = fresh();
-    Vec3 from = Vec3.of(x: 0.0, y: 10.0, z: 0.0);
+    F32Vec3 from = F32Vec3.of(x: 0.0, y: 10.0, z: 0.0);
     CharacterId flier = walkerAt(j: ref k, c: Character.make(), at: from);
-    Vec3 asked = Vec3.of(x: 1.0, y: -2.0, z: 0.5);
+    F32Vec3 asked = F32Vec3.of(x: 1.0, y: -2.0, z: 0.5);
     CharacterMoved moved = k.moveCharacter(character: flier, velocity: asked, dt: DT);
-    Vec3 expected = from + asked * DT;
+    F32Vec3 expected = from + asked * DT;
     string airAt = shown(v: moved.position);
     string airState = groundName(g: moved.ground.state);
     string airKept = shown(v: moved.ground.velocity);
     t.verdict(name: "jolt: in the air a character moves at the velocity asked, keeps it whole, and its ground is the air's, up and still",
               why: nearVec(a: moved.position, b: expected, within: 0.00001) && moved.ground.state == GroundState::Air
                    && nearVec(a: moved.ground.velocity, b: asked, within: 0.0)
-                   && nearVec(a: moved.ground.normal, b: Vec3.unitY(), within: 0.0)
-                   && nearVec(a: moved.ground.groundVelocity, b: Vec3.zero(), within: 0.0)
+                   && nearVec(a: moved.ground.normal, b: F32Vec3.unitY(), within: 0.0)
+                   && nearVec(a: moved.ground.groundVelocity, b: F32Vec3.zero(), within: 0.0)
                    ? "" : "at ${airAt}, ${airState}, kept ${airKept}");
 
     Jolt l = fresh();
     BodyId under = floorOf(j: ref l);
-    CharacterId faller = walkerAt(j: ref l, c: Character.make(), at: Vec3.of(x: 0.0, y: 2.0, z: 0.0));
+    CharacterId faller = walkerAt(j: ref l, c: Character.make(), at: F32Vec3.of(x: 0.0, y: 2.0, z: 0.0));
     CharacterGround fell = CharacterGround.make();
     float32 fastest = 0.0;
     bool landed = false;
     int32 i = 0;
     while (i < 120 && !landed) {
-        CharacterMoved f = stride(j: ref l, c: faller, walk: Vec3.zero(), last: ref fell);
+        CharacterMoved f = stride(j: ref l, c: faller, walk: F32Vec3.zero(), last: ref fell);
         if (f.ground.state == GroundState::Ground) { landed = true; } else { fastest = f.ground.velocity.y; }
         i = i + 1;
     }
     float32 keptOnLanding = fell.velocity.y;
-    for (int32 s = 0; s < 30; s = s + 1) { CharacterMoved settle = stride(j: ref l, c: faller, walk: Vec3.zero(), last: ref fell); }
+    for (int32 s = 0; s < 30; s = s + 1) { CharacterMoved settle = stride(j: ref l, c: faller, walk: F32Vec3.zero(), last: ref fell); }
     GroundState before = fell.state;
-    CharacterMoved jump = l.moveCharacter(character: faller, velocity: Vec3.of(x: 0.0, y: 5.0, z: 0.0), dt: DT);
+    CharacterMoved jump = l.moveCharacter(character: faller, velocity: F32Vec3.of(x: 0.0, y: 5.0, z: 0.0), dt: DT);
     l.step(dt: DT);
     string jumpKept = shown(v: jump.ground.velocity);
     string jumpAt = shown(v: jump.position);
@@ -323,15 +323,15 @@ fn void standCases(ref Tally t) {
     // added it hops its v² / 2g, 5 cm, and a little for the first step's whole rise: the floor never eats a jump.
     Jolt h = fresh();
     BodyId ground = floorOf(j: ref h);
-    CharacterId hopper = walkerAt(j: ref h, c: Character.make(), at: Vec3.zero());
+    CharacterId hopper = walkerAt(j: ref h, c: Character.make(), at: F32Vec3.zero());
     CharacterGround hop = CharacterGround.make();
-    for (int32 s = 0; s < 30; s = s + 1) { CharacterMoved settle = stride(j: ref h, c: hopper, walk: Vec3.zero(), last: ref hop); }
-    CharacterMoved lift = h.moveCharacter(character: hopper, velocity: Vec3.of(x: 0.0, y: 1.0, z: 0.0), dt: DT);
+    for (int32 s = 0; s < 30; s = s + 1) { CharacterMoved settle = stride(j: ref h, c: hopper, walk: F32Vec3.zero(), last: ref hop); }
+    CharacterMoved lift = h.moveCharacter(character: hopper, velocity: F32Vec3.of(x: 0.0, y: 1.0, z: 0.0), dt: DT);
     h.step(dt: DT);
     hop = lift.ground;
     float32 highest = lift.position.y;
     for (int32 s = 0; s < 20; s = s + 1) {
-        CharacterMoved up = stride(j: ref h, c: hopper, walk: Vec3.zero(), last: ref hop);
+        CharacterMoved up = stride(j: ref h, c: hopper, walk: F32Vec3.zero(), last: ref hop);
         if (up.position.y > highest) { highest = up.position.y; }
     }
     string liftState = groundName(g: lift.ground.state);
@@ -345,25 +345,25 @@ fn void wallCases(ref Tally t) {
     Jolt j = fresh();
     BodyId floor = floorOf(j: ref j);
     // A wall whose face is at x = 2.
-    BodyId wall = boxAt(j: ref j, half: Vec3.of(x: 0.25, y: 2.0, z: 5.0), at: Vec3.of(x: 2.25, y: 2.0, z: 0.0),
-                        turned: Quat.identity());
-    CharacterId c = walkerAt(j: ref j, c: Character.make(), at: Vec3.zero());
+    BodyId wall = boxAt(j: ref j, half: F32Vec3.of(x: 0.25, y: 2.0, z: 5.0), at: F32Vec3.of(x: 2.25, y: 2.0, z: 0.0),
+                        turned: F32Quat.identity());
+    CharacterId c = walkerAt(j: ref j, c: Character.make(), at: F32Vec3.zero());
     CharacterGround last = CharacterGround.make();
-    CharacterMoved m = stride(j: ref j, c: c, walk: Vec3.zero(), last: ref last);
-    for (int32 i = 0; i < 60; i = i + 1) { m = stride(j: ref j, c: c, walk: Vec3.of(x: 3.0, y: 0.0, z: 1.0), last: ref last); }
+    CharacterMoved m = stride(j: ref j, c: c, walk: F32Vec3.zero(), last: ref last);
+    for (int32 i = 0; i < 60; i = i + 1) { m = stride(j: ref j, c: c, walk: F32Vec3.of(x: 3.0, y: 0.0, z: 1.0), last: ref last); }
     string at = shown(v: m.position);
     string kept = shown(v: m.ground.velocity);
     t.verdict(name: "jolt: walking into a wall, a character stops at its radius from it, and the velocity kept loses what pushes into it and keeps what slides along it",
               why: near(a: m.position.x, b: 1.7, within: 0.03) && m.position.z > 0.9
-                   && nearVec(a: m.ground.velocity, b: Vec3.of(x: 0.0, y: 0.0, z: 1.0), within: 0.0001)
+                   && nearVec(a: m.ground.velocity, b: F32Vec3.of(x: 0.0, y: 0.0, z: 1.0), within: 0.0001)
                    ? "" : "at ${at}, kept ${kept}");
 
     Jolt k = fresh();
     // A ceiling whose underside is 2.1 m up; the character's head, 1.8 m above its feet, starts at 2.0 m.
-    BodyId ceiling = boxAt(j: ref k, half: Vec3.of(x: 5.0, y: 0.25, z: 5.0), at: Vec3.of(x: 0.0, y: 2.35, z: 0.0),
-                           turned: Quat.identity());
-    CharacterId jumper = walkerAt(j: ref k, c: Character.make(), at: Vec3.of(x: 0.0, y: 0.2, z: 0.0));
-    CharacterMoved up = k.moveCharacter(character: jumper, velocity: Vec3.of(x: 0.0, y: 6.0, z: 0.0), dt: DT);
+    BodyId ceiling = boxAt(j: ref k, half: F32Vec3.of(x: 5.0, y: 0.25, z: 5.0), at: F32Vec3.of(x: 0.0, y: 2.35, z: 0.0),
+                           turned: F32Quat.identity());
+    CharacterId jumper = walkerAt(j: ref k, c: Character.make(), at: F32Vec3.of(x: 0.0, y: 0.2, z: 0.0));
+    CharacterMoved up = k.moveCharacter(character: jumper, velocity: F32Vec3.of(x: 0.0, y: 6.0, z: 0.0), dt: DT);
     string upAt = shown(v: up.position);
     string upKept = shown(v: up.ground.velocity);
     t.verdict(name: "jolt: rising into a ceiling, a character stops below it, and the velocity kept loses its rise",
@@ -374,19 +374,19 @@ fn void wallCases(ref Tally t) {
 // A walker of `stepHeight` walking at 2 m/s toward a step `high` metres high whose near face is at x = 1, for a second
 // and a half: where it ends, and the highest rise its kept velocity showed on the way. The step is a box 0.5 m thick
 // sunk into the floor, so a low one is thicker than Jolt's convex radius.
-fn Vec3 stepWalk(float32 high, float32 stepHeight, ref float32 rise) {
+fn F32Vec3 stepWalk(float32 high, float32 stepHeight, ref float32 rise) {
     Jolt j = fresh();
     BodyId floor = floorOf(j: ref j);
-    BodyId step = boxAt(j: ref j, half: Vec3.of(x: 2.0, y: 0.25, z: 3.0), at: Vec3.of(x: 3.0, y: high - 0.25, z: 0.0),
-                        turned: Quat.identity());
+    BodyId step = boxAt(j: ref j, half: F32Vec3.of(x: 2.0, y: 0.25, z: 3.0), at: F32Vec3.of(x: 3.0, y: high - 0.25, z: 0.0),
+                        turned: F32Quat.identity());
     Character walker = Character.make();
     walker.stepHeight = stepHeight;
-    CharacterId c = walkerAt(j: ref j, c: walker, at: Vec3.zero());
+    CharacterId c = walkerAt(j: ref j, c: walker, at: F32Vec3.zero());
     CharacterGround last = CharacterGround.make();
-    CharacterMoved m = stride(j: ref j, c: c, walk: Vec3.zero(), last: ref last);
+    CharacterMoved m = stride(j: ref j, c: c, walk: F32Vec3.zero(), last: ref last);
     rise = 0.0;
     for (int32 i = 0; i < 90; i = i + 1) {
-        m = stride(j: ref j, c: c, walk: Vec3.of(x: 2.0, y: 0.0, z: 0.0), last: ref last);
+        m = stride(j: ref j, c: c, walk: F32Vec3.of(x: 2.0, y: 0.0, z: 0.0), last: ref last);
         if (m.ground.velocity.y > rise) { rise = m.ground.velocity.y; }
     }
     return m.position;
@@ -396,16 +396,16 @@ fn Vec3 stepWalk(float32 high, float32 stepHeight, ref float32 rise) {
 // how far it rose, and the highest rise its kept velocity showed on the way.
 fn float32 rampWalk(float32 degrees, ref float32 rise) {
     Jolt j = fresh();
-    BodyId ramp = boxAt(j: ref j, half: Vec3.of(x: 6.0, y: 0.5, z: 6.0), at: Vec3.zero(),
-                        turned: Quat.fromAxisAngle(axis: Vec3.unitZ(), rad: degrees * 0.017453292));
-    CharacterId c = walkerAt(j: ref j, c: Character.make(), at: Vec3.of(x: -3.0, y: 0.0, z: 0.0));
+    BodyId ramp = boxAt(j: ref j, half: F32Vec3.of(x: 6.0, y: 0.5, z: 6.0), at: F32Vec3.zero(),
+                        turned: F32Quat.fromAxisAngle(axis: F32Vec3.unitZ(), rad: degrees * 0.017453292));
+    CharacterId c = walkerAt(j: ref j, c: Character.make(), at: F32Vec3.of(x: -3.0, y: 0.0, z: 0.0));
     CharacterGround last = CharacterGround.make();
-    CharacterMoved m = stride(j: ref j, c: c, walk: Vec3.zero(), last: ref last);
-    for (int32 i = 0; i < 60; i = i + 1) { m = stride(j: ref j, c: c, walk: Vec3.zero(), last: ref last); }
+    CharacterMoved m = stride(j: ref j, c: c, walk: F32Vec3.zero(), last: ref last);
+    for (int32 i = 0; i < 60; i = i + 1) { m = stride(j: ref j, c: c, walk: F32Vec3.zero(), last: ref last); }
     float32 from = m.position.y;
     rise = 0.0;
     for (int32 i = 0; i < 90; i = i + 1) {
-        m = stride(j: ref j, c: c, walk: Vec3.of(x: 2.0, y: 0.0, z: 0.0), last: ref last);
+        m = stride(j: ref j, c: c, walk: F32Vec3.of(x: 2.0, y: 0.0, z: 0.0), last: ref last);
         if (m.ground.velocity.y > rise) { rise = m.ground.velocity.y; }
     }
     return m.position.y - from;
@@ -413,9 +413,9 @@ fn float32 rampWalk(float32 degrees, ref float32 rise) {
 
 fn void stepCases(ref Tally t) {
     float32 rise = 0.0;
-    Vec3 climbed = stepWalk(high: 0.38, stepHeight: 0.4, rise: ref rise);
+    F32Vec3 climbed = stepWalk(high: 0.38, stepHeight: 0.4, rise: ref rise);
     float32 lowRise = 0.0;
-    Vec3 stopped = stepWalk(high: 0.38, stepHeight: 0.2, rise: ref lowRise);
+    F32Vec3 stopped = stepWalk(high: 0.38, stepHeight: 0.2, rise: ref lowRise);
     string up = shown(v: climbed);
     string held = shown(v: stopped);
     t.verdict(name: "jolt: a character walks up a step as high as its `stepHeight` allows, and is stopped by one higher",
@@ -425,7 +425,7 @@ fn void stepCases(ref Tally t) {
               why: near(a: climbed.y, b: 0.38, within: 0.01) && rise < 0.0001 ? "" : "it ended at ${up}, rising at ${rise}");
 
     float32 edgeRise = 0.0;
-    Vec3 over = stepWalk(high: 0.1, stepHeight: 0.0, rise: ref edgeRise);
+    F32Vec3 over = stepWalk(high: 0.1, stepHeight: 0.0, rise: ref edgeRise);
     string overAt = shown(v: over);
     t.verdict(name: "jolt: with no step walking, a character rides over an edge lower than its rounded foot, and the velocity kept never rises on the way",
               why: near(a: over.y, b: 0.1, within: 0.01) && over.x > 1.5 && edgeRise < 0.0001
@@ -439,14 +439,14 @@ fn void stepCases(ref Tally t) {
     // A small jump, 0.5 m/s, while walking up a 20-degree ramp at 2 m/s, whose own rise is 0.73 m/s: the move ends still
     // on the ramp, and the velocity kept keeps the rise asked, not the ground's, so the game carries its jump.
     Jolt u = fresh();
-    BodyId upRamp = boxAt(j: ref u, half: Vec3.of(x: 6.0, y: 0.5, z: 6.0), at: Vec3.zero(),
-                          turned: Quat.fromAxisAngle(axis: Vec3.unitZ(), rad: 20.0 * 0.017453292));
-    CharacterId climber = walkerAt(j: ref u, c: Character.make(), at: Vec3.of(x: -3.0, y: 0.0, z: 0.0));
+    BodyId upRamp = boxAt(j: ref u, half: F32Vec3.of(x: 6.0, y: 0.5, z: 6.0), at: F32Vec3.zero(),
+                          turned: F32Quat.fromAxisAngle(axis: F32Vec3.unitZ(), rad: 20.0 * 0.017453292));
+    CharacterId climber = walkerAt(j: ref u, c: Character.make(), at: F32Vec3.of(x: -3.0, y: 0.0, z: 0.0));
     CharacterGround climb = CharacterGround.make();
-    for (int32 i = 0; i < 61; i = i + 1) { CharacterMoved landing = stride(j: ref u, c: climber, walk: Vec3.zero(), last: ref climb); }
-    for (int32 i = 0; i < 30; i = i + 1) { CharacterMoved walking = stride(j: ref u, c: climber, walk: Vec3.of(x: 2.0, y: 0.0, z: 0.0), last: ref climb); }
+    for (int32 i = 0; i < 61; i = i + 1) { CharacterMoved landing = stride(j: ref u, c: climber, walk: F32Vec3.zero(), last: ref climb); }
+    for (int32 i = 0; i < 30; i = i + 1) { CharacterMoved walking = stride(j: ref u, c: climber, walk: F32Vec3.of(x: 2.0, y: 0.0, z: 0.0), last: ref climb); }
     GroundState onRamp = climb.state;
-    CharacterMoved small = u.moveCharacter(character: climber, velocity: Vec3.of(x: 2.0, y: 0.5, z: 0.0), dt: DT);
+    CharacterMoved small = u.moveCharacter(character: climber, velocity: F32Vec3.of(x: 2.0, y: 0.5, z: 0.0), dt: DT);
     string onRampName = groundName(g: onRamp);
     string smallState = groundName(g: small.ground.state);
     string smallKept = shown(v: small.ground.velocity);
@@ -459,13 +459,13 @@ fn void stepCases(ref Tally t) {
     // sliding along would lift at over 2 m/s: the velocity kept rises no faster than asked, at every move.
     Jolt r = fresh();
     BodyId flat = floorOf(j: ref r);
-    BodyId incline = boxAt(j: ref r, half: Vec3.of(x: 6.0, y: 0.5, z: 6.0), at: Vec3.of(x: 7.0, y: 0.0, z: 0.0),
-                           turned: Quat.fromAxisAngle(axis: Vec3.unitZ(), rad: 30.0 * 0.017453292));
-    CharacterId runner = walkerAt(j: ref r, c: Character.make(), at: Vec3.of(x: 4.0, y: 0.0, z: 0.0));
+    BodyId incline = boxAt(j: ref r, half: F32Vec3.of(x: 6.0, y: 0.5, z: 6.0), at: F32Vec3.of(x: 7.0, y: 0.0, z: 0.0),
+                           turned: F32Quat.fromAxisAngle(axis: F32Vec3.unitZ(), rad: 30.0 * 0.017453292));
+    CharacterId runner = walkerAt(j: ref r, c: Character.make(), at: F32Vec3.of(x: 4.0, y: 0.0, z: 0.0));
     float32 keptRise = 0.0;
-    CharacterMoved ran = r.moveCharacter(character: runner, velocity: Vec3.zero(), dt: DT);
+    CharacterMoved ran = r.moveCharacter(character: runner, velocity: F32Vec3.zero(), dt: DT);
     for (int32 i = 0; i < 60; i = i + 1) {
-        ran = r.moveCharacter(character: runner, velocity: Vec3.of(x: 5.0, y: 0.5, z: 0.0), dt: DT);
+        ran = r.moveCharacter(character: runner, velocity: F32Vec3.of(x: 5.0, y: 0.5, z: 0.0), dt: DT);
         r.step(dt: DT);
         if (ran.ground.velocity.y > keptRise) { keptRise = ran.ground.velocity.y; }
     }
@@ -474,37 +474,37 @@ fn void stepCases(ref Tally t) {
               why: ran.position.y > 1.0 && keptRise < 0.5001 ? "" : "it ended at ${ranAt}, its kept velocity rising at ${keptRise}");
 
     Jolt j = fresh();
-    BodyId face = boxAt(j: ref j, half: Vec3.of(x: 6.0, y: 0.5, z: 6.0), at: Vec3.zero(),
-                        turned: Quat.fromAxisAngle(axis: Vec3.unitZ(), rad: 60.0 * 0.017453292));
-    CharacterId c = walkerAt(j: ref j, c: Character.make(), at: Vec3.of(x: -1.4, y: 0.0, z: 0.0));
-    CharacterMoved hit = j.moveCharacter(character: c, velocity: Vec3.of(x: 60.0, y: 0.0, z: 0.0), dt: DT);
+    BodyId face = boxAt(j: ref j, half: F32Vec3.of(x: 6.0, y: 0.5, z: 6.0), at: F32Vec3.zero(),
+                        turned: F32Quat.fromAxisAngle(axis: F32Vec3.unitZ(), rad: 60.0 * 0.017453292));
+    CharacterId c = walkerAt(j: ref j, c: Character.make(), at: F32Vec3.of(x: -1.4, y: 0.0, z: 0.0));
+    CharacterMoved hit = j.moveCharacter(character: c, velocity: F32Vec3.of(x: 60.0, y: 0.0, z: 0.0), dt: DT);
     string hitAt = shown(v: hit.position);
     string hitKept = shown(v: hit.ground.velocity);
     t.verdict(name: "jolt: thrown sideways in the air into a 60-degree face, too steep to stand on, a character is held by it as by a wall, not lifted, and keeps no velocity into it",
               why: hit.position.x > -1.0 && hit.position.x < 0.0 && near(a: hit.position.y, b: 0.0, within: 0.001)
-                   && nearVec(a: hit.ground.velocity, b: Vec3.zero(), within: 0.0001) ? "" : "at ${hitAt}, kept ${hitKept}");
+                   && nearVec(a: hit.ground.velocity, b: F32Vec3.zero(), within: 0.0001) ? "" : "at ${hitAt}, kept ${hitKept}");
 }
 
 // A walker of `maxSlope` dropped onto a slope of `degrees` and left to stand for a second: whether it was on steep
 // ground at the end, or on the ground, and the ground's normal.
-fn GroundState slopeStand(float32 degrees, float32 maxSlope, ref Vec3 normal) {
+fn GroundState slopeStand(float32 degrees, float32 maxSlope, ref F32Vec3 normal) {
     Jolt j = fresh();
     float32 rad = degrees * 0.017453292;
-    BodyId slope = boxAt(j: ref j, half: Vec3.of(x: 6.0, y: 0.5, z: 6.0), at: Vec3.zero(),
-                         turned: Quat.fromAxisAngle(axis: Vec3.unitZ(), rad: rad));
+    BodyId slope = boxAt(j: ref j, half: F32Vec3.of(x: 6.0, y: 0.5, z: 6.0), at: F32Vec3.zero(),
+                         turned: F32Quat.fromAxisAngle(axis: F32Vec3.unitZ(), rad: rad));
     Character walker = Character.make();
     walker.maxSlope = maxSlope;
-    CharacterId c = walkerAt(j: ref j, c: walker, at: Vec3.of(x: 0.0, y: 1.5, z: 0.0));
+    CharacterId c = walkerAt(j: ref j, c: walker, at: F32Vec3.of(x: 0.0, y: 1.5, z: 0.0));
     CharacterGround last = CharacterGround.make();
-    CharacterMoved m = stride(j: ref j, c: c, walk: Vec3.zero(), last: ref last);
-    for (int32 i = 0; i < 60; i = i + 1) { m = stride(j: ref j, c: c, walk: Vec3.zero(), last: ref last); }
+    CharacterMoved m = stride(j: ref j, c: c, walk: F32Vec3.zero(), last: ref last);
+    for (int32 i = 0; i < 60; i = i + 1) { m = stride(j: ref j, c: c, walk: F32Vec3.zero(), last: ref last); }
     normal = m.ground.normal;
     return m.ground.state;
 }
 
 fn void slopeCases(ref Tally t) {
-    Vec3 steepNormal = Vec3.zero();
-    Vec3 heldNormal = Vec3.zero();
+    F32Vec3 steepNormal = F32Vec3.zero();
+    F32Vec3 heldNormal = F32Vec3.zero();
     GroundState steep = slopeStand(degrees: 40.0, maxSlope: 30.0, normal: ref steepNormal);
     GroundState held = slopeStand(degrees: 40.0, maxSlope: 50.0, normal: ref heldNormal);
     string a = groundName(g: steep);
@@ -512,21 +512,21 @@ fn void slopeCases(ref Tally t) {
     t.verdict(name: "jolt: on a slope steeper than its `maxSlope` a character is on steep ground, and on one below it on the ground",
               why: steep == GroundState::Steep && held == GroundState::Ground ? "" : "40 degrees at 30: ${a}, at 50: ${b}");
     // A slope of 40 degrees about Z turns up, (0, 1, 0), to (-sin 40, cos 40, 0).
-    Vec3 slopeUp = Vec3.of(x: -0.64278764, y: 0.76604444, z: 0.0);
+    F32Vec3 slopeUp = F32Vec3.of(x: -0.64278764, y: 0.76604444, z: 0.0);
     string n = shown(v: heldNormal);
     t.verdict(name: "jolt: standing on a 40-degree slope, its ground's normal is the slope's",
               why: held == GroundState::Ground && nearVec(a: heldNormal, b: slopeUp, within: 0.01) ? "" : "${b}, normal ${n}");
 
     Jolt j = fresh();
     BodyId floor = floorOf(j: ref j);
-    BodyId wall = boxAt(j: ref j, half: Vec3.of(x: 0.25, y: 2.0, z: 5.0), at: Vec3.of(x: 2.25, y: 2.0, z: 0.0),
-                        turned: Quat.identity());
-    CharacterId c = walkerAt(j: ref j, c: Character.make(), at: Vec3.of(x: 1.6, y: 3.0, z: 0.0));
+    BodyId wall = boxAt(j: ref j, half: F32Vec3.of(x: 0.25, y: 2.0, z: 5.0), at: F32Vec3.of(x: 2.25, y: 2.0, z: 0.0),
+                        turned: F32Quat.identity());
+    CharacterId c = walkerAt(j: ref j, c: Character.make(), at: F32Vec3.of(x: 1.6, y: 3.0, z: 0.0));
     CharacterGround last = CharacterGround.make();
     bool airborne = true;
     bool touched = false;
     for (int32 i = 0; i < 10; i = i + 1) {
-        CharacterMoved m = stride(j: ref j, c: c, walk: Vec3.of(x: 2.0, y: 0.0, z: 0.0), last: ref last);
+        CharacterMoved m = stride(j: ref j, c: c, walk: F32Vec3.of(x: 2.0, y: 0.0, z: 0.0), last: ref last);
         if (m.ground.state != GroundState::Air) { airborne = false; }
         if (m.position.x > 1.65) { touched = true; }
     }
@@ -536,47 +536,47 @@ fn void slopeCases(ref Tally t) {
     // Jumping at 5 m/s off a 40-degree slope too steep for it, while walking into the slope: Jolt cancels the walk into
     // the slope it stood on before it moves, and the jump meets nothing, so the velocity kept is the jump alone.
     Jolt k = fresh();
-    BodyId steepSlope = boxAt(j: ref k, half: Vec3.of(x: 6.0, y: 0.5, z: 6.0), at: Vec3.zero(),
-                              turned: Quat.fromAxisAngle(axis: Vec3.unitZ(), rad: 40.0 * 0.017453292));
+    BodyId steepSlope = boxAt(j: ref k, half: F32Vec3.of(x: 6.0, y: 0.5, z: 6.0), at: F32Vec3.zero(),
+                              turned: F32Quat.fromAxisAngle(axis: F32Vec3.unitZ(), rad: 40.0 * 0.017453292));
     Character slider = Character.make();
     slider.maxSlope = 30.0;
-    CharacterId s = walkerAt(j: ref k, c: slider, at: Vec3.of(x: 0.0, y: 1.5, z: 0.0));
+    CharacterId s = walkerAt(j: ref k, c: slider, at: F32Vec3.of(x: 0.0, y: 1.5, z: 0.0));
     CharacterGround slid = CharacterGround.make();
-    for (int32 i = 0; i < 61; i = i + 1) { CharacterMoved sliding = stride(j: ref k, c: s, walk: Vec3.zero(), last: ref slid); }
+    for (int32 i = 0; i < 61; i = i + 1) { CharacterMoved sliding = stride(j: ref k, c: s, walk: F32Vec3.zero(), last: ref slid); }
     GroundState stood = slid.state;
-    CharacterMoved leap = k.moveCharacter(character: s, velocity: Vec3.of(x: 2.0, y: 5.0, z: 0.0), dt: DT);
+    CharacterMoved leap = k.moveCharacter(character: s, velocity: F32Vec3.of(x: 2.0, y: 5.0, z: 0.0), dt: DT);
     string stoodOn = groundName(g: stood);
     string leapKept = shown(v: leap.ground.velocity);
     t.verdict(name: "jolt: jumping off a slope too steep to stand on while walking into it, the velocity kept loses the walk into it, as Jolt cancels it before the move",
-              why: stood == GroundState::Steep && nearVec(a: leap.ground.velocity, b: Vec3.of(x: 0.0, y: 5.0, z: 0.0), within: 0.0001)
+              why: stood == GroundState::Steep && nearVec(a: leap.ground.velocity, b: F32Vec3.of(x: 0.0, y: 5.0, z: 0.0), within: 0.0001)
                    ? "" : "on ${stoodOn}, it kept ${leapKept}");
 }
 
 fn void placeCases(ref Tally t) {
     Jolt j = fresh();
     BodyId floor = floorOf(j: ref j);
-    CharacterId c = walkerAt(j: ref j, c: Character.make(), at: Vec3.zero());
+    CharacterId c = walkerAt(j: ref j, c: Character.make(), at: F32Vec3.zero());
     CharacterGround last = CharacterGround.make();
-    CharacterMoved m = stride(j: ref j, c: c, walk: Vec3.zero(), last: ref last);
-    for (int32 i = 0; i < 10; i = i + 1) { m = stride(j: ref j, c: c, walk: Vec3.zero(), last: ref last); }
-    j.placeCharacter(character: c, position: Vec3.of(x: 3.0, y: 0.3, z: 0.0));
-    CharacterMoved after = stride(j: ref j, c: c, walk: Vec3.zero(), last: ref last);
+    CharacterMoved m = stride(j: ref j, c: c, walk: F32Vec3.zero(), last: ref last);
+    for (int32 i = 0; i < 10; i = i + 1) { m = stride(j: ref j, c: c, walk: F32Vec3.zero(), last: ref last); }
+    j.placeCharacter(character: c, position: F32Vec3.of(x: 3.0, y: 0.3, z: 0.0));
+    CharacterMoved after = stride(j: ref j, c: c, walk: F32Vec3.zero(), last: ref last);
     float32 fallen = 0.3 - 9.81 * DT * DT;
     string at = shown(v: after.position);
     string state = groundName(g: after.ground.state);
     t.verdict(name: "jolt: a character placed 0.3 m above the floor it stood on falls from where it was placed, in the air, and is not stuck back down",
-              why: nearVec(a: after.position, b: Vec3.of(x: 3.0, y: fallen, z: 0.0), within: 0.001)
+              why: nearVec(a: after.position, b: F32Vec3.of(x: 3.0, y: fallen, z: 0.0), within: 0.001)
                    && after.ground.state == GroundState::Air ? "" : "at ${at}, ${state}");
 
     Jolt k = fresh();
-    BodyId wall = boxAt(j: ref k, half: Vec3.of(x: 0.25, y: 2.0, z: 5.0), at: Vec3.of(x: 2.25, y: 2.0, z: 0.0),
-                        turned: Quat.identity());
-    CharacterId through = walkerAt(j: ref k, c: Character.make(), at: Vec3.zero());
-    k.placeCharacter(character: through, position: Vec3.of(x: 5.0, y: 0.0, z: 0.0));
-    CharacterMoved beyond = k.moveCharacter(character: through, velocity: Vec3.zero(), dt: DT);
+    BodyId wall = boxAt(j: ref k, half: F32Vec3.of(x: 0.25, y: 2.0, z: 5.0), at: F32Vec3.of(x: 2.25, y: 2.0, z: 0.0),
+                        turned: F32Quat.identity());
+    CharacterId through = walkerAt(j: ref k, c: Character.make(), at: F32Vec3.zero());
+    k.placeCharacter(character: through, position: F32Vec3.of(x: 5.0, y: 0.0, z: 0.0));
+    CharacterMoved beyond = k.moveCharacter(character: through, velocity: F32Vec3.zero(), dt: DT);
     string there = shown(v: beyond.position);
     t.verdict(name: "jolt: a character placed past a wall is there at once: nothing between is met",
-              why: nearVec(a: beyond.position, b: Vec3.of(x: 5.0, y: 0.0, z: 0.0), within: 0.001) ? "" : "it is at ${there}");
+              why: nearVec(a: beyond.position, b: F32Vec3.of(x: 5.0, y: 0.0, z: 0.0), within: 0.001) ? "" : "it is at ${there}");
 }
 
 // kyoten's physics world on Jolt, its hooks and processors called as the generated world calls them: a floor and a
@@ -591,13 +591,13 @@ fn void worldCases(ref Tally t) {
     ZoneCoord zone = ZoneCoord.of(x: 1, y: 0, z: 0);
     WorldTransform floor = WorldTransform.identity();
     floor.zone = zone;
-    floor.position = Vec3.of(x: 0.0, y: -0.5, z: 0.0);
-    floor.scale = Vec3.of(x: 40.0, y: 1.0, z: 40.0);
+    floor.position = F32Vec3.of(x: 0.0, y: -0.5, z: 0.0);
+    floor.scale = F32Vec3.of(x: 40.0, y: 1.0, z: 40.0);
     Result<Unit, PhysicsRefused> laid = addCollider(physics: ref p, grid: grid, me: Handle.of(slot: 1, generation: 1),
                                                     collider: Collider.make(), transform: floor);
     WorldTransform player = WorldTransform.identity();
     player.zone = zone;
-    player.position = Vec3.of(x: 0.0, y: 0.5, z: 0.0);
+    player.position = F32Vec3.of(x: 0.0, y: 0.5, z: 0.0);
     Handle who = Handle.of(slot: 2, generation: 1);
     Result<Unit, PhysicsRefused> stood = addCharacter(physics: ref p, grid: grid, me: who, character: Character.make(),
                                                       transform: player);
@@ -605,7 +605,7 @@ fn void worldCases(ref Tally t) {
     CharacterGround ground = CharacterGround.make();
     Time time = Time.of(step: 0, dt: DT);
     for (int32 i = 0; i < 60; i = i + 1) {
-        motion.velocity = Vec3.of(x: 0.0, y: ground.velocity.y - 9.81 * DT, z: 0.0);
+        motion.velocity = F32Vec3.of(x: 0.0, y: ground.velocity.y - 9.81 * DT, z: 0.0);
         moveCharacters(physics: ref p, grid: grid, me: who, motion: motion, transform: ref player, ground: ref ground,
                        time: time);
         simulate(physics: ref p, time: time);
@@ -614,7 +614,7 @@ fn void worldCases(ref Tally t) {
     string at = shown(v: player.position);
     string state = groundName(g: ground.state);
     t.verdict(name: "jolt: kyoten's physics world on Jolt holds a character up on a floor in another zone, its transform written in its own zone",
-              why: bothMade && player.zone.equals(other: zone) && nearVec(a: player.position, b: Vec3.zero(), within: 0.005)
+              why: bothMade && player.zone.equals(other: zone) && nearVec(a: player.position, b: F32Vec3.zero(), within: 0.005)
                    && ground.state == GroundState::Ground ? "" : "made ${bothMade}, at ${at} in its zone, ${state}");
 }
 
@@ -623,27 +623,27 @@ fn void worldCases(ref Tally t) {
 fn uint64 walkHash(ref bool went) {
     Jolt j = fresh();
     BodyId floor = floorOf(j: ref j);
-    BodyId wall = boxAt(j: ref j, half: Vec3.of(x: 0.25, y: 2.0, z: 5.0), at: Vec3.of(x: 4.25, y: 2.0, z: 0.0),
-                        turned: Quat.identity());
-    BodyId step = boxAt(j: ref j, half: Vec3.of(x: 2.0, y: 0.15, z: 2.0), at: Vec3.of(x: 0.0, y: 0.15, z: 4.0),
-                        turned: Quat.identity());
-    BodyId slope = boxAt(j: ref j, half: Vec3.of(x: 3.0, y: 0.5, z: 3.0), at: Vec3.of(x: -6.0, y: 0.0, z: 0.0),
-                         turned: Quat.fromAxisAngle(axis: Vec3.unitZ(), rad: 0.5));
-    CharacterId c = walkerAt(j: ref j, c: Character.make(), at: Vec3.of(x: 0.0, y: 1.0, z: 0.0));
+    BodyId wall = boxAt(j: ref j, half: F32Vec3.of(x: 0.25, y: 2.0, z: 5.0), at: F32Vec3.of(x: 4.25, y: 2.0, z: 0.0),
+                        turned: F32Quat.identity());
+    BodyId step = boxAt(j: ref j, half: F32Vec3.of(x: 2.0, y: 0.15, z: 2.0), at: F32Vec3.of(x: 0.0, y: 0.15, z: 4.0),
+                        turned: F32Quat.identity());
+    BodyId slope = boxAt(j: ref j, half: F32Vec3.of(x: 3.0, y: 0.5, z: 3.0), at: F32Vec3.of(x: -6.0, y: 0.0, z: 0.0),
+                         turned: F32Quat.fromAxisAngle(axis: F32Vec3.unitZ(), rad: 0.5));
+    CharacterId c = walkerAt(j: ref j, c: Character.make(), at: F32Vec3.of(x: 0.0, y: 1.0, z: 0.0));
     CharacterGround last = CharacterGround.make();
     Fnv h = Fnv.start();
     bool grounded = false;
     bool stepped = false;
-    Vec3 end = Vec3.zero();
+    F32Vec3 end = F32Vec3.zero();
     for (int32 i = 0; i < WALK_STEPS; i = i + 1) {
         int32 leg = i / 60;
-        Vec3 walk = Vec3.of(x: 3.0, y: 0.0, z: 0.7);
-        if (leg == 1) { walk = Vec3.of(x: -0.5, y: 0.0, z: 2.5); }
-        if (leg == 2) { walk = Vec3.of(x: -3.0, y: 0.0, z: -2.0); }
-        if (leg == 3) { walk = Vec3.of(x: -2.5, y: 0.0, z: 0.3); }
-        if (leg == 4) { walk = Vec3.of(x: 1.0, y: 0.0, z: -1.0); }
-        if (leg == 5) { walk = Vec3.of(x: 2.0, y: 0.0, z: 2.0); }
-        if (i == 270) { j.placeCharacter(character: c, position: Vec3.of(x: 1.0, y: 1.5, z: -2.0)); }
+        F32Vec3 walk = F32Vec3.of(x: 3.0, y: 0.0, z: 0.7);
+        if (leg == 1) { walk = F32Vec3.of(x: -0.5, y: 0.0, z: 2.5); }
+        if (leg == 2) { walk = F32Vec3.of(x: -3.0, y: 0.0, z: -2.0); }
+        if (leg == 3) { walk = F32Vec3.of(x: -2.5, y: 0.0, z: 0.3); }
+        if (leg == 4) { walk = F32Vec3.of(x: 1.0, y: 0.0, z: -1.0); }
+        if (leg == 5) { walk = F32Vec3.of(x: 2.0, y: 0.0, z: 2.0); }
+        if (i == 270) { j.placeCharacter(character: c, position: F32Vec3.of(x: 1.0, y: 1.5, z: -2.0)); }
         CharacterMoved m = stride(j: ref j, c: c, walk: walk, last: ref last);
         h.vec(v: m.position);
         h.word(w: cast<uint32>(m.ground.state == GroundState::Ground ? 0 : (m.ground.state == GroundState::Steep ? 1 : 2)));
@@ -653,7 +653,7 @@ fn uint64 walkHash(ref bool went) {
         if (m.position.y > 0.25 && m.position.y < 0.35) { stepped = true; }
         end = m.position;
     }
-    went = grounded && stepped && end.distance(r: Vec3.of(x: 0.0, y: 1.0, z: 0.0)) > 2.0;
+    went = grounded && stepped && end.distance(r: F32Vec3.of(x: 0.0, y: 1.0, z: 0.0)) > 2.0;
     return h.value();
 }
 

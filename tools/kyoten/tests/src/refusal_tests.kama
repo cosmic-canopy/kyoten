@@ -82,7 +82,7 @@ unsafe fn void namesFixture(ref Tally t, ref Setup s) {
     says(t: t, name: "names: a `Digital` that says `delta` is refused: a delta is a distance moved", r: n,
          words: allOf(a: "action `tap` is a `Digital` and says `delta`", b: "`Analog`, `Vector2` or `Vector3`", c: ""));
     says(t: t, name: "names: a `Vector2` whose game's generated module may not import std::math is refused, naming the fix", r: n,
-         words: allOf(a: "action `aimHere` is a `Vector2`", b: "std::math's `Vec2`", c: "add \"std::math\" to the `generated` module's `importsOnly`"));
+         words: allOf(a: "action `aimHere` is a `Vector2`", b: "std::math's `F32Vec2`", c: "add \"std::math\" to the `generated` module's `importsOnly`"));
     says(t: t, name: "names: a prefab name that is no identifier is refused, naming the fix", r: n,
          words: allOf(a: "`big-rock`", b: "`bigRock`", c: ""));
     says(t: t, name: "names: a prefab name a generated type uses itself is refused", r: n,
@@ -202,7 +202,7 @@ unsafe fn void processorsFixture(ref Tally t, ref Setup s) {
     says(t: t, name: "processors: a component by value is refused", r: p,
          words: allOf(a: "`processors::bad::byValue`", b: "`Hp` by value", c: "`const ref`"));
     says(t: t, name: "processors: a type that is no parameter is refused, naming the list", r: p,
-         words: allOf(a: "`processors::bad::notKyoten`", b: "`std::math::Vec3`", c: "`const ref Time`"));
+         words: allOf(a: "`processors::bad::notKyoten`", b: "`std::math::F32Vec3`", c: "`const ref Time`"));
     says(t: t, name: "processors: a decided parameter not built yet is refused as such", r: p,
          words: allOf(a: "`processors::bad::notBuilt`", b: "`Destroy`", c: "not built yet"));
     // The transform's interface (components § Decided, 2026-12-07, questions 4 and 6).

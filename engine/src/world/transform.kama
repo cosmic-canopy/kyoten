@@ -13,14 +13,14 @@
 // - A position is a zone and a float32 offset from the zone's centre, so every processor does ordinary float32 maths
 //   and precision is the same everywhere in a world of any size (question 9, item 1).
 // - Y up, right-handed, metres, as glTF has it (item 4).
-// - On kama's std::math, `Vec3` and `Quat`, so there is one way across kama (question 8, part b, item 4). A record
+// - On kama's std::math, `F32Vec3` and `F32Quat`, so there is one way across kama (question 8, part b, item 4). A record
 //   holds only what differs: `"WorldTransform": { "position": { "x": -20 } }`, laid over `identity()` with `mergeFrom`.
 // - It blends (frame-phases § Decided, 2026-11-04; its records declare `"blend": "Linear"`): the generated world keeps
 //   its two newest samples, and what draws it blends them at the frame's time, position linearly, rotation by slerp
 //   (`blendedTo`). A teleport, `place`, cuts the blend, so the new place is drawn at once (rendering.md § Decided,
 //   2026-11-27, step 9's kyoten half, question 3).
 
-import { std::math::Vec3, std::math::Quat, kyoten::frame::ZoneCoord, kyoten::frame::Blendable, kyoten::frame::WorldPlace,
+import { std::math::F32Vec3, std::math::F32Quat, kyoten::frame::ZoneCoord, kyoten::frame::Blendable, kyoten::frame::WorldPlace,
          kyoten::frame::RelativePlace };
 
 export { Transform, WorldTransform, RelativeTransform, placeChild };
@@ -40,9 +40,9 @@ type contract Transform for value {
 @generate(Serializable, Deserializable)
 type value WorldTransform implements Transform, Blendable<This> {
     @field public ZoneCoord zone = ZoneCoord.origin();
-    @field public Vec3 position = Vec3.zero();
-    @field public Quat rotation = Quat.identity();
-    @field public Vec3 scale = Vec3.one();
+    @field public F32Vec3 position = F32Vec3.zero();
+    @field public F32Quat rotation = F32Quat.identity();
+    @field public F32Vec3 scale = F32Vec3.one();
     // How many times `place` has cut the blend, wrapping: two samples whose counts differ are a teleport apart. No record
     // sets it.
     @skip uint32 cutCount = 0;
@@ -54,8 +54,8 @@ type value WorldTransform implements Transform, Blendable<This> {
     // renormalized: an entity may turn every step for as long as the game runs, and a float32 quaternion multiplied
     // step after step drifts from unit length, which would scale whatever it rotates.
     public fn void rotateY(float32 by) {
-        Quat turn = Quat.fromAxisAngle(axis: Vec3.unitY(), rad: by);
-        Quat turned = this.rotation * turn;
+        F32Quat turn = F32Quat.fromAxisAngle(axis: F32Vec3.unitY(), rad: by);
+        F32Quat turned = this.rotation * turn;
         this.rotation = turned.normalized();
     }
 
@@ -63,21 +63,21 @@ type value WorldTransform implements Transform, Blendable<This> {
     // `zoneSize`, whole metres) plus the offsets' difference (question 9, item 5). The zone part is taken in int64, so
     // no two zones overflow it, and converted to float32 once: near things are exact, and far ones lose only what does
     // not matter at that distance.
-    public const fn Vec3 offsetTo(const ref WorldTransform other, int32 zoneSize) {
+    public const fn F32Vec3 offsetTo(const ref WorldTransform other, int32 zoneSize) {
         assert(cond: zoneSize > 0, msg: "a zone is at least 1 m");
         int64 size = cast<int64>(zoneSize);
         int64 dx = (cast<int64>(other.zone.x) - cast<int64>(this.zone.x)) * size;
         int64 dy = (cast<int64>(other.zone.y) - cast<int64>(this.zone.y)) * size;
         int64 dz = (cast<int64>(other.zone.z) - cast<int64>(this.zone.z)) * size;
-        Vec3 zones = Vec3.of(x: cast<float32>(dx), y: cast<float32>(dy), z: cast<float32>(dz));
-        Vec3 offsets = other.position - this.position;
+        F32Vec3 zones = F32Vec3.of(x: cast<float32>(dx), y: cast<float32>(dy), z: cast<float32>(dz));
+        F32Vec3 offsets = other.position - this.position;
         return zones + offsets;
     }
 
     // Put the transform at `position` in `zone`: a teleport writes both parts (question 9, item 5), and cuts the blend,
     // so what draws it shows the new place at once, with no motion between (step 9's kyoten half, question 3). Writing
     // `position`, `rotation` or `scale` blends; the engine's own rebasing, an offset leaving its zone, does not cut.
-    public fn void place(ZoneCoord zone, Vec3 position) {
+    public fn void place(ZoneCoord zone, F32Vec3 position) {
         this.zone = zone;
         this.position = position;
         this.cutCount = this.cutCount + 1;
@@ -103,11 +103,11 @@ type value WorldTransform implements Transform, Blendable<This> {
     public const fn WorldTransform blendedTo(const ref WorldTransform to, float32 at, int32 zoneSize) {
         if (at >= 1.0 || to.cutCount != this.cutCount) { return to; }
         float32 t = at < 0.0 ? 0.0 : at;
-        Vec3 back = to.offsetTo(other: this, zoneSize: zoneSize);
+        F32Vec3 back = to.offsetTo(other: this, zoneSize: zoneSize);
         WorldTransform made = to;
-        made.position = Vec3.lerp(a: to.position + back, b: to.position, t: t);
-        made.rotation = Quat.slerp(a: this.rotation, b: to.rotation, t: t);
-        made.scale = Vec3.lerp(a: this.scale, b: to.scale, t: t);
+        made.position = F32Vec3.lerp(a: to.position + back, b: to.position, t: t);
+        made.rotation = F32Quat.slerp(a: this.rotation, b: to.rotation, t: t);
+        made.scale = F32Vec3.lerp(a: this.scale, b: to.scale, t: t);
         return made;
     }
 }
@@ -119,9 +119,9 @@ type value WorldTransform implements Transform, Blendable<This> {
 // is in its root's zone, and a root's teleport moves its whole chain at once.
 @generate(Serializable, Deserializable)
 type value RelativeTransform implements Transform, Blendable<This> {
-    @field public Vec3 position = Vec3.zero();
-    @field public Quat rotation = Quat.identity();
-    @field public Vec3 scale = Vec3.one();
+    @field public F32Vec3 position = F32Vec3.zero();
+    @field public F32Quat rotation = F32Quat.identity();
+    @field public F32Vec3 scale = F32Vec3.one();
     // Its world place as the step's end left it. No record sets it.
     @skip WorldPlace placed = WorldPlace.identity();
 
@@ -133,8 +133,8 @@ type value RelativeTransform implements Transform, Blendable<This> {
 
     // Turn about the transform's own Y axis by `by` radians, renormalized, as a world transform turns.
     public fn void rotateY(float32 by) {
-        Quat turn = Quat.fromAxisAngle(axis: Vec3.unitY(), rad: by);
-        Quat turned = this.rotation * turn;
+        F32Quat turn = F32Quat.fromAxisAngle(axis: F32Vec3.unitY(), rad: by);
+        F32Quat turned = this.rotation * turn;
         this.rotation = turned.normalized();
     }
 
@@ -156,9 +156,9 @@ type value RelativeTransform implements Transform, Blendable<This> {
         if (at >= 1.0) { return to; }
         float32 t = at < 0.0 ? 0.0 : at;
         RelativeTransform made = to;
-        made.position = Vec3.lerp(a: this.position, b: to.position, t: t);
-        made.rotation = Quat.slerp(a: this.rotation, b: to.rotation, t: t);
-        made.scale = Vec3.lerp(a: this.scale, b: to.scale, t: t);
+        made.position = F32Vec3.lerp(a: this.position, b: to.position, t: t);
+        made.rotation = F32Quat.slerp(a: this.rotation, b: to.rotation, t: t);
+        made.scale = F32Vec3.lerp(a: this.scale, b: to.scale, t: t);
         return made;
     }
 }

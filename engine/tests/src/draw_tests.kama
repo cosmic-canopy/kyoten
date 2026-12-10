@@ -2,8 +2,8 @@
 // `@kama/graphics`' flat scene, read back through the library's own types. No GPU: the flat scene is plain data until a
 // renderer draws it, so these run on every leg, node included.
 
-import { std::collections::DynamicArray, std::memory::Shared, std::math::Vec2, std::math::Vec3, std::math::Vec4,
-         std::math::Quat, std::math::Mat4, std::math::radians, std::math::sin, std::math::cos, std::math::abs,
+import { std::collections::DynamicArray, std::memory::Shared, std::math::F32Vec2, std::math::F32Vec3, std::math::F32Vec4,
+         std::math::F32Quat, std::math::F32Mat4, std::math::radians, std::math::sin, std::math::cos, std::math::abs,
          kyoten::frame::RenderFrame, kyoten::frame::DrawnMesh, kyoten::frame::DrawnCamera, kyoten::frame::DrawnLight,
          kyoten::frame::Handle, kyoten::frame::Pose, kyoten::frame::ZoneCoord, kyoten::frame::Mesh,
          kyoten::frame::Material, kyoten::frame::Camera, kyoten::frame::Light, kyoten::frame::Environment,
@@ -19,12 +19,12 @@ export { drawTests };
 fn Handle entity(uint32 slot, uint32 generation) { return Handle.of(slot: slot, generation: generation); }
 
 fn Pose poseAt(int32 zx, float32 x, float32 y, float32 z) {
-    return Pose.of(zone: ZoneCoord.of(x: zx, y: 0, z: -1), position: Vec3.of(x: x, y: y, z: z),
-                   orientation: Quat.fromAxisAngle(axis: Vec3.of(x: 0.0, y: 1.0, z: 0.0), rad: 0.5));
+    return Pose.of(zone: ZoneCoord.of(x: zx, y: 0, z: -1), position: F32Vec3.of(x: x, y: y, z: z),
+                   orientation: F32Quat.fromAxisAngle(axis: F32Vec3.of(x: 0.0, y: 1.0, z: 0.0), rad: 0.5));
 }
 
 fn DrawnMesh meshOf(Handle e, Pose pose, uint32 cuts, Material material, bool entered) {
-    return DrawnMesh.of(entity: e, pose: pose, scale: Vec3.of(x: 2.0, y: 1.0, z: 0.5), cuts: cuts, mesh: Mesh.default(),
+    return DrawnMesh.of(entity: e, pose: pose, scale: F32Vec3.of(x: 2.0, y: 1.0, z: 0.5), cuts: cuts, mesh: Mesh.default(),
                         material: material, entered: entered);
 }
 
@@ -34,11 +34,11 @@ fn Material redMaterial() {
     return m;
 }
 
-fn bool sameMatrix(Mat4 a, Mat4 b) {
+fn bool sameMatrix(F32Mat4 a, F32Mat4 b) {
     isize c = 0;
     while (c < 4) {
-        Vec4 x = a.cols[c];
-        Vec4 y = b.cols[c];
+        F32Vec4 x = a.cols[c];
+        F32Vec4 y = b.cols[c];
         if (bitcast<uint32>(x.x) != bitcast<uint32>(y.x) || bitcast<uint32>(x.y) != bitcast<uint32>(y.y)
             || bitcast<uint32>(x.z) != bitcast<uint32>(y.z) || bitcast<uint32>(x.w) != bitcast<uint32>(y.w)) {
             return false;
@@ -86,12 +86,12 @@ unsafe fn void meshCases(ref Tally t) {
     isize instances = instancesIn(d: d);
     t.verdict(name: "Drawing: a whole list's mesh is an instance in a flat scene of the list's zone size, asking no whole list",
               why: d.meshCount() == 1 && instances == 1 && edge == 16.0 && !asksWhole ? "" : "${instances} instances, cells ${edge}");
-    Mat4 want = poseMatrix(pose: at, scale: Vec3.of(x: 2.0, y: 1.0, z: 0.5));
+    F32Mat4 want = poseMatrix(pose: at, scale: F32Vec3.of(x: 2.0, y: 1.0, z: 0.5));
     bool placed = match (d.worldOf(entity: entity(slot: 2, generation: 0))) { case Some(value: w): sameMatrix(a: w, b: want); case None: false; };
     t.verdict(name: "Drawing: an instance's matrix is its pose's position, rotation and scale within its zone", why: placed ? "" : "placed otherwise");
-    Vec4 carried = match (d.worldOf(entity: entity(slot: 2, generation: 0))) {
-        case Some(value: w): w.transform(v: Vec4.of(x: 1.0, y: 0.0, z: 0.0, w: 1.0));
-        case None: Vec4.of(x: 0.0, y: 0.0, z: 0.0, w: 0.0);
+    F32Vec4 carried = match (d.worldOf(entity: entity(slot: 2, generation: 0))) {
+        case Some(value: w): w.transform(v: F32Vec4.of(x: 1.0, y: 0.0, z: 0.0, w: 1.0));
+        case None: F32Vec4.of(x: 0.0, y: 0.0, z: 0.0, w: 0.0);
     };
     float32 turn = 0.5;
     float32 wantX = 1.0 + 2.0 * cos(x: turn);
@@ -109,7 +109,7 @@ unsafe fn void meshCases(ref Tally t) {
     Pose there = poseAt(zx: 4, x: -1.0, y: 0.0, z: 0.0);
     moved.addMesh(entry: meshOf(e: entity(slot: 2, generation: 0), pose: there, cuts: 0, material: Material.default(), entered: false));
     d.apply(list: moved);
-    Mat4 wantThere = poseMatrix(pose: there, scale: Vec3.of(x: 2.0, y: 1.0, z: 0.5));
+    F32Mat4 wantThere = poseMatrix(pose: there, scale: F32Vec3.of(x: 2.0, y: 1.0, z: 0.5));
     bool movedOn = match (d.worldOf(entity: entity(slot: 2, generation: 0))) { case Some(value: w): sameMatrix(a: w, b: wantThere); case None: false; };
     bool crossed = match (d.placedCell(entity: entity(slot: 2, generation: 0))) { case Some(value: c): c.x == 4; case None: false; };
     t.verdict(name: "Drawing: a changed entity is moved, across zones too, and stays one instance",
@@ -313,10 +313,10 @@ fn void drawnViewCases(ref Tally t) {
     c.player = 2;
     c.view = 1;
     Pose eye = poseAt(zx: -3, x: 0.25, y: 1.5, z: 4.0);
-    Mat4 projection = Mat4.perspective(fovyRad: 1.0, aspect: 2.0, near: 0.1, far: 10.0);
-    ViewRect rect = ViewRect.of(at: Vec2.of(x: 0.5, y: 0.0), span: Vec2.of(x: 0.5, y: 1.0));
+    F32Mat4 projection = F32Mat4.perspective(fovyRad: 1.0, aspect: 2.0, near: 0.1, far: 10.0);
+    ViewRect rect = ViewRect.of(at: F32Vec2.of(x: 0.5, y: 0.0), span: F32Vec2.of(x: 0.5, y: 1.0));
     DrawnView v = drawnViewOf(camera: c, pose: eye, rect: rect, drawn: ViewDrawn.of(width: 640, height: 360, projection: projection));
-    Mat4 back = v.viewFromClip * projection;
+    F32Mat4 back = v.viewFromClip * projection;
     bool inverse = back.cols[0].x > 0.999 && back.cols[0].x < 1.001 && back.cols[1].y > 0.999 && back.cols[1].y < 1.001
         && back.cols[2].z > 0.999 && back.cols[2].z < 1.001 && back.cols[3].w > 0.999 && back.cols[3].w < 1.001;
     bool fields = v.player == 2 && v.view == 1 && v.at.x == 0.5 && v.span.x == 0.5 && v.size.x == 640.0 && v.size.y == 360.0

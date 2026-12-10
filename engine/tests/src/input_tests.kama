@@ -4,11 +4,11 @@
 // processor's view is made, whatever its rate: a state as of its last step, a delta summed over its window
 // (design/input.md § Decided, the second part's question 1).
 
-import { Tally, std::math::Vec2, std::math::Vec3, std::math::Quat,
+import { Tally, std::math::F32Vec2, std::math::F32Vec3, std::math::F32Quat,
          kyoten::frame::Digital, kyoten::frame::Sample, kyoten::frame::SampleKind, kyoten::frame::Device,
          kyoten::frame::Handoff, kyoten::frame::PlayerActions, kyoten::frame::ActionList, kyoten::frame::Pose,
          kyoten::frame::Clock, kyoten::frame::Scheme, kyoten::frame::TextEntry, kyoten::frame::Text,
-         kyoten::frame::Requests, kyoten::frame::ZoneCoord, kyoten::frame::DrawnView, std::math::Mat4,
+         kyoten::frame::Requests, kyoten::frame::ZoneCoord, kyoten::frame::DrawnView, std::math::F32Mat4,
          kyoten::frame::Cursor, kyoten::frame::CursorMode, kyoten::frame::PadLock, std::memory::Owned,
          std::serialization::text::json::deserializeJsonBuffer };
 
@@ -42,13 +42,13 @@ fn void expectFloat(ref Tally t, const ref string name, float32 got, float32 wan
     t.verdict(name: name, why: got == want ? "" : "got ${got}, want ${want}");
 }
 
-fn void expectVec2(ref Tally t, const ref string name, Vec2 got, float32 x, float32 y) {
+fn void expectVec2(ref Tally t, const ref string name, F32Vec2 got, float32 x, float32 y) {
     float32 gx = got.x;
     float32 gy = got.y;
     t.verdict(name: name, why: gx == x && gy == y ? "" : "got (${gx}, ${gy}), want (${x}, ${y})");
 }
 
-fn void expectVec3(ref Tally t, const ref string name, Vec3 got, float32 x, float32 y, float32 z) {
+fn void expectVec3(ref Tally t, const ref string name, F32Vec3 got, float32 x, float32 y, float32 z) {
     float32 gx = got.x;
     float32 gy = got.y;
     float32 gz = got.z;
@@ -63,8 +63,8 @@ fn bool atRest(Pose p) {
 fn Pose poseAt(float32 x, float32 y, float32 z) {
     Pose p = Pose.identity();
     p.zone = ZoneCoord.of(x: cast<int32>(x), y: -2, z: 3);
-    p.position = Vec3.of(x: x, y: y, z: z);
-    p.orientation = Quat.of(x: 0.0, y: 1.0, z: 0.0, w: 0.0);
+    p.position = F32Vec3.of(x: x, y: y, z: z);
+    p.orientation = F32Quat.of(x: 0.0, y: 1.0, z: 0.0, w: 0.0);
     return p;
 }
 
@@ -258,8 +258,8 @@ fn void requestCases(ref Tally t) {
 // are the same only when every field is.
 fn void viewCases(ref Tally t) {
     DrawnView v = DrawnView.default();
-    bool rest = v.player == 0 && v.view == -1 && v.at.equals(other: Vec2.zero()) && v.span.equals(other: Vec2.one())
-        && v.size.equals(other: Vec2.one()) && v.zone.equals(other: ZoneCoord.origin()) && v.position.equals(other: Vec3.zero())
+    bool rest = v.player == 0 && v.view == -1 && v.at.equals(other: F32Vec2.zero()) && v.span.equals(other: F32Vec2.one())
+        && v.size.equals(other: F32Vec2.one()) && v.zone.equals(other: ZoneCoord.origin()) && v.position.equals(other: F32Vec3.zero())
         && v.rotation.w == 1.0 && v.rotation.x == 0.0 && v.viewFromClip.get(c: 2, r: 2) == 1.0
         && v.viewFromClip.get(c: 3, r: 2) == 0.0;
     t.verdict(name: "DrawnView: names no player and no view by default, over the whole window, its camera at rest",
@@ -274,37 +274,37 @@ fn void viewCases(ref Tally t) {
     w.view = 1;
     sameNot(t: t, field: "which view", a: same, b: w);
     DrawnView at = drawnView(player: 1, view: 0);
-    at.at = Vec2.of(x: 0.5, y: 0.25);
+    at.at = F32Vec2.of(x: 0.5, y: 0.25);
     sameNot(t: t, field: "its corner", a: same, b: at);
     DrawnView span = drawnView(player: 1, view: 0);
-    span.span = Vec2.of(x: 1.0, y: 0.5);
+    span.span = F32Vec2.of(x: 1.0, y: 0.5);
     sameNot(t: t, field: "its span", a: same, b: span);
     DrawnView size = drawnView(player: 1, view: 0);
-    size.size = Vec2.of(x: 1440.0, y: 811.0);
+    size.size = F32Vec2.of(x: 1440.0, y: 811.0);
     sameNot(t: t, field: "its size", a: same, b: size);
     DrawnView zone = drawnView(player: 1, view: 0);
     zone.zone = ZoneCoord.of(x: 3, y: 0, z: -1);
     sameNot(t: t, field: "its camera's zone", a: same, b: zone);
     DrawnView moved = drawnView(player: 1, view: 0);
-    moved.position = Vec3.of(x: 0.0, y: 1.0, z: 6.0);
+    moved.position = F32Vec3.of(x: 0.0, y: 1.0, z: 6.0);
     sameNot(t: t, field: "its camera's position", a: same, b: moved);
     DrawnView turnedX = drawnView(player: 1, view: 0);
-    turnedX.rotation = Quat.of(x: 0.125, y: 0.0, z: 0.0, w: 1.0);
+    turnedX.rotation = F32Quat.of(x: 0.125, y: 0.0, z: 0.0, w: 1.0);
     sameNot(t: t, field: "its camera's rotation, its x alone", a: same, b: turnedX);
     DrawnView turnedY = drawnView(player: 1, view: 0);
-    turnedY.rotation = Quat.of(x: 0.0, y: 0.125, z: 0.0, w: 1.0);
+    turnedY.rotation = F32Quat.of(x: 0.0, y: 0.125, z: 0.0, w: 1.0);
     sameNot(t: t, field: "its camera's rotation, its y alone", a: same, b: turnedY);
     DrawnView turnedZ = drawnView(player: 1, view: 0);
-    turnedZ.rotation = Quat.of(x: 0.0, y: 0.0, z: 0.125, w: 1.0);
+    turnedZ.rotation = F32Quat.of(x: 0.0, y: 0.0, z: 0.125, w: 1.0);
     sameNot(t: t, field: "its camera's rotation, its z alone", a: same, b: turnedZ);
     DrawnView turnedW = drawnView(player: 1, view: 0);
-    turnedW.rotation = Quat.of(x: 0.0, y: 0.0, z: 0.0, w: 0.5);
+    turnedW.rotation = F32Quat.of(x: 0.0, y: 0.0, z: 0.0, w: 0.5);
     sameNot(t: t, field: "its camera's rotation, its w alone", a: same, b: turnedW);
     DrawnView lens = drawnView(player: 1, view: 0);
-    lens.viewFromClip = Mat4.scale(s: Vec3.of(x: 2.0, y: 1.0, z: 1.0));
+    lens.viewFromClip = F32Mat4.scale(s: F32Vec3.of(x: 2.0, y: 1.0, z: 1.0));
     sameNot(t: t, field: "its projection", a: same, b: lens);
     DrawnView deep = drawnView(player: 1, view: 0);
-    deep.viewFromClip = Mat4.translation(t: Vec3.of(x: 0.0, y: 0.0, z: -1.0));
+    deep.viewFromClip = F32Mat4.translation(t: F32Vec3.of(x: 0.0, y: 0.0, z: -1.0));
     sameNot(t: t, field: "its projection's last column", a: same, b: deep);
 }
 
@@ -313,12 +313,12 @@ fn DrawnView drawnView(int32 player, int32 view) {
     DrawnView v = DrawnView.default();
     v.player = player;
     v.view = view;
-    v.at = Vec2.of(x: 0.0, y: 0.0);
-    v.span = Vec2.of(x: 0.5, y: 1.0);
-    v.size = Vec2.of(x: 1440.0, y: 810.0);
+    v.at = F32Vec2.of(x: 0.0, y: 0.0);
+    v.span = F32Vec2.of(x: 0.5, y: 1.0);
+    v.size = F32Vec2.of(x: 1440.0, y: 810.0);
     v.zone = ZoneCoord.of(x: 2, y: 0, z: -1);
-    v.position = Vec3.of(x: 0.0, y: 1.0, z: 5.0);
-    v.rotation = Quat.of(x: 0.0, y: 0.0, z: 0.0, w: 1.0);
+    v.position = F32Vec3.of(x: 0.0, y: 1.0, z: 5.0);
+    v.rotation = F32Quat.of(x: 0.0, y: 0.0, z: 0.0, w: 1.0);
     return v;
 }
 
@@ -337,7 +337,7 @@ fn void requestViewCases(ref Tally t) {
     r.setView(view: drawnView(player: 2, view: 0));
     t.verdict(name: "Requests: a view for each player and view", why: r.viewCount() == 3 ? "" : "another count");
     DrawnView moved = drawnView(player: 1, view: 1);
-    moved.position = Vec3.of(x: 9.0, y: 1.0, z: 5.0);
+    moved.position = F32Vec3.of(x: 9.0, y: 1.0, z: 5.0);
     r.setView(view: moved);
     Optional<DrawnView> got = r.viewOf(player: 1, view: 1);
     bool replaced = match (got) { case Some(value: v): v.position.x == 9.0; case None: false; };
@@ -518,8 +518,8 @@ fn void valueHandoffCases(ref Tally t) {
     t.verdict(name: "Handoff: a pose is at rest when made", why: atRest(p: h.pose(player: 1, action: 0)) ? "" : "it is not");
 
     h.setAnalog(player: 2, action: 1, value: 0.5);
-    h.setVector2(player: 2, action: 0, value: Vec2.of(x: -1.0, y: 0.25));
-    h.setVector3(player: 1, action: 0, value: Vec3.of(x: 1.0, y: 2.0, z: 3.0));
+    h.setVector2(player: 2, action: 0, value: F32Vec2.of(x: -1.0, y: 0.25));
+    h.setVector3(player: 1, action: 0, value: F32Vec3.of(x: 1.0, y: 2.0, z: 3.0));
     h.setPose(player: 2, action: 0, value: poseAt(x: 4.0, y: 5.0, z: 6.0));
     expectFloat(t: t, name: "Handoff: an analog set is read back by its player and action", got: h.analog(player: 2, action: 1),
                 want: 0.5);
@@ -527,7 +527,7 @@ fn void valueHandoffCases(ref Tally t) {
     expectFloat(t: t, name: "Handoff: another player's same analog is its own", got: h.analog(player: 1, action: 1), want: 0.0);
     expectVec2(t: t, name: "Handoff: a vector2 set is read back", got: h.vector2(player: 2, action: 0), x: -1.0, y: 0.25);
     expectVec2(t: t, name: "Handoff: its neighbour is its own", got: h.vector2(player: 2, action: 1), x: 0.0, y: 0.0);
-    h.setVector2(player: 2, action: 2, value: Vec2.of(x: 7.0, y: 8.0));
+    h.setVector2(player: 2, action: 2, value: F32Vec2.of(x: 7.0, y: 8.0));
     expectVec2(t: t, name: "Handoff: a kind's last action, for the last player, past every other kind's count",
                got: h.vector2(player: 2, action: 2), x: 7.0, y: 8.0);
     expectVec3(t: t, name: "Handoff: a vector3 set is read back", got: h.vector3(player: 1, action: 0), x: 1.0, y: 2.0, z: 3.0);
@@ -627,10 +627,10 @@ fn void stepOf(ref PlayerActions w, int64 step) {
     float32 zoom = step == 0 ? 1.0 : (step == 1 ? 2.0 : 4.0);
     h.setAnalog(player: 1, action: 0, value: throttle);
     h.setAnalog(player: 1, action: 1, value: zoom);
-    h.setVector2(player: 1, action: 0, value: step == 0 ? Vec2.of(x: 0.5, y: -1.0) : Vec2.of(x: 1.0, y: 0.0));
-    Vec2 look = step == 0 ? Vec2.of(x: 2.0, y: 3.0) : (step == 1 ? Vec2.of(x: 10.0, y: 0.0) : Vec2.of(x: 0.0, y: 100.0));
+    h.setVector2(player: 1, action: 0, value: step == 0 ? F32Vec2.of(x: 0.5, y: -1.0) : F32Vec2.of(x: 1.0, y: 0.0));
+    F32Vec2 look = step == 0 ? F32Vec2.of(x: 2.0, y: 3.0) : (step == 1 ? F32Vec2.of(x: 10.0, y: 0.0) : F32Vec2.of(x: 0.0, y: 100.0));
     h.setVector2(player: 1, action: 1, value: look);
-    h.setVector3(player: 1, action: 0, value: Vec3.of(x: 1.0, y: 1.0, z: 1.0));
+    h.setVector3(player: 1, action: 0, value: F32Vec3.of(x: 1.0, y: 1.0, z: 1.0));
     h.setPose(player: 1, action: 0, value: step == 0 ? poseAt(x: 1.0, y: 2.0, z: 3.0) : poseAt(x: 7.0, y: 8.0, z: 9.0));
     w.take(handoff: h, step: step);
 }

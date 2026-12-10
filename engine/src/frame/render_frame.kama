@@ -13,7 +13,7 @@
 // - **It carries the world's zone size,** which the extract writes each frame, so the platform's flat scene keeps cells
 //   of the same size, and an entity's cell is its zone (rendering.md § Decided, 2026-12-03, the drawing part).
 
-import { std::collections::DynamicArray, std::math::Vec3, Handle, Pose, Mesh, Material, Camera, Light, Environment };
+import { std::collections::DynamicArray, std::math::F32Vec3, Handle, Pose, Mesh, Material, Camera, Light, Environment };
 
 export { DrawnMesh, DrawnCamera, DrawnLight, RenderFrame };
 
@@ -22,13 +22,13 @@ export { DrawnMesh, DrawnCamera, DrawnLight, RenderFrame };
 type value DrawnMesh {
     public Handle entity;
     public Pose pose;
-    public Vec3 scale;
+    public F32Vec3 scale;
     public uint32 cuts;
     public Mesh mesh;
     public Material material;
     public bool entered;
 
-    public ctor of(Handle entity, Pose pose, Vec3 scale, uint32 cuts, Mesh mesh, Material material, bool entered) {
+    public ctor of(Handle entity, Pose pose, F32Vec3 scale, uint32 cuts, Mesh mesh, Material material, bool entered) {
         this.entity = entity;
         this.pose = pose;
         this.scale = scale;

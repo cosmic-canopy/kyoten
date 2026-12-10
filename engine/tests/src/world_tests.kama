@@ -3,7 +3,7 @@
 
 import { Tally, kyoten::world::WorldTransform, kyoten::world::ChildOf, kyoten::world::ZoneGrid, kyoten::frame::ZoneCoord, kyoten::frame::Handle, kyoten::world::ChunkSize,
          kyoten::world::ColumnStamp, kyoten::frame::FrameTime,
-         std::math::Vec3, std::math::Quat, std::serialization::text::json::JsonDeserializer, std::memory::Owned };
+         std::math::F32Vec3, std::math::F32Quat, std::serialization::text::json::JsonDeserializer, std::memory::Owned };
 
 export { worldTests };
 
@@ -22,7 +22,7 @@ fn bool near(float32 a, float32 b, float32 tol) {
     return d <= tol;
 }
 
-fn bool nearVec(const ref Vec3 a, const ref Vec3 b, float32 tol) {
+fn bool nearVec(const ref F32Vec3 a, const ref F32Vec3 b, float32 tol) {
     return near(a: a.x, b: b.x, tol: tol) && near(a: a.y, b: b.y, tol: tol) && near(a: a.z, b: b.z, tol: tol);
 }
 
@@ -30,9 +30,9 @@ fn bool sameBits(float32 a, float32 b) { return bitcast<uint32>(a) == bitcast<ui
 
 fn void defaults(ref Tally t) {
     WorldTransform tr = WorldTransform.identity();
-    bool ok = tr.zone.equals(other: ZoneCoord.origin()) && tr.position.equals(other: Vec3.zero())
+    bool ok = tr.zone.equals(other: ZoneCoord.origin()) && tr.position.equals(other: F32Vec3.zero())
         && tr.rotation.x == 0.0 && tr.rotation.y == 0.0 && tr.rotation.z == 0.0 && tr.rotation.w == 1.0
-        && tr.scale.equals(other: Vec3.one());
+        && tr.scale.equals(other: F32Vec3.one());
     t.verdict(name: "WorldTransform: identity() is the origin zone, no offset, no rotation, scale 1",
               why: ok ? "" : "a field is not its default");
 }
@@ -66,8 +66,8 @@ fn void rotateYBits(ref Tally t) {
 fn void rotateYDirection(ref Tally t) {
     WorldTransform tr = WorldTransform.identity();
     tr.rotateY(by: 1.5707963);
-    Vec3 v = tr.rotation.rotate(v: Vec3.unitX());
-    bool ok = nearVec(a: v, b: Vec3.of(x: 0.0, y: 0.0, z: -1.0), tol: 0.000001);
+    F32Vec3 v = tr.rotation.rotate(v: F32Vec3.unitX());
+    bool ok = nearVec(a: v, b: F32Vec3.of(x: 0.0, y: 0.0, z: -1.0), tol: 0.000001);
     float32 x = v.x; float32 y = v.y; float32 z = v.z;
     t.verdict(name: "WorldTransform: a quarter turn of rotateY takes +X to -Z", why: ok ? "" : "got ${x}, ${y}, ${z}");
 }
@@ -76,10 +76,10 @@ fn void rotateYDirection(ref Tally t) {
 // first, its local Y is the world's +Z, and a quarter turn about it takes +X to +Y. About the world's Y it would be -Z.
 fn void rotateYLocal(ref Tally t) {
     WorldTransform tr = WorldTransform.identity();
-    tr.rotation = Quat.fromAxisAngle(axis: Vec3.unitX(), rad: 1.5707963);
+    tr.rotation = F32Quat.fromAxisAngle(axis: F32Vec3.unitX(), rad: 1.5707963);
     tr.rotateY(by: 1.5707963);
-    Vec3 v = tr.rotation.rotate(v: Vec3.unitX());
-    bool ok = nearVec(a: v, b: Vec3.of(x: 0.0, y: 1.0, z: 0.0), tol: 0.000001);
+    F32Vec3 v = tr.rotation.rotate(v: F32Vec3.unitX());
+    bool ok = nearVec(a: v, b: F32Vec3.of(x: 0.0, y: 1.0, z: 0.0), tol: 0.000001);
     float32 x = v.x; float32 y = v.y; float32 z = v.z;
     t.verdict(name: "WorldTransform: rotateY turns about the local Y axis", why: ok ? "" : "got ${x}, ${y}, ${z}");
 }
@@ -107,9 +107,9 @@ fn void recordForm(ref Tally t) {
         case Err(error: e): e.message();
     };
     if (why.isEmpty()) {
-        bool ok = tr.position.equals(other: Vec3.of(x: -20.0, y: 0.0, z: 0.0))
+        bool ok = tr.position.equals(other: F32Vec3.of(x: -20.0, y: 0.0, z: 0.0))
             && tr.zone.equals(other: ZoneCoord.of(x: 1, y: 0, z: 0))
-            && tr.rotation.w == 1.0 && tr.scale.equals(other: Vec3.one());
+            && tr.rotation.w == 1.0 && tr.scale.equals(other: F32Vec3.one());
         if (!ok) { why = "a field the record leaves out lost its default"; }
     }
     t.verdict(name: "WorldTransform: a record holds only what differs, laid over the defaults", why: why);
@@ -129,10 +129,10 @@ fn void recordMisspelt(ref Tally t) {
 fn void offsetSameZone(ref Tally t) {
     WorldTransform a = WorldTransform.identity();
     WorldTransform b = WorldTransform.identity();
-    a.position = Vec3.of(x: 1.0, y: 2.0, z: 3.0);
-    b.position = Vec3.of(x: 4.0, y: 6.0, z: 8.0);
-    Vec3 d = a.offsetTo(other: b, zoneSize: 64);
-    bool ok = d.equals(other: Vec3.of(x: 3.0, y: 4.0, z: 5.0));
+    a.position = F32Vec3.of(x: 1.0, y: 2.0, z: 3.0);
+    b.position = F32Vec3.of(x: 4.0, y: 6.0, z: 8.0);
+    F32Vec3 d = a.offsetTo(other: b, zoneSize: 64);
+    bool ok = d.equals(other: F32Vec3.of(x: 3.0, y: 4.0, z: 5.0));
     float32 x = d.x; float32 y = d.y; float32 z = d.z;
     t.verdict(name: "WorldTransform: offsetTo within a zone is the offsets' difference", why: ok ? "" : "got ${x}, ${y}, ${z}");
 }
@@ -141,10 +141,10 @@ fn void offsetSameZone(ref Tally t) {
 fn void offsetNeighbour(ref Tally t) {
     WorldTransform a = WorldTransform.identity();
     WorldTransform b = WorldTransform.identity();
-    a.place(zone: ZoneCoord.of(x: 0, y: 0, z: 0), position: Vec3.of(x: 31.0, y: 0.0, z: 0.0));
-    b.place(zone: ZoneCoord.of(x: 1, y: 0, z: -1), position: Vec3.of(x: -31.0, y: 0.0, z: 10.0));
-    Vec3 d = a.offsetTo(other: b, zoneSize: 64);
-    bool ok = d.equals(other: Vec3.of(x: 2.0, y: 0.0, z: -54.0));
+    a.place(zone: ZoneCoord.of(x: 0, y: 0, z: 0), position: F32Vec3.of(x: 31.0, y: 0.0, z: 0.0));
+    b.place(zone: ZoneCoord.of(x: 1, y: 0, z: -1), position: F32Vec3.of(x: -31.0, y: 0.0, z: 10.0));
+    F32Vec3 d = a.offsetTo(other: b, zoneSize: 64);
+    bool ok = d.equals(other: F32Vec3.of(x: 2.0, y: 0.0, z: -54.0));
     float32 x = d.x; float32 y = d.y; float32 z = d.z;
     t.verdict(name: "WorldTransform: offsetTo across a zone border adds the zones' difference times the size",
               why: ok ? "" : "got ${x}, ${y}, ${z}");
@@ -155,12 +155,12 @@ fn void offsetNeighbour(ref Tally t) {
 fn void zoneGrid(ref Tally t) {
     WorldTransform a = WorldTransform.identity();
     WorldTransform b = WorldTransform.identity();
-    a.place(zone: ZoneCoord.of(x: 0, y: 0, z: 0), position: Vec3.of(x: 31.0, y: 0.0, z: 0.0));
-    b.place(zone: ZoneCoord.of(x: 1, y: 0, z: -1), position: Vec3.of(x: -31.0, y: 0.0, z: 10.0));
+    a.place(zone: ZoneCoord.of(x: 0, y: 0, z: 0), position: F32Vec3.of(x: 31.0, y: 0.0, z: 0.0));
+    b.place(zone: ZoneCoord.of(x: 1, y: 0, z: -1), position: F32Vec3.of(x: -31.0, y: 0.0, z: 10.0));
     ZoneGrid wide = ZoneGrid.of(size: 128);
-    Vec3 d = wide.offset(from: a, to: b);
+    F32Vec3 d = wide.offset(from: a, to: b);
     float32 x = d.x; float32 y = d.y; float32 z = d.z;
-    bool ok = ZoneGrid.make().size() == 64 && wide.size() == 128 && d.equals(other: Vec3.of(x: 66.0, y: 0.0, z: -118.0));
+    bool ok = ZoneGrid.make().size() == 64 && wide.size() == 128 && d.equals(other: F32Vec3.of(x: 66.0, y: 0.0, z: -118.0));
     t.verdict(name: "ZoneGrid: a grid is the scene record's 64 m by default, and its offset is offsetTo at its own size",
               why: ok ? "" : "got ${x}, ${y}, ${z}");
 }
@@ -172,7 +172,7 @@ fn void offsetExtremes(ref Tally t) {
     WorldTransform b = WorldTransform.identity();
     a.zone = ZoneCoord.of(x: -2147483648, y: 0, z: 2147483647);
     b.zone = ZoneCoord.of(x: 2147483647, y: 0, z: -2147483648);
-    Vec3 d = a.offsetTo(other: b, zoneSize: 64);
+    F32Vec3 d = a.offsetTo(other: b, zoneSize: 64);
     bool ok = sameBits(a: d.x, b: 274877906944.0) && sameBits(a: d.z, b: -274877906944.0) && d.y == 0.0;
     float32 x = d.x; float32 z = d.z;
     t.verdict(name: "WorldTransform: offsetTo between int32's farthest zones does not overflow",
@@ -182,10 +182,10 @@ fn void offsetExtremes(ref Tally t) {
 fn void place(ref Tally t) {
     WorldTransform tr = WorldTransform.identity();
     tr.rotateY(by: 0.5);
-    Quat before = tr.rotation;
-    tr.place(zone: ZoneCoord.of(x: 2, y: 0, z: -3), position: Vec3.of(x: 1.0, y: 2.0, z: 3.0));
+    F32Quat before = tr.rotation;
+    tr.place(zone: ZoneCoord.of(x: 2, y: 0, z: -3), position: F32Vec3.of(x: 1.0, y: 2.0, z: 3.0));
     bool ok = tr.zone.equals(other: ZoneCoord.of(x: 2, y: 0, z: -3))
-        && tr.position.equals(other: Vec3.of(x: 1.0, y: 2.0, z: 3.0))
+        && tr.position.equals(other: F32Vec3.of(x: 1.0, y: 2.0, z: 3.0))
         && sameBits(a: tr.rotation.y, b: before.y) && sameBits(a: tr.rotation.w, b: before.w);
     t.verdict(name: "WorldTransform: place(zone:, position:) writes both parts and leaves its rotation",
               why: ok ? "" : "a part is wrong");
@@ -195,14 +195,14 @@ fn void place(ref Tally t) {
 // cut, and writing a part does not.
 fn void placeCuts(ref Tally t) {
     WorldTransform tr = WorldTransform.identity();
-    tr.position = Vec3.of(x: 4.0, y: 0.0, z: 0.0);
+    tr.position = F32Vec3.of(x: 4.0, y: 0.0, z: 0.0);
     tr.rotateY(by: 0.25);
-    tr.scale = Vec3.of(x: 2.0, y: 2.0, z: 2.0);
+    tr.scale = F32Vec3.of(x: 2.0, y: 2.0, z: 2.0);
     tr.zone = ZoneCoord.of(x: 1, y: 0, z: 0);
     uint32 written = tr.cuts();
-    tr.place(zone: ZoneCoord.of(x: 3, y: 0, z: 0), position: Vec3.zero());
+    tr.place(zone: ZoneCoord.of(x: 3, y: 0, z: 0), position: F32Vec3.zero());
     uint32 once = tr.cuts();
-    tr.place(zone: ZoneCoord.of(x: 3, y: 0, z: 0), position: Vec3.zero());
+    tr.place(zone: ZoneCoord.of(x: 3, y: 0, z: 0), position: F32Vec3.zero());
     uint32 twice = tr.cuts();
     bool ok = written == 0 && once == 1 && twice == 2;
     t.verdict(name: "WorldTransform: place counts a cut each time, and writing a part counts none",
@@ -232,16 +232,16 @@ fn bool sameTransform(const ref WorldTransform a, const ref WorldTransform b) {
 // the later at x 20, turned a half, scale 3, both in zone 0.
 fn WorldTransform earlier() {
     WorldTransform a = WorldTransform.identity();
-    a.position = Vec3.of(x: 10.0, y: 0.0, z: 0.0);
-    a.rotation = Quat.fromAxisAngle(axis: Vec3.unitY(), rad: 1.5707963);
+    a.position = F32Vec3.of(x: 10.0, y: 0.0, z: 0.0);
+    a.rotation = F32Quat.fromAxisAngle(axis: F32Vec3.unitY(), rad: 1.5707963);
     return a;
 }
 
 fn WorldTransform later() {
     WorldTransform b = WorldTransform.identity();
-    b.position = Vec3.of(x: 20.0, y: 0.0, z: 0.0);
-    b.rotation = Quat.fromAxisAngle(axis: Vec3.unitY(), rad: 3.1415927);
-    b.scale = Vec3.of(x: 3.0, y: 3.0, z: 3.0);
+    b.position = F32Vec3.of(x: 20.0, y: 0.0, z: 0.0);
+    b.rotation = F32Quat.fromAxisAngle(axis: F32Vec3.unitY(), rad: 3.1415927);
+    b.scale = F32Vec3.of(x: 3.0, y: 3.0, z: 3.0);
     return b;
 }
 
@@ -264,12 +264,12 @@ fn void blendHalfway(ref Tally t) {
     WorldTransform a = earlier();
     WorldTransform b = later();
     WorldTransform h = a.blendedTo(to: b, at: 0.5, zoneSize: 64);
-    Quat want = Quat.slerp(a: a.rotation, b: b.rotation, t: 0.5);
-    Vec3 forward = h.rotation.rotate(v: Vec3.unitX());
-    bool ok = h.zone.equals(other: ZoneCoord.origin()) && nearVec(a: h.position, b: Vec3.of(x: 15.0, y: 0.0, z: 0.0), tol: 0.000001)
-        && nearVec(a: h.scale, b: Vec3.of(x: 2.0, y: 2.0, z: 2.0), tol: 0.000001)
+    F32Quat want = F32Quat.slerp(a: a.rotation, b: b.rotation, t: 0.5);
+    F32Vec3 forward = h.rotation.rotate(v: F32Vec3.unitX());
+    bool ok = h.zone.equals(other: ZoneCoord.origin()) && nearVec(a: h.position, b: F32Vec3.of(x: 15.0, y: 0.0, z: 0.0), tol: 0.000001)
+        && nearVec(a: h.scale, b: F32Vec3.of(x: 2.0, y: 2.0, z: 2.0), tol: 0.000001)
         && sameBits(a: h.rotation.y, b: want.y) && sameBits(a: h.rotation.w, b: want.w)
-        && nearVec(a: forward, b: Vec3.of(x: -0.70710677, y: 0.0, z: -0.70710677), tol: 0.000001);
+        && nearVec(a: forward, b: F32Vec3.of(x: -0.70710677, y: 0.0, z: -0.70710677), tol: 0.000001);
     float32 px = h.position.x; float32 sx = h.scale.x; float32 fx = forward.x; float32 fz = forward.z;
     t.verdict(name: "WorldTransform: blended halfway, position and scale are halfway and rotation is slerped, three eighths of a turn",
               why: ok ? "" : "x ${px}, scale ${sx}, forward ${fx}, ${fz}");
@@ -281,10 +281,10 @@ fn void blendQuarter(ref Tally t) {
     WorldTransform a = earlier();
     WorldTransform b = later();
     WorldTransform q = a.blendedTo(to: b, at: 0.25, zoneSize: 64);
-    Vec3 forward = q.rotation.rotate(v: Vec3.unitX());
-    bool ok = nearVec(a: forward, b: Vec3.of(x: -0.38268343, y: 0.0, z: -0.9238795), tol: 0.000002)
-        && nearVec(a: q.position, b: Vec3.of(x: 12.5, y: 0.0, z: 0.0), tol: 0.000001)
-        && nearVec(a: q.scale, b: Vec3.of(x: 1.5, y: 1.5, z: 1.5), tol: 0.000001);
+    F32Vec3 forward = q.rotation.rotate(v: F32Vec3.unitX());
+    bool ok = nearVec(a: forward, b: F32Vec3.of(x: -0.38268343, y: 0.0, z: -0.9238795), tol: 0.000002)
+        && nearVec(a: q.position, b: F32Vec3.of(x: 12.5, y: 0.0, z: 0.0), tol: 0.000001)
+        && nearVec(a: q.scale, b: F32Vec3.of(x: 1.5, y: 1.5, z: 1.5), tol: 0.000001);
     float32 fx = forward.x; float32 fz = forward.z; float32 px = q.position.x;
     t.verdict(name: "WorldTransform: blended a quarter of the way, the rotation is slerped at constant speed, not a normalized lerp",
               why: ok ? "" : "forward ${fx}, ${fz}, x ${px}");
@@ -294,12 +294,12 @@ fn void blendQuarter(ref Tally t) {
 // in the later sample's zone, not the 1 m a blend of the raw offsets would give.
 fn void blendAcrossZones(ref Tally t) {
     WorldTransform a = WorldTransform.identity();
-    a.position = Vec3.of(x: 31.0, y: 0.0, z: 0.0);
+    a.position = F32Vec3.of(x: 31.0, y: 0.0, z: 0.0);
     WorldTransform b = WorldTransform.identity();
     b.zone = ZoneCoord.of(x: 1, y: 0, z: 0);
-    b.position = Vec3.of(x: -31.0, y: 0.0, z: 0.0);
+    b.position = F32Vec3.of(x: -31.0, y: 0.0, z: 0.0);
     WorldTransform h = a.blendedTo(to: b, at: 0.5, zoneSize: 64);
-    bool ok = h.zone.equals(other: ZoneCoord.of(x: 1, y: 0, z: 0)) && nearVec(a: h.position, b: Vec3.of(x: -32.0, y: 0.0, z: 0.0), tol: 0.000001);
+    bool ok = h.zone.equals(other: ZoneCoord.of(x: 1, y: 0, z: 0)) && nearVec(a: h.position, b: F32Vec3.of(x: -32.0, y: 0.0, z: 0.0), tol: 0.000001);
     float32 x = h.position.x;
     t.verdict(name: "WorldTransform: blended across a zone's edge, two near places meet halfway, in the later sample's zone",
               why: ok ? "" : "x ${x}");
@@ -309,7 +309,7 @@ fn void blendAcrossZones(ref Tally t) {
 fn void blendCut(ref Tally t) {
     WorldTransform a = earlier();
     WorldTransform b = earlier();
-    b.place(zone: ZoneCoord.of(x: 9, y: 0, z: 0), position: Vec3.of(x: 1.0, y: 0.0, z: 0.0));
+    b.place(zone: ZoneCoord.of(x: 9, y: 0, z: 0), position: F32Vec3.of(x: 1.0, y: 0.0, z: 0.0));
     WorldTransform h = a.blendedTo(to: b, at: 0.25, zoneSize: 64);
     t.verdict(name: "WorldTransform: across a cut, the later sample is drawn at once, bit for bit",
               why: sameTransform(a: h, b: b) ? "" : "it blended across the teleport");

@@ -3,8 +3,8 @@
 // polar decomposition's, and its scale its columns' lengths. Every expected value is worked by hand, never by the code
 // it checks.
 
-import { Tally, kyoten::frame::WorldPlace, kyoten::frame::RelativePlace, kyoten::frame::ZoneCoord, std::math::Vec3,
-         std::math::Quat, std::math::Mat3 };
+import { Tally, kyoten::frame::WorldPlace, kyoten::frame::RelativePlace, kyoten::frame::ZoneCoord, std::math::F32Vec3,
+         std::math::F32Quat, std::math::F32Mat3 };
 
 export { placeTests };
 
@@ -14,42 +14,42 @@ fn bool within(float32 a, float32 b, float32 tol) {
     return d <= tol;
 }
 
-fn bool withinVec(const ref Vec3 a, const ref Vec3 b, float32 tol) {
+fn bool withinVec(const ref F32Vec3 a, const ref F32Vec3 b, float32 tol) {
     return within(a: a.x, b: b.x, tol: tol) && within(a: a.y, b: b.y, tol: tol) && within(a: a.z, b: b.z, tol: tol);
 }
 
 fn bool bitsOf(float32 a, float32 b) { return bitcast<uint32>(a) == bitcast<uint32>(b); }
 
-fn string shown(const ref Vec3 v) {
+fn string shown(const ref F32Vec3 v) {
     float32 x = v.x; float32 y = v.y; float32 z = v.z;
     return "(${x}, ${y}, ${z})";
 }
 
 // A quarter turn about +Y takes +X to -Z and +Z to +X (right-handed, as std::math's `fromAxisAngle` turns).
-fn Quat quarterY() { return Quat.fromAxisAngle(axis: Vec3.unitY(), rad: 1.5707964); }
+fn F32Quat quarterY() { return F32Quat.fromAxisAngle(axis: F32Vec3.unitY(), rad: 1.5707964); }
 
 // The sign on the wall, the sixty-eighth session's sketch: a wall at the origin scaled 10 × 3 × 0.5, and on it a sign
 // 0.1 across, turned 30° about the wall's Z, at (0.1, 0.2, 0.6) in the wall's own units.
 fn RelativePlace wall() {
-    return RelativePlace.of(position: Vec3.zero(), rotation: Quat.identity(), scale: Vec3.of(x: 10.0, y: 3.0, z: 0.5));
+    return RelativePlace.of(position: F32Vec3.zero(), rotation: F32Quat.identity(), scale: F32Vec3.of(x: 10.0, y: 3.0, z: 0.5));
 }
 
 fn RelativePlace sign() {
-    return RelativePlace.of(position: Vec3.of(x: 0.1, y: 0.2, z: 0.6),
-                            rotation: Quat.fromAxisAngle(axis: Vec3.unitZ(), rad: 0.5235988),
-                            scale: Vec3.of(x: 0.1, y: 0.1, z: 0.1));
+    return RelativePlace.of(position: F32Vec3.of(x: 0.1, y: 0.2, z: 0.6),
+                            rotation: F32Quat.fromAxisAngle(axis: F32Vec3.unitZ(), rad: 0.5235988),
+                            scale: F32Vec3.of(x: 0.1, y: 0.1, z: 0.1));
 }
 
 fn void placeIdentity(ref Tally t) {
     WorldPlace p = WorldPlace.identity();
     RelativePlace own = RelativePlace.identity();
-    Vec3 local = Vec3.of(x: 1.0, y: 2.0, z: 3.0);
-    Vec3 at = p.point(local: local);
-    Vec3 turned = p.rotation().rotate(v: Vec3.unitX());
-    Vec3 s = p.scale();
-    bool ok = p.zone().equals(other: ZoneCoord.origin()) && p.position().equals(other: Vec3.zero())
-        && at.equals(other: local) && withinVec(a: turned, b: Vec3.unitX(), tol: 0.000001) && s.equals(other: Vec3.one())
-        && own.position.equals(other: Vec3.zero()) && own.rotation.w == 1.0 && own.scale.equals(other: Vec3.one());
+    F32Vec3 local = F32Vec3.of(x: 1.0, y: 2.0, z: 3.0);
+    F32Vec3 at = p.point(local: local);
+    F32Vec3 turned = p.rotation().rotate(v: F32Vec3.unitX());
+    F32Vec3 s = p.scale();
+    bool ok = p.zone().equals(other: ZoneCoord.origin()) && p.position().equals(other: F32Vec3.zero())
+        && at.equals(other: local) && withinVec(a: turned, b: F32Vec3.unitX(), tol: 0.000001) && s.equals(other: F32Vec3.one())
+        && own.position.equals(other: F32Vec3.zero()) && own.rotation.w == 1.0 && own.scale.equals(other: F32Vec3.one());
     t.verdict(name: "WorldPlace: identity() is the origin zone's centre, no rotation, scale 1, and so is a RelativePlace's",
               why: ok ? "" : "point " + shown(v: at));
 }
@@ -57,23 +57,23 @@ fn void placeIdentity(ref Tally t) {
 // A root at (1, 2, 3) in zone (5, 0, -2), turned a quarter about +Y, scaled 2 × 3 × 4. Its own point (1, 1, 1) is
 // scaled to (2, 3, 4), turned to (4, 3, -2) and moved to (5, 5, 1).
 fn void placeRoot(ref Tally t) {
-    RelativePlace own = RelativePlace.of(position: Vec3.of(x: 1.0, y: 2.0, z: 3.0), rotation: quarterY(),
-                                         scale: Vec3.of(x: 2.0, y: 3.0, z: 4.0));
+    RelativePlace own = RelativePlace.of(position: F32Vec3.of(x: 1.0, y: 2.0, z: 3.0), rotation: quarterY(),
+                                         scale: F32Vec3.of(x: 2.0, y: 3.0, z: 4.0));
     WorldPlace p = WorldPlace.make(zone: ZoneCoord.of(x: 5, y: 0, z: -2), own: own);
-    Vec3 pos = p.position();
-    Vec3 at = p.point(local: Vec3.one());
-    Mat3 part = p.part();
-    Vec3 c0 = part.cols[0];
-    Vec3 c1 = part.cols[1];
-    Vec3 c2 = part.cols[2];
+    F32Vec3 pos = p.position();
+    F32Vec3 at = p.point(local: F32Vec3.one());
+    F32Mat3 part = p.part();
+    F32Vec3 c0 = part.cols[0];
+    F32Vec3 c1 = part.cols[1];
+    F32Vec3 c2 = part.cols[2];
     bool exact = p.zone().equals(other: ZoneCoord.of(x: 5, y: 0, z: -2)) && bitsOf(a: pos.x, b: 1.0)
         && bitsOf(a: pos.y, b: 2.0) && bitsOf(a: pos.z, b: 3.0);
     t.verdict(name: "WorldPlace: a root's place is in its zone, at its own position, bit for bit",
               why: exact ? "" : "position " + shown(v: pos));
-    bool through = withinVec(a: at, b: Vec3.of(x: 5.0, y: 5.0, z: 1.0), tol: 0.00001)
-        && withinVec(a: c0, b: Vec3.of(x: 0.0, y: 0.0, z: -2.0), tol: 0.000001)
-        && withinVec(a: c1, b: Vec3.of(x: 0.0, y: 3.0, z: 0.0), tol: 0.000001)
-        && withinVec(a: c2, b: Vec3.of(x: 4.0, y: 0.0, z: 0.0), tol: 0.000001);
+    bool through = withinVec(a: at, b: F32Vec3.of(x: 5.0, y: 5.0, z: 1.0), tol: 0.00001)
+        && withinVec(a: c0, b: F32Vec3.of(x: 0.0, y: 0.0, z: -2.0), tol: 0.000001)
+        && withinVec(a: c1, b: F32Vec3.of(x: 0.0, y: 3.0, z: 0.0), tol: 0.000001)
+        && withinVec(a: c2, b: F32Vec3.of(x: 4.0, y: 0.0, z: 0.0), tol: 0.000001);
     t.verdict(name: "WorldPlace: a root's part scales, then turns: its own (1, 1, 1) lands at (5, 5, 1)",
               why: through ? "" : "point " + shown(v: at) + ", columns " + shown(v: c0) + " " + shown(v: c1) + " " + shown(v: c2));
 }
@@ -85,18 +85,18 @@ fn void placeRoot(ref Tally t) {
 fn void placeChild(ref Tally t) {
     WorldPlace w = WorldPlace.make(zone: ZoneCoord.of(x: 3, y: 0, z: 0), own: wall());
     WorldPlace p = w.then(child: sign());
-    Vec3 pos = p.position();
-    Vec3 corner = p.point(local: Vec3.of(x: 1.0, y: 1.0, z: 0.0));
+    F32Vec3 pos = p.position();
+    F32Vec3 corner = p.point(local: F32Vec3.of(x: 1.0, y: 1.0, z: 0.0));
     bool ok = p.zone().equals(other: ZoneCoord.of(x: 3, y: 0, z: 0))
-        && withinVec(a: pos, b: Vec3.of(x: 1.0, y: 0.6, z: 0.3), tol: 0.000001)
-        && withinVec(a: corner, b: Vec3.of(x: 1.3660254, y: 1.0098076, z: 0.3), tol: 0.000002);
+        && withinVec(a: pos, b: F32Vec3.of(x: 1.0, y: 0.6, z: 0.3), tol: 0.000001)
+        && withinVec(a: corner, b: F32Vec3.of(x: 1.3660254, y: 1.0098076, z: 0.3), tol: 0.000002);
     t.verdict(name: "WorldPlace: a child's place is its own value composed under its parent's, in its parent's zone",
               why: ok ? "" : "position " + shown(v: pos) + ", corner " + shown(v: corner));
-    Mat3 part = p.part();
-    Vec3 x = part.cols[0];
-    Vec3 y = part.cols[1];
-    bool skewed = withinVec(a: x, b: Vec3.of(x: 0.8660254, y: 0.15, z: 0.0), tol: 0.000001)
-        && withinVec(a: y, b: Vec3.of(x: -0.5, y: 0.2598076, z: 0.0), tol: 0.000001);
+    F32Mat3 part = p.part();
+    F32Vec3 x = part.cols[0];
+    F32Vec3 y = part.cols[1];
+    bool skewed = withinVec(a: x, b: F32Vec3.of(x: 0.8660254, y: 0.15, z: 0.0), tol: 0.000001)
+        && withinVec(a: y, b: F32Vec3.of(x: -0.5, y: 0.2598076, z: 0.0), tol: 0.000001);
     t.verdict(name: "WorldPlace: a turned child under an unevenly scaled parent keeps its skew, its axes no longer square",
               why: skewed ? "" : "X " + shown(v: x) + ", Y " + shown(v: y));
 }
@@ -105,36 +105,36 @@ fn void placeChild(ref Tally t) {
 // 1 m along the child's +X, scaled 2. The root turns -Z to -X and +X to -Z: the child is at (9, 0, 0) and the grandchild
 // at (9, 0, -1), its X axis (0, 0, -2).
 fn void placeChain(ref Tally t) {
-    RelativePlace root = RelativePlace.of(position: Vec3.of(x: 10.0, y: 0.0, z: 0.0), rotation: quarterY(), scale: Vec3.one());
-    RelativePlace child = RelativePlace.of(position: Vec3.of(x: 0.0, y: 0.0, z: -1.0), rotation: Quat.identity(),
-                                           scale: Vec3.one());
-    RelativePlace grand = RelativePlace.of(position: Vec3.unitX(), rotation: Quat.identity(), scale: Vec3.of(x: 2.0, y: 2.0, z: 2.0));
+    RelativePlace root = RelativePlace.of(position: F32Vec3.of(x: 10.0, y: 0.0, z: 0.0), rotation: quarterY(), scale: F32Vec3.one());
+    RelativePlace child = RelativePlace.of(position: F32Vec3.of(x: 0.0, y: 0.0, z: -1.0), rotation: F32Quat.identity(),
+                                           scale: F32Vec3.one());
+    RelativePlace grand = RelativePlace.of(position: F32Vec3.unitX(), rotation: F32Quat.identity(), scale: F32Vec3.of(x: 2.0, y: 2.0, z: 2.0));
     WorldPlace c = WorldPlace.make(zone: ZoneCoord.origin(), own: root).then(child: child);
     WorldPlace g = c.then(child: grand);
-    Vec3 cp = c.position();
-    Vec3 gp = g.position();
-    Mat3 gpart = g.part();
-    Vec3 gx = gpart.cols[0];
-    bool ok = withinVec(a: cp, b: Vec3.of(x: 9.0, y: 0.0, z: 0.0), tol: 0.000002)
-        && withinVec(a: gp, b: Vec3.of(x: 9.0, y: 0.0, z: -1.0), tol: 0.000002)
-        && withinVec(a: gx, b: Vec3.of(x: 0.0, y: 0.0, z: -2.0), tol: 0.000002);
+    F32Vec3 cp = c.position();
+    F32Vec3 gp = g.position();
+    F32Mat3 gpart = g.part();
+    F32Vec3 gx = gpart.cols[0];
+    bool ok = withinVec(a: cp, b: F32Vec3.of(x: 9.0, y: 0.0, z: 0.0), tol: 0.000002)
+        && withinVec(a: gp, b: F32Vec3.of(x: 9.0, y: 0.0, z: -1.0), tol: 0.000002)
+        && withinVec(a: gx, b: F32Vec3.of(x: 0.0, y: 0.0, z: -2.0), tol: 0.000002);
     t.verdict(name: "WorldPlace: a chain composes parent first, each level in the space of the one above it",
               why: ok ? "" : "child " + shown(v: cp) + ", grandchild " + shown(v: gp) + ", its X " + shown(v: gx));
 }
 
 // With no skew, the reads are the own value back: a root turned 0.7 rad about (1, 2, 3), scaled 3 evenly.
 fn void placeReadsBack(ref Tally t) {
-    Quat q = Quat.fromAxisAngle(axis: Vec3.of(x: 0.26726124, y: 0.5345225, z: 0.8017837), rad: 0.7);
-    RelativePlace own = RelativePlace.of(position: Vec3.zero(), rotation: q, scale: Vec3.of(x: 3.0, y: 3.0, z: 3.0));
+    F32Quat q = F32Quat.fromAxisAngle(axis: F32Vec3.of(x: 0.26726124, y: 0.5345225, z: 0.8017837), rad: 0.7);
+    RelativePlace own = RelativePlace.of(position: F32Vec3.zero(), rotation: q, scale: F32Vec3.of(x: 3.0, y: 3.0, z: 3.0));
     WorldPlace p = WorldPlace.make(zone: ZoneCoord.origin(), own: own);
-    Quat r = p.rotation();
-    Vec3 rx = r.rotate(v: Vec3.unitX());
-    Vec3 ry = r.rotate(v: Vec3.unitY());
-    Vec3 qx = q.rotate(v: Vec3.unitX());
-    Vec3 qy = q.rotate(v: Vec3.unitY());
-    Vec3 s = p.scale();
+    F32Quat r = p.rotation();
+    F32Vec3 rx = r.rotate(v: F32Vec3.unitX());
+    F32Vec3 ry = r.rotate(v: F32Vec3.unitY());
+    F32Vec3 qx = q.rotate(v: F32Vec3.unitX());
+    F32Vec3 qy = q.rotate(v: F32Vec3.unitY());
+    F32Vec3 s = p.scale();
     bool ok = withinVec(a: rx, b: qx, tol: 0.000002) && withinVec(a: ry, b: qy, tol: 0.000002)
-        && withinVec(a: s, b: Vec3.of(x: 3.0, y: 3.0, z: 3.0), tol: 0.000002);
+        && withinVec(a: s, b: F32Vec3.of(x: 3.0, y: 3.0, z: 3.0), tol: 0.000002);
     t.verdict(name: "WorldPlace: with no skew, its rotation and scale are the own value's",
               why: ok ? "" : "X turned to " + shown(v: rx) + " for " + shown(v: qx) + ", scale " + shown(v: s));
 }
@@ -145,32 +145,32 @@ fn void placeReadsBack(ref Tally t) {
 // would read 9.8°, (0.9853, 0.1707, 0). Its scale is its columns' lengths: √0.7725, √0.3175 and 0.05.
 fn void placeNearest(ref Tally t) {
     WorldPlace p = WorldPlace.make(zone: ZoneCoord.origin(), own: wall()).then(child: sign());
-    Quat r = p.rotation();
-    Vec3 rx = r.rotate(v: Vec3.unitX());
-    Vec3 rz = r.rotate(v: Vec3.unitZ());
-    bool ok = withinVec(a: rx, b: Vec3.of(x: 0.8660254, y: 0.5, z: 0.0), tol: 0.00001)
-        && withinVec(a: rz, b: Vec3.unitZ(), tol: 0.00001);
+    F32Quat r = p.rotation();
+    F32Vec3 rx = r.rotate(v: F32Vec3.unitX());
+    F32Vec3 rz = r.rotate(v: F32Vec3.unitZ());
+    bool ok = withinVec(a: rx, b: F32Vec3.of(x: 0.8660254, y: 0.5, z: 0.0), tol: 0.00001)
+        && withinVec(a: rz, b: F32Vec3.unitZ(), tol: 0.00001);
     t.verdict(name: "WorldPlace: a skewed place's rotation is the nearest, the polar decomposition's, whichever axis is first",
               why: ok ? "" : "X turned to " + shown(v: rx) + ", Z to " + shown(v: rz));
-    Vec3 s = p.scale();
-    bool sized = withinVec(a: s, b: Vec3.of(x: 0.8789198, y: 0.5634714, z: 0.05), tol: 0.000001);
+    F32Vec3 s = p.scale();
+    bool sized = withinVec(a: s, b: F32Vec3.of(x: 0.8789198, y: 0.5634714, z: 0.05), tol: 0.000001);
     t.verdict(name: "WorldPlace: a skewed place's scale is its axes' lengths", why: sized ? "" : "scale " + shown(v: s));
 }
 
 // A mirrored root: scaled -2 along X, turned a quarter about +Y. Its scale reads (-2, 1, 1), the sign on X, and its
 // rotation the quarter turn; its own (1, 0, 0) lands at (0, 0, 2).
 fn void placeMirror(ref Tally t) {
-    RelativePlace own = RelativePlace.of(position: Vec3.zero(), rotation: quarterY(), scale: Vec3.of(x: -2.0, y: 1.0, z: 1.0));
+    RelativePlace own = RelativePlace.of(position: F32Vec3.zero(), rotation: quarterY(), scale: F32Vec3.of(x: -2.0, y: 1.0, z: 1.0));
     WorldPlace p = WorldPlace.make(zone: ZoneCoord.origin(), own: own);
-    Vec3 s = p.scale();
-    Quat r = p.rotation();
-    Vec3 rx = r.rotate(v: Vec3.unitX());
-    Vec3 ry = r.rotate(v: Vec3.unitY());
-    Vec3 at = p.point(local: Vec3.unitX());
-    bool ok = withinVec(a: s, b: Vec3.of(x: -2.0, y: 1.0, z: 1.0), tol: 0.000001)
-        && withinVec(a: rx, b: Vec3.of(x: 0.0, y: 0.0, z: -1.0), tol: 0.00001)
-        && withinVec(a: ry, b: Vec3.unitY(), tol: 0.00001)
-        && withinVec(a: at, b: Vec3.of(x: 0.0, y: 0.0, z: 2.0), tol: 0.000001);
+    F32Vec3 s = p.scale();
+    F32Quat r = p.rotation();
+    F32Vec3 rx = r.rotate(v: F32Vec3.unitX());
+    F32Vec3 ry = r.rotate(v: F32Vec3.unitY());
+    F32Vec3 at = p.point(local: F32Vec3.unitX());
+    bool ok = withinVec(a: s, b: F32Vec3.of(x: -2.0, y: 1.0, z: 1.0), tol: 0.000001)
+        && withinVec(a: rx, b: F32Vec3.of(x: 0.0, y: 0.0, z: -1.0), tol: 0.00001)
+        && withinVec(a: ry, b: F32Vec3.unitY(), tol: 0.00001)
+        && withinVec(a: at, b: F32Vec3.of(x: 0.0, y: 0.0, z: 2.0), tol: 0.000001);
     t.verdict(name: "WorldPlace: a mirrored place reads its sign on X and its turn",
               why: ok ? "" : "scale " + shown(v: s) + ", X turned to " + shown(v: rx) + ", Y to " + shown(v: ry) + ", (1, 0, 0) at " + shown(v: at));
 }

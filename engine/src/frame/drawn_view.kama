@@ -22,7 +22,7 @@
 //   a camera at rest with an orthographic `viewFromClip` onto its own units. Kept apart from the pose, as Bevy's
 //   `viewport_to_world` keeps them, so a far zone loses no precision.
 
-import { std::math::Vec2, std::math::Vec3, std::math::Vec4, std::math::Quat, std::math::Mat4, ZoneCoord };
+import { std::math::F32Vec2, std::math::F32Vec3, std::math::F32Vec4, std::math::F32Quat, std::math::F32Mat4, ZoneCoord };
 
 export { DrawnView };
 
@@ -33,16 +33,16 @@ type value DrawnView {
     // Which of the game's views it is (`Views::world`); -1 names none.
     @field public int32 view = -1;
     // Its bottom-left corner and its width and height, as fractions of the window.
-    @field public Vec2 at = Vec2.zero();
-    @field public Vec2 span = Vec2.one();
+    @field public F32Vec2 at = F32Vec2.zero();
+    @field public F32Vec2 span = F32Vec2.one();
     // Its own width and height, in its own units.
-    @field public Vec2 size = Vec2.one();
+    @field public F32Vec2 size = F32Vec2.one();
     // Its camera's pose.
     @field public ZoneCoord zone = ZoneCoord.origin();
-    @field public Vec3 position = Vec3.zero();
-    @field public Quat rotation = Quat.identity();
+    @field public F32Vec3 position = F32Vec3.zero();
+    @field public F32Quat rotation = F32Quat.identity();
     // The inverse of its projection, written by whatever draws it each frame, never from a record.
-    @skip public Mat4 viewFromClip = Mat4.identity();
+    @skip public F32Mat4 viewFromClip = F32Mat4.identity();
 
     // Naming no player and no view, over the whole window, its camera at rest at the origin with no projection.
     public default ctor make() { }
@@ -54,13 +54,13 @@ type value DrawnView {
             return false;
         }
         if (!this.zone.equals(other: other.zone) || !this.position.equals(other: other.position)) { return false; }
-        Quat r = this.rotation;
-        Quat o = other.rotation;
+        F32Quat r = this.rotation;
+        F32Quat o = other.rotation;
         if (r.x != o.x || r.y != o.y || r.z != o.z || r.w != o.w) { return false; }
         isize c = 0;
         while (c < 4) {
-            Vec4 mine = this.viewFromClip.cols[c];
-            Vec4 theirs = other.viewFromClip.cols[c];
+            F32Vec4 mine = this.viewFromClip.cols[c];
+            F32Vec4 theirs = other.viewFromClip.cols[c];
             if (!mine.equals(other: theirs)) { return false; }
             c = c + 1;
         }

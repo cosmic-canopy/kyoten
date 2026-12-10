@@ -1,7 +1,7 @@
 // Every signature the second pass refuses, and processors whose records it refuses. Each reads `Hp`, so none conflicts
 // with another, but `hitA` and `hitB`, which both write `Armor` with no order between them.
 
-import { kyoten::frame::Time, kyoten::frame::TextEntry, kyoten::frame::Handle, kyoten::world::Transform, kyoten::world::WorldTransform, std::math::Vec3 };
+import { kyoten::frame::Time, kyoten::frame::TextEntry, kyoten::frame::Handle, kyoten::world::Transform, kyoten::world::WorldTransform, std::math::F32Vec3 };
 
 export { Hp, Armor, Mark, Score, Ghostly, refTime, timeByValue, handleByRef, byValue, notKyoten, notBuilt,
          writesInOutput, returns, both, neither, lost, tooSlow, outputRated, iterates, randomly, sorted, nowhere, loopA,
@@ -22,7 +22,7 @@ fn void refTime(const ref Hp h, ref Time time) { }
 fn void timeByValue(const ref Hp h, Time time) { }
 fn void handleByRef(const ref Hp h, const ref Handle me) { }
 fn void byValue(Hp h) { }
-fn void notKyoten(const ref Hp h, ref Vec3 v) { }
+fn void notKyoten(const ref Hp h, ref F32Vec3 v) { }
 fn void notBuilt(const ref Hp h, ref Destroy d) { }
 fn void writesInOutput(ref Hp h) { }
 fn int32 returns(const ref Hp h) { return 0; }

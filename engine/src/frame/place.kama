@@ -12,24 +12,24 @@
 //   its rotation and scale the nearest fit, as Godot's and Bevy's reads are documented.
 // - Both are the frame tier's, which names no world type, so the render list can carry a drawn mesh's world place.
 
-import { std::math::Vec3, std::math::Quat, std::math::Mat3, ZoneCoord };
+import { std::math::F32Vec3, std::math::F32Quat, std::math::F32Mat3, ZoneCoord };
 
 export { WorldPlace, RelativePlace };
 
 // A transform's own value: a position, a rotation and a scale, relative to what holds it.
 type value RelativePlace {
-    public Vec3 position;
-    public Quat rotation;
-    public Vec3 scale;
+    public F32Vec3 position;
+    public F32Quat rotation;
+    public F32Vec3 scale;
 
     // No offset, no rotation, scale 1.
     public default ctor identity() {
-        this.position = Vec3.zero();
-        this.rotation = Quat.identity();
-        this.scale = Vec3.one();
+        this.position = F32Vec3.zero();
+        this.rotation = F32Quat.identity();
+        this.scale = F32Vec3.one();
     }
 
-    public ctor of(Vec3 position, Quat rotation, Vec3 scale) {
+    public ctor of(F32Vec3 position, F32Quat rotation, F32Vec3 scale) {
         this.position = position;
         this.rotation = rotation;
         this.scale = scale;
@@ -39,19 +39,19 @@ type value RelativePlace {
 // Where a transform is in the world: an offset from a zone's centre and a 3 × 3 part, skew included.
 type value WorldPlace {
     ZoneCoord home;
-    Mat3 linear;
-    Vec3 offset;
+    F32Mat3 linear;
+    F32Vec3 offset;
 
     // The origin zone's centre, no rotation, scale 1.
     public default ctor identity() {
         this.home = ZoneCoord.origin();
-        this.linear = Mat3.identity();
-        this.offset = Vec3.zero();
+        this.linear = F32Mat3.identity();
+        this.offset = F32Vec3.zero();
     }
 
     // A place from its parts: `offset` from the centre of `zone`, and `part`, which takes a point of the transform's
     // own space to its offset from there.
-    public ctor of(ZoneCoord zone, Mat3 part, Vec3 offset) {
+    public ctor of(ZoneCoord zone, F32Mat3 part, F32Vec3 offset) {
         this.home = zone;
         this.linear = part;
         this.offset = offset;
@@ -68,9 +68,9 @@ type value WorldPlace {
     // parent first, skew included. It keeps this place's zone, and its offset may lie past that zone's edge, by no more
     // than the chain reaches.
     public const fn WorldPlace then(const ref RelativePlace child) {
-        Mat3 parent = this.linear;
-        Mat3 own = partOf(own: child);
-        Vec3 moved = parent.transform(v: child.position);
+        F32Mat3 parent = this.linear;
+        F32Mat3 own = partOf(own: child);
+        F32Vec3 moved = parent.transform(v: child.position);
         return WorldPlace.of(zone: this.home, part: parent * own, offset: this.offset + moved);
     }
 
@@ -78,45 +78,45 @@ type value WorldPlace {
     public const fn ZoneCoord zone() { return this.home; }
 
     // The place's position, its offset from its zone's centre. Exact.
-    public const fn Vec3 position() { return this.offset; }
+    public const fn F32Vec3 position() { return this.offset; }
 
     // Its 3 × 3 part: column c is where the transform's own axis c lands, scaled and turned, skew included.
-    public const fn Mat3 part() { return this.linear; }
+    public const fn F32Mat3 part() { return this.linear; }
 
     // Where `local`, a point in the transform's own space, is: its offset from the zone's centre. Exact.
-    public const fn Vec3 point(Vec3 local) { return this.offset + this.linear.transform(v: local); }
+    public const fn F32Vec3 point(F32Vec3 local) { return this.offset + this.linear.transform(v: local); }
 
     // The nearest scale: each column's length, the first signed by the part's determinant, as Godot's `get_scale` reads
     // it. Exact for a place with no skew; under skew, a fit.
-    public const fn Vec3 scale() {
-        Vec3 c0 = this.linear.cols[0];
-        Vec3 c1 = this.linear.cols[1];
-        Vec3 c2 = this.linear.cols[2];
+    public const fn F32Vec3 scale() {
+        F32Vec3 c0 = this.linear.cols[0];
+        F32Vec3 c1 = this.linear.cols[1];
+        F32Vec3 c2 = this.linear.cols[2];
         float32 x = c0.length();
         if (this.linear.determinant() < 0.0) { x = 0.0 - x; }
-        return Vec3.of(x: x, y: c1.length(), z: c2.length());
+        return F32Vec3.of(x: x, y: c1.length(), z: c2.length());
     }
 
-    // The nearest rotation: std::math's `Quat.nearestTo`, the rotation of the part's polar decomposition, the same
+    // The nearest rotation: std::math's `F32Quat.nearestTo`, the rotation of the part's polar decomposition, the same
     // whichever axis is listed first. Exact for a place with no skew; under skew, the nearest. A mirrored part has its
     // first axis turned back first, where `scale()` puts the sign. A part flattened to nothing on some axis has no
     // rotation, and the answer is unspecified, as `nearestTo`'s is.
-    public const fn Quat rotation() {
-        Mat3 m = this.linear;
+    public const fn F32Quat rotation() {
+        F32Mat3 m = this.linear;
         if (m.determinant() < 0.0) {
-            Vec3 first = m.cols[0];
-            Vec3 back = Vec3.zero() - first;
-            m = Mat3.fromCols(c0: back, c1: m.cols[1], c2: m.cols[2]);
+            F32Vec3 first = m.cols[0];
+            F32Vec3 back = F32Vec3.zero() - first;
+            m = F32Mat3.fromCols(c0: back, c1: m.cols[1], c2: m.cols[2]);
         }
-        return Quat.nearestTo(m: m);
+        return F32Quat.nearestTo(m: m);
     }
 }
 
 // A transform's own value as a 3 × 3 part: its rotation times its scale.
-fn Mat3 partOf(const ref RelativePlace own) {
-    Mat3 r = own.rotation.toMat3();
-    Vec3 c0 = r.cols[0];
-    Vec3 c1 = r.cols[1];
-    Vec3 c2 = r.cols[2];
-    return Mat3.fromCols(c0: c0 * own.scale.x, c1: c1 * own.scale.y, c2: c2 * own.scale.z);
+fn F32Mat3 partOf(const ref RelativePlace own) {
+    F32Mat3 r = own.rotation.toMat3();
+    F32Vec3 c0 = r.cols[0];
+    F32Vec3 c1 = r.cols[1];
+    F32Vec3 c2 = r.cols[2];
+    return F32Mat3.fromCols(c0: c0 * own.scale.x, c1: c1 * own.scale.y, c2: c2 * own.scale.z);
 }

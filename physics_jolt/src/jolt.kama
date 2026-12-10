@@ -24,7 +24,7 @@
 //   named), and no step of a world of static bodies and characters can drop one.
 
 import {
-    std::math::Vec3, std::math::Quat, std::math::cos, std::math::radians, std::collections::SortedMap,
+    std::math::F32Vec3, std::math::F32Quat, std::math::cos, std::math::radians, std::collections::SortedMap,
     std::collections::DynamicArray,
     kyoten::physics::PhysicsBackend, kyoten::physics::PhysicsSettings, kyoten::physics::PhysicsRefused,
     kyoten::physics::BodyId, kyoten::physics::CharacterId, kyoten::physics::BodyShape,
@@ -62,7 +62,7 @@ type value Walk {
         this.cosMaxSlope = cosMaxSlope;
     }
 
-    public const fn bool tooSteep(Vec3 surface) {
+    public const fn bool tooSteep(F32Vec3 surface) {
         return this.cosMaxSlope < NO_MAX_SLOPE && surface.y < this.cosMaxSlope;
     }
 }
@@ -97,7 +97,7 @@ type resource Jolt implements PhysicsBackend<This> {
 
     // A static body of `shape` at `position` turned by `rotation`; refused as `Shape` for a box Jolt cannot hold (a
     // half size not above its 0.05 m convex radius, or not finite), and as `BodyLimit` when it holds its bodies.
-    public fn Result<BodyId, PhysicsRefused> addStatic(BodyShape shape, Vec3 position, Quat rotation) {
+    public fn Result<BodyId, PhysicsRefused> addStatic(BodyShape shape, F32Vec3 position, F32Quat rotation) {
         Result<Shape, PhysicsRefused> made = shapeOf(shape: shape);
         match (give made) {
             case Ok(value: s): {
@@ -120,12 +120,12 @@ type resource Jolt implements PhysicsBackend<This> {
     // A character standing at `position`, of `character`'s capsule and walk; refused as `Shape` for a capsule Jolt
     // cannot hold (a radius not above 0, a height below twice it, or either not finite), and as `BodyLimit` for a solid
     // one when the system holds its bodies already, since its inner body is one of them.
-    public fn Result<CharacterId, PhysicsRefused> addCharacter(const ref Character character, Vec3 position) {
+    public fn Result<CharacterId, PhysicsRefused> addCharacter(const ref Character character, F32Vec3 position) {
         float32 half = character.height * 0.5;
         float32 cylinder = half - character.radius;
         CharacterVirtualSettings s = CharacterVirtualSettings.defaults();
-        s.shapeOffset = Vec3.of(x: 0.0, y: half, z: 0.0);
-        s.supportingVolumeNormal = Vec3.unitY();
+        s.shapeOffset = F32Vec3.of(x: 0.0, y: half, z: 0.0);
+        s.supportingVolumeNormal = F32Vec3.unitY();
         s.supportingVolumeConstant = 0.0 - character.radius;
         s.maxSlopeAngle = radians(deg: character.maxSlope);
         Result<Shape, PhysicsRefused> outerMade = standing(cylinder: cylinder, radius: character.radius);
@@ -134,7 +134,7 @@ type resource Jolt implements PhysicsBackend<This> {
             case Ok(value: outer): {
                 if (!character.solid) {
                     JoltCharacter c = this.system.addCharacter(shape: outer, settings: s, position: position,
-                                                               rotation: Quat.identity(), objectLayer: MOVING);
+                                                               rotation: F32Quat.identity(), objectLayer: MOVING);
                     return Result::Ok(value: this.walking(id: c, character: character));
                 }
                 Result<Shape, PhysicsRefused> innerMade = standing(cylinder: cylinder * INNER, radius: character.radius * INNER);
@@ -142,7 +142,7 @@ type resource Jolt implements PhysicsBackend<This> {
                     case Err(error: e): { return Result::Err(error: e); }
                     case Ok(value: inner): {
                         Result<JoltCharacter, PhysicsError> added = this.system.addCharacterWithInnerBody(
-                            shape: outer, settings: s, position: position, rotation: Quat.identity(), objectLayer: MOVING,
+                            shape: outer, settings: s, position: position, rotation: F32Quat.identity(), objectLayer: MOVING,
                             innerBodyShape: inner, innerBodyLayer: MOVING);
                         match (added) {
                             case Ok(value: c): { return Result::Ok(value: this.walking(id: c, character: character)); }
@@ -162,7 +162,7 @@ type resource Jolt implements PhysicsBackend<This> {
 
     // Puts `character` at `position` at once, and finds what it touches there, so its next move starts from where it
     // was put (Jolt's `RefreshContacts`, as Jolt advises after a teleport).
-    public fn void placeCharacter(CharacterId character, Vec3 position) {
+    public fn void placeCharacter(CharacterId character, F32Vec3 position) {
         JoltCharacter c = joltCharacter(id: character);
         this.system.setCharacterPosition(character: c, position: position);
         this.system.refreshCharacterContacts(character: c);
@@ -170,7 +170,7 @@ type resource Jolt implements PhysicsBackend<This> {
 
     // Moves `character` at `velocity` for `dt` seconds by Jolt's extended update, then answers where it ended, what it
     // stands on, and the velocity it kept: `velocity` less what the move met.
-    public fn CharacterMoved moveCharacter(CharacterId character, Vec3 velocity, float32 dt) {
+    public fn CharacterMoved moveCharacter(CharacterId character, F32Vec3 velocity, float32 dt) {
         JoltCharacter c = joltCharacter(id: character);
         Walk walk = this.walks.getRef(key: c.raw());
         this.system.setCharacterLinearVelocity(character: c, velocity: velocity);
@@ -195,7 +195,7 @@ type resource Jolt implements PhysicsBackend<This> {
     // How `id` walks, kept: its step height and its maximum slope; and `id` as kyoten numbers it.
     fn CharacterId walking(JoltCharacter id, const ref Character character) {
         ExtendedUpdateSettings update = ExtendedUpdateSettings.defaults();
-        update.walkStairsStepUp = Vec3.of(x: 0.0, y: character.stepHeight, z: 0.0);
+        update.walkStairsStepUp = F32Vec3.of(x: 0.0, y: character.stepHeight, z: 0.0);
         this.walks.put(key: id.raw(), value: Walk.of(update: update, cosMaxSlope: cos(x: radians(deg: character.maxSlope))));
         return CharacterId.of(raw: cast<uint64>(id.raw()));
     }
@@ -236,9 +236,9 @@ fn GroundState groundOf(JoltGround g) {
 // The velocity a move kept, of the one `asked`: `cancelled`, what Jolt moved by after taking away what pushes into a
 // slope too steep to stand on, less what pushes into each surface the move met (`slid`); never lifted past the velocity
 // asked or the ground's; and standing on the ground, unless it asked to rise off it, its vertical part the ground's.
-fn Vec3 kept(Vec3 asked, const ref DynamicArray<CharacterContact> met, const ref Walk walk, const ref CharacterGround ground,
-             Vec3 cancelled) {
-    Vec3 v = slid(velocity: cancelled, met: met, walk: walk);
+fn F32Vec3 kept(F32Vec3 asked, const ref DynamicArray<CharacterContact> met, const ref Walk walk, const ref CharacterGround ground,
+             F32Vec3 cancelled) {
+    F32Vec3 v = slid(velocity: cancelled, met: met, walk: walk);
     float32 under = ground.groundVelocity.y;
     float32 highest = asked.y > under ? asked.y : under;
     if (v.y > highest) { v.y = highest; }
@@ -250,8 +250,8 @@ fn Vec3 kept(Vec3 asked, const ref DynamicArray<CharacterContact> met, const ref
 // holds them: a surface's plane, and for a surface too steep to stand on whose normal points up, first a wall on its
 // horizontal part, so a character slides down it and never up. Taken in Jolt's order, which Jolt sorts, a pass over
 // them all at a time, until a pass takes nothing away or `SLIDE_PASSES` have run.
-fn Vec3 slid(Vec3 velocity, const ref DynamicArray<CharacterContact> met, const ref Walk walk) {
-    Vec3 v = velocity;
+fn F32Vec3 slid(F32Vec3 velocity, const ref DynamicArray<CharacterContact> met, const ref Walk walk) {
+    F32Vec3 v = velocity;
     int32 pass = 0;
     bool took = true;
     while (took && pass < SLIDE_PASSES) {
@@ -260,7 +260,7 @@ fn Vec3 slid(Vec3 velocity, const ref DynamicArray<CharacterContact> met, const 
             if (m.hadCollision && !m.wasDiscarded && !m.isSensor) {
                 float32 up = m.contactNormal.y;
                 if (walk.tooSteep(surface: m.surfaceNormal) && up > 0.001) {
-                    Vec3 wall = Vec3.of(x: m.contactNormal.x, y: 0.0, z: m.contactNormal.z).normalized();
+                    F32Vec3 wall = F32Vec3.of(x: m.contactNormal.x, y: 0.0, z: m.contactNormal.z).normalized();
                     if (clipped(v: ref v, normal: wall, moving: wall * m.linearVelocity.dot(r: wall))) { took = true; }
                 }
                 if (clipped(v: ref v, normal: m.contactNormal, moving: m.linearVelocity)) { took = true; }
@@ -272,8 +272,8 @@ fn Vec3 slid(Vec3 velocity, const ref DynamicArray<CharacterContact> met, const 
 }
 
 // `v` less what pushes into a plane of `normal` moving at `moving`; whether there was any.
-fn bool clipped(ref Vec3 v, Vec3 normal, Vec3 moving) {
-    Vec3 relative = v - moving;
+fn bool clipped(ref F32Vec3 v, F32Vec3 normal, F32Vec3 moving) {
+    F32Vec3 relative = v - moving;
     float32 into = relative.dot(r: normal);
     if (into >= 0.0) { return false; }
     v = v - normal * into;

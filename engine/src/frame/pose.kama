@@ -4,23 +4,23 @@
 // `zone`'s centre, so a pose far from the origin keeps float32's precision (design/input.md § Decided, 2026-11-26).
 // The cursor's ray through a view is the first device to bind one; an XR device's aim pose is the same shape.
 
-import { std::math::Vec3, std::math::Quat, ZoneCoord };
+import { std::math::F32Vec3, std::math::F32Quat, ZoneCoord };
 
 export { Pose };
 
 type value Pose {
     public ZoneCoord zone;
-    public Vec3 position;
-    public Quat orientation;
+    public F32Vec3 position;
+    public F32Quat orientation;
 
     // At the origin zone's centre, turned as the world is: what a pose action reads before any input.
     public default ctor identity() {
         this.zone = ZoneCoord.origin();
-        this.position = Vec3.zero();
-        this.orientation = Quat.identity();
+        this.position = F32Vec3.zero();
+        this.orientation = F32Quat.identity();
     }
 
-    public ctor of(ZoneCoord zone, Vec3 position, Quat orientation) {
+    public ctor of(ZoneCoord zone, F32Vec3 position, F32Quat orientation) {
         this.zone = zone;
         this.position = position;
         this.orientation = orientation;
