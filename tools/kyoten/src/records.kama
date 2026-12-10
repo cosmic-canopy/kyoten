@@ -7,10 +7,12 @@
 // alone; their values are the loader's to read (step 5.5). Every file is read strictly, so a misspelt key is named.
 
 import { kyoten::records::ModuleRecord, kyoten::records::ActionRecord, kyoten::records::ActionKind,
-         kyoten::content::ContentFile, kyoten::content::notMainLayer, std::collections::DynamicArray,
+         kyoten::content::ContentFile, kyoten::content::notMainLayer, kyoten::content::Content,
+         kyoten::content::LoadRefusals, kyoten::content::Subtree, kyoten::content::addPrefab, kyoten::content::subjectOf,
+         kyoten::content::parentOf, std::collections::DynamicArray,
          std::collections::SortedMap, std::io::IoError, std::memory::Owned, std::fs::readText,
          std::serialization::text::json::JsonDeserializer, std::serialization::text::json::JsonValue,
-         Manifest, Dependency, readManifest, Refusals, filesUnder, dirOf, nameProblem };
+         Manifest, Dependency, readManifest, Refusals, filesUnder, dirOf, nameProblem, isIdentifier, suggestIdentifier };
 
 export { Records, PrefabDecl, CodeFile, readRecords, rootRecordsFile };
 
@@ -29,11 +31,12 @@ fn string viewMembers() { return " make default equals hash format serialize des
 // Members a prefab's generated id and `Prefabs` have themselves, which no prefab may take.
 fn string prefabMembers() { return " make of index equals hash compareTo format copy serialize deserialize mergeFrom "; }
 
-// One prefab as its records write it: where it is, what it starts from, and its components' keys as written, those
-// with values and those set to `null`, which a variant drops. Across content layers it is laid as the loader lays it
-// (kyoten::content): a higher layer's keys join a lower one's, its `from` wins, and its file is the one a refusal
-// names; each key keeps the file that wrote it, so one file writing a component twice is refused and two layers
-// writing it are not.
+// One entity as its records write it, a prefab or a child by its path (`player/head`): where it is, what it starts
+// from, and its components' keys as written, those with values and those set to `null`, which a variant drops. Across
+// content layers it is laid as the loader lays it (kyoten::content): a higher layer's keys join a lower one's, its
+// `from` wins, and its file is the one a refusal names; each key keeps the file that wrote it, so one file writing a
+// component twice is refused and two layers writing it are not. A child that writes no `from` starts from its parent's
+// origin's child of its name, which the loader's reader says (components § Decided, 2026-12-07, KYR-62's question 2).
 type resource PrefabDecl {
     string file = "";
     string origin = "";
@@ -57,11 +60,16 @@ type resource PrefabDecl {
     public const fn const ref DynamicArray<string> addedIn() { return this.keyFiles; }
     public const fn const ref DynamicArray<string> dropped() { return this.nulls; }
 
-    // A higher content layer's prefab of the same name, `patch`, laid over this one. A `null` there is refused: the
+    // What a child starts from when it writes no `from`: its parent's origin's child of its name, or "" for none.
+    public fn void startFrom(const ref string origin) { if (this.origin.isEmpty()) { this.origin = copy origin; } }
+
+    // A higher content layer's entity of the same path, `patch`, laid over this one. A `null` there is refused: the
     // loader refuses a `null` on a component the family has, and a layer above cannot make a family of its own.
     public fn void layOver(const ref string name, PrefabDecl patch, ref Refusals no) {
+        string subject = subjectOf(path: name);
+        string kind = parentOf(path: name).isEmpty() ? "prefab" : "child";
         foreach (const ref string k in patch.nulls.iterConst()) {
-            no.add(where: patch.file, what: "prefab `${name}` drops `${k}` with `null` over a lower layer's prefab (${this.file}): a higher layer lays its values over a lower one's and drops none of its components, so start a variant `from` it that drops it");
+            no.add(where: patch.file, what: "${subject} drops `${k}` with `null` over a lower layer's ${kind} (${this.file}): a higher layer lays its values over a lower one's and drops none of its components, so start a variant `from` it that drops it");
         }
         isize i = 0;
         while (i < patch.keys.length()) {
@@ -113,8 +121,17 @@ type resource Records {
     string inputFile = "";
     SortedMap<string, string> layerBindings = SortedMap.empty();
     SortedMap<string, string> layerPrefabs = SortedMap.empty();
+    // The prefabs read with the loader's own reader, layer by layer, which says what children each makes and what
+    // each starts from, so the build and the load agree, and refuse in the same words; and what it refused.
+    Content contentRead = Content.make();
+    LoadRefusals readRefused = LoadRefusals.make();
+    // Each child as its records write it, by its path, and every entity the content makes, a prefab then its children,
+    // depth-first by name, prefab by prefab.
+    SortedMap<string, PrefabDecl> childDecls = SortedMap.empty();
+    DynamicArray<string> entityList = DynamicArray.empty();
 
-    friend readRecords[codeFiles, depCodeFiles, kindsByAction, backendsRead, addAction, addView, nextLayer, crossCheck];
+    friend readRecords[codeFiles, depCodeFiles, kindsByAction, backendsRead, addAction, addView, nextLayer, crossCheck,
+                       expand];
     friend readLayer[addContent];
 
     public ctor make() { }
@@ -131,6 +148,14 @@ type resource Records {
     // § Decided, 2026-11-26, the sixth part's question 1).
     public const fn const ref SortedMap<string, string> views() { return this.viewModules; }
     public const fn const ref SortedMap<string, PrefabDecl> prefabs() { return this.prefabDecls; }
+    // Every entity the content makes, each named by its path: each prefab by name, then its children, depth-first by
+    // name (kyoten::content's `entityNames`).
+    public const fn const ref DynamicArray<string> entityNames() { return this.entityList; }
+    // An entity as its records write it, a prefab or a child by its path, which `entityNames()` lists.
+    public const fn const ref PrefabDecl declOf(const ref string entity) {
+        if (this.prefabDecls.contains(key: entity)) { return this.prefabDecls.getRef(key: entity); }
+        return this.childDecls.getRef(key: entity);
+    }
     public const fn DynamicArray<string> prefabNames() {
         DynamicArray<string> names = DynamicArray.empty();
         foreach (string p in this.prefabDecls) { names.add(item: give p); }
@@ -221,6 +246,7 @@ type resource Records {
                 continue;
             }
             this.layerPrefabs.put(key: copy p, value: copy file);
+            addPrefab(into: this.contentRead, prefab: p, tree: c.prefabs().getRef(key: p), file: file, no: this.readRefused);
             PrefabDecl d = declare(name: p, value: c.prefabs().getRef(key: p), file: file, no: no);
             // A lower layer's prefab of the name: this layer's lays over it.
             if (this.prefabDecls.contains(key: p)) {
@@ -232,6 +258,53 @@ type resource Records {
             if (!problem.isEmpty()) { no.add(where: file, what: "prefab " + problem); }
             this.prefabDecls.put(key: copy p, value: give d);
         }
+    }
+
+    // Every entity the content makes, and each child's declaration from every layer that writes it, the lowest first; a
+    // child no record writes, one its parent has from its base, is declared with no keys of its own. A child's name is
+    // a lowerCamel identifier, since its path names its family's generated types; one written `from` no prefab is
+    // refused, and one that writes none starts from its parent's origin's child of its name. What the loader's reader
+    // refused is refused in its words.
+    unsafe fn void expand(ref Refusals no) {
+        this.entityList = this.contentRead.entityNames(no: this.readRefused);
+        isize at = 0;
+        while (at < this.entityList.length()) {
+            string e = copy this.entityList[at];
+            at = at + 1;
+            if (parentOf(path: e).isEmpty()) { continue; }
+            string leaf = e.substring(start: parentOf(path: e).length() + 1, end: e.length());
+            if (!isIdentifier(s: leaf)) {
+                string fix = suggestIdentifier(s: leaf);
+                string named = fix.isEmpty() ? "" : ": write `${fix}`";
+                no.add(where: this.contentRead.fileOf(prefab: e), what: "child `${e}`: `${leaf}` is not a lowerCamel identifier${named}");
+            }
+            // By index, since each layer's declaration is laid over the one below while the content is read.
+            isize li = 0;
+            while (li < this.contentRead.treesOf(entity: e).length()) {
+                li = li + 1;
+                bool shaped = match (this.contentRead.treesOf(entity: e)[li - 1].tree()) { case Object(members: m): true; case _: false; };
+                if (!shaped) { continue; }
+                PrefabDecl d = declare(name: e, value: this.contentRead.treesOf(entity: e)[li - 1].tree(),
+                                       file: this.contentRead.treesOf(entity: e)[li - 1].file(), no: no);
+                string named = copy e;
+                if (this.childDecls.contains(key: e)) {
+                    this.childDecls.getRefMut(key: e).layOver(name: named, patch: give d, no: no);
+                } else {
+                    this.childDecls.put(key: copy e, value: give d);
+                }
+            }
+            if (!this.childDecls.contains(key: e)) {
+                this.childDecls.put(key: copy e, value: PrefabDecl.make(file: this.contentRead.fileOf(prefab: e), origin: "",
+                                                                        keys: DynamicArray.empty(), nulls: DynamicArray.empty()));
+            }
+            string written = copy this.childDecls.getRef(key: e).from();
+            if (!written.isEmpty() && !this.prefabDecls.contains(key: written)) {
+                string file = copy this.childDecls.getRef(key: e).where();
+                no.add(where: file, what: "child `${e}` starts from `${written}`, which is no prefab");
+            }
+            this.childDecls.getRefMut(key: e).startFrom(origin: this.contentRead.originOf(entity: e));
+        }
+        foreach (const ref string l in this.readRefused.lines().iterConst()) { no.addLine(line: l); }
     }
 
     // Each binding names an action, and each variant a prefab, with no circle of variants.
@@ -278,37 +351,39 @@ type resource Records {
     }
 }
 
-// A prefab's record, read by its keys: `from`, `layer` and `note` are the prefab's own fields, and every other key
-// names a component, whose value is an object, or `null` to drop it from a variant.
+// An entity's record, a prefab's or a child's by its path, read by its keys: `from`, `layer`, `note` and `children` are
+// its own fields, and every other key names a component, whose value is an object, or `null` to drop it from a variant.
+// Its children are the loader's reader's to read (`Records.expand`).
 unsafe fn PrefabDecl declare(const ref string name, const ref JsonValue value, const ref string file, ref Refusals no) {
+    string subject = subjectOf(path: name);
     string origin = "";
     DynamicArray<string> keys = DynamicArray.empty();
     DynamicArray<string> nulls = DynamicArray.empty();
     match (value) {
         case Object(members: m): {
             foreach (string k in m) {
-                if (k == "note") { continue; }
+                if (k == "note" || k == "children") { continue; }
                 if (k == "layer") {
                     // Only `main` is built yet (KYR-61), refused in the loader's words.
                     string named = match (m.getRef(key: k)) { case String(value: s): copy s; case _: "?"; };
-                    if (named != "main") { no.add(where: file, what: notMainLayer(subject: "prefab `" + name + "`", layer: named)); }
+                    if (named != "main") { no.add(where: file, what: notMainLayer(subject: subject, layer: named)); }
                     continue;
                 }
                 match (m.getRef(key: k)) {
                     case String(value: s): {
                         if (k == "from") { origin = copy s; }
-                        else { no.add(where: file, what: "prefab `${name}`: the value of `${k}` is no object of a component's fields"); }
+                        else { no.add(where: file, what: "${subject}: the value of `${k}` is no object of a component's fields"); }
                     }
                     case Object(members: fields): {
-                        if (k == "from") { no.add(where: file, what: "prefab `${name}`: `from` names a prefab, as a string"); }
+                        if (k == "from") { no.add(where: file, what: "${subject}: `from` names a prefab, as a string"); }
                         else { keys.add(item: copy k); }
                     }
                     case Null: { nulls.add(item: copy k); }
-                    case _: { no.add(where: file, what: "prefab `${name}`: the value of `${k}` is no object of a component's fields"); }
+                    case _: { no.add(where: file, what: "${subject}: the value of `${k}` is no object of a component's fields"); }
                 };
             }
         }
-        case _: { no.add(where: file, what: "prefab `${name}` is no object: a prefab holds its components by name"); }
+        case _: { no.add(where: file, what: "${subject} is no object: a prefab holds its components by name"); }
     };
     return PrefabDecl.make(file: copy file, origin: give origin, keys: give keys, nulls: give nulls);
 }
@@ -419,6 +494,7 @@ unsafe fn Records readRecords(const ref Manifest game, ref Refusals no) {
         r.nextLayer();
     }
     readLayer(r: r, root: game.root() + "/content", label: "content/", no: no);
+    r.expand(no: no);
     r.crossCheck(no: no);
     return r;
 }

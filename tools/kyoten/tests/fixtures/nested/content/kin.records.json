@@ -1,0 +1,8 @@
+{ "prefabs": {
+    "list":  { "children": [], "note": "`children` is an object of children by name" },
+    "three": { "children": { "x": 3 }, "note": "a child is an object of components, or `null`" },
+    "loop":  { "WorldTransform": {}, "children": { "again": { "from": "loop" } }, "note": "contains itself through its child" },
+    "loopy": { "from": "loop", "note": "a variant of a prefab that contains itself: its expansion ends all the same" },
+    "lost":  { "children": { "arm": { "from": "nowhere" } }, "note": "a child from no prefab" },
+    "shout": { "children": { "Big Arm": {} }, "note": "a child's name is a lowerCamel identifier" },
+    "sun":   { "children": { "ray": null }, "note": "a higher layer, the game's over the engine's, drops none of a prefab's children" } } }

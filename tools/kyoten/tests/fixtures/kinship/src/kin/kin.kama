@@ -1,0 +1,11 @@
+// A component that requires a transform, as the engine's Mesh does, and a processor that would change an entity's
+// parent, which reparenting does not allow yet.
+
+import { kyoten::world::ChildOf };
+
+export { Marker, cut };
+
+@generate(Serializable, Deserializable)
+type value Marker { @field public int32 n = 0; public default ctor make() { } }
+
+fn void cut(ref ChildOf link) { }

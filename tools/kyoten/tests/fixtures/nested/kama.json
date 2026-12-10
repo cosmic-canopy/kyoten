@@ -1,0 +1,15 @@
+{
+  "name": "nested",
+  "version": "0.1.0",
+  "license": "MIT OR Apache-2.0",
+  "kind": "executable",
+  "kama": ">=0.9.1111",
+  "description": "a fixture: a prefab's children the generator refuses from the records alone, before it asks kama anything",
+  "entry": "src/app.kama",
+  "preloadFiles": ["content@/nested/content"],
+  "dependencies": { "kyoten": { "path": "../../../../../engine" } },
+  "modules": {
+    ".": { "visibility": "internal" },
+    "generated": { "visibility": "internal", "importsOnly": ["kyoten::world", "kyoten::frame", "std::collections"] }
+  }
+}

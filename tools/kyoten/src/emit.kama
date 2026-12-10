@@ -15,7 +15,7 @@
 // and may change in any release (rule 5).
 
 import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::records::ActionKind, Records, Family,
-         Component, typeCase, headerLine };
+         Component, typeCase, headerLine, identOf, childOf };
 
 export { actionsKama, prefabsStub, prefabsKama, actionListLines, viewNameLines };
 
@@ -185,7 +185,8 @@ fn string prefabsStub(const ref Records r) {
     string t = headerLine() + "\n";
     t = t + "// The first pass's names, which the records alone imply, so kama can answer before the prefab types are written\n";
     t = t + "// whole.\n\n";
-    DynamicArray<string> names = r.prefabNames();
+    DynamicArray<string> names = DynamicArray.empty();
+    foreach (const ref string e in r.entityNames().iterConst()) { names.add(item: identOf(path: e)); }
     string exported = "";
     foreach (const ref string p in names.iterConst()) {
         string ty = typeCase(s: p);
@@ -214,6 +215,7 @@ fn string prefabsKama(const ref string game, const ref DynamicArray<Family> fami
     SortedMap<string, string> named = SortedMap.empty();
     foreach (const ref Family f in families.iterConst()) {
         foreach (const ref Component c in f.components().iterConst()) {
+            if (c.path() == childOf()) { continue; }
             if (!named.contains(key: c.path())) { named.put(key: copy c.path(), value: copy c.name()); }
         }
     }
@@ -242,12 +244,12 @@ fn string prefabsKama(const ref string game, const ref DynamicArray<Family> fami
     if (!imports.isEmpty()) { t = t + "import { " + imports.substring(start: 0, end: imports.length() - 2) + " };\n\n"; }
     string exported = "";
     foreach (const ref Family f in families.iterConst()) {
-        string ty = typeCase(s: f.root());
+        string ty = typeCase(s: f.ident());
         exported = exported + ty + "Prefab, " + ty + "PrefabId, ";
     }
     t = t + "export { " + exported + "Prefabs };\n";
     foreach (const ref Family f in families.iterConst()) {
-        string ty = typeCase(s: f.root());
+        string ty = typeCase(s: f.ident());
         string members = "";
         foreach (const ref string m in f.members().iterConst()) {
             if (!members.isEmpty()) { members = members + ", "; }
@@ -256,6 +258,9 @@ fn string prefabsKama(const ref string game, const ref DynamicArray<Family> fami
         t = t + "\n// `" + f.root() + "`'s family: " + members + ".\n";
         t = t + "@generate(of)\ntype value " + ty + "Prefab {\n";
         foreach (const ref Component c in f.components().iterConst()) {
+            // A child's link is the loader's, filled as it is made, and no prefab's value (components § Decided,
+            // 2026-12-10, question 1).
+            if (c.path() == childOf()) { continue; }
             string alias = c.path() == actionsPath ? "Actions" : aliasOf(path: c.path(), name: c.name(), uses: uses);
             // The visible mapping (components § Decided, question 8, 2026-11-06): where a required component came from.
             if (!c.requiredBy().isEmpty()) { t = t + "    // Required by `" + c.requiredBy() + "`.\n"; }
@@ -269,7 +274,7 @@ fn string prefabsKama(const ref string game, const ref DynamicArray<Family> fami
         isize i = 0;
         foreach (const ref string m in f.members().iterConst()) {
             string kind = i == 0 ? "public default ctor " : "public ctor ";
-            t = t + "    " + kind + m + "() { this.index = ${i}; }\n";
+            t = t + "    " + kind + identOf(path: m) + "() { this.index = ${i}; }\n";
             i = i + 1;
         }
         t = t + "}\n";
@@ -280,17 +285,18 @@ fn string prefabsKama(const ref string game, const ref DynamicArray<Family> fami
     string ofParams = "";
     string ofBody = "";
     foreach (const ref Family f in families.iterConst()) {
-        string ty = typeCase(s: f.root());
-        t = t + "    DynamicArray<" + ty + "Prefab> of_" + f.root() + " = DynamicArray.empty();\n";
-        ofParams = ofParams + (ofParams.isEmpty() ? "" : ", ") + "DynamicArray<" + ty + "Prefab> " + f.root();
-        ofBody = ofBody + " this.of_" + f.root() + " = give " + f.root() + ";";
+        string ty = typeCase(s: f.ident());
+        string id = f.ident();
+        t = t + "    DynamicArray<" + ty + "Prefab> of_" + id + " = DynamicArray.empty();\n";
+        ofParams = ofParams + (ofParams.isEmpty() ? "" : ", ") + "DynamicArray<" + ty + "Prefab> " + id;
+        ofBody = ofBody + " this.of_" + id + " = give " + id + ";";
     }
     t = t + "\n    public ctor of(" + ofParams + ") {" + ofBody + " }\n";
     foreach (const ref Family f in families.iterConst()) {
-        string ty = typeCase(s: f.root());
+        string ty = typeCase(s: f.ident());
+        string id = f.ident();
         t = t + "\n    // A prefab of `" + f.root() + "`'s family, to start a new entity from.\n";
-        t = t + "    public const fn " + ty + "Prefab " + f.root() + "(" + ty + "PrefabId id) { return this.of_"
-            + f.root() + "[id.index]; }\n";
+        t = t + "    public const fn " + ty + "Prefab " + id + "(" + ty + "PrefabId id) { return this.of_" + id + "[id.index]; }\n";
     }
     t = t + "}\n";
     return t;

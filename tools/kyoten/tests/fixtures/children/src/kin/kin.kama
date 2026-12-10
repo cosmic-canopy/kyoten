@@ -1,0 +1,39 @@
+// A component that requires a transform, as the engine's Mesh does, and Output's prints of what the loader made: each
+// child's link to its parent, and each entity's world place, of either kind.
+
+import { core::println, std::math::Vec3, kyoten::frame::Handle, kyoten::frame::WorldPlace, kyoten::world::ChildOf,
+         kyoten::world::WorldTransform, kyoten::world::RelativeTransform, kyoten::world::Transform };
+
+export { Marker, showLink, showPlace, showRoot, showAny };
+
+@generate(Serializable, Deserializable)
+type value Marker { @field public int32 n = 0; public default ctor make() { } }
+
+fn void showLink(const ref ChildOf link, Handle me) {
+    uint32 slot = me.slot();
+    Handle parent = link.parent();
+    uint32 up = parent.slot();
+    println(s: "link: slot ${slot} under slot ${up}");
+}
+
+fn void showPlace(const ref RelativeTransform t, Handle me) {
+    uint32 slot = me.slot();
+    WorldPlace w = t.world();
+    Vec3 p = w.position();
+    println(s: "relative: slot ${slot} at ${p.x} ${p.y} ${p.z}");
+}
+
+fn void showRoot(const ref WorldTransform t, Handle me) {
+    uint32 slot = me.slot();
+    WorldPlace w = t.world();
+    Vec3 p = w.position();
+    println(s: "world: slot ${slot} at ${p.x} ${p.y} ${p.z}");
+}
+
+// Either kind through the interface: each family's own kind, blended as it is.
+fn void showAny(const Transform t, Handle me) {
+    uint32 slot = me.slot();
+    WorldPlace w = t.world();
+    Vec3 p = w.position();
+    println(s: "any: slot ${slot} at ${p.x} ${p.y} ${p.z}");
+}

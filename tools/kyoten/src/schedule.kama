@@ -29,7 +29,7 @@ import { kyoten::records::Phase, kyoten::records::Store, kyoten::records::Blend,
          kyoten::records::ProcessorGroupRecord, kyoten::records::ComponentRecord, kyoten::frame::Rate,
          std::collections::DynamicArray, std::collections::SortedMap, Records, CodeFile, Index, FunctionEntry,
          ParamEntry, CtorEntry, Family, Component, Refusals, Manifest, inModule, lastOf, moduleOfPath, rootRecordsFile,
-         transformInterface, worldTransform, isTransformKind, heldAs };
+         transformInterface, worldTransform, relativeTransform, isTransformKind, heldAs, childOf, kyoten::content::subjectOf };
 
 export { Access, Param, Processor, Hook, Group, Schedule, buildSchedule, phaseName };
 
@@ -202,7 +202,9 @@ type resource Schedule {
     // The transform's interface blends as its kinds do: a writer of `Transform t` keeps the previous sample, as one of
     // `ref WorldTransform` does.
     public const fn bool blends(const ref string path) {
-        if (path == transformInterface()) { return this.blendList.contains(item: worldTransform()); }
+        if (path == transformInterface()) {
+            return this.blendList.contains(item: worldTransform()) || this.blendList.contains(item: relativeTransform());
+        }
         return this.blendList.contains(item: path);
     }
     // The backend the game names for the world component at `path`, by full path, or "" when it takes none.
@@ -322,6 +324,12 @@ unsafe fn Optional<Param> classify(const ref ParamEntry p, const ref string game
         return Optional::None;
     }
     // The scene's zone grid (components § Decided, 2026-12-06): the scene sets it, so it is handed in to be read.
+    // A child's link (components § Decided, 2026-12-10, question 1): read, and never written, since moving an entity to
+    // another parent is not built yet.
+    if (path == childOf() && mode == "ref") {
+        no.add(where: file, what: "processor `${label}` takes `ref ${written}`: a child's link to its parent is read, `const ref ${written}`, and never written, since moving an entity to another parent is not built yet");
+        return Optional::None;
+    }
     if (path == "kyoten::world::ZoneGrid") {
         if (mode == "const ref") { return Optional::Some(value: Param.make(name: copy p.name(), kind: Access::Grid, writes: false, path: "")); }
         if (mode == "ref") { no.add(where: file, what: "processor `${label}` takes `ref ${written}`: the scene sets its zone grid, which is handed in to be read: write `const ref ${written}`"); }
@@ -593,7 +601,7 @@ unsafe fn void componentRecord(const ref string module, const ref string name, c
     match (rec.blend()) {
         case Snap: { }
         case Linear: {
-            if (path == worldTransform()) { blended.put(key: copy path, value: true); }
+            if (isTransformKind(path: path)) { blended.put(key: copy path, value: true); }
             else { no.add(where: file, what: "component `${name}` declares the `Linear` blend, which is the engine's own, for its `Transform`: a game's component blends by its own curve, `\"blend\": \"Custom\"`, its type implementing `kyoten::frame::Blendable`"); }
         }
         case Custom: {
@@ -1248,18 +1256,18 @@ unsafe fn Schedule buildSchedule(const ref Records r, const ref Index idx, const
     s.blendList = give blendList;
     foreach (const ref Family fam in families.iterConst()) {
         foreach (const ref Component c in fam.components().iterConst()) {
-            string where = copy r.prefabs().getRef(key: fam.root()).where();
-            string prefab = copy fam.root();
+            string where = copy r.declOf(entity: fam.root()).where();
+            string subject = subjectOf(path: fam.root());
             if (world.contains(key: c.path())) {
                 string bare = copy c.name();
-                no.add(where: where, what: "prefab `${prefab}` lists `${bare}`, a world component: the world holds one, not each entity");
+                no.add(where: where, what: "${subject} lists `${bare}`, a world component: the world holds one, not each entity");
                 continue;
             }
             string module = moduleOfPath(path: c.path());
             if (unbacked.contains(key: module)) {
                 string path = copy c.path();
                 string w = copy unbacked.getRef(key: module);
-                no.add(where: where, what: "prefab `${prefab}` lists `${path}`, whose module's world component `${w}` takes a backend, and the game names none: " + addBackend(world: w, rootFile: rootFile));
+                no.add(where: where, what: "${subject} lists `${path}`, whose module's world component `${w}` takes a backend, and the game names none: " + addBackend(world: w, rootFile: rootFile));
             }
         }
     }
@@ -1288,12 +1296,12 @@ unsafe fn Schedule buildSchedule(const ref Records r, const ref Index idx, const
     hooksOf(files: r.dependencyCode(), dependency: true, idx: idx, game: game, world: inWorld, worldAll: world,
             ownState: ownState, unbacked: unbacked, rootFile: rootFile, recordOf: recordOf, s: s, blocked: blocked, no: no);
     foreach (const ref Family fam in families.iterConst()) {
-        string where = copy r.prefabs().getRef(key: fam.root()).where();
-        string prefab = copy fam.root();
+        string where = copy r.declOf(entity: fam.root()).where();
+        string subject = subjectOf(path: fam.root());
         foreach (const ref Component c in fam.components().iterConst()) {
             if (blocked.contains(key: c.path())) {
                 string path = copy c.path();
-                no.add(where: where, what: "prefab `${prefab}` lists `${path}`, " + blocked.getRef(key: c.path()));
+                no.add(where: where, what: "${subject} lists `${path}`, " + blocked.getRef(key: c.path()));
                 continue;
             }
             foreach (const ref Hook h in s.hooks().iterConst()) {
@@ -1304,7 +1312,7 @@ unsafe fn Schedule buildSchedule(const ref Records r, const ref Index idx, const
                     string hook = copy h.processor().path();
                     string needs = lastOf(path: p.path());
                     string needsPath = copy p.path();
-                    no.add(where: where, what: "prefab `${prefab}` lists `${bare}`, whose hook `${hook}` takes `${needs}` (`${needsPath}`), which the prefab does not hold: add it to `${bare}`'s `requires`, or to the prefab");
+                    no.add(where: where, what: "${subject} lists `${bare}`, whose hook `${hook}` takes `${needs}` (`${needsPath}`), which the prefab does not hold: add it to `${bare}`'s `requires`, or to the prefab");
                 }
             }
         }

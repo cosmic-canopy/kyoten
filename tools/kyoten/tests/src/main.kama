@@ -22,8 +22,8 @@
 // (staged_tests.kama), and mishooked names hooks the tool refuses (hooked_tests.kama).
 
 import { core::println, core::eprintln, core::env::args, std::collections::DynamicArray, Tally, Setup, Pick, spinTests,
-         browserTests, scheduleTests, requiresTests, refusalTests, fenceTests, drawnTests, templateTests, exampleTests,
-         bareTests, stagedTests, hookedTests, physicalTests };
+         browserTests, scheduleTests, requiresTests, childrenTests, refusalTests, fenceTests, drawnTests, templateTests,
+         exampleTests, bareTests, stagedTests, hookedTests, physicalTests };
 
 fn void usage() {
     eprintln(s: "usage: kyotenclitests <kyoten> <kama> <fixtures> [--wasm [--browsers <browsers.mjs>]] [--templates <dir>] [--examples <dir>] [--only <group>[:<fixture>]]");
@@ -37,7 +37,10 @@ unsafe fn void groups(ref Tally t, ref Setup s, ref Pick p) {
     if (p.group(name: "bare") && p.fixture(name: "bare")) { bareTests(t: t, s: s); }
     if (p.group(name: "browser")) { browserTests(t: t, s: s, p: p); }
     if (p.group(name: "schedule") && p.fixture(name: "schedule")) { scheduleTests(t: t, s: s); }
-    if (p.group(name: "requires") && p.fixture(name: "requires")) { requiresTests(t: t, s: s); }
+    if (p.group(name: "requires")) {
+        if (p.fixture(name: "requires")) { requiresTests(t: t, s: s); }
+        if (p.fixture(name: "children")) { childrenTests(t: t, s: s); }
+    }
     if (p.group(name: "drawn") && p.fixture(name: "drawn")) { drawnTests(t: t, s: s); }
     if (p.group(name: "refusal")) { refusalTests(t: t, s: s, p: p); }
     if (p.group(name: "staged")) { stagedTests(t: t, s: s, p: p); }

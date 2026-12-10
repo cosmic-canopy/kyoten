@@ -43,6 +43,8 @@ unsafe fn void refusalTests(ref Tally t, ref Setup s, ref Pick p) {
     if (p.fixture(name: "zones")) { zonesFixture(t: t, s: s); }
     if (p.fixture(name: "nogen")) { nogenFixture(t: t, s: s); }
     if (p.fixture(name: "nopreload")) { nopreloadFixture(t: t, s: s); }
+    if (p.fixture(name: "nested")) { nestedFixture(t: t, s: s); }
+    if (p.fixture(name: "kinship")) { kinshipFixture(t: t, s: s); }
 }
 
 unsafe fn void lostdepFixture(ref Tally t, ref Setup s) {
@@ -336,4 +338,48 @@ unsafe fn void nopreloadFixture(ref Tally t, ref Setup s) {
     Ran pre = s.kyoten(command: "generate", game: "nopreload", more: none());
     ranAs(t: t, name: "nopreload: a game whose manifest does not preload its content is refused, naming the line to add",
           r: pre, want: 1, says: "add \"preloadFiles\": [\"content@/nopreload/content\"]");
+}
+
+unsafe fn void nestedFixture(ref Tally t, ref Setup s) {
+    // A prefab's children, refused from the records alone, with the loader's own reader, so a mod's are refused at load
+    // in the same words (components § Decided, 2026-12-07, KYR-62's questions 1 and 2, and their settled refusal).
+    install(t: t, s: s, game: "nested");
+    eraseDir(path: s.fixture(at: "nested/src/generated"));
+    Ran n = s.kyoten(command: "generate", game: "nested", more: none());
+    ranAs(t: t, name: "nested: refused", r: n, want: 1, says: "");
+    string kin = "content/kin.records.json: ";
+    says(t: t, name: "nested: `children` that is no object is refused, in the loader's words", r: n,
+         words: allOf(a: kin + "prefab `list`: `children` holds each child by its name, an object of its components or `null`", b: "", c: ""));
+    says(t: t, name: "nested: a child that is no object or `null` is refused, named by its path", r: n,
+         words: allOf(a: kin + "child `three/x` is no object of components: a child is written as a prefab is, or `null` to drop it", b: "", c: ""));
+    says(t: t, name: "nested: a prefab that would hold children without end is refused, naming where it repeats", r: n,
+         words: allOf(a: kin + "prefab `loop` would hold children without end: `loop/again/again` is made from `loop/again`, as its ancestor `loop/again` is", b: "", c: ""));
+    says(t: t, name: "nested: a variant of such a prefab is refused too, and the read ends", r: n,
+         words: allOf(a: kin + "prefab `loopy` would hold children without end: `loopy/again/again` is made from `loop/again`, as its ancestor `loopy/again` is", b: "", c: ""));
+    says(t: t, name: "nested: a child `from` no prefab is refused, named by its path", r: n,
+         words: allOf(a: kin + "child `lost/arm` starts from `nowhere`, which is no prefab", b: "", c: ""));
+    says(t: t, name: "nested: a child named by no lowerCamel identifier is refused, naming the fix", r: n,
+         words: allOf(a: kin + "child `shout/Big Arm`: `Big Arm` is not a lowerCamel identifier: write `bigArm`", b: "", c: ""));
+    says(t: t, name: "nested: a higher layer's `null` on a child is refused, naming the layer it is over, in the loader's words", r: n,
+         words: allOf(a: kin + "prefab `sun` drops child `ray` with `null` over a lower layer's prefab (kyoten: content/render.records.json): a higher layer lays its values over a lower one's and drops none of its children, so start a variant `from` it that drops it", b: "", c: ""));
+}
+
+unsafe fn void kinshipFixture(ref Tally t, ref Setup s) {
+    // A child's transform and its link, refused once kama has said which types there are (components § Decided,
+    // 2026-12-07, KYR-62's question 4, and 2026-12-10's two questions).
+    install(t: t, s: s, game: "kinship");
+    eraseDir(path: s.fixture(at: "kinship/src/generated"));
+    Ran k = s.kyoten(command: "generate", game: "kinship", more: none());
+    ranAs(t: t, name: "kinship: refused", r: k, want: 1, says: "");
+    string kin = "content/kin.records.json: ";
+    says(t: t, name: "kinship: a relative child with no ancestor that has a transform is refused, naming `WorldTransform`", r: k,
+         words: allOf(a: kin + "child `bare/arm` names `RelativeTransform`, relative to its nearest ancestor that has a transform, and no ancestor of it has one: list `WorldTransform`, a root's, in its place", b: "", c: ""));
+    says(t: t, name: "kinship: a child under a placed ancestor that needs a transform and lists no kind is refused, naming both and what each does", r: k,
+         words: allOf(a: kin + "child `body/gun` holds `Marker`, which requires a transform, and two kinds fit: list `RelativeTransform` to move with `body`, or `WorldTransform` to stay where it is placed", b: "", c: ""));
+    says(t: t, name: "kinship: an entity holding both kinds of transform is refused", r: k,
+         words: allOf(a: kin + "child `body/both` holds both kinds of transform, `WorldTransform` and `RelativeTransform`: an entity holds one kind", b: "", c: ""));
+    says(t: t, name: "kinship: a record naming the link to a parent is refused, since the loader fills it", r: k,
+         words: allOf(a: kin + "child `body/tied` names `ChildOf`, a child's link to its parent, which the loader fills with its parent's handle: no record names it", b: "", c: ""));
+    says(t: t, name: "kinship: a processor taking `ref ChildOf` is refused, since no entity changes its parent yet", r: k,
+         words: allOf(a: "src/kin/kin.kama: processor `kinship::kin::cut` takes `ref ChildOf`: a child's link to its parent is read, `const ref ChildOf`, and never written, since moving an entity to another parent is not built yet", b: "", c: ""));
 }

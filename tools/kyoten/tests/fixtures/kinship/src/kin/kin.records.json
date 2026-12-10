@@ -1,0 +1,2 @@
+{ "processors": { "cut": { "phase": "Update", "note": "takes a child's link by `ref`, which nothing may change yet" } },
+  "components": { "Marker": { "requires": ["kyoten::world::Transform"], "note": "requires a transform, of either kind" } } }

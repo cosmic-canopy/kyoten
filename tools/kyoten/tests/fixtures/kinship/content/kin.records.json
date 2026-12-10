@@ -1,0 +1,8 @@
+{ "prefabs": {
+    "bare": { "children": { "arm": { "RelativeTransform": {} } },
+              "note": "a relative child with no ancestor that has a transform" },
+    "body": { "WorldTransform": {},
+              "children": {
+                "gun":  { "Marker": {}, "note": "requires a transform under a placed parent, and lists neither kind" },
+                "both": { "RelativeTransform": {}, "WorldTransform": {}, "note": "an entity holds one kind" },
+                "tied": { "ChildOf": {}, "note": "the loader fills the link" } } } } }

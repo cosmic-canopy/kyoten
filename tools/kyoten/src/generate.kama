@@ -18,7 +18,8 @@ import { core::println, core::eprintln, std::collections::DynamicArray, std::io:
          StaticEntry, Family, Kept, Schedule, readRecords,
          buildIndex, resolveFamilies, buildSchedule, actionsKama, prefabsStub, prefabsKama, tablesKama, passesKama,
          worldKama, tablesFile, passesFile, worldFile, generatedFiles, checkHeaders, checkFence, checkFlags, checkBehindBackends, writeIfChanged, removeFile, checkZones, loaderKama, loaderFile,
-         actionListLines, viewNameLines, worldFieldsOf, moduleOfPath, Component, std::collections::SortedMap };
+         actionListLines, viewNameLines, worldFieldsOf, moduleOfPath, Component, std::collections::SortedMap, childOf,
+         kyoten::content::subjectOf };
 
 export { generate, clean };
 
@@ -109,7 +110,8 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game) {
         Result<string, IoError> e = canonicalPath(path: d.root() + "/content");
         engineDir = match (give e) { case Ok(value: p): give p; case Err(error: x): d.root() + "/content"; };
     }
-    writeIfChanged(path: game.root() + "/" + loader, text: loaderKama(game: gameName, families: families, idx: idx,
+    writeIfChanged(path: game.root() + "/" + loader, text: loaderKama(game: gameName, families: families,
+                                                                       entities: records.entityNames(), idx: idx,
                                                                        contentDir: contentDir, engineDir: engineDir,
                                                                        worldFields: worldFieldsOf(game: gameName, families: families, s: schedule),
                                                                        s: schedule));
@@ -132,6 +134,8 @@ fn void checkGeneratedImports(const ref Manifest game, const ref Records r, cons
     string own = game.name() + "::";
     foreach (const ref Family f in families.iterConst()) {
         foreach (const ref Component c in f.components().iterConst()) {
+            // A child's link is no prefab type's field, so the generated module never imports it.
+            if (c.path() == childOf()) { continue; }
             string module = moduleOfPath(path: c.path());
             string entry = module.startsWith(prefix: own) ? module.substring(start: own.length(), end: module.length()) : copy module;
             // The generated module's own `Actions` needs no entry; an entry naming a module above it, kama's to judge.
@@ -142,9 +146,10 @@ fn void checkGeneratedImports(const ref Manifest game, const ref Records r, cons
             if (listed) { continue; }
             named.put(key: copy entry, value: true);
             string p = copy f.root();
-            string file = copy r.prefabs().getRef(key: p).where();
+            string file = copy r.declOf(entity: p).where();
             string path = copy c.path();
-            no.add(where: "kama.json", what: "the `generated` module imports every prefab's components, and prefab `${p}`'s `${path}` (${file}) comes from `${module}`, which it does not list: add \"${entry}\" to the `generated` module's `importsOnly`");
+            string subject = subjectOf(path: p);
+            no.add(where: "kama.json", what: "the `generated` module imports every prefab's components, and ${subject}'s `${path}` (${file}) comes from `${module}`, which it does not list: add \"${entry}\" to the `generated` module's `importsOnly`");
         }
     }
 }

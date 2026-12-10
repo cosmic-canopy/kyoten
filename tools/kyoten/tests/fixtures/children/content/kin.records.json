@@ -1,0 +1,17 @@
+{ "app": { "start": ["rig", "tall", "post", "loose"] },
+  "prefabs": {
+    "rig":   { "WorldTransform": { "position": { "x": 10 } },
+               "children": {
+                 "arm":   { "RelativeTransform": { "position": { "y": 2 } },
+                            "children": { "hand": { "RelativeTransform": { "position": { "z": 3 } } } } },
+                 "group": { "note": "no transform: its child is placed relative to rig",
+                            "children": { "pin": { "RelativeTransform": { "position": { "x": 1 } } } } } } },
+    "tall":  { "from": "rig", "note": "lays over rig's arm and drops its group",
+               "children": { "arm": { "RelativeTransform": { "position": { "y": 5 } } }, "group": null } },
+    "lamp":  { "Marker": {}, "note": "a root, its WorldTransform by Marker's requirement",
+               "children": { "bulb": { "RelativeTransform": { "position": { "y": 1 } } } } },
+    "post":  { "WorldTransform": { "position": { "z": 7 } },
+               "children": { "light": { "from": "lamp", "RelativeTransform": { "position": { "y": 4 } },
+                                        "note": "a nested prefab: lamp's Marker and its bulb, relative to post" } } },
+    "loose": { "note": "no transform at all",
+               "children": { "free": { "Marker": { "n": 3 }, "note": "no placed ancestor: its WorldTransform by Marker's requirement" } } } } }

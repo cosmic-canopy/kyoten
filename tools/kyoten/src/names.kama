@@ -2,7 +2,8 @@
 // 2): a lowerCamel ASCII identifier, not a word kama or C reserves, and not a member the generated type already has.
 // The build refuses any other and names the fix, so a record's typo never becomes a parse error in generated code.
 
-export { isIdentifier, suggestIdentifier, isReserved, typeCase, fieldCase, nameProblem, inModule, lastOf, moduleOfPath };
+export { isIdentifier, suggestIdentifier, isReserved, typeCase, fieldCase, nameProblem, inModule, lastOf, moduleOfPath,
+         identOf };
 
 fn bool isLower(uint8 b) { return b >= 97ui8 && b <= 122ui8; }
 fn bool isUpper(uint8 b) { return b >= 65ui8 && b <= 90ui8; }
@@ -114,3 +115,7 @@ fn string moduleOfPath(const ref string path) {
     }
     return "";
 }
+
+// The name an entity's path takes in generated code: `player/head` gives `player_head`. Each part of a path is a
+// lowerCamel identifier, which has no underscore, so no two paths, and no path and prefab, give one name.
+fn string identOf(const ref string path) { return path.replace(old: "/", with: "_"); }

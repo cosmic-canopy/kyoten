@@ -20,7 +20,7 @@
 // no record's name has, so none can meet one a game chose.
 
 import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::records::Phase, Family, Component,
-         Schedule, Processor, Group, Param, Access, headerLine, typeCase, lastOf, heldAs, worldTransform };
+         Schedule, Processor, Group, Param, Access, headerLine, typeCase, lastOf, heldAs, worldTransform, childOf };
 
 export { tablesKama, passesKama, worldKama, worldTypeName, worldFieldsOf, worldTypeIn, gainHooksIn, ImportSet, tablesFile, passesFile, worldFile };
 
@@ -168,11 +168,11 @@ fn string passName(Phase phase) {
     };
 }
 
-fn string chunkType(const ref Family f) { return typeCase(s: f.root()) + "Chunk"; }
-fn string tableType(const ref Family f) { return typeCase(s: f.root()) + "Table"; }
-fn string prefabType(const ref Family f) { return typeCase(s: f.root()) + "Prefab"; }
-fn string rowsName(const ref Family f) { return "rows_" + f.root(); }
-fn string tableField(const ref Family f) { return "table_" + f.root(); }
+fn string chunkType(const ref Family f) { return typeCase(s: f.ident()) + "Chunk"; }
+fn string tableType(const ref Family f) { return typeCase(s: f.ident()) + "Table"; }
+fn string prefabType(const ref Family f) { return typeCase(s: f.ident()) + "Prefab"; }
+fn string rowsName(const ref Family f) { return "rows_" + f.ident(); }
+fn string tableField(const ref Family f) { return "table_" + f.ident(); }
 
 // A column's stamp's name, and a blending column's previous sample's (step 9's kyoten half): an underscore, as the
 // handle column's, so neither meets a component's column.
@@ -259,8 +259,9 @@ fn string tablesKama(const ref string game, const ref DynamicArray<Family> famil
         if (gains) { t = t + "    friend " + gainedPass() + "[chunks];\n"; }
         t = t + "\n    public ctor make(isize count) { this.chunks = " + fixed + ".make(size: count); }\n\n";
         t = t + "    // A row from a prefab's values, with the handle the lookup issues at its place, or none when every chunk is\n";
-        t = t + "    // full: the budget refuses (components § Decided, question 6).\n";
-        t = t + "    public fn Optional<" + handle + "> add(ref " + lookupType + " lookup, int32 table, " + prefabType(f: f) + " row) {\n";
+        t = t + "    // full: the budget refuses (components § Decided, question 6)" + (f.linked() ? "; a child's link beside them.\n" : ".\n");
+        string link = f.linked() ? ", " + imports.nameOf(path: childOf()) + " link" : "";
+        t = t + "    public fn Optional<" + handle + "> add(ref " + lookupType + " lookup, int32 table, " + prefabType(f: f) + " row" + link + ") {\n";
         t = t + "        isize k = 0;\n";
         t = t + "        while (k < this.chunks.length()) {\n";
         t = t + "            isize n = this.chunks[k]." + handleColumn() + ".length();\n";
@@ -269,7 +270,9 @@ fn string tablesKama(const ref string game, const ref DynamicArray<Family> famil
         isize i = 0;
         foreach (const ref Component c in f.components().iterConst()) {
             string ty = imports.nameOf(path: c.path());
-            t = t + "                Result<Unit, " + full + "<" + ty + ">> added${i} = this.chunks[k]." + c.field() + ".add(item: row." + c.field() + ");\n";
+            // A child's link is no prefab's value: the loader hands it in beside the row.
+            string from = c.path() == childOf() ? "link" : "row." + c.field();
+            t = t + "                Result<Unit, " + full + "<" + ty + ">> added${i} = this.chunks[k]." + c.field() + ".add(item: " + from + ");\n";
             if (s.blends(path: c.path())) {
                 t = t + "                Result<Unit, " + full + "<" + ty + ">> before${i} = this.chunks[k]." + previousColumn(field: c.field()) + ".add(item: row." + c.field() + ");\n";
             }
@@ -362,7 +365,7 @@ fn string callOf(const ref Processor p, const ref Family f, bool perRow, const r
     string args = "";
     foreach (const ref Param a in p.params().iterConst()) {
         bool shown = p.phase() == Phase::Output && a.access() == Access::TableComponent && !a.writes()
-            && sched.blends(path: a.path());
+            && sched.blends(path: heldAs(fam: f, path: a.path()));
         string value = match (a.access()) {
             case TableComponent: shown ? shownOf(field: columnOf(f: f, path: a.path())) : "c." + columnOf(f: f, path: a.path()) + "[i]";
             case WorldComponent: "w.world_" + worldNames.nameOf(path: a.path());
@@ -379,13 +382,16 @@ fn string callOf(const ref Processor p, const ref Family f, bool perRow, const r
 fn string shownOf(const ref string field) { return "shown_" + field; }
 fn string alphaOf(const ref string field) { return "alpha_" + field; }
 
-// The components an Output processor reads by `const ref` that blend: Output asks for each at its render time
-// (frame-phases § Decided, 2026-11-04; rendering.md § Decided, 2026-12-02).
-fn DynamicArray<string> blendedReads(const ref Processor p, const ref Schedule s) {
+// The components an Output processor reads by `const ref` that blend in family `f`: Output asks for each at its render
+// time (frame-phases § Decided, 2026-11-04; rendering.md § Decided, 2026-12-02). The transform's interface blends as the
+// kind the family holds.
+fn DynamicArray<string> blendedReads(const ref Processor p, const ref Schedule s, const ref Family f) {
     DynamicArray<string> paths = DynamicArray.empty();
     if (p.phase() != Phase::Output) { return paths; }
     foreach (const ref Param a in p.params().iterConst()) {
-        if (a.access() == Access::TableComponent && !a.writes() && s.blends(path: a.path())) { paths.add(item: copy a.path()); }
+        if (a.access() == Access::TableComponent && !a.writes() && s.blends(path: heldAs(fam: f, path: a.path()))) {
+            paths.add(item: copy a.path());
+        }
     }
     return paths;
 }
@@ -399,7 +405,7 @@ fn string handOuts(const ref Processor p, const ref Family f, const ref Schedule
         if (a.access() != Access::TableComponent || !a.writes()) { continue; }
         string column = columnOf(f: f, path: a.path());
         string stamp = "c." + stampOf(field: column);
-        if (s.blends(path: a.path())) {
+        if (s.blends(path: heldAs(fam: f, path: a.path()))) {
             t = t + pad + "if (" + stamp + ".movesAt(step: time.step)) { c." + previousColumn(field: column) + " = c." + column + "; }\n";
         }
         t = t + pad + stamp + ".handOut(step: time.step);\n";
@@ -481,7 +487,7 @@ fn string processorBlock(const ref Processor p, const ref DynamicArray<Family> f
         foreach (isize fi in on) {
             t = t + body + "foreach (ref " + chunkType(f: families[fi]) + " c in w." + tableField(f: families[fi]) + ".chunks.iterMut()) {\n";
             t = t + handOuts(p: p, f: families[fi], s: sched, pad: body + "    ");
-            DynamicArray<string> reads = blendedReads(p: p, s: sched);
+            DynamicArray<string> reads = blendedReads(p: p, s: sched, f: families[fi]);
             foreach (const ref string path in reads.iterConst()) {
                 string column = columnOf(f: families[fi], path: path);
                 t = t + body + "    float32 " + alphaOf(field: column) + " = c." + stampOf(field: column) + ".blendAt(at: at);\n";
@@ -490,8 +496,10 @@ fn string processorBlock(const ref Processor p, const ref DynamicArray<Family> f
             t = t + body + "    while (i < c." + handleColumn() + ".length()) {\n";
             foreach (const ref string path in reads.iterConst()) {
                 string column = columnOf(f: families[fi], path: path);
-                t = t + body + "        " + names.nameOf(path: path) + " " + shownOf(field: column) + " = " + names.nameOf(path: "kyoten::frame::blended")
-                    + "::<" + names.nameOf(path: path) + ">(from: c." + previousColumn(field: column) + "[i], to: c." + column + "[i], at: " + alphaOf(field: column)
+                // The column's own kind: the interface is the kind this family holds.
+                string kind = names.nameOf(path: heldAs(fam: families[fi], path: path));
+                t = t + body + "        " + kind + " " + shownOf(field: column) + " = " + names.nameOf(path: "kyoten::frame::blended")
+                    + "::<" + kind + ">(from: c." + previousColumn(field: column) + "[i], to: c." + column + "[i], at: " + alphaOf(field: column)
                     + ", zoneSize: w.grid.size());\n";
             }
             string call = callOf(p: p, f: families[fi], perRow: true, time: time, worldNames: worldNames, sched: sched);
@@ -555,8 +563,12 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
     imports.add(path: "kyoten::frame::blended");
     imports.add(path: worldTransform());
     foreach (const ref Processor p in s.processors().iterConst()) {
-        DynamicArray<string> reads = blendedReads(p: p, s: s);
-        foreach (const ref string path in reads.iterConst()) { imports.add(path: path); }
+        if (!p.perEntity()) { continue; }
+        DynamicArray<isize> on = familiesFor(p: p, families: families);
+        foreach (isize fi in on) {
+            DynamicArray<string> reads = blendedReads(p: p, s: s, f: families[fi]);
+            foreach (const ref string path in reads.iterConst()) { imports.add(path: heldAs(fam: families[fi], path: path)); }
+        }
     }
     imports.add(path: "kyoten::frame::Rate");
     imports.add(path: "kyoten::frame::Time");
@@ -886,6 +898,8 @@ fn ImportSet worldImports(const ref string game, const ref DynamicArray<Family> 
     foreach (const ref Family f in families.iterConst()) {
         imports.add(path: inFenced(game: game, name: prefabType(f: f)));
         imports.add(path: inRoot(game: game, name: tableType(f: f)));
+        // A child's `create_` takes its link beside its prefab's values.
+        if (f.linked()) { imports.add(path: childOf()); }
     }
     foreach (const ref string w in s.worldComponents().iterConst()) {
         imports.add(path: w);
@@ -1052,8 +1066,10 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
         string prefab = imports.nameOf(path: inFenced(game: game, name: prefabType(f: f)));
         t = t + "\n    // A new entity of `" + f.root() + "`'s family from a prefab's values, or none when its table is full: what the\n";
         t = t + "    // loader (step 5.5) and `Create<" + prefabType(f: f) + ">` call.\n";
-        t = t + "    public fn Optional<" + handle + "> create_" + f.root() + "(" + prefab + " prefab) {\n";
-        t = t + "        return this." + tableField(f: f) + ".add(lookup: this.lookup, table: ${k}, row: prefab);\n";
+        string link = f.linked() ? ", " + imports.nameOf(path: childOf()) + " link" : "";
+        string linked = f.linked() ? ", link: link" : "";
+        t = t + "    public fn Optional<" + handle + "> create_" + f.ident() + "(" + prefab + " prefab" + link + ") {\n";
+        t = t + "        return this." + tableField(f: f) + ".add(lookup: this.lookup, table: ${k}, row: prefab" + linked + ");\n";
         t = t + "    }\n";
         k = k + 1;
     }

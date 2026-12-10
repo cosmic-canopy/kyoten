@@ -254,7 +254,7 @@ toolProgramCases() {
         "spin bare browser schedule requires drawn refusal staged hooked physical fence template example" \
         "$("$prog" --groups | tr -d '\r' | tr '\n' ' ' | sed 's/ $//')"
     gateCase "the tool's tests name each group's fixtures, group:fixture, one a line, in the order they run" \
-        "spin:spin bare:bare browser:spin browser:bare schedule:schedule requires:requires drawn:drawn refusal:lostdep refusal:names refusal:components refusal:processors refusal:zones refusal:nogen refusal:nopreload staged:staged staged:unstaged staged:miswired staged:misstaged staged:wrongstage staged:farstaged hooked:mishooked physical:physical fence:fence fence:flags fence:jolted fence:tiers fence:engine template:hello-cube example:fps" \
+        "spin:spin bare:bare browser:spin browser:bare schedule:schedule requires:requires requires:children drawn:drawn refusal:lostdep refusal:names refusal:components refusal:processors refusal:zones refusal:nogen refusal:nopreload refusal:nested refusal:kinship staged:staged staged:unstaged staged:miswired staged:misstaged staged:wrongstage staged:farstaged hooked:mishooked physical:physical fence:fence fence:flags fence:jolted fence:tiers fence:engine template:hello-cube example:fps" \
         "$("$prog" --fixtures | tr -d '\r' | tr '\n' ' ' | sed 's/ $//')"
     gateCase "the tool's tests refuse a lone argument that is neither --groups nor --fixtures" "exit 2" \
         "$("$prog" --group > /dev/null 2>&1; echo "exit $?")"

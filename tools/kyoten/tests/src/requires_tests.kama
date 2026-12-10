@@ -6,7 +6,7 @@
 
 import { Tally, Setup, Ran, read, eraseDir, ranAs, none, check, linesAfter, std::collections::DynamicArray };
 
-export { requiresTests };
+export { requiresTests, typeText };
 
 // One generated type's text, from `type value <name> {` to the line that closes it, or "" when there is none.
 fn string typeText(const ref string text, const ref string name) {

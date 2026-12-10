@@ -1,0 +1,97 @@
+// The children fixture: a prefab's children (components § Decided, 2026-12-07, KYR-62's questions 1 to 4; 2026-12-10,
+// the link `ChildOf` and the kind of transform a child's requirement needs). Each child is an entity named by its path,
+// in a family of its own or its base child's, made right after its parent, depth-first by name: its link filled with
+// its parent's handle, and a relative child's place composed under its nearest ancestor that has a transform, as it is
+// made.
+
+import { Tally, Setup, Ran, read, eraseDir, ranAs, none, check, typeText, std::collections::DynamicArray };
+
+export { childrenTests };
+
+// Whether `ran` printed every line of `lines`, and if not, what it printed.
+fn string missing(const ref Ran ran, const ref DynamicArray<string> lines) {
+    foreach (const ref string l in lines.iterConst()) {
+        if (!ran.says(what: l)) {
+            string said = copy ran.said();
+            return "no `${l}` in: ${said}";
+        }
+    }
+    return "";
+}
+
+fn DynamicArray<string> linesOf(const ref string a, const ref string b, const ref string c, const ref string d) {
+    DynamicArray<string> ls = DynamicArray.empty();
+    ls.add(item: copy a);
+    if (!b.isEmpty()) { ls.add(item: copy b); }
+    if (!c.isEmpty()) { ls.add(item: copy c); }
+    if (!d.isEmpty()) { ls.add(item: copy d); }
+    return ls;
+}
+
+unsafe fn void childrenTests(ref Tally t, ref Setup s) {
+    DynamicArray<string> install = DynamicArray.empty();
+    install.add(item: "pkg");
+    install.add(item: "install");
+    install.add(item: s.fixture(at: "children/kama.json"));
+    Ran installed = s.kamaRun(argv: install);
+    ranAs(t: t, name: "children: kama pkg install", r: installed, want: 0, says: "");
+
+    eraseDir(path: s.fixture(at: "children/src/generated"));
+    Ran ran = s.kyoten(command: "run", game: "children", more: none());
+    // rig 0, rig/arm 1, rig/arm/hand 2, rig/group 3, rig/group/pin 4; tall 5, tall/arm 6, tall/arm/hand 7; post 8,
+    // post/light 9, post/light/bulb 10; loose 11, loose/free 12.
+    ranAs(t: t, name: "children: `kyoten run`, every prefab in `app.start` made with its children, 13 entities", r: ran,
+          want: 0, says: "children: made 13");
+    t.verdict(name: "children: a child's link holds its parent's handle, each made right after its parent, depth-first by name",
+              why: missing(ran: ran, lines: linesOf(a: "link: slot 1 under slot 0", b: "link: slot 2 under slot 1",
+                                                     c: "link: slot 3 under slot 0", d: "link: slot 4 under slot 3")));
+    t.verdict(name: "children: a relative child is placed under its parent as it is made, and a grandchild under its own",
+              why: missing(ran: ran, lines: linesOf(a: "world: slot 0 at 10 0 0", b: "relative: slot 1 at 10 2 0",
+                                                     c: "relative: slot 2 at 10 2 3", d: "")));
+    t.verdict(name: "children: a processor reading `const Transform` reads each family through its own kind, either kind",
+              why: missing(ran: ran, lines: linesOf(a: "any: slot 0 at 10 0 0", b: "any: slot 2 at 10 2 3",
+                                                     c: "any: slot 9 at 0 4 7", d: "any: slot 12 at 0 0 0")));
+    t.verdict(name: "children: a processor reading `const Transform` skips an entity with no transform",
+              why: ran.says(what: "any: slot 3 ") || ran.says(what: "any: slot 11 ") ? ran.said() : "");
+    t.verdict(name: "children: a child under a group with no transform is placed relative to its nearest ancestor that has one",
+              why: missing(ran: ran, lines: linesOf(a: "relative: slot 4 at 11 0 0", b: "", c: "", d: "")));
+    t.verdict(name: "children: a variant lays its values over its base's child by name, which keeps its own children",
+              why: missing(ran: ran, lines: linesOf(a: "relative: slot 6 at 10 5 0", b: "relative: slot 7 at 10 5 3",
+                                                     c: "link: slot 6 under slot 5", d: "link: slot 7 under slot 6")));
+    bool dropped = !ran.says(what: "link: slot 8 under") && ran.says(what: "world: slot 8 at 0 0 7");
+    t.verdict(name: "children: a variant drops its base's child with `null`, and that child's children with it",
+              why: dropped ? "" : ran.said());
+    t.verdict(name: "children: a nested prefab's child is made from it, with that prefab's children, under its parent",
+              why: missing(ran: ran, lines: linesOf(a: "relative: slot 9 at 0 4 7", b: "relative: slot 10 at 0 5 7",
+                                                     c: "link: slot 9 under slot 8", d: "link: slot 10 under slot 9")));
+    t.verdict(name: "children: a child with no placed ancestor is a root of the world, with its link",
+              why: missing(ran: ran, lines: linesOf(a: "world: slot 12 at 0 0 0", b: "link: slot 12 under slot 11", c: "", d: "")));
+
+    string prefabs = read(path: s.fixture(at: "children/src/generated/prefabs.kama"));
+    string arm = typeText(text: prefabs, name: "Rig_armPrefab");
+    check(t: t, name: "children: a child's family is named by its path, its prefab type holding its components and not its link",
+          ok: arm.contains(substring: "    public RelativeTransform relativeTransform;") && !arm.contains(substring: "ChildOf")
+              && !arm.contains(substring: "childOf"),
+          why: "prefabs.kama: " + prefabs);
+    check(t: t, name: "children: a variant's child with its base child's components is in its base child's family",
+          ok: prefabs.contains(substring: "public ctor tall_arm()") && !prefabs.contains(substring: "Tall_armPrefab"),
+          why: "prefabs.kama: " + prefabs);
+    string light = typeText(text: prefabs, name: "Post_lightPrefab");
+    check(t: t, name: "children: a nested prefab's child holds that prefab's components and its own, its relative transform meeting their requirement",
+          ok: light.contains(substring: "    public Marker marker;") && light.contains(substring: "    public RelativeTransform relativeTransform;")
+              && !light.contains(substring: "WorldTransform"),
+          why: "prefabs.kama: " + prefabs);
+    string free = typeText(text: prefabs, name: "Loose_freePrefab");
+    check(t: t, name: "children: a requirement of a transform on a child with no placed ancestor adds the world kind, saying so",
+          ok: free.contains(substring: "// Required by `children::kin::Marker`.\n    public WorldTransform worldTransform;"),
+          why: "prefabs.kama: " + prefabs);
+    string tables = read(path: s.fixture(at: "children/src/children.tables.generated.kama"));
+    check(t: t, name: "children: a child's table holds its link in a column of its own, beside its components",
+          ok: tables.contains(substring: "public InlineDynamicArray<ChildOf>#(rows_rig_arm) childOf = InlineDynamicArray.empty();"),
+          why: "children.tables.generated.kama: " + tables);
+    // RelativeTransform's record blends it `Linear`, as WorldTransform's does (components § Decided, 2026-12-09, question 4).
+    check(t: t, name: "children: a relative transform blends, its family keeping its previous sample, and a link does not",
+          ok: tables.contains(substring: "public InlineDynamicArray<RelativeTransform>#(rows_rig_arm) previous_relativeTransform = InlineDynamicArray.empty();")
+              && !tables.contains(substring: "previous_childOf"),
+          why: "children.tables.generated.kama: " + tables);
+}

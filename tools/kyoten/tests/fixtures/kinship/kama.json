@@ -1,0 +1,16 @@
+{
+  "name": "kinship",
+  "version": "0.1.0",
+  "license": "MIT OR Apache-2.0",
+  "kind": "executable",
+  "kama": ">=0.9.1111",
+  "description": "a fixture: a prefab's children the generator refuses once kama has answered, for the kinds of transform and the link to a parent",
+  "entry": "src/app.kama",
+  "preloadFiles": ["content@/kinship/content"],
+  "dependencies": { "kyoten": { "path": "../../../../../engine" } },
+  "modules": {
+    ".": { "visibility": "internal" },
+    "kin": { "visibility": "internal", "importsOnly": ["core", "kyoten::world", "kyoten::frame"] },
+    "generated": { "visibility": "internal", "importsOnly": ["kyoten::world", "kyoten::frame", "std::collections", "kin"] }
+  }
+}
