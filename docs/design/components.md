@@ -2987,3 +2987,57 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
   3. **Rejected:** (A) the relative kind assumed, every peer's default (a child follows its parent in Unity, in Godot
      unless `top_level` is set, and in Bevy whenever it has `ChildOf`), where a child meant to stay put follows its
      parent, found only by watching it move.
+- **2026-12-10, built: a prefab's `children`, `ChildOf`, and a child placed at load** (KYR-62's next piece, part 1,
+  the seventieth session, `ecd0dd0`, `5635708` and `0a5e97b`), test-first on kama 0.9.1111, then moved to 0.9.1113
+  with every std::math name (`cfb66dd`).
+  - **The engine** (`ecd0dd0`): `kyoten::world`'s `ChildOf`, a `type value` holding the parent's `Handle`, read by
+    `parent()`, 8 bytes on every target, its record with no blend; and `RelativeTransform`'s record,
+    `"blend": "Linear"`. `kyoten::content` reads `children` as a prefab's own key: each child's subtrees by its path,
+    `player/head`, through the layers, lowest first; what a child starts from, its written `from` (a nested prefab) or
+    its parent's origin's child of the same name (a variant's child, laid over its base's by name); a variant's `null`
+    dropping a child in its declaring layer; and every entity a prefab makes, the prefab, then each child by name, each
+    child's own before the next (`entitiesOf`, `entityNames`). `addPrefab` is the one reading of a layer's prefab with
+    its children, exported so the `kyoten` tool reads the same records in the same words.
+  - **Refused as read, by path:** `children` that is no object; a child that is neither an object nor `null`; a higher
+    layer's `null` on a child, naming the lower layer it is over, since a higher layer lays its values and drops none of
+    its children; and a prefab that would hold children without end, once, left out with what it would hold.
+  - **The tool** (`0a5e97b`) reads `children` through that reader, so build and load refuse a prefab's children in the
+    same words. Each child is an entity named by its path, whose generated names spell it `player_head` (`identOf`):
+    a child's name is a lowerCamel identifier, which has no underscore, so no two paths, and no path and prefab, give
+    one name. A child's components are its own keys laid over what it starts from, and it joins its base child's
+    family when their sets match; each child holds `ChildOf` in a column of its own beside its row. The transform's
+    kind is as decided (the entry above): a requirement of the interface adds `WorldTransform` on a root and on a child
+    with no placed ancestor, and under one is refused naming both kinds. A reader of the interface, `const Transform`,
+    is handed each family's own kind, blended, and `RelativeTransform` is blended `Linear` as `WorldTransform` is.
+  - **Refused besides, by path:** a child naming `RelativeTransform` with no placed ancestor; an entity holding both
+    kinds, which covers `Character` on a relative child, since it requires `WorldTransform`; a record naming
+    `ChildOf`; a child's name that is no lowerCamel identifier, naming the fix; a child `from` no prefab; and a
+    processor taking `ref ChildOf`.
+  - **The generated loader** makes each placement's entity, then its children depth-first by name (`tree_<entity>`),
+    each child's link its parent's handle, a relative child placed under its nearest placed ancestor by `placeChild`
+    before it is made, so its gain hooks, a `Collider`'s among them, see its place.
+  - **Settled at the step, for the owner to object to:**
+    1. **The end of a nesting.** A child is refused when it is made as the same entity one of its ancestors is made
+       as, where "made as" is the nearest member of its chain, itself first, that some layer writes. It replaces a first
+       rule, "a child's chain reaches its ancestor", which recursed without end on a variant of a self-holding prefab
+       and refused a finite nesting, a variant dropping the child it would repeat through; both have cases.
+    2. **A child's declaring layer** is the lowest that writes it as an object, in the reader of its components and
+       in the names of its children alike, so a child a variant dropped and a higher layer writes again is declared by
+       that layer, and its `null` drops a grandchild (`5635708`). Found by the mutations below: the two readers had
+       counted it differently, so that `null` was neither refused nor obeyed.
+    3. **Not built yet:** a `Collider` whose chain moves is refused only once the end-of-step pass says what moves
+       (part 2).
+  - **Tested:** the engine's cases from 1,220 to 1,266, each red first, a variant of a self-holding prefab hanging
+    before its fix; the tool's `children` fixture, 13 entities made and run, their links and places, a variant laying
+    over and dropping a child, a nested prefab, a group with no transform and the interface's reader, 17 cases each red
+    without the code it holds, the blend's without its record; and the `nested` and `kinship` fixtures, each
+    refusal's exact line, 14 cases. The engine's 24 mutations, on a worktree (a copy freezes the package junctions, so
+    its mutations falsely survive): 17 caught at once, two malformed and caught when rewritten, and of five that
+    survived, four caught by new cases with `5635708`'s fix, whose own mutation is caught, and one equivalent
+    (made-as-null-counts: a chain reaches a member every layer drops only past one a layer writes as an object, since a
+    child is inherited only where no layer drops it). The tool's 27 mutations are drafted and run in the next session.
+  - **The web code** grew with it: the hello cube's 351,391 B to 357,109 B and fps's 605,021 B to 610,911 B on emcc
+    7.0.4, the content reader reading a prefab's children, linked into every game, and the loader's tree functions,
+    built together with the std::math rename and not bisected; each record is written with that reason.
+  - **Next:** the end-of-step pass (part 2), drafted test-first; the render list's place and the per-level blend
+    (part 3); then fps's head child carrying the camera (part 4).

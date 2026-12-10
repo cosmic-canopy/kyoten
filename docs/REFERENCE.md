@@ -341,7 +341,9 @@ its library row.
 | Component | Tier or module | Holds |
 |---|---|---|
 | `Transform` | world tier | the interface over an entity's transform, of either kind, which no entity holds: a processor takes it as it is, `Transform t` to write and `const Transform t` to read, and reaches its methods, `rotateY(by:)`, never a field (2026-12-07) |
-| `WorldTransform` | world tier | the kind that is already the world's, a root's: `zone` (a `ZoneCoord`, an `int32` per axis), `position` (the `float32` offset from the zone's centre) and `scale` (`std::math::Vec3`, scale 1), `rotation` (`std::math::Quat`); `rotateY(by:)` (about its own Y axis), `offsetTo(other:, zoneSize:)`, `place(zone:, position:)`, a teleport, which cuts the blend (2026-11-27) |
+| `WorldTransform` | world tier | the kind that is already the world's, a root's: `zone` (a `ZoneCoord`, an `int32` per axis), `position` (the `float32` offset from the zone's centre) and `scale` (`std::math::F32Vec3`, scale 1), `rotation` (`std::math::F32Quat`); `rotateY(by:)` (about its own Y axis), `offsetTo(other:, zoneSize:)`, `place(zone:, position:)`, a teleport, which cuts the blend (2026-11-27) |
+| `RelativeTransform` | world tier | a child's kind, relative to its nearest ancestor that has a transform: its own value, `position`, `rotation` and `scale`, blended `Linear` as a world transform's is, and its world place, a `WorldPlace`, which the engine's `placeChild` alone writes; refused on a root and on a child with no placed ancestor (2026-12-09) |
+| `ChildOf` | world tier | a child's link to its parent, the parent's `Handle`, read by `parent()`: the loader fills it as it makes a prefab's children, and no record names it; a processor may read it, and the tool refuses one taking it by `ref` until reparenting is designed (2026-12-10) |
 | `Mesh` | frame tier | a built-in `shape` (`Box`, `Sphere`, `Plane`…) or a glTF mesh; requires a Transform and a Material |
 | `Material` | frame tier | a lit material (base colour, metallic, roughness), or a glTF one |
 | `Camera` | frame tier | a perspective or orthographic projection, near and far, and a `target`, the screen by default: a view is an entity with a Camera |
@@ -360,23 +362,24 @@ its library row.
   right after the player (KYR-82), and named layers when a game first needs them. Parent and child
   (the transform hierarchy) is KYR-62, built next for the first-person camera, which sits on the player's head, a child
   at eye height (components § Decided, 2026-12-07); until then a glTF level is flattened at load.
-  *Decided for it, not yet built* (components § Decided, 2026-12-07, KYR-62's own questions): a prefab writes its
-  `children` in an object keyed by name, each child as a prefab is written, `from` making one a nested prefab;
-  `Transform` is the interface over two kinds, `WorldTransform`, already the world's, and `RelativeTransform`,
-  relative to the nearest ancestor that has a transform, its world place cached by the engine at a step's end, and
-  a read says which space, `world()` or `relative()`: `world()` is a `WorldPlace`, a zone, a 3 × 3 part and an
-  offset, its position exact and its rotation and scale the nearest fit under a parent's skew, and `relative()` the
-  transform's own value, a `RelativePlace` (2026-12-09); a processor writes any transform as `Transform t` and reads
-  one as `const Transform t` (question 6, the same day); a processor still sees its own entity, and reaches another,
-  a child included, through `Current<C>` and `Send<C>`; and a slot drives a held thing's `WorldTransform` (KYR-83).
-  A child holds `ChildOf`, its parent's handle, read by `parent()`, which the loader fills, since records never hold
-  handles (2026-12-10); and a child under an ancestor that has a transform names its kind wherever a component needs a
-  place, since both kinds fit there, a root and a child with no placed ancestor gaining `WorldTransform` as today
-  (2026-12-10).
-  *Built of it:* the interface, its mover `rotateY` and its reads `world()` and `relative()`; `WorldTransform`,
-  which records and prefabs name; `RelativeTransform`, its own value blended as a world transform's is and its world
-  place written by the engine's `placeChild` alone, which no prefab's own entity may hold until `children` come; and the
-  frame tier's `WorldPlace` and `RelativePlace`, a place composed parent first, its rotation std's `Quat.nearestTo`.
+  *Decided for it, not yet built* (components § Decided, 2026-12-07, KYR-62's own questions): a relative transform's
+  world place refreshed by the engine at a step's end, parents first, where its chain moved; a child drawn by blending
+  each level and composing its chain; a processor still sees its own entity, and reaches another, a child included,
+  through `Current<C>` and `Send<C>`; and a slot drives a held thing's `WorldTransform` (KYR-83).
+  *Built of it:* a prefab's `children`, an object keyed by name, each child written as a prefab is, `from` making one
+  a nested prefab, a variant laying over a child by name and dropping one with `null`, each child an entity named by
+  its path, `player/head`, made right after its parent, depth-first by name; `ChildOf`, its parent's handle, read by
+  `parent()`, which the loader fills, since records never hold handles (2026-12-10); a child under an ancestor that
+  has a transform naming its kind wherever a component needs a place, since both kinds fit there, a root and a child
+  with no placed ancestor gaining `WorldTransform` as before (2026-12-10); `Transform`, the interface over two kinds,
+  `WorldTransform`, already the world's, and `RelativeTransform`, relative to the nearest ancestor that has a
+  transform, its mover `rotateY` and its reads, which say which space: `world()`, a `WorldPlace`, a zone, a 3 × 3 part
+  and an offset, its position exact and its rotation and scale the nearest fit under a parent's skew, and `relative()`,
+  the transform's own value, a `RelativePlace` (2026-12-09); a processor writing any transform as `Transform t` and
+  reading one as `const Transform t`, handed each family's own kind (question 6, 2026-12-07); `RelativeTransform`'s
+  own value blended as a world transform's is, its world place written by the engine's `placeChild` alone, so far at
+  load; and the frame tier's `WorldPlace` and `RelativePlace`, a place composed parent first, its rotation std's
+  `F32Quat.nearestTo`.
 - **No `Name` component:** the loader maps placed names to handles.
 - **Transform keeps a quaternion,** which glTF, WebXR, OpenXR and Jolt all speak. A geometric-algebra rotor is the
   same four numbers; a rotor or motor type can be tried later beside it.
