@@ -87,13 +87,32 @@ names every std::math type by its element (its KR-343), `Vec3`, `Quat` and `Mat4
 `374baf0`, fps `ae02392`), and KY-35 and KY-40 are fixed and removed. Both packages' runs on 0.9.1113 are green;
 `@kama/imagediff` 0.1.0 is released on 0.9.1111 by the Mac (its DIFF-11). **The seventy-first session built**
 KYR-62's part 2 and the collider's two items (above); fps's web code is 611,640 B since, written with its reason (fps
-`2edcc95`). **Next:** CI on the seventy-first session's push, which covers `cfb66dd`'s macOS leg, never acquired by a
-runner (GitHub's arm64 capacity); `cfb66dd`'s Linux leg is green in 1 h 21 min. `@kama/window`'s, `@kama/gpu`'s and
-`@kama/image`'s runs on their 0.9.1111 bump commits are still to re-run, since none has run past the clone of kama
-(each repository's Actions page, "Re-run all jobs"; this machine has no `gh`), `@kama/window`'s Linux leg included,
-red on `03ee60c` before. Then part 3, the render
-list carrying a mesh's world place and a child drawn by blending each level and composing its chain, and part 4, fps's
-head child carrying the camera. Beside it, KYR-13's rest: the port's other two mutations, each with a sharpened case,
+`2edcc95`), and both are pushed (kyoten `0249971`, `.siblings` naming fps `2edcc95`). **Next:** CI on `0249971`,
+queued at 01:14 UTC on 2026-12-11, which covers `cfb66dd`'s macOS leg, never acquired by a runner (GitHub's arm64
+capacity); `cfb66dd` is green on Linux in 1 h 21 min and on Windows in 4 h 37 min, its run red only for the leg that
+never ran. `@kama/window`'s, `@kama/gpu`'s and `@kama/image`'s runs on their 0.9.1111 bump commits are still to re-run,
+since none has run past the clone of kama (each repository's Actions page, "Re-run all jobs"; this machine has no
+`gh`), `@kama/window`'s Linux leg included, red on `03ee60c` before. Then **part 3**, as components.md § Decided,
+2026-12-09, points 3, 4 and 6, shapes it, test-first, in two commits:
+- **The render list carries a mesh's world place.** `DrawnMesh` (`engine/src/frame/render_frame.kama`) carries a
+  `WorldPlace` where it carries a `Pose` and a scale, and the platform's `keepMesh` (`engine/src/platform/draw.kama`)
+  builds the `F32Mat4` from its 3 × 3 part and offset, in its zone's cell, where `poseMatrix` composes a pose and a
+  scale. A camera and a light keep a `Pose`, read from a world place as the nearest fit (point 4). The case: the sketch's
+  sign, turned 30° on a wall scaled 10 × 3 × 0.5, its corner drawn where its composed place puts it, 500 mm from where
+  its nearest pose and scale would (`.scratch/s68/sketch/place.kama`).
+- **A relative child is drawn.** The extract (`extractKama` in `tools/kyoten/src/emit_world.kama`) lists a family only
+  when it holds `WorldTransform`, so a relative child's mesh, camera or light is never listed today. Each relative
+  family is listed by depth, parents first, as `pass_place` walks them: its own value blended at the frame's time
+  (`RelativeTransform.blendedTo`), composed under its nearest placed ancestor's place blended the same way (point 6),
+  and listed again while any member of its chain moved since the last list or is still blending. The case, on the
+  `children` fixture: a `Mesh` on a relative child under a root its mover slides, its drawn place at a frame between
+  two steps, the blend of each level composed, not the blend of two composed places.
+- **To settle at the step, for the owner to object to:** how the extract reaches an ancestor's blended place, by a
+  lookup through `ChildOf` for each row or by the places of the depth above kept for the frame, and what lists a child
+  again when only an ancestor moved.
+
+Then **part 4**, fps's head, a relative child at 1.6 m, carrying the camera, its pose read from the head's world place.
+Beside it, KYR-13's rest: the port's other two mutations, each with a sharpened case,
 drafted in `.scratch/s69/generic_value.py`; a generic backend refused at its record, with a fixture; `unscoped`
 replaced by the answer's `imports` map; and the tool's groups in parallel from CI's per-group times. Sessions are kept
 short: a commit's long runs go on after its push, and the session moves on (the owner, 2026-12-09).
@@ -1275,9 +1294,9 @@ forty-fourth). Where the work is:**
 **The seventy-first session** (2026-12-10, the Windows box). Nothing was incoming at its start: kyoten at `26ed498`,
 the four packages by path, fps and vr matched their origins. kama was at 0.9.1118 on its `dev`, its five versions past
 the pin closing no KY entry, so no bump was asked.
-- **CI on `cfb66dd`**, the first run on part 1 and on 0.9.1113: Linux green in 1 h 21 min; macOS never acquired by a
-  runner ("The job was not acquired by Runner of type hosted even after multiple attempts", GitHub's arm64 capacity),
-  which the session's push covers. `@kama/window`'s, `@kama/gpu`'s and `@kama/image`'s runs on their 0.9.1111 bump
+- **CI on `cfb66dd`**, the first run on part 1 and on 0.9.1113: Linux green in 1 h 21 min, Windows in 4 h 37 min;
+  macOS never acquired by a runner ("The job was not acquired by Runner of type hosted even after multiple attempts",
+  GitHub's arm64 capacity), which the session's push covers. `@kama/window`'s, `@kama/gpu`'s and `@kama/image`'s runs on their 0.9.1111 bump
   commits, red at the clone of kama before its commit was public, were left to the owner to re-run.
 - **Part 1's tool mutations** (components.md § Decided, 2026-12-10, part 1's built entry), on a worktree: 27 run, 21
   caught, one refused by kama and rewritten, one survivor sharpened (`4f82482`), three equivalent and one not
@@ -1294,6 +1313,7 @@ the pin closing no KY entry, so no bump was asked.
   it held the rotation bit for bit.
 - **The fixtures sharpened** for the mutations, tests alone (`4f82482`): a grandchild under a relative parent in
   `kinship`, `slideChild` in Constraints, and `looked`, a processor reading a collider's transform.
+- **Pushed** at the owner's word: fps `2edcc95`, then kyoten `0249971`, `.siblings` naming fps's commit.
 - **Mutations** on `../kyoten-wt-a` at `4f82482`: the tool's 19 (part 2's eight, the hook's one, the refusal's eight,
   and part 1's two re-run) and the engine's four, all caught.
 - **`../kyoten-mut` removed,** 13 GB: its 123 links unlinked each alone first, every repository they reached unchanged.
