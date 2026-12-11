@@ -92,14 +92,20 @@ names every std::math type by its element (its KR-343), `Vec3`, `Quat` and `Mat4
 `@kama/imagediff` 0.1.0 is released on 0.9.1111 by the Mac (its DIFF-11). **The seventy-second session built**
 KYR-62's parts 3 and 4 (above) and pushed them (kyoten `70d9509`, `.siblings` naming fps `97a3e4e`): fps's web code is
 617,555 B since and its lines 42, each written with its reason (fps `98b3e16`, `97a3e4e`), and the hello cube's web
-code 357,409 B. **Next:** CI on `70d9509`, which cancelled `0019b68`'s run. `0249971`'s is green on every leg, Linux in
-2 h 42 min, twice `cfb66dd`'s 1 h 21 min, its cause not read, since the logs need a sign-in. `@kama/window`'s,
-`@kama/gpu`'s and `@kama/image`'s runs on their 0.9.1111 bump commits are still to re-run, since none has run past the
-clone of kama (each repository's Actions page, "Re-run all jobs"; this machine has no `gh`), `@kama/window`'s Linux leg
-included, red on `03ee60c` before. Then:
+code 357,409 B. **Next:** CI on `70d9509`, started at 18:47 UTC on 2026-12-11 and still running on its three legs at
+the readying; it cancelled `0019b68`'s run. `0249971`'s is green on every leg, Linux in 2 h 42 min, twice `cfb66dd`'s
+1 h 21 min, its cause not read, since the logs need a sign-in. `@kama/window`'s gate is green on every leg on
+`36d44a4`, the Mac's docs commit over its 0.9.1111 bump, so its re-run is done; `@kama/gpu`'s and `@kama/image`'s runs
+on their bump commits (`fadc75c`, `1672bc5`) are still to re-run, since neither has run past the clone of kama (each
+repository's Actions page, "Re-run all jobs"; this machine has no `gh`). Then:
 - **The player's look, granular** (components.md § Decided, 2026-12-07, item 2): the head tilts itself by the
   `Actions` it carries, which needs nothing new, test-first on fps's cases: the mouse moved up tilts the camera up, the
-  crate lower in the frame, and the pitch is held short of straight up and down, its bound settled at the step.
+  crate lower in the frame, and the pitch is held short of straight up and down, its bound settled at the step. In fps,
+  the player's `head` child (`content/fps.records.json`) gains `"Actions": { "player": 1 }` and a component of the
+  game's own holding its pitch, and a processor in `src/player/` beside `walk` turns the head's `RelativeTransform`
+  about its X axis by `look.y`, as `walk` turns the body about Y by `look.x`: the pitch kept as a number and clamped,
+  never read back from a rotation. Its cases are a scripted mouse move in `example_tests.kama` (`--input`), natively
+  and on the page, the crate's middle row measured against the geometry, as part 4's were.
 - **KYR-62's second part:** `Current<C>`, `Send<C>` and a root's way to a child's handle by its name, first used by the
   player's look written at the root and compared with the granular form; a case they do not serve is brought to the
   owner with its example.
@@ -1310,6 +1316,11 @@ parameter needing a bound (`Castable<T>`), for the next bump to check. The Mac p
   cart moved at 30 Hz. One is equivalent, and one is not reachable until a row can enter after load (`Create<P>`).
 - **Pushed** as the plan had it: fps `98b3e16`, then kyoten `0019b68`; fps `97a3e4e`, then kyoten `70d9509`, `.siblings`
   naming each fps commit.
+- **Readied** at the owner's word, with no gate rerun, since only docs moved: CI on `70d9509` running on every leg;
+  `@kama/window` green on every leg on `36d44a4`, the Mac's, which claimed its WIN-24, and WIN-14, GLFW vendored, is
+  claimed by the Windows box (kama-window `7b4b27e`). kama's one commit past 0.9.1121 (`1336c57b`) is its CI's tools
+  and docs. kama-jolt's origin is at `0054a69`, tagged `v0.1.0`; `../kama-jolt` is left at `374baf0`, which `.siblings`
+  names, until the registry move.
 
 **The seventy-first session** (2026-12-10, the Windows box). Nothing was incoming at its start: kyoten at `26ed498`,
 the four packages by path, fps and vr matched their origins. kama was at 0.9.1118 on its `dev`, its five versions past
