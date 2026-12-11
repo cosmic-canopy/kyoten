@@ -96,12 +96,22 @@ fixed and removed. Both packages' runs on 0.9.1113 are green; `@kama/imagediff` 
 (its DIFF-11). **The seventy-second session built** KYR-62's parts 3 and 4 (above) and pushed them (kyoten `70d9509`,
 `.siblings` naming fps `97a3e4e`): fps's web code is 617,555 B since and its lines 42, each written with its reason (fps
 `98b3e16`, `97a3e4e`), and the hello cube's web code 357,409 B. **The seventy-third session built** the player's look,
-granular (above): fps's web code is 619,626 B and its lines 58, each written with its reason, and the hello cube's
-records hold. **Next:** CI on the session's push. `70d9509`'s run, started at 18:47 UTC, was still running on its three
-legs at the session's record. `0249971`'s is green on every leg; its Linux leg's 2 h 42 min is near `f098e1f`'s 2 h 29
-min, and `cfb66dd`'s 1 h 21 min is the outlier, unread since its log needs a sign-in. The owner re-ran `@kama/gpu`'s and
-`@kama/image`'s runs on their bump commits: `@kama/image`'s is green on `1672bc5`, and `@kama/gpu`'s on `fadc75c` was
-running. Then:
+granular (above), and pushed it (kyoten `6acd38e`, whose `.siblings` names fps `fcd9215`). fps's web code is now
+619,626 B and its lines 58, each written with its reason, and the hello cube's records hold. **Next:** CI on `6acd38e`.
+Its run started at 22:17 UTC and was still running on its three legs at the session's readying. `70d9509`'s run was
+green on Linux and macOS, and that push cancelled its Windows leg. The owner re-ran `@kama/gpu`'s and `@kama/image`'s
+runs on their bump commits, and both are green (`fadc75c`, `1672bc5`). Then:
+- **A bump to kama 0.9.1126, if the owner says so.** 0.9.1126 is `be2d5e8c`, the head of kama's public `dev` at the
+  readying. `@kama/window` moved its own pin there for WIN-24 (kama-window `15b02e5`) and raised every manifest's `kama`
+  minimum to `>=0.9.1126`. On 0.9.1113, kyoten can follow it only as far as `d53aa4a`. Its WIN-14 (`28bd396`,
+  `d53aa4a`) vendors GLFW 3.5.1 and has kama build it, so Windows links no MSYS2 GLFW. Its WIN-15, the first publish
+  (`98a5f0a`), says what 0.1.0 is, so the engine can later name it from the registry, as it names `@kama/image`.
+  kama's versions from 0.9.1114 to 0.9.1126 close no KY entry. 0.9.1121 is the source break the seventy-second session
+  noted, a cast through a type parameter needing `Castable<T>`, so the bump checks it. The bump is a commit of its own,
+  and only the smoke runs before its push.
+- **`.siblings`' kama-window moved to the head kyoten builds on,** as a commit of its own, after the smoke. Every native
+  build in the smoke compiles and links the vendored GLFW. If the bump waits, that head is `d53aa4a`, which this
+  machine's checkout already holds (below).
 - **KYR-62's second part:** `Current<C>`, `Send<C>` and a root's way to a child's handle by its name, first used by the
   player's look written at the root and compared with the granular form; a case they do not serve is brought to the
   owner with its example.
@@ -1306,6 +1316,21 @@ the FPS path, so no bump was asked.
 - **A web build ran out of memory** beside a build of kama on this machine (kama's session, `make -j20`): Firefox's
   debug leg failed at emcc's clang, "LLVM ERROR: out of memory", the other legs green, and passed run again alone. A
   local run of the web legs waits for a build of kama to end.
+- **Pushed** at the owner's word: fps `97a3e4e..fcd9215` and kyoten `485dca2..6acd38e` (`f0b5167` the cases,
+  `bcb09b9` the record, `6acd38e` `.siblings`). The smoke ran first, with none failed: the engine's tests natively in
+  debug, 1,269 cases, and the tool's `spin` and `bare` groups, 108 and 12 cases. CI runs the rest. The smoke's first
+  run was cut off when the session's process ended: `bare`'s clang exited `0xC0000409` mid-compile. Run again, it
+  passed. A stopped background run leaves its children running, so each was ended by its process tree.
+- **The mutations,** run after the push, were the four under the clamp cases, all caught (the entry's own bullet). The
+  other seven are under cases that were red first and were not run.
+- **`@kama/window` moved during the session.** kama-window's own session fast-forwarded this machine's checkout to
+  `d53aa4a` (WIN-14, GLFW vendored) at 20:31 UTC, so the session's green runs, smoke and mutations built on it.
+  `tools/siblings.sh record` took it up with fps. `6acd38e` keeps `7a53864`, restored by hand, so the commit moves fps
+  alone, and CI holds kyoten on `7a53864`. kama-window's `origin/main` has moved on to `98a5f0a` (WIN-15, 0.1.0), and
+  from `15b02e5` it needs kama 0.9.1126, so following it means a bump first (§ Where it stands).
+- **The readying:** CI on `6acd38e` was running on every leg. Both packages' re-runs are green. kama's public `dev`
+  is at 0.9.1126 (`be2d5e8c`). Its own clone here is at 0.9.1129 (`42627f86`, KR-505), and 0.9.1127 to 0.9.1129 are
+  not pushed yet.
 
 **The seventy-second session** (2026-12-11, the Windows box). Nothing was incoming at its start: kyoten at `4475372`,
 the four packages by path, fps and vr matched their origins. kama was at 0.9.1121 (`76178f5a`) on its `dev`, its eight

@@ -3186,6 +3186,13 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
     Chrome for Testing, debug and release, Firefox's debug leg run again alone after its first web build ran out of
     memory beside a build of kama on this machine. The two clamp cases were green on `97a3e4e`, where nothing tilts, so
     they are proved by mutation.
+  - **Mutations,** run after the push, natively, on fps's group alone, with the code restored byte for byte after each:
+    the four under the two clamp cases were all caught, each by those cases alone, in debug and release. With the upper
+    bound gone, a hard look up and then back down left the crate's middle at row 0, and with the lower bound gone the
+    mirrored look did the same. With the limit at 90° the crate's middle ended at rows 464 and 440, and at 88° at 440
+    and 464. The other seven mutations `.scratch/s73/mutate.py` lists were not run, because the cases over that code
+    were red first: the sign turned over, the pitch not kept, the turn about Y, `turn` ignored, `look.x` read, `tilt`
+    not scheduled, and the head's actions dropped.
   - **The page's run** is a helper of its own now, `pagePlayed`, so each browser plays the walk into the crate and the
     look up; the gate counts each leg by the walk's "the frame written is a PNG" case, and the look's own size case is
     worded apart. The look adds about 40 s a browser and mode.
