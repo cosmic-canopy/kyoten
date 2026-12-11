@@ -1802,15 +1802,26 @@ fix red first and proved by mutation (kama-audio's `AGENTS.audio.md` has each wi
   devices never reading `Closed`. Reproduced on the Mac beside kama's session's iOS sweep and a build of kama, a step
   marked in the case's words showed Chrome's worklet never answering the processor's registration for a context
   closed meanwhile, which decision 66 waits on for memory safety. 0 hangs in 16 runs beside a compile storm after.
-- **Left on macOS's runner:** the posts' buffers case (the far side's spare pool keeps 32 buffers, handed back once a
-  frame, so a runner's slow frames make the audio thread allocate), next on the Mac, with the package's move to
-  0.9.1111 once its CI is green, then the gesture cases with `main` in a worker and AUD-21.
-- **The null device's 1 ms rate bound** missed by 1.04 ms once on the Mac's gate on `df5b139`, beside another session's
-  load near 100, as CI's macOS and Windows runners missed it on `72c7214` (2.2 and 1.0 ms): a timing bound, the owner's
-  to move, put to them with its measurement.
-- **kyoten's pin, moved to 0.9.1111 by the Windows box** (`8ff620c`), was rebuilt on the Mac from a clean clone (78 s);
-  0.9.1103 is kept in `.scratch/kama-pin-0.9.1103` for `@kama/audio`'s gate until its bump. kyoten's gate was not run
-  on the Mac this session.
+- **The page route's posts are bounded** (kama-audio `98aea09`, `3bd51dd`, decision 81, the owner's "Post only with a
+  buffer (Rec.)"): measured with the page's reads stalled, the far side's buffers made and the posts waiting grew about
+  375 a second, without bound, as a hidden tab would leave them (5 s: 1,882). Now it posts only with a buffer in hand
+  from a pool of 32, a skipped quantum's reports and rows carried by its next post, and the page hands back what a read
+  read. On the way, a processor that throws now loses the device rather than leaving it running silent.
+- **The null device's live case holds its clock's wiring exactly** (`1d7e5ea`, decision 82, the owner's "Exact wiring, no
+  bound (Rec.)" after asking what others do and for the production answer without a hack): its only clock is its
+  thread, so its rate measured the machine, and decision 65's bug put back missed about as far; the 1 ms precision stays
+  with the clock cases on crafted entries, which catch that bug six ways.
+- **CI green on every runner on `1d7e5ea`**, the first since the package's CI was added. Then `b6adffe`: the real-output
+  case closes its device before its own memory goes (an early return had left it writing into a frame that had gone,
+  which a debug build aborted on CI), and the 4 MiB page case's ear scans the analyser's whole window, a slow page's
+  ticks having missed a 0.1 s chunk.
+- **The package moved to kama 0.9.1113** (`fdd3050`), kyoten's pin, and the Mac's `.kama-pin` was rebuilt there from a
+  clean clone: KR-493's new `Arena` check caught one test resetting an arena over blocks it held. **The gesture cases
+  run with `main` in a worker** (`bb9b2f4`), KAUD-16 being fixed: the page's propagation stopper is proxied to the
+  page's thread. The package's gate was green on 0.9.1113 (2,115 lines `ok`). kyoten's gate was not run on the Mac.
+- **Next for the Mac:** AUD-21, WAV through dr_wav, which begins with its layout: kama compiles a package's C into any
+  program that imports from it, so decision 23's "each codec a module a program opts into" wants a package per codec, a
+  flag the program sets, or the linker dropping an unreferenced decoder, measured, then the owner's word.
 
 **The Mac's session of 2026-12-09** (`@kama/audio`'s step 2.4, its third part, the web). The Windows box's pushes
 arrived while it read and later (kyoten to `fe74319`, then to `8b43836`, the bump among them), each sibling
