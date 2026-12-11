@@ -9,8 +9,9 @@
 //   with the mouse, and does each from a pad as from the keyboard, frame for frame.
 // - On the page in each browser the gate names, debug and release: one run, the walk into the crate.
 //
-// The camera rides the player's own entity, at its feet, until the player's head is a child of it (KYR-62), so the
-// floor is seen only from the air.
+// The camera rides the player's head, a child of its entity 1.6 m above its feet (KYR-62's part 4), its place the
+// body's turned and blended, then composed with the head's: the yard is seen from a person's eye height, the crate's
+// 2 m face from a little below its top.
 
 import { core::println, std::collections::DynamicArray, Tally, Setup, Ran, erase, has, ranAs, check, toTheGame,
          Tint, tintAt, framesApart, askBrowsers, scaleIn, written, clipped, linesAfter };
@@ -89,12 +90,14 @@ unsafe fn void fpsNative(ref Tally t, ref Setup s, const ref string game, const 
           ok: rest.read && w == 1280 && h == 720, why: "read ${rest.read}, ${w} x ${h}");
     int64 airGreen = air.greenBasisPoints();
     int64 airY = air.blueY;
-    check(t: t, name: "fps: ${leg}: at its second frame the player is in the air: its camera sees the floor below, and the crate ahead at the frame's middle",
-          ok: airGreen >= 1000 && air.blue > 0 && airY * 10 >= h * 4 && airY * 10 <= h * 6,
+    check(t: t, name: "fps: ${leg}: at its second frame the player is in the air, its eye 2.6 m up, above the crate: its camera sees the floor below and the crate low in the frame, its middle from 70% to 90% of the way down",
+          ok: airGreen >= 1000 && air.blue > 0 && airY * 10 >= h * 7 && airY * 10 <= h * 9,
           why: "green covers ${airGreen} hundredths of a percent, and the crate's middle is at row ${airY} of ${h}");
     int64 restY = rest.blueY;
-    check(t: t, name: "fps: ${leg}: a second later it has landed: its camera is at the floor, the crate above the frame's middle",
-          ok: rest.blue > 0 && restY * 8 <= h * 3, why: "the crate's middle is at row ${restY} of ${h}");
+    int64 restGreen = rest.greenBasisPoints();
+    check(t: t, name: "fps: ${leg}: a second later it has landed, its eye 1.6 m up: its camera sees the floor, and the crate's middle below the frame's middle, from 55% to 70% of the way down",
+          ok: rest.blue > 0 && restGreen >= 1000 && restY * 20 >= h * 11 && restY * 10 <= h * 7,
+          why: "green covers ${restGreen} hundredths of a percent, and the crate's middle is at row ${restY} of ${h}");
     int64 settled = framesApart(first: at + n + "rest.png", second: at + n + "later.png");
     check(t: t, name: "fps: ${leg}: landed, it stands still: half a second later the frame is the same, pixel for pixel",
           ok: settled == 0, why: "${settled} pixels differ");
@@ -111,8 +114,8 @@ unsafe fn void fpsNative(ref Tally t, ref Setup s, const ref string game, const 
     check(t: t, name: "fps: ${leg}: W held from frame 30 walks it toward the crate, which covers at least twice as much of the frame by frame 60",
           ok: restBlue > 0 && walkBlue >= restBlue * 2, why: "the crate covers ${walkBlue} pixels, where it covered ${restBlue} at rest");
     int64 stoppedShare = stopped.blueBasisPoints();
-    check(t: t, name: "fps: ${leg}: it walks into the crate and is stopped at its face, which fills the frame above the floor: from 40% to 60% of it",
-          ok: stoppedShare >= 4000 && stoppedShare <= 6000, why: "the crate covers ${stoppedShare} hundredths of a percent");
+    check(t: t, name: "fps: ${leg}: it walks into the crate and is stopped at its face, which fills the frame from its eye a step away: 99% of it or more",
+          ok: stoppedShare >= 9900, why: "the crate covers ${stoppedShare} hundredths of a percent");
     int64 held = framesApart(first: at + n + "walk-120.png", second: at + n + "walk-150.png");
     check(t: t, name: "fps: ${leg}: W still held, it stays there: half a second later the frame is the same, pixel for pixel",
           ok: held == 0 && still.read, why: "${held} pixels differ");
@@ -250,6 +253,6 @@ unsafe fn void fpsPage(ref Tally t, ref Setup s, const ref string game, const re
     check(t: t, name: "fps: ${leg}: the frame written is a PNG of the app's window size, ${width} x ${height}",
           ok: seen.read && w == width && h == height, why: "read ${seen.read}, ${w} x ${h}");
     int64 share = seen.blueBasisPoints();
-    check(t: t, name: "fps: ${leg}: W held from frame 30, it has walked into the crate and is stopped at its face by frame 120, which fills from 40% to 60% of the frame",
-          ok: share >= 4000 && share <= 6000, why: "the crate covers ${share} hundredths of a percent");
+    check(t: t, name: "fps: ${leg}: W held from frame 30, it has walked into the crate and is stopped at its face by frame 120, which fills the frame from its eye a step away: 99% of it or more",
+          ok: share >= 9900, why: "the crate covers ${share} hundredths of a percent");
 }
