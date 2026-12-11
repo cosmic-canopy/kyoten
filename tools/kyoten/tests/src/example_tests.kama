@@ -6,8 +6,9 @@
 //
 // - Natively, debug and release, the game is built once and its program run for each case: the player lands on the
 //   floor, walks into the crate and stops there, walks past it when it sidesteps first, jumps and comes down, turns
-//   with the mouse, and does each from a pad as from the keyboard, frame for frame.
-// - On the page in each browser the gate names, debug and release: one run, the walk into the crate.
+//   with the mouse, looks up and down with it, its head held short of straight up and down, and does each from a pad
+//   as from the keyboard and the mouse.
+// - On the page in each browser the gate names, debug and release: two runs, the walk into the crate and a look up.
 //
 // The camera rides the player's head, a child of its entity 1.6 m above its feet (KYR-62's part 4), its place the
 // body's turned and blended, then composed with the head's: the yard is seen from a person's eye height, the crate's
@@ -169,6 +170,39 @@ unsafe fn void fpsNative(ref Tally t, ref Setup s, const ref string game, const 
     check(t: t, name: "fps: ${leg}: it walks the way it faces: turned about, W for half a second, turned back, and the crate is farther, covering half of what it did or less",
           ok: awayBlue > 0 && awayBlue * 2 <= restBlue, why: "the crate covers ${awayBlue} pixels, where it covered ${restBlue} at rest");
 
+    // The mouse tilts its head, and the camera on it: moved up it looks up, the crate lower in the frame, and moved down
+    // it looks down, the crate higher. A tenth of a radian each way, 50 units of look at 0.002 radians a unit, keeps the
+    // crate's whole face in the frame. Each band is worked from the yard's geometry, the eye 1.6 m up and the face 4 m
+    // ahead, 0 to 2 m high, through the camera's 60° field of view: the face's middle is at 72.6% of the way down
+    // looking up, 53.5% looking down, and 62.9% level.
+    Tint lookedUp = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "tilt-up", frames: "60",
+                           script: "30:mouse.MotionY=-50");
+    Tint lookedDown = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "tilt-down", frames: "60",
+                             script: "30:mouse.MotionY=50");
+    int64 upRow = lookedUp.blueY;
+    int64 downRow = lookedDown.blueY;
+    check(t: t, name: "fps: ${leg}: the mouse moved up tilts its head up, the crate lower in the frame: its middle from 70% to 75% of the way down",
+          ok: lookedUp.blue > 0 && upRow * 100 >= h * 70 && upRow * 100 <= h * 75,
+          why: "the crate's middle is at row ${upRow} of ${h}, where it was at ${restY} at rest");
+    check(t: t, name: "fps: ${leg}: the mouse moved down tilts its head down, the crate higher in the frame: its middle from 51% to 56% of the way down",
+          ok: lookedDown.blue > 0 && downRow * 100 >= h * 51 && downRow * 100 <= h * 56,
+          why: "the crate's middle is at row ${downRow} of ${h}, where it was at ${restY} at rest");
+    // Its head stops short of straight up and down, at 89°: looked up hard, then down by 89°'s worth, 776.6715 units, it
+    // is level again, and the crate where it was at rest. A bound 1° off puts the crate's middle 12 rows away, and no
+    // bound turns the head past the vertical, the crate out of the frame.
+    Tint upBack = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "tilt-up-back", frames: "60",
+                         script: "30:mouse.MotionY=-5000,31:mouse.MotionY=776.6715");
+    Tint downBack = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "tilt-down-back", frames: "60",
+                           script: "30:mouse.MotionY=5000,31:mouse.MotionY=-776.6715");
+    int64 upBackY = upBack.blueY;
+    int64 upOff = upBackY > restY ? upBackY - restY : restY - upBackY;
+    check(t: t, name: "fps: ${leg}: looked up hard, its head stops at 89° above level: looked down by 89°'s worth, it is level again, the crate's middle where it was at rest, within 2 rows",
+          ok: upBack.blue > 0 && upOff <= 2, why: "the crate's middle is at row ${upBackY}, where it was at ${restY} at rest");
+    int64 downBackY = downBack.blueY;
+    int64 downOff = downBackY > restY ? downBackY - restY : restY - downBackY;
+    check(t: t, name: "fps: ${leg}: looked down hard, its head stops at 89° below level: looked up by 89°'s worth, it is level again, the crate's middle where it was at rest, within 2 rows",
+          ok: downBack.blue > 0 && downOff <= 2, why: "the crate's middle is at row ${downBackY}, where it was at ${restY} at rest");
+
     // A pad plays it as the keyboard does, once a button has made it player 1's.
     Tint padWalk = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "pad-walk-60", frames: "60",
                           script: "10:gamepad.North=1,11:gamepad.North=0,30:gamepad.LeftY=-1");
@@ -185,6 +219,11 @@ unsafe fn void fpsNative(ref Tally t, ref Setup s, const ref string game, const 
     int64 padX = padLook.blueX;
     check(t: t, name: "fps: ${leg}: a pad's right stick pushed right turns it right, the crate to the left of where it was",
           ok: padLook.blue > 0 && padX + w / 20 <= restX, why: "the crate's middle is at column ${padX}, where it was at ${restX}");
+    Tint padTilt = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "pad-tilt", frames: "60",
+                          script: "10:gamepad.North=1,11:gamepad.North=0,30:gamepad.RightY=-1,32:gamepad.RightY=0");
+    int64 padY = padTilt.blueY;
+    check(t: t, name: "fps: ${leg}: a pad's right stick pushed up tilts its head up, the crate lower than at rest by a twentieth of the frame or more",
+          ok: padTilt.blue > 0 && padY >= restY + h / 20, why: "the crate's middle is at row ${padY}, where it was at ${restY} at rest");
 }
 
 // On the page's canvas in each browser the gate's tools/browsers.mjs names, debug and release: the walk into the
@@ -211,12 +250,44 @@ unsafe fn void fpsBrowsers(ref Tally t, ref Setup s, const ref string game, cons
     }
 }
 
+// The walk into the crate, and a look up. The gate counts each leg by the walk's "the frame written is a PNG" line, a
+// leg's one, so the look's own size case is worded apart.
 unsafe fn void fpsPage(ref Tally t, ref Setup s, const ref string game, const ref string manifest,
                        const ref string browser, const ref string kind, const ref DynamicArray<string> flags,
                        bool release) {
     string mode = release ? "release" : "debug";
     string leg = "in ${kind}, ${mode}";
-    string frame = game + "/out/frames/" + kind + "-" + mode + "-walk-120.png";
+    float64 scale = scaleIn(flags: flags);
+    int64 width = cast<int64>(1280.0 * scale + 0.5);
+    int64 height = cast<int64>(720.0 * scale + 0.5);
+    Tint seen = pagePlayed(t: t, s: s, game: game, manifest: manifest, browser: browser, kind: kind, flags: flags,
+                           release: release, name: "walk-120", frames: "120", script: "30:keyboard.KeyW=1");
+    int64 w = seen.width;
+    int64 h = seen.height;
+    check(t: t, name: "fps: ${leg}: the frame written is a PNG of the app's window size, ${width} x ${height}",
+          ok: seen.read && w == width && h == height, why: "read ${seen.read}, ${w} x ${h}");
+    int64 share = seen.blueBasisPoints();
+    check(t: t, name: "fps: ${leg}: W held from frame 30, it has walked into the crate and is stopped at its face by frame 120, which fills the frame from its eye a step away: 99% of it or more",
+          ok: share >= 9900, why: "the crate covers ${share} hundredths of a percent");
+    // The mouse moved up, as natively: the band is a share of the frame's height, so it holds at the page's scale.
+    Tint up = pagePlayed(t: t, s: s, game: game, manifest: manifest, browser: browser, kind: kind, flags: flags,
+                         release: release, name: "tilt-up", frames: "60", script: "30:mouse.MotionY=-50");
+    int64 uw = up.width;
+    int64 uh = up.height;
+    int64 upRow = up.blueY;
+    check(t: t, name: "fps: ${leg}: the mouse moved up tilts its head up, the crate lower in a frame of the window's size: its middle from 70% to 75% of the way down",
+          ok: up.read && uw == width && uh == height && up.blue > 0 && upRow * 100 >= uh * 70 && upRow * 100 <= uh * 75,
+          why: "read ${up.read}, ${uw} x ${uh}, and the crate's middle is at row ${upRow}");
+}
+
+// One run on the page's canvas through `kyoten run`, `--fixed-fps 60 --quit-after <frames>`, played by `script`, its
+// last frame printed as base64 and written where it was asked: what it saw, measured, none where the run printed none.
+unsafe fn Tint pagePlayed(ref Tally t, ref Setup s, const ref string game, const ref string manifest,
+                          const ref string browser, const ref string kind, const ref DynamicArray<string> flags,
+                          bool release, const ref string name, const ref string frames, const ref string script) {
+    string mode = release ? "release" : "debug";
+    string leg = "in ${kind}, ${mode}";
+    string frame = game + "/out/frames/" + kind + "-" + mode + "-" + name + ".png";
     erase(path: frame);
     DynamicArray<string> kamaFlags = DynamicArray.empty();
     if (release) { kamaFlags.add(item: "--release"); }
@@ -228,31 +299,21 @@ unsafe fn void fpsPage(ref Tally t, ref Setup s, const ref string game, const re
     options.add(item: "--fixed-fps");
     options.add(item: "60");
     options.add(item: "--quit-after");
-    options.add(item: "120");
+    options.add(item: copy frames);
     options.add(item: "--input");
-    options.add(item: "30:keyboard.KeyW=1");
+    options.add(item: copy script);
     options.add(item: "--write-frame");
     options.add(item: copy frame);
     Ran drawn = s.kyotenOnIn(browser: browser, command: "run", manifest: manifest,
                              more: toTheGame(flags: give kamaFlags, options: options));
-    ranAs(t: t, name: "fps: ${leg}: played on the page's canvas, the run ends with 0 once the last frame is printed",
+    ranAs(t: t, name: "fps: ${leg}: `${name}` played on the page's canvas, the run ends with 0 once the last frame is printed",
           r: drawn, want: 0, says: "");
     DynamicArray<string> printed = linesAfter(text: drawn.said(), prefix: "kyoten: frame " + frame + " ");
     isize lines = printed.length();
-    check(t: t, name: "fps: ${leg}: the run prints the frame once, `kyoten: frame <path> <base64 PNG>`, naming the path it was asked",
+    check(t: t, name: "fps: ${leg}: `${name}` prints its frame once, `kyoten: frame <path> <base64 PNG>`, naming the path it was asked",
           ok: lines == 1, why: "${lines} such lines in: " + clipped(text: drawn.said(), most: 2000));
-    if (lines != 1) { return; }
+    if (lines != 1) { return Tint.none(); }
     string why = written(text: printed[0], path: frame);
-    check(t: t, name: "fps: ${leg}: the printed frame is base64, written to the path it names", ok: why.isEmpty(), why: why);
-    float64 scale = scaleIn(flags: flags);
-    int64 width = cast<int64>(1280.0 * scale + 0.5);
-    int64 height = cast<int64>(720.0 * scale + 0.5);
-    Tint seen = tintAt(path: frame);
-    int64 w = seen.width;
-    int64 h = seen.height;
-    check(t: t, name: "fps: ${leg}: the frame written is a PNG of the app's window size, ${width} x ${height}",
-          ok: seen.read && w == width && h == height, why: "read ${seen.read}, ${w} x ${h}");
-    int64 share = seen.blueBasisPoints();
-    check(t: t, name: "fps: ${leg}: W held from frame 30, it has walked into the crate and is stopped at its face by frame 120, which fills the frame from its eye a step away: 99% of it or more",
-          ok: share >= 9900, why: "the crate covers ${share} hundredths of a percent");
+    check(t: t, name: "fps: ${leg}: `${name}`'s printed frame is base64, written to the path it names", ok: why.isEmpty(), why: why);
+    return tintAt(path: frame);
 }
