@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-10, the seventy-first session)
+## Where it stands (2026-12-11, the seventy-second session)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -23,7 +23,8 @@ the spin fixture runs headless on every leg.
 first in `kyoten-example-fps` and since the sixty-sixth session in kyoten as `templates/hello-cube/`, a test project the
 gate never skips, drawn natively and in each browser, debug and release, by the tool's tests, its lines and its web code
 held to its records by the gate ([design/examples.md](design/examples.md) § Decided, 2026-12-04). Its web code is
-357,109 B on emcc 7.0.4 since KYR-62's part 1 and the bump to kama 0.9.1113 (the seventieth session), 351,391 B since
+357,409 B on emcc 7.0.4 since KYR-62's part 3 (the seventy-second session), 357,109 B since KYR-62's part 1 and the
+bump to kama 0.9.1113 (the seventieth session), 351,391 B since
 KYR-62's second piece (the sixty-ninth session), 351,351 B since the bump to
 kama 0.9.1111, its JS LF on every host, 351,469 B since the bump to kama 0.9.1103 (the sixty-seventh session),
 350,872 B since the scripted device (the sixty-sixth session), 347,695 B since the empty world's frame, 347,469 B since
@@ -57,7 +58,7 @@ natively and on wasm, debug and release, a walk's hash equal on every leg; `kyot
 **Step 12's first part is built** (KYR-11, the sixty-sixth session; [design/examples.md](design/examples.md) § Decided,
 2026-12-07, its built entry): in `kyoten-example-fps` the player walks, jumps, turns and collides in a yard of box
 prefabs on Jolt, played by script with KYR-84's `--input`, natively and in each browser, debug and release. Its camera
-rides the player's own entity until its head is a child of it. **KYR-62 is under way:** its questions are answered
+rides the player's head, a child 1.6 m above its feet, since KYR-62's part 4. **KYR-62 is under way:** its questions are answered
 (components.md § Decided, 2026-12-07, questions 2 to 4, 6, 8 and 9, and 2026-12-09, the sixty-eighth session's questions
 3 and 4), and its first piece, the `Transform` interface over `WorldTransform`, is on `main` (kyoten `cb573e4`, fps
 `4447435`). Its second is built (the sixty-ninth session; components.md § Decided, 2026-12-09, its built entry): the
@@ -70,7 +71,10 @@ of 2026-12-10 settled (`ecd0dd0`, `5635708`, `0a5e97b`). Its part 2 is built (th
 components.md § Decided, 2026-12-10, its second built entry): the end-of-step pass, each relative child placed where
 its chain moved, parents first, after Constraints' processors (`090be16`), with physics.md's items 1 and 2 of
 2026-12-07 (physics.md § Decided, 2026-12-10): a collider at its world place, and one whose chain moves refused at
-build, naming what moves (`a8c6ef9`, `d9498d6`). **CI runs the gate** (KYR-13's first
+build, naming what moves (`a8c6ef9`, `d9498d6`). Its parts 3 and 4 are built (the seventy-second session;
+components.md § Decided, 2026-12-11, its two built entries): the render list carries a drawn mesh's world place, laid
+out as its matrix in its zone's cell (`9e92f7f`); a relative child is drawn, each level blended at the frame's time and
+its chain composed, parents first (`6f775cd`); and fps's head carries its camera (fps `97a3e4e`). **CI runs the gate** (KYR-13's first
 part, brought forward: web-and-native.md § Decided, 2026-12-08): `tools/test.sh` on GitHub's hosted runners, Linux,
 Windows and macOS, on `main`'s newest commit, a newer push cancelling the run before it, the browser legs on macOS's
 runner alone. It ran green on every leg first on `fe74319`, Windows's in 4 h 33 min, the tool's tests 92% of its gate;
@@ -85,37 +89,26 @@ session built** KYR-62's next piece's part 1 (above) and the bump to kama 0.9.11
 names every std::math type by its element (its KR-343), `Vec3`, `Quat` and `Mat4` now `F32Vec3`, `F32Quat` and
 `F32Mat4`, renamed in every tracked `.kama` file here and in both packages (kama-graphics `f0ef706`, kama-jolt
 `374baf0`, fps `ae02392`), and KY-35 and KY-40 are fixed and removed. Both packages' runs on 0.9.1113 are green;
-`@kama/imagediff` 0.1.0 is released on 0.9.1111 by the Mac (its DIFF-11). **The seventy-first session built**
-KYR-62's part 2 and the collider's two items (above); fps's web code is 611,640 B since, written with its reason (fps
-`2edcc95`), and both are pushed (kyoten `0249971`, `.siblings` naming fps `2edcc95`). **Next:** CI on `0249971`,
-queued at 01:14 UTC on 2026-12-11, which covers `cfb66dd`'s macOS leg, never acquired by a runner (GitHub's arm64
-capacity); `cfb66dd` is green on Linux in 1 h 21 min and on Windows in 4 h 37 min, its run red only for the leg that
-never ran. `@kama/window`'s, `@kama/gpu`'s and `@kama/image`'s runs on their 0.9.1111 bump commits are still to re-run,
-since none has run past the clone of kama (each repository's Actions page, "Re-run all jobs"; this machine has no
-`gh`), `@kama/window`'s Linux leg included, red on `03ee60c` before. Then **part 3**, as components.md § Decided,
-2026-12-09, points 3, 4 and 6, shapes it, test-first, in two commits:
-- **The render list carries a mesh's world place.** `DrawnMesh` (`engine/src/frame/render_frame.kama`) carries a
-  `WorldPlace` where it carries a `Pose` and a scale, and the platform's `keepMesh` (`engine/src/platform/draw.kama`)
-  builds the `F32Mat4` from its 3 × 3 part and offset, in its zone's cell, where `poseMatrix` composes a pose and a
-  scale. A camera and a light keep a `Pose`, read from a world place as the nearest fit (point 4). The case: the sketch's
-  sign, turned 30° on a wall scaled 10 × 3 × 0.5, its corner drawn where its composed place puts it, 500 mm from where
-  its nearest pose and scale would (`.scratch/s68/sketch/place.kama`).
-- **A relative child is drawn.** The extract (`extractKama` in `tools/kyoten/src/emit_world.kama`) lists a family only
-  when it holds `WorldTransform`, so a relative child's mesh, camera or light is never listed today. Each relative
-  family is listed by depth, parents first, as `pass_place` walks them: its own value blended at the frame's time
-  (`RelativeTransform.blendedTo`), composed under its nearest placed ancestor's place blended the same way (point 6),
-  and listed again while any member of its chain moved since the last list or is still blending. The case, on the
-  `children` fixture: a `Mesh` on a relative child under a root its mover slides, its drawn place at a frame between
-  two steps, the blend of each level composed, not the blend of two composed places.
-- **To settle at the step, for the owner to object to:** how the extract reaches an ancestor's blended place, by a
-  lookup through `ChildOf` for each row or by the places of the depth above kept for the frame, and what lists a child
-  again when only an ancestor moved.
+`@kama/imagediff` 0.1.0 is released on 0.9.1111 by the Mac (its DIFF-11). **The seventy-second session built**
+KYR-62's parts 3 and 4 (above) and pushed them (kyoten `70d9509`, `.siblings` naming fps `97a3e4e`): fps's web code is
+617,555 B since and its lines 42, each written with its reason (fps `98b3e16`, `97a3e4e`), and the hello cube's web
+code 357,409 B. **Next:** CI on `70d9509`, which cancelled `0019b68`'s run. `0249971`'s is green on every leg, Linux in
+2 h 42 min, twice `cfb66dd`'s 1 h 21 min, its cause not read, since the logs need a sign-in. `@kama/window`'s,
+`@kama/gpu`'s and `@kama/image`'s runs on their 0.9.1111 bump commits are still to re-run, since none has run past the
+clone of kama (each repository's Actions page, "Re-run all jobs"; this machine has no `gh`), `@kama/window`'s Linux leg
+included, red on `03ee60c` before. Then:
+- **The player's look, granular** (components.md § Decided, 2026-12-07, item 2): the head tilts itself by the
+  `Actions` it carries, which needs nothing new, test-first on fps's cases: the mouse moved up tilts the camera up, the
+  crate lower in the frame, and the pitch is held short of straight up and down, its bound settled at the step.
+- **KYR-62's second part:** `Current<C>`, `Send<C>` and a root's way to a child's handle by its name, first used by the
+  player's look written at the root and compared with the granular form; a case they do not serve is brought to the
+  owner with its example.
 
-Then **part 4**, fps's head, a relative child at 1.6 m, carrying the camera, its pose read from the head's world place.
-Beside it, KYR-13's rest: the port's other two mutations, each with a sharpened case,
-drafted in `.scratch/s69/generic_value.py`; a generic backend refused at its record, with a fixture; `unscoped`
-replaced by the answer's `imports` map; and the tool's groups in parallel from CI's per-group times. Sessions are kept
-short: a commit's long runs go on after its push, and the session moves on (the owner, 2026-12-09).
+Beside them, KYR-13's rest: the port's other two mutations, each with a sharpened case, drafted in
+`.scratch/s69/generic_value.py`; a generic backend refused at its record, with a fixture; `unscoped` replaced by the
+answer's `imports` map; and the tool's groups in parallel from CI's per-group times. Off the FPS path, `@kama/jolt`
+from the registry (ROADMAP's KYR-17 row). Sessions are kept short: a commit's long runs go on after its push, and the
+session moves on (the owner, 2026-12-09).
 
 **Three machines work the slice** (the owner, 2026-12-08: "Would it help to start splitting some tasks between my
 Linux or Mac machines? I would like to try and speed up development a bit if possible."), each claiming a row in its
@@ -1290,6 +1283,33 @@ forty-fourth). Where the work is:**
      the generated `run` in the tool, test-first on its fixtures, `spin` running through it natively and on wasm under
      `--headless --fixed-fps 60 --quit-after N`; `engine/content/`'s first record;
      `folderFor` and its exception removed; REFERENCE's tier picture with `run` in `kyoten::platform`.
+
+**The seventy-second session** (2026-12-11, the Windows box). Nothing was incoming at its start: kyoten at `4475372`,
+the four packages by path, fps and vr matched their origins. kama was at 0.9.1121 (`76178f5a`) on its `dev`, its eight
+versions past the pin closing no KY entry, so no bump was asked; 0.9.1121 is a source break, a cast through a type
+parameter needing a bound (`Castable<T>`), for the next bump to check. The Mac published `@kama/jolt` 0.1.0 (kama-jolt
+`d15a6d2` to `0054a69`), its source unchanged since `374baf0`; naming it from the registry is deferred off the FPS path
+(ROADMAP's KYR-17 row). `../kama-audio` was fast-forwarded.
+- **CI on `0249971`** green on every leg, covering `cfb66dd`'s macOS leg: Linux in 2 h 42 min, macOS 3 h 02 min,
+  Windows 5 h 15 min. Linux's gate step took twice `cfb66dd`'s, 9,634 s against 4,682 s, its cause not read. The three
+  packages' runs on their 0.9.1111 bumps are still to re-run, and `@kama/audio`'s two newest are red, the Mac's.
+- **Built: KYR-62's part 3** (`9e92f7f`, `6f775cd`; components.md § Decided, 2026-12-11, its first built entry): a
+  drawn mesh carries its world place, laid out as its matrix in its zone's cell, and a relative child is drawn, each
+  level blended at the frame's time and its chain composed, parents first. The hello cube's web code is 357,409 B and
+  fps's 612,071 B, each written with its reason (fps `98b3e16`).
+- **Built: KYR-62's part 4** (fps `97a3e4e`, its cases kyoten `e941d34`; components.md § Decided, 2026-12-11, its
+  second built entry): fps's head, 1.6 m above the player's feet, carries its camera, and four of fps's cases are
+  rewritten for the eye, each red first natively. fps's web code is 617,555 B and its lines 42, each written with its
+  reason.
+- **Settled at the step, for the owner to object to,** in part 3's entry: an ancestor's blended place is the frame place
+  its depth kept, as Bevy's `GlobalTransform` and Unity's `LocalToWorld` keep a world matrix; and what lists a child
+  again is known by chunk.
+- **Mutations** on `../kyoten-wt-a`, after the push: the engine's four on part 3's first commit, all caught; the tool's
+  24 on both, 17 caught at once and seven survived. Five were caught once the `children` fixture gained the entities
+  they lacked (`0a2c394`, tests alone): a rider under the cage, a still porch with a group and a sliding lamp, and a
+  cart moved at 30 Hz. One is equivalent, and one is not reachable until a row can enter after load (`Create<P>`).
+- **Pushed** as the plan had it: fps `98b3e16`, then kyoten `0019b68`; fps `97a3e4e`, then kyoten `70d9509`, `.siblings`
+  naming each fps commit.
 
 **The seventy-first session** (2026-12-10, the Windows box). Nothing was incoming at its start: kyoten at `26ed498`,
 the four packages by path, fps and vr matched their origins. kama was at 0.9.1118 on its `dev`, its five versions past

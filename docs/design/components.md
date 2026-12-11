@@ -3080,3 +3080,77 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
     Update's end by `slideChild` in Constraints (`4f82482`), sharpened for it.
   - **Next:** the render list's place and the per-level blend (part 3); then fps's head child carrying the camera
     (part 4).
+- **2026-12-11, built: the render list's place and the per-level blend** (KYR-62's next piece, part 3, the
+  seventy-second session, `9e92f7f` and `6f775cd`), test-first on kama 0.9.1113, as the 2026-12-09 entry's points 3, 4
+  and 6 shape it.
+  - **A drawn mesh carries its world place** (`9e92f7f`). `DrawnMesh` carries a `WorldPlace`, its zone, 3 × 3 part and
+    offset, where it carried a `Pose` and a scale, so a mesh whose chain skews it, a child turned under a parent's
+    uneven scale, is drawn as its chain composes it. The platform's `keepMesh` lays the place out as the `F32Mat4` an
+    instance is placed by, `placeMatrix`: the part's columns, each with w 0, and the offset with w 1, in its zone's
+    cell. A camera and a light keep their `Pose` (point 4), and `poseMatrix` stays for them. The tool's extract writes a
+    mesh's entry from its world transform blended at the frame's time, made a world place.
+  - **A relative child is drawn** (`6f775cd`). The extract lists each family holding `RelativeTransform`, by depth,
+    parents first, as `pass_place` walks them. A row's own value is blended at the frame's time, its nearest placed
+    ancestor's place is found and blended the same way, and the two are composed with `WorldPlace.then`: each level
+    blended, then its chain composed, so a child turning with its parent is drawn on the arc it turns through, never on
+    the chord between two composed places (point 6). A mesh carries that place; a camera's and a light's pose is read
+    from it as the nearest fit, its zone, position and rotation (point 4).
+  - **What a relative family keeps for it:** each row's frame place and its root's cut count, `shown_place` and
+    `shown_cuts`, as the last list that wrote them drew them, and per chunk that list's number, `shown_list`; the world
+    counts its lists. `shown_above` climbs from a child's link to its nearest ancestor with a transform, past a group
+    with none, as `place_above` does: a world-kind ancestor's place blended at the frame's time, a relative one's the
+    frame place its depth's walk kept before its children's. The code is generated only where a family holds the
+    relative kind, so fps and the hello cube regenerate byte for byte.
+  - **Settled at the step, for the owner to object to:**
+    1. **An ancestor's blended place is the frame place its depth kept,** reached by one lookup, or a climb past a
+       group with no transform, as the peers keep a world matrix per entity (Bevy's `GlobalTransform`, Unity's
+       `LocalToWorld`). Climbing the whole chain for each row and blending each level, the other way, keeps nothing but
+       costs a lookup a level for each child every frame and repeats its siblings' work. An undrawn middle level is still
+       walked, since it carries the place to its drawn children.
+    2. **What lists a child again is known by chunk,** as the end-of-step pass's moves are: a world-kind ancestor's
+       column handed to a writer since the last list or still blending, a relative ancestor's chunk whose frame places
+       this list rewrote, or its own value moved or still blending. Listing a row that did not move costs work and
+       never draws a wrong place.
+  - **Tested:** the engine's `skewCases`, the sixty-eighth session's sketch's sign, turned 30° on a wall scaled 10 × 3
+    × 0.5: its corner, carried through the instance's matrix, lands where its composed place puts it, 530 mm from where
+    its nearest position, rotation and scale put it; and its matrix is its part's columns and its offset, bit for bit, in
+    its zone's cell. Both red on a stub building the matrix from the nearest fit, then green; the engine's 1,269 cases.
+    The `children` fixture gains a crane turning a quarter turn a step, its boom a relative mesh with a slider of its
+    own, the boom's hook a light and an eye a camera; a still shed with a roof; and a lift teleported each step, with a
+    cage. Lists at four frame times hold the boom on the arc at its own value and its root's turn, each blended, the
+    still hook listed under its moving parent, the hook's light and the eye's camera posed from their places, the cage
+    carrying its root's cut count, the roof listed in the whole list alone, and the last list empty: the group 28 cases,
+    six red before the extract listed relative families, and 32 once sharpened for the mutations (`0a2c394`).
+  - **Its mutations,** on a worktree after the push. The engine's four, on the first commit, all caught: the matrix
+    built from the nearest fit, its columns transposed, its offset dropped, and the origin's cell. So was the tool's
+    mesh place taken unblended, on the `drawn` fixture. Of the tool's 23 on the extract of a relative child, 16 were
+    caught at once, and seven survived for want of an entity the fixture lacked:
+    - five were caught once the `children` fixture gained them (`0a2c394`): a rider under the cage, a relative parent's
+      cut count; a still porch whose group holds no transform and whose lamp slides by its own value, the climb past the
+      group, a child's own move and its own blend; and a cart moved at 30 Hz, an ancestor handed out once since the last
+      list, which has no sample before its newest, so its blend says nothing and only its step does;
+    - one is equivalent (own-whole-ignored): at the first list every row is entering, and at a later whole list each
+      row's kept place is still right, since a row whose chain changed was placed again;
+    - one is not reachable by any build the tool makes today (entering-ignored): no row enters after load until
+      `Create<P>` is built, and the first list is whole. It stays open until a row can enter.
+  - **The web code** grew with the first commit: the hello cube's to 357,409 B (+300 B) and fps's to 612,071 B (+431 B)
+    on emcc 7.0.4, each written with its reason (fps `98b3e16`); the second regenerates both byte for byte.
+  - **Next:** fps's head child carrying the camera (part 4).
+- **2026-12-11, built: fps's head carries the camera** (KYR-62's next piece, part 4, the seventy-second session; fps
+  `97a3e4e`, its cases kyoten `e941d34`), as the 2026-12-09 entry's questions 3 and 4 shape it.
+  - **The player prefab's `children`** hold `head`, a `RelativeTransform` 1.6 m above the player's feet, and the
+    `Camera` moves to it from the player's own entity. Its place is the body's, turned and blended at the frame's time,
+    composed with the head's (part 3), and the camera's pose is read from that place. Nothing in the engine changed for
+    it: fps names the head in its records alone, and the tool generates the rest.
+  - **Tested** in kyoten's tool tests (`example_tests.kama`): four of fps's cases rewritten for the eye, their bounds
+    from the yard's geometry and the camera's 60° field of view. In the air at the second frame, the eye 2.6 m up, the
+    crate's middle is at row 572 of 720; landed, the floor is in sight and the crate's middle at row 453; at the crate's
+    face the crate fills the frame, natively and on the page. Each was red natively on the camera at the feet, at rows
+    358 and 203 with no floor and half the frame at the face, then green: 38 cases natively and 68 with the page in Edge,
+    Firefox 160 and Chrome for Testing, debug and release.
+  - **The records:** fps's lines 41 to 42, and its web code 612,071 B to 617,555 B on emcc 7.0.4, 5,442 B of wasm and
+    42 B of JS: fps holds a relative family for the first time, so its generated world gains the loader's children, the
+    end-of-step pass and the extract's frame places. Each is written with its reason.
+  - **Next:** the player's look granular, the head tilting itself by the `Actions` it carries, which needs nothing new
+    (the 2026-12-07 entry, item 2); then KYR-62's second part, `Current<C>`, `Send<C>` and a root's way to a child's
+    handle by its name, first used by the player's look written at the root and compared with the granular form.
