@@ -194,6 +194,7 @@ fn string tablesKama(const ref string game, const ref DynamicArray<Family> famil
         foreach (const ref Component c in f.components().iterConst()) { imports.add(path: c.path()); }
     }
     imports.add(path: "kyoten::frame::Handle");
+    if (anyRelative(families: families)) { imports.add(path: "kyoten::frame::WorldPlace"); }
     imports.add(path: "kyoten::world::ChunkSize");
     imports.add(path: "kyoten::world::Lookup");
     imports.add(path: "kyoten::world::Place");
@@ -210,6 +211,7 @@ fn string tablesKama(const ref string game, const ref DynamicArray<Family> famil
     if (placing) {
         imports.add(path: inRoot(game: game, name: placePass()));
         imports.add(path: inRoot(game: game, name: placeAbove()));
+        imports.add(path: inRoot(game: game, name: shownAbove()));
     }
     string handle = imports.nameOf(path: "kyoten::frame::Handle");
     string chunkSize = imports.nameOf(path: "kyoten::world::ChunkSize");
@@ -239,8 +241,11 @@ fn string tablesKama(const ref string game, const ref DynamicArray<Family> famil
             bytes = bytes + "sizeof(" + imports.nameOf(path: c.path()) + ") + ";
             if (s.blends(path: c.path())) { bytes = bytes + "sizeof(" + imports.nameOf(path: c.path()) + ") + "; }
         }
+        bool relative = !columnOf(f: f, path: relativeTransform()).isEmpty();
+        if (relative) { bytes = bytes + "sizeof(" + imports.nameOf(path: "kyoten::frame::WorldPlace") + ") + sizeof(uint32) + "; }
         bytes = bytes + "sizeof(" + handle + ")";
-        t = t + "\n// `" + f.root() + "`'s family: a row is its components, a blending one's previous sample, and its handle, and a\n";
+        t = t + "\n// `" + f.root() + "`'s family: a row is its components, a blending one's previous sample, "
+            + (relative ? "its frame place and cuts, " : "") + "and its handle, and a\n";
         t = t + "// chunk holds as many rows as fit\n";
         t = t + "// 16 KiB, at most 128 (components § Decided, question 6, choice 4).\n";
         t = t + "comptime int32 " + rows + " = cast<int32>(" + chunkSize + "::rowsFor(rowBytes: cast<isize>(" + bytes + ")));\n\n";
@@ -257,9 +262,15 @@ fn string tablesKama(const ref string game, const ref DynamicArray<Family> famil
         t = t + "    public " + inlineArray + "<" + handle + ">#(" + rows + ") " + handleColumn() + " = " + inlineArray + ".empty();\n";
         t = t + "    // Its rows as of the last render list: the rows past them entered since (step 9).\n";
         t = t + "    public int32 " + listedRows() + " = 0;\n";
-        if (!columnOf(f: f, path: relativeTransform()).isEmpty()) {
+        if (relative) {
             t = t + "    // The step the end-of-step pass last wrote a row's world place at, -1 never: what the chains below it read.\n";
             t = t + "    public int64 " + placedStep() + " = -1;\n";
+            string placeType = imports.nameOf(path: "kyoten::frame::WorldPlace");
+            t = t + "    // Each row's world place at the frame's time, its chain blended level by level and composed, and its root's cut\n";
+            t = t + "    // count, as the last render list that wrote them drew them; and that list, -1 never: what the chains below read.\n";
+            t = t + "    public " + inlineArray + "<" + placeType + ">#(" + rows + ") " + shownPlace() + " = " + inlineArray + ".empty();\n";
+            t = t + "    public " + inlineArray + "<uint32>#(" + rows + ") " + shownCuts() + " = " + inlineArray + ".empty();\n";
+            t = t + "    public int64 " + shownList() + " = -1;\n";
         }
         t = t + "\n";
         t = t + "    public default ctor empty() { }\n}\n\n";
@@ -272,6 +283,7 @@ fn string tablesKama(const ref string game, const ref DynamicArray<Family> famil
         if (placing) {
             t = t + "    friend " + placePass() + "[chunks];\n";
             t = t + "    friend " + placeAbove() + "[chunks];\n";
+            t = t + "    friend " + shownAbove() + "[chunks];\n";
         }
         t = t + "\n    public ctor make(isize count) { this.chunks = " + fixed + ".make(size: count); }\n\n";
         t = t + "    // A row from a prefab's values, with the handle the lookup issues at its place, or none when every chunk is\n";
@@ -293,6 +305,11 @@ fn string tablesKama(const ref string game, const ref DynamicArray<Family> famil
                 t = t + "                Result<Unit, " + full + "<" + ty + ">> before${i} = this.chunks[k]." + previousColumn(field: c.field()) + ".add(item: row." + c.field() + ");\n";
             }
             i = i + 1;
+        }
+        if (relative) {
+            string placeType = imports.nameOf(path: "kyoten::frame::WorldPlace");
+            t = t + "                Result<Unit, " + full + "<" + placeType + ">> shownAt = this.chunks[k]." + shownPlace() + ".add(item: " + placeType + ".identity());\n";
+            t = t + "                Result<Unit, " + full + "<uint32>> shownCut = this.chunks[k]." + shownCuts() + ".add(item: 0);\n";
         }
         t = t + "                Result<Unit, " + full + "<" + handle + ">> addedHandle = this.chunks[k]." + handleColumn() + ".add(item: who);\n";
         t = t + "                return Optional::Some(value: who);\n";
@@ -590,6 +607,8 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
     if (placing) {
         imports.declare(name: placePass());
         imports.declare(name: placeAbove());
+        imports.declare(name: shownAbove());
+        imports.add(path: relativeTransform());
         imports.add(path: "kyoten::frame::Handle");
         imports.add(path: "kyoten::frame::WorldPlace");
         imports.add(path: "kyoten::world::Place");
@@ -618,7 +637,7 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
     t = t + "// The generator's own names: no game writes them.\n\n";
     t = t + imports.block();
     t = t + "export { pass_input, pass_update, pass_constraints, pass_output, " + requestsPass() + ", " + extractPass()
-        + (gains ? ", " + gainedPass() : "") + (placing ? ", " + placePass() + ", " + placeAbove() : "") + " };\n";
+        + (gains ? ", " + gainedPass() : "") + (placing ? ", " + placePass() + ", " + placeAbove() + ", " + shownAbove() : "") + " };\n";
     int32 counter = 0;
     foreach (Phase phase in phases()) {
         if (phase == Phase::Input) {
@@ -778,7 +797,10 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
         t = t + "    };\n";
         t = t + "}\n";
     }
-    if (placing) { t = t + placeKama(families: families, imports: imports, world: world); }
+    if (placing) {
+        t = t + placeKama(families: families, imports: imports, world: world);
+        t = t + shownKama(families: families, s: s, imports: imports, world: world);
+    }
     t = t + extractKama(families: families, s: s, imports: imports, worldNames: worldNames, world: world);
     return t;
 }
@@ -789,6 +811,14 @@ fn string placePass() { return "pass_place"; }
 fn string placeAbove() { return "place_above"; }
 // A chunk's step its rows were last placed at, by the pass; an underscore, as a stamp's, so it meets no column.
 fn string placedStep() { return "placed_step"; }
+// What the extract keeps for a relative child (components § Decided, 2026-12-09, question 4): the helper that finds the
+// frame place a child is composed under; each row's world place at the frame's time and its root's cut count, as the
+// last list that wrote them drew them; the list that last wrote a row's of a chunk; and the world's count of lists.
+fn string shownAbove() { return "shown_above"; }
+fn string shownPlace() { return "shown_place"; }
+fn string shownCuts() { return "shown_cuts"; }
+fn string shownList() { return "shown_list"; }
+fn string listCount() { return "list_count"; }
 
 // Whether any family holds the relative kind, so the world places children at each step's end.
 fn bool anyRelative(const ref DynamicArray<Family> families) {
@@ -908,6 +938,204 @@ fn string placeKama(const ref DynamicArray<Family> families, const ref ImportSet
     return t;
 }
 
+// The extract's finder for a relative child (components § Decided, 2026-12-09, question 4): `shown_above` follows a
+// child's link to its nearest ancestor that has a transform, past any with none, as `place_above` does, and gives that
+// ancestor's world place at the frame's time and its root's cut count. A world transform's is blended at the frame's
+// time, and its chain changed since the last list where its column was handed to a writer since or is still blending; a
+// relative one's is the frame place the extract kept for it, its depth's walk coming before its children's, and its
+// chain changed where this list kept its chunk's.
+fn string shownKama(const ref DynamicArray<Family> families, const ref Schedule s, const ref ImportSet imports,
+                    const ref string world) {
+    string handle = imports.nameOf(path: "kyoten::frame::Handle");
+    string place = imports.nameOf(path: "kyoten::frame::WorldPlace");
+    string at = imports.nameOf(path: "kyoten::world::Place");
+    string frameTime = imports.nameOf(path: "kyoten::frame::FrameTime");
+    string worldKind = imports.nameOf(path: worldTransform());
+    string blendCall = imports.nameOf(path: "kyoten::frame::blended");
+    bool worldBlends = s.blends(path: worldTransform());
+    isize deepest = 0;
+    foreach (const ref Family f in families.iterConst()) {
+        foreach (const ref string m in f.members().iterConst()) { isize d = depthOf(path: m); if (d > deepest) { deepest = d; } }
+    }
+    string t = "\n// The world place a relative child's own value is composed under at the frame's time `at`, its nearest ancestor's that\n";
+    t = t + "// has a transform, found through its link and past an ancestor with none; `cuts` its root's cut count, and `moved`\n";
+    t = t + "// set when that place changed since the last list, which drew at step `last`: a world transform's handed to a writer\n";
+    t = t + "// since or still blending, a relative one's kept at list `list`. None when no ancestor has one, which the build refuses\n";
+    t = t + "// for a relative child.\n";
+    t = t + "fn Optional<" + place + "> " + shownAbove() + "(const ref " + world + " w, " + handle + " parent, const ref " + frameTime
+        + " at, int64 last, int64 list, ref bool moved, ref uint32 cuts) {\n";
+    t = t + "    " + handle + " up = parent;\n";
+    t = t + "    isize climbed = 0;\n";
+    t = t + "    while (climbed < ${deepest}) {\n";
+    t = t + "        climbed = climbed + 1;\n";
+    t = t + "        Optional<" + at + "> found = w.lookup.locate(who: up);\n";
+    t = t + "        bool climbing = false;\n";
+    t = t + "        match (found) {\n";
+    t = t + "            case Some(value: a): {\n";
+    t = t + "                isize k = cast<isize>(a.chunk);\n";
+    t = t + "                isize i = cast<isize>(a.row);\n";
+    isize n = 0;
+    foreach (const ref Family f in families.iterConst()) {
+        string table = "w." + tableField(f: f) + ".chunks[k]";
+        string worldColumn = columnOf(f: f, path: worldTransform());
+        string relativeColumn = columnOf(f: f, path: relativeTransform());
+        if (!worldColumn.isEmpty()) {
+            string stamp = table + "." + stampOf(field: worldColumn);
+            t = t + "                if (a.table == ${n}) {\n";
+            t = t + "                    if (" + stamp + ".newest() > last || " + stamp + ".blendAt(at: w." + listedAt() + ") < 1.0) { moved = true; }\n";
+            t = t + "                    cuts = " + table + "." + worldColumn + "[i].cuts();\n";
+            if (worldBlends) {
+                t = t + "                    " + worldKind + " shown = " + blendCall + "::<" + worldKind + ">(from: " + table + "." + previousColumn(field: worldColumn)
+                    + "[i], to: " + table + "." + worldColumn + "[i], at: " + stamp + ".blendAt(at: at), zoneSize: w." + gridField() + ".size());\n";
+            } else {
+                t = t + "                    " + worldKind + " shown = " + table + "." + worldColumn + "[i];\n";
+            }
+            t = t + "                    return Optional::Some(value: shown.world());\n";
+            t = t + "                }\n";
+        } else if (!relativeColumn.isEmpty()) {
+            t = t + "                if (a.table == ${n}) {\n";
+            t = t + "                    if (" + table + "." + shownList() + " == list) { moved = true; }\n";
+            t = t + "                    cuts = " + table + "." + shownCuts() + "[i];\n";
+            t = t + "                    return Optional::Some(value: " + table + "." + shownPlace() + "[i]);\n";
+            t = t + "                }\n";
+        } else if (f.linked()) {
+            t = t + "                if (a.table == ${n}) {\n";
+            t = t + "                    up = " + table + "." + columnOf(f: f, path: childOf()) + "[i].parent();\n";
+            t = t + "                    climbing = true;\n";
+            t = t + "                }\n";
+        }
+        n = n + 1;
+    }
+    t = t + "            }\n";
+    t = t + "            case None: { }\n";
+    t = t + "        };\n";
+    t = t + "        if (!climbing) { return Optional::None; }\n";
+    t = t + "    }\n";
+    t = t + "    return Optional::None;\n";
+    t = t + "}\n";
+    return t;
+}
+
+// The extract's relative children (components § Decided, 2026-12-09, questions 3 and 4): first each relative row's
+// frame place, by depth, parents first, as `pass_place` walks them, where its chain changed since the last list: its
+// own value blended at the frame's time, composed under the frame place `shown_above` gives, and kept with its root's
+// cut count, its chunk marked with this list. Then each drawn row, a mesh at its frame place and a camera or a light at
+// its nearest pose, listed when the list is whole, its chunk's places were kept at this list or a column it shows
+// changed, else the rows that entered since.
+fn string shownRows(const ref DynamicArray<Family> families, const ref Schedule s, const ref ImportSet imports) {
+    string relativeKind = imports.nameOf(path: relativeTransform());
+    string place = imports.nameOf(path: "kyoten::frame::WorldPlace");
+    string pose = imports.nameOf(path: "kyoten::frame::Pose");
+    string blendCall = imports.nameOf(path: "kyoten::frame::blended");
+    bool blends = s.blends(path: relativeTransform());
+    isize deepest = 0;
+    foreach (const ref Family f in families.iterConst()) {
+        foreach (const ref string m in f.members().iterConst()) { isize d = depthOf(path: m); if (d > deepest) { deepest = d; } }
+    }
+    string t = "    // Relative children: each row's frame place where its chain changed, by depth, parents first, then the drawn rows.\n";
+    t = t + "    w." + listCount() + " = w." + listCount() + " + 1;\n";
+    t = t + "    int64 list = w." + listCount() + ";\n";
+    isize round = 0;
+    isize d = 1;
+    while (d <= deepest) {
+        foreach (const ref Family f in families.iterConst()) {
+            string column = columnOf(f: f, path: relativeTransform());
+            if (column.isEmpty()) { continue; }
+            bool here = false;
+            foreach (const ref string m in f.members().iterConst()) { if (depthOf(path: m) == d) { here = true; } }
+            if (!here) { continue; }
+            round = round + 1;
+            string k = "k${round}";
+            string i = "i${round}";
+            string chunk = "w." + tableField(f: f) + ".chunks[" + k + "]";
+            string stamp = chunk + "." + stampOf(field: column);
+            string link = columnOf(f: f, path: childOf());
+            t = t + "    // `" + f.root() + "`'s family, at depth ${d}\n";
+            t = t + "    isize " + k + " = 0;\n";
+            t = t + "    while (" + k + " < w." + tableField(f: f) + ".chunks.length()) {\n";
+            t = t + "        isize entering${round} = cast<isize>(" + chunk + "." + listedRows() + ");\n";
+            t = t + "        bool own${round} = whole || " + stamp + ".newest() > last || " + stamp + ".blendAt(at: w." + listedAt() + ") < 1.0;\n";
+            t = t + "        float32 alpha${round} = " + stamp + ".blendAt(at: at);\n";
+            t = t + "        isize " + i + " = 0;\n";
+            t = t + "        while (" + i + " < " + chunk + "." + handleColumn() + ".length()) {\n";
+            t = t + "            bool moved${round} = own${round} || " + i + " >= entering${round};\n";
+            t = t + "            uint32 cuts${round} = 0;\n";
+            t = t + "            Optional<" + place + "> under${round} = " + shownAbove() + "(w: w, parent: " + chunk + "." + link + "[" + i
+                + "].parent(), at: at, last: last, list: list, moved: moved${round}, cuts: cuts${round});\n";
+            t = t + "            match (under${round}) {\n";
+            t = t + "                case Some(value: p): {\n";
+            t = t + "                    if (moved${round}) {\n";
+            if (blends) {
+                t = t + "                        " + relativeKind + " shown${round} = " + blendCall + "::<" + relativeKind + ">(from: " + chunk + "."
+                    + previousColumn(field: column) + "[" + i + "], to: " + chunk + "." + column + "[" + i + "], at: alpha${round}, zoneSize: w."
+                    + gridField() + ".size());\n";
+            } else {
+                t = t + "                        " + relativeKind + " shown${round} = " + chunk + "." + column + "[" + i + "];\n";
+            }
+            t = t + "                        " + chunk + "." + shownPlace() + "[" + i + "] = p.then(child: shown${round}.relative());\n";
+            t = t + "                        " + chunk + "." + shownCuts() + "[" + i + "] = cuts${round};\n";
+            t = t + "                        " + chunk + "." + shownList() + " = list;\n";
+            t = t + "                    }\n";
+            t = t + "                }\n";
+            t = t + "                case None: { }\n";
+            t = t + "            };\n";
+            t = t + "            " + i + " = " + i + " + 1;\n";
+            t = t + "        }\n";
+            t = t + "        " + k + " = " + k + " + 1;\n";
+            t = t + "    }\n";
+        }
+        d = d + 1;
+    }
+    foreach (const ref Family f in families.iterConst()) {
+        if (columnOf(f: f, path: relativeTransform()).isEmpty()) { continue; }
+        string mesh = columnOf(f: f, path: "kyoten::frame::Mesh");
+        string material = columnOf(f: f, path: "kyoten::frame::Material");
+        string camera = columnOf(f: f, path: "kyoten::frame::Camera");
+        string light = columnOf(f: f, path: "kyoten::frame::Light");
+        t = t + "    // `" + f.root() + "`'s family's drawn rows, at their frame places.\n";
+        t = t + "    foreach (ref " + chunkType(f: f) + " c in w." + tableField(f: f) + ".chunks.iterMut()) {\n";
+        if (!mesh.isEmpty() || !camera.isEmpty() || !light.isEmpty()) {
+            t = t + "        isize entering = cast<isize>(c." + listedRows() + ");\n";
+            t = t + "        bool moving = c." + shownList() + " == list;\n";
+        }
+        if (!mesh.isEmpty()) {
+            string changed = "whole || moving || c." + stampOf(field: mesh) + ".newest() > last";
+            if (!material.isEmpty()) { changed = changed + " || c." + stampOf(field: material) + ".newest() > last"; }
+            string mat = material.isEmpty() ? "" : "material: c." + material + "[meshRow], ";
+            t = t + "        isize meshRow = " + changed + " ? 0 : entering;\n";
+            t = t + "        while (meshRow < c." + handleColumn() + ".length()) {\n";
+            t = t + "            into.addMesh(entry: " + imports.nameOf(path: "kyoten::frame::DrawnMesh") + ".of(entity: c." + handleColumn()
+                + "[meshRow], place: c." + shownPlace() + "[meshRow], cuts: c." + shownCuts() + "[meshRow], mesh: c." + mesh + "[meshRow], " + mat
+                + "entered: whole || meshRow >= entering));\n";
+            t = t + "            meshRow = meshRow + 1;\n";
+            t = t + "        }\n";
+        }
+        if (!camera.isEmpty()) {
+            t = t + "        isize cameraRow = whole || moving || c." + stampOf(field: camera) + ".newest() > last ? 0 : entering;\n";
+            t = t + "        while (cameraRow < c." + handleColumn() + ".length()) {\n";
+            t = t + "            " + place + " cameraPlace = c." + shownPlace() + "[cameraRow];\n";
+            t = t + "            into.addCamera(entry: " + imports.nameOf(path: "kyoten::frame::DrawnCamera") + ".of(entity: c." + handleColumn()
+                + "[cameraRow], pose: " + pose + ".of(zone: cameraPlace.zone(), position: cameraPlace.position(), orientation: cameraPlace.rotation()), cuts: c."
+                + shownCuts() + "[cameraRow], camera: c." + camera + "[cameraRow], entered: whole || cameraRow >= entering));\n";
+            t = t + "            cameraRow = cameraRow + 1;\n";
+            t = t + "        }\n";
+        }
+        if (!light.isEmpty()) {
+            t = t + "        isize lightRow = whole || moving || c." + stampOf(field: light) + ".newest() > last ? 0 : entering;\n";
+            t = t + "        while (lightRow < c." + handleColumn() + ".length()) {\n";
+            t = t + "            " + place + " lightPlace = c." + shownPlace() + "[lightRow];\n";
+            t = t + "            into.addLight(entry: " + imports.nameOf(path: "kyoten::frame::DrawnLight") + ".of(entity: c." + handleColumn()
+                + "[lightRow], pose: " + pose + ".of(zone: lightPlace.zone(), position: lightPlace.position(), orientation: lightPlace.rotation()), light: c."
+                + light + "[lightRow], entered: whole || lightRow >= entering));\n";
+            t = t + "            lightRow = lightRow + 1;\n";
+            t = t + "        }\n";
+        }
+        t = t + "        c." + listedRows() + " = cast<int32>(c." + handleColumn() + ".length());\n";
+        t = t + "    }\n";
+    }
+    return t;
+}
+
 // The function that gathers the world's requests after Output, which the world's `requests` calls.
 fn string requestsPass() { return "pass_requests"; }
 
@@ -948,8 +1176,9 @@ fn string drawnRows(const ref string kind, const ref string entry, const ref str
 // the frame's render list at the frame's time. A chunk's rows are listed when the list is whole, when a column they
 // show was handed out to write since the last list, or while their `Transform` is still blending toward its newest
 // sample, which it reaches one of its writer's periods behind; else only the rows that entered since. Each is placed
-// as blended at the frame's time, and the world's `Environment` is listed when it changed. The list carries the
-// world's zone size, which the platform's cells are.
+// as blended at the frame's time, a relative child's chain blended level by level and composed (`shownRows`), and the
+// world's `Environment` is listed when it changed. The list carries the world's zone size, which the platform's cells
+// are.
 fn string extractKama(const ref DynamicArray<Family> families, const ref Schedule s, const ref ImportSet imports,
                       const ref ImportSet worldNames, const ref string world) {
     string listType = imports.nameOf(path: "kyoten::frame::RenderFrame");
@@ -1005,6 +1234,7 @@ fn string extractKama(const ref DynamicArray<Family> families, const ref Schedul
         t = t + "        c." + listedRows() + " = cast<int32>(c." + handleColumn() + ".length());\n";
         t = t + "    }\n";
     }
+    if (anyRelative(families: families)) { t = t + shownRows(families: families, s: s, imports: imports); }
     foreach (const ref string w in s.worldComponents().iterConst()) {
         if (w != "kyoten::frame::Environment") { continue; }
         string name = worldNames.nameOf(path: w);
@@ -1069,6 +1299,7 @@ fn ImportSet worldImports(const ref string game, const ref DynamicArray<Family> 
     if (anyRelative(families: families)) {
         imports.add(path: inRoot(game: game, name: placePass()));
         imports.add(path: inRoot(game: game, name: placeAbove()));
+        imports.add(path: inRoot(game: game, name: shownAbove()));
     }
     return imports;
 }
@@ -1103,6 +1334,7 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
     int32 window = actionsWindow(game: game, s: s);
     // Every field a pass reaches.
     string fields = "player_actions, output_step, " + gridField() + ", " + listedAt();
+    if (anyRelative(families: families)) { fields = fields + ", " + listCount(); }
     foreach (const ref Family f in families.iterConst()) { fields = fields.isEmpty() ? tableField(f: f) : fields + ", " + tableField(f: f); }
     foreach (const ref string w in s.worldComponents().iterConst()) {
         string field = "world_" + imports.nameOf(path: w);
@@ -1140,6 +1372,10 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
     t = t + "    // or a hook reads (components § Decided, 2026-12-06); and the frame time of the last render list (step 9).\n";
     t = t + "    " + gridType + " " + gridField() + ";\n";
     t = t + "    " + frameTime + " " + listedAt() + " = " + frameTime + ".of(step: -1, fraction: 0.0);\n";
+    if (anyRelative(families: families)) {
+        t = t + "    // How many render lists the extract has written: what a relative chunk's frame places are marked by.\n";
+        t = t + "    int64 " + listCount() + " = 0;\n";
+    }
     string lookupType = imports.nameOf(path: "kyoten::world::Lookup");
     t = t + "    " + lookupType + " lookup = " + lookupType + ".make();\n";
     isize n = 0;
@@ -1170,6 +1406,7 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
     if (anyRelative(families: families)) {
         t = t + "    friend " + placePass() + "[" + fields + "];\n";
         t = t + "    friend " + placeAbove() + "[" + fields + ", lookup];\n";
+        t = t + "    friend " + shownAbove() + "[" + fields + ", lookup];\n";
     }
     // The loader's `startWorld`, which lays the world record over each world component made from its default, reaches
     // those alone; one made before the world was made from the record already.

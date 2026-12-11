@@ -1,14 +1,67 @@
 // The children fixture's main: the content read, the prefabs loaded and the world started as `run` starts it, each
 // prefab in `app.start` made with its children, depth-first by name; then Output runs once, printing each link and
-// each place.
+// each place. Then the render lists: a whole one before step 1, and after step 2 four more, at frame times between
+// and past its two samples, each printed by slot in millimetres.
 
-import { core::println, kyoten::frame::Rate, kyoten::frame::FrameTime, kyoten::frame::Handoff,
+import { core::println, std::math::F32Vec3, std::math::floor, kyoten::frame::Rate, kyoten::frame::FrameTime, kyoten::frame::Handoff,
+         kyoten::frame::RenderFrame, kyoten::frame::DrawnMesh, kyoten::frame::DrawnCamera, kyoten::frame::DrawnLight,
+         kyoten::frame::Pose,
          children::generated::Prefabs, kyoten::content::LayerStack, kyoten::content::Content,
          kyoten::content::LoadRefusals, kyoten::content::readContent, kyoten::platform::OpenPlatform, GameWorld,
          openContent, loadPrefabs, startWorld };
 
 fn void refused(const ref LoadRefusals no) {
     foreach (const ref string l in no.lines().iterConst()) { println(s: "children refused: " + l); }
+}
+
+// Metres to whole millimetres, to the nearest.
+fn int32 mm(float32 metres) {
+    float32 whole = floor(x: metres * 1000.0 + 0.5);
+    return cast<int32>(whole);
+}
+
+fn string at(F32Vec3 v) {
+    int32 x = mm(metres: v.x);
+    int32 y = mm(metres: v.y);
+    int32 z = mm(metres: v.z);
+    return "${x} ${y} ${z}";
+}
+
+// Where a pose looks, its -Z turned, in thousandths: the same whichever sign its quaternion has.
+fn string facing(const ref Pose p) { return at(v: p.orientation.rotate(v: F32Vec3.of(x: 0.0, y: 0.0, z: -1.0))); }
+
+fn void showList(const ref RenderFrame list, int32 n) {
+    isize meshes = list.meshCount();
+    isize cameras = list.cameraCount();
+    isize lights = list.lightCount();
+    println(s: "list ${n}: meshes ${meshes}, cameras ${cameras}, lights ${lights}");
+    isize i = 0;
+    while (i < meshes) {
+        DrawnMesh m = list.meshAt(index: i);
+        uint32 slot = m.entity.slot();
+        string spot = at(v: m.place.position());
+        uint32 cuts = m.cuts;
+        println(s: "list ${n}: mesh slot ${slot} at ${spot} cuts ${cuts}");
+        i = i + 1;
+    }
+    i = 0;
+    while (i < cameras) {
+        DrawnCamera c = list.cameraAt(index: i);
+        uint32 slot = c.entity.slot();
+        string spot = at(v: c.pose.position);
+        string looks = facing(p: c.pose);
+        println(s: "list ${n}: camera slot ${slot} at ${spot} facing ${looks}");
+        i = i + 1;
+    }
+    i = 0;
+    while (i < lights) {
+        DrawnLight l = list.lightAt(index: i);
+        uint32 slot = l.entity.slot();
+        string spot = at(v: l.pose.position);
+        string looks = facing(p: l.pose);
+        println(s: "list ${n}: light slot ${slot} at ${spot} facing ${looks}");
+        i = i + 1;
+    }
 }
 
 fn uint8 main() {
@@ -31,11 +84,32 @@ fn uint8 main() {
     Rate clock = Rate.of(hz: baseHz, over: baseHz);
     Handoff none = Handoff.make(players: GameWorld::players, actions: GameWorld::actions());
     world.output(time: clock.at(step: 0), newest: none, at: FrameTime.of(step: 0, fraction: 0.0));
+    RenderFrame drawn = RenderFrame.make();
+    drawn.begin(whole: true);
+    world.extract(into: drawn, at: FrameTime.of(step: 0, fraction: 0.0));
+    showList(list: drawn, n: 1);
     // Step 1: the movers slide `rig` and `tall` in Update and `post/light` in Constraints, and the step's end, after
     // Constraints' processors, places each chain that moved.
     world.update(time: clock.at(step: 1));
     world.constraints(time: clock.at(step: 1));
     println(s: "children: step 1");
     world.output(time: clock.at(step: 1), newest: none, at: FrameTime.of(step: 1, fraction: 0.0));
+    // Step 2, then lists at its two samples' middle, nearer its newest, past it, and once its blend has ended: `crane`
+    // turned a quarter at each step, from 90° to 180°, its boom slid 1 m along the crane's X, and `lift` teleported
+    // 5 m along X.
+    world.update(time: clock.at(step: 2));
+    world.constraints(time: clock.at(step: 2));
+    drawn.begin(whole: false);
+    world.extract(into: drawn, at: FrameTime.of(step: 2, fraction: 0.5));
+    showList(list: drawn, n: 2);
+    drawn.begin(whole: false);
+    world.extract(into: drawn, at: FrameTime.of(step: 2, fraction: 0.9));
+    showList(list: drawn, n: 3);
+    drawn.begin(whole: false);
+    world.extract(into: drawn, at: FrameTime.of(step: 3, fraction: 0.5));
+    showList(list: drawn, n: 4);
+    drawn.begin(whole: false);
+    world.extract(into: drawn, at: FrameTime.of(step: 4, fraction: 0.0));
+    showList(list: drawn, n: 5);
     return 0;
 }

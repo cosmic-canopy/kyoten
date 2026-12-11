@@ -55,9 +55,10 @@ unsafe fn void childrenTests(ref Tally t, ref Setup s) {
     eraseDir(path: s.fixture(at: "children/src/generated"));
     Ran ran = s.kyoten(command: "run", game: "children", more: none());
     // rig 0, rig/arm 1, rig/arm/hand 2, rig/group 3, rig/group/pin 4; tall 5, tall/arm 6, tall/arm/hand 7; post 8,
-    // post/light 9, post/light/bulb 10; loose 11, loose/free 12.
-    ranAs(t: t, name: "children: `kyoten run`, every prefab in `app.start` made with its children, 13 entities", r: ran,
-          want: 0, says: "children: made 13");
+    // post/light 9, post/light/bulb 10; loose 11, loose/free 12; crane 13, crane/boom 14, crane/boom/hook 15,
+    // crane/eye 16; shed 17, shed/roof 18; lift 19, lift/cage 20.
+    ranAs(t: t, name: "children: `kyoten run`, every prefab in `app.start` made with its children, 21 entities", r: ran,
+          want: 0, says: "children: made 21");
     t.verdict(name: "children: a child's link holds its parent's handle, each made right after its parent, depth-first by name",
               why: missing(ran: ran, lines: linesOf(a: "link: slot 1 under slot 0", b: "link: slot 2 under slot 1",
                                                      c: "link: slot 3 under slot 0", d: "link: slot 4 under slot 3")));
@@ -97,6 +98,33 @@ unsafe fn void childrenTests(ref Tally t, ref Setup s) {
     t.verdict(name: "children: a child's own mover moves it, and its child in another family, under an ancestor that did not move",
               why: lacking(text: after, lines: linesOf(a: "world: slot 8 at 0 0 7", b: "relative: slot 9 at 1 4 7",
                                                        c: "relative: slot 10 at 1 5 7", d: "")));
+
+    // The render lists (components § Decided, 2026-12-09, questions 3 and 4): a relative child drawn at its chain
+    // composed at the frame's time, each level's own value blended, parents first. `crane` at (0, 0, -20) turns a
+    // quarter about Y at each step; its `boom` 2 m along its X slides 1 m further at each, the boom's `hook` 1 m below
+    // it, still, and the crane's `eye` 1 m above it. `lift` at (0, 0, 10) teleports 5 m along X at each step, its
+    // `cage` 2 m above it.
+    t.verdict(name: "children: a whole list draws each relative child at its chain composed, a grandchild under its parent",
+              why: missing(ran: ran, lines: linesOf(a: "list 1: mesh slot 14 at 2000 0 -20000", b: "list 1: mesh slot 18 at 5000 3000 5000",
+                                                     c: "list 1: light slot 15 at 2000 -1000 -20000 facing 0 0 -1000",
+                                                     d: "list 1: camera slot 16 at 0 1000 -20000 facing 0 0 -1000")));
+    // At step 2 and a half the crane is drawn halfway from its 90° to its 180°, at 135°, and the boom halfway from 3 m
+    // to 4 m along it, 3.5 m: on the turn's arc, (-2475, 0, -22475) mm, where its newest own value would draw it at
+    // (-2828, 0, -22828) and the blend of its two composed places on the chord, at (-2000, 0, -21500).
+    t.verdict(name: "children: a relative child between two steps is drawn at its own value and its root's turn, each blended, then composed",
+              why: missing(ran: ran, lines: linesOf(a: "list 2: mesh slot 14 at -2475 0 -22475", b: "", c: "", d: "")));
+    t.verdict(name: "children: a still grandchild under a moving parent is listed, composed under its parent's place at the frame's time",
+              why: missing(ran: ran, lines: linesOf(a: "list 2: light slot 15 at -2475 -1000 -22475 facing -707 0 707", b: "", c: "", d: "")));
+    // A teleport cuts the blend, so the cage is drawn at the lift's newest place, (10, 0, 10), and with its cut count.
+    t.verdict(name: "children: a relative child carries its root's cut count, so a root's teleport draws its whole chain as one",
+              why: missing(ran: ran, lines: linesOf(a: "list 1: mesh slot 20 at 0 2000 10000 cuts 0", b: "list 2: mesh slot 20 at 10000 2000 10000 cuts 2", c: "", d: "")));
+    t.verdict(name: "children: a relative camera is posed from its place at the frame's time, the nearest fit",
+              why: missing(ran: ran, lines: linesOf(a: "list 2: camera slot 16 at 0 1000 -20000 facing -707 0 707", b: "", c: "", d: "")));
+    t.verdict(name: "children: a child whose root alone moved is listed again, and one whose chain is still is not",
+              why: missing(ran: ran, lines: linesOf(a: "list 2: meshes 2, cameras 1, lights 1", b: "", c: "", d: "")));
+    t.verdict(name: "children: a child is listed while its root's blend runs and once at its end, then no more",
+              why: missing(ran: ran, lines: linesOf(a: "list 3: meshes 2, cameras 1, lights 1", b: "list 4: mesh slot 14 at -4000 0 -20000",
+                                                     c: "list 4: meshes 2, cameras 1, lights 1", d: "list 5: meshes 0, cameras 0, lights 0")));
 
     string prefabs = read(path: s.fixture(at: "children/src/generated/prefabs.kama"));
     string arm = typeText(text: prefabs, name: "Rig_armPrefab");
