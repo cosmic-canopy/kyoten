@@ -3154,3 +3154,42 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
   - **Next:** the player's look granular, the head tilting itself by the `Actions` it carries, which needs nothing new
     (the 2026-12-07 entry, item 2); then KYR-62's second part, `Current<C>`, `Send<C>` and a root's way to a child's
     handle by its name, first used by the player's look written at the root and compared with the granular form.
+- **2026-12-11, built: the player's look, granular** (KYR-62, the seventy-third session; fps `fcd9215`, its cases kyoten
+  `f0b5167`), as the 2026-12-07 entry's item 2 shapes it: the head tilts itself by the `Actions` it carries, and the
+  body turns itself, as before. Nothing in the engine or the tool changed for it.
+  - **The head carries the player's actions and its own pitch.** fps's player prefab's `head` child gains
+    `"Actions": { "player": 1 }` and `Head`, a component of the game's own: the radians it tilts for each unit of look,
+    its limit and its pitch. `tilt`, a processor in Update beside `walk`, adds `look.y` times the turn to the pitch,
+    holds it within the limit with std::num's `clamp`, and makes the head's `RelativeTransform` rotation from it, about
+    its X axis. The pitch is kept as a number and never read back from the rotation. The generated passes hand the
+    head's family its player's actions as they hand the body's, and the end-of-step pass and the extract place and
+    draw the tilted head as parts 2 and 3 built them. The binder turns the mouse's and a stick's Y over, so up is a
+    positive `look.y`, and a positive turn about X looks up.
+  - **Settled at the step, for the owner to object to:**
+    1. **The bound is ±89°**, `Head`'s `limit` by default, as Godot's first-person demo clamps (the 2026-12-07 entry,
+       item 2); Bevy's `first_person_view_model` holds π/2 − 0.01, and Unreal's camera manager ±89.9°. Short of
+       straight up and down, a turn of the body never rolls the view.
+    2. **The names:** `Head` for the component, on the entity named `head`, and `tilt` for the processor, as `Walker`
+       and `walk` are the body's.
+    3. **The head's own sensitivity,** `Head.turn`, 0.002 radians a unit, as `Walker.turn`: granular, the head reads only
+       its own entity. Both are in radians, as the game's maths is; the engine's `Camera.fov` is in degrees.
+  - **Tested** in kyoten's tool tests (`example_tests.kama`), natively, debug and release, each band worked from the
+    yard's geometry, the eye 1.6 m up and the crate's face 4 m ahead, 0 to 2 m high, through the camera's 60° field of
+    view: the mouse moved up 50 units, a tenth of a radian, puts the crate's middle from 70% to 75% of the way down
+    (row 523 of 720, the geometry's 523), and moved down from 51% to 56% (row 384, the geometry's 385); looked up hard,
+    then down by 89°'s worth, 776.6715 units, the crate's middle is where it was at rest, within 2 rows (row 452, rest's
+    452, a bound 1° off putting it 12 rows away), and the same looked down hard; and a pad's right stick pushed up for
+    two frames tilts it as the mouse does (row 523). On the page in each browser, debug and release, the mouse moved up
+    is held to the same band, a share of the frame (row 784 of 1080). The up, down and pad cases were red natively,
+    debug and release, on fps `97a3e4e`, the crate's middle at row 452 with nothing tilting, and the page's in Edge, at
+    row 679 of 1080; then green: the example group's 48 cases natively and 102 with the page in Edge, Firefox 160 and
+    Chrome for Testing, debug and release, Firefox's debug leg run again alone after its first web build ran out of
+    memory beside a build of kama on this machine. The two clamp cases were green on `97a3e4e`, where nothing tilts, so
+    they are proved by mutation.
+  - **The page's run** is a helper of its own now, `pagePlayed`, so each browser plays the walk into the crate and the
+    look up; the gate counts each leg by the walk's "the frame written is a PNG" case, and the look's own size case is
+    worded apart. The look adds about 40 s a browser and mode.
+  - **The records:** fps's lines 42 to 58 (`player.kama`'s `Head` and `tilt`, the records naming them on lines they
+    had), and its web code 617,555 B to 619,626 B on emcc 7.0.4, each written with its reason.
+  - **Next:** KYR-62's second part, `Current<C>`, `Send<C>` and a root's way to a child's handle by its name, first used
+    by the player's look written at the root and compared with this granular form.
