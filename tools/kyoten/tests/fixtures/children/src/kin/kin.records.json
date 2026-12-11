@@ -6,8 +6,10 @@
     "slideRoot":  { "phase": "Update", "note": "slides a root along X" },
     "slideChild": { "phase": "Constraints", "note": "slides a relative child along X, its own value, in Constraints, whose end places the chains" },
     "turnRoot":   { "phase": "Update", "after": ["slideRoot"], "note": "turns a root about its own Y" },
-    "hopRoot":    { "phase": "Update", "after": ["turnRoot"], "note": "teleports a root along X" } },
+    "hopRoot":    { "phase": "Update", "after": ["turnRoot"], "note": "teleports a root along X" },
+    "paceRoot":   { "phase": "Update", "rate": 30, "after": ["hopRoot"], "note": "slides a root along X at 30 Hz, every other step" } },
   "components": { "Marker": { "requires": ["kyoten::world::Transform"], "note": "requires a transform, of either kind" },
                   "Slider": { "note": "how far a mover slides its entity along X each step" },
                   "Turner": { "note": "how far a mover turns its entity about its own Y each step" },
-                  "Hopper": { "note": "how far a mover teleports its entity along X each step" } } }
+                  "Hopper": { "note": "how far a mover teleports its entity along X each step" },
+                  "Pacer":  { "note": "how far a mover slides its entity along X each time it runs, at 30 Hz" } } }

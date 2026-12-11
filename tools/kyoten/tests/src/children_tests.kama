@@ -56,9 +56,10 @@ unsafe fn void childrenTests(ref Tally t, ref Setup s) {
     Ran ran = s.kyoten(command: "run", game: "children", more: none());
     // rig 0, rig/arm 1, rig/arm/hand 2, rig/group 3, rig/group/pin 4; tall 5, tall/arm 6, tall/arm/hand 7; post 8,
     // post/light 9, post/light/bulb 10; loose 11, loose/free 12; crane 13, crane/boom 14, crane/boom/hook 15,
-    // crane/eye 16; shed 17, shed/roof 18; lift 19, lift/cage 20.
-    ranAs(t: t, name: "children: `kyoten run`, every prefab in `app.start` made with its children, 21 entities", r: ran,
-          want: 0, says: "children: made 21");
+    // crane/eye 16; shed 17, shed/roof 18; lift 19, lift/cage 20, lift/cage/rider 21; porch 22, porch/group 23,
+    // porch/group/lamp 24; cart 25, cart/seat 26.
+    ranAs(t: t, name: "children: `kyoten run`, every prefab in `app.start` made with its children, 27 entities", r: ran,
+          want: 0, says: "children: made 27");
     t.verdict(name: "children: a child's link holds its parent's handle, each made right after its parent, depth-first by name",
               why: missing(ran: ran, lines: linesOf(a: "link: slot 1 under slot 0", b: "link: slot 2 under slot 1",
                                                      c: "link: slot 3 under slot 0", d: "link: slot 4 under slot 3")));
@@ -103,7 +104,9 @@ unsafe fn void childrenTests(ref Tally t, ref Setup s) {
     // composed at the frame's time, each level's own value blended, parents first. `crane` at (0, 0, -20) turns a
     // quarter about Y at each step; its `boom` 2 m along its X slides 1 m further at each, the boom's `hook` 1 m below
     // it, still, and the crane's `eye` 1 m above it. `lift` at (0, 0, 10) teleports 5 m along X at each step, its
-    // `cage` 2 m above it.
+    // `cage` 2 m above it and the cage's `rider` 1 m above that. `porch` at (-5, 0, 5) is still, its `group` holds no
+    // transform, and the group's `lamp` 2 m above slides 1 m along X at each step by its own value. `cart` at (0, 0, 20)
+    // slides 2 m along X at 30 Hz, every other step, its `seat` 1 m above it.
     t.verdict(name: "children: a whole list draws each relative child at its chain composed, a grandchild under its parent",
               why: missing(ran: ran, lines: linesOf(a: "list 1: mesh slot 14 at 2000 0 -20000", b: "list 1: mesh slot 18 at 5000 3000 5000",
                                                      c: "list 1: light slot 15 at 2000 -1000 -20000 facing 0 0 -1000",
@@ -118,13 +121,24 @@ unsafe fn void childrenTests(ref Tally t, ref Setup s) {
     // A teleport cuts the blend, so the cage is drawn at the lift's newest place, (10, 0, 10), and with its cut count.
     t.verdict(name: "children: a relative child carries its root's cut count, so a root's teleport draws its whole chain as one",
               why: missing(ran: ran, lines: linesOf(a: "list 1: mesh slot 20 at 0 2000 10000 cuts 0", b: "list 2: mesh slot 20 at 10000 2000 10000 cuts 2", c: "", d: "")));
+    t.verdict(name: "children: a grandchild under a relative parent carries its root's cut count through it",
+              why: missing(ran: ran, lines: linesOf(a: "list 1: mesh slot 21 at 0 3000 10000 cuts 0", b: "list 2: mesh slot 21 at 10000 3000 10000 cuts 2", c: "", d: "")));
+    t.verdict(name: "children: a child under a group with no transform is drawn under its nearest placed ancestor",
+              why: missing(ran: ran, lines: linesOf(a: "list 1: mesh slot 24 at -5000 2000 5000 cuts 0", b: "", c: "", d: "")));
+    // The lamp's own value is drawn halfway from 1 m to 2 m at step 2 and a half, 1.5 m, and at 1.9 m at 2.9.
+    t.verdict(name: "children: a child whose own value moved under a still chain is listed, its own value blended, and again while its blend runs",
+              why: missing(ran: ran, lines: linesOf(a: "list 2: mesh slot 24 at -3500 2000 5000 cuts 0", b: "list 3: mesh slot 24 at -3100 2000 5000 cuts 0", c: "", d: "")));
+    // By step 2 the cart's column was handed out once, with no sample before it, so it is drawn at its newest place, and
+    // only the step it was handed out at says it moved since the last list.
+    t.verdict(name: "children: a child whose root was moved for the first time since the last list, at 30 Hz, is listed at its root's newest place",
+              why: missing(ran: ran, lines: linesOf(a: "list 2: mesh slot 26 at 2000 1000 20000 cuts 0", b: "", c: "", d: "")));
     t.verdict(name: "children: a relative camera is posed from its place at the frame's time, the nearest fit",
               why: missing(ran: ran, lines: linesOf(a: "list 2: camera slot 16 at 0 1000 -20000 facing -707 0 707", b: "", c: "", d: "")));
     t.verdict(name: "children: a child whose root alone moved is listed again, and one whose chain is still is not",
-              why: missing(ran: ran, lines: linesOf(a: "list 2: meshes 2, cameras 1, lights 1", b: "", c: "", d: "")));
+              why: missing(ran: ran, lines: linesOf(a: "list 2: meshes 5, cameras 1, lights 1", b: "", c: "", d: "")));
     t.verdict(name: "children: a child is listed while its root's blend runs and once at its end, then no more",
-              why: missing(ran: ran, lines: linesOf(a: "list 3: meshes 2, cameras 1, lights 1", b: "list 4: mesh slot 14 at -4000 0 -20000",
-                                                     c: "list 4: meshes 2, cameras 1, lights 1", d: "list 5: meshes 0, cameras 0, lights 0")));
+              why: missing(ran: ran, lines: linesOf(a: "list 3: meshes 4, cameras 1, lights 1", b: "list 4: mesh slot 14 at -4000 0 -20000",
+                                                     c: "list 4: meshes 4, cameras 1, lights 1", d: "list 5: meshes 0, cameras 0, lights 0")));
 
     string prefabs = read(path: s.fixture(at: "children/src/generated/prefabs.kama"));
     string arm = typeText(text: prefabs, name: "Rig_armPrefab");

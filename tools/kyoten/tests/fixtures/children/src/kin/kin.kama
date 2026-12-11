@@ -4,7 +4,8 @@
 import { core::println, std::math::F32Vec3, kyoten::frame::Handle, kyoten::frame::WorldPlace, kyoten::world::ChildOf,
          kyoten::world::WorldTransform, kyoten::world::RelativeTransform, kyoten::world::Transform };
 
-export { Marker, Slider, Turner, Hopper, showLink, showPlace, showRoot, showAny, slideRoot, slideChild, turnRoot, hopRoot };
+export { Marker, Slider, Turner, Hopper, Pacer, showLink, showPlace, showRoot, showAny, slideRoot, slideChild, turnRoot, hopRoot,
+         paceRoot };
 
 @generate(Serializable, Deserializable)
 type value Marker { @field public int32 n = 0; public default ctor make() { } }
@@ -21,6 +22,10 @@ type value Turner { @field public float32 by = 0.0; public default ctor make() {
 @generate(Serializable, Deserializable)
 type value Hopper { @field public float32 dx = 0.0; public default ctor make() { } }
 
+// How far a mover slides its entity along X each time it runs, at 30 Hz, every other step.
+@generate(Serializable, Deserializable)
+type value Pacer { @field public float32 dx = 0.0; public default ctor make() { } }
+
 // A root's mover and a relative child's: each slides its own value, and the end-of-step pass places the chains below.
 // `turnRoot` turns a root, so a child is drawn between two steps on the turn's arc (components § Decided, 2026-12-09,
 // question 4).
@@ -34,6 +39,10 @@ fn void turnRoot(const ref Turner r, ref WorldTransform t) { t.rotateY(by: r.by)
 fn void hopRoot(const ref Hopper h, ref WorldTransform t) {
     t.place(zone: t.zone, position: F32Vec3.of(x: t.position.x + h.dx, y: t.position.y, z: t.position.z));
 }
+
+// A root's mover at 30 Hz: by the second step its column was handed out once, with no sample before it, so it is drawn
+// at its newest as it is, and only the step it was handed out at says it moved since the last list.
+fn void paceRoot(const ref Pacer p, ref WorldTransform t) { t.position = F32Vec3.of(x: t.position.x + p.dx, y: t.position.y, z: t.position.z); }
 
 fn void showLink(const ref ChildOf link, Handle me) {
     uint32 slot = me.slot();

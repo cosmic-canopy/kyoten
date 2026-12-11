@@ -1,4 +1,4 @@
-{ "app": { "start": ["rig", "tall", "post", "loose", "crane", "shed", "lift"] },
+{ "app": { "start": ["rig", "tall", "post", "loose", "crane", "shed", "lift", "porch", "cart"] },
   "prefabs": {
     "rig":   { "WorldTransform": { "position": { "x": 10 } }, "Slider": { "dx": 1 },
                "children": {
@@ -24,4 +24,10 @@
     "shed":  { "WorldTransform": { "position": { "x": 5, "z": 5 } }, "note": "nothing moves it",
                "children": { "roof": { "RelativeTransform": { "position": { "y": 3 } }, "Mesh": {} } } },
     "lift":  { "WorldTransform": { "position": { "z": 10 } }, "Hopper": { "dx": 5 }, "note": "a teleport each step",
-               "children": { "cage": { "RelativeTransform": { "position": { "y": 2 } }, "Mesh": {} } } } } }
+               "children": { "cage": { "RelativeTransform": { "position": { "y": 2 } }, "Mesh": {},
+                                       "children": { "rider": { "RelativeTransform": { "position": { "y": 1 } }, "Mesh": {} } } } } },
+    "porch": { "WorldTransform": { "position": { "x": -5, "z": 5 } }, "note": "nothing moves it",
+               "children": { "group": { "note": "no transform: its child is placed relative to porch",
+                                        "children": { "lamp": { "RelativeTransform": { "position": { "y": 2 } }, "Mesh": {}, "Slider": { "dx": 1 } } } } } },
+    "cart":  { "WorldTransform": { "position": { "z": 20 } }, "Pacer": { "dx": 2 }, "note": "moved at 30 Hz, every other step",
+               "children": { "seat": { "RelativeTransform": { "position": { "y": 1 } }, "Mesh": {} } } } } }
