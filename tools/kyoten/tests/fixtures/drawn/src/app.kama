@@ -24,9 +24,9 @@ fn string meshWords(const ref RenderFrame list) {
         while (i < list.meshCount()) {
             DrawnMesh m = list.meshAt(index: i);
             if (m.entity.slot() == slot) {
-                float32 x = m.pose.position.x;
+                float32 x = m.place.position().x;
                 uint32 cuts = m.cuts;
-                int32 zone = m.pose.zone.x;
+                int32 zone = m.place.zone().x;
                 out = out + " ${slot}@${x}";
                 if (zone != 0) { out = out + "z${zone}"; }
                 if (cuts > 0) { out = out + "+${cuts}"; }

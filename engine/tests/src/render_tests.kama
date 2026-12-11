@@ -7,7 +7,8 @@ import { Tally, kyoten::frame::Mesh, kyoten::frame::MeshShape, kyoten::frame::Ma
          kyoten::frame::ToneMapping, kyoten::frame::Light, kyoten::frame::Environment, kyoten::frame::Color,
          std::serialization::text::json::JsonDeserializer, std::memory::Owned, std::math::log2,
          kyoten::frame::RenderFrame, kyoten::frame::DrawnMesh, kyoten::frame::DrawnCamera, kyoten::frame::DrawnLight,
-         kyoten::frame::Handle, kyoten::frame::Pose, kyoten::frame::ZoneCoord, std::math::F32Vec3, std::math::F32Quat };
+         kyoten::frame::Handle, kyoten::frame::Pose, kyoten::frame::WorldPlace, kyoten::frame::RelativePlace,
+         kyoten::frame::ZoneCoord, std::math::F32Vec3, std::math::F32Quat };
 
 export { renderTests };
 
@@ -154,9 +155,10 @@ fn void listCases(ref Tally t) {
                           orientation: F32Quat.identity());
     Material red = Material.default();
     red.color = Color.of(red: 1.0, green: 0.0, blue: 0.0);
-    list.addMesh(entry: DrawnMesh.of(entity: Handle.of(slot: 3, generation: 2), pose: placed,
-                                     scale: F32Vec3.of(x: 2.0, y: 2.0, z: 2.0), cuts: 1, mesh: Mesh.default(), material: red,
-                                     entered: true));
+    WorldPlace doubled = WorldPlace.make(zone: placed.zone, own: RelativePlace.of(position: placed.position, rotation: placed.orientation,
+                                                                             scale: F32Vec3.of(x: 2.0, y: 2.0, z: 2.0)));
+    list.addMesh(entry: DrawnMesh.of(entity: Handle.of(slot: 3, generation: 2), place: doubled, cuts: 1, mesh: Mesh.default(),
+                                     material: red, entered: true));
     list.addCamera(entry: DrawnCamera.of(entity: Handle.of(slot: 4, generation: 0), pose: placed, cuts: 0,
                                          camera: Camera.default(), entered: false));
     list.addLight(entry: DrawnLight.of(entity: Handle.of(slot: 5, generation: 0), pose: Pose.identity(),
@@ -169,8 +171,8 @@ fn void listCases(ref Tally t) {
     DrawnCamera c = list.cameraAt(index: 0);
     DrawnLight l = list.lightAt(index: 0);
     Environment shown = match (list.environment()) { case Some(value: e): e; case None: Environment.default(); };
-    bool read = m.entity.slot() == 3 && m.entity.generation() == 2 && m.pose.zone.x == 1 && m.pose.zone.z == -2
-        && m.pose.position.y == 1.0 && m.scale.x == 2.0 && m.cuts == 1 && m.material.color.r == 1.0 && m.entered
+    bool read = m.entity.slot() == 3 && m.entity.generation() == 2 && m.place.zone().x == 1 && m.place.zone().z == -2
+        && m.place.position().y == 1.0 && m.place.scale().x == 2.0 && m.cuts == 1 && m.material.color.r == 1.0 && m.entered
         && c.entity.slot() == 4 && !c.entered && l.entity.slot() == 5 && l.entered && shown.ambientIntensity == 0.25
         && list.leftAt(index: 0).slot() == 9;
     t.verdict(name: "RenderFrame: each entry, the environment and what left read back as listed", why: read ? "" : "read otherwise");

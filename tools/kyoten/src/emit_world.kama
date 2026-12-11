@@ -918,10 +918,11 @@ fn string listedAt() { return "listed_at"; }
 fn string listedRows() { return "listed_rows"; }
 fn string worldStampOf(const ref string name) { return "stamp_world_" + name; }
 
-// One kind of drawn row of a family, listed from `from` to the chunk's last row: a mesh, a camera or a light.
+// One kind of drawn row of a family, listed from `from` to the chunk's last row: a mesh, a camera or a light. A mesh is
+// listed at its world place, a camera and a light at their pose (components § Decided, 2026-12-09, points 3 and 4).
 fn string drawnRows(const ref string kind, const ref string entry, const ref string transform, const ref string pose,
                     const ref string transformType, const ref string what, bool blends, const ref string changed,
-                    const ref string blendCall) {
+                    const ref string blendCall, bool placed) {
     string t = "";
     string row = kind + "Row";
     string shown = kind + "Shown";
@@ -934,9 +935,10 @@ fn string drawnRows(const ref string kind, const ref string entry, const ref str
     } else {
         t = t + "            " + transformType + " " + shown + " = c." + transform + "[" + row + "];\n";
     }
-    t = t + "            into.add" + typeCase(s: kind) + "(entry: " + entry + ".of(entity: c." + handleColumn() + "[" + row + "], pose: " + pose
-        + ".of(zone: " + shown + ".zone, position: " + shown + ".position, orientation: " + shown + ".rotation), " + what
-        + "entered: whole || " + row + " >= entering));\n";
+    string where = placed ? "place: " + shown + ".world(), "
+        : "pose: " + pose + ".of(zone: " + shown + ".zone, position: " + shown + ".position, orientation: " + shown + ".rotation), ";
+    t = t + "            into.add" + typeCase(s: kind) + "(entry: " + entry + ".of(entity: c." + handleColumn() + "[" + row + "], " + where
+        + what + "entered: whole || " + row + " >= entering));\n";
     t = t + "            " + row + " = " + row + " + 1;\n";
     t = t + "        }\n";
     return t;
@@ -981,24 +983,24 @@ fn string extractKama(const ref DynamicArray<Family> families, const ref Schedul
             string changed = "moving || c." + stampOf(field: mesh) + ".newest() > last";
             if (!material.isEmpty()) { changed = changed + " || c." + stampOf(field: material) + ".newest() > last"; }
             string mat = material.isEmpty() ? "" : "material: c." + material + "[meshRow], ";
-            string what = "scale: meshShown.scale, cuts: c." + transform + "[meshRow].cuts(), mesh: c." + mesh + "[meshRow], " + mat;
+            string what = "cuts: c." + transform + "[meshRow].cuts(), mesh: c." + mesh + "[meshRow], " + mat;
             t = t + drawnRows(kind: "mesh", entry: imports.nameOf(path: "kyoten::frame::DrawnMesh"), transform: transform,
                               pose: pose, transformType: transformType, what: what, blends: blends, changed: changed,
-                              blendCall: imports.nameOf(path: "kyoten::frame::blended"));
+                              blendCall: imports.nameOf(path: "kyoten::frame::blended"), placed: true);
         }
         if (!camera.isEmpty()) {
             string changed = "moving || c." + stampOf(field: camera) + ".newest() > last";
             string what = "cuts: c." + transform + "[cameraRow].cuts(), camera: c." + camera + "[cameraRow], ";
             t = t + drawnRows(kind: "camera", entry: imports.nameOf(path: "kyoten::frame::DrawnCamera"), transform: transform,
                               pose: pose, transformType: transformType, what: what, blends: blends, changed: changed,
-                              blendCall: imports.nameOf(path: "kyoten::frame::blended"));
+                              blendCall: imports.nameOf(path: "kyoten::frame::blended"), placed: false);
         }
         if (!light.isEmpty()) {
             string changed = "moving || c." + stampOf(field: light) + ".newest() > last";
             string what = "light: c." + light + "[lightRow], ";
             t = t + drawnRows(kind: "light", entry: imports.nameOf(path: "kyoten::frame::DrawnLight"), transform: transform,
                               pose: pose, transformType: transformType, what: what, blends: blends, changed: changed,
-                              blendCall: imports.nameOf(path: "kyoten::frame::blended"));
+                              blendCall: imports.nameOf(path: "kyoten::frame::blended"), placed: false);
         }
         t = t + "        c." + listedRows() + " = cast<int32>(c." + handleColumn() + ".length());\n";
         t = t + "    }\n";

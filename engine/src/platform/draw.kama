@@ -7,8 +7,9 @@
 //   of n entries costs n lookups: an `Instance` per drawn mesh, a `LightInstance` per light, a `View` per camera. A
 //   handle whose slot holds another generation is another entity, and replaces it.
 // - **Each is placed in its zone:** the flat scene's cell is the world's zone, its size the zone size the list carries,
-//   and its matrix the pose's position, rotation and scale within the zone, so each view subtracts its own camera's
-//   zone as it draws (the kyoten half's question 2). A list whose zone size differs remakes the flat scene, and asks for
+//   and its matrix, within the zone, a drawn mesh's world place, its 3 × 3 part and its offset, skew included, and a
+//   camera's or a light's pose, so each view subtracts its own camera's zone as it draws (the kyoten half's question 2;
+//   components § Decided, 2026-12-09, points 3 and 4). A list whose zone size differs remakes the flat scene, and asks for
 //   a whole list unless it is one.
 // - **A cut** (the entity's cut count differs from the one last drawn) is the instance's `teleport()`, so a teleport is
 //   drawn with no motion vector (the kyoten half's question 3).
@@ -19,10 +20,11 @@
 // - **Each camera's view** comes back as its `DrawnView` once a render has drawn it: where it sits, its drawn size, its
 //   camera's pose, and the inverse of the projection it drew with.
 
-import { std::collections::DynamicArray, std::memory::Shared, std::math::F32Vec2, std::math::F32Vec3, std::math::F32Mat4,
+import { std::collections::DynamicArray, std::memory::Shared, std::math::F32Vec2, std::math::F32Vec3, std::math::F32Vec4,
+         std::math::F32Mat3, std::math::F32Mat4,
          std::math::radians,
          kyoten::frame::RenderFrame, kyoten::frame::DrawnMesh, kyoten::frame::DrawnCamera, kyoten::frame::DrawnLight,
-         kyoten::frame::Handle, kyoten::frame::Pose, kyoten::frame::ZoneCoord, kyoten::frame::Material,
+         kyoten::frame::Handle, kyoten::frame::Pose, kyoten::frame::WorldPlace, kyoten::frame::ZoneCoord, kyoten::frame::Material,
          kyoten::frame::Camera, kyoten::frame::Environment, kyoten::frame::DrawnView,
          kyoten::frame::Color as FrameColor, kyoten::frame::ToneMapping as FrameToneMapping,
          graphics::FlatRenderScene, graphics::Instance, graphics::LightInstance, graphics::LightKind, graphics::Cell,
@@ -30,7 +32,7 @@ import { std::collections::DynamicArray, std::memory::Shared, std::math::F32Vec2
          graphics::Material as LibraryMaterial, graphics::MeshStandardMaterial, graphics::Color, graphics::Background,
          graphics::ToneMapping, graphics::RenderTarget };
 
-export { Drawing, drawnViewOf, poseMatrix, cellOf, libraryColor };
+export { Drawing, drawnViewOf, poseMatrix, placeMatrix, cellOf, libraryColor };
 
 // A drawn mesh as kept: the library's instance, the material table's entry it draws with, and the cuts last drawn.
 type resource KeptMesh {
@@ -316,8 +318,8 @@ type resource Drawing {
     unsafe fn void keepMesh(const ref DrawnMesh m) {
         isize slot = cast<isize>(m.entity.slot());
         grow(table: this.meshes, to: slot);
-        F32Mat4 world = poseMatrix(pose: m.pose, scale: m.scale);
-        Cell cell = cellOf(zone: m.pose.zone);
+        F32Mat4 world = placeMatrix(place: m.place);
+        Cell cell = cellOf(zone: m.place.zone());
         if (!this.keepsMesh(entity: m.entity)) {
             this.dropMeshAt(slot: slot);
             isize mat = this.materialFor(value: m.material);
@@ -523,6 +525,19 @@ fn bool sameColor(const ref FrameColor a, const ref FrameColor b) {
 // A pose's matrix within its zone: its position, its rotation and `scale`, as three.js's `compose`.
 fn F32Mat4 poseMatrix(const ref Pose pose, F32Vec3 scale) {
     return F32Mat4.translation(t: pose.position) * pose.orientation.toMat4() * F32Mat4.scale(s: scale);
+}
+
+// A world place's matrix within its zone, as `@kama/graphics` places a node: its 3 × 3 part's columns, skew included, and
+// its offset (components § Decided, 2026-12-09, point 3). A root's is its pose's position, rotation and scale, as
+// `poseMatrix` builds; a relative child's is its chain composed, which no position, rotation and scale can say.
+fn F32Mat4 placeMatrix(const ref WorldPlace place) {
+    F32Mat3 part = place.part();
+    F32Vec3 x = part.cols[0];
+    F32Vec3 y = part.cols[1];
+    F32Vec3 z = part.cols[2];
+    F32Vec3 at = place.position();
+    return F32Mat4.fromCols(c0: F32Vec4.of(x: x.x, y: x.y, z: x.z, w: 0.0), c1: F32Vec4.of(x: y.x, y: y.y, z: y.z, w: 0.0),
+                            c2: F32Vec4.of(x: z.x, y: z.y, z: z.z, w: 0.0), c3: F32Vec4.of(x: at.x, y: at.y, z: at.z, w: 1.0));
 }
 
 // A zone as the flat scene's cell.

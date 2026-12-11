@@ -7,31 +7,33 @@
 //   it blended at the frame's time, which no camera changes, so each view subtracts its own camera's zone as it draws
 //   (question 2 of the kyoten half), and its cut count, which the platform compares with the one it last drew, so a
 //   teleport in any step since is seen (question 3).
-// - **It names no world type,** since the frame tier names no other tier: an entry carries a `WorldTransform`'s fields as a
-//   `Pose`, its scale and its cut count, and the render components as they are (question 1 of the kyoten half).
+// - **It names no world type,** since the frame tier names no other tier: a drawn mesh carries its world place, a
+//   `WorldPlace`, a camera and a light a `Pose`, each with its cut count where it has one, and the render components as
+//   they are (question 1 of the kyoten half).
+// - **A drawn mesh carries its world place,** the zone, the 3 × 3 part and the offset, a root's and a relative child's
+//   alike, so a child under a parent's uneven scale is drawn with the skew its chain gives it; a camera and a light keep
+//   a pose, the nearest fit, since a view has no use for skew (components § Decided, 2026-12-09, points 3 and 4).
 // - **What left** is listed once `Destroy` is built; until then nothing leaves a world.
 // - **It carries the world's zone size,** which the extract writes each frame, so the platform's flat scene keeps cells
 //   of the same size, and an entity's cell is its zone (rendering.md § Decided, 2026-12-03, the drawing part).
 
-import { std::collections::DynamicArray, std::math::F32Vec3, Handle, Pose, Mesh, Material, Camera, Light, Environment };
+import { std::collections::DynamicArray, Handle, Pose, WorldPlace, Mesh, Material, Camera, Light, Environment };
 
 export { DrawnMesh, DrawnCamera, DrawnLight, RenderFrame };
 
-// A drawn entity with a `Mesh`: where it is drawn, its scale, its cuts, what it draws and in what, and whether it
-// entered the world since the last list.
+// A drawn entity with a `Mesh`: where it is drawn, its world place blended at the frame's time, its cuts, what it draws
+// and in what, and whether it entered the world since the last list.
 type value DrawnMesh {
     public Handle entity;
-    public Pose pose;
-    public F32Vec3 scale;
+    public WorldPlace place;
     public uint32 cuts;
     public Mesh mesh;
     public Material material;
     public bool entered;
 
-    public ctor of(Handle entity, Pose pose, F32Vec3 scale, uint32 cuts, Mesh mesh, Material material, bool entered) {
+    public ctor of(Handle entity, WorldPlace place, uint32 cuts, Mesh mesh, Material material, bool entered) {
         this.entity = entity;
-        this.pose = pose;
-        this.scale = scale;
+        this.place = place;
         this.cuts = cuts;
         this.mesh = mesh;
         this.material = material;

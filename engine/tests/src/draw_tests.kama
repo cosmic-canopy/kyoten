@@ -3,9 +3,11 @@
 // renderer draws it, so these run on every leg, node included.
 
 import { std::collections::DynamicArray, std::memory::Shared, std::math::F32Vec2, std::math::F32Vec3, std::math::F32Vec4,
-         std::math::F32Quat, std::math::F32Mat4, std::math::radians, std::math::sin, std::math::cos, std::math::abs,
+         std::math::F32Quat, std::math::F32Mat3, std::math::F32Mat4, std::math::radians, std::math::sin, std::math::cos,
+         std::math::abs,
          kyoten::frame::RenderFrame, kyoten::frame::DrawnMesh, kyoten::frame::DrawnCamera, kyoten::frame::DrawnLight,
-         kyoten::frame::Handle, kyoten::frame::Pose, kyoten::frame::ZoneCoord, kyoten::frame::Mesh,
+         kyoten::frame::Handle, kyoten::frame::Pose, kyoten::frame::WorldPlace, kyoten::frame::RelativePlace,
+         kyoten::frame::ZoneCoord, kyoten::frame::Mesh,
          kyoten::frame::Material, kyoten::frame::Camera, kyoten::frame::Light, kyoten::frame::Environment,
          kyoten::frame::Color, kyoten::frame::DrawnView, kyoten::frame::ToneMapping as FrameToneMapping,
          kyoten::platform::Drawing, kyoten::platform::drawnViewOf, kyoten::platform::poseMatrix,
@@ -23,9 +25,27 @@ fn Pose poseAt(int32 zx, float32 x, float32 y, float32 z) {
                    orientation: F32Quat.fromAxisAngle(axis: F32Vec3.of(x: 0.0, y: 1.0, z: 0.0), rad: 0.5));
 }
 
+// A root's world place: `pose` in its zone, scaled 2 × 1 × 0.5.
+fn WorldPlace placeOf(Pose pose) {
+    return WorldPlace.make(zone: pose.zone, own: RelativePlace.of(position: pose.position, rotation: pose.orientation,
+                                                                  scale: F32Vec3.of(x: 2.0, y: 1.0, z: 0.5)));
+}
+
 fn DrawnMesh meshOf(Handle e, Pose pose, uint32 cuts, Material material, bool entered) {
-    return DrawnMesh.of(entity: e, pose: pose, scale: F32Vec3.of(x: 2.0, y: 1.0, z: 0.5), cuts: cuts, mesh: Mesh.default(),
-                        material: material, entered: entered);
+    return DrawnMesh.of(entity: e, place: placeOf(pose: pose), cuts: cuts, mesh: Mesh.default(), material: material,
+                        entered: entered);
+}
+
+// Whether `m`'s columns are `place`'s 3 × 3 part's, each with w 0, and its offset with w 1, bit for bit: a world place
+// laid out as `@kama/graphics` places a node, read from the place's own parts.
+fn bool laidAs(F32Mat4 m, const ref WorldPlace place) {
+    F32Mat3 part = place.part();
+    F32Vec3 at = place.position();
+    F32Mat4 want = F32Mat4.fromCols(c0: F32Vec4.of(x: part.cols[0].x, y: part.cols[0].y, z: part.cols[0].z, w: 0.0),
+                                    c1: F32Vec4.of(x: part.cols[1].x, y: part.cols[1].y, z: part.cols[1].z, w: 0.0),
+                                    c2: F32Vec4.of(x: part.cols[2].x, y: part.cols[2].y, z: part.cols[2].z, w: 0.0),
+                                    c3: F32Vec4.of(x: at.x, y: at.y, z: at.z, w: 1.0));
+    return sameMatrix(a: m, b: want);
 }
 
 fn Material redMaterial() {
@@ -75,7 +95,7 @@ fn RenderFrame listOf(bool whole, int32 zone) {
     return list;
 }
 
-// What entered is made and placed in its zone, with the matrix of its pose and scale; a later list moves it.
+// What entered is made and placed in its zone, with the matrix of its world place; a later list moves it.
 unsafe fn void meshCases(ref Tally t) {
     Drawing d = Drawing.make(target: Optional::None);
     RenderFrame first = listOf(whole: true, zone: 16);
@@ -86,9 +106,10 @@ unsafe fn void meshCases(ref Tally t) {
     isize instances = instancesIn(d: d);
     t.verdict(name: "Drawing: a whole list's mesh is an instance in a flat scene of the list's zone size, asking no whole list",
               why: d.meshCount() == 1 && instances == 1 && edge == 16.0 && !asksWhole ? "" : "${instances} instances, cells ${edge}");
-    F32Mat4 want = poseMatrix(pose: at, scale: F32Vec3.of(x: 2.0, y: 1.0, z: 0.5));
-    bool placed = match (d.worldOf(entity: entity(slot: 2, generation: 0))) { case Some(value: w): sameMatrix(a: w, b: want); case None: false; };
-    t.verdict(name: "Drawing: an instance's matrix is its pose's position, rotation and scale within its zone", why: placed ? "" : "placed otherwise");
+    WorldPlace wantAt = placeOf(pose: at);
+    bool placed = match (d.worldOf(entity: entity(slot: 2, generation: 0))) { case Some(value: w): laidAs(m: w, place: wantAt); case None: false; };
+    t.verdict(name: "Drawing: an instance's matrix is its world place within its zone, its 3 × 3 part and its offset",
+              why: placed ? "" : "placed otherwise");
     F32Vec4 carried = match (d.worldOf(entity: entity(slot: 2, generation: 0))) {
         case Some(value: w): w.transform(v: F32Vec4.of(x: 1.0, y: 0.0, z: 0.0, w: 1.0));
         case None: F32Vec4.of(x: 0.0, y: 0.0, z: 0.0, w: 0.0);
@@ -109,8 +130,8 @@ unsafe fn void meshCases(ref Tally t) {
     Pose there = poseAt(zx: 4, x: -1.0, y: 0.0, z: 0.0);
     moved.addMesh(entry: meshOf(e: entity(slot: 2, generation: 0), pose: there, cuts: 0, material: Material.default(), entered: false));
     d.apply(list: moved);
-    F32Mat4 wantThere = poseMatrix(pose: there, scale: F32Vec3.of(x: 2.0, y: 1.0, z: 0.5));
-    bool movedOn = match (d.worldOf(entity: entity(slot: 2, generation: 0))) { case Some(value: w): sameMatrix(a: w, b: wantThere); case None: false; };
+    WorldPlace wantThere = placeOf(pose: there);
+    bool movedOn = match (d.worldOf(entity: entity(slot: 2, generation: 0))) { case Some(value: w): laidAs(m: w, place: wantThere); case None: false; };
     bool crossed = match (d.placedCell(entity: entity(slot: 2, generation: 0))) { case Some(value: c): c.x == 4; case None: false; };
     t.verdict(name: "Drawing: a changed entity is moved, across zones too, and stays one instance",
               why: movedOn && crossed && instancesIn(d: d) == 1 ? "" : "not moved");
@@ -124,6 +145,42 @@ unsafe fn void meshCases(ref Tally t) {
     int64 again = d.cutsDrawn();
     t.verdict(name: "Drawing: a cut count unlike the one last drawn is drawn as a teleport, once",
               why: cuts == 1 && again == 1 ? "" : "${cuts}, then ${again}");
+}
+
+// A mesh is drawn at its world place, skew included (components § Decided, 2026-12-09, point 3): the sketch's sign,
+// turned 30° on a wall scaled 10 × 3 × 0.5, is skewed 53°, and its corner drawn where its composed place puts it, not
+// where its nearest position, rotation and scale would, 530 mm away (`.scratch/s68/sketch/place.kama`).
+unsafe fn void skewCases(ref Tally t) {
+    ZoneCoord zone = ZoneCoord.of(x: 2, y: 0, z: -1);
+    RelativePlace wall = RelativePlace.of(position: F32Vec3.of(x: 1.0, y: 1.5, z: -4.0), rotation: F32Quat.identity(),
+                                          scale: F32Vec3.of(x: 10.0, y: 3.0, z: 0.5));
+    RelativePlace sign = RelativePlace.of(position: F32Vec3.of(x: 0.1, y: 0.2, z: 0.6),
+                                          rotation: F32Quat.fromAxisAngle(axis: F32Vec3.unitZ(), rad: 0.5235988),
+                                          scale: F32Vec3.of(x: 0.1, y: 0.1, z: 0.1));
+    WorldPlace onWall = WorldPlace.make(zone: zone, own: wall);
+    WorldPlace place = onWall.then(child: sign);
+    Drawing d = Drawing.make(target: Optional::None);
+    RenderFrame list = listOf(whole: true, zone: 16);
+    list.addMesh(entry: DrawnMesh.of(entity: entity(slot: 1, generation: 0), place: place, cuts: 0, mesh: Mesh.default(),
+                                     material: Material.default(), entered: true));
+    d.apply(list: list);
+    F32Vec3 corner = F32Vec3.of(x: 1.0, y: 1.0, z: 0.0);
+    F32Vec3 want = place.point(local: corner);
+    F32Vec3 drawn = match (d.worldOf(entity: entity(slot: 1, generation: 0))) {
+        case Some(value: w): w.transformPoint(p: corner);
+        case None: F32Vec3.zero();
+    };
+    Pose fit = Pose.of(zone: zone, position: place.position(), orientation: place.rotation());
+    F32Mat4 nearest = poseMatrix(pose: fit, scale: place.scale());
+    F32Vec3 fitted = nearest.transformPoint(p: corner);
+    float32 off = drawn.distance(r: want);
+    float32 apart = fitted.distance(r: want);
+    t.verdict(name: "Drawing: a skewed place's corner is drawn where its composed place puts it, not where its nearest fit would, over 0.4 m away",
+              why: off < 0.00001 && apart > 0.4 ? "" : "drawn ${off} m from its place, the nearest fit ${apart} m");
+    bool inZone = match (d.placedCell(entity: entity(slot: 1, generation: 0))) { case Some(value: c): c.equals(other: Cell.of(x: 2, y: 0, z: -1)); case None: false; };
+    bool laid = match (d.worldOf(entity: entity(slot: 1, generation: 0))) { case Some(value: w): laidAs(m: w, place: place); case None: false; };
+    t.verdict(name: "Drawing: a skewed place is laid out whole, its part's columns and its offset, in its zone's cell",
+              why: inZone && laid ? "" : "laid otherwise, or in another cell");
 }
 
 // Entities whose `Material` holds the same numbers share one library material; one is dropped once none draws with it.
@@ -327,6 +384,7 @@ fn void drawnViewCases(ref Tally t) {
 
 unsafe fn void drawTests(ref Tally t) {
     meshCases(t: t);
+    skewCases(t: t);
     materialCases(t: t);
     leavingCases(t: t);
     lightCases(t: t);
