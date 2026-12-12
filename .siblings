@@ -3,11 +3,13 @@
 # here with `checkout`, the gate warns with `check` when a checkout differs, and `record` writes the commits checked
 # out once each is pushed. Moving one is a commit of kyoten's, as a bump of .kama-version is.
 #
-# The packages the engine depends on by path until they publish, when kama.lock pins each by its version:
-../kama-window cosmic-canopy/kama-window 98a5f0a0ac40d25810c626038833d36861ce6f55
-../kama-gpu cosmic-canopy/kama-gpu fadc75cb3e19aba418ca9e67753d9f5bc520526e
-../kama-graphics cosmic-canopy/kama-graphics f0ef70679089d575d9cb654415ed468cc7503b07
-../kama-jolt cosmic-canopy/kama-jolt 374baf05eb83124945ea5f547c27c46f5eee260b
+# The packages: @kama/graphics and @kama/jolt, which the engine and physics_jolt build on by path, and @kama/window and
+# @kama/gpu, from the registry since 0.1.0, checked out for the workspace and kama-gpu's third_party/ (web-and-native.md
+# § Decided, 2026-12-12), until kama's overrides reach a whole graph (KY-82):
+../kama-window cosmic-canopy/kama-window 713cecf32bf486a4390e1a3d9b6b96018ecb18ce
+../kama-gpu cosmic-canopy/kama-gpu bb43ebb0a2b7cdbf208c5463a1cf741bcd4921f4
+../kama-graphics cosmic-canopy/kama-graphics 91aa54b1e4297ff3607b019f9d197ed862976c32
+../kama-jolt cosmic-canopy/kama-jolt 0054a69db39b9627578f4e91b4ebd443277e5369
 # The example games, each its own repository, which the gate builds and plays where they are cloned:
-examples/games/fps cosmic-canopy/kyoten-example-fps fcd921526f8eea9300af3e30ea6cb0239e856417
-examples/games/vr cosmic-canopy/kyoten-example-vr bd2919f4e8959404f587d7498262451cc3625764
+examples/games/fps cosmic-canopy/kyoten-example-fps 598c8da26d34fe469bf5e1859a5e7991142bea55
+examples/games/vr cosmic-canopy/kyoten-example-vr 0066ef26bd2ae0b6607e47a38369deeb78524a48
