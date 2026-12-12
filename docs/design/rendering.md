@@ -3523,7 +3523,7 @@ the chat that day.
     game no view until the frame read, so a game that turns a pointer through its view would play otherwise with no
     window than in one; fps reads none, so its frame was the same byte for byte.
 - **2026-12-12, built: a frame drawn with no window only while it is read** (the seventy-fourth session; kama-graphics
-  `5fc6125`), as the entry above decides.
+  `91aa54b`), as the entry above decides.
   - **`@kama/graphics`:** `Renderer::layout(view:, width:, height:)`, and a render's own `drawn()` made by the same
     function, `View`'s `drawnOver`. Its cases (`tests/src/rects.kama`, 15): 14 with no GPU, on every leg, and one
     holding it to what a render said each of five views drew, bit for bit. Red first on a stub answering nothing: 9

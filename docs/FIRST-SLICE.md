@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-11, the seventy-third session)
+## Where it stands (2026-12-12, the seventy-fourth session)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -101,16 +101,22 @@ granular (above), and pushed it (kyoten `6acd38e`, whose `.siblings` names fps `
 session** found CI's Windows leg on `6acd38e` lost past its gate step's 330 minutes, and fixed the cause, measured on WARP:
 with no window every frame was drawn, about 1.4 s a frame of fps there. A frame with no window is now drawn only while it
 is read, and every frame still hands the game its views, through `@kama/graphics`' new `Renderer::layout` (rendering.md
-Â§ Decided, 2026-12-12): fps's 150 frames on WARP take 6 to 10 s in debug, against 209 s. It also bumped kama to
-0.9.1126 (`66c1dd4`, at the owner's word), moved `.siblings`' kama-window to `98a5f0a` with CI's tool steps following
-`@kama/window`'s vendored GLFW (`9ea6ec8`), and the owner decided KYR-62's second part (components.md Â§ Decided,
-2026-12-12). The fix is `c9886c4`, with kama-graphics `5fc6125` and fps `0656b37`, fps's web code 621,036 B and the hello
-cube's 358,740 B, each written with its reason. **None of the four kyoten commits, nor kama-graphics `5fc6125` or fps
-`0656b37`, is pushed:** the push was refused by this machine's permission check, and waits for the owner. **Next:**
-- **Push, in this order:** kama-graphics `5fc6125` and fps `0656b37`; then `tools/siblings.sh record`, which names them,
-  read its diff and commit `.siblings` alone; then kyoten. CI runs on the newest commit, so its run covers the bump, the
-  siblings and the fix together, and Windows' gate should end well inside its limit.
-- **KYR-62's second part, as decided** (components.md Â§ Decided, 2026-12-12), red first, in this order:
+§ Decided, 2026-12-12): fps's 150 frames on WARP take 6 to 10 s in debug, against 209 s. It also bumped kama to
+0.9.1126 (`e7343d4`, at the owner's word), moved `.siblings`' kama-window to `98a5f0a` with CI's tool steps following
+`@kama/window`'s vendored GLFW (`bbc0de2`), and the owner decided KYR-62's second part (components.md § Decided,
+2026-12-12). The fix is `38ade4f`, with kama-graphics `91aa54b` and fps `9958f49`, fps's web code 621,036 B and the hello
+cube's 358,740 B, each written with its reason. **The four packages published 0.1.0 the same day**, from the Mac, and
+`@kama/graphics` names `@kama/gpu` and `@kama/window` `^0.1.0`, so kyoten takes those two from the registry and keeps
+`@kama/graphics` and `@kama/jolt` by path (`d06d82d`; web-and-native.md § Decided, 2026-12-12): kama applies an override
+only to a dependency the program itself declares, KY-82, readied for kama's session at the owner's word, and a change
+kyoten needs in gpu or window waits for a 0.1.x until kama fixes it. The hello cube's web code is 358,393 B and fps's
+620,785 B, each written with its reason. All of it is pushed, in the owner's order: kama-graphics `91aa54b`, fps
+`598c8da` and vr `0066ef2`, `.siblings` naming them (`1c63062`), then kyoten. **Next:**
+- **CI on kyoten's newest commit:** its run covers the bump, the siblings, the fix and the registry's gpu and window
+  together, and Windows' gate should end well inside its limit. A red run is fixed first.
+- **When kama fixes KY-82,** a bump to it, and all four packages by version, each local through the overrides at the
+  root it gives (web-and-native.md § Decided, 2026-12-12).
+- **KYR-62's second part, as decided** (components.md § Decided, 2026-12-12), red first, in this order:
   1. the engine's `Found<C>`, the `Current<C>` contract and the `Send<C>` queue in `kyoten::world`, and a `Handle` that
      names no entity, for a field a record leaves out;
   2. the tool: `Current<C>` and `Send<C>` classified (out of `decidedNotBuilt`), a reader of `Current<C>` scheduled after
@@ -127,9 +133,8 @@ cube's 358,740 B, each written with its reason. **None of the four kyoten commit
 
 Beside them, KYR-13's rest: the port's other two mutations, each with a sharpened case, drafted in
 `.scratch/s69/generic_value.py`; a generic backend refused at its record, with a fixture; `unscoped` replaced by the
-answer's `imports` map; and the tool's groups in parallel from CI's per-group times. Off the FPS path, `@kama/jolt`
-from the registry (ROADMAP's KYR-17 row). Sessions are kept short: a commit's long runs go on after its push, and the
-session moves on (the owner, 2026-12-09).
+answer's `imports` map; and the tool's groups in parallel from CI's per-group times. Sessions
+are kept short: a commit's long runs go on after its push, and the session moves on (the owner, 2026-12-09).
 
 **Three machines work the slice** (the owner, 2026-12-08: "Would it help to start splitting some tasks between my
 Linux or Mac machines? I would like to try and speed up development a bit if possible."), each claiming a row in its
