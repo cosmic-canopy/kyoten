@@ -422,3 +422,22 @@ package's design pass answers 1, 2, 4 and 5 in its own `AGENTS.audio.md`, and 3,
   cannot see it). The far side copies each buffer's samples into the worklet instance's own memory, which can run out;
   nothing traps and nothing else is held back. It binds kyoten's audio module (KYR-15) once AUD-42 lands: the module
   surfaces the package's per-buffer report, so a game learns which sound failed to load rather than hearing silence.
+- **2026-12-12, the owner: `@kama/audio` decodes a sound as a request the program polls, from only the codecs the
+  program turns on, into a buffer at the file's own rate** (its `AGENTS.audio.md` § Decided, 83 to 86, on its
+  RESEARCH.md § 19). This binds kyoten in three ways, and revises two lines of 2026-11-14's entry above:
+  - **A codec is a flag of the package, off by default, that the game turns on** (decision 83), where 2026-11-14 had "a
+    module the game opts into": `AUDIO_WAV` in the game's own manifest (`"flags": { "AUDIO_WAV": { "default": true } }`),
+    and one flag a codec as each lands. A game that does not turn a codec on compiles and links none of it, and its
+    decode answers that codec's files as `Encoding`. Whether kyoten's generator writes the flags from the codecs a game's
+    sound records name, or the game's manifest states them, is KYR-15's. WAV, the first codec, is read in kama (decision
+    84), and is built.
+  - **A decode spans frames** (decision 85): `decodeAudioData(audioData:, options:)` takes the bytes and answers a request,
+    and each `poll()` decodes up to `framesPerPoll` frames on the calling thread until it answers the `AudioBuffer`. So a
+    sound's load is a request kyoten's audio module polls from a phase, as question 3 places `update()`, its budget a
+    frame's share; which phase, and the budget, are KYR-15's.
+  - **A sound keeps its file's rate, and is converted as it plays** (decision 86), where 2026-11-14 had "converted once,
+    at load": the voice's reader converts it with its pitch and Doppler, linear until the package's band-limited rungs
+    land with its game-sounds slice. Converting a sound to a chosen rate is the author's choice, made at authoring:
+    the content pipeline (KYR-29) converts it with the package's whole-buffer converter and writes it at that rate, so
+    the game plays it with no conversion (the owner: "the editor probably should have the ability to convert audio to
+    a specific rate as well so it doesn't need to happen at runtime if the author so chooses").
