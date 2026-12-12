@@ -97,25 +97,33 @@ fixed and removed. Both packages' runs on 0.9.1113 are green; `@kama/imagediff` 
 `.siblings` naming fps `97a3e4e`): fps's web code is 617,555 B since and its lines 42, each written with its reason (fps
 `98b3e16`, `97a3e4e`), and the hello cube's web code 357,409 B. **The seventy-third session built** the player's look,
 granular (above), and pushed it (kyoten `6acd38e`, whose `.siblings` names fps `fcd9215`). fps's web code is now
-619,626 B and its lines 58, each written with its reason, and the hello cube's records hold. **Next:** CI on `6acd38e`.
-Its run started at 22:17 UTC. Linux was green at 00:03 UTC and macOS at 01:05 UTC, and Windows was still running at
-the session's second readying, 03:45 UTC. `70d9509`'s run was green on Linux and macOS, and that push cancelled its
-Windows leg. The owner re-ran `@kama/gpu`'s and `@kama/image`'s
-runs on their bump commits, and both are green (`fadc75c`, `1672bc5`). Then:
-- **A bump to kama 0.9.1126, if the owner says so.** 0.9.1126 is `be2d5e8c`, the head of kama's public `dev` at the
-  readying. `@kama/window` moved its own pin there for WIN-24 (kama-window `15b02e5`) and raised every manifest's `kama`
-  minimum to `>=0.9.1126`. On 0.9.1113, kyoten can follow it only as far as `d53aa4a`. Its WIN-14 (`28bd396`,
-  `d53aa4a`) vendors GLFW 3.5.1 and has kama build it, so Windows links no MSYS2 GLFW. Its WIN-15, the first publish
-  (`98a5f0a`), says what 0.1.0 is, so the engine can later name it from the registry, as it names `@kama/image`.
-  kama's versions from 0.9.1114 to 0.9.1126 close no KY entry. 0.9.1121 is the source break the seventy-second session
-  noted, a cast through a type parameter needing `Castable<T>`, so the bump checks it. The bump is a commit of its own,
-  and only the smoke runs before its push.
-- **`.siblings`' kama-window moved to the head kyoten builds on,** as a commit of its own, after the smoke. Every native
-  build in the smoke compiles and links the vendored GLFW. If the bump waits, that head is `d53aa4a`, which this
-  machine's checkout already holds (below).
-- **KYR-62's second part:** `Current<C>`, `Send<C>` and a root's way to a child's handle by its name, first used by the
-  player's look written at the root and compared with the granular form; a case they do not serve is brought to the
-  owner with its example.
+619,626 B and its lines 58, each written with its reason, and the hello cube's records hold. **The seventy-fourth
+session** found CI's Windows leg on `6acd38e` lost past its gate step's 330 minutes, and fixed the cause, measured on WARP:
+with no window every frame was drawn, about 1.4 s a frame of fps there. A frame with no window is now drawn only while it
+is read, and every frame still hands the game its views, through `@kama/graphics`' new `Renderer::layout` (rendering.md
+Â§ Decided, 2026-12-12): fps's 150 frames on WARP take 6 to 10 s in debug, against 209 s. It also bumped kama to
+0.9.1126 (`66c1dd4`, at the owner's word), moved `.siblings`' kama-window to `98a5f0a` with CI's tool steps following
+`@kama/window`'s vendored GLFW (`9ea6ec8`), and the owner decided KYR-62's second part (components.md Â§ Decided,
+2026-12-12). The fix is `c9886c4`, with kama-graphics `5fc6125` and fps `0656b37`, fps's web code 621,036 B and the hello
+cube's 358,740 B, each written with its reason. **None of the four kyoten commits, nor kama-graphics `5fc6125` or fps
+`0656b37`, is pushed:** the push was refused by this machine's permission check, and waits for the owner. **Next:**
+- **Push, in this order:** kama-graphics `5fc6125` and fps `0656b37`; then `tools/siblings.sh record`, which names them,
+  read its diff and commit `.siblings` alone; then kyoten. CI runs on the newest commit, so its run covers the bump, the
+  siblings and the fix together, and Windows' gate should end well inside its limit.
+- **KYR-62's second part, as decided** (components.md Â§ Decided, 2026-12-12), red first, in this order:
+  1. the engine's `Found<C>`, the `Current<C>` contract and the `Send<C>` queue in `kyoten::world`, and a `Handle` that
+     names no entity, for a field a record leaves out;
+  2. the tool: `Current<C>` and `Send<C>` classified (out of `decidedNotBuilt`), a reader of `Current<C>` scheduled after
+     C's writers, `ref C` with `Current<C>` refused, a sent component without a `combine` refused, and the engine's two
+     transforms' records stating `First`; `Sum`, `Min` and `Max` on a whole component come with their first use, which
+     asks how a struct sums;
+  3. the generated code: a reader per C over the tables that hold it, answering `Gone` where none does; a send queue per
+     C, each row's sends carrying its handle, applied at the phase's end by `First` with each table's stamps as a
+     writer's, and the drops counted by reason;
+  4. a `Handle` field written in records as a child's path, checked at build against the prefab's children and filled by
+     the loader as it makes them;
+  5. fps's look written at the root, played beside the granular form by script natively and on the page, the two
+     compared, and the records written with their reasons.
 
 Beside them, KYR-13's rest: the port's other two mutations, each with a sharpened case, drafted in
 `.scratch/s69/generic_value.py`; a generic backend refused at its record, with a fixture; `unscoped` replaced by the
