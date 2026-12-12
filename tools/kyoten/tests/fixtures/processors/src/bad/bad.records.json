@@ -40,6 +40,20 @@
     "movesB":         { "phase": "Update" },
     "readsA":         { "phase": "Constraints" },
     "readsB":         { "phase": "Constraints" },
+    "readsLive":      { "phase": "Update" },
+    "refLive":        { "phase": "Update" },
+    "liveWorld":      { "phase": "Update" },
+    "liveInterface":  { "phase": "Update" },
+    "liveOwnState":   { "phase": "Update" },
+    "liveAndWrites":  { "phase": "Update" },
+    "movesAndLive":   { "phase": "Update" },
+    "sendsBeat":      { "phase": "Update" },
+    "sendsMoves":     { "phase": "Update" },
+    "constRefSend":   { "phase": "Update" },
+    "sendsAim":       { "phase": "Update" },
+    "sendsPush":      { "phase": "Update" },
+    "sendsInOutput":  { "phase": "Output" },
+    "liveUnimported": { "phase": "Update" },
     "kyoten::physics::solve": { "phase": "Constraints" } },
   "components": {
     "Score":  { "store": "World" },
@@ -47,4 +61,6 @@
     "Hp":     { "requires": ["kyoten::world::Transform"] },
     "Ghost":  { },
     "Panel":  { "output": true },
-    "Lamp":   { "requires": ["glow::Glare"] } } }
+    "Lamp":   { "requires": ["glow::Glare"] },
+    "Push":   { "combine": "Sum" },
+    "Beat":   { "combine": "First" } } }

@@ -1,12 +1,15 @@
 // Every signature the second pass refuses, and processors whose records it refuses. Each reads `Hp`, so none conflicts
 // with another, but `hitA` and `hitB`, which both write `Armor` with no order between them.
 
-import { kyoten::frame::Time, kyoten::frame::TextEntry, kyoten::frame::Handle, kyoten::world::Transform, kyoten::world::WorldTransform, std::math::F32Vec3 };
+import { kyoten::frame::Time, kyoten::frame::TextEntry, kyoten::frame::Handle, kyoten::world::Transform, kyoten::world::WorldTransform, std::math::F32Vec3,
+         kyoten::world::Current, kyoten::world::Send };
 
 export { Hp, Armor, Mark, Score, Ghostly, refTime, timeByValue, handleByRef, byValue, notKyoten, notBuilt,
          writesInOutput, returns, both, neither, lost, tooSlow, outputRated, iterates, randomly, sorted, nowhere, loopA,
          loopB, hitA, hitB, outer, inner, seven, eleven, padInUpdate, schemeBlind, Panel, drawsPanel, readsPanel, setsPanel,
-         readsTyping, Lamp, refTransform, constRefTransform, turnsInOutput, seesInOutput, movesA, movesB, readsA, readsB };
+         readsTyping, Lamp, refTransform, constRefTransform, turnsInOutput, seesInOutput, movesA, movesB, readsA, readsB,
+         Aim, Push, Beat, readsLive, refLive, liveWorld, liveInterface, liveOwnState, liveAndWrites, movesAndLive, sendsBeat,
+         sendsMoves, constRefSend, sendsAim, sendsPush, sendsInOutput };
 
 type value Hp { public int32 hp = 10; public default ctor make() { } }
 type value Armor { public int32 points = 0; public default ctor make() { } }
@@ -65,3 +68,23 @@ fn void movesB(ref WorldTransform t) { }
 // transform.
 fn void readsA(const Transform t) { }
 fn void readsB(const ref WorldTransform t) { }
+// Another entity's component, read live through `Current<C>` or sent through `Send<C>` (components § Decided,
+// 2026-12-12, KYR-62's second part): each refused naming its fix, and one that passes refused as not built until the
+// generated reader and send queue (its step 3). `Aim`'s record states no `combine`, `Push`'s states `Sum`, and `Beat`'s
+// states `First`, as the engine's `WorldTransform` does.
+type value Aim { public int32 at = 0; public default ctor make() { } }
+type value Push { public int32 by = 0; public default ctor make() { } }
+type value Beat { public int32 n = 0; public default ctor make() { } }
+fn void readsLive(const ref Hp h, const ref Current<Armor> armors) { }
+fn void refLive(const ref Hp h, ref Current<Armor> armors) { }
+fn void liveWorld(const ref Hp h, const ref Current<Score> scores) { }
+fn void liveInterface(const ref Hp h, const ref Current<Transform> others) { }
+fn void liveOwnState(const ref Hp h, const ref Current<Panel> panels) { }
+fn void liveAndWrites(ref Armor a, const ref Current<Armor> armors) { }
+fn void movesAndLive(Transform t, const ref Current<WorldTransform> others) { }
+fn void sendsBeat(const ref Hp h, ref Send<Beat> beats) { }
+fn void sendsMoves(const ref Hp h, ref Send<WorldTransform> moves) { }
+fn void constRefSend(const ref Hp h, const ref Send<Beat> beats) { }
+fn void sendsAim(const ref Hp h, ref Send<Aim> aims) { }
+fn void sendsPush(const ref Hp h, ref Send<Push> pushes) { }
+fn void sendsInOutput(const ref Hp h, ref Send<Beat> beats) { }

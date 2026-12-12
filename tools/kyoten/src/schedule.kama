@@ -6,6 +6,10 @@
 //   `ref W` and `const ref W` (a world component, `"store": "World"`), `Handle` by value and `const ref Time`. Every
 //   other decided parameter is refused as not built yet, and anything else as no parameter. A dependency's processors
 //   are scheduled as the game's are (physics.md § Decided, 2026-12-06).
+// - **Another entity's component** (components § Decided, 2026-12-12, KYR-62's second part): `const ref Current<C>`,
+//   read live, and `ref Send<C>`, sent, are checked here, each misuse refused naming its fix, a component sent stating
+//   its `combine`, `First` alone built; one that passes is refused as not built until the generated reader and send
+//   queue (that part's step 3).
 // - **A world component that takes a backend** is generic, `Physics<B>`: the game's root records file names the type
 //   that fills it (question 10), and the generated `run` makes it, as it does a world component that is a resource,
 //   before the world, by `make(settings:)` from the world record's values (question 11). A dependency's with no backend
@@ -24,7 +28,8 @@
 //
 // Every problem is named, with its record's or its code's file and the fix, and one run names them all.
 
-import { kyoten::records::Phase, kyoten::records::Store, kyoten::records::Blend, kyoten::records::ProcessorRecord,
+import { kyoten::records::Phase, kyoten::records::Store, kyoten::records::Blend, kyoten::records::Combine,
+         kyoten::records::ProcessorRecord,
          kyoten::frame::Scheme,
          kyoten::records::ProcessorGroupRecord, kyoten::records::ComponentRecord, kyoten::frame::Rate,
          std::collections::DynamicArray, std::collections::SortedMap, Records, CodeFile, Index, FunctionEntry,
@@ -285,8 +290,8 @@ fn string listed(const ref DynamicArray<string> items, bool plain) {
 
 // The type names a processor may take that are decided but not built yet (REFERENCE.md § What a processor takes).
 fn bool decidedNotBuilt(const ref string head) {
-    return head == "Previous" || head == "Current" || head == "Create" || head == "Destroy" || head == "Gain"
-        || head == "Lose" || head == "Send" || head == "Edit" || head == "Section" || head.endsWith(suffix: "RandomKeys");
+    return head == "Previous" || head == "Create" || head == "Destroy" || head == "Gain" || head == "Lose" || head == "Edit"
+        || head == "Section" || head.endsWith(suffix: "RandomKeys");
 }
 
 // The part of a written type ahead of its type arguments: `Create<P>` is `Create`.
@@ -294,12 +299,25 @@ fn string headOf(const ref string written) {
     match (written.find(substring: "<")) { case Some(value: at): { return written.substring(start: 0, end: at).trim(); } case None: { return copy written; } };
 }
 
+// The one type argument of a resolved type: `kyoten::world::Current<game::Aim>` is `game::Aim`.
+fn string argOf(const ref string written) {
+    match (written.find(substring: "<")) {
+        case Some(value: at): {
+            if (!written.endsWith(suffix: ">")) { return ""; }
+            return written.substring(start: at + 1, end: written.length() - 1).trim();
+        }
+        case None: { return ""; }
+    };
+}
+
 // One parameter, classified by the declaration its type resolved to, which kama names (KR-360), or none with a
 // refusal naming the fix.
 unsafe fn Optional<Param> classify(const ref ParamEntry p, const ref string game, const ref Index idx,
                                    const ref SortedMap<string, bool> world, const ref SortedMap<string, bool> ownState,
                                    const ref SortedMap<string, string> unbacked, const ref string rootFile,
-                                   Phase phase, const ref string label, const ref string file, ref Refusals no) {
+                                   const ref SortedMap<string, string> combines, Phase phase, const ref string label,
+                                   const ref string file, ref DynamicArray<string> live, ref DynamicArray<string> pending,
+                                   ref Refusals no) {
     string written = copy p.type();
     string head = headOf(written: written);
     // A type that resolved to nothing, a primitive or a type parameter keeps its spelling, with no `::`.
@@ -346,6 +364,59 @@ unsafe fn Optional<Param> classify(const ref ParamEntry p, const ref string game
         no.add(where: file, what: "processor `${label}` takes `${shown}`, and `Prefabs` as a parameter is not built yet: it comes with the loader (step 5.5) and `Create<P>`");
         return Optional::None;
     }
+    // Another entity's component, read live, `const ref Current<C>`, or sent, `ref Send<C>` (components § Decided,
+    // 2026-12-12, KYR-62's second part, question 2). One that passes every check is not refused here: its C, when read
+    // live, goes into `live`, for `signature` to hold against what the processor writes, and its spelling into
+    // `pending`, refused there as not built until the generated reader and send queue.
+    if (path == "kyoten::world::Current" || path == "kyoten::world::Send") {
+        bool reads = path == "kyoten::world::Current";
+        string h = reads ? "Current" : "Send";
+        string c = argOf(written: p.path());
+        string bare = lastOf(path: c);
+        if (reads && mode != "const ref") {
+            if (mode == "ref") { no.add(where: file, what: "processor `${label}` takes `ref ${written}`: another entity's component is read live, handed in to be read: write `const ref ${written}`"); }
+            else { no.add(where: file, what: "processor `${label}` takes `${shown}`: a live read is handed in by reference: write `const ref ${written}`"); }
+            return Optional::None;
+        }
+        if (!reads && mode != "ref") {
+            no.add(where: file, what: "processor `${label}` takes `${shown}`: a send queue is written to: write `ref ${written}`");
+            return Optional::None;
+        }
+        if (c == transformInterface()) {
+            no.add(where: file, what: "processor `${label}` takes `${shown}`: `Transform` is the interface over either kind of transform, which no entity holds as such: name the kind, `${h}<WorldTransform>` or `${h}<RelativeTransform>`");
+            return Optional::None;
+        }
+        if (world.contains(key: c)) {
+            no.add(where: file, what: "processor `${label}` takes `${shown}`, and `${bare}` is a world component, which the world holds one of, not each entity: take it as it is, `const ref ${bare}` to read it or `ref ${bare}` to write it");
+            return Optional::None;
+        }
+        if (idx.kindAt(path: c) != "value") {
+            no.add(where: file, what: "processor `${label}` takes `${shown}`, and `${c}` is no component: `${h}<C>` names a component an entity holds, a `type value`");
+            return Optional::None;
+        }
+        bool ownC = ownState.contains(key: c);
+        if (ownC && phase != Phase::Output) {
+            string ph = phaseName(phase: phase);
+            no.add(where: file, what: "processor `${label}` is in ${ph} and takes `${shown}`, which is Output's own state (`\"output\": true`): it changes with the frame rate, so only Output reads or writes it");
+            return Optional::None;
+        }
+        if (!reads && phase == Phase::Output && !ownC) {
+            no.add(where: file, what: "processor `${label}` is in Output and takes `${shown}`, which writes `${bare}` at the phase's end: Output reads the simulation and never writes it");
+            return Optional::None;
+        }
+        if (!reads && !combines.contains(key: c)) {
+            no.add(where: file, what: "processor `${label}` sends `${bare}` (`${shown}`), and `${bare}`'s record states no `combine`: a component sent states how sends to one entity combine: write `\"combine\": \"First\"` in its record");
+            return Optional::None;
+        }
+        if (!reads && combines.getRef(key: c) != "First") {
+            string how = copy combines.getRef(key: c);
+            no.add(where: file, what: "processor `${label}` sends `${bare}` (`${shown}`), whose record states `\"combine\": \"${how}\"`, which is not built yet: `First` is built, and `Sum`, `Min` and `Max` come with their first use, which decides how a whole component combines");
+            return Optional::None;
+        }
+        if (reads) { live.add(item: copy c); }
+        pending.add(item: give shown);
+        return Optional::None;
+    }
     // The transform's interface (components § Decided, 2026-12-07, questions 4 and 6): taken as it is, `Transform t` a
     // write and `const Transform t` a read, since kama refuses a kind passed by reference to a contract parameter, and
     // its own refusal would name the generated passes.
@@ -364,6 +435,11 @@ unsafe fn Optional<Param> classify(const ref ParamEntry p, const ref string game
     bool known = idx.kindAt(path: path) == "value" || world.contains(key: path);
     if (!known && decidedNotBuilt(head: head)) {
         no.add(where: file, what: "processor `${label}` takes a `${head}` (`${shown}`), which is decided but not built yet: the queues, the read modes and random keys come with their rows");
+        return Optional::None;
+    }
+    // Another entity's component, read live or sent, written without its import.
+    if (!known && path.isEmpty() && (head == "Current" || head == "Send")) {
+        no.add(where: file, what: "processor `${label}` takes `${shown}`, a type this file neither declares nor imports: import `kyoten::world::${head}`");
         return Optional::None;
     }
     if (!known) {
@@ -573,7 +649,8 @@ fn int64 nearestFitting(int64 hz, int64 over) {
 unsafe fn void componentRecord(const ref string module, const ref string name, const ref ComponentRecord rec,
                                const ref string file, const ref Index idx, ref SortedMap<string, bool> world,
                                ref SortedMap<string, string> worldFiles, ref SortedMap<string, bool> ownState,
-                               ref SortedMap<string, bool> blended, ref Refusals no) {
+                               ref SortedMap<string, bool> blended, ref SortedMap<string, string> combines,
+                               ref Refusals no) {
     string path = inModule(module: module, name: name);
     string kind = idx.kindAt(path: path);
     bool inWorld = rec.store() == Store::World;
@@ -595,6 +672,8 @@ unsafe fn void componentRecord(const ref string module, const ref string name, c
         return;
     }
     if (rec.output()) { ownState.put(key: copy path, value: true); }
+    // How sends to one entity combine, which a component sent states (components § Decided, 2026-12-12).
+    match (rec.combine()) { case Some(value: c): { combines.put(key: copy path, value: combineName(c: c)); } case None: { } };
     // A component's blend is its own (frame-phases § Decided, 2026-11-04; rendering.md § Decided, 2026-12-02): `Linear`
     // is the engine's own, for its `Transform`; a game's component that blends declares `Custom` and implements
     // `kyoten::frame::Blendable`, which the generated world's call names if it does not. A world component holds one
@@ -621,6 +700,11 @@ unsafe fn void componentRecord(const ref string module, const ref string name, c
         case Side: { no.add(where: file, what: "component `${name}` is stored `Side`, and side stores are not built yet: they come with their row"); }
         case Table: { }
     };
+}
+
+// A `combine` as its record writes it.
+fn string combineName(Combine c) {
+    return match (c) { case Sum: "Sum"; case Min: "Min"; case Max: "Max"; case First: "First"; };
 }
 
 // One processor group. One whose record is refused is still made, so its processors are checked against it and not
@@ -720,7 +804,8 @@ fn bool readsActions(const ref DynamicArray<Param> params, const ref Manifest ga
 // return is `hookOf`'s to check, so `hook` leaves it.
 unsafe fn bool signature(const ref FunctionEntry found, const ref Manifest game, const ref Index idx,
                          const ref SortedMap<string, bool> world, const ref SortedMap<string, bool> ownState,
-                         const ref SortedMap<string, string> unbacked, const ref string rootFile, Phase phase, bool hook,
+                         const ref SortedMap<string, string> unbacked, const ref string rootFile,
+                         const ref SortedMap<string, string> combines, Phase phase, bool hook,
                          ref DynamicArray<Param> params, ref Refusals no) {
     bool ok = true;
     if (!hook && found.returns() != "void") {
@@ -730,11 +815,43 @@ unsafe fn bool signature(const ref FunctionEntry found, const ref Manifest game,
         ok = false;
     }
     string gameName = copy game.name();
+    DynamicArray<string> live = DynamicArray.empty();
+    DynamicArray<string> pending = DynamicArray.empty();
     foreach (const ref ParamEntry p in found.params().iterConst()) {
+        isize waiting = pending.length();
         Optional<Param> made = classify(p: p, game: gameName, idx: idx, world: world, ownState: ownState,
-                                        unbacked: unbacked, rootFile: rootFile, phase: phase, label: found.path(),
-                                        file: found.file(), no: no);
-        match (give made) { case Some(value: m): { params.add(item: give m); } case None: { ok = false; } };
+                                        unbacked: unbacked, rootFile: rootFile, combines: combines, phase: phase,
+                                        label: found.path(), file: found.file(), live: live, pending: pending, no: no);
+        match (give made) {
+            case Some(value: m): { params.add(item: give m); }
+            case None: { if (pending.length() == waiting) { ok = false; } }
+        };
+    }
+    // A processor's rows run in parallel, so it may not read live what it writes (components § Decided, 2026-12-12,
+    // question 2's fifth detail): the interface writes either kind of transform.
+    foreach (const ref string c in live.iterConst()) {
+        string bare = lastOf(path: c);
+        string read = "kyoten::world::Current<" + c + ">";
+        string readShown = "";
+        string writeShown = "";
+        foreach (const ref ParamEntry e in found.params().iterConst()) {
+            if (e.path() == read) { readShown = "const ref " + e.type(); }
+            if (e.path() == c && e.mode() == "ref") { writeShown = "ref " + e.type(); }
+            if (e.path() == transformInterface() && e.mode() == "value" && isTransformKind(path: c)) { writeShown = copy e.type(); }
+        }
+        if (writeShown.isEmpty()) { continue; }
+        string label = copy found.path();
+        no.add(where: found.file(), what: "processor `${label}` takes `${writeShown}` and `${readShown}`: its rows run in parallel, so one may not read `${bare}` live while another writes its own: read it live and send it, `ref Send<${bare}>`, or write it alone");
+        ok = false;
+    }
+    // Read live or sent, and passing every check: not built until the generated reader and send queue (KYR-62's second
+    // part, step 3).
+    if (ok) {
+        foreach (const ref string shown in pending.iterConst()) {
+            string label = copy found.path();
+            no.add(where: found.file(), what: "processor `${label}` takes `${shown}`, which is decided and not built yet: the generated reader and send queue come with KYR-62's second part, step 3");
+            ok = false;
+        }
     }
     return ok;
 }
@@ -927,7 +1044,8 @@ unsafe fn void ratesAndGroups(const ref DynamicArray<CodeFile> files, const ref 
 unsafe fn void processorsOf(const ref DynamicArray<CodeFile> files, bool dependency, const ref Index idx,
                             const ref Manifest game, const ref SortedMap<string, bool> world,
                             const ref SortedMap<string, bool> ownState, const ref SortedMap<string, string> unbacked,
-                            const ref string rootFile, const ref SortedMap<string, int32> moduleRate, ref Schedule s,
+                            const ref string rootFile, const ref SortedMap<string, string> combines,
+                            const ref SortedMap<string, int32> moduleRate, ref Schedule s,
                             ref SortedMap<string, string> groupOf, ref SortedMap<string, string> recordOf, ref Refusals no) {
     foreach (const ref CodeFile f in files.iterConst()) {
         if (dependency && unbacked.contains(key: f.module())) { continue; }
@@ -956,8 +1074,8 @@ unsafe fn void processorsOf(const ref DynamicArray<CodeFile> files, bool depende
                                       s: s, moduleRate: moduleRate, phase: phase, group: group, hz: hz, no: no);
             DynamicArray<Param> params = DynamicArray.empty();
             bool typed = signature(found: idx.functions()[at], game: game, idx: idx, world: world, ownState: ownState,
-                                   unbacked: unbacked, rootFile: rootFile, phase: phase, hook: false, params: params,
-                                   no: no);
+                                   unbacked: unbacked, rootFile: rootFile, combines: combines, phase: phase, hook: false,
+                                   params: params, no: no);
             groupOf.put(key: copy path, value: copy group);
             if (!ok || !typed) { continue; }
             Optional<Scheme> scheme = f.record().processors().getRef(key: key).scheme();
@@ -984,8 +1102,8 @@ unsafe fn void hookOf(const ref string module, const ref string c, bool gain, co
                       bool dependency, const ref Index idx, const ref Manifest game, const ref SortedMap<string, bool> world,
                       const ref SortedMap<string, bool> worldAll, const ref SortedMap<string, bool> ownState,
                       const ref SortedMap<string, string> unbacked, const ref string rootFile,
-                      const ref SortedMap<string, string> recordOf, ref Schedule s, ref SortedMap<string, string> blocked,
-                      ref Refusals no) {
+                      const ref SortedMap<string, string> combines, const ref SortedMap<string, string> recordOf,
+                      ref Schedule s, ref SortedMap<string, string> blocked, ref Refusals no) {
     if (name.isEmpty()) { return; }
     string event = gain ? "onGain" : "onLose";
     string component = inModule(module: module, name: c);
@@ -1015,8 +1133,8 @@ unsafe fn void hookOf(const ref string module, const ref string c, bool gain, co
     }
     DynamicArray<Param> params = DynamicArray.empty();
     bool typed = signature(found: idx.functions()[at], game: game, idx: idx, world: world, ownState: ownState,
-                           unbacked: unbacked, rootFile: rootFile, phase: Phase::Update, hook: true, params: params,
-                           no: no);
+                           unbacked: unbacked, rootFile: rootFile, combines: combines, phase: Phase::Update, hook: true,
+                           params: params, no: no);
     string code = copy idx.functions()[at].file();
     // A gain hook may fail, returning `Result<Unit, E>`, its refusal the row's (question 14); a lose hook returns
     // nothing, since what a row held is removed whatever it would say.
@@ -1061,17 +1179,19 @@ unsafe fn void hooksOf(const ref DynamicArray<CodeFile> files, bool dependency, 
                        const ref Manifest game, const ref SortedMap<string, bool> world,
                        const ref SortedMap<string, bool> worldAll, const ref SortedMap<string, bool> ownState,
                        const ref SortedMap<string, string> unbacked, const ref string rootFile,
-                       const ref SortedMap<string, string> recordOf, ref Schedule s, ref SortedMap<string, string> blocked,
-                       ref Refusals no) {
+                       const ref SortedMap<string, string> combines, const ref SortedMap<string, string> recordOf,
+                       ref Schedule s, ref SortedMap<string, string> blocked, ref Refusals no) {
     foreach (const ref CodeFile f in files.iterConst()) {
         if (dependency && unbacked.contains(key: f.module())) { continue; }
         foreach (string c in f.record().components()) {
             hookOf(module: f.module(), c: c, gain: true, name: f.record().components().getRef(key: c).onGain(), file: f.file(),
                    dependency: dependency, idx: idx, game: game, world: world, worldAll: worldAll, ownState: ownState,
-                   unbacked: unbacked, rootFile: rootFile, recordOf: recordOf, s: s, blocked: blocked, no: no);
+                   unbacked: unbacked, rootFile: rootFile, combines: combines, recordOf: recordOf, s: s,
+            blocked: blocked, no: no);
             hookOf(module: f.module(), c: c, gain: false, name: f.record().components().getRef(key: c).onLose(), file: f.file(),
                    dependency: dependency, idx: idx, game: game, world: world, worldAll: worldAll, ownState: ownState,
-                   unbacked: unbacked, rootFile: rootFile, recordOf: recordOf, s: s, blocked: blocked, no: no);
+                   unbacked: unbacked, rootFile: rootFile, combines: combines, recordOf: recordOf, s: s,
+            blocked: blocked, no: no);
         }
     }
 }
@@ -1188,16 +1308,19 @@ unsafe fn Schedule buildSchedule(const ref Records r, const ref Index idx, const
     SortedMap<string, string> worldFiles = SortedMap.empty();
     SortedMap<string, bool> ownState = SortedMap.empty();
     SortedMap<string, bool> blended = SortedMap.empty();
+    SortedMap<string, string> combines = SortedMap.empty();
     foreach (const ref CodeFile f in r.code().iterConst()) {
         foreach (string c in f.record().components()) {
             componentRecord(module: f.module(), name: c, rec: f.record().components().getRef(key: c), file: f.file(),
-                            idx: idx, world: world, worldFiles: worldFiles, ownState: ownState, blended: blended, no: no);
+                            idx: idx, world: world, worldFiles: worldFiles, ownState: ownState, blended: blended,
+                            combines: combines, no: no);
         }
     }
     foreach (const ref CodeFile f in r.dependencyCode().iterConst()) {
         foreach (string c in f.record().components()) {
             componentRecord(module: f.module(), name: c, rec: f.record().components().getRef(key: c), file: f.file(),
-                            idx: idx, world: world, worldFiles: worldFiles, ownState: ownState, blended: blended, no: no);
+                            idx: idx, world: world, worldFiles: worldFiles, ownState: ownState, blended: blended,
+                            combines: combines, no: no);
         }
     }
 
@@ -1277,19 +1400,21 @@ unsafe fn Schedule buildSchedule(const ref Records r, const ref Index idx, const
     SortedMap<string, string> groupOf = SortedMap.empty();
     SortedMap<string, string> recordOf = SortedMap.empty();
     processorsOf(files: r.code(), dependency: false, idx: idx, game: game, world: inWorld, ownState: ownState,
-                 unbacked: unbacked, rootFile: rootFile, moduleRate: moduleRate, s: s, groupOf: groupOf,
-                 recordOf: recordOf, no: no);
+                 unbacked: unbacked, rootFile: rootFile, combines: combines, moduleRate: moduleRate, s: s,
+                 groupOf: groupOf, recordOf: recordOf, no: no);
     processorsOf(files: r.dependencyCode(), dependency: true, idx: idx, game: game, world: inWorld, ownState: ownState,
-                 unbacked: unbacked, rootFile: rootFile, moduleRate: moduleRate, s: s, groupOf: groupOf,
-                 recordOf: recordOf, no: no);
+                 unbacked: unbacked, rootFile: rootFile, combines: combines, moduleRate: moduleRate, s: s,
+                 groupOf: groupOf, recordOf: recordOf, no: no);
 
     // The components' hooks, the game's and its dependencies' (physics.md § Decided, 2026-12-06, question 13). A prefab
     // holds every component its components' hooks take, and lists none whose hook is left out.
     SortedMap<string, string> blocked = SortedMap.empty();
     hooksOf(files: r.code(), dependency: false, idx: idx, game: game, world: inWorld, worldAll: world, ownState: ownState,
-            unbacked: unbacked, rootFile: rootFile, recordOf: recordOf, s: s, blocked: blocked, no: no);
+            unbacked: unbacked, rootFile: rootFile, combines: combines, recordOf: recordOf, s: s,
+            blocked: blocked, no: no);
     hooksOf(files: r.dependencyCode(), dependency: true, idx: idx, game: game, world: inWorld, worldAll: world,
-            ownState: ownState, unbacked: unbacked, rootFile: rootFile, recordOf: recordOf, s: s, blocked: blocked, no: no);
+            ownState: ownState, unbacked: unbacked, rootFile: rootFile, combines: combines, recordOf: recordOf, s: s,
+            blocked: blocked, no: no);
     foreach (const ref Family fam in families.iterConst()) {
         string where = copy r.declOf(entity: fam.root()).where();
         string subject = subjectOf(path: fam.root());

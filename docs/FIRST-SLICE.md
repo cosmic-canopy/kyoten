@@ -122,13 +122,17 @@ kyoten needs in gpu or window waits for a 0.1.x until kama fixes it. The hello c
      that names no entity, for a field a record leaves out~~ **built** (the seventy-fifth session; components.md
      § Decided, 2026-12-12, its built entry): `Current<C>` and `Send<C>` contracts, `SendQueue<C>` folding by `First`
      and counting drops by reason, `Handle::none()`, and the lookup's slot compared as a `uint32`, which trapped on wasm;
-  2. the tool: `Current<C>` and `Send<C>` classified (out of `decidedNotBuilt`), a reader of `Current<C>` scheduled after
-     C's writers, `ref C` with `Current<C>` refused, a sent component without a `combine` refused, and the engine's two
-     transforms' records stating `First`; `Sum`, `Min` and `Max` on a whole component come with their first use, which
-     asks how a struct sums;
-  3. the generated code: a reader per C over the tables that hold it, answering `Gone` where none does; a send queue per
-     C, each row's sends carrying its handle, applied at the phase's end by `First` with each table's stamps as a
-     writer's, and the drops counted by reason;
+  2. the tool: ~~`Current<C>` and `Send<C>` classified (out of `decidedNotBuilt`), `ref C` with `Current<C>` refused, a
+     sent component without a `combine` refused, and the engine's two transforms' records stating `First`~~ **built**
+     (the seventy-fifth session; components.md § Decided, 2026-12-12, its second built entry), each misuse refused
+     naming its fix, and one that passes refused as not built until step 3; `Sum`, `Min` and `Max` on a whole component
+     come with their first use, which asks how a struct sums. **Moved to step 3:** a reader of `Current<C>` scheduled
+     after C's writers, and the conflict rule taught that a live read and a send conflict with nothing, since the order
+     is observed by running the generated game;
+  3. the generated code: a reader per C over the tables that hold it, answering `Gone` where none does, and scheduled
+     after C's writers; a send queue per C (the engine's `SendQueue<C>`), each row named by `from(sender:)`, settled and
+     applied at the phase's end by `First` with each table's stamps as a writer's, and the drops counted by reason; the
+     tool's `Access` gains the two, and the not-built refusal of step 2 goes;
   4. a `Handle` field written in records as a child's path, checked at build against the prefab's children and filled by
      the loader as it makes them;
   5. fps's look written at the root, played beside the granular form by script natively and on the page, the two

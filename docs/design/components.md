@@ -3309,3 +3309,38 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
     the queue is empty after `clear()`. The lookup's old cast was caught on wasm alone, where it traps. The lookup's
     refusal to issue the last slot is an assert no test reaches, since reaching it takes 2^32 - 1 issues.
   - **Next:** step 2, the tool.
+- **2026-12-12, built: the tool's checks of `Current<C>` and `Send<C>`** (KYR-62's second part, step 2's first half, the
+  seventy-fifth session), test-first on kama 0.9.1126. kama resolves the type argument, so the tool reads a parameter's
+  `C` from its path (`kyoten::world::Current<game::Aim>`). The checks are in `tools/kyoten/src/schedule.kama`'s
+  `classify` and `signature`.
+  - **`Current` and `Send` leave the list of parameters decided and not built.** A processor taking one is checked, and
+    each misuse is refused naming its fix:
+    - `ref Current<C>`, or one by value, names `const ref`, and `const ref Send<C>` names `ref`;
+    - `Current<Transform>` names the two kinds;
+    - a world component names the read of the one W;
+    - a type that is no `type value` is refused as no component;
+    - Output's own state outside Output is refused, as it is when taken directly;
+    - a send in Output is refused, since it writes at the phase's end and Output never writes the simulation;
+    - `Current` or `Send` written without its import names the import, `kyoten::world::Current`.
+  - **A processor taking `ref C` and `const ref Current<C>` is refused,** naming the send: its rows run in parallel. The
+    interface's `Transform t` counts as writing either kind.
+  - **A component sent states its `combine`:**
+    - one whose record states none is refused, naming `"combine": "First"`;
+    - one stating `Sum`, `Min` or `Max` is refused as not built yet, since those come with their first use.
+
+    The engine's `WorldTransform` and `RelativeTransform` records state `First`, so a game may send them.
+  - **One that passes every check is still refused, as decided and not built yet,** naming step 3. Until then the
+    tool's `Access` and the generated code are as they were, and no game's generated code changes.
+  - **Moved to step 3:** the reader of `Current<C>` scheduled after C's writers, with the conflict rule taught that a
+    live read and a send conflict with nothing. The schedule's order is observed by running the generated game, as the
+    `schedule` fixture is, so it is tested once the generated reader and queue exist.
+  - **Tested:** 17 cases in the `processors` fixture (`refusal_tests.kama`): 14 refusals, each red before the change,
+    and 3 checks of absence, each proved by mutation:
+    - a valid read refused for nothing else;
+    - a component stating `First` not refused for its `combine`;
+    - `ref C` with `Current<C>` refused once, not as not built too, added for a mutation that survived.
+
+    The fixture runs 66 cases.
+  - **Mutations:** 20, one at a time on the `processors` fixture (`--only refusal:processors`, about 25 s each), the
+    engine's `WorldTransform` record among them. All 20 were caught. One, `Current` and `Send` put back on the
+    not-built list, was caught only after its case was added: written without the import, which the tool now names.
