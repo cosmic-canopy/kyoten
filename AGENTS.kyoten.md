@@ -92,8 +92,9 @@ or rebuilt from here.
   check`, fps native and wasm, vr checked. What the Mac needs that Windows does not:
   - **emsdk wants Python 3.10 or newer**, and the system's is 3.9: install one with `uv python install 3.13` (uv comes
     through mise) and export `EMSDK_PYTHON` to it, then `source ~/emsdk/emsdk_env.sh`. emsdk 7.0.0 was verified, and 7.0.4 since 2026-12-08, when the Mac moved to it at the owner's word (the emsdk kama's own session on the machine uses; `@kama/gpu`'s bindings checked against its WebGPU header).
-  - **The packages' native legs find Homebrew's GLFW and SDL 3** only with `CPATH=/opt/homebrew/include` and
-    `LIBRARY_PATH=/opt/homebrew/lib`, which Apple's clang does not search on Apple silicon.
+  - **A package's native leg that links a Homebrew library finds it** only with `CPATH=/opt/homebrew/include` and
+    `LIBRARY_PATH=/opt/homebrew/lib`, which Apple's clang does not search on Apple silicon. kyoten's own build links
+    none since `@kama/window` vendors GLFW (its WIN-14, kama-window `28bd396`, in `.siblings` since 2026-12-12).
   - **`@kama/gpu` natively needs wgpu-native for macOS:** `KAMA_WGPU_DIR=$PWD/third_party/wgpu/Darwin-arm64
     WGPU_NATIVE_VERSION=v29.0.1.1 <kama clone>/tools/fetch-webgpu.sh` from `../kama-gpu`.
   - **The pinned browsers** are the same versions, mac-arm64 builds, in `~/browsers` (its `README.md`). Safari has no

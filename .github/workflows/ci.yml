@@ -77,31 +77,30 @@ jobs:
           path-type: inherit
           install: >-
             make bison flex diffutils git unzip curl mingw-w64-ucrt-x86_64-curl
-            mingw-w64-ucrt-x86_64-clang mingw-w64-ucrt-x86_64-glfw
+            mingw-w64-ucrt-x86_64-clang
 
-      # GLFW for @kama/window's native window, Mesa's lavapipe for a Vulkan adapter on a runner with no GPU, and, where
-      # the browser legs run, unprivileged user namespaces for an unzipped Chrome for Testing's sandbox, which Ubuntu's
-      # AppArmor refuses.
+      # @kama/window vendors GLFW (its WIN-14), so no runner installs one: X11's development headers, which the vendored
+      # GLFW's X11 backend compiles against (it loads X11's libraries itself at run time), as @kama/window's own CI has
+      # them; Mesa's lavapipe for a Vulkan adapter on a runner with no GPU; and, where the browser legs run,
+      # unprivileged user namespaces for an unzipped Chrome for Testing's sandbox, which Ubuntu's AppArmor refuses.
       - name: Tools (Linux)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y flex bison make clang unzip xz-utils libglfw3-dev mesa-vulkan-drivers libvulkan1
+          sudo apt-get install -y flex bison make clang unzip xz-utils libx11-dev libxrandr-dev libxinerama-dev \
+            libxcursor-dev libxi-dev libxext-dev mesa-vulkan-drivers libvulkan1
           if [ "$KAMA_BROWSER_LEGS" != 0 ]; then sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; fi
 
-      # Homebrew's GLFW, which Apple's clang finds only through CPATH and LIBRARY_PATH (AGENTS.kyoten.md § Build), and
-      # its bison and flex, which kama's build alone wants: none on a cache hit.
+      # Homebrew's bison and flex, which kama's build alone wants: none on a cache hit. GLFW is vendored by @kama/window
+      # (its WIN-14), so none is installed, as @kama/window's own CI has it.
       - name: Tools (macOS)
         if: runner.os == 'macOS'
         run: |
           brew untap aws/tap 2>/dev/null || true
-          brew install glfw
           if [ "${{ steps.cache.outputs.cache-hit }}" != true ]; then
             brew install bison flex
             echo "$(brew --prefix flex)/bin" >> "$GITHUB_PATH"
           fi
-          echo "CPATH=/opt/homebrew/include" >> "$GITHUB_ENV"
-          echo "LIBRARY_PATH=/opt/homebrew/lib" >> "$GITHUB_ENV"
 
       - name: The repositories beside kyoten, at the commits .siblings records
         run: |
