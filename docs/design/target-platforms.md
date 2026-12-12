@@ -361,7 +361,9 @@ stay outside the spike, with their roadmap rows.
     display.
   - **Decided:** two switches, each naming the one thing it turns off.
     - `--no-window`: no system window and no page's canvas. The game still draws, each camera's view into a target of
-      the app's size, which `--write-frame` (rendering.md § Decided, 2026-12-03) reads back.
+      the app's size, which `--write-frame` (rendering.md § Decided, 2026-12-03) reads back. *(Amended 2026-12-12,
+      rendering.md § Decided: a frame is drawn only while `--write-frame` reads it, and every frame still hands the
+      game its views.)*
     - `--no-draw`: nothing is drawn and no GPU is asked for.
     - A server, a replay or a run under node passes both. `--no-draw` alone is a window that shows nothing, as Bevy's
       `no_renderer` example is. Under node, `--no-window` without `--no-draw` is refused, since node has no GPU.

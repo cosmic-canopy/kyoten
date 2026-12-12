@@ -3,7 +3,8 @@
 // since "headless" means "draws nothing" in Godot and "draws with no window" in Filament, Bevy and Unreal:
 //
 // - `--no-window`: no system window and no page's canvas, so no display, no page and no focus; Output runs as usual,
-//   and the game still draws, each camera's view into a target of the app's size (rendering.md § Decided, 2026-12-03);
+//   and the game draws each camera's view into a target of the app's size (rendering.md § Decided, 2026-12-03), a
+//   frame only while `--write-frame` reads it, since nothing else shows one (2026-12-12);
 // - `--no-draw`: nothing drawn and no GPU asked for. A server, a replay or a run under node passes both;
 // - `--quit-after N`: the run ends after N frames with status 0, and a window it opens takes no focus; 0 is no limit;
 // - `--fixed-fps F`: each frame's timestamp moves by exactly 1/F second instead of reading the host's clock, so N

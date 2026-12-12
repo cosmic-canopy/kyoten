@@ -18,7 +18,8 @@
 //   entity draws with it.
 // - **A whole list** drops whatever is kept that it does not name; what left is dropped by handle.
 // - **Each camera's view** comes back as its `DrawnView` once a render has drawn it: where it sits, its drawn size, its
-//   camera's pose, and the inverse of the projection it drew with.
+//   camera's pose, and the inverse of the projection it drew with. Into a target, the same answer is laid out with
+//   nothing drawn (`laidOutViews`, rendering.md § Decided, 2026-12-12), as the library's `Renderer::layout` says it.
 
 import { std::collections::DynamicArray, std::memory::Shared, std::math::F32Vec2, std::math::F32Vec3, std::math::F32Vec4,
          std::math::F32Mat3, std::math::F32Mat4,
@@ -30,7 +31,7 @@ import { std::collections::DynamicArray, std::memory::Shared, std::math::F32Vec2
          graphics::FlatRenderScene, graphics::Instance, graphics::LightInstance, graphics::LightKind, graphics::Cell,
          graphics::View, graphics::ViewDrawn, graphics::ViewRect, graphics::BoxGeometry, graphics::Geometry,
          graphics::Material as LibraryMaterial, graphics::MeshStandardMaterial, graphics::Color, graphics::Background,
-         graphics::ToneMapping, graphics::RenderTarget };
+         graphics::ToneMapping, graphics::RenderTarget, graphics::Renderer };
 
 export { Drawing, drawnViewOf, poseMatrix, placeMatrix, cellOf, libraryColor };
 
@@ -126,6 +127,14 @@ type resource KeptCamera {
     // Its view as the last render drew it, or none when no render has.
     public const fn Optional<DrawnView> asDrawn() {
         ViewDrawn d = this.view.deref().drawn();
+        if (d.width == 0 || d.height == 0) { return Optional::None; }
+        return Optional::Some(value: drawnViewOf(camera: this.camera, pose: this.pose, rect: this.view.deref().rectangle(), drawn: d));
+    }
+
+    // Its view as a render into a target `width` by `height` would draw it, with nothing drawn, or none where a render
+    // would draw nothing of it.
+    public const fn Optional<DrawnView> asLaidOut(uint32 width, uint32 height) {
+        ViewDrawn d = Renderer::layout(view: this.view.deref(), width: width, height: height);
         if (d.width == 0 || d.height == 0) { return Optional::None; }
         return Optional::Some(value: drawnViewOf(camera: this.camera, pose: this.pose, rect: this.view.deref().rectangle(), drawn: d));
     }
@@ -227,6 +236,27 @@ type resource Drawing {
             match (k) {
                 case Some(value: c): {
                     match (c.asDrawn()) { case Some(value: v): { into.add(item: v); } case None: { } };
+                }
+                case None: { }
+            };
+        }
+    }
+
+    // Each camera's view as a render into the drawing's target would draw it, added to `into`, with nothing drawn: what a
+    // run with no window hands the game, on a frame it draws and on one it does not (rendering.md § Decided,
+    // 2026-12-12). A view a render would draw nothing of is left out, and so is every view when the drawing has no
+    // target, which has no size to lay one out by: a window's views are answered by the render that drew them.
+    public fn void laidOutViews(ref DynamicArray<DrawnView> into) {
+        uint32 width = 0;
+        uint32 height = 0;
+        match (this.target) {
+            case Some(value: t): { width = t.width(); height = t.height(); }
+            case None: { }
+        };
+        foreach (const ref Optional<KeptCamera> k in this.cameras.iterConst()) {
+            match (k) {
+                case Some(value: c): {
+                    match (c.asLaidOut(width: width, height: height)) { case Some(value: v): { into.add(item: v); } case None: { } };
                 }
                 case None: { }
             };

@@ -38,8 +38,9 @@ type contract Platform for resource {
     // (`RunOptions`), and leaves the rest to the game.
     const fn DynamicArray<string> arguments();
     // The game's window, `width` × `height` logical, titled `title`, taking the focus only when `focused` says so; under
-    // `noWindow` (`--no-window`) none, a window with nothing behind it that still draws, and under `noDraw`
-    // (`--no-draw`) nothing drawn and no GPU asked for. False when it cannot be opened, with why printed.
+    // `noWindow` (`--no-window`) none, a window with nothing behind it, which draws the frame `writeFrame` asks for and
+    // no other, and under `noDraw` (`--no-draw`) nothing drawn and no GPU asked for. False when it cannot be opened, with
+    // why printed.
     fn bool openWindow(const ref string title, int32 width, int32 height, bool noWindow, bool noDraw, bool focused);
     // The window's events since the last tick, its input added to `into` as samples, in the order of their times, each
     // on `now`'s base (KYR-54, step 8): false once it is closing.

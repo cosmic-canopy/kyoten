@@ -3200,3 +3200,57 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
     had), and its web code 617,555 B to 619,626 B on emcc 7.0.4, each written with its reason.
   - **Next:** KYR-62's second part, `Current<C>`, `Send<C>` and a root's way to a child's handle by its name, first used
     by the player's look written at the root and compared with this granular form.
+- **2026-12-12, the owner: KYR-62's second part, a root's way to its child and `Current<C>` and `Send<C>`'s details**
+  (the seventy-fourth session; asked in full in the chat, each with its example, its problem and the peers read at
+  source). The owner on the first: "I thought we store a list of children already?... In unity when you write a
+  monobehavior you can selectively store a reference to anything. It is also dynamic as it is a variable", then
+  "basically holding handles is probably the best default", then "2 confirmed"; on the second, after asking whether
+  these rules are what keep the engine parallel and whether each is the production answer, "3 yes".
+  1. **A root reaches its child through a `Handle` field of its own component, filled from the child's path at load.**
+     - **What a game writes:** a component of its own declares a field of type `Handle`, and the prefab's record writes
+       the child's path there, as a string: `"Looker": { "head": "head" }`. The loader turns the path into the child's
+       handle when it makes the entity, at load or by `Create<P>`, as it fills `ChildOf`, so records still hold no
+       handles. A field the record leaves out holds no entity.
+     - **It is a variable:** code may point it at any entity, a turret's target or a held item, as a Unity
+       `MonoBehaviour`'s serialized reference is filled before the code runs and is a field all the same. A handle that
+       names no entity, or one since destroyed, answers `Gone` through `Current<C>`, which the reader's `match` must
+       handle, so it never crashes.
+     - **Checked at build:** the tool refuses a path that names no child of the prefab that holds the component,
+       variants and content layers applied.
+     - **What is stored:** one handle where a component asks for it, and nothing elsewhere. The engine keeps no list of
+       an entity's children today: only `ChildOf`, the link up, on the child.
+     - **Peers, read at source:** Unity's DOTS character sample bakes the view entity into an `Entity` field
+       (`GetEntity(authoring.ViewObject, …)`); Unity's Starter Assets hold a serialized reference to the camera target;
+       Godot resolves `$Head` once, at ready (`@onready var head`). flecs offers a lookup by name (`ecs_lookup_child`).
+     - **Rejected:** a fixed `Child` type no code could reassign, the first recommendation, which checked one thing more,
+       a field the record leaves empty, at the cost of the variable; a generated list of every child on each root
+       (`PlayerChildren { Handle head; }`), which ties a processor to one prefab and stores every child's handle read or
+       not; and a lookup by name while the game runs, a string matched at each call and a typo found only in play.
+     - **Later, each its own row:** a list of an entity's children, to visit them, with `Destroy`, which must find them;
+       a find by name on that list, for a name not known at build, a mod's tool or a console; and the run-time queries
+       a game asks the world, by component or by name, as Unity's `FindObjectsByType` and Godot's groups are: none is
+       built, the world matches processors to tables at build (question 2), and the world tier's query contracts are a
+       raycast's and a nav path's (REFERENCE's tiers).
+  2. **`Current<C>` and `Send<C>`'s five details, as recommended.** Each keeps a processor's rows free to run in parallel
+     with a serial run's bits: a processor writes only its own entity directly, reads another live only after that
+     component's writers, and changes another only by a send, applied at the phase's end in a fixed order. None is a
+     stopgap.
+     1. **A read:** `get(of:)` answers `Found<C>`, `Here(value:)` with a copy of C, `Gone` for an entity destroyed or
+        holding no C, or `Unloaded`. A read is one handle lookup, one indirect call and the copy, and no allocation:
+        `Current<C>` is a contract the tool implements over the game's tables and hands over as a borrow (probed on
+        0.9.1126, `.scratch/s74/probe-current-b`).
+     2. **A send replaces the whole C** at the phase's end: `add(to:, value:)`. To change one field of another entity a
+        processor reads its C, changes the field and sends it back; a game may instead send a small component of its own
+        for the receiver's processor to apply. A component sent must state a `combine` (decided at question 8), and the
+        engine's `RelativeTransform` and `WorldTransform` state `First`, so a game can send them.
+     3. **`First` is the lowest sender's handle, then the order of its `add` calls,** as ties break by handle (question
+        4); a send that loses is dropped whole.
+     4. **A send that cannot land is dropped:** its target gone, unloaded or holding no C, which is ordinary play (a
+        bullet whose target died this phase). The engine counts the drops of each step by reason, a lost `First`
+        among them, for tooling, so none is invisible. Once side stores are built, a send of a `Side` component makes it
+        on its target.
+     5. **A processor may read `Current<C>` and send C:** the read runs after C's direct writers, and the send lands at
+        the phase's end. One taking `ref C` and `Current<C>` stays refused, since its rows run in parallel.
+     - **The price:** the look at the root is longer than the granular form, its read, its `match` and its send; fps's
+       comparison measures it.
+     - **Not in this row:** `Previous<C>`, which needs the last step's copy kept, and side stores.

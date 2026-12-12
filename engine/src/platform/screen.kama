@@ -6,6 +6,9 @@
 //   adapter with no surface itself, makes its renderer on the device, and each camera's view draws into a target of the
 //   app's size, as Bevy's headless renderer and Filament's headless swap chain draw (target-platforms § Decided,
 //   2026-12-03). Under `--no-draw` the platform makes none.
+// - **With no window a frame is drawn only while a read of it is asked for** (rendering.md § Decided, 2026-12-12):
+//   nothing shows the others, and on a software GPU each costs what it costs to rasterise. Every frame still hands the
+//   game its views, laid out with nothing drawn, from the first, before the GPU answers too.
 // - **Every list is applied as it comes,** before the GPU answers too: the flat scene is plain data, which the first
 //   render uploads whole, so nothing is asked again.
 // - **No GPU ends the run:** a request that fails, with a window or without, answers `Refused`, and the loop ends the
@@ -45,6 +48,8 @@ type resource Screen {
     bool readFromWindow = false;
     // the frame asked for when no view draws the world: it cannot be written
     bool noView = false;
+    // the renders asked of the renderer so far
+    int64 rendered = 0;
 
     // Drawing into `window`, its renderer asking for its own GPU.
     public unsafe ctor onWindow(const ref Window window) {
@@ -85,7 +90,12 @@ type resource Screen {
                 }
                 this.drawing.viewsInto(into: this.views);
                 if (this.writing && this.views.length() == 0) { this.noView = true; }
-                r.renderViews(views: this.views);
+                // with no window nothing shows a frame, so one is drawn only while a read of it is asked for
+                bool draws = this.readFromWindow || this.writing;
+                if (draws) {
+                    r.renderViews(views: this.views);
+                    this.rendered = this.rendered + 1;
+                }
                 ended = r.gpuState() == GpuState::Refused;
                 RenderInfo drew = r.info();
                 // every view drew, and nothing missed: a world with nothing placed draws none of its own and is complete
@@ -105,9 +115,16 @@ type resource Screen {
             this.refused = true;
             return Presented::Refused;
         }
-        this.drawing.drawnViews(into: views);
+        // a window's views are what its render drew; with no window they are laid out, on a frame drawn or not, so what
+        // the game is handed never turns on which frames are read, or on when the GPU answers
+        if (this.readFromWindow) { this.drawing.drawnViews(into: views); }
+        else { this.drawing.laidOutViews(into: views); }
         return whole ? Presented::WholeNext : Presented::Kept;
     }
+
+    // What it has done, for the platform's tests: the renders it asked of its renderer, and whether it has one yet.
+    public const fn int64 renders() { return this.rendered; }
+    public const fn bool hasGpu() { return this.renderer.isSome(); }
 
     // The next frame drawn with every draw, read back and written to `path`.
     public fn void writeFrame(const ref string path) {

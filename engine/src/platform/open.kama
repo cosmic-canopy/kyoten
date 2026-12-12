@@ -13,7 +13,7 @@
 //   std::app's `quit` ends it.
 // - **What a frame draws** (step 9's drawing part, rendering.md § Decided, 2026-12-03): the render list through the
 //   `Screen` made with the window, `@kama/graphics` on the window's GPU, or under `--no-window` on one it asks for
-//   itself, each view into a target of the app's size; none under `--no-draw`.
+//   itself, each view into a target of the app's size, a frame drawn only while it is read; none under `--no-draw`.
 // - **Input is the window's events as samples** (the first slice's step 8, KYR-54): a key, a mouse's button and its
 //   motion, a pad's button and a pad's connection, each at its event's time on the frame timestamp's base. A key's
 //   repeat is no sample, since the key was already down; a touch's and a pen's contacts wait for touch (WIN-11).

@@ -4,7 +4,7 @@
 
 import { core::println, Tally, timeTests, rateTests, clockTests, driverTests, worldTests, lookupTests, recordsTests,
          inputTests, binderTests, contentTests, platformTests, renderTests, drawTests, physicsTests, placeTests,
-         transformReadTests, relativeTests };
+         transformReadTests, relativeTests, screenTests };
 
 fn uint8 main() {
     Tally t = Tally.make();
@@ -24,6 +24,7 @@ fn uint8 main() {
     platformTests(t: t);
     renderTests(t: t);
     drawTests(t: t);
+    screenTests(t: t);
     physicsTests(t: t);
     int32 runs = t.count();
     int32 failed = t.failed();

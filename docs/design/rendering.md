@@ -3495,3 +3495,51 @@ the chat that day.
       holds a long `--no-window` run ending with 0.
     - **When:** after step 11, the Jolt package, which the FPS demo waits on and this does not. The gate's runs are
       short and never meet the gap.
+- **2026-12-12, the owner: with no window, a frame is drawn only while it is read, and every frame still hands the game
+  its views** (the seventy-fourth session, CI's Windows leg on kyoten `6acd38e` lost past its gate step's 330 minutes).
+  The owner: "1 A sounds reasonable", then, of the addition it needed, "it sounds reasonable but you should look at peers
+  as well. we do not need to do what peers do but it is a good indicator."
+  - **The cause, measured on this machine on WARP,** the adapter CI's Windows runner draws on
+    (`AdapterOptions.forceFallbackAdapter(on:)` in a worktree): fps's run of 150 frames writing the last took 209 to
+    215 s in debug and 231 s in release, against 1.8 s and 0.8 s on the GPU. Without `--write-frame` it took 5.5 s,
+    and under `--no-draw` 135 ms. With no window every frame was drawn and submitted with nothing waiting, and the final
+    read waited for the whole queue, about 1.4 s a frame of fps on WARP. fps's played cases draw 1,742 frames for each
+    build mode, so its group took 9,576 s on Windows' last green run, against 875 s on Linux and 1,500 s on macOS.
+  - **Decided:**
+    - **With no window, the screen draws a frame only while a read of it is asked for,** the one `--write-frame` asks
+      for. Nothing shows the others. The frame read is drawn as before, every view with its own pipelines.
+    - **Every frame still hands the game its views,** laid out with nothing drawn, from the first frame, before the GPU
+      answers too, so what a game is told never turns on which frames are read. `@kama/graphics` answers it:
+      `Renderer::layout(view:, width:, height:)` says what a render into a target that size would say a view drew, its
+      size and its projection, bit for bit, and a render's own `drawn()` is made by the same function. A window's views
+      are still the render's own.
+  - **Peers, read at source:** each knows a camera's size and projection with no render. Bevy's `camera_system` works
+    them out from the target's size as a system of its own (`bevy_render/src/camera.rs`), and `viewport_to_world`
+    reads them; Godot's `Camera3D::project_ray_normal` takes the viewport's size and the camera's projection on demand
+    (`scene/3d/camera_3d.cpp`), and its `--headless` renders nothing; three.js's camera makes its projection from the
+    aspect the program sets, which `Raycaster.setFromCamera` reads; Filament's program sets a view's viewport itself.
+  - **Rejected:** (B) a run option the tests pass, which left every other run with no window drawing each frame; (C)
+    fewer frames in fps's cases, which cut what the cases hold. The first form of (A), measured in a worktree, handed a
+    game no view until the frame read, so a game that turns a pointer through its view would play otherwise with no
+    window than in one; fps reads none, so its frame was the same byte for byte.
+- **2026-12-12, built: a frame drawn with no window only while it is read** (the seventy-fourth session; kama-graphics
+  `5fc6125`), as the entry above decides.
+  - **`@kama/graphics`:** `Renderer::layout(view:, width:, height:)`, and a render's own `drawn()` made by the same
+    function, `View`'s `drawnOver`. Its cases (`tests/src/rects.kama`, 15): 14 with no GPU, on every leg, and one
+    holding it to what a render said each of five views drew, bit for bit. Red first on a stub answering nothing: 9
+    failed. Mutations: 7 of 7 caught. Natively on the pin, debug and release: 731 cases, none failed, every golden as
+    before.
+  - **The engine:** the screen with no window renders only while `writing`, and hands the game the drawing's
+    `laidOutViews`, its target's size laid out, on every frame; a window's screen hands back what its render drew, as
+    before. Its cases, 10: 4 in `draw_tests.kama` with no GPU, the layout a render into the target would hand back, none
+    drawn by it, a view of no pixel left out and none with no target; and 6 in `screen_tests.kama`, natively alone, a
+    screen with no window on a real GPU counting its renders: none before the GPU answers, its view handed back from the
+    first frame, none for five frames nothing reads, the frame asked for drawn and written, its view handed back on it,
+    none after. Red first: 4 failed. Mutations: 8 of 8 caught, each restored byte for byte. Natively in debug: 1,279
+    cases, none failed.
+  - **Measured on WARP** (the worktree's adapter forced to the fallback): fps's 150 frames, the last written, 6.0 to
+    10.3 s in debug and 14.7 to 25.8 s in release, against 209 to 215 s and 231 s before; its frame the same bytes as
+    the one drawn every frame. Why release takes longer than debug on WARP was not looked into.
+  - **The records:** the hello cube's web code 357,409 B to 358,740 B, and fps's 619,626 B to 621,036 B, on emcc 7.0.4,
+    each written with its reason: the layout linked into every game, 1,371 B and 1,912 B, measured apart from the bump
+    to kama 0.9.1126 with `@kama/window` 98a5f0a, which took 40 B and 502 B off.

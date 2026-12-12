@@ -43,5 +43,5 @@ tools/kyoten/out/kyoten run templates/hello-cube/kama.json --kama "$(command -v 
 It depends on the engine by path (`"kyoten": { "path": "../../engine" }`), with the packages the engine depends on
 cloned beside kyoten. Natively the program needs wgpu-native's library on `PATH`, and on Windows DXC's
 `dxcompiler.dll` beside it, as kyoten's `AGENTS.kyoten.md` § Build says. After `--`, a run takes kyoten's options:
-`--no-window` draws with no window, `--fixed-fps 60 --quit-after 30` runs 30 frames of exactly a 60th of a second,
-and `--write-frame <file>` writes the last one as a PNG.
+`--no-window` runs with no window, `--fixed-fps 60 --quit-after 30` runs 30 frames of exactly a 60th of a second,
+and `--write-frame <file>` draws the last one and writes it as a PNG.

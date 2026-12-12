@@ -335,10 +335,42 @@ unsafe fn void cameraCases(ref Tally t) {
     d.drawnViews(into: drawn);
     t.verdict(name: "Drawing: a view no render has drawn hands back no DrawnView", why: drawn.length() == 0 ? "" : "some handed back (" + counts(d: d) + ")");
 
+    // laid out, with nothing drawn: the target's 32 by 16, and the projection a render would draw it with, an aspect of 2
+    DynamicArray<DrawnView> laid = DynamicArray.empty();
+    d.laidOutViews(into: laid);
+    Shared<View> twin = new View.make(scene: d.scene(), fovRad: radians(deg: 45.0), near: 0.5, far: 50.0);
+    twin.aspectMut() = Optional::Some(value: 2.0);
+    DrawnView want = drawnViewOf(camera: wide, pose: eye, rect: ViewRect.whole(), drawn: ViewDrawn.of(width: 32, height: 16, projection: twin.projectionMatrix()));
+    isize laidCount = laid.length();
+    string laidWhy = laidCount == 1 ? "" : "${laidCount} handed back";
+    if (laid.length() == 1 && !laid[0].sameAs(other: want)) { laidWhy = "it is ${laid[0].size.x} by ${laid[0].size.y}, or another view than a render's"; }
+    t.verdict(name: "Drawing: a view laid out, with nothing drawn, is the DrawnView a render into the target would hand back", why: laidWhy);
+    d.drawnViews(into: drawn);
+    t.verdict(name: "Drawing: laying a view out draws nothing: drawnViews still hands back none", why: drawn.length() == 0 ? "" : "some handed back");
+    Shared<RenderTarget> small = new RenderTarget.make(width: 32, height: 16);
+    Drawing narrow = Drawing.make(target: Optional::Some(value: give small));
+    RenderFrame sliver = listOf(whole: true, zone: 16);
+    sliver.addCamera(entry: DrawnCamera.of(entity: entity(slot: 3, generation: 0), pose: eye, cuts: 0, camera: wide, entered: true));
+    narrow.apply(list: sliver);
+    match (narrow.viewOf(entity: entity(slot: 3, generation: 0))) {
+        case Some(value: v): { v.derefMut().rectangleMut() = ViewRect.of(at: F32Vec2.of(x: 0.0, y: 0.0), span: F32Vec2.of(x: 0.001, y: 1.0)); }
+        case None: { }
+    };
+    DynamicArray<DrawnView> sliverLaid = DynamicArray.empty();
+    narrow.laidOutViews(into: sliverLaid);
+    isize sliverCount = sliverLaid.length();
+    t.verdict(name: "Drawing: a view a render would draw nothing of, its rectangle rounding to no pixel, is left out of the layout",
+              why: sliverCount == 0 && narrow.cameraCount() == 1 ? "" : "${sliverCount} handed back (" + counts(d: narrow) + ")");
+
     Drawing window = Drawing.make(target: Optional::None);
     window.apply(list: list);
     bool toWindow = match (window.viewOf(entity: entity(slot: 7, generation: 0))) { case Some(value: v): v.deref().target().isNone(); case None: false; };
     t.verdict(name: "Drawing: with no target given, a view draws into the window", why: toWindow ? "" : "it names a target");
+    DynamicArray<DrawnView> windowLaid = DynamicArray.empty();
+    window.laidOutViews(into: windowLaid);
+    isize windowCount = windowLaid.length();
+    t.verdict(name: "Drawing: with no target given, the layout hands back none: a window's views are the render's to answer",
+              why: windowCount == 0 && window.cameraCount() == 1 ? "" : "${windowCount} handed back (" + counts(d: window) + ")");
 }
 
 // A zone size unlike the flat scene's makes it again: a whole list fills it, a partial one asks for a whole list next.

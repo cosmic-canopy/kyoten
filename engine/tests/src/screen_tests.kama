@@ -1,0 +1,102 @@
+// kyoten::platform's screen with no window (rendering.md § Decided, 2026-12-03 and 2026-12-12), on a GPU it asks for
+// itself: a frame nothing reads is not drawn, the frame `--write-frame` asks for is drawn, read back and written, and
+// every frame hands the game its views all the same, laid out with nothing drawn. Natively alone: node has no WebGPU, so
+// there a screen with no window is refused, which the tool's spin cases hold.
+
+import { std::collections::DynamicArray, std::time::Instant, std::time::monotonicNow, std::fs::exists, std::fs::remove,
+         std::io::IoError, std::path::parent, core::env::programPath, std::math::F32Vec3, std::math::F32Quat,
+         kyoten::frame::RenderFrame, kyoten::frame::DrawnCamera, kyoten::frame::DrawnMesh, kyoten::frame::Handle,
+         kyoten::frame::Pose, kyoten::frame::WorldPlace, kyoten::frame::RelativePlace, kyoten::frame::ZoneCoord,
+         kyoten::frame::Mesh, kyoten::frame::Material, kyoten::frame::Camera, kyoten::frame::DrawnView,
+         kyoten::platform::Screen, kyoten::platform::Presented, kyoten::platform::FrameWrite,
+         Tally };
+
+export { screenTests };
+
+comptime int64 GPU_WAIT_MS = 30000;
+comptime int64 WRITE_WAIT_MS = 60000;
+
+// The folder the test's binary is in, its git-ignored `out/`.
+unsafe fn string besideProgram() {
+    Optional<string> exe = programPath();
+    string path = match (give exe) { case Some(value: p): give p; case None: "."; };
+    Optional<string> dir = parent(path: path);
+    string at = match (give dir) { case Some(value: d): give d; case None: "."; };
+    return at.replace(old: "\\", with: "/");
+}
+
+// An empty partial list presented: whether the screen was refused, and how many views it handed back.
+unsafe fn isize presentedEmpty(ref Screen s, ref RenderFrame list, ref bool refused) {
+    DynamicArray<DrawnView> views = DynamicArray.empty();
+    list.begin(whole: false);
+    Presented answered = s.present(list: list, views: views);
+    bool no = match (answered) { case Refused: true; case _: false; };
+    if (no) { refused = true; }
+    return views.length();
+}
+
+@compileFor(ARCH_WASM32)
+unsafe fn void screenTests(ref Tally t) { }
+
+@compileFor(!ARCH_WASM32)
+unsafe fn void screenTests(ref Tally t) {
+    Screen s = Screen.offscreen(width: 64, height: 48);
+    RenderFrame list = RenderFrame.make();
+    list.begin(whole: true);
+    list.setZoneSize(metres: 16);
+    F32Quat ahead = F32Quat.fromAxisAngle(axis: F32Vec3.of(x: 0.0, y: 1.0, z: 0.0), rad: 0.0);
+    Pose eye = Pose.of(zone: ZoneCoord.of(x: 0, y: 0, z: 0), position: F32Vec3.of(x: 0.0, y: 0.0, z: 4.0), orientation: ahead);
+    list.addCamera(entry: DrawnCamera.of(entity: Handle.of(slot: 1, generation: 0), pose: eye, cuts: 0, camera: Camera.default(), entered: true));
+    WorldPlace centre = WorldPlace.make(zone: ZoneCoord.of(x: 0, y: 0, z: 0),
+                                        own: RelativePlace.of(position: F32Vec3.zero(), rotation: ahead, scale: F32Vec3.one()));
+    list.addMesh(entry: DrawnMesh.of(entity: Handle.of(slot: 0, generation: 0), place: centre, cuts: 0, mesh: Mesh.default(),
+                                     material: Material.default(), entered: true));
+    DynamicArray<DrawnView> views = DynamicArray.empty();
+    Presented first = s.present(list: list, views: views);
+    bool refused = match (first) { case Refused: true; case _: false; };
+    isize firstViews = views.length();
+    int64 firstRenders = s.renders();
+    string firstWhy = refused ? "the screen was refused" : firstViews == 1 ? "" : "${firstViews} view(s) handed back";
+    if (views.length() == 1 && (views[0].size.x != 64.0 || views[0].size.y != 48.0)) { firstWhy = "its view is ${views[0].size.x} by ${views[0].size.y}"; }
+    if (firstWhy.isEmpty() && firstRenders != 0) { firstWhy = "${firstRenders} render(s) asked"; }
+    t.verdict(name: "Screen: with no window, the first frame hands back its view laid out, 64 by 48, with nothing drawn", why: firstWhy);
+
+    Instant began = monotonicNow();
+    while (!s.hasGpu() && !refused && began.elapsed().asMillis() < GPU_WAIT_MS) { isize waiting = presentedEmpty(s: s, list: list, refused: refused); }
+    t.verdict(name: "Screen: with no window, the GPU it asked for answers", why: s.hasGpu() ? "" : refused ? "it was refused" : "none within 30 s");
+
+    isize handed = 0;
+    for (int32 i = 0; i < 5; i = i + 1) { handed = handed + presentedEmpty(s: s, list: list, refused: refused); }
+    int64 unread = s.renders();
+    t.verdict(name: "Screen: with no window, a frame nothing reads is not drawn: five frames on its GPU, no render, each handed its view",
+              why: unread == 0 && handed == 5 ? "" : "${unread} render(s), ${handed} view(s) handed back over five frames");
+
+    string path = besideProgram() + "/screen-frame.png";
+    if (exists(path: path)) { Result<Unit, IoError> gone = remove(path: path); }
+    s.writeFrame(path: path);
+    bool written = false;
+    bool pending = true;
+    isize last = 0;
+    began = monotonicNow();
+    while (pending && !refused && began.elapsed().asMillis() < WRITE_WAIT_MS) {
+        last = presentedEmpty(s: s, list: list, refused: refused);
+        FrameWrite w = s.frameWritten();
+        match (w) {
+            case Written: { written = true; pending = false; }
+            case Failed: { pending = false; }
+            case Pending: { }
+        };
+    }
+    int64 drawnFor = s.renders();
+    string writeWhy = written ? "" : pending ? "not written within 60 s" : "the write failed";
+    if (written && drawnFor < 1) { writeWhy = "written with no render asked"; }
+    if (written && !exists(path: path)) { writeWhy = "no file at ${path}"; }
+    t.verdict(name: "Screen: with no window, the frame asked for is drawn, read back and written", why: writeWhy);
+    t.verdict(name: "Screen: with no window, a frame it draws hands back its view too", why: last == 1 ? "" : "${last} view(s) handed back");
+
+    isize after = 0;
+    for (int32 i = 0; i < 3; i = i + 1) { after = after + presentedEmpty(s: s, list: list, refused: refused); }
+    int64 more = s.renders() - drawnFor;
+    t.verdict(name: "Screen: with no window, once the frame is written no later frame is drawn: three frames, no render more",
+              why: more == 0 && after == 3 ? "" : "${more} render(s) more, ${after} view(s) handed back over three frames");
+}
