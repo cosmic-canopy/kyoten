@@ -115,10 +115,13 @@ kyoten needs in gpu or window waits for a 0.1.x until kama fixes it. The hello c
 - **CI on kyoten's newest commit:** its run covers the bump, the siblings, the fix and the registry's gpu and window
   together, and Windows' gate should end well inside its limit. A red run is fixed first.
 - **When kama fixes KY-82,** a bump to it, and all four packages by version, each local through the overrides at the
-  root it gives (web-and-native.md § Decided, 2026-12-12).
+  root it gives (web-and-native.md § Decided, 2026-12-12). kama filed it as KR-517, claimed by its Windows box for its
+  next session (kama `d74c1d3a`); not built at the seventy-fifth session's start.
 - **KYR-62's second part, as decided** (components.md § Decided, 2026-12-12), red first, in this order:
-  1. the engine's `Found<C>`, the `Current<C>` contract and the `Send<C>` queue in `kyoten::world`, and a `Handle` that
-     names no entity, for a field a record leaves out;
+  1. ~~the engine's `Found<C>`, the `Current<C>` contract and the `Send<C>` queue in `kyoten::world`, and a `Handle`
+     that names no entity, for a field a record leaves out~~ **built** (the seventy-fifth session; components.md
+     § Decided, 2026-12-12, its built entry): `Current<C>` and `Send<C>` contracts, `SendQueue<C>` folding by `First`
+     and counting drops by reason, `Handle::none()`, and the lookup's slot compared as a `uint32`, which trapped on wasm;
   2. the tool: `Current<C>` and `Send<C>` classified (out of `decidedNotBuilt`), a reader of `Current<C>` scheduled after
      C's writers, `ref C` with `Current<C>` refused, a sent component without a `combine` refused, and the engine's two
      transforms' records stating `First`; `Sum`, `Min` and `Max` on a whole component come with their first use, which

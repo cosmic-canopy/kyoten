@@ -9,8 +9,12 @@
 //   so a stale one answers "gone" rather than reaching whatever reused the slot.
 // - It is not kama's `Handle`, whose index is an `isize`: 16 bytes natively and 8 on wasm, so chunks would hold
 //   different counts on the two.
-// - There is no null handle: absence is `Optional<Handle>`.
-// - Its order is slot, then generation, so "ties break by handle" (question 4) is one fixed order.
+// - **One handle names no entity,** `none()`, its default (components § Decided, 2026-12-12, KYR-62's second part):
+//   a `Handle` field holds it when its record leaves the field out, code may point the field at an entity later, and a
+//   read through `Current<C>` answers `Gone` for it, as for an entity destroyed. Its slot is the last, which the lookup
+//   never issues, as Bevy's `Entity::PLACEHOLDER` takes the last index, so every handle issued is as it was.
+// - Its order is slot, then generation, so "ties break by handle" (question 4) is one fixed order, and `none()` orders
+//   after every handle issued.
 // - It has no wire form yet. Records never hold handles (choice 4), and the form a save, a replay and the network
 //   write is fixed from 1.0.0 with slice B's saves.
 
@@ -19,6 +23,15 @@ export { Handle };
 type value Handle implements Equatable<This>, Comparable<This> {
     uint32 slotIndex;
     uint32 generationCount;
+
+    // The slot of the handle that names no entity, which the lookup never issues.
+    public comptime uint32 noneSlot = 4294967295;
+
+    // The handle that names no entity: what a `Handle` field holds when nothing set it.
+    public default ctor none() {
+        this.slotIndex = Handle::noneSlot;
+        this.generationCount = 0;
+    }
 
     // The world's lookup hands handles out; a test makes its own.
     public ctor of(uint32 slot, uint32 generation) {

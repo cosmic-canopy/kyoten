@@ -3,7 +3,8 @@
 //
 // - **A slot holds a place** (table, chunk, row) and a generation. The generated world numbers its tables, and issues a
 //   handle here for every row it adds, so a handle reaches its entity however rows move.
-// - **A handle answers gone** when its slot was never issued or its generation is not the slot's.
+// - **A handle answers gone** when its slot was never issued or its generation is not the slot's, and so does the
+//   handle that names no entity, whose slot is never issued.
 // - **Deterministic:** the same history issues the same handles, since randomness is keyed by handle and ties are
 //   broken by it (question 4). Slots are issued in order from 0, each from generation 0.
 // - **Left to their rows:** freeing a slot, which bumps its generation and lets the lowest free slot be issued again,
@@ -34,18 +35,21 @@ type resource Lookup {
 
     public ctor make() { }
 
-    // A handle for a new entity placed at `at`: the next slot, at generation 0.
+    // A handle for a new entity placed at `at`: the next slot, at generation 0. The last slot is never issued, since it
+    // is the handle that names no entity's.
     public fn Handle issue(Place at) {
         uint32 slot = cast<uint32>(this.places.length());
+        assert(cond: slot != Handle::noneSlot, msg: "the lookup issues every slot but the last, the handle that names no entity's");
         this.places.add(item: at);
         this.generations.add(item: 0);
         return Handle.of(slot: slot, generation: 0);
     }
 
-    // Where `who` lives now, or none when it is gone.
+    // Where `who` lives now, or none when it is gone or names no entity. The slot is compared as it is, a `uint32`, since
+    // on wasm an `isize` is 32 bits and holds no slot from 2^31 on, the handle that names no entity's among them.
     public const fn Optional<Place> locate(Handle who) {
+        if (who.slot() >= cast<uint32>(this.places.length())) { return Optional::None; }
         isize slot = cast<isize>(who.slot());
-        if (slot >= this.places.length()) { return Optional::None; }
         if (this.generations[slot] != who.generation()) { return Optional::None; }
         return Optional::Some(value: this.places[slot]);
     }

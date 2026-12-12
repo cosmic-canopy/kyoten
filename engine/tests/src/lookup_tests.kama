@@ -1,7 +1,8 @@
 // kyoten::world::Lookup (components § Decided, question 8 part a, choices 3 and 5): a handle's slot says where its
 // entity lives now, by (table, chunk, row), and a handle the lookup did not issue, or whose generation is not the
 // slot's, answers gone. The same history gives the same handles, since randomness is keyed and ties are broken by
-// handle (question 4).
+// handle (question 4). The handle that names no entity (components § Decided, 2026-12-12) is what a `Handle` field
+// holds when its record leaves it out: the lookup answers gone for it, and it orders after every handle issued.
 
 import { Tally, kyoten::world::Lookup, kyoten::world::Place, kyoten::frame::Handle };
 
@@ -50,8 +51,33 @@ fn void sameHistory(ref Tally t) {
     t.verdict(name: "Lookup: the same history gives the same handles", why: ok ? "" : "they differ");
 }
 
+// A component of the tests' own with a handle in it, as a root's way to its child is.
+type value Pointer {
+    public Handle aimed;
+    public default ctor make() { }
+}
+
+fn void namesNone(ref Tally t) {
+    Lookup l = Lookup.make();
+    Handle a = l.issue(at: Place.of(table: 0, chunk: 0, row: 0));
+    Handle b = l.issue(at: Place.of(table: 0, chunk: 0, row: 1));
+    bool itself = Handle.none() == Handle.none() && Handle.none() != a && Handle.none() != b
+        && Handle.none() != Handle.of(slot: 0, generation: 0);
+    t.verdict(name: "Handle: the handle that names no entity is itself, and no handle the lookup issues", why: itself ? "" : "it equals an issued handle, or not itself");
+    bool isGone = gone(l: l, who: Handle.none());
+    t.verdict(name: "Lookup: the handle that names no entity answers gone", why: isGone ? "" : "it was found");
+    Handle none = Handle.none();
+    bool last = Handle.of(slot: 4294967294, generation: 4294967295).compareTo(other: none) == Ordering::Less
+        && none.compareTo(other: a) == Ordering::Greater;
+    t.verdict(name: "Handle: the handle that names no entity orders after every slot the lookup issues", why: last ? "" : "it orders before one");
+    Pointer p = Pointer.make();
+    bool unset = p.aimed == Handle.none();
+    t.verdict(name: "Handle: a field left at its default names no entity", why: unset ? "" : "it names a slot");
+}
+
 fn void lookupTests(ref Tally t) {
     issued(t: t);
     unknown(t: t);
     sameHistory(t: t);
+    namesNone(t: t);
 }

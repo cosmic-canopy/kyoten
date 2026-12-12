@@ -1,0 +1,25 @@
+// kyoten::world::Current — another entity's component, read live (components § Decided, 2026-12-12, KYR-62's second
+// part, question 2's first detail; REFERENCE.md § What a processor takes).
+//
+// - **A processor takes `const ref Current<C>`** and reads any entity's C by its handle: `get(of:)` answers
+//   `Here(value:)` with a copy of C, `Gone` for an entity destroyed, holding no C or named by no handle (`Handle`'s
+//   `none()`), or `Unloaded` for one in a zone that is not loaded. The reader's `match` handles all three, so a read
+//   never crashes.
+// - **It is a contract the tool implements** over the game's tables, one reader per C, answering `Gone` where no table
+//   holds C, and hands over as a borrow: a read is one handle lookup, one indirect call and the copy, with no
+//   allocation (probed on 0.9.1126).
+// - **The scheduler runs it after C's writers,** so the value read is the one this step's writers left. A processor
+//   writing C by `ref C` and reading `Current<C>` is refused, since its rows run in parallel.
+// - **`Unloaded` is answered** once zones unload (KYR-61); until then nothing answers it.
+
+import { kyoten::frame::Handle };
+
+export { Found, Current };
+
+// What a read of another entity's component answers.
+type enum Found<C> { Here(C value), Gone, Unloaded }
+
+type contract Current<C> for resource {
+    // The C of the entity `of` names, as this step's writers left it.
+    const fn Found<C> get(Handle of);
+}

@@ -1,0 +1,285 @@
+// kyoten::world's `Current<C>` and `Send<C>` (components § Decided, 2026-12-12, KYR-62's second part, question 2): a
+// processor reads another entity's component live through `Current<C>`, which answers `Here` with a copy, `Gone` or
+// `Unloaded`, and changes another entity's only by a send, which lands at the phase's end. Sends to one target fold
+// by `First`: the lowest sender's handle, then the order of its `add` calls, every losing send dropped whole and
+// counted, as is each send that cannot land, by its reason.
+
+import { std::collections::DynamicArray, Tally, kyoten::frame::Handle, kyoten::world::Found, kyoten::world::Current,
+         kyoten::world::Send, kyoten::world::SendQueue, kyoten::world::SendDrop };
+
+export { sendTests };
+
+// A component of the tests' own.
+type value Aim {
+    public float32 pitch;
+    public ctor of(float32 pitch) { this.pitch = pitch; }
+}
+
+// What a game's processor writes to read another entity's aim: -1 for one gone, -2 for one unloaded, which its
+// `match` must handle.
+fn float32 aimOf(const ref Current<Aim> aims, Handle who) {
+    return match (aims.get(of: who)) { case Here(value: a): a.pitch; case Gone: -1.0; case Unloaded: -2.0; };
+}
+
+// What a game's processor writes to change another entity's aim: a send, which lands at the phase's end.
+fn void aimAt(ref Send<Aim> aims, Handle target, float32 pitch) {
+    aims.add(to: target, value: Aim.of(pitch: pitch));
+}
+
+// A hand-written reader, standing for the one the tool generates over a game's tables: an aim for each slot that holds
+// one, `Gone` for a slot holding none or never made, and `Unloaded` for a slot marked so.
+type resource FakeAims implements Current<Aim> {
+    DynamicArray<Aim> aims = DynamicArray.empty();
+    DynamicArray<int32> states = DynamicArray.empty();
+
+    public ctor make() { }
+
+    // A row holding `pitch`, a row holding no aim, and a row unloaded, each the next slot.
+    public fn Handle holding(float32 pitch) { return this.row(aim: Aim.of(pitch: pitch), state: 0); }
+    public fn Handle holdingNone() { return this.row(aim: Aim.of(pitch: 0.0), state: 1); }
+    public fn Handle unloaded() { return this.row(aim: Aim.of(pitch: 0.0), state: 2); }
+
+    fn Handle row(Aim aim, int32 state) {
+        uint32 slot = cast<uint32>(this.aims.length());
+        this.aims.add(item: aim);
+        this.states.add(item: state);
+        return Handle.of(slot: slot, generation: 0);
+    }
+
+    public const fn Found<Aim> get(Handle of) {
+        if (of.slot() >= cast<uint32>(this.aims.length())) { return Found::Gone; }
+        isize at = cast<isize>(of.slot());
+        if (this.states[at] == 1) { return Found::Gone; }
+        if (this.states[at] == 2) { return Found::Unloaded; }
+        return Found::Here(value: this.aims[at]);
+    }
+}
+
+fn Handle h(uint32 slot) { return Handle.of(slot: slot, generation: 0); }
+
+// The queue's winners as text, for a failure's message: `target:pitch` each, in the order it holds them.
+fn string landed(const ref SendQueue<Aim> q) {
+    string made = "";
+    isize i = 0;
+    while (i < q.count()) {
+        uint32 slot = q.targetAt(index: i).slot();
+        Aim a = q.valueAt(index: i);
+        float32 pitch = a.pitch;
+        made = made + "${slot}:${pitch} ";
+        i = i + 1;
+    }
+    return made;
+}
+
+// Whether the queue holds exactly these winners, in this order.
+fn bool holds(const ref SendQueue<Aim> q, const ref DynamicArray<uint32> targets, const ref DynamicArray<float32> pitches) {
+    if (q.count() != targets.length()) { return false; }
+    isize i = 0;
+    while (i < q.count()) {
+        Aim a = q.valueAt(index: i);
+        if (q.targetAt(index: i).slot() != targets[i] || a.pitch != pitches[i]) { return false; }
+        i = i + 1;
+    }
+    return true;
+}
+
+fn bool noDrops(const ref SendQueue<Aim> q) {
+    return q.drops(of: SendDrop::LostFirst) == 0 && q.drops(of: SendDrop::Gone) == 0
+        && q.drops(of: SendDrop::Unloaded) == 0 && q.drops(of: SendDrop::NoComponent) == 0;
+}
+
+fn void reads(ref Tally t) {
+    FakeAims fake = FakeAims.make();
+    Handle aimed = fake.holding(pitch: 0.25);
+    Handle bare = fake.holdingNone();
+    Handle far = fake.unloaded();
+    Current<Aim> aims = fake;
+    bool here = aimOf(aims: aims, who: aimed) == 0.25;
+    t.verdict(name: "Current<C>: a processor reads another entity's C, Here with its value", why: here ? "" : "it read another answer");
+    bool gone = aimOf(aims: aims, who: Handle.none()) == -1.0 && aimOf(aims: aims, who: bare) == -1.0
+        && aimOf(aims: aims, who: h(slot: 9)) == -1.0;
+    t.verdict(name: "Current<C>: the handle that names no entity, an entity holding no C and one never made read Gone", why: gone ? "" : "one read another answer");
+    bool away = aimOf(aims: aims, who: far) == -2.0;
+    t.verdict(name: "Current<C>: an entity unloaded reads Unloaded, which the reader's match handles", why: away ? "" : "it read another answer");
+}
+
+fn void lone(ref Tally t) {
+    SendQueue<Aim> q = SendQueue.make();
+    q.from(sender: h(slot: 4));
+    { Send<Aim> s = q; aimAt(aims: s, target: h(slot: 9), pitch: 0.5); }
+    q.settle();
+    DynamicArray<uint32> targets = DynamicArray.empty(); targets.add(item: 9);
+    DynamicArray<float32> pitches = DynamicArray.empty(); pitches.add(item: 0.5);
+    bool ok = holds(q: q, targets: targets, pitches: pitches) && noDrops(q: q);
+    string got = landed(q: q);
+    t.verdict(name: "Send<C>: a lone send lands on its target, and nothing is dropped", why: ok ? "" : "it holds ${got}");
+}
+
+// Two senders to one target, the higher handle's row run first, then the lower's.
+fn void lowerWins(ref Tally t) {
+    SendQueue<Aim> q = SendQueue.make();
+    q.from(sender: h(slot: 7));
+    { Send<Aim> s = q; aimAt(aims: s, target: h(slot: 3), pitch: 7.0); }
+    q.from(sender: h(slot: 2));
+    { Send<Aim> s = q; aimAt(aims: s, target: h(slot: 3), pitch: 2.0); }
+    q.settle();
+    DynamicArray<uint32> targets = DynamicArray.empty(); targets.add(item: 3);
+    DynamicArray<float32> pitches = DynamicArray.empty(); pitches.add(item: 2.0);
+    bool ok = holds(q: q, targets: targets, pitches: pitches);
+    string got = landed(q: q);
+    t.verdict(name: "Send<C>: First lands the lowest sender's handle, though its row ran last", why: ok ? "" : "it holds ${got}");
+}
+
+// One sender's adds, 48 of them, alternating between two targets: each target takes the first add made to it.
+fn void firstAdd(ref Tally t) {
+    SendQueue<Aim> q = SendQueue.make();
+    q.from(sender: h(slot: 2));
+    {
+        Send<Aim> s = q;
+        int32 i = 0;
+        while (i < 48) {
+            uint32 target = i % 2 == 0 ? 3 : 5;
+            aimAt(aims: s, target: h(slot: target), pitch: cast<float32>(i));
+            i = i + 1;
+        }
+    }
+    q.settle();
+    DynamicArray<uint32> targets = DynamicArray.empty(); targets.add(item: 3); targets.add(item: 5);
+    DynamicArray<float32> pitches = DynamicArray.empty(); pitches.add(item: 0.0); pitches.add(item: 1.0);
+    bool ok = holds(q: q, targets: targets, pitches: pitches);
+    string got = landed(q: q);
+    t.verdict(name: "Send<C>: of one sender's adds to one target, First lands its first", why: ok ? "" : "it holds ${got}");
+}
+
+// Senders 9, 4 and 6 each send to targets 1 and 2, in the order given by `first`, `second` and `third`.
+fn string fold(Handle first, Handle second, Handle third) {
+    SendQueue<Aim> q = SendQueue.make();
+    DynamicArray<Handle> order = DynamicArray.empty();
+    order.add(item: first); order.add(item: second); order.add(item: third);
+    isize i = 0;
+    while (i < order.length()) {
+        Handle sender = order[i];
+        q.from(sender: sender);
+        float32 tens = cast<float32>(sender.slot()) * 10.0;
+        { Send<Aim> s = q; aimAt(aims: s, target: h(slot: 2), pitch: tens + 2.0); aimAt(aims: s, target: h(slot: 1), pitch: tens + 1.0); }
+        i = i + 1;
+    }
+    q.settle();
+    return landed(q: q);
+}
+
+fn void sameWinners(ref Tally t) {
+    string one = fold(first: h(slot: 9), second: h(slot: 4), third: h(slot: 6));
+    string two = fold(first: h(slot: 6), second: h(slot: 9), third: h(slot: 4));
+    string three = fold(first: h(slot: 4), second: h(slot: 6), third: h(slot: 9));
+    // Sender 4 wins both targets, and the winners are in target order.
+    SendQueue<Aim> q = SendQueue.make();
+    q.from(sender: h(slot: 4));
+    { Send<Aim> s = q; aimAt(aims: s, target: h(slot: 1), pitch: 41.0); aimAt(aims: s, target: h(slot: 2), pitch: 42.0); }
+    q.settle();
+    string want = landed(q: q);
+    bool ok = one == want && two == want && three == want;
+    t.verdict(name: "Send<C>: the same sends in any order of rows land the same winners", why: ok ? "" : "want ${want}, got ${one}/ ${two}/ ${three}");
+}
+
+fn void targetOrder(ref Tally t) {
+    SendQueue<Aim> q = SendQueue.make();
+    q.from(sender: h(slot: 1));
+    { Send<Aim> s = q; aimAt(aims: s, target: h(slot: 5), pitch: 5.0); aimAt(aims: s, target: h(slot: 1), pitch: 1.0); aimAt(aims: s, target: Handle.none(), pitch: 9.0); aimAt(aims: s, target: h(slot: 3), pitch: 3.0); }
+    q.settle();
+    DynamicArray<uint32> targets = DynamicArray.empty(); targets.add(item: 1); targets.add(item: 3); targets.add(item: 5); targets.add(item: 4294967295);
+    DynamicArray<float32> pitches = DynamicArray.empty(); pitches.add(item: 1.0); pitches.add(item: 3.0); pitches.add(item: 5.0); pitches.add(item: 9.0);
+    bool ok = holds(q: q, targets: targets, pitches: pitches);
+    string got = landed(q: q);
+    t.verdict(name: "Send<C>: the winners are held in target order, a send to no entity last", why: ok ? "" : "it holds ${got}");
+}
+
+fn void lostCounted(ref Tally t) {
+    SendQueue<Aim> q = SendQueue.make();
+    q.from(sender: h(slot: 3));
+    { Send<Aim> s = q; aimAt(aims: s, target: h(slot: 8), pitch: 3.0); }
+    q.from(sender: h(slot: 1));
+    { Send<Aim> s = q; aimAt(aims: s, target: h(slot: 8), pitch: 1.0); aimAt(aims: s, target: h(slot: 9), pitch: 1.0); aimAt(aims: s, target: h(slot: 9), pitch: 1.5); }
+    q.from(sender: h(slot: 2));
+    { Send<Aim> s = q; aimAt(aims: s, target: h(slot: 8), pitch: 2.0); }
+    q.settle();
+    int32 lost = q.drops(of: SendDrop::LostFirst);
+    bool only = q.drops(of: SendDrop::Gone) == 0 && q.drops(of: SendDrop::Unloaded) == 0 && q.drops(of: SendDrop::NoComponent) == 0;
+    bool ok = lost == 3 && only && q.count() == 2;
+    isize held = q.count();
+    t.verdict(name: "Send<C>: each send that loses First is dropped whole and counted once", why: ok ? "" : "${lost} counted lost, ${held} held");
+}
+
+fn void reasons(ref Tally t) {
+    SendQueue<Aim> q = SendQueue.make();
+    q.dropped(why: SendDrop::Gone);
+    q.dropped(why: SendDrop::NoComponent);
+    q.dropped(why: SendDrop::Gone);
+    q.dropped(why: SendDrop::Unloaded);
+    q.dropped(why: SendDrop::LostFirst);
+    int32 gone = q.drops(of: SendDrop::Gone);
+    int32 none = q.drops(of: SendDrop::NoComponent);
+    int32 away = q.drops(of: SendDrop::Unloaded);
+    int32 lost = q.drops(of: SendDrop::LostFirst);
+    bool ok = gone == 2 && none == 1 && away == 1 && lost == 1;
+    t.verdict(name: "Send<C>: a send that cannot land is counted by its reason", why: ok ? "" : "gone ${gone}, no component ${none}, unloaded ${away}, lost ${lost}");
+}
+
+// A phase's end clears the queue and keeps the step's counts; the step's start zeroes them.
+fn void phases(ref Tally t) {
+    SendQueue<Aim> q = SendQueue.make();
+    q.from(sender: h(slot: 1));
+    { Send<Aim> s = q; aimAt(aims: s, target: h(slot: 6), pitch: 1.0); aimAt(aims: s, target: h(slot: 6), pitch: 1.5); }
+    q.settle();
+    q.dropped(why: SendDrop::Gone);
+    q.clear();
+    bool cleared = q.count() == 0;
+    bool kept = q.drops(of: SendDrop::LostFirst) == 1 && q.drops(of: SendDrop::Gone) == 1;
+    t.verdict(name: "Send<C>: a phase's end empties the queue and keeps the step's counts", why: cleared && kept ? "" : "it holds sends, or lost its counts");
+    q.from(sender: h(slot: 5));
+    { Send<Aim> s = q; aimAt(aims: s, target: h(slot: 7), pitch: 5.0); }
+    q.settle();
+    DynamicArray<uint32> targets = DynamicArray.empty(); targets.add(item: 7);
+    DynamicArray<float32> pitches = DynamicArray.empty(); pitches.add(item: 5.0);
+    bool alone = holds(q: q, targets: targets, pitches: pitches);
+    string got = landed(q: q);
+    t.verdict(name: "Send<C>: the next phase's sends land alone", why: alone ? "" : "it holds ${got}");
+    q.startStep();
+    bool zero = noDrops(q: q);
+    t.verdict(name: "Send<C>: a step starts with every count at zero", why: zero ? "" : "a count was kept");
+}
+
+// A send made before any row is named, as a processor over world components alone makes one, carries no sender, so it
+// loses First to any row's: at a fresh queue, and after a phase's end.
+fn void noRow(ref Tally t) {
+    SendQueue<Aim> q = SendQueue.make();
+    { Send<Aim> s = q; aimAt(aims: s, target: h(slot: 7), pitch: 0.0); }
+    q.from(sender: h(slot: 9));
+    { Send<Aim> s = q; aimAt(aims: s, target: h(slot: 7), pitch: 9.0); }
+    q.settle();
+    DynamicArray<uint32> targets = DynamicArray.empty(); targets.add(item: 7);
+    DynamicArray<float32> pitches = DynamicArray.empty(); pitches.add(item: 9.0);
+    bool fresh = holds(q: q, targets: targets, pitches: pitches);
+    string first = landed(q: q);
+    q.clear();
+    { Send<Aim> s = q; aimAt(aims: s, target: h(slot: 7), pitch: 0.0); }
+    q.from(sender: h(slot: 9));
+    { Send<Aim> s = q; aimAt(aims: s, target: h(slot: 7), pitch: 9.0); }
+    q.settle();
+    bool after = holds(q: q, targets: targets, pitches: pitches);
+    string second = landed(q: q);
+    t.verdict(name: "Send<C>: a send from no row loses First to a row's, at a fresh queue and after a phase's end", why: fresh && after ? "" : "it holds ${first}, then ${second}");
+}
+
+fn void sendTests(ref Tally t) {
+    reads(t: t);
+    lone(t: t);
+    lowerWins(t: t);
+    firstAdd(t: t);
+    sameWinners(t: t);
+    targetOrder(t: t);
+    lostCounted(t: t);
+    reasons(t: t);
+    phases(t: t);
+    noRow(t: t);
+}

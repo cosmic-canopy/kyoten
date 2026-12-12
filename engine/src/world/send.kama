@@ -1,0 +1,149 @@
+// kyoten::world::Send — a change to another entity's component, sent now and landed at the phase's end (components
+// § Decided, 2026-12-12, KYR-62's second part, question 2; REFERENCE.md § What a processor takes).
+//
+// - **A processor takes `ref Send<C>`** and sends a whole C to any entity by its handle, `add(to:, value:)`. To change
+//   one field of another entity it reads that entity's C through `Current<C>`, changes the field, and sends it back.
+//   It writes only its own entity directly, so its rows stay free to run in parallel.
+// - **`Send<C>` is all a processor sees.** The generated world holds a `SendQueue<C>` for each C sent, names each row
+//   before handing it over (`from(sender:)`), and lands the sends at the phase's end. A processor cannot name the
+//   sender, so it cannot move its sends ahead of another's.
+// - **A component sent states its `combine`.** `First` is built: of the sends to one target, the lowest sender's handle
+//   lands, then the first of its `add` calls, as ties break by handle (question 4), and every other is dropped whole.
+//   `Sum`, `Min` and `Max` come with their first use, which asks how a struct sums.
+// - **A send that cannot land is dropped and counted:** its target gone, unloaded or holding no C is ordinary play, a
+//   bullet whose target died this phase. The counts are the step's, by reason, a lost `First` among them, so tooling
+//   sees every drop.
+// - **The queue keeps its buffer** from phase to phase, and settles by sorting in place, which allocates nothing.
+
+import { std::collections::DynamicArray, std::collections::Order, std::collections::sortUnstableWith,
+         kyoten::frame::Handle };
+
+export { Send, SendQueue, SendDrop };
+
+// Why a send did not land: another send to its target came first; its target is destroyed or names no entity; its
+// target's zone is not loaded; its target holds no C.
+type enum SendDrop { LostFirst, Gone, Unloaded, NoComponent }
+
+type contract Send<C> for resource {
+    // `value` sent to the entity `to` names, landing at the phase's end.
+    fn void add(Handle to, C value);
+}
+
+// One send: the row that sent it, its target, its place among the phase's adds, and the C.
+type value Sent<C> {
+    public Handle sender;
+    public Handle target;
+    public int64 order;
+    public C value;
+
+    public ctor of(Handle sender, Handle target, int64 order, C value) {
+        this.sender = sender;
+        this.target = target;
+        this.order = order;
+        this.value = value;
+    }
+}
+
+// `First`'s order: by target, then the sender's handle, then the order of the adds, which no two sends share.
+type value FirstOrder<C> implements Order<Sent<C>> {
+    public ctor make() { }
+
+    public fn Ordering compare(const ref Sent<C> a, const ref Sent<C> b) {
+        Ordering byTarget = a.target.compareTo(other: b.target);
+        if (byTarget != Ordering::Equal) { return byTarget; }
+        Ordering bySender = a.sender.compareTo(other: b.sender);
+        if (bySender != Ordering::Equal) { return bySender; }
+        if (a.order < b.order) { return Ordering::Less; }
+        if (a.order > b.order) { return Ordering::Greater; }
+        return Ordering::Equal;
+    }
+}
+
+type resource SendQueue<C> implements Send<C> {
+    DynamicArray<Sent<C>> sends = DynamicArray.empty();
+    Handle sender = Handle.none();
+    int64 adds = 0;
+    int32 lostFirst = 0;
+    int32 gone = 0;
+    int32 unloaded = 0;
+    int32 noComponent = 0;
+
+    // Empty, every count at zero.
+    public ctor make() { }
+
+    // The row whose sends follow: the generated world names each row before handing it the queue.
+    public fn void from(Handle sender) { this.sender = sender; }
+
+    public fn void add(Handle to, C value) {
+        this.sends.add(item: Sent.of(sender: this.sender, target: to, order: this.adds, value: value));
+        this.adds = this.adds + 1;
+    }
+
+    // The phase's end: the sends folded by `First`, one kept for each target, in target order, a send to no entity
+    // last, and each other counted as `LostFirst`.
+    public fn void settle() {
+        FirstOrder<C> by = FirstOrder.make();
+        sortUnstableWith(items: this.sends.viewMut(), by: by);
+        isize kept = 0;
+        isize i = 0;
+        while (i < this.sends.length()) {
+            Handle target = this.sends[i].target;
+            bool lost = false;
+            if (kept > 0) {
+                Handle last = this.sends[kept - 1].target;
+                lost = last == target;
+            }
+            if (lost) {
+                this.lostFirst = this.lostFirst + 1;
+            } else {
+                if (kept != i) { this.sends[kept] = this.sends[i]; }
+                kept = kept + 1;
+            }
+            i = i + 1;
+        }
+        while (this.sends.length() > kept) { Optional<Sent<C>> dropped = this.sends.pop(); }
+    }
+
+    // How many sends it holds: once settled, one for each target, which the generated world lands.
+    public const fn isize count() { return this.sends.length(); }
+
+    // The target of send `index`, and its C.
+    public const fn Handle targetAt(isize index) { return this.sends[index].target; }
+    public const fn const ref C valueAt(isize index) { return this.sends[index].value; }
+
+    // A send that could not land, counted by its reason: the generated world finds its target gone, unloaded or holding
+    // no C as it lands the settled sends.
+    public fn void dropped(SendDrop why) {
+        match (why) {
+            case LostFirst: { this.lostFirst = this.lostFirst + 1; }
+            case Gone: { this.gone = this.gone + 1; }
+            case Unloaded: { this.unloaded = this.unloaded + 1; }
+            case NoComponent: { this.noComponent = this.noComponent + 1; }
+        };
+    }
+
+    // How many sends this step dropped for `of`.
+    public const fn int32 drops(SendDrop of) {
+        return match (of) {
+            case LostFirst: this.lostFirst;
+            case Gone: this.gone;
+            case Unloaded: this.unloaded;
+            case NoComponent: this.noComponent;
+        };
+    }
+
+    // The phase's sends landed: empty, its buffer kept, the step's counts kept.
+    public fn void clear() {
+        this.sends.clear();
+        this.adds = 0;
+        this.sender = Handle.none();
+    }
+
+    // A step starts: every count at zero.
+    public fn void startStep() {
+        this.lostFirst = 0;
+        this.gone = 0;
+        this.unloaded = 0;
+        this.noComponent = 0;
+    }
+}

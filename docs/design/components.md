@@ -3254,3 +3254,58 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
      - **The price:** the look at the root is longer than the granular form, its read, its `match` and its send; fps's
        comparison measures it.
      - **Not in this row:** `Previous<C>`, which needs the last step's copy kept, and side stores.
+- **2026-12-12, built: `Current<C>`, `Send<C>` and the handle that names no entity** (KYR-62's second part, step 1,
+  the seventy-fifth session), test-first on kama 0.9.1126, as the entry above shapes it. This is the engine's half: the
+  tool classifies and schedules them in step 2, and generates a reader and a queue per C in step 3.
+  - **`kyoten::world::Current<C>`** (`engine/src/world/current.kama`): a contract `for resource` whose `get(of:)`
+    answers `Found<C>`, `Here(value:)` with a copy, `Gone` or `Unloaded`. A processor takes it by `const ref`, the
+    generated reader handed over as a borrow (probe b, 0.9.1126). Nothing answers `Unloaded` until zones unload (KYR-61).
+  - **`kyoten::world::Send<C>`** (`engine/src/world/send.kama`): a contract `for resource` holding `add(to:, value:)`
+    alone, and **`SendQueue<C>`**, the engine's implementation, which the generated world holds per C:
+    - it names each row with `from(sender:)` before handing the queue over;
+    - at the phase's end, `settle()` sorts the sends in place, by target, then sender's handle, then add order, which
+      allocates nothing; it keeps the first send for each target and counts each other `LostFirst`;
+    - the world lands the kept sends in target order through `targetAt(index:)` and `valueAt(index:)`, and reports each
+      that cannot land with `dropped(why:)`;
+    - `drops(of:)` answers the step's count for each `SendDrop`: `LostFirst`, `Gone`, `Unloaded` and `NoComponent`;
+    - `clear()` empties it at the phase's end and keeps its buffer and the step's counts; `startStep()` sets the counts
+      to zero.
+  - **`Handle::none()`, `Handle`'s default ctor,** is the handle that names no entity: the last slot, which the lookup
+    asserts it never issues, at generation 0. It orders after every handle issued, so a send to it comes last and lands
+    as `Gone`. A `Handle` field a record leaves out holds it, once step 4 fills fields from records.
+  - **Settled at the step, for the owner to object to:**
+    1. **A processor sees `Send<C>`, never the queue,** so it cannot name a sender and move its sends ahead of another's.
+       kama refuses the queue's members through the contract: *"the contract `Send<Head>` has no method `from`"*
+       (probed on 0.9.1126). kama passes a resource to a `ref` contract parameter only once it is bound to a local of
+       the contract's type, `Send<C> s = q;`, a borrow, which the generated code writes.
+    2. **The handle that names no entity takes the last slot,** as Bevy's `Entity::PLACEHOLDER` takes the last index.
+       Every handle the lookup issues, and every hash keyed by one, is as it was.
+    3. **A send made before any row is named carries no sender,** as a processor over world components alone makes one,
+       so it loses `First` to any row's.
+  - **Found and fixed on the way:** `Lookup.locate` cast a handle's `uint32` slot to `isize` before comparing it. On
+    wasm an `isize` is 32 bits, so the cast traps for any slot from 2^31 on, the handle that names no entity's among
+    them: *"value 4294967295 does not fit the target range [-2147483648, 2147483647]"*. It now compares the slot as a
+    `uint32` first.
+  - **Tested:** 18 cases. Four in `lookup_tests.kama` hold the handle that names no entity: it is itself and no issued
+    handle, the lookup answers gone for it, it orders after every issued slot, and it is a field's default. In the new
+    `send_tests.kama`, three hold `Current<C>` over a hand-written reader standing for step 3's, and eleven hold the
+    queue:
+    - a lone send;
+    - the lowest sender winning though its row ran last;
+    - a sender's first of 48 adds winning;
+    - the same winners in any order of rows;
+    - target order, a send to no entity last;
+    - each lost send counted once;
+    - drops counted by reason;
+    - a phase's end emptying the queue and keeping the counts;
+    - the next phase's sends landing alone;
+    - a step's counts starting at zero;
+    - a send from no row losing.
+
+    The engine's tests: 1,297 natively in debug and 1,291 on wasm under node in debug, none failed.
+  - **Mutations:** 26, one at a time, on a fixture holding these cases alone (`.scratch/s75/mut`, built and run in
+    3 s). 24 were caught. One more was caught by a case sharpened for it: a reported `LostFirst` not counted. One was
+    shown equivalent and dropped: `clear()` keeping the add order, which ranks only the sends one `settle()` sees, and
+    the queue is empty after `clear()`. The lookup's old cast was caught on wasm alone, where it traps. The lookup's
+    refusal to issue the last slot is an assert no test reaches, since reaching it takes 2^32 - 1 issues.
+  - **Next:** step 2, the tool.
