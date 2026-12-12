@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-12, the seventy-fourth session)
+## Where it stands (2026-12-12, the seventy-fifth session)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -111,9 +111,15 @@ cube's 358,740 B, each written with its reason. **The four packages published 0.
 only to a dependency the program itself declares, KY-82, readied for kama's session at the owner's word, and a change
 kyoten needs in gpu or window waits for a 0.1.x until kama fixes it. The hello cube's web code is 358,393 B and fps's
 620,785 B, each written with its reason. All of it is pushed, in the owner's order: kama-graphics `91aa54b`, fps
-`598c8da` and vr `0066ef2`, `.siblings` naming them (`1c63062`), then kyoten. **Next:**
-- **CI on kyoten's newest commit:** its run covers the bump, the siblings, the fix and the registry's gpu and window
-  together, and Windows' gate should end well inside its limit. A red run is fixed first.
+`598c8da` and vr `0066ef2`, `.siblings` naming them (`1c63062`), then kyoten. **The seventy-fifth session** built
+KYR-62's second part's step 1, the engine's `Current<C>`, `Send<C>`, `SendQueue<C>` and `Handle::none()`, fixing on the
+way a lookup that trapped on wasm for a slot from 2^31 on (`2f76f0b`), and step 2's first half, the tool's checks of
+both, each misuse refused naming its fix (`655a14e`). Both are committed and not pushed, since a push would cancel CI's
+run on `a576af7`: its Linux gate was green in 2 h 8 min, and macOS's and Windows' were still running at the session's
+end. **Next:**
+- **CI on `a576af7`, then the push:** its run covers the bump, the siblings, the fix and the registry's gpu and window
+  together, and Windows' gate should end well inside its limit. A red leg is fixed first; once the run ends, push
+  `2f76f0b` and `655a14e`, whose own run follows.
 - **When kama fixes KY-82,** a bump to it, and all four packages by version, each local through the overrides at the
   root it gives (web-and-native.md § Decided, 2026-12-12). kama filed it as KR-517, claimed by its Windows box for its
   next session (kama `d74c1d3a`); not built at the seventy-fifth session's start.
