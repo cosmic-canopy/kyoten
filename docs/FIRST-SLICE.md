@@ -1822,6 +1822,12 @@ fix red first and proved by mutation (kama-audio's `AGENTS.audio.md` has each wi
 - **Next for the Mac:** AUD-21, WAV through dr_wav, which begins with its layout: kama compiles a package's C into any
   program that imports from it, so decision 23's "each codec a module a program opts into" wants a package per codec, a
   flag the program sets, or the linker dropping an unreferenced decoder, measured, then the owner's word.
+- **Readied at the owner's word** ("get things ready for the next session"; kama-audio `38b1861`): the package's CI
+  green on every runner on `bb9b2f4`; every repository even with its origin and clean, `../kama-window` fast-forwarded to
+  `98a5f0a` and the fps clone to `fcd9215`, `.siblings`' commit. `../kama-window` and `../kama-jolt` (`0054a69`, its
+  first publish) are ahead of `.siblings`, kama-window's move waiting on the bump to 0.9.1126. kama's origin `dev` read
+  to `be2d5e8c` (0.9.1126): none of it touches the package's open gaps, KAUD-2 and KAUD-5. No browser left running.
+  Docs alone.
 
 **The Mac's session of 2026-12-09** (`@kama/audio`'s step 2.4, its third part, the web). The Windows box's pushes
 arrived while it read and later (kyoten to `fe74319`, then to `8b43836`, the bump among them), each sibling
