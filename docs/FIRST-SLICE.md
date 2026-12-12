@@ -98,8 +98,9 @@ fixed and removed. Both packages' runs on 0.9.1113 are green; `@kama/imagediff` 
 `98b3e16`, `97a3e4e`), and the hello cube's web code 357,409 B. **The seventy-third session built** the player's look,
 granular (above), and pushed it (kyoten `6acd38e`, whose `.siblings` names fps `fcd9215`). fps's web code is now
 619,626 B and its lines 58, each written with its reason, and the hello cube's records hold. **Next:** CI on `6acd38e`.
-Its run started at 22:17 UTC and was still running on its three legs at the session's readying. `70d9509`'s run was
-green on Linux and macOS, and that push cancelled its Windows leg. The owner re-ran `@kama/gpu`'s and `@kama/image`'s
+Its run started at 22:17 UTC. Linux was green at 00:03 UTC and macOS at 01:05 UTC, and Windows was still running at
+the session's second readying, 03:45 UTC. `70d9509`'s run was green on Linux and macOS, and that push cancelled its
+Windows leg. The owner re-ran `@kama/gpu`'s and `@kama/image`'s
 runs on their bump commits, and both are green (`fadc75c`, `1672bc5`). Then:
 - **A bump to kama 0.9.1126, if the owner says so.** 0.9.1126 is `be2d5e8c`, the head of kama's public `dev` at the
   readying. `@kama/window` moved its own pin there for WIN-24 (kama-window `15b02e5`) and raised every manifest's `kama`
@@ -1331,6 +1332,12 @@ the FPS path, so no bump was asked.
 - **The readying:** CI on `6acd38e` was running on every leg. Both packages' re-runs are green. kama's public `dev`
   is at 0.9.1126 (`be2d5e8c`). Its own clone here is at 0.9.1129 (`42627f86`, KR-505), and 0.9.1127 to 0.9.1129 are
   not pushed yet.
+- **Readied again at the owner's word** ("lets get ready for the next session"), at 03:45 UTC. kyoten was
+  fast-forwarded to the Mac's two docs commits (`3e03e2a`, `031d634`). CI on `6acd38e` was green on Linux and macOS,
+  and Windows was still running. kama's public `dev` was unchanged. Every sibling here was even with its origin, with
+  two exceptions. `../kama-window` is at `d53aa4a`, where `.siblings` names `7a53864` and `origin/main` is at
+  `98a5f0a`. `../kama-jolt` is at `374baf0`, which `.siblings` names, while its origin is at `0054a69`, its first
+  publish. The bump to 0.9.1126 is still the owner's to say.
 
 **The seventy-second session** (2026-12-11, the Windows box). Nothing was incoming at its start: kyoten at `4475372`,
 the four packages by path, fps and vr matched their origins. kama was at 0.9.1121 (`76178f5a`) on its `dev`, its eight
