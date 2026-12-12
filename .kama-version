@@ -745,5 +745,23 @@
 #           and in @kama/graphics and @kama/jolt (f0ef706, 374baf0), each bumped with it; every method keeps its name.
 #   0.9.1113: std::num's Wide64 is WideU64, which nothing here names.
 #   Every manifest's "kama" minimum is raised to >=0.9.1113, the owner's rule of 2026-12-08.
-KAMA_VERSION=0.9.1113
-KAMA_BUILD=gec35da78
+#
+# 2026-12-12: 0.9.1113 -> 0.9.1126 (be2d5e8c), the head of kama's public dev, at the owner's word ("Bump to 0.9.1126",
+# the seventy-fourth session), so .siblings can follow @kama/window past d53aa4a: its pin is 0.9.1126 since 15b02e5, and
+# every manifest of it asks >=0.9.1126. Built from a clean clone (.scratch/kama-pin-src-1126, make -j8 in UCRT64); the
+# 0.9.1113 binary's tree is .scratch/kama-pin-src-1113. 0.9.1127 to 0.9.1129 were in ../kama's own clone and not on its
+# GitHub, so not pinned. Every manifest kama-checked green on it with no source changed; the smoke here, and CI the rest,
+# as a bump runs. What moved, for kyoten:
+#   0.9.1114 to 0.9.1119: a Map's panicking hash leaks nothing (KR-496), a NaN prints `nan` everywhere, refusals name
+#           types as written, generics typed through a defaulted `T`, `cast<T>` at compile time, adapters over
+#           primitives: none changes a source here.
+#   0.9.1120: a float cast to an integer traps only when its truncation does not fit (`cast<int8>(-128.5)` is -128, as
+#           C gives), and `try cast` takes a float. A cast here that trapped before now keeps C's value.
+#   0.9.1121 (KR-504): a cast, a `try cast` or a `truncate` through a type parameter needs a bound promising it,
+#           `Castable<T>` or `Truncatable<T>`. No generic body here casts through its parameter: every manifest checks.
+#   0.9.1122 to 0.9.1126: kama's runner (KR-508 to KR-511): an input run's Chromium page made over the protocol, Firefox's
+#           page given the focus, a made key on macOS with no native code, a wheel's place rounded, Chromium with no
+#           infobars. What @kama/window's WIN-24 waited on; the browser legs here run on macOS's runner.
+#   No KY entry closes. Every manifest's "kama" minimum is raised to >=0.9.1126, the owner's rule of 2026-12-08.
+KAMA_VERSION=0.9.1126
+KAMA_BUILD=gbe2d5e8c
