@@ -384,3 +384,28 @@ From [../research/kama-for-engines.md](../research/kama-for-engines.md) §§ 2�
   with a packager, which kyoten has none of), taken as kama's newest, which (A) asked for. Set aside: (B) 0.9.1104 as
   decided, then a second bump before KYR-62 reads a rotation from a place; and (C) 0.9.1104, with kyoten's own
   quaternion from a matrix as the sixty-eighth session's answer to question 3 had it, to be taken out at the next bump.
+- **2026-12-12, the owner: `@kama/gpu` and `@kama/window` from the registry, `@kama/graphics` and `@kama/jolt` by path,
+  until kama's overrides reach a whole graph** (the seventy-fourth session, asked in full in the chat; the owner first:
+  "Kyoten will likely be working on these packages I believe correct? if so we probably need to keep our local versions
+  until they become more stable?", then, of what overrides cost: "My concern is iteration time. If we have to wait for
+  releases each time that can be a problem if those packages are not mature enough for our needs", and "yes, go with
+  A"). The four packages published 0.1.0 on 2026-12-12, from the Mac, and `@kama/graphics` 0.1.0 names `@kama/gpu` and
+  `@kama/window` `^0.1.0` from the registry. kama refuses one package named by a path in one manifest and by a range
+  in another, so the engine can no longer name those two by path.
+  - **(A), chosen.** The engine and its tests name `@kama/gpu` and `@kama/window` `^0.1.0`, as `@kama/graphics` does,
+    and each program's `kama.lock` pins them. `@kama/graphics` and `@kama/jolt`, which no package names by a range,
+    stay by path at the commits `.siblings` records, so kyoten changes them as it goes: 13 and 5 commits of their
+    sources in the two weeks before were kyoten's. A change kyoten needs in gpu or window waits for a release, a 0.1.x,
+    which `@kama/graphics` needs of them anyway; gpu's sources had 7 such commits in those two weeks, window's none.
+    `.siblings` keeps all four: the workspace lists them, for editing across them, and CI takes wgpu-native and DXC
+    into kama-gpu's `third_party/`.
+  - **Set aside, (B).** All four by version, each local through `kama.local.json`'s `overrides`, kama's way of building
+    on a checkout (its packages.md § Local overrides). kama applies an override only to a dependency the program
+    itself declares (KY-82), so every program on the engine, 33 here and each example game, would name `@kama/gpu`
+    and `@kama/window` in its own `kama.json`: a game's manifest naming the engine's internals, moving with each of its
+    majors, and free to import `@kama/gpu`, which kama refuses while no game declares it. Cargo's `[patch]` and Go's
+    `replace`, which kama names as its models, reach the whole graph from the root.
+  - **Once kama fixes KY-82,** all four by version, each local through the overrides at the root that kama ships, and
+    `.siblings` records the checkouts they name. KY-82 was readied for kama's session the same day, at the owner's word
+    ("can you get a kama gap ready so I can have this kama take it on?"). Until then, a change kyoten needs in gpu or
+    window before its release is (B) for the programs that need it, or a 0.1.x first.

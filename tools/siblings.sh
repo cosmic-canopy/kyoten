@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # tools/siblings.sh — the repositories kyoten builds beside, at the commits .siblings records (KYR-13;
-# web-and-native.md § Decided, 2026-12-08). The engine depends on @kama/window, @kama/gpu and @kama/graphics by path,
-# and physics_jolt on @kama/jolt, until they publish, and the example games are each their own repository: a checkout
-# here is whatever was last checked out, so the record says which commit of each CI builds. A stopgap for the
-# packages until they publish, when kama.lock pins each by its version.
+# web-and-native.md § Decided, 2026-12-08). The engine depends on @kama/graphics by path, and physics_jolt on
+# @kama/jolt; @kama/gpu and @kama/window come from the registry, checked out for the workspace and for kama-gpu's
+# third_party/, where CI fetches wgpu-native and DXC (web-and-native.md § Decided, 2026-12-12). The example games are
+# each their own repository. A checkout here is whatever was last checked out, so the record says which commit of each
+# CI builds. A stopgap for the packages until kama's overrides reach a whole graph (KY-82), when kama.lock pins each.
 #
 #   tools/siblings.sh check      # warn for each checkout not at the commit recorded, or holding changes; never fails
 #   tools/siblings.sh checkout   # clone each at its commit where it belongs, from $KYOTEN_SIBLINGS_BASE (CI)
