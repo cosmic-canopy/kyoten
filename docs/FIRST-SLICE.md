@@ -1801,7 +1801,9 @@ lines `ok`). **kyoten's gate failed in 54 s on the Mac's own checkouts,** `../ka
 - **WAV built** (kama-audio `fd51f44`): `decodeAudioData` and its polled request, behind `AUDIO_WAV`; 32 cases held to
   dr_wav, 25 mutations caught of 25. Two kama gaps filed there: KAUD-19, no safe read of packed little-endian samples
   at C's speed, and KAUD-20, a gated-out call in a scoped package naming no flag.
-- **Next for the Mac:** AUD-29's *Done*, `examples/loop` natively and in both browsers, its costs measured.
+- **Next for the Mac:** `@kama/audio`'s CI first, two macOS reds on this session's docs commits (the real-output leg's
+  median latency, and the page route's far-side render stopping at 0.069 s), each to reproduce and lay out; then
+  AUD-29's *Done*, `examples/loop` natively and in both browsers, its costs measured.
 
 **The Mac's second session of 2026-12-09** (`@kama/audio`'s CI, red on every runner since it was added). Every
 repository was even with its origin at the start, kama's origin `dev` still at `b6fd6099`, and the package's gate green on
