@@ -1804,6 +1804,10 @@ lines `ok`). **kyoten's gate failed in 54 s on the Mac's own checkouts,** `../ka
 - **Next for the Mac:** `@kama/audio`'s CI first, two macOS reds on this session's docs commits (the real-output leg's
   median latency, and the page route's far-side render stopping at 0.069 s), each to reproduce and lay out; then
   AUD-29's *Done*, `examples/loop` natively and in both browsers, its costs measured.
+- **Readied at the owner's word** (kama-audio `c988411`): its CI green on every runner on `fd51f44`, the two reds
+  having come on the commits before it; every repository even with its origin, `../kama-gpu` and `../kama-graphics`
+  fast-forwarded to their 0.1.0 publishes on kama 0.9.1126, so `.siblings` is behind all four packages until the
+  bump; kama's origin `dev` read to `42627f86` (0.9.1129); and design/audio.md given decisions 83 to 86 (`203dbed`).
 
 **The Mac's second session of 2026-12-09** (`@kama/audio`'s CI, red on every runner since it was added). Every
 repository was even with its origin at the start, kama's origin `dev` still at `b6fd6099`, and the package's gate green on
