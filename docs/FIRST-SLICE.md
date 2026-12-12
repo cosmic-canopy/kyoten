@@ -1783,6 +1783,26 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   a case needing only the generator's verdict asks `kyoten check`; and a mutation runs on the fixture of the case it
   proves, after the push. KYR-13's row has the order.
 
+**The Mac's session of 2026-12-11, run on into 2026-12-12** (`@kama/audio`'s AUD-21, WAV first). Every repository was
+clean and even with its origin, kama's origin `dev` still at `be2d5e8c`, and the package's gate green on 0.9.1113 (2,115
+lines `ok`). **kyoten's gate failed in 54 s on the Mac's own checkouts,** `../kama-window` at `98a5f0a` naming kama
+0.9.1126, past the pin, and waiting on the bump; run as CI runs it, in a worktree with every sibling cloned at its
+`.siblings` commit (`KYOTEN_SIBLINGS_ROOT=<worktree> tools/siblings.sh checkout`), it was green, 6,062 lines `ok`.
+- **AUD-21's layout, decided on measurements** (kama-audio's RESEARCH.md § 19, decisions 83 to 86, each the owner's):
+  each codec is a package flag, off by default, that a program turns on (the owner asked what others do and whether
+  the linker already drops an uncalled decoder: it does in a release build, but not in a debug build or a first
+  compile, and not behind a decode that recognises a format); WAV is read in kama, not dr_wav ("Kama SHOULD be able to
+  make optimal speed and size applications so if we are slower than the C counterpart we need to understand why": the
+  first reader kept a view's index check a sample, and with its range checked once it beat dr_wav natively, every
+  sample bit for bit); a decode is a request the program polls; and a decoded buffer keeps its file's rate, converted
+  as it plays. **KYR-29 gained the conversion at authoring** (`49dc33c`, the owner: "the editor probably should have
+  the ability to convert audio to a specific rate as well so it doesn't need to happen at runtime if the author so
+  chooses").
+- **WAV built** (kama-audio `fd51f44`): `decodeAudioData` and its polled request, behind `AUDIO_WAV`; 32 cases held to
+  dr_wav, 25 mutations caught of 25. Two kama gaps filed there: KAUD-19, no safe read of packed little-endian samples
+  at C's speed, and KAUD-20, a gated-out call in a scoped package naming no flag.
+- **Next for the Mac:** AUD-29's *Done*, `examples/loop` natively and in both browsers, its costs measured.
+
 **The Mac's second session of 2026-12-09** (`@kama/audio`'s CI, red on every runner since it was added). Every
 repository was even with its origin at the start, kama's origin `dev` still at `b6fd6099`, and the package's gate green on
 0.9.1103 in 8 min 45 s. Its CI, read from the annotations of the runs on `f55f939` and `72c7214`, was fixed in order, each
