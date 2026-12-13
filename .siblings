@@ -9,7 +9,7 @@
 ../kama-window cosmic-canopy/kama-window 713cecf32bf486a4390e1a3d9b6b96018ecb18ce
 ../kama-gpu cosmic-canopy/kama-gpu bb43ebb0a2b7cdbf208c5463a1cf741bcd4921f4
 ../kama-graphics cosmic-canopy/kama-graphics 94a8f430711921a4048b7208da4b0514cfd232d9
-../kama-jolt cosmic-canopy/kama-jolt 0054a69db39b9627578f4e91b4ebd443277e5369
+../kama-jolt cosmic-canopy/kama-jolt 712a2c20a3d39c3501eeba9edb0a05d70a7e88ad
 # The example games, each its own repository, which the gate builds and plays where they are cloned:
 examples/games/fps cosmic-canopy/kyoten-example-fps c6db8a7bf40f561d86d94a7341979d611ac7940d
 examples/games/vr cosmic-canopy/kyoten-example-vr d876083d506e64dfd0ae3e98d50399a186875729
