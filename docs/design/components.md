@@ -3344,3 +3344,53 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
   - **Mutations:** 20, one at a time on the `processors` fixture (`--only refusal:processors`, about 25 s each), the
     engine's `WorldTransform` record among them. All 20 were caught. One, `Current` and `Send` put back on the
     not-built list, was caught only after its case was added: written without the import, which the tool now names.
+- **2026-12-13, built: the generated reader of `Current<C>`, run after C's writers** (KYR-62's second part, step 3's
+  first half, the seventy-sixth session), test-first on kama 0.9.1126. The tool's `Access` gains `LiveRead`, and a
+  `Current<C>` that passes step 2's checks is no longer refused. A send still is, until the generated send queue, step
+  3's second half.
+  - **What the tool generates, for each C some processor reads live, and for no other C.** fps, vr, the hello cube and
+    31 fixtures regenerate byte-identical:
+    - **A lookup function** in the passes file, `current_<C>(w:, of:)`, finds the handle's place. It answers
+      `Here(value:)` with a copy of the row's C when the handle's family holds C, and `Gone` when the handle names no
+      entity or its family holds no C. The world and the tables grant their fields to it alone, by `friend`. Nothing
+      answers `Unloaded` until zones unload (KYR-61).
+    - **A reader, `Current_<C>`,** implements `Current<C>` over a read-only pointer to the world. It is made once, at
+      the top of each phase's pass that reads C live, and handed to each row's call as a borrow, `Current<C>`.
+    - **It is sound in C:** kama emits no `restrict`, so the world can be read through the pointer while a row's chunk
+      is borrowed. A processor never writes the C it reads live, which step 2 refuses. Probed on 0.9.1126,
+      `.scratch/s76/probe-reader`.
+  - **A live read runs after C's writers in its phase, with no order stated.** A writer of C is a processor taking
+    `ref C`, or `Transform t` when C is a kind of transform. Each is ordered before each processor reading
+    `Current<C>`: inside a group when both are in it, and otherwise between their places at the top of the phase.
+    - **A live read conflicts with nothing,** since every writer of C runs before it.
+    - **A circle those orders close is refused,** naming each live read in it: "since `ringB` reads `Moon` live, which
+      `ringA` writes". Its fix is a send, which lands at the phase's end and orders nothing. When an order a record
+      states is in the circle too, the message also names dropping one of the orders.
+  - **Settled at the step, for the owner to object to:**
+    1. **In Output, a live read of a C that blends answers C blended at the frame's time,** as Output's own `const ref C`
+       is (frame-phases § Decided, 2026-11-04). It has its own lookup, `shown_current_<C>`, which blends the row's
+       previous sample with its newest at the frame's alpha. So a camera reading its parent's `WorldTransform` sees the
+       parent where it is drawn.
+    2. **A hook taking `Current<C>` is refused,** by the hook rule: a hook runs as a row is made or removed, outside a
+       step, and reads only the row it runs for. The message names a processor as the place to read another entity's
+       component live.
+  - **Tested:** 15 cases.
+    - **The new `live` fixture** (`requires:live`, 8 cases). In Update a child's `peek` reads its parent's `Aim` live.
+      `raise` writes it, and its path sorts after `peek`'s with no order stated. Frame 1 reads pitch 2 and frame 2
+      pitch 3, each this step's value. A parent holding no `Aim` reads `Gone`, and so does `Handle::none()`. In Output
+      a child reads its parent's `WorldTransform` live, and midway through step 2 it sees x 3000 mm, the parent's own
+      read, never the newest sample's 4000.
+    - **In the `processors` fixture**, now 70 cases:
+      - the valid read refused for nothing, and in no conflict while two writers of C still conflict;
+      - a circle of two live reads, refused naming both reads and the send, and no order to drop;
+      - a circle a stated order closes with a live read, refused naming the read, the orders and the send;
+      - a circle the interface's writer closes, `Transform t` ordered before a live read of `WorldTransform`, added
+        for the mutation that drops the interface from C's writers, which no other case would catch.
+    - **In `mishooked`:** the hook refused.
+    - **Red before the change:** on the tool before it, the `live` fixture was refused as not built, and so were the
+      circles' and the hook's. The checks of absence are proved by mutation.
+  - **The smoke:** the engine's tests, 1,297, and the tool's, 562, natively in debug, none failed. The orbit case,
+    added after, runs green on the same tool with its fixture's other 69. `kyoten check` holds the engine's fence, tiers
+    and platform rule.
+  - **Mutations** run on these fixtures alone after the push, and their verdicts go in the next commit.
+  - **Next:** step 3's second half, the generated send queue.

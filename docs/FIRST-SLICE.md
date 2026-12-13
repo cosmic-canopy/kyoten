@@ -136,8 +136,10 @@ the push of `cd9892e` cancelled it. **Next:**
      come with their first use, which asks how a struct sums. **Moved to step 3:** a reader of `Current<C>` scheduled
      after C's writers, and the conflict rule taught that a live read and a send conflict with nothing, since the order
      is observed by running the generated game;
-  3. the generated code: a reader per C over the tables that hold it, answering `Gone` where none does, and scheduled
-     after C's writers; a send queue per C (the engine's `SendQueue<C>`), each row named by `from(sender:)`, settled and
+  3. the generated code: ~~a reader per C over the tables that hold it, answering `Gone` where none does, and scheduled
+     after C's writers~~ **built** (the seventy-sixth session; components.md § Decided, 2026-12-13, its built entry),
+     Output's read blended at the frame's time, a circle the reads close refused naming each, and a hook's read
+     refused; a send queue per C (the engine's `SendQueue<C>`), each row named by `from(sender:)`, settled and
      applied at the phase's end by `First` with each table's stamps as a writer's, and the drops counted by reason; the
      tool's `Access` gains the two, and the not-built refusal of step 2 goes;
   4. a `Handle` field written in records as a child's path, checked at build against the prefab's children and filled by

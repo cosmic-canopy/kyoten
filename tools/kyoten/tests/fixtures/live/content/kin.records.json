@@ -1,0 +1,7 @@
+{ "app": { "start": ["mast", "post"] },
+  "prefabs": {
+    "mast": { "WorldTransform": {}, "Aim": { "pitch": 1 }, "Raiser": { "by": 1 }, "Slider": { "dx": 2 },
+              "note": "its aim raised and its place slid each step; its eye reads both live",
+              "children": { "eye": { "RelativeTransform": { "position": { "y": 1 } }, "Seen": {} } } },
+    "post": { "WorldTransform": { "position": { "z": 5 } }, "note": "holds no aim: its eye reads it as gone",
+              "children": { "eye": { "RelativeTransform": { "position": { "y": 1 } }, "Seen": {} } } } } }

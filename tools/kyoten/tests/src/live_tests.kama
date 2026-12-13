@@ -1,0 +1,72 @@
+// The live fixture: another entity's component read live, `Current<C>` (components § Decided, 2026-12-12, KYR-62's
+// second part, step 3). A child reads its parent's aim through its link: after this step's writer of aims, though no
+// record orders them and the reader's path sorts first; a parent holding no aim, and the handle that names no entity,
+// read as gone. In Output a child reads its parent's place live, blended at the frame's time as the parent's own read
+// is, never its newest sample.
+
+import { Tally, Setup, Ran, eraseDir, ranAs, none, std::collections::DynamicArray };
+
+export { liveTests };
+
+// What the run printed from the line `from` up to the line `to`, or to its end when `to` is "".
+fn string between(const ref string said, const ref string from, const ref string to) {
+    match (said.find(substring: from)) {
+        case Some(value: at): {
+            string rest = said.substring(start: at, end: said.length());
+            if (to.isEmpty()) { return rest; }
+            match (rest.find(substring: to)) {
+                case Some(value: end): { return rest.substring(start: 0, end: end); }
+                case None: { return rest; }
+            };
+        }
+        case None: { return ""; }
+    };
+}
+
+// Why `text`, named `part`, lacks a line of `lines`, or "" when it holds each.
+fn string lacking(const ref string text, const ref string part, const ref DynamicArray<string> lines) {
+    foreach (const ref string l in lines.iterConst()) {
+        if (!text.contains(substring: l)) { return "no `${l}` in ${part}: ${text}"; }
+    }
+    return "";
+}
+
+fn DynamicArray<string> two(const ref string a, const ref string b) {
+    DynamicArray<string> ls = DynamicArray.empty();
+    ls.add(item: copy a);
+    if (!b.isEmpty()) { ls.add(item: copy b); }
+    return ls;
+}
+
+unsafe fn void liveTests(ref Tally t, ref Setup s) {
+    DynamicArray<string> install = DynamicArray.empty();
+    install.add(item: "pkg");
+    install.add(item: "install");
+    install.add(item: s.fixture(at: "live/kama.json"));
+    Ran installed = s.kamaRun(argv: install);
+    ranAs(t: t, name: "live: kama pkg install", r: installed, want: 0, says: "");
+
+    eraseDir(path: s.fixture(at: "live/src/generated"));
+    Ran ran = s.kyoten(command: "run", game: "live", more: none());
+    // mast 0, mast/eye 1, post 2, post/eye 3.
+    ranAs(t: t, name: "live: `kyoten run`, a processor reading `Current<C>` generated and run, mast and post each made with its eye",
+          r: ran, want: 0, says: "live: made 4");
+    string said = copy ran.said();
+    string first = between(said: said, from: "live: frame 1", to: "live: frame 2");
+    string second = between(said: said, from: "live: frame 2", to: "live: done");
+    t.verdict(name: "live: a child reads its parent's C live as this step's writer left it, though no order is stated and the reader's path sorts first",
+              why: lacking(text: first, part: "frame 1", lines: two(a: "seen: slot 1 pitch 2 ", b: ""))
+                   + lacking(text: second, part: "frame 2", lines: two(a: "seen: slot 1 pitch 3 ", b: "")));
+    t.verdict(name: "live: a parent holding no C reads as gone",
+              why: lacking(text: first, part: "frame 1", lines: two(a: "seen: slot 3 pitch -1 ", b: "")));
+    t.verdict(name: "live: the handle that names no entity reads as gone",
+              why: lacking(text: first, part: "frame 1", lines: two(a: "seen: slot 1 pitch 2 nobody -1", b: "seen: slot 3 pitch -1 nobody -1")));
+    // Midway after step 2, mast is drawn between its samples at x 2 m and x 4 m.
+    t.verdict(name: "live: Output reads another entity's C live blended at the frame's time, as that entity's own read is",
+              why: lacking(text: second, part: "frame 2",
+                           lines: two(a: "above: slot 1 reads its parent at x 3000 z 0", b: "own: slot 0 at x 3000 z 0")));
+    t.verdict(name: "live: Output's live read of a C that blends is never its newest sample between two",
+              why: second.contains(substring: "x 4000") ? "frame 2 read a newest sample: " + second : "");
+    t.verdict(name: "live: Output reads a parent that never moved where it is",
+              why: lacking(text: second, part: "frame 2", lines: two(a: "above: slot 3 reads its parent at x 0 z 5000", b: "")));
+}

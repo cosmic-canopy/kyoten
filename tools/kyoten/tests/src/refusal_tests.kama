@@ -16,6 +16,20 @@ fn void says(ref Tally t, const ref string name, const ref Ran r, const ref Dyna
     t.verdict(name: name, why: "");
 }
 
+// The line of `text` that holds `what`, or "" when none does.
+fn string lineWith(const ref string text, const ref string what) {
+    match (text.find(substring: what)) {
+        case Some(value: at): {
+            isize from = at;
+            while (from > 0 && text[from - 1] != 10ui8) { from = from - 1; }
+            isize to = at;
+            while (to < text.length() && text[to] != 10ui8) { to = to + 1; }
+            return text.substring(start: from, end: to);
+        }
+        case None: { return ""; }
+    };
+}
+
 fn DynamicArray<string> allOf(const ref string a, const ref string b, const ref string c) {
     DynamicArray<string> ws = DynamicArray.empty();
     ws.add(item: copy a);
@@ -220,12 +234,28 @@ unsafe fn void processorsFixture(ref Tally t, ref Setup s) {
           ok: !p.says(what: "`processors::bad::readsA` and `processors::bad::readsB`")
               && !p.says(what: "`processors::bad::readsB` and `processors::bad::readsA`"), why: "refused: " + p.said());
     // Another entity's component, read live or sent (components § Decided, 2026-12-12, KYR-62's second part): each
-    // refused naming its fix; one that passes refused as not built until the generated reader and send queue (step 3).
-    says(t: t, name: "processors: `const ref Current<C>` of a component passes, and is refused as not built until step 3", r: p,
-         words: allOf(a: "`processors::bad::readsLive` takes `const ref Current<Armor>`, which is decided", b: "not built yet", c: "step 3"));
-    check(t: t, name: "processors: `const ref Current<C>` of a component is refused for nothing else",
-          ok: !p.says(what: "`processors::bad::readsLive` takes `const ref Current<Armor>`: ")
-              && !p.says(what: "`processors::bad::readsLive` takes `const ref Current<Armor>`, and"), why: "refused: " + p.said());
+    // refused naming its fix. A live read that passes is built (step 3); a send that passes is refused as not built
+    // until the generated send queue.
+    check(t: t, name: "processors: `const ref Current<C>` of a component passes every check, and is built, so nothing refuses it",
+          ok: !p.says(what: "`processors::bad::readsLive`"), why: "refused: " + p.said());
+    check(t: t, name: "processors: a live read conflicts with nothing, ordered after its component's writers, which conflict with each other alone",
+          ok: !p.says(what: "`processors::bad::readsLive` and") && !p.says(what: "and `processors::bad::readsLive`")
+              && p.says(what: "`processors::bad::hitA` and `processors::bad::hitB` both write"), why: "refused: " + p.said());
+    // The orders live reads make (step 3): a live read runs after its component's writers, so a circle they close is
+    // refused naming each live read, and the send that orders nothing.
+    says(t: t, name: "processors: a circle live reads close is refused, naming each live read and the send",
+         r: p, words: allOf(a: "`processors::bad::ringA` reads `Sun` live, which `processors::bad::ringB` writes",
+                            b: "`processors::bad::ringB` reads `Moon` live, which `processors::bad::ringA` writes",
+                            c: "write one of those components by a send, `ref Send<C>`"));
+    string ring = lineWith(text: p.said(), what: "`processors::bad::ringA` reads `Sun` live");
+    check(t: t, name: "processors: a circle live reads alone close names no order to drop",
+          ok: !ring.isEmpty() && !ring.contains(substring: "drop one of the orders"), why: "its line: " + ring);
+    says(t: t, name: "processors: a circle a stated order and a live read close is refused, naming the read, the orders and the send",
+         r: p, words: allOf(a: "`processors::bad::tideB` reads `Tide` live, which `processors::bad::tideA` writes",
+                            b: "drop one of the orders, or write one of those components by a send", c: "in Input"));
+    says(t: t, name: "processors: a writer through the interface runs before a live read of either kind, so a circle it closes is refused",
+         r: p, words: allOf(a: "`processors::bad::orbitB` reads `WorldTransform` live, which `processors::bad::orbitA` writes",
+                            b: "`processors::bad::orbitA` reads `Star` live, which `processors::bad::orbitB` writes", c: ""));
     says(t: t, name: "processors: `ref Current<C>` is refused, naming `const ref`", r: p,
          words: allOf(a: "`processors::bad::refLive` takes `ref Current<Armor>`", b: "read live", c: "`const ref Current<Armor>`"));
     says(t: t, name: "processors: `Current<W>` of a world component is refused, naming the read of the one W", r: p,

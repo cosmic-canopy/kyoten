@@ -3,12 +3,12 @@
 // takes `F`, which the prefab `lonely` does not hold and `paired` does, `G`'s, a lose hook, returns a value, `H`'s names
 // another module's, and the world component `W` names one; and, since a gain hook may fail (question 14), `I`'s gain
 // hook returns a `Result` holding a value, `J`'s lose hook a `Result`, and `K`'s writes the scene's zone grid, which the
-// processor `gridded` takes by value.
+// processor `gridded` takes by value; and `L`'s reads another entity's component live (KYR-62's second part, step 3).
 
-import { kyoten::frame::Time, kyoten::frame::Handle, kyoten::world::ZoneGrid };
+import { kyoten::frame::Time, kyoten::frame::Handle, kyoten::world::ZoneGrid, kyoten::world::Current };
 
-export { A, B, C, D, E, F, G, H, I, J, K, W, Nope, writeRow, timed, twice, needsF, valued, counted, unbound, regrid,
-         gridded, worldly };
+export { A, B, C, D, E, F, G, H, I, J, K, L, W, Nope, writeRow, timed, twice, needsF, valued, counted, unbound, regrid,
+         gridded, worldly, peeks };
 
 @generate(Serializable, Deserializable)
 type value A { @field public int32 n = 0; public default ctor make() { } }
@@ -33,6 +33,8 @@ type value J { @field public int32 n = 0; public default ctor make() { } }
 @generate(Serializable, Deserializable)
 type value K { @field public int32 n = 0; public default ctor make() { } }
 @generate(Serializable, Deserializable)
+type value L { @field public int32 n = 0; public default ctor make() { } }
+@generate(Serializable, Deserializable)
 type value W { @field public int32 n = 0; public default ctor make() { } }
 
 type enum Nope implements Error {
@@ -50,3 +52,4 @@ fn Result<Unit, Nope> unbound(const ref J j) { return Result::Ok(value: Unit::Un
 fn void regrid(ref ZoneGrid grid, const ref K k) { }
 fn void gridded(ZoneGrid grid) { }
 fn void worldly(ref W w) { }
+fn void peeks(const ref L l, const ref Current<A> others) { }

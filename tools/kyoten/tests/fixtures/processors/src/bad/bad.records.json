@@ -1,4 +1,5 @@
-{ "groups": { "g": { "phase": "Constraints", "parallel": true } },
+{ "groups": { "g": { "phase": "Constraints", "parallel": true }, "ring": { "phase": "Input" },
+              "orbit": { "phase": "Input" } },
   "processors": {
     "refTime":        { "phase": "Update" },
     "timeByValue":    { "phase": "Update" },
@@ -54,6 +55,12 @@
     "sendsPush":      { "phase": "Update" },
     "sendsInOutput":  { "phase": "Output" },
     "liveUnimported": { "phase": "Update" },
+    "ringA":          { "group": "ring" },
+    "ringB":          { "group": "ring" },
+    "tideA":          { "phase": "Input", "after": ["tideB"] },
+    "tideB":          { "phase": "Input" },
+    "orbitA":         { "group": "orbit" },
+    "orbitB":         { "group": "orbit" },
     "kyoten::physics::solve": { "phase": "Constraints" } },
   "components": {
     "Score":  { "store": "World" },

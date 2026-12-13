@@ -42,4 +42,7 @@ unsafe fn void hookedTests(ref Tally t, ref Setup s) {
          words: allOf(a: "src/sim/sim.records.json: component `H`'s `onGain` names `mishooked::other::thing`: a hook is a processor of its component's own module: name one declared in `mishooked::sim`", b: "", c: ""));
     says(t: t, name: "mishooked: a world component naming a hook is refused: no row gains or loses it", r: mis,
          words: allOf(a: "src/sim/sim.records.json: world component `W` names an `onGain`: the world holds one, not a row, so no row gains or loses it", b: "", c: ""));
+    // Another entity's component read live (components § Decided, 2026-12-12, KYR-62's second part, step 3).
+    says(t: t, name: "mishooked: a hook reading another entity's component live is refused: it runs outside a step, and reads its own row alone", r: mis,
+         words: allOf(a: "hook `mishooked::sim::peeks`, `L`'s `onGain`, takes `const ref Current<A>`", b: "outside a step", c: "in a processor"));
 }

@@ -1,0 +1,50 @@
+// The live fixture's main: the content read, the prefabs loaded and the world started as `run` starts it, `mast` and
+// `post` each made with its eye. Then two steps, each its three phases, and Output after each: at step 1's own time,
+// and midway between steps 2 and 3, where a moving place is drawn blended, each frame marked by a line.
+
+import { core::println, kyoten::frame::Rate, kyoten::frame::FrameTime, kyoten::frame::Handoff,
+         live::generated::Prefabs, kyoten::content::LayerStack, kyoten::content::Content,
+         kyoten::content::LoadRefusals, kyoten::content::readContent, kyoten::platform::OpenPlatform, GameWorld,
+         openContent, loadPrefabs, startWorld };
+
+fn void refused(const ref LoadRefusals no) {
+    foreach (const ref string l in no.lines().iterConst()) { println(s: "live refused: " + l); }
+}
+
+// One step, its three phases, at `step` of `clock`.
+fn void stepAt(ref GameWorld world, const ref Rate clock, int64 step, const ref Handoff none) {
+    world.input(time: clock.at(step: step), handoff: none);
+    world.update(time: clock.at(step: step));
+    world.constraints(time: clock.at(step: step));
+}
+
+fn uint8 main() {
+    OpenPlatform platform = OpenPlatform.make();
+    Result<LayerStack, LoadRefusals> opened = openContent(platform: platform);
+    LayerStack stack = LayerStack.make();
+    match (give opened) { case Ok(value: s): { stack = give s; } case Err(error: e): { refused(no: e); return 1; } };
+    LoadRefusals no = LoadRefusals.make();
+    Content content = readContent(stack: stack, no: no);
+    if (no.any()) { refused(no: no); return 1; }
+    Result<Prefabs, LoadRefusals> loaded = loadPrefabs(content: content);
+    Prefabs prefabs = match (give loaded) { case Ok(value: p): give p; case Err(error: e): { refused(no: e); return 1; } };
+    GameWorld world = GameWorld.make(zoneSize: content.zoneSize());
+    Result<isize, LoadRefusals> started = startWorld(world: world, prefabs: prefabs, content: content);
+    match (give started) {
+        case Ok(value: n): { println(s: "live: made ${n}"); }
+        case Err(error: e): { refused(no: e); return 1; }
+    };
+    int32 baseHz = GameWorld::baseHz;
+    Rate clock = Rate.of(hz: baseHz, over: baseHz);
+    Handoff none = Handoff.make(players: GameWorld::players, actions: GameWorld::actions());
+    // Step 1: `raise` lifts mast's aim from 1 to 2, and `slide` moves mast from x 0 to 2; `peek` reads after `raise`.
+    stepAt(world: world, clock: clock, step: 1, none: none);
+    println(s: "live: frame 1, at step 1");
+    world.output(time: clock.at(step: 1), newest: none, at: FrameTime.of(step: 1, fraction: 0.0));
+    // Step 2: mast's aim to 3, its place to x 4; then a frame midway, mast drawn between its two samples.
+    stepAt(world: world, clock: clock, step: 2, none: none);
+    println(s: "live: frame 2, midway after step 2");
+    world.output(time: clock.at(step: 2), newest: none, at: FrameTime.of(step: 2, fraction: 0.5));
+    println(s: "live: done");
+    return 0;
+}

@@ -213,6 +213,9 @@ fn string tablesKama(const ref string game, const ref DynamicArray<Family> famil
         imports.add(path: inRoot(game: game, name: placeAbove()));
         imports.add(path: inRoot(game: game, name: shownAbove()));
     }
+    foreach (const ref Family f in families.iterConst()) {
+        foreach (const ref string reader in liveFunctionsOf(f: f, s: s).iterConst()) { imports.add(path: inRoot(game: game, name: reader)); }
+    }
     string handle = imports.nameOf(path: "kyoten::frame::Handle");
     string chunkSize = imports.nameOf(path: "kyoten::world::ChunkSize");
     string lookupType = imports.nameOf(path: "kyoten::world::Lookup");
@@ -285,6 +288,7 @@ fn string tablesKama(const ref string game, const ref DynamicArray<Family> famil
             t = t + "    friend " + placeAbove() + "[chunks];\n";
             t = t + "    friend " + shownAbove() + "[chunks];\n";
         }
+        foreach (const ref string reader in liveFunctionsOf(f: f, s: s).iterConst()) { t = t + "    friend " + reader + "[chunks];\n"; }
         t = t + "\n    public ctor make(isize count) { this.chunks = " + fixed + ".make(size: count); }\n\n";
         t = t + "    // A row from a prefab's values, with the handle the lookup issues at its place, or none when every chunk is\n";
         t = t + "    // full: the budget refuses (components § Decided, question 6)" + (f.linked() ? "; a child's link beside them.\n" : ".\n");
@@ -359,6 +363,8 @@ fn string hookCallOf(const ref Processor p, const ref Family f, const ref Import
             case EntityHandle: "who";
             case StepTime: "";
             case Grid: "w." + gridField();
+            // Refused in a hook, which reads its own row alone.
+            case LiveRead: "";
         };
         args = args.isEmpty() ? a.name() + ": " + value : args + ", " + a.name() + ": " + value;
     }
@@ -367,6 +373,176 @@ fn string hookCallOf(const ref Processor p, const ref Family f, const ref Import
 
 // The world's field holding the scene's zone grid (components § Decided, 2026-12-06).
 fn string gridField() { return "grid"; }
+
+// Another entity's component read live (components § Decided, 2026-12-12, KYR-62's second part, step 3). For each C a
+// processor reads through `Current<C>`, the pass hands it a reader over the world's tables, `Current_<C>`, which
+// answers as `current_<C>` finds the row: `Here` with a copy of its C, or `Gone` for a handle that names no row or a
+// row whose family holds no C. Output's reader of a C that blends answers it blended at the frame's time, as Output's
+// own `const ref C` is (frame-phases § Decided, 2026-11-04): `ShownCurrent_<C>` and `shown_current_<C>`. The pass makes
+// each reader once and lends it to each row's call as `live_<C>`.
+fn string currentFn(const ref string path) { return "current_" + flat(path: path); }
+fn string shownCurrentFn(const ref string path) { return "shown_current_" + flat(path: path); }
+fn string readerType(const ref string path) { return "Current_" + flat(path: path); }
+fn string shownReaderType(const ref string path) { return "ShownCurrent_" + flat(path: path); }
+fn string readerLocal(const ref string path) { return "reader_" + flat(path: path); }
+fn string liveLocal(const ref string path) { return "live_" + flat(path: path); }
+
+// The components a processor of `phase` reads live, by full path, sorted; every phase's when `all`.
+fn DynamicArray<string> liveReadsOf(const ref Schedule s, Phase phase, bool all) {
+    SortedMap<string, bool> found = SortedMap.empty();
+    foreach (const ref Processor p in s.processors().iterConst()) {
+        if (!all && p.phase() != phase) { continue; }
+        foreach (const ref Param a in p.params().iterConst()) {
+            if (a.access() == Access::LiveRead) { found.put(key: copy a.path(), value: true); }
+        }
+    }
+    DynamicArray<string> paths = DynamicArray.empty();
+    foreach (string k in found) { paths.add(item: give k); }
+    return paths;
+}
+
+// Whether a pass of `phase` reads the component at `path` live blended at the frame's time: Output, of a C that blends.
+fn bool readsShown(const ref Schedule s, Phase phase, const ref string path) {
+    return phase == Phase::Output && s.blends(path: path);
+}
+
+// Whether any pass reads the component at `path` live as its newest sample, or blended: each its own reader.
+fn bool anyNewest(const ref Schedule s, const ref string path) {
+    foreach (Phase p in phases()) {
+        if (liveReadsOf(s: s, phase: p, all: false).contains(item: path) && !readsShown(s: s, phase: p, path: path)) { return true; }
+    }
+    return false;
+}
+fn bool anyShown(const ref Schedule s, const ref string path) {
+    return liveReadsOf(s: s, phase: Phase::Output, all: false).contains(item: path) && readsShown(s: s, phase: Phase::Output, path: path);
+}
+
+// The readers' lookups the world and the tables grant their fields to, in passes.kama: each C's `current_<C>` and
+// `shown_current_<C>` that a pass uses.
+fn DynamicArray<string> liveFunctions(const ref Schedule s) {
+    DynamicArray<string> names = DynamicArray.empty();
+    foreach (const ref string c in liveReadsOf(s: s, phase: Phase::Input, all: true).iterConst()) {
+        if (anyNewest(s: s, path: c)) { names.add(item: currentFn(path: c)); }
+        if (anyShown(s: s, path: c)) { names.add(item: shownCurrentFn(path: c)); }
+    }
+    return names;
+}
+
+// The lookups of `f`'s table that read the component at `path` live: none when the family does not hold it.
+fn DynamicArray<string> liveFunctionsOf(const ref Family f, const ref Schedule s) {
+    DynamicArray<string> names = DynamicArray.empty();
+    foreach (const ref string c in liveReadsOf(s: s, phase: Phase::Input, all: true).iterConst()) {
+        if (columnOf(f: f, path: c).isEmpty()) { continue; }
+        if (anyNewest(s: s, path: c)) { names.add(item: currentFn(path: c)); }
+        if (anyShown(s: s, path: c)) { names.add(item: shownCurrentFn(path: c)); }
+    }
+    return names;
+}
+
+// The body of a reader's lookup: the row `of` names, found by the lookup, and its C copied out of the family's table
+// that holds it, blended at the frame's time `at` when `shown`; `Gone` otherwise.
+fn string liveLookup(const ref DynamicArray<Family> families, const ref string path, const ref ImportSet imports, bool shown) {
+    string place = imports.nameOf(path: "kyoten::world::Place");
+    string found = imports.nameOf(path: "kyoten::world::Found");
+    string ty = imports.nameOf(path: path);
+    bool held = false;
+    foreach (const ref Family f in families.iterConst()) { if (!columnOf(f: f, path: path).isEmpty()) { held = true; } }
+    string t = "    Optional<" + place + "> found = w.lookup.locate(who: of);\n";
+    t = t + "    match (found) {\n";
+    t = t + "        case Some(value: a): {\n";
+    if (held) {
+        t = t + "            isize k = cast<isize>(a.chunk);\n";
+        t = t + "            isize i = cast<isize>(a.row);\n";
+    }
+    isize n = 0;
+    foreach (const ref Family f in families.iterConst()) {
+        string column = columnOf(f: f, path: path);
+        if (!column.isEmpty()) {
+            string chunk = "w." + tableField(f: f) + ".chunks[k]";
+            if (shown) {
+                t = t + "            if (a.table == ${n}) {\n";
+                t = t + "                float32 alpha = " + chunk + "." + stampOf(field: column) + ".blendAt(at: at);\n";
+                t = t + "                return " + found + "::Here(value: " + imports.nameOf(path: "kyoten::frame::blended") + "::<" + ty
+                    + ">(from: " + chunk + "." + previousColumn(field: column) + "[i], to: " + chunk + "." + column
+                    + "[i], at: alpha, zoneSize: w." + gridField() + ".size()));\n";
+                t = t + "            }\n";
+            } else {
+                t = t + "            if (a.table == ${n}) { return " + found + "::Here(value: " + chunk + "." + column + "[i]); }\n";
+            }
+        }
+        n = n + 1;
+    }
+    t = t + "        }\n";
+    t = t + "        case None: { }\n";
+    t = t + "    };\n";
+    t = t + "    return " + found + "::Gone;\n";
+    return t;
+}
+
+// Each reader passes.kama hands out, and its lookup: for every C read live, the newest sample's and the blended one's
+// that a pass uses.
+fn string liveKama(const ref DynamicArray<Family> families, const ref Schedule s, const ref ImportSet imports,
+                   const ref string world) {
+    string handle = imports.nameOf(path: "kyoten::frame::Handle");
+    string found = imports.nameOf(path: "kyoten::world::Found");
+    string contract = imports.nameOf(path: "kyoten::world::Current");
+    string frameTime = imports.nameOf(path: "kyoten::frame::FrameTime");
+    string t = "";
+    foreach (const ref string c in liveReadsOf(s: s, phase: Phase::Input, all: true).iterConst()) {
+        string ty = imports.nameOf(path: c);
+        if (anyNewest(s: s, path: c)) {
+            t = t + "\n// The `" + ty + "` of the entity `of` names, as this step's writers left it: a copy, or `Gone` for a handle that\n";
+            t = t + "// names no row, or a row whose family holds none (components § Decided, 2026-12-12).\n";
+            t = t + "fn " + found + "<" + ty + "> " + currentFn(path: c) + "(const ref " + world + " w, " + handle + " of) {\n";
+            t = t + liveLookup(families: families, path: c, imports: imports, shown: false);
+            t = t + "}\n";
+            t = t + "\n// The `" + contract + "<" + ty + ">` a pass hands each processor that reads it, the world's tables read through\n";
+            t = t + "// `" + currentFn(path: c) + "`. It holds the world by its address, since the pass writes other columns of it\n";
+            t = t + "// meanwhile; no processor reading `" + ty + "` live writes it, so no row it reads changes under it.\n";
+            t = t + "type resource " + readerType(path: c) + " implements " + contract + "<" + ty + "> {\n";
+            t = t + "    UnsafeConstPtr<" + world + "> w;\n";
+            t = t + "    public unsafe ctor over(const ref " + world + " w) { this.w = addr(of: w); }\n";
+            t = t + "    public unsafe const fn " + found + "<" + ty + "> get(" + handle + " of) { return " + currentFn(path: c)
+                + "(w: this.w[0], of: of); }\n";
+            t = t + "}\n";
+        }
+        if (anyShown(s: s, path: c)) {
+            t = t + "\n// The `" + ty + "` of the entity `of` names, blended at the frame's time `at`, as Output reads its own: a copy, or\n";
+            t = t + "// `Gone` for a handle that names no row, or a row whose family holds none (components § Decided, 2026-12-12).\n";
+            t = t + "fn " + found + "<" + ty + "> " + shownCurrentFn(path: c) + "(const ref " + world + " w, " + handle
+                + " of, const ref " + frameTime + " at) {\n";
+            t = t + liveLookup(families: families, path: c, imports: imports, shown: true);
+            t = t + "}\n";
+            t = t + "\n// The `" + contract + "<" + ty + ">` Output hands each processor that reads it: the world's tables at the frame's\n";
+            t = t + "// time, through `" + shownCurrentFn(path: c) + "`, holding the world by its address as `" + readerType(path: c) + "` would.\n";
+            t = t + "type resource " + shownReaderType(path: c) + " implements " + contract + "<" + ty + "> {\n";
+            t = t + "    UnsafeConstPtr<" + world + "> w;\n";
+            t = t + "    " + frameTime + " at;\n";
+            t = t + "    public unsafe ctor over(const ref " + world + " w, " + frameTime + " at) { this.w = addr(of: w); this.at = at; }\n";
+            t = t + "    public unsafe const fn " + found + "<" + ty + "> get(" + handle + " of) { return " + shownCurrentFn(path: c)
+                + "(w: this.w[0], of: of, at: this.at); }\n";
+            t = t + "}\n";
+        }
+    }
+    return t;
+}
+
+// The readers a pass of `phase` makes, once, before its processors: each C a processor of it reads live, lent to each
+// row's call as `live_<C>`.
+fn string liveReaders(const ref Schedule s, Phase phase, const ref ImportSet imports) {
+    string contract = imports.nameOf(path: "kyoten::world::Current");
+    string t = "";
+    foreach (const ref string c in liveReadsOf(s: s, phase: phase, all: false).iterConst()) {
+        string ty = imports.nameOf(path: c);
+        bool shown = readsShown(s: s, phase: phase, path: c);
+        string reader = shown ? shownReaderType(path: c) : readerType(path: c);
+        t = t + "    // Another entity's `" + ty + "`, read live" + (shown ? ", blended at the frame's time" : "")
+            + ": what each processor reading it is handed.\n";
+        t = t + "    " + reader + " " + readerLocal(path: c) + " = " + reader + ".over(w: w" + (shown ? ", at: at" : "") + ");\n";
+        t = t + "    " + contract + "<" + ty + "> " + liveLocal(path: c) + " = " + readerLocal(path: c) + ";\n";
+    }
+    return t;
+}
 
 // The families a processor runs on: each whose components include every table component it names.
 fn DynamicArray<isize> familiesFor(const ref Processor p, const ref DynamicArray<Family> families) {
@@ -405,6 +581,7 @@ fn string callOf(const ref Processor p, const ref Family f, bool perRow, const r
             case EntityHandle: "c." + handleColumn() + "[i]";
             case StepTime: copy time;
             case Grid: "w." + gridField();
+            case LiveRead: liveLocal(path: a.path());
         };
         args = args.isEmpty() ? a.name() + ": " + value : args + ", " + a.name() + ": " + value;
     }
@@ -614,6 +791,21 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
         imports.add(path: "kyoten::world::Place");
         imports.add(path: "kyoten::world::placeChild");
     }
+    // Another entity's component read live: the readers and their lookups this file declares.
+    DynamicArray<string> lives = liveReadsOf(s: s, phase: Phase::Input, all: true);
+    if (lives.length() > 0) {
+        imports.add(path: "kyoten::world::Current");
+        imports.add(path: "kyoten::world::Found");
+        imports.add(path: "kyoten::world::Place");
+        imports.add(path: "kyoten::frame::Handle");
+        foreach (const ref string c in lives.iterConst()) {
+            imports.add(path: c);
+            imports.declare(name: currentFn(path: c));
+            imports.declare(name: shownCurrentFn(path: c));
+            imports.declare(name: readerType(path: c));
+            imports.declare(name: shownReaderType(path: c));
+        }
+    }
     imports.add(path: "kyoten::frame::Rate");
     imports.add(path: "kyoten::frame::Time");
     imports.add(path: "kyoten::frame::Handoff");
@@ -636,8 +828,10 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
     t = t + "// whose family has the components it names. Output runs once a display frame. Only this file imports processors.\n";
     t = t + "// The generator's own names: no game writes them.\n\n";
     t = t + imports.block();
+    string readers = "";
+    foreach (const ref string f in liveFunctions(s: s).iterConst()) { readers = readers + ", " + f; }
     t = t + "export { pass_input, pass_update, pass_constraints, pass_output, " + requestsPass() + ", " + extractPass()
-        + (gains ? ", " + gainedPass() : "") + (placing ? ", " + placePass() + ", " + placeAbove() + ", " + shownAbove() : "") + " };\n";
+        + (gains ? ", " + gainedPass() : "") + (placing ? ", " + placePass() + ", " + placeAbove() + ", " + shownAbove() : "") + readers + " };\n";
     int32 counter = 0;
     foreach (Phase phase in phases()) {
         if (phase == Phase::Input) {
@@ -659,6 +853,7 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
         foreach (int32 hz in rates) {
             t = t + "    " + rateType + " r${hz} = " + rateType + ".of(hz: ${hz}, over: " + world + "::baseHz);\n";
         }
+        t = t + liveReaders(s: s, phase: phase, imports: imports);
         DynamicArray<string> order = s.orderOf(phase: phase);
         foreach (const ref string key in order.iterConst()) {
             string path = key.substring(start: 2, end: key.length());
@@ -802,6 +997,7 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
         t = t + shownKama(families: families, s: s, imports: imports, world: world);
     }
     t = t + extractKama(families: families, s: s, imports: imports, worldNames: worldNames, world: world);
+    t = t + liveKama(families: families, s: s, imports: imports, world: world);
     return t;
 }
 
@@ -1301,6 +1497,7 @@ fn ImportSet worldImports(const ref string game, const ref DynamicArray<Family> 
         imports.add(path: inRoot(game: game, name: placeAbove()));
         imports.add(path: inRoot(game: game, name: shownAbove()));
     }
+    foreach (const ref string f in liveFunctions(s: s).iterConst()) { imports.add(path: inRoot(game: game, name: f)); }
     return imports;
 }
 
@@ -1408,6 +1605,7 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
         t = t + "    friend " + placeAbove() + "[" + fields + ", lookup];\n";
         t = t + "    friend " + shownAbove() + "[" + fields + ", lookup];\n";
     }
+    foreach (const ref string f in liveFunctions(s: s).iterConst()) { t = t + "    friend " + f + "[" + fields + ", lookup];\n"; }
     // The loader's `startWorld`, which lays the world record over each world component made from its default, reaches
     // those alone; one made before the world was made from the record already.
     string worldOnly = "";

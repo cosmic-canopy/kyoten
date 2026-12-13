@@ -9,7 +9,8 @@ export { Hp, Armor, Mark, Score, Ghostly, refTime, timeByValue, handleByRef, byV
          loopB, hitA, hitB, outer, inner, seven, eleven, padInUpdate, schemeBlind, Panel, drawsPanel, readsPanel, setsPanel,
          readsTyping, Lamp, refTransform, constRefTransform, turnsInOutput, seesInOutput, movesA, movesB, readsA, readsB,
          Aim, Push, Beat, readsLive, refLive, liveWorld, liveInterface, liveOwnState, liveAndWrites, movesAndLive, sendsBeat,
-         sendsMoves, constRefSend, sendsAim, sendsPush, sendsInOutput };
+         sendsMoves, constRefSend, sendsAim, sendsPush, sendsInOutput, Moon, Sun, Tide, ringA, ringB, tideA, tideB, Star,
+         orbitA, orbitB };
 
 type value Hp { public int32 hp = 10; public default ctor make() { } }
 type value Armor { public int32 points = 0; public default ctor make() { } }
@@ -88,3 +89,20 @@ fn void constRefSend(const ref Hp h, const ref Send<Beat> beats) { }
 fn void sendsAim(const ref Hp h, ref Send<Aim> aims) { }
 fn void sendsPush(const ref Hp h, ref Send<Push> pushes) { }
 fn void sendsInOutput(const ref Hp h, ref Send<Beat> beats) { }
+
+// Orders that live reads make (KYR-62's second part, step 3): a live read runs after its component's writers, so these
+// run in circles. In group `ring` only live reads close the circle; at Input's top level a stated order and a live read
+// close it together.
+type value Moon { public int32 phase = 0; public default ctor make() { } }
+type value Sun { public int32 height = 0; public default ctor make() { } }
+type value Tide { public int32 level = 0; public default ctor make() { } }
+fn void ringA(ref Moon m, const ref Current<Sun> suns) { }
+fn void ringB(ref Sun s, const ref Current<Moon> moons) { }
+fn void tideA(const ref Hp h, ref Tide t) { }
+fn void tideB(const ref Hp h, const ref Current<Tide> tides) { }
+// The interface writes either kind of transform, so its writer runs before a live read of either: in group `orbit`,
+// `orbitA` writes a transform through it and reads `Star` live, and `orbitB` writes `Star` and reads `WorldTransform`
+// live, a circle.
+type value Star { public int32 glow = 0; public default ctor make() { } }
+fn void orbitA(Transform t, const ref Current<Star> stars) { }
+fn void orbitB(ref Star s, const ref Current<WorldTransform> places) { }

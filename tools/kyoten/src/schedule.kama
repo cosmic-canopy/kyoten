@@ -8,8 +8,9 @@
 //   are scheduled as the game's are (physics.md § Decided, 2026-12-06).
 // - **Another entity's component** (components § Decided, 2026-12-12, KYR-62's second part): `const ref Current<C>`,
 //   read live, and `ref Send<C>`, sent, are checked here, each misuse refused naming its fix, a component sent stating
-//   its `combine`, `First` alone built; one that passes is refused as not built until the generated reader and send
-//   queue (that part's step 3).
+//   its `combine`, `First` alone built. A live read runs after its phase's writers of C, an order no record states,
+//   and conflicts with nothing; a hook reads no other entity live. A send that passes is refused as not built until
+//   the generated send queue (that part's step 3).
 // - **A world component that takes a backend** is generic, `Physics<B>`: the game's root records file names the type
 //   that fills it (question 10), and the generated `run` makes it, as it does a world component that is a resource,
 //   before the world, by `make(settings:)` from the world record's values (question 11). A dependency's with no backend
@@ -39,8 +40,8 @@ import { kyoten::records::Phase, kyoten::records::Store, kyoten::records::Blend,
 
 export { Access, Param, Processor, Hook, Group, Schedule, buildSchedule, phaseName, refuseMovingColliders };
 
-// What a parameter is handed.
-type enum Access { TableComponent, WorldComponent, EntityHandle, StepTime, Grid }
+// What a parameter is handed. `LiveRead` is another entity's component read live, `const ref Current<C>`, its path C's.
+type enum Access { TableComponent, WorldComponent, EntityHandle, StepTime, Grid, LiveRead }
 
 type resource Param {
     string paramName = "";
@@ -58,7 +59,8 @@ type resource Param {
     public const fn const ref string name() { return this.paramName; }
     public const fn Access access() { return this.kind; }
     public const fn bool writes() { return this.writing; }
-    // The component's or world component's full path; "" for a handle, the step's time or the scene's zone grid.
+    // The component's or world component's full path, or the one read live; "" for a handle, the step's time or the
+    // scene's zone grid.
     public const fn const ref string path() { return this.fullPath; }
 }
 
@@ -365,9 +367,9 @@ unsafe fn Optional<Param> classify(const ref ParamEntry p, const ref string game
         return Optional::None;
     }
     // Another entity's component, read live, `const ref Current<C>`, or sent, `ref Send<C>` (components § Decided,
-    // 2026-12-12, KYR-62's second part, question 2). One that passes every check is not refused here: its C, when read
-    // live, goes into `live`, for `signature` to hold against what the processor writes, and its spelling into
-    // `pending`, refused there as not built until the generated reader and send queue.
+    // 2026-12-12, KYR-62's second part, question 2). A live read that passes every check is a `LiveRead` of C, which
+    // goes into `live` too, for `signature` to hold against what the processor writes. A send that passes is not
+    // refused here: its spelling goes into `pending`, refused there as not built until the generated send queue.
     if (path == "kyoten::world::Current" || path == "kyoten::world::Send") {
         bool reads = path == "kyoten::world::Current";
         string h = reads ? "Current" : "Send";
@@ -413,7 +415,10 @@ unsafe fn Optional<Param> classify(const ref ParamEntry p, const ref string game
             no.add(where: file, what: "processor `${label}` sends `${bare}` (`${shown}`), whose record states `\"combine\": \"${how}\"`, which is not built yet: `First` is built, and `Sum`, `Min` and `Max` come with their first use, which decides how a whole component combines");
             return Optional::None;
         }
-        if (reads) { live.add(item: copy c); }
+        if (reads) {
+            live.add(item: copy c);
+            return Optional::Some(value: Param.make(name: copy p.name(), kind: Access::LiveRead, writes: false, path: give c));
+        }
         pending.add(item: give shown);
         return Optional::None;
     }
@@ -469,12 +474,15 @@ unsafe fn Optional<Param> classify(const ref ParamEntry p, const ref string game
     return Optional::Some(value: Param.make(name: copy p.name(), kind: kind, writes: writes, path: give path));
 }
 
-// The relation "runs before" among one level's items: explicit orders and `first`/`last`, with the order they run in.
+// The relation "runs before" among one level's items: explicit orders, `first`/`last`, and the orders live reads make,
+// with the order they run in.
 type resource Level {
     DynamicArray<string> nodes = DynamicArray.empty();
     SortedMap<string, int32> rank = SortedMap.empty();
     DynamicArray<string> froms = DynamicArray.empty();
     DynamicArray<string> tos = DynamicArray.empty();
+    // Why each edge is there: "" for an order a record states, else the live read that made it.
+    DynamicArray<string> whys = DynamicArray.empty();
 
     public ctor make() { }
 
@@ -489,6 +497,25 @@ type resource Level {
     public fn void before(const ref string first, const ref string then) {
         this.froms.add(item: copy first);
         this.tos.add(item: copy then);
+        this.whys.add(item: "");
+    }
+
+    // An order no record states, which a live read makes: `then` reads live what `first` writes (components § Decided,
+    // 2026-12-12, question 2's fifth detail), in words, `why`.
+    public fn void beforeBecause(const ref string first, const ref string then, const ref string why) {
+        this.froms.add(item: copy first);
+        this.tos.add(item: copy then);
+        this.whys.add(item: copy why);
+    }
+
+    // Why `a` runs right before `b`, when a live read made that order: "" when a record states it, or none does.
+    public const fn string because(const ref string a, const ref string b) {
+        isize i = 0;
+        while (i < this.froms.length()) {
+            if (this.froms[i] == a && this.tos[i] == b && !this.whys[i].isEmpty()) { return copy this.whys[i]; }
+            i = i + 1;
+        }
+        return "";
     }
 
     // Every edge, `first`/`last` included.
@@ -844,12 +871,11 @@ unsafe fn bool signature(const ref FunctionEntry found, const ref Manifest game,
         no.add(where: found.file(), what: "processor `${label}` takes `${writeShown}` and `${readShown}`: its rows run in parallel, so one may not read `${bare}` live while another writes its own: read it live and send it, `ref Send<${bare}>`, or write it alone");
         ok = false;
     }
-    // Read live or sent, and passing every check: not built until the generated reader and send queue (KYR-62's second
-    // part, step 3).
+    // Sent, and passing every check: not built until the generated send queue (KYR-62's second part, step 3).
     if (ok) {
         foreach (const ref string shown in pending.iterConst()) {
             string label = copy found.path();
-            no.add(where: found.file(), what: "processor `${label}` takes `${shown}`, which is decided and not built yet: the generated reader and send queue come with KYR-62's second part, step 3");
+            no.add(where: found.file(), what: "processor `${label}` takes `${shown}`, which is decided and not built yet: the generated send queue comes with KYR-62's second part, step 3");
             ok = false;
         }
     }
@@ -1165,6 +1191,12 @@ unsafe fn void hookOf(const ref string module, const ref string c, bool gain, co
             no.add(where: code, what: "hook `${path}`, `${c}`'s `${event}`, takes `ref ${written}`: a hook reads the row it runs for, `const ref ${written}`, and writes world components alone");
             ok = false;
         }
+        // A hook runs as a row is made or removed, outside a step, while the rows around it are still being made, so it
+        // reads its own row alone (components § Decided, 2026-12-12, KYR-62's second part, step 3).
+        if (params[i].access() == Access::LiveRead) {
+            no.add(where: code, what: "hook `${path}`, `${c}`'s `${event}`, takes `const ref ${written}`: a hook runs as a row is made or removed, outside a step, and reads the row it runs for alone: read another entity's component live in a processor");
+            ok = false;
+        }
         i = i + 1;
     }
     if (!ok) { return; }
@@ -1244,6 +1276,47 @@ unsafe fn void statedOrders(const ref DynamicArray<CodeFile> files, const ref Sc
     }
 }
 
+// Whether processor `p` writes the component at `path` directly: `ref C`, or a kind of transform through `Transform t`.
+fn bool writesComponent(const ref Processor p, const ref string path) {
+    foreach (const ref Param a in p.params().iterConst()) {
+        if (a.access() != Access::TableComponent || !a.writes()) { continue; }
+        if (a.path() == path) { return true; }
+        if (a.path() == transformInterface() && isTransformKind(path: path)) { return true; }
+    }
+    return false;
+}
+
+// The orders live reads make (components § Decided, 2026-12-12, question 2's fifth detail): a processor reading
+// `Current<C>` runs after each of its phase's processors that writes C directly, by `ref C` or, for a kind of
+// transform, `Transform t`, so it reads what this step's writers left. Within one group the order is the group's;
+// otherwise it is between their places at the phase's top level, each a group's or its own. A send writes nothing
+// until the phase's end, so it orders nothing.
+fn void liveOrders(Phase phase, const ref Schedule s, ref Level top, ref SortedMap<string, Level> inner) {
+    foreach (const ref Processor reader in s.processors().iterConst()) {
+        if (reader.phase() != phase) { continue; }
+        foreach (const ref Param r in reader.params().iterConst()) {
+            if (r.access() != Access::LiveRead) { continue; }
+            foreach (const ref Processor writer in s.processors().iterConst()) {
+                if (writer.phase() != phase || writer.path() == reader.path()) { continue; }
+                if (!writesComponent(p: writer, path: r.path())) { continue; }
+                string bare = lastOf(path: r.path());
+                string readerPath = copy reader.path();
+                string writerPath = copy writer.path();
+                string why = "`${readerPath}` reads `${bare}` live, which `${writerPath}` writes";
+                string group = copy reader.group();
+                if (!group.isEmpty() && group == writer.group()) {
+                    inner.getRefMut(key: group).beforeBecause(first: keyOf(isGroup: false, path: writerPath),
+                                                              then: keyOf(isGroup: false, path: readerPath), why: why);
+                    continue;
+                }
+                string from = writer.group().isEmpty() ? keyOf(isGroup: false, path: writer.path()) : keyOf(isGroup: true, path: writer.group());
+                string to = reader.group().isEmpty() ? keyOf(isGroup: false, path: reader.path()) : keyOf(isGroup: true, path: reader.group());
+                top.beforeBecause(first: from, then: to, why: why);
+            }
+        }
+    }
+}
+
 // One phase's order, which it returns, with each of its groups' set, and the no-conflict rule (frame-phases question 5).
 unsafe fn DynamicArray<string> orderPhase(Phase phase, const ref Records r, ref Schedule s,
                                            const ref SortedMap<string, string> groupOf,
@@ -1268,13 +1341,14 @@ unsafe fn DynamicArray<string> orderPhase(Phase phase, const ref Records r, ref 
     }
     statedOrders(files: r.code(), s: s, phase: phase, ph: ph, top: top, inner: inner, groupOf: groupOf, no: no);
     statedOrders(files: r.dependencyCode(), s: s, phase: phase, ph: ph, top: top, inner: inner, groupOf: groupOf, no: no);
+    liveOrders(phase: phase, s: s, top: top, inner: inner);
     DynamicArray<string> circle = DynamicArray.empty();
     DynamicArray<string> order = top.sorted(circle: circle);
-    if (circle.length() > 0) { refuseCircle(circle: circle, phase: ph, recordOf: recordOf, groupFile: groupFile, no: no); }
+    if (circle.length() > 0) { refuseCircle(circle: circle, level: top, phase: ph, recordOf: recordOf, groupFile: groupFile, no: no); }
     foreach (string gp in inner) {
         DynamicArray<string> ring = DynamicArray.empty();
         DynamicArray<string> members = inner.getRef(key: gp).sorted(circle: ring);
-        if (ring.length() > 0) { refuseCircle(circle: ring, phase: ph, recordOf: recordOf, groupFile: groupFile, no: no); }
+        if (ring.length() > 0) { refuseCircle(circle: ring, level: inner.getRef(key: gp), phase: ph, recordOf: recordOf, groupFile: groupFile, no: no); }
         DynamicArray<string> paths = DynamicArray.empty();
         foreach (const ref string m in members.iterConst()) { paths.add(item: pathOfKey(key: m)); }
         isize gi = s.groupAt(path: gp);
@@ -1480,7 +1554,9 @@ fn string baseWarning(int64 over, const ref DynamicArray<int32> distinct) {
     return "the base clock is ${over} Hz, the least common multiple of the processors' rates (${all} Hz), above 1,000 Hz${advice}";
 }
 
-unsafe fn void refuseCircle(const ref DynamicArray<string> circle, const ref string phase,
+// A circle among a level's items, refused. One a live read closes names each such read, and the send that orders
+// nothing, since no record states that order to drop.
+unsafe fn void refuseCircle(const ref DynamicArray<string> circle, const ref Level level, const ref string phase,
                             const ref SortedMap<string, string> recordOf, const ref SortedMap<string, string> groupFile,
                             ref Refusals no) {
     string shown = "";
@@ -1488,11 +1564,27 @@ unsafe fn void refuseCircle(const ref DynamicArray<string> circle, const ref str
         string p = pathOfKey(key: k);
         shown = shown.isEmpty() ? "`" + p + "`" : shown + " -> `" + p + "`";
     }
+    DynamicArray<string> reads = DynamicArray.empty();
+    isize stated = 0;
+    isize i = 0;
+    while (i + 1 < circle.length()) {
+        string why = level.because(a: circle[i], b: circle[i + 1]);
+        if (why.isEmpty()) { stated = stated + 1; } else { reads.add(item: copy why); }
+        i = i + 1;
+    }
     string first = pathOfKey(key: circle[0]);
     string where = "src";
     if (recordOf.contains(key: first)) { where = copy recordOf.getRef(key: first); }
     else if (groupFile.contains(key: first)) { where = copy groupFile.getRef(key: first); }
-    no.add(where: where, what: "the order in ${phase} runs in a circle, each before the next: ${shown}: drop one of the orders");
+    if (reads.length() == 0) {
+        no.add(where: where, what: "the order in ${phase} runs in a circle, each before the next: ${shown}: drop one of the orders");
+        return;
+    }
+    string since = "";
+    foreach (const ref string r in reads.iterConst()) { since = since.isEmpty() ? copy r : since + "; " + r; }
+    string send = "write one of those components by a send, `ref Send<C>`, which lands at the phase's end and orders nothing";
+    string fix = stated > 0 ? "drop one of the orders, or " + send : copy send;
+    no.add(where: where, what: "the order in ${phase} runs in a circle, each before the next: ${shown}, since ${since}: ${fix}");
 }
 
 // Whether two processors of one phase have an order between them: within one group by its orders, else by their
@@ -1508,7 +1600,9 @@ fn bool ordered(const ref Processor a, const ref Processor b, const ref Level to
     return top.reaches(a: ta, b: tb) || top.reaches(a: tb, b: ta);
 }
 
-// How two processors conflict, in words ("both write `X`"), or "" when they do not.
+// How two processors conflict, in words ("both write `X`"), or "" when they do not. A live read never meets a writer of
+// its component here: `liveOrders` orders it after each, so the two are never unordered (components § Decided,
+// 2026-12-12, question 2).
 fn string conflict(const ref Processor a, const ref Processor b) {
     foreach (const ref Param pa in a.params().iterConst()) {
         if (pa.path().isEmpty()) { continue; }

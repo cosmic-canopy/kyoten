@@ -22,7 +22,7 @@
 // (staged_tests.kama), and mishooked names hooks the tool refuses (hooked_tests.kama).
 
 import { core::println, core::eprintln, core::env::args, std::collections::DynamicArray, Tally, Setup, Pick, spinTests,
-         browserTests, scheduleTests, requiresTests, childrenTests, refusalTests, fenceTests, drawnTests, templateTests,
+         browserTests, scheduleTests, requiresTests, childrenTests, liveTests, refusalTests, fenceTests, drawnTests, templateTests,
          exampleTests, bareTests, stagedTests, hookedTests, physicalTests };
 
 fn void usage() {
@@ -40,6 +40,7 @@ unsafe fn void groups(ref Tally t, ref Setup s, ref Pick p) {
     if (p.group(name: "requires")) {
         if (p.fixture(name: "requires")) { requiresTests(t: t, s: s); }
         if (p.fixture(name: "children")) { childrenTests(t: t, s: s); }
+        if (p.fixture(name: "live")) { liveTests(t: t, s: s); }
     }
     if (p.group(name: "drawn") && p.fixture(name: "drawn")) { drawnTests(t: t, s: s); }
     if (p.group(name: "refusal")) { refusalTests(t: t, s: s, p: p); }

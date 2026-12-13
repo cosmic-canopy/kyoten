@@ -1,0 +1,75 @@
+// Another entity's component read live, `Current<C>` (components § Decided, 2026-12-12, KYR-62's second part, step 3):
+// a child reads its parent's aim through its link, after this step's writer of aims though no order is stated, and
+// reads a parent holding no aim, and the handle that names no entity, as gone. In Output, a child reads its parent's
+// place live, blended at the frame's time, as the parent's own read is.
+
+import { core::println, std::math::F32Vec3, std::math::floor, kyoten::frame::Handle, kyoten::world::ChildOf,
+         kyoten::world::WorldTransform, kyoten::world::Current };
+
+export { Aim, Raiser, Slider, Seen, peek, raise, slide, showSeen, showMast, showAbove };
+
+@generate(Serializable, Deserializable)
+type value Aim { @field public float32 pitch = 0.0; public default ctor make() { } }
+
+@generate(Serializable, Deserializable)
+type value Raiser { @field public float32 by = 0.0; public default ctor make() { } }
+
+@generate(Serializable, Deserializable)
+type value Slider { @field public float32 dx = 0.0; public default ctor make() { } }
+
+// What a child read live: its parent's pitch, and the pitch of the entity the handle that names no entity names;
+// -1 for one gone and -2 for one unloaded.
+@generate(Serializable, Deserializable)
+type value Seen {
+    @field public float32 pitch = 0.0;
+    @field public float32 nobody = 0.0;
+    public default ctor make() { }
+}
+
+fn float32 pitchOf(const ref Current<Aim> aims, Handle who) {
+    return match (aims.get(of: who)) { case Here(value: a): a.pitch; case Gone: -1.0; case Unloaded: -2.0; };
+}
+
+fn void peek(const ref ChildOf link, ref Seen seen, const ref Current<Aim> aims) {
+    seen.pitch = pitchOf(aims: aims, who: link.parent());
+    seen.nobody = pitchOf(aims: aims, who: Handle.none());
+}
+
+fn void raise(ref Aim aim, const ref Raiser r) { aim.pitch = aim.pitch + r.by; }
+
+fn void slide(ref WorldTransform t, const ref Slider s) {
+    t.position = F32Vec3.of(x: t.position.x + s.dx, y: t.position.y, z: t.position.z);
+}
+
+// Metres to whole millimetres, to the nearest.
+fn int32 mm(float32 metres) {
+    float32 whole = floor(x: metres * 1000.0 + 0.5);
+    return cast<int32>(whole);
+}
+
+fn void showSeen(const ref Seen seen, Handle me) {
+    uint32 slot = me.slot();
+    float32 pitch = seen.pitch;
+    float32 nobody = seen.nobody;
+    println(s: "seen: slot ${slot} pitch ${pitch} nobody ${nobody}");
+}
+
+fn void showMast(const ref WorldTransform t, Handle me) {
+    uint32 slot = me.slot();
+    int32 x = mm(metres: t.position.x);
+    int32 z = mm(metres: t.position.z);
+    println(s: "own: slot ${slot} at x ${x} z ${z}");
+}
+
+fn void showAbove(const ref ChildOf link, Handle me, const ref Current<WorldTransform> places) {
+    uint32 slot = me.slot();
+    match (places.get(of: link.parent())) {
+        case Here(value: t): {
+            int32 x = mm(metres: t.position.x);
+            int32 z = mm(metres: t.position.z);
+            println(s: "above: slot ${slot} reads its parent at x ${x} z ${z}");
+        }
+        case Gone: { println(s: "above: slot ${slot} reads its parent gone"); }
+        case Unloaded: { println(s: "above: slot ${slot} reads its parent unloaded"); }
+    };
+}
