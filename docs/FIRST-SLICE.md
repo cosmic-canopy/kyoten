@@ -1840,6 +1840,41 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   a case needing only the generator's verdict asks `kyoten check`; and a mutation runs on the fixture of the case it
   proves, after the push. KYR-13's row has the order.
 
+**The Mac's session of 2026-12-13** (`@kama/audio` moved to 0.9.1126, then `examples/loop`'s first three steps). Every
+repository was clean and even with its origin, and kama's origin `dev` still at `51fd156d`. The package's gate was green
+on 0.9.1113 as the baseline (2,250 lines `ok`), and kyoten's on `71c4943` in its checkout, every sibling at its
+`.siblings` commit (6,207 lines `ok`, 1 h 43 min).
+- **The package on 0.9.1126** (kama-audio `0c2ac12`): its gate green with no source changed. KAUD-2, -19 and -20
+  reproduce, and KAUD-5 stands. CI green on every runner.
+- **`examples/loop`, steps 1 to 3 of AUD-29's *Done*'s 6** (kama-audio `8b2be5a`, `00f7a90`):
+  - its WAV, 1 s of the first golden's seeded noise, generated once and committed;
+  - its offline render held bit for bit to the file's samples × 0.5 and to a golden, natively and under node, debug
+    and release;
+  - its live run natively, over a recording device around the null device, every frame equal to the offline
+    render's;
+  - the player's build, which carries no harness.
+
+  31 mutations, 31 caught.
+- **CI's macOS browser reds, laid out** (kama-audio's RESEARCH.md § 20.3; decisions 91 and 92, each the owner's
+  recommendation taken). The fifth red showed the browser's own render stopped at 0.069 s above the runner's audio
+  output, with the package's far side alive. Each browser's fake output passed the leg on the Mac but for Firefox's
+  latency case: Chrome's `--disable-audio-output` and Firefox's `media.cubeb.force_mock_context`.
+  - CI's macOS runner runs the browser leg on them, and this Mac's full suite holds real output.
+  - `examples/loop`'s web legs use them everywhere.
+- **Seen on the Mac:** it ran out of memory at 02:21, with this session idle. VS Code's crash reporter held 5.4 GB
+  beside an 11.7 GB VM. On macOS every program started under VS Code hands its crash to VS Code's reporter, and kama's
+  suite's planned crashes had left 12,005 dumps there, 15 GB, which it reread at each start, uploads on. They were
+  cleared at the owner's word, and whether to turn the reporter off is the owner's to decide.
+- **At its end:**
+  - `@kama/audio`'s CI on `45b2b9b` was running. It fixes `00f7a90`'s one red, Windows' crafted WAV cases, which
+    named msys's path that node is handed converted.
+  - kama's origin `dev` was read to `9b214459` (0.9.1137), with nothing the package builds.
+  - The Mac's `.kama-pin` was rebuilt at 0.9.1136, kyoten's since `64baa6d`. 0.9.1126 is kept in
+    `.scratch/kama-pin-0.9.1126` for `@kama/audio`, which checks OK on 0.9.1136, until it moves.
+  - `fps` was fast-forwarded to `116838a`, its `.siblings` commit.
+- **Next for the Mac:** that CI run; the package moved to 0.9.1136; decision 91's switch on CI; then `examples/loop`'s
+  step 4, the web's isolated route.
+
 **The Mac's session of 2026-12-12** (`@kama/audio`'s CI, two macOS reds, then AUD-29's *Done* laid out). Every
 repository was clean and even with its origin; kama's origin `dev` was read to `593999e2` (0.9.1132), touching no KAUD
 entry. The package's gate was green on 0.9.1113 (2,246 lines `ok`), and kyoten's, as CI runs it in a worktree with
