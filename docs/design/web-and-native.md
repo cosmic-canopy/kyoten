@@ -524,3 +524,40 @@ From [../research/kama-for-engines.md](../research/kama-for-engines.md) §§ 2�
     runners, scarce and shared by every repository of the organization, are asked for as few as the split allows, its
     runner's cores used first by part (1). The split is shaped from each group's measured time on each leg, and asked
     at its start with those numbers.
+- **2026-12-13, the owner: the gate dealt to jobs on every platform, Windows three, Linux two and macOS two, a start
+  to be cut back if it holds too many runners** (the seventy-ninth session, asked in full in the chat with the numbers
+  below; the owner: "A sounds like a good start... but we may have to tone it down a bit if that is too many
+  runners."). Each group's time on each leg was read from the gate's step-times notices on `ff266db` and `15082f3`:
+  on `ff266db`, in minutes, Windows, Linux and macOS, the engine's half (its tests and Jolt's adapter's, every leg)
+  28, 30 and 21; `example` 60, 16 and 39; `staged` 25, 24 and 18; `requires` 25, 29 and 14; `spin` 22, 22 and 15;
+  `browser`, on macOS alone, 23; `template` 12, 10 and 18; `schedule`, `physical` and `bare` 35, 37 and 23; `drawn`,
+  `refusal`, `fence` and `hooked` 12, 13 and 10; the tool's build and the steps after it 10, 11 and 8; the gate 230,
+  193 and 188. Linux's gate on `15082f3` was half that on every step, 6,692 s, so the shape is taken from the slower.
+  GitHub gives a public repository's runner 4 cores and 16 GB on Linux and Windows and 3 M1 cores and 7 GB on macOS,
+  and an organization on its Free or Team plan 5 macOS jobs at once, shared by every repository (GitHub Docs,
+  *GitHub-hosted runners* and *Actions limits*, read 2026-12-13).
+  - **What decided it:** a push is answered when its slowest job ends, and macOS's is 188 minutes, so splitting Linux
+    and Windows alone leaves the answer at about 3 h 10 min. Two macOS jobs of about 100 minutes hold the same runner
+    time as one of 188, two runners at once for half as long. Part (1), the groups several at a time on one runner, has
+    a gain no number measures yet, since kama already builds on several cores and WARP draws Windows' frames on the
+    same CPU, and it needs a rule first: the `browser` group builds and runs the `spin` and `bare` fixtures, the folders
+    the `spin` and `bare` groups write, and spin's own cases rewrite its sources.
+  - **(A), chosen.** One job a platform becomes several, each group in one of them. Windows: (1) `example` and `spin`;
+    (2) the engine's half and the steps after the tool's tests, `staged` and `template`; (3) the rest, about 90, 79 and
+    81 minutes. Linux: (1) the engine's half and the steps after, `requires`, `example` and `template`; (2) the rest,
+    about 98 and 105 minutes. macOS: (1) the browser legs, `example`, `browser` and `template`, with `bare`,
+    `refusal`, `fence` and `hooked`; (2) the engine's half and the steps after, `spin`, `schedule`, `requires`,
+    `drawn`, `staged` and `physical`, about 99 and 98 minutes. A push is answered in about 1 h 45 min where it took
+    3 h 56, with 7 jobs where it had 3, two of them on macOS at once. Part (1) comes after it, measured on CI, to shorten
+    each job, and macOS back to one if it can.
+  - **Cut back if it holds too many runners:** each job is a line of one list and an entry of ci.yml's matrix, so a leg
+    loses one by merging two lines. Watched on the first runs: each job's wait for a runner, a macOS job given none, and
+    kama's or the packages' runs queued behind kyoten's. The first cuts are Linux to one job, then Windows to two, each
+    a commit with its numbers.
+  - **Settled for the owner to object to:** one list, `tools/gate-parts.txt`, which the gate and ci.yml both read, names
+    each job's groups, and a group in no job or in two fails the run naming it, so a new group never goes unrun; each
+    job builds the tool itself, about 5 minutes, rather than waiting on one build shared between jobs; and each posts its
+    own step times, from which a job that outgrows the others is shaped again by hand.
+  - **Set aside:** (B) macOS's cores first, part (1) built before any split, one job a platform, its answer between
+    about 1 h 20 min and 3 h 10 min until its first run measured it; and (C) Windows four jobs, the `example` group's 60
+    minutes alone in one, Linux three and macOS three, about 1 h 15 min, 10 jobs a push, 3 of them on macOS.
