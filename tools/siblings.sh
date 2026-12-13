@@ -115,10 +115,13 @@ packages() {
 
 # Whether the workspace's overrides send `name` to `path`, however the file is spaced or laid over lines; whatever else
 # it overrides is the machine's own.
-literal() { printf '%s' "$1" | sed 's/[][\.*^$/]/\\&/g'; }
+# `literal` writes a name or a path so ERE reads each byte as itself: a letter or a digit as it is, a backslash and a
+# caret escaped, and every other byte in brackets, which every grep reads alike. A backslash before a byte ERE does not
+# treat as special, `\/`, is one grep 3.8 and on warns of, and `+`, `?`, `(` and `|` left bare are ERE's own.
+literal() { printf '%s' "$1" | LC_ALL=C sed -e 's/[^[:alnum:]\\^]/[&]/g' -e 's/[\\^]/\\&/g'; }
 sends() {
     tr -d '\r\n' < "$LOCAL" |
-        grep -Eq "\"$(literal "$1")\"[[:space:]]*:[[:space:]]*\{[[:space:]]*\"path\"[[:space:]]*:[[:space:]]*\"$(literal "$2")\""
+        LC_ALL=C grep -Eq "\"$(literal "$1")\"[[:space:]]*:[[:space:]]*\{[[:space:]]*\"path\"[[:space:]]*:[[:space:]]*\"$(literal "$2")\""
 }
 
 overrides() {

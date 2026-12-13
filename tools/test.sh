@@ -482,6 +482,20 @@ printf '{ "overrides": { "@x/lib": { "path": "xx/lib" }, "@x/two": { "path": "..
 sibCase "overridden: a package overridden with another folder is named, one its path would match as a pattern too" \
     "note: ../gone is not checked out here"$'\n'"siblings: kama_workspace.local.json does not override @x/lib with ../lib: add it, or remove the file and write it with tools/siblings.sh overrides"$'\n'"siblings: kama_workspace.local.json does not override @x/two with ../two: add it, or remove the file and write it with tools/siblings.sh overrides"$'\nexit 1' \
     "$(sibRun overridden)"
+mkdir -p "$SIB/c^++(x)—"
+printf '{ "name": "@x/cpp", "version": "0.1.0", "kind": "library" }\n' > "$SIB/c^++(x)—/kama.json"
+sibRecord "../c^++(x)— cpp $pushed"
+printf '{ "overrides": { "@x/cpp": { "path": "../c^++(x)—" } } }\n' > "$sibLocal"
+sibCase "overridden: a package whose path holds a pattern's own characters is matched as itself" \
+    "exit 0" "$(sibRun overridden)"
+printf '{ "overrides": { "@x/cpp": { "path": "../c^x" } } }\n' > "$sibLocal"
+sibCase "overridden: a path a pattern's characters would match otherwise is named" \
+    "siblings: kama_workspace.local.json does not override @x/cpp with ../c^++(x)—: add it, or remove the file and write it with tools/siblings.sh overrides"$'\nexit 1' \
+    "$(sibRun overridden)"
+sibRecord "../lib lib $pushed
+../two two $pushed
+examples/games/ex ex $pushed
+../gone gone $pushed"
 printf '{ "overrides": { "@x/lib": { "path": "../lib" } } }\n' > "$sibLocal"
 sibCase "overrides: a file that misses a package is refused, and left as it was" \
     "note: ../gone is not checked out here"$'\n'"siblings: kama_workspace.local.json is already there and does not override @x/two with ../two: add it, or remove the file to have it written"$'\nexit 1\n'"$(cat "$sibLocal")" \
