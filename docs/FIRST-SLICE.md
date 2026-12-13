@@ -158,8 +158,10 @@ its last entry); before a push, the checks of what a commit touches, CI still ru
 § Rules), and the tool's groups spread across CI's runners, brought forward before KYR-82, macOS's runners being scarce
 (web-and-native.md § Decided, 2026-12-13, its last entry); and no machine's work fixed ahead (below). The session
 pushed kama-graphics, fps and vr at the owner's word, `.siblings` naming them, then kyoten. **The seventy-ninth
-session** read CI's run on `a3293f2`, the first on the packages by version and on step 5, green on Linux in 2 h 29 min,
-its gate 8,855 s. The owner answered how to deal the gate to CI's jobs, (A) of three, asked in full with each group's
+session** read CI's run on `a3293f2`, the first on the packages by version and on step 5: green on Linux in 2 h 29 min,
+its gate 8,855 s, and on macOS in 3 h 14 min; red on Windows in 3 h 49 min on five of `tools/siblings.sh`'s crafted
+cases alone, the runner's grep warning of the `\/` its escaper wrote, which also left ERE's `+` and `(` bare, fixed
+with two cases red first (`6fe59d2`). The owner answered how to deal the gate to CI's jobs, (A) of three, asked in full with each group's
 measured time: Windows three jobs, Linux two and macOS two, a push answered in about 1 h 45 min against 3 h 56 min, "a
 good start", cut back if it holds too many runners (`4768b67`; web-and-native.md § Decided, 2026-12-13). It built it
 (`5baa5c5`; its built entry): `tools/gate-parts.txt`, a line a job, each job running its line through
