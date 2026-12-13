@@ -1,16 +1,18 @@
 name: ci
 
 # kyoten's gate, tools/test.sh, on GitHub's hosted runners: KYR-13's first part (web-and-native.md § Decided,
-# 2026-12-08). Each leg builds the compiler .kama-version names, checks out the repositories .siblings records beside
-# kyoten, fetches what a machine fetches once (wgpu-native, DXC on Windows, emsdk, node, the pinned browsers), and runs
-# the gate as it stands. A hosted runner has no GPU, so the native legs draw on a software adapter, as wgpu's own CI
-# does (Mesa's lavapipe on Linux, Windows' own WARP, Metal on macOS's runners). The browser legs run on macOS's runner
-# alone, in the pinned Chrome for Testing and the pinned Firefox, which drew every page leg there; Linux's and Windows'
-# leave them out by name, each skip printed, and macOS's fails if it skips one (KAMA_BROWSER_LEGS; web-and-native.md
-# § Decided, 2026-12-08, question 14). Edge and Chrome as installed run on a real GPU, so they are left out by name
-# (KAMA_BROWSERS_INSTALLED=0), and run in a machine's own full suite before a readying: no machine of the owner's is a
-# runner (question 15). Main's newest commit is gated here, a newer push cancelling the run before it, and the next
-# session starts while it runs.
+# 2026-12-08), dealt to several jobs a leg (2026-12-13): tools/gate-parts.txt names the tool's tests' groups each job
+# runs, and the one that runs the engine's half and the steps after them, and the gate runs the part KYOTEN_GATE_PART
+# names, failing a leg whose parts run a group twice or never, or a part this matrix does not run. Each job builds the
+# compiler .kama-version names, checks out the repositories .siblings records beside kyoten, fetches what a machine
+# fetches once (wgpu-native, DXC on Windows, emsdk, node, the pinned browsers), and runs its part of the gate. A hosted
+# runner has no GPU, so the native legs draw on a software adapter, as wgpu's own CI does (Mesa's lavapipe on Linux,
+# Windows' own WARP, Metal on macOS's runners). The browser legs run on macOS's runner alone, in the pinned Chrome for
+# Testing and the pinned Firefox, which drew every page leg there; Linux's and Windows' leave them out by name, each
+# skip printed, and macOS's fails if it skips one (KAMA_BROWSER_LEGS; web-and-native.md § Decided, 2026-12-08, question
+# 14). Edge and Chrome as installed run on a real GPU, so they are left out by name (KAMA_BROWSERS_INSTALLED=0), and run
+# in a machine's own full suite before a readying: no machine of the owner's is a runner (question 15). Main's newest
+# commit is gated here, a newer push cancelling the run before it, and the next session starts while it runs.
 
 # A change to docs alone runs nothing: the gate reads no doc.
 on:
@@ -34,14 +36,20 @@ permissions:
 
 jobs:
   gate:
-    name: gate (${{ matrix.name }})
+    name: gate (${{ matrix.name }}, part ${{ matrix.part }})
     strategy:
       fail-fast: false
+      # A job for each line of tools/gate-parts.txt, written `name: <leg>, part: <n>` as the gate reads it. macOS's two
+      # both fetch the pinned browsers, so a group with a browser leg runs it in whichever job holds it.
       matrix:
         include:
-          - { os: ubuntu-26.04, name: linux-x64, shell: bash, legs: '0' }
-          - { os: windows-2025, name: windows-x64, shell: 'msys2 {0}', legs: '0' }
-          - { os: macos-26, name: macos-arm64, shell: bash, legs: '1' }
+          - { os: ubuntu-26.04, name: linux-x64, part: 1, shell: bash, legs: '0' }
+          - { os: ubuntu-26.04, name: linux-x64, part: 2, shell: bash, legs: '0' }
+          - { os: windows-2025, name: windows-x64, part: 1, shell: 'msys2 {0}', legs: '0' }
+          - { os: windows-2025, name: windows-x64, part: 2, shell: 'msys2 {0}', legs: '0' }
+          - { os: windows-2025, name: windows-x64, part: 3, shell: 'msys2 {0}', legs: '0' }
+          - { os: macos-26, name: macos-arm64, part: 1, shell: bash, legs: '1' }
+          - { os: macos-26, name: macos-arm64, part: 2, shell: bash, legs: '1' }
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -50,6 +58,7 @@ jobs:
     env:
       KAMA_BROWSERS_INSTALLED: '0'      # Edge and Chrome as installed want a real GPU (tools/browsers.mjs)
       KAMA_BROWSER_LEGS: ${{ matrix.legs }}   # the browser legs on macOS's runner alone (tools/browsers.mjs)
+      KYOTEN_GATE_PART: ${{ matrix.name }}/${{ matrix.part }}   # the line of tools/gate-parts.txt this job runs
       WGPU_NATIVE_VERSION: v29.0.1.1    # the wgpu-native @kama/gpu is built and held on
     steps:
       - uses: actions/checkout@v7
@@ -166,7 +175,7 @@ jobs:
         continue-on-error: true
         run: |
           list="$(node tools/browsers.mjs run | tr -d '\r')" || {
-            echo "::error title=browser (${{ matrix.name }})::tools/browsers.mjs names no browser"; exit 1; }
+            echo "::error title=browser (${{ matrix.name }}, part ${{ matrix.part }})::tools/browsers.mjs names no browser"; exit 1; }
           status=0
           while IFS= read -r b; do
             kind="$(node tools/browsers.mjs kind "$b" | tr -d '\r')"
@@ -176,7 +185,7 @@ jobs:
               echo "ok   $kind runs a page"
             else
               echo "$out"
-              echo "::error title=browser (${{ matrix.name }}) $kind::$(tail -n 30 <<< "$out" | cut -c1-150 | awk 'BEGIN { ORS = "%0A" } { gsub(/%/, "%25"); sub(/[[:cntrl:]]+$/, ""); print }')"
+              echo "::error title=browser (${{ matrix.name }}, part ${{ matrix.part }}) $kind::$(tail -n 30 <<< "$out" | cut -c1-150 | awk 'BEGIN { ORS = "%0A" } { gsub(/%/, "%25"); sub(/[[:cntrl:]]+$/, ""); print }')"
               status=1
             fi
           done <<< "$list"
@@ -188,7 +197,7 @@ jobs:
         timeout-minutes: 330
         run: |
           set -o pipefail
-          tools/test.sh 2>&1 | tee ../gate.log | awk -v title="gate (${{ matrix.name }})" -f .github/annotate.awk
+          tools/test.sh 2>&1 | tee ../gate.log | awk -v title="gate (${{ matrix.name }}, part ${{ matrix.part }})" -f .github/annotate.awk
 
       # What failed, as annotations, which anyone can read without signing in: a setup step's last lines when the gate
       # never started, else the gate's FAIL lines and its last lines; and the gate's end in the summary.
@@ -197,11 +206,11 @@ jobs:
         run: |
           enc() { awk 'BEGIN { ORS = "%0A" } { gsub(/%/, "%25"); sub(/[[:cntrl:]]+$/, ""); print }'; }
           if [ ! -f ../gate.log ]; then
-            [ -f ../setup.log ] && echo "::error title=setup (${{ matrix.name }}) its last lines::$(tail -n 25 ../setup.log | cut -c1-150 | enc)"
+            [ -f ../setup.log ] && echo "::error title=setup (${{ matrix.name }}, part ${{ matrix.part }}) its last lines::$(tail -n 25 ../setup.log | cut -c1-150 | enc)"
             exit 0
           fi
-          echo "::error title=gate (${{ matrix.name }}) FAIL lines::$(grep -E '^(FAIL|test: )' ../gate.log | head -25 | cut -c1-150 | enc)"
-          echo "::error title=gate (${{ matrix.name }}) its last lines::$(tail -n 25 ../gate.log | cut -c1-150 | enc)"
+          echo "::error title=gate (${{ matrix.name }}, part ${{ matrix.part }}) FAIL lines::$(grep -E '^(FAIL|test: )' ../gate.log | head -25 | cut -c1-150 | enc)"
+          echo "::error title=gate (${{ matrix.name }}, part ${{ matrix.part }}) its last lines::$(tail -n 25 ../gate.log | cut -c1-150 | enc)"
       # Each step's time, from the gate's step lines (.github/step-times.awk), as a notice anyone can read without signing
       # in, on a green run too and on one CI's time limit stopped: where each leg's time goes.
       - name: The gate's end
@@ -209,5 +218,5 @@ jobs:
         run: |
           [ -f ../gate.log ] || exit 0
           times="$(awk -f .github/step-times.awk ../gate.log)"
-          echo "::notice title=gate (${{ matrix.name }}) its steps' times::$(cut -c1-150 <<< "$times" | awk 'BEGIN { ORS = "%0A" } { gsub(/%/, "%25"); print }')"
+          echo "::notice title=gate (${{ matrix.name }}, part ${{ matrix.part }}) its steps' times::$(cut -c1-150 <<< "$times" | awk 'BEGIN { ORS = "%0A" } { gsub(/%/, "%25"); print }')"
           { echo '```'; echo "$times"; echo; tail -n 40 ../gate.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

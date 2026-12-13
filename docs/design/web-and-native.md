@@ -561,3 +561,32 @@ From [../research/kama-for-engines.md](../research/kama-for-engines.md) §§ 2�
   - **Set aside:** (B) macOS's cores first, part (1) built before any split, one job a platform, its answer between
     about 1 h 20 min and 3 h 10 min until its first run measured it; and (C) Windows four jobs, the `example` group's 60
     minutes alone in one, Linux three and macOS three, about 1 h 15 min, 10 jobs a push, 3 of them on macOS.
+- **2026-12-13, built: the gate dealt to CI's jobs** (the seventy-ninth session), as the entry above shapes it.
+  - **`tools/gate-parts.txt`** names, a line a job, the leg as ci.yml's matrix names it, the part's number and what it
+    runs: the tool's tests' groups by the names `--groups` prints, and `engine`, the engine's half (its tests and Jolt's
+    adapter's, natively and on wasm, debug and release, and the frame guard) and the gate's steps after the tool's
+    tests (`kyoten check` on the engine, the ratchets, the hello cube's records and the example games). Windows has
+    three lines, Linux two and macOS two, each job estimated at 80 to 105 minutes from `ff266db`'s times.
+  - **The gate runs a part:** `KYOTEN_GATE_PART=<leg>/<n>`, which each of ci.yml's jobs sets from its matrix entry, runs
+    that line alone; unset, as on a machine, the gate runs everything. Every job runs the gate's crafted cases, checks
+    out and overrides the siblings, installs the workspace and builds the tool and its tests; the one holding `engine`
+    runs the engine's half, the tests program's own cases and the steps after; each runs its own groups through
+    `toolGroups`, and each frame-count check, fps's, the hello cube's, spin's and bare's, natively and in a browser, and
+    spin's release build held to the engine's JS names, runs in the job holding its group. A part the list does not
+    have, written otherwise than `<leg>/<n>`, written twice or running nothing stops the gate at its start, naming it.
+  - **Guards, so a group never goes unrun:** `partsCover` fails a leg whose parts run a group twice or never, or
+    `engine`, or name something that is neither, checked in every job against the tests program's own `--groups`;
+    `partsMatrix` fails a part ci.yml's matrix runs no job for, a job for a part the list does not name, and two jobs
+    for one part; and the gate's end fails a part holding `engine` that did not run both its spans, and one not holding
+    it that ran either. macOS's two jobs both fetch the pinned browsers and run with `KAMA_BROWSER_LEGS=1`, so a group
+    with a browser leg runs it in whichever job holds it.
+  - **Tested:** the parts' functions are in `tools/parts.sh`, awk and POSIX shell for every runner's bash, sourced by
+    the gate. 23 crafted cases beside `toolGroups`' 7: 18 red first on a stub that answered nothing, 4 passing on it by
+    their nature (a part running none of the program's groups, a program naming none, and two lists that say nothing),
+    and one added when a mutation went uncaught. 25 mutations, each run through the gate's own cases alone, the files
+    restored byte for byte after each: each caught, X5 (a matrix's part number read as one digit) once a case for part
+    12 was added, and a line's carriage return kept with msys's awk reading in binary mode (`-v BINMODE=3`), as Linux's
+    and macOS's awk read, since in text mode it drops a line's CR as it reads (`a b\r` measures 3 characters). The
+    part `windows-x64/1` run here, the browser legs left out, ran spin's 172 cases and example's 48 alone, then fps's
+    native frames and spin's release JS held, the engine's half and the steps after skipped naming the part, in 868 s;
+    a part the list lacks, or written `windows-x64`, stopped the gate at its start, naming it.
