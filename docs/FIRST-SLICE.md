@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-13, the seventy-sixth session)
+## Where it stands (2026-12-13, the seventy-seventh session)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -126,14 +126,27 @@ on `cd9892e` was red on Linux in 2 h 7 min on fps's web code alone, 111 B over i
 bytes: `2f76f0b`'s lookup, its slot compared as a `uint32` and its assert of the last slot, is the whole of it, measured
 apart, and the hello cube is 72 B under. Both records were written with that reason, fps's web code now 620,896 B and
 the hello cube's 358,321 B (fps `42a0406`, which `.siblings` names; `15082f3`). The pre-push smoke builds no web code, so a record moves on CI first. The push of `15082f3`
-cancelled the rest of that run, macOS's and Windows' gates each 2 h 30 min in. **Next:**
-- **CI on `15082f3`:** the first run since `6acd38e`'s to carry Windows' gate to its end, since the fix for its lost
-  run (`38ade4f`). How long that gate takes says whether the fix holds inside its 330 minutes; a red leg is fixed
-  first.
-- **KY-82 is fixed in kama 0.9.1134** (KR-517, kama `51fd156d`, on its `dev`): an override reaches its package anywhere
-  in the graph. **The bump waits for KY-83's fix** (the owner, the seventy-seventh session; web-and-native.md §
-  Decided, 2026-12-13): one bump, to the kama that also reports a field's type, then all four packages by version, each
-  local through the overrides at the root (web-and-native.md § Decided, 2026-12-12).
+cancelled the rest of that run, macOS's and Windows' gates each 2 h 30 min in. **The seventy-seventh session** found
+CI's run on `15082f3` green on every leg, Windows' gate step in 211 of its 330 minutes, the first to reach its end since
+the fix for its lost run. It filed KY-83, kama's query answering a field with no type, with the owner's three answers on
+step 4 (`045576a`; components.md § Decided, 2026-12-13). kama fixed it the same day in 0.9.1136 (KR-520), and the
+session bumped to it at the owner's word (`64baa6d`), which carries KY-82's fix too: both are closed. It built step 4,
+so a component may hold a `Handle` field that a record writes as the path of an entity below its holder, checked at
+build and set by the loader as it makes the tree. A tree holding one reserves its handles first, so a gain hook sees
+each field filled: the engine's half on 0.9.1126 (`acc28b5`), the tool's on the bump (`f7d1fd5`). Every game holding no
+`Handle` field generates the same bytes, fps and the hello cube among them, and vr and the refusal fixtures refuse in
+the same words. The engine half's 30 mutations were run before the push, 29 caught and one shown equivalent; the tool's
+32 run after it, on a worktree. The hello cube's web code is now 358,360 B and fps's 621,236 B, moved by the engine half
+alone, measured apart, and each written with its reason (`13915d1`, fps `116838a`, which `.siblings` names once it is
+pushed). **Next:**
+- **CI on `f7d1fd5`'s push:** the first run on 0.9.1136 and on step 4. A red leg is fixed first.
+- **Step 4's tool half's 32 mutations** (`.scratch/s77/tool-mutate.py`, on a worktree of `f7d1fd5`), their verdicts
+  into components.md.
+- **The four packages by version** (web-and-native.md § Decided, 2026-12-12), now that KY-82 is fixed: the engine
+  names `@kama/graphics` `^0.1.0` and physics_jolt `@kama/jolt` `^0.1.0`, each made local through overrides at the
+  root. kama's `kama_workspace.local.json` reaches only the projects the workspace lists (KR-517), and the engine's
+  tests, Jolt's adapter's tests, the tool's fixtures, the hello cube and the examples are not listed. How each reaches
+  the local checkouts, listed in the workspace or by a `kama.local.json` of its own, is that step's first question.
 - **KYR-62's second part, as decided** (components.md § Decided, 2026-12-12), red first, in this order:
   1. ~~the engine's `Found<C>`, the `Current<C>` contract and the `Send<C>` queue in `kyoten::world`, and a `Handle`
      that names no entity, for a field a record leaves out~~ **built** (the seventy-fifth session; components.md
@@ -154,10 +167,10 @@ cancelled the rest of that run, macOS's and Windows' gates each 2 h 30 min in. *
      tool's `Access` gains the two, and the not-built refusal of step 2 goes~~ **built** (the seventy-sixth session;
      components.md § Decided, 2026-12-13, its second built entry), a once-run processor sending as no entity, and a
      sender that runs more than once a step, a hook that sends and a collider a send may move each refused;
-  4. a `Handle` field written in records as a child's path, checked at build against the prefab's children and filled by
-     the loader as it makes them. Its three questions were answered in the seventy-seventh session (components.md §
-     Decided, 2026-12-13): the tool learns a field's type from kama (KY-83), so its half is built on the bump that
-     carries the fix, and a tree's handles are reserved before its rows are made, so every row is whole when its gain
+  4. ~~a `Handle` field written in records as a child's path, checked at build against the prefab's children and filled
+     by the loader as it makes them~~ **built** (the seventy-seventh session; components.md § Decided, 2026-12-13, its
+     two built entries, `acc28b5` and `f7d1fd5`): the path names any entity below its holder, a variant and a placement
+     may re-point it, and a tree's handles are reserved before its rows are made, so every row is whole when its gain
      hooks run;
   5. fps's look written at the root, played beside the granular form by script natively and on the page, the two
      compared, and the records written with their reasons.
