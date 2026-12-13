@@ -3725,3 +3725,42 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
     pitch in one `_process`.
   - **Set aside, (B):** both forms in fps at once, which needs a scene or a content layer chosen at run, engine work
     off the FPS path.
+- **2026-12-13, built: the player's look written at the root, compared with the granular form** (KYR-62's second
+  part, step 5, the seventy-eighth session; fps on kama 0.9.1136), as the entry above settles it. Nothing in the engine
+  or the tool changed for it: `Current<C>`, `Send<C>` and a `Handle` field served the look as built.
+  - **The root form** (fps's `src/player/player.kama` and `content/fps.records.json`): `Aim`, on the player's root, holds
+    the head's handle, written `"head"` in records, its `turn`, its `limit` and its `pitch`; `tilt` takes `ref Aim`, the
+    player's `Actions`, `const ref Current<RelativeTransform>` and `ref Send<RelativeTransform>`, holds the pitch within
+    its limit, reads the head's place, sets its rotation about X from the pitch and sends the place back whole. The head
+    holds its `RelativeTransform` and `Camera` alone. The generated code reserves the player's two handles before its
+    rows, so `Aim`'s field is filled as the root is made, reads the head's place after its writers, of which there are
+    none, and lands the send at Update's end, as the granular form's direct write landed.
+  - **The two compared,** each measured the same way, the granular form at fps `116838a`:
+
+    | | granular | at the root |
+    |---|---|---|
+    | the game's lines | 58, `player.kama` 40 | 71, `player.kama` 53 |
+    | its web code at `--release`, emcc 7.0.4 | 621,236 B (wasm 599,305, JS 21,931) | 625,482 B (wasm 603,537, JS 21,945) |
+    | 60,000 steps natively at `--release`, no window, nothing drawn | 6,786 to 7,027 ms, median 6,870 | 6,774 to 6,917 ms, median 6,883 |
+    | the frames the native cases write, debug and release | 66 | the same 66, byte for byte |
+
+    - **Lines, 13 more,** all in `player.kama`: a line of imports, `Aim`'s handle, and `tilt`'s read, its `match` and
+      its send, 11 lines where the direct write was one, the price item 2 of 2026-12-12 named. The records name `Aim`
+      on the player's own line and drop the head's `Actions` and `Head` from its, each line kept.
+    - **Web code, 4,246 B more,** 4,232 of it wasm: the code a `Handle` field, a live read and a send link into the
+      game, which the granular form links none of: the loader's lift and its reserved handles, the reader of
+      `RelativeTransform` and its send queue, settled and landed each step. Not measured apart.
+    - **A step costs the same:** five runs of each, interleaved, each on its own content, differ by 0.2% at the median,
+      inside either form's own spread, 2% and 4%. A first set of five 6,000-step runs, the granular form's taken an hour
+      before the root form's, differed by a third, and interleaved the difference went away: the machine had slowed
+      between them.
+    - **The same frames:** every one of the 66 frames fps's native cases write, debug and release, is the granular
+      form's byte for byte, the look's six cases among them.
+  - **Tested:** fps's 48 native cases, debug and release, every one passing on both forms, and its 102 with the page
+    in Edge, Firefox 160 and Chrome for Testing, debug and release, 9 a browser and mode, every one passing on the root
+    form, as on the granular one at the seventy-third session. No case is new: the look's cases hold the root form as
+    they held the granular one, so they are proved on it by mutation, after the push: the sign turned over, the pitch
+    not kept, each bound of the clamp dropped, the send dropped, the head's place not kept, and the path left out of
+    the records.
+  - **The records:** fps's lines 58 to 71 and its web code 621,236 B to 625,482 B, each written with its reason.
+  - **Next:** the owner picks the form fps keeps.
