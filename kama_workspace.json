@@ -1,8 +1,15 @@
 {
   "projects": {
     "engine": { "optional": false },
-    "tools/kyoten": { "optional": false },
+    "engine/tests": { "optional": false },
     "physics_jolt": { "optional": false },
+    "physics_jolt/tests": { "optional": false },
+    "tools/kyoten": { "optional": false },
+    "tools/kyoten/tests": { "optional": false },
+    "tools/kyoten/tests/fixtures/*": { "optional": false },
+    "tools/fixtures/*": { "optional": false },
+    "templates/*": { "optional": false },
+    "examples/games/*": { "optional": true },
     "../kama-window": { "optional": false },
     "../kama-gpu": { "optional": false },
     "../kama-graphics": { "optional": false },

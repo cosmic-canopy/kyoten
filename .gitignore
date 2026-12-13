@@ -6,6 +6,9 @@ out/
 
 # Per-machine manifest override (deep-merges over kama.json). Yours, not the project's.
 kama.local.json
+# The workspace's overrides, each package .siblings records built from its checkout: tools/siblings.sh overrides
+# writes it, on each machine and on CI.
+kama_workspace.local.json
 
 # Throwaway prototypes and probes (the design spike measures things here).
 .scratch/

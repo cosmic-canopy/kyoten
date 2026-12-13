@@ -457,3 +457,47 @@ From [../research/kama-for-engines.md](../research/kama-for-engines.md) §§ 2�
      file is refused the same way, and the gate names the command that writes it.
      - **Set aside, (A):** publishing 0.1.1 first, which holds kyoten's change on a release. **(C):** `^0.1.0`, a range
        the engine does not build on, which only the override hides.
+- **2026-12-13, built: the four packages by version, every project here on their checkouts** (the seventy-eighth
+  session), as the entry above's two answers shape it, on kama 0.9.1136.
+  - **The workspace lists every project in kyoten's checkout:** `engine/tests`, `physics_jolt/tests`,
+    `tools/kyoten/tests`, `tools/kyoten/tests/fixtures/*`, `tools/fixtures/*`, `templates/*` and, optional,
+    `examples/games/*`, beside the engine, the tool, physics_jolt and the four packages. `kama pkg install
+    kama_workspace.json` installs the 52 in about a minute here.
+  - **`lostdep` sits beside the fixtures, in `tools/kyoten/tests/uninstallable/`:** its dependency `nowhere` is gone on
+    purpose, and a workspace's install stops at a member it cannot install (probed: `path dependency 'nowhere' not
+    found`, exit 1, the members after it left uninstalled), so the glob over the fixtures cannot hold it. Its case
+    runs the tool on its new path, the same command, and `misread`, its other dependency, is named at its own.
+  - **The engine names `@kama/graphics` `^0.1.1`** (kama-graphics `94a8f43`, its manifest at 0.1.1, unpublished, its
+    `AGENTS.graphics.md` saying why), and `@kama/gpu` and `@kama/window` `^0.1.0` as before. physics_jolt names
+    `@kama/jolt` `^0.1.0`, and so does the `jolted` fixture, whose refusal names the dependency, not its path, since
+    kama refuses one package named by a path and by a range in one graph.
+  - **`tools/siblings.sh overrides`** writes `kama_workspace.local.json`, an override for each package `.siblings`
+    records whose checkout is here, a library by its manifest, with the path the record gives it; an example game is
+    a program and is never overridden. A file already there is left as it is when it overrides each, and refused,
+    naming each it misses, when it does not, so a machine's own overrides are never lost. **`overridden`** fails,
+    naming the command, unless the file overrides each package with its checkout, however it is spaced and whatever
+    else it overrides. The gate runs it beside `check`, before its first install, and CI runs `overrides` after its
+    `checkout`. A checkout on another machine that has not run it fails the gate saying so, and `kama pkg install`
+    refuses graphics' range on its own (`no registry version satisfies "^0.1.1"`).
+  - **Tested:** the gate's siblings step holds 9 new crafted cases beside its 10, red first on the script as it was,
+    each refusing the unknown command. 14 mutations, each caught, the script restored byte for byte after each: an
+    example overridden, a package not checked out kept or not noted, the file read line by line, the path not held,
+    a name and path matched as patterns, which a sharpened case catches (an override to `xx/lib` matching `../lib`
+    as a pattern), a file there written again or let through missing one, no comma between overrides, nothing to
+    override still written, no file let through, a missing override let through, no package still needing the file,
+    and `overridden` wired to `overrides`. One first hit `check`'s copy of the note, the same text; aimed at
+    `packages`, 7 cases catch it.
+  - **The locks:** graphics leaves every lock, the override standing in for a version not yet published; jolt is
+    locked at the registry's 0.1.0, its checkout a drop-in for it; gpu and window are as before. Five projects never
+    installed on their own get a lock: the fixtures `glow`, `misread`, `tiers` and `wired`, libraries other fixtures
+    name, and the gate's `page`. fps's and vr's change in their own repositories.
+  - **Every package links to its checkout** in each project read, the `spin` fixture, the hello cube, fps and Jolt's
+    adapter's tests, and `@kama/image` to the store, since no line of `.siblings` records it.
+  - **The smoke, on the switch:** `kama check` on the engine, its tests and physics_jolt, and `kyoten check` on the
+    engine; the engine's tests, 1,317 natively in debug; and the tool's 12 other groups natively, 550 cases, none
+    failed. fps's group was stopped once the owner asked for fewer runs ("I want to minimize unnecessary test runs and
+    suites as much as we can"): it had played every fps case on the root form that afternoon, and the switch changes
+    only where the same package sources are read from. `lostdep`'s three cases pass from its new folder, and
+    `jolted`'s on the range.
+  - **Web code moves not a byte:** the hello cube measures 358,360 B and fps 625,482 B at `--release` on emcc 7.0.4,
+    each its record to the byte, gpu and window read from their checkouts where the store's copies were.

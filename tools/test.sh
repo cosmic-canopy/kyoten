@@ -339,7 +339,50 @@ sibCase "checkout: each repository is cloned at its commit where it belongs" \
 sibCase "checkout: a path already there is refused, left as it was" \
     "siblings: ../fresh is already there: checkout makes each where nothing is"$'\nexit 1' \
     "$(KYOTEN_SIBLINGS_BASE="$SIB/remote" sibRun checkout)"
+# The workspace's overrides (web-and-native.md § Decided, 2026-12-13): kama_workspace.local.json, beside the root's
+# kama_workspace.json, overrides each package .siblings records with its checkout, so every project the workspace
+# lists builds on it. Two packages checked out, an example game, which is a program and never overridden, and a
+# package not checked out here.
+mkdir -p "$SIB/lib" "$SIB/two" "$SIB/root/examples/games/ex"
+printf '{\n  "name": "@x/lib",\n  "version": "0.1.1",\n  "kind": "library"\n}\n' > "$SIB/lib/kama.json"
+printf '{ "name": "@x/two", "version": "0.1.0", "kind": "library", "dependencies": { "@x/lib": { "version": "^0.1.1" } } }\n' > "$SIB/two/kama.json"
+printf '{ "name": "ex", "version": "0.1.0", "kind": "executable" }\n' > "$SIB/root/examples/games/ex/kama.json"
+sibRecord "../lib lib $pushed
+../two two $pushed
+examples/games/ex ex $pushed
+../gone gone $pushed"
+sibLocal="$SIB/root/kama_workspace.local.json"
+rm -f "$sibLocal"
+sibCase "overridden: no kama_workspace.local.json is refused, naming the command that writes it" \
+    "note: ../gone is not checked out here"$'\n'"siblings: no kama_workspace.local.json, so every project the workspace lists builds on the registry's copy of each package: write it with tools/siblings.sh overrides"$'\nexit 1' \
+    "$(sibRun overridden)"
+sibCase "overrides: each package checked out is overridden with its checkout, the example and the one not checked out left out" \
+    "note: ../gone is not checked out here"$'\n'"siblings: kama_workspace.local.json overrides @x/lib with ../lib"$'\n'"siblings: kama_workspace.local.json overrides @x/two with ../two"$'\nexit 0\n'"{"$'\n'"  \"overrides\": {"$'\n'"    \"@x/lib\": { \"path\": \"../lib\" },"$'\n'"    \"@x/two\": { \"path\": \"../two\" }"$'\n'"  }"$'\n'"}" \
+    "$(sibRun overrides; cat "$sibLocal")"
+sibCase "overridden: a file overriding each package says nothing" \
+    "note: ../gone is not checked out here"$'\nexit 0' "$(sibRun overridden)"
+sibCase "overrides: a file already overriding each package is left as it is" \
+    "note: ../gone is not checked out here"$'\nexit 0\n'"$(cat "$sibLocal")" "$(sibRun overrides; cat "$sibLocal")"
+printf '{"overrides":{\n  "@x/audio": {"path": "../audio"},\n  "@x/two":{ "path":"../two" }, "@x/lib": {\n    "path": "../lib"\n  }\n}}\n' > "$sibLocal"
+sibCase "overridden: a file spaced otherwise, holding the machine's own overrides as well, is enough" \
+    "note: ../gone is not checked out here"$'\nexit 0' "$(sibRun overridden)"
+printf '{ "overrides": { "@x/lib": { "path": "xx/lib" }, "@x/two": { "path": "../elsewhere" } } }\n' > "$sibLocal"
+sibCase "overridden: a package overridden with another folder is named, one its path would match as a pattern too" \
+    "note: ../gone is not checked out here"$'\n'"siblings: kama_workspace.local.json does not override @x/lib with ../lib: add it, or remove the file and write it with tools/siblings.sh overrides"$'\n'"siblings: kama_workspace.local.json does not override @x/two with ../two: add it, or remove the file and write it with tools/siblings.sh overrides"$'\nexit 1' \
+    "$(sibRun overridden)"
+printf '{ "overrides": { "@x/lib": { "path": "../lib" } } }\n' > "$sibLocal"
+sibCase "overrides: a file that misses a package is refused, and left as it was" \
+    "note: ../gone is not checked out here"$'\n'"siblings: kama_workspace.local.json is already there and does not override @x/two with ../two: add it, or remove the file to have it written"$'\nexit 1\n'"$(cat "$sibLocal")" \
+    "$(sibRun overrides; cat "$sibLocal")"
+sibRecord "examples/games/ex ex $pushed"
+rm -f "$sibLocal"
+sibCase "overrides: with no package checked out, nothing is written" \
+    "siblings: no package .siblings records is checked out here, so there is nothing to override"$'\nexit 0\n'"absent" \
+    "$(sibRun overrides; [ -e "$sibLocal" ] && echo present || echo absent)"
+sibCase "overridden: with no package checked out, nothing is needed" "exit 0" "$(sibRun overridden)"
 "$ROOT/tools/siblings.sh" check
+must "the workspace's overrides name each package checked out (tools/siblings.sh overridden)" \
+    "$ROOT/tools/siblings.sh" overridden
 
 step "kama check"
 must "kama pkg install kama_workspace.json" quiet "$KAMA" pkg install kama_workspace.json

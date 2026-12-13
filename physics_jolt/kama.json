@@ -11,6 +11,6 @@
   },
   "dependencies": {
     "kyoten": { "path": "../engine" },
-    "@kama/jolt": { "path": "../../kama-jolt" }
+    "@kama/jolt": { "version": "^0.1.0" }
   }
 }

@@ -102,10 +102,13 @@ jobs:
             echo "$(brew --prefix flex)/bin" >> "$GITHUB_PATH"
           fi
 
+      # Then the workspace's overrides, so every project here builds on the packages' checkouts, never the registry's
+      # copies, which no lock records (web-and-native.md § Decided, 2026-12-13).
       - name: The repositories beside kyoten, at the commits .siblings records
         run: |
           exec > >(tee -a ../setup.log) 2>&1
           tools/siblings.sh checkout
+          tools/siblings.sh overrides
 
       # The pin, made as AGENTS.kyoten.md § Build makes it: a clean clone of kama at the commit .kama-version names,
       # built, its binary copied with the trees it reads, and cached at once, so a red gate keeps it. On a cache hit the

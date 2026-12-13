@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 # tools/siblings.sh — the repositories kyoten builds beside, at the commits .siblings records (KYR-13;
-# web-and-native.md § Decided, 2026-12-08). The engine depends on @kama/graphics by path, and physics_jolt on
-# @kama/jolt; @kama/gpu and @kama/window come from the registry, checked out for the workspace and for kama-gpu's
-# third_party/, where CI fetches wgpu-native and DXC (web-and-native.md § Decided, 2026-12-12). The example games are
-# each their own repository. A checkout here is whatever was last checked out, so the record says which commit of each
-# CI builds. A stopgap for the packages until kama's overrides reach a whole graph (KY-82), when kama.lock pins each.
+# web-and-native.md § Decided, 2026-12-08). The engine names @kama/graphics, @kama/gpu and @kama/window by version, and
+# physics_jolt @kama/jolt, and every project the workspace lists builds on their checkouts through the workspace's
+# overrides, kama_workspace.local.json, which `overrides` writes from the record (web-and-native.md § Decided,
+# 2026-12-13). kama-gpu's third_party/ is where CI fetches wgpu-native and DXC. The example games are each their own
+# repository. A checkout here is whatever was last checked out, so the record says which commit of each CI builds.
 #
-#   tools/siblings.sh check      # warn for each checkout not at the commit recorded, or holding changes; never fails
-#   tools/siblings.sh checkout   # clone each at its commit where it belongs, from $KYOTEN_SIBLINGS_BASE (CI)
-#   tools/siblings.sh record     # write each checkout's commit into the record: each clean, and on a remote branch
+#   tools/siblings.sh check       # warn for each checkout not at the commit recorded, or holding changes; never fails
+#   tools/siblings.sh checkout    # clone each at its commit where it belongs, from $KYOTEN_SIBLINGS_BASE (CI)
+#   tools/siblings.sh record      # write each checkout's commit into the record: each clean, and on a remote branch
+#   tools/siblings.sh overrides   # write kama_workspace.local.json, each package checked out overridden with its checkout
+#   tools/siblings.sh overridden  # fail, naming the fix, unless kama_workspace.local.json overrides each package so
 #
 # .siblings holds a line per repository, `<path> <repository> <commit>`: the path from kyoten's root, the repository
 # under $KYOTEN_SIBLINGS_BASE (https://github.com by default, so `cosmic-canopy/kama-gpu`), and the full commit. `#`
@@ -90,9 +92,87 @@ record() {
     mv "$tmp" "$RECORD"
 }
 
+# The workspace's overrides, beside kama_workspace.json: never committed and never locked, so CI writes them after
+# `checkout`, and each machine once. kama reads them for every project the workspace lists (KR-517).
+LOCAL="$ROOT/kama_workspace.local.json"
+
+# Each package the record names and this machine has checked out, a line `<name> <path>`: an entry whose checkout's
+# kama.json is a library's, by the name kama knows it by. An example game is a program, and is never overridden.
+packages() {
+    local path repo commit manifest name
+    while read -r path repo commit; do
+        if [ ! -d "$ROOT/$path" ]; then
+            echo "note: $path is not checked out here" >&2
+            continue
+        fi
+        manifest="$ROOT/$path/kama.json"
+        [ -f "$manifest" ] || continue
+        grep -Eq '"kind"[[:space:]]*:[[:space:]]*"library"' "$manifest" || continue
+        name="$(grep -Eo -m1 '"name"[[:space:]]*:[[:space:]]*"[^"]+"' "$manifest" | sed -E 's/.*"([^"]+)"$/\1/')"
+        [ -n "$name" ] && printf '%s %s\n' "$name" "$path"
+    done < <(entries)
+}
+
+# Whether the workspace's overrides send `name` to `path`, however the file is spaced or laid over lines; whatever else
+# it overrides is the machine's own.
+literal() { printf '%s' "$1" | sed 's/[][\.*^$/]/\\&/g'; }
+sends() {
+    tr -d '\r\n' < "$LOCAL" |
+        grep -Eq "\"$(literal "$1")\"[[:space:]]*:[[:space:]]*\{[[:space:]]*\"path\"[[:space:]]*:[[:space:]]*\"$(literal "$2")\""
+}
+
+overrides() {
+    local list name path first=1 missing=0
+    list="$(packages)"
+    if [ -z "$list" ]; then
+        echo "siblings: no package .siblings records is checked out here, so there is nothing to override"
+        return 0
+    fi
+    if [ -f "$LOCAL" ]; then
+        while read -r name path; do
+            sends "$name" "$path" && continue
+            echo "siblings: kama_workspace.local.json is already there and does not override $name with $path: add it, or remove the file to have it written" >&2
+            missing=1
+        done <<< "$list"
+        [ "$missing" = 0 ] || exit 1
+        return 0
+    fi
+    {
+        printf '{\n  "overrides": {\n'
+        while read -r name path; do
+            [ "$first" = 1 ] || printf ',\n'
+            first=0
+            printf '    "%s": { "path": "%s" }' "$name" "$path"
+        done <<< "$list"
+        printf '\n  }\n}\n'
+    } > "$LOCAL.tmp"
+    mv "$LOCAL.tmp" "$LOCAL"
+    while read -r name path; do
+        echo "siblings: kama_workspace.local.json overrides $name with $path"
+    done <<< "$list"
+}
+
+overridden() {
+    local list name path missing=0
+    list="$(packages)"
+    [ -n "$list" ] || return 0
+    if [ ! -f "$LOCAL" ]; then
+        echo "siblings: no kama_workspace.local.json, so every project the workspace lists builds on the registry's copy of each package: write it with tools/siblings.sh overrides" >&2
+        exit 1
+    fi
+    while read -r name path; do
+        sends "$name" "$path" && continue
+        echo "siblings: kama_workspace.local.json does not override $name with $path: add it, or remove the file and write it with tools/siblings.sh overrides" >&2
+        missing=1
+    done <<< "$list"
+    [ "$missing" = 0 ] || exit 1
+}
+
 case "${1:-}" in
     check) check ;;
     checkout) checkout ;;
     record) record ;;
-    *) echo "usage: tools/siblings.sh check | checkout | record" >&2; exit 2 ;;
+    overrides) overrides ;;
+    overridden) overridden ;;
+    *) echo "usage: tools/siblings.sh check | checkout | record | overrides | overridden" >&2; exit 2 ;;
 esac

@@ -3,9 +3,9 @@
 # here with `checkout`, the gate warns with `check` when a checkout differs, and `record` writes the commits checked
 # out once each is pushed. Moving one is a commit of kyoten's, as a bump of .kama-version is.
 #
-# The packages: @kama/graphics and @kama/jolt, which the engine and physics_jolt build on by path, and @kama/window and
-# @kama/gpu, from the registry since 0.1.0, checked out for the workspace and kama-gpu's third_party/ (web-and-native.md
-# § Decided, 2026-12-12), until kama's overrides reach a whole graph (KY-82):
+# The packages, which the engine and physics_jolt name by version and every project the workspace lists builds on
+# through the overrides `tools/siblings.sh overrides` writes from these lines (web-and-native.md § Decided,
+# 2026-12-13), kama-gpu's third_party/ holding the wgpu-native and DXC a native build takes:
 ../kama-window cosmic-canopy/kama-window 713cecf32bf486a4390e1a3d9b6b96018ecb18ce
 ../kama-gpu cosmic-canopy/kama-gpu bb43ebb0a2b7cdbf208c5463a1cf741bcd4921f4
 ../kama-graphics cosmic-canopy/kama-graphics 91aa54b1e4297ff3607b019f9d197ed862976c32

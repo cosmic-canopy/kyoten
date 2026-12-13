@@ -9,7 +9,7 @@
   "dependencies": {
     "kyoten": { "path": "../../../../../engine" },
     "nowhere": { "path": "../nowhere" },
-    "misread": { "path": "../misread" }
+    "misread": { "path": "../../fixtures/misread" }
   },
   "modules": {
     ".": { "visibility": "internal" },

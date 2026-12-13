@@ -64,8 +64,10 @@ unsafe fn void refusalTests(ref Tally t, ref Setup s, ref Pick p) {
 
 unsafe fn void lostdepFixture(ref Tally t, ref Setup s) {
     // A dependency whose kama.json cannot be read (design/input.md § Decided, 2026-11-25, the fifth part's question 3):
-    // its component records cannot be read either, so it is refused, naming it, before kama is asked anything.
-    Ran lost = s.kyoten(command: "generate", game: "lostdep", more: none());
+    // its component records cannot be read either, so it is refused, naming it, before kama is asked anything. kama
+    // cannot install it either, so it sits beside the fixtures, in `uninstallable/`, where no workspace lists it
+    // (web-and-native.md § Decided, 2026-12-13): a workspace's install stops at a member it cannot install.
+    Ran lost = s.kyotenOn(command: "generate", manifest: s.fixture(at: "../uninstallable/lostdep/kama.json"), more: none());
     ranAs(t: t, name: "lostdep: refused", r: lost, want: 1, says: "");
     says(t: t, name: "lostdep: a dependency whose kama.json cannot be read is refused, naming it", r: lost,
          words: allOf(a: "dependency `nowhere`", b: "cannot be read", c: "its component records cannot be read"));
