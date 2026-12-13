@@ -363,8 +363,9 @@ fn string hookCallOf(const ref Processor p, const ref Family f, const ref Import
             case EntityHandle: "who";
             case StepTime: "";
             case Grid: "w." + gridField();
-            // Refused in a hook, which reads its own row alone.
+            // Refused in a hook, which reads its own row alone and sends nothing.
             case LiveRead: "";
+            case SendTo: "";
         };
         args = args.isEmpty() ? a.name() + ": " + value : args + ", " + a.name() + ": " + value;
     }
@@ -417,18 +418,19 @@ fn bool anyShown(const ref Schedule s, const ref string path) {
     return liveReadsOf(s: s, phase: Phase::Output, all: false).contains(item: path) && readsShown(s: s, phase: Phase::Output, path: path);
 }
 
-// The readers' lookups the world and the tables grant their fields to, in passes.kama: each C's `current_<C>` and
-// `shown_current_<C>` that a pass uses.
+// The functions of passes.kama the world and the tables grant their fields to: each C's reader's lookups that a pass
+// uses, `current_<C>` and `shown_current_<C>`, and each sent C's `land_<C>`.
 fn DynamicArray<string> liveFunctions(const ref Schedule s) {
     DynamicArray<string> names = DynamicArray.empty();
     foreach (const ref string c in liveReadsOf(s: s, phase: Phase::Input, all: true).iterConst()) {
         if (anyNewest(s: s, path: c)) { names.add(item: currentFn(path: c)); }
         if (anyShown(s: s, path: c)) { names.add(item: shownCurrentFn(path: c)); }
     }
+    foreach (const ref string c in sentOf(s: s, phase: Phase::Input, all: true).iterConst()) { names.add(item: landFn(path: c)); }
     return names;
 }
 
-// The lookups of `f`'s table that read the component at `path` live: none when the family does not hold it.
+// Those of `f`'s table: none for a component the family does not hold.
 fn DynamicArray<string> liveFunctionsOf(const ref Family f, const ref Schedule s) {
     DynamicArray<string> names = DynamicArray.empty();
     foreach (const ref string c in liveReadsOf(s: s, phase: Phase::Input, all: true).iterConst()) {
@@ -436,7 +438,98 @@ fn DynamicArray<string> liveFunctionsOf(const ref Family f, const ref Schedule s
         if (anyNewest(s: s, path: c)) { names.add(item: currentFn(path: c)); }
         if (anyShown(s: s, path: c)) { names.add(item: shownCurrentFn(path: c)); }
     }
+    foreach (const ref string c in sentOf(s: s, phase: Phase::Input, all: true).iterConst()) {
+        if (!columnOf(f: f, path: c).isEmpty()) { names.add(item: landFn(path: c)); }
+    }
     return names;
+}
+
+// A component sent to other entities (components § Decided, 2026-12-12, KYR-62's second part, step 3). For each C a
+// processor sends through `Send<C>`, the world holds a queue, `send_<C>`, the engine's `SendQueue<C>`. The pass names
+// each row's handle as the sender before its call, and the handle that names no entity before a call that runs once,
+// and lends the queue to the call as `sent_<C>`. At the end of each phase that sends C, `land_<C>` settles the queue
+// by `First` and writes each kept send over its target's C as a writer's write is, its column stamped and a blending
+// one's previous sample kept; a send whose target is gone or holds no C is dropped and counted. `pass_input` starts
+// each step's counts at zero, and the world answers them with `drops_<C>(of:)`.
+fn string sendField(const ref string path) { return "send_" + flat(path: path); }
+fn string landFn(const ref string path) { return "land_" + flat(path: path); }
+fn string sentLocal(const ref string path) { return "sent_" + flat(path: path); }
+fn string dropsMethod(const ref string path) { return "drops_" + flat(path: path); }
+
+// The components a processor of `phase` sends, by full path, sorted; every phase's when `all`.
+fn DynamicArray<string> sentOf(const ref Schedule s, Phase phase, bool all) {
+    SortedMap<string, bool> found = SortedMap.empty();
+    foreach (const ref Processor p in s.processors().iterConst()) {
+        if (!all && p.phase() != phase) { continue; }
+        foreach (const ref Param a in p.params().iterConst()) {
+            if (a.access() == Access::SendTo) { found.put(key: copy a.path(), value: true); }
+        }
+    }
+    DynamicArray<string> paths = DynamicArray.empty();
+    foreach (string k in found) { paths.add(item: give k); }
+    return paths;
+}
+
+// Each sent C's landing, in passes.kama.
+fn string landKama(const ref DynamicArray<Family> families, const ref Schedule s, const ref ImportSet imports,
+                   const ref string world) {
+    string place = imports.nameOf(path: "kyoten::world::Place");
+    string dropType = imports.nameOf(path: "kyoten::world::SendDrop");
+    string t = "";
+    foreach (const ref string c in sentOf(s: s, phase: Phase::Input, all: true).iterConst()) {
+        string ty = imports.nameOf(path: c);
+        string q = "w." + sendField(path: c);
+        bool held = false;
+        foreach (const ref Family f in families.iterConst()) { if (!columnOf(f: f, path: c).isEmpty()) { held = true; } }
+        t = t + "\n// The sends of `" + ty + "` a phase made, landed at its end (components § Decided, 2026-12-12). Settled by\n";
+        t = t + "// `First`, each kept send is written over its target's `" + ty + "` as a writer's write is, its column stamped at\n";
+        t = t + "// `step`" + (s.blends(path: c) ? " and its previous sample kept at the step's first write" : "") + ". A send whose target is gone, or\n";
+        t = t + "// holds no `" + ty + "`, is dropped and counted.\n";
+        t = t + "fn void " + landFn(path: c) + "(ref " + world + " w, int64 step) {\n";
+        t = t + "    " + q + ".settle();\n";
+        t = t + "    isize n = 0;\n";
+        t = t + "    while (n < " + q + ".count()) {\n";
+        t = t + "        Optional<" + place + "> found = w.lookup.locate(who: " + q + ".targetAt(index: n));\n";
+        t = t + "        match (found) {\n";
+        t = t + "            case Some(value: a): {\n";
+        if (held) {
+            t = t + "                isize k = cast<isize>(a.chunk);\n";
+            t = t + "                isize i = cast<isize>(a.row);\n";
+        }
+        isize table = 0;
+        string lead = "                ";
+        foreach (const ref Family f in families.iterConst()) {
+            string column = columnOf(f: f, path: c);
+            if (!column.isEmpty()) {
+                string chunk = "w." + tableField(f: f) + ".chunks[k]";
+                string stamp = chunk + "." + stampOf(field: column);
+                t = t + lead + "if (a.table == ${table}) {\n";
+                if (s.blends(path: c)) {
+                    t = t + "                    if (" + stamp + ".movesAt(step: step)) { " + chunk + "." + previousColumn(field: column)
+                        + " = " + chunk + "." + column + "; }\n";
+                }
+                t = t + "                    " + stamp + ".handOut(step: step);\n";
+                t = t + "                    " + chunk + "." + column + "[i] = " + q + ".valueAt(index: n);\n";
+                lead = "                } else ";
+            }
+            table = table + 1;
+        }
+        if (held) {
+            t = t + "                } else {\n";
+            t = t + "                    " + q + ".dropped(why: " + dropType + "::NoComponent);\n";
+            t = t + "                }\n";
+        } else {
+            t = t + "                " + q + ".dropped(why: " + dropType + "::NoComponent);\n";
+        }
+        t = t + "            }\n";
+        t = t + "            case None: { " + q + ".dropped(why: " + dropType + "::Gone); }\n";
+        t = t + "        };\n";
+        t = t + "        n = n + 1;\n";
+        t = t + "    }\n";
+        t = t + "    " + q + ".clear();\n";
+        t = t + "}\n";
+    }
+    return t;
 }
 
 // The body of a reader's lookup: the row `of` names, found by the lookup, and its C copied out of the family's table
@@ -582,6 +675,7 @@ fn string callOf(const ref Processor p, const ref Family f, bool perRow, const r
             case StepTime: copy time;
             case Grid: "w." + gridField();
             case LiveRead: liveLocal(path: a.path());
+            case SendTo: sentLocal(path: a.path());
         };
         args = args.isEmpty() ? a.name() + ": " + value : args + ", " + a.name() + ": " + value;
     }
@@ -633,6 +727,22 @@ fn string worldHandOuts(const ref Processor p, const ref ImportSet worldNames, c
         t = t + pad + "w." + worldStampOf(name: worldNames.nameOf(path: a.path())) + ".handOut(step: time.step);\n";
     }
     return t;
+}
+
+// A processor's call as it sends: each component it sends has its queue told the sender, `sender`, and lent to the
+// call as `Send<C>`, in a block of its own, so the queue is borrowed for the call alone; the call as it is when it sends
+// nothing.
+fn string sending(const ref Processor p, const ref ImportSet names, const ref string sender, string call) {
+    string told = "";
+    string lent = "";
+    foreach (const ref Param a in p.params().iterConst()) {
+        if (a.access() != Access::SendTo) { continue; }
+        told = told + "w." + sendField(path: a.path()) + ".from(sender: " + sender + "); ";
+        lent = lent + names.nameOf(path: "kyoten::world::Send") + "<" + names.nameOf(path: a.path()) + "> "
+            + sentLocal(path: a.path()) + " = w." + sendField(path: a.path()) + "; ";
+    }
+    if (told.isEmpty()) { return call; }
+    return told + "{ " + lent + call + " }";
 }
 
 // One processor's block in its phase's pass, indented by `pad`: its rate's gate, its iterations, and its call over
@@ -712,7 +822,8 @@ fn string processorBlock(const ref Processor p, const ref DynamicArray<Family> f
                     + "::<" + kind + ">(from: c." + previousColumn(field: column) + "[i], to: c." + column + "[i], at: " + alphaOf(field: column)
                     + ", zoneSize: w.grid.size());\n";
             }
-            string call = callOf(p: p, f: families[fi], perRow: true, time: time, worldNames: worldNames, sched: sched);
+            string call = sending(p: p, names: names, sender: "c." + handleColumn() + "[i]",
+                              call: callOf(p: p, f: families[fi], perRow: true, time: time, worldNames: worldNames, sched: sched));
             match (p.scheme()) {
                 case Some(value: sc): {
                     // A scheme-gated processor runs over the rows whose player's active scheme it is (design/input.md §
@@ -731,7 +842,8 @@ fn string processorBlock(const ref Processor p, const ref DynamicArray<Family> f
         }
     } else {
         Family none = Family.make(origin: "", members: DynamicArray.empty(), parts: DynamicArray.empty());
-        t = t + body + callOf(p: p, f: none, perRow: false, time: time, worldNames: worldNames, sched: sched) + "\n";
+        t = t + body + sending(p: p, names: names, sender: names.nameOf(path: "kyoten::frame::Handle") + ".none()",
+                               call: callOf(p: p, f: none, perRow: false, time: time, worldNames: worldNames, sched: sched)) + "\n";
     }
     if (times > 1) {
         t = t + body + again + " = " + again + " + 1;\n";
@@ -806,6 +918,18 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
             imports.declare(name: shownReaderType(path: c));
         }
     }
+    // A component sent: its queue lent, and its landing this file declares.
+    DynamicArray<string> sends = sentOf(s: s, phase: Phase::Input, all: true);
+    if (sends.length() > 0) {
+        imports.add(path: "kyoten::world::Send");
+        imports.add(path: "kyoten::world::SendDrop");
+        imports.add(path: "kyoten::world::Place");
+        imports.add(path: "kyoten::frame::Handle");
+        foreach (const ref string c in sends.iterConst()) {
+            imports.add(path: c);
+            imports.declare(name: landFn(path: c));
+        }
+    }
     imports.add(path: "kyoten::frame::Rate");
     imports.add(path: "kyoten::frame::Time");
     imports.add(path: "kyoten::frame::Handoff");
@@ -839,6 +963,10 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
                 + handoffType + " handoff) {\n";
             t = t + "    // The step's hand-off into the players' actions, before any processor reads them.\n";
             t = t + "    w.player_actions.take(handoff: handoff, step: time.step);\n";
+            if (sends.length() > 0) {
+                t = t + "    // Each send queue's drops, counted from zero for the step.\n";
+                foreach (const ref string c in sends.iterConst()) { t = t + "    w." + sendField(path: c) + ".startStep();\n"; }
+            }
         } else if (phase == Phase::Output) {
             t = t + "\nfn void " + passName(phase: phase) + "(ref " + world + " w, const ref " + timeType + " time, const ref "
                 + handoffType + " newest, const ref " + imports.nameOf(path: "kyoten::frame::FrameTime") + " at) {\n";
@@ -876,6 +1004,11 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
             }
             t = t + "        " + round + " = " + round + " + 1;\n";
             t = t + "    }\n";
+        }
+        DynamicArray<string> landing = sentOf(s: s, phase: phase, all: false);
+        if (landing.length() > 0) {
+            t = t + "    // What this phase sent, landed at its end.\n";
+            foreach (const ref string c in landing.iterConst()) { t = t + "    " + landFn(path: c) + "(w: w, step: time.step);\n"; }
         }
         if (phase == Phase::Constraints && placing) {
             t = t + "    // Each relative child's world place, where its chain moved this step, after every processor of the step.\n";
@@ -998,6 +1131,7 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
     }
     t = t + extractKama(families: families, s: s, imports: imports, worldNames: worldNames, world: world);
     t = t + liveKama(families: families, s: s, imports: imports, world: world);
+    t = t + landKama(families: families, s: s, imports: imports, world: world);
     return t;
 }
 
@@ -1498,6 +1632,12 @@ fn ImportSet worldImports(const ref string game, const ref DynamicArray<Family> 
         imports.add(path: inRoot(game: game, name: shownAbove()));
     }
     foreach (const ref string f in liveFunctions(s: s).iterConst()) { imports.add(path: inRoot(game: game, name: f)); }
+    DynamicArray<string> sends = sentOf(s: s, phase: Phase::Input, all: true);
+    if (sends.length() > 0) {
+        imports.add(path: "kyoten::world::SendQueue");
+        imports.add(path: "kyoten::world::SendDrop");
+        foreach (const ref string c in sends.iterConst()) { imports.add(path: c); }
+    }
     return imports;
 }
 
@@ -1538,6 +1678,8 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
         fields = fields.isEmpty() ? copy field : fields + ", " + field;
         fields = fields + ", " + worldStampOf(name: imports.nameOf(path: w));
     }
+    DynamicArray<string> sends = sentOf(s: s, phase: Phase::Input, all: true);
+    foreach (const ref string c in sends.iterConst()) { fields = fields + ", " + sendField(path: c); }
 
     string t = headerLine() + "\n";
     t = t + "// The world (components § Decided): each prefab family's table, each world component and the lookup, which the\n";
@@ -1593,6 +1735,11 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
             t = t + "    " + ty + " world_" + ty + " = " + ty + ".default();\n";
         }
         t = t + "    " + stampType + " " + worldStampOf(name: ty) + " = " + stampType + ".never();\n";
+    }
+    foreach (const ref string c in sends.iterConst()) {
+        string queue = imports.nameOf(path: "kyoten::world::SendQueue");
+        t = t + "    // The sends of `" + c + "` a phase makes, landed at its end (components § Decided, 2026-12-12).\n";
+        t = t + "    " + queue + "<" + imports.nameOf(path: c) + "> " + sendField(path: c) + " = " + queue + ".make();\n";
     }
     t = t + "\n";
     foreach (Phase p in phases()) { t = t + "    friend " + passName(phase: p) + "[" + fields + "];\n"; }
@@ -1658,6 +1805,11 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
     }
     string requestsType = imports.nameOf(path: "kyoten::frame::Requests");
     t = t + "    public fn void requests(ref " + requestsType + " into) { " + requestsPass() + "(w: this, into: into); }\n";
+    foreach (const ref string c in sends.iterConst()) {
+        string dropType = imports.nameOf(path: "kyoten::world::SendDrop");
+        t = t + "    // How many sends of `" + imports.nameOf(path: c) + "` this step dropped, for each reason: for tooling, so none is invisible.\n";
+        t = t + "    public const fn int32 " + dropsMethod(path: c) + "(" + dropType + " of) { return this." + sendField(path: c) + ".drops(of: of); }\n";
+    }
     string renderListType = imports.nameOf(path: "kyoten::frame::RenderFrame");
     t = t + "    public fn void extract(ref " + renderListType + " into, const ref " + frameTime + " at) { " + extractPass()
         + "(w: this, into: into, at: at); }\n";

@@ -1,10 +1,11 @@
 // The live fixture's main: the content read, the prefabs loaded and the world started as `run` starts it, `mast` and
-// `post` each made with its eye. Then two steps, each its three phases, and Output after each: at step 1's own time,
-// and midway between steps 2 and 3, where a moving place is drawn blended, each frame marked by a line.
+// `post` each made with its eye, then `ark`. Then two steps, each its three phases, the sends of bells it dropped by
+// reason, and Output after each: at step 1's own time, and midway between steps 2 and 3, where a moving place is drawn
+// blended, each frame marked by a line.
 
 import { core::println, kyoten::frame::Rate, kyoten::frame::FrameTime, kyoten::frame::Handoff,
          live::generated::Prefabs, kyoten::content::LayerStack, kyoten::content::Content,
-         kyoten::content::LoadRefusals, kyoten::content::readContent, kyoten::platform::OpenPlatform, GameWorld,
+         kyoten::content::LoadRefusals, kyoten::content::readContent, kyoten::platform::OpenPlatform, kyoten::world::SendDrop, GameWorld,
          openContent, loadPrefabs, startWorld };
 
 fn void refused(const ref LoadRefusals no) {
@@ -16,6 +17,15 @@ fn void stepAt(ref GameWorld world, const ref Rate clock, int64 step, const ref 
     world.input(time: clock.at(step: step), handoff: none);
     world.update(time: clock.at(step: step));
     world.constraints(time: clock.at(step: step));
+}
+
+// The step's sends of bells that could not land, by reason.
+fn void drops(const ref GameWorld world, int64 step) {
+    int32 lost = world.drops_live_kin_Bell(of: SendDrop::LostFirst);
+    int32 gone = world.drops_live_kin_Bell(of: SendDrop::Gone);
+    int32 unloaded = world.drops_live_kin_Bell(of: SendDrop::Unloaded);
+    int32 none = world.drops_live_kin_Bell(of: SendDrop::NoComponent);
+    println(s: "live: bell drops at step ${step}: lost ${lost} gone ${gone} unloaded ${unloaded} none ${none}");
 }
 
 fn uint8 main() {
@@ -39,10 +49,12 @@ fn uint8 main() {
     Handoff none = Handoff.make(players: GameWorld::players, actions: GameWorld::actions());
     // Step 1: `raise` lifts mast's aim from 1 to 2, and `slide` moves mast from x 0 to 2; `peek` reads after `raise`.
     stepAt(world: world, clock: clock, step: 1, none: none);
+    drops(world: world, step: 1);
     println(s: "live: frame 1, at step 1");
     world.output(time: clock.at(step: 1), newest: none, at: FrameTime.of(step: 1, fraction: 0.0));
     // Step 2: mast's aim to 3, its place to x 4; then a frame midway, mast drawn between its two samples.
     stepAt(world: world, clock: clock, step: 2, none: none);
+    drops(world: world, step: 2);
     println(s: "live: frame 2, midway after step 2");
     world.output(time: clock.at(step: 2), newest: none, at: FrameTime.of(step: 2, fraction: 0.5));
     println(s: "live: done");

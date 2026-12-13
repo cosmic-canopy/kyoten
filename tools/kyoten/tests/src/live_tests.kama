@@ -3,6 +3,13 @@
 // record orders them and the reader's path sorts first; a parent holding no aim, and the handle that names no entity,
 // read as gone. In Output a child reads its parent's place live, blended at the frame's time as the parent's own read
 // is, never its newest sample.
+//
+// And sent, `Send<C>`: in Constraints `toll`, `bang`, `ring` and `listen` run in that order. Mast's bell is sent to by
+// `bang`, which runs once, as no entity, then by `ring`, from `ark`, the highest handle, whose row runs first, and from
+// mast's eye, each twice; the sends land at the phase's end by `First`, the eye's first send, so `listen` hears the
+// bell as it was before. A send to the handle that names no entity is dropped as gone, and one to an entity holding no
+// bell as holding none. Post's eye sends itself its relative transform, lifted, which is placed at the step's end and
+// blended in Output from the sample before it.
 
 import { Tally, Setup, Ran, eraseDir, ranAs, none, std::collections::DynamicArray };
 
@@ -48,9 +55,9 @@ unsafe fn void liveTests(ref Tally t, ref Setup s) {
 
     eraseDir(path: s.fixture(at: "live/src/generated"));
     Ran ran = s.kyoten(command: "run", game: "live", more: none());
-    // mast 0, mast/eye 1, post 2, post/eye 3.
-    ranAs(t: t, name: "live: `kyoten run`, a processor reading `Current<C>` generated and run, mast and post each made with its eye",
-          r: ran, want: 0, says: "live: made 4");
+    // mast 0, mast/eye 1, post 2, post/eye 3, ark 4.
+    ranAs(t: t, name: "live: `kyoten run`, processors reading `Current<C>` and sending `Send<C>` generated and run, mast and post each made with its eye, then ark",
+          r: ran, want: 0, says: "live: made 5");
     string said = copy ran.said();
     string first = between(said: said, from: "live: frame 1", to: "live: frame 2");
     string second = between(said: said, from: "live: frame 2", to: "live: done");
@@ -69,4 +76,24 @@ unsafe fn void liveTests(ref Tally t, ref Setup s) {
               why: second.contains(substring: "x 4000") ? "frame 2 read a newest sample: " + second : "");
     t.verdict(name: "live: Output reads a parent that never moved where it is",
               why: lacking(text: second, part: "frame 2", lines: two(a: "above: slot 3 reads its parent at x 0 z 5000", b: "")));
+
+    // Step 1 rings 10 + 1 from the eye, slot 1, which beats ark's 41 and both rings' second sends, 900 higher, and
+    // bang's 7; step 2 rings 12.
+    t.verdict(name: "live: a send lands at the phase's end by `First`, the lowest sender's first send, though its row ran after a higher one's and a once-run processor's, which sends as no entity",
+              why: lacking(text: first, part: "frame 1", lines: two(a: "bell: slot 0 rung 11 ", b: ""))
+                   + lacking(text: second, part: "frame 2", lines: two(a: "bell: slot 0 rung 12 ", b: "")));
+    t.verdict(name: "live: a processor later in the sending phase reads the component as it was before the sends, and the next phase as they left it",
+              why: lacking(text: first, part: "frame 1", lines: two(a: "bell: slot 0 rung 11 heard 0", b: ""))
+                   + lacking(text: second, part: "frame 2", lines: two(a: "bell: slot 0 rung 12 heard 11", b: "")));
+    // Each step: four sends to mast lose to the eye's, one to the handle that names no entity is gone, and ark and the
+    // eye each send one to itself, which holds no bell.
+    t.verdict(name: "live: each send that cannot land is dropped and counted by reason, each step's counts from zero",
+              why: lacking(text: said, part: "the run",
+                           lines: two(a: "live: bell drops at step 1: lost 4 gone 1 unloaded 0 none 2",
+                                      b: "live: bell drops at step 2: lost 4 gone 1 unloaded 0 none 2")));
+    // Post's eye, 1 m up at load, sends itself 1 m higher each step: its own Y 2 m at step 1 and 3 m at step 2, drawn
+    // midway at 2.5 m, and its world place under post, at Z 5 m, its own Y.
+    t.verdict(name: "live: a sent relative transform lands with its column's stamp, so its child is placed at the step's end, and Output blends its own value from the sample it replaced",
+              why: lacking(text: first, part: "frame 1", lines: two(a: "eye: slot 3 own y 2000 at y 2000 z 5000", b: ""))
+                   + lacking(text: second, part: "frame 2", lines: two(a: "eye: slot 3 own y 2500 at y 3000 z 5000", b: "")));
 }

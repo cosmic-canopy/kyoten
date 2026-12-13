@@ -1,7 +1,9 @@
-{ "app": { "start": ["mast", "post"] },
+{ "app": { "start": ["mast", "post", "ark"] },
   "prefabs": {
-    "mast": { "WorldTransform": {}, "Aim": { "pitch": 1 }, "Raiser": { "by": 1 }, "Slider": { "dx": 2 },
-              "note": "its aim raised and its place slid each step; its eye reads both live",
-              "children": { "eye": { "RelativeTransform": { "position": { "y": 1 } }, "Seen": {} } } },
-    "post": { "WorldTransform": { "position": { "z": 5 } }, "note": "holds no aim: its eye reads it as gone",
-              "children": { "eye": { "RelativeTransform": { "position": { "y": 1 } }, "Seen": {} } } } } }
+    "mast": { "WorldTransform": {}, "Aim": { "pitch": 1 }, "Raiser": { "by": 1 }, "Slider": { "dx": 2 }, "Bell": {}, "Heard": {},
+              "note": "its aim raised and its place slid each step; its eye reads both live, and it and its eye ring its bell by sends",
+              "children": { "eye": { "RelativeTransform": { "position": { "y": 1 } }, "Seen": {}, "Ringer": { "tone": 10 } } } },
+    "post": { "WorldTransform": { "position": { "z": 5 } }, "note": "holds no aim: its eye reads it as gone, and lifts itself by sends",
+              "children": { "eye": { "RelativeTransform": { "position": { "y": 1 } }, "Seen": {}, "Lifter": { "dy": 1 } } } },
+    "ark":  { "Ringer": { "tone": 40 },
+              "note": "started last, so its handle is the highest, and its table first, so its row rings mast's bell first" } } }

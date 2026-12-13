@@ -1,5 +1,6 @@
 { "groups": { "g": { "phase": "Constraints", "parallel": true }, "ring": { "phase": "Input" },
-              "orbit": { "phase": "Input" } },
+              "orbit": { "phase": "Input" },
+              "loop": { "phase": "Constraints", "iterations": 3 } },
   "processors": {
     "refTime":        { "phase": "Update" },
     "timeByValue":    { "phase": "Update" },
@@ -54,6 +55,9 @@
     "sendsAim":       { "phase": "Update" },
     "sendsPush":      { "phase": "Update" },
     "sendsInOutput":  { "phase": "Output" },
+    "writesBeat":     { "phase": "Update" },
+    "sendsTwice":     { "phase": "Constraints", "iterations": 2 },
+    "sendsInLoop":    { "group": "loop" },
     "liveUnimported": { "phase": "Update" },
     "ringA":          { "group": "ring" },
     "ringB":          { "group": "ring" },

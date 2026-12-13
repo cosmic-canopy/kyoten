@@ -3,14 +3,14 @@
 // that walks the player, its gravity the game's; and Output's report of them.
 
 import {
-    core::println, std::math::F32Vec3, std::math::F32Quat, kyoten::frame::Time, kyoten::world::WorldTransform,
+    core::println, std::math::F32Vec3, std::math::F32Quat, kyoten::frame::Time, kyoten::world::WorldTransform, kyoten::world::RelativeTransform, kyoten::world::Send,
     kyoten::physics::PhysicsBackend, kyoten::physics::PhysicsSettings, kyoten::physics::PhysicsRefused,
     kyoten::physics::BodyId, kyoten::physics::CharacterId, kyoten::physics::BodyShape, kyoten::physics::CharacterMoved,
     kyoten::physics::Physics, kyoten::physics::Character, kyoten::physics::CharacterMotion,
     kyoten::physics::CharacterGround, kyoten::physics::GroundState, kyoten::physics::Collider,
 };
 
-export { Fake, walk, report, counted, looked };
+export { Fake, walk, report, counted, looked, push, shove };
 
 type resource Fake implements PhysicsBackend<This> {
     int32 limit;
@@ -107,3 +107,8 @@ fn void counted(const ref Physics<Fake> physics) {
 // Once a frame, each collider's transform read: a reader moves nothing, so a collider read here is no collider that
 // moves.
 fn void looked(const ref Collider collider, const ref WorldTransform transform) { }
+
+// Processors a test names in its own records for one run (`physical_tests.kama`): each sends a kind of transform, which
+// may land on any entity holding it, so each moves every collider on an entity holding that kind, or under one.
+fn void push(const ref Character character, ref Send<WorldTransform> moves) { }
+fn void shove(const ref Character character, ref Send<RelativeTransform> moves) { }

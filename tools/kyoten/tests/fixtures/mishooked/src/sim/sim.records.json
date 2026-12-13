@@ -10,5 +10,6 @@
                   "J": { "onLose": "unbound" },
                   "K": { "onGain": "regrid" },
                   "L": { "onGain": "peeks" },
+                  "M": { "onGain": "rings", "combine": "First" },
                   "W": { "store": "World", "onGain": "worldly" } },
   "processors": { "twice": { "phase": "Update" }, "gridded": { "phase": "Update" } } }

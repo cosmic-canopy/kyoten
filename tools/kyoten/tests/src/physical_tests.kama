@@ -53,6 +53,18 @@ fn string movingRecord() {
             + "                                          \"badge\": { \"WorldTransform\": {}, \"Collider\": {} } } }");
 }
 
+// The sim records `physical` holds, which a test writes over for one run, then puts back.
+fn string simRecord() {
+    return "{ \"processors\": { \"walk\": { \"phase\": \"Update\" }, \"report\": { \"phase\": \"Output\" }, \"counted\": { \"phase\": \"Output\" },\n"
+        + "                  \"looked\": { \"phase\": \"Output\", \"note\": \"reads each collider's transform, which moves nothing\" } } }\n";
+}
+
+// The sim records a run writes over `physical`'s to schedule `name` too, a processor that sends a kind of transform.
+fn string sendingRecord(const ref string name) {
+    return simRecord().replace(old: "\"walk\": { \"phase\": \"Update\" },",
+                               with: "\"walk\": { \"phase\": \"Update\" }, \"" + name + "\": { \"phase\": \"Update\" },");
+}
+
 unsafe fn void physicalTests(ref Tally t, ref Setup s) {
     install(t: t, s: s, game: "physical");
     string record = s.fixture(at: "physical/content/physical.records.json");
@@ -163,4 +175,30 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
           ok: moving.says(what: "child `player/hand` holds") && !moving.says(what: "player/badge"), why: moving.said());
     check(t: t, name: "physical: a collider nothing moves is not refused, a wall's", ok: !moving.says(what: "prefab `wall`"),
           why: moving.said());
+
+    // A send of a kind of transform may land on any entity holding that kind, so it moves each collider on one, or under
+    // one, refused the same way until moving bodies are built, naming the sender (components § Decided, 2026-12-13).
+    string sim = s.fixture(at: "physical/src/sim/sim.records.json");
+    check(t: t, name: "physical: its sim record is the one the tests put back", ok: read(path: sim) == simRecord(),
+          why: sim + " was changed: restore it from git");
+    write(path: record, text: postRecord());
+    write(path: sim, text: sendingRecord(name: "push"));
+    Ran pushed = s.kyoten(command: "generate", game: "physical", more: none());
+    write(path: sim, text: sendingRecord(name: "shove"));
+    Ran shoved = s.kyoten(command: "generate", game: "physical", more: none());
+    write(path: sim, text: simRecord());
+    write(path: record, text: physicalRecord());
+    ranAs(t: t, name: "physical: a collider on an entity a world transform may be sent to is refused at build", r: pushed, want: 1, says: "");
+    says(t: t, name: "physical: a collider on an entity holding the kind a processor sends is refused, naming the sender and the kind",
+         r: pushed, words: allOf(a: at + "prefab `wall` holds `Collider`, and processor `physical::sim::push` sends `WorldTransform`, which may land on it" + stays,
+                                 b: "", c: ""));
+    says(t: t, name: "physical: a collider on a relative child is refused when its parent holds the kind a processor sends",
+         r: pushed, words: allOf(a: at + "child `wall/post` holds `Collider`, and moves with `wall`, to which processor `physical::sim::push` sends `WorldTransform`" + stays,
+                                 b: "", c: ""));
+    ranAs(t: t, name: "physical: a collider on an entity a relative transform may be sent to is refused at build", r: shoved, want: 1, says: "");
+    says(t: t, name: "physical: a collider on a relative child is refused when a processor sends its kind, naming the sender",
+         r: shoved, words: allOf(a: at + "child `wall/post` holds `Collider`, and processor `physical::sim::shove` sends `RelativeTransform`, which may land on it" + stays,
+                                 b: "", c: ""));
+    check(t: t, name: "physical: a collider on an entity holding no kind sent, under none, is not refused, a wall's",
+          ok: shoved.says(what: "child `wall/post` holds") && !shoved.says(what: "prefab `wall`"), why: shoved.said());
 }

@@ -139,9 +139,11 @@ the push of `cd9892e` cancelled it. **Next:**
   3. the generated code: ~~a reader per C over the tables that hold it, answering `Gone` where none does, and scheduled
      after C's writers~~ **built** (the seventy-sixth session; components.md § Decided, 2026-12-13, its built entry),
      Output's read blended at the frame's time, a circle the reads close refused naming each, and a hook's read
-     refused; a send queue per C (the engine's `SendQueue<C>`), each row named by `from(sender:)`, settled and
+     refused; ~~a send queue per C (the engine's `SendQueue<C>`), each row named by `from(sender:)`, settled and
      applied at the phase's end by `First` with each table's stamps as a writer's, and the drops counted by reason; the
-     tool's `Access` gains the two, and the not-built refusal of step 2 goes;
+     tool's `Access` gains the two, and the not-built refusal of step 2 goes~~ **built** (the seventy-sixth session;
+     components.md § Decided, 2026-12-13, its second built entry), a once-run processor sending as no entity, and a
+     sender that runs more than once a step, a hook that sends and a collider a send may move each refused;
   4. a `Handle` field written in records as a child's path, checked at build against the prefab's children and filled by
      the loader as it makes them;
   5. fps's look written at the root, played beside the granular form by script natively and on the page, the two

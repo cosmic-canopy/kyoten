@@ -234,8 +234,7 @@ unsafe fn void processorsFixture(ref Tally t, ref Setup s) {
           ok: !p.says(what: "`processors::bad::readsA` and `processors::bad::readsB`")
               && !p.says(what: "`processors::bad::readsB` and `processors::bad::readsA`"), why: "refused: " + p.said());
     // Another entity's component, read live or sent (components § Decided, 2026-12-12, KYR-62's second part): each
-    // refused naming its fix. A live read that passes is built (step 3); a send that passes is refused as not built
-    // until the generated send queue.
+    // refused naming its fix; one that passes is built (step 3).
     check(t: t, name: "processors: `const ref Current<C>` of a component passes every check, and is built, so nothing refuses it",
           ok: !p.says(what: "`processors::bad::readsLive`"), why: "refused: " + p.said());
     check(t: t, name: "processors: a live read conflicts with nothing, ordered after its component's writers, which conflict with each other alone",
@@ -270,10 +269,18 @@ unsafe fn void processorsFixture(ref Tally t, ref Setup s) {
           ok: !p.says(what: "`processors::bad::liveAndWrites` takes `const ref Current<Armor>`, which is decided"), why: "refused: " + p.said());
     says(t: t, name: "processors: `Transform t` with `Current<WorldTransform>` is refused, the interface writing either kind", r: p,
          words: allOf(a: "`processors::bad::movesAndLive` takes `Transform` and `const ref Current<WorldTransform>`", b: "in parallel", c: ""));
-    says(t: t, name: "processors: `ref Send<C>` of a component stating `First` passes, and is refused as not built until step 3", r: p,
-         words: allOf(a: "`processors::bad::sendsBeat` takes `ref Send<Beat>`, which is decided", b: "not built yet", c: "step 3"));
-    says(t: t, name: "processors: the engine's `WorldTransform` states `First`, so a game may send it", r: p,
-         words: allOf(a: "`processors::bad::sendsMoves` takes `ref Send<WorldTransform>`, which is decided", b: "not built yet", c: ""));
+    check(t: t, name: "processors: `ref Send<C>` of a component stating `First` passes every check, and is built, so nothing refuses it",
+          ok: !p.says(what: "`processors::bad::sendsBeat`"), why: "refused: " + p.said());
+    check(t: t, name: "processors: the engine's `WorldTransform` states `First`, so a game may send it, and nothing refuses it",
+          ok: !p.says(what: "`processors::bad::sendsMoves`"), why: "refused: " + p.said());
+    // A send lands at the phase's end, after every processor of it (components § Decided, 2026-12-12, question 2).
+    check(t: t, name: "processors: a send conflicts with nothing, so a writer of the component sent needs no order",
+          ok: !p.says(what: "writesBeat"), why: "refused: " + p.said());
+    says(t: t, name: "processors: a processor that runs twice a step and sends is refused: its sends land once, at the phase's end", r: p,
+         words: allOf(a: "processor `sendsTwice` sends `Beat` and runs 2 times a step", b: "land once, at the phase's end", c: "runs once a step"));
+    says(t: t, name: "processors: a processor in a group that runs three times a step and sends is refused, naming the group", r: p,
+         words: allOf(a: "processor `sendsInLoop` sends `Beat` in group `processors::bad::loop`, which runs 3 times a step",
+                      b: "land once, at the phase's end", c: "runs once a step"));
     check(t: t, name: "processors: a component sent that states `First` is refused for no `combine`",
           ok: !p.says(what: "`processors::bad::sendsBeat` sends") && !p.says(what: "`processors::bad::sendsMoves` sends"), why: "refused: " + p.said());
     says(t: t, name: "processors: `const ref Send<C>` is refused, naming `ref`", r: p,

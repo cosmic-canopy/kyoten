@@ -3392,5 +3392,67 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
   - **The smoke:** the engine's tests, 1,297, and the tool's, 562, natively in debug, none failed. The orbit case,
     added after, runs green on the same tool with its fixture's other 69. `kyoten check` holds the engine's fence, tiers
     and platform rule.
-  - **Mutations** run on these fixtures alone after the push, and their verdicts go in the next commit.
+  - **Mutations:** 13 on these fixtures alone, run on a worktree of the commit, each caught. They were:
+    - the orders from C's writers dropped, all of them, inside a group, or at the top level;
+    - the interface's `Transform t` not counted as a writer of a kind of transform, caught by the orbit case alone;
+    - Output's live read answering the newest sample, handed the step's reader, or blending from that sample to itself;
+    - `Here` answered as `Gone`;
+    - the family's table left unchecked;
+    - a hook let read live;
+    - a circle refused without naming the read that ordered it;
+    - "drop one of the orders" offered for every circle, or for none;
+    - a live read taken for a read of the processor's own table.
   - **Next:** step 3's second half, the generated send queue.
+- **2026-12-13, built: the generated send queue of `Send<C>`, landed at the phase's end** (KYR-62's second part, step
+  3's second half, the seventy-sixth session), test-first on kama 0.9.1126. The tool's `Access` gains `SendTo`, and
+  step 2's refusal of a send as not built goes, so step 3 is whole: a processor may read another entity's component
+  live and send it one.
+  - **What the tool generates, for each C some processor sends, and for no other C.** fps, vr, the hello cube and 31
+    fixtures regenerate byte-identical:
+    - **The world holds a queue,** `send_<C>`, the engine's `SendQueue<C>`. `pass_input` starts each step's drop counts
+      at zero, and the world answers them, `drops_<C>(of:)`, for tooling.
+    - **Before each row's call, the pass names the row's handle as the sender,** and lends the queue to the call as
+      `Send<C>` in a block of its own. Before a call that runs once, not per row, it names the handle that names no
+      entity, so the last row's sender never carries over.
+    - **At the end of each phase that sends C,** before `pass_place` in Constraints, `land_<C>` settles the queue by
+      `First`. It writes each kept send over its target's C as a writer's write is: the column is stamped at the step,
+      so the extract lists it and `pass_place` places a relative child, and a blending column's previous sample is
+      kept at the step's first write, so Output blends from it. A send whose target is gone is counted `Gone`, one whose
+      target holds no C `NoComponent`, and the queue is cleared. Nothing counts `Unloaded` until zones unload (KYR-61).
+  - **A send orders nothing and conflicts with nothing:** it lands after every processor of its phase, so a writer of
+    C needs no order with a sender of C, and a processor later in the phase reads C as it was before the sends.
+  - **Settled at the step, for the owner to object to:**
+    1. **A processor that runs more than once a step sends nothing,** by its own iterations or its group's: its sends
+       land once, at the phase's end, so no round would see another's, and each target would keep its first round's.
+       It is refused naming why. Lifted when a solver needs sends that land each round.
+    2. **A hook taking `Send<C>` is refused:** a hook runs as a row is made or removed, outside a step, where no
+       phase's end lands a send.
+    3. **The collider stopgap counts a send as a mover** (physics.md § Decided, 2026-12-07, item 2, until KYR-82). A
+       send of a kind of transform may land on any entity holding that kind, so a collider on such an entity, or on a
+       relative child under one, is refused, naming the sender and the kind. KYR-82's moving bodies replace it.
+    4. **The world answers each sent C's drops by a method named for it,** `drops_<C>(of:)`, as it names each table
+       and queue, until tooling asks for one surface over every queue.
+  - **Tested:** 18 cases.
+    - **In the `live` fixture** (`requires:live`, now 12 cases), mast's bell is rung by sends in Constraints:
+      - `toll` sends from mast to the handle that names no entity;
+      - `bang` runs once and sends to mast, as no entity;
+      - `ring` sends from `ark`, whose handle is the highest and whose row runs first, and from mast's eye, each twice
+        to mast and once to itself, which holds no bell.
+
+      The eye's first send lands, 11 at step 1 and 12 at step 2. Every other rule gives another number: the first add
+      overall 7, the last 911, the once-run processor keeping mast's handle 7. `listen`, later in the phase, hears the
+      bell as it was, 0 then 11. Each step drops 4 sends as lost, 1 as gone and 2 as holding none, counted from zero.
+      Post's eye sends itself its relative transform, 1 m higher each step: it is placed under post that step, at Y
+      2 m and then 3 m, and Output draws its own Y midway at 2.5 m, from the sample it replaced.
+    - **In the `processors` fixture**, now 73 cases: a send of `Beat` and of the engine's `WorldTransform` refused for
+      nothing; a writer of `Beat` in no conflict with its senders; a sender that runs twice a step refused, and one in
+      a group that runs three times, naming the group.
+    - **In `mishooked`:** a hook that sends refused.
+    - **In `physical`**, 7 cases on records written for one run: a processor sending `WorldTransform` refuses the
+      wall's collider and its post's, under it; one sending `RelativeTransform` refuses the post's alone.
+    - **Red before the change:** on 3a's tool the `live` fixture was refused, sends not built, and so were the
+      senders' cases, the hook's and the colliders'. The checks of absence are proved by mutation.
+  - **The smoke:** the engine's tests, 1,297, and the tool's, 578, natively in debug, none failed. `kyoten check` holds
+    the engine's fence, tiers and platform rule.
+  - **Mutations** run on these fixtures after the push, and their verdicts go in the next commit.
+  - **Next:** step 4, a `Handle` field written in records as a child's path.

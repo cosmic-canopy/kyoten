@@ -45,4 +45,6 @@ unsafe fn void hookedTests(ref Tally t, ref Setup s) {
     // Another entity's component read live (components § Decided, 2026-12-12, KYR-62's second part, step 3).
     says(t: t, name: "mishooked: a hook reading another entity's component live is refused: it runs outside a step, and reads its own row alone", r: mis,
          words: allOf(a: "hook `mishooked::sim::peeks`, `L`'s `onGain`, takes `const ref Current<A>`", b: "outside a step", c: "in a processor"));
+    says(t: t, name: "mishooked: a hook sending a component is refused: it runs outside a step, where no phase's end lands a send", r: mis,
+         words: allOf(a: "hook `mishooked::sim::rings`, `M`'s `onGain`, takes `ref Send<M>`", b: "no phase's end lands a send", c: "send in a processor"));
 }

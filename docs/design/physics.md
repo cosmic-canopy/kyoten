@@ -337,7 +337,9 @@
      (the owner: "So basically a stopgap until we build it?"), in place of a collider left where it was made. What
      replaces it is KYR-82: question 9's `Body`, its motion type and mass, kinematic and dynamic, and several shapes
      on one body, `@kama/jolt`'s JOLT-3. `@kama/jolt` already adds static, kinematic and dynamic bodies; the
-     `PhysicsBackend` contract has `addStatic` alone.
+     `PhysicsBackend` contract has `addStatic` alone. Since `Send<C>` is built, a send of a kind of transform counts as
+     a mover too: it may land on any entity holding that kind, so a collider on one, or under one, is refused, naming
+     the sender ([components.md](components.md) § Decided, 2026-12-13, its second built entry).
   3. **KYR-82 is built right after the player, its head and `Current<C>` and `Send<C>`, before the glTF level** (the
      owner: "Yes, right after the player", and "I agree we build what we need as soon as reasonable"), its own
      questions asked at its start: who writes a moving body's transform, mass, and named collision layers.

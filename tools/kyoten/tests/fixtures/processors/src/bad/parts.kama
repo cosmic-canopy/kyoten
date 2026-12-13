@@ -9,7 +9,7 @@ export { Hp, Armor, Mark, Score, Ghostly, refTime, timeByValue, handleByRef, byV
          loopB, hitA, hitB, outer, inner, seven, eleven, padInUpdate, schemeBlind, Panel, drawsPanel, readsPanel, setsPanel,
          readsTyping, Lamp, refTransform, constRefTransform, turnsInOutput, seesInOutput, movesA, movesB, readsA, readsB,
          Aim, Push, Beat, readsLive, refLive, liveWorld, liveInterface, liveOwnState, liveAndWrites, movesAndLive, sendsBeat,
-         sendsMoves, constRefSend, sendsAim, sendsPush, sendsInOutput, Moon, Sun, Tide, ringA, ringB, tideA, tideB, Star,
+         sendsMoves, constRefSend, sendsAim, sendsPush, sendsInOutput, writesBeat, sendsTwice, sendsInLoop, Moon, Sun, Tide, ringA, ringB, tideA, tideB, Star,
          orbitA, orbitB };
 
 type value Hp { public int32 hp = 10; public default ctor make() { } }
@@ -70,9 +70,10 @@ fn void movesB(ref WorldTransform t) { }
 fn void readsA(const Transform t) { }
 fn void readsB(const ref WorldTransform t) { }
 // Another entity's component, read live through `Current<C>` or sent through `Send<C>` (components § Decided,
-// 2026-12-12, KYR-62's second part): each refused naming its fix, and one that passes refused as not built until the
-// generated reader and send queue (its step 3). `Aim`'s record states no `combine`, `Push`'s states `Sum`, and `Beat`'s
-// states `First`, as the engine's `WorldTransform` does.
+// 2026-12-12, KYR-62's second part): each refused naming its fix, and one that passes built (its step 3). `Aim`'s record
+// states no `combine`, `Push`'s states `Sum`, and `Beat`'s states `First`, as the engine's `WorldTransform` does. A send
+// lands at the phase's end, so `writesBeat` and the senders of `Beat` need no order; one that runs more than once a step,
+// `sendsTwice` by its own iterations and `sendsInLoop` by its group's, is refused.
 type value Aim { public int32 at = 0; public default ctor make() { } }
 type value Push { public int32 by = 0; public default ctor make() { } }
 type value Beat { public int32 n = 0; public default ctor make() { } }
@@ -89,6 +90,9 @@ fn void constRefSend(const ref Hp h, const ref Send<Beat> beats) { }
 fn void sendsAim(const ref Hp h, ref Send<Aim> aims) { }
 fn void sendsPush(const ref Hp h, ref Send<Push> pushes) { }
 fn void sendsInOutput(const ref Hp h, ref Send<Beat> beats) { }
+fn void writesBeat(ref Beat b) { }
+fn void sendsTwice(const ref Hp h, ref Send<Beat> beats) { }
+fn void sendsInLoop(const ref Hp h, ref Send<Beat> beats) { }
 
 // Orders that live reads make (KYR-62's second part, step 3): a live read runs after its component's writers, so these
 // run in circles. In group `ring` only live reads close the circle; at Input's top level a stated order and a live read

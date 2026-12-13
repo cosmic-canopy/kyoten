@@ -1,12 +1,20 @@
-// Another entity's component read live, `Current<C>` (components § Decided, 2026-12-12, KYR-62's second part, step 3):
-// a child reads its parent's aim through its link, after this step's writer of aims though no order is stated, and
-// reads a parent holding no aim, and the handle that names no entity, as gone. In Output, a child reads its parent's
-// place live, blended at the frame's time, as the parent's own read is.
+// Another entity's component read live, `Current<C>`, and sent, `Send<C>` (components § Decided, 2026-12-12, KYR-62's
+// second part, step 3). A child reads its parent's aim through its link, after this step's writer of aims though no
+// order is stated, and reads a parent holding no aim, and the handle that names no entity, as gone. In Output, a child
+// reads its parent's place live, blended at the frame's time, as the parent's own read is.
+//
+// Sends ring mast's bell in Constraints, where `toll`, `bang`, `ring` and `listen` run in that order: `toll` from mast,
+// to the handle that names no entity; `bang`, once, to mast, as no entity; `ring` from `ark`, whose handle is highest
+// and whose row runs first, then from mast's eye, each twice to mast and once to itself, which holds no bell. The sends
+// land at the phase's end by `First`, the eye's first, so `listen` hears the bell as it was. Post's eye sends itself its
+// relative transform, lifted, which is placed at the step's end.
 
-import { core::println, std::math::F32Vec3, std::math::floor, kyoten::frame::Handle, kyoten::world::ChildOf,
-         kyoten::world::WorldTransform, kyoten::world::Current };
+import { core::println, std::math::F32Vec3, std::math::floor, kyoten::frame::Handle, kyoten::frame::Time,
+         kyoten::world::ChildOf, kyoten::world::WorldTransform, kyoten::world::RelativeTransform, kyoten::world::Current,
+         kyoten::world::Send };
 
-export { Aim, Raiser, Slider, Seen, peek, raise, slide, showSeen, showMast, showAbove };
+export { Aim, Raiser, Slider, Seen, Bell, Heard, Ringer, Lifter, Belfry, peek, raise, slide, remember, toll, bang, ring,
+         listen, lift, showSeen, showMast, showAbove, showBell, showEye };
 
 @generate(Serializable, Deserializable)
 type value Aim { @field public float32 pitch = 0.0; public default ctor make() { } }
@@ -26,6 +34,22 @@ type value Seen {
     public default ctor make() { }
 }
 
+@generate(Serializable, Deserializable)
+type value Bell { @field public int32 rung = 0; public default ctor make() { } }
+
+@generate(Serializable, Deserializable)
+type value Heard { @field public int32 during = 0; public default ctor make() { } }
+
+@generate(Serializable, Deserializable)
+type value Ringer { @field public int32 tone = 0; public default ctor make() { } }
+
+@generate(Serializable, Deserializable)
+type value Lifter { @field public float32 dy = 0.0; public default ctor make() { } }
+
+// The world's: the handle of the entity whose bell rings, which `remember` keeps.
+@generate(Serializable, Deserializable)
+type value Belfry { @skip public Handle who = Handle.none(); public default ctor make() { } }
+
 fn float32 pitchOf(const ref Current<Aim> aims, Handle who) {
     return match (aims.get(of: who)) { case Here(value: a): a.pitch; case Gone: -1.0; case Unloaded: -2.0; };
 }
@@ -39,6 +63,38 @@ fn void raise(ref Aim aim, const ref Raiser r) { aim.pitch = aim.pitch + r.by; }
 
 fn void slide(ref WorldTransform t, const ref Slider s) {
     t.position = F32Vec3.of(x: t.position.x + s.dx, y: t.position.y, z: t.position.z);
+}
+
+fn void remember(Handle me, const ref Bell b, ref Belfry belfry) { belfry.who = me; }
+
+fn void toll(const ref Bell b, ref Send<Bell> bells) {
+    Bell made = Bell.make();
+    made.rung = 99;
+    bells.add(to: Handle.none(), value: made);
+}
+
+fn void bang(const ref Belfry belfry, ref Send<Bell> bells) {
+    Bell made = Bell.make();
+    made.rung = 7;
+    bells.add(to: belfry.who, value: made);
+}
+
+fn void ring(const ref Ringer r, Handle me, const ref Belfry belfry, const ref Time time, ref Send<Bell> bells) {
+    Bell made = Bell.make();
+    made.rung = r.tone + cast<int32>(time.step);
+    bells.add(to: belfry.who, value: made);
+    Bell again = made;
+    again.rung = made.rung + 900;
+    bells.add(to: belfry.who, value: again);
+    bells.add(to: me, value: made);
+}
+
+fn void listen(const ref Bell b, ref Heard h) { h.during = b.rung; }
+
+fn void lift(const ref RelativeTransform t, const ref Lifter l, Handle me, ref Send<RelativeTransform> moves) {
+    RelativeTransform lifted = t;
+    lifted.position = F32Vec3.of(x: t.position.x, y: t.position.y + l.dy, z: t.position.z);
+    moves.add(to: me, value: lifted);
 }
 
 // Metres to whole millimetres, to the nearest.
@@ -72,4 +128,20 @@ fn void showAbove(const ref ChildOf link, Handle me, const ref Current<WorldTran
         case Gone: { println(s: "above: slot ${slot} reads its parent gone"); }
         case Unloaded: { println(s: "above: slot ${slot} reads its parent unloaded"); }
     };
+}
+
+fn void showBell(const ref Bell b, const ref Heard h, Handle me) {
+    uint32 slot = me.slot();
+    int32 rung = b.rung;
+    int32 during = h.during;
+    println(s: "bell: slot ${slot} rung ${rung} heard ${during}");
+}
+
+fn void showEye(const ref RelativeTransform t, const ref Lifter l, Handle me) {
+    uint32 slot = me.slot();
+    int32 own = mm(metres: t.position.y);
+    F32Vec3 at = t.world().position();
+    int32 y = mm(metres: at.y);
+    int32 z = mm(metres: at.z);
+    println(s: "eye: slot ${slot} own y ${own} at y ${y} z ${z}");
 }
