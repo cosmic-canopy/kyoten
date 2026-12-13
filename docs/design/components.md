@@ -3763,7 +3763,13 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
     not kept, each bound of the clamp dropped, the send dropped, the head's place not kept, and the path left out of
     the records.
   - **The records:** fps's lines 58 to 71 and its web code 621,236 B to 625,482 B, each written with its reason.
-  - **Next:** its mutations, after the push.
+  - **Its mutations, each caught** (the seventy-ninth session, on a worktree of fps at `c6db8a7`, fps's group alone,
+    natively, debug and release, its 48 cases green first; each file restored byte for byte). Four turn the three tilt
+    cases red, the mouse's two and the right stick's: the sign turned over, the pitch not kept, the send aimed at no
+    entity, and the head's path left out of the records. The upper bound dropped turns "looked up hard" red, and the
+    lower bound put out of reach (`0.0 - aim.limit * 100.0`) "looked down hard". The head's place not kept turns five
+    red: the air's, the landing's, the crate's face and the two mouse tilts. The lower bound's first form,
+    `0.0 - 100.0`, kama refused to compile, so it was not a catch; the refusal is a kama bug, KY-84.
 - **2026-12-13, the owner: fps keeps the look at the root** (the seventy-eighth session, asked in full in the chat with
   the comparison above: "1 yes your rec"). The two forms play the same, draw the same frames and cost the same step, and
   the root form costs 13 lines and 4,246 B of web code. It is kept as the form peers' templates write, Godot's voxel
