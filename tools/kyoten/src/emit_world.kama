@@ -185,7 +185,8 @@ fn string previousColumn(const ref string field) { return "previous_" + field; }
 // type's name does, so this one never meets a component's.
 fn string handleColumn() { return "entity_handle"; }
 
-fn string tablesKama(const ref string game, const ref DynamicArray<Family> families, const ref Schedule s) {
+fn string tablesKama(const ref string game, const ref DynamicArray<Family> families, const ref Schedule s,
+                     const ref SortedMap<string, bool> reserving) {
     ImportSet imports = ImportSet.make(module: copy game);
     foreach (const ref Family f in families.iterConst()) {
         imports.declare(name: chunkType(f: f));
@@ -290,38 +291,56 @@ fn string tablesKama(const ref string game, const ref DynamicArray<Family> famil
         }
         foreach (const ref string reader in liveFunctionsOf(f: f, s: s).iterConst()) { t = t + "    friend " + reader + "[chunks];\n"; }
         t = t + "\n    public ctor make(isize count) { this.chunks = " + fixed + ".make(size: count); }\n\n";
-        t = t + "    // A row from a prefab's values, with the handle the lookup issues at its place, or none when every chunk is\n";
-        t = t + "    // full: the budget refuses (components § Decided, question 6)" + (f.linked() ? "; a child's link beside them.\n" : ".\n");
-        string link = f.linked() ? ", " + imports.nameOf(path: childOf()) + " link" : "";
-        t = t + "    public fn Optional<" + handle + "> add(ref " + lookupType + " lookup, int32 table, " + prefabType(f: f) + " row" + link + ") {\n";
-        t = t + "        isize k = 0;\n";
-        t = t + "        while (k < this.chunks.length()) {\n";
-        t = t + "            isize n = this.chunks[k]." + handleColumn() + ".length();\n";
-        t = t + "            if (n < cast<isize>(" + rows + ")) {\n";
-        t = t + "                " + handle + " who = lookup.issue(at: " + place + ".of(table: table, chunk: cast<int32>(k), row: cast<int32>(n)));\n";
-        isize i = 0;
-        foreach (const ref Component c in f.components().iterConst()) {
-            string ty = imports.nameOf(path: c.path());
-            // A child's link is no prefab's value: the loader hands it in beside the row.
-            string from = c.path() == childOf() ? "link" : "row." + c.field();
-            t = t + "                Result<Unit, " + full + "<" + ty + ">> added${i} = this.chunks[k]." + c.field() + ".add(item: " + from + ");\n";
-            if (s.blends(path: c.path())) {
-                t = t + "                Result<Unit, " + full + "<" + ty + ">> before${i} = this.chunks[k]." + previousColumn(field: c.field()) + ".add(item: row." + c.field() + ");\n";
+        // A family that places a handle reserved before its tree's rows (components § Decided, 2026-12-13, question 2)
+        // also adds a row at that handle, `addAs`.
+        DynamicArray<bool> forms = DynamicArray.empty();
+        forms.add(item: false);
+        if (reserving.contains(key: f.root())) { forms.add(item: true); }
+        foreach (const ref bool reserved in forms.iterConst()) {
+            string link = f.linked() ? ", " + imports.nameOf(path: childOf()) + " link" : "";
+            if (reserved) {
+                t = t + "\n    // A row from a prefab's values at `who`, a handle reserved before its tree's rows were made, placed now, or none\n";
+                t = t + "    // when every chunk is full, `who` left reserved and gone: the budget refuses (components § Decided, question 6)" + (f.linked() ? "; a\n    // child's link beside them.\n" : ".\n");
+                t = t + "    public fn Optional<" + handle + "> addAs(ref " + lookupType + " lookup, " + handle + " who, int32 table, " + prefabType(f: f) + " row" + link + ") {\n";
+            } else {
+                t = t + "    // A row from a prefab's values, with the handle the lookup issues at its place, or none when every chunk is\n";
+                t = t + "    // full: the budget refuses (components § Decided, question 6)" + (f.linked() ? "; a child's link beside them.\n" : ".\n");
+                t = t + "    public fn Optional<" + handle + "> add(ref " + lookupType + " lookup, int32 table, " + prefabType(f: f) + " row" + link + ") {\n";
             }
-            i = i + 1;
+            t = t + "        isize k = 0;\n";
+            t = t + "        while (k < this.chunks.length()) {\n";
+            t = t + "            isize n = this.chunks[k]." + handleColumn() + ".length();\n";
+            t = t + "            if (n < cast<isize>(" + rows + ")) {\n";
+            if (reserved) {
+                t = t + "                lookup.place(who: who, at: " + place + ".of(table: table, chunk: cast<int32>(k), row: cast<int32>(n)));\n";
+            } else {
+                t = t + "                " + handle + " who = lookup.issue(at: " + place + ".of(table: table, chunk: cast<int32>(k), row: cast<int32>(n)));\n";
+            }
+            isize i = 0;
+            foreach (const ref Component c in f.components().iterConst()) {
+                string ty = imports.nameOf(path: c.path());
+                // A child's link is no prefab's value: the loader hands it in beside the row.
+                string from = c.path() == childOf() ? "link" : "row." + c.field();
+                t = t + "                Result<Unit, " + full + "<" + ty + ">> added${i} = this.chunks[k]." + c.field() + ".add(item: " + from + ");\n";
+                if (s.blends(path: c.path())) {
+                    t = t + "                Result<Unit, " + full + "<" + ty + ">> before${i} = this.chunks[k]." + previousColumn(field: c.field()) + ".add(item: row." + c.field() + ");\n";
+                }
+                i = i + 1;
+            }
+            if (relative) {
+                string placeType = imports.nameOf(path: "kyoten::frame::WorldPlace");
+                t = t + "                Result<Unit, " + full + "<" + placeType + ">> shownAt = this.chunks[k]." + shownPlace() + ".add(item: " + placeType + ".identity());\n";
+                t = t + "                Result<Unit, " + full + "<uint32>> shownCut = this.chunks[k]." + shownCuts() + ".add(item: 0);\n";
+            }
+            t = t + "                Result<Unit, " + full + "<" + handle + ">> addedHandle = this.chunks[k]." + handleColumn() + ".add(item: who);\n";
+            t = t + "                return Optional::Some(value: who);\n";
+            t = t + "            }\n";
+            t = t + "            k = k + 1;\n";
+            t = t + "        }\n";
+            t = t + "        return Optional::None;\n";
+            t = t + "    }\n";
         }
-        if (relative) {
-            string placeType = imports.nameOf(path: "kyoten::frame::WorldPlace");
-            t = t + "                Result<Unit, " + full + "<" + placeType + ">> shownAt = this.chunks[k]." + shownPlace() + ".add(item: " + placeType + ".identity());\n";
-            t = t + "                Result<Unit, " + full + "<uint32>> shownCut = this.chunks[k]." + shownCuts() + ".add(item: 0);\n";
-        }
-        t = t + "                Result<Unit, " + full + "<" + handle + ">> addedHandle = this.chunks[k]." + handleColumn() + ".add(item: who);\n";
-        t = t + "                return Optional::Some(value: who);\n";
-        t = t + "            }\n";
-        t = t + "            k = k + 1;\n";
-        t = t + "        }\n";
-        t = t + "        return Optional::None;\n";
-        t = t + "    }\n}\n";
+        t = t + "}\n";
     }
     return t;
 }
@@ -1659,7 +1678,8 @@ fn int32 actionsWindow(const ref string game, const ref Schedule s) {
 }
 
 fn string worldKama(const ref string game, const ref DynamicArray<Family> families, const ref Schedule s,
-                    const ref string actionLines, isize views, const ref string viewLines) {
+                    const ref string actionLines, isize views, const ref string viewLines,
+                    const ref SortedMap<string, bool> reserving) {
     string worldType = worldTypeName();
     ImportSet imports = worldImports(game: game, families: families, s: s);
     string handle = imports.nameOf(path: "kyoten::frame::Handle");
@@ -1813,6 +1833,11 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
     string renderListType = imports.nameOf(path: "kyoten::frame::RenderFrame");
     t = t + "    public fn void extract(ref " + renderListType + " into, const ref " + frameTime + " at) { " + extractPass()
         + "(w: this, into: into, at: at); }\n";
+    if (reserving.length() > 0) {
+        t = t + "\n    // A handle for an entity whose row is made later, as a tree whose rows hold `Handle` fields reserves each of its\n";
+        t = t + "    // handles before it makes a row (components § Decided, 2026-12-13, question 2): it answers gone until placed.\n";
+        t = t + "    public fn " + handle + " reserve() { return this.lookup.reserve(); }\n";
+    }
     isize k = 0;
     foreach (const ref Family f in families.iterConst()) {
         string prefab = imports.nameOf(path: inFenced(game: game, name: prefabType(f: f)));
@@ -1823,6 +1848,13 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
         t = t + "    public fn Optional<" + handle + "> create_" + f.ident() + "(" + prefab + " prefab" + link + ") {\n";
         t = t + "        return this." + tableField(f: f) + ".add(lookup: this.lookup, table: ${k}, row: prefab" + linked + ");\n";
         t = t + "    }\n";
+        if (reserving.contains(key: f.root())) {
+            t = t + "\n    // A new entity of `" + f.root() + "`'s family at `who`, a handle `reserve` gave, or none when its table is full and\n";
+            t = t + "    // `who` stays gone: what the loader calls for a tree whose rows hold `Handle` fields.\n";
+            t = t + "    public fn Optional<" + handle + "> place_" + f.ident() + "(" + handle + " who, " + prefab + " prefab" + link + ") {\n";
+            t = t + "        return this." + tableField(f: f) + ".addAs(lookup: this.lookup, who: who, table: ${k}, row: prefab" + linked + ");\n";
+            t = t + "    }\n";
+        }
         k = k + 1;
     }
     if (gains) {

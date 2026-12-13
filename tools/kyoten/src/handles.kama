@@ -1,0 +1,132 @@
+// A component's `Handle` fields as records write them (components § Decided, 2026-12-12, item 1, and 2026-12-13): the
+// path of an entity below the one holding the field (`"head"`, `"head/eye"`), which the loader turns into that entity's
+// handle as it makes the tree. The build reads each path as the loader will, through kyoten::content's own `liftPath`
+// and `targetOf`, so the two refuse in the same words, variants and content layers applied:
+//
+// - a value that is not a path, or an empty one;
+// - a path that names no entity below the one holding the field;
+// - a `Handle` field its serialization reads that is not public, which the loader could not set: kama's reader would
+//   take a record's raw handle for it, and records never hold handles;
+// - and, in a family holding one, a component whose field would be `targets`, the name its prefab type holds where
+//   each `Handle` field points.
+
+import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::content::LoadRefusals,
+         kyoten::content::Subtree, kyoten::content::Placement, kyoten::content::liftPath, kyoten::content::targetOf,
+         kyoten::content::subjectOf, kyoten::content::rootOf, Records, Index, HandleField, Refusals, Family, Component, spellingsOf, shownName };
+
+export { checkHandles, checkPlacedHandles, treeOf, heldHandles, handleTargets, handleTrees, reservingFamilies };
+
+// The entities `root`'s tree makes, in the order its `tree_` function reserves their handles: the root, then each
+// entity below it, depth-first by name, as the content's `entityNames` lists them.
+fn DynamicArray<string> treeOf(const ref DynamicArray<string> entities, const ref string root) {
+    DynamicArray<string> tree = DynamicArray.empty();
+    string under = root + "/";
+    foreach (const ref string e in entities.iterConst()) {
+        if (e == root || e.startsWith(prefix: under)) { tree.add(item: copy e); }
+    }
+    return tree;
+}
+
+// The field of a family's prefab type that holds where each `Handle` field points in its tree.
+fn string handleTargets() { return "targets"; }
+
+// Whether any component of a family holds a `Handle` field its serialization reads.
+fn bool heldHandles(const ref Family f, const ref Index idx) {
+    foreach (const ref Component c in f.components().iterConst()) {
+        if (idx.handlesAt(path: c.path()).length() > 0) { return true; }
+    }
+    return false;
+}
+
+// The prefabs whose trees reserve every handle before they make a row, so each row is made whole (components § Decided,
+// 2026-12-13, question 2): each whose tree holds an entity of a family holding a `Handle` field. Every other tree is
+// made as before, each handle issued as its row is made, in the same order.
+fn SortedMap<string, bool> handleTrees(const ref DynamicArray<Family> families, const ref Index idx) {
+    SortedMap<string, bool> roots = SortedMap.empty();
+    foreach (const ref Family f in families.iterConst()) {
+        if (!heldHandles(f: f, idx: idx)) { continue; }
+        foreach (const ref string m in f.members().iterConst()) { roots.put(key: rootOf(path: m), value: true); }
+    }
+    return roots;
+}
+
+// The families that place a handle reserved before their row, by their base: each with a member in a tree
+// `handleTrees` names. Their `make_` takes the handle, which a tree that reserves none reserves as the row is made.
+fn SortedMap<string, bool> reservingFamilies(const ref DynamicArray<Family> families, const ref SortedMap<string, bool> trees) {
+    SortedMap<string, bool> made = SortedMap.empty();
+    foreach (const ref Family f in families.iterConst()) {
+        foreach (const ref string m in f.members().iterConst()) {
+            if (trees.contains(key: rootOf(path: m))) { made.put(key: copy f.root(), value: true); }
+        }
+    }
+    return made;
+}
+
+// Each line of `found` into `no` once: a variant's chain lays its base's trees again, so a base's bad value is found
+// for each entity laid from it.
+fn void addOnce(const ref LoadRefusals found, ref SortedMap<string, bool> said, ref Refusals no) {
+    foreach (const ref string l in found.lines().iterConst()) {
+        if (said.contains(key: l)) { continue; }
+        said.put(key: copy l, value: true);
+        no.addLine(line: l);
+    }
+}
+
+// The `Handle` fields of every entity the content makes, its prefabs and their children, as records write them.
+unsafe fn void checkHandles(const ref Records r, const ref Index idx, const ref DynamicArray<Family> families,
+                            ref Refusals no) {
+    SortedMap<string, bool> said = SortedMap.empty();
+    foreach (const ref Family f in families.iterConst()) {
+        if (heldHandles(f: f, idx: idx)) {
+            foreach (const ref Component c in f.components().iterConst()) {
+                if (c.field() != handleTargets()) { continue; }
+                string subject = subjectOf(path: f.root());
+                string name = idx.nameAt(path: c.path());
+                no.add(where: r.content().fileOf(prefab: f.root()), what: "${subject}: component `${name}` would be the field `targets`, which its prefab type holds for where its `Handle` fields point: rename the type");
+            }
+        }
+        foreach (const ref Component c in f.components().iterConst()) {
+            string shown = shownName(c: c, idx: idx);
+            bool whole = !idx.defaultAt(path: c.path());
+            DynamicArray<string> spellings = spellingsOf(c: c, idx: idx);
+            foreach (const ref HandleField h in idx.handlesAt(path: c.path()).iterConst()) {
+                if (!h.isPublic()) {
+                    string line = h.file() + ": `" + shown + "`'s `" + h.name() + "` is a `Handle` its serialization reads, which a record writes as the path of an entity below its holder and the loader sets: make it `public`, or `@skip` it to keep it out of records";
+                    if (!said.contains(key: line)) {
+                        said.put(key: copy line, value: true);
+                        no.addLine(line: line);
+                    }
+                    continue;
+                }
+                foreach (const ref string e in f.members().iterConst()) {
+                    LoadRefusals quiet = LoadRefusals.make();
+                    DynamicArray<Subtree> trees = r.content().subtreesOf(prefab: e, spellings: spellings, no: quiet);
+                    LoadRefusals found = LoadRefusals.make();
+                    string path = liftPath(trees: trees, key: h.key(), component: shown, whole: whole, no: found);
+                    DynamicArray<string> tree = treeOf(entities: r.entityNames(), root: rootOf(path: e));
+                    isize at = targetOf(tree: tree, holder: e, path: path, subject: subjectOf(path: e), component: shown,
+                                        key: h.key(), file: r.content().fileOf(prefab: e), no: found);
+                    addOnce(found: found, said: said, no: no);
+                }
+            }
+        }
+    }
+}
+
+// The `Handle` fields a placement's values re-point, its path relative to the placed prefab, read as the loader's
+// `lay_` function reads them.
+unsafe fn void checkPlacedHandles(const ref Placement p, const ref Family f, const ref Records r, const ref Index idx,
+                                  ref LoadRefusals found) {
+    foreach (const ref Component c in f.components().iterConst()) {
+        string shown = shownName(c: c, idx: idx);
+        DynamicArray<string> spellings = spellingsOf(c: c, idx: idx);
+        foreach (const ref HandleField h in idx.handlesAt(path: c.path()).iterConst()) {
+            if (!h.isPublic()) { continue; }
+            DynamicArray<Subtree> trees = p.subtreesOf(spellings: spellings);
+            string path = liftPath(trees: trees, key: h.key(), component: shown, whole: false, no: found);
+            DynamicArray<string> tree = treeOf(entities: r.entityNames(), root: p.prefab());
+            isize at = targetOf(tree: tree, holder: p.prefab(), path: path, subject: "placement `" + p.placed() + "`",
+                                component: shown, key: h.key(), file: p.file(), no: found);
+        }
+    }
+}

@@ -1,0 +1,77 @@
+// A `Handle` field written in records as the path of an entity below its holder (components § Decided, 2026-12-12,
+// item 1, and 2026-12-13, KYR-62's second part, step 4). A looker reads the aim of each entity its fields name, live: a
+// root looks at its head and its head's eye, written under the key `farther`; a child at its own eye, the path relative
+// to it; a field the records leave out names no entity and reads as gone. Its gain hook shows each field already
+// filled as its row is made, before the rows it names: the tree's handles are reserved first. An anchor, which elects no
+// `default ctor`, is read whole.
+
+import { core::println, kyoten::frame::Handle, kyoten::world::Current };
+
+export { Aim, Looker, Seen, Anchor, look, gotLooker, showSeen, showAnchor };
+
+@generate(Serializable, Deserializable)
+type value Aim { @field public float32 pitch = 0.0; public default ctor make() { } }
+
+// Three entities an entity looks at, each written in records as a path below it.
+@generate(Serializable, Deserializable)
+type value Looker {
+    @field public Handle head = Handle.none();
+    @field(name: "farther") public Handle eye = Handle.none();
+    @field public Handle spare = Handle.none();
+    public default ctor make() { }
+}
+
+// What a looker read through each field: the pitch there, -1 for an entity gone.
+@generate(Serializable, Deserializable)
+type value Seen {
+    @field public float32 head = 0.0;
+    @field public float32 eye = 0.0;
+    @field public float32 spare = 0.0;
+    public default ctor make() { }
+}
+
+// A handle in a component that elects no `default ctor`, so a prefab lists it and the loader reads it whole.
+@generate(Serializable, Deserializable)
+type value Anchor {
+    @field public Handle to;
+    @field public int32 n;
+    public ctor of(Handle to, int32 n) {
+        this.to = to;
+        this.n = n;
+    }
+}
+
+fn float32 pitchOf(const ref Current<Aim> aims, Handle who) {
+    return match (aims.get(of: who)) { case Here(value: a): a.pitch; case Gone: -1.0; case Unloaded: -2.0; };
+}
+
+fn void look(const ref Looker l, ref Seen seen, const ref Current<Aim> aims) {
+    seen.head = pitchOf(aims: aims, who: l.head);
+    seen.eye = pitchOf(aims: aims, who: l.eye);
+    seen.spare = pitchOf(aims: aims, who: l.spare);
+}
+
+fn void gotLooker(Handle me, const ref Looker l) {
+    uint32 slot = me.slot();
+    uint32 head = l.head.slot();
+    uint32 eye = l.eye.slot();
+    println(s: "gained: slot ${slot} head ${head} eye ${eye}");
+}
+
+fn void showSeen(const ref Looker l, const ref Seen seen, Handle me) {
+    uint32 slot = me.slot();
+    uint32 head = l.head.slot();
+    uint32 eye = l.eye.slot();
+    uint32 spare = l.spare.slot();
+    float32 sawHead = seen.head;
+    float32 sawEye = seen.eye;
+    float32 sawSpare = seen.spare;
+    println(s: "seen: slot ${slot} head ${head} eye ${eye} spare ${spare} saw ${sawHead} ${sawEye} ${sawSpare}");
+}
+
+fn void showAnchor(const ref Anchor a, Handle me) {
+    uint32 slot = me.slot();
+    uint32 to = a.to.slot();
+    int32 n = a.n;
+    println(s: "anchor: slot ${slot} to ${to} n ${n}");
+}

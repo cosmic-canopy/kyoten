@@ -1,0 +1,26 @@
+// A fixture whose `Handle` fields the build refuses (components § Decided, 2026-12-13, KYR-62's second part, step 4).
+
+import { kyoten::frame::Handle };
+
+export { Looker, Hidden, Targets, Tag };
+
+@generate(Serializable, Deserializable)
+type value Looker {
+    @field public Handle head = Handle.none();
+    @field(name: "farther") public Handle eye = Handle.none();
+    public default ctor make() { }
+}
+
+// Its `Handle` field is private, which the loader could not set from a record's path.
+@generate(Serializable, Deserializable)
+type value Hidden {
+    @field Handle secret = Handle.none();
+    public default ctor make() { }
+}
+
+// Its field would be `targets`, which a prefab type holding a `Handle` field keeps for where each points.
+@generate(Serializable, Deserializable)
+type value Targets { @field public int32 n = 0; public default ctor make() { } }
+
+@generate(Serializable, Deserializable)
+type value Tag { @field public int32 n = 0; public default ctor make() { } }

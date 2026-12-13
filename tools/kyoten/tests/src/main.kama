@@ -23,7 +23,7 @@
 
 import { core::println, core::eprintln, core::env::args, std::collections::DynamicArray, Tally, Setup, Pick, spinTests,
          browserTests, scheduleTests, requiresTests, childrenTests, liveTests, refusalTests, fenceTests, drawnTests, templateTests,
-         exampleTests, bareTests, stagedTests, hookedTests, physicalTests };
+         exampleTests, bareTests, stagedTests, hookedTests, physicalTests, aimedTests };
 
 fn void usage() {
     eprintln(s: "usage: kyotenclitests <kyoten> <kama> <fixtures> [--wasm [--browsers <browsers.mjs>]] [--templates <dir>] [--examples <dir>] [--only <group>[:<fixture>]]");
@@ -41,6 +41,7 @@ unsafe fn void groups(ref Tally t, ref Setup s, ref Pick p) {
         if (p.fixture(name: "requires")) { requiresTests(t: t, s: s); }
         if (p.fixture(name: "children")) { childrenTests(t: t, s: s); }
         if (p.fixture(name: "live")) { liveTests(t: t, s: s); }
+        if (p.fixture(name: "aimed")) { aimedTests(t: t, s: s); }
     }
     if (p.group(name: "drawn") && p.fixture(name: "drawn")) { drawnTests(t: t, s: s); }
     if (p.group(name: "refusal")) { refusalTests(t: t, s: s, p: p); }

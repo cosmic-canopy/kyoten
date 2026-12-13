@@ -59,6 +59,7 @@ unsafe fn void refusalTests(ref Tally t, ref Setup s, ref Pick p) {
     if (p.fixture(name: "nopreload")) { nopreloadFixture(t: t, s: s); }
     if (p.fixture(name: "nested")) { nestedFixture(t: t, s: s); }
     if (p.fixture(name: "kinship")) { kinshipFixture(t: t, s: s); }
+    if (p.fixture(name: "misaimed")) { misaimedFixture(t: t, s: s); }
 }
 
 unsafe fn void lostdepFixture(ref Tally t, ref Setup s) {
@@ -395,6 +396,29 @@ unsafe fn void zonesFixture(ref Tally t, ref Setup s) {
           ok: quiet, why: z.said());
     t.verdict(name: "zones: a refusal writes nothing",
               why: has(path: s.fixture(at: "zones/src/zones.generated.kama")) ? "it wrote the loader" : "");
+}
+
+unsafe fn void misaimedFixture(ref Tally t, ref Setup s) {
+    // A `Handle` field written in records as the path of an entity below its holder, refused at build in the loader's
+    // own words, variants and content layers applied (components § Decided, 2026-12-13, KYR-62's second part, step 4).
+    install(t: t, s: s, game: "misaimed");
+    eraseDir(path: s.fixture(at: "misaimed/src/generated"));
+    erase(path: s.fixture(at: "misaimed/src/misaimed.generated.kama"));
+    Ran m = s.kyoten(command: "generate", game: "misaimed", more: none());
+    ranAs(t: t, name: "misaimed: refused", r: m, want: 1, says: "");
+    string content = "content/aim.records.json: ";
+    says(t: t, name: "misaimed: a path naming no entity below its holder is refused, naming those that are", r: m,
+         words: allOf(a: content + "prefab `nosey`, `Looker`: `head` names `nose`, which is no entity below this one: the entities below it are `ear` and `head`", b: "", c: ""));
+    says(t: t, name: "misaimed: a handle written as anything but a path is refused, under the key a record writes it", r: m,
+         words: allOf(a: content + "prefab `numbered`, `Looker`: `farther` holds a handle, written as the path of an entity below this one (\"head\", \"head/eye\"), and it is 3", b: "", c: ""));
+    says(t: t, name: "misaimed: a private `Handle` field its serialization reads is refused, naming its file", r: m,
+         words: allOf(a: "src/aim/aim.kama: `Hidden`'s `secret` is a `Handle` its serialization reads, which a record writes as the path of an entity below its holder and the loader sets: make it `public`, or `@skip` it to keep it out of records", b: "", c: ""));
+    says(t: t, name: "misaimed: a component that would be the field `targets` is refused in a family holding a `Handle` field", r: m,
+         words: allOf(a: content + "prefab `targeted`: component `Targets` would be the field `targets`, which its prefab type holds for where its `Handle` fields point: rename the type", b: "", c: ""));
+    says(t: t, name: "misaimed: a placement's path naming no entity below its prefab is refused at build", r: m,
+         words: allOf(a: "content/scenes/field/zone.0.0.records.json: placement `bad`, `Looker`: `head` names `nowhere`, which is no entity below this one: the entities below it are `ear` and `head`", b: "", c: ""));
+    t.verdict(name: "misaimed: each is refused once, and nothing else",
+              why: m.said().contains(substring: "kyoten: 5 refused") ? "" : m.said());
 }
 
 unsafe fn void nogenFixture(ref Tally t, ref Setup s) {

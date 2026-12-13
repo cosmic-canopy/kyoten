@@ -1,0 +1,12 @@
+{ "app": { "start": ["mast", "tall"], "firstScene": "field" },
+  "prefabs": {
+    "mast": { "WorldTransform": {}, "Looker": { "head": "head", "farther": "head/eye" }, "Seen": {}, "Anchor": { "n": 1 },
+              "note": "looks at its head and, as `farther`, its head's eye; leaves `spare` out, and its anchor's `to`",
+              "children": { "head": { "RelativeTransform": {}, "Aim": { "pitch": 2 }, "Looker": { "head": "eye" }, "Seen": {},
+                                      "note": "looks at its own eye, a path relative to itself",
+                                      "children": { "eye": { "RelativeTransform": {}, "Aim": { "pitch": 3 } } } } } },
+    "tall": { "from": "mast", "Looker": { "head": "head/eye" }, "Anchor": { "to": "head", "n": 2 },
+              "note": "a variant: re-points its head at its head's eye, and anchors to its head" },
+    "pole": { "WorldTransform": {},
+              "note": "no tree of it reserves, since no entity of it holds a `Handle` field; its tip, of the family `mast`'s eye is of, is made at a handle reserved as it is made",
+              "children": { "tip": { "RelativeTransform": {}, "Aim": { "pitch": 4 } } } } } }

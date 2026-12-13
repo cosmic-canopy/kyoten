@@ -24,9 +24,10 @@
 // - **What the build does not know is refused at load,** as a mod's would be: a prefab no family holds, and a
 //   placement naming one. Every refusal names its file, and one load names them all.
 
-import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::content::parentOf, headerLine, typeCase,
-         Family, Component, Index, ImportSet, Schedule, spellingsOf, worldSpellingsOf, shownName, worldTypeIn, gainHooksIn,
-         identOf, childOf, worldTransform, relativeTransform };
+import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::content::parentOf, kyoten::content::rootOf,
+         headerLine, typeCase, Family, Component, Index, HandleField, ImportSet, Schedule, spellingsOf, worldSpellingsOf,
+         shownName, worldTypeIn, gainHooksIn, identOf, childOf, worldTransform, relativeTransform, heldHandles,
+         handleTargets, treeOf };
 
 export { loaderKama, loaderFile };
 
@@ -50,6 +51,20 @@ fn string layFn(const ref Family f) { return "lay_" + f.ident(); }
 fn string makeFn(const ref Family f) { return "make_" + f.ident(); }
 // An entity and its children made: a prefab's from a row, a child's from its own prefab value under its parent.
 fn string treeFn(const ref string entity) { return "tree_" + identOf(path: entity); }
+
+// How many `Handle` fields of a component the loader sets: the public ones its serialization reads, since a private one
+// is refused at build.
+fn isize publicHandles(const ref Component c, const ref Index idx) {
+    isize n = 0;
+    foreach (const ref HandleField h in idx.handlesAt(path: c.path()).iterConst()) { if (h.isPublic()) { n = n + 1; } }
+    return n;
+}
+
+// Whether a family places a handle reserved before its row: one of its members is in a tree that reserves.
+fn bool placesReserved(const ref DynamicArray<Family> families, isize at, const ref SortedMap<string, bool> trees) {
+    foreach (const ref string m in families[at].members().iterConst()) { if (trees.contains(key: rootOf(path: m))) { return true; } }
+    return false;
+}
 
 // The family an entity is a member of, by its index, or -1 for none.
 fn isize familyIndexOf(const ref DynamicArray<Family> families, const ref string entity) {
@@ -129,7 +144,8 @@ fn string pushFolder(const ref string package, const ref string native, const re
 // `entities` is every entity the content makes, each prefab then its children, depth-first by name.
 fn string loaderKama(const ref string game, const ref DynamicArray<Family> families, const ref DynamicArray<string> entities,
                      const ref Index idx, const ref string contentDir, const ref string engineDir,
-                     const ref SortedMap<string, string> worldFields, const ref Schedule s) {
+                     const ref SortedMap<string, string> worldFields, const ref Schedule s,
+                     const ref SortedMap<string, bool> trees, const ref SortedMap<string, bool> reserving) {
     ImportSet names = ImportSet.make(module: copy game);
     bool anyMade = loaderImports(names: names, game: game, families: families, entities: entities, idx: idx,
                                  contentDir: contentDir, engineDir: engineDir, worldFields: worldFields, s: s);
@@ -138,8 +154,8 @@ fn string loaderKama(const ref string game, const ref DynamicArray<Family> famil
     t = t + loaderWorldMakers(names: names, game: game, worldFields: worldFields, s: s);
     t = t + loaderPrefabFns(names: names, game: game, families: families, idx: idx);
     t = t + loaderLoadPrefabs(names: names, game: game, families: families);
-    t = t + loaderMakeAndPlace(names: names, game: game, families: families, idx: idx, s: s);
-    t = t + loaderTrees(names: names, game: game, families: families, entities: entities);
+    t = t + loaderMakeAndPlace(names: names, game: game, families: families, idx: idx, s: s, reserving: reserving);
+    t = t + loaderTrees(names: names, game: game, families: families, entities: entities, idx: idx, trees: trees);
     t = t + loaderStartWorld(names: names, game: game, families: families, idx: idx, worldFields: worldFields, s: s,
                              anyMade: anyMade);
     t = t + loaderRun(names: names, game: game, worldFields: worldFields, s: s, anyMade: anyMade);
@@ -204,6 +220,17 @@ fn bool loaderImports(ref ImportSet names, const ref string game, const ref Dyna
         }
     }
     if (anyWhole) { names.add(path: "kyoten::content::readWhole"); }
+    // A `Handle` field's path, lifted from its records and resolved to its target's place in its tree (components
+    // § Decided, 2026-12-13).
+    bool anyHandles = false;
+    foreach (const ref Family f in families.iterConst()) { if (heldHandles(f: f, idx: idx)) { anyHandles = true; } }
+    if (anyHandles) {
+        names.add(path: "kyoten::content::Subtree");
+        names.add(path: "kyoten::content::liftPath");
+        names.add(path: "kyoten::content::targetOf");
+        names.add(path: "kyoten::content::pick");
+        names.add(path: "kyoten::content::rootOf");
+    }
     // A child's place is composed as it is made, under its nearest ancestor that has a transform.
     foreach (const ref string e in entities.iterConst()) {
         if (!placedAbove(families: families, entity: e)) { continue; }
@@ -316,13 +343,33 @@ fn string loaderPrefabFns(const ref ImportSet names, const ref string game, cons
         t = t + "// A prefab of `" + f.root() + "`'s family, each component laid in layer order.\n";
         t = t + "fn Optional<" + ty + "> " + prefabFn(f: f) + "(const ref Content content, const ref string name, ref LoadRefusals no) {\n";
         t = t + "    content.checkPrefab(prefab: name, spellings: " + familyKeysName(f: f) + "(), no: no);\n";
+        bool targeted = heldHandles(f: f, idx: idx);
+        if (targeted) {
+            t = t + "    LoadRefusals quiet = LoadRefusals.make();\n";
+            t = t + "    DynamicArray<string> tree = content.entitiesOf(prefab: rootOf(path: name), no: quiet);\n";
+        }
         string args = "";
+        string targets = "";
         foreach (const ref Component c in f.components().iterConst()) {
             if (c.path() == childOf()) { continue; }
             string cty = names.nameOf(path: c.path());
             string local = "v_" + c.field();
             string shown = shownName(c: c, idx: idx);
             string trees = "content.subtreesOf(prefab: name, spellings: " + keysName(f: f, c: c) + "(), no: no)";
+            if (publicHandles(c: c, idx: idx) > 0) {
+                string whole = idx.defaultAt(path: c.path()) ? "false" : "true";
+                t = t + "    DynamicArray<Subtree> trees_" + c.field() + " = " + trees + ";\n";
+                foreach (const ref HandleField h in idx.handlesAt(path: c.path()).iterConst()) {
+                    if (!h.isPublic()) { continue; }
+                    string at = c.field() + "_" + h.name();
+                    t = t + "    string path_" + at + " = liftPath(trees: trees_" + c.field() + ", key: " + literal(s: h.key())
+                        + ", component: " + literal(s: shown) + ", whole: " + whole + ", no: no);\n";
+                    t = t + "    isize at_" + at + " = targetOf(tree: tree, holder: name, path: path_" + at + ", subject: subjectOf(path: name), component: "
+                        + literal(s: shown) + ", key: " + literal(s: h.key()) + ", file: content.fileOf(prefab: name), no: no);\n";
+                    targets = targets + "    made." + handleTargets() + "." + at + " = at_" + at + ";\n";
+                }
+                trees = "trees_" + c.field();
+            }
             if (idx.defaultAt(path: c.path())) {
                 t = t + "    " + cty + " " + local + " = " + cty + ".default();\n";
                 t = t + "    layOver::<" + cty + ">(into: " + local + ", trees: " + trees + ", component: " + literal(s: shown) + ", no: no);\n";
@@ -339,7 +386,13 @@ fn string loaderPrefabFns(const ref ImportSet names, const ref string game, cons
             t = t + "    " + cty + " v_" + c.field() + " = match (read_" + c.field()
                 + ") { case Some(value: v): v; case None: { return Optional::None; } };\n";
         }
-        t = t + "    return Optional::Some(value: " + ty + ".of(" + args + "));\n";
+        if (targeted) {
+            t = t + "    " + ty + " made = " + ty + ".of(" + args + ");\n";
+            t = t + targets;
+            t = t + "    return Optional::Some(value: made);\n";
+        } else {
+            t = t + "    return Optional::Some(value: " + ty + ".of(" + args + "));\n";
+        }
         t = t + "}\n\n";
     }
     return t;
@@ -386,7 +439,7 @@ fn string loaderLoadPrefabs(const ref ImportSet names, const ref string game, co
 }
 
 fn string loaderMakeAndPlace(const ref ImportSet names, const ref string game, const ref DynamicArray<Family> families,
-                             const ref Index idx, const ref Schedule s) {
+                             const ref Index idx, const ref Schedule s, const ref SortedMap<string, bool> reserving) {
     string t = "";
     // Each family's entity made, and a prefab's family's placement laid.
     foreach (const ref Family f in families.iterConst()) {
@@ -401,6 +454,11 @@ fn string loaderMakeAndPlace(const ref ImportSet names, const ref string game, c
             + " or none when " + full + ". `what`\n";
         t = t + "// names what made it, as a refusal says it, and `file` the file that wrote it" + (camera.isEmpty() ? ".\n" : "; a camera, it claims its player's view.\n");
         string parent = f.linked() ? handle + " parent, " : "";
+        bool placing = reserving.contains(key: f.root());
+        if (placing) {
+            t = t + "// It is made at `who`, a handle reserved before its tree's rows (components § Decided, 2026-12-13, question 2).\n";
+            parent = handle + " who, " + parent;
+        }
         t = t + "fn Optional<" + handle + "> " + makeFn(f: f) + "(ref GameWorld world, " + ty + " row, " + parent
             + "const ref string what, const ref string file, ref CameraClaims cameras, ref LoadRefusals no) {\n";
         if (!camera.isEmpty()) {
@@ -408,7 +466,11 @@ fn string loaderMakeAndPlace(const ref ImportSet names, const ref string game, c
             t = t + "    int32 view = row." + camera + ".view;\n";
         }
         string link = f.linked() ? ", link: " + names.nameOf(path: childOf()) + ".of(parent: parent)" : "";
-        t = t + "    Optional<" + handle + "> made = world.create_" + f.ident() + "(prefab: row" + link + ");\n";
+        if (placing) {
+            t = t + "    Optional<" + handle + "> made = world.place_" + f.ident() + "(who: who, prefab: row" + link + ");\n";
+        } else {
+            t = t + "    Optional<" + handle + "> made = world.create_" + f.ident() + "(prefab: row" + link + ");\n";
+        }
         // A made row's gain hooks run as it is made, so they run in handle order, and what refuses it is the load's
         // refusal, naming what made it (physics.md § Decided, 2026-12-06, questions 13 and 14).
         bool hooked = gainHooksIn(f: f, s: s).length() > 0;
@@ -429,13 +491,35 @@ fn string loaderMakeAndPlace(const ref ImportSet names, const ref string game, c
         t = t + "}\n\n";
         if (f.linked()) { continue; }
         t = t + "// A placement of `" + f.root() + "`'s family: its prefab's values, `start`, with its own laid over them.\n";
-        t = t + "fn " + ty + " " + layFn(f: f) + "(" + ty + " start, const ref Placement p, ref LoadRefusals no) {\n";
+        bool targeted = heldHandles(f: f, idx: idx);
+        string content = targeted ? "const ref Content content, " : "";
+        t = t + "fn " + ty + " " + layFn(f: f) + "(" + ty + " start, const ref Placement p, " + content + "ref LoadRefusals no) {\n";
         t = t + "    p.checkValues(spellings: " + familyKeysName(f: f) + "(), no: no);\n";
         t = t + "    " + ty + " row = start;\n";
+        if (targeted) {
+            t = t + "    LoadRefusals quiet = LoadRefusals.make();\n";
+            t = t + "    DynamicArray<string> tree = content.entitiesOf(prefab: p.prefab(), no: quiet);\n";
+        }
         foreach (const ref Component c in f.components().iterConst()) {
             string cty = names.nameOf(path: c.path());
-            t = t + "    layOver::<" + cty + ">(into: row." + c.field() + ", trees: p.subtreesOf(spellings: " + keysName(f: f, c: c)
-                + "()), component: " + literal(s: shownName(c: c, idx: idx)) + ", no: no);\n";
+            string shown = shownName(c: c, idx: idx);
+            string trees = "p.subtreesOf(spellings: " + keysName(f: f, c: c) + "())";
+            if (publicHandles(c: c, idx: idx) > 0) {
+                t = t + "    DynamicArray<Subtree> trees_" + c.field() + " = " + trees + ";\n";
+                foreach (const ref HandleField h in idx.handlesAt(path: c.path()).iterConst()) {
+                    if (!h.isPublic()) { continue; }
+                    string at = c.field() + "_" + h.name();
+                    t = t + "    string path_" + at + " = liftPath(trees: trees_" + c.field() + ", key: " + literal(s: h.key())
+                        + ", component: " + literal(s: shown) + ", whole: false, no: no);\n";
+                    t = t + "    if (!path_" + at + ".isEmpty()) {\n";
+                    t = t + "        row." + handleTargets() + "." + at + " = targetOf(tree: tree, holder: p.prefab(), path: path_" + at
+                        + ", subject: \"placement `\" + p.placed() + \"`\", component: " + literal(s: shown) + ", key: " + literal(s: h.key())
+                        + ", file: p.file(), no: no);\n";
+                    t = t + "    }\n";
+                }
+                trees = "trees_" + c.field();
+            }
+            t = t + "    layOver::<" + cty + ">(into: row." + c.field() + ", trees: " + trees + ", component: " + literal(s: shown) + ", no: no);\n";
         }
         t = t + "    return row;\n";
         t = t + "}\n\n";
@@ -450,12 +534,19 @@ fn string loaderMakeAndPlace(const ref ImportSet names, const ref string game, c
 // run (components § Decided, 2026-12-07, KYR-62's question 4); a child holding the world kind stays where it is placed.
 // Each returns how many entities it made, and makes no child of an entity that was not made.
 fn string loaderTrees(const ref ImportSet names, const ref string game, const ref DynamicArray<Family> families,
-                      const ref DynamicArray<string> entities) {
+                      const ref DynamicArray<string> entities, const ref Index idx, const ref SortedMap<string, bool> trees) {
     string t = "";
     string handle = names.nameOf(path: "kyoten::frame::Handle");
     foreach (const ref string e in entities.iterConst()) {
         isize at = familyIndexOf(families: families, entity: e);
         if (at < 0) { continue; }
+        // A tree whose rows hold `Handle` fields reserves its handles first (components § Decided, 2026-12-13, question
+        // 2): `tree`, in the order the tree makes its entities, which is the order issuing them would give.
+        string root = rootOf(path: e);
+        bool reserved = trees.contains(key: root);
+        DynamicArray<string> order = treeOf(entities: entities, root: root);
+        isize ownAt = 0;
+        while (ownAt < order.length() && order[ownAt] != e) { ownAt = ownAt + 1; }
         string ty = names.nameOf(path: game + "::generated::" + typeCase(s: families[at].ident()) + "Prefab");
         string idTy = names.nameOf(path: game + "::generated::" + typeCase(s: families[at].ident()) + "PrefabId");
         bool child = !parentOf(path: e).isEmpty();
@@ -468,12 +559,26 @@ fn string loaderTrees(const ref ImportSet names, const ref string game, const re
         foreach (const ref string k in kids.iterConst()) { if (placedAbove(families: families, entity: k)) { kidsPlaced = true; } }
         string params = child ? handle + " up, " : ty + " row, ";
         if (child && above) { params = params + "const ref " + names.nameOf(path: "kyoten::frame::WorldPlace") + " under, "; }
+        if (child && reserved) { params = params + "const ref " + names.nameOf(path: "std::collections::DynamicArray") + "<" + handle + "> tree, "; }
         t = t + "// `" + e + "`" + (child ? ", `" + parentOf(path: e) + "`'s child," : "") + " and its children.\n";
         t = t + "fn isize " + treeFn(entity: e) + "(ref GameWorld world, const ref Prefabs prefabs, " + params
             + "const ref string what, const ref string file, ref CameraClaims cameras, ref LoadRefusals no) {\n";
         if (child) {
             t = t + "    " + ty + " row = prefabs." + families[at].ident() + "(id: " + idTy + "." + identOf(path: e) + "());\n";
             if (!relative.isEmpty()) { t = t + "    placeChild(child: row." + relative + ", under: under);\n"; }
+        } else if (reserved) {
+            t = t + "    " + names.nameOf(path: "std::collections::DynamicArray") + "<" + handle + "> tree = "
+                + names.nameOf(path: "std::collections::DynamicArray") + ".empty();\n";
+            isize count = order.length();
+            t = t + "    while (tree.length() < ${count}) { tree.add(item: world.reserve()); }\n";
+        }
+        // Each `Handle` field set to its target's reserved handle before its row is made, so its gain hooks see it.
+        foreach (const ref Component c in families[at].components().iterConst()) {
+            foreach (const ref HandleField h in idx.handlesAt(path: c.path()).iterConst()) {
+                if (!h.isPublic()) { continue; }
+                t = t + "    row." + c.field() + "." + h.name() + " = pick(tree: tree, at: row." + handleTargets() + "." + c.field() + "_"
+                    + h.name() + ");\n";
+            }
         }
         string kidPlace = "";
         if (kidsPlaced && !own.isEmpty()) {
@@ -482,9 +587,17 @@ fn string loaderTrees(const ref ImportSet names, const ref string game, const re
         } else if (kidsPlaced) {
             kidPlace = "under: under, ";
         }
+        // Its own handle: its place in `tree`, or, in a tree that reserves none, one reserved as it is made, for a
+        // family that places a reserved handle elsewhere.
+        string who = "";
+        if (reserved) { who = "who: tree[${ownAt}], "; }
+        else if (placesReserved(families: families, at: at, trees: trees)) {
+            t = t + "    " + handle + " who = world.reserve();\n";
+            who = "who: who, ";
+        }
         string made = child
-            ? makeFn(f: families[at]) + "(world: world, row: row, parent: up, what: what + \", child `" + e + "`\", file: file, cameras: cameras, no: no)"
-            : makeFn(f: families[at]) + "(world: world, row: row, what: what, file: file, cameras: cameras, no: no)";
+            ? makeFn(f: families[at]) + "(world: world, row: row, " + who + "parent: up, what: what + \", child `" + e + "`\", file: file, cameras: cameras, no: no)"
+            : makeFn(f: families[at]) + "(world: world, row: row, " + who + "what: what, file: file, cameras: cameras, no: no)";
         if (kids.length() == 0) {
             t = t + "    Optional<" + handle + "> made = " + made + ";\n";
             t = t + "    return match (made) { case Some(value: h): 1; case None: 0; };\n";
@@ -497,7 +610,8 @@ fn string loaderTrees(const ref ImportSet names, const ref string game, const re
         t = t + "            isize n = 1;\n";
         foreach (const ref string k in kids.iterConst()) {
             string under = placedAbove(families: families, entity: k) ? copy kidPlace : "";
-            t = t + "            n = n + " + treeFn(entity: k) + "(world: world, prefabs: prefabs, up: h, " + under
+            string kidTree = reserved ? "tree: tree, " : "";
+            t = t + "            n = n + " + treeFn(entity: k) + "(world: world, prefabs: prefabs, up: h, " + under + kidTree
                 + "what: what, file: file, cameras: cameras, no: no);\n";
         }
         t = t + "            return n;\n";
@@ -560,8 +674,9 @@ fn string loaderStartWorld(const ref ImportSet names, const ref string game, con
         string idTy = names.nameOf(path: game + "::generated::" + typeCase(s: f.ident()) + "PrefabId");
         foreach (const ref string m in f.members().iterConst()) {
             t = t + chain + "if (p.prefab() == " + literal(s: m) + ") {\n";
+            string content = heldHandles(f: f, idx: idx) ? "content: content, " : "";
             t = t + "            " + ty + " row = " + layFn(f: f) + "(start: prefabs." + f.ident() + "(id: " + idTy + "." + identOf(path: m)
-                + "()), p: p, no: no);\n";
+                + "()), p: p, " + content + "no: no);\n";
             t = t + "            made = made + " + treeFn(entity: m) + "(world: world, prefabs: prefabs, row: row, what: what, file: p.file(), cameras: cameras, no: no);\n";
             t = t + "        }\n";
             chain = "        else ";

@@ -1,0 +1,9 @@
+{ "app": { "start": ["nosey"], "firstScene": "field" },
+  "prefabs": {
+    "nosey":    { "Looker": { "head": "nose" }, "note": "names no entity below it",
+                  "children": { "head": { "Tag": {} }, "ear": { "Tag": {} } } },
+    "numbered": { "Looker": { "farther": 3 }, "note": "writes a number for a path" },
+    "renumbered": { "from": "numbered", "note": "a variant of it, laying its base's number again: refused once" },
+    "hiding":   { "Hidden": {}, "note": "holds a component whose `Handle` field is private" },
+    "hidingTagged": { "Hidden": {}, "Tag": {}, "note": "a second family holding it: refused once" },
+    "targeted": { "Looker": {}, "Targets": {}, "note": "holds a component that would be the field `targets`" } } }

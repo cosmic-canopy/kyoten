@@ -151,6 +151,9 @@ type resource Records {
     // Every entity the content makes, each named by its path: each prefab by name, then its children, depth-first by
     // name (kyoten::content's `entityNames`).
     public const fn const ref DynamicArray<string> entityNames() { return this.entityList; }
+    // The prefabs as the loader's own reader reads them, layer by layer: what a build check of their values reads, so
+    // the build and the load read alike.
+    public const fn const ref Content content() { return this.contentRead; }
     // An entity as its records write it, a prefab or a child by its path, which `entityNames()` lists.
     public const fn const ref PrefabDecl declOf(const ref string entity) {
         if (this.prefabDecls.contains(key: entity)) { return this.prefabDecls.getRef(key: entity); }

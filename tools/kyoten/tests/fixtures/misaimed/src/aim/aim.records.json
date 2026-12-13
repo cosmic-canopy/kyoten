@@ -1,0 +1,4 @@
+{ "components": { "Looker":  { "note": "two entities an entity looks at, each written in records as a path below it" },
+                  "Hidden":  { "note": "a private `Handle` field its serialization reads" },
+                  "Targets": { "note": "a component that would be the field `targets`" },
+                  "Tag":     { "note": "a child's" } } }

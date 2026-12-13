@@ -1,0 +1,63 @@
+// The aimed fixture: a `Handle` field written in records as the path of an entity below its holder (components
+// § Decided, 2026-12-12, item 1, and 2026-12-13, KYR-62's second part, step 4). `mast` looks at its head and, under the
+// key `farther`, its head's eye, and leaves `spare` out; its head looks at its own eye, a path relative to it. `tall`, a
+// variant, re-points its head at its head's eye, and so does the first scene's placement `far`. The tree's handles are
+// reserved before its rows, so a looker's gain hook sees each field filled before the rows it names are made. An anchor,
+// which elects no `default ctor`, is read whole: `mast`'s leaves its handle out, and `tall`'s names its head. The
+// placement `pole` holds no `Handle` field, so its tree reserves none, and its tip, of the family of `mast`'s eye,
+// is made at a handle reserved as it is made.
+
+import { Tally, Setup, Ran, eraseDir, ranAs, none, std::collections::DynamicArray };
+
+export { aimedTests };
+
+// Why `said` lacks a line of `lines`, or "" when it holds each.
+fn string lacking(const ref string said, const ref DynamicArray<string> wanted) {
+    foreach (const ref string l in wanted.iterConst()) {
+        if (!said.contains(substring: l)) { return "no `${l}` in: ${said}"; }
+    }
+    return "";
+}
+
+fn DynamicArray<string> lines(const ref string a, const ref string b, const ref string c) {
+    DynamicArray<string> ls = DynamicArray.empty();
+    ls.add(item: copy a);
+    if (!b.isEmpty()) { ls.add(item: copy b); }
+    if (!c.isEmpty()) { ls.add(item: copy c); }
+    return ls;
+}
+
+unsafe fn void aimedTests(ref Tally t, ref Setup s) {
+    DynamicArray<string> install = DynamicArray.empty();
+    install.add(item: "pkg");
+    install.add(item: "install");
+    install.add(item: s.fixture(at: "aimed/kama.json"));
+    Ran installed = s.kamaRun(argv: install);
+    ranAs(t: t, name: "aimed: kama pkg install", r: installed, want: 0, says: "");
+
+    eraseDir(path: s.fixture(at: "aimed/src/generated"));
+    Ran ran = s.kyoten(command: "run", game: "aimed", more: none());
+    // mast 0, mast/head 1, mast/head/eye 2; tall 3, 4, 5; the placement far 6, 7, 8; the placement pole 9, pole/tip 10.
+    ranAs(t: t, name: "aimed: `kyoten run`, components holding `Handle` fields written as paths generated and run, each tree made whole",
+          r: ran, want: 0, says: "aimed: made 11");
+    string said = copy ran.said();
+    t.verdict(name: "aimed: a root's `Handle` field names the entity below it its path names, read live through it",
+              why: lacking(said: said, wanted: lines(a: "seen: slot 0 head 1 eye 2 spare 4294967295 saw 2 3 -1", b: "", c: "")));
+    t.verdict(name: "aimed: a child's path is relative to the child",
+              why: lacking(said: said, wanted: lines(a: "seen: slot 1 head 2 eye 4294967295 spare 4294967295 saw 3 -1 -1", b: "", c: "")));
+    t.verdict(name: "aimed: a field a record leaves out names no entity and reads as gone",
+              why: said.contains(substring: "spare 4294967295 saw 2 3 -1") ? "" : "mast's spare named an entity: " + said);
+    t.verdict(name: "aimed: a gain hook sees each field already filled, before the rows it names are made",
+              why: lacking(said: said, wanted: lines(a: "gained: slot 0 head 1 eye 2", b: "gained: slot 1 head 2 eye 4294967295", c: "")));
+    t.verdict(name: "aimed: a variant re-points a field, the rest laid from its base",
+              why: lacking(said: said, wanted: lines(a: "seen: slot 3 head 5 eye 5 spare 4294967295 saw 3 3 -1",
+                                                    b: "seen: slot 4 head 5 eye 4294967295", c: "")));
+    t.verdict(name: "aimed: a placement re-points a field, its path relative to the placed prefab",
+              why: lacking(said: said, wanted: lines(a: "seen: slot 6 head 8 eye 8 spare 4294967295 saw 3 3 -1",
+                                                    b: "seen: slot 7 head 8 eye 4294967295", c: "")));
+    t.verdict(name: "aimed: a component read whole holds none where its first record leaves the field out, and its target where one names it",
+              why: lacking(said: said, wanted: lines(a: "anchor: slot 0 to 4294967295 n 1", b: "anchor: slot 3 to 4 n 2",
+                                                    c: "anchor: slot 6 to 4294967295 n 1")));
+    t.verdict(name: "aimed: an entity of a family whose rows a tree reserves is made in a tree that reserves none, at a handle reserved as it is made",
+              why: said.contains(substring: "aimed: made 11") ? "" : "pole's tip was not made: " + said);
+}

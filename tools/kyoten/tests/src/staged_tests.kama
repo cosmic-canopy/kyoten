@@ -337,8 +337,8 @@ unsafe fn void wrongstageTests(ref Tally t, ref Setup s) {
     // that implements none of them let through.
     string cached = read(path: s.fixture(at: "wrongstage/out/kyoten/components/solver.json"));
     check(t: t, name: "wrongstage: the answer cached for `solver` names its keys as its format says, a type parameter's bounds among them",
-          ok: cached.startsWith(prefix: "{\"format\":5,")
-              && cached.contains(substring: "{\"name\":\"Journal\",\"path\":\"solver::Journal\",\"kind\":\"resource\",\"exported\":true,\"default\":false,\"typeParams\":[{\"name\":\"S\",\"bounds\":[\"solver::Solver<S>\"]}],\"implements\":[]}"),
+          ok: cached.startsWith(prefix: "{\"format\":6,")
+              && cached.contains(substring: "{\"name\":\"Journal\",\"path\":\"solver::Journal\",\"kind\":\"resource\",\"exported\":true,\"default\":false,\"typeParams\":[{\"name\":\"S\",\"bounds\":[\"solver::Solver<S>\"]}],\"implements\":[],\"handles\":[]}"),
           why: "out/kyoten/components/solver.json holds: " + cached);
 }
 

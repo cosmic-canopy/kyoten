@@ -1,0 +1,3 @@
+{ "place": {
+    "far": { "prefab": "mast", "values": { "Looker": { "head": "head/eye" } }, "note": "a placement re-points its head at its head's eye" },
+    "pole": { "prefab": "pole", "note": "holds no `Handle` field, and its tip is of a family whose rows a tree reserves" } } }

@@ -16,7 +16,7 @@
 import { core::println, core::eprintln, std::collections::DynamicArray, std::io::IoError, std::fs::removeDir,
          std::fs::exists, std::fs::canonicalPath, std::fs::removeDirAll, Kama, Manifest, Dependency, Refusals, Records, Index,
          StaticEntry, Family, Kept, Schedule, readRecords,
-         buildIndex, resolveFamilies, buildSchedule, refuseMovingColliders, actionsKama, prefabsStub, prefabsKama, tablesKama, passesKama,
+         buildIndex, resolveFamilies, checkHandles, handleTrees, reservingFamilies, buildSchedule, refuseMovingColliders, actionsKama, prefabsStub, prefabsKama, tablesKama, passesKama,
          worldKama, tablesFile, passesFile, worldFile, generatedFiles, checkHeaders, checkFence, checkFlags, checkBehindBackends, writeIfChanged, removeFile, checkZones, loaderKama, loaderFile,
          actionListLines, viewNameLines, worldFieldsOf, moduleOfPath, Component, std::collections::SortedMap, childOf,
          kyoten::content::subjectOf };
@@ -62,6 +62,7 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game) {
     if (!no.any()) {
         refuseStatics(idx: idx, no: no);
         families = resolveFamilies(r: records, idx: idx, no: no);
+        checkHandles(r: records, idx: idx, families: families, no: no);
         checkGeneratedImports(game: game, r: records, families: families, no: no);
         schedule = buildSchedule(r: records, idx: idx, game: game, families: families, warnings: warnings, no: no);
         refuseMovingColliders(r: records, families: families, s: schedule, no: no);
@@ -78,13 +79,18 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game) {
     DynamicArray<string> written = DynamicArray.empty();
     written.add(item: copy actionsFile);
     written.add(item: copy prefabsFile);
-    writeIfChanged(path: prefabsPath, text: prefabsKama(game: gameName, families: families));
+    writeIfChanged(path: prefabsPath, text: prefabsKama(game: gameName, families: families, idx: idx));
+    // The trees that reserve their handles before their rows, and the families that place a reserved handle
+    // (components § Decided, 2026-12-13, question 2).
+    SortedMap<string, bool> handleRoots = handleTrees(families: families, idx: idx);
+    SortedMap<string, bool> reserving = reservingFamilies(families: families, trees: handleRoots);
     // The world, its tables and its passes, in the root module outside the simulation's fence, since the world runs
     // Output too (components § Decided, step 6's question 1 of 2026-11-09).
     string tables = tablesFile(game: gameName);
     string passes = passesFile(game: gameName);
     string world = worldFile(game: gameName);
-    writeIfChanged(path: game.root() + "/" + tables, text: tablesKama(game: gameName, families: families, s: schedule));
+    writeIfChanged(path: game.root() + "/" + tables, text: tablesKama(game: gameName, families: families, s: schedule,
+                                                                       reserving: reserving));
     bool hasActions = records.actions().length() > 0;
     string actionLines = actionListLines(r: records);
     writeIfChanged(path: game.root() + "/" + passes, text: passesKama(game: gameName, families: families, s: schedule,
@@ -92,7 +98,8 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game) {
     writeIfChanged(path: game.root() + "/" + world, text: worldKama(game: gameName, families: families, s: schedule,
                                                                      actionLines: actionLines,
                                                                      views: records.views().length(),
-                                                                     viewLines: viewNameLines(r: records)));
+                                                                     viewLines: viewNameLines(r: records),
+                                                                     reserving: reserving));
     written.add(item: give tables);
     written.add(item: give passes);
     written.add(item: give world);
@@ -115,7 +122,8 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game) {
                                                                        entities: records.entityNames(), idx: idx,
                                                                        contentDir: contentDir, engineDir: engineDir,
                                                                        worldFields: worldFieldsOf(game: gameName, families: families, s: schedule),
-                                                                       s: schedule));
+                                                                       s: schedule, trees: handleRoots,
+                                                                       reserving: reserving));
     written.add(item: give loader);
     foreach (const ref string f in before.iterConst()) {
         if (!written.contains(item: f)) { removeFile(path: game.root() + "/" + f); }

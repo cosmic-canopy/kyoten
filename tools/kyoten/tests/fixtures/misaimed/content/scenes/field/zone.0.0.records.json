@@ -1,0 +1,2 @@
+{ "place": {
+    "bad": { "prefab": "nosey", "values": { "Looker": { "head": "nowhere" } }, "note": "re-points its head at no entity below it" } } }

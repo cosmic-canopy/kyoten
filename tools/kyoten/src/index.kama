@@ -28,7 +28,10 @@
 // contracts it implements (`implements`); since 0.9.1101's schema 3 (closing KY-78) a parameter's mode is `value`,
 // `ref` or `out`, and whether it is `const` a flag of its own.
 // The game's answer lists its module statics too (`"kind":"static"`, with their lines), which the generator refuses
-// (step 5.5).
+// (step 5.5). Since kama 0.9.1136 (KR-520, closing KY-83) a field carries its type, the path it resolved to, and how
+// its type's serialization addresses it (`wire`): a component's `Handle` fields, each with the key a record writes it
+// under and whether it is public, which a record writes as the path of an entity below its holder (components
+// § Decided, 2026-12-12, item 1, and 2026-12-13).
 
 import { core::println, std::memory::replace, std::collections::DynamicArray, std::collections::SortedMap,
          std::io::IoError, std::memory::Owned,
@@ -38,7 +41,7 @@ import { core::println, std::memory::replace, std::collections::DynamicArray, st
          std::serialization::text::json::deserializeJsonBuffer, std::serialization::text::json::serializeJsonBuffer,
          Kama, Manifest, Dependency, Refusals, readManifest, filesUnder, dirOf };
 
-export { TypeEntry, TypeParamEntry, ParamEntry, FunctionEntry, CtorEntry, StaticEntry, Index, buildIndex };
+export { TypeEntry, TypeParamEntry, HandleField, ParamEntry, FunctionEntry, CtorEntry, StaticEntry, Index, buildIndex };
 
 // A type parameter as kama gives it (schema 2, KR-482): its name, and the contracts that bound it, by full path, each
 // with its own type arguments as written (`solver::Solver<S>`).
@@ -57,6 +60,30 @@ type resource TypeParamEntry {
     public const fn const ref DynamicArray<string> bounds() { return this.boundList; }
 }
 
+// A component's field of type `Handle` that its serialization reads (KR-520's `wire`, a `@skip`ped one left out): its
+// name, the key a record writes it under (`@field(name:)`, else its name), whether it is public, since the loader sets
+// it from the record's path, and the file that declares it.
+@generate(Serializable, Deserializable)
+type resource HandleField {
+    @field(name: "name") string fieldName = "";
+    @field(name: "key") string recordKey = "";
+    @field(name: "public", default) bool openField = false;
+    @field(name: "file") string fileName = "";
+
+    public default ctor empty() { }
+    public ctor make(string name, string key, bool open, string file) {
+        this.fieldName = give name;
+        this.recordKey = give key;
+        this.openField = open;
+        this.fileName = give file;
+    }
+
+    public const fn const ref string name() { return this.fieldName; }
+    public const fn const ref string key() { return this.recordKey; }
+    public const fn bool isPublic() { return this.openField; }
+    public const fn const ref string file() { return this.fileName; }
+}
+
 // A type kama says a package declares: its name, its full path (`kyoten::world::Transform`), its kind (`value`,
 // `resource`, `enum`, `view` or `contract`), whether its module exports it, whether it elects a `default ctor`, its
 // type parameters, and the contracts it implements.
@@ -69,6 +96,7 @@ type resource TypeEntry {
     @field(name: "default", default) bool defaulted = false;
     @field(name: "typeParams", default) DynamicArray<TypeParamEntry> typeParamList = DynamicArray.empty();
     @field(name: "implements", default) DynamicArray<string> implementedList = DynamicArray.empty();
+    @field(name: "handles", default) DynamicArray<HandleField> handleList = DynamicArray.empty();
 
     public default ctor empty() { }
     public ctor make(string name, string path, string kind, bool exported) {
@@ -96,6 +124,9 @@ type resource TypeEntry {
         this.typeParamList = give params;
         this.implementedList = give contracts;
     }
+    // Its fields of type `Handle` that its serialization reads, in declaration order; none for most types.
+    public const fn const ref DynamicArray<HandleField> handles() { return this.handleList; }
+    public fn void holdHandles(DynamicArray<HandleField> held) { this.handleList = give held; }
 }
 
 // One parameter as kama gives it: its name, its mode (`ref`, `const ref`, `value`, or `const` by value and const), its type as written
@@ -204,8 +235,8 @@ type resource StaticEntry {
 // generic or not, and the constructors (physics.md § Decided, 2026-12-06); 4 a function's return type resolved, which a
 // hook that may fail names (physics.md § Decided, 2026-12-06, question 14); 5 a type's own kind, generic or not, its
 // type parameters and the contracts it implements, and a parameter's `const` as kama marks it (schema 2 and 3, closing
-// KY-75 and KY-78); before 1, none was written.
-fn int32 cacheFormat() { return 5; }
+// KY-75 and KY-78); 6 a type's `Handle` fields (KR-520, closing KY-83); before 1, none was written.
+fn int32 cacheFormat() { return 6; }
 
 // A dependency's answer, as cached.
 @generate(Serializable, Deserializable)
@@ -247,6 +278,7 @@ type resource Index {
     DynamicArray<FunctionEntry> functionList = DynamicArray.empty();
     DynamicArray<CtorEntry> ctorList = DynamicArray.empty();
     DynamicArray<StaticEntry> staticList = DynamicArray.empty();
+    DynamicArray<HandleField> noHandles = DynamicArray.empty();
 
     friend buildIndex[staticList];
 
@@ -320,6 +352,12 @@ type resource Index {
     public const fn bool defaultAt(const ref string path) {
         foreach (const ref TypeEntry e in this.entries.iterConst()) { if (e.path() == path) { return e.electsDefault(); } }
         return false;
+    }
+
+    // The `Handle` fields of the type at this full path that its serialization reads; none when none is there.
+    public const fn const ref DynamicArray<HandleField> handlesAt(const ref string path) {
+        foreach (const ref TypeEntry e in this.entries.iterConst()) { if (e.path() == path) { return e.handles(); } }
+        return this.noHandles;
     }
 
     // Whether the type at this full path is exported from its module; false when none is there.
@@ -470,6 +508,7 @@ unsafe fn Optional<DynamicArray<TypeEntry>> ask(ref Kama kama, const ref Manifes
     string src = canonical(path: m.sourceDir()) + "/";
     DynamicArray<TypeEntry> found = DynamicArray.empty();
     SortedMap<string, bool> defaulted = SortedMap.empty();
+    SortedMap<string, DynamicArray<HandleField>> handles = SortedMap.empty();
     Optional<JsonValue> results = doc.get(key: "results");
     match (results) {
         case Some(value: rs): {
@@ -480,7 +519,8 @@ unsafe fn Optional<DynamicArray<TypeEntry>> ask(ref Kama kama, const ref Manifes
                         bool isFunction = kind == "function";
                         bool isStatic = kind == "static";
                         bool isCtor = kind == "ctor";
-                        if (!isTypeKind(k: kind) && !isFunction && !isStatic && !isCtor) { continue; }
+                        bool isField = kind == "field";
+                        if (!isTypeKind(k: kind) && !isFunction && !isStatic && !isCtor && !isField) { continue; }
                         string file = canonical(path: textAt(doc: x, key: "uri"));
                         if (!file.startsWithIgnoringAsciiCase(prefix: src)) { continue; }
                         string rel = file.substring(start: src.length(), end: file.length());
@@ -491,6 +531,17 @@ unsafe fn Optional<DynamicArray<TypeEntry>> ask(ref Kama kama, const ref Manifes
                             continue;
                         }
                         string module = m.moduleOf(folder: dirOf(path: rel));
+                        if (isField) {
+                            if (unscoped(path: textAt(doc: x, key: "path")) != "kyoten::frame::Handle") { continue; }
+                            string key = wireKeyOf(doc: x);
+                            if (key.isEmpty()) { continue; }
+                            string owner = module + "::" + textAt(doc: x, key: "container");
+                            if (!handles.contains(key: owner)) { handles.put(key: copy owner, value: DynamicArray.empty()); }
+                            handles.getRefMut(key: owner).add(item: HandleField.make(name: give name, key: give key,
+                                                                                    open: flagAt(doc: x, key: "exported"),
+                                                                                    file: label + rel));
+                            continue;
+                        }
                         if (isCtor) {
                             string owner = module + "::" + textAt(doc: x, key: "container");
                             // An elected ctor reads as written, `default ctor make()` (KR-360).
@@ -526,7 +577,11 @@ unsafe fn Optional<DynamicArray<TypeEntry>> ask(ref Kama kama, const ref Manifes
         }
         case None: { }
     };
-    foreach (ref TypeEntry e in found.iterMut()) { if (defaulted.contains(key: e.path())) { e.markDefault(); } }
+    foreach (ref TypeEntry e in found.iterMut()) {
+        if (defaulted.contains(key: e.path())) { e.markDefault(); }
+        Optional<DynamicArray<HandleField>> held = handles.remove(key: e.path());
+        match (give held) { case Some(value: hs): { e.holdHandles(held: give hs); } case None: { } };
+    }
     return Optional::Some(value: give found);
 }
 
@@ -659,6 +714,16 @@ fn bool flagAt(const ref JsonValue doc, const ref string key) {
     match (v) {
         case Some(value: j): { match (j) { case Bool(value: b): { return b; } case _: { return false; } }; }
         case None: { return false; }
+    };
+}
+
+// The key a record writes a field under, its serialization's `wire.name` (KR-520): "" for a field no serialization
+// reads, and for one `@skip`ped, which a record never writes and whose `wire` is `{"skip":true}`, with no name.
+fn string wireKeyOf(const ref JsonValue doc) {
+    Optional<JsonValue> wire = doc.get(key: "wire");
+    match (wire) {
+        case Some(value: w): { return textAt(doc: w, key: "name"); }
+        case None: { return ""; }
     };
 }
 
