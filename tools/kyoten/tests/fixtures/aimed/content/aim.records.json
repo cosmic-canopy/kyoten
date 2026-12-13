@@ -7,6 +7,9 @@
                                       "children": { "eye": { "RelativeTransform": {}, "Aim": { "pitch": 3 } } } } } },
     "tall": { "from": "mast", "Looker": { "head": "head/eye" }, "Anchor": { "to": "head", "n": 2 },
               "note": "a variant: re-points its head at its head's eye, and anchors to its head" },
-    "pole": { "WorldTransform": {},
-              "note": "no tree of it reserves, since no entity of it holds a `Handle` field; its tip, of the family `mast`'s eye is of, is made at a handle reserved as it is made",
-              "children": { "tip": { "RelativeTransform": {}, "Aim": { "pitch": 4 } } } } } }
+    "rack": { "WorldTransform": {}, "note": "its root holds no `Handle` field and its arm does, so its tree reserves its handles first",
+              "children": { "arm": { "RelativeTransform": {}, "Looker": { "head": "hand" }, "Seen": {},
+                                     "children": { "hand": { "RelativeTransform": {}, "Aim": { "pitch": 5 } } } },
+                            "peg": { "RelativeTransform": {}, "Aim": { "pitch": 6 } } } },
+    "stripped": { "from": "rack", "children": { "arm": null },
+                  "note": "a variant that drops the arm: no entity of its tree holds a `Handle` field, so it reserves none, and its root and peg, of families placed at reserved handles in rack's tree, are each made at a handle reserved as it is made" } } }

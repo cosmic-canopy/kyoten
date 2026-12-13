@@ -3,9 +3,10 @@
 // key `farther`, its head's eye, and leaves `spare` out; its head looks at its own eye, a path relative to it. `tall`, a
 // variant, re-points its head at its head's eye, and so does the first scene's placement `far`. The tree's handles are
 // reserved before its rows, so a looker's gain hook sees each field filled before the rows it names are made. An anchor,
-// which elects no `default ctor`, is read whole: `mast`'s leaves its handle out, and `tall`'s names its head. The
-// placement `pole` holds no `Handle` field, so its tree reserves none, and its tip, of the family of `mast`'s eye,
-// is made at a handle reserved as it is made.
+// which elects no `default ctor`, is read whole: `mast`'s leaves its handle out, and `tall`'s names its head. `rack`'s
+// arm holds the field and its root does not, and its variant `stripped` drops the arm, so its tree reserves none, while
+// its root and peg are of families placed at reserved handles in `rack`'s: each is made at a handle reserved as it is
+// made.
 
 import { Tally, Setup, Ran, eraseDir, ranAs, none, std::collections::DynamicArray };
 
@@ -37,9 +38,10 @@ unsafe fn void aimedTests(ref Tally t, ref Setup s) {
 
     eraseDir(path: s.fixture(at: "aimed/src/generated"));
     Ran ran = s.kyoten(command: "run", game: "aimed", more: none());
-    // mast 0, mast/head 1, mast/head/eye 2; tall 3, 4, 5; the placement far 6, 7, 8; the placement pole 9, pole/tip 10.
+    // mast 0, mast/head 1, mast/head/eye 2; tall 3, 4, 5; the placement far 6, 7, 8; rack 9, rack/arm 10,
+    // rack/arm/hand 11, rack/peg 12; stripped 13, stripped/peg 14.
     ranAs(t: t, name: "aimed: `kyoten run`, components holding `Handle` fields written as paths generated and run, each tree made whole",
-          r: ran, want: 0, says: "aimed: made 11");
+          r: ran, want: 0, says: "aimed: made 15");
     string said = copy ran.said();
     t.verdict(name: "aimed: a root's `Handle` field names the entity below it its path names, read live through it",
               why: lacking(said: said, wanted: lines(a: "seen: slot 0 head 1 eye 2 spare 4294967295 saw 2 3 -1", b: "", c: "")));
@@ -58,6 +60,9 @@ unsafe fn void aimedTests(ref Tally t, ref Setup s) {
     t.verdict(name: "aimed: a component read whole holds none where its first record leaves the field out, and its target where one names it",
               why: lacking(said: said, wanted: lines(a: "anchor: slot 0 to 4294967295 n 1", b: "anchor: slot 3 to 4 n 2",
                                                     c: "anchor: slot 6 to 4294967295 n 1")));
-    t.verdict(name: "aimed: an entity of a family whose rows a tree reserves is made in a tree that reserves none, at a handle reserved as it is made",
-              why: said.contains(substring: "aimed: made 11") ? "" : "pole's tip was not made: " + said);
+    t.verdict(name: "aimed: a tree whose child alone holds a `Handle` field reserves its handles first, the child's field filled before its gain hooks",
+              why: lacking(said: said, wanted: lines(a: "gained: slot 10 head 11 eye 4294967295",
+                                                    b: "seen: slot 10 head 11 eye 4294967295 spare 4294967295 saw 5 -1 -1", c: "")));
+    t.verdict(name: "aimed: a variant that drops the entity holding a `Handle` field reserves none, and makes each of its rows at a handle reserved as it is made",
+              why: said.contains(substring: "aimed: made 15") ? "" : "stripped's tree was not made: " + said);
 }
