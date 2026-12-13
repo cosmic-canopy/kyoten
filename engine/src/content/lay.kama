@@ -7,9 +7,10 @@
 
 import { std::memory::Owned, std::collections::DynamicArray, std::serialization::text::json::JsonValue,
          std::serialization::text::json::JsonDeserializer, std::serialization::text::json::serializeJsonBuffer,
-         Subtree, LoadRefusals };
+         std::serialization::text::json::deserializeJsonBuffer, std::collections::OrderedMap, kyoten::frame::Handle,
+         Subtree, LoadRefusals, listed };
 
-export { layOver, readWhole, mergeTree, readTree, mergeText, subtreeText };
+export { layOver, readWhole, mergeTree, readTree, mergeText, subtreeText, liftPath, targetOf, pick };
 
 // A value written as JSON text, to quote it in a refusal. Never on the read path.
 fn string subtreeText(const ref JsonValue of) {
@@ -77,4 +78,112 @@ fn Optional<T> readWhole<T: MergeDeserializable<T>>(const ref DynamicArray<Subtr
         i = i + 1;
     }
     return Optional::Some(value: give value);
+}
+
+// The wire form of the handle that names no entity, as kama writes a `Handle`: what a lifted path leaves in its place.
+fn JsonValue noneTree() {
+    Handle none = Handle.none();
+    Result<string, Owned<Error>> written = serializeJsonBuffer(v: none);
+    string text = match (give written) { case Ok(value: s): give s; case Err(error: e): "null"; };
+    Result<JsonValue, Owned<Error>> read = deserializeJsonBuffer::<JsonValue>(src: give text, strict: true);
+    return match (give read) { case Ok(value: v): give v; case Err(error: e): JsonValue::Null; };
+}
+
+// `tree` with its member `key` set to the handle that names no entity, in its place where it has one, since `put`
+// replaces a present key's value where it stands, and last where it has none; anything but an object as it is, for the
+// strict reader to refuse.
+unsafe fn JsonValue withNone(const ref JsonValue tree, const ref string key) {
+    match (tree) {
+        case Object(members: m): {
+            OrderedMap<string, JsonValue> kept = OrderedMap.empty();
+            foreach (string k in m) {
+                kept.put(key: copy k, value: copy m.getRef(key: k));
+            }
+            kept.put(key: copy key, value: noneTree());
+            return JsonValue::Object(members: give kept);
+        }
+        case _: { }
+    };
+    return copy tree;
+}
+
+// A `Handle` field's path lifted out of a component's trees, one a layer, lowest first (components § Decided,
+// 2026-12-12, item 1, and 2026-12-13, settled 3): the highest layer's path, or "" when no layer sets the field.
+//
+// - A record writes a `Handle` field as the path of an entity below the one holding it (`"head"`, `"head/eye"`), which
+//   only the loader can turn into that entity's handle, as it makes them. kama reads a `Handle` as its slot and
+//   generation, which a record never writes, so each tree that sets the field is laid as setting the handle that names
+//   no entity, and the strict reader merges the rest.
+// - `whole` is a component read whole from its first tree, which then holds that handle where the record leaves the
+//   field out, as a component laid over its default keeps the default's.
+// - A value that is not a path, or an empty one, is refused, named with its tree's file and subject, and lifted all
+//   the same, so the strict reader does not refuse it a second time.
+unsafe fn string liftPath(ref DynamicArray<Subtree> trees, const ref string key, const ref string component, bool whole,
+                          ref LoadRefusals no) {
+    string path = "";
+    string form = "(\"head\", \"head/eye\")";
+    isize i = 0;
+    while (i < trees.length()) {
+        Optional<JsonValue> value = trees[i].tree().get(key: key);
+        bool lift = whole && i == 0;
+        string said = trees[i].subject() + ", `" + component + "`: `" + key + "`";
+        match (value) {
+            case Some(value: v): {
+                lift = true;
+                match (v) {
+                    case String(value: p): {
+                        if (p.isEmpty()) {
+                            no.add(where: trees[i].file(), what: said + " is an empty path, which names no entity: write the path of an entity below this one " + form + ", or leave the field out to name none");
+                        } else {
+                            path = copy p;
+                        }
+                    }
+                    case _: {
+                        no.add(where: trees[i].file(), what: said + " holds a handle, written as the path of an entity below this one " + form + ", and it is " + subtreeText(of: v));
+                    }
+                };
+            }
+            case None: { }
+        };
+        if (lift) {
+            string file = copy trees[i].file();
+            string subject = copy trees[i].subject();
+            JsonValue laid = withNone(tree: trees[i].tree(), key: key);
+            trees[i] = Subtree.of(file: give file, subject: give subject, tree: give laid);
+        }
+        i = i + 1;
+    }
+    return path;
+}
+
+// Where a `Handle` field's lifted path points (components § Decided, 2026-12-13, question 2): the place of the entity
+// it names in `tree`, the entities its root's `tree_` function makes, in the order it reserves their handles, or -1 for
+// no path, which names no entity. The path is relative to `holder`, the entity holding the field, and names an entity
+// below it, as content names children by path. One naming no entity below it is refused, naming those that are, and
+// answers -1. The build and the loader resolve each path by it, so the two refuse in the same words.
+unsafe fn isize targetOf(const ref DynamicArray<string> tree, const ref string holder, const ref string path,
+                         const ref string subject, const ref string component, const ref string key,
+                         const ref string file, ref LoadRefusals no) {
+    if (path.isEmpty()) { return -1; }
+    string target = holder + "/" + path;
+    string under = holder + "/";
+    DynamicArray<string> below = DynamicArray.empty();
+    isize i = 0;
+    while (i < tree.length()) {
+        if (tree[i] == target) { return i; }
+        if (tree[i].startsWith(prefix: under)) { below.add(item: tree[i].substring(start: under.length(), end: tree[i].length())); }
+        i = i + 1;
+    }
+    string these = below.length() == 0 ? "none is below it, so leave the field out to name none"
+        : below.length() == 1 ? "the entity below it is " + listed(items: below)
+        : "the entities below it are " + listed(items: below);
+    no.add(where: file, what: subject + ", `" + component + "`: `" + key + "` names `" + path + "`, which is no entity below this one: " + these);
+    return -1;
+}
+
+// The handle a `Handle` field is set to as its tree is made: its target's, of the handles the tree reserved in its
+// order, or the handle that names no entity where `targetOf` answered -1.
+fn Handle pick(const ref DynamicArray<Handle> tree, isize at) {
+    if (at < 0) { return Handle.none(); }
+    return tree[at];
 }

@@ -75,9 +75,42 @@ fn void namesNone(ref Tally t) {
     t.verdict(name: "Handle: a field left at its default names no entity", why: unset ? "" : "it names a slot");
 }
 
+// A tree's handles reserved before its rows are made (components § Decided, 2026-12-13, question 2), so each row can be
+// made whole, its links and its `Handle` fields set: a reserved handle answers gone until it is placed, and reserving
+// then placing issues the handles issuing would.
+fn void reserved(ref Tally t) {
+    Lookup l = Lookup.make();
+    Handle root = l.reserve();
+    Handle kid = l.reserve();
+    bool ahead = root.slot() == 0 && kid.slot() == 1 && root.generation() == 0 && kid.generation() == 0 && l.count() == 2;
+    t.verdict(name: "Lookup: reserved handles are issued slot by slot, from generation 0, before any row is made", why: ahead ? "" : "the handles differ");
+    bool unplaced = gone(l: l, who: root) && gone(l: l, who: kid);
+    t.verdict(name: "Lookup: a reserved handle answers gone until it is placed", why: unplaced ? "" : "it was found");
+    l.place(who: kid, at: Place.of(table: 1, chunk: 0, row: 3));
+    bool placedOne = at(l: l, who: kid, table: 1, chunk: 0, row: 3) && gone(l: l, who: root);
+    t.verdict(name: "Lookup: a placed handle locates its row, and one not yet placed stays gone", why: placedOne ? "" : "a place differs");
+    l.place(who: root, at: Place.of(table: 0, chunk: 0, row: 0));
+    Handle later = l.issue(at: Place.of(table: 0, chunk: 0, row: 1));
+    bool after = at(l: l, who: root, table: 0, chunk: 0, row: 0) && at(l: l, who: kid, table: 1, chunk: 0, row: 3)
+        && later.slot() == 2 && at(l: l, who: later, table: 0, chunk: 0, row: 1);
+    t.verdict(name: "Lookup: a handle issued after reserved ones takes the next slot, and each locates its own row", why: after ? "" : "a slot or a place differs");
+    Lookup issuing = Lookup.make();
+    Lookup reserving = Lookup.make();
+    Handle a1 = issuing.issue(at: Place.of(table: 2, chunk: 0, row: 0));
+    Handle b1 = issuing.issue(at: Place.of(table: 0, chunk: 1, row: 5));
+    Handle a2 = reserving.reserve();
+    Handle b2 = reserving.reserve();
+    reserving.place(who: b2, at: Place.of(table: 0, chunk: 1, row: 5));
+    reserving.place(who: a2, at: Place.of(table: 2, chunk: 0, row: 0));
+    bool same = a1 == a2 && b1 == b2 && at(l: reserving, who: a2, table: 2, chunk: 0, row: 0)
+        && at(l: reserving, who: b2, table: 0, chunk: 1, row: 5);
+    t.verdict(name: "Lookup: reserving then placing, in any order, gives the handles issuing does", why: same ? "" : "they differ");
+}
+
 fn void lookupTests(ref Tally t) {
     issued(t: t);
     unknown(t: t);
     sameHistory(t: t);
     namesNone(t: t);
+    reserved(t: t);
 }

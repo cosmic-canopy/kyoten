@@ -7,6 +7,9 @@
 //   handle that names no entity, whose slot is never issued.
 // - **Deterministic:** the same history issues the same handles, since randomness is keyed by handle and ties are
 //   broken by it (question 4). Slots are issued in order from 0, each from generation 0.
+// - **Reserved before its row** (components § Decided, 2026-12-13, question 2): a handle may be issued before its row is
+//   made and placed once it is, so a tree's rows are made whole, each holding the handles of the others. A reserved
+//   handle answers gone until it is placed, and reserving then placing issues the handles issuing would.
 // - **Left to their rows:** freeing a slot, which bumps its generation and lets the lowest free slot be issued again,
 //   and moving a row (swap-and-pop, a zone or layer change) come with `Destroy` and the queues; an unloaded answer, and
 //   the lookup's own ceiling, with KYR-61. The places are fixed widths, since a save will hold the slots of unloaded
@@ -29,28 +32,51 @@ type value Place {
     }
 }
 
+// The place a reserved slot holds until its row is made: no table, since the generated world numbers its tables from 0.
+fn Place unplaced() { return Place.of(table: -1, chunk: -1, row: -1); }
+
 type resource Lookup {
     DynamicArray<Place> places = DynamicArray.empty();
     DynamicArray<uint32> generations = DynamicArray.empty();
 
     public ctor make() { }
 
-    // A handle for a new entity placed at `at`: the next slot, at generation 0. The last slot is never issued, since it
-    // is the handle that names no entity's.
+    // A handle for a new entity placed at `at`: the next slot, at generation 0, reserved and placed at once.
     public fn Handle issue(Place at) {
+        Handle who = this.reserve();
+        this.place(who: who, at: at);
+        return who;
+    }
+
+    // A handle for an entity whose row is made later, as a tree's handles are reserved before its rows, so each row is
+    // made whole, its links and its `Handle` fields set (components § Decided, 2026-12-13, question 2): the next slot,
+    // at generation 0, answering gone until `place` gives it its row. The last slot is never issued, since it is the
+    // handle that names no entity's.
+    public fn Handle reserve() {
         uint32 slot = cast<uint32>(this.places.length());
         assert(cond: slot != Handle::noneSlot, msg: "the lookup issues every slot but the last, the handle that names no entity's");
-        this.places.add(item: at);
+        this.places.add(item: unplaced());
         this.generations.add(item: 0);
         return Handle.of(slot: slot, generation: 0);
     }
 
-    // Where `who` lives now, or none when it is gone or names no entity. The slot is compared as it is, a `uint32`, since
-    // on wasm an `isize` is 32 bits and holds no slot from 2^31 on, the handle that names no entity's among them.
+    // The row a reserved handle's entity was made at. Only a handle reserved and not yet placed is placed.
+    public fn void place(Handle who, Place at) {
+        assert(cond: who.slot() < cast<uint32>(this.places.length()), msg: "only a handle the lookup reserved is placed");
+        isize slot = cast<isize>(who.slot());
+        assert(cond: this.generations[slot] == who.generation() && this.places[slot].table < 0,
+               msg: "only a handle reserved and not yet placed is placed");
+        this.places[slot] = at;
+    }
+
+    // Where `who` lives now, or none when it is gone, names no entity, or is reserved and not yet placed. The slot is
+    // compared as it is, a `uint32`, since on wasm an `isize` is 32 bits and holds no slot from 2^31 on, the handle that
+    // names no entity's among them.
     public const fn Optional<Place> locate(Handle who) {
         if (who.slot() >= cast<uint32>(this.places.length())) { return Optional::None; }
         isize slot = cast<isize>(who.slot());
         if (this.generations[slot] != who.generation()) { return Optional::None; }
+        if (this.places[slot].table < 0) { return Optional::None; }
         return Optional::Some(value: this.places[slot]);
     }
 

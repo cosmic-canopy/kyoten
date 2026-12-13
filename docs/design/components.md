@@ -3521,3 +3521,95 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
        before kama's strict reader merges the rest. It refuses anything but a string there, naming the path form. A
        save, when one is designed, remaps the handles it reads.
     4. **`Create<P>`, not built yet, fills `Handle` fields** when it is built, through the same tree functions.
+- **2026-12-13, built: step 4's engine half: the reserved handle, and a `Handle` field's path lifted out of its trees
+  and found in its tree** (KYR-62's second part, the seventy-seventh session), test-first on kama 0.9.1126. The tool's
+  half is built on the bump that carries KY-83's fix (the next built entry). Nothing a game generates calls the engine
+  half by itself, so fps, vr, the hello cube and every fixture build as before.
+  - **The lookup reserves** (question 2). `reserve()` issues the next slot at generation 0 with no row, and
+    `place(who:, at:)` gives it the row its entity was made at. `issue(at:)` is the two at once, so every handle issued
+    is as it was. A reserved handle answers gone until it is placed. Placing a handle the lookup did not reserve, or
+    placing one twice, fails an assert.
+  - **A `Handle` is written as its slot and generation** (settled 3): `{ "slot": 3, "generation": 1 }`. So a game's
+    `@generate`d component may hold a `Handle` field, which kama refused while `Handle` had no wire form.
+  - **kyoten::content's `liftPath(trees:, key:, component:, whole:, no:)` lifts a `Handle` field's path out of a
+    component's trees,** one a layer, lowest first:
+    - It answers the highest layer's path, or "" when no layer sets the field.
+    - Each tree that sets the field is laid as setting the handle that names no entity, in the field's place, so kama's
+      strict reader merges the rest.
+    - A component read whole gets that handle in its first tree where the record leaves the field out.
+    - A value that is not a string is refused, naming the path form, and so is an empty path. Each is lifted all the
+      same, so the reader does not refuse it a second time.
+  - **`targetOf` finds where a lifted path points** (settled 1): the place of the entity it names in its root's tree,
+    the entities that tree makes in the order its handles are reserved, the path read from the entity holding the field.
+    "" names none. A path naming no entity below its holder, `..` included, is refused, naming those that are: "the
+    entities below it are `ear` and `head`", or, below an entity with none, "none is below it, so leave the field out to
+    name none".
+  - **`pick` sets a field as its tree is made:** its target's handle, from the handles the tree reserved, or the handle
+    that names no entity where `targetOf` found none. **`rootOf`** names an entity's tree, the first name of its path.
+
+    The content module imports `kyoten::frame` for them (`importsOnly`).
+  - **Tested:** 20 cases.
+    - **In `lookup_tests.kama`, 5:**
+      - reserved handles issued slot by slot from generation 0, before any row;
+      - one answering gone until it is placed;
+      - a placed handle locating its row while one not yet placed stays gone;
+      - an issue after reserves taking the next slot;
+      - reserving then placing, in any order, giving what issuing gives.
+    - **In the new `handle_field_tests.kama`, 15:**
+      - the wire form written, read back, and a path refused by kama's own reader;
+      - the highest layer's path lifted, `head/eye` over `head`;
+      - every lifted tree holding none, with the rest merged;
+      - a field no layer sets lifting nothing and keeping the handle the default ctor gave it;
+      - a component read whole;
+      - a handle written as an object refused once, with its message;
+      - an empty path refused;
+      - a path found from the root and from a child, by its place in the root's tree;
+      - no path naming none and refusing nothing;
+      - a path naming no entity below its holder refused, naming those that are;
+      - `..`, and a path below an entity with none, each refused in its own words;
+      - an entity's root;
+      - a field's handle picked from the tree's, and none for none.
+    - **Red before the change:** kama refused the fixture's `Handle` field before its wire form. On stubs, 4 of the 5
+      lookup cases failed, 5 of the 6 lift cases, the 5 cases of `targetOf` and `pick`, and `rootOf`'s. The two green on
+      the stubs, reserved handles issued slot by slot and a field no layer sets, are each proved by mutation.
+  - **The smoke:**
+    - the engine's tests: 1,317 natively in debug, and 1,311 on wasm in debug under node;
+    - the tool's: 578, on the tool as it was natively in debug;
+    - none failed. `kyoten check` holds the engine's fence, tiers and platform rule.
+  - **Web size,** measured at `--release`:
+    - the hello cube's web code: 358,087 B, 234 B under its record;
+    - fps's: 620,632 B, 264 B under its own.
+
+    Both records are left as they are, since the tool's half moves them again.
+  - **Mutations:** 30, run on a worktree, 29 caught and one shown equivalent. The lookup's own asserts caught three.
+    - **In the lookup, 7:**
+      - a reserved handle given a real row;
+      - `locate` answering one not yet placed;
+      - `place` keeping no row;
+      - `issue` never placing;
+      - `reserve` skipping a slot, or starting at generation 1;
+      - the unplaced row naming table 0.
+    - **In the wire form, 2:** the slot or the generation written under another name.
+    - **In the lift, 9 caught:**
+      - the lowest layer's path taken;
+      - a tree that sets the field left unlifted;
+      - `whole` ignored;
+      - the first tree lifted when the component is not read whole;
+      - a value that is not a path let through;
+      - a tree lifted only when it holds a path;
+      - an empty path let through;
+      - the field dropped rather than set to none;
+      - none written as `null`.
+    - **In `targetOf`, `pick` and `rootOf`, 11:**
+      - no path looked up as one;
+      - a path read from the root, not its holder;
+      - every entity of the tree listed as below the holder;
+      - a bad path let through;
+      - one entity below said as many, or none below said as many;
+      - a place one past its target's;
+      - none picked as the tree's first handle, or every field picked as the first;
+      - an entity's root its whole path, or its root keeping its `/`.
+    - **Equivalent:** every tree lifted when the component is read whole, not the first alone, since the first then
+      holds none and every tree that sets the field is lifted anyway, so none is only laid over none.
+    - **Removed, not counted:** a thirty-first, the old member not skipped before none is put, showed the skip was dead
+      code, since kama's `OrderedMap.put` replaces a present key's value where it stands. The line is gone.

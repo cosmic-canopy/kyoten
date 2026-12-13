@@ -1,0 +1,193 @@
+// A `Handle` field in a record (components § Decided, 2026-12-12, item 1, and 2026-12-13, settled 3). A component may
+// hold a `Handle`, and a record writes it as the path of an entity below the one holding it, `"head"`, which the
+// loader turns into that entity's handle as it makes them. kama reads a `Handle` as its slot and generation, which a
+// record never writes: the loader lifts each such field's path out of the record's trees, `liftPath`, and leaves the
+// handle that names no entity in its place, so kama's strict reader merges the rest.
+
+import { Tally, kyoten::frame::Handle, kyoten::content::Subtree, kyoten::content::LoadRefusals,
+         kyoten::content::layOver, kyoten::content::readWhole, kyoten::content::liftPath, kyoten::content::targetOf,
+         kyoten::content::pick, kyoten::content::rootOf,
+         std::collections::DynamicArray, std::memory::Owned,
+         std::serialization::text::json::JsonValue, std::serialization::text::json::serializeJsonBuffer,
+         std::serialization::text::json::deserializeJsonBuffer };
+
+export { handleFieldTests };
+
+// A component of the tests' own holding a handle, its default naming a slot, so a case sees what a merge wrote over it.
+@generate(Serializable, Deserializable)
+type value Aimer {
+    @field public Handle aimed;
+    @field public int32 turn = 0;
+    public default ctor make() { this.aimed = Handle.of(slot: 7, generation: 2); }
+}
+
+// One read whole from its first subtree, since it elects no `default ctor`.
+@generate(Serializable, Deserializable)
+type value Held {
+    @field public Handle aimed;
+    @field public int32 n;
+    public ctor of(Handle aimed, int32 n) {
+        this.aimed = aimed;
+        this.n = n;
+    }
+}
+
+fn JsonValue parsed(const ref string text) {
+    Result<JsonValue, Owned<Error>> r = deserializeJsonBuffer::<JsonValue>(src: copy text, strict: true);
+    return match (give r) { case Ok(value: v): give v; case Err(error: e): JsonValue::Null; };
+}
+
+// A prefab's trees for `Aimer`, one a layer, lowest first, from texts.
+fn DynamicArray<Subtree> treesOf(const ref DynamicArray<string> texts) {
+    DynamicArray<Subtree> made = DynamicArray.empty();
+    foreach (const ref string s in texts.iterConst()) {
+        made.add(item: Subtree.of(file: "content/player.records.json", subject: "prefab `player`", tree: parsed(text: s)));
+    }
+    return made;
+}
+
+fn string lines(const ref LoadRefusals no) {
+    string all = "";
+    foreach (const ref string l in no.lines().iterConst()) { all = all + (all.isEmpty() ? "" : " | ") + l; }
+    return all;
+}
+
+fn void wireForm(ref Tally t) {
+    Aimer a = Aimer.make();
+    a.aimed = Handle.of(slot: 3, generation: 1);
+    Result<string, Owned<Error>> written = serializeJsonBuffer(v: a);
+    string text = match (give written) { case Ok(value: s): give s; case Err(error: e): "refused"; };
+    t.verdict(name: "Handle: kama writes it as its slot and generation",
+              why: text == "{\"aimed\":{\"slot\":3,\"generation\":1},\"turn\":0}" ? "" : "wrote " + text);
+    Result<Aimer, Owned<Error>> back = deserializeJsonBuffer::<Aimer>(src: copy text, strict: true);
+    bool same = match (back) { case Ok(value: v): v.aimed == Handle.of(slot: 3, generation: 1); case Err(error: e): false; };
+    t.verdict(name: "Handle: kama reads it back from its slot and generation", why: same ? "" : "it read another handle, or refused it");
+    Result<Aimer, Owned<Error>> path = deserializeJsonBuffer::<Aimer>(src: "{\"aimed\":\"head\"}", strict: true);
+    bool refused = match (path) { case Ok(value: v): false; case Err(error: e): true; };
+    t.verdict(name: "Handle: kama's reader refuses a path for one, which only the loader reads", why: refused ? "" : "it read one");
+}
+
+fn void lifted(ref Tally t) {
+    DynamicArray<string> texts = DynamicArray.empty();
+    texts.add(item: "{ \"aimed\": \"head\", \"turn\": 2 }");
+    texts.add(item: "{ \"aimed\": \"head/eye\" }");
+    DynamicArray<Subtree> trees = treesOf(texts: texts);
+    LoadRefusals no = LoadRefusals.make();
+    string path = liftPath(trees: trees, key: "aimed", component: "Aimer", whole: false, no: no);
+    t.verdict(name: "liftPath: a field's path is the highest layer's that sets it", why: path == "head/eye" ? "" : "lifted `" + path + "`");
+    Aimer a = Aimer.make();
+    layOver::<Aimer>(into: a, trees: trees, component: "Aimer", no: no);
+    bool merged = a.aimed == Handle.none() && a.turn == 2 && !no.any();
+    t.verdict(name: "liftPath: each tree it lifts from holds the handle that names no entity, and the strict reader merges the rest",
+              why: merged ? "" : "turn ${a.turn}, refused: " + lines(no: no));
+
+    DynamicArray<string> unset = DynamicArray.empty();
+    unset.add(item: "{ \"turn\": 3 }");
+    DynamicArray<Subtree> plain = treesOf(texts: unset);
+    LoadRefusals none = LoadRefusals.make();
+    string nothing = liftPath(trees: plain, key: "aimed", component: "Aimer", whole: false, no: none);
+    Aimer b = Aimer.make();
+    layOver::<Aimer>(into: b, trees: plain, component: "Aimer", no: none);
+    bool kept = nothing.isEmpty() && b.aimed == Handle.of(slot: 7, generation: 2) && b.turn == 3 && !none.any();
+    t.verdict(name: "liftPath: a field no layer sets lifts no path, and a value laid over keeps what it held",
+              why: kept ? "" : "lifted `" + nothing + "`, turn ${b.turn}, refused: " + lines(no: none));
+}
+
+fn void whole(ref Tally t) {
+    DynamicArray<string> texts = DynamicArray.empty();
+    texts.add(item: "{ \"n\": 1 }");
+    texts.add(item: "{ \"aimed\": \"head\" }");
+    DynamicArray<Subtree> trees = treesOf(texts: texts);
+    LoadRefusals no = LoadRefusals.make();
+    string path = liftPath(trees: trees, key: "aimed", component: "Held", whole: true, no: no);
+    Optional<Held> read = readWhole::<Held>(trees: trees, component: "Held", prefab: "player", file: "content/player.records.json", no: no);
+    bool ok = match (read) { case Some(value: h): h.aimed == Handle.none() && h.n == 1; case None: false; };
+    t.verdict(name: "liftPath: a component read whole holds the handle that names no entity where its first layer leaves the field out",
+              why: ok && path == "head" && !no.any() ? "" : "lifted `" + path + "`, refused: " + lines(no: no));
+}
+
+fn void refusals(ref Tally t) {
+    DynamicArray<string> texts = DynamicArray.empty();
+    texts.add(item: "{ \"aimed\": { \"slot\": 3, \"generation\": 1 } }");
+    DynamicArray<Subtree> trees = treesOf(texts: texts);
+    LoadRefusals no = LoadRefusals.make();
+    string path = liftPath(trees: trees, key: "aimed", component: "Aimer", whole: false, no: no);
+    Aimer a = Aimer.make();
+    layOver::<Aimer>(into: a, trees: trees, component: "Aimer", no: no);
+    string want = "content/player.records.json: prefab `player`, `Aimer`: `aimed` holds a handle, written as the path of an entity below this one (\"head\", \"head/eye\"), and it is {\"slot\":3,\"generation\":1}";
+    t.verdict(name: "liftPath: a handle written as anything but a path is refused once, naming the path form",
+              why: no.count() == 1 && no.says(what: want) && path.isEmpty() && a.aimed == Handle.none() ? "" : "refused: " + lines(no: no));
+
+    DynamicArray<string> blank = DynamicArray.empty();
+    blank.add(item: "{ \"aimed\": \"\" }");
+    DynamicArray<Subtree> empty = treesOf(texts: blank);
+    LoadRefusals said = LoadRefusals.make();
+    string nothing = liftPath(trees: empty, key: "aimed", component: "Aimer", whole: false, no: said);
+    string wanted = "content/player.records.json: prefab `player`, `Aimer`: `aimed` is an empty path, which names no entity: write the path of an entity below this one (\"head\", \"head/eye\"), or leave the field out to name none";
+    t.verdict(name: "liftPath: an empty path is refused, naming what to write",
+              why: said.count() == 1 && said.says(what: wanted) && nothing.isEmpty() ? "" : "refused: " + lines(no: said));
+}
+
+// A tree as its root's `tree_` function makes it, depth-first by name: `mast`, its `head`, and the head's `eye`.
+fn DynamicArray<string> mastTree() {
+    DynamicArray<string> tree = DynamicArray.empty();
+    tree.add(item: "mast");
+    tree.add(item: "mast/head");
+    tree.add(item: "mast/head/eye");
+    return tree;
+}
+
+fn void targets(ref Tally t) {
+    DynamicArray<string> tree = mastTree();
+    LoadRefusals no = LoadRefusals.make();
+    isize eye = targetOf(tree: tree, holder: "mast", path: "head/eye", subject: "prefab `mast`", component: "Looker",
+                         key: "head", file: "content/mast.records.json", no: no);
+    isize fromHead = targetOf(tree: tree, holder: "mast/head", path: "eye", subject: "child `mast/head`",
+                              component: "Looker", key: "head", file: "content/mast.records.json", no: no);
+    t.verdict(name: "targetOf: a path names an entity below its holder by its place in the root's tree, from the holder's own place",
+              why: eye == 2 && fromHead == 2 && !no.any() ? "" : "placed at ${eye} and ${fromHead}, refused: " + lines(no: no));
+    isize nothing = targetOf(tree: tree, holder: "mast", path: "", subject: "prefab `mast`", component: "Looker",
+                             key: "head", file: "content/mast.records.json", no: no);
+    t.verdict(name: "targetOf: no path names no entity, refusing nothing", why: nothing == -1 && !no.any() ? "" : "placed at ${nothing}");
+
+    LoadRefusals missing = LoadRefusals.make();
+    isize nose = targetOf(tree: tree, holder: "mast", path: "nose", subject: "prefab `mast`", component: "Looker",
+                          key: "head", file: "content/mast.records.json", no: missing);
+    string want = "content/mast.records.json: prefab `mast`, `Looker`: `head` names `nose`, which is no entity below this one: the entities below it are `head` and `head/eye`";
+    t.verdict(name: "targetOf: a path naming no entity below its holder is refused, naming those that are",
+              why: nose == -1 && missing.count() == 1 && missing.says(what: want) ? "" : "placed at ${nose}, refused: " + lines(no: missing));
+    LoadRefusals above = LoadRefusals.make();
+    isize up = targetOf(tree: tree, holder: "mast/head", path: "../head", subject: "child `mast/head`",
+                        component: "Looker", key: "head", file: "content/mast.records.json", no: above);
+    isize self = targetOf(tree: tree, holder: "mast/head/eye", path: "eye", subject: "child `mast/head/eye`",
+                          component: "Looker", key: "head", file: "content/mast.records.json", no: above);
+    string wantUp = "content/mast.records.json: child `mast/head`, `Looker`: `head` names `../head`, which is no entity below this one: the entity below it is `eye`";
+    string wantSelf = "content/mast.records.json: child `mast/head/eye`, `Looker`: `head` names `eye`, which is no entity below this one: none is below it, so leave the field out to name none";
+    t.verdict(name: "targetOf: a path names nothing above its holder, nor below one with none",
+              why: up == -1 && self == -1 && above.count() == 2 && above.says(what: wantUp) && above.says(what: wantSelf)
+                   ? "" : "placed at ${up} and ${self}, refused: " + lines(no: above));
+}
+
+fn void rooted(ref Tally t) {
+    bool ok = rootOf(path: "mast/head/eye") == "mast" && rootOf(path: "mast") == "mast";
+    t.verdict(name: "rootOf: an entity's tree is its prefab's, the first name of its path", why: ok ? "" : "another root");
+}
+
+fn void picked(ref Tally t) {
+    DynamicArray<Handle> tree = DynamicArray.empty();
+    tree.add(item: Handle.of(slot: 4, generation: 0));
+    tree.add(item: Handle.of(slot: 5, generation: 0));
+    bool ok = pick(tree: tree, at: 1) == Handle.of(slot: 5, generation: 0) && pick(tree: tree, at: -1) == Handle.none();
+    t.verdict(name: "pick: a field's handle is its target's in the tree's reserved handles, and none where it names none",
+              why: ok ? "" : "picked another handle");
+}
+
+fn void handleFieldTests(ref Tally t) {
+    wireForm(t: t);
+    lifted(t: t);
+    whole(t: t);
+    refusals(t: t);
+    targets(t: t);
+    rooted(t: t);
+    picked(t: t);
+}

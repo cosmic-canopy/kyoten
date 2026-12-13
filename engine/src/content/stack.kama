@@ -33,7 +33,7 @@ import { std::collections::DynamicArray, std::collections::SortedMap, std::io::I
          PlacementRecord, subtreeText, mergeText, readTree };
 
 export { LoadRefusals, LayerStack, Subtree, Placement, Content, readContent, readScene, addPrefab, notMainLayer,
-         componentList, listed, subjectOf, parentOf };
+         componentList, listed, subjectOf, parentOf, rootOf };
 
 // What a read refused, each as `<file>: <what>`. A line already there is not added again, so a refusal met once per
 // component is named once. It is an `Error`, so a load returns it in a `Result`; its message is every line.
@@ -594,6 +594,16 @@ fn string parentOf(const ref string path) {
         if (path[i] == 47ui8) { return path.substring(start: 0, end: i); }
     }
     return "";
+}
+
+// The prefab an entity is made under, whose tree it is in: the first name of its path, `player` for `player/head/eye`.
+fn string rootOf(const ref string path) {
+    isize i = 0;
+    while (i < path.length()) {
+        if (path[i] == 47ui8) { return path.substring(start: 0, end: i); }
+        i = i + 1;
+    }
+    return copy path;
 }
 
 // The last name of an entity's path: `player/head` gives `head`.

@@ -15,14 +15,18 @@
 //   never issues, as Bevy's `Entity::PLACEHOLDER` takes the last index, so every handle issued is as it was.
 // - Its order is slot, then generation, so "ties break by handle" (question 4) is one fixed order, and `none()` orders
 //   after every handle issued.
-// - It has no wire form yet. Records never hold handles (choice 4), and the form a save, a replay and the network
-//   write is fixed from 1.0.0 with slice B's saves.
+// - **Its wire form is its slot and generation,** `{ "slot": 3, "generation": 1 }`, since a component of a game's may
+//   hold a `Handle` field and kama writes every field of a `@generate`d type through its own form (components
+//   § Decided, 2026-12-13, settled 3). Records still never hold one (choice 4): a record writes a `Handle` field as
+//   the path of an entity below the one holding it, which the loader lifts out and turns into that entity's handle. A
+//   save, a replay and the network remap what they read, and their form is fixed from 1.0.0 with slice B's saves.
 
 export { Handle };
 
+@generate(Serializable, Deserializable)
 type value Handle implements Equatable<This>, Comparable<This> {
-    uint32 slotIndex;
-    uint32 generationCount;
+    @field(name: "slot") uint32 slotIndex;
+    @field(name: "generation") uint32 generationCount;
 
     // The slot of the handle that names no entity, which the lookup never issues.
     public comptime uint32 noneSlot = 4294967295;
