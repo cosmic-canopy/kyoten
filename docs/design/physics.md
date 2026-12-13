@@ -77,6 +77,18 @@
 8. **Jolt's adapter: its package's name and its home.** (Question 3.)
 9. **The first components a game writes.** (Question 4.)
 
+**KYR-82's, moving bodies** (asked in the seventy-ninth session, 2026-12-13, numbered on from question 16, the last
+decided below):
+
+17. **How an entity becomes a moving body:** a `Body` component naming its motion, dynamic or kinematic, beside its
+    `Collider`; a collider whose chain moves becoming kinematic with nothing written; or a component per motion.
+18. **How a game pushes a dynamic body:** pushes sent to the body, summed and spent each step, the module answering its
+    velocity in a component of its own; a force component the game writes and zeroes; or the velocity written by both.
+19. **Mass:** from each collider's shape and density, a mass written on the body overriding the total; or a mass on
+    the body, 1 kg by default.
+20. **Named collision layers:** one layer per collider and a table of which layers meet, in the game's root records;
+    per collider, the layers it is in and those it meets; or both, the table the plain case.
+
 ## Decided
 
 - **2026-12-05, the owner: the Jolt package** (the sixty-third session's questions 5 to 9, asked in full in the chat).
