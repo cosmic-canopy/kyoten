@@ -207,6 +207,15 @@
       "js": 21896,
       "code": 358321,
       "why": "The engine's lookup (2f76f0b, KYR-62's second part, step 1; components.md § Decided, 2026-12-12): a handle's slot compared as a uint32 before it is cast to an isize, since on wasm an isize holds no slot from 2^31 on and the cast trapped there, and an assert that the lookup never issues the last slot, the handle that names no entity's: 72 B less of wasm, the JS the same, lowered so the record keeps identifying growth. Measured apart on the same kama and emcc: with engine/src/world/lookup.kama as it was at a576af7 the cube measures the last entry to the byte, so the lookup is the whole of it and Handle's default ctor, none(), moves nothing; undoing either change alone leaves it at this size. CI's Linux leg on cd9892e measured the same bytes as Windows."
+    },
+    {
+      "date": "2026-12-13",
+      "kama": "0.9.1136+g856223c0",
+      "emcc": "7.0.4",
+      "wasm": 336532,
+      "js": 21828,
+      "code": 358360,
+      "why": "The engine's half of KYR-62's second part, step 4 (acc28b5; components.md § Decided, 2026-12-13, its built entry): the lookup reserves a handle before its row and places it after, a Handle is written as its slot and generation, and kyoten::content gains rootOf, liftPath, targetOf and pick, which the cube does not call: 39 B more, 107 B more of wasm and 68 B less of JS. Measured apart on kama 0.9.1136 and emcc 7.0.4, adding each file in turn to 15082f3's engine, which measures the last entry to the byte: the lookup 105 B less, the wire form nothing, rootOf 57 B more and the lift 87 B more. The cube calls neither of the last two, so what each moves is the optimizer's and brotli's layout, not its own size. The bump to kama 0.9.1136 (64baa6d) moves nothing, the same sources measuring the same bytes on 0.9.1126, and the tool's half (f7d1fd5) generates the cube the same bytes."
     }
   ]
 }
