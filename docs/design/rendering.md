@@ -3543,3 +3543,62 @@ the chat that day.
   - **The records:** the hello cube's web code 357,409 B to 358,740 B, and fps's 619,626 B to 621,036 B, on emcc 7.0.4,
     each written with its reason: the layout linked into every game, 1,371 B and 1,912 B, measured apart from the bump
     to kama 0.9.1126 with `@kama/window` 98a5f0a, which took 40 B and 502 B off.
+- **2026-12-13, the owner: the pinned browsers' WebGPU on Linux** (the Linux box's bring-up, asked in full in the chat
+  with each measurement). The owner chose both recommendations: "Yes, Linux only" and "Turn WebGPU on by pref".
+  - **What the Linux box found:** the first gate run here, on the 0.9.1136 pin, failed every page leg, 52 cases. That is
+    spin's and bare's, the hello cube's and fps's, in each pinned browser, debug and release. Everything else passed.
+    CI's Linux leg runs no browser (`KAMA_BROWSER_LEGS=0`; web-and-native.md § Decided, 2026-12-08), so no run had met
+    either cause:
+    - **Firefox 160 ships its WebGPU off on Linux.** A page has no `navigator.gpu`, and kyoten's screen says "the
+      browser gives this canvas no WebGPU context". With `dom.webgpu.enabled`, Firefox draws on the machine's GPU, its
+      adapter not the fallback one. `@kama/graphics`' cube is then within FLIP's limits of SwiftShader's golden.
+    - **Headless Chrome for Testing on Linux loses its device on a page that draws into a canvas.** Its compositor runs
+      on GL, and its GPU process logs "Could not find SharedImageBackingFactory with params: usage: …
+      WebgpuSwapChainTexture …". The page then aborts in `getCompilationInfo`, or a buffer's map says "A valid external
+      Instance reference no longer exists". A page that draws into no canvas runs. With the sandbox off the run fails
+      the same way, so Ubuntu's AppArmor rule on user namespaces is not the cause.
+      `--enable-features=Vulkan --use-angle=vulkan` is the recipe Chrome's documentation gives for WebGPU headless on
+      Linux. With it the cube matches SwiftShader's golden byte for byte, debug and release. Without
+      `--enable-unsafe-swiftshader` the adapter is the machine's RTX 4090 (`nvidia`, `lovelace`). `--use-angle=swiftshader`
+      with Vulkan also draws; ANGLE on Vulkan was taken, as Chrome's recipe names it.
+  - **Decided:** on Linux alone, `tools/browsers.mjs`' `kamaRunFlags` gives the pinned Firefox
+    `--firefox-pref dom.webgpu.enabled=true`, which is ahead of what a player's Firefox has there. It gives the pinned
+    Chrome for Testing the two flags. Both go into kyoten's copy, `@kama/gpu`'s and `@kama/graphics`'. `@kama/window`'s
+    copy starts Chrome for Testing with no WebGPU flag and is unchanged. Windows and macOS start each browser as before.
+  - **Rejected:** Firefox left out on Linux by name until Mozilla ships its WebGPU there, which would leave Firefox's
+    WebGPU untested on Linux; and the two flags on every platform, which Windows and macOS do not need.
+- **2026-12-13, built: the pinned browsers' WebGPU on Linux** (the Linux box's bring-up), as the entry above decides. It
+  is built in kyoten, `@kama/gpu` and `@kama/graphics`. Each copy's `kamaRunFlags` now takes the platform, as
+  `@kama/graphics`' already did for its crafted cases.
+  - **Its cases:** each gate holds the flags on each platform. On Linux, Firefox has its pref and Chrome for Testing its
+    two flags; on Windows and macOS each browser starts as before; Edge is unchanged. Red first in each: the two Linux
+    cases failed. `@kama/graphics`' existing Linux Firefox case now holds the pref too. Mutations: 5 of 5 caught in each
+    gate, each file restored byte for byte. The five were: Firefox's pref dropped, Firefox's pref on every platform, the
+    Vulkan feature dropped, ANGLE on Vulkan dropped, and both flags on every platform.
+  - **kyoten on the Linux box:** the tool's three groups with page legs passed with it: browser 49 cases, template 39 and
+    example 84, none failed. Each of spin, bare, the hello cube and fps holds its four frames, two browsers, debug and
+    release. The gate's other groups had passed in the run before.
+  - **`@kama/graphics` on the Linux box,** on kyoten's pin, its window cases skipped by `KAMA_WINDOW_NO_DISPLAY`:
+    - Firefox: 707 cases, debug and release, none failed, and the cube within FLIP's limits;
+    - Chrome for Testing: 731 of 732, its 23 SwiftShader goldens and the cube's matched byte for byte;
+    - natively: 662 cases, none failed.
+    Three things are red, none of them the change's:
+    - **The cube's web-size record was stale for every host.** `Renderer::layout` (`91aa54b`) added 282 B of wasm with no
+      entry. At the entry before's own commit, `69fbb6b`, the cube measures that entry to the byte here, on its pin
+      0.9.1126. A new entry gives the reason.
+    - **Headless Chrome on Linux reads a WebGPU canvas back as all zeros** through `drawImage` or `createImageBitmap`,
+      and exactly through `toDataURL` (measured on a canvas cleared to one colour). Firefox reads it exactly all three
+      ways. The tests' check that the page's canvas reads as the window read uses `drawImage`. The package decides.
+    - **Firefox on Linux falls back to Mesa's lavapipe:** with lavapipe's Vulkan driver hidden it offers no fallback
+      adapter, and with NVIDIA's hidden it offers lavapipe. The gate's check that a leg whose device never opens fails
+      cleanly picks Firefox off Windows as a browser with no fallback adapter, so on Linux a device opens. The package
+      decides.
+  - **`@kama/gpu` on the Linux box,** under Xvfb: both browsers draw with the change. Three things are red, none of them
+    the change's, each the package's question:
+    - **13 cases fail on every leg,** native and in each browser, all drawn on the 4090, since Chrome for Testing's
+      default adapter is now the GPU. A fragment's 0.5 written to an 8-bit channel reads 127 where the cases want 128.
+      0.5 × 255 is exactly halfway, and Vulkan's and WebGPU's conversion lets an implementation take either neighbour,
+      so the cases ask more than the specs do. The software GPUs CI draws on round up.
+    - **In Firefox, the `--no-fallback-adapter` difference is wrong on Linux,** where Firefox falls back to lavapipe.
+    - **Firefox's `examples/triangle` reads its window back** with "Mapping WebGPU buffer failed: Invalid buffer",
+      where `@kama/graphics`' cube reads its window back in the same Firefox.

@@ -101,6 +101,26 @@ or rebuilt from here.
     WGPU_NATIVE_VERSION=v29.0.1.1 <kama clone>/tools/fetch-webgpu.sh` from `../kama-gpu`.
   - **The pinned browsers** are the same versions, mac-arm64 builds, in `~/browsers` (its `README.md`). Safari has no
     headless mode, so a Safari run waits for the owner.
+- **On Linux** (the Linux box: an Ubuntu 24.04 VM on Fedora Silverblue, an RTX 4090 passed through on NVIDIA's 590.48.01,
+  kernel 6.17; brought up on 2026-12-13 on the 0.9.1136 pin, the gate in 1 h 44 min). The same steps work in any shell,
+  copying `out/Linux-x86_64/kama`; the pin builds in 2 min. CI's Linux leg's apt packages were already there (flex, bison,
+  clang, the X11 headers, `mesa-vulkan-drivers`). `tools/test.sh` passed with Windows's counts: the engine's 1,317 cases
+  natively and 1,311 on wasm, debug and release; physics_jolt's 31 on each leg; the tool's thirteen groups; and the hello
+  cube's and fps's lines and web code to the byte. Each page leg held its frame in both pinned browsers, debug and release.
+  What Linux needs that Windows and the Mac do not:
+  - **The pinned browsers' WebGPU** (rendering.md § Decided, 2026-12-13). Firefox 160 ships its WebGPU off on Linux, and
+    headless Chrome for Testing gives a canvas WebGPU only when its compositor runs on Vulkan. `tools/browsers.mjs`
+    passes both on Linux alone. Headless, each then draws on the 4090: Chrome for Testing without
+    `--enable-unsafe-swiftshader`, and Firefox always. Ubuntu's AppArmor rule on user namespaces, which CI loosens where
+    its browser legs run, needs no change here: Chrome for Testing runs under it.
+  - **emsdk 7.0.4 in `~/emsdk`**, moved from 6.0.9 at the owner's word (2026-12-13). The shell's profile does not
+    source it, so run `source ~/emsdk/emsdk_env.sh` before the gate.
+  - **Xvfb for the packages' window cases.** kyoten's gate opens no window, but `@kama/graphics`' and `@kama/window`'s
+    do, and CI runs them under Xvfb. Run them as `xvfb-run -a -s "-screen 0 1920x1080x24" tools/test.sh`, which keeps
+    them off the owner's desktop.
+  - **The kernel stays on 6.17** (2026-12-13): NVIDIA's 590.48.01 driver does not build on the HWE kernel 7.0, so its
+    meta-packages are removed until a driver that builds is out. CUDA's `nvidia-fs` builds on neither kernel and is out
+    of DKMS. Without the driver the 4090 is lost, and every GPU leg falls back to software.
 - **Bump the pin as a commit of its own, at a commit on kama's GitHub `dev`:** every CI clones kama from GitHub and
   checks out the commit `.kama-version` names, so one only in `../kama`'s own clone builds here and fails there at its
   first step (`git -C ../kama ls-remote origin dev` names the pushed head, and a commit at or below it is public).

@@ -130,14 +130,23 @@ export function runBrowsers() {
 //   --scale 1.5: a device scale that is not 1, so pixel sizes are not CSS sizes, as the retired driver ran it. Edge and an
 //     installed Chrome take it too (kyoten's rendering.md § Decided, 2026-11-20), so every Chromium leg runs at one
 //     scale, and a frame drawn on its own GPU is the size of SwiftShader's, which @kama/graphics holds it to by FLIP.
-export function kamaRunFlags(browser) {
+// On Linux two more, each measured on the Linux box (rendering.md § Decided, 2026-12-13):
+//   dom.webgpu.enabled, for Firefox: Firefox 160 ships its WebGPU off on Linux, where a page gets no navigator.gpu, so the
+//     leg turns it on, ahead of what a player's Firefox has there, and draws on the machine's GPU;
+//   --enable-features=Vulkan --use-angle=vulkan, for Chrome for Testing, Chrome's own recipe for WebGPU headless on
+//     Linux: its compositor otherwise runs on GL, which has no shared image for a WebGPU canvas, so every page that
+//     draws loses its device ("Could not find SharedImageBackingFactory … WebgpuSwapChainTexture").
+// `platform` is node's name for a system, this one's unless a crafted case names another.
+export function kamaRunFlags(browser, platform = process.platform) {
     const k = kind(browser);
     if (k === 'edge' || k === 'chrome') return ['--scale', '1.5'];
+    if (k === 'firefox') return platform === 'linux' ? ['--firefox-pref', 'dom.webgpu.enabled=true'] : [];
     if (k !== 'chrome-for-testing') return [];
     return ['--scale', '1.5',
             '--chromium-arg', '--enable-unsafe-webgpu',
             '--chromium-arg', '--enable-unsafe-swiftshader',
-            '--chromium-arg', '--disable-features=NetworkServiceSandbox'];
+            '--chromium-arg', '--disable-features=NetworkServiceSandbox',
+            ...(platform === 'linux' ? ['--chromium-arg', '--enable-features=Vulkan', '--chromium-arg', '--use-angle=vulkan'] : [])];
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

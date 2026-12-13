@@ -4973,6 +4973,27 @@ commit:
 - **Develop on `main`** (the owner, 2026-11-07: "you don't need to branch you can develop on main"). Pushing is the
   owner's call each session.
 
+### The Linux box
+
+**Its first session (2026-12-13): the bring-up.** It is AGENTS.kyoten.md § Build's "On Linux".
+- **What it set up:** the four packages and both example games cloned beside kyoten at `.siblings`' commits, and
+  `../kama-image` for GFX-2's textures; the pin built from a clean clone; wgpu-native v29.0.1.1; the overrides; the
+  pinned browsers; and emsdk 7.0.4 at the owner's word.
+- **kyoten's gate passes here** in 1 h 44 min, once the pinned browsers have WebGPU on Linux (rendering.md § Decided,
+  2026-12-13, both entries). The owner decided that Firefox gets its WebGPU pref and Chrome for Testing a Vulkan
+  compositor, on Linux alone. That change is built in kyoten, `@kama/gpu` and `@kama/graphics`. With it, each headless
+  browser reaches the 4090.
+- **Each package's gate here found what CI's Linux leg, which runs no browser and has no GPU, cannot.** The details are
+  in rendering.md's built entry; they are open, each its package's question:
+  - in `@kama/graphics`: Chrome's canvas read through `drawImage`, Firefox's lavapipe fallback, and the cube's web-size
+    record, which was stale for every host and now has an entry with its reason;
+  - in `@kama/gpu`: 13 cases wanting 128 where the 4090 rounds 0.5 to 127, Firefox's fallback, and Firefox's triangle
+    read.
+- **The machine's own state:** NVIDIA's 590.48.01 driver does not build on Ubuntu's HWE kernel 7.0, so the box stays on
+  6.17. It is recorded in § Build so that no reboot loses the GPU.
+- **Next here:** the owner's answers on those questions, then GFX-2's glTF loader core in `@kama/graphics`, its part
+  claimed in that ROADMAP and pushed before work starts, and its questions asked.
+
 ## A1, the hello cube: what "done" means
 
 The code it runs is [REFERENCE.md](REFERENCE.md) § The hello cube: a two-line `main` in the app's root module that
