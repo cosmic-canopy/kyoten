@@ -1827,6 +1827,33 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   a case needing only the generator's verdict asks `kyoten check`; and a mutation runs on the fixture of the case it
   proves, after the push. KYR-13's row has the order.
 
+**The Mac's session of 2026-12-12** (`@kama/audio`'s CI, two macOS reds, then AUD-29's *Done* laid out). Every
+repository was clean and even with its origin; kama's origin `dev` was read to `593999e2` (0.9.1132), touching no KAUD
+entry. The package's gate was green on 0.9.1113 (2,246 lines `ok`), and kyoten's, as CI runs it in a worktree with
+every sibling at its `.siblings` commit, green on `77b2d11` (6,062 lines `ok`).
+- **The real-output leg's latency, kama-audio's decision 87** (`318c4ab`, the owner's "Longest reading (Rec.)"). A
+  reading runs from a callback's entry to its first frame heard, and a late start only shortens it, so CI's runner's
+  median misses measured its scheduler. Measured on the Mac: every reading within −11 to +16 µs at rest, beside 14 busy
+  loops and at utility QoS; at background priority the median fell 23 to 176 ms short, the longest within −135 to
+  +6 µs. The leg now holds the longest of its 21 readings.
+- **The page route's far side stopping on CI's macOS runner alone** (kama-audio's RESEARCH.md § 20.2): the rendering
+  case's `currentTime` stopped at 26 to 62 quanta in three runs of five, in both browsers, debug and release. It was
+  not reproduced on the Mac in 55 runs, at rest and beside kyoten's gate. Its words now name the browser's own clock,
+  the context's state and how a far side was lost (`2d7d32e`, `0b97bfb`, a new case, 13 mutations caught), and CI's
+  annotations keep 1,200 characters of a FAIL line (`c68224d`), so the next red says whether the browser's render
+  stalled or the far side was lost. One Firefox red already shows the browser's own render stalled near 0.16 s.
+- **AUD-29's *Done* laid out** (kama-audio's decisions 88 to 90, `1dfb9a9`, each the owner's recommendation taken):
+  `examples/loop` ships a WAV generated from the first golden's seeded noise; its live output is held equal to its
+  offline render frame for frame on every leg; and the rows it first builds share its measurement, as `@kama/graphics`'
+  cube's do.
+- **Next for the Mac:**
+  1. `@kama/audio`'s CI first: `0b97bfb`'s macOS run.
+  2. `.kama-pin` rebuilt at 0.9.1126, kyoten's since `e7343d4`, before any kyoten gate here, and `@kama/audio` moved
+     to it.
+  3. `examples/loop`.
+- **Seen on the Mac:** a process of kama's own session (`t16.s`, an asan probe in its `review496` scratch) has spun a
+  core for over two days. It is not this track's to end; the owner may want kama's session told.
+
 **The Mac's session of 2026-12-11, run on into 2026-12-12** (`@kama/audio`'s AUD-21, WAV first). Every repository was
 clean and even with its origin, kama's origin `dev` still at `be2d5e8c`, and the package's gate green on 0.9.1113 (2,115
 lines `ok`). **kyoten's gate failed in 54 s on the Mac's own checkouts,** `../kama-window` at `98a5f0a` naming kama
