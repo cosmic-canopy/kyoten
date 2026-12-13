@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-12, the seventy-fifth session)
+## Where it stands (2026-12-13, the seventy-sixth session)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -117,13 +117,26 @@ way a lookup that trapped on wasm for a slot from 2^31 on (`2f76f0b`), and step 
 both, each misuse refused naming its fix (`655a14e`). CI's run on `a576af7`, the first on the bump, the siblings, the
 frame with no window drawn only while read and the registry's gpu and window, was green on Linux in 2 h 8 min and on
 macOS in 2 h 57 min; Windows' gate was still running 3 h 12 min in when the owner said to push ("I say push now"), so
-the push of `cd9892e` cancelled it. **Next:**
-- **CI on `cd9892e`:** the first run since `6acd38e`'s to carry Windows' gate to its end, since the fix for its lost
+the push of `cd9892e` cancelled it. **The seventy-sixth session** built KYR-62's second part's step 3, so a processor
+may read another entity's component live and send it one: the generated reader of `Current<C>`, scheduled after C's
+writers (`62178eb`), and the generated send queue of `Send<C>`, landed at the phase's end by `First` (`826d290`). fps,
+vr, the hello cube and every other fixture regenerate byte-identical, and 3a's 13 mutations were each caught. CI's run
+on `cd9892e` was red on Linux in 2 h 7 min on fps's web code alone, 111 B over its record. Windows measured the same
+bytes: `2f76f0b`'s lookup, its slot compared as a `uint32` and its assert of the last slot, is the whole of it, measured
+apart, and the hello cube is 72 B under. Both records were written with that reason, fps's web code now 620,896 B and
+the hello cube's 358,321 B (fps `42a0406`, which `.siblings` names; `15082f3`). The pre-push smoke builds no web code, so a record moves on CI first. The push of `15082f3`
+cancelled the rest of that run, macOS's and Windows' gates each 2 h 30 min in. **Next:**
+- **CI on `15082f3`:** the first run since `6acd38e`'s to carry Windows' gate to its end, since the fix for its lost
   run (`38ade4f`). How long that gate takes says whether the fix holds inside its 330 minutes; a red leg is fixed
   first.
-- **When kama fixes KY-82,** a bump to it, and all four packages by version, each local through the overrides at the
-  root it gives (web-and-native.md § Decided, 2026-12-12). kama filed it as KR-517, claimed by its Windows box for its
-  next session (kama `d74c1d3a`); not built at the seventy-fifth session's start.
+- **3b's 17 mutations** run on these fixtures alone, on a worktree at `826d290`, `../kyoten-wt-3a`, started after the
+  push. Their log is `.scratch/s76/mutations-3b.log`: B1 to B6 were caught by 02:35Z, and the rest were due about
+  03:50Z. Read the verdicts into components.md § Decided, 2026-12-13, its second built entry, sharpening a case for any
+  survivor. A run cut short is finished with `.scratch/s76/mutate3b.py <worktree> <names…>`. Then remove the worktree,
+  its junctions first, never with PowerShell's `Remove-Item -Recurse`.
+- **KY-82 is fixed in kama 0.9.1134** (KR-517, kama `51fd156d`, on its `dev`): an override reaches its package anywhere
+  in the graph. Next is a bump to it, at the owner's word as every bump is, then all four packages by version, each
+  local through the overrides at the root (web-and-native.md § Decided, 2026-12-12).
 - **KYR-62's second part, as decided** (components.md § Decided, 2026-12-12), red first, in this order:
   1. ~~the engine's `Found<C>`, the `Current<C>` contract and the `Send<C>` queue in `kyoten::world`, and a `Handle`
      that names no entity, for a field a record leaves out~~ **built** (the seventy-fifth session; components.md
