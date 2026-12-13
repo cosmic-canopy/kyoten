@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-13, the seventy-eighth session)
+## Where it stands (2026-12-13, the seventy-ninth session)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -157,13 +157,20 @@ byte. fps's 102 cases pass on it natively and on the page in each browser, debug
 its last entry); before a push, the checks of what a commit touches, CI still running everything (AGENTS.kyoten.md
 § Rules), and the tool's groups spread across CI's runners, brought forward before KYR-82, macOS's runners being scarce
 (web-and-native.md § Decided, 2026-12-13, its last entry); and no machine's work fixed ahead (below). The session
-pushed kama-graphics, fps and vr at the owner's word, `.siblings` naming them, then kyoten. **Next:**
-- **CI on that push:** the first run on the packages by version and on step 5. A red leg is fixed first.
-- **Step 5's mutations,** on a worktree, fps's group alone (`--only example`): the pitch's sign, the pitch not kept,
-  each clamp bound, the send dropped, the head's place not kept, and the head's path left out of the records.
-- **The tool's groups across CI's runners** (web-and-native.md § Decided, 2026-12-13): each group's time on each leg
-  read from CI's runs, the split shaped from those numbers and asked, macOS's leg asking for as few runners as it
-  allows, then built.
+pushed kama-graphics, fps and vr at the owner's word, `.siblings` naming them, then kyoten. **The seventy-ninth
+session** read CI's run on `a3293f2`, the first on the packages by version and on step 5, green on Linux in 2 h 29 min,
+its gate 8,855 s. The owner answered how to deal the gate to CI's jobs, (A) of three, asked in full with each group's
+measured time: Windows three jobs, Linux two and macOS two, a push answered in about 1 h 45 min against 3 h 56 min, "a
+good start", cut back if it holds too many runners (`4768b67`; web-and-native.md § Decided, 2026-12-13). It built it
+(`5baa5c5`; its built entry): `tools/gate-parts.txt`, a line a job, each job running its line through
+`KYOTEN_GATE_PART`, and guards so that no group goes unrun or runs twice, its 25 mutations each caught. Step 5's seven
+mutations were each caught (`ec14b86`; components.md § Decided, 2026-12-13, step 5's built entry), and a form of one
+that kama refused to compile is filed as KY-84. At the owner's word the push waited for `a3293f2`'s macOS and Windows
+legs to end. **Next:**
+- **CI on the push:** the first run dealt to seven jobs. Each job's time against its estimate, 80 to 105 minutes, and
+  each job's wait for a runner (`created_at` to `started_at` in the jobs API; `a3293f2`'s three waited 2 to 6 s),
+  macOS's above all, and whether the packages' runs queue behind kyoten's. If they do, Linux goes to one job first,
+  then Windows to two, each a commit with its numbers, and the owner is told. A red leg is fixed first.
 - **The Mac and the Linux box,** after pulling, each run `tools/siblings.sh overrides` once and reinstall
   (`tools/kama pkg install kama_workspace.json`); until then their gate fails naming that command.
 - **`@kama/graphics` 0.1.1 published** with its next release; the locks then name it, reinstalled.
@@ -195,11 +202,12 @@ pushed kama-graphics, fps and vr at the owner's word, `.siblings` naming them, t
      hooks run;
   5. ~~fps's look written at the root, played beside the granular form by script natively and on the page, the two
      compared, and the records written with their reasons~~ **built** (the seventy-eighth session; components.md
-     § Decided, 2026-12-13, its built entry), its mutations after the push.
+     § Decided, 2026-12-13, its built entry), its seven mutations each caught in the seventy-ninth session.
 
 Beside them, KYR-13's rest: the port's other two mutations, each with a sharpened case, drafted in
 `.scratch/s69/generic_value.py`; a generic backend refused at its record, with a fixture; `unscoped` replaced by the
-answer's `imports` map; and the tool's groups in parallel from CI's per-group times. Sessions
+answer's `imports` map; and the tool's groups several at a time on one runner, measured on CI once the jobs are,
+`browser` never beside `spin` or `bare`, whose fixtures it builds and runs. Sessions
 are kept short: a commit's long runs go on after its push, and the session moves on (the owner, 2026-12-09).
 
 **Three machines work the slice** (the owner, 2026-12-08: "Would it help to start splitting some tasks between my
