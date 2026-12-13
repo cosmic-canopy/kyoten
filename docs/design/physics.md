@@ -78,7 +78,7 @@
 9. **The first components a game writes.** (Question 4.)
 
 **KYR-82's, moving bodies** (asked in the seventy-ninth session, 2026-12-13, numbered on from question 16, the last
-decided below):
+decided below; each decided the same day, with question 21, a ragdoll row: § Decided, 2026-12-13):
 
 17. **How an entity becomes a moving body:** a `Body` component naming its motion, dynamic or kinematic, beside its
     `Collider`; a collider whose chain moves becoming kinematic with nothing written; or a component per motion.
@@ -410,6 +410,99 @@ decided below):
   - **fps's web code** is 611,640 B on emcc 7.0.4, 729 B over 610,911 B, written with its reason (fps `2edcc95`):
     the hook's place and `nearestTo`, linked in through its walls' colliders. The hello cube holds no collider and
     holds its record.
+
+- **2026-12-13, the owner: KYR-82's questions, moving bodies** (the seventy-ninth session's, numbered on from question
+  16, asked in full in the chat with the peers' own docs read). The owner first: "17 A sounds good so far", "18 A
+  sounds good so far", "19 A sounds good so far. I'm not sure if we want mass to be explicitly specified yet... but I
+  guess a sane default is good to start", and "20 C sounds good so far", asking what dynamic and kinematic are and
+  whether an impact may move an actor, even turn it ragdoll "if the developer so chooses". Then, those answered, 19
+  narrowed and 21 added: "All sounds good to me".
+  17. **Question 17, (A): a `Body` component names its motion, `Dynamic` or `Kinematic`, beside its `Collider`.**
+      - A `Collider` with no `Body` stays a static body. A collider whose chain moves and holds no `Body` stays refused
+        at build, its words naming the fix: give it `"Body": { "motion": "Kinematic" }`.
+      - **Dynamic:** the simulation moves it, by gravity, contacts and pushes, and the module writes its place in
+        Constraints, as a character's.
+      - **Kinematic:** the game decides where it is: a processor, an animation or its parent chain. Each step the module
+        moves its body to its entity's world place over the step, Jolt's `MoveKinematic` setting its velocity "such that
+        it will be positioned at" the target, so it pushes dynamic bodies aside and carries what stands on it, never
+        passing through them. Gravity and pushes do not move it.
+      - **Peers:** bevy_rapier's `RigidBody` (`Dynamic`, `Fixed`, `KinematicPositionBased`, `KinematicVelocityBased`),
+        Avian's (`Dynamic`, `Static`, `Kinematic`), Unity's Rigidbody with Is Kinematic, and Godot's `RigidBody3D` and
+        `AnimatableBody3D` ("When moved manually, it affects other bodies in its path").
+      - **Later, each when a game first needs it:** a kinematic body driven by a velocity the game writes, bevy_rapier's
+        second kind; and a motion changed while the game runs, kinematic to dynamic, with ragdolls (question 21) or
+        KYR-83's slots, whichever comes first.
+      - **Rejected:** (B), a collider whose chain moves made kinematic with nothing written: one line less, but the
+        build counts any processor that writes a transform as moving it, so a body could turn kinematic though nothing
+        moves it, its records not saying so, and no peer infers it. (C), a component per motion, as Godot's node kinds
+        are: a change of motion becomes a lose and a gain and its body remade, where (A)'s is one field.
+  18. **Question 18, (A): a game pushes a dynamic body by sending it pushes.** Any processor sends an impulse or a force
+      to a body by its handle (`Send<C>`). Each body's pushes from every sender are summed, applied at the next
+      Constraints and spent. An outright velocity, a thrown grenade's, is a command of its own, one send winning by
+      `First`. The module answers in `BodyMotion`, the body's linear and angular velocity after its step and whether it
+      sleeps, written in Constraints with its `WorldTransform`, so what the game asks and what physics answers never
+      share a component (question 9's split).
+      - A push sent to a kinematic body is dropped and counted, as a `SendQueue` counts its drops by reason, since the
+        game places it.
+      - It builds `Sum` on a whole component, which KYR-62's second part left for its first use.
+      - **Peers** gather pushes and spend them each step: Avian's `Forces`, "cleared automatically after the step is
+        complete", Unity's `AddForce` and Godot's `apply_impulse`.
+      - **Rejected:** (B), a force component the game writes, as bevy_rapier's `ExternalImpulse` is, "applied once, and
+        whenever it is modified" and zeroed by the game's `reset()`: a forgotten reset pushes again, and a pusher on
+        another entity needs a send to reach it all the same. (C), the velocity written by the game and by the module,
+        Unity's `rb.velocity` and Godot's `linear_velocity`: their plain case, but two writers of one component.
+  19. **Question 19, (A) narrowed: mass from each collider's shape and density.** `density` is on `Collider`, 1,000
+      kg/m³ by default, Jolt's own (`mDensity = 1000.0f`); several shapes on one body sum, with their inertia and centre
+      of mass. **A mass written on the body comes with its first use** (the owner: "I'm not sure if we want mass to be
+      explicitly specified yet... but I guess a sane default is good to start"), as Jolt's `CalculateInertia` takes one.
+      - **What the default means:** a 1 m crate weighs a tonne, which the player cannot shove, since Jolt's character
+        pushes with at most 100 N (`mMaxStrength`, v5.6.0). A game that wants crates its player pushes writes a lower
+        density, about 50 kg/m³ for an empty wooden crate.
+      - **Peers:** Jolt, Avian (`ColliderDensity` "Defaults to `1.0`", `Mass` overriding) and bevy_rapier
+        (`Density(1.0)`) compute mass from density.
+      - **Rejected:** (B), a mass on the body, 1 kg by default, as Unity's ("Mass is set to 1 by default") and Godot's
+        (`mass = 1.0`) are: a 10 m container weighs what a 10 cm cube does until someone writes it.
+  20. **Question 20, (C): named collision layers, both ways, one mechanism.** The game's root records name its layers
+      and a table of which meet, as Unity's Layer Collision Matrix and Jolt's table filter do; a collider names its one
+      layer, whose row is its default. A collider may instead name the layers it is in and those it meets, as Avian's
+      `CollisionLayers`, bevy_rapier's `CollisionGroups` and Godot's layer and mask do, two colliders meeting only when
+      both directions agree, as Jolt's mask filter and bevy_rapier's default rule have it. Both forms are built on
+      Jolt's mask filter; how many layers a backend holds is measured when built.
+      - **Layers decide what physically touches what,** the contacts the solver resolves, and nothing else. A ray names
+        the layers it can hit, and what a hit does is the game's: damage, a push (question 18) as strong as the shot, a
+        flinch, or a ragdoll (question 21). An enemy's hit boxes, kinematic bodies its animation moves each step, sit on
+        a layer that touches nothing and that rays hit, so a swinging arm never shoves or traps the player and
+        neighbouring bones never fight. The question's first example said shots "must not shove the player", which the
+        owner rightly doubted: a shot is a ray, and its force is the game's to apply.
+      - **With no layers named,** one layer meets everything, as today. A layer name a record misspells is refused at
+        build.
+      - **Rejected:** (A) alone, the table, which cannot put a collider in two layers; (B) alone, which spreads what
+        meets what over every record, a pair written one way only meeting not at all.
+  21. **Question 21: a ragdoll row, KYR-85, in ROADMAP's later work** (the owner asked whether an impact may turn an
+      actor ragdoll "if the developer so chooses"): an actor's bone bodies switched from kinematic to dynamic on the
+      game's command, joined by `@kama/jolt`'s JOLT-5 joints and posed by Jolt's own `Ragdoll` (v5.6.0's `Ragdoll.h`:
+      `SetPose`; `DriveToPoseUsingKinematics`, "setting velocities on each of the bodies so that it will reach" the
+      pose; and `DriveToPoseUsingMotors`, "activating the motors on each constraint", an active ragdoll, its joined
+      parts kept apart by its group filter). Nothing in questions 17 to 20 stands in its way.
+  - **Settled with them and reported, for the owner to object to:**
+    - **Several shapes on one body:** a `Collider` below a body, with no `Body` of its own, is a shape of the nearest
+      body above it, at its place relative to that body: Unity's compound colliders ("collections of multiple colliders
+      on a single Rigidbody GameObject"), Avian's `ColliderOf` ("initialized with the nearest rigid body up the chain"),
+      and Godot's shapes, always their body's children. **A stopgap, named:** a shape whose chain moves relative to its
+      body is refused at build, naming the fix, a body of its own; what replaces it, when a game first needs it, is the
+      body's compound rebuilt as the shape moves, Jolt's mutable compound.
+    - **A dynamic body is world-placed,** since the module writes its place, as `Character` is; one on a relative child
+      is refused, naming the fix. Unity's manual (item 4 of 2026-12-07): "only one Rigidbody, which should be on the
+      root".
+    - **A body's transform placed by the game is a teleport,** as a character's is: the body is put there at once,
+      meeting nothing between.
+    - **Cost:** per entity, `Body`'s motion and settings, and the physics world's backend id beside its handle, as a
+      static collider's today; per step, one move per kinematic body and one read per dynamic body its backend holds
+      awake, a sleeping body costing nothing.
+  - **The package half is `@kama/jolt`'s:** JOLT-3's compound, and JOLT-13, a moving body's controls (a kinematic body
+    moved to a target, a body's velocity, forces and impulses, mass from density, and layers by mask), each a row of its
+    own repository, open to any machine's claim.
+  - **Next:** KYR-82 built test-first, the engine's half on the fake backend first.
 
 - **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
   [examples.md](examples.md) § Decided, 2026-12-07, its built entry, has the game, its cases and its mutations). What

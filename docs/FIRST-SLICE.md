@@ -165,8 +165,12 @@ good start", cut back if it holds too many runners (`4768b67`; web-and-native.md
 (`5baa5c5`; its built entry): `tools/gate-parts.txt`, a line a job, each job running its line through
 `KYOTEN_GATE_PART`, and guards so that no group goes unrun or runs twice, its 25 mutations each caught. Step 5's seven
 mutations were each caught (`ec14b86`; components.md § Decided, 2026-12-13, step 5's built entry), and a form of one
-that kama refused to compile is filed as KY-84. At the owner's word the push waited for `a3293f2`'s macOS and Windows
-legs to end. **Next:**
+that kama refused to compile is filed as KY-84. The owner answered KYR-82's questions (physics.md § Decided,
+2026-12-13, questions 17 to 21): a `Body` naming its motion, dynamic or kinematic, a kinematic body following its
+entity's place; pushes sent to a dynamic body, summed and spent; mass from each collider's density; named layers, a
+table and per collider, deciding only what physically touches what; and a ragdoll row, KYR-85. Its package half is
+`@kama/jolt`'s JOLT-13, written unclaimed (kama-jolt `712a2c2`), with JOLT-3's compound. At the owner's word the push
+waited for `a3293f2`'s macOS and Windows legs to end. **Next:**
 - **CI on the push:** the first run dealt to seven jobs. Each job's time against its estimate, 80 to 105 minutes, and
   each job's wait for a runner (`created_at` to `started_at` in the jobs API; `a3293f2`'s three waited 2 to 6 s),
   macOS's above all, and whether the packages' runs queue behind kyoten's. If they do, Linux goes to one job first,
@@ -174,7 +178,9 @@ legs to end. **Next:**
 - **The Mac and the Linux box,** after pulling, each run `tools/siblings.sh overrides` once and reinstall
   (`tools/kama pkg install kama_workspace.json`); until then their gate fails naming that command.
 - **`@kama/graphics` 0.1.1 published** with its next release; the locks then name it, reinstalled.
-- **KYR-82, moving bodies,** its questions first, then steps 13 to 15 (§ The order of work).
+- **KYR-82, moving bodies,** built test-first as decided (physics.md § Decided, 2026-12-13), the engine's half on the
+  fake backend first, then Jolt's adapter on `@kama/jolt`'s JOLT-13 and JOLT-3's compound, each open to any machine's
+  claim; then steps 13 to 15 (§ The order of work).
 - **KYR-62's second part, as decided** (components.md § Decided, 2026-12-12), red first, in this order:
   1. ~~the engine's `Found<C>`, the `Current<C>` contract and the `Send<C>` queue in `kyoten::world`, and a `Handle`
      that names no entity, for a field a record leaves out~~ **built** (the seventy-fifth session; components.md
@@ -234,7 +240,7 @@ pulling first.
 is why we always push claims first."): the list above is where each machine started, and a row is any machine's that
 claims it first. kyoten's own half of each FPS step goes in order, since each builds on the last in fps, and so stays on
 one machine at a time; each step's package half is a row of its own repository, open to a claim now, its questions asked
-by the machine that claims it: `@kama/jolt`'s JOLT-3 for KYR-82, `@kama/graphics`' GFX-2 for steps 13 to 15,
+by the machine that claims it: `@kama/jolt`'s JOLT-3 and JOLT-13 for KYR-82, `@kama/graphics`' GFX-2 for steps 13 to 15,
 `@kama/image`'s IMG-4 and IMG-5 for step 14, and `@kama/gpu`'s GPU-6 and GPU-7 for step 15. GFX-2 is one row today, so
 a claim on a part of it names the part.
 
