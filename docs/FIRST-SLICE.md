@@ -1842,11 +1842,9 @@ every sibling at its `.siblings` commit, green on `77b2d11` (6,062 lines `ok`).
   `examples/loop` ships a WAV generated from the first golden's seeded noise; its live output is held equal to its
   offline render frame for frame on every leg; and the rows it first builds share its measurement, as `@kama/graphics`'
   cube's do.
-- **Next for the Mac:**
-  1. `@kama/audio`'s CI first: `0b97bfb`'s macOS run.
-  2. `.kama-pin` rebuilt at 0.9.1126, kyoten's since `e7343d4`, before any kyoten gate here, and `@kama/audio` moved
-     to it.
-  3. `examples/loop`.
+- **At its end:** `@kama/audio`'s CI green on every runner on `0b97bfb`, and the Mac's `.kama-pin` rebuilt at 0.9.1126,
+  kyoten's since `e7343d4`, the 0.9.1113 pin kept in `.scratch/kama-pin-0.9.1113` for `@kama/audio` until it moves.
+- **Next for the Mac:** `@kama/audio`'s CI first; then the package moved to 0.9.1126; then `examples/loop`.
 - **Seen on the Mac:** a process of kama's own session (`t16.s`, an asan probe in its `review496` scratch) has spun a
   core for over two days. It is not this track's to end; the owner may want kama's session told.
 
