@@ -1864,16 +1864,20 @@ on 0.9.1113 as the baseline (2,250 lines `ok`), and kyoten's on `71c4943` in its
 - **Seen on the Mac:** it ran out of memory at 02:21, with this session idle. VS Code's crash reporter held 5.4 GB
   beside an 11.7 GB VM. On macOS every program started under VS Code hands its crash to VS Code's reporter, and kama's
   suite's planned crashes had left 12,005 dumps there, 15 GB, which it reread at each start, uploads on. They were
-  cleared at the owner's word, and whether to turn the reporter off is the owner's to decide.
+  cleared, and the reporter turned off (`"enable-crash-reporter": false` in `~/.vscode/argv.json`), at the owner's
+  word. macOS's own crash reports stay.
 - **At its end:**
-  - `@kama/audio`'s CI on `45b2b9b` was running. It fixes `00f7a90`'s one red, Windows' crafted WAV cases, which
-    named msys's path that node is handed converted.
-  - kama's origin `dev` was read to `9b214459` (0.9.1137), with nothing the package builds.
+  - `@kama/audio`'s CI on `45b2b9b` was green on Windows and Linux, fixing `00f7a90`'s one red: Windows' crafted WAV
+    cases had named msys's path, which node is handed converted. macOS was red on the real-output leg's stalls alone,
+    "7 underruns of 3444 frames" over its 3,000. That is the first red of that bound anywhere: the runner's virtual
+    output adding underruns of its own, the class of kama-audio's decision 79.
+  - kama's origin `dev` was read to `26c2b063` (0.9.1142), with nothing the package builds at 0.9.1136. KR-496's
+    std fills are to be measured when it moves past that.
   - The Mac's `.kama-pin` was rebuilt at 0.9.1136, kyoten's since `64baa6d`. 0.9.1126 is kept in
     `.scratch/kama-pin-0.9.1126` for `@kama/audio`, which checks OK on 0.9.1136, until it moves.
   - `fps` was fast-forwarded to `116838a`, its `.siblings` commit.
-- **Next for the Mac:** that CI run; the package moved to 0.9.1136; decision 91's switch on CI; then `examples/loop`'s
-  step 4, the web's isolated route.
+- **Next for the Mac:** the stall bound on CI's macOS runner, laid out with the owner; the package moved to 0.9.1136;
+  decision 91's switch on CI; then `examples/loop`'s step 4, the web's isolated route.
 
 **The Mac's session of 2026-12-12** (`@kama/audio`'s CI, two macOS reds, then AUD-29's *Done* laid out). Every
 repository was clean and even with its origin; kama's origin `dev` was read to `593999e2` (0.9.1132), touching no KAUD
