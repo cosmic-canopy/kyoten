@@ -3645,16 +3645,20 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
     and the 24 refused, vr among them, refuse in the same words, the new tool asking again for the answers the old
     one cached. `Create<P>`, not built yet, fills such fields through the same tree functions when it is built
     (settled 4).
-  - **Tested:** 18 cases on two new fixtures.
-    - **`aimed`, 10, run:** a root's field naming the entity below it, read live through `Current<C>`; a child's path
+  - **Tested:** 20 cases, 19 on two new fixtures and one on `children`.
+    - **`aimed`, 11, run:** a root's field naming the entity below it, read live through `Current<C>`; a child's path
       relative to the child; a field left out reading as gone; a gain hook seeing each field filled before the rows it
       names are made; a variant and a placement each re-pointing one; a component read whole holding none or its
-      target; and a tree that reserves none making an entity of a family placed at reserved handles.
+      target; a tree whose child alone holds a field reserving first, the child's field filled before its gain hook;
+      and a variant that drops that child reserving none, its root and its other child each made at a handle reserved
+      as it is made, since their families are placed at reserved handles in the other tree.
     - **`misaimed`, 8, refused at build:** each refusal above in its words, and each said once, a variant's base's bad
       value and a private field two families hold among them.
+    - **`children`, 1:** a game holding no `Handle` field reserves no handle, makes no row at one and lifts no path, its
+      generated code holding none of them.
     - **Red before the change:** on the tool as it was, `aimed` failed 8 of its first 9 cases, its records refused, and
-      `misaimed` 7 of its 8, nothing refused. The cases added since, a tree that reserves none and the two said once,
-      are proved by mutation.
+      `misaimed` 7 of its 8, nothing refused. The cases added since, `aimed`'s two that reserve, the two said once and
+      `children`'s, are proved by mutation.
   - **The smoke, on 0.9.1136:**
     - the engine's tests: 1,317 natively in debug;
     - the tool's: 596 natively in debug, the two cases that hold the cache's format raised to 6 with it, each run
@@ -3675,7 +3679,30 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
 
     Neither game calls `rootOf` or the lift, so what each moves, either way, is the optimizer's and brotli's layout,
     not its own size. Both records are written with that reason.
-  - **Mutations:** 32, run after the push on a worktree of this commit, on `aimed`, `misaimed` and `wrongstage` alone,
-    whose case holds the cache's format, each fixture with no `Handle` field regenerated and compared byte for byte.
-    Their verdicts follow.
+  - **Mutations:** 32, on a worktree, on `aimed`, `misaimed` and `wrongstage` alone, whose case holds the cache's
+    format, and `children` once it held a case, each fixture with no `Handle` field regenerated and compared byte for
+    byte. Every one is caught, 26 by a case at once and six once the cases were sharpened, as the rule asks:
+    - **In the index, 6:** no field read as a `Handle`; a field's key its name, not its wire name; every field public,
+      or none; another type's fields read as `Handle`s; the cache's format left at 5.
+    - **In the build's checks and which trees reserve, 9:** a tree holding every entity, not those below its root; no
+      family holding a `Handle` field; no family placed at reserved handles; a variant's base's bad value refused
+      again, or a private field; a private field let through; a path, or a placement's, not checked; a placement's
+      path read from its own name, not the placed prefab.
+    - **In the generated code, 11:** the prefab type's `targets` not exported; a table's `addAs` that places nothing;
+      the world's `place_<family>` written for every family; a field never set, a target not kept, a component never
+      read whole; every placement re-pointing; a placement's path read from its name; a tree one handle short; every
+      row made at the root's handle; an entity made by `create_`, not placed at its handle.
+    - **Four changed only what a game holding no `Handle` field generates:** every tree reserving its handles, the
+      world's `reserve` always written, a table's `addAs` always written and the lift's imports always written. Each
+      made the same handles, so every case stayed green, and only the comparison, which is no case of the suite, saw
+      them. `children` now holds its generated code to none of it (`a47f57b`), and each turns it red.
+    - **One survived:** a tree that reserves none, making an entity of a family placed at reserved handles in
+      another, reserving no handle for it. `aimed`'s case for it never reached that branch: it took `pole`'s tip, which
+      holds the components `mast`'s eye holds, for an entity of the eye's family, but a family is an entity and its
+      variants' counterparts, so the tip's was its own, placed at no reserved handle. Rebuilt (`bf384cb`), `rack`'s
+      arm alone holds the field and `stripped`, a variant dropping the arm, reserves none, its root and peg of
+      `rack`'s families. On it the mutation is caught: the game it generates no longer builds, since an entity of
+      such a family is made only at a handle given it.
+    - **One kama refused to compile,** a component that would be `targets` let through by a bare `continue`, its next
+      line unreachable. Rewritten to compile, it turns `misaimed`'s case red.
   - **Next:** step 5, fps's look written at the root through a `Handle` field, played beside the granular form.
