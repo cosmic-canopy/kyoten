@@ -1846,7 +1846,11 @@ every sibling at its `.siblings` commit, green on `77b2d11` (6,062 lines `ok`).
   kyoten's since `e7343d4`, the 0.9.1113 pin kept in `.scratch/kama-pin-0.9.1113` for `@kama/audio` until it moves.
 - **Next for the Mac:** `@kama/audio`'s CI first; then the package moved to 0.9.1126; then `examples/loop`.
 - **Seen on the Mac:** a process of kama's own session (`t16.s`, an asan probe in its `review496` scratch) has spun a
-  core for over two days. It is not this track's to end; the owner may want kama's session told.
+  core for over two days. It is not this track's to end; the owner may want kama's session told. It has ended since.
+- **Readied at the owner's word** (kama-audio's brief): its CI green on every runner on `0b97bfb`; kama's origin `dev`
+  read to `51fd156d` (0.9.1134, KR-516 and KR-517), touching no KAUD entry; the package checked OK on 0.9.1126 in every
+  configuration, so the move is its suite, repros and floor, and goes to kyoten's pin, whichever it is by then; every
+  sibling even with `.siblings`, `../kama-graphics`, `fps` and `vr` fast-forwarded on the Mac.
 
 **The Mac's session of 2026-12-11, run on into 2026-12-12** (`@kama/audio`'s AUD-21, WAV first). Every repository was
 clean and even with its origin, kama's origin `dev` still at `be2d5e8c`, and the package's gate green on 0.9.1113 (2,115
