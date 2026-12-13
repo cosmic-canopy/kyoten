@@ -3471,3 +3471,53 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
       - the counts never restarted at a step;
       - the sends landed after `pass_place`, not before.
   - **Next:** step 4, a `Handle` field written in records as a child's path.
+- **2026-12-13, the owner: step 4's three questions** (the seventy-seventh session, asked in full in the chat; the third
+  asked twice, the second time in plain terms with the peers read at source, after the owner asked "I'm not sure I
+  understand the pros and cons here... You looked at bevy, Unity, and Godot?"). Planning step 4 found two things the
+  entry of 2026-12-12 did not settle. kama's query answers a field with no type, so the tool cannot tell which of a
+  component's fields are `Handle`s. And a root is made before its children, since each child's `ChildOf` holds its
+  parent's handle, so a root's `Handle` field naming its child cannot be known when the root's row is made.
+  1. **The tool learns a field's type from kama** (KY-83, filed the same day; the owner: "Why doesn't kama report the
+     type? that is very strange to me as it is a type safe language and yes it sounds like option 1 is to report the
+     type"). kama checks every field's type, and its completion spells it (`src/kama.query.cpp:2961`), but its query
+     makes a field's entry with no signature, where a function's, a method's, a ctor's and a type's each build one
+     (`:771`). The ask is a field's type, the path that type resolved to, and its serialization marks, as a parameter's
+     answer carries its type. The tool's half of step 4 is built on the bump that carries the fix. **Rejected:** the
+     tool reading a field's declaration out of its source, a stopgap that breaks on a declaration split over lines or an
+     import renamed with `as`.
+  2. **A tree's handles are reserved before its rows are made** (the owner: "A: reserve first"), so every row is whole
+     when its gain hooks run.
+     - **How:** the lookup gains `reserve()`, a handle that answers gone until `place(who:, at:)` gives it its row. The
+       loader reserves every handle of a prefab's tree depth-first, in the order it makes them today. Then it makes each
+       row with its `ChildOf` and its `Handle` fields already set.
+     - **What it changes:** nothing a game sees today. Handles are issued as before, so every hash and generated file
+       stays as it is. A reserved handle whose row is refused stays gone until `Destroy` frees slots; at load any
+       refusal fails the load.
+     - **Peers, read at source:**
+       - Bevy 0.16's `DynamicScene::write_to_world_with` (`bevy_scene/src/dynamic_scene.rs`) spawns every entity of the
+         scene empty first: "First ensure that every entity in the scene has a corresponding world entity". Then it
+         writes each component, mapping its entity references before inserting it (`bevy_ecs/src/reflect/component.rs`,
+         `apply_or_insert_mapped`: `C::map_entities`, then the insert), so its `on_add` and `on_insert` hooks see them.
+       - Unity's Entities 1.3, `EntityManager.Instantiate`: "the entire group is cloned as a new set of entities. Entity
+         references on components that are being cloned to entities inside the set are remapped to the instantiated
+         entities", in the one call.
+       - Godot's `SceneState::_instantiate` (`scene/resources/packed_scene.cpp`) makes every node, then sets each
+         exported node reference ("Replace properties stored as NodePaths with actual Nodes"), before `_ready` runs.
+       - Unity's manual does not state the order for a GameObject's `Instantiate` and `Awake`, so it is not cited.
+     - **Rejected:**
+       - filling each field after the tree is made, where a gain hook would see the handle that names no entity;
+       - Godot's order, every gain hook run after the whole tree is made, where a hook refusing the root would have to
+         unmake the rows below it.
+  3. **The bump waits for KY-83's fix** (the owner: "B: one bump later"): one bump, to the kama that fixes KY-83, which
+     carries KY-82's fix (0.9.1134) too, and the four packages by version follow it ([web-and-native.md](web-and-native.md)
+     § Decided, 2026-12-13).
+  - **Settled at the step, for the owner to object to:**
+    1. **A path is relative to the entity whose component holds the field,** `/`-separated, and names any entity below
+       it, `head` or `head/eye`, as content names children by path.
+    2. **A placement may re-point a `Handle` field** the same way, its path relative to the placed prefab, checked at
+       load against the prefab's children.
+    3. **A `Handle`'s own wire form is its slot and generation, which a record never writes.** The loader lifts a
+       `Handle` field's path out of a record and puts the wire form of the handle that names no entity in its place,
+       before kama's strict reader merges the rest. It refuses anything but a string there, naming the path form. A
+       save, when one is designed, remaps the handles it reads.
+    4. **`Create<P>`, not built yet, fills `Handle` fields** when it is built, through the same tree functions.

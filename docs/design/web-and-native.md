@@ -409,3 +409,14 @@ From [../research/kama-for-engines.md](../research/kama-for-engines.md) §§ 2�
     `.siblings` records the checkouts they name. KY-82 was readied for kama's session the same day, at the owner's word
     ("can you get a kama gap ready so I can have this kama take it on?"). Until then, a change kyoten needs in gpu or
     window before its release is (B) for the programs that need it, or a 0.1.x first.
+- **2026-12-13, the owner: one bump, to the kama that fixes KY-83, which carries KY-82's fix** (the seventy-seventh
+  session, asked in full in the chat; the owner: "B: one bump later"). kama 0.9.1134 (`51fd156d`, KR-517) fixes KY-82.
+  An override in `kama_workspace.local.json`, or in a project's `kama.local.json`, now reaches its package anywhere in
+  the graph, at a version every range on that package admits. Step 4 of KYR-62's second part needs kama to report a
+  field's type (KY-83; components.md § Decided, 2026-12-13), so a second bump was coming either way.
+  - **(B), chosen.** One bump, to the kama that fixes KY-83. Then all four packages by version, as the entry of
+    2026-12-12 decided, in a commit of its own. Meanwhile CI on `15082f3` runs to its end, the first run since `38ade4f`
+    to carry Windows' gate that far. Nothing kyoten needs in `@kama/gpu` or `@kama/window` is waiting on the switch.
+    If kama has not reached KY-83 by a session's end, a bump to 0.9.1134 is asked then.
+  - **Set aside, (A).** 0.9.1134 at once, pushed when Linux and macOS were green, cancelling Windows' gate, then a
+    second bump for KY-83.

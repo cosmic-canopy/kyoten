@@ -131,7 +131,8 @@ cancelled the rest of that run, macOS's and Windows' gates each 2 h 30 min in. *
   run (`38ade4f`). How long that gate takes says whether the fix holds inside its 330 minutes; a red leg is fixed
   first.
 - **KY-82 is fixed in kama 0.9.1134** (KR-517, kama `51fd156d`, on its `dev`): an override reaches its package anywhere
-  in the graph. Next is a bump to it, at the owner's word as every bump is, then all four packages by version, each
+  in the graph. **The bump waits for KY-83's fix** (the owner, the seventy-seventh session; web-and-native.md §
+  Decided, 2026-12-13): one bump, to the kama that also reports a field's type, then all four packages by version, each
   local through the overrides at the root (web-and-native.md § Decided, 2026-12-12).
 - **KYR-62's second part, as decided** (components.md § Decided, 2026-12-12), red first, in this order:
   1. ~~the engine's `Found<C>`, the `Current<C>` contract and the `Send<C>` queue in `kyoten::world`, and a `Handle`
@@ -154,7 +155,10 @@ cancelled the rest of that run, macOS's and Windows' gates each 2 h 30 min in. *
      components.md § Decided, 2026-12-13, its second built entry), a once-run processor sending as no entity, and a
      sender that runs more than once a step, a hook that sends and a collider a send may move each refused;
   4. a `Handle` field written in records as a child's path, checked at build against the prefab's children and filled by
-     the loader as it makes them;
+     the loader as it makes them. Its three questions were answered in the seventy-seventh session (components.md §
+     Decided, 2026-12-13): the tool learns a field's type from kama (KY-83), so its half is built on the bump that
+     carries the fix, and a tree's handles are reserved before its rows are made, so every row is whole when its gain
+     hooks run;
   5. fps's look written at the root, played beside the granular form by script natively and on the page, the two
      compared, and the records written with their reasons.
 
