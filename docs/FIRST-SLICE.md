@@ -172,11 +172,14 @@ that kama refused to compile is filed as KY-84. The owner answered KYR-82's ques
 entity's place; pushes sent to a dynamic body, summed and spent; mass from each collider's density; named layers, a
 table and per collider, deciding only what physically touches what; and a ragdoll row, KYR-85. Its package half is
 `@kama/jolt`'s JOLT-13, written unclaimed (kama-jolt `712a2c2`), with JOLT-3's compound. At the owner's word the push
-waited for `a3293f2`'s macOS and Windows legs to end. **Next:**
-- **CI on the push:** the first run dealt to seven jobs. Each job's time against its estimate, 80 to 105 minutes, and
-  each job's wait for a runner (`created_at` to `started_at` in the jobs API; `a3293f2`'s three waited 2 to 6 s),
-  macOS's above all, and whether the packages' runs queue behind kyoten's. If they do, Linux goes to one job first,
-  then Windows to two, each a commit with its numbers, and the owner is told. A red leg is fixed first.
+waited for `a3293f2`'s macOS and Windows legs to end, Windows' fixed first; then kama-jolt `712a2c2` and kyoten
+`9d770bb` were pushed, `.siblings` naming the first. Run 49179081253, the first dealt to seven jobs, started with each
+job waiting 2 to 3 s for its runner, macOS's two among them. **Next:**
+- **CI on the push,** run 49179081253, the first dealt to seven jobs. A red job is fixed first. Each job's time against
+  its estimate, 80 to 105 minutes, read from its step-times notice, and each job's wait for a runner (`created_at` to
+  `started_at` in the jobs API; `a3293f2`'s three waited 2 to 6 s), macOS's above all, and whether the packages' runs
+  queue behind kyoten's. If they do, Linux goes to one job first, then Windows to two, each a commit with its numbers,
+  and the owner is told.
 - **The Mac and the Linux box,** after pulling, each run `tools/siblings.sh overrides` once and reinstall
   (`tools/kama pkg install kama_workspace.json`); until then their gate fails naming that command.
 - **`@kama/graphics` 0.1.1 published** with its next release; the locks then name it, reinstalled.
