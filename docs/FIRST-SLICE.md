@@ -120,7 +120,8 @@ macOS in 2 h 57 min; Windows' gate was still running 3 h 12 min in when the owne
 the push of `cd9892e` cancelled it. **The seventy-sixth session** built KYR-62's second part's step 3, so a processor
 may read another entity's component live and send it one: the generated reader of `Current<C>`, scheduled after C's
 writers (`62178eb`), and the generated send queue of `Send<C>`, landed at the phase's end by `First` (`826d290`). fps,
-vr, the hello cube and every other fixture regenerate byte-identical, and 3a's 13 mutations were each caught. CI's run
+vr, the hello cube and every other fixture regenerate byte-identical. The 30 mutations were each caught: 3a's 13 before
+the push and 3b's 17 after it, on a worktree. CI's run
 on `cd9892e` was red on Linux in 2 h 7 min on fps's web code alone, 111 B over its record. Windows measured the same
 bytes: `2f76f0b`'s lookup, its slot compared as a `uint32` and its assert of the last slot, is the whole of it, measured
 apart, and the hello cube is 72 B under. Both records were written with that reason, fps's web code now 620,896 B and
@@ -129,11 +130,6 @@ cancelled the rest of that run, macOS's and Windows' gates each 2 h 30 min in. *
 - **CI on `15082f3`:** the first run since `6acd38e`'s to carry Windows' gate to its end, since the fix for its lost
   run (`38ade4f`). How long that gate takes says whether the fix holds inside its 330 minutes; a red leg is fixed
   first.
-- **3b's 17 mutations** run on these fixtures alone, on a worktree at `826d290`, `../kyoten-wt-3a`, started after the
-  push. Their log is `.scratch/s76/mutations-3b.log`: B1 to B6 were caught by 02:35Z, and the rest were due about
-  03:50Z. Read the verdicts into components.md § Decided, 2026-12-13, its second built entry, sharpening a case for any
-  survivor. A run cut short is finished with `.scratch/s76/mutate3b.py <worktree> <names…>`. Then remove the worktree,
-  its junctions first, never with PowerShell's `Remove-Item -Recurse`.
 - **KY-82 is fixed in kama 0.9.1134** (KR-517, kama `51fd156d`, on its `dev`): an override reaches its package anywhere
   in the graph. Next is a bump to it, at the owner's word as every bump is, then all four packages by version, each
   local through the overrides at the root (web-and-native.md § Decided, 2026-12-12).

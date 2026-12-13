@@ -3454,5 +3454,20 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
       senders' cases, the hook's and the colliders'. The checks of absence are proved by mutation.
   - **The smoke:** the engine's tests, 1,297, and the tool's, 578, natively in debug, none failed. `kyoten check` holds
     the engine's fence, tiers and platform rule.
-  - **Mutations** run on these fixtures after the push, and their verdicts go in the next commit.
+  - **Mutations:** 17 on these fixtures alone, run on a worktree of the commit after its push, each caught. They were:
+    - in the schedule:
+      - a send counted by the conflict rule;
+      - a sender that runs twice a step let through, or one in a group that runs three times;
+      - a hook let send;
+      - a send of a kind of transform not counted as a collider's mover, or a relative child's collider left out of
+        what a sender moves;
+    - in the generated code:
+      - the sends never landed;
+      - no sender named before a row's call;
+      - a once-run call keeping the last row's sender;
+      - the queue never settled, or never cleared;
+      - the column never stamped, or its previous sample not kept;
+      - a send to a gone target uncounted, or one to a target without C;
+      - the counts never restarted at a step;
+      - the sends landed after `pass_place`, not before.
   - **Next:** step 4, a `Handle` field written in records as a child's path.
