@@ -139,8 +139,8 @@ the same words. The engine half's 30 mutations were run, 29 caught and one shown
 caught, six once the cases were sharpened: `aimed`'s case for a tree that reserves none never reached its branch and was
 rebuilt (`bf384cb`), and four that changed only what a game holding no `Handle` field generates are now caught by
 `children` (`a47f57b`). The hello cube's web code is now 358,360 B and fps's 621,236 B, moved by the engine half
-alone, measured apart, and each written with its reason (`13915d1`, fps `116838a`, which `.siblings` names once it is
-pushed). **Next:**
+alone, measured apart, and each written with its reason (`13915d1`, fps `116838a`, which `.siblings` names). The
+session pushed fps and kyoten at the owner's word. **Next:**
 - **CI on step 4's push:** the first run on 0.9.1136 and on step 4. A red leg is fixed first.
 - **The four packages by version** (web-and-native.md § Decided, 2026-12-12), now that KY-82 is fixed: the engine
   names `@kama/graphics` `^0.1.0` and physics_jolt `@kama/jolt` `^0.1.0`, each made local through overrides at the
