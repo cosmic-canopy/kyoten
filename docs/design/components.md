@@ -3763,4 +3763,12 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
     not kept, each bound of the clamp dropped, the send dropped, the head's place not kept, and the path left out of
     the records.
   - **The records:** fps's lines 58 to 71 and its web code 621,236 B to 625,482 B, each written with its reason.
-  - **Next:** the owner picks the form fps keeps.
+  - **Next:** its mutations, after the push.
+- **2026-12-13, the owner: fps keeps the look at the root** (the seventy-eighth session, asked in full in the chat with
+  the comparison above: "1 yes your rec"). The two forms play the same, draw the same frames and cost the same step, and
+  the root form costs 13 lines and 4,246 B of web code. It is kept as the form peers' templates write, Godot's voxel
+  demo turning its body and tilting its head from one script at the root (read at source, the comparison's entry
+  above), and the habit the owner names from Unity, where most of a character's scripts sit on its root; and it keeps
+  `Current<C>`, `Send<C>` and a `Handle` field running in a real game on every CI run, not in fixtures alone. The
+  granular form stays open to any game, needing nothing the engine lacks. fps holds the root form since `029047b`, its
+  records as the built entry gives them.

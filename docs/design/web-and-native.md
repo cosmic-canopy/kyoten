@@ -501,3 +501,26 @@ From [../research/kama-for-engines.md](../research/kama-for-engines.md) §§ 2�
     `jolted`'s on the range.
   - **Web code moves not a byte:** the hello cube measures 358,360 B and fps 625,482 B at `--release` on emcc 7.0.4,
     each its record to the byte, gpu and window read from their checkouts where the store's copies were.
+- **2026-12-13, the owner: the checks before a push chosen by what a commit touches, CI still running everything, and
+  the tool's groups spread across CI's runners** (the seventy-eighth session's answers 2 and 3, asked in full in the
+  chat after the owner's question: "I want to minimize unnecessary test runs and suites as much as we can so we can
+  iterate as fast as we can").
+  - **Before a push, the checks of what the commit touches** (answer 2: "yes your rec assuming CI still does
+    everything and we just selectively run tests during development"), natively in debug, as path-filtered CI picks
+    what to run (Nx's affected projects, Bazel's targets): docs alone, none; a game's own repository, that game's
+    group; the tool, the tool's tests; the engine or `physics_jolt`, its own tests and the tool's, since every fixture
+    game links the engine; a manifest, a lock or a bump, the smoke, the engine's and the tool's tests, as before. Code
+    that reaches a game's web build has its web size measured, since the smoke builds no web code, and a browser or a
+    release leg runs before a push only when the commit is about it. CI runs the whole gate on every push, unchanged.
+    What it costs: a break outside what a commit touches is found by CI hours later, and a red run is fixed first.
+    Before it every push ran the smoke, and step 5 (components.md § Decided, 2026-12-13) ran fps's 102 cases in three
+    browsers besides. AGENTS.kyoten.md § Rules says so.
+  - **The tool's groups spread across CI's runners, brought forward before KYR-82** (answer 3: "Sounds reasonable if
+    we can break them up well... the biggest issue has been mac runners are scarce"). A run answers a push in 3 h 14 min
+    on macOS, 3 h 18 min on Linux and 3 h 56 min on Windows, one job a platform running the gate end to end: on
+    `ff266db` the gate step was 188 minutes on macOS, 194 on Linux and 230 on Windows, most of it the tool's tests. The entry of 2026-12-09 set
+    a job per group aside (its B), a runner a platform being enough then, and decided its part (1), the groups several
+    at a time on each runner, not yet built. Now Linux's and Windows' legs may spread across jobs, while macOS's
+    runners, scarce and shared by every repository of the organization, are asked for as few as the split allows, its
+    runner's cores used first by part (1). The split is shaped from each group's measured time on each leg, and asked
+    at its start with those numbers.

@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-13, the seventy-seventh session)
+## Where it stands (2026-12-13, the seventy-eighth session)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -140,13 +140,34 @@ caught, six once the cases were sharpened: `aimed`'s case for a tree that reserv
 rebuilt (`bf384cb`), and four that changed only what a game holding no `Handle` field generates are now caught by
 `children` (`a47f57b`). The hello cube's web code is now 358,360 B and fps's 621,236 B, moved by the engine half
 alone, measured apart, and each written with its reason (`13915d1`, fps `116838a`, which `.siblings` names). The
-session pushed fps and kyoten at the owner's word. **Next:**
-- **CI on step 4's push:** the first run on 0.9.1136 and on step 4. A red leg is fixed first.
-- **The four packages by version** (web-and-native.md § Decided, 2026-12-12), now that KY-82 is fixed: the engine
-  names `@kama/graphics` `^0.1.0` and physics_jolt `@kama/jolt` `^0.1.0`, each made local through overrides at the
-  root. kama's `kama_workspace.local.json` reaches only the projects the workspace lists (KR-517), and the engine's
-  tests, Jolt's adapter's tests, the tool's fixtures, the hello cube and the examples are not listed. How each reaches
-  the local checkouts, listed in the workspace or by a `kama.local.json` of its own, is that step's first question.
+session pushed fps and kyoten at the owner's word. **The seventy-eighth session** found CI's run on `ff266db`, the
+first on 0.9.1136 and on step 4, green on Linux in 3 h 18 min, on macOS in 3 h 14 min and on Windows in 3 h 56 min,
+its gate step 230 of its 330 minutes. The owner answered three questions (`516828e`). It built the four packages by version
+(`ebe9820`; web-and-native.md § Decided, 2026-12-13, its built entry): every kama project in kyoten's checkout listed in
+the workspace by folder, the games by glob as optional, so one gitignored `kama_workspace.local.json`, written from
+`.siblings` by `tools/siblings.sh overrides` on each machine and in CI, points all 52 at the four checkouts, and the gate
+refuses a machine whose file leaves one out; the engine names `@kama/graphics` `^0.1.1`, raised in kama-graphics
+`94a8f43` and unpublished, the override standing in for it, and `physics_jolt` `@kama/jolt` `^0.1.0`. No web code
+moved. It built step 5 (`769c15d`; components.md § Decided, 2026-12-13, its built entry): fps's look written at the
+root, `Aim` on the player holding the head's handle and sending the head its place, compared with the granular form,
+fps `116838a`: 13 lines more, 71 against 58, all in `player.kama`; web code 4,246 B more, 625,482 B; a step the same,
+five interleaved runs of 60,000 steps differing by 0.2% at the median; and fps's 66 native frames the same, byte for
+byte. fps's 102 cases pass on it natively and on the page in each browser, debug and release (fps `029047b`, its locks
+`c6db8a7`; vr `d876083`). The owner answered four more: fps keeps the root form (components.md § Decided, 2026-12-13,
+its last entry); before a push, the checks of what a commit touches, CI still running everything (AGENTS.kyoten.md
+§ Rules), and the tool's groups spread across CI's runners, brought forward before KYR-82, macOS's runners being scarce
+(web-and-native.md § Decided, 2026-12-13, its last entry); and no machine's work fixed ahead (below). The session
+pushed kama-graphics, fps and vr at the owner's word, `.siblings` naming them, then kyoten. **Next:**
+- **CI on that push:** the first run on the packages by version and on step 5. A red leg is fixed first.
+- **Step 5's mutations,** on a worktree, fps's group alone (`--only example`): the pitch's sign, the pitch not kept,
+  each clamp bound, the send dropped, the head's place not kept, and the head's path left out of the records.
+- **The tool's groups across CI's runners** (web-and-native.md § Decided, 2026-12-13): each group's time on each leg
+  read from CI's runs, the split shaped from those numbers and asked, macOS's leg asking for as few runners as it
+  allows, then built.
+- **The Mac and the Linux box,** after pulling, each run `tools/siblings.sh overrides` once and reinstall
+  (`tools/kama pkg install kama_workspace.json`); until then their gate fails naming that command.
+- **`@kama/graphics` 0.1.1 published** with its next release; the locks then name it, reinstalled.
+- **KYR-82, moving bodies,** its questions first, then steps 13 to 15 (§ The order of work).
 - **KYR-62's second part, as decided** (components.md § Decided, 2026-12-12), red first, in this order:
   1. ~~the engine's `Found<C>`, the `Current<C>` contract and the `Send<C>` queue in `kyoten::world`, and a `Handle`
      that names no entity, for a field a record leaves out~~ **built** (the seventy-fifth session; components.md
@@ -172,8 +193,9 @@ session pushed fps and kyoten at the owner's word. **Next:**
      two built entries, `acc28b5` and `f7d1fd5`): the path names any entity below its holder, a variant and a placement
      may re-point it, and a tree's handles are reserved before its rows are made, so every row is whole when its gain
      hooks run;
-  5. fps's look written at the root, played beside the granular form by script natively and on the page, the two
-     compared, and the records written with their reasons.
+  5. ~~fps's look written at the root, played beside the granular form by script natively and on the page, the two
+     compared, and the records written with their reasons~~ **built** (the seventy-eighth session; components.md
+     § Decided, 2026-12-13, its built entry), its mutations after the push.
 
 Beside them, KYR-13's rest: the port's other two mutations, each with a sharpened case, drafted in
 `.scratch/s69/generic_value.py`; a generic backend refused at its record, with a fixture; `unscoped` replaced by the
@@ -199,6 +221,14 @@ before work and pushing after each commit:
 
 Each machine records its session in the docs of the repository it worked in, and here under a heading of its own,
 pulling first.
+
+**No machine's work is fixed ahead** (the owner, 2026-12-13: "I don't want to hard code anything ahead of time. This
+is why we always push claims first."): the list above is where each machine started, and a row is any machine's that
+claims it first. kyoten's own half of each FPS step goes in order, since each builds on the last in fps, and so stays on
+one machine at a time; each step's package half is a row of its own repository, open to a claim now, its questions asked
+by the machine that claims it: `@kama/jolt`'s JOLT-3 for KYR-82, `@kama/graphics`' GFX-2 for steps 13 to 15,
+`@kama/image`'s IMG-4 and IMG-5 for step 14, and `@kama/gpu`'s GPU-6 and GPU-7 for step 15. GFX-2 is one row today, so
+a claim on a part of it names the part.
 
 **Track 1 is under way, and each package keeps its own order** (`SPEC.md`, `ROADMAP.md`, its detail, and for
 `@kama/gpu` `COVERAGE.md`, 96 of webgpu.h's 206 functions called):

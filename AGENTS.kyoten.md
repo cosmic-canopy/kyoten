@@ -224,9 +224,15 @@ browser each package's `tools/browsers.mjs` names (`KAMA_BROWSER` names one), as
   - `tools/test.sh` at the root runs the whole suite: the engine's tests, the generator's, and every example's check
     and run, natively and on wasm. **CI runs it** (KYR-13) on `main`'s newest commit, on every leg, a newer push
     cancelling the run before it ([design/web-and-native.md](docs/design/web-and-native.md) § Decided, 2026-12-08).
-  - **Before a push:** each commit's own cases, red first, then green, then its mutations, and the smoke, the engine's
-    and the tool's tests natively in debug. The next session starts while CI runs, and a red run is fixed first. A
-    bump runs the smoke alone and leaves the rest to CI.
+  - **Before a push:** each commit's own cases, red first, then green, and the checks of what it touches, natively in
+    debug (the owner, 2026-12-13: "assuming CI still does everything and we just selectively run tests during
+    development"; [design/web-and-native.md](docs/design/web-and-native.md) § Decided, 2026-12-13): docs alone, none;
+    a game's own repository, that game's group (`--only example` is fps); the tool, the tool's tests; the engine or
+    `physics_jolt`, its own tests and the tool's; a manifest, a lock or a bump, the smoke, the engine's and the tool's
+    tests. Code that reaches a game's web build has its web size measured, since the smoke builds no web code, and a
+    browser or a release leg runs here only when the commit is about it. CI runs everything on every push. A commit's
+    mutations run after its push, each on the fixture of the case it proves (2026-12-09). The next session starts while
+    CI runs, and a red run is fixed first.
   - **No machine of the owner's is a CI runner; each runs the full suite when needed:** to reproduce and fix a red
     run, to test as the work goes, and for what a hosted runner cannot run, a real GPU and Edge and Chrome as
     installed, before a readying.
