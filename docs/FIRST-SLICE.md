@@ -114,12 +114,13 @@ kyoten needs in gpu or window waits for a 0.1.x until kama fixes it. The hello c
 `598c8da` and vr `0066ef2`, `.siblings` naming them (`1c63062`), then kyoten. **The seventy-fifth session** built
 KYR-62's second part's step 1, the engine's `Current<C>`, `Send<C>`, `SendQueue<C>` and `Handle::none()`, fixing on the
 way a lookup that trapped on wasm for a slot from 2^31 on (`2f76f0b`), and step 2's first half, the tool's checks of
-both, each misuse refused naming its fix (`655a14e`). Both are committed and not pushed, since a push would cancel CI's
-run on `a576af7`: its Linux gate was green in 2 h 8 min, and macOS's and Windows' were still running at the session's
-end. **Next:**
-- **CI on `a576af7`, then the push:** its run covers the bump, the siblings, the fix and the registry's gpu and window
-  together, and Windows' gate should end well inside its limit. A red leg is fixed first; once the run ends, push
-  `2f76f0b` and `655a14e`, whose own run follows.
+both, each misuse refused naming its fix (`655a14e`). CI's run on `a576af7`, the first on the bump, the siblings, the
+frame with no window drawn only while read and the registry's gpu and window, was green on Linux in 2 h 8 min and on
+macOS in 2 h 57 min; Windows' gate was still running 3 h 12 min in when the owner said to push ("I say push now"), so
+the push of `cd9892e` cancelled it. **Next:**
+- **CI on `cd9892e`:** the first run since `6acd38e`'s to carry Windows' gate to its end, since the fix for its lost
+  run (`38ade4f`). How long that gate takes says whether the fix holds inside its 330 minutes; a red leg is fixed
+  first.
 - **When kama fixes KY-82,** a bump to it, and all four packages by version, each local through the overrides at the
   root it gives (web-and-native.md § Decided, 2026-12-12). kama filed it as KR-517, claimed by its Windows box for its
   next session (kama `d74c1d3a`); not built at the seventy-fifth session's start.
