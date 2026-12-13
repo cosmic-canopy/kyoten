@@ -763,5 +763,24 @@
 #           page given the focus, a made key on macOS with no native code, a wheel's place rounded, Chromium with no
 #           infobars. What @kama/window's WIN-24 waited on; the browser legs here run on macOS's runner.
 #   No KY entry closes. Every manifest's "kama" minimum is raised to >=0.9.1126, the owner's rule of 2026-12-08.
-KAMA_VERSION=0.9.1126
-KAMA_BUILD=gbe2d5e8c
+#
+# 2026-12-13: 0.9.1126 -> 0.9.1136 (856223c0), the kama that fixes KY-83, at the owner's word ("B: one bump later", the
+# seventy-seventh session; web-and-native.md § Decided, 2026-12-13), which carries KY-82's fix too. Above it on kama's
+# public dev, 369f0ab3 is a roadmap line alone. Built from a clean clone (.scratch/kama-pin-src-1136, make -j8 in
+# UCRT64); the 0.9.1126 binary's tree is .scratch/kama-pin-src-1126. Every manifest kama-checked green on it with no
+# source changed; the smoke here, and CI the rest, as a bump runs. What moved, for kyoten:
+#   0.9.1127 to 0.9.1129: a conversion the compiler evaluates answers what run time answers; a generic type's member
+#           run at compile time as its instance's (KR-507); `This` as a type argument in a type's own member is that
+#           type (KR-505).
+#   0.9.1130 (KR-502 D6): a panic while a lock that may write its value is held is never recovered.
+#   0.9.1131 to 0.9.1133: a call has the one type it is emitted by (KR-515); a generic infers from a module constant or
+#           `static` (KR-514); a call chained on a refused call names the refused one (KR-516).
+#   0.9.1134 (KR-517, closing KY-82): an override reaches its package anywhere in the graph, at a version every range on
+#           its name admits, and a `kama_workspace.local.json` holds overrides for every project the workspace lists.
+#           kyoten holds no override file yet: the four packages by version follow the bump.
+#   0.9.1135 (KR-518): a native webgpu build finds the SDK beside the compiler.
+#   0.9.1136 (KR-520, closing KY-83): a field's query answer carries its type, the path it resolved to and its wire
+#           addressing, which the kyoten tool reads for a component's `Handle` fields (KYR-62's second part, step 4).
+#   Every manifest's "kama" minimum is raised to >=0.9.1136, the owner's rule of 2026-12-08.
+KAMA_VERSION=0.9.1136
+KAMA_BUILD=g856223c0
