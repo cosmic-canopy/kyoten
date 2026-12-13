@@ -420,3 +420,40 @@ From [../research/kama-for-engines.md](../research/kama-for-engines.md) §§ 2�
     If kama has not reached KY-83 by a session's end, a bump to 0.9.1134 is asked then.
   - **Set aside, (A).** 0.9.1134 at once, pushed when Linux and macOS were green, cancelling Windows' gate, then a
     second bump for KY-83.
+- **2026-12-13, the owner: how every project here reaches the four checkouts, and the range the engine names for
+  `@kama/graphics`** (the seventy-eighth session, the switch's first two questions, asked in full in the chat; the
+  owner, of the first: "how do they not relate to the checkout?", then "1 A"; of the second: "I thought the ENTIRE
+  point of the override is that a developer can track a local checkout as an override?", then "If 2 B is the
+  production answer you can do that"). With an override the build uses the checkout and nothing else. kama 0.9.1136
+  reads one at install, for the project installed, from its own `kama.local.json` or from `kama_workspace.local.json`,
+  and the second only for a project the workspace lists (KR-517). Probed on 0.9.1136 (`.scratch/s78/ws`): a listed
+  project installed on its own takes it, one nested inside another member or matched by a folder's glob too; one the
+  workspace does not list takes none and resolves the registry's copy; an optional glob matching nothing is accepted;
+  and the lock never records the override. 44 projects in kyoten's checkout are not listed: the engine's tests, Jolt's
+  adapter's tests, the tool's tests and its 36 fixture games, the gate's four fixtures and the hello cube, each a kama
+  project of its own that depends on the engine by path.
+  1. **Every project in kyoten's checkout is listed in the workspace, (A), chosen.** `kama_workspace.json` lists
+     `engine/tests`, `physics_jolt/tests`, `tools/kyoten/tests`, `tools/kyoten/tests/fixtures/*`, `tools/fixtures/*`
+     and `templates/*`, and `examples/games/*` as optional, so one gitignored `kama_workspace.local.json`, written from
+     `.siblings` by `tools/siblings.sh`, points every project here at the four checkouts, on each machine and on CI
+     after its checkout. The workspace lists folders of games by glob and names no game, and the engine still names
+     none, so architecture.md's entry of 2026-11-01, "lists only `engine` and names no game", holds in that sense alone.
+     It is kama's own way, as Cargo's `[patch]` at a workspace's root reaches its members. The workspace is also the
+     editor's rename scope, so renaming an engine API reaches every fixture and the hello cube.
+     - **Set aside, (B):** a gitignored `kama.local.json` beside each of the 44 and in each example, written by the same
+       script: dozens of files, a new fixture without one building on the registry unless a guard caught it, and the
+       file a developer keeps their own settings in. **(C):** a kama gap for an override reaching every project below a
+       folder, as Cargo's `.cargo/config.toml` `[patch]` does, which asks kama to reverse KR-517's ruling, with (B) as
+       its stopgap.
+  2. **`@kama/graphics` is 0.1.1, unpublished, and the engine names `^0.1.1`, (B), chosen.** The engine calls
+     `Renderer::layout`, kama-graphics `91aa54b`, one commit past its 0.1.0; gpu, window and jolt are each their 0.1.0.
+     kama-graphics' manifest says 0.1.1 and the override stands in for it: probed, a lock then records no entry for it,
+     and an install without the checkout is refused naming the range (`no registry version satisfies "^0.1.1"`), where
+     `^0.1.0` would lock a release the engine does not build on. It is the Cargo book's recipe, read at source
+     (*Overriding Dependencies*, "Working with an unpublished minor version"): a dependency on the version required
+     once it is published, provided by `[patch]` until then, and "Once 1.0.1 is published on crates.io the `[patch]`
+     section can be deleted". 0.1.1 is published with the package's next release; a later change the engine calls
+     before a release raises the version the same way. A checkout on another machine that has not written the override
+     file is refused the same way, and the gate names the command that writes it.
+     - **Set aside, (A):** publishing 0.1.1 first, which holds kyoten's change on a release. **(C):** `^0.1.0`, a range
+       the engine does not build on, which only the override hides.

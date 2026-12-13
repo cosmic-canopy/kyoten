@@ -3706,3 +3706,22 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
     - **One kama refused to compile,** a component that would be `targets` let through by a bare `continue`, its next
       line unreachable. Rewritten to compile, it turns `misaimed`'s case red.
   - **Next:** step 5, fps's look written at the root through a `Handle` field, played beside the granular form.
+- **2026-12-13, the owner: step 5's comparison, the root form built in the granular form's place** (KYR-62's second
+  part, the seventy-eighth session, asked in full in the chat; the owner: "Many unity applications for example use
+  place the majority of scripts on the root. In theory the non-root approach works as well... I'm fine with option
+  A"). The root form is the one item 2 of 2026-12-07 already decided to build; what was open is how fps holds two forms.
+  The generated `run` places the first scene alone, so fps cannot hold both and pick one at run.
+  - **(A), chosen.** The granular form is measured as it stands (fps `116838a`): its lines, its web code and a step's
+    cost natively. The root form is then built in its place and played by the same cases, natively and in each
+    browser, debug and release, and the two are written side by side. The granular form stays in fps's history
+    (`fcd9215`), and the owner picks the form fps keeps once the numbers are in.
+  - **The root form, settled for the owner to object to:** `Aim` on the player's root, its `head` a `Handle` written
+    `"head"` in records, with the head's `turn`, `limit` and `pitch`; a processor in Update that holds the pitch within
+    the limit, reads the head's `RelativeTransform` through `Current<RelativeTransform>`, sets its rotation from the
+    pitch and sends it whole through `Send<RelativeTransform>`, which keeps the head's 1.6 m; the head drops `Head`
+    and `Actions`; `walk` is unchanged. The send lands at Update's end, the step the granular write lands in, so the
+    look's cases should see the same rows. Godot's voxel demo writes the look so, read at source
+    (`godot-demo-projects`, `3d/voxel/player/player.gd`): the player's script turns itself and sets its `Head` child's
+    pitch in one `_process`.
+  - **Set aside, (B):** both forms in fps at once, which needs a scene or a content layer chosen at run, engine work
+    off the FPS path.
