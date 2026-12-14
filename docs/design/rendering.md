@@ -3681,3 +3681,22 @@ the chat that day.
     loader cannot do without; double-sided materials; and vertex colours. Alpha modes, which need a sorted transparent
     pass, alpha test and coverage, and bounds, which come with culling, are parts of their own. **Rejected:** geometry
     alone, and all four rows at once.
+- **2026-12-13, built: GFX-2's first part, step 1a, `BufferGeometry` from a program's own attributes** (kama-graphics
+  83b2bfd), as the entry above decides, three.js's API: `BufferAttribute.of(array:, itemSize:)`, refused with a
+  `GeometryError` when an item is not 1 to 4 floats or the array is not whole items; `setAttribute`, `getAttribute`,
+  `deleteAttribute` and `attributeNames`; `setIndex` and `clearIndex`; `addGroup` and `clearGroups`;
+  `computeVertexNormals`, weighted by area as three.js's; and `toNonIndexed`. A geometry with no index draws through
+  an implicit one, and `BoxGeometry` builds through the same geometry. 14 cases, 8 with no GPU and 6 reading back a quad
+  made from attributes, were red first: without the API the tests did not compile. Of 17 mutations, 16 turned a case
+  red. The 17th, an empty normal buffer for a geometry with none in place of zeros, is equivalent and was dropped: every
+  mesh draws through `drawIndexed`, which checks no vertex buffer's range, and WebGPU defines a read past a buffer's
+  end, so on the RTX 4090 natively, in Chrome for Testing and in Firefox the quad drew the same. The zeros stay until
+  the next step draws every attribute and an absent one becomes a constant in the shader, as three.js's `AttributeNode`
+  does. The cube's web code is 689 B more, all of it wasm, recorded with its reason after each function was measured.
+  The box builds its attributes through a friend grant, which kept 83 B of JS and a panic path out.
+- **2026-12-13, the owner: where `GLTFLoader` lives** (asked in the chat while step 1a's mutations ran): **a module of
+  its own, `graphics::loaders`** (`src/loaders/`, listed in the package's manifest), as three.js keeps its loaders in
+  its addons, apart from the core. It builds scenes through the library's public API alone, so anything the loader does
+  a program can do too, and the KTX2, HDR and EXR loaders join it later. Unused code is dropped from a build either
+  way, so a program that never loads glTF pays nothing in web size. **Rejected:** the root module beside `Scene` and
+  `Mesh`, where the loader could reach private members through friend grants.
