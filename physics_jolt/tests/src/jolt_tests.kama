@@ -12,7 +12,8 @@ import {
     kyoten::physics::Physics, kyoten::physics::Collider, kyoten::physics::Character, kyoten::physics::CharacterMotion,
     kyoten::physics::CharacterGround, kyoten::physics::GroundState, kyoten::physics::MotionType,
     kyoten::physics::addCollider, kyoten::physics::addCharacter, kyoten::physics::moveCharacters,
-    kyoten::physics::simulate,
+    kyoten::physics::simulate, kyoten::physics::Body, kyoten::physics::BodyMotion, kyoten::physics::Push,
+    kyoten::physics::SetVelocity, kyoten::physics::BodyState, kyoten::physics::addBody, kyoten::physics::moveBodies, kyoten::physics::readBodies,
     physics_jolt::Jolt,
 };
 
@@ -24,6 +25,10 @@ comptime float32 DT = 0.016666668;
 // The walk's hash, recorded on Windows natively, debug, on 2026-12-07, when the adapter was built, and held on every leg: native and
 // wasm, debug and release. A change to the walk, the level or the hash re-records it, with the reason.
 comptime uint64 WALK_HASH = 1551636306636255334;
+// The bodies' run's hash (`bodiesRun`), recorded on Windows natively, debug, on 2026-12-14, when Jolt's adapter first
+// moved bodies (@kama/jolt's JOLT-13), and held on every leg the same way.
+comptime uint64 BODIES_HASH = 12782429143729940582;
+comptime int32 BODIES_STEPS = 240;
 comptime int32 WALK_STEPS = 360;
 
 type value Fnv {
@@ -193,17 +198,134 @@ fn string movingAs(ref Jolt j, MotionType motion) {
     };
 }
 
-// A stopgap, named (physics_jolt's header): a body that moves is refused until @kama/jolt's JOLT-13 binds what moving one
-// takes, and a static box still fits beside the refusals, so nothing was kept for them.
+// A box of `motion` and `density`, half a metre on each side of its centre, at `at`: 1 m across, so 500 kg/m³ is
+// 500 kg, and its inertia m (a² + b²) / 12 about each axis, 83.33 kg·m².
+fn Result<BodyId, PhysicsRefused> movingBox(ref Jolt j, F32Vec3 at, MotionType motion, float32 density) {
+    BodyShape s = BodyShape.box(halfExtent: F32Vec3.of(x: 0.5, y: 0.5, z: 0.5));
+    s.density = density;
+    return j.addMoving(shape: s, position: at, rotation: F32Quat.identity(), motion: motion);
+}
+
+fn BodyId mover(ref Jolt j, F32Vec3 at, MotionType motion, float32 density) {
+    Result<BodyId, PhysicsRefused> added = movingBox(j: ref j, at: at, motion: motion, density: density);
+    match (added) {
+        case Ok(value: id): { return id; }
+        case Err(error: e): { panic(msg: "Jolt refused a moving body a case needs"); }
+    };
+}
+
+fn string movingDenseAs(ref Jolt j, float32 density) {
+    Result<BodyId, PhysicsRefused> added = movingBox(j: ref j, at: F32Vec3.zero(), motion: MotionType::Dynamic, density: density);
+    match (added) {
+        case Ok(value: id): { return "added"; }
+        case Err(error: e): { return refusal(e: e); }
+    };
+}
+
+// What a body is made as, and what it holds: kyoten's KYR-82 on @kama/jolt's JOLT-13.
 fn void movingCases(ref Tally t) {
-    PhysicsSettings one = PhysicsSettings.make();
-    one.bodies = 1;
-    Jolt j = madeWith(settings: one);
+    PhysicsSettings three = PhysicsSettings.make();
+    three.bodies = 3;
+    Jolt j = madeWith(settings: three);
     string dynamic = movingAs(j: ref j, motion: MotionType::Dynamic);
     string kinematic = movingAs(j: ref j, motion: MotionType::Kinematic);
-    string still = staticAs(j: ref j, half: F32Vec3.of(x: 1.0, y: 1.0, z: 1.0), at: F32Vec3.zero());
-    t.verdict(name: "jolt: a body that moves, dynamic or kinematic, is refused as `Motion` until @kama/jolt's JOLT-13, and holds no room",
-              why: dynamic == "Motion" && kinematic == "Motion" && still == "added" ? "" : "dynamic ${dynamic}, kinematic ${kinematic}, then a static box ${still}");
+    string still = staticAs(j: ref j, half: F32Vec3.of(x: 1.0, y: 1.0, z: 1.0), at: F32Vec3.of(x: 0.0, y: -5.0, z: 0.0));
+    string fourth = movingAs(j: ref j, motion: MotionType::Dynamic);
+    t.verdict(name: "jolt: a dynamic and a kinematic body are each added, beside a static box, and one past the bodies Jolt holds is refused as `BodyLimit`",
+              why: dynamic == "added" && kinematic == "added" && still == "added" && fourth == "BodyLimit" ? ""
+                   : "dynamic ${dynamic}, kinematic ${kinematic}, static ${still}, then ${fourth}");
+
+    PhysicsSettings one = PhysicsSettings.make();
+    one.bodies = 1;
+    Jolt k = madeWith(settings: one);
+    float32 zero = 0.0;
+    string none = movingDenseAs(j: ref k, density: 0.0);
+    string negative = movingDenseAs(j: ref k, density: -1.0);
+    string notANumber = movingDenseAs(j: ref k, density: zero / zero);
+    string endless = movingDenseAs(j: ref k, density: 1.0 / zero);
+    string after = staticAs(j: ref k, half: F32Vec3.of(x: 1.0, y: 1.0, z: 1.0), at: F32Vec3.zero());
+    t.verdict(name: "jolt: a moving body of a density not above 0, or not finite, is refused as `Shape`, and holds no room",
+              why: none == "Shape" && negative == "Shape" && notANumber == "Shape" && endless == "Shape" && after == "added" ? ""
+                   : "0 ${none}, -1 ${negative}, NaN ${notANumber}, infinite ${endless}, then a static box ${after}");
+}
+
+// A body moved as kyoten's physics module moves one, in a world with no gravity, worked by hand: Jolt damps a dynamic
+// body's velocities by 0.05 a second, so a step leaves 1 − 0.05 dt of them, after its forces are added.
+fn void movedCases(ref Tally t) {
+    float32 damped = 1.0 - 0.05 * DT;
+    PhysicsSettings weightless = PhysicsSettings.make();
+    weightless.gravity = F32Vec3.zero();
+    Jolt j = madeWith(settings: weightless);
+    BodyId d = mover(j: ref j, at: F32Vec3.zero(), motion: MotionType::Dynamic, density: 500.0);
+    BodyId k = mover(j: ref j, at: F32Vec3.of(x: 5.0, y: 0.0, z: 0.0), motion: MotionType::Kinematic, density: 1000.0);
+
+    j.pushBody(body: d, force: F32Vec3.of(x: 3000.0, y: 0.0, z: 0.0), torque: F32Vec3.zero(),
+               impulse: F32Vec3.of(x: 0.0, y: 500.0, z: 0.0), angularImpulse: F32Vec3.of(x: 0.0, y: 0.0, z: 83.333336));
+    BodyState now = j.bodyState(body: d);
+    string nowLinear = shown(v: now.linear);
+    string nowAngular = shown(v: now.angular);
+    t.verdict(name: "jolt: a push's impulses move a dynamic body at once, by its mass and inertia from its density: 500 N·s on 500 kg is 1 m/s, and 83.3 N·m·s on 83.3 kg·m² is 1 rad/s",
+              why: nearVec(a: now.linear, b: F32Vec3.of(x: 0.0, y: 1.0, z: 0.0), within: 0.00001)
+                   && nearVec(a: now.angular, b: F32Vec3.of(x: 0.0, y: 0.0, z: 1.0), within: 0.0001) ? ""
+                   : "it moves at ${nowLinear}, turning at ${nowAngular}");
+
+    j.moveKinematic(body: k, position: F32Vec3.of(x: 5.5, y: 0.0, z: -0.25), rotation: F32Quat.identity(), dt: DT);
+    j.step(dt: DT);
+    BodyState pushed = j.bodyState(body: d);
+    string pushedLinear = shown(v: pushed.linear);
+    float32 x = 0.1 * damped;
+    t.verdict(name: "jolt: a push's force is spread over the next step: 3,000 N on 500 kg for 1/60 s is 0.1 m/s, less damping",
+              why: nearVec(a: pushed.linear, b: F32Vec3.of(x: x, y: damped, z: 0.0), within: 0.00001) ? ""
+                   : "it moves at ${pushedLinear}");
+    BodyState moved = j.bodyState(body: k);
+    string movedAt = shown(v: moved.position);
+    string movedLinear = shown(v: moved.linear);
+    t.verdict(name: "jolt: a kinematic body moved over a step is where it was asked, at the velocity that took it there",
+              why: nearVec(a: moved.position, b: F32Vec3.of(x: 5.5, y: 0.0, z: -0.25), within: 0.0001)
+                   && nearVec(a: moved.linear, b: F32Vec3.of(x: 30.0, y: 0.0, z: -15.0), within: 0.001) ? ""
+                   : "it is at ${movedAt}, moving at ${movedLinear}");
+
+    j.step(dt: DT);
+    BodyState spent = j.bodyState(body: d);
+    string spentLinear = shown(v: spent.linear);
+    float32 left = x * damped;
+    t.verdict(name: "jolt: a push's force is spent by its step",
+              why: near(a: spent.linear.x, b: left, within: 0.0000001) ? "" : "it moves at ${spentLinear}");
+
+    j.setVelocity(body: d, linear: Optional::Some(value: F32Vec3.of(x: 2.0, y: 0.0, z: 0.0)), angular: Optional::None);
+    BodyState lin = j.bodyState(body: d);
+    j.setVelocity(body: d, linear: Optional::None, angular: Optional::Some(value: F32Vec3.of(x: 0.0, y: 3.0, z: 0.0)));
+    BodyState ang = j.bodyState(body: d);
+    string linSet = shown(v: lin.linear);
+    string linTurning = shown(v: lin.angular);
+    string angSet = shown(v: ang.linear);
+    string angTurning = shown(v: ang.angular);
+    t.verdict(name: "jolt: a velocity set takes each part given and leaves the other",
+              why: nearVec(a: lin.linear, b: F32Vec3.of(x: 2.0, y: 0.0, z: 0.0), within: 0.0)
+                   && near(a: lin.angular.z, b: now.angular.z * damped * damped, within: 0.0001)
+                   && nearVec(a: ang.angular, b: F32Vec3.of(x: 0.0, y: 3.0, z: 0.0), within: 0.0)
+                   && nearVec(a: ang.linear, b: F32Vec3.of(x: 2.0, y: 0.0, z: 0.0), within: 0.0) ? ""
+                   : "linear set: ${linSet} turning ${linTurning}; angular set: ${angSet} turning ${angTurning}");
+
+    F32Quat turned = F32Quat.fromAxisAngle(axis: F32Vec3.unitY(), rad: 0.5);
+    j.placeBody(body: d, position: F32Vec3.of(x: 10.0, y: 2.0, z: 0.0), rotation: turned);
+    BodyState placed = j.bodyState(body: d);
+    string placedAt = shown(v: placed.position);
+    t.verdict(name: "jolt: a body placed is there at once, turned as placed",
+              why: nearVec(a: placed.position, b: F32Vec3.of(x: 10.0, y: 2.0, z: 0.0), within: 0.00001)
+                   && near(a: placed.rotation.y, b: turned.y, within: 0.00001) && near(a: placed.rotation.w, b: turned.w, within: 0.00001)
+                   ? "" : "it is at ${placedAt}");
+
+    BodyId calm = mover(j: ref j, at: F32Vec3.of(x: 0.0, y: 10.0, z: 0.0), motion: MotionType::Dynamic, density: 500.0);
+    for (int32 i = 0; i < 60; i = i + 1) { j.step(dt: DT); }
+    bool slept = j.bodyState(body: calm).sleeping;
+    j.pushBody(body: calm, force: F32Vec3.zero(), torque: F32Vec3.zero(), impulse: F32Vec3.zero(), angularImpulse: F32Vec3.zero());
+    bool stillAsleep = j.bodyState(body: calm).sleeping;
+    j.pushBody(body: calm, force: F32Vec3.zero(), torque: F32Vec3.of(x: 0.0, y: 1.0, z: 0.0), impulse: F32Vec3.zero(),
+               angularImpulse: F32Vec3.zero());
+    bool woke = !j.bodyState(body: calm).sleeping;
+    t.verdict(name: "jolt: a push of nothing wakes no sleeping body, and a push of any part wakes it",
+              why: slept && stillAsleep && woke ? "" : "slept ${slept}, asleep after nothing ${stillAsleep}, woken ${woke}");
 }
 
 fn void characterCases(ref Tally t) {
@@ -642,6 +764,119 @@ fn void worldCases(ref Tally t) {
                    && ground.state == GroundState::Ground ? "" : "made ${bothMade}, at ${at} in its zone, ${state}");
 }
 
+// kyoten's physics world on Jolt moving a game's bodies, their hooks and processors called as the generated world calls
+// them, in zone (1, 0, 0): a floor; a crate of 1,000 kg dropped 2.5 m onto it, pushed up by 3,000 N·s at step 120 and
+// sent along +X at 2 m/s at step 150; and a kinematic door the game slides along +X at 1 m/s, stepping it as each step
+// begins. Each step hashes both bodies' places and motions. `crateRest` is where the crate lay at step 119,
+// `afterPush` its velocity after the push's step, `afterSet` after the velocity's, and `door` the door's last motion.
+fn uint64 bodiesRun(ref F32Vec3 crateRest, ref F32Vec3 afterPush, ref F32Vec3 afterSet, ref BodyMotion door,
+                    ref bool pushSpent) {
+    Result<Physics<Jolt>, PhysicsRefused> made = Physics::<Jolt>.make(settings: PhysicsSettings.make());
+    Physics<Jolt> p = match (give made) {
+        case Ok(value: w): give w;
+        case Err(error: e): { panic(msg: "kyoten's physics world on Jolt was refused its default settings"); }
+    };
+    ZoneGrid grid = ZoneGrid.of(size: 64);
+    ZoneCoord zone = ZoneCoord.of(x: 1, y: 0, z: 0);
+    WorldTransform floor = WorldTransform.identity();
+    floor.zone = zone;
+    floor.position = F32Vec3.of(x: 0.0, y: -0.5, z: 0.0);
+    floor.scale = F32Vec3.of(x: 40.0, y: 1.0, z: 40.0);
+    Result<Unit, PhysicsRefused> laid = addCollider(physics: ref p, grid: grid, me: Handle.of(slot: 1, generation: 1),
+                                                    collider: Collider.make(), transform: floor);
+
+    Handle crateId = Handle.of(slot: 2, generation: 1);
+    WorldTransform crate = WorldTransform.identity();
+    crate.zone = zone;
+    crate.position = F32Vec3.of(x: 0.0, y: 3.0, z: 0.0);
+    Body crateBody = Body.make();
+    Result<Unit, PhysicsRefused> cratePut = addCollider(physics: ref p, grid: grid, me: crateId, collider: Collider.make(),
+                                                        transform: crate);
+    Result<Unit, PhysicsRefused> crateMade = addBody(physics: ref p, grid: grid, me: crateId, body: crateBody,
+                                                     collider: Collider.make(), transform: crate);
+
+    Handle doorId = Handle.of(slot: 3, generation: 1);
+    WorldTransform doorAt = WorldTransform.identity();
+    doorAt.zone = zone;
+    doorAt.position = F32Vec3.of(x: 5.0, y: 1.0, z: 0.0);
+    doorAt.scale = F32Vec3.of(x: 0.2, y: 2.0, z: 1.0);
+    Body doorBody = Body.make();
+    doorBody.motion = MotionType::Kinematic;
+    Result<Unit, PhysicsRefused> doorPut = addCollider(physics: ref p, grid: grid, me: doorId, collider: Collider.make(),
+                                                       transform: doorAt);
+    Result<Unit, PhysicsRefused> doorMade = addBody(physics: ref p, grid: grid, me: doorId, body: doorBody,
+                                                    collider: Collider.make(), transform: doorAt);
+    if (!(laid.isOk() && cratePut.isOk() && crateMade.isOk() && doorPut.isOk() && doorMade.isOk())) {
+        panic(msg: "kyoten's physics world on Jolt refused a body the bodies' run needs");
+    }
+
+    Push cratePush = Push.make();
+    SetVelocity crateVelocity = SetVelocity.make();
+    BodyMotion crateMotion = BodyMotion.make();
+    Push doorPush = Push.make();
+    SetVelocity doorVelocity = SetVelocity.make();
+    BodyMotion doorMotion = BodyMotion.make();
+    Fnv h = Fnv.start();
+    for (int32 i = 0; i < BODIES_STEPS; i = i + 1) {
+        Time time = Time.of(step: cast<int64>(i), dt: DT);
+        doorAt.position = F32Vec3.of(x: 5.0 + cast<float32>(i + 1) * DT, y: 1.0, z: 0.0);
+        if (i == 119) { crateRest = crate.position; }
+        if (i == 120) { cratePush.impulse = F32Vec3.of(x: 0.0, y: 3000.0, z: 0.0); }
+        if (i == 150) { crateVelocity.linear = Optional::Some(value: F32Vec3.of(x: 2.0, y: 0.0, z: 0.0)); }
+        moveBodies(physics: ref p, grid: grid, me: crateId, body: crateBody, transform: crate, push: ref cratePush,
+                   velocity: ref crateVelocity, time: time);
+        moveBodies(physics: ref p, grid: grid, me: doorId, body: doorBody, transform: doorAt, push: ref doorPush,
+                   velocity: ref doorVelocity, time: time);
+        if (i == 120) { pushSpent = !cratePush.pushes(); }
+        simulate(physics: ref p, time: time);
+        readBodies(physics: ref p, grid: grid, me: crateId, body: crateBody, transform: ref crate, motion: ref crateMotion);
+        readBodies(physics: ref p, grid: grid, me: doorId, body: doorBody, transform: ref doorAt, motion: ref doorMotion);
+        if (i == 120) { afterPush = crateMotion.linear; }
+        if (i == 150) { afterSet = crateMotion.linear; }
+        h.vec(v: crate.position);
+        h.real(f: crate.rotation.x); h.real(f: crate.rotation.y); h.real(f: crate.rotation.z); h.real(f: crate.rotation.w);
+        h.vec(v: crateMotion.linear);
+        h.vec(v: crateMotion.angular);
+        h.word(w: crateMotion.sleeping ? 1 : 0);
+        h.vec(v: doorMotion.linear);
+    }
+    door = doorMotion;
+    return h.value();
+}
+
+fn void bodyCases(ref Tally t) {
+    F32Vec3 rest = F32Vec3.zero();
+    F32Vec3 pushed = F32Vec3.zero();
+    F32Vec3 set = F32Vec3.zero();
+    BodyMotion door = BodyMotion.make();
+    bool spent = false;
+    uint64 first = bodiesRun(crateRest: ref rest, afterPush: ref pushed, afterSet: ref set, door: ref door, pushSpent: ref spent);
+    string restAt = shown(v: rest);
+    string pushedAt = shown(v: pushed);
+    string setAt = shown(v: set);
+    string doorMoving = shown(v: door.linear);
+    // Jolt lets a resting contact sink by up to its penetration slop, 0.02 m.
+    t.verdict(name: "jolt: kyoten's physics world on Jolt drops a game's dynamic body onto a floor, its transform written",
+              why: rest.y >= 0.47 && rest.y <= 0.51 && near(a: rest.x, b: 0.0, within: 0.01) ? "" : "it lay at ${restAt}");
+    // 3,000 N·s on 1,000 kg is 3 m/s up, less a step of gravity.
+    t.verdict(name: "jolt: a push sent to a game's body reaches Jolt by its mass from density, and is spent",
+              why: spent && pushed.y > 2.7 && pushed.y < 3.0 ? "" : "spent ${spent}, it moved at ${pushedAt}");
+    t.verdict(name: "jolt: a velocity sent to a game's body is set",
+              why: near(a: set.x, b: 2.0, within: 0.01) ? "" : "it moved at ${setAt}");
+    t.verdict(name: "jolt: a game's kinematic body follows the place its game gives it, at the velocity that takes it there",
+              why: nearVec(a: door.linear, b: F32Vec3.of(x: 1.0, y: 0.0, z: 0.0), within: 0.001) ? "" : "it moved at ${doorMoving}");
+    F32Vec3 a = F32Vec3.zero();
+    F32Vec3 b = F32Vec3.zero();
+    F32Vec3 c = F32Vec3.zero();
+    BodyMotion d = BodyMotion.make();
+    bool e = false;
+    uint64 again = bodiesRun(crateRest: ref a, afterPush: ref b, afterSet: ref c, door: ref d, pushSpent: ref e);
+    if (first != BODIES_HASH) { println(s: "physics_jolt tests: the bodies' run's hash on this leg is ${first}"); }
+    t.verdict(name: "jolt: the bodies' run hashes to the one recorded, on this leg",
+              why: first == BODIES_HASH ? "" : "it is ${first}, not ${BODIES_HASH}");
+    t.verdict(name: "jolt: the bodies' run, twice in one program, hashes the same", why: again == first ? "" : "${again} after ${first}");
+}
+
 // A walk over a level of a floor, a wall, a step and a slope: a walker turning every 60 steps, placed once on the way,
 // hashed each step by where it is, what it stands on and the velocity it kept.
 fn uint64 walkHash(ref bool went) {
@@ -697,6 +932,8 @@ fn void joltTests(ref Tally t) {
     makeCases(t: t);
     staticCases(t: t);
     movingCases(t: t);
+    movedCases(t: t);
+    bodyCases(t: t);
     characterCases(t: t);
     meetCases(t: t);
     standCases(t: t);

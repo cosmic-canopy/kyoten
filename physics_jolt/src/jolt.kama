@@ -3,8 +3,8 @@
 // game names it in its root records, `"backends": { "kyoten::physics::Physics": "physics_jolt::Jolt" }`, and never
 // imports Jolt.
 //
-// - Its layers are Jolt's own two (its HelloWorld): static bodies in layer 0, and a character and its inner body in
-//   layer 1, which meets both.
+// - Its layers are Jolt's own two (its HelloWorld): static bodies in layer 0, and a body that moves, a character and
+//   its inner body in layer 1, which meets both.
 // - A character is Jolt's `CharacterVirtual`, standing on its position: its capsule is raised by half its height
 //   (`shapeOffset`), and only contacts below its lower half sphere's centre hold it up, as Jolt's samples stand theirs.
 //   A solid one carries an inner body 0.9 of its size, as Jolt's character sample's (`cInnerShapeFraction`), which
@@ -19,10 +19,11 @@
 //   carries its fall in it, gravity added, and is never thrown up.
 // - A placed character's contacts are found again where it was put (Jolt's `RefreshContacts`), as Jolt advises after a
 //   teleport, so its next move does not start from the ground it left.
-// - **A stopgap, named:** a body that moves, dynamic or kinematic, is refused at load as `Motion` until `@kama/jolt`'s
-//   JOLT-13 binds what moving one takes, a kinematic move, a teleport and a shape's density (kyoten's KYR-82, its first
-//   part, physics.md § Decided, 2026-12-13), and this adapter moves them on it; so nothing reaches its kinematic move,
-//   its placing, its push or its velocity set (KYR-82's second part, 2026-12-14), which say so if anything ever does.
+// - A body that moves, dynamic or kinematic (kyoten's KYR-82, physics.md § Decided, 2026-12-13 and 2026-12-14), is
+//   Jolt's, on `@kama/jolt`'s JOLT-13: its mass and inertia from its box and its collider's density; a kinematic one
+//   moved to its entity's place over each step by Jolt's `MoveKinematic`, so it pushes what is in its way; a body
+//   placed by its game set there at once (`SetPositionAndRotation`); a push given to Jolt part by part, each only when
+//   it is not zero, so a part not sent wakes nothing; and a velocity set part by part.
 // - A step is Jolt's update in one collision step per 1/60 s, rounded up, as Jolt advises. Its report is not read yet:
 //   a step that dropped contacts reaches no one until the contract's step answers it (physics.md § Decided, a stopgap,
 //   named), and no step of a world of static bodies and characters can drop one.
@@ -117,35 +118,68 @@ type resource Jolt implements PhysicsBackend<This> {
         };
     }
 
-    // Refused as `Motion`, a stopgap until JOLT-13 (above).
+    // A body that moves as `motion` says, of `shape` and its density, at `position` turned by `rotation`, in Jolt's
+    // moving layer; refused as `Shape` for a box Jolt cannot hold or a density not above 0 or not finite, and as
+    // `BodyLimit` when it holds its bodies.
     public fn Result<BodyId, PhysicsRefused> addMoving(BodyShape shape, F32Vec3 position, F32Quat rotation,
                                                        BodyMotionType motion) {
-        return Result::Err(error: PhysicsRefused::Motion);
+        Result<Shape, PhysicsRefused> made = shapeOf(shape: shape);
+        match (give made) {
+            case Ok(value: s): {
+                Shape dense = give s;
+                Result<Unit, PhysicsError> weighed = dense.setDensity(density: shape.density);
+                if (weighed.isErr()) { return Result::Err(error: PhysicsRefused::Shape); }
+                BodyCreationSettings b = BodyCreationSettings.of(position: position, rotation: rotation,
+                                                                 motionType: joltMotion(motion: motion), objectLayer: MOVING);
+                Result<JoltBody, PhysicsError> added = this.system.addBody(shape: dense, settings: b);
+                match (added) {
+                    case Ok(value: id): { return Result::Ok(value: BodyId.of(raw: cast<uint64>(id.raw()))); }
+                    case Err(error: e): { return Result::Err(error: PhysicsRefused::BodyLimit); }
+                };
+            }
+            case Err(error: e): { return Result::Err(error: e); }
+        };
     }
 
-    public fn void removeBody(BodyId body) {
-        this.system.removeBody(body: JoltBody.fromRaw(raw: cast<uint32>(body.raw())));
-    }
+    public fn void removeBody(BodyId body) { this.system.removeBody(body: joltBody(id: body)); }
 
+    // Jolt's `MoveKinematic`: the velocities that take kinematic `body` there over the next `dt` seconds.
     public fn void moveKinematic(BodyId body, F32Vec3 position, F32Quat rotation, float32 dt) {
-        panic(msg: "physics_jolt: no body moves until @kama/jolt's JOLT-13: `addMoving` refuses each");
+        this.system.moveKinematic(body: joltBody(id: body), targetPosition: position, targetRotation: rotation,
+                                  deltaTime: dt);
     }
 
+    // Jolt's `SetPositionAndRotation`, which wakes the body.
     public fn void placeBody(BodyId body, F32Vec3 position, F32Quat rotation) {
-        panic(msg: "physics_jolt: no body moves until @kama/jolt's JOLT-13: `addMoving` refuses each");
+        this.system.setPositionAndRotation(body: joltBody(id: body), position: position, rotation: rotation);
     }
 
+    // Each part given to Jolt only when it is not zero, so a part not sent wakes nothing and costs no call.
     public fn void pushBody(BodyId body, F32Vec3 force, F32Vec3 torque, F32Vec3 impulse, F32Vec3 angularImpulse) {
-        panic(msg: "physics_jolt: no body moves until @kama/jolt's JOLT-13: `addMoving` refuses each");
+        JoltBody b = joltBody(id: body);
+        F32Vec3 none = F32Vec3.zero();
+        if (force != none) { this.system.addForce(body: b, force: force); }
+        if (torque != none) { this.system.addTorque(body: b, torque: torque); }
+        if (impulse != none) { this.system.addImpulse(body: b, impulse: impulse); }
+        if (angularImpulse != none) { this.system.addAngularImpulse(body: b, angularImpulse: angularImpulse); }
     }
 
+    // Each part given set, the other left.
     public fn void setVelocity(BodyId body, Optional<F32Vec3> linear, Optional<F32Vec3> angular) {
-        panic(msg: "physics_jolt: no body moves until @kama/jolt's JOLT-13: `addMoving` refuses each");
+        JoltBody b = joltBody(id: body);
+        match (linear) {
+            case Some(value: v): { this.system.setLinearVelocity(body: b, velocity: v); }
+            case None: { }
+        };
+        match (angular) {
+            case Some(value: w): { this.system.setAngularVelocity(body: b, velocity: w); }
+            case None: { }
+        };
     }
 
     // Where `body` is and how it moves, as Jolt's last update left it; asleep when Jolt holds it inactive.
     public fn BodyState bodyState(BodyId body) {
-        JoltBody b = JoltBody.fromRaw(raw: cast<uint32>(body.raw()));
+        JoltBody b = joltBody(id: body);
         return BodyState.of(position: this.system.position(body: b), rotation: this.system.rotation(body: b),
                             linear: this.system.linearVelocity(body: b), angular: this.system.angularVelocity(body: b),
                             sleeping: !this.system.isActive(body: b));
@@ -236,6 +270,15 @@ type resource Jolt implements PhysicsBackend<This> {
 }
 
 fn JoltCharacter joltCharacter(CharacterId id) { return JoltCharacter.fromRaw(raw: cast<uint32>(id.raw())); }
+
+fn JoltBody joltBody(BodyId id) { return JoltBody.fromRaw(raw: cast<uint32>(id.raw())); }
+
+fn MotionType joltMotion(BodyMotionType motion) {
+    match (motion) {
+        case Dynamic: { return MotionType::Dynamic; }
+        case Kinematic: { return MotionType::Kinematic; }
+    };
+}
 
 // The Jolt shape of a collider's `shape`, or `Shape` refused.
 fn Result<Shape, PhysicsRefused> shapeOf(BodyShape shape) {
