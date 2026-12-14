@@ -5104,18 +5104,19 @@ commit:
   - glTF's accessors read into it, step 1c's second half (270aca4);
   - a `DirectionalLight` aimed by a `LightAim`, at a point or along its own -Z (ef0c73e), and the package at 0.2.0, the
     engine and its tests naming `^0.2.0`, and `.siblings` naming it: the hello cube's web code is 1,334 B more and
-    fps's 1,268 B (fps 1c9f405), the draw path's typed reads, recorded with their reason.
+    fps's 1,268 B (fps 1c9f405), the draw path's typed reads, recorded with their reason;
+  - every node named, `name()`/`nameMut()`, and `getObjectByName(name:)` over a node's children until kama's KR-395
+    (01478bf).
 
   Each has its built entry in rendering.md § Decided, 2026-12-13, and the version's decision is in web-and-native.md §
   Decided. The owner decided where the loader lives; that a `BufferAttribute` keeps its type, one type holding a typed
   enum, a constructor a component type; that a light is aimed by a typed `LightAim`; that nodes carry three.js's names;
-  and that the package moves to 0.2.0.
-- **Next here:** node names, test-first: `name()`/`nameMut()` on every node, `""` by default, and
-  `getObjectByName(name:)`. Then step 1d, test-first: the scene built from the document, its nodes, meshes and
-  `Group`s, each primitive's attributes from its accessors, `MeshStandardMaterial`'s factors, perspective cameras and
-  directional lights along their -Z, the nodes named as three.js's loader names them, and a report of what is not drawn
-  yet. Then `load(path:)` with the vendored corpus (1e). The goldens come with step 2, and before the first, the owner
-  is asked how Windows' WARP goldens get written.
+  that the package moves to 0.2.0; and that `getObjectByName` searches a node's children until KR-395 lands.
+- **Next here:** step 1d, test-first: the scene built from the document, its nodes, meshes and `Group`s, each
+  primitive's attributes from its accessors, `MeshStandardMaterial`'s factors, perspective cameras and directional
+  lights along their -Z, the nodes named as three.js's loader names them, and a report of what is not drawn yet. Then
+  `load(path:)` with the vendored corpus (1e). The goldens come with step 2, and before the first, the owner is asked
+  how Windows' WARP goldens get written.
 
 ## A1, the hello cube: what "done" means
 

@@ -3837,3 +3837,12 @@ the chat that day.
   so a node named like one of its children then answers itself, as three.js's does; KY-58 gains this as a second
   consumer. **Rejected:** a typed result naming the node itself, which three.js has not and which breaks when KR-395
   lands; and no search until it does.
+- **2026-12-13, built: every node named, as three.js's** (kama-graphics 01478bf), as the owner's two entries on names
+  decided. `name()`/`nameMut()` on every node kind, through `NodePart`, `""` until a program names it, and nothing drawn
+  by it; `getObjectByName(name:)` gives the first node below so named, its children in order, each before its own
+  children, as three.js's `getObjectByProperty` walks them, an unnamed node answering `""`. The node itself is left out
+  until kama's KR-395, a departure the SPEC states. Nine cases red first; a tenth, each kind answering through its own
+  handle, was written after reading the mutations showed no case called the six kinds' forwarders, green on its first
+  run and proved by six mutations. 14 mutations, each caught. Its commit message counts that case among the red ones,
+  which it was not. The cube's web code is 254 B more, all of it wasm, recorded with its reason; `.siblings` stays at
+  ef0c73e, so kyoten's games do not yet carry it.
