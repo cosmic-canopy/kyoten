@@ -3667,3 +3667,17 @@ the chat that day.
     same on every leg. **Rejected:** the same models fetched at a pinned commit, and CC0 alone, which loses Box,
     Orientation Test and Negative Scale Test.
   - **Claimed in `@kama/graphics`' ROADMAP as the Linux box's,** and pushed before the work starts.
+- **2026-12-13, the owner: what GFX-2's loader core draws** (asked in full in the chat, after `@kama/graphics`' scene was
+  found to have a perspective camera, directional and ambient lights and triangles alone, and no public way to build a
+  `BufferGeometry` from data). The owner chose each recommendation.
+  - **What the library does not draw yet is read and reported:** point and spot lights (FEATURES puts them in the
+    shooter's slice), orthographic cameras (dataviz), and point and line primitives (dataviz, the editor). The loader
+    reads each whole, keeps it on the `GLTF` result, and reports it once as not drawn yet, naming its FEATURES row,
+    until that row builds it and the loader places it. Nothing is dropped silently and no file is refused for one
+    ("it sounds like option 1? we do want to support everything eventually"). **Rejected:** building them all in the
+    first part, and refusing a file that has one.
+  - **The first part builds three of GFX-2's level rows:** `BufferGeometry` from a program's attributes (positions,
+    normals, UVs, colours, an index or none, strips and fans as triangles, flat normals where none are given), which the
+    loader cannot do without; double-sided materials; and vertex colours. Alpha modes, which need a sorted transparent
+    pass, alpha test and coverage, and bounds, which come with culling, are parts of their own. **Rejected:** geometry
+    alone, and all four rows at once.
