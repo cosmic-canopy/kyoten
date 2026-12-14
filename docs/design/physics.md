@@ -610,7 +610,16 @@ decided below; each decided the same day, with question 21, a ragdoll row: § De
       16 of the group's 39 cases were red on the tool before, each new or reworded. The group has 39 cases, and
       the tool's other twelve groups pass natively on the engine's half and on the tool's, the browser group's
       pages left to CI.
-    - **Mutations** follow the push.
+    - **Mutations, after the push:** 37 of 41 caught, on a worktree, each on the fixture of the case it proves: 24 of
+      the engine's 28, Jolt's adapter's one, and the tool's 12, the order of its runs, `Body`'s requirements and
+      gain hook, and each refusal's words. Three that survived each sharpened a case, red on its mutation
+      (`7d7acce`):
+      - a teleport carries its transform's rotation;
+      - a body made on a transform the game placed before it is moved on its first step, not put there again;
+      - a collider lost alone removes its body at once, since the body holds its shape.
+
+      The fourth, a static body made without its collider's density, is shown equivalent: a static body has no mass
+      in Jolt, PhysX, Rapier or Havok, so no backend reads it.
   - **fps's web code** is 625,545 B on emcc 7.0.4, 63 B over 625,482 B, written with its reason (fps `1fe13bb`):
     `Physics<B>`'s map of moving bodies and its checks in `Collider`'s hooks, linked in through its walls' colliders.
     fps holds no `Body`, so `moveBodies` and `readBodies` are not scheduled. The hello cube holds no collider and

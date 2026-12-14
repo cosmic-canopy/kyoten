@@ -188,13 +188,20 @@ until `@kama/jolt`'s JOLT-13, a stopgap, named. A game naming a `Body` of its ow
 the tool's `staged` fixtures write `solver::Body`. fps's web code is 63 B more (fps `1fe13bb`); the hello cube holds
 its record. The owner answered parts 2 and 3's questions (physics.md § Decided, 2026-12-13, questions 22 and 23).
 At the owner's word fps `1fe13bb` was pushed, then kyoten, `.siblings` naming it, rebased onto the Linux box's three
-commits of docs. **Next:**
-- **CI on this session's push,** the first on KYR-82's first part. A red job is fixed first. Each job's wait for a
-  runner is read as before, and whether the packages' runs queue behind kyoten's; if they do, Linux goes to one job
-  first, then Windows to two, each a commit with its numbers, and the owner is told.
-- **KYR-82's first part's mutations,** after the push, on a worktree, each on the fixture of the case it proves: the
-  engine's nine cases, `Motion`'s words among them, green on stubs; Jolt's adapter's case; and the tool's runs and
-  refusals.
+commits of docs. Run 49192926539 on that push was green: Windows' three jobs in 56 min to 1 h 39 min, macOS's two in
+1 h 40 min and 1 h 43 min, and Linux's two in 1 h 45 min and 1 h 50 min, each Linux step slower than its last run's,
+`kama check` 235 s to 312 s and the tool's build 199 s to 320 s among them, so its runner was slower, the `physical`
+group as long as before on Windows and macOS. One macOS job waited 8 min for its runner: the organization's five
+macOS jobs were running, kama's two (its CI now in the organization), kama-audio's, kama-graphics' and kyoten's
+other, and it started as kama-audio's ended. No package waited behind kyoten, and the run ended on Linux, so the
+dealing stays. KYR-82's first part's mutations ran after it, 37 of 41 caught: three that survived sharpened the
+engine's cases (`7d7acce`), and the fourth is shown equivalent (physics.md, its built entry). **Next:**
+- **CI on this session's last push,** the engine's cases sharpened by the mutations. A red job is fixed first.
+  Linux's job times are read against this run's and the last, to see whether a slower runner holds, and each
+  job's wait for a runner, macOS's above all, now that kama's two macOS jobs share the organization's five.
+- **A bump past KY-84, offered to the owner:** kama's fix, `10430f36` (0.9.1148, "a literal expression handed to a
+  generic T takes its sibling's width"), is on kama's GitHub `dev` since this session's end (its head `7f9c5a4b`), so a
+  bump can take it: a commit of its own, the smoke first, then KY-84 closed with what it was reproduced on.
 - **The Mac and the Linux box,** after pulling, each run `tools/siblings.sh overrides` once and reinstall
   (`tools/kama pkg install kama_workspace.json`); until then their gate fails naming that command.
 - **`@kama/graphics` 0.1.1 published** with its next release; the locks then name it, reinstalled.
