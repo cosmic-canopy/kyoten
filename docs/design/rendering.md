@@ -3846,3 +3846,21 @@ the chat that day.
   run and proved by six mutations. 14 mutations, each caught. Its commit message counts that case among the red ones,
   which it was not. The cube's web code is 254 B more, all of it wasm, recorded with its reason; `.siblings` stays at
   ef0c73e, so kyoten's games do not yet carry it.
+- **2026-12-14, the owner: what the glTF loader cannot draw yet is kept and printed** (asked before GFX-2's step 1d, the
+  scene: "Kept and printed (Recommended)"). The entry on what the loader core draws has it read whole, kept on the
+  `GLTF` result and reported once, naming its FEATURES row. **`gltf.notDrawn()` lists each such item:** what was read,
+  as typed data, with its JSON pointer and its FEATURES row: point and spot lights, orthographic cameras, point and line
+  primitives, skins, morph targets, animations, texture maps and alpha modes other than opaque. **The loader prints each
+  once by default** (`@kama/graphics: glTF: <pointer>, <what>, is read but not drawn yet (FEATURES: <row>)`), as
+  three.js's `GLTFLoader` warns on the console of what it skips and as the renderer prints a misuse; `GLTFLoader`'s
+  `printNoticesMut() = false` stops it for a program that reads the list itself. **Rejected:** the list alone, which
+  leaves a one-shot program's scene missing its point lights with no word.
+- **2026-12-14, the owner: a glTF camera follows glTF's spec where three.js's loader departs from it** (asked with the
+  question above; the owner: "is option 1 the production answer?", which it is). glTF 2.0 (Khronos'
+  `Specification.adoc`, `main` at 5fee798): "When the `zfar` property is undefined, the camera defines an infinite
+  projection", and "If the `aspectRatio` property is not present, the effective aspect ratio is equal to the aspect
+  ratio of the viewport." three.js r187's `GLTFLoader.loadCamera` writes `params.aspectRatio || 1` and `params.zfar ||
+  2e6`. **A camera with no `zfar` has a far of +infinity,** exact under the reversed depth every camera here has; **one
+  with no `aspectRatio` has no aspect of its own (`aspect()` is `None`), so it follows what it draws into,** as
+  `PerspectiveCamera` already does. **Rejected:** three.js's numbers, under which a file's camera stretches in any
+  window that is not square and clips what lies past 2,000 km.
