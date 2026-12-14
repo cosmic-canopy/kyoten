@@ -5147,14 +5147,20 @@ commit:
     (01478bf);
   - the scenes and their nodes, step 1d's first part (aa6f9e1): `GLTF.scene()` and `scenes()`, each node a `Group`
     placed by its transform and named as three.js's loader names it, `nodeIndexOf(object:)`, and every node and scene
-    held to glTF's rules as glTF-Validator holds them. Its build found kama's KY-85, worked around.
+    held to glTF's rules as glTF-Validator holds them. Its build found kama's KY-85, worked around;
+  - a material's side and its state, step 1d's second part's first piece (c6f2ade): `Side`, culled as three.js r187's
+    WebGPU backend culls and the normal turned to the camera, `faceDirection()`, the general form culling by side, and
+    the `Material` contract's `state()`, one `MaterialState` with three.js's defaults. Its mutations found two `lit()`
+    sums sharing one varying, fixed.
 
   Each has its built entry in rendering.md § Decided, 2026-12-13 or 2026-12-14, and the version's decision is in
   web-and-native.md § Decided. The owner decided where the loader lives; that a `BufferAttribute` keeps its type, one type holding a typed
   enum, a constructor a component type; that a light is aimed by a typed `LightAim`; that nodes carry three.js's names;
-  that the package moves to 0.2.0; and that `getObjectByName` searches a node's children until KR-395 lands.
-- **Next here:** step 1d's second part, test-first: each mesh's primitives, their attributes from their accessors,
-  `MeshStandardMaterial`'s factors and glTF's default material. Then its third part, the cameras as glTF's spec has
+  that the package moves to 0.2.0; that `getObjectByName` searches a node's children until KR-395 lands; and, after a
+  survey of the peers, that a material's state is one `MaterialState`.
+- **Next here:** step 1d's second part goes on, test-first: vertex colours, flat normals where a primitive gives none,
+  and strips and fans drawn as triangles, as three.js's `toTrianglesDrawMode`. Then each mesh's primitives, their
+  attributes from their accessors, `MeshStandardMaterial`'s factors and glTF's default material. Then its third part, the cameras as glTF's spec has
   them, `KHR_lights_punctual`'s lights along their -Z and `Color.fromLinear`, and its fourth, `notDrawn()` and its
   printing (rendering.md § Decided, 2026-12-14, the owner's two entries). Then `load(path:)` with the vendored corpus
   (1e). The goldens come with step 2, and before the first, the owner is asked how Windows' WARP goldens get written.

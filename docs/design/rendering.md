@@ -3889,11 +3889,12 @@ the chat that day.
     searches the objects built, since kama has no key for a handle's identity;
   - **only nodes a scene reaches are built,** as in three.js, **and every node is checked,** as by the validator.
 
-  **Found on the way, KY-85** (KAMA_GAPS.md): a resource assigned through a `ref`-returning method is copied bit for
-  bit. A named local is dropped under it, and the value it replaces is never dropped. The first build named its nodes
+  **Found on the way, KY-85** (KAMA_GAPS.md): a `string` assigned through a `ref`-returning method is copied bit for
+  bit. A named local is dropped under it, and the string it replaces is never dropped. The first build named its nodes
   that way and corrupted the heap, which AddressSanitizer traced. The loader now hands `nameMut()` a call's result. A
-  program that renames a node twice leaks the first name, and one that re-targets a camera through `targetMut()` would
-  leak the first target. 20 cases: 18 red first, refused by kama check. Two were written after reading the code, the
+  program that renames a node twice leaks the first name. Every other type tried is right, a `Shared` among them, so
+  `targetMut()` and `materialMut()` are not affected. The first record of this entry said a re-targeted camera would
+  leak its first target: the probes since showed it does not. 20 cases: 18 red first, refused by kama check. Two were written after reading the code, the
   decomposition's four branches and the names past ASCII; they were green on their first run and proved by mutation. 93
   mutations, each caught, seven only after their cases were sharpened. The made-unit rotation had x = 0. The branch
   cases' quaternions were all positive, so a branch taken in another's place gave the same sign. And no matrix's
@@ -3903,3 +3904,66 @@ the chat that day.
   cases, none failed, and none under AddressSanitizer. The cube's web code is unchanged: this tree and 01478bf each
   measure 191,515 B on 0.9.1152, 212 B under the record written on 0.9.1136. The record stays, since kama-graphics' CI
   builds its own pin, 0.9.1126. `.siblings` stays at ef0c73e, since kyoten's games load no glTF yet.
+- **2026-12-14, the owner: a material's state is one value, `MaterialState`** (asked while a material's side was built;
+  the owner: "did you do a survey of what others do? I assume option 1 is the production answer?", which the survey
+  below confirms). A material's side is the first state the renderer reads off a material besides its nodes, and
+  blending, the depth test and write, the alpha test and flat shading follow. kama's contracts have no default method
+  (kama's SPEC), so each method added to `Material` breaks every program's own material. **The contract has one method,
+  `state()`, returning a `MaterialState` value:** each state a field holding three.js r187's default,
+  `MaterialState.defaults()` three.js's defaults, the side its first field. A library material keeps three.js's property
+  pairs, `side()`/`sideMut()`, over the one it holds. What the others do, each read at source or in its docs:
+  - three.js r187's `Material` holds each state on every material: its constructor sets `this.blending =
+    NormalBlending`, `this.side = FrontSide`, `this.transparent = false`, `this.depthTest = true`, `this.depthWrite =
+    true`, `this.stencilWrite = false`, `this.colorWrite = true` and `this.polygonOffset = false`
+    (`src/materials/Material.js`), so a program's `NodeMaterial` inherits each with its default;
+  - Bevy's `Material` trait gives each as a method with a default body, `fn alpha_mode(&self) -> AlphaMode {
+    AlphaMode::Opaque }`, `fn depth_bias(&self) -> f32 { 0.0 }`, `opaque_render_method`, `enable_prepass` and
+    `enable_shadows`, and `specialize` edits the pipeline's descriptor (`crates/bevy_pbr/src/material.rs`, `main` at
+    477989b). Culling is `StandardMaterial`'s own: `cull_mode: Option<Face>`, "Defaults to `Some(Face::Back)`", beside
+    `double_sided`, which flips the normal and "does not automatically configure backface culling";
+  - Godot's shader declares its state in its `render_mode`: `cull_back` "Cull back-faces (default)", `cull_front`,
+    `cull_disabled` "Culling disabled (double sided)", `blend_mix` "Mix blend mode (alpha is transparency), default",
+    `depth_draw_opaque` and the rest (godot-docs `master` at a272665, `spatial_shader.rst`), and `BaseMaterial3D` has
+    the property `cull_mode`, `CULL_BACK` the "Default cull mode";
+  - Filament's material definition holds `culling`, "Defaults to `back`", `doubleSided`, `depthWrite`, `blending` and
+    the rest, and a `MaterialInstance`'s `setCullingMode` "Overrides the default triangle culling state that was set on
+    the material", as `setDoubleSided`, `setDepthWrite`, `setColorWrite`, `setDepthCulling`, `setTransparencyMode` and
+    the stencil's setters override theirs (`MaterialInstance.h` and `Materials.md.html`, `main` at e0f90eb);
+  - Unity's ShaderLab `Cull` "makes a change to the render state. Use it in a Pass block to set the render state for
+    that Pass, or use it in a SubShader block to set the render state for all Passes in that SubShader", `Back` "the
+    default value" (Manual 6000.7, Cull command);
+  - Unreal's material has `Two Sided`, under which "the normal is flipped on back faces", beside its `Blend Mode`, among
+    its properties (Material Properties).
+
+  Each holds a material's render state as values with defaults in one place, which a program's own material takes
+  without spelling each: three.js by its base class, Bevy by a trait's default methods, Godot, Unity and Filament by the
+  shader's or the material definition's state. kama has neither inheritance nor a contract's default method, so one
+  value with three.js's defaults, read through one method, is the nearest, and the only one a later state does not
+  break. `Side` keeps three.js's one property for the cull and the normal; Bevy and Filament split them (`cull_mode` and
+  `double_sided`, `culling` and `doubleSided`), which a later field can add with no break. **Rejected:** a method each,
+  three.js's flat list as the contract's methods, which breaks every program's material again at each state.
+- **2026-12-14, built: a material's side and its state** (kama-graphics c6f2ade), as the owner's entries on what
+  GFX-2's loader core draws and on a material's state decided. `Side::Front`, `Back` or `Double`, three.js's
+  `FrontSide`, `BackSide` and `DoubleSide`, on every material through its `MaterialState`, with `side()`/`sideMut()`
+  on `MeshBasicMaterial` and `MeshStandardMaterial`. Each pipeline culls as three.js r187's WebGPU backend's
+  `_getPrimitiveState` (`WebGPUPipelineUtils.js`): none under `Double`, else the back faces, the front face's winding
+  flipped under `Back` and for a mirrored mesh, the two flipping it back. On the face drawn the normal faces the camera:
+  `normalWorld()` is negated under `Back` and, under `Double`, by `faceDirection()`, as three.js's `negateOnBackSide`
+  (`Normal.js`). `faceDirection()` is a node, as TSL's: 1 on a front face and -1 on a back one, -1 throughout under
+  `Back`, and 1 in the vertex stage, as `FrontFacingNode` answers there. It is refused inside a shader function, which
+  the fragment stage's builtin does not reach. A material's general form culls by its side, its fragment stage
+  discarding the face the side leaves out. **Found on the way, and fixed:** two `lit()` sums handed on by `varying()`
+  shared one varying when their terms differed, since a light sum's shape was empty, so a material lighting two models in
+  the vertex stage drew the first twice. Its shape now carries its term. 40 cases. 23 were refused by kama check first;
+  with the API alone, before the renderer read a side, 8 of them failed and 15 passed, both forms then drawing every side
+  as Front. 8 more, `faceDirection()`'s, `normalWorld()`'s in the vertex stage and the refusal, were green on their
+  first run. `MaterialState`'s 2 were refused first, and the light sums' case was red first. 6 were written to catch
+  mutations that had survived: the general form's mirrored room under `DoubleSide` (5) and `faceDirection()` never a let.
+  48 mutations: 47 caught, three only after their cases were sharpened or added, and one on its rerun, by the case that
+  reaches it. One is shown equivalent: the side node's own shape. A shape is read only against another varying's source,
+  every side node is `normalWorld()`'s with one shape, and once a light sum's shape carries its term the side node was
+  the only other kind written with no text. Natively on 0.9.1152, in debug: 793 cases, none failed. The cube's web code
+  is 1,113 B more on 0.9.1136, against aa6f9e1 measured there at the record's 191,727 B, and 931 B more on 0.9.1152,
+  recorded with its reason and traced by function: the WGSL builder's side handling and the normal's side node, most of
+  it. Nothing in kyoten or its games implements `Material`, so the contract's change breaks none of them. `.siblings`
+  stays at ef0c73e, since kyoten's games draw nothing double-sided yet.
