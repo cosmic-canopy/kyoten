@@ -3759,3 +3759,55 @@ the chat that day.
   vertices anyway. Ten cases red first; reading each check against them found seven no case reached, each now with its
   case. 69 mutations: 68 caught, one after its case was sharpened, and one shown equivalent and dropped. The cube's web
   code is unchanged.
+- **2026-12-13, the owner: a `DirectionalLight` is aimed by a typed `LightAim`, at a point or along its own -Z**
+  (asked in the chat before GFX-2's step 1d, after a glTF light was found to shine along its node's -Z where part 3's
+  question 3 (A) aims ours at a world point; the owner asked for research rather than recall, then: "Would it be better
+  or worse to have an explicit type for each?", and on one type: "yes, one DirectionalLight with the typed LightAim
+  enum"). **Reopens part 3's question 3:** (A)'s target alone cannot follow a loaded light. A target the loader
+  computed once is wrong as soon as a program places the model anywhere but where it loaded, or turns the light's node.
+  - **What the others do, read from each one's docs or source on 2026-12-13:**
+    - **three.js aims by a target object alone.** `DirectionalLight.js`: "The directional light points from its
+      position to the target's position", "setting the rotation has no effect". Its GLTFLoader makes a loaded light
+      follow its node by parenting the target one unit down the light's -Z: `lightNode.target.position.set( 0, 0, - 1 );
+      lightNode.add( lightNode.target );`.
+    - **The engines and glTF aim by the light's rotation:**
+      - Unity's light "can be placed anywhere in the scene", and rotating the default one turns the sky; its `Light` has
+        no target;
+      - Godot: "Light is emitted in the -Z direction of the node's global basis";
+      - Bevy: "The light shines along the forward direction of the entity's transform";
+      - PlayCanvas: along the entity's -Y;
+      - glTF's `KHR_lights_punctual`: "emit light in the direction of the local -z axis";
+      - kyoten's `Light` along its entity's -Z;
+      - Unreal's page shows its direction as an arrow, its rotation implied rather than said.
+    - **No engine offers both.** Each calls its directional light the sun: Unity "such as sunlight", Godot "as from the
+      Sun", Unreal "the ideal choice for simulating sunlight", Bevy "like the sun or the moon", three.js "simulate
+      daylight". Ambient light is the sky's fill, Bevy's "lights the entire scene equally".
+  - **Decided: one `DirectionalLight` whose `aim()`/`aimMut()` is a `LightAim`,** replacing `target()`/`targetMut()`:
+    - `AtPoint(target)`: from its world position towards a world point. It is three.js's target with no object to add,
+      the default at the origin with the light at (0, 1, 0), so it shines straight down as three.js's does;
+    - `AlongNegZ`: along its own -Z, wherever it is, as glTF and the engines aim theirs. It is the light three.js's
+      GLTFLoader builds by parenting the target.
+
+    **The glTF loader writes `AlongNegZ`,** so a loaded light follows its node and the model wherever a program puts
+    them. Nothing switches on its own: a program changes form with one assignment, and the type says which form a
+    light is in. `AtPoint` carries its target and `AlongNegZ` none, so no light holds a target it ignores. A spot light
+    takes the same enum when GFX-4 builds it, since three.js and glTF aim it the same two ways.
+  - **Rejected:**
+    - **two types, one with a target and one without:** aiming is a setting, not a kind of light. Both shade, shadow
+      and fill a lights-table slot alike. Changing form would mean building the other type and moving the colour,
+      transform and children across, leaving every `Shared` a program held stale. It would double the light types,
+      spot lights included, and no engine splits them;
+    - **rotation alone:** code ported from three.js, which aims a light by its position, would aim differently without
+      a word;
+    - **(A) alone, the target computed at load:** a program would have to write every loaded light's target again
+      whenever the model moved.
+- **2026-12-13, the owner: scene nodes carry three.js's `name`** (asked with the question above: "We certainly want to
+  have compatible API to Three.js where it makes sense. Names make sense to me for nodes"). kyoten names its prefabs
+  and their children in its content records, and `@kama/graphics`' nodes had no name, so a program could not find "the
+  door" in a loaded model. **Every node gains `name()`/`nameMut()`, `""` by default, and `getObjectByName(name:)`,
+  which checks the node itself, then its children depth-first, and gives the first match,** as three.js's
+  `Object3D.getObjectByName` does by its source. **The loader names each node as three.js's GLTFLoader does:**
+  - through `createUniqueName`, the file's name sanitized as `PropertyBinding.sanitizeNodeName` does, and a repeat
+    suffixed `_1`, `_2`;
+  - a mesh with no name `mesh_<index>`, a light `light_<index>`, a node with none `""`;
+  - `GLTF` keeps which glTF node each object came from, as three.js's parser's `associations` do.
