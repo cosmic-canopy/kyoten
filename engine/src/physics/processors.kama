@@ -9,15 +9,19 @@
 //   velocity and the pushes sent to it, which are spent (2026-12-14, questions 24 and 25); then each character moves, its
 //   `WorldTransform` and `CharacterGround` written; then the bodies step; then each dynamic body's `WorldTransform` is
 //   written, and every body's `BodyMotion`.
+// - A body follows its entity's world place, of either kind of transform: a kinematic one on a relative child, a hand or
+//   a hit box, the place its chain has when the bodies move, composed before them (2026-12-13, question 23; 2026-12-14,
+//   question 28). A dynamic one is world-placed, since the module writes its place, which the build holds.
 
 import {
-    kyoten::frame::Handle, kyoten::frame::Time, kyoten::frame::WorldPlace, kyoten::world::Transform, kyoten::world::WorldTransform, kyoten::world::ZoneGrid,
+    kyoten::frame::Handle, kyoten::frame::Time, kyoten::frame::WorldPlace, kyoten::world::Transform, kyoten::world::WorldTransform,
+    kyoten::world::RelativeTransform, kyoten::world::ZoneGrid,
     PhysicsBackend, PhysicsRefused, Physics, Collider, Body, BodyMotion, Push, SetVelocity, Character, CharacterMotion,
     CharacterGround,
 };
 
 export { addCollider, removeCollider, addBody, removeBody, addCharacter, removeCharacter, moveBodies, moveCharacters,
-         simulate, readBodies };
+         simulate, readBodies, readChildBodies };
 
 // `Collider`'s gain hook: a static body at its entity's world place, of either kind of transform, a relative child's
 // as its chain composed it (physics.md § Decided, 2026-12-07, item 1).
@@ -31,12 +35,13 @@ fn Result<Unit, PhysicsRefused> addCollider<B: PhysicsBackend<B>>(ref Physics<B>
 // `Collider`'s lose hook.
 fn void removeCollider<B: PhysicsBackend<B>>(ref Physics<B> physics, Handle me) { physics.removeCollider(who: me); }
 
-// `Body`'s gain hook: a body that moves, of its collider's box and density, at its entity's place, in place of the static
-// body `Collider`'s hook makes.
+// `Body`'s gain hook: a body that moves, of its collider's box and density, at its entity's world place, of either kind
+// of transform, in place of the static body `Collider`'s hook makes.
 fn Result<Unit, PhysicsRefused> addBody<B: PhysicsBackend<B>>(ref Physics<B> physics, const ref ZoneGrid grid, Handle me,
                                                               const ref Body body, const ref Collider collider,
-                                                              const ref WorldTransform transform) {
-    return physics.addBody(grid: grid, who: me, body: body, collider: collider, transform: transform);
+                                                              const Transform transform) {
+    WorldPlace place = transform.world();
+    return physics.addBody(grid: grid, who: me, body: body, collider: collider, place: place, cuts: transform.cuts());
 }
 
 // `Body`'s lose hook.
@@ -52,12 +57,14 @@ fn Result<Unit, PhysicsRefused> addCharacter<B: PhysicsBackend<B>>(ref Physics<B
 // `Character`'s lose hook.
 fn void removeCharacter<B: PhysicsBackend<B>>(ref Physics<B> physics, Handle me) { physics.removeCharacter(who: me); }
 
-// Each body, in Constraints, first: one whose transform the game placed put there at once, and a kinematic one moved to
-// its entity's place over the step; then a dynamic one's velocity set and its pushes applied, and both spent.
+// Each body, in Constraints, first: one whose transform was placed, its own or its chain's root's, put there at once, and
+// a kinematic one moved to its entity's world place over the step; then a dynamic one's velocity set and its pushes
+// applied, and both spent.
 fn void moveBodies<B: PhysicsBackend<B>>(ref Physics<B> physics, const ref ZoneGrid grid, Handle me, const ref Body body,
-                                         const ref WorldTransform transform, ref Push push, ref SetVelocity velocity,
+                                         const Transform transform, ref Push push, ref SetVelocity velocity,
                                          const ref Time time) {
-    physics.followBody(grid: grid, who: me, transform: transform, dt: time.dt);
+    WorldPlace place = transform.world();
+    physics.followBody(grid: grid, who: me, place: place, cuts: transform.cuts(), dt: time.dt);
     physics.applyPushes(who: me, push: push, velocity: velocity, step: time.step);
 }
 
@@ -76,4 +83,11 @@ fn void simulate<B: PhysicsBackend<B>>(ref Physics<B> physics, const ref Time ti
 fn void readBodies<B: PhysicsBackend<B>>(ref Physics<B> physics, const ref ZoneGrid grid, Handle me, const ref Body body,
                                          ref WorldTransform transform, ref BodyMotion motion) {
     physics.readBody(grid: grid, who: me, transform: transform, motion: motion);
+}
+
+// Each body on a relative child, in Constraints, after the step: how it moves. It is kinematic, and follows its chain, so
+// its transform is not written; it is taken to run on those bodies alone.
+fn void readChildBodies<B: PhysicsBackend<B>>(ref Physics<B> physics, Handle me, const ref Body body,
+                                              const ref RelativeTransform transform, ref BodyMotion motion) {
+    physics.readMotion(who: me, motion: motion);
 }

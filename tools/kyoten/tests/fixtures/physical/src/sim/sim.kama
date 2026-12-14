@@ -2,7 +2,7 @@
 // a floor at y = 0, so the module's hooks and processors run through the generated world with no solver; a processor
 // that walks the player, its gravity the game's; and Output's report of them. A body that moves falls at the settings'
 // gravity when dynamic, through anything, and is put where it was asked when kinematic, at the velocity that takes it
-// there; a `Door` slides along +X at 1 m/s, moved by the game. A dynamic body's mass is its density times its box's
+// there, each place it is asked to printed in whole centimetres; a `Door` slides along +X at 1 m/s, moved by the game. A dynamic body's mass is its density times its box's
 // volume: a push's impulse changes its velocity at once by it, and its force over the next step; a velocity set takes
 // its place. Each push is printed as it is asked, in whole newtons and newton seconds, and each velocity set in whole
 // centimetres a second.
@@ -15,10 +15,10 @@ import {
     kyoten::physics::Physics, kyoten::physics::Character, kyoten::physics::CharacterMotion,
     kyoten::physics::CharacterGround, kyoten::physics::GroundState, kyoten::physics::Collider,
     kyoten::physics::Body, kyoten::physics::BodyMotion, kyoten::physics::Push, kyoten::physics::SetVelocity,
-    kyoten::frame::Handle,
+    kyoten::frame::Handle, kyoten::frame::WorldPlace,
 };
 
-export { Fake, Door, walk, slide, report, moving, counted, looked, push, shove, boost, dropped };
+export { Fake, Door, walk, slide, report, moving, movingChild, counted, looked, push, shove, boost, dropped };
 
 // A door the game slides.
 @generate(Serializable, Deserializable)
@@ -124,6 +124,8 @@ type resource Fake implements PhysicsBackend<This> {
     }
 
     public fn void moveKinematic(BodyId body, F32Vec3 position, F32Quat rotation, float32 dt) {
+        string to = cm(v: position);
+        println(s: "kinematic to: ${to}");
         Kept k = this.bodies.getRef(key: body.raw());
         k.asked = true;
         k.target = position;
@@ -240,6 +242,20 @@ fn void moving(const ref Body body, const ref WorldTransform transform, const re
     int32 vy = cast<int32>(motion.linear.y * 100.0);
     string state = motion.sleeping ? "asleep" : "awake";
     println(s: "body: " + kind + " x ${x} y ${y} vx ${vx} vy ${vy} " + state);
+}
+
+// Once a frame, each body that moves on a relative child: its motion, its world place and its velocity, in whole
+// centimetres, and whether it sleeps.
+fn void movingChild(const ref Body body, const ref RelativeTransform transform, const ref BodyMotion motion) {
+    string kind = match (body.motion) { case Dynamic: "dynamic"; case Kinematic: "kinematic"; };
+    WorldPlace w = transform.world();
+    F32Vec3 at = w.position();
+    int32 x = cast<int32>(at.x * 100.0);
+    int32 y = cast<int32>(at.y * 100.0);
+    int32 vx = cast<int32>(motion.linear.x * 100.0);
+    int32 vy = cast<int32>(motion.linear.y * 100.0);
+    string state = motion.sleeping ? "asleep" : "awake";
+    println(s: "child body: " + kind + " x ${x} y ${y} vx ${vx} vy ${vy} " + state);
 }
 
 // Once a frame, each character: where it stands, in whole centimetres, and on what.

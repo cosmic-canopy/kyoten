@@ -1,11 +1,12 @@
 // A component that requires a transform, as the engine's Mesh does, and Output's prints of what the loader made: each
 // child's link to its parent, and each entity's world place, of either kind.
 
-import { core::println, std::math::F32Vec3, kyoten::frame::Handle, kyoten::frame::WorldPlace, kyoten::world::ChildOf,
-         kyoten::world::WorldTransform, kyoten::world::RelativeTransform, kyoten::world::Transform };
+import { core::println, std::math::F32Vec3, std::math::floor, kyoten::frame::Handle, kyoten::frame::WorldPlace,
+         kyoten::frame::Time, kyoten::world::ChildOf, kyoten::world::WorldTransform, kyoten::world::RelativeTransform,
+         kyoten::world::Transform, kyoten::world::Current, kyoten::world::Send };
 
-export { Marker, Slider, Turner, Hopper, Pacer, showLink, showPlace, showRoot, showAny, slideRoot, slideChild, turnRoot, hopRoot,
-         paceRoot };
+export { Marker, Slider, Turner, Hopper, Pacer, Reader, Watcher, Bob, Nudger, Mailer, showLink, showPlace, showRoot, showAny, slideRoot,
+         slideChild, turnRoot, hopRoot, paceRoot, readPlace, readChild, readAbove, readBob, nudgeRoot, mailRoot };
 
 @generate(Serializable, Deserializable)
 type value Marker { @field public int32 n = 0; public default ctor make() { } }
@@ -25,6 +26,30 @@ type value Hopper { @field public float32 dx = 0.0; public default ctor make() {
 // How far a mover slides its entity along X each time it runs, at 30 Hz, every other step.
 @generate(Serializable, Deserializable)
 type value Pacer { @field public float32 dx = 0.0; public default ctor make() { } }
+
+// An entity whose world place the step's readers print (physics.md § Decided, 2026-12-14, question 28): `readPlace` in
+// Update after the roots' movers, through the interface, and `readChild` in Constraints after a child's own mover, by the
+// relative kind.
+@generate(Serializable, Deserializable)
+type value Reader { @field public int32 n = 0; public default ctor make() { } }
+
+// An entity whose parent's world place `readAbove` reads live, in Constraints after `readChild`.
+@generate(Serializable, Deserializable)
+type value Watcher { @field public int32 n = 0; public default ctor make() { } }
+
+// An entity whose world place `readBob` prints in group `swing`, run twice a step in Constraints, before `nudgeRoot`
+// moves its root.
+@generate(Serializable, Deserializable)
+type value Bob { @field public int32 n = 0; public default ctor make() { } }
+
+// How far `nudgeRoot` slides its entity along X each time it runs, twice a step in Constraints' group `swing`.
+@generate(Serializable, Deserializable)
+type value Nudger { @field public float32 dx = 0.0; public default ctor make() { } }
+
+// How far `mailRoot` raises its entity along Y each step, by a place it sends itself in Update, which lands at Update's
+// end.
+@generate(Serializable, Deserializable)
+type value Mailer { @field public float32 dy = 0.0; public default ctor make() { } }
 
 // A root's mover and a relative child's: each slides its own value, and the end-of-step pass places the chains below.
 // `turnRoot` turns a root, so a child is drawn between two steps on the turn's arc (components § Decided, 2026-12-09,
@@ -71,4 +96,64 @@ fn void showAny(const Transform t, Handle me) {
     WorldPlace w = t.world();
     F32Vec3 p = w.position();
     println(s: "any: slot ${slot} at ${p.x} ${p.y} ${p.z}");
+}
+
+// Metres to whole millimetres, to the nearest.
+fn int32 mm(float32 metres) {
+    float32 whole = floor(x: metres * 1000.0 + 0.5);
+    return cast<int32>(whole);
+}
+
+// Each read says its step: a place read before its chain was composed at the step is the step before's.
+fn void readPlace(const ref Reader r, const Transform t, Handle me, const ref Time time) {
+    uint32 slot = me.slot();
+    int64 step = time.step;
+    WorldPlace w = t.world();
+    F32Vec3 p = w.position();
+    uint32 cuts = t.cuts();
+    println(s: "update read at step ${step}: slot ${slot} at ${p.x} ${p.y} ${p.z} cuts ${cuts}");
+}
+
+fn void readChild(const ref Reader r, const ref RelativeTransform t, Handle me, const ref Time time) {
+    uint32 slot = me.slot();
+    int64 step = time.step;
+    WorldPlace w = t.world();
+    F32Vec3 p = w.position();
+    println(s: "constraints read at step ${step}: slot ${slot} at ${p.x} ${p.y} ${p.z}");
+}
+
+// Its parent's world place, read live, in millimetres: a turned place is not whole metres.
+fn void readAbove(const ref Watcher r, const ref ChildOf link, Handle me, const ref Current<RelativeTransform> places,
+                  const ref Time time) {
+    uint32 slot = me.slot();
+    int64 step = time.step;
+    match (places.get(of: link.parent())) {
+        case Here(value: t): {
+            WorldPlace w = t.world();
+            F32Vec3 p = w.position();
+            int32 x = mm(metres: p.x);
+            int32 y = mm(metres: p.y);
+            int32 z = mm(metres: p.z);
+            println(s: "live read at step ${step}: slot ${slot} reads its parent at ${x} ${y} ${z}");
+        }
+        case Gone: { println(s: "live read at step ${step}: slot ${slot} reads its parent gone"); }
+        case Unloaded: { println(s: "live read at step ${step}: slot ${slot} reads its parent unloaded"); }
+    };
+}
+
+fn void readBob(const ref Bob b, const ref RelativeTransform t, Handle me, const ref Time time) {
+    uint32 slot = me.slot();
+    int64 step = time.step;
+    WorldPlace w = t.world();
+    F32Vec3 p = w.position();
+    println(s: "group read at step ${step}: slot ${slot} at ${p.x} ${p.y} ${p.z}");
+}
+
+fn void nudgeRoot(const ref Nudger n, ref WorldTransform t) { t.position = F32Vec3.of(x: t.position.x + n.dx, y: t.position.y, z: t.position.z); }
+
+// Its own place raised, sent to itself: it lands at Update's end, as a writer's write.
+fn void mailRoot(const ref Mailer m, Handle me, const ref WorldTransform t, ref Send<WorldTransform> places) {
+    WorldTransform raised = t;
+    raised.position = F32Vec3.of(x: t.position.x, y: t.position.y + m.dy, z: t.position.z);
+    places.add(to: me, value: raised);
 }

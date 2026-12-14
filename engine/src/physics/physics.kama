@@ -10,7 +10,9 @@
 // - The frame physics runs in is its centre zone's: positions cross into the backend as the offset from that zone's
 //   centre, and come back into the entity's own zone, written, so they blend. The centre is the origin's zone until
 //   KYR-61's streaming sources move it, which rebases the frame (a stopgap, named in physics.md § Decided, 2026-12-06).
-// - A character's or a body's `WorldTransform` placed by the game, a teleport, places it before its next move.
+// - A character's or a body's `WorldTransform` placed by the game, a teleport, places it before its next move. A body
+//   may be on a relative child, kinematic, following its chain's place, composed before the bodies move (physics.md
+//   § Decided, 2026-12-13, question 23, and 2026-12-14, question 28); its root's teleport places it.
 // - A dynamic body's velocity set outright and its pushes are applied before the step, the velocity first, then spent
 //   (physics.md § Decided, 2026-12-14, questions 24 and 25). A kinematic body's are dropped, since the game places it,
 //   and counted by step.
@@ -86,6 +88,14 @@ type resource Physics<B: PhysicsBackend<B>> {
         return grid.offset(from: from, to: t);
     }
 
+    // Where `place`'s position is in this world's frame.
+    const fn F32Vec3 placeInFrame(const ref ZoneGrid grid, const ref WorldPlace place) {
+        WorldTransform there = WorldTransform.identity();
+        there.zone = place.zone();
+        there.position = place.position();
+        return this.inFrame(grid: grid, t: there);
+    }
+
     // `position`, in this world's frame, as an offset in `zone`.
     public const fn F32Vec3 inZone(const ref ZoneGrid grid, ZoneCoord zone, F32Vec3 position) {
         WorldTransform at = WorldTransform.identity();
@@ -103,10 +113,7 @@ type resource Physics<B: PhysicsBackend<B>> {
         if (this.movingOf.contains(key: who)) { return Result::Ok(value: Unit::Unit); }
         BodyShape shape = BodyShape.box(halfExtent: magnitudes(v: place.scale()) * 0.5);
         shape.density = collider.density;
-        WorldTransform there = WorldTransform.identity();
-        there.zone = place.zone();
-        there.position = place.position();
-        F32Vec3 at = this.inFrame(grid: grid, t: there);
+        F32Vec3 at = this.placeInFrame(grid: grid, place: place);
         Result<BodyId, PhysicsRefused> added = this.backend.addStatic(shape: shape, position: at, rotation: place.rotation());
         match (added) {
             case Ok(value: id): {
@@ -127,16 +134,17 @@ type resource Physics<B: PhysicsBackend<B>> {
         this.removeBody(who: who);
     }
 
-    // A body that moves as `body` says for `who`, of its collider's box, sized by its transform's scale, and its density,
-    // where its transform puts it; or the backend's refusal, which keeps the static body made first, if any. A static
-    // body its `Collider`'s hook made first is removed for it.
+    // A body that moves as `body` says for `who`, of its collider's box, sized by its world place's scale, and its
+    // density, at `place`, its entity's world place, of either kind of transform, and `cuts`, its transform's cut count;
+    // or the backend's refusal, which keeps the static body made first, if any. A static body its `Collider`'s hook made
+    // first is removed for it. The place's rotation and scale are its nearest fit, as a collider's are.
     public fn Result<Unit, PhysicsRefused> addBody(const ref ZoneGrid grid, Handle who, const ref Body body,
-                                                   const ref Collider collider, const ref WorldTransform transform) {
+                                                   const ref Collider collider, const ref WorldPlace place, uint32 cuts) {
         assert(cond: !this.movingOf.contains(key: who), msg: "an entity gains its body once");
-        BodyShape shape = BodyShape.box(halfExtent: magnitudes(v: transform.scale) * 0.5);
+        BodyShape shape = BodyShape.box(halfExtent: magnitudes(v: place.scale()) * 0.5);
         shape.density = collider.density;
-        F32Vec3 at = this.inFrame(grid: grid, t: transform);
-        Result<BodyId, PhysicsRefused> added = this.backend.addMoving(shape: shape, position: at, rotation: transform.rotation,
+        F32Vec3 at = this.placeInFrame(grid: grid, place: place);
+        Result<BodyId, PhysicsRefused> added = this.backend.addMoving(shape: shape, position: at, rotation: place.rotation(),
                                                                       motion: body.motion);
         match (added) {
             case Ok(value: id): {
@@ -145,7 +153,7 @@ type resource Physics<B: PhysicsBackend<B>> {
                     case Some(value: was): { this.backend.removeBody(body: was); }
                     case None: { }
                 };
-                this.movingOf.put(key: who, value: Moving.of(id: id, motion: body.motion, cuts: transform.cuts()));
+                this.movingOf.put(key: who, value: Moving.of(id: id, motion: body.motion, cuts: cuts));
                 return Result::Ok(value: Unit::Unit);
             }
             case Err(error: e): { return Result::Err(error: e); }
@@ -161,18 +169,19 @@ type resource Physics<B: PhysicsBackend<B>> {
         };
     }
 
-    // Before the step: a body whose transform the game placed since it was last read is put there at once, as a
-    // teleport; otherwise a kinematic body is moved to where its transform is over `dt` seconds, and a dynamic body is
-    // left to the simulation. A body moves as it was made: a motion changed while the game runs comes with its first use.
-    public fn void followBody(const ref ZoneGrid grid, Handle who, const ref WorldTransform transform, float32 dt) {
+    // Before the step: a body whose transform was placed since it was last read, its own or its chain's root's, `cuts`
+    // its count, is put at `place`, its entity's world place, at once, as a teleport; otherwise a kinematic body is moved
+    // there over `dt` seconds, and a dynamic body is left to the simulation. A body moves as it was made: a motion changed
+    // while the game runs is KYR-86's.
+    public fn void followBody(const ref ZoneGrid grid, Handle who, const ref WorldPlace place, uint32 cuts, float32 dt) {
         Moving kept = this.movingOf.getRef(key: who);
-        F32Vec3 at = this.inFrame(grid: grid, t: transform);
-        if (kept.cuts != transform.cuts()) {
-            this.backend.placeBody(body: kept.id, position: at, rotation: transform.rotation);
-            kept.cuts = transform.cuts();
+        F32Vec3 at = this.placeInFrame(grid: grid, place: place);
+        if (kept.cuts != cuts) {
+            this.backend.placeBody(body: kept.id, position: at, rotation: place.rotation());
+            kept.cuts = cuts;
             this.movingOf.put(key: who, value: kept);
         } else if (kept.motion == MotionType::Kinematic) {
-            this.backend.moveKinematic(body: kept.id, position: at, rotation: transform.rotation, dt: dt);
+            this.backend.moveKinematic(body: kept.id, position: at, rotation: place.rotation(), dt: dt);
         }
     }
 
@@ -216,6 +225,16 @@ type resource Physics<B: PhysicsBackend<B>> {
             transform.position = this.inZone(grid: grid, zone: transform.zone, position: state.position);
             transform.rotation = state.rotation;
         }
+        motion.linear = state.linear;
+        motion.angular = state.angular;
+        motion.sleeping = state.sleeping;
+    }
+
+    // After the step: how a body on a relative child moves, into its motion. It is kinematic, so nothing is written
+    // into its transform: it follows its chain.
+    public fn void readMotion(Handle who, ref BodyMotion motion) {
+        Moving kept = this.movingOf.getRef(key: who);
+        BodyState state = this.backend.bodyState(body: kept.id);
         motion.linear = state.linear;
         motion.angular = state.angular;
         motion.sleeping = state.sleeping;

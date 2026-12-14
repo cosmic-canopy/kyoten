@@ -35,6 +35,9 @@ type contract Transform for value {
     // Its own position, rotation and scale: a relative child's relative to its nearest ancestor with a transform, a
     // world transform's to its zone's centre.
     const fn RelativePlace relative();
+    // How many times its chain's root has been placed, a teleport, wrapping: a world transform's own count, a relative
+    // child's its root's as its place was last composed. Two reads whose counts differ are a teleport apart.
+    const fn uint32 cuts();
 }
 
 @generate(Serializable, Deserializable)
@@ -116,16 +119,19 @@ type value WorldTransform implements Transform, Blendable<This> {
 // KYR-62's questions 4 and 8): its own value, a position, a rotation and a scale, which its record writes and its
 // movers change, and its world place, its chain composed root first, which the engine writes at a step's end where its
 // chain moved, parents before children, and nothing else writes. It has no zone and no cut count of its own: its place
-// is in its root's zone, and a root's teleport moves its whole chain at once.
+// is in its root's zone, and a root's teleport moves its whole chain at once, so it answers its root's cut count, kept
+// as its place was last composed.
 @generate(Serializable, Deserializable)
 type value RelativeTransform implements Transform, Blendable<This> {
     @field public F32Vec3 position = F32Vec3.zero();
     @field public F32Quat rotation = F32Quat.identity();
     @field public F32Vec3 scale = F32Vec3.one();
-    // Its world place as the step's end left it. No record sets it.
+    // Its world place as it was last composed. No record sets it.
     @skip WorldPlace placed = WorldPlace.identity();
+    // Its root's cut count as its place was last composed. No record sets it.
+    @skip uint32 rootCuts = 0;
 
-    friend placeChild[placed];
+    friend placeChild[placed, rootCuts];
 
     // No offset from its ancestor, no rotation, scale 1; its world place the origin zone's centre until the engine
     // first places it.
@@ -138,9 +144,13 @@ type value RelativeTransform implements Transform, Blendable<This> {
         this.rotation = turned.normalized();
     }
 
-    // Its world place: its chain composed, root first, as the step's end left it. A mover changes its own value, and
-    // this at the next step's end.
+    // Its world place: its chain composed, root first, as it was last composed, which is before each processor given it
+    // and at each step's end, where its chain moved (physics.md § Decided, 2026-12-14, question 28). A mover changes its
+    // own value, and this at the next composing.
     public const fn WorldPlace world() { return this.placed; }
+
+    // Its root's cut count, as its place was last composed: a root's teleport moves its whole chain at once.
+    public const fn uint32 cuts() { return this.rootCuts; }
 
     // Its own position, rotation and scale, relative to its nearest ancestor with a transform.
     public const fn RelativePlace relative() {
@@ -163,9 +173,11 @@ type value RelativeTransform implements Transform, Blendable<This> {
     }
 }
 
-// The engine's write of a relative transform's world place at a step's end: its own value composed under `under`, its
-// parent's world place. The generated world calls it where a chain moved, parents before children; nothing else
-// writes the place.
-fn void placeChild(ref RelativeTransform child, const ref WorldPlace under) {
+// The engine's write of a relative transform's world place: its own value composed under `under`, its parent's world
+// place, and `cuts`, its parent's cut count, which is its root's. The generated world calls it where a chain moved,
+// parents before children, before each processor given a relative child and at a step's end; nothing else writes the
+// place.
+fn void placeChild(ref RelativeTransform child, const ref WorldPlace under, uint32 cuts) {
     child.placed = under.then(child: child.relative());
+    child.rootCuts = cuts;
 }

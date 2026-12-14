@@ -1,4 +1,5 @@
-{ "processors": {
+{ "groups": { "swing": { "phase": "Constraints", "iterations": 2, "after": ["readAbove"] } },
+  "processors": {
     "showLink":  { "phase": "Output", "note": "each child's link to its parent" },
     "showPlace": { "phase": "Output", "note": "each relative child's world place" },
     "showRoot":  { "phase": "Output", "note": "each world transform's place" },
@@ -7,9 +8,20 @@
     "slideChild": { "phase": "Constraints", "note": "slides a relative child along X, its own value, in Constraints, whose end places the chains" },
     "turnRoot":   { "phase": "Update", "after": ["slideRoot"], "note": "turns a root about its own Y" },
     "hopRoot":    { "phase": "Update", "after": ["turnRoot"], "note": "teleports a root along X" },
-    "paceRoot":   { "phase": "Update", "rate": 30, "after": ["hopRoot"], "note": "slides a root along X at 30 Hz, every other step" } },
+    "paceRoot":   { "phase": "Update", "rate": 30, "after": ["hopRoot"], "note": "slides a root along X at 30 Hz, every other step" },
+    "readPlace":  { "phase": "Update", "after": ["paceRoot"], "note": "prints each reader's world place after the roots' movers, through the interface" },
+    "mailRoot":   { "phase": "Update", "after": ["readPlace"], "note": "sends a root its own place raised along Y, which lands at Update's end" },
+    "readChild":  { "phase": "Constraints", "after": ["slideChild"], "note": "prints each reader's world place after a child's own mover, by the relative kind" },
+    "readAbove":  { "phase": "Constraints", "after": ["readChild"], "note": "prints each watcher's parent's world place, read live" },
+    "readBob":    { "group": "swing", "note": "prints each bob's world place, before its root is nudged, twice a step" },
+    "nudgeRoot":  { "group": "swing", "after": ["readBob"], "note": "slides a root along X, twice a step" } },
   "components": { "Marker": { "requires": ["kyoten::world::Transform"], "note": "requires a transform, of either kind" },
                   "Slider": { "note": "how far a mover slides its entity along X each step" },
                   "Turner": { "note": "how far a mover turns its entity about its own Y each step" },
                   "Hopper": { "note": "how far a mover teleports its entity along X each step" },
-                  "Pacer":  { "note": "how far a mover slides its entity along X each time it runs, at 30 Hz" } } }
+                  "Pacer":  { "note": "how far a mover slides its entity along X each time it runs, at 30 Hz" },
+                  "Reader": { "note": "an entity whose world place the step's readers print" },
+                  "Watcher": { "note": "an entity whose parent's world place is read live" },
+                  "Bob":    { "note": "an entity whose world place a group's reader prints, before its root is nudged" },
+                  "Mailer": { "note": "how far a root raises itself each step, by a place it sends itself" },
+                  "Nudger": { "note": "how far a mover slides its entity along X each time it runs, twice a step" } } }

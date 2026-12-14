@@ -100,7 +100,7 @@ fn void turnsAsWorld(ref Tally t) {
 // root's zone, and its own +Y, scaled to (0, 2, 0) and unturned by a turn about Y, lands at (1, 4, 1).
 fn void placedUnder(ref Tally t) {
     RelativeTransform c = child();
-    placeChild(child: c, under: rootPlace());
+    placeChild(child: c, under: rootPlace(), cuts: 0);
     WorldPlace p = c.world();
     F32Vec3 pos = p.position();
     F32Vec3 up = p.point(local: F32Vec3.unitY());
@@ -116,11 +116,11 @@ fn void placedUnder(ref Tally t) {
 // again, and at (1, 2, -1), where it was, before.
 fn void placeAfterMove(ref Tally t) {
     RelativeTransform c = child();
-    placeChild(child: c, under: rootPlace());
+    placeChild(child: c, under: rootPlace(), cuts: 0);
     c.rotateY(by: 1.5707964);
     WorldPlace before = c.world();
     F32Vec3 was = before.point(local: F32Vec3.unitX());
-    placeChild(child: c, under: rootPlace());
+    placeChild(child: c, under: rootPlace(), cuts: 0);
     WorldPlace after = c.world();
     F32Vec3 now = after.point(local: F32Vec3.unitX());
     bool ok = closeVec(a: was, b: F32Vec3.of(x: 1.0, y: 2.0, z: -1.0), tol: 0.000001)
@@ -137,7 +137,7 @@ fn void blendsOwnValue(ref Tally t) {
     to.position = F32Vec3.of(x: 2.0, y: 0.0, z: 0.0);
     to.rotation = quarter();
     to.scale = F32Vec3.of(x: 3.0, y: 1.0, z: 1.0);
-    placeChild(child: to, under: rootPlace());
+    placeChild(child: to, under: rootPlace(), cuts: 0);
     RelativeTransform mid = from.blendedTo(to: to, at: 0.5, zoneSize: 64);
     WorldPlace midPlace = mid.world();
     WorldPlace toPlace = to.world();
@@ -156,7 +156,7 @@ fn void blendEnds(ref Tally t) {
     RelativeTransform to = child();
     to.position = F32Vec3.of(x: 0.25, y: 0.5, z: 0.75);
     to.rotation = quarter();
-    placeChild(child: to, under: rootPlace());
+    placeChild(child: to, under: rootPlace(), cuts: 0);
     RelativeTransform end = from.blendedTo(to: to, at: 1.0, zoneSize: 64);
     RelativeTransform past = from.blendedTo(to: to, at: 1.5, zoneSize: 64);
     RelativeTransform start = from.blendedTo(to: to, at: -1.0, zoneSize: 64);
@@ -174,13 +174,40 @@ fn void blendEnds(ref Tally t) {
 
 fn void readsThrough(ref Tally t) {
     RelativeTransform c = child();
-    placeChild(child: c, under: rootPlace());
+    placeChild(child: c, under: rootPlace(), cuts: 0);
     WorldPlace p = worldOf(t: c);
     RelativePlace own = relativeOf(t: c);
     F32Vec3 pos = p.position();
     bool ok = closeVec(a: pos, b: F32Vec3.of(x: 1.0, y: 2.0, z: 1.0), tol: 0.000001) && bitsVec(a: own.position, b: F32Vec3.unitX());
     t.verdict(name: "Transform: a reader of the interface sees a relative transform's world place and its own value",
               why: ok ? "" : "placed at " + text(v: pos) + ", own " + text(v: own.position));
+}
+
+fn uint32 cutsOf(const Transform t) { return t.cuts(); }
+
+// A root's teleport moves its whole chain at once, so a relative child answers its root's cut count, kept as its place
+// was composed (physics.md § Decided, 2026-12-14, question 28's step): through the interface, a world transform's own
+// count, and a relative child's the one it was last placed with, which a later teleport moves only once it is placed
+// again; its blend keeps the newer sample's.
+fn void carriesRootCuts(ref Tally t) {
+    WorldTransform root = WorldTransform.identity();
+    root.place(zone: ZoneCoord.origin(), position: F32Vec3.unitX());
+    root.place(zone: ZoneCoord.origin(), position: F32Vec3.unitY());
+    RelativeTransform c = child();
+    uint32 fresh = cutsOf(t: c);
+    placeChild(child: c, under: root.world(), cuts: root.cuts());
+    uint32 placed = cutsOf(t: c);
+    root.place(zone: ZoneCoord.origin(), position: F32Vec3.unitZ());
+    uint32 before = cutsOf(t: c);
+    placeChild(child: c, under: root.world(), cuts: root.cuts());
+    uint32 after = cutsOf(t: c);
+    RelativeTransform older = child();
+    RelativeTransform mid = older.blendedTo(to: c, at: 0.5, zoneSize: 64);
+    uint32 blended = cutsOf(t: mid);
+    uint32 own = cutsOf(t: root);
+    bool ok = fresh == 0 && placed == 2 && before == 2 && after == 3 && blended == 3 && own == 3;
+    t.verdict(name: "Transform: cuts() is a world transform's own count, and a relative child's its root's as its place was last composed, kept by its blend",
+              why: ok ? "" : "fresh ${fresh}, placed ${placed}, before placing again ${before}, after ${after}, blended ${blended}, the root's own ${own}; wanted 0, 2, 2, 3, 3, 3");
 }
 
 fn void recordForm(ref Tally t) {
@@ -219,6 +246,7 @@ fn void relativeTests(ref Tally t) {
     blendsOwnValue(t: t);
     blendEnds(t: t);
     readsThrough(t: t);
+    carriesRootCuts(t: t);
     recordForm(t: t);
     placeUnread(t: t);
 }

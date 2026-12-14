@@ -15,7 +15,7 @@ import {
     kyoten::physics::GroundState,
     kyoten::physics::addCollider, kyoten::physics::removeCollider, kyoten::physics::addBody, kyoten::physics::removeBody,
     kyoten::physics::addCharacter, kyoten::physics::removeCharacter, kyoten::physics::moveBodies,
-    kyoten::physics::moveCharacters, kyoten::physics::simulate, kyoten::physics::readBodies,
+    kyoten::physics::moveCharacters, kyoten::physics::simulate, kyoten::physics::readBodies, kyoten::physics::readChildBodies,
 };
 
 export { physicsTests };
@@ -380,7 +380,7 @@ fn void colliders(ref Tally t) {
     RelativeTransform child = RelativeTransform.identity();
     child.position = F32Vec3.of(x: 2.0, y: 0.0, z: 0.0);
     child.scale = F32Vec3.of(x: 2.0, y: 4.0, z: 6.0);
-    placeChild(child: child, under: parent.world());
+    placeChild(child: child, under: parent.world(), cuts: parent.cuts());
     Result<Unit, PhysicsRefused> held = addCollider(physics: kin, grid: ZoneGrid.of(size: 64), me: me,
                                                     collider: Collider.make(), transform: child);
     string whyKin = "";
@@ -722,6 +722,94 @@ fn void bodies(ref Tally t) {
               why: moved.contains(substring: "`Body`") && moved.contains(substring: "`backends`") ? "" : "says `${moved}`");
 }
 
+// A kinematic body on a relative child, a hand (physics.md § Decided, 2026-12-13, question 23; 2026-12-14, question 28):
+// its body follows the place its chain composes. The arm is the crate turned a quarter about Y, and the hand 2 m along
+// the arm's own X, scaled (2, 4, 6), so at first it is 2 m along the world's -Z, at (44, 1, -2) in the frame, a box of
+// half sizes (1, 2, 3) turned as the arm is. The generated world composes the hand before the bodies move; here
+// `placeChild` stands in for that.
+fn void childBodies(ref Tally t) {
+    ZoneGrid grid = ZoneGrid.of(size: 64);
+    Handle me = Handle.of(slot: 6, generation: 1);
+    Push idle = Push.make();
+    SetVelocity still = SetVelocity.make();
+    Physics<FakeBackend> p = world();
+    WorldTransform arm = crate();
+    arm.rotateY(by: 1.5707964);
+    RelativeTransform hand = RelativeTransform.identity();
+    hand.position = F32Vec3.of(x: 2.0, y: 0.0, z: 0.0);
+    hand.scale = F32Vec3.of(x: 2.0, y: 4.0, z: 6.0);
+    placeChild(child: hand, under: arm.world(), cuts: arm.cuts());
+    Body swing = kinematic();
+    string why = refusedAs(r: addBody(physics: p, grid: grid, me: me, body: swing, collider: Collider.make(), transform: hand));
+    if (why.isEmpty()) { why = refusedAs(r: addCollider(physics: p, grid: grid, me: me, collider: Collider.make(), transform: hand)); }
+    string said = p.solver().said();
+    BodyShape shape = p.solver().lastShape();
+    F32Vec3 madeThere = p.solver().lastAt();
+    F32Quat madeTurn = p.solver().lastTurn();
+    if (why.isEmpty() && (said != "kinematic 1" || p.bodies() != 1)) { why = "asked `${said}`"; }
+    if (why.isEmpty() && !nearVec(a: shape.halfExtent, b: F32Vec3.of(x: 1.0, y: 2.0, z: 3.0))) {
+        why = "half sizes " + shown(v: shape.halfExtent) + ", wanted half its world place's scale, (1, 2, 3)";
+    }
+    if (why.isEmpty() && !nearVec(a: madeThere, b: F32Vec3.of(x: 44.0, y: 1.0, z: -2.0))) {
+        why = "made at " + shown(v: madeThere) + ", wanted (44, 1, -2): the arm's place, then 2 m along the world's -Z";
+    }
+    if (why.isEmpty() && !(nearVec(a: madeTurn.rotate(v: F32Vec3.unitX()), b: F32Vec3.of(x: 0.0, y: 0.0, z: -1.0))
+                           && nearVec(a: madeTurn.rotate(v: F32Vec3.unitZ()), b: F32Vec3.unitX()))) {
+        why = "not turned as its arm is: its X along the world's -Z, its Z along the world's X";
+    }
+    t.verdict(name: "physics: a kinematic body on a relative child is made at its world place, its chain composed, half its place's scale on each side, turned as its chain turns it",
+              why: why);
+
+    // The arm turns another quarter, so the hand is 2 m along the world's -X, at (42, 1, 0): its body is moved there
+    // over the step, at (-4, 0, 4) m/s, its own value untouched.
+    arm.rotateY(by: 1.5707964);
+    placeChild(child: hand, under: arm.world(), cuts: arm.cuts());
+    moveBodies(physics: p, grid: grid, me: me, body: swing, transform: hand, push: idle, velocity: still, time: Time.of(dt: 0.5, step: 1));
+    simulate(physics: p, time: Time.of(dt: 0.5, step: 1));
+    BodyMotion motion = BodyMotion.make();
+    readChildBodies(physics: p, me: me, body: swing, transform: hand, motion: motion);
+    string whyMove = "";
+    string saidMove = p.solver().said();
+    if (saidMove != "kinematic 1, move kinematic 1, step") { whyMove = "asked `${saidMove}`"; }
+    if (whyMove.isEmpty() && !nearVec(a: p.solver().lastAt(), b: F32Vec3.of(x: 42.0, y: 1.0, z: 0.0))) {
+        whyMove = "moved to " + shown(v: p.solver().lastAt()) + ", wanted (42, 1, 0), where its chain now puts it";
+    }
+    if (whyMove.isEmpty() && !nearVec(a: p.solver().lastTurn().rotate(v: F32Vec3.unitX()), b: F32Vec3.of(x: -1.0, y: 0.0, z: 0.0))) {
+        whyMove = "not turned with its arm: its X not along the world's -X";
+    }
+    if (whyMove.isEmpty() && !near(a: p.solver().lastDt(), b: 0.5)) { whyMove = "not over the step"; }
+    if (whyMove.isEmpty() && !(nearVec(a: motion.linear, b: F32Vec3.of(x: -4.0, y: 0.0, z: 4.0)) && !motion.sleeping)) {
+        whyMove = "its motion " + shown(v: motion.linear) + ", wanted (-4, 0, 4), awake: 2 m back and 2 m across in half a second";
+    }
+    if (whyMove.isEmpty() && !nearVec(a: hand.position, b: F32Vec3.of(x: 2.0, y: 0.0, z: 0.0))) { whyMove = "its own value written"; }
+    t.verdict(name: "physics: a kinematic body on a relative child moves over the step to where its chain puts it, its motion the velocity that took it there, its own value untouched",
+              why: whyMove);
+
+    // The arm teleported, its whole chain with it: the hand's body is put where its chain now is, (4, 0, 0) in the
+    // origin's zone, at once, and moved, not put, at the next step; left there, it stands still and sleeps.
+    arm.place(zone: ZoneCoord.origin(), position: F32Vec3.of(x: 6.0, y: 0.0, z: 0.0));
+    placeChild(child: hand, under: arm.world(), cuts: arm.cuts());
+    moveBodies(physics: p, grid: grid, me: me, body: swing, transform: hand, push: idle, velocity: still, time: Time.of(dt: 0.5, step: 2));
+    string whyHop = "";
+    string saidHop = p.solver().said();
+    if (saidHop != saidMove + ", place body 1") { whyHop = "asked `${saidHop}`"; }
+    if (whyHop.isEmpty() && !nearVec(a: p.solver().lastAt(), b: F32Vec3.of(x: 4.0, y: 0.0, z: 0.0))) {
+        whyHop = "put at " + shown(v: p.solver().lastAt()) + ", wanted (4, 0, 0), where the teleport took its chain";
+    }
+    simulate(physics: p, time: Time.of(dt: 0.5, step: 2));
+    placeChild(child: hand, under: arm.world(), cuts: arm.cuts());
+    moveBodies(physics: p, grid: grid, me: me, body: swing, transform: hand, push: idle, velocity: still, time: Time.of(dt: 0.5, step: 3));
+    simulate(physics: p, time: Time.of(dt: 0.5, step: 3));
+    readChildBodies(physics: p, me: me, body: swing, transform: hand, motion: motion);
+    string saidStill = p.solver().said();
+    if (whyHop.isEmpty() && saidStill != saidHop + ", step, move kinematic 1, step") { whyHop = "then asked `${saidStill}`, wanted it moved, not put again"; }
+    if (whyHop.isEmpty() && !(nearVec(a: motion.linear, b: F32Vec3.zero()) && motion.sleeping)) {
+        whyHop = "left where it is, it moves at " + shown(v: motion.linear) + ", wanted still and asleep";
+    }
+    t.verdict(name: "physics: a relative child's body is put at once where its root's teleport took its chain, once, and left there stands still and sleeps",
+              why: whyHop);
+}
+
 // A unit box of 100 kg, at rest where `crate()` is, made dynamic or kinematic in `p` for `me`.
 fn string madeAt(ref Physics<FakeBackend> p, const ref ZoneGrid grid, Handle me, const ref Body body, const ref WorldTransform at) {
     Collider light = Collider.make();
@@ -848,5 +936,6 @@ fn void physicsTests(ref Tally t) {
     characters(t: t);
     steps(t: t);
     bodies(t: t);
+    childBodies(t: t);
     pushes(t: t);
 }

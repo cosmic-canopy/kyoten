@@ -234,6 +234,15 @@
       "js": 21846,
       "code": 359648,
       "why": "kyoten's kama pin 0.9.1136 -> 0.9.1152 (7f9c5a4b), the bump past KY-84: the game's source, the engine and its packages unchanged (@kama/graphics 0.2.0, ef0c73e), 46 B less, all of it wasm, the JS byte for byte the same; the compiler's own change across 0.9.1137 to 0.9.1152, not bisected. Measured on the Windows box"
+    },
+    {
+      "date": "2026-12-14",
+      "kama": "0.9.1152+g7f9c5a4b",
+      "emcc": "7.0.4",
+      "wasm": 337770,
+      "js": 21846,
+      "code": 359616,
+      "why": "kyoten's KYR-82 part 3 and question 28 (docs/design/physics.md § Decided, 2026-12-14, its entry on part 3): 32 B less, all of it wasm, the JS byte for byte the same. The cube holds no relative child and no body, and its generated code is the same bytes. engine/src/world/transform.kama alone moves it, measured apart on a worktree of 524d153, which measures the last entry to the byte: Transform's cuts() and RelativeTransform's root cut count, code the cube never calls, so the optimizer's layout. Measured twice on the Windows box, the same bytes"
     }
   ]
 }

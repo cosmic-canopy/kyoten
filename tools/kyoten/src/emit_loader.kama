@@ -531,7 +531,9 @@ fn string loaderMakeAndPlace(const ref ImportSet names, const ref string game, c
 // § Decided, 2026-12-10, question 1's settled order). A prefab's is made from the row its caller hands in, the start
 // list's or a placement's; a child's from its own prefab value, its link its parent's handle. A relative child is placed
 // under its nearest ancestor that has a transform, `under`, before it is made, so its place is right when its gain hooks
-// run (components § Decided, 2026-12-07, KYR-62's question 4); a child holding the world kind stays where it is placed.
+// run (components § Decided, 2026-12-07, KYR-62's question 4), its root's cut count 0, since a tree's root is made from a
+// prefab value, never placed since (physics.md § Decided, 2026-12-14); a child holding the world kind stays where it is
+// placed.
 // Each returns how many entities it made, and makes no child of an entity that was not made.
 fn string loaderTrees(const ref ImportSet names, const ref string game, const ref DynamicArray<Family> families,
                       const ref DynamicArray<string> entities, const ref Index idx, const ref SortedMap<string, bool> trees) {
@@ -565,7 +567,7 @@ fn string loaderTrees(const ref ImportSet names, const ref string game, const re
             + "const ref string what, const ref string file, ref CameraClaims cameras, ref LoadRefusals no) {\n";
         if (child) {
             t = t + "    " + ty + " row = prefabs." + families[at].ident() + "(id: " + idTy + "." + identOf(path: e) + "());\n";
-            if (!relative.isEmpty()) { t = t + "    placeChild(child: row." + relative + ", under: under);\n"; }
+            if (!relative.isEmpty()) { t = t + "    placeChild(child: row." + relative + ", under: under, cuts: 0);\n"; }
         } else if (reserved) {
             t = t + "    " + names.nameOf(path: "std::collections::DynamicArray") + "<" + handle + "> tree = "
                 + names.nameOf(path: "std::collections::DynamicArray") + ".empty();\n";

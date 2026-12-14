@@ -38,9 +38,11 @@ import { kyoten::records::Phase, kyoten::records::Store, kyoten::records::Blend,
          ParamEntry, CtorEntry, FieldEntry, Family, Component, Refusals, Manifest, Dependency, Kama, readManifest,
          libraryAdditive, inModule, lastOf, moduleOfPath, rootRecordsFile,
          transformInterface, worldTransform, relativeTransform, isTransformKind, heldAs, childOf, kyoten::content::subjectOf,
-         kyoten::content::parentOf, familiesFor };
+         kyoten::content::parentOf, familiesFor, spellingsOf, kyoten::content::LoadRefusals, kyoten::content::Subtree,
+         std::serialization::text::json::JsonValue };
 
-export { Access, Param, Processor, Hook, Group, Schedule, buildSchedule, checkSums, phaseName, refuseMovingColliders };
+export { Access, Param, Processor, Hook, Group, Schedule, buildSchedule, checkSums, phaseName, refuseMovingColliders,
+         refuseDynamicChildren };
 
 // What a parameter is handed. `LiveRead` is another entity's component read live, `const ref Current<C>`, and `SendTo`
 // a queue of sends of a component to other entities, `ref Send<C>`, each with its path C's.
@@ -1813,8 +1815,8 @@ fn string bodyPath() { return "kyoten::physics::Body"; }
 // land it on any entity holding that kind, so it moves each family holding it (components § Decided, 2026-12-13).
 // - A collider its own entity's mover moves is refused naming the fix: a `Body`, kinematic, whose body follows the place
 //   the game gives it.
-// - One on a relative child that moves, its own transform or its parent's, is refused as not built yet, a body that
-//   follows a relative child (KYR-82's third part), since a `Body` is world-placed until then.
+// - One on a relative child that moves, its own transform or its parent's, is refused naming the same fix, whose body
+//   follows the place its chain composes each step (physics.md § Decided, 2026-12-13, question 23).
 // - One under a body is a shape of that body, and is refused as not built yet, several shapes on one body (its fifth).
 fn void refuseMovingColliders(const ref Records r, const ref DynamicArray<Family> families, const ref Schedule s,
                               ref Refusals no) {
@@ -1863,12 +1865,11 @@ fn void refuseMovingColliders(const ref Records r, const ref DynamicArray<Family
                 string who = copy mover.getRef(key: families[mi].root());
                 string where = copy r.declOf(entity: m).where();
                 string subject = subjectOf(path: m);
-                // A body is world-placed until one follows a relative child, so the fix of a `Body` is offered only to a
-                // collider on a world transform.
+                // A kinematic body follows the place the game gives its entity, or, on a relative child, the place its
+                // chain composes each step (question 23).
                 bool relative = !heldAs(fam: families[f], path: relativeTransform()).isEmpty();
-                string fix = relative
-                    ? ": a body that follows a relative child is not built yet, so hold a collider only where nothing moves it"
-                    : ": a static body never follows it: give it a body that moves, `\"Body\": { \"motion\": \"Kinematic\" }`, which follows the place the game gives it";
+                string follows = relative ? "the place its chain composes each step" : "the place the game gives it";
+                string fix = ": a static body never follows it: give it a body that moves, `\"Body\": { \"motion\": \"Kinematic\" }`, which follows " + follows;
                 bool sends = sent.contains(key: families[mi].root());
                 string kind = sends ? copy sent.getRef(key: families[mi].root()) : "";
                 if (moved != m && !heldAs(fam: families[mi], path: bodyPath()).isEmpty()) {
@@ -1885,6 +1886,37 @@ fn void refuseMovingColliders(const ref Records r, const ref DynamicArray<Family
             }
         }
         f = f + 1;
+    }
+}
+
+// A dynamic body is world-placed (physics.md § Decided, 2026-12-13, settled with questions 17 to 21): the physics world
+// writes its place from the solver's answer, and a relative child's place is its chain's, so a dynamic `Body` on a
+// relative child is refused at build, naming the fix. Its motion is read as the loader lays it, its chain's base first
+// and each entity's layers lowest first, the last `motion` written winning, and dynamic where none is, `Body`'s default.
+// A placement sets its prefab's own values, and a prefab's base entity is never a relative child.
+fn void refuseDynamicChildren(const ref Records r, const ref DynamicArray<Family> families, const ref Index idx, ref Refusals no) {
+    foreach (const ref Family f in families.iterConst()) {
+        if (heldAs(fam: f, path: bodyPath()).isEmpty() || heldAs(fam: f, path: relativeTransform()).isEmpty()) { continue; }
+        DynamicArray<string> spellings = DynamicArray.empty();
+        foreach (const ref Component c in f.components().iterConst()) {
+            if (c.path() == bodyPath()) { spellings = spellingsOf(c: c, idx: idx); }
+        }
+        foreach (const ref string m in f.members().iterConst()) {
+            LoadRefusals quiet = LoadRefusals.make();
+            DynamicArray<Subtree> trees = r.content().subtreesOf(prefab: m, spellings: spellings, no: quiet);
+            string motion = "Dynamic";
+            foreach (const ref Subtree tree in trees.iterConst()) {
+                Optional<JsonValue> written = tree.tree().get(key: "motion");
+                match (give written) {
+                    case Some(value: j): { match (j) { case String(value: named): { motion = copy named; } case _: { } }; }
+                    case None: { }
+                };
+            }
+            if (motion != "Dynamic") { continue; }
+            string where = copy r.declOf(entity: m).where();
+            string subject = subjectOf(path: m);
+            no.add(where: where, what: "${subject} holds a dynamic `Body` and `RelativeTransform`: the physics world writes a dynamic body's place in the world, and a relative child's place is its chain's: make it kinematic, `\"Body\": { \"motion\": \"Kinematic\" }`, which follows the place its chain composes each step, or place it in the world, `WorldTransform` in place of `RelativeTransform`");
+        }
     }
 }
 

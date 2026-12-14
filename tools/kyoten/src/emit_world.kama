@@ -21,7 +21,7 @@
 
 import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::records::Phase, Family, Component,
          Schedule, Processor, Group, Param, Access, headerLine, typeCase, lastOf, heldAs, worldTransform, childOf,
-         relativeTransform };
+         relativeTransform, transformInterface, isTransformKind };
 
 export { tablesKama, passesKama, worldKama, worldTypeName, worldFieldsOf, worldTypeIn, gainHooksIn, ImportSet, tablesFile, passesFile, worldFile,
          familiesFor };
@@ -971,6 +971,9 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
         imports.add(path: "kyoten::world::Place");
         imports.add(path: "kyoten::world::placeChild");
     }
+    // The chains composed before a processor given a relative child's place (question 28), and over which families.
+    DynamicArray<DynamicArray<bool>> placeSets = DynamicArray.empty();
+    SortedMap<string, int32> placedBefore = placesBefore(s: s, families: families, sets: placeSets);
     // Another entity's component read live: the readers and their lookups this file declares.
     DynamicArray<string> lives = liveReadsOf(s: s, phase: Phase::Input, all: true);
     if (lives.length() > 0) {
@@ -1069,7 +1072,7 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
             string path = key.substring(start: 2, end: key.length());
             if (key.startsWith(prefix: "p:")) {
                 isize at = s.processorAt(path: path);
-                if (at >= 0) { t = t + processorBlock(p: s.processors()[at], families: families, sched: s, worldNames: worldNames, names: imports, timeType: timeType, pad: "    ", actionsPath: actionsPath, hasActions: hasActions, schemeType: schemeType, counter: counter); }
+                if (at >= 0) { t = t + placedFirst(p: s.processors()[at], before: placedBefore, pad: "    ") + processorBlock(p: s.processors()[at], families: families, sched: s, worldNames: worldNames, names: imports, timeType: timeType, pad: "    ", actionsPath: actionsPath, hasActions: hasActions, schemeType: schemeType, counter: counter); }
                 continue;
             }
             isize gi = s.groupAt(path: path);
@@ -1082,7 +1085,7 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
             t = t + "    while (" + round + " < ${times}) {\n";
             foreach (const ref string member in s.groups()[gi].order().iterConst()) {
                 isize at = s.processorAt(path: member);
-                if (at >= 0) { t = t + processorBlock(p: s.processors()[at], families: families, sched: s, worldNames: worldNames, names: imports, timeType: timeType, pad: "        ", actionsPath: actionsPath, hasActions: hasActions, schemeType: schemeType, counter: counter); }
+                if (at >= 0) { t = t + placedFirst(p: s.processors()[at], before: placedBefore, pad: "        ") + processorBlock(p: s.processors()[at], families: families, sched: s, worldNames: worldNames, names: imports, timeType: timeType, pad: "        ", actionsPath: actionsPath, hasActions: hasActions, schemeType: schemeType, counter: counter); }
             }
             t = t + "        " + round + " = " + round + " + 1;\n";
             t = t + "    }\n";
@@ -1094,7 +1097,7 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
         }
         if (phase == Phase::Constraints && placing) {
             t = t + "    // Each relative child's world place, where its chain moved this step, after every processor of the step.\n";
-            t = t + "    " + placePass() + "(w: w, step: time.step);\n";
+            t = t + "    " + placePass() + "(w: w, step: time.step, chains: 0);\n";
         }
         if (phase == Phase::Output) {
             t = t + "    // The step this frame's Output saw up to, where the next frame's window starts.\n";
@@ -1208,7 +1211,7 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
         t = t + "}\n";
     }
     if (placing) {
-        t = t + placeKama(families: families, imports: imports, world: world);
+        t = t + placeKama(families: families, imports: imports, world: world, sets: placeSets);
         t = t + shownKama(families: families, s: s, imports: imports, world: world);
     }
     t = t + extractKama(families: families, s: s, imports: imports, worldNames: worldNames, world: world);
@@ -1238,6 +1241,195 @@ fn bool anyRelative(const ref DynamicArray<Family> families) {
     return false;
 }
 
+// A relative child's world place is current wherever it is read (physics.md § Decided, 2026-12-14, question 28). Before
+// each processor given a relative child's transform, by `Transform`, `RelativeTransform` or a live read of the relative
+// kind, the step composes the chains given to it that a processor before it in the step wrote since they were last
+// composed, parents first: `pass_place` over one set of families, the sets numbered from 1, and 0 every chain, the
+// step's end's. Which those are is known from the parameters alone, as a processor's families are: a writer of a
+// family's transform leaves stale each relative family at or below it, as a send of a kind of transform does where it
+// lands, at its phase's end; a group run more than once starts with what any member leaves stale; and a pass leaves
+// clean what it composes. The prefab tree fixes each chain, since no processor writes a link, and each step starts
+// with every chain composed, by the step before's end or by the loader. Output reads after the step's end, and writes
+// none of the simulation.
+
+fn bool isRelative(const ref Family f) { return !columnOf(f: f, path: relativeTransform()).isEmpty(); }
+
+// A flag for each of `n` families, none set.
+fn DynamicArray<bool> noFamilies(isize n) {
+    DynamicArray<bool> flags = DynamicArray.empty();
+    while (flags.length() < n) { flags.add(item: false); }
+    return flags;
+}
+
+// Whether family `lower` sits below family `upper`: one of its members a descendant of one of upper's, by path.
+fn bool sitsBelow(const ref Family upper, const ref Family lower) {
+    foreach (const ref string m in lower.members().iterConst()) {
+        foreach (const ref string a in upper.members().iterConst()) {
+            string parent = a + "/";
+            if (m.startsWith(prefix: parent)) { return true; }
+        }
+    }
+    return false;
+}
+
+// The relative families whose places a processor is given: those it runs on, when it takes the relative kind or the
+// interface, every one when it reads the relative kind live, and each relative family above one of those, which a
+// child is composed under.
+fn DynamicArray<bool> givenPlaces(const ref Processor p, const ref DynamicArray<Family> families) {
+    DynamicArray<bool> direct = noFamilies(n: families.length());
+    DynamicArray<isize> on = familiesFor(p: p, families: families);
+    foreach (const ref Param a in p.params().iterConst()) {
+        bool table = a.access() == Access::TableComponent && (a.path() == transformInterface() || a.path() == relativeTransform());
+        bool live = a.access() == Access::LiveRead && a.path() == relativeTransform();
+        isize i = 0;
+        while (i < families.length()) {
+            if (isRelative(f: families[i]) && (live || (table && on.contains(item: i)))) { direct[i] = true; }
+            i = i + 1;
+        }
+    }
+    DynamicArray<bool> given = noFamilies(n: families.length());
+    isize j = 0;
+    while (j < families.length()) {
+        if (direct[j]) { given[j] = true; }
+        else if (isRelative(f: families[j])) {
+            isize k = 0;
+            while (k < families.length()) {
+                if (direct[k] && sitsBelow(upper: families[j], lower: families[k])) { given[j] = true; }
+                k = k + 1;
+            }
+        }
+        j = j + 1;
+    }
+    return given;
+}
+
+// The relative families a processor leaves stale: each at or below a family whose transform it writes.
+fn DynamicArray<bool> staleAfter(const ref Processor p, const ref DynamicArray<Family> families) {
+    DynamicArray<bool> left = noFamilies(n: families.length());
+    DynamicArray<isize> on = familiesFor(p: p, families: families);
+    foreach (const ref Param a in p.params().iterConst()) {
+        if (a.access() != Access::TableComponent || !a.writes()) { continue; }
+        if (a.path() != transformInterface() && !isTransformKind(path: a.path())) { continue; }
+        foreach (isize f in on) {
+            isize r = 0;
+            while (r < families.length()) {
+                if (isRelative(f: families[r]) && (r == f || sitsBelow(upper: families[f], lower: families[r]))) { left[r] = true; }
+                r = r + 1;
+            }
+        }
+    }
+    return left;
+}
+
+fn void markAll(ref DynamicArray<bool> into, const ref DynamicArray<bool> from) {
+    isize i = 0;
+    while (i < into.length()) {
+        if (from[i]) { into[i] = true; }
+        i = i + 1;
+    }
+}
+
+// The number of a set of families among `sets`, added when it is new.
+fn int32 setNumber(DynamicArray<bool> set, ref DynamicArray<DynamicArray<bool>> sets) {
+    isize n = 0;
+    while (n < sets.length()) {
+        bool same = true;
+        isize i = 0;
+        while (i < set.length()) {
+            if (sets[n][i] != set[i]) { same = false; }
+            i = i + 1;
+        }
+        if (same) { return cast<int32>(n + 1); }
+        n = n + 1;
+    }
+    sets.add(item: give set);
+    return cast<int32>(sets.length());
+}
+
+// One processor of the walk: the chains given to it that are stale composed before it, then what it writes left stale.
+fn void placeBefore(const ref Processor p, const ref DynamicArray<Family> families, ref DynamicArray<bool> stale,
+                    ref DynamicArray<DynamicArray<bool>> sets, ref SortedMap<string, int32> before) {
+    DynamicArray<bool> given = givenPlaces(p: p, families: families);
+    DynamicArray<bool> composed = noFamilies(n: families.length());
+    bool any = false;
+    isize i = 0;
+    while (i < families.length()) {
+        if (given[i] && stale[i]) {
+            composed[i] = true;
+            stale[i] = false;
+            any = true;
+        }
+        i = i + 1;
+    }
+    if (any) { before.put(key: copy p.path(), value: setNumber(set: copy composed, sets: sets)); }
+    DynamicArray<bool> left = staleAfter(p: p, families: families);
+    markAll(into: stale, from: left);
+}
+
+// Before which processors the step composes its chains: each one's path to its set's number, the set's families in
+// `sets` at that number less 1. The walk follows the step's phases in their order, a group's members once with what
+// any of them leaves stale already stale, since a later member's writes reach an earlier one at the group's next round.
+fn SortedMap<string, int32> placesBefore(const ref Schedule s, const ref DynamicArray<Family> families,
+                                         ref DynamicArray<DynamicArray<bool>> sets) {
+    SortedMap<string, int32> before = SortedMap.empty();
+    if (!anyRelative(families: families)) { return before; }
+    DynamicArray<bool> stale = noFamilies(n: families.length());
+    foreach (Phase phase in phases()) {
+        if (phase == Phase::Output) { continue; }
+        DynamicArray<string> order = s.orderOf(phase: phase);
+        foreach (const ref string key in order.iterConst()) {
+            string path = key.substring(start: 2, end: key.length());
+            if (key.startsWith(prefix: "p:")) {
+                isize at = s.processorAt(path: path);
+                if (at >= 0) { placeBefore(p: s.processors()[at], families: families, stale: stale, sets: sets, before: before); }
+                continue;
+            }
+            isize gi = s.groupAt(path: path);
+            if (gi < 0) { continue; }
+            if (s.groups()[gi].iterations() > 1) {
+                foreach (const ref string member in s.groups()[gi].order().iterConst()) {
+                    isize at = s.processorAt(path: member);
+                    if (at < 0) { continue; }
+                    DynamicArray<bool> left = staleAfter(p: s.processors()[at], families: families);
+                    markAll(into: stale, from: left);
+                }
+            }
+            foreach (const ref string member in s.groups()[gi].order().iterConst()) {
+                isize at = s.processorAt(path: member);
+                if (at >= 0) { placeBefore(p: s.processors()[at], families: families, stale: stale, sets: sets, before: before); }
+            }
+        }
+        // What the phase sent lands at its end, written as a writer's write is: a kind of transform landed leaves stale
+        // each relative family at or below one that holds it.
+        DynamicArray<string> landing = sentOf(s: s, phase: phase, all: false);
+        foreach (const ref string c in landing.iterConst()) {
+            if (!isTransformKind(path: c)) { continue; }
+            isize f = 0;
+            while (f < families.length()) {
+                if (!heldAs(fam: families[f], path: c).isEmpty()) {
+                    isize r = 0;
+                    while (r < families.length()) {
+                        if (isRelative(f: families[r]) && (r == f || sitsBelow(upper: families[f], lower: families[r]))) { stale[r] = true; }
+                        r = r + 1;
+                    }
+                }
+                f = f + 1;
+            }
+        }
+    }
+    return before;
+}
+
+// The pass a processor is preceded by, when the walk found the chains given to it stale.
+fn string placedFirst(const ref Processor p, const ref SortedMap<string, int32> before, const ref string pad) {
+    if (!before.contains(key: p.path())) { return ""; }
+    int32 chains = before.getRef(key: p.path());
+    string path = copy p.path();
+    return pad + "// `" + path + "` is given a relative child's place: the chains given it that moved since last composed,\n"
+        + pad + "// composed first, parents first (physics.md § Decided, 2026-12-14, question 28).\n"
+        + pad + placePass() + "(w: w, step: time.step, chains: ${chains});\n";
+}
+
 // How deep an entity's path is: a prefab's own entity 0, its child 1.
 fn isize depthOf(const ref string path) {
     isize n = 0;
@@ -1246,13 +1438,16 @@ fn isize depthOf(const ref string path) {
 }
 
 // The pass and its finder. `place_above` follows a child's link to its nearest ancestor that has a transform, past any
-// with none, and says whether that ancestor's place moved at the step: a world transform's column handed to a writer
-// at it, or a relative one placed by this pass at it. `pass_place` places each relative child whose own value was
-// handed to a writer at the step or whose ancestor's place moved: by depth, parents first, so a child is composed
-// under the step's place of its ancestor, a family whose members sit at several depths placed at each of them. It
-// writes the place through `placeChild` alone, so the column's stamp and its previous sample, the blend's, are
-// untouched.
-fn string placeKama(const ref DynamicArray<Family> families, const ref ImportSet imports, const ref string world) {
+// with none, gives its root's cut count, and says whether that ancestor's place moved at the step: a world transform's
+// column handed to a writer at it, or a relative one placed by this pass at it. `pass_place` places each relative child
+// whose own value was handed to a writer at the step or whose ancestor's place moved: by depth, parents first, so a
+// child is composed under the step's place of its ancestor, a family whose members sit at several depths placed at
+// each of them. It writes the place through `placeChild` alone, so the column's stamp and its previous sample, the
+// blend's, are untouched, and composing again what did not move since gives the same place. Its `chains` is 0 at the
+// step's end, every chain, and before a processor given a relative child's place, the number of the set of families
+// `sets` holds for it (question 28).
+fn string placeKama(const ref DynamicArray<Family> families, const ref ImportSet imports, const ref string world,
+                    const ref DynamicArray<DynamicArray<bool>> sets) {
     string handle = imports.nameOf(path: "kyoten::frame::Handle");
     string place = imports.nameOf(path: "kyoten::frame::WorldPlace");
     string at = imports.nameOf(path: "kyoten::world::Place");
@@ -1262,9 +1457,9 @@ fn string placeKama(const ref DynamicArray<Family> families, const ref ImportSet
         foreach (const ref string m in f.members().iterConst()) { isize d = depthOf(path: m); if (d > deepest) { deepest = d; } }
     }
     string t = "\n// The world place a child's own value is composed under, its nearest ancestor's that has a transform, found through\n";
-    t = t + "// its link and past an ancestor with none through that one's; `moved` set when that place moved at `step`. None when\n";
-    t = t + "// no ancestor has one, which the build refuses for a relative child.\n";
-    t = t + "fn Optional<" + place + "> " + placeAbove() + "(const ref " + world + " w, " + handle + " parent, int64 step, ref bool moved) {\n";
+    t = t + "// its link and past an ancestor with none through that one's; `cuts` its root's cut count, and `moved` set when that\n";
+    t = t + "// place moved at `step`. None when no ancestor has one, which the build refuses for a relative child.\n";
+    t = t + "fn Optional<" + place + "> " + placeAbove() + "(const ref " + world + " w, " + handle + " parent, int64 step, ref bool moved, ref uint32 cuts) {\n";
     t = t + "    " + handle + " up = parent;\n";
     t = t + "    isize climbed = 0;\n";
     t = t + "    while (climbed < ${deepest}) {\n";
@@ -1283,11 +1478,13 @@ fn string placeKama(const ref DynamicArray<Family> families, const ref ImportSet
         if (!worldColumn.isEmpty()) {
             t = t + "                if (a.table == ${n}) {\n";
             t = t + "                    if (" + table + "." + stampOf(field: worldColumn) + ".newest() == step) { moved = true; }\n";
+            t = t + "                    cuts = " + table + "." + worldColumn + "[i].cuts();\n";
             t = t + "                    return Optional::Some(value: " + table + "." + worldColumn + "[i].world());\n";
             t = t + "                }\n";
         } else if (!relativeColumn.isEmpty()) {
             t = t + "                if (a.table == ${n}) {\n";
             t = t + "                    if (" + table + "." + placedStep() + " == step) { moved = true; }\n";
+            t = t + "                    cuts = " + table + "." + relativeColumn + "[i].cuts();\n";
             t = t + "                    return Optional::Some(value: " + table + "." + relativeColumn + "[i].world());\n";
             t = t + "                }\n";
         } else if (f.linked()) {
@@ -1305,43 +1502,57 @@ fn string placeKama(const ref DynamicArray<Family> families, const ref ImportSet
     t = t + "    }\n";
     t = t + "    return Optional::None;\n";
     t = t + "}\n";
-    t = t + "\n// Each relative child's world place at the step's end, where its chain moved, parents first.\n";
-    t = t + "fn void " + placePass() + "(ref " + world + " w, int64 step) {\n";
+    t = t + "\n// Each relative child's world place, where its chain moved at the step, parents first: every chain at the step's end,\n";
+    t = t + "// `chains` 0, and before a processor given a relative child's place, the set of families numbered `chains`.\n";
+    t = t + "fn void " + placePass() + "(ref " + world + " w, int64 step, int32 chains) {\n";
     isize round = 0;
     isize d = 1;
     while (d <= deepest) {
-        foreach (const ref Family f in families.iterConst()) {
-            string column = columnOf(f: f, path: relativeTransform());
+        isize fi = 0;
+        while (fi < families.length()) {
+            isize member = fi;
+            fi = fi + 1;
+            string column = columnOf(f: families[member], path: relativeTransform());
             if (column.isEmpty()) { continue; }
             bool here = false;
-            foreach (const ref string m in f.members().iterConst()) { if (depthOf(path: m) == d) { here = true; } }
+            foreach (const ref string m in families[member].members().iterConst()) { if (depthOf(path: m) == d) { here = true; } }
             if (!here) { continue; }
             round = round + 1;
             string k = "k${round}";
             string i = "i${round}";
-            string chunk = "w." + tableField(f: f) + ".chunks[" + k + "]";
-            string link = columnOf(f: f, path: childOf());
-            t = t + "    // `" + f.root() + "`'s family, at depth ${d}\n";
-            t = t + "    isize " + k + " = 0;\n";
-            t = t + "    while (" + k + " < w." + tableField(f: f) + ".chunks.length()) {\n";
-            t = t + "        bool own${round} = " + chunk + "." + stampOf(field: column) + ".newest() == step;\n";
-            t = t + "        isize " + i + " = 0;\n";
-            t = t + "        while (" + i + " < " + chunk + "." + handleColumn() + ".length()) {\n";
-            t = t + "            bool moved${round} = own${round};\n";
-            t = t + "            Optional<" + place + "> under${round} = " + placeAbove() + "(w: w, parent: " + chunk + "." + link + "[" + i
-                + "].parent(), step: step, moved: moved${round});\n";
-            t = t + "            match (under${round}) {\n";
-            t = t + "                case Some(value: p): {\n";
-            t = t + "                    if (moved${round}) {\n";
-            t = t + "                        " + placeChild + "(child: " + chunk + "." + column + "[" + i + "], under: p);\n";
-            t = t + "                        " + chunk + "." + placedStep() + " = step;\n";
+            string chunk = "w." + tableField(f: families[member]) + ".chunks[" + k + "]";
+            string link = columnOf(f: families[member], path: childOf());
+            string guard = "chains == 0";
+            isize s = 0;
+            while (s < sets.length()) {
+                isize number = s + 1;
+                if (sets[s][member]) { guard = guard + " || chains == ${number}"; }
+                s = s + 1;
+            }
+            t = t + "    // `" + families[member].root() + "`'s family, at depth ${d}\n";
+            t = t + "    if (" + guard + ") {\n";
+            t = t + "        isize " + k + " = 0;\n";
+            t = t + "        while (" + k + " < w." + tableField(f: families[member]) + ".chunks.length()) {\n";
+            t = t + "            bool own${round} = " + chunk + "." + stampOf(field: column) + ".newest() == step;\n";
+            t = t + "            isize " + i + " = 0;\n";
+            t = t + "            while (" + i + " < " + chunk + "." + handleColumn() + ".length()) {\n";
+            t = t + "                bool moved${round} = own${round};\n";
+            t = t + "                uint32 cuts${round} = 0;\n";
+            t = t + "                Optional<" + place + "> under${round} = " + placeAbove() + "(w: w, parent: " + chunk + "." + link + "[" + i
+                + "].parent(), step: step, moved: moved${round}, cuts: cuts${round});\n";
+            t = t + "                match (under${round}) {\n";
+            t = t + "                    case Some(value: p): {\n";
+            t = t + "                        if (moved${round}) {\n";
+            t = t + "                            " + placeChild + "(child: " + chunk + "." + column + "[" + i + "], under: p, cuts: cuts${round});\n";
+            t = t + "                            " + chunk + "." + placedStep() + " = step;\n";
+            t = t + "                        }\n";
             t = t + "                    }\n";
-            t = t + "                }\n";
-            t = t + "                case None: { }\n";
-            t = t + "            };\n";
-            t = t + "            " + i + " = " + i + " + 1;\n";
+            t = t + "                    case None: { }\n";
+            t = t + "                };\n";
+            t = t + "                " + i + " = " + i + " + 1;\n";
+            t = t + "            }\n";
+            t = t + "            " + k + " = " + k + " + 1;\n";
             t = t + "        }\n";
-            t = t + "        " + k + " = " + k + " + 1;\n";
             t = t + "    }\n";
         }
         d = d + 1;
