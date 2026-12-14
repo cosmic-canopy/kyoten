@@ -5158,9 +5158,15 @@ commit:
   enum, a constructor a component type; that a light is aimed by a typed `LightAim`; that nodes carry three.js's names;
   that the package moves to 0.2.0; that `getObjectByName` searches a node's children until KR-395 lands; and, after a
   survey of the peers, that a material's state is one `MaterialState`.
-- **Next here:** step 1d's second part goes on, test-first: vertex colours, flat normals where a primitive gives none,
-  and strips and fans drawn as triangles, as three.js's `toTrianglesDrawMode`. Then each mesh's primitives, their
-  attributes from their accessors, `MeshStandardMaterial`'s factors and glTF's default material. Then its third part, the cameras as glTF's spec has
+- **Next here:** first, CI on kama-graphics c6f2ade read, its three legs running at the session's end, and a red leg
+  fixed first. Then step 1d's second part goes on, test-first: vertex colours, flat normals where a primitive gives
+  none, and strips and fans drawn as triangles, as three.js's `toTrianglesDrawMode`. The first two make a material's
+  shader depend on its geometry's attributes, which the renderer's one fixed layout, position and normal, does not
+  yet: a material compiled for each vertex layout it draws, as area 3's item 3 keys a pipeline ("the material's graph,
+  the vertex layout, the pass…") and three.js r187 keys its own (`RenderObject.getGeometryCacheKey`). A question that
+  comes up on the way is asked with the peers surveyed first, as the owner asked of a material's state. Then each
+  mesh's primitives, their attributes from their accessors, `MeshStandardMaterial`'s factors and glTF's default
+  material. Then its third part, the cameras as glTF's spec has
   them, `KHR_lights_punctual`'s lights along their -Z and `Color.fromLinear`, and its fourth, `notDrawn()` and its
   printing (rendering.md § Decided, 2026-12-14, the owner's two entries). Then `load(path:)` with the vendored corpus
   (1e). The goldens come with step 2, and before the first, the owner is asked how Windows' WARP goldens get written.
