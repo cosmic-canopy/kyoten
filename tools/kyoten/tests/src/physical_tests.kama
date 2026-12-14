@@ -9,7 +9,7 @@
 // drawn, so the first frame shows the player where it was placed, and each later one trails the backend by up to a
 // step.
 
-import { std::collections::DynamicArray, Tally, Setup, Ran, read, write, linesAfter, ranAs, check, toTheGame, says, allOf,
+import { std::collections::DynamicArray, std::fmt::Parseable, std::fmt::ParseError, Tally, Setup, Ran, read, write, linesAfter, ranAs, check, toTheGame, says, allOf,
          install, none };
 
 export { physicalTests };
@@ -53,10 +53,73 @@ fn string movingRecord() {
             + "                                          \"badge\": { \"WorldTransform\": {}, \"Collider\": {} } } }");
 }
 
+// The content record a run writes over `physical`'s to hold bodies that move (physics.md § Decided, 2026-12-13,
+// question 17): a crate, dynamic, and a door the game slides, kinematic. Room for the walls, the player's own body and
+// the two.
+fn string bodiesRecord() {
+    return physicalRecord().replace(old: "\"player\": { \"Character\": {} }",
+        with: "\"player\": { \"Character\": {} },\n"
+            + "               \"crate\": { \"Collider\": {}, \"Body\": {} },\n"
+            + "               \"door\": { \"Collider\": {}, \"Body\": { \"motion\": \"Kinematic\" }, \"Door\": {} }")
+        .replace(old: "\"bodies\": 4", with: "\"bodies\": 6");
+}
+
+// The content record a run writes over `physical`'s to give the player a kinematic body, which follows the player its
+// character moves, so its own collider is no collider refused; a child `hand` with a collider of its own, which would
+// be a shape of the player's body; and a child `grip` holding a body of its own on a relative transform, which a
+// body's world transform cannot be.
+fn string bodiedRecord() {
+    return physicalRecord().replace(old: "\"player\": { \"Character\": {} }",
+        with: "\"player\": { \"Character\": {}, \"Collider\": {}, \"Body\": { \"motion\": \"Kinematic\" },\n"
+            + "                            \"children\": { \"hand\": { \"RelativeTransform\": {}, \"Collider\": {} },\n"
+            + "                                          \"grip\": { \"RelativeTransform\": {}, \"Collider\": {}, \"Body\": {} } } }");
+}
+
+// The scene `physical` holds, which a test writes over for one run, then puts back.
+fn string sceneRecord() {
+    return "{ \"place\": {\n"
+        + "    \"floor\": { \"prefab\": \"wall\", \"values\": { \"WorldTransform\": { \"position\": { \"y\": -0.5 }, \"scale\": { \"x\": 20, \"y\": 1, \"z\": 20 } } } },\n"
+        + "    \"north\": { \"prefab\": \"wall\", \"values\": { \"WorldTransform\": { \"position\": { \"z\": -10 }, \"scale\": { \"x\": 20, \"y\": 4, \"z\": 1 } } } },\n"
+        + "    \"south\": { \"prefab\": \"wall\", \"values\": { \"WorldTransform\": { \"position\": { \"z\": 10 }, \"scale\": { \"x\": 20, \"y\": 4, \"z\": 1 } } } },\n"
+        + "    \"player\": { \"prefab\": \"player\", \"values\": { \"WorldTransform\": { \"position\": { \"y\": 1 } } } } } }\n";
+}
+
+// The scene a run writes over `physical`'s to place the crate 5 m up and the door 5 m along -X, 1 m up.
+fn string bodiesScene() {
+    return sceneRecord().replace(old: "{ \"place\": {\n",
+        with: "{ \"place\": {\n"
+            + "    \"crate\": { \"prefab\": \"crate\", \"values\": { \"WorldTransform\": { \"position\": { \"y\": 5 } } } },\n"
+            + "    \"door\": { \"prefab\": \"door\", \"values\": { \"WorldTransform\": { \"position\": { \"x\": -5, \"y\": 1 } } } },\n");
+}
+
 // The sim records `physical` holds, which a test writes over for one run, then puts back.
 fn string simRecord() {
-    return "{ \"processors\": { \"walk\": { \"phase\": \"Update\" }, \"report\": { \"phase\": \"Output\" }, \"counted\": { \"phase\": \"Output\" },\n"
+    return "{ \"components\": { \"Door\": { \"requires\": [\"kyoten::world::WorldTransform\"], \"note\": \"a door the game slides\" } },\n"
+        + "  \"processors\": { \"walk\": { \"phase\": \"Update\" }, \"slide\": { \"phase\": \"Update\" }, \"report\": { \"phase\": \"Output\" },\n"
+        + "                  \"moving\": { \"phase\": \"Output\" }, \"counted\": { \"phase\": \"Output\" },\n"
         + "                  \"looked\": { \"phase\": \"Output\", \"note\": \"reads each collider's transform, which moves nothing\" } } }\n";
+}
+
+// The whole centimetres a report's line holds after `key` and a space, as `x 0 y 500 vx 0 vy 0 awake` holds them, its
+// first key at its start; -1000000 when it holds none.
+fn int32 numberAfter(const ref string line, const ref string key) {
+    string from = " " + key + " ";
+    string padded = " " + line;
+    Optional<isize> at = padded.find(substring: from);
+    match (at) {
+        case None: { return -1000000; }
+        case Some(value: i): {
+            isize start = i + from.length();
+            isize end = start;
+            while (end < padded.length() && padded[end] != 32) { end = end + 1; }
+            string digits = padded.substring(start: start, end: end);
+            Result<int32, ParseError> parsed = Parseable::<int32>.parse(text: digits);
+            match (parsed) {
+                case Ok(value: n): { return n; }
+                case Err(error: e): { return -1000000; }
+            };
+        }
+    };
 }
 
 // The sim records a run writes over `physical`'s to schedule `name` too, a processor that sends a kind of transform.
@@ -132,6 +195,55 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
               && !full.says(what: "placement `north`") && !full.says(what: "physics: "),
           why: full.said());
 
+    // Bodies that move (physics.md § Decided, 2026-12-13, question 17): the crate's and the door's bodies made at load in
+    // place of static ones, the crate falling, its transform written after each step, and the door following its
+    // entity, which the game slides, at the velocity that takes it there.
+    string scene = s.fixture(at: "physical/content/scenes/hello/zone.0.0.records.json");
+    check(t: t, name: "physical: its scene is the one the tests put back", ok: read(path: scene) == sceneRecord(),
+          why: scene + " was changed: restore it from git");
+    write(path: record, text: bodiesRecord());
+    write(path: scene, text: bodiesScene());
+    DynamicArray<string> bodied = DynamicArray.empty();
+    Ran moved = s.kyoten(command: "run", game: "physical", more: toTheGame(flags: give bodied, options: physicalOptions()));
+    write(path: scene, text: sceneRecord());
+    write(path: record, text: physicalRecord());
+    ranAs(t: t, name: "physical: a game holding bodies that move runs", r: moved, want: 0, says: "");
+    string bodiedPasses = read(path: s.fixture(at: "physical/src/physical.passes.generated.kama"));
+    isize movesBodies = match (bodiedPasses.find(substring: "run_kyoten_physics_moveBodies(")) { case Some(value: v): v; case None: -1; };
+    isize movesCharacters = match (bodiedPasses.find(substring: "run_kyoten_physics_moveCharacters(")) { case Some(value: v): v; case None: -1; };
+    isize simulates = match (bodiedPasses.find(substring: "run_kyoten_physics_simulate(")) { case Some(value: v): v; case None: -1; };
+    isize readsBodies = match (bodiedPasses.find(substring: "run_kyoten_physics_readBodies(")) { case Some(value: v): v; case None: -1; };
+    check(t: t, name: "physical: a game holding bodies moves its kinematic ones before its characters, and reads its dynamic ones after the step",
+          ok: moved.code() == 0 && movesBodies >= 0 && movesBodies < movesCharacters && movesCharacters < simulates && simulates < readsBodies
+              && bodiedPasses.contains(substring: "run_kyoten_physics_addBody("),
+          why: "`moveBodies`, `moveCharacters`, `simulate` and `readBodies` wanted in that order, and `Body`'s gain hook, in: " + bodiedPasses);
+    DynamicArray<string> bodyCounts = linesAfter(text: moved.said(), prefix: "physics: bodies ");
+    string firstCount = bodyCounts.length() > 0 ? copy bodyCounts[0] : "";
+    check(t: t, name: "physical: a crate and a door gain bodies that move at load, where each is placed, and no static body",
+          ok: moved.says(what: "dynamic: at 0 500 0") && moved.says(what: "kinematic: at -500 100 0")
+              && !moved.says(what: "static: at 0 500 0") && !moved.says(what: "static: at -500 100 0")
+              && firstCount.startsWith(prefix: "5 characters 1 statics 3 "),
+          why: "the first count `${firstCount}` in: " + moved.said());
+    DynamicArray<string> crate = linesAfter(text: moved.said(), prefix: "body: dynamic ");
+    DynamicArray<string> door = linesAfter(text: moved.said(), prefix: "body: kinematic ");
+    isize crates = crate.length();
+    isize doors = door.length();
+    string crateFirst = crates > 0 ? copy crate[0] : "";
+    string crateLast = crates > 0 ? copy crate[crates - 1] : "";
+    int32 fellTo = numberAfter(line: crateLast, key: "y");
+    int32 fallingAt = numberAfter(line: crateLast, key: "vy");
+    check(t: t, name: "physical: a dynamic body falls, its transform written from the backend's answer after each step, and its motion the backend's",
+          ok: crates == 30 && crateFirst == "x 0 y 500 vx 0 vy 0 awake" && fellTo < 500 && fellTo > 300
+              && fallingAt < -400 && fallingAt > -500 && crateLast.startsWith(prefix: "x 0 ") && crateLast.endsWith(suffix: " awake"),
+          why: "${crates} crate lines, the first `${crateFirst}`, the last `${crateLast}`: wanted a fall from 5 m for 29 steps of 1/60 s at 9.81 m/s², about 1.15 m, at about 4.7 m/s");
+    string doorLast = doors > 0 ? copy door[doors - 1] : "";
+    int32 slidTo = numberAfter(line: doorLast, key: "x");
+    int32 slidingAt = numberAfter(line: doorLast, key: "vx");
+    check(t: t, name: "physical: a kinematic body follows its entity, which the game slides, at the velocity that takes it there",
+          ok: doors == 30 && slidTo > -500 && slidTo < -440 && slidingAt >= 99 && slidingAt <= 101
+              && doorLast.contains(substring: " y 100 vx ") && doorLast.endsWith(suffix: " vy 0 awake"),
+          why: "${doors} door lines, the last `${doorLast}`: wanted it slid about 0.5 m along +X from -5 m, moving at 1 m/s");
+
     // A collider on a relative child nothing moves: placed by the loader before its row is made, so its gain hook reads
     // its world place, its wall's place and scale composed with its own 2 m up.
     write(path: record, text: postRecord());
@@ -147,17 +259,19 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
               && statics.length() == 6,
           why: "six static bodies wanted, the posts at (0 150 0), (0 800 -1000) and (0 800 1000) in centimetres; made at " + where);
 
-    // A collider whose chain moves is refused at build, naming what moves, until moving bodies are built (physics.md
-    // § Decided, 2026-12-07, item 2): its own transform written by a processor, or a relative child's nearest ancestor
-    // that has a transform, and on up. A world transform stays where it is placed, so a collider there is not refused.
+    // A collider whose chain moves and holds no `Body` is refused at build, naming what moves (physics.md § Decided,
+    // 2026-12-07, item 2): its own transform written by a processor, its fix a kinematic body (2026-12-13, question 17);
+    // or a relative child's nearest ancestor that has a transform, and on up, not built yet. A world transform stays
+    // where it is placed, so a collider there is not refused.
     write(path: record, text: movingRecord());
     Ran moving = s.kyoten(command: "generate", game: "physical", more: none());
     write(path: record, text: physicalRecord());
     ranAs(t: t, name: "physical: a collider whose chain moves is refused at build", r: moving, want: 1, says: "");
     string at = "content/physical.records.json: ";
-    string stays = ": a collider that moves is not built yet, so hold one only where nothing moves it";
-    says(t: t, name: "physical: a collider on an entity a processor moves is refused, naming the processor", r: moving,
-         words: allOf(a: at + "prefab `player` holds `Collider`, and processor `kyoten::physics::moveCharacters` writes its transform" + stays,
+    string own = ": a static body never follows it: give it a body that moves, `\"Body\": { \"motion\": \"Kinematic\" }`, which follows the place the game gives it";
+    string stays = ": a body that follows a relative child is not built yet, so hold a collider only where nothing moves it";
+    says(t: t, name: "physical: a collider on an entity a processor moves is refused, naming the processor and a kinematic body as the fix", r: moving,
+         words: allOf(a: at + "prefab `player` holds `Collider`, and processor `kyoten::physics::moveCharacters` writes its transform" + own,
                       b: "", c: ""));
     says(t: t, name: "physical: a collider on a relative child is refused when its parent moves, naming the parent and the processor",
          r: moving,
@@ -176,6 +290,25 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
     check(t: t, name: "physical: a collider nothing moves is not refused, a wall's", ok: !moving.says(what: "prefab `wall`"),
           why: moving.said());
 
+    // A body that moves follows its own entity, so its collider is not refused; a collider under it would be a shape of
+    // its body, not built yet; and a body is world-placed, so one on a relative child is refused naming `Body`.
+    write(path: record, text: bodiedRecord());
+    Ran bodiedRun = s.kyoten(command: "generate", game: "physical", more: none());
+    write(path: record, text: physicalRecord());
+    ranAs(t: t, name: "physical: a collider under a body that moves is refused at build", r: bodiedRun, want: 1, says: "");
+    check(t: t, name: "physical: a collider on an entity a processor moves, beside a `Body`, is not refused",
+          ok: bodiedRun.says(what: "child `player/hand` holds") && !bodiedRun.says(what: "prefab `player` holds"), why: bodiedRun.said());
+    says(t: t, name: "physical: a collider under a body that moves is refused as a shape of that body, not built yet, naming the body",
+         r: bodiedRun,
+         words: allOf(a: at + "child `player/hand` holds `Collider`, and moves with `player`, which holds `Body`: it would be a shape of that body, and several shapes on one body are not built yet, so hold the collider on `player` itself",
+                      b: "", c: ""));
+    says(t: t, name: "physical: a body on a relative child is refused, naming `Body` as what requires a world transform, and the fix",
+         r: bodiedRun,
+         words: allOf(a: at + "child `player/grip` names `RelativeTransform`, and `Body` requires `WorldTransform`: an entity holds one kind of transform: drop `RelativeTransform`, so it is placed in the world, or drop `Body`",
+                      b: "", c: ""));
+    check(t: t, name: "physical: a body on a relative child is refused once, not also as a collider that moves",
+          ok: !bodiedRun.says(what: "child `player/grip` holds `Collider`"), why: bodiedRun.said());
+
     // A send of a kind of transform may land on any entity holding that kind, so it moves each collider on one, or under
     // one, refused the same way until moving bodies are built, naming the sender (components § Decided, 2026-12-13).
     string sim = s.fixture(at: "physical/src/sim/sim.records.json");
@@ -190,7 +323,7 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
     write(path: record, text: physicalRecord());
     ranAs(t: t, name: "physical: a collider on an entity a world transform may be sent to is refused at build", r: pushed, want: 1, says: "");
     says(t: t, name: "physical: a collider on an entity holding the kind a processor sends is refused, naming the sender and the kind",
-         r: pushed, words: allOf(a: at + "prefab `wall` holds `Collider`, and processor `physical::sim::push` sends `WorldTransform`, which may land on it" + stays,
+         r: pushed, words: allOf(a: at + "prefab `wall` holds `Collider`, and processor `physical::sim::push` sends `WorldTransform`, which may land on it" + own,
                                  b: "", c: ""));
     says(t: t, name: "physical: a collider on a relative child is refused when its parent holds the kind a processor sends",
          r: pushed, words: allOf(a: at + "child `wall/post` holds `Collider`, and moves with `wall`, to which processor `physical::sim::push` sends `WorldTransform`" + stays,

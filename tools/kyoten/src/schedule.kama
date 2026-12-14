@@ -1636,16 +1636,21 @@ fn string conflict(const ref Processor a, const ref Processor b) {
     return "";
 }
 
-// The physics module's collider, a static body until moving bodies are built.
+// The physics module's collider, a static body on its own; and its body that moves, beside it on one entity.
 fn string colliderPath() { return "kyoten::physics::Collider"; }
+fn string bodyPath() { return "kyoten::physics::Body"; }
 
-// A collider whose chain moves is refused at build, naming what moves (physics.md § Decided, 2026-12-07, item 2): a
-// static body never follows its entity, so until moving bodies are built, KYR-82's `Body`, which replaces this
-// stopgap, a collider sits only where nothing moves it. An entity's chain moves when a processor that writes a
-// transform is handed the family of one of its members: the entity itself, then, for a relative transform, its nearest
-// ancestor that has one, and on up from there, since a relative child moves with it. A world transform stays where it
-// was placed, so the chain ends with it. A processor that sends a kind of transform may land it on any entity holding
-// that kind, so it moves each family holding it (components § Decided, 2026-12-13).
+// A collider whose chain moves is refused at build, naming what moves (physics.md § Decided, 2026-12-07, item 2), unless
+// its entity holds `Body`, a body that moves, which follows its entity (2026-12-13, question 17). An entity's chain moves
+// when a processor that writes a transform is handed the family of one of its members: the entity itself, then, for a
+// relative transform, its nearest ancestor that has one, and on up from there, since a relative child moves with it. A
+// world transform stays where it was placed, so the chain ends with it. A processor that sends a kind of transform may
+// land it on any entity holding that kind, so it moves each family holding it (components § Decided, 2026-12-13).
+// - A collider its own entity's mover moves is refused naming the fix: a `Body`, kinematic, whose body follows the place
+//   the game gives it.
+// - One on a relative child that moves, its own transform or its parent's, is refused as not built yet, a body that
+//   follows a relative child (KYR-82's third part), since a `Body` is world-placed until then.
+// - One under a body is a shape of that body, and is refused as not built yet, several shapes on one body (its fifth).
 fn void refuseMovingColliders(const ref Records r, const ref DynamicArray<Family> families, const ref Schedule s,
                               ref Refusals no) {
     // The processor that writes each family's transform, the first the schedule holds, by the family's root; then for a
@@ -1685,7 +1690,7 @@ fn void refuseMovingColliders(const ref Records r, const ref DynamicArray<Family
     }
     f = 0;
     while (f < families.length()) {
-        if (!heldAs(fam: families[f], path: colliderPath()).isEmpty()) {
+        if (!heldAs(fam: families[f], path: colliderPath()).isEmpty() && heldAs(fam: families[f], path: bodyPath()).isEmpty()) {
             foreach (const ref string m in families[f].members().iterConst()) {
                 string moved = movedIn(entity: m, families: families, familyOf: familyOf, mover: mover);
                 if (moved.isEmpty()) { continue; }
@@ -1693,17 +1698,24 @@ fn void refuseMovingColliders(const ref Records r, const ref DynamicArray<Family
                 string who = copy mover.getRef(key: families[mi].root());
                 string where = copy r.declOf(entity: m).where();
                 string subject = subjectOf(path: m);
-                string stays = ": a collider that moves is not built yet, so hold one only where nothing moves it";
+                // A body is world-placed until one follows a relative child, so the fix of a `Body` is offered only to a
+                // collider on a world transform.
+                bool relative = !heldAs(fam: families[f], path: relativeTransform()).isEmpty();
+                string fix = relative
+                    ? ": a body that follows a relative child is not built yet, so hold a collider only where nothing moves it"
+                    : ": a static body never follows it: give it a body that moves, `\"Body\": { \"motion\": \"Kinematic\" }`, which follows the place the game gives it";
                 bool sends = sent.contains(key: families[mi].root());
                 string kind = sends ? copy sent.getRef(key: families[mi].root()) : "";
-                if (moved == m && sends) {
-                    no.add(where: where, what: "${subject} holds `Collider`, and processor `${who}` sends `${kind}`, which may land on it" + stays);
+                if (moved != m && !heldAs(fam: families[mi], path: bodyPath()).isEmpty()) {
+                    no.add(where: where, what: "${subject} holds `Collider`, and moves with `${moved}`, which holds `Body`: it would be a shape of that body, and several shapes on one body are not built yet, so hold the collider on `${moved}` itself");
+                } else if (moved == m && sends) {
+                    no.add(where: where, what: "${subject} holds `Collider`, and processor `${who}` sends `${kind}`, which may land on it" + fix);
                 } else if (moved == m) {
-                    no.add(where: where, what: "${subject} holds `Collider`, and processor `${who}` writes its transform" + stays);
+                    no.add(where: where, what: "${subject} holds `Collider`, and processor `${who}` writes its transform" + fix);
                 } else if (sends) {
-                    no.add(where: where, what: "${subject} holds `Collider`, and moves with `${moved}`, to which processor `${who}` sends `${kind}`" + stays);
+                    no.add(where: where, what: "${subject} holds `Collider`, and moves with `${moved}`, to which processor `${who}` sends `${kind}`" + fix);
                 } else {
-                    no.add(where: where, what: "${subject} holds `Collider`, and moves with `${moved}`, whose transform processor `${who}` writes" + stays);
+                    no.add(where: where, what: "${subject} holds `Collider`, and moves with `${moved}`, whose transform processor `${who}` writes" + fix);
                 }
             }
         }

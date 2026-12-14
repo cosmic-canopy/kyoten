@@ -411,7 +411,12 @@ unsafe fn DynamicArray<Family> resolveFamilies(const ref Records r, const ref In
         if (relative && above.isEmpty() && !parentOf(path: p).isEmpty()) {
             no.add(where: file, what: "${subject} names `RelativeTransform`, relative to its nearest ancestor that has a transform, and no ancestor of it has one: list `WorldTransform`, a root's, in its place");
         }
-        if (relative && all.contains(item: worldTransform())) {
+        // A world transform a component requires names that component, so its writer knows which to drop (a `Body`, a
+        // world-placed body until one follows a relative child: physics.md § Decided, 2026-12-13).
+        if (relative && all.contains(item: worldTransform()) && by.contains(key: worldTransform())) {
+            string requirer = idx.nameAt(path: by.getRef(key: worldTransform()));
+            no.add(where: file, what: "${subject} names `RelativeTransform`, and `${requirer}` requires `WorldTransform`: an entity holds one kind of transform: drop `RelativeTransform`, so it is placed in the world, or drop `${requirer}`");
+        } else if (relative && all.contains(item: worldTransform())) {
             no.add(where: file, what: "${subject} holds both kinds of transform, `WorldTransform` and `RelativeTransform`: an entity holds one kind");
         }
         // A child holds its link (question 1 of 2026-12-10).

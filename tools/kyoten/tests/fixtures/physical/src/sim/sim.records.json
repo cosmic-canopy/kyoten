@@ -1,2 +1,4 @@
-{ "processors": { "walk": { "phase": "Update" }, "report": { "phase": "Output" }, "counted": { "phase": "Output" },
+{ "components": { "Door": { "requires": ["kyoten::world::WorldTransform"], "note": "a door the game slides" } },
+  "processors": { "walk": { "phase": "Update" }, "slide": { "phase": "Update" }, "report": { "phase": "Output" },
+                  "moving": { "phase": "Output" }, "counted": { "phase": "Output" },
                   "looked": { "phase": "Output", "note": "reads each collider's transform, which moves nothing" } } }

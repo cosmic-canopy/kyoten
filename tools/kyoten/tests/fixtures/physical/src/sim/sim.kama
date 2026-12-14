@@ -1,17 +1,43 @@
 // The game's backend for kyoten's physics world, a fake that holds `bodies` bodies and moves a character as a point over
 // a floor at y = 0, so the module's hooks and processors run through the generated world with no solver; a processor
-// that walks the player, its gravity the game's; and Output's report of them.
+// that walks the player, its gravity the game's; and Output's report of them. A body that moves falls at the settings'
+// gravity when dynamic, through anything, and is put where it was asked when kinematic, at the velocity that takes it
+// there; a `Door` slides along +X at 1 m/s, moved by the game.
 
 import {
-    core::println, std::math::F32Vec3, std::math::F32Quat, kyoten::frame::Time, kyoten::world::WorldTransform, kyoten::world::RelativeTransform, kyoten::world::Send,
+    core::println, std::math::F32Vec3, std::math::F32Quat, std::collections::SortedMap, std::collections::DynamicArray, kyoten::frame::Time, kyoten::world::WorldTransform, kyoten::world::RelativeTransform, kyoten::world::Send,
     kyoten::physics::PhysicsBackend, kyoten::physics::PhysicsSettings, kyoten::physics::PhysicsRefused,
     kyoten::physics::BodyId, kyoten::physics::CharacterId, kyoten::physics::BodyShape, kyoten::physics::BodyState,
     kyoten::physics::MotionType, kyoten::physics::CharacterMoved,
     kyoten::physics::Physics, kyoten::physics::Character, kyoten::physics::CharacterMotion,
     kyoten::physics::CharacterGround, kyoten::physics::GroundState, kyoten::physics::Collider,
+    kyoten::physics::Body, kyoten::physics::BodyMotion,
 };
 
-export { Fake, walk, report, counted, looked, push, shove };
+export { Fake, Door, walk, slide, report, moving, counted, looked, push, shove };
+
+// A door the game slides.
+@generate(Serializable, Deserializable)
+type value Door {
+    public default ctor make() { }
+}
+
+// A body that moves, as the fake keeps it: where it is, its velocity, its motion, and where a kinematic move asked it to.
+type value Kept {
+    public F32Vec3 at;
+    public F32Vec3 linear;
+    public MotionType motion;
+    public bool asked;
+    public F32Vec3 target;
+
+    public ctor of(F32Vec3 at, MotionType motion) {
+        this.at = at;
+        this.linear = F32Vec3.zero();
+        this.motion = motion;
+        this.asked = false;
+        this.target = at;
+    }
+}
 
 type resource Fake implements PhysicsBackend<This> {
     int32 limit;
@@ -20,15 +46,19 @@ type resource Fake implements PhysicsBackend<This> {
     int32 stepCount = 0;
     uint64 next = 1;
     F32Vec3 at;
+    F32Vec3 gravity;
+    SortedMap<uint64, Kept> bodies;
 
-    ctor of(int32 limit) {
+    ctor of(int32 limit, F32Vec3 gravity) {
         this.limit = limit;
         this.at = F32Vec3.zero();
+        this.gravity = gravity;
+        this.bodies = SortedMap.empty();
     }
 
     public ctor Result<Fake, PhysicsRefused> make(PhysicsSettings settings) {
         if (settings.bodies < 1) { return Result::Err(error: PhysicsRefused::Settings); }
-        return Result::Ok(value: Fake.of(limit: settings.bodies));
+        return Result::Ok(value: Fake.of(limit: settings.bodies, gravity: settings.gravity));
     }
 
     public fn Result<BodyId, PhysicsRefused> addStatic(BodyShape shape, F32Vec3 position, F32Quat rotation) {
@@ -47,18 +77,45 @@ type resource Fake implements PhysicsBackend<This> {
     }
 
     public fn Result<BodyId, PhysicsRefused> addMoving(BodyShape shape, F32Vec3 position, F32Quat rotation, MotionType motion) {
-        return Result::Err(error: PhysicsRefused::Motion);
+        F32Vec3 h = shape.halfExtent;
+        if (!(h.x > 0.0 && h.y > 0.0 && h.z > 0.0) || !(shape.density > 0.0)) { return Result::Err(error: PhysicsRefused::Shape); }
+        if (this.held >= this.limit) { return Result::Err(error: PhysicsRefused::BodyLimit); }
+        this.held = this.held + 1;
+        int32 x = cast<int32>(position.x * 100.0);
+        int32 y = cast<int32>(position.y * 100.0);
+        int32 z = cast<int32>(position.z * 100.0);
+        string kind = motion == MotionType::Dynamic ? "dynamic" : "kinematic";
+        println(s: kind + ": at ${x} ${y} ${z}");
+        uint64 id = this.next;
+        this.next = this.next + 1;
+        this.bodies.put(key: id, value: Kept.of(at: position, motion: motion));
+        return Result::Ok(value: BodyId.of(raw: id));
     }
 
-    public fn void removeBody(BodyId body) { this.held = this.held - 1; }
+    public fn void removeBody(BodyId body) {
+        this.held = this.held - 1;
+        Optional<Kept> gone = this.bodies.remove(key: body.raw());
+    }
 
-    public fn void moveKinematic(BodyId body, F32Vec3 position, F32Quat rotation, float32 dt) { }
+    public fn void moveKinematic(BodyId body, F32Vec3 position, F32Quat rotation, float32 dt) {
+        Kept k = this.bodies.getRef(key: body.raw());
+        k.asked = true;
+        k.target = position;
+        k.linear = (position - k.at) * (1.0 / dt);
+        this.bodies.put(key: body.raw(), value: k);
+    }
 
-    public fn void placeBody(BodyId body, F32Vec3 position, F32Quat rotation) { }
+    public fn void placeBody(BodyId body, F32Vec3 position, F32Quat rotation) {
+        Kept k = this.bodies.getRef(key: body.raw());
+        k.at = position;
+        this.bodies.put(key: body.raw(), value: k);
+    }
 
     public fn BodyState bodyState(BodyId body) {
-        return BodyState.of(position: F32Vec3.zero(), rotation: F32Quat.identity(), linear: F32Vec3.zero(),
-                            angular: F32Vec3.zero(), sleeping: true);
+        Kept k = this.bodies.getRef(key: body.raw());
+        bool still = k.linear.x == 0.0 && k.linear.y == 0.0 && k.linear.z == 0.0;
+        return BodyState.of(position: k.at, rotation: F32Quat.identity(), linear: k.linear, angular: F32Vec3.zero(),
+                            sleeping: still);
     }
 
     public fn Result<CharacterId, PhysicsRefused> addCharacter(const ref Character character, F32Vec3 position) {
@@ -89,7 +146,24 @@ type resource Fake implements PhysicsBackend<This> {
         return CharacterMoved.of(position: to, ground: ground);
     }
 
-    public fn void step(float32 dt) { this.stepCount = this.stepCount + 1; }
+    public fn void step(float32 dt) {
+        DynamicArray<uint64> ids = DynamicArray.empty();
+        foreach (uint64 k in this.bodies) { ids.add(item: k); }
+        foreach (uint64 id in ids) {
+            Kept k = this.bodies.getRef(key: id);
+            if (k.motion == MotionType::Dynamic) {
+                k.linear = k.linear + this.gravity * dt;
+                k.at = k.at + k.linear * dt;
+            } else if (k.asked) {
+                k.at = k.target;
+                k.asked = false;
+            } else {
+                k.linear = F32Vec3.zero();
+            }
+            this.bodies.put(key: id, value: k);
+        }
+        this.stepCount = this.stepCount + 1;
+    }
 
     public const fn int32 statics() { return this.staticCount; }
     public const fn int32 steps() { return this.stepCount; }
@@ -99,6 +173,23 @@ type resource Fake implements PhysicsBackend<This> {
 fn void walk(ref CharacterMotion motion, const ref CharacterGround ground, const ref Time time) {
     float32 fall = ground.state == GroundState::Ground ? 0.0 : ground.velocity.y - 10.0 * time.dt;
     motion.velocity = F32Vec3.of(x: 1.0, y: fall, z: 0.0);
+}
+
+// Each door slides along +X at 1 m/s, moved by the game.
+fn void slide(const ref Door door, ref WorldTransform transform, const ref Time time) {
+    transform.position.x = transform.position.x + time.dt;
+}
+
+// Once a frame, each body that moves: its motion, where it is and its velocity, in whole centimetres, and whether it
+// sleeps.
+fn void moving(const ref Body body, const ref WorldTransform transform, const ref BodyMotion motion) {
+    string kind = match (body.motion) { case Dynamic: "dynamic"; case Kinematic: "kinematic"; };
+    int32 x = cast<int32>(transform.position.x * 100.0);
+    int32 y = cast<int32>(transform.position.y * 100.0);
+    int32 vx = cast<int32>(motion.linear.x * 100.0);
+    int32 vy = cast<int32>(motion.linear.y * 100.0);
+    string state = motion.sleeping ? "asleep" : "awake";
+    println(s: "body: " + kind + " x ${x} y ${y} vx ${vx} vy ${vy} " + state);
 }
 
 // Once a frame, each character: where it stands, in whole centimetres, and on what.
