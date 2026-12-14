@@ -5092,12 +5092,14 @@ commit:
 - **Built so far:**
   - `BufferGeometry` from a program's own attributes (kama-graphics 83b2bfd);
   - the glTF document read from bytes in `graphics::loaders` (1af3f90);
-  - the typed `BufferAttribute`, step 1c's first half (dd8cd9e).
+  - the typed `BufferAttribute`, step 1c's first half (dd8cd9e);
+  - glTF's accessors read into it, step 1c's second half (270aca4).
 
   Each has its built entry in rendering.md § Decided, 2026-12-13. The owner decided where the loader lives, and that a
   `BufferAttribute` keeps its type: one type holding a typed enum, a constructor a component type.
-- **Next here:** step 1c's second half, test-first: glTF's accessors read into the typed `BufferAttribute`, every
-  component type, normalized, strided, and sparse, each offset and count held to its buffer view. Then the scene (1d), and `load(path:)` with the vendored corpus (1e). The goldens come with step 2,
+- **Next here:** step 1d, test-first: the scene built from the document, its nodes, meshes and `Group`s, each
+  primitive's attributes from its accessors, `MeshStandardMaterial`'s factors, perspective cameras and directional
+  lights, and a report of what is not drawn yet. Then the scene (1d), and `load(path:)` with the vendored corpus (1e). The goldens come with step 2,
   and before the first, the owner is asked how Windows' WARP goldens get written.
 
 ## A1, the hello cube: what "done" means

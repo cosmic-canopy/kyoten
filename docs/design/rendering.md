@@ -3746,3 +3746,16 @@ the chat that day.
   normalized case compared exactly: within 1e-4 it could not tell 32767 from 32768 as the divisor. The cube's web code is
   727 B more, recorded with its reason: the wasm's 649 B is the typed read in the draw path, which step 2 takes out, and
   the JS changed in one number, the end of its static data.
+- **2026-12-13, built: GFX-2's first part, step 1c's second half, glTF's accessors** (kama-graphics 270aca4).
+  `GLTFParser.loadAccessor(accessorIndex:)` gives an accessor as a `BufferAttribute` of its own component type and item
+  size, normalized as it says, as three.js's `loadAccessor`: its bufferView's values, strided or tightly packed, a byte
+  or short matrix's columns read past their padding; zeros with no bufferView, reserved through `tryReserve` so an
+  absurd count is refused rather than a trap; and its sparse values written over them. Every value glTF forbids in an
+  accessor, its bufferView or its sparse part is refused as `Invalid` at its pointer, and no sum or product of the
+  file's numbers is taken before it is known to fit. Settled at the step, for the owner to object to: an accessor is
+  checked when it is read, as three.js's are, so a file with a broken accessor no mesh uses still loads; and an
+  interleaved view's values are copied out into each attribute, where three.js keeps an `InterleavedBufferAttribute`
+  over the shared bytes, since step 2 uploads each attribute in its own format and a level's import re-packs its
+  vertices anyway. Ten cases red first; reading each check against them found seven no case reached, each now with its
+  case. 69 mutations: 68 caught, one after its case was sharpened, and one shown equivalent and dropped. The cube's web
+  code is unchanged.
