@@ -290,8 +290,34 @@ unsafe fn void processorsFixture(ref Tally t, ref Setup s) {
          words: allOf(a: "`processors::bad::constRefSend` takes `const ref Send<Beat>`", b: "written to", c: "`ref Send<Beat>`"));
     says(t: t, name: "processors: a component sent whose record states no `combine` is refused, naming `First`", r: p,
          words: allOf(a: "`processors::bad::sendsAim` sends `Aim`", b: "states no `combine`", c: "`\"combine\": \"First\"`"));
-    says(t: t, name: "processors: a component sent whose record states `Sum` is refused as not built, naming `First`", r: p,
-         words: allOf(a: "`processors::bad::sendsPush` sends `Push`", b: "`\"combine\": \"Sum\"`, which is not built yet", c: "`First`"));
+    // Sends that sum (components § Decided, 2026-12-14): by the component's own `+`, or field by field, each field one a
+    // sum can add, refused by name otherwise; `Min` and `Max` are not built.
+    check(t: t, name: "processors: a component sent that states `Sum`, each of its fields a number, passes every check, and is built, so nothing refuses it",
+          ok: !p.says(what: "`processors::bad::sendsPush`") && !p.says(what: "component `Push`"), why: "refused: " + p.said());
+    check(t: t, name: "processors: a component sent that states `Sum` with its own `+` is summed by it, its field private, so nothing refuses it",
+          ok: !p.says(what: "`processors::bad::sendsCoins`") && !p.says(what: "component `Coins`"), why: "refused: " + p.said());
+    string summed = "component `Mixed` sums the sends to one entity (`\"combine\": \"Sum\"`) field by field, having no `+` of its own, and its field ";
+    string ownPlus = "give `Mixed` its own `+`, implementing `Additive<Mixed>`, which says what a sum does with each field";
+    says(t: t, name: "processors: a sum field by field is refused at the component's record for a `bool` field, naming it and the fix", r: p,
+         words: allOf(a: "src/bad/bad.records.json: " + summed + "`lit` is a `bool`, which has no `+`: " + ownPlus, b: "", c: ""));
+    says(t: t, name: "processors: a sum field by field is refused for an enum field, naming it", r: p,
+         words: allOf(a: summed + "`shade` is a `processors::bad::Shade`, which has no `+`: " + ownPlus, b: "", c: ""));
+    says(t: t, name: "processors: a sum field by field is refused for a `Handle` field, naming it", r: p,
+         words: allOf(a: summed + "`who` is a `kyoten::frame::Handle`, which has no `+`: " + ownPlus, b: "", c: ""));
+    says(t: t, name: "processors: a sum field by field is refused for a field of kama's library that kama says has no `+`, naming it", r: p,
+         words: allOf(a: summed + "`turn` is a `std::math::F32Quat`, which has no `+`: " + ownPlus, b: "", c: ""));
+    says(t: t, name: "processors: a sum field by field is refused for a `@skip` field, naming it", r: p,
+         words: allOf(a: summed + "`cache` is `@skip`, so a sum field by field cannot tell whether to keep it, take the send's or add them: " + ownPlus, b: "", c: ""));
+    says(t: t, name: "processors: a sum field by field is refused for a field that is not public, naming `public` and the fix", r: p,
+         words: allOf(a: summed + "`hidden` is not public, which a sum written outside `Mixed` cannot reach: make it `public`, or " + ownPlus, b: "", c: ""));
+    says(t: t, name: "processors: a sum field by field is refused for a generic field, naming it, and says its `+` is not read yet", r: p,
+         words: allOf(a: "component `Hoped` sums the sends to one entity", b: "its field `n` is a `Optional<int32>`, a generic type, whose `+` a sum field by field does not read yet", c: "`Additive<Hoped>`"));
+    check(t: t, name: "processors: a sum field by field refuses no field that a sum can add",
+          ok: !p.says(what: "its field `fine`"), why: "refused: " + p.said());
+    says(t: t, name: "processors: a component sent whose record states `Min` is refused as not built, naming KYR-87", r: p,
+         words: allOf(a: "`processors::bad::sendsLow` sends `Low`", b: "`\"combine\": \"Min\"`, which is not built yet: `First` and `Sum` are built", c: "KYR-87"));
+    says(t: t, name: "processors: a component sent whose record states `Max` is refused as not built, naming KYR-87", r: p,
+         words: allOf(a: "`processors::bad::sendsHigh` sends `High`", b: "`\"combine\": \"Max\"`, which is not built yet: `First` and `Sum` are built", c: "KYR-87"));
     says(t: t, name: "processors: `Current<C>` written without its import is refused, naming the import", r: p,
          words: allOf(a: "`processors::bad::liveUnimported` takes `const ref Current<Hp>`", b: "neither declares nor imports", c: "`kyoten::world::Current`"));
     says(t: t, name: "processors: a send in Output is refused: Output never writes the simulation", r: p,

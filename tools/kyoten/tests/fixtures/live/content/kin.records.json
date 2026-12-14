@@ -1,9 +1,11 @@
 { "app": { "start": ["mast", "post", "ark"] },
   "prefabs": {
     "mast": { "WorldTransform": {}, "Aim": { "pitch": 1 }, "Raiser": { "by": 1 }, "Slider": { "dx": 2 }, "Bell": {}, "Heard": {},
+              "Heat": {}, "Load": {},
               "note": "its aim raised and its place slid each step; its eye reads both live, and it and its eye ring its bell by sends",
-              "children": { "eye": { "RelativeTransform": { "position": { "y": 1 } }, "Seen": {}, "Ringer": { "tone": 10 } } } },
+              "children": { "eye": { "RelativeTransform": { "position": { "y": 1 } }, "Seen": {}, "Ringer": { "tone": 10 },
+                                     "Warmer": { "joules": 1, "flow": { "x": 1 } } } } },
     "post": { "WorldTransform": { "position": { "z": 5 } }, "note": "holds no aim: its eye reads it as gone, and lifts itself by sends",
               "children": { "eye": { "RelativeTransform": { "position": { "y": 1 } }, "Seen": {}, "Lifter": { "dy": 1 } } } },
-    "ark":  { "Ringer": { "tone": 40 },
+    "ark":  { "Ringer": { "tone": 40 }, "Warmer": { "joules": 100000000, "flow": { "y": 2 } },
               "note": "started last, so its handle is the highest, and its table first, so its row rings mast's bell first" } } }

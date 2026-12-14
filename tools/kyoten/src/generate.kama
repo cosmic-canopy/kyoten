@@ -16,7 +16,7 @@
 import { core::println, core::eprintln, std::collections::DynamicArray, std::io::IoError, std::fs::removeDir,
          std::fs::exists, std::fs::canonicalPath, std::fs::removeDirAll, Kama, Manifest, Dependency, Refusals, Records, Index,
          StaticEntry, Family, Kept, Schedule, readRecords,
-         buildIndex, resolveFamilies, checkHandles, handleTrees, reservingFamilies, buildSchedule, refuseMovingColliders, actionsKama, prefabsStub, prefabsKama, tablesKama, passesKama,
+         buildIndex, resolveFamilies, checkHandles, handleTrees, reservingFamilies, buildSchedule, checkSums, refuseMovingColliders, actionsKama, prefabsStub, prefabsKama, tablesKama, passesKama,
          worldKama, tablesFile, passesFile, worldFile, generatedFiles, checkHeaders, checkFence, checkFlags, checkBehindBackends, writeIfChanged, removeFile, checkZones, loaderKama, loaderFile,
          actionListLines, viewNameLines, worldFieldsOf, moduleOfPath, Component, std::collections::SortedMap, childOf,
          kyoten::content::subjectOf };
@@ -65,6 +65,7 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game) {
         checkHandles(r: records, idx: idx, families: families, no: no);
         checkGeneratedImports(game: game, r: records, families: families, no: no);
         schedule = buildSchedule(r: records, idx: idx, game: game, families: families, warnings: warnings, no: no);
+        checkSums(kama: kama, game: game, r: records, idx: idx, s: schedule, no: no);
         refuseMovingColliders(r: records, families: families, s: schedule, no: no);
         checkZones(game: game, r: records, families: families, idx: idx, no: no);
     }

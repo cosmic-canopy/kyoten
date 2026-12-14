@@ -31,7 +31,12 @@
 // (step 5.5). Since kama 0.9.1136 (KR-520, closing KY-83) a field carries its type, the path it resolved to, and how
 // its type's serialization addresses it (`wire`): a component's `Handle` fields, each with the key a record writes it
 // under and whether it is public, which a record writes as the path of an entity below its holder (components
-// § Decided, 2026-12-12, item 1, and 2026-12-13).
+// § Decided, 2026-12-12, item 1, and 2026-12-13). Every field is kept, with its type's path, whether it is public and
+// whether it is `@skip`ped, which a sum made field by field reads (components § Decided, 2026-12-14).
+//
+// Whether a type of kama's own library has a `+` (`std::math::F32Vec3` does) is asked only when a sum needs it, from the
+// module that declares the summed component, with `--deps`, since `--search` answers for one package alone without it,
+// and kept for the kama that answered in the game's `out/kyoten/library.json`.
 
 import { core::println, std::memory::replace, std::collections::DynamicArray, std::collections::SortedMap,
          std::io::IoError, std::memory::Owned,
@@ -39,9 +44,10 @@ import { core::println, std::memory::replace, std::collections::DynamicArray, st
          std::fs::exists, std::digest::sha256::Sha256, std::encoding::hex::encode,
          std::serialization::text::json::JsonValue, std::serialization::text::json::JsonDeserializer,
          std::serialization::text::json::deserializeJsonBuffer, std::serialization::text::json::serializeJsonBuffer,
-         Kama, Manifest, Dependency, Refusals, readManifest, filesUnder, dirOf };
+         Kama, Manifest, Dependency, Refusals, readManifest, filesUnder, dirOf, lastOf };
 
-export { TypeEntry, TypeParamEntry, HandleField, ParamEntry, FunctionEntry, CtorEntry, StaticEntry, Index, buildIndex };
+export { TypeEntry, TypeParamEntry, HandleField, FieldEntry, ParamEntry, FunctionEntry, CtorEntry, StaticEntry, Index, buildIndex,
+         libraryAdditive };
 
 // A type parameter as kama gives it (schema 2, KR-482): its name, and the contracts that bound it, by full path, each
 // with its own type arguments as written (`solver::Solver<S>`).
@@ -84,6 +90,30 @@ type resource HandleField {
     public const fn const ref string file() { return this.fileName; }
 }
 
+// A field of a type as kama's answer gives it (KR-520): its name, the path its type resolved to (`std::math::F32Vec3`,
+// a primitive's own name), whether it is public, and whether it is `@skip`ped, its `wire` `{"skip":true}`. A sum made
+// field by field adds each (components § Decided, 2026-12-14).
+@generate(Serializable, Deserializable)
+type resource FieldEntry {
+    @field(name: "name") string fieldName = "";
+    @field(name: "type") string typePath = "";
+    @field(name: "public", default) bool openField = false;
+    @field(name: "skip", default) bool skipped = false;
+
+    public default ctor empty() { }
+    public ctor make(string name, string type, bool open, bool skip) {
+        this.fieldName = give name;
+        this.typePath = give type;
+        this.openField = open;
+        this.skipped = skip;
+    }
+
+    public const fn const ref string name() { return this.fieldName; }
+    public const fn const ref string type() { return this.typePath; }
+    public const fn bool isPublic() { return this.openField; }
+    public const fn bool isSkipped() { return this.skipped; }
+}
+
 // A type kama says a package declares: its name, its full path (`kyoten::world::Transform`), its kind (`value`,
 // `resource`, `enum`, `view` or `contract`), whether its module exports it, whether it elects a `default ctor`, its
 // type parameters, and the contracts it implements.
@@ -97,6 +127,7 @@ type resource TypeEntry {
     @field(name: "typeParams", default) DynamicArray<TypeParamEntry> typeParamList = DynamicArray.empty();
     @field(name: "implements", default) DynamicArray<string> implementedList = DynamicArray.empty();
     @field(name: "handles", default) DynamicArray<HandleField> handleList = DynamicArray.empty();
+    @field(name: "fields", default) DynamicArray<FieldEntry> fieldList = DynamicArray.empty();
 
     public default ctor empty() { }
     public ctor make(string name, string path, string kind, bool exported) {
@@ -127,6 +158,9 @@ type resource TypeEntry {
     // Its fields of type `Handle` that its serialization reads, in declaration order; none for most types.
     public const fn const ref DynamicArray<HandleField> handles() { return this.handleList; }
     public fn void holdHandles(DynamicArray<HandleField> held) { this.handleList = give held; }
+    // Every field it declares, in declaration order.
+    public const fn const ref DynamicArray<FieldEntry> fields() { return this.fieldList; }
+    public fn void holdFields(DynamicArray<FieldEntry> held) { this.fieldList = give held; }
 }
 
 // One parameter as kama gives it: its name, its mode (`ref`, `const ref`, `value`, or `const` by value and const), its type as written
@@ -235,8 +269,9 @@ type resource StaticEntry {
 // generic or not, and the constructors (physics.md § Decided, 2026-12-06); 4 a function's return type resolved, which a
 // hook that may fail names (physics.md § Decided, 2026-12-06, question 14); 5 a type's own kind, generic or not, its
 // type parameters and the contracts it implements, and a parameter's `const` as kama marks it (schema 2 and 3, closing
-// KY-75 and KY-78); 6 a type's `Handle` fields (KR-520, closing KY-83); before 1, none was written.
-fn int32 cacheFormat() { return 6; }
+// KY-75 and KY-78); 6 a type's `Handle` fields (KR-520, closing KY-83); 7 every field of a type, with its type, whether it
+// is public and whether it is `@skip`ped (components § Decided, 2026-12-14); before 1, none was written.
+fn int32 cacheFormat() { return 7; }
 
 // A dependency's answer, as cached.
 @generate(Serializable, Deserializable)
@@ -279,8 +314,10 @@ type resource Index {
     DynamicArray<CtorEntry> ctorList = DynamicArray.empty();
     DynamicArray<StaticEntry> staticList = DynamicArray.empty();
     DynamicArray<HandleField> noHandles = DynamicArray.empty();
+    DynamicArray<FieldEntry> noFields = DynamicArray.empty();
+    string kamaVersionHeld = "";
 
-    friend buildIndex[staticList];
+    friend buildIndex[staticList, kamaVersionHeld];
 
     public ctor make() { }
 
@@ -359,6 +396,15 @@ type resource Index {
         foreach (const ref TypeEntry e in this.entries.iterConst()) { if (e.path() == path) { return e.handles(); } }
         return this.noHandles;
     }
+
+    // Every field of the type at this full path, in declaration order; none when none is there.
+    public const fn const ref DynamicArray<FieldEntry> fieldsAt(const ref string path) {
+        foreach (const ref TypeEntry e in this.entries.iterConst()) { if (e.path() == path) { return e.fields(); } }
+        return this.noFields;
+    }
+
+    // What `kama --version` answered, which keys every answer kept.
+    public const fn const ref string kamaVersion() { return this.kamaVersionHeld; }
 
     // Whether the type at this full path is exported from its module; false when none is there.
     public const fn bool exportedAt(const ref string path) {
@@ -509,6 +555,7 @@ unsafe fn Optional<DynamicArray<TypeEntry>> ask(ref Kama kama, const ref Manifes
     DynamicArray<TypeEntry> found = DynamicArray.empty();
     SortedMap<string, bool> defaulted = SortedMap.empty();
     SortedMap<string, DynamicArray<HandleField>> handles = SortedMap.empty();
+    SortedMap<string, DynamicArray<FieldEntry>> fields = SortedMap.empty();
     Optional<JsonValue> results = doc.get(key: "results");
     match (results) {
         case Some(value: rs): {
@@ -532,6 +579,12 @@ unsafe fn Optional<DynamicArray<TypeEntry>> ask(ref Kama kama, const ref Manifes
                         }
                         string module = m.moduleOf(folder: dirOf(path: rel));
                         if (isField) {
+                            string held = module + "::" + textAt(doc: x, key: "container");
+                            if (!fields.contains(key: held)) { fields.put(key: copy held, value: DynamicArray.empty()); }
+                            fields.getRefMut(key: held).add(item: FieldEntry.make(name: copy name,
+                                                                                   type: unscoped(path: textAt(doc: x, key: "path")),
+                                                                                   open: flagAt(doc: x, key: "exported"),
+                                                                                   skip: skippedAt(doc: x)));
                             if (unscoped(path: textAt(doc: x, key: "path")) != "kyoten::frame::Handle") { continue; }
                             string key = wireKeyOf(doc: x);
                             if (key.isEmpty()) { continue; }
@@ -581,6 +634,8 @@ unsafe fn Optional<DynamicArray<TypeEntry>> ask(ref Kama kama, const ref Manifes
         if (defaulted.contains(key: e.path())) { e.markDefault(); }
         Optional<DynamicArray<HandleField>> held = handles.remove(key: e.path());
         match (give held) { case Some(value: hs): { e.holdHandles(held: give hs); } case None: { } };
+        Optional<DynamicArray<FieldEntry>> own = fields.remove(key: e.path());
+        match (give own) { case Some(value: fs): { e.holdFields(held: give fs); } case None: { } };
     }
     return Optional::Some(value: give found);
 }
@@ -717,6 +772,15 @@ fn bool flagAt(const ref JsonValue doc, const ref string key) {
     };
 }
 
+// Whether a field is `@skip`ped: its `wire` is `{"skip":true}` (KR-520).
+fn bool skippedAt(const ref JsonValue doc) {
+    Optional<JsonValue> wire = doc.get(key: "wire");
+    match (wire) {
+        case Some(value: w): { return flagAt(doc: w, key: "skip"); }
+        case None: { return false; }
+    };
+}
+
 // The key a record writes a field under, its serialization's `wire.name` (KR-520): "" for a field no serialization
 // reads, and for one `@skip`ped, which a record never writes and whose `wire` is `{"skip":true}`, with no name.
 fn string wireKeyOf(const ref JsonValue doc) {
@@ -821,6 +885,154 @@ unsafe fn Optional<DynamicArray<TypeEntry>> dependencyTypes(ref Kama kama, const
     return Optional::Some(value: answer.takeTypes());
 }
 
+// What the game keeps of kama's answers about its own library: the kama that answered, every type it was asked about,
+// by full path, and those of them that have a `+`.
+@generate(Serializable, Deserializable)
+type resource LibraryAnswer {
+    @field(name: "format", default) int32 formatField = 0;
+    @field(name: "kama") string kamaField = "";
+    @field(name: "asked", default) DynamicArray<string> askedList = DynamicArray.empty();
+    @field(name: "additive", default) DynamicArray<string> additiveList = DynamicArray.empty();
+
+    public default ctor empty() { }
+    public ctor make(string kama) {
+        this.formatField = cacheFormat();
+        this.kamaField = give kama;
+    }
+
+    public const fn int32 format() { return this.formatField; }
+    public const fn const ref string kama() { return this.kamaField; }
+    public const fn bool asked(const ref string path) { return this.askedList.contains(item: path); }
+    public const fn bool additive(const ref string path) { return this.additiveList.contains(item: path); }
+    public fn void learn(const ref string path, bool additive) {
+        if (!this.askedList.contains(item: path)) { this.askedList.add(item: copy path); }
+        if (additive && !this.additiveList.contains(item: path)) { this.additiveList.add(item: copy path); }
+    }
+}
+
+// Which of `wanted`, types of kama's own library by full path (`std::math::F32Vec3`), have a `+`: each implements kama's
+// `Additive` of itself, as kama answers. Asked of the package `m` from its module `module`, which declares the component
+// summed and so imports them, with `--deps`, since `--search` answers for one package alone without it, and kept in the
+// game's `out/kyoten/library.json` for the kama that answered, so each is asked once. A type kama's answer does not
+// name is left out of the answer, for the caller to say so; none, with `why`, when kama cannot answer.
+unsafe fn Optional<SortedMap<string, bool>> libraryAdditive(ref Kama kama, const ref string kamaVersion,
+                                                            const ref Manifest game, const ref Manifest m,
+                                                            const ref string module, const ref DynamicArray<string> wanted,
+                                                            ref string why) {
+    string cacheFile = game.root() + "/out/kyoten/library.json";
+    LibraryAnswer kept = LibraryAnswer.make(kama: copy kamaVersion);
+    if (exists(path: cacheFile)) {
+        Result<string, IoError> text = readText(path: cacheFile);
+        match (give text) {
+            case Ok(value: tx): {
+                JsonDeserializer r = JsonDeserializer.make(src: give tx, strict: true);
+                Result<LibraryAnswer, Owned<Error>> read = LibraryAnswer.deserialize(r: r);
+                match (give read) {
+                    case Ok(value: c): {
+                        bool same = c.kama() == kamaVersion && c.format() == cacheFormat();
+                        if (same) { kept = give c; } else { LibraryAnswer stale = give c; }
+                    }
+                    case Err(error: e): { }
+                };
+            }
+            case Err(error: e): { }
+        };
+    }
+    DynamicArray<string> missing = DynamicArray.empty();
+    foreach (const ref string w in wanted.iterConst()) { if (!kept.asked(path: w)) { missing.add(item: copy w); } }
+    if (missing.length() > 0) {
+        DynamicArray<string> argv = DynamicArray.empty();
+        argv.add(item: "query");
+        argv.add(item: m.manifestPath());
+        string start = "";
+        string folder = "";
+        foreach (const ref string f in m.moduleFolders().iterConst()) {
+            if (m.moduleOf(folder: f) == module) { folder = copy f; }
+        }
+        DynamicArray<string> files = filesUnder(dir: m.sourceDir());
+        foreach (const ref string rel in files.iterConst()) {
+            if (!rel.endsWith(suffix: ".kama") || isGenerated(rel: rel) || !start.isEmpty()) { continue; }
+            if (m.moduleOf(folder: dirOf(path: rel)) == module) { start = m.sourceDir() + "/" + rel; }
+        }
+        if (start.isEmpty()) { argv.add(item: m.startFile()); } else { argv.add(item: copy start); }
+        if (!folder.isEmpty() && folder != ".") {
+            argv.add(item: "--modules");
+            argv.add(item: copy folder);
+        }
+        argv.add(item: "--deps");
+        foreach (const ref string w in missing.iterConst()) {
+            argv.add(item: "--search");
+            argv.add(item: lastOf(path: w));
+        }
+        argv.add(item: "--json");
+        string kamaSaid = "";
+        Optional<string> said = kama.capture(argv: argv, why: kamaSaid);
+        string text = match (give said) {
+            case Some(value: tx): give tx;
+            case None: { why = "kama could not answer whether `${module}`'s fields have a `+`:\n${kamaSaid}"; return Optional::None; }
+        };
+        Result<JsonValue, Owned<Error>> parsed = deserializeJsonBuffer::<JsonValue>(src: give text, strict: false);
+        JsonValue doc = match (give parsed) {
+            case Ok(value: d): give d;
+            case Err(error: e): { string m2 = e.message(); why = "kama's answer is not JSON: ${m2}"; return Optional::None; }
+        };
+        // One ask's answer is its results; several asked together are a batch, each ask's answer its own results.
+        bool batch = textAt(doc: doc, key: "mode") == "batch";
+        Optional<JsonValue> results = doc.get(key: "results");
+        match (results) {
+            case Some(value: rs): {
+                match (rs) {
+                    case Array(items: xs): {
+                        foreach (const ref JsonValue x in xs.iterConst()) {
+                            if (batch) {
+                                Optional<JsonValue> inner = x.get(key: "results");
+                                match (inner) {
+                                    case Some(value: ir): {
+                                        match (ir) {
+                                            case Array(items: ys): {
+                                                foreach (const ref JsonValue y in ys.iterConst()) { learnLibrary(x: y, wanted: missing, kept: kept); }
+                                            }
+                                            case _: { }
+                                        };
+                                    }
+                                    case None: { }
+                                };
+                            } else {
+                                learnLibrary(x: x, wanted: missing, kept: kept);
+                            }
+                        }
+                    }
+                    case _: { }
+                };
+            }
+            case None: { }
+        };
+        Result<string, Owned<Error>> json = serializeJsonBuffer(v: kept);
+        match (give json) {
+            case Ok(value: j): {
+                Result<Unit, IoError> made = createDirAll(path: dirOf(path: cacheFile));
+                Result<isize, IoError> wrote = writeText(path: cacheFile, text: j);
+            }
+            case Err(error: e): { }
+        };
+    }
+    SortedMap<string, bool> answer = SortedMap.empty();
+    foreach (const ref string w in wanted.iterConst()) {
+        if (kept.asked(path: w)) { answer.put(key: copy w, value: kept.additive(path: w)); }
+    }
+    return Optional::Some(value: give answer);
+}
+
+// One result of kama's answer about its library: a type of `wanted` learned, whether it implements `Additive` of itself.
+fn void learnLibrary(const ref JsonValue x, const ref DynamicArray<string> wanted, ref LibraryAnswer kept) {
+    string kind = textAt(doc: x, key: "kind");
+    if (kind != "value" && kind != "resource") { return; }
+    string path = textAt(doc: x, key: "module") + "::" + textAt(doc: x, key: "name");
+    if (!wanted.contains(item: path)) { return; }
+    DynamicArray<string> contracts = implementedOf(doc: x);
+    kept.learn(path: path, additive: contracts.contains(item: "Additive<" + path + ">"));
+}
+
 // Every type the game and its dependencies declare, with the generated `Actions`, which a prefab lists by name, and
 // their functions and constructors. A question kama cannot answer is a refusal, with what kama said.
 unsafe fn Index buildIndex(ref Kama kama, const ref Manifest game, ref Refusals no) {
@@ -845,6 +1057,7 @@ unsafe fn Index buildIndex(ref Kama kama, const ref Manifest game, ref Refusals 
     string versionWhy = "";
     Optional<string> version = kama.capture(argv: versionArgs, why: versionWhy);
     string kamaVersion = match (give version) { case Some(value: v): give v; case None: ""; };
+    idx.kamaVersionHeld = copy kamaVersion;
     foreach (const ref Dependency d in game.deps().iterConst()) {
         string depWhy = "";
         DynamicArray<FunctionEntry> theirFunctions = DynamicArray.empty();

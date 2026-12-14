@@ -467,10 +467,15 @@ fn DynamicArray<string> liveFunctionsOf(const ref Family f, const ref Schedule s
 // processor sends through `Send<C>`, the world holds a queue, `send_<C>`, the engine's `SendQueue<C>`. The pass names
 // each row's handle as the sender before its call, and the handle that names no entity before a call that runs once,
 // and lends the queue to the call as `sent_<C>`. At the end of each phase that sends C, `land_<C>` settles the queue
-// by `First` and writes each kept send over its target's C as a writer's write is, its column stamped and a blending
-// one's previous sample kept; a send whose target is gone or holds no C is dropped and counted. `pass_input` starts
-// each step's counts at zero, and the world answers them with `drops_<C>(of:)`.
+// by C's `combine` and writes each target's result as a writer's write is, its column stamped and a blending one's
+// previous sample kept; a send whose target is gone or holds no C is dropped and counted. `pass_input` starts each
+// step's counts at zero, and the world answers them with `drops_<C>(of:)`.
+// - `First`: the kept send is written over its target's C, and the run's first send to lose is printed once in a
+//   debug build (components § Decided, 2026-12-14), `kyoten::platform::sayInDebug`.
+// - `Sum` (components § Decided, 2026-12-13 and 2026-12-14): `Sum_<C>`, the `Adder<C>` this file declares, by C's own
+//   `+` or field by field, adds each target's sends in the queue's settled order, and their sum onto its target's C.
 fn string sendField(const ref string path) { return "send_" + flat(path: path); }
+fn string sumType(const ref string path) { return "Sum_" + flat(path: path); }
 fn string landFn(const ref string path) { return "land_" + flat(path: path); }
 fn string sentLocal(const ref string path) { return "sent_" + flat(path: path); }
 fn string dropsMethod(const ref string path) { return "drops_" + flat(path: path); }
@@ -498,14 +503,53 @@ fn string landKama(const ref DynamicArray<Family> families, const ref Schedule s
     foreach (const ref string c in sentOf(s: s, phase: Phase::Input, all: true).iterConst()) {
         string ty = imports.nameOf(path: c);
         string q = "w." + sendField(path: c);
+        bool sums = s.combineOf(path: c) == "Sum";
+        string adder = sumType(path: c);
         bool held = false;
         foreach (const ref Family f in families.iterConst()) { if (!columnOf(f: f, path: c).isEmpty()) { held = true; } }
-        t = t + "\n// The sends of `" + ty + "` a phase made, landed at its end (components § Decided, 2026-12-12). Settled by\n";
-        t = t + "// `First`, each kept send is written over its target's `" + ty + "` as a writer's write is, its column stamped at\n";
-        t = t + "// `step`" + (s.blends(path: c) ? " and its previous sample kept at the step's first write" : "") + ". A send whose target is gone, or\n";
-        t = t + "// holds no `" + ty + "`, is dropped and counted.\n";
+        if (sums) {
+            string adds = imports.nameOf(path: "kyoten::world::Adder");
+            bool own = s.sumsByItsOwn(path: c);
+            t = t + "\n// How two sends of `" + ty + "` add (components § Decided, 2026-12-14): "
+                + (own ? "by its own `+`.\n" : "field by field, each by its own `+`.\n");
+            t = t + "type value " + adder + " implements " + adds + "<" + ty + "> {\n";
+            t = t + "    public ctor make() { }\n";
+            if (own) {
+                t = t + "    public const fn " + ty + " add(" + ty + " a, " + ty + " b) { return a + b; }\n";
+            } else {
+                t = t + "    public const fn " + ty + " add(" + ty + " a, " + ty + " b) {\n";
+                t = t + "        " + ty + " sum = a;\n";
+                foreach (const ref string f in s.sumFields(path: c).iterConst()) {
+                    t = t + "        sum." + f + " = a." + f + " + b." + f + ";\n";
+                }
+                t = t + "        return sum;\n";
+                t = t + "    }\n";
+            }
+            t = t + "}\n";
+            t = t + "\n// The sends of `" + ty + "` a phase made, landed at its end (components § Decided, 2026-12-12 and 2026-12-14).\n";
+            t = t + "// Summed by `" + adder + "` in the queue's settled order, each target's sum is added onto its `" + ty + "` as a\n";
+            t = t + "// writer's write is, its column stamped at `step`" + (s.blends(path: c) ? " and its previous sample kept at the step's first write" : "") + ". A send whose\n";
+            t = t + "// target is gone, or holds no `" + ty + "`, is dropped and counted.\n";
+        } else {
+            t = t + "\n// The sends of `" + ty + "` a phase made, landed at its end (components § Decided, 2026-12-12). Settled by\n";
+            t = t + "// `First`, each kept send is written over its target's `" + ty + "` as a writer's write is, its column stamped at\n";
+            t = t + "// `step`" + (s.blends(path: c) ? " and its previous sample kept at the step's first write" : "") + ". A send whose target is gone, or\n";
+            t = t + "// holds no `" + ty + "`, is dropped and counted. The run's first send to lose is printed once, in a debug build.\n";
+        }
         t = t + "fn void " + landFn(path: c) + "(ref " + world + " w, int64 step) {\n";
-        t = t + "    " + q + ".settle();\n";
+        if (sums) {
+            t = t + "    " + adder + " adds = " + adder + ".make();\n";
+            t = t + "    " + imports.nameOf(path: "kyoten::world::Adder") + "<" + ty + "> by = adds;\n";
+            t = t + "    " + q + ".settleSum(by: by);\n";
+        } else {
+            t = t + "    " + q + ".settle();\n";
+            t = t + "    Optional<" + imports.nameOf(path: "kyoten::world::LostSend") + "> lost = " + q + ".takeFirstLost();\n";
+            t = t + "    match (lost) {\n";
+            t = t + "        case Some(value: l): { " + imports.nameOf(path: "kyoten::platform::sayInDebug") + "(line: "
+                + imports.nameOf(path: "kyoten::world::lostLine") + "(component: \"" + c + "\", lost: l)); }\n";
+            t = t + "        case None: { }\n";
+            t = t + "    };\n";
+        }
         t = t + "    isize n = 0;\n";
         t = t + "    while (n < " + q + ".count()) {\n";
         t = t + "        Optional<" + place + "> found = w.lookup.locate(who: " + q + ".targetAt(index: n));\n";
@@ -528,7 +572,12 @@ fn string landKama(const ref DynamicArray<Family> families, const ref Schedule s
                         + " = " + chunk + "." + column + "; }\n";
                 }
                 t = t + "                    " + stamp + ".handOut(step: step);\n";
-                t = t + "                    " + chunk + "." + column + "[i] = " + q + ".valueAt(index: n);\n";
+                if (sums) {
+                    t = t + "                    " + chunk + "." + column + "[i] = adds.add(a: " + chunk + "." + column + "[i], b: "
+                        + q + ".valueAt(index: n));\n";
+                } else {
+                    t = t + "                    " + chunk + "." + column + "[i] = " + q + ".valueAt(index: n);\n";
+                }
                 lead = "                } else ";
             }
             table = table + 1;
@@ -944,10 +993,24 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
         imports.add(path: "kyoten::world::SendDrop");
         imports.add(path: "kyoten::world::Place");
         imports.add(path: "kyoten::frame::Handle");
+        bool firsts = false;
+        bool sums = false;
         foreach (const ref string c in sends.iterConst()) {
             imports.add(path: c);
             imports.declare(name: landFn(path: c));
+            if (s.combineOf(path: c) == "Sum") {
+                sums = true;
+                imports.declare(name: sumType(path: c));
+            } else {
+                firsts = true;
+            }
         }
+        if (firsts) {
+            imports.add(path: "kyoten::world::LostSend");
+            imports.add(path: "kyoten::world::lostLine");
+            imports.add(path: "kyoten::platform::sayInDebug");
+        }
+        if (sums) { imports.add(path: "kyoten::world::Adder"); }
     }
     imports.add(path: "kyoten::frame::Rate");
     imports.add(path: "kyoten::frame::Time");

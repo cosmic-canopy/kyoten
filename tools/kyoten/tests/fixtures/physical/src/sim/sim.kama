@@ -4,7 +4,8 @@
 // gravity when dynamic, through anything, and is put where it was asked when kinematic, at the velocity that takes it
 // there; a `Door` slides along +X at 1 m/s, moved by the game. A dynamic body's mass is its density times its box's
 // volume: a push's impulse changes its velocity at once by it, and its force over the next step; a velocity set takes
-// its place. Each push and velocity set is printed as it is asked.
+// its place. Each push is printed as it is asked, in whole newtons and newton seconds, and each velocity set in whole
+// centimetres a second.
 
 import {
     core::println, std::math::F32Vec3, std::math::F32Quat, std::collections::SortedMap, std::collections::DynamicArray, kyoten::frame::Time, kyoten::world::WorldTransform, kyoten::world::RelativeTransform, kyoten::world::Send,
@@ -13,10 +14,11 @@ import {
     kyoten::physics::MotionType, kyoten::physics::CharacterMoved,
     kyoten::physics::Physics, kyoten::physics::Character, kyoten::physics::CharacterMotion,
     kyoten::physics::CharacterGround, kyoten::physics::GroundState, kyoten::physics::Collider,
-    kyoten::physics::Body, kyoten::physics::BodyMotion,
+    kyoten::physics::Body, kyoten::physics::BodyMotion, kyoten::physics::Push, kyoten::physics::SetVelocity,
+    kyoten::frame::Handle,
 };
 
-export { Fake, Door, walk, slide, report, moving, counted, looked, push, shove };
+export { Fake, Door, walk, slide, report, moving, counted, looked, push, shove, boost, dropped };
 
 // A door the game slides.
 @generate(Serializable, Deserializable)
@@ -46,11 +48,19 @@ type value Kept {
     }
 }
 
-// `v` in whole centimetres, as the fake prints it.
+// `v` in whole centimetres, as the fake prints a velocity.
 fn string cm(F32Vec3 v) {
     int32 x = cast<int32>(v.x * 100.0);
     int32 y = cast<int32>(v.y * 100.0);
     int32 z = cast<int32>(v.z * 100.0);
+    return "${x} ${y} ${z}";
+}
+
+// `v` in whole units, as the fake prints a force or an impulse.
+fn string whole(F32Vec3 v) {
+    int32 x = cast<int32>(v.x);
+    int32 y = cast<int32>(v.y);
+    int32 z = cast<int32>(v.z);
     return "${x} ${y} ${z}";
 }
 
@@ -132,8 +142,8 @@ type resource Fake implements PhysicsBackend<This> {
         k.linear = k.linear + impulse * (1.0 / k.mass);
         k.force = k.force + force;
         this.bodies.put(key: body.raw(), value: k);
-        string f = cm(v: force);
-        string j = cm(v: impulse);
+        string f = whole(v: force);
+        string j = whole(v: impulse);
         println(s: "push: force ${f} impulse ${j}");
     }
 
@@ -257,3 +267,29 @@ fn void looked(const ref Collider collider, const ref WorldTransform transform) 
 // may land on any entity holding it, so each moves every collider on an entity holding that kind, or under one.
 fn void push(const ref Character character, ref Send<WorldTransform> moves) { }
 fn void shove(const ref Character character, ref Send<RelativeTransform> moves) { }
+
+// A test's pushes (physics.md § Decided, 2026-12-14, questions 24 and 25): at step 2 each body that moves sends itself
+// two pushes, each an impulse of 1,000 N·s up and a force of 6,000 N along +X, which sum to one; at step 20, a velocity
+// of 3 m/s up, its spin left. A kinematic body's are dropped.
+fn void boost(const ref Body body, Handle me, const ref Time time, ref Send<Push> pushes, ref Send<SetVelocity> velocities) {
+    if (time.step == 2) {
+        Push p = Push.make();
+        p.impulse = F32Vec3.of(x: 0.0, y: 1000.0, z: 0.0);
+        p.force = F32Vec3.of(x: 6000.0, y: 0.0, z: 0.0);
+        pushes.add(to: me, value: p);
+        pushes.add(to: me, value: p);
+    }
+    if (time.step == 20) {
+        SetVelocity v = SetVelocity.make();
+        v.linear = Optional::Some(value: F32Vec3.of(x: 0.0, y: 3.0, z: 0.0));
+        velocities.add(to: me, value: v);
+    }
+}
+
+// Once a frame: the pushes and velocities set the step dropped, a kinematic body's.
+fn void dropped(const ref Physics<Fake> physics, const ref Time time) {
+    int64 step = time.step;
+    int32 pushes = physics.pushesDropped(step: step);
+    int32 velocities = physics.velocitiesDropped(step: step);
+    println(s: "dropped: step ${step} pushes ${pushes} velocities ${velocities}");
+}

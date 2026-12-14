@@ -1,7 +1,7 @@
 // Every signature the second pass refuses, and processors whose records it refuses. Each reads `Hp`, so none conflicts
 // with another, but `hitA` and `hitB`, which both write `Armor` with no order between them.
 
-import { kyoten::frame::Time, kyoten::frame::TextEntry, kyoten::frame::Handle, kyoten::world::Transform, kyoten::world::WorldTransform, std::math::F32Vec3,
+import { kyoten::frame::Time, kyoten::frame::TextEntry, kyoten::frame::Handle, kyoten::world::Transform, kyoten::world::WorldTransform, std::math::F32Vec3, std::math::F32Quat,
          kyoten::world::Current, kyoten::world::Send };
 
 export { Hp, Armor, Mark, Score, Ghostly, refTime, timeByValue, handleByRef, byValue, notKyoten, notBuilt,
@@ -10,7 +10,7 @@ export { Hp, Armor, Mark, Score, Ghostly, refTime, timeByValue, handleByRef, byV
          readsTyping, Lamp, refTransform, constRefTransform, turnsInOutput, seesInOutput, movesA, movesB, readsA, readsB,
          Aim, Push, Beat, readsLive, refLive, liveWorld, liveInterface, liveOwnState, liveAndWrites, movesAndLive, sendsBeat,
          sendsMoves, constRefSend, sendsAim, sendsPush, sendsInOutput, writesBeat, sendsTwice, sendsInLoop, Moon, Sun, Tide, ringA, ringB, tideA, tideB, Star,
-         orbitA, orbitB };
+         orbitA, orbitB, Shade, Mixed, Hoped, Coins, Low, High, sendsMixed, sendsHoped, sendsCoins, sendsLow, sendsHigh };
 
 type value Hp { public int32 hp = 10; public default ctor make() { } }
 type value Armor { public int32 points = 0; public default ctor make() { } }
@@ -93,6 +93,46 @@ fn void sendsInOutput(const ref Hp h, ref Send<Beat> beats) { }
 fn void writesBeat(ref Beat b) { }
 fn void sendsTwice(const ref Hp h, ref Send<Beat> beats) { }
 fn void sendsInLoop(const ref Hp h, ref Send<Beat> beats) { }
+
+// Sends that sum (components § Decided, 2026-12-14): `Push`, summed field by field, its one field an `int32`, is built.
+// `Mixed` holds a field of each kind a sum field by field cannot add, a type of kama's library among them, each refused
+// by name, beside one it can; `Hoped` holds a generic one; `Coins`, which has its own `+`, sums though its field is
+// private; `Low` and `High` state `Min` and `Max`, which are not built.
+@generate(Serializable, Deserializable)
+type enum Shade { Dark, Light }
+@generate(Serializable, Deserializable)
+type value Mixed {
+    @field public int32 fine = 0;
+    @field public bool lit = false;
+    @field public Shade shade = Shade::Dark;
+    @field public Handle who = Handle.none();
+    @field public F32Quat turn = F32Quat.identity();
+    @skip public int32 cache = 0;
+    @field int32 hidden = 0;
+    public default ctor make() { }
+}
+type value Hoped { public Optional<int32> n = Optional::None; public default ctor make() { } }
+type value Coins implements Additive<This> {
+    int32 n = 0;
+    public default ctor make() { }
+    public Coins operator+(Coins rhs) {
+        Coins sum = Coins.make();
+        sum.n = this.n + rhs.n;
+        return sum;
+    }
+    public Coins operator-(Coins rhs) {
+        Coins less = Coins.make();
+        less.n = this.n - rhs.n;
+        return less;
+    }
+}
+type value Low { public int32 n = 0; public default ctor make() { } }
+type value High { public int32 n = 0; public default ctor make() { } }
+fn void sendsMixed(const ref Hp h, ref Send<Mixed> mixed) { }
+fn void sendsHoped(const ref Hp h, ref Send<Hoped> hoped) { }
+fn void sendsCoins(const ref Hp h, ref Send<Coins> coins) { }
+fn void sendsLow(const ref Hp h, ref Send<Low> lows) { }
+fn void sendsHigh(const ref Hp h, ref Send<High> highs) { }
 
 // Orders that live reads make (KYR-62's second part, step 3): a live read runs after its component's writers, so these
 // run in circles. In group `ring` only live reads close the circle; at Input's top level a stated order and a live read

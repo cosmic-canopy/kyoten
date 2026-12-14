@@ -8,13 +8,18 @@
 // and whose row runs first, then from mast's eye, each twice to mast and once to itself, which holds no bell. The sends
 // land at the phase's end by `First`, the eye's first, so `listen` hears the bell as it was. Post's eye sends itself its
 // relative transform, lifted, which is placed at the step's end.
+//
+// Sends that sum (components § Decided, 2026-12-14) warm mast in Update, where `stoke` runs once, as no entity, then
+// `warm` from ark, whose row runs first, and from mast's eye: each sends mast heat, summed field by field, and twice its
+// load, which adds by its own `+`, counting its additions. Sent `1e8`, `1` and `-1e8` of joules, by sender, mast's heat
+// adds to 0 in senders' order, where its rows' order would give 1.
 
 import { core::println, std::math::F32Vec3, std::math::floor, kyoten::frame::Handle, kyoten::frame::Time,
          kyoten::world::ChildOf, kyoten::world::WorldTransform, kyoten::world::RelativeTransform, kyoten::world::Current,
          kyoten::world::Send };
 
-export { Aim, Raiser, Slider, Seen, Bell, Heard, Ringer, Lifter, Belfry, peek, raise, slide, remember, toll, bang, ring,
-         listen, lift, showSeen, showMast, showAbove, showBell, showEye };
+export { Aim, Raiser, Slider, Seen, Bell, Heard, Ringer, Lifter, Belfry, Heat, Load, Warmer, peek, raise, slide, remember,
+         toll, bang, ring, listen, lift, stoke, warm, showSeen, showMast, showAbove, showBell, showEye, showHeat };
 
 @generate(Serializable, Deserializable)
 type value Aim { @field public float32 pitch = 0.0; public default ctor make() { } }
@@ -45,6 +50,43 @@ type value Ringer { @field public int32 tone = 0; public default ctor make() { }
 
 @generate(Serializable, Deserializable)
 type value Lifter { @field public float32 dy = 0.0; public default ctor make() { } }
+
+// Heat sent to an entity, summed field by field: a float, a count and a vector of std's, each its own `+`.
+@generate(Serializable, Deserializable)
+type value Heat {
+    @field public float32 joules = 0.0;
+    @field public int32 sources = 0;
+    @field public F32Vec3 flow = F32Vec3.zero();
+    public default ctor make() { }
+}
+
+// A load sent to an entity, summed by its own `+`, which counts each addition it makes, as a sum field by field would not.
+@generate(Serializable, Deserializable)
+type value Load implements Additive<This> {
+    @field public int32 grams = 0;
+    @field public int32 adds = 0;
+    public default ctor make() { }
+    public Load operator+(Load rhs) {
+        Load sum = Load.make();
+        sum.grams = this.grams + rhs.grams;
+        sum.adds = this.adds + rhs.adds + 1;
+        return sum;
+    }
+    public Load operator-(Load rhs) {
+        Load less = Load.make();
+        less.grams = this.grams - rhs.grams;
+        less.adds = this.adds + rhs.adds + 1;
+        return less;
+    }
+}
+
+// What an entity warms the belfry's entity with.
+@generate(Serializable, Deserializable)
+type value Warmer {
+    @field public float32 joules = 0.0;
+    @field public F32Vec3 flow = F32Vec3.zero();
+    public default ctor make() { }
+}
 
 // The world's: the handle of the entity whose bell rings, which `remember` keeps.
 @generate(Serializable, Deserializable)
@@ -91,6 +133,28 @@ fn void ring(const ref Ringer r, Handle me, const ref Belfry belfry, const ref T
 
 fn void listen(const ref Bell b, ref Heard h) { h.during = b.rung; }
 
+// Once, as no entity: -1e8 joules to the belfry's entity, flowing along +Z.
+fn void stoke(const ref Belfry belfry, ref Send<Heat> heats) {
+    Heat made = Heat.make();
+    made.joules = -100000000.0;
+    made.sources = 1;
+    made.flow = F32Vec3.of(x: 0.0, y: 0.0, z: 3.0);
+    heats.add(to: belfry.who, value: made);
+}
+
+// Each warmer's heat to the belfry's entity, and its tone's load, twice.
+fn void warm(const ref Warmer w, const ref Ringer r, const ref Belfry belfry, ref Send<Heat> heats, ref Send<Load> loads) {
+    Heat made = Heat.make();
+    made.joules = w.joules;
+    made.sources = 1;
+    made.flow = w.flow;
+    heats.add(to: belfry.who, value: made);
+    Load load = Load.make();
+    load.grams = r.tone;
+    loads.add(to: belfry.who, value: load);
+    loads.add(to: belfry.who, value: load);
+}
+
 fn void lift(const ref RelativeTransform t, const ref Lifter l, Handle me, ref Send<RelativeTransform> moves) {
     RelativeTransform lifted = t;
     lifted.position = F32Vec3.of(x: t.position.x, y: t.position.y + l.dy, z: t.position.z);
@@ -135,6 +199,18 @@ fn void showBell(const ref Bell b, const ref Heard h, Handle me) {
     int32 rung = b.rung;
     int32 during = h.during;
     println(s: "bell: slot ${slot} rung ${rung} heard ${during}");
+}
+
+fn void showHeat(const ref Heat h, const ref Load l, Handle me) {
+    uint32 slot = me.slot();
+    float32 joules = h.joules;
+    int32 sources = h.sources;
+    int32 x = mm(metres: h.flow.x);
+    int32 y = mm(metres: h.flow.y);
+    int32 z = mm(metres: h.flow.z);
+    int32 grams = l.grams;
+    int32 adds = l.adds;
+    println(s: "heat: slot ${slot} joules ${joules} sources ${sources} flow ${x} ${y} ${z} load ${grams} adds ${adds}");
 }
 
 fn void showEye(const ref RelativeTransform t, const ref Lifter l, Handle me) {

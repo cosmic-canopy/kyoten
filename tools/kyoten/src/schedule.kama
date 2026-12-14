@@ -8,7 +8,8 @@
 //   are scheduled as the game's are (physics.md § Decided, 2026-12-06).
 // - **Another entity's component** (components § Decided, 2026-12-12, KYR-62's second part): `const ref Current<C>`,
 //   read live, and `ref Send<C>`, sent, are checked here, each misuse refused naming its fix, a component sent stating
-//   its `combine`, `First` alone built. A live read runs after its phase's writers of C, an order no record states,
+//   its `combine`, `First` and `Sum` built (2026-12-14): a sum adds by the component's own `+`, or field by field, each
+//   field one a sum can add, which `checkSums` holds once kama can be asked. A live read runs after its phase's writers of C, an order no record states,
 //   and conflicts with nothing; a send lands at the phase's end, so it orders nothing and conflicts with nothing. A
 //   hook reads no other entity live and sends nothing, and a processor that runs more than once a step sends nothing.
 // - **A world component that takes a backend** is generic, `Physics<B>`: the game's root records file names the type
@@ -34,11 +35,12 @@ import { kyoten::records::Phase, kyoten::records::Store, kyoten::records::Blend,
          kyoten::frame::Scheme,
          kyoten::records::ProcessorGroupRecord, kyoten::records::ComponentRecord, kyoten::frame::Rate,
          std::collections::DynamicArray, std::collections::SortedMap, Records, CodeFile, Index, FunctionEntry,
-         ParamEntry, CtorEntry, Family, Component, Refusals, Manifest, inModule, lastOf, moduleOfPath, rootRecordsFile,
+         ParamEntry, CtorEntry, FieldEntry, Family, Component, Refusals, Manifest, Dependency, Kama, readManifest,
+         libraryAdditive, inModule, lastOf, moduleOfPath, rootRecordsFile,
          transformInterface, worldTransform, relativeTransform, isTransformKind, heldAs, childOf, kyoten::content::subjectOf,
          kyoten::content::parentOf, familiesFor };
 
-export { Access, Param, Processor, Hook, Group, Schedule, buildSchedule, phaseName, refuseMovingColliders };
+export { Access, Param, Processor, Hook, Group, Schedule, buildSchedule, checkSums, phaseName, refuseMovingColliders };
 
 // What a parameter is handed. `LiveRead` is another entity's component read live, `const ref Current<C>`, and `SendTo`
 // a queue of sends of a component to other entities, `ref Send<C>`, each with its path C's.
@@ -183,8 +185,14 @@ type resource Schedule {
     SortedMap<string, string> errorList = SortedMap.empty();
     // The components' hooks, in the order of their records.
     DynamicArray<Hook> hookList = DynamicArray.empty();
+    // Each component a processor sends, by full path, to its record's `combine`; and of those that sum, the ones added
+    // by their own `+`, and the fields of each other, added one by one (components § Decided, 2026-12-14).
+    SortedMap<string, string> combineList = SortedMap.empty();
+    SortedMap<string, bool> ownSumList = SortedMap.empty();
+    SortedMap<string, DynamicArray<string>> sumFieldList = SortedMap.empty();
 
-    friend buildSchedule[baseRate, worldList, blendList, orders, backendList, settingsList, errorList];
+    friend buildSchedule[baseRate, worldList, blendList, orders, backendList, settingsList, errorList, combineList];
+    friend checkSums[combineList, ownSumList, sumFieldList];
     friend ratesAndGroups[groupList];
     friend processorsOf[processorList];
     friend hookOf[hookList];
@@ -232,6 +240,20 @@ type resource Schedule {
     public const fn string errorOf(const ref string path) {
         if (this.errorList.contains(key: path)) { return copy this.errorList.getRef(key: path); }
         return "";
+    }
+
+    // How the sends of the component at `path` combine, as its record states: `First` or `Sum`; "" for one no processor
+    // sends.
+    public const fn string combineOf(const ref string path) {
+        if (this.combineList.contains(key: path)) { return copy this.combineList.getRef(key: path); }
+        return "";
+    }
+    // Whether the component at `path`, which sums, is added by its own `+`, kama's `Additive` of itself.
+    public const fn bool sumsByItsOwn(const ref string path) { return this.ownSumList.contains(key: path); }
+    // The fields of the component at `path` a sum adds one by one, in declaration order; none for one added by its own.
+    public const fn DynamicArray<string> sumFields(const ref string path) {
+        if (this.sumFieldList.contains(key: path)) { return copy this.sumFieldList.getRef(key: path); }
+        return DynamicArray.empty();
     }
 
     // The phase's order of processors and groups, each "p:<path>" or "g:<path>".
@@ -409,9 +431,9 @@ unsafe fn Optional<Param> classify(const ref ParamEntry p, const ref string game
             no.add(where: file, what: "processor `${label}` sends `${bare}` (`${shown}`), and `${bare}`'s record states no `combine`: a component sent states how sends to one entity combine: write `\"combine\": \"First\"` in its record");
             return Optional::None;
         }
-        if (!reads && combines.getRef(key: c) != "First") {
+        if (!reads && combines.getRef(key: c) != "First" && combines.getRef(key: c) != "Sum") {
             string how = copy combines.getRef(key: c);
-            no.add(where: file, what: "processor `${label}` sends `${bare}` (`${shown}`), whose record states `\"combine\": \"${how}\"`, which is not built yet: `First` is built, and `Sum`, `Min` and `Max` come with their first use, which decides how a whole component combines");
+            no.add(where: file, what: "processor `${label}` sends `${bare}` (`${shown}`), whose record states `\"combine\": \"${how}\"`, which is not built yet: `First` and `Sum` are built, and `Min` and `Max` of a whole component come in their turn, kyoten's KYR-87");
             return Optional::None;
         }
         if (reads) {
@@ -1383,6 +1405,138 @@ unsafe fn DynamicArray<string> orderPhase(Phase phase, const ref Records r, ref 
     return order;
 }
 
+// The numbers, each added by kama's own `+`.
+fn bool numberType(const ref string type) {
+    return type == "int8" || type == "int16" || type == "int32" || type == "int64" || type == "uint8" || type == "uint16"
+        || type == "uint32" || type == "uint64" || type == "isize" || type == "usize" || type == "float32" || type == "float64";
+}
+
+// The records file stating the component at `path`, the game's or a dependency's; "" when none does.
+fn string recordFileOf(const ref Records r, const ref string path) {
+    foreach (const ref CodeFile f in r.code().iterConst()) {
+        foreach (string c in f.record().components()) { if (inModule(module: f.module(), name: c) == path) { return copy f.file(); } }
+    }
+    foreach (const ref CodeFile f in r.dependencyCode().iterConst()) {
+        foreach (string c in f.record().components()) { if (inModule(module: f.module(), name: c) == path) { return copy f.file(); } }
+    }
+    return "";
+}
+
+// Whether the package `m` declares the module `module`.
+fn bool declaresModule(const ref Manifest m, const ref string module) {
+    foreach (const ref string f in m.moduleFolders().iterConst()) { if (m.moduleOf(folder: f) == module) { return true; } }
+    return false;
+}
+
+// Each component sent whose record states `"combine": "Sum"` (components § Decided, 2026-12-14): added by its own `+`
+// where it implements kama's `Additive` of itself, and otherwise field by field, each field public, not `@skip`ped, and
+// of a type with a `+`: a number, or a type implementing `Additive` of itself, the game's or a dependency's as the index
+// lists it, or one of kama's own library, asked of kama from the component's module (`libraryAdditive`). Each field a
+// sum cannot add is refused at the component's record, naming it and the fix.
+unsafe fn void checkSums(ref Kama kama, const ref Manifest game, const ref Records r, const ref Index idx, ref Schedule s,
+                         ref Refusals no) {
+    foreach (string c in s.combineList) {
+        if (s.combineList.getRef(key: c) != "Sum") { continue; }
+        if (idx.implementsAt(type: c, contract: "Additive<" + c + ">")) {
+            s.ownSumList.put(key: copy c, value: true);
+            continue;
+        }
+        string bare = lastOf(path: c);
+        string file = recordFileOf(r: r, path: c);
+        string head = "component `${bare}` sums the sends to one entity (`\"combine\": \"Sum\"`) field by field, having no `+` of its own, and ";
+        string fix = "give `${bare}` its own `+`, implementing `Additive<${bare}>`, which says what a sum does with each field";
+        bool ok = true;
+        DynamicArray<string> names = DynamicArray.empty();
+        DynamicArray<string> library = DynamicArray.empty();
+        DynamicArray<string> libraryFields = DynamicArray.empty();
+        foreach (const ref FieldEntry f in idx.fieldsAt(path: c).iterConst()) {
+            string name = copy f.name();
+            string type = copy f.type();
+            if (f.isSkipped()) {
+                no.add(where: file, what: head + "its field `${name}` is `@skip`, so a sum field by field cannot tell whether to keep it, take the send's or add them: " + fix);
+                ok = false;
+                continue;
+            }
+            if (!f.isPublic()) {
+                no.add(where: file, what: head + "its field `${name}` is not public, which a sum written outside `${bare}` cannot reach: make it `public`, or " + fix);
+                ok = false;
+                continue;
+            }
+            names.add(item: copy name);
+            if (numberType(type: type)) { continue; }
+            if (!idx.kindAt(path: type).isEmpty()) {
+                if (!idx.implementsAt(type: type, contract: "Additive<" + type + ">")) {
+                    no.add(where: file, what: head + "its field `${name}` is a `${type}`, which has no `+`: " + fix);
+                    ok = false;
+                }
+                continue;
+            }
+            if (type.contains(substring: "<")) {
+                no.add(where: file, what: head + "its field `${name}` is a `${type}`, a generic type, whose `+` a sum field by field does not read yet: " + fix);
+                ok = false;
+                continue;
+            }
+            if (type.contains(substring: "::")) {
+                library.add(item: give type);
+                libraryFields.add(item: give name);
+                continue;
+            }
+            no.add(where: file, what: head + "its field `${name}` is a `${type}`, which has no `+`: " + fix);
+            ok = false;
+        }
+        if (library.length() > 0) {
+            string module = moduleOfPath(path: c);
+            string why = "";
+            bool found = false;
+            Optional<SortedMap<string, bool>> asked = Optional::None;
+            if (declaresModule(m: game, module: module)) {
+                found = true;
+                asked = libraryAdditive(kama: kama, kamaVersion: idx.kamaVersion(), game: game, m: game, module: module,
+                                        wanted: library, why: why);
+            } else {
+                foreach (const ref Dependency d in game.deps().iterConst()) {
+                    if (found) { continue; }
+                    string readWhy = "";
+                    Optional<Manifest> dm = readManifest(path: d.root() + "/kama.json", why: readWhy);
+                    match (give dm) {
+                        case Some(value: m): {
+                            if (declaresModule(m: m, module: module)) {
+                                found = true;
+                                asked = libraryAdditive(kama: kama, kamaVersion: idx.kamaVersion(), game: game, m: m,
+                                                        module: module, wanted: library, why: why);
+                            }
+                        }
+                        case None: { }
+                    };
+                }
+            }
+            match (give asked) {
+                case Some(value: answer): {
+                    isize i = 0;
+                    while (i < library.length()) {
+                        string type = copy library[i];
+                        string name = copy libraryFields[i];
+                        if (!answer.contains(key: type)) {
+                            no.add(where: file, what: head + "its field `${name}` is a `${type}`, which kama's answer from `${module}` does not name, so whether it has a `+` is not known: " + fix);
+                            ok = false;
+                        } else if (!answer.getRef(key: type)) {
+                            no.add(where: file, what: head + "its field `${name}` is a `${type}`, which has no `+`: " + fix);
+                            ok = false;
+                        }
+                        i = i + 1;
+                    }
+                }
+                case None: {
+                    if (!found) { why = "no package of the game's declares `${module}`, so kama could not be asked whether its fields have a `+`"; }
+                    no.add(where: file, what: "component `${bare}` sums field by field, and " + why);
+                    ok = false;
+                }
+            };
+        }
+        if (ok) { s.sumFieldList.put(key: copy c, value: copy names); }
+    }
+}
+
 // The schedule of every processor the game's records and its dependencies' declare, against the functions kama found
 // and the families the prefabs make. Refusals land in `no`, and warnings in `warnings`.
 unsafe fn Schedule buildSchedule(const ref Records r, const ref Index idx, const ref Manifest game,
@@ -1493,6 +1647,17 @@ unsafe fn Schedule buildSchedule(const ref Records r, const ref Index idx, const
     processorsOf(files: r.dependencyCode(), dependency: true, idx: idx, game: game, world: inWorld, ownState: ownState,
                  unbacked: unbacked, rootFile: rootFile, combines: combines, moduleRate: moduleRate, s: s,
                  groupOf: groupOf, recordOf: recordOf, no: no);
+
+    // How each component sent combines, as its record states (components § Decided, 2026-12-12 and 2026-12-14).
+    SortedMap<string, string> sent = SortedMap.empty();
+    foreach (const ref Processor p in s.processors().iterConst()) {
+        foreach (const ref Param a in p.params().iterConst()) {
+            if (a.access() == Access::SendTo && combines.contains(key: a.path())) {
+                sent.put(key: copy a.path(), value: copy combines.getRef(key: a.path()));
+            }
+        }
+    }
+    s.combineList = give sent;
 
     // The components' hooks, the game's and its dependencies' (physics.md § Decided, 2026-12-06, question 13). A prefab
     // holds every component its components' hooks take, and lists none whose hook is left out.

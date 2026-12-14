@@ -128,6 +128,19 @@ fn string sendingRecord(const ref string name) {
                                with: "\"walk\": { \"phase\": \"Update\" }, \"" + name + "\": { \"phase\": \"Update\" },");
 }
 
+// The sim records a run writes over `physical`'s to schedule `boost`, which sends each body that moves its pushes and a
+// velocity, and `dropped`, which prints what each step dropped (physics.md § Decided, 2026-12-14, questions 24 and 25).
+fn string pushingRecord() {
+    return simRecord().replace(old: "\"walk\": { \"phase\": \"Update\" },",
+                               with: "\"walk\": { \"phase\": \"Update\" }, \"boost\": { \"phase\": \"Update\" }, \"dropped\": { \"phase\": \"Output\" },");
+}
+
+// Whether a line of `lines` holds `part`.
+fn bool anyHolds(const ref DynamicArray<string> lines, const ref string part) {
+    foreach (const ref string l in lines.iterConst()) { if (l.contains(substring: part)) { return true; } }
+    return false;
+}
+
 unsafe fn void physicalTests(ref Tally t, ref Setup s) {
     install(t: t, s: s, game: "physical");
     string record = s.fixture(at: "physical/content/physical.records.json");
@@ -243,6 +256,43 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
           ok: doors == 30 && slidTo > -500 && slidTo < -440 && slidingAt >= 99 && slidingAt <= 101
               && doorLast.contains(substring: " y 100 vx ") && doorLast.endsWith(suffix: " vy 0 awake"),
           why: "${doors} door lines, the last `${doorLast}`: wanted it slid about 0.5 m along +X from -5 m, moving at 1 m/s");
+
+    // Pushes and velocities set (physics.md § Decided, 2026-12-14, questions 24 and 25): at step 2 each body sends
+    // itself two pushes, summed to one, which the crate's backend is asked at the next Constraints, by its mass, 1,000 kg,
+    // and which is then spent; at step 20, a velocity of 3 m/s up, which takes the crate's. The door, kinematic, drops
+    // both, counted by step.
+    string pushSim = s.fixture(at: "physical/src/sim/sim.records.json");
+    write(path: record, text: bodiesRecord());
+    write(path: scene, text: bodiesScene());
+    write(path: pushSim, text: pushingRecord());
+    DynamicArray<string> pushFlags = DynamicArray.empty();
+    Ran boosted = s.kyoten(command: "run", game: "physical", more: toTheGame(flags: give pushFlags, options: physicalOptions()));
+    write(path: pushSim, text: simRecord());
+    write(path: scene, text: sceneRecord());
+    write(path: record, text: physicalRecord());
+    ranAs(t: t, name: "physical: a game sending its bodies pushes and velocities runs", r: boosted, want: 0, says: "");
+    DynamicArray<string> asked = linesAfter(text: boosted.said(), prefix: "push: ");
+    isize askedCount = asked.length();
+    string askedFirst = askedCount > 0 ? copy asked[0] : "";
+    check(t: t, name: "physical: two pushes sent to a body in one phase are summed, and its backend asked once, at the next Constraints",
+          ok: askedCount == 1 && askedFirst == "force 12000 0 0 impulse 0 2000 0",
+          why: "${askedCount} pushes asked, the first `${askedFirst}`: wanted one, `force 12000 0 0 impulse 0 2000 0`, the crate's, the door's dropped");
+    DynamicArray<string> boostedCrate = linesAfter(text: boosted.said(), prefix: "body: dynamic ");
+    check(t: t, name: "physical: a push moves a dynamic body by its mass, its impulse at once and its force over the step, and is spent",
+          ok: anyHolds(lines: boostedCrate, part: " vx 20 vy 150 ") && anyHolds(lines: boostedCrate, part: " vx 20 vy 134 ")
+              && anyHolds(lines: boostedCrate, part: " vx 20 vy -127 "),
+          why: "wanted 2 m/s up at once and 0.2 m/s along +X over the step on 1,000 kg, 150 cm/s up after its fall, then the fall alone, its X held, in: " + boosted.said());
+    DynamicArray<string> set = linesAfter(text: boosted.said(), prefix: "set velocity: ");
+    isize setCount = set.length();
+    string setFirst = setCount > 0 ? copy set[0] : "";
+    check(t: t, name: "physical: a velocity sent takes a dynamic body's at the next Constraints, its spin left, and is spent",
+          ok: setCount == 1 && setFirst == "linear 0 300 0" && anyHolds(lines: boostedCrate, part: " vx 0 vy 283 ")
+              && anyHolds(lines: boostedCrate, part: " vx 0 vy 152 "),
+          why: "${setCount} velocities set, the first `${setFirst}`: wanted one, `linear 0 300 0`, then 3 m/s up less a step's fall, in: " + boosted.said());
+    check(t: t, name: "physical: a kinematic body's pushes and velocities sent are dropped, since the game places it, and counted by step",
+          ok: boosted.says(what: "dropped: step 2 pushes 1 velocities 0") && boosted.says(what: "dropped: step 3 pushes 0 velocities 0")
+              && boosted.says(what: "dropped: step 20 pushes 0 velocities 1") && boosted.says(what: "dropped: step 21 pushes 0 velocities 0"),
+          why: "wanted the door's push dropped at step 2 and its velocity at step 20, each step's count from none, in: " + boosted.said());
 
     // A collider on a relative child nothing moves: placed by the loader before its row is made, so its gain hook reads
     // its world place, its wall's place and scale composed with its own 2 m up.
