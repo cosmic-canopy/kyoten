@@ -105,6 +105,13 @@ day: § Decided, 2026-12-14):
 25. **How a velocity command says that nothing was sent:** each part optional; both vectors and a flag; or two
     commands.
 
+**KYR-82's part 3's mechanism** (asked in the eighty-third session, 2026-12-14, as part 3 was laid out from the code;
+decided the same day: § Decided, 2026-12-14, question 28):
+
+28. **How the generated step knows to compose a relative child's place before the bodies move:** every read current,
+    composed before each processor given a child; a processor asking for it in its record; or the tool composing before
+    `moveBodies` alone.
+
 ## Decided
 
 - **2026-12-05, the owner: the Jolt package** (the sixty-third session's questions 5 to 9, asked in full in the chat).
@@ -894,7 +901,62 @@ day: § Decided, 2026-12-14):
         - (C), kyoten filling Jolt's table filter at load: it cannot change once Jolt's system is made.
       - **A set is kama's `std::collections::BitSet`.** It answers neither whether two sets share a bit nor equality
         and hashing (KAMA_GAPS.md, KY-86). So the binding works around both when a pair of sets is first used: a
-        stopgap, named.
+        stopgap, named. **Not built so** (the eighty-third session, 2026-12-14): kama's KR-537, KY-86's fix, was under
+        way on the Windows box, so the owner chose part 3 first and the layers on the kama that lands it, bumped to as a
+        commit of its own, with no workaround ("A (Recommended)").
+
+- **2026-12-14, the owner: question 28, (A), a relative child's world place is current wherever it is read** (the
+  eighty-third session, asked in full in the chat as KYR-82's part 3 was laid out from the code). The owner asked back
+  three times: "isn't a processor just code? how would it know what reads?"; "The entire point of a 'relative
+  transform' is to store relative position so it sounds a bit useless to not have access to what it is relative to
+  easily?"; and whether "every data-oriented engine works the way kyoten does" was said from memory or from a survey,
+  and whether (A) is the production answer. It had been said from memory, and too broadly: the peers below were then
+  read, and the answer corrected. Then: "I'll go with your rec".
+  28. **Question 28, (A): a read is always current.** Before each processor given a relative child's transform, the
+      generated step composes the chains given to it that moved since they were last composed, parents first, and the
+      end-of-step pass stays, for what draws. So `world()` answers the place a child's chain has when the processor
+      runs, in every phase. Question 23's kinematic body follows the place its chain composes this step by the same
+      rule, and nothing in the tool names physics.
+      - **How the tool knows what reads:** from each processor's parameters, read from kama at build, as it already
+        schedules processors and refuses conflicting ones. It knows what a processor is given, not whether its code
+        calls `world()`. So one given a child that reads only `relative()` pays a composition it did not need: time,
+        never a wrong answer.
+      - **Why a component cannot compose itself, as Godot's node does:** `ChildOf` holds its parent's handle
+        (components.md § Decided, 2026-12-10), but the parent's row is in another table, at a slot that moves as rows
+        come and go, found through the world's lookup alone. A component is a plain value and holds no world, since
+        kyoten has no global state (AGENTS.kyoten.md § Rules). A Godot node holds a pointer to its parent, since nodes
+        never move in memory. The generated step holds the world, so it composes.
+      - **Peers, read at source on 2026-12-14:**
+        - Godot 4 composes lazily on read: `get_global_transform()` recomputes from its parent when its dirty flag is
+          set (`if (dirty & DIRTY_GLOBAL_TRANSFORM) { new_global = data.parent->get_global_transform() *
+          data.local_transform; }`), and `_propagate_transform_changed` sets the flag down the tree
+          (`scene/3d/node_3d.cpp`).
+        - Bevy composes once a frame, in `PostUpdate` (`TransformSystems::Propagate`, `bevy_transform/src/plugins.rs`):
+          "If you update the Transform of an entity in this schedule or after, you will notice a 1 frame lag before the
+          GlobalTransform is updated." Its `Transform` holds no parent; `ChildOf` does. Its `TransformHelper` is a
+          "System parameter for computing up-to-date GlobalTransforms", walking `ChildOf` (`helper.rs`).
+        - Unity Entities 1.3: "Once per frame, the TransformSystemGroup updates", and "The LocalToWorld component value
+          might be out of date or invalid while the SimulationSystemGroup is running." Its
+          `TransformHelpers.ComputeWorldTransformMatrix` is for "an accurate, up-to-date world transform for simulation
+          purposes", "an expensive operation, so use it carefully" (its manual's transforms pages).
+        - flecs' `flecs-systems-transform` composes each entity under its parent's matrix in one system, in its
+          `OnValidate` phase (`src/main.c`).
+        - Avian works around Bevy's lag for physics alone: `propagate_before_physics`, true by default, "Transform is
+          propagated before stepping physics to ensure that GlobalTransform is up-to-date"
+          (`src/physics_transform/mod.rs`).
+        - Unity's GameObjects and Unreal were not read: their source is not public, and Unreal's API pages read empty.
+
+        So Bevy and Unity Entities read stale by default and offer a current read an author must know to ask for;
+        Godot is current by default. (A) is current by default, with no second read to know of.
+      - **Cost:** a pass before each processor given a child, which the tool leaves out where no processor wrote a
+        transform since the pass before, known from the schedule. Within a pass, a chunk nothing wrote this step costs
+        one check, and a moved child one composition.
+      - **What it changes:** components.md § Decided, 2026-12-07's "The engine refreshes the cache at a step's end"
+        becomes "before each processor given it, and at a step's end"; a pointer is on that line.
+      - **Rejected:** (B), a processor asking in its record, Avian's form made general: nothing where nobody asks, but
+        a module that forgets reads a place a step old, and nothing says so. (C), the tool composing before `moveBodies`
+        alone: the generator naming physics, which the owner ruled out on 2026-12-07 ("Physics is just a particular
+        type of constraint so I don't know if we can hard code that concept").
 
 - **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
   [examples.md](examples.md) § Decided, 2026-12-07, its built entry, has the game, its cases and its mutations). What

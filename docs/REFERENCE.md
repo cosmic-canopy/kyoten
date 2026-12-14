@@ -359,11 +359,12 @@ its library row.
 | `Physics<B>` (world component) | physics | the physics world and its backend `B`, which implements `PhysicsBackend` (static bodies, a character moved and placed, a step) and which the game names in its root records' `backends`; made before the world, refused at load if its settings are |
 
 - **Not yet:** streaming sources, audio, UI and network components arrive with their rows, physics' moving bodies
-  right after the player (KYR-82), and named layers when a game first needs them. Parent and child
+  right after the player (KYR-82), and named layers in its fourth part. Parent and child
   (the transform hierarchy) is KYR-62, built next for the first-person camera, which sits on the player's head, a child
   at eye height (components § Decided, 2026-12-07); until then a glTF level is flattened at load.
   *Decided for it, not yet built* (components § Decided, 2026-12-07, KYR-62's own questions): a relative transform's
-  world place refreshed by the engine at a step's end, parents first, where its chain moved; a child drawn by blending
+  world place refreshed by the engine at a step's end, parents first, where its chain moved, and since 2026-12-14
+  before each processor given it, so a read is always current (physics § Decided, question 28); a child drawn by blending
   each level and composing its chain; a processor still sees its own entity, and reaches another, a child included,
   through `Current<C>` and `Send<C>`; and a slot drives a held thing's `WorldTransform` (KYR-83).
   *Built of it:* a prefab's `children`, an object keyed by name, each child written as a prefab is, `from` making one

@@ -2732,7 +2732,9 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
        transformations from its parent"), which Unity cannot say. It keeps the zone and the cut count.
      - **`RelativeTransform` is relative to the nearest ancestor that has a transform,** ancestors with none skipped,
        and holds its relative value and its cached world place. The engine refreshes the cache at a step's end, where
-       its chain moved, parents before children, in a sorted order (question 8), and nothing else writes it. One with
+       its chain moved, parents before children, in a sorted order (question 8), and nothing else writes it. (Since
+       2026-12-14, physics.md § Decided, question 28: also before each processor given a relative child, so a read is
+       always current.) One with
        no placed ancestor is refused at build. It has no zone and no cut count of its own, its ancestor's.
      - **A read says which space.** The interface has no bare position. Every peer has both readings and a caller
        picks one: Unity's `position` and `localPosition`, Godot's `global_position` and `position`, Bevy's
