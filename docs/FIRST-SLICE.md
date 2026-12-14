@@ -269,18 +269,19 @@ Its CI passed on Linux and Windows; GitHub never acquired a macOS runner, as it 
 parts, Windows' three and macOS part 2. Its macOS part 1 was cancelled at 21:09 UTC, never acquired, GitHub's capacity
 again, as kama-jolt's macOS job on `8a22a0c` had been. kama's `dev` was at 0.9.1161 (`c3ba9e37`), and kama's session
 here was building KR-537, which is KY-86: `BitSet`'s shared-bit test, equality and hashing, and `const ref` operands.
-The owner set the order ("A (Recommended)"): KYR-82's part 3 first; then the bump to the kama that lands KR-537,
-closing KY-85 and KY-86; then JOLT-13's layers on the real `BitSet`, with no workaround. Laying part 3 out from the
-code raised question 28, how the step knows to compose a child's place before the bodies move without naming
-physics. The owner asked back three times, the peers were read at source, and the answer is (A): a relative child's
-place is current wherever it is read (physics.md § Decided, 2026-12-14). Part 3 is built on it (`de1b3ea`; physics.md § Decided, 2026-12-14, its entry on
-part 3), test-first: a kinematic body on a relative child, moved to the place its chain composes at the step and
-placed at once by its root's teleport, its motion read; a dynamic one refused at build; and before each processor given
-a relative child's place, the chains a processor before it left stale composed, parents first. Natively in debug the
-engine's 1,343 cases, physics_jolt's 47 and the tool's 585 passed. fps's web code is 18 B less (fps `2bba424`) and the
-hello cube's 32 B less, each written with its reason. KR-537 was committed in kama's own clone as 0.9.1162, but kama's
-GitHub `dev` was still at `c3ba9e37` at the session's end, so the bump waits. Pushed at the owner's word ("go ahead and
-make any claims you need and push"): fps `2bba424`, and kyoten with `.siblings` naming it.
+The owner set the order ("A (Recommended)"): KYR-82's part 3 first; then the bump to the kama that lands KR-537, closing
+KY-85 and KY-86; then JOLT-13's layers on the real `BitSet`, with no workaround. Laying part 3 out from the code raised
+question 28, how the step knows to compose a child's place before the bodies move without naming physics. The owner
+asked back three times, the peers were read at source, and the answer is (A): a relative child's place is current
+wherever it is read (physics.md § Decided, 2026-12-14). Part 3 is built on it (`de1b3ea`; physics.md § Decided,
+2026-12-14, its entry on part 3), test-first: a kinematic body on a relative child, moved to the place its chain
+composes at the step and placed at once by its root's teleport, its motion read; a dynamic one refused at build; and
+before each processor given a relative child's place, the chains a processor before it left stale composed, parents
+first. Natively in debug the engine's 1,343 cases, physics_jolt's 47 and the tool's 585 passed. fps's web code is 18 B
+less (fps `2bba424`) and the hello cube's 32 B less, each written with its reason. KR-537 was committed in kama's own
+clone as 0.9.1162, but kama's GitHub `dev` was still at `c3ba9e37` at the session's end, so the bump waits. Pushed at
+the owner's word ("go ahead and make any claims you need and push"): fps `2bba424`, and kyoten with `.siblings` naming
+it.
 **Next:**
 - **CI on the push,** a red job fixed first. **kama-jolt's macOS leg on `8a22a0c` has not run:** its next CI run, or
   the Mac's gate on kyoten's pin (`KAMA=$PWD/.kama-pin/kama ../kama-jolt/tools/test.sh`), holds the scene's hash on
