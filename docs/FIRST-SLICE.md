@@ -1974,6 +1974,50 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   a case needing only the generator's verdict asks `kyoten check`; and a mutation runs on the fixture of the case it
   proves, after the push. KYR-13's row has the order.
 
+**The Mac's session of 2026-12-14** (`examples/loop`'s step 6, the measurement: its player, its web code, its costs
+and what the WAV decoder adds), run on from the second session of 2026-12-13.
+- **Which build is the loop's** (kama-audio's decision 96, `9102736`): the owner's "Yes, measure both, page route as
+  the headline", these limits being "typically just a way to detect when we grow and make sure we understand why and if
+  it is a good trade off". The player plays (`0a1fcdb`; decision 97, `ed8035b`, the owner's "yes, add --volume and run
+  it at 0 everywhere"): `loop play [--volume <0 to 100>]`, which the gate runs natively at volume 0 on the default
+  output, debug and release, and in each browser on the fake outputs. Its web code is held to
+  `examples/loop/web-size.json` on both routes (`86c0a73`), a ratchet from `@kama/graphics`' for its cube: the page
+  route 123,321 B, the isolated route 89,994 B. CI was red on Windows alone, on 3 crafted cases whose words named the
+  record by an absolute path that msys converts; they now name it by its bare name (`dc0dca8`), and CI was green.
+- **The loop's costs** (decisions 98 and 99, `cd1dc3b`). The owner's "Memory held, times per machine (Rec.)".
+  A profile put 31 % of the native render in two walks a quantum over all 1,024 declared node slots and 28 % in the
+  offline output's copy a sample at a time; with 8 slots the render is 1.02 ms a second, not 1.46, and the context draws
+  414 KB, not 2.39 MB. The owner: "it does sound like we need to address it", so AUD-43 and AUD-44 fix them, first in
+  the package's NEXT, after AUD-29 records the numbers with their causes. **This reaches kyoten's audio**: a context's
+  tables are sized to its declared capacities, so a game declaring fewer pays less, and AUD-43 makes a quantum walk
+  only the nodes held.
+- **Decision 98 amended: times inform, never fail** (`5cda679`). While kama's suite ran in its container here, the
+  loop's native render read 1.57 to 1.84 ms against a recorded 1.466, the thread slowed rather than waiting, so the gate
+  was red with nothing wrong. The owner asked: "This is just an informational type gate correct? not something that we
+  want to fail anything." Yes. `loop cost` is the harness's run, and `examples/loop/cost.json` its record:
+  - memory is held: the context draws 2,394,428 B natively and 2,340,496 B on wasm;
+  - times are compared with this Mac's record, which names itself `mac-mini-m4` in `KAMA_AUDIO_MACHINE`: the render
+    is 1.339 ms of one core a second of audio natively, 1.961 on wasm and 5.121 at `-Oz`;
+  - over its band a time warns, naming the load, as part 4's gate did at a load of 5.35, and passes;
+  - a second is the frames the render made over their rate, so the number is true whatever length is asked.
+
+  37 of 38 mutations caught, one more equivalent. CI was green on Linux and Windows; GitHub found no macOS runner
+  ("not acquired"), so the next push's run stood for it.
+- **What the WAV decoder adds** (`44f8be9`): 1,605 B of the page build. Built with `AUDIO_WAV` off, the loop makes its
+  buffer from the file's samples itself. The gate holds that build three ways:
+  - the harness's render, to the same golden;
+  - the native player, played at volume 0;
+  - the page build, a third web-size entry, 121,907 B against 123,512.
+
+  10 of 10 mutations caught, one more equivalent. CI was green on every runner, macOS among them.
+- **This Mac's pin is 0.9.1152** (`7f9c5a4b`), rebuilt from a clean clone after pulling, as § Where it stands asks.
+  The siblings were fast-forwarded to `.siblings`: kama-gpu `e758573`, kama-graphics `ef0c73e` (0.2.0, which the
+  engine names), kama-jolt `fff716d` and fps `4e009bc`. The overrides were rewritten, and the workspace's 52 projects
+  reinstalled on it. `@kama/audio` stays on 0.9.1136, kept in its own `.scratch`, until its own move.
+- **Next for the Mac:** step 6's last part, the FEATURES rows: the loop's 26 rows made built or partial, each held
+  by name. Each reads `<n.n> KB · <n.nn> MB, the loop's`, the two growth records the gate already holds, and the WAV
+  row reads 1.6 KB. Then AUD-29's *Done*. Then the package's move to 0.9.1152, and AUD-43 and AUD-44.
+
 **The Mac's second session of 2026-12-13** (`@kama/audio`'s CI, its move to 0.9.1136, its fake outputs, then
 `examples/loop`'s step 4). Every repository was clean and even with its origin, and kama's origin `dev` still at
 `26c2b063`. The package's gate was green on 0.9.1126 as the baseline (2,274 lines `ok`), and kyoten's on `3fbc9db` on
