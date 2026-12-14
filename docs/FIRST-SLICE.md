@@ -253,9 +253,9 @@ commit:
 - **KYR-82's part 2's 39** (on `b9c524f`): 38 caught at once. Kama's answer about its library, learned as having no
   `+`, survived: the `live` fixture kept the answer from the baseline's run and never asked again. The `live` group now
   erases it first and holds it kept and read, 21 cases, and the survivor and a kept answer never read are each caught
-  (`6b4c148`; components.md § Decided, 2026-12-14, its built entry).
+  (`dc04a52`; components.md § Decided, 2026-12-14, its built entry).
 - **Jolt's adapter's 22** (on `a42010d`): 21 caught at once. A torque sent as an angular impulse survived, and the
-  force push now carries a torque held over its step (`f0c2cab`), 47 cases.
+  force push now carries a torque held over its step (`1635ef5`), 47 cases.
 
 CI on kama-jolt `fff716d` found the determinism scene's hash held on wasm everywhere but not natively on Linux and
 macOS. The scene's own maths moved it: the paddle's turn from `F32Quat.fromAxisAngle` took its sine and cosine from

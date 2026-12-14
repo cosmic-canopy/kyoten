@@ -847,7 +847,7 @@ day: § Decided, 2026-12-14):
 
     The walk's `WALK_HASH` holds unchanged.
   - **The adapter's 22 mutations,** on a worktree of `a42010d` after the push, are each caught, one after its case
-    was sharpened (`f0c2cab`). A torque sent as an angular impulse survived, since the one case sending a torque asked
+    was sharpened (`1635ef5`). A torque sent as an angular impulse survived, since the one case sending a torque asked
     only that it woke a sleeper. The force push now carries 5,000 N·m about X on the 500 kg cube, whose inertia is
     83.3 kg·m² about every axis: 1 rad/s over the step less damping, where as an impulse it is 60 rad/s at once,
     which Jolt caps at 0.25π·60, about 47.1 rad/s. On the sharpened case the survivor and the two mutations sending
