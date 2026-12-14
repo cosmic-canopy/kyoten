@@ -195,13 +195,17 @@ group as long as before on Windows and macOS. One macOS job waited 8 min for its
 macOS jobs were running, kama's two (its CI now in the organization), kama-audio's, kama-graphics' and kyoten's
 other, and it started as kama-audio's ended. No package waited behind kyoten, and the run ended on Linux, so the
 dealing stays. KYR-82's first part's mutations ran after it, 37 of 41 caught: three that survived sharpened the
-engine's cases (`7d7acce`), and the fourth is shown equivalent (physics.md, its built entry). **Next:**
-- **CI on this session's last push,** the engine's cases sharpened by the mutations. A red job is fixed first.
-  Linux's job times are read against this run's and the last, to see whether a slower runner holds, and each
-  job's wait for a runner, macOS's above all, now that kama's two macOS jobs share the organization's five.
-- **A bump past KY-84, offered to the owner:** kama's fix, `10430f36` (0.9.1148, "a literal expression handed to a
-  generic T takes its sibling's width"), is on kama's GitHub `dev` since this session's end (its head `7f9c5a4b`), so a
-  bump can take it: a commit of its own, the smoke first, then KY-84 closed with what it was reproduced on.
+engine's cases (`7d7acce`), and the fourth is shown equivalent (physics.md, its built entry). At the owner's word
+("yes bump kama past KY-84") the pin moved from 0.9.1136 to 0.9.1152 (`6c3244d`), closing KY-84, onto `@kama/graphics`
+0.2.0 as the Linux box had moved it during the session: the engine's and physics_jolt's cases green natively in debug
+on it, the tool's groups green just before on 0.1.1, and the web code 46 B less for the hello cube and 607 B for fps
+(fps `ed7ae8f`). **Next:**
+- **CI on the bump, `6c3244d`,** the first run of the tool's groups on 0.9.1152 with `@kama/graphics` 0.2.0. A red
+  job is fixed first. Linux's job times are read against run 49192926539's and the one before, to see whether a slower
+  runner holds, and each job's wait for a runner, macOS's above all, now that kama's two macOS jobs share the
+  organization's five.
+- **The Mac and the Linux box rebuild `.kama-pin` at 0.9.1152** (`7f9c5a4b`) after pulling, from a clean clone as
+  AGENTS.kyoten.md § Build says; until then `tools/kama` warns that its compiler is not the one pinned.
 - **The Mac and the Linux box,** after pulling, each run `tools/siblings.sh overrides` once and reinstall
   (`tools/kama pkg install kama_workspace.json`); until then their gate fails naming that command.
 - **`@kama/graphics` 0.2.0 published** with its next release (0.1.1 until 2026-12-13, when `DirectionalLight`'s aim
