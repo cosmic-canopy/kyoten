@@ -1907,6 +1907,78 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   a case needing only the generator's verdict asks `kyoten check`; and a mutation runs on the fixture of the case it
   proves, after the push. KYR-13's row has the order.
 
+**The Mac's second session of 2026-12-13** (`@kama/audio`'s CI, its move to 0.9.1136, its fake outputs, then
+`examples/loop`'s step 4). Every repository was clean and even with its origin, and kama's origin `dev` still at
+`26c2b063`. The package's gate was green on 0.9.1126 as the baseline (2,274 lines `ok`), and kyoten's on `3fbc9db` on
+its pin, every sibling at its `.siblings` commit (6,307 lines `ok`, none skipped, 1 h 24 min).
+- **A power cut at about 12:55** stopped both gates and restarted the Mac. Nothing was lost: the package's work was
+  uncommitted and intact, kyoten and kama-audio passed `git fsck`, and nothing was left running. **One thing to fix in
+  kyoten:** the tool's spin case writes a misspelt binding (`Arrowup`) into the tracked
+  `tools/kyoten/tests/fixtures/spin/content/cube.records.json` for one run and writes it back after, so a run killed
+  in between leaves the fixture changed. It was restored with `git checkout`. Writing the misspelling into a copy of
+  the fixture would leave nothing to restore.
+- **The stalls' ceiling on a virtual output** (kama-audio's decision 93, `b5360b0`, the owner's "Ceiling off on virtual
+  (Rec.)"): CI's macOS runner, a virtual output in a VM, counted 7 underruns of 3,444 frames over the real-output leg's
+  3,000. Under `KAMA_AUDIO_OUTPUT_VIRTUAL=1` the ceiling is left out and said so, and this Mac's real output holds it. CI
+  green on every runner.
+- **The package on 0.9.1136** (`549ba00`), kyoten's pin: its gate green with no source changed. KAUD-2, -19 and -20
+  reproduce, and KAUD-5 stands. CI green on every runner.
+- **Each browser's fake output on CI's macOS runner** (decision 91 built, `f49f836`): Firefox's mock context and
+  Chrome's disabled output under `KAMA_AUDIO_BROWSER_OUTPUT_FAKE=1`. Firefox's mock latency is held to 0, which says the
+  option reached the browser. CI's macOS runner was then red on it and on the next commit, in Firefox's page route
+  alone: Firefox's mock renders 10 ms, then sleeps a fixed 10 ms, so its clock runs at what the machine leaves of real
+  time, about 0.2 to 0.3 on the runner and 0.7 to 0.8 here, and two checks took the page's seconds as the audio's.
+  Chrome's fake output keeps the wall clock and passed every case. The owner took "Skip 2 checks on mock (Rec.)"
+  (decision 94, `8e7e298`): both are left out by name on Firefox's mock, Chrome holding them per push and this Mac's
+  real output in Firefox.
+- **`examples/loop`'s step 4 of 6** (`a11d65c`): `loop live` on the web's isolated route, on the fake outputs, read
+  through an analyser on the worklet's node, each window held where it lies in the offline render, in Firefox and
+  Chrome for Testing, debug and release. 12 of 13 mutations caught.
+- **The close case's count, its own** (`513ff44`): on decision 94's commit CI was green on Linux and Windows. On
+  macOS both checks were left out as said, and the close case was red in Firefox, debug and release, "-2000 more …
+  2000 when the case began, 0 after". Those were the previous case's context and node, which the page let go when that
+  case's close resolved, after the close case had begun. The close case now waits, within its deadline, until the page
+  holds none of an earlier case's objects. It was red first, with a probe holding such a release 150 ms; 2 of 2
+  mutations caught.
+- **`examples/loop`'s step 5 of 6, the page route** (`a2a8141`, decision 95): `loop live` on the `WEB_PAGE` build
+  played exactly in debug and was silent in release. kama packs a build's files into its worklet build too: the root's
+  `assets`, a chosen value's, and every dependency's `preloadFiles`, all through emscripten's data loader. A worklet
+  has no `fetch`. In release the instance waits on the loader forever, without a word. In debug, emcc's
+  assertions-only check drops the loader's task, so the instance starts without the files. A program cannot keep them
+  out: an adopting entry refuses `assets`, and a dependency's `preloadFiles` join every build.
+
+  **This reaches kyoten:** the engine packs its content through `preloadFiles`, so a game's worklet instance on the
+  page route would carry it and, in release, never start.
+
+  The owner took "Gap + guards (Rec.)":
+  - kama-audio's KAUD-21 asks kama to leave every packed file out of a worklet build, or to let a target say it ships
+    none.
+  - Meanwhile, the loop names its WAV in a group its instance's build turns off.
+  - The package's gate fails an instance that carries the loader.
+  - The package's processor reports an instance that waits at its start as its device lost (6), so a program that
+    hits the problem hears about it.
+
+  Nothing changes in kyoten now: its page-route binding (KYR-15) comes after kama's fix. 8 of 8 mutations caught. The
+  package's gate was green on real output, 2,333 lines `ok`, none skipped.
+- **CI's two first reds on `513ff44`, each fixed or made legible** (`9cb6f8e`):
+  - **macOS, the loop's isolated route in Firefox on its mock, debug.** The first read's newest frame was the last
+    of the start's quantum: 37 frames of silence, then the loop's first 27. The placement called that nowhere in the
+    loop. The run now places such a window at the start, and first holds that placement on crafted windows ending 1
+    to 64 frames after it.
+  - **Windows, the command ring's million commands.** The consumer drained nothing in the producer's 5 s. A probe
+    starting the consumer 6 s late reproduces those words exactly. The verdict now adds what the consumer had
+    reported and the producer's longest gap between its checks, so a recurrence tells a late thread from a paused
+    machine; either is the owner's to decide.
+
+  5 of 5 mutations caught. CI green on every runner.
+- **At its end:** kama-graphics, `fps` and `vr` were fast-forwarded to the commits the Windows box recorded in
+  `.siblings` (`a3293f2`), and later kama-jolt to `712a2c2` and `fps` to `1fe13bb`, their recorded commits. kama-gpu
+  and kama-graphics stay at theirs: their origins are ahead with the Linux box's work, which `.siblings` does not record
+  yet.
+- **Next for the Mac:** step 6, the measurement and AUD-29's *Done*, after the owner answers which build is the loop's:
+  the isolated route's (`--target WASM`) or the page route's (`--target WEB_PAGE`), both now played. When kama answers
+  KAUD-21, the loop's workaround goes, and the gate's and the processor's guards stay.
+
 **The Mac's session of 2026-12-13** (`@kama/audio` moved to 0.9.1126, then `examples/loop`'s first three steps). Every
 repository was clean and even with its origin, and kama's origin `dev` still at `51fd156d`. The package's gate was green
 on 0.9.1113 as the baseline (2,250 lines `ok`), and kyoten's on `71c4943` in its checkout, every sibling at its
