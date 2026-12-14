@@ -3967,3 +3967,78 @@ the chat that day.
   recorded with its reason and traced by function: the WGSL builder's side handling and the normal's side node, most of
   it. Nothing in kyoten or its games implements `Material`, so the contract's change breaks none of them. `.siblings`
   stays at ef0c73e, since kyoten's games draw nothing double-sided yet.
+- **2026-12-14, the owner: a geometry with no normals is shaded flat while it is drawn, as three.js r187's** (asked
+  before step 1d's vertex colours and flat normals; the owner first: "I'm not sure I understand the problem and
+  tradeoffs... it sounds like you did a survey of the others? is three.js solution better than bevy and what do the
+  others do?", and, once the two ways were explained with the peers in a table, "While drawing (Recommended)"). glTF 2.0
+  (Khronos' `Specification.adoc`, `main` at 5fee798): "When normals are not specified, the mesh primitive has implicit
+  flat normals", and "Flat normals mean that there is only one normal vector value per rendered triangle. Depending on
+  the mesh primitive connectivity, precomputing flat normals could require increasing the number of vertices and
+  reassembling the mesh primitive." The entry on what the loader core draws lists "flat normals where none are given"
+  and does not say where they are made. **`flatShading` joins `MaterialState`, false by default as three.js's, and a
+  geometry with no `normal` attribute is flat whatever the flag says. The fragment stage takes the normal from the
+  derivatives of the surface's position, so no vertex is added and an index is kept.** What the others do, each read at
+  source on 2026-12-14:
+  - three.js r187 works it out while drawing:
+    - `isFlatShading() { return this.material.flatShading === true || this.geometry.hasAttribute( 'normal' ) === false;
+      }` (`src/nodes/core/NodeBuilder.js`);
+    - `normalFlat = positionView.dFdx().cross( positionView.dFdy() ).normalize()`, and in `normalView`,
+      `if ( builder.isFlatShading() !== true ) { node = negateOnBackSide( node ); }` (`src/nodes/accessors/Normal.js`);
+    - its WGSL writes `dFdy` as `- dpdy` (`src/renderers/webgpu/nodes/WGSLNodeBuilder.js`);
+    - `this.flatShading = false`, "Whether the material is rendered with flat shading or not", is
+      `MeshStandardMaterial`'s, `MeshPhongMaterial`'s, `MeshLambertMaterial`'s and `MeshNormalMaterial`'s, and not
+      `MeshBasicMaterial`'s;
+    - its `GLTFLoader` sets it on a clone as well: `const useFlatShading = geometry.attributes.normal === undefined;`.
+  - Bevy rewrites the mesh at load (`main` at 477989b, `crates/bevy_gltf/src/loader/mod.rs`):
+    `mesh.duplicate_vertices(); mesh.compute_flat_normals();`, logging "Missing vertex normals in indexed geometry,
+    computing them as flat. Vertex count increased from {} to {}".
+  - Filament's gltfio generates them into the vertex buffer at load (`main` at be3e59c,
+    `libs/gltfio/src/AssetLoader.cpp`): "If the model is lit but does not have normals, we'll need to generate flat
+    normals."
+  - Unity's glTFast smooths (`main` at fdb5805, `Runtime/Scripts/MeshGenerator.cs`): `msh.RecalculateNormals()`, of
+    which Unity's reference says "Normals are calculated from all shared vertices", where glTF says flat.
+  - Godot's `modules/gltf/gltf_document.cpp` generates none (`master` at 1c0ed85).
+  - Unreal's was not read.
+
+  **Why three.js's way:** both draw the same picture. This one adds no vertex at a level's scale. It lights a geometry a
+  program builds with no normals, which the other leaves black. Code that sets three.js's `flatShading` ports as
+  written. It costs a few instructions a fragment, and one more compiled form of a material that draws both kinds of
+  geometry. A level's import can still bake normals if a measurement asks. **Rejected:** the mesh rewritten at load,
+  Bevy's and Filament's way, a vertex for each corner of each triangle.
+- **2026-12-14, the owner: vertex colours take a material's `vertexColors`, off by default, as three.js's** (asked with
+  the question above; the owner first: "same question here... how does it compare to the rest?", then "A switch, off by
+  default (Recommended)"). glTF 2.0 (5fee798): "If a mesh primitive specifies a vertex color using the `COLOR_0`
+  attribute semantic name, its per-vertex values are interpolated across topology primitives and used as an extra
+  multiplier for the base color value. Vertex colors that use the `COLOR_0` attribute semantic name are encoded with
+  the linear transfer function, i.e., their values are used as is", and "When a `COLOR_n` attribute uses an accessor of
+  the `"VEC3"` type, its alpha component is assumed to have a value of 1.0." **`vertexColors` joins `MaterialState`,
+  false by default, with `vertexColors()`/`vertexColorsMut()` on the library's materials. With it on, a material's
+  colour is multiplied by its geometry's `color`, where it has one. `vertexColor()` is the node, TSL's, white where a
+  geometry has none. The glTF loader turns it on for a primitive with `COLOR_0`, on a variant of the file's material
+  kept per flags.** What the others do, each read at source on 2026-12-14:
+  - three.js r187 has the switch, and its loader sets it:
+    - `this.vertexColors = false;`, "If set to `true`, vertex colors should be used. The engine supports RGB and RGBA
+      vertex colors depending on whether a three (RGB) or four (RGBA) component color buffer attribute is used"
+      (`src/materials/Material.js`);
+    - `if ( this.vertexColors === true && geometry.hasAttribute( 'color' ) ) { vertexColorNode = vertexColor(); }`, then
+      `colorNode = colorNode.mul( vertexColorNode );` (`src/materials/nodes/NodeMaterial.js`);
+    - `VertexColorNode` answers a constant where the geometry has none: "Vertex color fallback should be white";
+    - `GLTFLoader.assignFinalMaterial`: `const useVertexColors = geometry.attributes.color !== undefined;`, a clone
+      cached under `'ClonedMaterial:' + material.uuid + ':'` and its flags, and `if ( useVertexColors )
+      cachedMaterial.vertexColors = true;`.
+  - Godot has the switch, and its importer sets it (1c0ed85): `BaseMaterial3D`'s `vertex_color_use_as_albedo`, default
+    false, "If true, the vertex color is used as albedo color" (`doc/classes/BaseMaterial3D.xml`), and in
+    `gltf_document.cpp`, under `if (has_vertex_color && base_material.is_valid())`,
+    `base_material->set_flag(BaseMaterial3D::FLAG_ALBEDO_FROM_VERTEX_COLOR, true);`.
+  - Filament's gltfio keys the material on it (be3e59c): `MaterialKey`'s `bool hasVertexColors : 1;`
+    (`libs/gltfio/include/gltfio/MaterialProvider.h`), a material instance cached per file material and that flag,
+    `mMaterialInstanceCache.getEntry(&inputMat, vertexColor)`.
+  - Bevy has none and always applies them (477989b, `crates/bevy_pbr/src/render/mesh.rs`): `if
+    layout.0.contains(Mesh::ATTRIBUTE_COLOR) { shader_defs.push("VERTEX_COLORS".into()); … }`, its pipeline specialized
+    by each mesh's vertex layout.
+  - Unity's glTFast lists vertex colours as supported, and how was not read. Unreal's was not read.
+
+  **Why the switch:** a loaded file looks the same either way, since each loader applies them. The switch matters for a
+  geometry a program builds: code ported from three.js draws the same, and a geometry may carry other data in its
+  `color` for its own nodes without being tinted. It is also area 2's rule, that a setting has three.js's default.
+  **Rejected:** always applied, Bevy's way.
