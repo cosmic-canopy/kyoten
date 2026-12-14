@@ -247,8 +247,27 @@ Jolt, though fps holds no moving body yet. Pushed at the owner's word (kyoten `a
 the owner answered question 27, the object layers' count, after asking for the peers checked again at source: (B), no
 fixed count ("I will take your rec", having asked for "as many as reasonably possible"). kama's `BitSet` holds a set,
 and what it lacks for this, a shared-bit test, equality and hashing, and a `const ref` operand, is KY-86.
+
+The owner then passed KY-86 to kama, and the session waited on the mutations, each run on a worktree of a pushed
+commit:
+- **KYR-82's part 2's 39** (on `b9c524f`): 38 caught at once. Kama's answer about its library, learned as having no
+  `+`, survived: the `live` fixture kept the answer from the baseline's run and never asked again. The `live` group now
+  erases it first and holds it kept and read, 21 cases, and the survivor and a kept answer never read are each caught
+  (`6b4c148`; components.md § Decided, 2026-12-14, its built entry).
+- **Jolt's adapter's 22** (on `a42010d`): 21 caught at once. A torque sent as an angular impulse survived, and the
+  force push now carries a torque held over its step (`f0c2cab`), 47 cases.
+
+CI on kama-jolt `fff716d` found the determinism scene's hash held on wasm everywhere but not natively on Linux and
+macOS. The scene's own maths moved it: the paddle's turn from `F32Quat.fromAxisAngle` took its sine and cosine from
+each platform's libm, and a macOS release build fused a multiply and an add. The tests program now declares kama's
+`reproducible-float`, and SPEC § Determinism names it as a condition of the same bits. The package leaves it to the
+program, as kyoten's adapter declares it, for the owner to object to (kama-jolt `8a22a0c`, AGENTS.jolt.md § Settled).
+Its CI passed on Linux and Windows; GitHub never acquired a macOS runner, as it did not for kyoten's macOS part 2 on
+`a42010d`. Pushed at the owner's word ("push if needed"): kama-jolt `8a22a0c`, and kyoten with `.siblings` naming it.
 **Next:**
-- **CI on the push,** a red job fixed first.
+- **CI on the push,** a red job fixed first. **kama-jolt's macOS leg on `8a22a0c` has not run:** its next CI run, or
+  the Mac's gate on kyoten's pin (`KAMA=$PWD/.kama-pin/kama ../kama-jolt/tools/test.sh`), holds the scene's hash on
+  arm64, debug and release, under `reproducible-float`.
 - **The object layers, JOLT-13's last item, on this machine next,** as question 27 decided (physics.md § Decided,
   2026-12-14): no fixed count, each distinct pair of sets a program uses one of Jolt's object layers, tested by one bit
   of a table of the seam's own, sets changed between steps, the sets kama's `BitSet` with KY-86's two workarounds.
@@ -256,11 +275,8 @@ and what it lacks for this, a shared-bit test, equality and hashing, and a `cons
 - **KYR-82's part 3 on this machine next,** kinematic bodies on relative children, each following the place its chain
   composes this step (physics.md § Decided, 2026-12-13, question 23): a hand or an enemy's hit boxes, now on Jolt
   too.
-- **KYR-82's part 2's mutations, the rest,** read from `.scratch/s82/mut.log` (the run on `../kyoten-wt-m`, from
-  `.scratch/s81/mutate.py`), each survivor sharpening its case or shown equivalent, the counts written in physics.md's
-  and components.md's part 2 built entries, then the worktree removed (`.scratch/s77/unlink-wt.ps1`).
-- **Jolt's adapter's 22 mutations,** after the push, on a fresh worktree of kyoten's pushed commit with
-  `tools/siblings.sh overrides` run in it: `.scratch/s82/mutate-pj.py <worktree>`, each anchor checked to apply.
+- **kama 0.9.1157 is on `dev`** (`cf6acea7`): its `861748ed` fixes KY-85, the Linux box's gap in `@kama/graphics`. A
+  bump is the owner's call, as a commit of its own with the smoke run on it (AGENTS.kyoten.md § Build).
 - **`@kama/jolt` 0.1.1 published** once JOLT-13's layers are built, one version for the row; until then the override
   stands in, and no lock names it.
 - **The Mac and the Linux box rebuild `.kama-pin` at 0.9.1152** (`7f9c5a4b`) after pulling, from a clean clone as
