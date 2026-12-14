@@ -15,8 +15,10 @@
 // And summed (components § Decided, 2026-12-13 and 2026-12-14): in Update `stoke`, once, as no entity, then `warm` from
 // ark, whose row runs first, and from mast's eye send mast heat, summed field by field, a float, a count and a vector,
 // and twice their load, summed by its own `+`, which counts its additions. Each step's sum is added onto mast's own.
+// Heat's `flow`, an `F32Vec3`, is summed by kama's answer that the type has a `+`, which the tool asks and keeps in
+// `out/kyoten/library.json` for the kama that answered: erased first, so each run asks it, and read when kept.
 
-import { Tally, Setup, Ran, eraseDir, ranAs, none, std::collections::DynamicArray };
+import { Tally, Setup, Ran, erase, eraseDir, read, write, ranAs, none, std::collections::DynamicArray };
 
 export { liveTests };
 
@@ -71,6 +73,9 @@ unsafe fn void liveTests(ref Tally t, ref Setup s) {
     ranAs(t: t, name: "live: kama pkg install", r: installed, want: 0, says: "");
 
     eraseDir(path: s.fixture(at: "live/src/generated"));
+    // A kept answer would give `flow`'s `+` without asking, so a run after the first would never ask.
+    string library = s.fixture(at: "live/out/kyoten/library.json");
+    erase(path: library);
     Ran ran = s.kyoten(command: "run", game: "live", more: none());
     // mast 0, mast/eye 1, post 2, post/eye 3, ark 4.
     ranAs(t: t, name: "live: `kyoten run`, processors reading `Current<C>` and sending `Send<C>` generated and run, mast and post each made with its eye, then ark",
@@ -134,6 +139,12 @@ unsafe fn void liveTests(ref Tally t, ref Setup s) {
               why: lacking(text: first, part: "frame 1", lines: two(a: "load 100 adds 4", b: ""))
                    + lacking(text: second, part: "frame 2", lines: two(a: "load 200 adds 8", b: "")));
 
+    // Kama is asked whether `F32Vec3` has a `+`, once, and its answer kept.
+    string kept = read(path: library);
+    t.verdict(name: "live: kama is asked whether Heat's `F32Vec3` has a `+`, and its answer kept: it has",
+              why: kept.contains(substring: "\"asked\":[\"std::math::F32Vec3\"],\"additive\":[\"std::math::F32Vec3\"]")
+                   ? "" : "out/kyoten/library.json holds: " + kept);
+
     // A release build prints no lost send, and lands every send as the debug build does.
     DynamicArray<string> release = DynamicArray.empty();
     release.add(item: "--release");
@@ -144,4 +155,14 @@ unsafe fn void liveTests(ref Tally t, ref Setup s) {
               why: (fastSaid.contains(substring: "kyoten: a send of") ? "it printed a lost send: " + fastSaid : "")
                    + lacking(text: fastSaid, part: "the release run",
                              lines: two(a: "bell: slot 0 rung 12 heard 11", b: "heat: slot 0 joules 0 sources 6 flow 2000 4000 6000 load 200 adds 8")));
+
+    // A kept answer is read, not asked again: kept as having no `+`, for the same kama, `F32Vec3` refuses `flow`. Then
+    // the answer is erased, asked again, and the game generated as it was.
+    write(path: library, text: kept.replace(old: "\"additive\":[\"std::math::F32Vec3\"]", with: "\"additive\":[]"));
+    Ran stale = s.kyoten(command: "generate", game: "live", more: none());
+    ranAs(t: t, name: "live: a kept answer about kama's library is read, not asked again: kept as having no `+`, `F32Vec3` refuses Heat's `flow`",
+          r: stale, want: 1, says: "its field `flow` is a `std::math::F32Vec3`, which has no `+`");
+    erase(path: library);
+    Ran again = s.kyoten(command: "generate", game: "live", more: none());
+    ranAs(t: t, name: "live: the kept answer erased, kama is asked again and Heat summed", r: again, want: 0, says: "");
 }

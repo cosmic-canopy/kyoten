@@ -3915,4 +3915,23 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
       to format 7, the second now holding a type's fields among its keys.
 
     `kyoten check` holds the engine's fence. CI runs the browser and release legs.
-  - **Mutations:** after the push, on a worktree, each on the fixture of the case it proves.
+  - **Mutations,** on a worktree of `b9c524f` after the push, each on the fixture of the case it proves: 27 of 27
+    caught, one after its case was sharpened. Physics' 13 are physics.md's.
+    - **The send queue's nine,** in the engine's cases: the sum unsorted, or keeping the first or the last send; the
+      lost send overwritten, naming the kept sender, taken twice, or its own earlier send left unsaid; a generation
+      dropped; and a release build wording a line.
+    - **The debug line printing nothing,** in the `live` fixture.
+    - **The tool's eleven.** In the `processors` fixture: a number read as having no `+`; a `@skip`ped field or a
+      private one not refused; a generic one's words; a type's own `+` ignored; the game's own type or a library type
+      not checked; `Min` let through; and `@skip` never read. In the `live` fixture: kama's answer about its library
+      learned as having no `+`, and a kept answer never read.
+    - **The generated code's six,** in the `live` fixture: a field taking the send in place of the sum, a type's own
+      `+` made field by field, a sum settled by `First`, a sum replacing its target, the lost send never taken, and
+      the line naming another component.
+
+    The answer learned with no `+` first survived. The fixture kept kama's answer in `out/kyoten/library.json` from the
+    baseline's run, for the same kama, so the tool never asked again, and nothing showed it: the tool prints no line
+    for its library as it does for a dependency's components. The `live` group now erases the kept answer first, so
+    each run asks. It holds the answer kept, `F32Vec3` with a `+`, and a kept answer read: one kept as having no `+`
+    refuses `Heat`'s `flow`, and once it is erased kama is asked again and `Heat` summed. 21 cases, 3 more. The
+    mutation turned 18 of them red, and the kept answer never read, written with them, turns its case red.

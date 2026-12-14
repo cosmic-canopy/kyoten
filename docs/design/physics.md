@@ -779,6 +779,14 @@ day: § Decided, 2026-12-14):
       generated lines 162 B less. So the change moves how the release build is optimized and compressed, not code
       the game runs.
     - The hello cube holds its record to the byte.
+  - **Mutations,** on a worktree of `b9c524f` after the push, each on the fixture of the case it proves: the 13 of the
+    pushes and velocities are each caught.
+    - In the engine's cases: the velocity set after the push, a push or a velocity not spent, a kinematic body pushed,
+      the counts not restarted or counting any step, a velocity counted as a push, the torque or the angular velocity
+      dropped, a push read as a velocity, and `moveBodies` applying nothing.
+    - In the tool's `physical` fixture: `Body` requiring no `Push`, and a push landed by `First`.
+
+    The send queue's, the tool's and the generated code's are components.md's.
 
 - **2026-12-14, built: bodies that move, on Jolt, KYR-82's first and second parts' Jolt half** (the eighty-second
   session, kama-jolt `937859a` and `26f16d5`, and kyoten `4d7db5f`), test-first on kama 0.9.1152. Part 1's stopgap
@@ -819,13 +827,13 @@ day: § Decided, 2026-12-14):
       moves, a dynamic body, `CharacterGround.groundVelocity` is the one from before the step, a step old when the game
       reads it. Reading it anew after the step, which Jolt's header offers "if the ground body has moved / changed
       velocity", means writing `CharacterGround` after the step: an item of KYR-86's, in its turn.
-  - **Tested:** Jolt's adapter has 46 cases, 14 more:
+  - **Tested:** Jolt's adapter has 47 cases, 15 more:
     - a dynamic and a kinematic body added, one past Jolt's bodies refused as `BodyLimit`, replacing part 1's two
       refused as `Motion`;
     - each density not above 0 or not finite refused as `Shape`, holding no room;
     - on the contract, each value worked by hand:
       - a push's impulses, 1 m/s and 1 rad/s by mass and inertia from density;
-      - its force, 0.1 m/s over the step less damping, then spent;
+      - its force, 0.1 m/s over the step less damping, and its torque, 1 rad/s, then both spent;
       - a kinematic move at the velocity that takes it there;
       - each part of a velocity set alone;
       - a body placed;
@@ -837,7 +845,13 @@ day: § Decided, 2026-12-14):
       - the door following its entity;
       - the run's hash, `BODIES_HASH`, recorded and held twice in one program.
 
-    The walk's `WALK_HASH` holds unchanged. Mutations run after the push, on a worktree.
+    The walk's `WALK_HASH` holds unchanged.
+  - **The adapter's 22 mutations,** on a worktree of `a42010d` after the push, are each caught, one after its case
+    was sharpened (`f0c2cab`). A torque sent as an angular impulse survived, since the one case sending a torque asked
+    only that it woke a sleeper. The force push now carries 5,000 N·m about X on the 500 kg cube, whose inertia is
+    83.3 kg·m² about every axis: 1 rad/s over the step less damping, where as an impulse it is 60 rad/s at once,
+    which Jolt caps at 0.25π·60, about 47.1 rad/s. On the sharpened case the survivor and the two mutations sending
+    no force or no torque are each red.
   - **fps's web code is 626,839 B on emcc 7.0.4,** 231 B over 626,608 B, all of it wasm, written with its reason (fps
     `4e009bc`). fps holds no `Body` and sends no `Push` or `SetVelocity`, so it runs none of the new code. What grows is
     Jolt's adapter's five members, Jolt's calls where each refused or panicked, linked into every game on Jolt. The
