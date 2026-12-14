@@ -272,8 +272,8 @@ here was building KR-537, which is KY-86: `BitSet`'s shared-bit test, equality a
 The owner set the order ("A (Recommended)"): KYR-82's part 3 first; then the bump to the kama that lands KR-537,
 closing KY-85 and KY-86; then JOLT-13's layers on the real `BitSet`, with no workaround. Laying part 3 out from the
 code raised question 28, how the step knows to compose a child's place before the bodies move without naming
-physics. The owner asked back three times, the peers were read at source, and the answer is (A): a relative child's place is current wherever it is read
-(physics.md § Decided, 2026-12-14). Part 3 is built on it (`de1b3ea`; physics.md § Decided, 2026-12-14, its entry on
+physics. The owner asked back three times, the peers were read at source, and the answer is (A): a relative child's
+place is current wherever it is read (physics.md § Decided, 2026-12-14). Part 3 is built on it (`de1b3ea`; physics.md § Decided, 2026-12-14, its entry on
 part 3), test-first: a kinematic body on a relative child, moved to the place its chain composes at the step and
 placed at once by its root's teleport, its motion read; a dynamic one refused at build; and before each processor given
 a relative child's place, the chains a processor before it left stale composed, parents first. Natively in debug the
