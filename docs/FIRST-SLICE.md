@@ -5158,8 +5158,7 @@ commit:
   enum, a constructor a component type; that a light is aimed by a typed `LightAim`; that nodes carry three.js's names;
   that the package moves to 0.2.0; that `getObjectByName` searches a node's children until KR-395 lands; and, after a
   survey of the peers, that a material's state is one `MaterialState`.
-- **Next here:** first, CI on kama-graphics c6f2ade read, its three legs running at the session's end, and a red leg
-  fixed first. Then step 1d's second part goes on, test-first: vertex colours, flat normals where a primitive gives
+- **Next here:** CI on kama-graphics c6f2ade is green on its three legs, as on aa6f9e1. Step 1d's second part goes on, test-first: vertex colours, flat normals where a primitive gives
   none, and strips and fans drawn as triangles, as three.js's `toTrianglesDrawMode`. The first two make a material's
   shader depend on its geometry's attributes, which the renderer's one fixed layout, position and normal, does not
   yet: a material compiled for each vertex layout it draws, as area 3's item 3 keys a pipeline ("the material's graph,
