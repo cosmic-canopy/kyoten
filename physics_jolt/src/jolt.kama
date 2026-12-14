@@ -21,8 +21,8 @@
 //   teleport, so its next move does not start from the ground it left.
 // - **A stopgap, named:** a body that moves, dynamic or kinematic, is refused at load as `Motion` until `@kama/jolt`'s
 //   JOLT-13 binds what moving one takes, a kinematic move, a teleport and a shape's density (kyoten's KYR-82, its first
-//   part, physics.md § Decided, 2026-12-13), and this adapter moves them on it; so nothing reaches its kinematic move or
-//   its placing, which say so if anything ever does.
+//   part, physics.md § Decided, 2026-12-13), and this adapter moves them on it; so nothing reaches its kinematic move,
+//   its placing, its push or its velocity set (KYR-82's second part, 2026-12-14), which say so if anything ever does.
 // - A step is Jolt's update in one collision step per 1/60 s, rounded up, as Jolt advises. Its report is not read yet:
 //   a step that dropped contacts reaches no one until the contract's step answers it (physics.md § Decided, a stopgap,
 //   named), and no step of a world of static bodies and characters can drop one.
@@ -132,6 +132,14 @@ type resource Jolt implements PhysicsBackend<This> {
     }
 
     public fn void placeBody(BodyId body, F32Vec3 position, F32Quat rotation) {
+        panic(msg: "physics_jolt: no body moves until @kama/jolt's JOLT-13: `addMoving` refuses each");
+    }
+
+    public fn void pushBody(BodyId body, F32Vec3 force, F32Vec3 torque, F32Vec3 impulse, F32Vec3 angularImpulse) {
+        panic(msg: "physics_jolt: no body moves until @kama/jolt's JOLT-13: `addMoving` refuses each");
+    }
+
+    public fn void setVelocity(BodyId body, Optional<F32Vec3> linear, Optional<F32Vec3> angular) {
         panic(msg: "physics_jolt: no body moves until @kama/jolt's JOLT-13: `addMoving` refuses each");
     }
 

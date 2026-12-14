@@ -9,7 +9,8 @@ import {
     kyoten::physics::PhysicsBackend, kyoten::physics::PhysicsSettings, kyoten::physics::PhysicsRefused,
     kyoten::physics::BodyId, kyoten::physics::CharacterId, kyoten::physics::BodyShape, kyoten::physics::BodyState,
     kyoten::physics::CharacterMoved, kyoten::physics::Physics, kyoten::physics::Collider,
-    kyoten::physics::MotionType, kyoten::physics::Body, kyoten::physics::BodyMotion,
+    kyoten::physics::MotionType, kyoten::physics::Body, kyoten::physics::BodyMotion, kyoten::physics::Push,
+    kyoten::physics::SetVelocity,
     kyoten::physics::Character, kyoten::physics::CharacterMotion, kyoten::physics::CharacterGround,
     kyoten::physics::GroundState,
     kyoten::physics::addCollider, kyoten::physics::removeCollider, kyoten::physics::addBody, kyoten::physics::removeBody,
@@ -19,8 +20,8 @@ import {
 
 export { physicsTests };
 
-// A body that moves, as the fake keeps it: where it is, how it moves, its motion, and whether a kinematic move was asked
-// of it since its last step, and to where.
+// A body that moves, as the fake keeps it: where it is, how it moves, its motion, whether a kinematic move was asked
+// of it since its last step, and to where, its mass, and the force and torque pushing it over the next step.
 type value FakeBody {
     public F32Vec3 at;
     public F32Quat turn;
@@ -30,25 +31,34 @@ type value FakeBody {
     public bool asked;
     public F32Vec3 target;
     public F32Quat targetTurn;
+    public float32 mass;
+    public F32Vec3 force;
+    public F32Vec3 torque;
 
-    public ctor of(F32Vec3 at, F32Quat turn, MotionType motion) {
+    public ctor of(F32Vec3 at, F32Quat turn, MotionType motion, float32 mass) {
         this.at = at;
         this.turn = turn;
         this.linear = F32Vec3.zero();
-        this.angular = F32Vec3.zero();
+        this.angular = motion == MotionType::Dynamic ? F32Vec3.unitY() : F32Vec3.zero();
         this.motion = motion;
         this.asked = false;
         this.target = at;
         this.targetTurn = turn;
+        this.mass = mass;
+        this.force = F32Vec3.zero();
+        this.torque = F32Vec3.zero();
     }
 }
 
 // A backend that says what it was asked, a line each, keeps the last values it was handed, and moves a character as a
 // point over a floor at y = 0: standing on it at or below it, in the air above. It holds `bodies` bodies at most, a
 // solid character's own included, refuses a box with a half size not above 0, a moving body of a density not above 0,
-// and a world of no bodies. Each step, a dynamic body falls by its settings' gravity, its velocity first, and turns about
-// its Y axis at 1 radian a second; a kinematic body asked to move is put where it was asked, at the velocity that takes it
-// there, and one not asked stands still. A body standing still sleeps.
+// and a world of no bodies. A dynamic body is made turning about its Y axis at 1 radian a second, and each step falls by
+// its settings' gravity, its velocity first, and turns about its angular velocity; a kinematic body asked to move is put
+// where it was asked, at the velocity that takes it there, and one not asked stands still. A body standing still sleeps.
+// A dynamic body's mass is its density times its box's volume, and its inertia, the fake's own, its mass about every
+// axis: a push's impulse and angular impulse change its velocities at once by them, and its force and torque over the
+// next step, each spent there; a velocity set takes the place of each part it gives.
 type resource FakeBackend implements PhysicsBackend<This> {
     int32 limit;
     F32Vec3 gravity;
@@ -62,6 +72,7 @@ type resource FakeBackend implements PhysicsBackend<This> {
     F32Quat lastTurnHeld;
     float32 lastDtHeld = 0.0;
     int32 stepsHeld = 0;
+    Push lastPushHeld = Push.make();
 
     ctor of(int32 limit, F32Vec3 gravity) {
         this.limit = limit;
@@ -102,7 +113,8 @@ type resource FakeBackend implements PhysicsBackend<This> {
         this.next = this.next + 1;
         string kind = motion == MotionType::Dynamic ? "dynamic" : "kinematic";
         this.asked.add(item: kind + " ${id}");
-        this.moving.put(key: id, value: FakeBody.of(at: position, turn: rotation, motion: motion));
+        float32 mass = shape.density * 8.0 * h.x * h.y * h.z;
+        this.moving.put(key: id, value: FakeBody.of(at: position, turn: rotation, motion: motion, mass: mass));
         this.lastShapeHeld = shape;
         this.lastAtHeld = position;
         this.lastTurnHeld = rotation;
@@ -139,6 +151,33 @@ type resource FakeBackend implements PhysicsBackend<This> {
         this.asked.add(item: "place body ${id}");
         this.lastAtHeld = position;
         this.lastTurnHeld = rotation;
+    }
+
+    public fn void pushBody(BodyId body, F32Vec3 force, F32Vec3 torque, F32Vec3 impulse, F32Vec3 angularImpulse) {
+        uint64 id = body.raw();
+        FakeBody b = this.moving.getRef(key: id);
+        float32 per = 1.0 / b.mass;
+        b.linear = b.linear + impulse * per;
+        b.angular = b.angular + angularImpulse * per;
+        b.force = b.force + force;
+        b.torque = b.torque + torque;
+        this.moving.put(key: id, value: b);
+        this.asked.add(item: "push ${id}");
+        this.lastPushHeld = Push.make();
+        this.lastPushHeld.force = force;
+        this.lastPushHeld.torque = torque;
+        this.lastPushHeld.impulse = impulse;
+        this.lastPushHeld.angularImpulse = angularImpulse;
+    }
+
+    public fn void setVelocity(BodyId body, Optional<F32Vec3> linear, Optional<F32Vec3> angular) {
+        uint64 id = body.raw();
+        FakeBody b = this.moving.getRef(key: id);
+        string parts = "";
+        match (linear) { case Some(value: v): { b.linear = v; parts = " linear"; } case None: { } };
+        match (angular) { case Some(value: v): { b.angular = v; parts = parts + " angular"; } case None: { } };
+        this.moving.put(key: id, value: b);
+        this.asked.add(item: "set velocity ${id}" + parts);
     }
 
     public fn BodyState bodyState(BodyId body) {
@@ -197,11 +236,17 @@ type resource FakeBackend implements PhysicsBackend<This> {
         foreach (uint64 id in ids) {
             FakeBody b = this.moving.getRef(key: id);
             if (b.motion == MotionType::Dynamic) {
-                b.linear = b.linear + this.gravity * dt;
+                float32 per = 1.0 / b.mass;
+                b.linear = b.linear + (this.gravity + b.force * per) * dt;
+                b.angular = b.angular + b.torque * (per * dt);
+                b.force = F32Vec3.zero();
+                b.torque = F32Vec3.zero();
                 b.at = b.at + b.linear * dt;
-                b.angular = F32Vec3.unitY();
-                F32Quat spun = b.turn * F32Quat.fromAxisAngle(axis: F32Vec3.unitY(), rad: dt);
-                b.turn = spun.normalized();
+                float32 rate = b.angular.length();
+                if (rate > 0.0) {
+                    F32Quat spun = b.turn * F32Quat.fromAxisAngle(axis: b.angular * (1.0 / rate), rad: rate * dt);
+                    b.turn = spun.normalized();
+                }
             } else if (b.asked) {
                 b.at = b.target;
                 b.turn = b.targetTurn;
@@ -227,6 +272,10 @@ type resource FakeBackend implements PhysicsBackend<This> {
     public const fn F32Quat lastTurn() { return this.lastTurnHeld; }
     public const fn float32 lastDt() { return this.lastDtHeld; }
     public const fn int32 steps() { return this.stepsHeld; }
+    public const fn Push lastPush() { return this.lastPushHeld; }
+    // Body `id`'s velocities as the fake holds them now, before its next step.
+    public const fn F32Vec3 linearOf(uint64 id) { FakeBody b = this.moving.getRef(key: id); return b.linear; }
+    public const fn F32Vec3 angularOf(uint64 id) { FakeBody b = this.moving.getRef(key: id); return b.angular; }
 }
 
 fn bool near(float32 a, float32 b) {
@@ -504,6 +553,8 @@ fn Body kinematic() {
 fn void bodies(ref Tally t) {
     ZoneGrid grid = ZoneGrid.of(size: 64);
     Handle me = Handle.of(slot: 4, generation: 1);
+    Push idle = Push.make();
+    SetVelocity still = SetVelocity.make();
 
     // `Body`'s hook first, as the generated world runs them, in the order of their full paths.
     Physics<FakeBackend> p = world();
@@ -570,7 +621,7 @@ fn void bodies(ref Tally t) {
     string whyKin = refusedAs(r: addBody(physics: k, grid: grid, me: me, body: swing, collider: Collider.make(), transform: door));
     door.position.x = -19.0;
     door.rotateY(by: 0.25);
-    moveBodies(physics: k, grid: grid, me: me, body: swing, transform: door, time: Time.of(dt: 0.5, step: 1));
+    moveBodies(physics: k, grid: grid, me: me, body: swing, transform: door, push: idle, velocity: still, time: Time.of(dt: 0.5, step: 1));
     simulate(physics: k, time: Time.of(dt: 0.5, step: 1));
     BodyMotion motion = BodyMotion.make();
     WorldTransform seen = door;
@@ -590,7 +641,7 @@ fn void bodies(ref Tally t) {
     t.verdict(name: "physics: a kinematic body moves to its entity's place over the step, a place the game gave before its body was made not put again, its transform left as the game wrote it, and its motion the velocity that took it there",
               why: whyKin);
 
-    moveBodies(physics: k, grid: grid, me: me, body: swing, transform: door, time: Time.of(dt: 0.5, step: 2));
+    moveBodies(physics: k, grid: grid, me: me, body: swing, transform: door, push: idle, velocity: still, time: Time.of(dt: 0.5, step: 2));
     simulate(physics: k, time: Time.of(dt: 0.5, step: 2));
     readBodies(physics: k, grid: grid, me: me, body: swing, transform: door, motion: motion);
     t.verdict(name: "physics: a kinematic body left where it is stands still, and sleeps",
@@ -604,7 +655,7 @@ fn void bodies(ref Tally t) {
     uint32 cuts = box.cuts();
     WorldTransform turned = box;
     turned.rotateY(by: 0.5);
-    moveBodies(physics: d, grid: grid, me: me, body: falls, transform: box, time: Time.of(dt: 0.5, step: 1));
+    moveBodies(physics: d, grid: grid, me: me, body: falls, transform: box, push: idle, velocity: still, time: Time.of(dt: 0.5, step: 1));
     simulate(physics: d, time: Time.of(dt: 0.5, step: 1));
     BodyMotion fall = BodyMotion.make();
     readBodies(physics: d, grid: grid, me: me, body: falls, transform: box, motion: fall);
@@ -625,7 +676,7 @@ fn void bodies(ref Tally t) {
 
     // A transform placed by the game: its body put there at once, before its next step, once; a kinematic one too.
     box.place(zone: ZoneCoord.of(x: 0, y: 0, z: 0), position: F32Vec3.of(x: 3.0, y: 4.0, z: 5.0));
-    moveBodies(physics: d, grid: grid, me: me, body: falls, transform: box, time: Time.of(dt: 0.5, step: 2));
+    moveBodies(physics: d, grid: grid, me: me, body: falls, transform: box, push: idle, velocity: still, time: Time.of(dt: 0.5, step: 2));
     string whyPlace = "";
     string saidPlace = d.solver().said();
     if (saidPlace != saidDyn + ", place body 1") { whyPlace = "asked `${saidPlace}`"; }
@@ -635,11 +686,11 @@ fn void bodies(ref Tally t) {
     if (whyPlace.isEmpty() && !sameTurn(a: d.solver().lastTurn(), b: box.rotation)) {
         whyPlace = "not turned as its transform is, 0.5 rad about Y";
     }
-    moveBodies(physics: d, grid: grid, me: me, body: falls, transform: box, time: Time.of(dt: 0.5, step: 3));
+    moveBodies(physics: d, grid: grid, me: me, body: falls, transform: box, push: idle, velocity: still, time: Time.of(dt: 0.5, step: 3));
     string saidAgain = d.solver().said();
     if (whyPlace.isEmpty() && saidAgain != saidPlace) { whyPlace = "placed again: `${saidAgain}`"; }
     door.place(zone: ZoneCoord.of(x: 0, y: 0, z: 0), position: F32Vec3.of(x: 6.0, y: 0.0, z: 0.0));
-    moveBodies(physics: k, grid: grid, me: me, body: swing, transform: door, time: Time.of(dt: 0.5, step: 3));
+    moveBodies(physics: k, grid: grid, me: me, body: swing, transform: door, push: idle, velocity: still, time: Time.of(dt: 0.5, step: 3));
     string saidSwing = k.solver().said();
     if (whyPlace.isEmpty() && !saidSwing.endsWith(suffix: "step, place body 1")) {
         whyPlace = "a kinematic body placed asked `${saidSwing}`, wanted it put there, not moved there";
@@ -671,6 +722,125 @@ fn void bodies(ref Tally t) {
               why: moved.contains(substring: "`Body`") && moved.contains(substring: "`backends`") ? "" : "says `${moved}`");
 }
 
+// A unit box of 100 kg, at rest where `crate()` is, made dynamic or kinematic in `p` for `me`.
+fn string madeAt(ref Physics<FakeBackend> p, const ref ZoneGrid grid, Handle me, const ref Body body, const ref WorldTransform at) {
+    Collider light = Collider.make();
+    light.density = 100.0;
+    return refusedAs(r: addBody(physics: p, grid: grid, me: me, body: body, collider: light, transform: at));
+}
+
+// Pushes and velocities set (physics.md § Decided, 2026-12-14, questions 24 and 25), on a unit box of 100 kg: the
+// fake's inertia is its mass about every axis, so 1 N·s moves it 1 cm a second, and turns it 1 cm a second.
+fn void pushes(ref Tally t) {
+    ZoneGrid grid = ZoneGrid.of(size: 64);
+    Handle me = Handle.of(slot: 4, generation: 1);
+    WorldTransform at = crate();
+    SetVelocity still = SetVelocity.make();
+    Push idle = Push.make();
+
+    // An impulse and an angular impulse at once, a force and a torque over the step, each by the body's mass.
+    Physics<FakeBackend> p = world();
+    Body falls = Body.make();
+    string why = madeAt(p: p, grid: grid, me: me, body: falls, at: at);
+    Push hit = Push.make();
+    hit.impulse = F32Vec3.of(x: 200.0, y: 0.0, z: 0.0);
+    hit.angularImpulse = F32Vec3.of(x: 0.0, y: 100.0, z: 0.0);
+    hit.force = F32Vec3.of(x: 0.0, y: 0.0, z: 400.0);
+    hit.torque = F32Vec3.of(x: 100.0, y: 0.0, z: 0.0);
+    Push sent = hit;
+    moveBodies(physics: p, grid: grid, me: me, body: falls, transform: at, push: hit, velocity: still, time: Time.of(dt: 0.5, step: 1));
+    Push asked = p.solver().lastPush();
+    if (why.isEmpty() && !(nearVec(a: asked.force, b: sent.force) && nearVec(a: asked.torque, b: sent.torque)
+                           && nearVec(a: asked.impulse, b: sent.impulse)
+                           && nearVec(a: asked.angularImpulse, b: sent.angularImpulse))) {
+        why = "the backend was asked force " + shown(v: asked.force) + ", torque " + shown(v: asked.torque) + ", impulse "
+            + shown(v: asked.impulse) + " and angular impulse " + shown(v: asked.angularImpulse) + ", not what was sent";
+    }
+    simulate(physics: p, time: Time.of(dt: 0.5, step: 1));
+    BodyMotion motion = BodyMotion.make();
+    readBodies(physics: p, grid: grid, me: me, body: falls, transform: at, motion: motion);
+    string said = p.solver().said();
+    if (why.isEmpty() && said != "dynamic 1, push 1, step") { why = "asked `${said}`"; }
+    if (why.isEmpty() && !nearVec(a: motion.linear, b: F32Vec3.of(x: 2.0, y: -4.905, z: 2.0))) {
+        why = "moves at " + shown(v: motion.linear) + ", wanted (2, -4.905, 2): 200 N·s on 100 kg, half a second's fall, and 400 N for half a second";
+    }
+    if (why.isEmpty() && !nearVec(a: motion.angular, b: F32Vec3.of(x: 0.5, y: 2.0, z: 0.0))) {
+        why = "turns at " + shown(v: motion.angular) + ", wanted (0.5, 2, 0): its spin, 100 N·m·s at once, and 100 N·m for half a second";
+    }
+    t.verdict(name: "physics: a push reaches a dynamic body's backend whole, its impulse and angular impulse moving it at once and its force and torque over the step, each by its mass",
+              why: why);
+
+    // Spent: the push is zeroed once applied, and the next step asks nothing more of the backend.
+    string whySpent = hit.pushes() ? "the push was left to push again" : "";
+    moveBodies(physics: p, grid: grid, me: me, body: falls, transform: at, push: hit, velocity: still, time: Time.of(dt: 0.5, step: 2));
+    string saidSpent = p.solver().said();
+    if (whySpent.isEmpty() && saidSpent != said) { whySpent = "asked `${saidSpent}`"; }
+    t.verdict(name: "physics: a push is spent once applied: zeroed, and nothing is asked of the backend the next step",
+              why: whySpent);
+
+    // A velocity set outright, whole, before the step's pushes; then one part alone, the other left.
+    Physics<FakeBackend> v = world();
+    string whySet = madeAt(p: v, grid: grid, me: me, body: falls, at: at);
+    SetVelocity thrown = SetVelocity.make();
+    thrown.linear = Optional::Some(value: F32Vec3.of(x: 0.0, y: 0.0, z: 12.0));
+    thrown.angular = Optional::Some(value: F32Vec3.of(x: 6.0, y: 0.0, z: 0.0));
+    Push shove = Push.make();
+    shove.impulse = F32Vec3.of(x: 100.0, y: 0.0, z: 0.0);
+    moveBodies(physics: v, grid: grid, me: me, body: falls, transform: at, push: shove, velocity: thrown, time: Time.of(dt: 0.5, step: 1));
+    string saidSet = v.solver().said();
+    F32Vec3 linear = v.solver().linearOf(id: 1);
+    F32Vec3 angular = v.solver().angularOf(id: 1);
+    if (whySet.isEmpty() && saidSet != "dynamic 1, set velocity 1 linear angular, push 1") { whySet = "asked `${saidSet}`"; }
+    if (whySet.isEmpty() && !(nearVec(a: linear, b: F32Vec3.of(x: 1.0, y: 0.0, z: 12.0)) && nearVec(a: angular, b: F32Vec3.of(x: 6.0, y: 0.0, z: 0.0)))) {
+        whySet = "moves at " + shown(v: linear) + " turning at " + shown(v: angular) + ", wanted (1, 0, 12) and (6, 0, 0): the velocity set, then the push";
+    }
+    if (whySet.isEmpty() && thrown.sets()) { whySet = "the command was left to set again"; }
+    if (whySet.isEmpty() && shove.pushes()) { whySet = "the push was left to push again"; }
+    SetVelocity pad = SetVelocity.make();
+    pad.linear = Optional::Some(value: F32Vec3.of(x: 0.0, y: 8.0, z: 0.0));
+    moveBodies(physics: v, grid: grid, me: me, body: falls, transform: at, push: idle, velocity: pad, time: Time.of(dt: 0.5, step: 2));
+    F32Vec3 padded = v.solver().linearOf(id: 1);
+    F32Vec3 kept = v.solver().angularOf(id: 1);
+    string saidPad = v.solver().said();
+    if (whySet.isEmpty() && !saidPad.endsWith(suffix: "push 1, set velocity 1 linear")) { whySet = "a part alone asked `${saidPad}`"; }
+    if (whySet.isEmpty() && !(nearVec(a: padded, b: F32Vec3.of(x: 0.0, y: 8.0, z: 0.0)) && nearVec(a: kept, b: F32Vec3.of(x: 6.0, y: 0.0, z: 0.0)))) {
+        whySet = "a part alone left it moving at " + shown(v: padded) + " turning at " + shown(v: kept) + ", wanted (0, 8, 0), its spin kept";
+    }
+    moveBodies(physics: v, grid: grid, me: me, body: falls, transform: at, push: idle, velocity: pad, time: Time.of(dt: 0.5, step: 3));
+    string saidAfter = v.solver().said();
+    if (whySet.isEmpty() && saidAfter != saidPad) { whySet = "set again: `${saidAfter}`"; }
+    t.verdict(name: "physics: a velocity set outright takes its body's velocity before the step's pushes, a part alone leaving the other, and is spent once applied",
+              why: whySet);
+
+    // Kinematic: the game places it, so its pushes and velocities set are dropped, counted by step, and spent.
+    Physics<FakeBackend> k = world();
+    Body placed = kinematic();
+    string whyKin = madeAt(p: k, grid: grid, me: me, body: placed, at: at);
+    Push nudge = Push.make();
+    nudge.impulse = F32Vec3.unitX();
+    SetVelocity fling = SetVelocity.make();
+    fling.angular = Optional::Some(value: F32Vec3.unitZ());
+    moveBodies(physics: k, grid: grid, me: me, body: placed, transform: at, push: nudge, velocity: fling, time: Time.of(dt: 0.5, step: 4));
+    string saidKin = k.solver().said();
+    int32 lostPushes = k.pushesDropped(step: 4);
+    int32 lostSets = k.velocitiesDropped(step: 4);
+    if (whyKin.isEmpty() && saidKin != "kinematic 1, move kinematic 1") { whyKin = "asked `${saidKin}`"; }
+    if (whyKin.isEmpty() && !(lostPushes == 1 && lostSets == 1)) { whyKin = "counted ${lostPushes} pushes and ${lostSets} velocities dropped, wanted 1 each"; }
+    if (whyKin.isEmpty() && (nudge.pushes() || fling.sets())) { whyKin = "left to be dropped again"; }
+    Push again = Push.make();
+    again.force = F32Vec3.unitY();
+    moveBodies(physics: k, grid: grid, me: me, body: placed, transform: at, push: again, velocity: still, time: Time.of(dt: 0.5, step: 5));
+    int32 nextPushes = k.pushesDropped(step: 5);
+    int32 nextSets = k.velocitiesDropped(step: 5);
+    int32 before = k.pushesDropped(step: 4);
+    if (whyKin.isEmpty() && !(nextPushes == 1 && nextSets == 0)) {
+        whyKin = "the next step counted ${nextPushes} pushes and ${nextSets} velocities, wanted 1 and 0: each step counts from none";
+    }
+    if (whyKin.isEmpty() && before != 0) { whyKin = "a step past answers ${before} dropped, wanted none: the counts are the step's"; }
+    t.verdict(name: "physics: a kinematic body's pushes and velocities set are dropped, since the game places it, counted by step and spent",
+              why: whyKin);
+}
+
 fn void physicsTests(ref Tally t) {
     makeWorld(t: t);
     colliders(t: t);
@@ -678,4 +848,5 @@ fn void physicsTests(ref Tally t) {
     characters(t: t);
     steps(t: t);
     bodies(t: t);
+    pushes(t: t);
 }

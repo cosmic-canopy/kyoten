@@ -2,10 +2,13 @@
 // processor reads another entity's component live through `Current<C>`, which answers `Here` with a copy, `Gone` or
 // `Unloaded`, and changes another entity's only by a send, which lands at the phase's end. Sends to one target fold
 // by `First`: the lowest sender's handle, then the order of its `add` calls, every losing send dropped whole and
-// counted, as is each send that cannot land, by its reason.
+// counted, as is each send that cannot land, by its reason. Sends of a C that sums (components § Decided, 2026-12-13)
+// are added in that same order, so their sum is the same whatever order the rows ran in, and none is lost. The first
+// send of a run to lose `First` is kept once for the debug build's line (components § Decided, 2026-12-14).
 
 import { std::collections::DynamicArray, Tally, kyoten::frame::Handle, kyoten::world::Found, kyoten::world::Current,
-         kyoten::world::Send, kyoten::world::SendQueue, kyoten::world::SendDrop };
+         kyoten::world::Send, kyoten::world::SendQueue, kyoten::world::SendDrop, kyoten::world::Adder,
+         kyoten::world::LostSend, kyoten::world::lostLine };
 
 export { sendTests };
 
@@ -271,6 +274,188 @@ fn void noRow(ref Tally t) {
     t.verdict(name: "Send<C>: a send from no row loses First to a row's, at a fresh queue and after a phase's end", why: fresh && after ? "" : "it holds ${first}, then ${second}");
 }
 
+// The adder the generated world writes for a C that sums, here by Aim's one field.
+type value AddAims implements Adder<Aim> {
+    public ctor make() { }
+    public const fn Aim add(Aim a, Aim b) { return Aim.of(pitch: a.pitch + b.pitch); }
+}
+
+// The queue settled as a C that sums.
+fn void settleSum(ref SendQueue<Aim> q) {
+    AddAims adds = AddAims.make();
+    Adder<Aim> by = adds;
+    q.settleSum(by: by);
+}
+
+fn void sumLone(ref Tally t) {
+    SendQueue<Aim> q = SendQueue.make();
+    q.from(sender: h(slot: 4));
+    { Send<Aim> s = q; aimAt(aims: s, target: h(slot: 9), pitch: 0.5); }
+    settleSum(q: q);
+    DynamicArray<uint32> targets = DynamicArray.empty(); targets.add(item: 9);
+    DynamicArray<float32> pitches = DynamicArray.empty(); pitches.add(item: 0.5);
+    bool ok = holds(q: q, targets: targets, pitches: pitches) && noDrops(q: q);
+    string got = landed(q: q);
+    t.verdict(name: "Send<C>: of a C that sums, a lone send lands as it was sent", why: ok ? "" : "it holds ${got}");
+}
+
+// Three senders to one target, their rows run highest first: all three added, none lost.
+fn void sumSenders(ref Tally t) {
+    SendQueue<Aim> q = SendQueue.make();
+    q.from(sender: h(slot: 7));
+    { Send<Aim> s = q; aimAt(aims: s, target: h(slot: 3), pitch: 1.0); }
+    q.from(sender: h(slot: 5));
+    { Send<Aim> s = q; aimAt(aims: s, target: h(slot: 3), pitch: 2.0); }
+    q.from(sender: h(slot: 2));
+    { Send<Aim> s = q; aimAt(aims: s, target: h(slot: 3), pitch: 4.0); }
+    settleSum(q: q);
+    DynamicArray<uint32> targets = DynamicArray.empty(); targets.add(item: 3);
+    DynamicArray<float32> pitches = DynamicArray.empty(); pitches.add(item: 7.0);
+    bool ok = holds(q: q, targets: targets, pitches: pitches) && noDrops(q: q);
+    string got = landed(q: q);
+    t.verdict(name: "Send<C>: of a C that sums, every sender's send to one target is added, and none is lost", why: ok ? "" : "it holds ${got}");
+}
+
+// Senders 1, 2 and 3 each send one aim to target 6, 1e8, 1 and -1e8, their rows run in the order given: in float32,
+// 1e8 + 1 is 1e8, so the sum is 0 added in senders' order, and 1 added as -1e8, 1e8, 1.
+fn float32 sumOf(Handle first, Handle second, Handle third) {
+    SendQueue<Aim> q = SendQueue.make();
+    DynamicArray<Handle> order = DynamicArray.empty();
+    order.add(item: first); order.add(item: second); order.add(item: third);
+    isize i = 0;
+    while (i < order.length()) {
+        Handle sender = order[i];
+        q.from(sender: sender);
+        float32 pitch = sender.slot() == 1 ? 100000000.0 : (sender.slot() == 2 ? 1.0 : -100000000.0);
+        { Send<Aim> s = q; aimAt(aims: s, target: h(slot: 6), pitch: pitch); }
+        i = i + 1;
+    }
+    settleSum(q: q);
+    if (q.count() != 1 || q.targetAt(index: 0).slot() != 6) { return -1.0; }
+    Aim sum = q.valueAt(index: 0);
+    return sum.pitch;
+}
+
+fn void sumOrder(ref Tally t) {
+    float32 ordered = sumOf(first: h(slot: 1), second: h(slot: 2), third: h(slot: 3));
+    float32 last = sumOf(first: h(slot: 3), second: h(slot: 1), third: h(slot: 2));
+    float32 middle = sumOf(first: h(slot: 1), second: h(slot: 3), third: h(slot: 2));
+    float32 reversed = sumOf(first: h(slot: 3), second: h(slot: 2), third: h(slot: 1));
+    bool ok = ordered == 0.0 && last == 0.0 && middle == 0.0 && reversed == 0.0;
+    t.verdict(name: "Send<C>: a sum of floats is the same in any order of rows, added in senders' order",
+              why: ok ? "" : "want 0 each, got ${ordered}, ${last}, ${middle}, ${reversed} (-1: not one sum to target 6)");
+}
+
+fn void sumTargets(ref Tally t) {
+    SendQueue<Aim> q = SendQueue.make();
+    q.from(sender: h(slot: 2));
+    { Send<Aim> s = q; aimAt(aims: s, target: h(slot: 5), pitch: 50.0); aimAt(aims: s, target: h(slot: 1), pitch: 10.0); }
+    q.from(sender: h(slot: 1));
+    { Send<Aim> s = q; aimAt(aims: s, target: h(slot: 5), pitch: 5.0); aimAt(aims: s, target: h(slot: 1), pitch: 1.0); aimAt(aims: s, target: Handle.none(), pitch: 9.0); aimAt(aims: s, target: h(slot: 3), pitch: 3.0); }
+    settleSum(q: q);
+    DynamicArray<uint32> targets = DynamicArray.empty(); targets.add(item: 1); targets.add(item: 3); targets.add(item: 5); targets.add(item: 4294967295);
+    DynamicArray<float32> pitches = DynamicArray.empty(); pitches.add(item: 11.0); pitches.add(item: 3.0); pitches.add(item: 55.0); pitches.add(item: 9.0);
+    bool ok = holds(q: q, targets: targets, pitches: pitches) && noDrops(q: q);
+    string got = landed(q: q);
+    t.verdict(name: "Send<C>: of a C that sums, each target lands its own sum, in target order, a send to no entity last", why: ok ? "" : "it holds ${got}");
+}
+
+// One sender's adds, 48 of them, alternating between two targets: each target takes the sum of those made to it.
+fn void sumOneSender(ref Tally t) {
+    SendQueue<Aim> q = SendQueue.make();
+    q.from(sender: h(slot: 2));
+    {
+        Send<Aim> s = q;
+        int32 i = 0;
+        while (i < 48) {
+            uint32 target = i % 2 == 0 ? 3 : 5;
+            aimAt(aims: s, target: h(slot: target), pitch: cast<float32>(i));
+            i = i + 1;
+        }
+    }
+    settleSum(q: q);
+    DynamicArray<uint32> targets = DynamicArray.empty(); targets.add(item: 3); targets.add(item: 5);
+    DynamicArray<float32> pitches = DynamicArray.empty(); pitches.add(item: 552.0); pitches.add(item: 576.0);
+    bool ok = holds(q: q, targets: targets, pitches: pitches) && noDrops(q: q);
+    string got = landed(q: q);
+    t.verdict(name: "Send<C>: of a C that sums, one sender's adds to one target are all added", why: ok ? "" : "it holds ${got}");
+}
+
+fn string lostText(const ref Optional<LostSend> l) {
+    match (l) {
+        case Some(value: s): {
+            uint32 target = s.target.slot();
+            uint32 kept = s.kept.slot();
+            uint32 lost = s.lost.slot();
+            return "target ${target}, kept ${kept}, lost ${lost}";
+        }
+        case None: { return "none"; }
+    };
+}
+
+// The first send of a run to lose First is kept, never overwritten by a later one, and taken once.
+fn void firstLost(ref Tally t) {
+    SendQueue<Aim> q = SendQueue.make();
+    q.from(sender: h(slot: 5));
+    { Send<Aim> s = q; aimAt(aims: s, target: h(slot: 8), pitch: 5.0); }
+    settleSum(q: q);
+    Optional<LostSend> summed = q.takeFirstLost();
+    string none = lostText(l: summed);
+    q.clear();
+    q.from(sender: h(slot: 3));
+    { Send<Aim> s = q; aimAt(aims: s, target: h(slot: 8), pitch: 3.0); }
+    q.from(sender: h(slot: 1));
+    { Send<Aim> s = q; aimAt(aims: s, target: h(slot: 8), pitch: 1.0); }
+    q.settle();
+    q.clear();
+    q.from(sender: h(slot: 6));
+    { Send<Aim> s = q; aimAt(aims: s, target: h(slot: 2), pitch: 6.0); aimAt(aims: s, target: h(slot: 2), pitch: 6.5); }
+    q.settle();
+    Optional<LostSend> first = q.takeFirstLost();
+    string kept = lostText(l: first);
+    Optional<LostSend> again = q.takeFirstLost();
+    string taken = lostText(l: again);
+    q.clear();
+    q.from(sender: h(slot: 4));
+    { Send<Aim> s = q; aimAt(aims: s, target: h(slot: 7), pitch: 4.0); aimAt(aims: s, target: h(slot: 7), pitch: 4.5); }
+    q.settle();
+    Optional<LostSend> later = q.takeFirstLost();
+    string after = lostText(l: later);
+    bool ok = none == "none" && kept == "target 8, kept 1, lost 3" && taken == "none" && after == "none";
+    t.verdict(name: "Send<C>: the first send of a run to lose First is kept, with its target and both senders, not overwritten, and taken once",
+              why: ok ? "" : "a sum left `${none}`, then kept `${kept}`, then `${taken}`, then `${after}`");
+}
+
+@compileFor(DEBUG)
+fn void lostWords(ref Tally t) {
+    string component = "Aim";
+    string tail = "and each other is dropped. Printed once a run, in a debug build; the world counts every lost send by step";
+    LostSend other = LostSend.of(target: h(slot: 8), kept: h(slot: 1), lost: h(slot: 3));
+    string toOther = lostLine(component: component, lost: other);
+    string wantOther = "kyoten: a send of `Aim` to entity 8 from entity 3 lost to one from entity 1: of the sends to one entity in one phase, the lowest sender's lands (`First`), " + tail;
+    t.verdict(name: "Send<C>: the debug build's line names the component, the target, the sender whose send lost and the one whose landed, and the rule",
+              why: toOther == wantOther ? "" : "it reads `${toOther}`");
+    LostSend own = LostSend.of(target: h(slot: 8), kept: h(slot: 1), lost: h(slot: 1));
+    string toOwn = lostLine(component: component, lost: own);
+    string wantOwn = "kyoten: a send of `Aim` to entity 8 from entity 1 lost to its own earlier one: of one sender's sends to one entity in one phase, its first lands (`First`), " + tail;
+    t.verdict(name: "Send<C>: the debug build's line, for a sender's own earlier send, says so",
+              why: toOwn == wantOwn ? "" : "it reads `${toOwn}`");
+    LostSend aged = LostSend.of(target: Handle.of(slot: 4, generation: 2), kept: Handle.none(), lost: Handle.of(slot: 9, generation: 1));
+    string toAged = lostLine(component: component, lost: aged);
+    string wantAged = "kyoten: a send of `Aim` to entity 4 (generation 2) from entity 9 (generation 1) lost to one from no entity: ";
+    t.verdict(name: "Send<C>: the debug build's line names an entity's generation past its first, and a send from no row",
+              why: toAged.startsWith(prefix: wantAged) ? "" : "it reads `${toAged}`");
+}
+
+@compileFor(RELEASE)
+fn void lostWords(ref Tally t) {
+    string component = "Aim";
+    LostSend other = LostSend.of(target: h(slot: 8), kept: h(slot: 1), lost: h(slot: 3));
+    string line = lostLine(component: component, lost: other);
+    t.verdict(name: "Send<C>: a release build words no line for a lost send, so it carries none of its text",
+              why: line.isEmpty() ? "" : "it reads `${line}`");
+}
+
 fn void sendTests(ref Tally t) {
     reads(t: t);
     lone(t: t);
@@ -282,4 +467,11 @@ fn void sendTests(ref Tally t) {
     reasons(t: t);
     phases(t: t);
     noRow(t: t);
+    sumLone(t: t);
+    sumSenders(t: t);
+    sumOrder(t: t);
+    sumTargets(t: t);
+    sumOneSender(t: t);
+    firstLost(t: t);
+    lostWords(t: t);
 }

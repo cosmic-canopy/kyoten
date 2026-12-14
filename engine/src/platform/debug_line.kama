@@ -1,0 +1,13 @@
+// kyoten::platform's line for a debug build alone (components § Decided, 2026-12-14): what the engine says to help a
+// developer while a game is built, such as a send that lost `First`, printed in a debug build and dropped from a release
+// build, which prints nothing. The generated world calls it; the engine's other modules word the line.
+
+import { core::println };
+
+export { sayInDebug };
+
+@compileFor(DEBUG)
+fn void sayInDebug(string line) { println(s: give line); }
+
+@compileFor(RELEASE)
+fn void sayInDebug(string line) { }

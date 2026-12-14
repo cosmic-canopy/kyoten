@@ -7,9 +7,14 @@
 // - **`Send<C>` is all a processor sees.** The generated world holds a `SendQueue<C>` for each C sent, names each row
 //   before handing it over (`from(sender:)`), and lands the sends at the phase's end. A processor cannot name the
 //   sender, so it cannot move its sends ahead of another's.
-// - **A component sent states its `combine`.** `First` is built: of the sends to one target, the lowest sender's handle
-//   lands, then the first of its `add` calls, as ties break by handle (question 4), and every other is dropped whole.
-//   `Sum`, `Min` and `Max` come with their first use, which asks how a struct sums.
+// - **A component sent states its `combine`.** `First`: of the sends to one target, the lowest sender's handle lands,
+//   then the first of its `add` calls, as ties break by handle (question 4), and every other is dropped whole. `Sum`
+//   (components § Decided, 2026-12-13, its last entry): the sends to one target are added in the same order, by the
+//   `Adder<C>` the generated world writes for C, its own `+` or field by field, so a sum of floats is the same on every
+//   run and platform; the world adds the sum onto the target's C. `Min` and `Max` are KYR-87's.
+// - **The first send of a run to lose `First` is kept** for the debug build's line (components § Decided, 2026-12-14):
+//   its target, the sender whose send landed and the one whose send lost, taken once; `lostLine` words it in a debug
+//   build, and a release build words none, so it carries none of the line's text.
 // - **A send that cannot land is dropped and counted:** its target gone, unloaded or holding no C is ordinary play, a
 //   bullet whose target died this phase. The counts are the step's, by reason, a lost `First` among them, so tooling
 //   sees every drop.
@@ -18,7 +23,7 @@
 import { std::collections::DynamicArray, std::collections::Order, std::collections::sortUnstableWith,
          kyoten::frame::Handle };
 
-export { Send, SendQueue, SendDrop };
+export { Send, SendQueue, SendDrop, Adder, LostSend, lostLine };
 
 // Why a send did not land: another send to its target came first; its target is destroyed or names no entity; its
 // target's zone is not loaded; its target holds no C.
@@ -28,6 +33,53 @@ type contract Send<C> for resource {
     // `value` sent to the entity `to` names, landing at the phase's end.
     fn void add(Handle to, C value);
 }
+
+// How two sends of a C that sums add: the generated world implements it for each C whose record states
+// `"combine": "Sum"`, with C's own `+` where C implements kama's `Additive<C>`, and otherwise field by field.
+type contract Adder<C> for value {
+    const fn C add(C a, C b);
+}
+
+// The first send of a run to lose `First`: its target, the sender whose send landed, and the sender of the one that
+// lost, the same sender when its own earlier send landed.
+type value LostSend {
+    public Handle target;
+    public Handle kept;
+    public Handle lost;
+
+    public ctor of(Handle target, Handle kept, Handle lost) {
+        this.target = target;
+        this.kept = kept;
+        this.lost = lost;
+    }
+}
+
+// An entity as the debug build's line names it: its handle's slot, and its generation where it is not the first.
+@compileFor(DEBUG)
+fn string entityText(Handle who) {
+    if (who == Handle.none()) { return "no entity"; }
+    uint32 slot = who.slot();
+    uint32 generation = who.generation();
+    if (generation == 0) { return "entity ${slot}"; }
+    return "entity ${slot} (generation ${generation})";
+}
+
+// The debug build's line for the first send of a run to lose `First` of the sends of `component`.
+@compileFor(DEBUG)
+fn string lostLine(const ref string component, const ref LostSend lost) {
+    string target = entityText(who: lost.target);
+    string loser = entityText(who: lost.lost);
+    string tail = "and each other is dropped. Printed once a run, in a debug build; the world counts every lost send by step";
+    if (lost.kept == lost.lost) {
+        return "kyoten: a send of `${component}` to ${target} from ${loser} lost to its own earlier one: of one sender's sends to one entity in one phase, its first lands (`First`), ${tail}";
+    }
+    string winner = entityText(who: lost.kept);
+    return "kyoten: a send of `${component}` to ${target} from ${loser} lost to one from ${winner}: of the sends to one entity in one phase, the lowest sender's lands (`First`), ${tail}";
+}
+
+// A release build words no line: it prints nothing (`kyoten::platform::sayInDebug`), and carries none of its text.
+@compileFor(RELEASE)
+fn string lostLine(const ref string component, const ref LostSend lost) { return ""; }
 
 // One send: the row that sent it, its target, its place among the phase's adds, and the C.
 type value Sent<C> {
@@ -67,6 +119,8 @@ type resource SendQueue<C> implements Send<C> {
     int32 gone = 0;
     int32 unloaded = 0;
     int32 noComponent = 0;
+    Optional<LostSend> firstLost = Optional::None;
+    bool noted = false;
 
     // Empty, every count at zero.
     public ctor make() { }
@@ -95,6 +149,11 @@ type resource SendQueue<C> implements Send<C> {
             }
             if (lost) {
                 this.lostFirst = this.lostFirst + 1;
+                if (!this.noted) {
+                    this.noted = true;
+                    this.firstLost = Optional::Some(value: LostSend.of(target: target, kept: this.sends[kept - 1].sender,
+                                                                       lost: this.sends[i].sender));
+                }
             } else {
                 if (kept != i) { this.sends[kept] = this.sends[i]; }
                 kept = kept + 1;
@@ -102,6 +161,42 @@ type resource SendQueue<C> implements Send<C> {
             i = i + 1;
         }
         while (this.sends.length() > kept) { Optional<Sent<C>> dropped = this.sends.pop(); }
+    }
+
+    // The phase's end for a C that sums: the sends to each target added by `by` in `First`'s order, the lowest sender's
+    // first, so the sum is the same whatever order the rows ran in; one kept for each target, in target order, a send to
+    // no entity last. Nothing is lost.
+    public fn void settleSum(const ref Adder<C> by) {
+        FirstOrder<C> order = FirstOrder.make();
+        sortUnstableWith(items: this.sends.viewMut(), by: order);
+        isize kept = 0;
+        isize i = 0;
+        while (i < this.sends.length()) {
+            bool same = false;
+            if (kept > 0) {
+                Handle last = this.sends[kept - 1].target;
+                same = last == this.sends[i].target;
+            }
+            if (same) {
+                Sent<C> into = this.sends[kept - 1];
+                Sent<C> next = this.sends[i];
+                into.value = by.add(a: into.value, b: next.value);
+                this.sends[kept - 1] = into;
+            } else {
+                if (kept != i) { this.sends[kept] = this.sends[i]; }
+                kept = kept + 1;
+            }
+            i = i + 1;
+        }
+        while (this.sends.length() > kept) { Optional<Sent<C>> dropped = this.sends.pop(); }
+    }
+
+    // The first send of the run to lose `First`, once: the generated world takes it at a phase's end and prints it in a
+    // debug build. None before any send has lost, and for the rest of the run once taken.
+    public fn Optional<LostSend> takeFirstLost() {
+        Optional<LostSend> taken = this.firstLost;
+        this.firstLost = Optional::None;
+        return taken;
     }
 
     // How many sends it holds: once settled, one for each target, which the generated world lands.

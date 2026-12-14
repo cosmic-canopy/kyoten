@@ -12,6 +12,11 @@
 //   (`setKinematicTarget`, `set_next_kinematic_position`, Havok's keyframe); either placed at once (`setGlobalPose`,
 //   `set_position`, `setBodyTransform`); and where it is and how it moves (`getGlobalPose` and its velocities and
 //   `isSleeping`, Rapier's `position`, `linvel`, `angvel` and `is_sleeping`, Havok's transform, velocity and activation);
+// - a dynamic body pushed, by a force and a torque over the next step and an impulse and an angular impulse at once
+//   (PhysX's `addForce` and `addTorque`, each with `eFORCE` or `eIMPULSE`; Rapier's `add_force`, `add_torque`,
+//   `apply_impulse` and `apply_torque_impulse`; Havok's impulses, a force its impulse over the step), and its velocity
+//   set outright, either part alone (PhysX's `setLinearVelocity` and `setAngularVelocity`, Rapier's `set_linvel` and
+//   `set_angvel`, Havok's body velocity);
 // - a character moved by a velocity for a time, answering where it is and what it stands on (`PxController.move`,
 //   Rapier's `KinematicCharacterController.move_shape`, Havok's character proxy), and placed at once
 //   (`PxController.setPosition`, Rapier's position being the caller's, Havok's `setPosition`);
@@ -140,6 +145,11 @@ type contract PhysicsBackend<T is This> for resource {
     fn void placeBody(BodyId body, F32Vec3 position, F32Quat rotation);
     // Where moving `body` is and how it moves, as its last step left it.
     fn BodyState bodyState(BodyId body);
+    // Pushes dynamic `body`, waking it: `force` and `torque` over the next step, and `impulse` and `angularImpulse` at
+    // once, each in world space.
+    fn void pushBody(BodyId body, F32Vec3 force, F32Vec3 torque, F32Vec3 impulse, F32Vec3 angularImpulse);
+    // Sets dynamic `body`'s linear velocity, its angular velocity, or both, at once, waking it; a part not given is left.
+    fn void setVelocity(BodyId body, Optional<F32Vec3> linear, Optional<F32Vec3> angular);
 
     // A character, standing at `position`, or refused: no room for its body, when it is solid.
     fn Result<CharacterId, PhysicsRefused> addCharacter(const ref Character character, F32Vec3 position);

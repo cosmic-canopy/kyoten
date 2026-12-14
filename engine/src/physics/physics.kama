@@ -11,13 +11,16 @@
 //   centre, and come back into the entity's own zone, written, so they blend. The centre is the origin's zone until
 //   KYR-61's streaming sources move it, which rebases the frame (a stopgap, named in physics.md § Decided, 2026-12-06).
 // - A character's or a body's `WorldTransform` placed by the game, a teleport, places it before its next move.
+// - A dynamic body's velocity set outright and its pushes are applied before the step, the velocity first, then spent
+//   (physics.md § Decided, 2026-12-14, questions 24 and 25). A kinematic body's are dropped, since the game places it,
+//   and counted by step.
 
 import {
     std::math::F32Vec3, std::math::F32Quat, std::collections::SortedMap, kyoten::frame::Handle, kyoten::frame::ZoneCoord,
     kyoten::frame::WorldPlace,
     kyoten::world::WorldTransform, kyoten::world::ZoneGrid,
     PhysicsBackend, PhysicsSettings, PhysicsRefused, BodyId, CharacterId, BodyShape, BodyState, CharacterMoved,
-    Collider, ColliderShape, MotionType, Body, BodyMotion, Character, CharacterMotion, CharacterGround,
+    Collider, ColliderShape, MotionType, Body, BodyMotion, Push, SetVelocity, Character, CharacterMotion, CharacterGround,
 };
 
 export { Physics };
@@ -53,6 +56,9 @@ type resource Physics<B: PhysicsBackend<B>> {
     SortedMap<Handle, BodyId> bodyOf;
     SortedMap<Handle, Moving> movingOf;
     SortedMap<Handle, Kept> characterOf;
+    int64 countedStep = -1;
+    int32 pushesLost = 0;
+    int32 velocitiesLost = 0;
 
     // Made from `settings` by the backend, or its refusal.
     public ctor Result<Physics<B>, PhysicsRefused> make(PhysicsSettings settings) {
@@ -169,6 +175,37 @@ type resource Physics<B: PhysicsBackend<B>> {
             this.backend.moveKinematic(body: kept.id, position: at, rotation: transform.rotation, dt: dt);
         }
     }
+
+    // Before the step, after `followBody`: a dynamic body's velocity set outright, then its pushes applied, each part
+    // that asks something; then both spent, the push zeroed and each part of the velocity none. A kinematic body's are
+    // dropped and counted for `step`, since the game places it.
+    public fn void applyPushes(Handle who, ref Push push, ref SetVelocity velocity, int64 step) {
+        if (step != this.countedStep) {
+            this.countedStep = step;
+            this.pushesLost = 0;
+            this.velocitiesLost = 0;
+        }
+        bool pushed = push.pushes();
+        bool set = velocity.sets();
+        if (!pushed && !set) { return; }
+        Moving kept = this.movingOf.getRef(key: who);
+        if (kept.motion == MotionType::Kinematic) {
+            if (pushed) { this.pushesLost = this.pushesLost + 1; }
+            if (set) { this.velocitiesLost = this.velocitiesLost + 1; }
+        } else {
+            if (set) { this.backend.setVelocity(body: kept.id, linear: velocity.linear, angular: velocity.angular); }
+            if (pushed) {
+                this.backend.pushBody(body: kept.id, force: push.force, torque: push.torque, impulse: push.impulse,
+                                      angularImpulse: push.angularImpulse);
+            }
+        }
+        if (pushed) { push = Push.make(); }
+        if (set) { velocity = SetVelocity.make(); }
+    }
+
+    // How many kinematic bodies' pushes, and velocities set, step `step` dropped: none for a step not counted.
+    public const fn int32 pushesDropped(int64 step) { return step == this.countedStep ? this.pushesLost : 0; }
+    public const fn int32 velocitiesDropped(int64 step) { return step == this.countedStep ? this.velocitiesLost : 0; }
 
     // After the step: a dynamic body's place written into its transform, in its own zone, so it blends; and how every
     // body moves into its motion.

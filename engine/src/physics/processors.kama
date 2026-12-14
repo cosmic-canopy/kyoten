@@ -5,13 +5,15 @@
 //   place, and one gaining a `Character` its character; a row about to lose one loses it. A gain hook returns the
 //   backend's refusal, which the load refuses.
 // - In Constraints (physics.md § Decided, 2026-12-13, questions 17 and 18): each body follows its entity first, a
-//   kinematic one moved to its place, so a character standing on it reads its velocity; then each character moves, its
+//   kinematic one moved to its place, so a character standing on it reads its velocity, and a dynamic one is given the
+//   velocity and the pushes sent to it, which are spent (2026-12-14, questions 24 and 25); then each character moves, its
 //   `WorldTransform` and `CharacterGround` written; then the bodies step; then each dynamic body's `WorldTransform` is
 //   written, and every body's `BodyMotion`.
 
 import {
     kyoten::frame::Handle, kyoten::frame::Time, kyoten::frame::WorldPlace, kyoten::world::Transform, kyoten::world::WorldTransform, kyoten::world::ZoneGrid,
-    PhysicsBackend, PhysicsRefused, Physics, Collider, Body, BodyMotion, Character, CharacterMotion, CharacterGround,
+    PhysicsBackend, PhysicsRefused, Physics, Collider, Body, BodyMotion, Push, SetVelocity, Character, CharacterMotion,
+    CharacterGround,
 };
 
 export { addCollider, removeCollider, addBody, removeBody, addCharacter, removeCharacter, moveBodies, moveCharacters,
@@ -51,10 +53,12 @@ fn Result<Unit, PhysicsRefused> addCharacter<B: PhysicsBackend<B>>(ref Physics<B
 fn void removeCharacter<B: PhysicsBackend<B>>(ref Physics<B> physics, Handle me) { physics.removeCharacter(who: me); }
 
 // Each body, in Constraints, first: one whose transform the game placed put there at once, and a kinematic one moved to
-// its entity's place over the step.
+// its entity's place over the step; then a dynamic one's velocity set and its pushes applied, and both spent.
 fn void moveBodies<B: PhysicsBackend<B>>(ref Physics<B> physics, const ref ZoneGrid grid, Handle me, const ref Body body,
-                                         const ref WorldTransform transform, const ref Time time) {
+                                         const ref WorldTransform transform, ref Push push, ref SetVelocity velocity,
+                                         const ref Time time) {
     physics.followBody(grid: grid, who: me, transform: transform, dt: time.dt);
+    physics.applyPushes(who: me, push: push, velocity: velocity, step: time.step);
 }
 
 // Each character, in Constraints: moved at the velocity its game asked, then where it ended and what it stands on

@@ -8,6 +8,9 @@
 //   `WorldTransform` in Constraints, or `Kinematic`, placed by the game, its body following its entity's place each step.
 // - `BodyMotion`: the module's answer for a body, written in Constraints: its velocity after its step, and whether it
 //   sleeps (question 18), so what the game asks and what physics answers never share a component.
+// - `Push` and `SetVelocity`: what the game asks of a body, each sent to it (`Send<C>`) by any processor (questions 18,
+//   24 and 25): pushes summed from every sender, and an outright velocity, one send winning by `First`. The module
+//   applies both at the next Constraints, before the step, and spends them.
 // - `Character`: a capsule standing on its entity's origin, so a character's `WorldTransform` is at its feet, and its walking
 //   settings. Its own sizes: its `WorldTransform`'s scale does not scale it.
 // - `CharacterMotion`: the velocity the game asks for, gravity included, written by the game in Update.
@@ -17,7 +20,8 @@
 
 import { std::math::F32Vec3 };
 
-export { ColliderShape, Collider, MotionType, Body, BodyMotion, Character, CharacterMotion, GroundState, CharacterGround };
+export { ColliderShape, Collider, MotionType, Body, BodyMotion, Push, SetVelocity, Character, CharacterMotion, GroundState,
+         CharacterGround };
 
 // A collider's built-in shape, read and written by its case name.
 @generate(Serializable, Deserializable)
@@ -58,6 +62,49 @@ type value BodyMotion {
     @field public bool sleeping = false;
 
     public default ctor make() { }
+}
+
+// What pushes a body, in world space: a force and a torque, spread over the next step, in newtons and newton metres,
+// and an impulse and an angular impulse, applied at once, in newton seconds and newton metre seconds (physics.md
+// § Decided, 2026-12-14, question 24). A sender fills the parts it needs. Every sender's pushes to one body are summed
+// field by field (`"combine": "Sum"`), applied at the next Constraints, and spent; a kinematic body's are dropped and
+// counted, since the game places it.
+@generate(Serializable, Deserializable)
+type value Push {
+    @field public F32Vec3 force = F32Vec3.zero();
+    @field public F32Vec3 torque = F32Vec3.zero();
+    @field public F32Vec3 impulse = F32Vec3.zero();
+    @field public F32Vec3 angularImpulse = F32Vec3.zero();
+
+    // No push.
+    public default ctor make() { }
+
+    // Whether it pushes at all.
+    public const fn bool pushes() {
+        F32Vec3 none = F32Vec3.zero();
+        return this.force != none || this.torque != none || this.impulse != none || this.angularImpulse != none;
+    }
+}
+
+// A body's velocity set outright, in world space: its linear velocity in metres a second and its angular velocity in
+// radians a second about each axis, each part set or not (physics.md § Decided, 2026-12-14, question 25). Not set, a
+// part is left as the body moves, so a launch pad's linear velocity keeps a crate's spin. Of the commands sent to one
+// body in one phase one lands, by `First`; the module applies it at the next Constraints, before its pushes, and puts
+// each part back to none. A kinematic body's is dropped and counted.
+@generate(Serializable, Deserializable)
+type value SetVelocity {
+    @skip public Optional<F32Vec3> linear = Optional::None;
+    @skip public Optional<F32Vec3> angular = Optional::None;
+
+    // No command.
+    public default ctor make() { }
+
+    // Whether it sets either part.
+    public const fn bool sets() {
+        bool l = match (this.linear) { case Some(value: v): true; case None: false; };
+        bool a = match (this.angular) { case Some(value: v): true; case None: false; };
+        return l || a;
+    }
 }
 
 // A character's capsule and how it walks. The defaults are Jolt's and a person's: 1.8 m tall, 0.3 m across its radius,
