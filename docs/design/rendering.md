@@ -3864,3 +3864,42 @@ the chat that day.
   with no `aspectRatio` has no aspect of its own (`aspect()` is `None`), so it follows what it draws into,** as
   `PerspectiveCamera` already does. **Rejected:** three.js's numbers, under which a file's camera stretches in any
   window that is not square and clips what lies past 2,000 km.
+- **2026-12-14, built: GFX-2's first part, step 1d's first part, the scenes and their nodes** (kama-graphics aa6f9e1),
+  as the owner's entries on GFX-2's first part and on names decided. `GLTF.scene()` and `scenes()` give the file's
+  scenes as `Group`s of their root nodes, as three.js's `gltf.scene` and `gltf.scenes`. Each node is a `Group` holding
+  its children. It is placed by its translation, rotation and scale, or by its matrix taken apart as three.js r187's
+  `Matrix4.decompose` and `Quaternion.setFromRotationMatrix` take it, branch for branch. It is named through three.js's
+  `createUniqueName`, in the order its loader names them. A node in two scenes is built in each under one name, as
+  three.js clones it. `nodeIndexOf(object:)` gives the glTF node an object came from. Every node and scene is held to
+  glTF's rules as glTF-Validator holds them (its `main` at 40a561d, read at source): indices, repeats, a second parent,
+  a loop, a scene's node that is not a root, a matrix beside a translation, rotation or scale, counts, a rotation's
+  values and its unit length within 0.00769, and a matrix that does not decompose. Each refusal is `Invalid` at its
+  pointer, and the checks run without recursion, in time linear in the nodes. **Settled at the step, for the owner to
+  object to:**
+  - **a matrix is held to the validator's own `isTrsDecomposable`,** whose arithmetic was read in vector_math's source
+    (`Matrix4.absoluteError` at `cf3b5db`). It compares the largest column sums of the matrix and of it composed back,
+    not their elements. So a shear the sums do not show passes, as it passes the validator, and loses its shear, as
+    three.js's decompose loses it. The loader is neither stricter nor looser than the validator, so no file the
+    validator passes is refused;
+  - **a rotation within the validator's slack is made unit,** where three.js keeps it as written;
+  - **a transform value past float32's range is refused at its pointer.** kama's `cast<float32>(1e300)` gives +inf,
+    not a trap, so the value would otherwise become infinite;
+  - **`nodeIndexOf` answers for every scene's objects, clones included.** three.js's `loadScene` replaces
+    `parser.associations` with its own scene's, so three.js keeps the last scene's alone, and none for a clone. It
+    searches the objects built, since kama has no key for a handle's identity;
+  - **only nodes a scene reaches are built,** as in three.js, **and every node is checked,** as by the validator.
+
+  **Found on the way, KY-85** (KAMA_GAPS.md): a resource assigned through a `ref`-returning method is copied bit for
+  bit. A named local is dropped under it, and the value it replaces is never dropped. The first build named its nodes
+  that way and corrupted the heap, which AddressSanitizer traced. The loader now hands `nameMut()` a call's result. A
+  program that renames a node twice leaks the first name, and one that re-targets a camera through `targetMut()` would
+  leak the first target. 20 cases: 18 red first, refused by kama check. Two were written after reading the code, the
+  decomposition's four branches and the names past ASCII; they were green on their first run and proved by mutation. 93
+  mutations, each caught, seven only after their cases were sharpened. The made-unit rotation had x = 0. The branch
+  cases' quaternions were all positive, so a branch taken in another's place gave the same sign. And no matrix's
+  verdict turned on its second column's sum, on the determinant's m9 term or on the validator's choice of branch; each
+  now has a matrix, found by a search over the validator's arithmetic in Python, whose verdict does. The 20 mutations
+  that the sharpened cases had caught before were run again, and each was caught. Natively on 0.9.1152, in debug: 753
+  cases, none failed, and none under AddressSanitizer. The cube's web code is unchanged: this tree and 01478bf each
+  measure 191,515 B on 0.9.1152, 212 B under the record written on 0.9.1136. The record stays, since kama-graphics' CI
+  builds its own pin, 0.9.1126. `.siblings` stays at ef0c73e, since kyoten's games load no glTF yet.

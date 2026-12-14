@@ -5110,17 +5110,20 @@ commit:
     engine and its tests naming `^0.2.0`, and `.siblings` naming it: the hello cube's web code is 1,334 B more and
     fps's 1,268 B (fps 1c9f405), the draw path's typed reads, recorded with their reason;
   - every node named, `name()`/`nameMut()`, and `getObjectByName(name:)` over a node's children until kama's KR-395
-    (01478bf).
+    (01478bf);
+  - the scenes and their nodes, step 1d's first part (aa6f9e1): `GLTF.scene()` and `scenes()`, each node a `Group`
+    placed by its transform and named as three.js's loader names it, `nodeIndexOf(object:)`, and every node and scene
+    held to glTF's rules as glTF-Validator holds them. Its build found kama's KY-85, worked around.
 
-  Each has its built entry in rendering.md § Decided, 2026-12-13, and the version's decision is in web-and-native.md §
-  Decided. The owner decided where the loader lives; that a `BufferAttribute` keeps its type, one type holding a typed
+  Each has its built entry in rendering.md § Decided, 2026-12-13 or 2026-12-14, and the version's decision is in
+  web-and-native.md § Decided. The owner decided where the loader lives; that a `BufferAttribute` keeps its type, one type holding a typed
   enum, a constructor a component type; that a light is aimed by a typed `LightAim`; that nodes carry three.js's names;
   that the package moves to 0.2.0; and that `getObjectByName` searches a node's children until KR-395 lands.
-- **Next here:** step 1d, test-first: the scene built from the document, its nodes, meshes and `Group`s, each
-  primitive's attributes from its accessors, `MeshStandardMaterial`'s factors, perspective cameras and directional
-  lights along their -Z, the nodes named as three.js's loader names them, and a report of what is not drawn yet. Then
-  `load(path:)` with the vendored corpus (1e). The goldens come with step 2, and before the first, the owner is asked
-  how Windows' WARP goldens get written.
+- **Next here:** step 1d's second part, test-first: each mesh's primitives, their attributes from their accessors,
+  `MeshStandardMaterial`'s factors and glTF's default material. Then its third part, the cameras as glTF's spec has
+  them, `KHR_lights_punctual`'s lights along their -Z and `Color.fromLinear`, and its fourth, `notDrawn()` and its
+  printing (rendering.md § Decided, 2026-12-14, the owner's two entries). Then `load(path:)` with the vendored corpus
+  (1e). The goldens come with step 2, and before the first, the owner is asked how Windows' WARP goldens get written.
 
 ## A1, the hello cube: what "done" means
 
