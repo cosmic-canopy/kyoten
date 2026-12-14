@@ -243,11 +243,16 @@ first part (kama-jolt `937859a` and `26f16d5`, `@kama/jolt` 0.1.1, not yet publi
   14 more, a bodies' run hashed as the walk is.
 
 fps's web code is 231 B more (fps `4e009bc`): the adapter's members, now Jolt's calls, linked into every game on
-Jolt, though fps holds no moving body yet.
+Jolt, though fps holds no moving body yet. Pushed at the owner's word (kyoten `aa3785e`, `.siblings` naming both). Then
+the owner answered question 27, the object layers' count, after asking for the peers checked again at source: (B), no
+fixed count ("I will take your rec", having asked for "as many as reasonably possible"). kama's `BitSet` holds a set,
+and what it lacks for this, a shared-bit test, equality and hashing, and a `const ref` operand, is KY-86.
 **Next:**
 - **CI on the push,** a red job fixed first.
-- **The object layers' question, JOLT-13's last item,** asked at the eighty-second session's end: how many layers a
-  mask holds. With the owner's answer, the layers are built in `@kama/jolt`, then KYR-82's part 4 on them.
+- **The object layers, JOLT-13's last item, on this machine next,** as question 27 decided (physics.md § Decided,
+  2026-12-14): no fixed count, each distinct pair of sets a program uses one of Jolt's object layers, tested by one bit
+  of a table of the seam's own, sets changed between steps, the sets kama's `BitSet` with KY-86's two workarounds.
+  Built test-first in `@kama/jolt`, then KYR-82's part 4, named layers, on them.
 - **KYR-82's part 3 on this machine next,** kinematic bodies on relative children, each following the place its chain
   composes this step (physics.md § Decided, 2026-12-13, question 23): a hand or an enemy's hit boxes, now on Jolt
   too.

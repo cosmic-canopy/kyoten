@@ -843,6 +843,45 @@ day: § Decided, 2026-12-14):
     Jolt's adapter's five members, Jolt's calls where each refused or panicked, linked into every game on Jolt. The
     hello cube links no physics, and nothing it builds changed.
 
+- **2026-12-14, the owner: question 27, (B), collision layers with no fixed count** (the eighty-second session, asked
+  in full in the chat once JOLT-13's first part was built). The owner asked for the peers checked again ("I would like
+  as many as reasonably possible... I think your recommended option B is that answer? 64?"). They were read at source,
+  and offered no fixed count against 64: "I will take your rec".
+  27. **Question 27, (B), with no fixed count:** a game names as many layers as it needs.
+      - **How:** `@kama/jolt` gives each distinct pair of sets a program uses, the layers a body is in and those it
+        meets, one of Jolt's object layers. It keeps one bit for each pair of them, which a pair filter of its own, in
+        the seam, reads. So a test of two bodies costs one bit read at any count, as Jolt's own
+        `ObjectLayerPairFilterTable::ShouldCollide` does (read at source).
+      - **The rule:** two bodies meet when each one's layers share one with the other's. It is Jolt's mask filter's
+        rule, Avian's, Rapier's default and Box2D v3's `b2ShouldFiltersCollide`.
+      - **Layers at run time:** a pair of sets is added between steps, so a collider's layers may change while the
+        game runs.
+      - **Question 20's table form is the same mechanism:** a layer whose row names the layers it meets.
+      - **The problem it answers:** question 20 put both forms on Jolt's mask filter, its count measured when built:
+        16. Jolt's object layer is 16 or 32 bits (`ObjectLayer.h`), and the mask filter splits it in half
+        (`ObjectLayerPairFilterMask.h`, `cNumBits = JPH_OBJECT_LAYER_BITS / 2`).
+      - **Peers, read at source:**
+        - Box2D v3 holds 64 (`uint64_t categoryBits; uint64_t maskBits;`).
+        - Godot 4 holds 32 ("Collision layer number must be between 1 and 32 inclusive.").
+        - Avian holds 32 (`LayerMask(pub u32)`, "a total of 32 layers").
+        - Rapier holds 32 (`Group: u32`, "up to 32 groups").
+        - Unity Physics and Havok for Unity hold 32 (`public uint BelongsTo`, `public uint CollidesWith`).
+        - Bullet holds 32 (`int m_collisionFilterGroup`).
+        - Unreal holds 18 custom channels ("You can have up to 18 Custom Object Response Channels or Custom Trace
+          Response Channels.").
+        - PhysX 5 holds 128 bits in four `PxU32` words, read by a program's own filter shader.
+        - Unity's built-in count is not stated on the pages read: its layers run to 31, the last the Editor's.
+      - **Cost:** the table grows with the square of the distinct pairs of sets in use, not with the layers named:
+        about 1.25 KB at 100 pairs and 125 KB at 1,000. A set is one word per 64 layers. kyoten's root records name
+        every layer, so its sets are sized at build, and a game naming 64 or fewer pays one word.
+      - **Rejected:**
+        - (A), Jolt's mask filter: 16 layers, half the peers'.
+        - (B) capped at 64, Box2D v3's count: simpler, but a limit a game can reach.
+        - (C), kyoten filling Jolt's table filter at load: it cannot change once Jolt's system is made.
+      - **A set is kama's `std::collections::BitSet`.** It answers neither whether two sets share a bit nor equality
+        and hashing (KAMA_GAPS.md, KY-86). So the binding works around both when a pair of sets is first used: a
+        stopgap, named.
+
 - **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
   [examples.md](examples.md) § Decided, 2026-12-07, its built entry, has the game, its cases and its mutations). What
   it showed of the module:
