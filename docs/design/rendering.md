@@ -3700,3 +3700,36 @@ the chat that day.
   a program can do too, and the KTX2, HDR and EXR loaders join it later. Unused code is dropped from a build either
   way, so a program that never loads glTF pays nothing in web size. **Rejected:** the root module beside `Scene` and
   `Mesh`, where the loader could reach private members through friend grants.
+- **2026-12-13, the owner: a `BufferAttribute` keeps its type** (asked in the chat while step 1b's mutations ran,
+  after step 1a's attributes were found to hold float32 alone, which loses a glTF index past 2²⁴): "Kama is a typed
+  language so obviously I am always for having typed... isn't that the production answer?" **An attribute keeps the
+  component type its data came in,** int8, uint8, int16, uint16, uint32 or float32, with its `normalized` flag, as
+  three.js's typed `BufferAttribute`s do: a colour of uint8 stays a byte a component, and an index stays exact at any
+  size. `getX` to `getW` read through the type, a normalized one scaled to 0 to 1 or -1 to 1 as three.js's, and an index
+  is read as an integer. An item is 1 to 16 values, as three.js allows any, so glTF's matrix accessors are read; step
+  1a's case holding it to 1 to 4 changes with this decision as its reason. The renderer converts to float32 as it
+  uploads until GFX-2's next step binds WebGPU's own vertex formats (`unorm8x4`, `snorm16x2` and the rest), where the
+  memory and bandwidth are saved at a level's scale. **Rejected:** float32 alone, with indices kept apart.
+- **2026-12-13, the owner: one `BufferAttribute`, its array typed** (the owner's question after the entry above: "do we
+  want X number of explicitly named XBufferAttribute types?", and on the recommendation: "If that is the production
+  answer I agree"). **One `BufferAttribute` holds a tagged enum of typed arrays,** a variant a component type
+  (`DynamicArray<int8>`, `<uint8>`, `<int16>`, `<uint16>`, `<uint32>` or `<float32>`), and has a constructor a type,
+  `ofFloat32(array:, itemSize:)`, `ofUint16(array:, itemSize:, normalized:)` and the rest, since kama has no overloading
+  and no generic method, so the type goes in the constructor's name. Each array stays its own kama type: the compiler
+  refuses a float array handed to `ofUint16`, and code that needs the exact type matches on the enum and holds the
+  typed array itself. Step 1a's `of(array:, itemSize:)` becomes `ofFloat32`. **Rejected:** a named type a component, as
+  three.js's `Uint16BufferAttribute`: in three.js those are constructors alone, a `BufferAttribute` built from a typed
+  array with nothing added, and here a geometry holding a mix of them would need a contract and `Shared`, a dynamic
+  call on every read, for the same API written six times.
+- **2026-12-13, built: GFX-2's first part, step 1b, the glTF document** (kama-graphics 1af3f90), in
+  `graphics::loaders` as the owner decided, its JSON schema in a child module only the loaders may import.
+  `GLTFLoader.parse(bytes:, resolver:)` reads a `.gltf`'s JSON or a `.glb`'s chunks, the JSON through kama's derived
+  reader into a typed schema; the asset's version, glTF 2 with no `minVersion` past 2.0; `extensionsRequired`, each one
+  the loader reads (`KHR_lights_punctual` so far); and the buffers, from the BIN chunk, a data URI or a file through the
+  program's `Resolver`, given its URI percent-decoded. A contract parameter borrows in kama, so a program passes its
+  own resolver as it is. `GLTF` gives `asset()` and `parser()`, whose `loadBuffer` gives a copy, since kama keeps a
+  view from leaving the storage it borrows. A `GLTFError` names its kind and the JSON pointer of the value at fault,
+  kama's path to a value made into RFC 6901's. It is spelled `GLTFError` rather than the entry's `GltfError`, so every
+  name the loader adds keeps three.js's `GLTF` prefix. 16 cases red first; 36 mutations each turned a case red, one
+  only after its case checked its own words. Writing the mutations found refusals no case reached, each now with its
+  case. The cube's web code is unchanged.

@@ -5017,15 +5017,14 @@ commit:
 - **GFX-2's first part is claimed here** (rendering.md § Decided, 2026-12-13, its last entry): `@kama/graphics`' glTF
   loader core with no textures, `GLTFLoader.parse(bytes:, resolver:)` and `load(path:)` over it, held to Khronos'
   sample models under CC0-1.0 or CC-BY-4.0, vendored in its tests.
-- **Its first step is built,** `BufferGeometry` from a program's own attributes (kama-graphics 83b2bfd; rendering.md
-  § Decided, 2026-12-13, its built entry). The loader is the module `graphics::loaders`, at the owner's word (the entry
-  after it).
-- **Next here:** step 1b, the document reader, test-first. It reads `.gltf` and `.glb` into a typed schema through
-  kama's `@generate` reader, whose errors name a path, which becomes the JSON pointer. It refuses an unknown
-  `extensionsRequired` and takes buffers from data URIs and the resolver. The-mallow-man's GLB reader and its rules
-  for a hostile file are its provenance; FFD has no glTF code. Then accessors (1c), the scene (1d), and `load(path:)`
-  with the vendored corpus (1e). The goldens come with step 2, and before the first, the owner is asked how Windows'
-  WARP goldens get written.
+- **Its first two steps are built:** `BufferGeometry` from a program's own attributes (kama-graphics 83b2bfd), and the
+  glTF document read from bytes in `graphics::loaders` (1af3f90; rendering.md § Decided, 2026-12-13, their built
+  entries). The owner decided where the loader lives, and that a `BufferAttribute` keeps its type: one type holding a
+  typed enum, a constructor a component type.
+- **Next here:** step 1c, test-first. First the typed `BufferAttribute`, step 1a's `of` becoming `ofFloat32`; then
+  glTF's accessors read into it: every component type, normalized, strided, and sparse, each offset and count held to
+  its buffer view. Then the scene (1d), and `load(path:)` with the vendored corpus (1e). The goldens come with step 2,
+  and before the first, the owner is asked how Windows' WARP goldens get written.
 
 ## A1, the hello cube: what "done" means
 
