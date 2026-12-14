@@ -3733,3 +3733,16 @@ the chat that day.
   name the loader adds keeps three.js's `GLTF` prefix. 16 cases red first; 36 mutations each turned a case red, one
   only after its case checked its own words. Writing the mutations found refusals no case reached, each now with its
   case. The cube's web code is unchanged.
+- **2026-12-13, built: GFX-2's first part, step 1c's first half, the typed `BufferAttribute`** (kama-graphics
+  dd8cd9e), as the owner's two entries above decided. One `BufferAttribute` holds an `AttributeArray`, a tagged enum of
+  int8, uint8, int16, uint16, uint32 or float32 arrays, made by `ofInt8`, `ofUint8`, `ofInt16` and `ofUint16`, each
+  with its `normalized` flag, and by `ofFloat32` and `ofUint32`, never normalized, as glTF forbids it and WebGPU has no
+  format for it. An item is 1 to 16 values. `getComponent` reads any value as a float, as three.js's: a normalized one
+  over its type's maximum, a signed one never below -1. `setIndex` takes a `BufferAttribute` of one unsigned integer an
+  item, uint8, uint16 or uint32, not normalized, kept in its type and read exactly; anything else is refused as
+  `NotAnIndex`, and the index held is kept. `toNonIndexed` keeps each attribute's type. The renderer still reads
+  positions and normals as floats until step 2 binds WebGPU's own formats. Five cases red first, among them a quad of
+  normalized int16 positions with a uint8 index drawn on every leg. 39 mutations each turned a case red, once the
+  normalized case compared exactly: within 1e-4 it could not tell 32767 from 32768 as the divisor. The cube's web code is
+  727 B more, recorded with its reason: the wasm's 649 B is the typed read in the draw path, which step 2 takes out, and
+  the JS changed in one number, the end of its static data.
