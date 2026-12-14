@@ -3799,4 +3799,20 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
   - **Rejected:** (A), field by field alone, which has no place for a sum that is not; (B), the type's `+` alone,
     which makes every summed component write `operator+`, and `operator-` too, which `Additive` asks for and the fold
     never calls.
-  - `Min` and `Max` on a whole component still come with their first use.
+  - `Min` and `Max` on a whole component are KYR-87's, built in their turn (the owner's rule of 2026-12-14, physics.md
+    § Decided, 2026-12-14, question 24).
+- **2026-12-14, the owner: a send that loses `First` prints in a debug build** (the eighty-first session, asked in full
+  in the chat after physics question 25, as question 26: "B (Recommended)"). The owner, of `SetVelocity`: "should we log
+  when an attempt is made to apply a velocity that loses?"
+  - **Counted already:** every lost send is counted each step by its reason, `LostFirst` among them, and the world
+    answers the counts for tooling (2026-12-12, item 2's fourth detail), so none is silent. Unity's, Godot's and Bevy's
+    last write wins with neither a count nor a word.
+  - **Also printed, in a debug build alone:** the first send of each component to lose `First` in a run prints one line
+    naming its target and both senders ("`SetVelocity` sent to `crate` by `jumpPad` lost to `cannon`"), as the glTF
+    loader prints each notice once (rendering.md § Decided, 2026-12-14). A release build prints nothing, and the counts
+    stay.
+  - **Only a loss prints:** a send whose target is gone, unloaded or holding no C is ordinary play, a bullet whose target
+    died this phase, and stays silent.
+  - **How kama marks a line for a debug build alone** is probed when it is built; if kama has no such mark, the owner is
+    asked before that piece is built.
+  - **Rejected:** (A), the count alone, which a developer sees only through tooling.

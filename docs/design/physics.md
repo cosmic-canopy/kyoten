@@ -97,6 +97,14 @@ decided below; each decided the same day, with question 21, a ragdoll row: § De
 23. **Which place a kinematic body on a relative child follows:** the one its chain composes this step, before the
     bodies move; or the one the last step's end left.
 
+**KYR-82's part 2's shape** (asked in the eighty-first session, 2026-12-14, before part 2 was built; decided the same
+day: § Decided, 2026-12-14):
+
+24. **What one push carries:** a force and a torque, spread over the step, and an impulse and an angular impulse, at
+    once, in one component; two components, a force and an impulse; or impulses alone.
+25. **How a velocity command says that nothing was sent:** each part optional; both vectors and a flag; or two
+    commands.
+
 ## Decided
 
 - **2026-12-05, the owner: the Jolt package** (the sixty-third session's questions 5 to 9, asked in full in the chat).
@@ -437,9 +445,9 @@ decided below; each decided the same day, with question 21, a ragdoll row: § De
       - **Peers:** bevy_rapier's `RigidBody` (`Dynamic`, `Fixed`, `KinematicPositionBased`, `KinematicVelocityBased`),
         Avian's (`Dynamic`, `Static`, `Kinematic`), Unity's Rigidbody with Is Kinematic, and Godot's `RigidBody3D` and
         `AnimatableBody3D` ("When moved manually, it affects other bodies in its path").
-      - **Later, each when a game first needs it:** a kinematic body driven by a velocity the game writes, bevy_rapier's
-        second kind; and a motion changed while the game runs, kinematic to dynamic, with ragdolls (question 21) or
-        KYR-83's slots, whichever comes first.
+      - **Later, in KYR-86's row, each built in its turn** (the owner's rule of 2026-12-14, below): a kinematic body
+        driven by a velocity the game writes, bevy_rapier's second kind; and a motion changed while the game runs,
+        kinematic to dynamic, with ragdolls (question 21) or KYR-83's slots, whichever comes first.
       - **Rejected:** (B), a collider whose chain moves made kinematic with nothing written: one line less, but the
         build counts any processor that writes a transform as moving it, so a body could turn kinematic though nothing
         moves it, its records not saying so, and no peer infers it. (C), a component per motion, as Godot's node kinds
@@ -461,8 +469,9 @@ decided below; each decided the same day, with question 21, a ragdoll row: § De
         Unity's `rb.velocity` and Godot's `linear_velocity`: their plain case, but two writers of one component.
   19. **Question 19, (A) narrowed: mass from each collider's shape and density.** `density` is on `Collider`, 1,000
       kg/m³ by default, Jolt's own (`mDensity = 1000.0f`); several shapes on one body sum, with their inertia and centre
-      of mass. **A mass written on the body comes with its first use** (the owner: "I'm not sure if we want mass to be
-      explicitly specified yet... but I guess a sane default is good to start"), as Jolt's `CalculateInertia` takes one.
+      of mass. **A mass written on the body is KYR-86's, built in its turn** (the owner: "I'm not sure if we want mass to
+      be explicitly specified yet... but I guess a sane default is good to start"; and the rule of 2026-12-14, below),
+      as Jolt's `CalculateInertia` takes one.
       - **What the default means:** a 1 m crate weighs a tonne, which the player cannot shove, since Jolt's character
         pushes with at most 100 N (`mMaxStrength`, v5.6.0). A game that wants crates its player pushes writes a lower
         density, about 50 kg/m³ for an empty wooden crate.
@@ -497,7 +506,7 @@ decided below; each decided the same day, with question 21, a ragdoll row: § De
       body above it, at its place relative to that body: Unity's compound colliders ("collections of multiple colliders
       on a single Rigidbody GameObject"), Avian's `ColliderOf` ("initialized with the nearest rigid body up the chain"),
       and Godot's shapes, always their body's children. **A stopgap, named:** a shape whose chain moves relative to its
-      body is refused at build, naming the fix, a body of its own; what replaces it, when a game first needs it, is the
+      body is refused at build, naming the fix, a body of its own; what replaces it, KYR-86's in its turn, is the
       body's compound rebuilt as the shape moves, Jolt's mutable compound.
     - **A dynamic body is world-placed,** since the module writes its place, as `Character` is; one on a relative child
       is refused, naming the fix. Unity's manual (item 4 of 2026-12-07): "only one Rigidbody, which should be on the
@@ -577,10 +586,10 @@ decided below; each decided the same day, with question 21, a ragdoll row: § De
       `misstaged`, `farstaged` and `wrongstage` now write `solver::Body`.
     - **Two stopgaps, named:**
       - A body's size is its transform's scale when it is made, as a static collider's is. A scale written later is
-        not followed until a game needs it.
+        followed in KYR-86's turn.
       - Every body is read each step, asleep or not, since `readBodies` runs per row. The question's cost had a
-        sleeping body costing nothing. What replaces it, when a game's measurement asks, is a walk of the backend's
-        list of awake bodies, Jolt's `GetActiveBodies`.
+        sleeping body costing nothing. What replaces it, KYR-86's in its turn, is a walk of the backend's list of awake
+        bodies, Jolt's `GetActiveBodies`.
   - **Tested:**
     - **The engine's fake backend moves bodies, its values worked by hand:** a dynamic body falls at its gravity and
       turns about Y at 1 rad/s, and a kinematic one goes where it was asked, at the velocity that takes it there. Nine
@@ -648,6 +657,71 @@ decided below; each decided the same day, with question 21, a ragdoll row: § De
         parents"). Where the child should move with that body, it is a shape of it, part 5's compound.
       - **Rejected:** (B), the place the last step's end left: nothing more each step, but the box trails its arm by a
         step, 17 cm for a hand swung at 10 m/s at 60 Hz, so a ray aimed at what is drawn can miss.
+
+- **2026-12-14, the owner: KYR-82's part 2's shape, questions 24 and 25** (the eighty-first session, asked in full in
+  the chat, Jolt read at source and the peers' docs read, each asked back once before it was answered: "A
+  (Recommended)" and "Sounds like option A").
+  24. **Question 24, (A): one `Push` carries a force and a torque, spread over the next step, and an impulse and an
+      angular impulse, applied at once,** each a vector in world space, in N, N·m, N·s and N·m·s. A sender fills the
+      parts it needs, and every sender's pushes to one body are summed field by field (question 22).
+      - **The owner asked whether they are all forces.** They are: an impulse is a force times the time it acts. A
+        backend multiplies a force by the step's length itself, Jolt's `mLinearVelocity + inDeltaTime * (mGravityFactor
+        * inGravity + mInvMass * GetAccumulatedForce())` (`MotionProperties::ApplyForceTorqueAndDragInternal`), and
+        adds an impulse whole, so a force F sent each step moves a body as an impulse F · dt would. Both are kept so
+        that the engine is who multiplies by the step: a thrust is written in newtons and stays right at any step rate,
+        where with impulses alone every continuous push multiplies by `dt` itself, and one that forgets is 60 times too
+        strong at 60 Hz with nothing to say so. That trades kama's "one way to do a thing" for an API hard to use
+        wrongly, and was said so when asked.
+      - **Peers, as read:** Jolt v5.6.0 at source (`BodyInterface.h`'s `AddForce`, `AddTorque`, `AddImpulse` and
+        `AddAngularImpulse`, its accumulated force reset "automatically after every time step", `Body.h`); Avian 0.8's
+        `apply_force`, `apply_torque`, `apply_linear_impulse` and `apply_angular_impulse`, a force "applied continuously
+        during the physics step, and cleared automatically after the step is complete"; bevy_rapier 0.37's
+        `ExternalForce { force, torque }` and `ExternalImpulse { impulse, torque_impulse }`; Unity's `ForceMode` and
+        Godot 4's `apply_force` and `apply_impulse` families, read through their pages' summaries. PhysX, Rapier itself
+        and Havok were not read.
+      - **Cost:** 48 B per body and one queue; per step one read of each body's push, and a backend call only for a push
+        that is not zero.
+      - **Rejected:** (B), two components, as bevy_rapier splits them: two queues and two columns, and a sender of both
+        sends twice. (C), impulses alone: half the storage, and the forgotten `dt` above.
+      - **The mass-independent pushes,** an acceleration and a velocity change, linear and angular, as Unity's
+        `ForceMode.Acceleration` and `VelocityChange` and Avian's `apply_linear_acceleration` are, are KYR-86's, built in
+        its turn. The owner, on how they were first offered, "when a game first needs them": "'When a game needs them' is
+        not an acceptable answer for general purpose engines and libraries just FYI. We want to provide the tools needed
+        for making any game. We DO, however, want to try and follow the kama montra of 'one way to do a thing' if
+        possible. With that said I agree we do not need to add everything up front as we are building features as we
+        hit them." So what KYR-82's entries left to a game's first need is KYR-86's row, each item built in its turn.
+  25. **Question 25, (A): `SetVelocity`'s `linear` and `angular` are each optional,** none by default, so a body's
+      command holds no command until one is sent, and the module puts each part back to none once it has applied it.
+      One part may be set alone, a launch pad's linear velocity keeping a crate's spin, as Jolt's `SetLinearVelocity`
+      beside `SetLinearAndAngularVelocity` allows (`BodyInterface.h`).
+      - **Asked back first: what "one send wins" means, and what the problem is.** Pushes add up; two velocities do not,
+        so of the commands sent to one body in one step one lands, by `First`, the lowest sender's handle, the same on
+        every run and platform, and each other is dropped and counted. A send lands by writing its target's component,
+        which every body holds from the step it is made and which the module reads every step: two bare vectors would
+        read (0, 0, 0) on a step nothing was sent and stop every body dead, and a command left in place would be applied
+        again every step.
+      - **The owner:** "it sounds like setting a velocity is not as accurate as setting a force since forces add up
+        correctly but velocity is a win or lose situation? Probably not a major deal as typically you only have one
+        thing applying a velocity to an object?" It is win or lose by its nature, which is why both are offered: a push
+        for effects that combine, a velocity for "exactly this speed, now", a throw, a launch, a stop, which has one
+        source, two in a step most often a game's bug. Whether a loss is logged was asked next, and is components.md §
+        Decided, 2026-12-14: counted already, and printed once in a debug build.
+      - **Cost:** about 32 B per body; per step one check per body.
+      - **Rejected:** (B), both vectors and a flag: a sender that forgets the flag sends nothing and nothing says so, and
+        one part set alone means reading the other back first. (C), two commands: the same question twice, and a second
+        queue.
+  - **Settled with them, for the owner to object to:**
+    - **`Sum` lands by adding onto its target's component,** never in its place. Sends are made in Input, Update and
+      Constraints: in its place, a push sent in Input would be replaced at Update's end before Constraints spends it,
+      and one sent in Constraints, landing after the module spent its pushes, would be replaced by the next step's. A
+      summed component is an accumulator its reader spends.
+    - `Body` requires `Push` and `SetVelocity`, so every body takes both; a send to a static collider is dropped as
+      holding none.
+    - The module applies both in `moveBodies`' pass, after a teleport or a kinematic move and before the characters and
+      the step, and spends them: the push zeroed, the command's parts none. Sent to a kinematic body, both are dropped
+      and counted by step, which `Physics<B>` answers.
+    - The backend contract gains a push and a velocity set. Jolt's adapter panics in both, as in `moveKinematic`, since
+      it refuses every moving body until `@kama/jolt`'s JOLT-13: part 1's stopgap, named.
 
 - **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
   [examples.md](examples.md) § Decided, 2026-12-07, its built entry, has the game, its cases and its mutations). What

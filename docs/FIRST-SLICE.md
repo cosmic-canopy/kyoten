@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-13, the eightieth session)
+## Where it stands (2026-12-14, the eighty-first session)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -199,21 +199,39 @@ engine's cases (`7d7acce`), and the fourth is shown equivalent (physics.md, its 
 ("yes bump kama past KY-84") the pin moved from 0.9.1136 to 0.9.1152 (`6c3244d`), closing KY-84, onto `@kama/graphics`
 0.2.0 as the Linux box had moved it during the session: the engine's and physics_jolt's cases green natively in debug
 on it, the tool's groups green just before on 0.1.1, and the web code 46 B less for the hello cube and 607 B for fps
-(fps `ed7ae8f`). **Next:**
-- **CI on the bump, `6c3244d`,** the first run of the tool's groups on 0.9.1152 with `@kama/graphics` 0.2.0. A red
-  job is fixed first. Linux's job times are read against run 49192926539's and the one before, to see whether a slower
-  runner holds, and each job's wait for a runner, macOS's above all, now that kama's two macOS jobs share the
-  organization's five.
+(fps `ed7ae8f`). **The eighty-first session** read CI's run 49228928591 on `3652775`, the first on 0.9.1152 and
+`@kama/graphics` 0.2.0. It was green on every job, each waiting 2 to 4 s for its runner, macOS's two among them:
+- **Linux's two** passed in 1 h 16 min and 1 h 31 min, its runner back to its speed: the tool's build took 175 s,
+  against the last run's 312 s and the run before's 173 s;
+- **macOS's two** passed in 1 h 29 min and 1 h 48 min;
+- **Windows' three** passed in 54 min, 1 h 33 min and 2 h 16 min. The last ran on a slower runner, every step about 2.5
+  times its last run's, the tool's build 296 s against 113 s.
+
+The `physical` group is longer since KYR-82's first part, 921 s on Linux against 587 s before it. The dealing stays.
+The owner answered KYR-82's part 2's questions (physics.md § Decided, 2026-12-14, questions 24 and 25), each asked back
+once first:
+- a push is one `Push` carrying a force and a torque, spread over the step, and an impulse and an angular impulse, at
+  once, summed field by field;
+- an outright velocity is `SetVelocity`, its linear and angular parts each optional, landed by `First`;
+- a send that loses `First` prints once in a debug build, naming its target and both senders (components.md § Decided,
+  2026-12-14).
+
+The owner also gave a standing rule: nothing is deferred to "when a game needs it", since the engine gives the tools
+for any game, and is built as the work reaches it, kama's "one way to do a thing" still held. So the later items of
+KYR-82's entries are KYR-86's row, and `Min` and `Max` on a whole component are KYR-87. **Next:**
+- **KYR-82's part 2, pushes, built test-first as decided** (physics.md § Decided, 2026-12-14): `Sum` on a whole
+  component, landed onto its target's value, its own `+` or derived field by field; `Push` and `SetVelocity`, applied
+  and spent in `moveBodies`' pass, those sent to a kinematic body counted; and the debug build's line for a lost send.
+- **CI on the next push,** a red job fixed first.
 - **The Mac and the Linux box rebuild `.kama-pin` at 0.9.1152** (`7f9c5a4b`) after pulling, from a clean clone as
   AGENTS.kyoten.md § Build says; until then `tools/kama` warns that its compiler is not the one pinned.
 - **The Mac and the Linux box,** after pulling, each run `tools/siblings.sh overrides` once and reinstall
   (`tools/kama pkg install kama_workspace.json`); until then their gate fails naming that command.
 - **`@kama/graphics` 0.2.0 published** with its next release (0.1.1 until 2026-12-13, when `DirectionalLight`'s aim
   broke 0.1.0's API: web-and-native.md § Decided); the locks then name it, reinstalled.
-- **KYR-82, moving bodies,** its next parts built test-first, their questions answered (physics.md § Decided,
-  2026-12-13, questions 22 and 23): part 2, pushes, on `Sum` adding with the component's `+`, its own or derived field
-  by field (components.md § Decided, 2026-12-13, its last entry); part 3, kinematic bodies on relative children, each
-  following the place its chain composes this step. Then parts 4 and 5. Jolt's half, `@kama/jolt`'s JOLT-13 (its first
+- **KYR-82, moving bodies,** its next parts after part 2 built test-first, their questions answered (physics.md
+  § Decided, 2026-12-13, question 23): part 3, kinematic bodies on relative children, each following the place its
+  chain composes this step. Then parts 4 and 5. Jolt's half, `@kama/jolt`'s JOLT-13 (its first
   piece a kinematic move, a teleport and density, which lifts the adapter's refusal) and JOLT-3's compound, is open to
   any machine's claim. Then steps 13 to 15 (§ The order of work).
 - **KYR-62's second part, as decided** (components.md § Decided, 2026-12-12), red first, in this order:
