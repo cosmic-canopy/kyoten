@@ -259,7 +259,7 @@ fn void movedCases(ref Tally t) {
     BodyId d = mover(j: ref j, at: F32Vec3.zero(), motion: MotionType::Dynamic, density: 500.0);
     BodyId k = mover(j: ref j, at: F32Vec3.of(x: 5.0, y: 0.0, z: 0.0), motion: MotionType::Kinematic, density: 1000.0);
 
-    j.pushBody(body: d, force: F32Vec3.of(x: 3000.0, y: 0.0, z: 0.0), torque: F32Vec3.zero(),
+    j.pushBody(body: d, force: F32Vec3.of(x: 3000.0, y: 0.0, z: 0.0), torque: F32Vec3.of(x: 5000.0, y: 0.0, z: 0.0),
                impulse: F32Vec3.of(x: 0.0, y: 500.0, z: 0.0), angularImpulse: F32Vec3.of(x: 0.0, y: 0.0, z: 83.333336));
     BodyState now = j.bodyState(body: d);
     string nowLinear = shown(v: now.linear);
@@ -277,6 +277,11 @@ fn void movedCases(ref Tally t) {
     t.verdict(name: "jolt: a push's force is spread over the next step: 3,000 N on 500 kg for 1/60 s is 0.1 m/s, less damping",
               why: nearVec(a: pushed.linear, b: F32Vec3.of(x: x, y: damped, z: 0.0), within: 0.00001) ? ""
                    : "it moves at ${pushedLinear}");
+    // A cube's inertia is the same about every axis, so its turn about Z changes nothing of the torque's about X.
+    string pushedAngular = shown(v: pushed.angular);
+    t.verdict(name: "jolt: a push's torque is spread over the next step: 5,000 N·m on 83.3 kg·m² for 1/60 s is 1 rad/s, less damping",
+              why: nearVec(a: pushed.angular, b: F32Vec3.of(x: damped, y: 0.0, z: damped), within: 0.0001) ? ""
+                   : "it turns at ${pushedAngular}");
     BodyState moved = j.bodyState(body: k);
     string movedAt = shown(v: moved.position);
     string movedLinear = shown(v: moved.linear);
@@ -289,8 +294,10 @@ fn void movedCases(ref Tally t) {
     BodyState spent = j.bodyState(body: d);
     string spentLinear = shown(v: spent.linear);
     float32 left = x * damped;
-    t.verdict(name: "jolt: a push's force is spent by its step",
-              why: near(a: spent.linear.x, b: left, within: 0.0000001) ? "" : "it moves at ${spentLinear}");
+    string spentAngular = shown(v: spent.angular);
+    t.verdict(name: "jolt: a push's force and torque are spent by its step",
+              why: near(a: spent.linear.x, b: left, within: 0.0000001) && near(a: spent.angular.x, b: damped * damped, within: 0.0001)
+                   ? "" : "it moves at ${spentLinear}, turning at ${spentAngular}");
 
     j.setVelocity(body: d, linear: Optional::Some(value: F32Vec3.of(x: 2.0, y: 0.0, z: 0.0)), angular: Optional::None);
     BodyState lin = j.bodyState(body: d);
