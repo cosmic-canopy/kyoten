@@ -1,1 +1,1 @@
-{ "prefabs": { "crate": { "Body": {}, "Knot": { "turns": 2 } } } }
+{ "prefabs": { "crate": { "solver::Body": {}, "Knot": { "turns": 2 } } } }

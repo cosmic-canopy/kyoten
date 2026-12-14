@@ -10,7 +10,7 @@ import {
     kyoten::physics::PhysicsSettings, kyoten::physics::PhysicsRefused, kyoten::physics::BodyId,
     kyoten::physics::CharacterId, kyoten::physics::BodyShape, kyoten::physics::CharacterMoved,
     kyoten::physics::Physics, kyoten::physics::Collider, kyoten::physics::Character, kyoten::physics::CharacterMotion,
-    kyoten::physics::CharacterGround, kyoten::physics::GroundState,
+    kyoten::physics::CharacterGround, kyoten::physics::GroundState, kyoten::physics::MotionType,
     kyoten::physics::addCollider, kyoten::physics::addCharacter, kyoten::physics::moveCharacters,
     kyoten::physics::simulate,
     physics_jolt::Jolt,
@@ -61,6 +61,7 @@ fn string refusal(PhysicsRefused e) {
         case Settings: { return "Settings"; }
         case BodyLimit: { return "BodyLimit"; }
         case Shape: { return "Shape"; }
+        case Motion: { return "Motion"; }
     };
 }
 
@@ -180,6 +181,29 @@ fn void staticCases(ref Tally t) {
     string edge = staticAs(j: ref k, half: F32Vec3.of(x: 0.06, y: 1.0, z: 1.0), at: F32Vec3.zero());
     t.verdict(name: "jolt: a box thinner than Jolt's 0.05 m convex radius on a side's half, or of no size, is refused as `Shape`, and one just thicker is added",
               why: thin == "Shape" && flat == "Shape" && edge == "added" ? "" : "0.04 ${thin}, 0 ${flat}, 0.06 ${edge}");
+}
+
+// What `addMoving` answers for a unit box of `motion` at the origin: "added", or its refusal.
+fn string movingAs(ref Jolt j, MotionType motion) {
+    Result<BodyId, PhysicsRefused> added = j.addMoving(shape: BodyShape.box(halfExtent: F32Vec3.of(x: 0.5, y: 0.5, z: 0.5)),
+                                                       position: F32Vec3.zero(), rotation: F32Quat.identity(), motion: motion);
+    match (added) {
+        case Ok(value: id): { return "added"; }
+        case Err(error: e): { return refusal(e: e); }
+    };
+}
+
+// A stopgap, named (physics_jolt's header): a body that moves is refused until @kama/jolt's JOLT-13 binds what moving one
+// takes, and a static box still fits beside the refusals, so nothing was kept for them.
+fn void movingCases(ref Tally t) {
+    PhysicsSettings one = PhysicsSettings.make();
+    one.bodies = 1;
+    Jolt j = madeWith(settings: one);
+    string dynamic = movingAs(j: ref j, motion: MotionType::Dynamic);
+    string kinematic = movingAs(j: ref j, motion: MotionType::Kinematic);
+    string still = staticAs(j: ref j, half: F32Vec3.of(x: 1.0, y: 1.0, z: 1.0), at: F32Vec3.zero());
+    t.verdict(name: "jolt: a body that moves, dynamic or kinematic, is refused as `Motion` until @kama/jolt's JOLT-13, and holds no room",
+              why: dynamic == "Motion" && kinematic == "Motion" && still == "added" ? "" : "dynamic ${dynamic}, kinematic ${kinematic}, then a static box ${still}");
 }
 
 fn void characterCases(ref Tally t) {
@@ -672,6 +696,7 @@ fn void walkCases(ref Tally t) {
 fn void joltTests(ref Tally t) {
     makeCases(t: t);
     staticCases(t: t);
+    movingCases(t: t);
     characterCases(t: t);
     meetCases(t: t);
     standCases(t: t);

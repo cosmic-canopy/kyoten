@@ -103,7 +103,7 @@ fn void reported(ref Tally t, const ref string leg, const ref Ran r) {
 // The world record `staged` holds, which the tests write over for one run each, then put back. It names the stage and
 // the log by their bare names, which read as one world component each though `Stage` is generic.
 fn string heldRecord() {
-    return "{ \"prefabs\": { \"crate\": { \"Body\": {} }, \"barrel\": { \"Body\": {}, \"Mark\": {}, \"Aim\": {}, \"Quiet\": {} } },\n"
+    return "{ \"prefabs\": { \"crate\": { \"solver::Body\": {} }, \"barrel\": { \"solver::Body\": {}, \"Mark\": {}, \"Aim\": {}, \"Quiet\": {} } },\n"
         + "  \"world\": { \"Stage\": { \"limit\": 7 }, \"Log\": { \"lines\": 3 },\n"
         + "             \"note\": \"laid over `StageSettings` and `LogSettings`, which `Stage` and `Log` are made from before the world starts\" } }\n";
 }
@@ -204,7 +204,7 @@ unsafe fn void stagedRuns(ref Tally t, ref Setup s) {
           why: full.said());
     // No world record: each world component's settings' defaults, the stage's limit of 10, which `Quick` refuses, naming
     // the game's root records file, where its backend is named.
-    write(path: record, text: "{ \"prefabs\": { \"crate\": { \"Body\": {} }, \"barrel\": { \"Body\": {}, \"Mark\": {}, \"Aim\": {}, \"Quiet\": {} } } }\n");
+    write(path: record, text: "{ \"prefabs\": { \"crate\": { \"solver::Body\": {} }, \"barrel\": { \"solver::Body\": {}, \"Mark\": {}, \"Aim\": {}, \"Quiet\": {} } } }\n");
     DynamicArray<string> bare = DynamicArray.empty();
     Ran defaults = s.kyoten(command: "run", game: "staged", more: toTheGame(flags: give bare, options: stagedOptions()));
     write(path: record, text: heldRecord());

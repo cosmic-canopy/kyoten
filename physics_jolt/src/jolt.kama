@@ -19,6 +19,10 @@
 //   carries its fall in it, gravity added, and is never thrown up.
 // - A placed character's contacts are found again where it was put (Jolt's `RefreshContacts`), as Jolt advises after a
 //   teleport, so its next move does not start from the ground it left.
+// - **A stopgap, named:** a body that moves, dynamic or kinematic, is refused at load as `Motion` until `@kama/jolt`'s
+//   JOLT-13 binds what moving one takes, a kinematic move, a teleport and a shape's density (kyoten's KYR-82, its first
+//   part, physics.md § Decided, 2026-12-13), and this adapter moves them on it; so nothing reaches its kinematic move or
+//   its placing, which say so if anything ever does.
 // - A step is Jolt's update in one collision step per 1/60 s, rounded up, as Jolt advises. Its report is not read yet:
 //   a step that dropped contacts reaches no one until the contract's step answers it (physics.md § Decided, a stopgap,
 //   named), and no step of a world of static bodies and characters can drop one.
@@ -27,9 +31,9 @@ import {
     std::math::F32Vec3, std::math::F32Quat, std::math::cos, std::math::radians, std::collections::SortedMap,
     std::collections::DynamicArray,
     kyoten::physics::PhysicsBackend, kyoten::physics::PhysicsSettings, kyoten::physics::PhysicsRefused,
-    kyoten::physics::BodyId, kyoten::physics::CharacterId, kyoten::physics::BodyShape,
+    kyoten::physics::BodyId, kyoten::physics::CharacterId, kyoten::physics::BodyShape, kyoten::physics::BodyState,
     kyoten::physics::CharacterMoved, kyoten::physics::Character, kyoten::physics::CharacterGround,
-    kyoten::physics::GroundState, kyoten::physics::ColliderShape,
+    kyoten::physics::GroundState, kyoten::physics::ColliderShape, kyoten::physics::MotionType as BodyMotionType,
     jolt::PhysicsSystem, jolt::PhysicsError, jolt::Layers, jolt::Shape, jolt::BodyCreationSettings, jolt::MotionType,
     jolt::StepReport, jolt::CharacterVirtualSettings, jolt::ExtendedUpdateSettings, jolt::CharacterContact,
     jolt::PhysicsSettings as JoltSettings, jolt::BodyId as JoltBody, jolt::CharacterId as JoltCharacter,
@@ -113,8 +117,30 @@ type resource Jolt implements PhysicsBackend<This> {
         };
     }
 
+    // Refused as `Motion`, a stopgap until JOLT-13 (above).
+    public fn Result<BodyId, PhysicsRefused> addMoving(BodyShape shape, F32Vec3 position, F32Quat rotation,
+                                                       BodyMotionType motion) {
+        return Result::Err(error: PhysicsRefused::Motion);
+    }
+
     public fn void removeBody(BodyId body) {
         this.system.removeBody(body: JoltBody.fromRaw(raw: cast<uint32>(body.raw())));
+    }
+
+    public fn void moveKinematic(BodyId body, F32Vec3 position, F32Quat rotation, float32 dt) {
+        panic(msg: "physics_jolt: no body moves until @kama/jolt's JOLT-13: `addMoving` refuses each");
+    }
+
+    public fn void placeBody(BodyId body, F32Vec3 position, F32Quat rotation) {
+        panic(msg: "physics_jolt: no body moves until @kama/jolt's JOLT-13: `addMoving` refuses each");
+    }
+
+    // Where `body` is and how it moves, as Jolt's last update left it; asleep when Jolt holds it inactive.
+    public fn BodyState bodyState(BodyId body) {
+        JoltBody b = JoltBody.fromRaw(raw: cast<uint32>(body.raw()));
+        return BodyState.of(position: this.system.position(body: b), rotation: this.system.rotation(body: b),
+                            linear: this.system.linearVelocity(body: b), angular: this.system.angularVelocity(body: b),
+                            sleeping: !this.system.isActive(body: b));
     }
 
     // A character standing at `position`, of `character`'s capsule and walk; refused as `Shape` for a capsule Jolt

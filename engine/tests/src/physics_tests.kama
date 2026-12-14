@@ -7,21 +7,52 @@ import {
     kyoten::frame::Handle, kyoten::frame::ZoneCoord, kyoten::frame::Time,
     kyoten::world::WorldTransform, kyoten::world::RelativeTransform, kyoten::world::placeChild, kyoten::world::ZoneGrid,
     kyoten::physics::PhysicsBackend, kyoten::physics::PhysicsSettings, kyoten::physics::PhysicsRefused,
-    kyoten::physics::BodyId, kyoten::physics::CharacterId, kyoten::physics::BodyShape,
+    kyoten::physics::BodyId, kyoten::physics::CharacterId, kyoten::physics::BodyShape, kyoten::physics::BodyState,
     kyoten::physics::CharacterMoved, kyoten::physics::Physics, kyoten::physics::Collider,
+    kyoten::physics::MotionType, kyoten::physics::Body, kyoten::physics::BodyMotion,
     kyoten::physics::Character, kyoten::physics::CharacterMotion, kyoten::physics::CharacterGround,
     kyoten::physics::GroundState,
-    kyoten::physics::addCollider, kyoten::physics::removeCollider, kyoten::physics::addCharacter,
-    kyoten::physics::removeCharacter, kyoten::physics::moveCharacters, kyoten::physics::simulate,
+    kyoten::physics::addCollider, kyoten::physics::removeCollider, kyoten::physics::addBody, kyoten::physics::removeBody,
+    kyoten::physics::addCharacter, kyoten::physics::removeCharacter, kyoten::physics::moveBodies,
+    kyoten::physics::moveCharacters, kyoten::physics::simulate, kyoten::physics::readBodies,
 };
 
 export { physicsTests };
 
+// A body that moves, as the fake keeps it: where it is, how it moves, its motion, and whether a kinematic move was asked
+// of it since its last step, and to where.
+type value FakeBody {
+    public F32Vec3 at;
+    public F32Quat turn;
+    public F32Vec3 linear;
+    public F32Vec3 angular;
+    public MotionType motion;
+    public bool asked;
+    public F32Vec3 target;
+    public F32Quat targetTurn;
+
+    public ctor of(F32Vec3 at, F32Quat turn, MotionType motion) {
+        this.at = at;
+        this.turn = turn;
+        this.linear = F32Vec3.zero();
+        this.angular = F32Vec3.zero();
+        this.motion = motion;
+        this.asked = false;
+        this.target = at;
+        this.targetTurn = turn;
+    }
+}
+
 // A backend that says what it was asked, a line each, keeps the last values it was handed, and moves a character as a
 // point over a floor at y = 0: standing on it at or below it, in the air above. It holds `bodies` bodies at most, a
-// solid character's own included, refuses a box with a half size not above 0, and a world of no bodies.
+// solid character's own included, refuses a box with a half size not above 0, a moving body of a density not above 0,
+// and a world of no bodies. Each step, a dynamic body falls by its settings' gravity, its velocity first, and turns about
+// its Y axis at 1 radian a second; a kinematic body asked to move is put where it was asked, at the velocity that takes it
+// there, and one not asked stands still. A body standing still sleeps.
 type resource FakeBackend implements PhysicsBackend<This> {
     int32 limit;
+    F32Vec3 gravity;
+    SortedMap<uint64, FakeBody> moving;
     int32 held = 0;
     uint64 next = 1;
     DynamicArray<string> asked;
@@ -32,8 +63,10 @@ type resource FakeBackend implements PhysicsBackend<This> {
     float32 lastDtHeld = 0.0;
     int32 stepsHeld = 0;
 
-    ctor of(int32 limit) {
+    ctor of(int32 limit, F32Vec3 gravity) {
         this.limit = limit;
+        this.gravity = gravity;
+        this.moving = SortedMap.empty();
         this.asked = DynamicArray.empty();
         this.where = SortedMap.empty();
         this.lastShapeHeld = BodyShape.box(halfExtent: F32Vec3.zero());
@@ -43,7 +76,7 @@ type resource FakeBackend implements PhysicsBackend<This> {
 
     public ctor Result<FakeBackend, PhysicsRefused> make(PhysicsSettings settings) {
         if (settings.bodies < 1) { return Result::Err(error: PhysicsRefused::Settings); }
-        return Result::Ok(value: FakeBackend.of(limit: settings.bodies));
+        return Result::Ok(value: FakeBackend.of(limit: settings.bodies, gravity: settings.gravity));
     }
 
     public fn Result<BodyId, PhysicsRefused> addStatic(BodyShape shape, F32Vec3 position, F32Quat rotation) {
@@ -60,10 +93,59 @@ type resource FakeBackend implements PhysicsBackend<This> {
         return Result::Ok(value: BodyId.of(raw: id));
     }
 
+    public fn Result<BodyId, PhysicsRefused> addMoving(BodyShape shape, F32Vec3 position, F32Quat rotation, MotionType motion) {
+        F32Vec3 h = shape.halfExtent;
+        if (!(h.x > 0.0 && h.y > 0.0 && h.z > 0.0) || !(shape.density > 0.0)) { return Result::Err(error: PhysicsRefused::Shape); }
+        if (this.held >= this.limit) { return Result::Err(error: PhysicsRefused::BodyLimit); }
+        this.held = this.held + 1;
+        uint64 id = this.next;
+        this.next = this.next + 1;
+        string kind = motion == MotionType::Dynamic ? "dynamic" : "kinematic";
+        this.asked.add(item: kind + " ${id}");
+        this.moving.put(key: id, value: FakeBody.of(at: position, turn: rotation, motion: motion));
+        this.lastShapeHeld = shape;
+        this.lastAtHeld = position;
+        this.lastTurnHeld = rotation;
+        return Result::Ok(value: BodyId.of(raw: id));
+    }
+
     public fn void removeBody(BodyId body) {
         uint64 id = body.raw();
         this.held = this.held - 1;
+        Optional<FakeBody> gone = this.moving.remove(key: id);
         this.asked.add(item: "remove body ${id}");
+    }
+
+    public fn void moveKinematic(BodyId body, F32Vec3 position, F32Quat rotation, float32 dt) {
+        uint64 id = body.raw();
+        FakeBody b = this.moving.getRef(key: id);
+        b.asked = true;
+        b.target = position;
+        b.targetTurn = rotation;
+        b.linear = (position - b.at) * (1.0 / dt);
+        this.moving.put(key: id, value: b);
+        this.asked.add(item: "move kinematic ${id}");
+        this.lastAtHeld = position;
+        this.lastTurnHeld = rotation;
+        this.lastDtHeld = dt;
+    }
+
+    public fn void placeBody(BodyId body, F32Vec3 position, F32Quat rotation) {
+        uint64 id = body.raw();
+        FakeBody b = this.moving.getRef(key: id);
+        b.at = position;
+        b.turn = rotation;
+        this.moving.put(key: id, value: b);
+        this.asked.add(item: "place body ${id}");
+        this.lastAtHeld = position;
+        this.lastTurnHeld = rotation;
+    }
+
+    public fn BodyState bodyState(BodyId body) {
+        FakeBody b = this.moving.getRef(key: body.raw());
+        bool still = b.linear.x == 0.0 && b.linear.y == 0.0 && b.linear.z == 0.0
+                     && b.angular.x == 0.0 && b.angular.y == 0.0 && b.angular.z == 0.0;
+        return BodyState.of(position: b.at, rotation: b.turn, linear: b.linear, angular: b.angular, sleeping: still);
     }
 
     public fn Result<CharacterId, PhysicsRefused> addCharacter(const ref Character character, F32Vec3 position) {
@@ -110,6 +192,25 @@ type resource FakeBackend implements PhysicsBackend<This> {
     }
 
     public fn void step(float32 dt) {
+        DynamicArray<uint64> ids = DynamicArray.empty();
+        foreach (uint64 k in this.moving) { ids.add(item: k); }
+        foreach (uint64 id in ids) {
+            FakeBody b = this.moving.getRef(key: id);
+            if (b.motion == MotionType::Dynamic) {
+                b.linear = b.linear + this.gravity * dt;
+                b.at = b.at + b.linear * dt;
+                b.angular = F32Vec3.unitY();
+                F32Quat spun = b.turn * F32Quat.fromAxisAngle(axis: F32Vec3.unitY(), rad: dt);
+                b.turn = spun.normalized();
+            } else if (b.asked) {
+                b.at = b.target;
+                b.turn = b.targetTurn;
+                b.asked = false;
+            } else {
+                b.linear = F32Vec3.zero();
+            }
+            this.moving.put(key: id, value: b);
+        }
         this.stepsHeld = this.stepsHeld + 1;
         this.lastDtHeld = dt;
         this.asked.add(item: "step");
@@ -380,10 +481,192 @@ fn void steps(ref Tally t) {
     t.verdict(name: "physics: the bodies step once a step by the step's length", why: stepped ? "" : "not stepped as asked");
 }
 
+// Whether two turns are the same, to rounding: each axis turned alike.
+fn bool sameTurn(F32Quat a, F32Quat b) {
+    return nearVec(a: a.rotate(v: F32Vec3.unitX()), b: b.rotate(v: F32Vec3.unitX()))
+        && nearVec(a: a.rotate(v: F32Vec3.unitZ()), b: b.rotate(v: F32Vec3.unitZ()));
+}
+
+fn string refusedAs(Result<Unit, PhysicsRefused> r) {
+    match (r) {
+        case Ok(value: u): { return ""; }
+        case Err(error: e): { return "refused: " + e.message(); }
+    };
+}
+
+fn Body kinematic() {
+    Body b = Body.make();
+    b.motion = MotionType::Kinematic;
+    return b;
+}
+
+// Bodies that move (physics.md § Decided, 2026-12-13, questions 17 to 19).
+fn void bodies(ref Tally t) {
+    ZoneGrid grid = ZoneGrid.of(size: 64);
+    Handle me = Handle.of(slot: 4, generation: 1);
+
+    // `Body`'s hook first, as the generated world runs them, in the order of their full paths.
+    Physics<FakeBackend> p = world();
+    WorldTransform at = crate();
+    at.scale = F32Vec3.of(x: 2.0, y: 4.0, z: 6.0);
+    at.rotateY(by: 0.5);
+    Collider light = Collider.make();
+    light.density = 50.0;
+    string why = refusedAs(r: addBody(physics: p, grid: grid, me: me, body: Body.make(), collider: light, transform: at));
+    if (why.isEmpty()) { why = refusedAs(r: addCollider(physics: p, grid: grid, me: me, collider: light, transform: at)); }
+    string said = p.solver().said();
+    BodyShape shape = p.solver().lastShape();
+    F32Vec3 placed = p.solver().lastAt();
+    if (why.isEmpty() && (said != "dynamic 1" || p.bodies() != 1)) { why = "asked `${said}`"; }
+    if (why.isEmpty() && !nearVec(a: shape.halfExtent, b: F32Vec3.of(x: 1.0, y: 2.0, z: 3.0))) {
+        why = "half sizes " + shown(v: shape.halfExtent) + ", wanted half its scale, (1, 2, 3)";
+    }
+    if (why.isEmpty() && !near(a: shape.density, b: 50.0)) { why = "not of its collider's density, 50"; }
+    if (why.isEmpty() && !nearVec(a: placed, b: F32Vec3.of(x: 44.0, y: 1.0, z: 0.0))) {
+        why = "at " + shown(v: placed) + ", wanted (44, 1, 0): zone 1's centre 64 m along, then 20 m back";
+    }
+    if (why.isEmpty() && !sameTurn(a: p.solver().lastTurn(), b: at.rotation)) { why = "not turned as its transform is"; }
+    t.verdict(name: "physics: a body is dynamic by default, a body that moves in place of its collider's static one, where its transform puts it, half its scale on each side, of its collider's density",
+              why: why);
+
+    // `Collider`'s hook first: its static body is replaced.
+    Physics<FakeBackend> q = world();
+    string whyFirst = refusedAs(r: addCollider(physics: q, grid: grid, me: me, collider: Collider.make(), transform: at));
+    if (whyFirst.isEmpty()) {
+        whyFirst = refusedAs(r: addBody(physics: q, grid: grid, me: me, body: Body.make(), collider: Collider.make(), transform: at));
+    }
+    string saidFirst = q.solver().said();
+    isize keptFirst = q.bodies();
+    if (whyFirst.isEmpty() && (saidFirst != "static 1, dynamic 2, remove body 1" || keptFirst != 1)) {
+        whyFirst = "asked `${saidFirst}`, keeping ${keptFirst}";
+    }
+    t.verdict(name: "physics: a collider's static body made first is replaced by its body's, so a row keeps one body",
+              why: whyFirst);
+
+    // A body its backend refuses is the hook's refusal, and a static body made first is kept.
+    Physics<FakeBackend> r = world();
+    Collider none = Collider.make();
+    none.density = 0.0;
+    Result<Unit, PhysicsRefused> kept = addCollider(physics: r, grid: grid, me: me, collider: none, transform: at);
+    Result<Unit, PhysicsRefused> refused = addBody(physics: r, grid: grid, me: me, body: Body.make(), collider: none, transform: at);
+    string whyRefused = "made with no density";
+    match (refused) {
+        case Ok(value: u): { }
+        case Err(error: e): {
+            whyRefused = e == PhysicsRefused::Shape && e.message().contains(substring: "`density`") ? "" : "refused as " + e.message();
+        }
+    };
+    string saidRefused = r.solver().said();
+    if (whyRefused.isEmpty() && (saidRefused != "static 1" || r.bodies() != 1)) { whyRefused = "asked `${saidRefused}`"; }
+    t.verdict(name: "physics: a body its backend refuses, of no density, is the hook's refusal, naming `density`, and the static body made first is kept",
+              why: whyRefused);
+
+    // Kinematic: moved to its entity's place over the step.
+    Physics<FakeBackend> k = world();
+    WorldTransform door = crate();
+    Body swing = kinematic();
+    string whyKin = refusedAs(r: addBody(physics: k, grid: grid, me: me, body: swing, collider: Collider.make(), transform: door));
+    door.position.x = -19.0;
+    door.rotateY(by: 0.25);
+    moveBodies(physics: k, grid: grid, me: me, body: swing, transform: door, time: Time.of(dt: 0.5, step: 1));
+    simulate(physics: k, time: Time.of(dt: 0.5, step: 1));
+    BodyMotion motion = BodyMotion.make();
+    WorldTransform seen = door;
+    seen.position.y = 7.0;
+    readBodies(physics: k, grid: grid, me: me, body: swing, transform: seen, motion: motion);
+    string saidKin = k.solver().said();
+    if (whyKin.isEmpty() && saidKin != "kinematic 1, move kinematic 1, step") { whyKin = "asked `${saidKin}`"; }
+    if (whyKin.isEmpty() && !nearVec(a: k.solver().lastAt(), b: F32Vec3.of(x: 45.0, y: 1.0, z: 0.0))) {
+        whyKin = "moved to " + shown(v: k.solver().lastAt()) + ", wanted (45, 1, 0), its entity's place in the frame";
+    }
+    if (whyKin.isEmpty() && !sameTurn(a: k.solver().lastTurn(), b: door.rotation)) { whyKin = "not turned to its entity's turn"; }
+    if (whyKin.isEmpty() && !near(a: k.solver().lastDt(), b: 0.5)) { whyKin = "not over the step"; }
+    if (whyKin.isEmpty() && !near(a: seen.position.y, b: 7.0)) { whyKin = "its transform written, which the game places"; }
+    if (whyKin.isEmpty() && !(nearVec(a: motion.linear, b: F32Vec3.of(x: 2.0, y: 0.0, z: 0.0)) && !motion.sleeping)) {
+        whyKin = "its motion " + shown(v: motion.linear) + ", wanted (2, 0, 0), awake: 1 m in half a second";
+    }
+    t.verdict(name: "physics: a kinematic body moves to its entity's place over the step, its transform left as the game wrote it, and its motion the velocity that took it there",
+              why: whyKin);
+
+    moveBodies(physics: k, grid: grid, me: me, body: swing, transform: door, time: Time.of(dt: 0.5, step: 2));
+    simulate(physics: k, time: Time.of(dt: 0.5, step: 2));
+    readBodies(physics: k, grid: grid, me: me, body: swing, transform: door, motion: motion);
+    t.verdict(name: "physics: a kinematic body left where it is stands still, and sleeps",
+              why: nearVec(a: motion.linear, b: F32Vec3.zero()) && motion.sleeping ? "" : "moves at " + shown(v: motion.linear));
+
+    // Dynamic: its place after the step written into its transform, in its own zone.
+    Physics<FakeBackend> d = world();
+    WorldTransform box = crate();
+    Body falls = Body.make();
+    string whyDyn = refusedAs(r: addBody(physics: d, grid: grid, me: me, body: falls, collider: Collider.make(), transform: box));
+    uint32 cuts = box.cuts();
+    WorldTransform turned = box;
+    turned.rotateY(by: 0.5);
+    moveBodies(physics: d, grid: grid, me: me, body: falls, transform: box, time: Time.of(dt: 0.5, step: 1));
+    simulate(physics: d, time: Time.of(dt: 0.5, step: 1));
+    BodyMotion fall = BodyMotion.make();
+    readBodies(physics: d, grid: grid, me: me, body: falls, transform: box, motion: fall);
+    string saidDyn = d.solver().said();
+    if (whyDyn.isEmpty() && saidDyn != "dynamic 1, step") { whyDyn = "asked `${saidDyn}`"; }
+    if (whyDyn.isEmpty() && !(box.zone.x == 1 && box.zone.y == 0 && box.zone.z == 0)) { whyDyn = "left its zone"; }
+    if (whyDyn.isEmpty() && !nearVec(a: box.position, b: F32Vec3.of(x: -20.0, y: -1.4525, z: 0.0))) {
+        whyDyn = "at " + shown(v: box.position) + " in its zone, wanted (-20, -1.4525, 0): half a second's fall from 1 m up";
+    }
+    if (whyDyn.isEmpty() && !sameTurn(a: box.rotation, b: turned.rotation)) { whyDyn = "not turned as the backend turned it"; }
+    if (whyDyn.isEmpty() && box.cuts() != cuts) { whyDyn = "placed, so its move would not blend"; }
+    if (whyDyn.isEmpty() && !(nearVec(a: fall.linear, b: F32Vec3.of(x: 0.0, y: -4.905, z: 0.0))
+                              && nearVec(a: fall.angular, b: F32Vec3.unitY()) && !fall.sleeping)) {
+        whyDyn = "its motion " + shown(v: fall.linear) + " and " + shown(v: fall.angular) + ", wanted (0, -4.905, 0) and (0, 1, 0), awake";
+    }
+    t.verdict(name: "physics: a dynamic body's place after the step is written into its transform in its own zone, so it blends, and its motion is the backend's answer",
+              why: whyDyn);
+
+    // A transform placed by the game: its body put there at once, before its next step, once; a kinematic one too.
+    box.place(zone: ZoneCoord.of(x: 0, y: 0, z: 0), position: F32Vec3.of(x: 3.0, y: 4.0, z: 5.0));
+    moveBodies(physics: d, grid: grid, me: me, body: falls, transform: box, time: Time.of(dt: 0.5, step: 2));
+    string whyPlace = "";
+    string saidPlace = d.solver().said();
+    if (saidPlace != saidDyn + ", place body 1") { whyPlace = "asked `${saidPlace}`"; }
+    if (whyPlace.isEmpty() && !nearVec(a: d.solver().lastAt(), b: F32Vec3.of(x: 3.0, y: 4.0, z: 5.0))) {
+        whyPlace = "put at " + shown(v: d.solver().lastAt()) + ", wanted (3, 4, 5), where it was placed";
+    }
+    moveBodies(physics: d, grid: grid, me: me, body: falls, transform: box, time: Time.of(dt: 0.5, step: 3));
+    string saidAgain = d.solver().said();
+    if (whyPlace.isEmpty() && saidAgain != saidPlace) { whyPlace = "placed again: `${saidAgain}`"; }
+    door.place(zone: ZoneCoord.of(x: 0, y: 0, z: 0), position: F32Vec3.of(x: 6.0, y: 0.0, z: 0.0));
+    moveBodies(physics: k, grid: grid, me: me, body: swing, transform: door, time: Time.of(dt: 0.5, step: 3));
+    string saidSwing = k.solver().said();
+    if (whyPlace.isEmpty() && !saidSwing.endsWith(suffix: "step, place body 1")) {
+        whyPlace = "a kinematic body placed asked `${saidSwing}`, wanted it put there, not moved there";
+    }
+    t.verdict(name: "physics: a body's transform placed by the game puts its body there at once, dynamic or kinematic, before its next step, once",
+              why: whyPlace);
+
+    // Lost: removed once, whichever hook runs first.
+    removeBody(physics: d, me: me);
+    removeCollider(physics: d, me: me);
+    string saidGone = d.solver().said();
+    string whyGone = saidGone == saidPlace + ", remove body 1" && d.bodies() == 0 ? "" : "asked `${saidGone}`";
+    removeCollider(physics: k, me: me);
+    removeBody(physics: k, me: me);
+    string saidSwingGone = k.solver().said();
+    if (whyGone.isEmpty() && !(saidSwingGone == saidSwing + ", remove body 1" && k.bodies() == 0)) {
+        whyGone = "its collider's hook first asked `${saidSwingGone}`";
+    }
+    t.verdict(name: "physics: a body lost removes it once, whichever of its body's and its collider's lose hooks runs first",
+              why: whyGone);
+
+    PhysicsRefused noMotion = PhysicsRefused::Motion;
+    string moved = noMotion.message();
+    t.verdict(name: "physics: a backend that moves no body of a motion refuses it naming `Body` and the root records' `backends`",
+              why: moved.contains(substring: "`Body`") && moved.contains(substring: "`backends`") ? "" : "says `${moved}`");
+}
+
 fn void physicsTests(ref Tally t) {
     makeWorld(t: t);
     colliders(t: t);
     refusals(t: t);
     characters(t: t);
     steps(t: t);
+    bodies(t: t);
 }

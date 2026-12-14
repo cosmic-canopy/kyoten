@@ -7,6 +7,11 @@
 // - made from settings, refusing what it cannot hold (PhysX's `PxScene` from `PxSceneDesc`, Rapier's sets, Havok's
 //   `hknpWorldCinfo`);
 // - a static body of a shape at a place (`PxRigidStatic`, a fixed `RigidBody` with its `Collider`, a static body);
+// - a body that moves, dynamic or kinematic, its mass from its shape's density (`PxRigidDynamic` and its kinematic flag,
+//   a dynamic or kinematic `RigidBody`, a dynamic or keyframed body); a kinematic one moved to a place over a step
+//   (`setKinematicTarget`, `set_next_kinematic_position`, Havok's keyframe); either placed at once (`setGlobalPose`,
+//   `set_position`, `setBodyTransform`); and where it is and how it moves (`getGlobalPose` and its velocities and
+//   `isSleeping`, Rapier's `position`, `linvel`, `angvel` and `is_sleeping`, Havok's transform, velocity and activation);
 // - a character moved by a velocity for a time, answering where it is and what it stands on (`PxController.move`,
 //   Rapier's `KinematicCharacterController.move_shape`, Havok's character proxy), and placed at once
 //   (`PxController.setPosition`, Rapier's position being the caller's, Havok's `setPosition`);
@@ -14,9 +19,9 @@
 //
 // Positions are in the physics world's frame, metres from its centre zone's centre; `Physics<B>` carries them across.
 
-import { std::math::F32Vec3, std::math::F32Quat, Character, ColliderShape, CharacterGround };
+import { std::math::F32Vec3, std::math::F32Quat, Character, ColliderShape, CharacterGround, MotionType };
 
-export { PhysicsSettings, PhysicsRefused, BodyId, CharacterId, BodyShape, CharacterMoved, PhysicsBackend };
+export { PhysicsSettings, PhysicsRefused, BodyId, CharacterId, BodyShape, BodyState, CharacterMoved, PhysicsBackend };
 
 // What a physics world is made from, which the world record's `Physics` entry lays its values over. The capacities
 // are what a backend with fixed pools, as Jolt's are, holds at most, and what one that grows reserves: Jolt's defaults.
@@ -35,7 +40,7 @@ type value PhysicsSettings {
 
 // What a backend refuses. Each message names what to change.
 type enum PhysicsRefused implements Error {
-    Settings, BodyLimit, Shape;
+    Settings, BodyLimit, Shape, Motion;
 
     public const fn string message() {
         match (this) {
@@ -46,7 +51,10 @@ type enum PhysicsRefused implements Error {
                 return "the physics world holds its `bodies` already: raise `Physics`' `bodies` in the world record";
             }
             case Shape: {
-                return "the backend cannot hold this shape: a size not above 0, too small for it, or not finite";
+                return "the backend cannot hold this shape: a size not above 0, too small for it, or not finite, or a `density` not above 0 or not finite";
+            }
+            case Motion: {
+                return "the physics backend the game names moves no body of this motion yet: drop `Body`, or name a backend that does in the root records' `backends`";
             }
         };
     }
@@ -75,10 +83,30 @@ type value BodyShape {
     public ColliderShape kind;
     // A box's half size on each axis.
     public F32Vec3 halfExtent;
+    // Kilograms a cubic metre, from which a moving body's mass is computed; a static body has none.
+    public float32 density = 1000.0;
 
     public ctor box(F32Vec3 halfExtent) {
         this.kind = ColliderShape::Box;
         this.halfExtent = halfExtent;
+    }
+}
+
+// Where a moving body is, in the physics world's frame, and how it moves, as its last step left it: its linear velocity,
+// its angular velocity about each axis, and whether it sleeps.
+type value BodyState {
+    public F32Vec3 position;
+    public F32Quat rotation;
+    public F32Vec3 linear;
+    public F32Vec3 angular;
+    public bool sleeping;
+
+    public ctor of(F32Vec3 position, F32Quat rotation, F32Vec3 linear, F32Vec3 angular, bool sleeping) {
+        this.position = position;
+        this.rotation = rotation;
+        this.linear = linear;
+        this.angular = angular;
+        this.sleeping = sleeping;
     }
 }
 
@@ -100,7 +128,18 @@ type contract PhysicsBackend<T is This> for resource {
     // A body that never moves, of `shape`, at `position` turned by `rotation`, or refused: no room, or a shape it
     // cannot hold.
     fn Result<BodyId, PhysicsRefused> addStatic(BodyShape shape, F32Vec3 position, F32Quat rotation);
+    // A body that moves as `motion` says, of `shape`, its mass from the shape's density, at `position` turned by
+    // `rotation`, or refused: no room, a shape or a density it cannot hold, or a motion it moves no body of.
+    fn Result<BodyId, PhysicsRefused> addMoving(BodyShape shape, F32Vec3 position, F32Quat rotation, MotionType motion);
+    // Either kind of body removed.
     fn void removeBody(BodyId body);
+    // Moves kinematic `body` to `position` turned by `rotation` over the next `dt` seconds, at the velocity that takes it
+    // there, so it pushes what is in its way and carries what stands on it.
+    fn void moveKinematic(BodyId body, F32Vec3 position, F32Quat rotation, float32 dt);
+    // Puts moving `body` at `position` turned by `rotation` at once, as a teleport: nothing between is met.
+    fn void placeBody(BodyId body, F32Vec3 position, F32Quat rotation);
+    // Where moving `body` is and how it moves, as its last step left it.
+    fn BodyState bodyState(BodyId body);
 
     // A character, standing at `position`, or refused: no room for its body, when it is solid.
     fn Result<CharacterId, PhysicsRefused> addCharacter(const ref Character character, F32Vec3 position);

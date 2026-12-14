@@ -3,7 +3,11 @@
 //
 // - `Collider`: a shape. On an entity with only a `WorldTransform`, a static body. A `Box` is a unit cube about the entity's
 //   origin which its `WorldTransform` scales, as `Mesh`'s `Box` is, so what is drawn is what collides. Other shapes join
-//   when a game first needs one.
+//   when a game first needs one. Its density gives a moving body its mass (physics.md § Decided, 2026-12-13, question 19).
+// - `Body`: beside a `Collider`, a body that moves (question 17): `Dynamic`, moved by the simulation, which writes its
+//   `WorldTransform` in Constraints, or `Kinematic`, placed by the game, its body following its entity's place each step.
+// - `BodyMotion`: the module's answer for a body, written in Constraints: its velocity after its step, and whether it
+//   sleeps (question 18), so what the game asks and what physics answers never share a component.
 // - `Character`: a capsule standing on its entity's origin, so a character's `WorldTransform` is at its feet, and its walking
 //   settings. Its own sizes: its `WorldTransform`'s scale does not scale it.
 // - `CharacterMotion`: the velocity the game asks for, gravity included, written by the game in Update.
@@ -13,7 +17,7 @@
 
 import { std::math::F32Vec3 };
 
-export { ColliderShape, Collider, Character, CharacterMotion, GroundState, CharacterGround };
+export { ColliderShape, Collider, MotionType, Body, BodyMotion, Character, CharacterMotion, GroundState, CharacterGround };
 
 // A collider's built-in shape, read and written by its case name.
 @generate(Serializable, Deserializable)
@@ -22,8 +26,37 @@ type enum ColliderShape { Box }
 @generate(Serializable, Deserializable)
 type value Collider {
     @field public ColliderShape shape = ColliderShape::Box;
+    // Kilograms a cubic metre, from which a moving body's mass, inertia and centre of mass are computed: Jolt's default,
+    // water's, so a 1 m box weighs a tonne; an empty wooden crate is about 50.
+    @field public float32 density = 1000.0;
 
     // A unit box.
+    public default ctor make() { }
+}
+
+// How a body moves, read and written by its case name: by the simulation, gravity, contacts and pushes; or by the
+// game, which places it, its body moved to that place each step so it pushes what is in its way and carries what
+// stands on it.
+@generate(Serializable, Deserializable)
+type enum MotionType { Dynamic, Kinematic }
+
+// A body that moves, beside its entity's `Collider`: dynamic by default, as Jolt's, Unity's, Godot's, Avian's and
+// bevy_rapier's are.
+@generate(Serializable, Deserializable)
+type value Body {
+    @field public MotionType motion = MotionType::Dynamic;
+
+    public default ctor make() { }
+}
+
+// How a body moves, as its last step left it: its linear velocity in metres a second, its angular velocity in radians
+// a second about each axis, and whether it sleeps, at rest until something wakes it.
+@generate(Serializable, Deserializable)
+type value BodyMotion {
+    @field public F32Vec3 linear = F32Vec3.zero();
+    @field public F32Vec3 angular = F32Vec3.zero();
+    @field public bool sleeping = false;
+
     public default ctor make() { }
 }
 

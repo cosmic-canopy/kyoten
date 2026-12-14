@@ -1,1 +1,1 @@
-{ "prefabs": { "crate": { "Body": {} }, "spark": { "solver::extra::Spark": {} } } }
+{ "prefabs": { "crate": { "solver::Body": {} }, "spark": { "solver::extra::Spark": {} } } }

@@ -2,12 +2,18 @@
   "components": {
     "Physics": { "store": "World", "note": "the physics world and its backend, which the game names in its root records' `backends`: made before the world from its settings, the world record laid over them, and refused at load when its backend refuses them" },
     "Collider": { "requires": ["kyoten::world::Transform"], "onGain": "addCollider", "onLose": "removeCollider",
-                  "note": "a shape, a unit box its transform scales: on an entity with only a transform, a static body, made as the row is" },
+                  "note": "a shape, a unit box its transform scales, and its density: on an entity with only a transform, a static body, made as the row is" },
+    "Body": { "requires": ["kyoten::physics::Collider", "kyoten::world::WorldTransform", "kyoten::physics::BodyMotion"],
+              "onGain": "addBody", "onLose": "removeBody",
+              "note": "a body that moves, its collider's shape: dynamic, moved by the simulation, which writes its transform in Constraints; or kinematic, moved each step to the place the game gives it" },
+    "BodyMotion": { "note": "the module's answer, written in Constraints: a body's linear and angular velocity after its step, and whether it sleeps" },
     "Character": { "requires": ["kyoten::world::WorldTransform", "kyoten::physics::CharacterMotion", "kyoten::physics::CharacterGround"],
                    "onGain": "addCharacter", "onLose": "removeCharacter",
                    "note": "a capsule standing on its entity's origin, and how it walks: moved in Constraints at its motion's velocity" },
     "CharacterMotion": { "note": "the velocity the game asks a character for, gravity included, which the game writes in Update" },
     "CharacterGround": { "note": "the module's answer, written in Constraints: where the character stands, the ground's normal and velocity, and its own velocity after its move" } },
   "processors": {
-    "moveCharacters": { "phase": "Constraints" },
-    "simulate": { "phase": "Constraints", "after": ["moveCharacters"] } } }
+    "moveBodies": { "phase": "Constraints" },
+    "moveCharacters": { "phase": "Constraints", "after": ["moveBodies"] },
+    "simulate": { "phase": "Constraints", "after": ["moveCharacters"] },
+    "readBodies": { "phase": "Constraints", "after": ["simulate"] } } }

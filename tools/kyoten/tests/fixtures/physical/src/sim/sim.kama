@@ -5,7 +5,8 @@
 import {
     core::println, std::math::F32Vec3, std::math::F32Quat, kyoten::frame::Time, kyoten::world::WorldTransform, kyoten::world::RelativeTransform, kyoten::world::Send,
     kyoten::physics::PhysicsBackend, kyoten::physics::PhysicsSettings, kyoten::physics::PhysicsRefused,
-    kyoten::physics::BodyId, kyoten::physics::CharacterId, kyoten::physics::BodyShape, kyoten::physics::CharacterMoved,
+    kyoten::physics::BodyId, kyoten::physics::CharacterId, kyoten::physics::BodyShape, kyoten::physics::BodyState,
+    kyoten::physics::MotionType, kyoten::physics::CharacterMoved,
     kyoten::physics::Physics, kyoten::physics::Character, kyoten::physics::CharacterMotion,
     kyoten::physics::CharacterGround, kyoten::physics::GroundState, kyoten::physics::Collider,
 };
@@ -45,7 +46,20 @@ type resource Fake implements PhysicsBackend<This> {
         return Result::Ok(value: BodyId.of(raw: id));
     }
 
+    public fn Result<BodyId, PhysicsRefused> addMoving(BodyShape shape, F32Vec3 position, F32Quat rotation, MotionType motion) {
+        return Result::Err(error: PhysicsRefused::Motion);
+    }
+
     public fn void removeBody(BodyId body) { this.held = this.held - 1; }
+
+    public fn void moveKinematic(BodyId body, F32Vec3 position, F32Quat rotation, float32 dt) { }
+
+    public fn void placeBody(BodyId body, F32Vec3 position, F32Quat rotation) { }
+
+    public fn BodyState bodyState(BodyId body) {
+        return BodyState.of(position: F32Vec3.zero(), rotation: F32Quat.identity(), linear: F32Vec3.zero(),
+                            angular: F32Vec3.zero(), sleeping: true);
+    }
 
     public fn Result<CharacterId, PhysicsRefused> addCharacter(const ref Character character, F32Vec3 position) {
         if (character.solid) {
