@@ -782,5 +782,33 @@
 #   0.9.1136 (KR-520, closing KY-83): a field's query answer carries its type, the path it resolved to and its wire
 #           addressing, which the kyoten tool reads for a component's `Handle` fields (KYR-62's second part, step 4).
 #   Every manifest's "kama" minimum is raised to >=0.9.1136, the owner's rule of 2026-12-08.
-KAMA_VERSION=0.9.1136
-KAMA_BUILD=g856223c0
+#
+# 2026-12-13: 0.9.1136 -> 0.9.1152 (7f9c5a4b), the head of kama's public dev, the kama that fixes KY-84, at the owner's
+# word ("yes bump kama past KY-84", the eightieth session). Above 0b0196a0 (0.9.1152), 7f9c5a4b is a roadmap line
+# alone. Built from a clean clone (.scratch/kama-pin-src-1152, make -j8 in UCRT64); the 0.9.1136 binary is kept in
+# .scratch/kama-pin-0.9.1136. On it, with no source changed: kama check green on the engine, physics_jolt and the
+# tool, and on the engine's and physics_jolt's tests; the engine's 1,326 cases and physics_jolt's 32 natively in debug,
+# none failed; and kyoten check holds the engine's fence: each on @kama/graphics 0.2.0 (ef0c73e) and kama-gpu
+# e7585733, as the Linux box moved them during the session. The tool's thirteen groups, 609 cases natively in debug,
+# none failed, ran on @kama/graphics 0.1.1 (94a8f43) just before. The web code of fps is 607 B less and the hello
+# cube's 46 B, all of it wasm, on emcc 7.0.4, each record written with its reason. CI runs the rest. What moved,
+# for kyoten:
+#   0.9.1137 (KR-521): a parameter's and a local's hover names its type.
+#   0.9.1138 to 0.9.1141 (KR-502 step 1, KR-496): a recovered panic drops what a constructor built and what was in
+#           flight, std's copies and fills leave nothing uncounted when an element faults, and `recover:` takes a case
+#           with no payload. kyoten recovers no panic.
+#   0.9.1142: a mutating call or a `ref` loop on a module `static` counts as a write. The two module statics here are
+#           the `processors` fixture's, which the tool's tests hold.
+#   0.9.1143, 0.9.1147 (KR-202 step 1): a fiber's DNS lookup parks on Windows. kyoten looks up no name.
+#   0.9.1144: a bare defaulted generic works as a type argument.
+#   0.9.1145, 0.9.1151 (KR-271): std::memory's `wipe`, `Wiping` and `SecureHeap`, secrets kept out of swap and dumps.
+#   0.9.1146: a foreign-allocator fact names each arm's call.
+#   0.9.1148 (closing KY-84): a literal expression handed to a generic `T` takes its sibling's width, as a lone literal
+#           did; and a ternary's literal arm is range-checked against its destination, which built and wrapped before.
+#   0.9.1149 (KR-502 step 1): a region writes only what it owns, D11's write rule replacing the owner walk and
+#           `@noheap`. No source here names a region or `@noheap`.
+#   0.9.1150, 0.9.1152 (KR-530): a scoped package's gated-out import names its gate, and a refused import is the only
+#           error where it is a type argument too.
+#   Every manifest's "kama" minimum is raised to >=0.9.1152, the owner's rule of 2026-12-08.
+KAMA_VERSION=0.9.1152
+KAMA_BUILD=g7f9c5a4b

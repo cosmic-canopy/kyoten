@@ -11,5 +11,5 @@
 ../kama-graphics cosmic-canopy/kama-graphics ef0c73e66f7a28fdd30c2de35588028057d786a0
 ../kama-jolt cosmic-canopy/kama-jolt 712a2c20a3d39c3501eeba9edb0a05d70a7e88ad
 # The example games, each its own repository, which the gate builds and plays where they are cloned:
-examples/games/fps cosmic-canopy/kyoten-example-fps 1c9f405e50657f615a2cb7e480b2d24b4696711c
+examples/games/fps cosmic-canopy/kyoten-example-fps ed7ae8f05289e70a0ebcd9514bb75688b994676f
 examples/games/vr cosmic-canopy/kyoten-example-vr d876083d506e64dfd0ae3e98d50399a186875729
