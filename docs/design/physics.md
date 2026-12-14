@@ -958,6 +958,86 @@ decided the same day: § Decided, 2026-12-14, question 28):
         alone: the generator naming physics, which the owner ruled out on 2026-12-07 ("Physics is just a particular
         type of constraint so I don't know if we can hard code that concept").
 
+- **2026-12-14, built: KYR-82's third part, kinematic bodies on relative children, and question 28's current read**
+  (the eighty-third session, `de1b3ea`), test-first on kama 0.9.1152, as questions 23 and 28 decided.
+  1. **The engine:**
+     - **`Body` requires `kyoten::world::Transform`,** either kind, as `Collider` and `Mesh` do.
+     - **`Transform` gains `cuts()`,** how many times its chain's root has been placed: a world transform's own count,
+       and a relative child's its root's as its place was last composed. `RelativeTransform` keeps it beside its place,
+       and `placeChild` takes it (`cuts:`).
+     - **`addBody` and `moveBodies` take `const Transform`,** and hand `Physics<B>` the entity's world place and cut
+       count. A body's box is half its place's scale on each side and its rotation the place's nearest fit, as a
+       collider's are. A cut count other than the one the body last followed is a teleport, and the body is placed at
+       once; otherwise it is moved kinematically.
+     - **`readChildBodies`,** in Constraints after `readBodies`, writes each relative body's `BodyMotion` through
+       `Physics<B>.readMotion`, its place left to its chain. `readBodies` writes a world-placed body's transform as
+       before.
+  2. **The tool:**
+     - **Question 28's passes.** Before each processor given a relative child's place, by `Transform`,
+       `RelativeTransform` or a live read of the relative kind, the generated step calls `pass_place` over the chains
+       given to it that a processor before it left stale, parents first. Each set of families is numbered, and
+       `chains: 0`, every chain, is the step's end's. The tool walks the step's phases in their order, from the
+       parameters alone:
+       - a writer of a family's transform leaves stale each relative family at or below it, known from the prefab tree
+         by member path, since no processor writes a link;
+       - a sent kind of transform lands at its phase's end, and leaves stale each relative family at or below one that
+         holds that kind;
+       - a group run more than once starts with what any of its members leaves stale, since a later member's write
+         reaches an earlier one at the next round;
+       - a pass leaves clean what it composes, and each step starts with every chain composed.
+     - **`place_above` gives its ancestor's cut count,** which `pass_place` hands `placeChild`. The loader hands 0: a
+       tree's root is made from a prefab value, and never placed before its children are made.
+     - **The refusals.** A collider on a relative child whose chain moves is refused naming a kinematic body as its fix,
+       as one on a world transform is. A dynamic `Body` on a relative child is refused at build, naming the fix: make it
+       kinematic, or hold `WorldTransform` in its place. Its motion is read as the loader lays it, a variant's over its
+       base's, and dynamic where none is written, `Body`'s default.
+  - **Settled at the step, for the owner to object to:**
+    - **A relative child carries its root's cut count,** so a root's teleport places a kinematic body on its chain at
+      once, as the extract draws the chain cut (components.md § Decided, 2026-12-09, question 4).
+    - **A body on a relative child takes its place's nearest rotation,** as a collider does: under a parent's
+      non-uniform scale and a turn, a chain shears, which a rigid box cannot hold.
+    - **A processor that writes a relative child's own value** (`ref RelativeTransform`, `Transform t`) is preceded by a
+      pass too, since its code may read `world()` before it writes.
+    - **A pass composes what is stale among the chains given,** not every one: the `children` fixture's `slideChild`
+      is preceded by a pass over the boom its crane turned in Update, and no other.
+  - **Tested:**
+    - **The engine, on the fake backend,** 1,343 cases, each new one red on stubs first:
+      - `Transform`'s `cuts()`, a world transform's own and a relative child's its root's as last composed, kept by its
+        blend;
+      - a kinematic hand on an arm, made at its chain's world place, half its place's scale on each side, turned as the
+        arm turns it;
+      - moved over the step to where its chain puts it after the arm turns again, its motion the velocity that took it
+        there, its own value untouched;
+      - put at once where its root's teleport took its chain, once, and then still and asleep.
+
+      Jolt's adapter's 47 cases hold, `BODIES_HASH` unchanged with a body's rotation taken from its place.
+    - **The tool's `children` fixture,** 40 cases, 7 new, each red on stubs first. Each read prints its step, so one
+      taken before its chain was composed reads the step before's place:
+      - a reader in Update through the interface, after the roots' movers, reads a grandchild under its parent's place
+        of this step, and a teleported root's cut count through a relative parent;
+      - a reader of the relative kind in Constraints reads a child under a parent whose own value moved before it;
+      - a live read of the relative kind reads a place moved this step, of an entity the reader does not run on;
+      - a group's reader, run twice, reads its chain as the group's later member moved it in the round before;
+      - a root raised by a place it sends itself in Update is read under that place in Constraints;
+      - a pass precedes each processor given a child's place, and none precedes one given none.
+    - **The tool's `physical` fixture,** 51 cases, each new one red on stubs first:
+      - the door's kinematic knob is made at load at its chain's place, and at step 1 is moved to the place its chain
+        composes, (-4.483, 1.25, 0) m, the door slid 1/60 m, never to the step before's;
+      - its motion is read after the step, 1 m/s along +X;
+      - a pass precedes `moveBodies`;
+      - each moving relative collider's refusal names a kinematic body;
+      - a dynamic body on a relative child is refused, by `Body`'s default and by a variant laid over a kinematic base;
+      - a kinematic body on a relative child is not.
+
+      The tool's whole suite, 585 cases natively in debug, holds.
+  - **fps's web code is 626,821 B on emcc 7.0.4,** 18 B under 626,839 B, all of it wasm, written with its reason (fps
+    `2bba424`). Its head, its one relative child, is read live by `tilt` before anything writes a transform in the step,
+    and fps holds no body, so no pass precedes a processor: what changes is the end-of-step pass's shape and the cut
+    count. The hello cube's is 359,616 B, 32 B under 359,648 B, written with its reason: it holds no relative child,
+    its generated code is the same bytes, and `transform.kama` alone moves it, measured apart on a worktree of
+    `524d153`, so the optimizer's layout.
+  - **Mutations** run after the push, each on the fixture of the case it proves.
+
 - **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
   [examples.md](examples.md) § Decided, 2026-12-07, its built entry, has the game, its cases and its mutations). What
   it showed of the module:

@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-14, the eighty-second session)
+## Where it stands (2026-12-14, the eighty-third session)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -264,19 +264,35 @@ each platform's libm, and a macOS release build fused a multiply and an add. The
 program, as kyoten's adapter declares it, for the owner to object to (kama-jolt `8a22a0c`, AGENTS.jolt.md § Settled).
 Its CI passed on Linux and Windows; GitHub never acquired a macOS runner, as it did not for kyoten's macOS part 2 on
 `a42010d`. Pushed at the owner's word ("push if needed"): kama-jolt `8a22a0c`, and kyoten with `.siblings` naming it.
+
+**The eighty-third session** found CI's run 49388523157 on `1766a08` running. Every job that ran passed: Linux's two
+parts, Windows' three and macOS part 2. Its macOS part 1 was cancelled at 21:09 UTC, never acquired, GitHub's capacity
+again, as kama-jolt's macOS job on `8a22a0c` had been. kama's `dev` was at 0.9.1161 (`c3ba9e37`), and kama's session here was building KR-537,
+which is KY-86: `BitSet`'s shared-bit test, equality and hashing, and `const ref` operands. The owner set the order
+("A (Recommended)"): KYR-82's part 3 first; then the bump to the kama that lands KR-537, closing KY-85 and KY-86; then
+JOLT-13's layers on the real `BitSet`, with no workaround. Laying part 3 out from the code raised question 28, how the
+step knows to compose a child's place before the bodies move without naming physics. The owner asked back three times,
+the peers were read at source, and the answer is (A): a relative child's place is current wherever it is read
+(physics.md § Decided, 2026-12-14). Part 3 is built on it (`de1b3ea`; physics.md § Decided, 2026-12-14, its entry on
+part 3), test-first: a kinematic body on a relative child, moved to the place its chain composes at the step and
+placed at once by its root's teleport, its motion read; a dynamic one refused at build; and before each processor given
+a relative child's place, the chains a processor before it left stale composed, parents first. Natively in debug the
+engine's 1,343 cases, physics_jolt's 47 and the tool's 585 passed. fps's web code is 18 B less (fps `2bba424`) and the
+hello cube's 32 B less, each written with its reason. KR-537 was committed in kama's own clone as 0.9.1162, but kama's
+GitHub `dev` was still at `c3ba9e37` at the session's end, so the bump waits.
 **Next:**
 - **CI on the push,** a red job fixed first. **kama-jolt's macOS leg on `8a22a0c` has not run:** its next CI run, or
   the Mac's gate on kyoten's pin (`KAMA=$PWD/.kama-pin/kama ../kama-jolt/tools/test.sh`), holds the scene's hash on
   arm64, debug and release, under `reproducible-float`.
-- **The object layers, JOLT-13's last item, on this machine next,** as question 27 decided (physics.md § Decided,
-  2026-12-14): no fixed count, each distinct pair of sets a program uses one of Jolt's object layers, tested by one bit
-  of a table of the seam's own, sets changed between steps, the sets kama's `BitSet` with KY-86's two workarounds.
-  Built test-first in `@kama/jolt`, then KYR-82's part 4, named layers, on them.
-- **KYR-82's part 3 on this machine next,** kinematic bodies on relative children, each following the place its chain
-  composes this step (physics.md § Decided, 2026-12-13, question 23): a hand or an enemy's hit boxes, now on Jolt
-  too.
-- **kama 0.9.1157 is on `dev`** (`cf6acea7`): its `861748ed` fixes KY-85, the Linux box's gap in `@kama/graphics`. A
-  bump is the owner's call, as a commit of its own with the smoke run on it (AGENTS.kyoten.md § Build).
+- **Part 3's mutations,** on a worktree of the pushed commit, each on the fixture of the case it proves.
+- **The bump to the kama that lands KR-537,** once it is on kama's GitHub `dev` (`git -C ../kama ls-remote origin
+  dev`), from 0.9.1152: a commit of its own, `kama check` on every manifest on the staged pin, the smoke run on it, and
+  KY-85 (fixed in 0.9.1157) and KY-86 closed once their repros pass (AGENTS.kyoten.md § Build). kama-jolt raises its
+  pin and its `"kama"` minimum with it.
+- **The object layers, JOLT-13's last item, on this machine after the bump,** as question 27 decided (physics.md
+  § Decided, 2026-12-14): no fixed count, each distinct pair of sets a program uses one of Jolt's object layers, tested
+  by one bit of a table of the seam's own, sets changed between steps, the sets kama's `BitSet` with KR-537's methods
+  and no workaround. Built test-first in `@kama/jolt`, then KYR-82's part 4, named layers, on them.
 - **`@kama/jolt` 0.1.1 published** once JOLT-13's layers are built, one version for the row; until then the override
   stands in, and no lock names it.
 - **The Mac and the Linux box rebuild `.kama-pin` at 0.9.1152** (`7f9c5a4b`) after pulling, from a clean clone as
@@ -285,7 +301,7 @@ Its CI passed on Linux and Windows; GitHub never acquired a macOS runner, as it 
   (`tools/kama pkg install kama_workspace.json`); until then their gate fails naming that command.
 - **`@kama/graphics` 0.2.0 published** with its next release (0.1.1 until 2026-12-13, when `DirectionalLight`'s aim
   broke 0.1.0's API: web-and-native.md § Decided); the locks then name it, reinstalled.
-- **KYR-82, moving bodies,** after part 3, parts 4 and 5. Jolt's half is JOLT-13's layers, above, and JOLT-3's
+- **KYR-82, moving bodies,** parts 4 and 5, part 3 built. Jolt's half is JOLT-13's layers, above, and JOLT-3's
   shapes and compound, still open to any machine's claim. Then steps 13 to 15 (§ The order of work).
 - **KYR-62's second part, as decided** (components.md § Decided, 2026-12-12), red first, in this order:
   1. ~~the engine's `Found<C>`, the `Current<C>` contract and the `Send<C>` queue in `kyoten::world`, and a `Handle`

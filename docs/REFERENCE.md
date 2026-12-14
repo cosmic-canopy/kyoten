@@ -353,18 +353,20 @@ its library row.
 | `Character` | physics | a capsule standing on its entity's origin, so its `Transform` is at its feet: `height` (1.8 m), `radius` (0.3 m), `maxSlope` (50 degrees), `stepHeight` (0.4 m), and `solid`, whether rays and bodies meet it (yes) |
 | `CharacterMotion` | physics | the velocity the game asks for, gravity included, which the game writes in Update |
 | `CharacterGround` | physics | the module's answer, written in Constraints: on the ground, on steep ground or in the air, the ground's normal and velocity, and the character's velocity after its move |
+| `Body` | physics | a body that moves, beside its entity's `Collider`: `motion`, `Dynamic` by default, moved by the simulation, its world transform written from the solver's answer, or `Kinematic`, moved each step to the place the game gives its entity, or on a relative child to the place its chain composes; a dynamic one on a relative child refused at build (physics § Decided, 2026-12-13, questions 17 and 23) |
+| `BodyMotion` | physics | the module's answer, written in Constraints: a body's linear and angular velocity after its step, and whether it sleeps |
+| `Push` | physics | what pushes a body, sent by `Send<Push>`: a force and a torque over the next step, an impulse and an angular impulse at once, in world space, every sender's summed; a kinematic body's dropped and counted (physics § Decided, 2026-12-14, question 24) |
+| `SetVelocity` | physics | a body's linear and angular velocity set outright, sent, each part set or not, one send a phase landing by `First`; a kinematic body's dropped and counted (question 25) |
 | `Time` (world component) | frame | the step's length and number |
 | `ZoneGrid` (world component) | world tier | the active scene's zone size, which the world sets from the scene and a processor or a hook reads; `offset(from:, to:)` (components § Decided, 2026-12-06) |
 | `Environment` (world component) | frame tier | ambient light and the clear colour, later sky and fog |
-| `Physics<B>` (world component) | physics | the physics world and its backend `B`, which implements `PhysicsBackend` (static bodies, a character moved and placed, a step) and which the game names in its root records' `backends`; made before the world, refused at load if its settings are |
+| `Physics<B>` (world component) | physics | the physics world and its backend `B`, which implements `PhysicsBackend` (static bodies, bodies that move, a character moved and placed, a step) and which the game names in its root records' `backends`; made before the world, refused at load if its settings are |
 
-- **Not yet:** streaming sources, audio, UI and network components arrive with their rows, physics' moving bodies
-  right after the player (KYR-82), and named layers in its fourth part. Parent and child
+- **Not yet:** streaming sources, audio, UI and network components arrive with their rows, and physics' named layers
+  and several shapes on one body in KYR-82's fourth and fifth parts. Parent and child
   (the transform hierarchy) is KYR-62, built next for the first-person camera, which sits on the player's head, a child
   at eye height (components § Decided, 2026-12-07); until then a glTF level is flattened at load.
-  *Decided for it, not yet built* (components § Decided, 2026-12-07, KYR-62's own questions): a relative transform's
-  world place refreshed by the engine at a step's end, parents first, where its chain moved, and since 2026-12-14
-  before each processor given it, so a read is always current (physics § Decided, question 28); a child drawn by blending
+  *Decided for it, not yet built* (components § Decided, 2026-12-07, KYR-62's own questions): a child drawn by blending
   each level and composing its chain; a processor still sees its own entity, and reaches another, a child included,
   through `Current<C>` and `Send<C>`; and a slot drives a held thing's `WorldTransform` (KYR-83).
   *Built of it:* a prefab's `children`, an object keyed by name, each child written as a prefab is, `from` making one
@@ -378,8 +380,9 @@ its library row.
   and an offset, its position exact and its rotation and scale the nearest fit under a parent's skew, and `relative()`,
   the transform's own value, a `RelativePlace` (2026-12-09); a processor writing any transform as `Transform t` and
   reading one as `const Transform t`, handed each family's own kind (question 6, 2026-12-07); `RelativeTransform`'s
-  own value blended as a world transform's is, its world place written by the engine's `placeChild` alone, so far at
-  load; and the frame tier's `WorldPlace` and `RelativePlace`, a place composed parent first, its rotation std's
+  own value blended as a world transform's is, its world place written by the engine's `placeChild` alone, with its
+  root's cut count, `cuts()`: at load, before each processor given it, and at a step's end, where its chain moved,
+  parents first, so a read is always current (physics § Decided, question 28); and the frame tier's `WorldPlace` and `RelativePlace`, a place composed parent first, its rotation std's
   `F32Quat.nearestTo`.
 - **No `Name` component:** the loader maps placed names to handles.
 - **Transform keeps a quaternion,** which glTF, WebXR, OpenXR and Jolt all speak. A geometric-algebra rotor is the
