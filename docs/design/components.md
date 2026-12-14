@@ -3778,3 +3778,25 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
   `Current<C>`, `Send<C>` and a `Handle` field running in a real game on every CI run, not in fixtures alone. The
   granular form stays open to any game, needing nothing the engine lacks. fps holds the root form since `029047b`, its
   records as the built entry gives them.
+
+- **2026-12-13, the owner: `Sum` adds with the component's `+`** (the eightieth session, physics question 22, asked in
+  full in the chat for KYR-82's pushes, the first use of `Sum` on a whole component: "22 C"). A component whose
+  record states `"combine": "Sum"` is folded with its type's `+`:
+  - **its own,** where the type implements kama's `Additive<This>`, as std's vectors and every number do;
+  - **otherwise derived field by field** by the tool, each `@field` added with its own type's `+` by the same rule.
+    A field whose type has none, a `bool`, an enum, a `Handle` or a `string`, is refused at build, naming the field.
+
+  So a push of two vectors writes no code, and a sum that is not field by field is written once, on the type. The
+  queue folds its sends in its settled order, as it does for `First`, so a sum of floats is the same on every run and
+  platform; a case holds it when it is built.
+  - **Peers:** Avian gathers a body's pushes field by field in its own code ("It is common to apply many individual
+    forces and impulses to dynamic rigid bodies, and to clear them afterwards"); Rust's `std::iter::Sum` is a trait a
+    type implements ("Trait to represent types that can be created by summing up an iterator"), and Swift's
+    `AdditiveArithmetic` the same, which kama's `Additive` follows. flecs and Bevy's events declare no combine: the
+    reader sums.
+  - **What it leaves:** a field that should not add, a point a force acts at, is added all the same where the sum is
+    derived, and a build cannot tell. Its author writes the type's `+`, or sends the parts that do add.
+  - **Rejected:** (A), field by field alone, which has no place for a sum that is not; (B), the type's `+` alone,
+    which makes every summed component write `operator+`, and `operator-` too, which `Additive` asks for and the fold
+    never calls.
+  - `Min` and `Max` on a whole component still come with their first use.

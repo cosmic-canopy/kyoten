@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-13, the seventy-ninth session)
+## Where it stands (2026-12-13, the eightieth session)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -174,18 +174,36 @@ table and per collider, deciding only what physically touches what; and a ragdol
 `@kama/jolt`'s JOLT-13, written unclaimed (kama-jolt `712a2c2`), with JOLT-3's compound. At the owner's word the push
 waited for `a3293f2`'s macOS and Windows legs to end, Windows' fixed first; then kama-jolt `712a2c2` and kyoten
 `9d770bb` were pushed, `.siblings` naming the first. Run 49179081253, the first dealt to seven jobs, started with each
-job waiting 2 to 3 s for its runner, macOS's two among them. **Next:**
-- **CI on the push,** run 49179081253, the first dealt to seven jobs. A red job is fixed first. Each job's time against
-  its estimate, 80 to 105 minutes, read from its step-times notice, and each job's wait for a runner (`created_at` to
-  `started_at` in the jobs API; `a3293f2`'s three waited 2 to 6 s), macOS's above all, and whether the packages' runs
-  queue behind kyoten's. If they do, Linux goes to one job first, then Windows to two, each a commit with its numbers,
-  and the owner is told.
+job waiting 2 to 3 s for its runner, macOS's two among them. **The eightieth session** read run 49179537707 on the
+Linux box's `b296f4a`, which cancelled 49179081253: each of its seven jobs waited 3 to 4 s for its runner; Linux's two
+passed in 1 h 6 min and 1 h 15 min, Windows' three in 1 h 17 min to 1 h 26 min and macOS's two in 1 h 32 min and
+1 h 52 min, the last 7 minutes over its estimate of 105 and the others within theirs or under: green, the first run
+dealt to seven jobs to end, 1 h 52 min from its push. `@kama/gpu`'s and `@kama/graphics`'
+runs on the Linux box's pushes ran beside it, each job waiting 2 to 3 s, macOS's among them, so no package queues
+behind kyoten's and the dealing stays. It claimed KYR-82 (`f1e0f84`) and built its first part test-first (physics.md
+§ Decided, 2026-12-13, its built entry), KYR-82's five parts recorded there: bodies that move on world-placed entities,
+one collider each, dynamic and kinematic, on the engine's fake backend and the `physical` fixture's (`ae8d48b`), and
+the tool's refusals of a moving collider each naming its fix (`ae5bcbb`). Jolt's adapter refuses a moving body at load
+until `@kama/jolt`'s JOLT-13, a stopgap, named. A game naming a `Body` of its own bare is now refused as ambiguous, so
+the tool's `staged` fixtures write `solver::Body`. fps's web code is 63 B more (fps `1fe13bb`); the hello cube holds
+its record. The owner answered parts 2 and 3's questions (physics.md § Decided, 2026-12-13, questions 22 and 23).
+At the owner's word fps `1fe13bb` was pushed, then kyoten, `.siblings` naming it, rebased onto the Linux box's three
+commits of docs. **Next:**
+- **CI on this session's push,** the first on KYR-82's first part. A red job is fixed first. Each job's wait for a
+  runner is read as before, and whether the packages' runs queue behind kyoten's; if they do, Linux goes to one job
+  first, then Windows to two, each a commit with its numbers, and the owner is told.
+- **KYR-82's first part's mutations,** after the push, on a worktree, each on the fixture of the case it proves: the
+  engine's nine cases, `Motion`'s words among them, green on stubs; Jolt's adapter's case; and the tool's runs and
+  refusals.
 - **The Mac and the Linux box,** after pulling, each run `tools/siblings.sh overrides` once and reinstall
   (`tools/kama pkg install kama_workspace.json`); until then their gate fails naming that command.
 - **`@kama/graphics` 0.1.1 published** with its next release; the locks then name it, reinstalled.
-- **KYR-82, moving bodies,** built test-first as decided (physics.md § Decided, 2026-12-13), the engine's half on the
-  fake backend first, then Jolt's adapter on `@kama/jolt`'s JOLT-13 and JOLT-3's compound, each open to any machine's
-  claim; then steps 13 to 15 (§ The order of work).
+- **KYR-82, moving bodies,** its next parts built test-first, their questions answered (physics.md § Decided,
+  2026-12-13, questions 22 and 23): part 2, pushes, on `Sum` adding with the component's `+`, its own or derived field
+  by field (components.md § Decided, 2026-12-13, its last entry); part 3, kinematic bodies on relative children, each
+  following the place its chain composes this step. Then parts 4 and 5. Jolt's half, `@kama/jolt`'s JOLT-13 (its first
+  piece a kinematic move, a teleport and density, which lifts the adapter's refusal) and JOLT-3's compound, is open to
+  any machine's claim. Then steps 13 to 15 (§ The order of work).
 - **KYR-62's second part, as decided** (components.md § Decided, 2026-12-12), red first, in this order:
   1. ~~the engine's `Found<C>`, the `Current<C>` contract and the `Send<C>` queue in `kyoten::world`, and a `Handle`
      that names no entity, for a field a record leaves out~~ **built** (the seventy-fifth session; components.md

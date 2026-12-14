@@ -89,6 +89,14 @@ decided below; each decided the same day, with question 21, a ragdoll row: § De
 20. **Named collision layers:** one layer per collider and a table of which layers meet, in the game's root records;
     per collider, the layers it is in and those it meets; or both, the table the plain case.
 
+**KYR-82's parts 2 and 3** (asked in the eightieth session, 2026-12-13, once part 1 was built; decided the same day:
+§ Decided, 2026-12-13, its last entry):
+
+22. **How `Sum` adds a component that is a struct,** a push's two vectors: field by field, generated; the component's
+    own `+`; or one rule over both.
+23. **Which place a kinematic body on a relative child follows:** the one its chain composes this step, before the
+    bodies move; or the one the last step's end left.
+
 ## Decided
 
 - **2026-12-05, the owner: the Jolt package** (the sixty-third session's questions 5 to 9, asked in full in the chat).
@@ -503,6 +511,134 @@ decided below; each decided the same day, with question 21, a ragdoll row: § De
     moved to a target, a body's velocity, forces and impulses, mass from density, and layers by mask), each a row of its
     own repository, open to any machine's claim.
   - **Next:** KYR-82 built test-first, the engine's half on the fake backend first.
+
+- **2026-12-13, built: KYR-82's first part, bodies that move on world-placed entities, one collider each** (the
+  eightieth session, `ae8d48b` and `ae5bcbb`), test-first on kama 0.9.1136. KYR-82 is built in five parts, each
+  recorded here when built:
+  1. bodies on world-placed entities, one collider each, dynamic and kinematic: this entry;
+  2. pushes: `Send` of impulses and forces, summed and spent at the next Constraints, which builds `Sum` on a whole
+     component; an outright velocity by `First`; a push sent to a kinematic body dropped and counted (question 18);
+  3. kinematic bodies on relative children, a hand or an enemy's hit boxes;
+  4. named layers, the table and per collider, with how many layers each backend holds measured (question 20);
+  5. several shapes on one body, a compound, on `@kama/jolt`'s JOLT-3.
+
+  The Jolt half of each is `@kama/jolt`'s JOLT-13 or JOLT-3, then `physics_jolt`, open to any machine's claim.
+  1. **The engine** (`ae8d48b`):
+     - `Body { motion }`, its `MotionType` `Dynamic` by default, and `BodyMotion { linear, angular, sleeping }`, the
+       module's answer. `Collider` gains `density`, 1,000 kg/m³ by default.
+     - The backend contract gains four members, each one PhysX, Rapier and Havok all have, as its header asks:
+       - `addMoving(shape, position, rotation, motion)`;
+       - `moveKinematic(body, position, rotation, dt)`;
+       - `placeBody(body, position, rotation)`, a teleport;
+       - `bodyState(body)`: its place, its velocities, and whether it sleeps.
+
+       `BodyShape` carries its density. `PhysicsRefused` gains `Motion`, for a backend that moves no body of that
+       motion; its words name `Body` and the root records' `backends`.
+     - `Body` requires `Collider`, `WorldTransform` and `BodyMotion`.
+       - Its gain hook, `addBody`, makes the moving body at its entity's world place, its box half its scale's
+         magnitudes, and removes the static body `Collider`'s hook made. So a row holds one body whichever hook runs
+         first, and a body refused leaves the static one.
+       - Its lose hook removes the body once.
+     - Four processors run in Constraints, in this order:
+       1. `moveBodies`: each kinematic body is moved over the step to its entity's world place. A body of either motion
+          whose transform the game placed is placed there at once, a teleport, read from its transform's cut count.
+       2. `moveCharacters`.
+       3. `simulate`.
+       4. `readBodies`: each dynamic body's place is written into its `WorldTransform`, in the entity's own zone, with
+          its cuts untouched so the frame blends. `BodyMotion` is written for both motions.
+     - **Jolt's adapter refuses a moving body at load, through `Motion`: a stopgap, named,** until `@kama/jolt`'s
+       JOLT-13 gives it a kinematic move, a teleport and density. A `Collider` alone works as before, and its
+       `bodyState` is real.
+  2. **The tool** (`ae5bcbb`), `refuseMovingColliders` and the rule that an entity holds one kind of transform:
+     - **a collider on an entity holding `Body`** is not refused as one that moves;
+     - **a collider a processor moves, or a send may land on,** names its fix: "prefab `player` holds `Collider`, and
+       processor `kyoten::physics::moveCharacters` writes its transform: a static body never follows it: give it a
+       body that moves, `"Body": { "motion": "Kinematic" }`, which follows the place the game gives it";
+     - **a collider on a relative child whose chain moves**, which a body may not yet follow (part 3): "… a body that
+       follows a relative child is not built yet, so hold a collider only where nothing moves it";
+     - **a collider under an entity holding `Body`** (part 5): "child `player/hand` holds `Collider`, and moves with
+       `player`, which holds `Body`: it would be a shape of that body, and several shapes on one body are not built
+       yet, so hold the collider on `player` itself";
+     - **a `Body` on a relative child** is refused as an entity holding both kinds of transform. The words now name
+       what required the world one, true of any component that requires it: "child `player/grip` names
+       `RelativeTransform`, and `Body` requires `WorldTransform`: an entity holds one kind of transform: drop
+       `RelativeTransform`, so it is placed in the world, or drop `Body`". It is refused once, not also as a collider
+       that moves.
+  - **Settled at the step, for the owner to object to:**
+    - `"Body": {}` is dynamic, as in bevy_rapier, Avian, Unity and Godot.
+    - Kinematic bodies move before characters, so a character on a moving platform reads where the platform goes this
+      step, as Jolt's samples update a character before the step.
+    - `BodyMotion` is written for both motions, a kinematic body's velocity being its move's.
+    - `addStatic` is kept and `addMoving` added beside it, as PhysX's `createRigidStatic` and `createRigidDynamic` are
+      two calls, since a static body has no motion to name.
+    - A density not above 0, or not finite, is refused at load through `Shape`, whose words now name density.
+    - A game naming a component of its own `Body` bare is now refused as ambiguous, since `kyoten::physics::Body`
+      exists, as any bare name two modules share is: it writes the full path. The tool's fixtures `staged`,
+      `misstaged`, `farstaged` and `wrongstage` now write `solver::Body`.
+    - **Two stopgaps, named:**
+      - A body's size is its transform's scale when it is made, as a static collider's is. A scale written later is
+        not followed until a game needs it.
+      - Every body is read each step, asleep or not, since `readBodies` runs per row. The question's cost had a
+        sleeping body costing nothing. What replaces it, when a game's measurement asks, is a walk of the backend's
+        list of awake bodies, Jolt's `GetActiveBodies`.
+  - **Tested:**
+    - **The engine's fake backend moves bodies, its values worked by hand:** a dynamic body falls at its gravity and
+      turns about Y at 1 rad/s, and a kinematic one goes where it was asked, at the velocity that takes it there. Nine
+      cases:
+      - a default body made dynamic in place of the static body, and in the other hook order;
+      - a density refused, which keeps the static body;
+      - a kinematic move to (45, 1, 0) over 0.5 s, at (2, 0, 0), its transform untouched;
+      - a kinematic body standing still, asleep;
+      - a dynamic body read back across a zone, to (−20, −1.4525, 0), turned 0.5 rad, its cuts unchanged, its motion
+        (0, −4.905, 0) and (0, 1, 0);
+      - a placed transform teleporting once, dynamic and kinematic;
+      - removal once, in either hook order;
+      - `Motion`'s words.
+
+      Eight were red on stubs. `Motion`'s words were green, held by their mutations. The engine has 1,326 cases.
+    - **Jolt's adapter:** a dynamic and a kinematic body each refused as `Motion`, and a static box still made beside
+      them; 32 cases.
+    - **The tool's `physical` fixture:** its fake moves bodies as the engine's does, and prints each body's place as
+      it is made. A sim processor, `slide`, moves a `Door` along +X at 1 m/s. A scene places a crate at 5 m with
+      `{Collider, Body}` and a door at (−5, 1, 0) with `{Collider, Body Kinematic, Door}`. The cases:
+      - the game runs, `moveBodies`, `moveCharacters`, `simulate` and `readBodies` scheduled in that order;
+      - each body is made moving where it is placed, with no static body;
+      - the crate falls for 29 steps of 1/60 s, its `BodyMotion` the backend's;
+      - the door follows its entity at 1 m/s;
+      - the refusals above, each in its words, the player's collider and the walls' children reworded.
+
+      16 of the group's 39 cases were red on the tool before, each new or reworded. The group has 39 cases, and
+      the tool's other twelve groups pass natively on the engine's half and on the tool's, the browser group's
+      pages left to CI.
+    - **Mutations** follow the push.
+  - **fps's web code** is 625,545 B on emcc 7.0.4, 63 B over 625,482 B, written with its reason (fps `1fe13bb`):
+    `Physics<B>`'s map of moving bodies and its checks in `Collider`'s hooks, linked in through its walls' colliders.
+    fps holds no `Body`, so `moveBodies` and `readBodies` are not scheduled. The hello cube holds no collider and
+    holds its record to the byte.
+
+- **2026-12-13, the owner: KYR-82's parts 2 and 3, questions 22 and 23** (the eightieth session, asked in full in the
+  chat once part 1 was built, the peers read at source: "yes push, and 22 C, 23 A", asking "I assume those are the
+  production answer?"). Each is, with what it leaves said below.
+  22. **Question 22, (C): `Sum` adds with the component's `+`,** its own where it implements kama's `Additive<This>`,
+      and otherwise derived field by field. It is the component model's rule, recorded with its reasons in
+      [components.md](components.md) § Decided, 2026-12-13, its last entry. A push is two impulse vectors, so it
+      writes no code. A push at a point is turned into its linear and angular parts by its sender, as Unity's
+      `AddForceAtPosition` does inside.
+  23. **Question 23, (A): a kinematic body on a relative child follows the place its chain composes this step.**
+      Before `moveBodies`, the world place of each relative child holding `Body` is composed, parents first, so a hit
+      box is where its arm is drawn, not a step behind.
+      - **Peers:** Avian's `propagate_before_physics`, true by default: "If true, Transform is propagated before
+        stepping physics to ensure that GlobalTransform is up-to-date", run in its `Prepare` set before the solver
+        (`src/physics_transform/mod.rs`, read at source). Godot's `AnimatableBody3D` sends the physics server
+        `get_global_transform()` when its transform changes (`animatable_body_3d.cpp`). Unity's sync before its step
+        could not be read verbatim, and is not cited.
+      - **Cost:** one more composition a step for each chain holding such a body, which the end-of-step pass composes
+        again.
+      - **What it leaves:** a kinematic child of a *dynamic* parent follows the parent's place from before the step,
+        since the parent's body moves inside the solver; Avian's says the same ("the bodies move independently of the
+        parents"). Where the child should move with that body, it is a shape of it, part 5's compound.
+      - **Rejected:** (B), the place the last step's end left: nothing more each step, but the box trails its arm by a
+        step, 17 cm for a hand swung at 10 m/s at 60 Hz, so a ray aimed at what is drawn can miss.
 
 - **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
   [examples.md](examples.md) § Decided, 2026-12-07, its built entry, has the game, its cases and its mutations). What
