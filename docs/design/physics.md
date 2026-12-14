@@ -780,6 +780,69 @@ day: § Decided, 2026-12-14):
       the game runs.
     - The hello cube holds its record to the byte.
 
+- **2026-12-14, built: bodies that move, on Jolt, KYR-82's first and second parts' Jolt half** (the eighty-second
+  session, kama-jolt `937859a` and `26f16d5`, and kyoten `4d7db5f`), test-first on kama 0.9.1152. Part 1's stopgap
+  and part 2's are lifted: Jolt's adapter makes, moves, pushes and sets the velocity of every body the module asks for.
+  1. **`@kama/jolt` 0.1.1, JOLT-13's first part** (kama-jolt `937859a`, its SPEC § Bodies), each a call of Jolt's
+     `BodyInterface` under its name:
+     - `moveKinematic`, `setPositionAndRotation`, `setLinearVelocity` and `setAngularVelocity`;
+     - `addForce`, `addTorque`, `addImpulse` and `addAngularImpulse`, and at a point `addForceAt` and `addImpulseAt`;
+     - a shape's density and a mass given, each refused when not above 0 or not finite;
+     - a body's motion type read back;
+     - a character's ground velocity read anew, Jolt's `UpdateGroundVelocity`, for ground a program moves.
+
+     It has 44 new cases, every value worked by hand, and three new misuses. Its determinism scene gains moving bodies,
+     and its hash is re-recorded. Its gate is green on Windows: 210 cases natively and 209 on wasm, debug and release.
+     Its 37 mutations are each caught. One first survived, the contacts refreshed in place of the ground's velocity
+     read, and sharpened its case: the platform taken from under the walker is still its ground.
+     The motion changed at run time is its JOLT-14, KYR-86's package half. Its last JOLT-13 item, object layers by
+     group and mask, opens with part 4's question.
+     - **Not yet published:** `physics_jolt` names `^0.1.1`, the override standing in until it is, as `@kama/graphics`
+       `^0.2.0` does, and no lock records it.
+  2. **Jolt's adapter on it** (kyoten `4d7db5f`):
+     - `addMoving` makes a dynamic or kinematic body in Jolt's moving layer, meeting both, its shape carrying
+       `BodyShape`'s density. It is refused as `Shape` for a density not above 0 or not finite, and as `BodyLimit`
+       when Jolt holds its bodies. Jolt's adapter answers `Motion` no more, and the contract keeps it for a backend
+       that moves no body of a motion.
+     - `moveKinematic` is Jolt's `MoveKinematic`, so a kinematic body pushes what is in its way.
+     - `placeBody` is Jolt's `SetPositionAndRotation`, which wakes the body.
+     - `pushBody` gives Jolt each part only when it is not zero.
+     - `setVelocity` sets each part given.
+     - Every panic is gone.
+  - **Settled at the step, for the owner to object to:**
+    - **A part of a push that is zero is not sent to Jolt,** since Jolt's `AddForce` and the rest wake a sleeping body
+      whatever they add: a body sent nothing stays asleep, and a part not sent costs no call.
+    - **A body that moves is in Jolt's moving layer, which meets both,** as a character is, until part 4's named
+      layers.
+    - **The adapter does not call `updateCharacterGroundVelocity`.** Kinematic bodies are moved before characters
+      (part 1's order), so a character's move reads its platform's velocity of this step. On ground the step itself
+      moves, a dynamic body, `CharacterGround.groundVelocity` is the one from before the step, a step old when the game
+      reads it. Reading it anew after the step, which Jolt's header offers "if the ground body has moved / changed
+      velocity", means writing `CharacterGround` after the step: an item of KYR-86's, in its turn.
+  - **Tested:** Jolt's adapter has 46 cases, 14 more:
+    - a dynamic and a kinematic body added, one past Jolt's bodies refused as `BodyLimit`, replacing part 1's two
+      refused as `Motion`;
+    - each density not above 0 or not finite refused as `Shape`, holding no room;
+    - on the contract, each value worked by hand:
+      - a push's impulses, 1 m/s and 1 rad/s by mass and inertia from density;
+      - its force, 0.1 m/s over the step less damping, then spent;
+      - a kinematic move at the velocity that takes it there;
+      - each part of a velocity set alone;
+      - a body placed;
+      - a push of nothing leaving a sleeping body asleep, where a torque alone wakes it;
+    - through kyoten's `Physics<Jolt>`, a floor, a crate and a kinematic door sliding at 1 m/s:
+      - the crate dropped onto the floor;
+      - a push sent to it reaching Jolt by its mass and spent;
+      - a velocity sent to it set;
+      - the door following its entity;
+      - the run's hash, `BODIES_HASH`, recorded and held twice in one program.
+
+    The walk's `WALK_HASH` holds unchanged. Mutations run after the push, on a worktree.
+  - **fps's web code is 626,839 B on emcc 7.0.4,** 231 B over 626,608 B, all of it wasm, written with its reason (fps
+    `4e009bc`). fps holds no `Body` and sends no `Push` or `SetVelocity`, so it runs none of the new code. What grows is
+    Jolt's adapter's five members, Jolt's calls where each refused or panicked, linked into every game on Jolt. The
+    hello cube links no physics, and nothing it builds changed.
+
 - **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
   [examples.md](examples.md) § Decided, 2026-12-07, its built entry, has the game, its cases and its mutations). What
   it showed of the module:

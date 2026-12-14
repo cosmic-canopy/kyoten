@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-14, the eighty-first session)
+## Where it stands (2026-12-14, the eighty-second session)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -228,28 +228,44 @@ test-first (physics.md and components.md § Decided, 2026-12-14, their built ent
   in a debug build, naming its target and senders by handle until KYR-88 names them by path.
 
 fps's web code is 402 B more (fps `064014a`), none of it code the game runs, and the hello cube holds its record.
+**The eighty-second session** found CI's run 49350307812 on `b9c524f` running, its macOS part 2 cancelled after 15 min
+as "not acquired by Runner of type hosted even after multiple attempts", GitHub's capacity for macOS arm64, not the
+code: Linux's two and Windows' second passed, and the rest ran on. KYR-82's part 2's mutations ran on the worktree
+from the session's start: the first nine, the send queue's, were each caught, and the rest run on. It built JOLT-13's
+first part (kama-jolt `937859a` and `26f16d5`, `@kama/jolt` 0.1.1, not yet published) and Jolt's adapter on it
+(`4d7db5f`; physics.md § Decided, 2026-12-14, its entry on Jolt), test-first:
+- **`@kama/jolt`:** a kinematic move, a teleport, velocities set, forces, torques and impulses at the centre or at a
+  point, a shape's density, a mass given, the motion type read, and a character's ground velocity read anew. 44 new
+  cases and three misuses; the determinism scene gains moving bodies, its hash re-recorded; the gate green, 210 cases
+  natively and 209 on wasm, debug and release. Its 37 mutations are each caught, one after sharpening its case. JOLT-14
+  is new, a motion changed while the program runs.
+- **Jolt's adapter:** part 1's and part 2's stopgaps lifted; every body made, moved, pushed and set on Jolt; 46 cases,
+  14 more, a bodies' run hashed as the walk is.
+
+fps's web code is 231 B more (fps `4e009bc`): the adapter's members, now Jolt's calls, linked into every game on
+Jolt, though fps holds no moving body yet.
 **Next:**
 - **CI on the push,** a red job fixed first.
-- **KYR-82's part 2's mutations, first,** on a worktree of the pushed commit, each on the fixture of the case it proves:
-  42 on the Windows box, written and each checked to apply (its `.scratch/s81/mutate.py` and `wt-run.sh`, on the
-  worktree `../kyoten-wt-m`, which holds its own clone of fps), among them the green-first case, a sum field by field
-  refusing no field a sum can add.
-- **`@kama/jolt`'s JOLT-13 on this machine next,** ahead of KYR-82's part 3 (the owner, 2026-12-14, asked for the FPS
-  path's outlook: "yes, take JOLT-13 next session"; claimed, kama-jolt `bf4f662`). It is the gate the parts built on
-  the fake backend wait on: until it lands, Jolt's adapter refuses every moving body at load, so fps cannot hold a
-  body that moves. Its first piece is a kinematic move, a teleport and density, which lifts that refusal; then a
-  body's velocity set and its forces and impulses, which part 2's `Push` and `SetVelocity` reach; then the object
-  layers part 4 names. Then `physics_jolt` implements each, and its panics go.
+- **The object layers' question, JOLT-13's last item,** asked at the eighty-second session's end: how many layers a
+  mask holds. With the owner's answer, the layers are built in `@kama/jolt`, then KYR-82's part 4 on them.
+- **KYR-82's part 3 on this machine next,** kinematic bodies on relative children, each following the place its chain
+  composes this step (physics.md § Decided, 2026-12-13, question 23): a hand or an enemy's hit boxes, now on Jolt
+  too.
+- **KYR-82's part 2's mutations, the rest,** read from `.scratch/s82/mut.log` (the run on `../kyoten-wt-m`, from
+  `.scratch/s81/mutate.py`), each survivor sharpening its case or shown equivalent, the counts written in physics.md's
+  and components.md's part 2 built entries, then the worktree removed (`.scratch/s77/unlink-wt.ps1`).
+- **Jolt's adapter's 22 mutations,** after the push, on a fresh worktree of kyoten's pushed commit with
+  `tools/siblings.sh overrides` run in it: `.scratch/s82/mutate-pj.py <worktree>`, each anchor checked to apply.
+- **`@kama/jolt` 0.1.1 published** once JOLT-13's layers are built, one version for the row; until then the override
+  stands in, and no lock names it.
 - **The Mac and the Linux box rebuild `.kama-pin` at 0.9.1152** (`7f9c5a4b`) after pulling, from a clean clone as
   AGENTS.kyoten.md § Build says; until then `tools/kama` warns that its compiler is not the one pinned.
 - **The Mac and the Linux box,** after pulling, each run `tools/siblings.sh overrides` once and reinstall
   (`tools/kama pkg install kama_workspace.json`); until then their gate fails naming that command.
 - **`@kama/graphics` 0.2.0 published** with its next release (0.1.1 until 2026-12-13, when `DirectionalLight`'s aim
   broke 0.1.0's API: web-and-native.md § Decided); the locks then name it, reinstalled.
-- **KYR-82, moving bodies,** its next parts after JOLT-13, built test-first, their questions answered (physics.md
-  § Decided, 2026-12-13, question 23): part 3, kinematic bodies on relative children, each following the place its
-  chain composes this step. Then parts 4 and 5. Jolt's half is JOLT-13, above, and JOLT-3's shapes and compound,
-  still open to any machine's claim. Then steps 13 to 15 (§ The order of work).
+- **KYR-82, moving bodies,** after part 3, parts 4 and 5. Jolt's half is JOLT-13's layers, above, and JOLT-3's
+  shapes and compound, still open to any machine's claim. Then steps 13 to 15 (§ The order of work).
 - **KYR-62's second part, as decided** (components.md § Decided, 2026-12-12), red first, in this order:
   1. ~~the engine's `Found<C>`, the `Current<C>` contract and the `Send<C>` queue in `kyoten::world`, and a `Handle`
      that names no entity, for a field a record leaves out~~ **built** (the seventy-fifth session; components.md
