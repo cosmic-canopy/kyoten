@@ -218,22 +218,38 @@ once first:
 
 The owner also gave a standing rule: nothing is deferred to "when a game needs it", since the engine gives the tools
 for any game, and is built as the work reaches it, kama's "one way to do a thing" still held. So the later items of
-KYR-82's entries are KYR-86's row, and `Min` and `Max` on a whole component are KYR-87. **Next:**
-- **KYR-82's part 2, pushes, built test-first as decided** (physics.md § Decided, 2026-12-14): `Sum` on a whole
-  component, landed onto its target's value, its own `+` or derived field by field; `Push` and `SetVelocity`, applied
-  and spent in `moveBodies`' pass, those sent to a kinematic body counted; and the debug build's line for a lost send.
-- **CI on the next push,** a red job fixed first.
+KYR-82's entries are KYR-86's row, and `Min` and `Max` on a whole component are KYR-87. It built KYR-82's part 2
+test-first (physics.md and components.md § Decided, 2026-12-14, their built entries):
+- **the engine's half** (`4d3016a`): `Push`, summed, and `SetVelocity`, landed by `First`, both required by `Body`, and
+  applied and spent in `moveBodies`' pass, a kinematic body's dropped and counted by step. Jolt's adapter panics in both
+  until JOLT-13, a stopgap, named;
+- **the tool's half** (`167f487`): `Sum` on a whole component, by its own `+` or field by field, each field checked
+  at build. A generic field is refused for now, a stopgap named in KYR-87's row. A send that loses `First` prints once
+  in a debug build, naming its target and senders by handle until KYR-88 names them by path.
+
+fps's web code is 402 B more (fps `064014a`), none of it code the game runs, and the hello cube holds its record.
+**Next:**
+- **CI on the push,** a red job fixed first.
+- **KYR-82's part 2's mutations, first,** on a worktree of the pushed commit, each on the fixture of the case it proves:
+  42 on the Windows box, written and each checked to apply (its `.scratch/s81/mutate.py` and `wt-run.sh`, on the
+  worktree `../kyoten-wt-m`, which holds its own clone of fps), among them the green-first case, a sum field by field
+  refusing no field a sum can add.
+- **`@kama/jolt`'s JOLT-13 on this machine next,** ahead of KYR-82's part 3 (the owner, 2026-12-14, asked for the FPS
+  path's outlook: "yes, take JOLT-13 next session"; claimed, kama-jolt `bf4f662`). It is the gate the parts built on
+  the fake backend wait on: until it lands, Jolt's adapter refuses every moving body at load, so fps cannot hold a
+  body that moves. Its first piece is a kinematic move, a teleport and density, which lifts that refusal; then a
+  body's velocity set and its forces and impulses, which part 2's `Push` and `SetVelocity` reach; then the object
+  layers part 4 names. Then `physics_jolt` implements each, and its panics go.
 - **The Mac and the Linux box rebuild `.kama-pin` at 0.9.1152** (`7f9c5a4b`) after pulling, from a clean clone as
   AGENTS.kyoten.md § Build says; until then `tools/kama` warns that its compiler is not the one pinned.
 - **The Mac and the Linux box,** after pulling, each run `tools/siblings.sh overrides` once and reinstall
   (`tools/kama pkg install kama_workspace.json`); until then their gate fails naming that command.
 - **`@kama/graphics` 0.2.0 published** with its next release (0.1.1 until 2026-12-13, when `DirectionalLight`'s aim
   broke 0.1.0's API: web-and-native.md § Decided); the locks then name it, reinstalled.
-- **KYR-82, moving bodies,** its next parts after part 2 built test-first, their questions answered (physics.md
+- **KYR-82, moving bodies,** its next parts after JOLT-13, built test-first, their questions answered (physics.md
   § Decided, 2026-12-13, question 23): part 3, kinematic bodies on relative children, each following the place its
-  chain composes this step. Then parts 4 and 5. Jolt's half, `@kama/jolt`'s JOLT-13 (its first
-  piece a kinematic move, a teleport and density, which lifts the adapter's refusal) and JOLT-3's compound, is open to
-  any machine's claim. Then steps 13 to 15 (§ The order of work).
+  chain composes this step. Then parts 4 and 5. Jolt's half is JOLT-13, above, and JOLT-3's shapes and compound,
+  still open to any machine's claim. Then steps 13 to 15 (§ The order of work).
 - **KYR-62's second part, as decided** (components.md § Decided, 2026-12-12), red first, in this order:
   1. ~~the engine's `Found<C>`, the `Current<C>` contract and the `Send<C>` queue in `kyoten::world`, and a `Handle`
      that names no entity, for a field a record leaves out~~ **built** (the seventy-fifth session; components.md

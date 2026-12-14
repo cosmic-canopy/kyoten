@@ -3816,3 +3816,103 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
   - **How kama marks a line for a debug build alone** is probed when it is built; if kama has no such mark, the owner is
     asked before that piece is built.
   - **Rejected:** (A), the count alone, which a developer sees only through tooling.
+- **2026-12-14, built: `Sum` on a whole component, and the debug build's line for a lost `First`** (KYR-82's second
+  part, the eighty-first session, `4d3016a` and `167f487`), test-first on kama 0.9.1152, as the two entries above
+  decided. Its first use is physics' `Push` (physics.md § Decided, 2026-12-14, its built entry).
+  1. **The engine** (`4d3016a`), in `kyoten::world`:
+     - **`Adder<C>`**, a contract a value implements with `add(a:, b:)`. `SendQueue<C>.settleSum(by:)` folds each
+       target's sends by it, in the order `First` settles them: target, then sender's handle, then add order. So a sum
+       of floats is the same whatever order the rows ran in.
+     - **`settle()`, `First`'s, keeps the run's first lost send**, its target and both senders, as a `LostSend`. It is
+       never overwritten, and `takeFirstLost()` takes it once.
+     - **`lostLine(component:, lost:)` words it in a debug build** and words nothing in a release build, so a release
+       build carries none of its text:
+
+       > kyoten: a send of `live::kin::Bell` to entity 0 from entity 1 lost to its own earlier one: of one sender's
+       > sends to one entity in one phase, its first lands (`First`), and each other is dropped. Printed once a run, in
+       > a debug build; the world counts every lost send by step
+
+       A send lost to another sender's is worded "… from entity 3 lost to one from entity 1: of the sends to one entity
+       in one phase, the lowest sender's lands (`First`), …".
+     - **`kyoten::platform::sayInDebug(line:)`** prints a line in a debug build alone, by kama's `@compileFor(DEBUG)`
+       and `@compileFor(RELEASE)` on two bodies of one function. `kyoten::world` may not print, so the generated world
+       calls it.
+  2. **The tool** (`167f487`):
+     - **`Sum` is no longer refused.** `Min` and `Max` are, naming KYR-87.
+     - **A summed C has its own `+`** where the index's `implements` names `Additive<C>`, inherited contracts included,
+       so `Arithmetic<This>` counts.
+     - **Otherwise its `+` is derived field by field,** and each field is checked at build, the refusal naming the
+       field and the fix, "give `Mixed` its own `+`, implementing `Additive<Mixed>`, which says what a sum does with
+       each field":
+       - a number primitive adds;
+       - a type of the game's or a dependency's adds where it implements `Additive` of itself;
+       - a type of kama's own library, `std::math::F32Vec3`, adds where kama says so. The tool asks once, only when a
+         sum needs it: `kama query <the package's kama.json> <a file of the component's module> --deps --search
+         <name>… --json`. `--deps` is needed because `--search` answers for one package alone without it. The answer
+         is kept for the kama that answered, in the game's `out/kyoten/library.json`;
+       - a `bool`, an enum, a `Handle`, a `string` and a type of the library's without `Additive` are refused as having
+         no `+`;
+       - a `@skip` field is refused, since a sum cannot tell whether to keep it, take the send's or add them;
+       - a field that is not public is refused, since the sum is written outside its type;
+       - **a generic field is refused, a stopgap, named:** "a generic type, whose `+` a sum field by field does not read
+         yet". kama answers a generic's `implements` with the bounds each holds under (`"when"`), which the index does
+         not read yet. Reading them is KYR-87's, with `Min` and `Max`. A std generic is never a component's field
+         today: neither `Fixed` nor `Duration` serializes.
+     - **The index keeps every field of a component:** its type's path, whether it is public, and whether it is
+       `@skip`ped, from kama's KR-520 answer. Its cache's format is 7, so every game asks again once.
+     - **The generated world,** for each summed C:
+       - declares `Sum_<C>` implementing `Adder<C>`: `a + b` by C's own `+`, or `C sum = a; sum.f = a.f + b.f; …`
+         field by field;
+       - its `land_<C>` settles the queue by it and adds each target's sum onto its C, stamped as a writer's write is.
+     - **For each C landed by `First`,** after settling, the generated world takes the queue's first lost send and
+       prints `lostLine`'s words through `sayInDebug`, naming C by its full path.
+  - **Settled at the step, for the owner to object to:**
+    - **The line names each entity by its handle,** "entity 3", with its generation past the first, since the world
+      keeps no entity's name. The decided example named `crate` and `jumpPad`. A debug build's names for entities, the
+      prefab's path each was made from kept by the generated loader, is KYR-88's row, and the line names them then.
+    - **kama's library is asked from the component's own module, with `--deps`,** not from kama's own
+      `lib/kama.json` as the plan had it. The module imports the type, so the answer is the one that module compiles
+      against.
+    - **A field that is not public is refused,** where the decision named the field types alone, since the generated
+      `Sum_<C>` cannot reach it. A C with its own `+` keeps its fields private, as `Coins` does.
+  - **Tested:**
+    - **The engine's send cases**, eleven new:
+      - a lone send landing as sent;
+      - three senders summed, none lost;
+      - the same sum in any order of rows, float32's `1e8`, `1` and `-1e8` adding to 0 in senders' order;
+      - each target its own sum, a send to no entity last;
+      - one sender's adds all added;
+      - a lost send kept once, never overwritten, and taken once;
+      - the line's words, a sender's own earlier send, and a generation past the first;
+      - a release build words nothing.
+
+      The engine has 1,339 cases.
+    - **The `live` fixture** (`requires:live`, now 18 cases): `stoke`, once a step, as no entity, sends mast
+      `-1e8` joules of `Heat`. Then `warm` runs from ark, whose row runs first, and from mast's eye. Each sends `Heat`,
+      summed field by field (`float32`, `int32` and `F32Vec3`), and two `Load`s by its own `+`, which counts its
+      additions. The cases hold that:
+      - the heat adds to 0 joules, from 3 sources, flowing (1, 2, 3) m: in senders' order, where its rows' order would
+        give 1;
+      - the load is 100 g by 4 additions, three in the fold and one onto mast's;
+      - each lands onto what the step before left, 200 g by 8 at step 2;
+      - a debug run prints the bell's lost send once, naming `live::kin::Bell`, entity 0 and its own earlier one;
+      - a release run prints no such line, and lands the same values.
+
+      Before the change, 16 of the 18 were red, the fixture refused as `Sum` not built.
+    - **The `processors` fixture** (`refusal:processors`, now 84 cases):
+      - `Push` and `Coins`, its own `+` over a private field, are refused for nothing;
+      - `Mixed` is refused by field: `lit` a `bool`, `shade` an enum, `who` a `Handle`, `turn` an `F32Quat`, which kama
+        says has no `+`, `cache` `@skip`, and `hidden` not public. Its `fine`, an `int32`, is not refused;
+      - `Hoped`'s `Optional<int32>` is refused as generic;
+      - `Low`'s `Min` and `High`'s `Max` are refused, naming KYR-87.
+
+      Before the change, 11 of the 84 were red. "Refuses no field that a sum can add" was green before, and is proved
+      by mutation.
+    - **The `physical` fixture's pushes** are physics.md's.
+  - **The smoke:** natively in debug, none failed:
+    - the engine's 1,339 cases and physics_jolt's 32;
+    - the tool's thirteen groups, 631 cases. Two cases that pin the tool's cache format, in `spin` and `staged`, move
+      to format 7, the second now holding a type's fields among its keys.
+
+    `kyoten check` holds the engine's fence. CI runs the browser and release legs.
+  - **Mutations:** after the push, on a worktree, each on the fixture of the case it proves.

@@ -723,6 +723,63 @@ day: § Decided, 2026-12-14):
     - The backend contract gains a push and a velocity set. Jolt's adapter panics in both, as in `moveKinematic`, since
       it refuses every moving body until `@kama/jolt`'s JOLT-13: part 1's stopgap, named.
 
+- **2026-12-14, built: KYR-82's second part, pushes and a velocity set outright** (the eighty-first session, `4d3016a`
+  and `167f487`), test-first on kama 0.9.1152, as questions 24 and 25 decided. `Sum` on a whole component is built for
+  it (components.md § Decided, 2026-12-14, its built entry).
+  1. **The engine** (`4d3016a`):
+     - **The components.** `Push { force, torque, impulse, angularImpulse }` holds four `F32Vec3` in world space, and its
+       record states `"combine": "Sum"`. `SetVelocity { linear, angular }` holds an `Optional<F32Vec3>` each, none until
+       sent, and its record states `"combine": "First"`. `Body` requires both, so every body takes them from the step it
+       is made. A send to a static collider is counted as one to an entity holding no C.
+     - **The backend contract gains two members,** each one PhysX, Rapier and Havok have, named in its header:
+       - `pushBody(body, force, torque, impulse, angularImpulse)`: the force and torque are spread over the next step,
+         and the impulses are applied at once;
+       - `setVelocity(body, linear, angular)`: a part that is none is left as it is.
+     - **`moveBodies` applies both in Constraints,** after a teleport or a kinematic move and before the characters and
+       the step. The velocity is set first, then the push is applied. Then both are spent: the push is zeroed and the
+       command's parts are put back to none. A body sent neither costs a check, and no backend call.
+     - **Sent to a kinematic body, either is dropped** and counted by step. `Physics<B>` answers the counts,
+       `pushesDropped(step:)` and `velocitiesDropped(step:)`, each counting from none at each step.
+     - **Jolt's adapter panics in both, a stopgap, named,** as its `moveKinematic` does. It refuses every moving body at
+       load, so neither is reached until `@kama/jolt`'s JOLT-13.
+  2. **The tool** (`167f487`):
+     - `Sum` is no longer refused, and is generated;
+     - a sum field by field is checked at build;
+     - the queue's lost `First` prints in a debug build (components.md, its built entry);
+     - the `physical` fixture's backend takes pushes and velocity sets by mass from density.
+  - **Settled at the step, for the owner to object to:**
+    - **The velocity is set before the push is applied,** so a launch pad's velocity and a wind's push in one step both
+      count, as Jolt's `SetLinearVelocity` then `AddImpulse` would. The other order would throw the push away.
+    - **A dropped command counts once,** whichever of its parts it holds: a push of four parts counts one push, and a
+      velocity of two parts counts one velocity.
+  - **Tested:**
+    - **The engine's fake backend applies both by mass from density:** an impulse as `v += J/m` at once, and a force as
+      `F/m · dt` over the step. Its values are worked by hand. The `pushes` group's four cases hold:
+      - a push reaching a dynamic body's backend whole, each part by its mass;
+      - a push spent once applied, the backend asked nothing the next step;
+      - a velocity set taking its body's velocity before the step's pushes, a part alone leaving the other, then spent;
+      - a kinematic body's pushes and velocities dropped, counted by step and spent.
+
+      The send queue's sums and lost line are components.md's. Of the 13 new cases, 12 were red on stubs: the lone
+      sum was green, since a lone send is its own sum. The engine has 1,339 cases, and Jolt's adapter 32.
+    - **The tool's `physical` fixture:** a sim processor, `boost`, runs on each body. At step 2 it sends two pushes,
+      each an impulse of 1,000 N·s up and a force of 6,000 N along +X. At step 20 it sends a velocity of 3 m/s up. The
+      cases hold that:
+      - the crate's backend is asked one push, summed to 12,000 N and 2,000 N·s;
+      - the crate, 1,000 kg, rises at 1.5 m/s after its fall, moves 0.2 m/s along +X, and then falls again;
+      - its velocity is set once to 3 m/s up, its spin left;
+      - the door, kinematic, drops the push at step 2 and the velocity at step 20, each step counted from none.
+
+      These are 5 of the group's 44 cases. The new run was refused on the tool before, `Sum` not built.
+  - **fps's web code is 626,608 B on emcc 7.0.4,** 402 B over 626,206 B, written with its reason (fps `064014a`).
+    - fps holds no `Body` and sends no `Push`, so it calls none of the new code. It builds `First`'s queue, which now
+      keeps the lost send, and its generated landing, which prints it in a debug build alone.
+    - Measured apart, the parts do not add up: the queue's keeping is 149 B; the contract's and Jolt's two new members
+      140 B, though their text is not in the wasm; `Physics<B>`'s push code 275 B, though nothing calls it; and the
+      generated lines 162 B less. So the change moves how the release build is optimized and compressed, not code
+      the game runs.
+    - The hello cube holds its record to the byte.
+
 - **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
   [examples.md](examples.md) § Decided, 2026-12-07, its built entry, has the game, its cases and its mutations). What
   it showed of the module:
