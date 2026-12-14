@@ -204,7 +204,8 @@ engine's cases (`7d7acce`), and the fourth is shown equivalent (physics.md, its 
   bump can take it: a commit of its own, the smoke first, then KY-84 closed with what it was reproduced on.
 - **The Mac and the Linux box,** after pulling, each run `tools/siblings.sh overrides` once and reinstall
   (`tools/kama pkg install kama_workspace.json`); until then their gate fails naming that command.
-- **`@kama/graphics` 0.1.1 published** with its next release; the locks then name it, reinstalled.
+- **`@kama/graphics` 0.2.0 published** with its next release (0.1.1 until 2026-12-13, when `DirectionalLight`'s aim
+  broke 0.1.0's API: web-and-native.md § Decided); the locks then name it, reinstalled.
 - **KYR-82, moving bodies,** its next parts built test-first, their questions answered (physics.md § Decided,
   2026-12-13, questions 22 and 23): part 2, pushes, on `Sum` adding with the component's `+`, its own or derived field
   by field (components.md § Decided, 2026-12-13, its last entry); part 3, kinematic bodies on relative children, each
@@ -5100,14 +5101,21 @@ commit:
   - `BufferGeometry` from a program's own attributes (kama-graphics 83b2bfd);
   - the glTF document read from bytes in `graphics::loaders` (1af3f90);
   - the typed `BufferAttribute`, step 1c's first half (dd8cd9e);
-  - glTF's accessors read into it, step 1c's second half (270aca4).
+  - glTF's accessors read into it, step 1c's second half (270aca4);
+  - a `DirectionalLight` aimed by a `LightAim`, at a point or along its own -Z (ef0c73e), and the package at 0.2.0, the
+    engine and its tests naming `^0.2.0`, and `.siblings` naming it: the hello cube's web code is 1,334 B more and
+    fps's 1,268 B (fps 1c9f405), the draw path's typed reads, recorded with their reason.
 
-  Each has its built entry in rendering.md § Decided, 2026-12-13. The owner decided where the loader lives, and that a
-  `BufferAttribute` keeps its type: one type holding a typed enum, a constructor a component type.
-- **Next here:** step 1d, test-first: the scene built from the document, its nodes, meshes and `Group`s, each
-  primitive's attributes from its accessors, `MeshStandardMaterial`'s factors, perspective cameras and directional
-  lights, and a report of what is not drawn yet. Then the scene (1d), and `load(path:)` with the vendored corpus (1e). The goldens come with step 2,
-  and before the first, the owner is asked how Windows' WARP goldens get written.
+  Each has its built entry in rendering.md § Decided, 2026-12-13, and the version's decision is in web-and-native.md §
+  Decided. The owner decided where the loader lives; that a `BufferAttribute` keeps its type, one type holding a typed
+  enum, a constructor a component type; that a light is aimed by a typed `LightAim`; that nodes carry three.js's names;
+  and that the package moves to 0.2.0.
+- **Next here:** node names, test-first: `name()`/`nameMut()` on every node, `""` by default, and
+  `getObjectByName(name:)`. Then step 1d, test-first: the scene built from the document, its nodes, meshes and
+  `Group`s, each primitive's attributes from its accessors, `MeshStandardMaterial`'s factors, perspective cameras and
+  directional lights along their -Z, the nodes named as three.js's loader names them, and a report of what is not drawn
+  yet. Then `load(path:)` with the vendored corpus (1e). The goldens come with step 2, and before the first, the owner
+  is asked how Windows' WARP goldens get written.
 
 ## A1, the hello cube: what "done" means
 

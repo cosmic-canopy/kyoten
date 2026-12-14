@@ -7,9 +7,9 @@
 # through the overrides `tools/siblings.sh overrides` writes from these lines (web-and-native.md § Decided,
 # 2026-12-13), kama-gpu's third_party/ holding the wgpu-native and DXC a native build takes:
 ../kama-window cosmic-canopy/kama-window 713cecf32bf486a4390e1a3d9b6b96018ecb18ce
-../kama-gpu cosmic-canopy/kama-gpu bb43ebb0a2b7cdbf208c5463a1cf741bcd4921f4
-../kama-graphics cosmic-canopy/kama-graphics 94a8f430711921a4048b7208da4b0514cfd232d9
+../kama-gpu cosmic-canopy/kama-gpu e7585733376e8c5a87af124819be782ffeac960f
+../kama-graphics cosmic-canopy/kama-graphics ef0c73e66f7a28fdd30c2de35588028057d786a0
 ../kama-jolt cosmic-canopy/kama-jolt 712a2c20a3d39c3501eeba9edb0a05d70a7e88ad
 # The example games, each its own repository, which the gate builds and plays where they are cloned:
-examples/games/fps cosmic-canopy/kyoten-example-fps 1fe13bb824c15ef50ab1f627261aa509f86b7be1
+examples/games/fps cosmic-canopy/kyoten-example-fps 1c9f405e50657f615a2cb7e480b2d24b4696711c
 examples/games/vr cosmic-canopy/kyoten-example-vr d876083d506e64dfd0ae3e98d50399a186875729

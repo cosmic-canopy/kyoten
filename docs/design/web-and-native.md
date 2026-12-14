@@ -590,3 +590,12 @@ From [../research/kama-for-engines.md](../research/kama-for-engines.md) §§ 2�
     part `windows-x64/1` run here, the browser legs left out, ran spin's 172 cases and example's 48 alone, then fps's
     native frames and spin's release JS held, the engine's half and the steps after skipped naming the part, in 868 s;
     a part the list lacks, or written `windows-x64`, stopped the gate at its start, naming it.
+- **2026-12-13, the owner: `@kama/graphics` moves to 0.2.0, and kyoten names `^0.2.0`** (asked once `DirectionalLight`'s
+  aim was built, rendering.md § Decided, 2026-12-13, since its `target()` shipped in 0.1.0: "0.2.0 now (Recommended)").
+  Replacing `target()`/`targetMut()` breaks code written against 0.1.0, and kama's caret range admits a break only in
+  the next minor before 1.0 (its `docs/packages.md`: "up to the next major, or the next minor/patch for `^0.x`"), so the
+  version `[Unreleased]` is published as is 0.2.0. An override must hold a version every range on the package admits, so
+  the engine and its tests name `^0.2.0` in the same push, and `.siblings` names the commit. Everything else since 0.1.0
+  (`BufferGeometry` from attributes, the typed `BufferAttribute`, the glTF loader so far) only adds API. **Rejected:**
+  keeping 0.1.1 until the next publish, which leaves `main` naming a version that would ship the break as a patch; and
+  keeping `target()` deprecated beside `aim()` through 0.1.x, two ways to aim a light, against the owner's "replace".

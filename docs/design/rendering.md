@@ -3811,3 +3811,29 @@ the chat that day.
     suffixed `_1`, `_2`;
   - a mesh with no name `mesh_<index>`, a light `light_<index>`, a node with none `""`;
   - `GLTF` keeps which glTF node each object came from, as three.js's parser's `associations` do.
+- **2026-12-13, built: a `DirectionalLight` aimed by a `LightAim`** (kama-graphics ef0c73e), as the owner's `LightAim`
+  entry above decided, and `@kama/graphics` at 0.2.0 (web-and-native.md § Decided, 2026-12-13, the owner's "0.2.0 now").
+  `aim()`/`aimMut()` replace `target()`/`targetMut()`: `LightAim::AtPoint(target:)` is the target as it was, the default
+  at the origin; `LightAim::AlongNegZ` shines along the light's own -Z in world space, its world matrix's +Z column
+  normalized, so turning it or a parent turns it and moving it does not. A light along its own -Z scaled to 0 along it
+  lights nothing and is reported once as `GraphicsErrorKind::Light`, as one at its own target is. 16 cases red first,
+  among them, on every leg's GPU, a sun along its own -Z under a parent turned a quarter about Y, the parent then moved
+  and the sun scaled unevenly, then the sun turned a quarter about X. 16 mutations each turned a case red, two after
+  their cases were sharpened: no light along -Z was scaled, so a direction left unnormalized went unseen, and a
+  refusal's hint was checked only in part. The cube's web code is 271 B less, recorded with its reason, the cause not
+  traced. kyoten's engine, fps and vr call none of these, and the engine and its tests now name `^0.2.0`. With
+  `.siblings` at ef0c73e, kyoten's games build on GFX-2's steps so far: the hello cube's web code is 1,334 B more and
+  fps's 1,268 B (fps 1c9f405), each measured against a build of kama-graphics 94a8f43 on the Linux box, which sat at its
+  record to the byte, and each recorded with its reason: the draw path reading each value and index through its type,
+  which step 2 takes out.
+- **2026-12-13, the owner: `getObjectByName` searches a node's children until kama's KR-395 lands** (asked before node
+  names were built, once kama's newest `dev`, 7f9c5a4b, was fetched and read: KR-395 in QUEUED, "scheduled, design
+  first", nothing landed since it was filed on 2026-11-15; the owner: "kama is working on a fix... I assume option 1 is
+  a good way to get started while we wait on that?"). The names entry above has the search check the node itself first,
+  as three.js's `getObjectByProperty` does (`if ( this[ name ] === value ) return this;`), which needs the node to hand
+  back the `Shared` holding it, and kama cannot (KY-58, its KR-395). **Until it can, `getObjectByName(name:)` searches
+  the node's children depth-first and gives the first match, an `Optional<Shared<Object3D>>`, as three.js's does after
+  its self check,** and a program holding the node compares its `name()` itself. When KR-395 lands the self check joins,
+  so a node named like one of its children then answers itself, as three.js's does; KY-58 gains this as a second
+  consumer. **Rejected:** a typed result naming the node itself, which three.js has not and which breaks when KR-395
+  lands; and no search until it does.
