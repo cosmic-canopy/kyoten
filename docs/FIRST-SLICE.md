@@ -4983,16 +4983,24 @@ commit:
   2026-12-13, both entries). The owner decided that Firefox gets its WebGPU pref and Chrome for Testing a Vulkan
   compositor, on Linux alone. That change is built in kyoten, `@kama/gpu` and `@kama/graphics`. With it, each headless
   browser reaches the 4090.
-- **Each package's gate here found what CI's Linux leg, which runs no browser and has no GPU, cannot.** The details are
-  in rendering.md's built entry; they are open, each its package's question:
-  - in `@kama/graphics`: Chrome's canvas read through `drawImage`, Firefox's lavapipe fallback, and the cube's web-size
-    record, which was stale for every host and now has an entry with its reason;
-  - in `@kama/gpu`: 13 cases wanting 128 where the 4090 rounds 0.5 to 127, Firefox's fallback, and Firefox's triangle
-    read.
+- **Each package's gate here found what CI's Linux leg, which runs no browser and has no GPU, cannot,** and each is
+  fixed at the owner's word (rendering.md § Decided, 2026-12-13, the owner's entry on what the packages' gates found,
+  and its built entry):
+  - in `@kama/graphics`: the page's canvas is read through `toDataURL`, as Chrome on Linux reads `drawImage` as zeros;
+    the step for a leg whose device never opens names the browsers that offer no fallback adapter, as Firefox falls
+    back to lavapipe on Linux; and the cube's web-size record, stale for every host, has an entry with its reason.
+    Its gate passes here whole;
+  - in `@kama/gpu`: the 13 cases draw 128/255, which is no tie, where the 4090 rounds 0.5 to 127, and Firefox is given
+    no fallback adapter on macOS alone. Its gate passes here but for Firefox's `examples/triangle` under Xvfb, which is
+    Firefox's own: a 600 by 400 canvas copied to a buffer never maps under Xvfb and maps on the desktop's display, so
+    the two packages' gates run twice here (§ Build's "On Linux").
 - **The machine's own state:** NVIDIA's 590.48.01 driver does not build on Ubuntu's HWE kernel 7.0, so the box stays on
   6.17. It is recorded in § Build so that no reboot loses the GPU.
-- **Next here:** the owner's answers on those questions, then GFX-2's glTF loader core in `@kama/graphics`, its part
-  claimed in that ROADMAP and pushed before work starts, and its questions asked.
+- **GFX-2's first part is claimed here** (rendering.md § Decided, 2026-12-13, its last entry): `@kama/graphics`' glTF
+  loader core with no textures, `GLTFLoader.parse(bytes:, resolver:)` and `load(path:)` over it, held to Khronos'
+  sample models under CC0-1.0 or CC-BY-4.0, vendored in its tests.
+- **Next here:** the loader core, test-first, with FFD's, the-mallow-man's and cosmic-forge's glTF code and three.js's
+  `GLTFLoader` read first.
 
 ## A1, the hello cube: what "done" means
 

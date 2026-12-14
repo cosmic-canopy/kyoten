@@ -3602,3 +3602,68 @@ the chat that day.
     - **In Firefox, the `--no-fallback-adapter` difference is wrong on Linux,** where Firefox falls back to lavapipe.
     - **Firefox's `examples/triangle` reads its window back** with "Mapping WebGPU buffer failed: Invalid buffer",
       where `@kama/graphics`' cube reads its window back in the same Firefox.
+- **2026-12-13, the owner: what the packages' gates found on the Linux box** (asked in full in the chat, after the entry
+  above's built record). The owner chose each recommendation: "toDataURL everywhere", "Linux has a fallback" and "Draw a
+  value that isn't a tie". Each is built in its package, red first.
+  - **`@kama/graphics` reads the page's canvas through `toDataURL`, in every browser.** It reads exactly in every browser
+    measured, and the PNG is decoded by `@kama/image`. Headless Chrome on Linux answers `drawImage` and
+    `createImageBitmap` with zeros. Proved on the Linux box; the Mac's CI leg and the Windows box confirm their
+    browsers. **Rejected:** keeping `drawImage`, with Chrome for Testing on Linux skipping that one case by name.
+  - **Firefox on Linux has a fallback adapter, Mesa's lavapipe.** `@kama/gpu` drops `--no-fallback-adapter` for Firefox
+    on Linux, and `@kama/graphics`' step for a leg whose device never opens skips on Linux by name. Each is held by a
+    crafted case. **Rejected for now:** holding Firefox on Linux to lavapipe goldens of its own, as WARP and SwiftShader
+    are held; the package's SPEC already says Linux waits until lavapipe is measured.
+  - **`@kama/gpu`'s 13 cases draw a value that is not a tie,** such as 128/255, so every conformant GPU writes the same
+    byte, and the cases stay exact. **Rejected:** keeping 0.5 and letting the check take 127 or 128 for that channel.
+  - **The commits go in now and are pushed after the Windows box's CI finishes, rebased first** ("yes you can commit now
+    and push when CI is done... but you probably will need to rebase first").
+- **2026-12-13, built: what the packages' gates found on the Linux box,** as the entry above decides, each red first on
+  the Linux box and proved there, on kyoten's pin.
+  - **`@kama/graphics`** (`a5fa45b`, `257434f`; the web-size entry `cb1a00a`): the page's canvas is read as a PNG through
+    `toDataURL` and decoded by `@kama/image`. Its case was red in Chrome for Testing and is green in both pinned
+    browsers, debug and release. Two mutations each turned it red: a blank canvas's PNG handed over, and the texels
+    handed over one late. `offersNoFallback` names the browsers that offer no fallback adapter: Edge, an installed
+    Chrome, and Firefox on macOS. Six crafted cases hold it on each system, Linux's Firefox case red first, and six
+    mutations were caught. On a Linux machine with no Chrome installed the step skips, saying why; with one installed it
+    runs on that Chrome. The gate passes here whole, in 12 min 39 s: natively 662 cases, Chrome for Testing 732 with its
+    23 SwiftShader goldens, and Firefox 707, each debug and release, and the cube at its record, 190,328 B.
+  - **`@kama/gpu`** (`8402e8b`, `e758573`): the four fragment stages draw a green of 128/255, so the 13 cases are exact
+    on the 4090 too, and `legDifferences` gives Firefox `--no-fallback-adapter` on macOS alone, the Linux case red first,
+    four mutations caught. The tests program passes here natively, 390 cases, and in each browser, 392, debug and
+    release, Firefox running the fallback cases on lavapipe. Pushed with the flags (`9b520f5`).
+  - **Firefox's `examples/triangle` fails only under Xvfb, and the cause is Firefox's.** A page of plain JS reproduces
+    it: under Xvfb, a 600 by 400 WebGPU canvas copied to a buffer never maps, then says "Context lost" and "Invalid
+    buffer", where an offscreen texture of that size maps and a 64 by 64 canvas maps. On the desktop's display every
+    copy maps, and the triangle reads back as drawn, two runs of two. With no display at all Firefox gives a canvas
+    no WebGPU context. CI runs no browser leg on Linux, so only a Linux machine running a package's whole gate under
+    `xvfb-run` met it. AGENTS.kyoten.md § Build's "On Linux" now runs the browser legs on the desktop's display and
+    the window cases under Xvfb.
+- **2026-12-13, the owner: `@kama/graphics`' GFX-2, its first part** (asked in full in the chat, after
+  `@kama/graphics` was found to have no textures yet). The owner chose each recommendation.
+  - **The loader core first,** with no textures: `.gltf` and `.glb` parsed from bytes; buffers (the GLB's BIN chunk,
+    data URIs, and external files through a resolver); accessors of every type, normalized and sparse; meshes in every
+    mode; nodes, scenes, metal-roughness factors and alpha modes; cameras and `KHR_lights_punctual`; and
+    `extensionsRequired` refused by name. Textures, images and the material maps are the second part ("Option 1 sounds
+    fine to me. I assume you may be able to check FFD and The mallow man and obviously other projects for
+    references"). **Rejected:** the core with textures as one larger part, and textures before the loader.
+  - **three.js's names, on bytes:** `GLTFLoader.parse(bytes:, resolver:)` gives `Result<GLTF, GltfError>`, the result
+    holding `scene`, `scenes`, `cameras` and `asset` as three.js's does. The caller hands in the resolver for external
+    files, so the loader never fetches, and an error names its JSON pointer. It is written new, test-first, taking
+    cosmic-forge's `@generate` schema and GLB reader as provenance, without what that refuses (sparse accessors, data
+    URIs, external buffers) and without the-mallow-man's sparse bug. **`load(path:)` sits over it** for one-shot
+    programs: it reads the model through `std::asset`, a file packed with the program on the web and a file natively,
+    and resolves its files beside it; kyoten calls `parse` with its content layer as the resolver. The owner: "kama-graphics
+    is basically our answer to Three.js for kama. It is a general purpose and higher performant graphics library.
+    Kyoten obviously will leverage it for a game engine... but other projects may just use it stand alone like
+    Three.js has been with one shot LLM prompts." **Rejected:** three.js's asynchronous `load(url)` as the core, which
+    puts I/O inside the graphics library; and `parse` alone until the examples.
+  - **The corpus is commercial-friendly,** the owner's first question of it. Of Khronos' 152 sample models in
+    glTF-Sample-Assets (each model's `metadata.json`, read 2026-12-13), 113 are under CC0-1.0 or CC-BY-4.0 alone: 62
+    CC0, 46 CC-BY and 5 both. Both allow commercial use, and CC-BY asks only a credit line. 30 more add a trademark
+    notice, Khronos', Cesium's or UX3D's logo, and 9 carry non-commercial or custom terms: Damaged Helmet's
+    CC-BY-NC part, the Duck's SCEA, Sponza's CRYENGINE agreement, BrainStem's Poser EULA, Adobe Stock's, Stanford's and
+    others. **The tests take models under CC0-1.0 or CC-BY-4.0 alone, vendored in `tests/`,** each listed with its
+    source commit and license and each CC-BY model credited in the tests' notices, so the tests run offline and the
+    same on every leg. **Rejected:** the same models fetched at a pinned commit, and CC0 alone, which loses Box,
+    Orientation Test and Negative Scale Test.
+  - **Claimed in `@kama/graphics`' ROADMAP as the Linux box's,** and pushed before the work starts.

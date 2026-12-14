@@ -115,9 +115,15 @@ or rebuilt from here.
     its browser legs run, needs no change here: Chrome for Testing runs under it.
   - **emsdk 7.0.4 in `~/emsdk`**, moved from 6.0.9 at the owner's word (2026-12-13). The shell's profile does not
     source it, so run `source ~/emsdk/emsdk_env.sh` before the gate.
-  - **Xvfb for the packages' window cases.** kyoten's gate opens no window, but `@kama/graphics`' and `@kama/window`'s
-    do, and CI runs them under Xvfb. Run them as `xvfb-run -a -s "-screen 0 1920x1080x24" tools/test.sh`, which keeps
-    them off the owner's desktop.
+  - **Xvfb for the packages' native window cases, the desktop's display for their browser legs.** kyoten's gate opens
+    no window, but `@kama/gpu`'s, `@kama/graphics`' and `@kama/window`'s do natively, and CI runs them under Xvfb. The
+    browser legs run headless and open no window, but Firefox on Linux needs the desktop's display: with none it gives
+    a canvas no WebGPU context, and under Xvfb a 600 by 400 canvas copied to a buffer never maps, then says "Context
+    lost" and "Invalid buffer", which fails `@kama/gpu`'s `examples/triangle` (rendering.md § Decided, 2026-12-13). CI
+    runs no browser leg on Linux. So `@kama/gpu`'s and `@kama/graphics`' gates run twice here:
+    `KAMA_BROWSER_LEGS=0 xvfb-run -a -s "-screen 0 1920x1080x24" tools/test.sh`, the window cases kept off the owner's
+    desktop, then `KAMA_WINDOW_NO_DISPLAY=1 tools/test.sh`, the browser legs on the desktop's display. `@kama/window`'s
+    pages ask for no WebGPU, and its gate has not yet run here.
   - **The kernel stays on 6.17** (2026-12-13): NVIDIA's 590.48.01 driver does not build on the HWE kernel 7.0, so its
     meta-packages are removed until a driver that builds is out. CUDA's `nvidia-fs` builds on neither kernel and is out
     of DKMS. Without the driver the 4090 is lost, and every GPU leg falls back to software.
