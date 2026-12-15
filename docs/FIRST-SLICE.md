@@ -283,9 +283,9 @@ clone as 0.9.1162, but kama's GitHub `dev` was still at `c3ba9e37` at the sessio
 the owner's word ("go ahead and make any claims you need and push"): fps `2bba424`, and kyoten with `.siblings` naming
 it.
 **Next:**
-- **CI on the push,** a red job fixed first. **kama-jolt's macOS leg on `8a22a0c` has not run:** its next CI run, or
-  the Mac's gate on kyoten's pin (`KAMA=$PWD/.kama-pin/kama ../kama-jolt/tools/test.sh`), holds the scene's hash on
-  arm64, debug and release, under `reproducible-float`.
+- **CI on the push,** a red job fixed first. **kama-jolt's macOS leg on `8a22a0c` is green on the Mac** (its second
+  session of 2026-12-14, below), standing in for CI's macOS runner, which GitHub never acquired: the scene's hash held
+  on arm64 under `reproducible-float`, natively and on wasm, debug and release.
 - **Part 3's mutations,** on a worktree of the pushed commit, each on the fixture of the case it proves.
 - **The bump to the kama that lands KR-537,** claimed by the Windows box (2026-12-14), once it is on kama's GitHub
   `dev` (`git -C ../kama ls-remote origin dev`), from 0.9.1152: a commit of its own, `kama check` on every manifest on
@@ -2007,6 +2007,18 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   parallel on each runner, scheduled from CI's per-group times; `--only <group>:<fixture>` runs one fixture's function;
   a case needing only the generator's verdict asks `kyoten check`; and a mutation runs on the fixture of the case it
   proves, after the push. KYR-13's row has the order.
+
+**The Mac's second session of 2026-12-14** (`@kama/audio`'s AUD-29, its last part and its *Done*). Every
+repository was clean and even with its origin, and every sibling at `.siblings` once fps was fast-forwarded to
+`2bba424`. The package's gate was green on `0346390` as the baseline: 2,464 lines `ok`, none skipped, in 12 min 48 s.
+- **kama-jolt `8a22a0c` on arm64,** standing in for CI's macOS job, which GitHub cancelled after finding no runner
+  for 28 minutes: its gate on kyoten's pin (`KAMA=$PWD/.kama-pin/kama ../kama-jolt/tools/test.sh`) was green. It ran
+  210 cases natively and 209 on wasm, debug and release, none failed, and the 18 misuses. The determinism case prints
+  the scene's hash only when it differs, and it printed none, so the hash held under `reproducible-float`.
+- **AUD-29's *Done* gained two parts** (kama-audio's decisions 100 and 101, `3400c3d`). Mapping the loop's FEATURES
+  rows found two items AUD-29 lists that were never built: decision 12's loader, which picks the isolated or the page
+  route by `crossOriginIsolated`, and a device's errors with their cause (Web Audio 1.1's `onerror`, miniaudio's
+  notifications). The owner took building both before the *Done* ("Build it in AUD-29 (Rec.)").
 
 **The Mac's session of 2026-12-14** (`examples/loop`'s step 6, the measurement: its player, its web code, its costs
 and what the WAV decoder adds), run on from the second session of 2026-12-13.
