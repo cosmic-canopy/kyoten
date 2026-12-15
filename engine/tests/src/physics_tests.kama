@@ -3,7 +3,7 @@
 // processors are called as the generated world calls them, with the fake for the backend the game would name.
 
 import {
-    Tally, std::math::F32Vec3, std::math::F32Quat, std::collections::SortedMap, std::collections::DynamicArray,
+    Tally, std::math::F32Vec3, std::math::F32Quat, std::math::acos, std::collections::SortedMap, std::collections::DynamicArray,
     kyoten::frame::Handle, kyoten::frame::ZoneCoord, kyoten::frame::Time,
     kyoten::world::WorldTransform, kyoten::world::RelativeTransform, kyoten::world::placeChild, kyoten::world::ZoneGrid,
     kyoten::physics::PhysicsBackend, kyoten::physics::PhysicsSettings, kyoten::physics::PhysicsRefused,
@@ -55,7 +55,8 @@ type value FakeBody {
 // solid character's own included, refuses a box with a half size not above 0, a moving body of a density not above 0,
 // and a world of no bodies. A dynamic body is made turning about its Y axis at 1 radian a second, and each step falls by
 // its settings' gravity, its velocity first, and turns about its angular velocity; a kinematic body asked to move is put
-// where it was asked, at the velocity that takes it there, and one not asked stands still. A body standing still sleeps.
+// where it was asked, at the velocities that take it there and turn it there, as Jolt's `MoveKinematic` sets them, and
+// one not asked stands still. A body standing still sleeps.
 // A dynamic body's mass is its density times its box's volume, and its inertia, the fake's own, its mass about every
 // axis: a push's impulse and angular impulse change its velocities at once by them, and its force and torque over the
 // next step, each spent there; a velocity set takes the place of each part it gives.
@@ -135,6 +136,7 @@ type resource FakeBackend implements PhysicsBackend<This> {
         b.target = position;
         b.targetTurn = rotation;
         b.linear = (position - b.at) * (1.0 / dt);
+        b.angular = turnRate(from: b.turn, to: rotation, dt: dt);
         this.moving.put(key: id, value: b);
         this.asked.add(item: "move kinematic ${id}");
         this.lastAtHeld = position;
@@ -253,6 +255,7 @@ type resource FakeBackend implements PhysicsBackend<This> {
                 b.asked = false;
             } else {
                 b.linear = F32Vec3.zero();
+                b.angular = F32Vec3.zero();
             }
             this.moving.put(key: id, value: b);
         }
@@ -276,6 +279,19 @@ type resource FakeBackend implements PhysicsBackend<This> {
     // Body `id`'s velocities as the fake holds them now, before its next step.
     public const fn F32Vec3 linearOf(uint64 id) { FakeBody b = this.moving.getRef(key: id); return b.linear; }
     public const fn F32Vec3 angularOf(uint64 id) { FakeBody b = this.moving.getRef(key: id); return b.angular; }
+}
+
+// The angular velocity that turns `from` to `to` over `dt`, about the world's axes, the shorter way round: zero for the
+// same turn.
+fn F32Vec3 turnRate(F32Quat from, F32Quat to, float32 dt) {
+    F32Quat d = to * from.conjugate();
+    if (d.w < 0.0) { d = d.scale(s: -1.0); }
+    F32Vec3 axis = F32Vec3.of(x: d.x, y: d.y, z: d.z);
+    float32 half = axis.length();
+    if (half < 0.000001) { return F32Vec3.zero(); }
+    float32 w = d.w > 1.0 ? 1.0 : d.w;
+    float32 angle = 2.0 * acos(x: w);
+    return axis * (angle / (half * dt));
 }
 
 fn bool near(float32 a, float32 b) {
@@ -638,6 +654,9 @@ fn void bodies(ref Tally t) {
     if (whyKin.isEmpty() && !(nearVec(a: motion.linear, b: F32Vec3.of(x: 2.0, y: 0.0, z: 0.0)) && !motion.sleeping)) {
         whyKin = "its motion " + shown(v: motion.linear) + ", wanted (2, 0, 0), awake: 1 m in half a second";
     }
+    if (whyKin.isEmpty() && !nearVec(a: motion.angular, b: F32Vec3.of(x: 0.0, y: 0.5, z: 0.0))) {
+        whyKin = "it turns at " + shown(v: motion.angular) + ", wanted (0, 0.5, 0): 0.25 rad about Y in half a second";
+    }
     t.verdict(name: "physics: a kinematic body moves to its entity's place over the step, a place the game gave before its body was made not put again, its transform left as the game wrote it, and its motion the velocity that took it there",
               why: whyKin);
 
@@ -761,7 +780,7 @@ fn void childBodies(ref Tally t) {
               why: why);
 
     // The arm turns another quarter, so the hand is 2 m along the world's -X, at (42, 1, 0): its body is moved there
-    // over the step, at (-4, 0, 4) m/s, its own value untouched.
+    // over the step, at (-4, 0, 4) m/s, turning π rad/s about Y, its own value untouched.
     arm.rotateY(by: 1.5707964);
     placeChild(child: hand, under: arm.world(), cuts: arm.cuts());
     moveBodies(physics: p, grid: grid, me: me, body: swing, transform: hand, push: idle, velocity: still, time: Time.of(dt: 0.5, step: 1));
@@ -780,6 +799,9 @@ fn void childBodies(ref Tally t) {
     if (whyMove.isEmpty() && !near(a: p.solver().lastDt(), b: 0.5)) { whyMove = "not over the step"; }
     if (whyMove.isEmpty() && !(nearVec(a: motion.linear, b: F32Vec3.of(x: -4.0, y: 0.0, z: 4.0)) && !motion.sleeping)) {
         whyMove = "its motion " + shown(v: motion.linear) + ", wanted (-4, 0, 4), awake: 2 m back and 2 m across in half a second";
+    }
+    if (whyMove.isEmpty() && !nearVec(a: motion.angular, b: F32Vec3.of(x: 0.0, y: 3.1415927, z: 0.0))) {
+        whyMove = "it turns at " + shown(v: motion.angular) + ", wanted (0, π, 0): a quarter turn about Y in half a second";
     }
     if (whyMove.isEmpty() && !nearVec(a: hand.position, b: F32Vec3.of(x: 2.0, y: 0.0, z: 0.0))) { whyMove = "its own value written"; }
     t.verdict(name: "physics: a kinematic body on a relative child moves over the step to where its chain puts it, its motion the velocity that took it there, its own value untouched",
