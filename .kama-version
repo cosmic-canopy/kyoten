@@ -810,5 +810,37 @@
 #   0.9.1150, 0.9.1152 (KR-530): a scoped package's gated-out import names its gate, and a refused import is the only
 #           error where it is a type argument too.
 #   Every manifest's "kama" minimum is raised to >=0.9.1152, the owner's rule of 2026-12-08.
-KAMA_VERSION=0.9.1152
-KAMA_BUILD=g7f9c5a4b
+#
+# 2026-12-14: 0.9.1152 -> 0.9.1165 (ab82a732), on kama's public dev, the kama that fixes KY-85 and KY-86, at the
+# owner's word (the eighty-fourth session: the owner had kama push it, then "we need to bump at some point regardless.
+# I will let you decide"). Built from a clean clone (.scratch/kama-pin-src-1165, make -j6 in UCRT64); the 0.9.1152
+# binary is kept in .scratch/kama-pin-0.9.1152. KR-531 refused code in the engine, in @kama/gpu and in
+# @kama/graphics, each ported first in a commit of its own that builds on both compilers (fe97bf4; kama-gpu 6f51118,
+# kama-graphics 34d6580), so this commit changes no source. On it: kama check green on the engine, physics_jolt, the
+# tool and the hello cube, on their tests, and on the tool's fixtures that need no generated code, the tool's tests
+# checking the rest through the tool; the engine's 1,343 cases and physics_jolt's 47 natively in debug, none failed;
+# the tool's thirteen groups, 648 cases natively in debug, none failed; and kyoten check holds the engine's fence. The
+# web code of the hello cube is 109 B more and fps's 133 B less, on emcc 7.0.4, the engine and its packages unchanged,
+# each record written with its reason (fps's in kyoten-example-fps 9c6a880). CI runs the rest. What moved, for kyoten:
+#   0.9.1153 to 0.9.1155, 0.9.1158: a raw element bound to a contract is borrowed in place, a borrow's mint over a
+#           fixed array's element takes the element's place, a raw pointer is never the value it points at, and an
+#           element passed to a `ref` contract parameter is advised a form kama accepts. No source here moved.
+#   0.9.1156 (KR-531): `const` is deep through a copied `Shared` or `Weak`. A handle read through a `const` place goes
+#           only into a `const` local or a `const` by-value parameter, a `const fn` hands back only what it reads
+#           through `this`, and a `Weak`'s parent link is not followed from a `const` place. The engine's draw state
+#           and screen and its draw tests were ported; kama's KR-532, a read-only handle that can be kept, would let
+#           @kama/gpu's `compilationInfo` and @kama/graphics' `compileViews` take `const` again.
+#   0.9.1157 (closing KY-85): a store through a `ref` method's place drops the old value and moves the new one in,
+#           and a `string` stored there takes `give` or `copy`, as an initializer does.
+#   0.9.1159 to 0.9.1161 (KR-272, KR-273): a process's CPU time, a string from owned bytes and `intoBytes`, each
+#           without a copy. No source here names them.
+#   0.9.1162 (KR-537, closing KY-86): a `BitSet` answers a shared bit (`isDisjoint`), is `Equatable` and `Hashable`
+#           on its bits whatever its capacity, so it keys a map, and takes a `const ref` operand. @kama/jolt's object
+#           layers by group and mask take it (JOLT-13, physics.md § Decided, 2026-12-14, question 27).
+#   0.9.1163, 0.9.1164 (KR-311): `std::fs::Root`, a directory's own operations held beneath it. No source here names
+#           it.
+#   0.9.1165 (KR-538): `removeDirAll` aimed at a link removes the link, not what it points at: the tool's `clean` and
+#           the cache `generate` removes.
+#   Every manifest's "kama" minimum is raised to >=0.9.1165, the owner's rule of 2026-12-08.
+KAMA_VERSION=0.9.1165
+KAMA_BUILD=gab82a732

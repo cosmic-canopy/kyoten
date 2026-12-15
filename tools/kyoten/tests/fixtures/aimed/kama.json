@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "license": "MIT OR Apache-2.0",
   "kind": "executable",
-  "kama": ">=0.9.1152",
+  "kama": ">=0.9.1165",
   "description": "a fixture for a Handle field a record writes as the path of an entity below its holder: filled before gain hooks run, re-pointed by a variant and a placement, none where left out",
   "entry": "src/app.kama",
   "preloadFiles": ["content@/aimed/content"],
