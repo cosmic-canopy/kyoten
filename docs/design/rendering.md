@@ -4156,16 +4156,17 @@ the chat that day.
   cause, in the pinned Firefox: "Stack overflow detected. You can try increasing -sSTACK_SIZE (currently set to
   262144)", inside `Renderer.compile`. The builder writes a graph a call a nested node, and a debug build gives every
   temporary of a function its own place in its frame: its one function writing every kind of node took about 3.9 KB,
-  about 4.4 KB a level with its caller, and `MeshStandardMaterial`'s own graph nests about 49 deep, which flat shading's
-  two new kinds of node pushed past what the tests leave of the web's 256 KiB. Now each kind is written by a function of
-  its own, and the walk has one call that goes deeper, 384 B a level as read from the debug wasm's frames (a00c446). CI
-  on a00c446 is green on its three legs, and on 81179f3, after the second fix. On the way a second fault was found,
-  older: four of the builder's walks looked into a node once for each way it was reached, so a graph whose every node is
-  read twice by the next took 2^n steps at n levels, and one of 16 such rounds did not compile in 20 seconds: a value's
-  shape, taken for a varying; whether a shader function the vertex stage calls samples or takes a derivative; the parts
-  of a light's term; and a shader function reached through a call its own body also reads. Each now looks into a node
-  once, by its identity (e76871b), each walk taking no more of the stack a level than the main one. Every message and
-  every WGSL text the cases held is as it was.
+  about 4.4 KB a level with its caller, and the pipeline-cache cases' own material, 40 to 52 values summed, goes about
+  50 levels deep, which flat shading's two new kinds of node pushed past what the tests leave of the web's 256 KiB; the
+  library's own materials go 15 levels deep at most, measured since on every compile the tests make. Now each kind is
+  written by a function of its own, and the walk has one call that goes deeper, 384 B a level as read from the debug
+  wasm's frames (a00c446). CI on a00c446 is green on its three legs, and on 81179f3, after the second fix. On the way a
+  second fault was found, older: four of the builder's walks looked into a node once for each way it was reached, so a
+  graph whose every node is read twice by the next took 2^n steps at n levels, and one of 16 such rounds did not compile
+  in 20 seconds: a value's shape, taken for a varying; whether a shader function the vertex stage calls samples or takes
+  a derivative; the parts of a light's term; and a shader function reached through a call its own body also reads. Each
+  now looks into a node once, by its identity (e76871b), each walk taking no more of the stack a level than the main
+  one. Every message and every WGSL text the cases held is as it was.
 
   **A stopgap, said plainly, and a question for the owner.** The walk still goes a level deeper a node, so a graph
   nested past what the stack takes overflows it in place of a refusal in words: 256 operations deep is held by a case on

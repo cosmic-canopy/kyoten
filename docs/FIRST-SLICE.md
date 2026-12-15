@@ -5284,7 +5284,7 @@ commit:
     drawMode:)`, as three.js r187's, and `getIndex()`. Its web-size record found kama's KY-87: a release build carries
     each trap's source line, so a record moves with a file's lines;
   - the WGSL compiler's walk fixed twice (a00c446 and e76871b, two cases for mutations in 81179f3), after CI on d686865
-    was red on macOS: a debug web build overflowed its 256 KiB stack compiling the standard material, at about 4.4 KB a
+    was red on macOS: a debug web build overflowed its 256 KiB stack compiling a test's material, at about 4.4 KB a
     nested node, now 384 B; and four walks that took 2^n steps over a graph whose nodes are each read twice now look
     into a node once. The walk still recurses a level a node, a stopgap, and the question it leaves is the owner's
     (rendering.md § Decided, its entry).
