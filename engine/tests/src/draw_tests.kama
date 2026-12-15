@@ -69,12 +69,12 @@ fn bool sameMatrix(F32Mat4 a, F32Mat4 b) {
 }
 
 // The flat scene a drawing keeps, read through the library's own type.
-fn isize instancesIn(const ref Drawing d) { Shared<FlatRenderScene> s = d.scene(); return s.deref().instanceCount(); }
-fn float32 cellsOf(const ref Drawing d) { Shared<FlatRenderScene> s = d.scene(); return s.deref().cellSize(); }
-fn float32 ambientOf(const ref Drawing d) { Shared<FlatRenderScene> s = d.scene(); return s.deref().ambientIntensity(); }
-fn uint32 ambientHexOf(const ref Drawing d) { Shared<FlatRenderScene> s = d.scene(); return s.deref().ambientColor().hex(); }
+fn isize instancesIn(const ref Drawing d) { const Shared<FlatRenderScene> s = d.scene(); return s.deref().instanceCount(); }
+fn float32 cellsOf(const ref Drawing d) { const Shared<FlatRenderScene> s = d.scene(); return s.deref().cellSize(); }
+fn float32 ambientOf(const ref Drawing d) { const Shared<FlatRenderScene> s = d.scene(); return s.deref().ambientIntensity(); }
+fn uint32 ambientHexOf(const ref Drawing d) { const Shared<FlatRenderScene> s = d.scene(); return s.deref().ambientColor().hex(); }
 fn uint32 backgroundHexOf(const ref Drawing d) {
-    Shared<FlatRenderScene> s = d.scene();
+    const Shared<FlatRenderScene> s = d.scene();
     return match (s.deref().background()) { case Color(color: c): c.hex(); case _: 0; };
 }
 

@@ -225,8 +225,8 @@ type resource Drawing {
     // Every camera's view, in the order of their handles' slots, for the renderer's `renderViews(views:)`.
     public fn void viewsInto(ref DynamicArray<Shared<View>> into) {
         into.clear();
-        foreach (const ref Optional<KeptCamera> k in this.cameras.iterConst()) {
-            match (k) { case Some(value: c): { into.add(item: c.viewOf()); } case None: { } };
+        for (isize i = 0; i < this.cameras.length(); i = i + 1) {
+            match (this.cameras[i]) { case Some(value: c): { into.add(item: c.viewOf()); } case None: { } };
         }
     }
 
@@ -292,10 +292,11 @@ type resource Drawing {
         return match (this.meshes[cast<isize>(entity.slot())]) { case Some(value: k): k.materialIndex(); case None: -1; };
     }
     public const fn Optional<Shared<LibraryMaterial>> materialAt(isize index) {
-        Optional<Shared<LibraryMaterial>> found = Optional::None;
-        if (index < 0 || index >= this.materials.length()) { return found; }
-        match (this.materials[index]) { case Some(value: m): { found = Optional::Some(value: m.material()); } case None: { } };
-        return found;
+        if (index < 0 || index >= this.materials.length()) { return Optional::None; }
+        match (this.materials[index]) {
+            case Some(value: m): { return Optional::Some(value: m.material()); }
+            case None: { return Optional::None; }
+        };
     }
     public const fn bool keepsMesh(Handle entity) {
         isize slot = cast<isize>(entity.slot());
@@ -303,14 +304,15 @@ type resource Drawing {
         return match (this.meshes[slot]) { case Some(value: k): k.entityOf().equals(other: entity); case None: false; };
     }
     public const fn Optional<Shared<View>> viewOf(Handle entity) {
-        Optional<Shared<View>> found = Optional::None;
         isize slot = cast<isize>(entity.slot());
-        if (slot >= this.cameras.length()) { return found; }
+        if (slot >= this.cameras.length()) { return Optional::None; }
         match (this.cameras[slot]) {
-            case Some(value: k): { if (k.entityOf().equals(other: entity)) { found = Optional::Some(value: k.viewOf()); } }
-            case None: { }
+            case Some(value: k): {
+                if (k.entityOf().equals(other: entity)) { return Optional::Some(value: k.viewOf()); }
+                return Optional::None;
+            }
+            case None: { return Optional::None; }
         };
-        return found;
     }
     public const fn Optional<Color> lightColorOf(Handle entity) {
         Optional<Color> found = Optional::None;

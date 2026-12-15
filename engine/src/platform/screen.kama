@@ -93,7 +93,7 @@ type resource Screen {
                 // with no window nothing shows a frame, so one is drawn only while a read of it is asked for
                 bool draws = this.readFromWindow || this.writing;
                 if (draws) {
-                    r.renderViews(views: this.views);
+                    r.renderViews(views: ref this.views);
                     this.rendered = this.rendered + 1;
                 }
                 ended = r.gpuState() == GpuState::Refused;
@@ -205,7 +205,7 @@ type resource Screen {
 // target not drawable this render, says so.
 fn bool everyDrawn(const ref DynamicArray<Shared<View>> views) {
     for (isize i = 0; i < views.length(); i = i + 1) {
-        Shared<View> v = copy views[i];
+        const Shared<View> v = copy views[i];
         ViewDrawn d = v.drawn();
         if (d.width == 0 || d.height == 0) { return false; }
     }
