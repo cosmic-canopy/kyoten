@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-14, the eighty-third session)
+## Where it stands (2026-12-14, the eighty-fourth session)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -282,27 +282,56 @@ less (fps `2bba424`) and the hello cube's 32 B less, each written with its reaso
 clone as 0.9.1162, but kama's GitHub `dev` was still at `c3ba9e37` at the session's end, so the bump waits. Pushed at
 the owner's word ("go ahead and make any claims you need and push"): fps `2bba424`, and kyoten with `.siblings` naming
 it.
+
+**The eighty-fourth session** found CI's run 49424519623 on `66dc487` running. Every job that ran passed: Linux's two
+parts, Windows' three and macOS part 2. macOS part 1 was never acquired, GitHub's capacity again. During the session's
+planning the owner had kama push KR-537, and kama's GitHub `dev` reached 0.9.1165 (`ab82a732`). KYR-82's part 3's
+mutations ran on worktrees of `de1b3ea` on kama 0.9.1152, each on the fixture of the case it proves, and all 43 are
+caught (physics.md § Decided, 2026-12-14, its entry on part 3). Two first survived:
+- **E13, a child body's angular motion left unread:** the fake backend never turned a kinematic body. It now turns one
+  over its move, as Jolt's `MoveKinematic` does, and both kinematic cases read the turn (`c025255`).
+- **T19, the step's end pass composing set 1 alone:** `children`'s one set holds every family, so it cannot tell. On
+  `live`, which has no set, it is caught.
+
+Then the bump to kama 0.9.1165 (`15d7d5d`), which the owner left to this machine ("we need to bump at some point
+regardless. I will let you decide"). KR-531 (0.9.1156) makes `const` deep through a copied `Shared`, and it refused
+code in the engine, `@kama/gpu` and `@kama/graphics`. Each was ported first, in a commit that builds on both compilers:
+- **`@kama/gpu`** (`6f51118`): `compilationInfo()` is no longer a `const fn`, a stopgap until kama's KR-532 gives a
+  read-only handle that can be kept. 420 cases.
+- **`@kama/graphics`** (`34d6580`, on the Linux box's GFX-2 work through `915389d`): `renderViews` and `compileViews`
+  take the views by `ref`, the first for good since it writes each view's `drawn()`, the second until KR-532; and
+  `getObjectByName` and `isAncestorOf` are rewritten. 999 cases, the 23 goldens on WARP, the search's three mutations
+  caught, and its cube's web code 30 B less (`309f90a`).
+- **The engine** (`fe97bf4`): its draw state, its screen and its draw tests. 1,343 cases.
+
+With the ports kyoten moves from `@kama/graphics` `ef0c73e` to the GFX-2 work since: the hello cube's web code is
+5,483 B more and fps's 5,715 B (fps `a1bfed4`). Measured apart, GFX-2's work is 6,068 B and 5,325 B of that, and the
+ports 585 B less and 390 B more. On 0.9.1165 the smoke passed natively in debug: `kama check` green, the engine's 1,343
+cases, physics_jolt's 47 and the tool's 648. The hello cube's web code is then 109 B more and fps's 133 B less (fps
+`9c6a880`), the compiler's own. KY-85 and KY-86 are closed, each repro run on both compilers, and kama-jolt's pin is
+raised to 0.9.1165 (`5047227`), its gate green on it. JOLT-13's object layers were laid out from kama-jolt's code,
+which raised question 29: which of Jolt's broad-phase trees a layer's bodies sort into (physics.md § The questions),
+asked at the session's end.
 **Next:**
-- **CI on the push,** a red job fixed first. **kama-jolt's macOS leg on `8a22a0c` is green on the Mac** (its second
-  session of 2026-12-14, below), standing in for CI's macOS runner, which GitHub never acquired: the scene's hash held
-  on arm64 under `reproducible-float`, natively and on wasm, debug and release.
-- **Part 3's mutations,** on a worktree of the pushed commit, each on the fixture of the case it proves.
-- **The bump to the kama that lands KR-537,** claimed by the Windows box (2026-12-14), once it is on kama's GitHub
-  `dev` (`git -C ../kama ls-remote origin dev`), from 0.9.1152: a commit of its own, `kama check` on every manifest on
-  the staged pin, the smoke run on it, and KY-85 (fixed in 0.9.1157) and KY-86 closed once their repros pass
-  (AGENTS.kyoten.md § Build). kama-jolt raises its pin and its `"kama"` minimum with it.
-- **The object layers, JOLT-13's last item, on this machine after the bump,** as question 27 decided (physics.md
-  § Decided, 2026-12-14): no fixed count, each distinct pair of sets a program uses one of Jolt's object layers, tested
-  by one bit of a table of the seam's own, sets changed between steps, the sets kama's `BitSet` with KR-537's methods
-  and no workaround. Built test-first in `@kama/jolt`, then KYR-82's part 4, named layers, on them.
+- **CI on the push,** a red job fixed first, on kyoten and on each package pushed with it: kama-gpu `6f51118`,
+  kama-graphics `309f90a` and kama-jolt `5047227`, kama-jolt's first run on 0.9.1165.
+- **The object layers, JOLT-13's last item, on this machine, once the owner answers question 29** (physics.md § The
+  questions), as question 27 decided (physics.md § Decided, 2026-12-14): no fixed count, each distinct pair of sets a
+  program uses one of Jolt's object layers, tested by one bit of a table of the seam's own, sets changed between
+  steps, the sets kama's `BitSet` with KR-537's `isDisjoint`, equality and hashing, and no workaround. Built test-first
+  in `@kama/jolt`, then KYR-82's part 4, named layers, on them.
 - **`@kama/jolt` 0.1.1 published** once JOLT-13's layers are built, one version for the row; until then the override
   stands in, and no lock names it.
-- **The Mac and the Linux box rebuild `.kama-pin` at 0.9.1152** (`7f9c5a4b`) after pulling, from a clean clone as
+- **The Mac and the Linux box rebuild `.kama-pin` at 0.9.1165** (`ab82a732`) after pulling, from a clean clone as
   AGENTS.kyoten.md § Build says; until then `tools/kama` warns that its compiler is not the one pinned.
 - **The Mac and the Linux box,** after pulling, each run `tools/siblings.sh overrides` once and reinstall
   (`tools/kama pkg install kama_workspace.json`); until then their gate fails naming that command.
 - **`@kama/graphics` 0.2.0 published** with its next release (0.1.1 until 2026-12-13, when `DirectionalLight`'s aim
   broke 0.1.0's API: web-and-native.md § Decided); the locks then name it, reinstalled.
+- **`@kama/gpu` 0.1.1 published** with `6f51118`'s `compilationInfo()`: `@kama/graphics`' own gate takes `@kama/gpu`
+  0.1.0 from the registry, which kama 0.9.1156 and later refuse (KR-531), so its pin stays below 0.9.1156 until then.
+  On that bump its glTF loader's KY-85 workaround can go: a named string handed to `nameMut()` takes `give` since
+  0.9.1157.
 - **KYR-82, moving bodies,** parts 4 and 5, part 3 built. Jolt's half is JOLT-13's layers, above, and JOLT-3's
   shapes and compound, still open to any machine's claim. Then steps 13 to 15 (§ The order of work).
 - **KYR-62's second part, as decided** (components.md § Decided, 2026-12-12), red first, in this order:

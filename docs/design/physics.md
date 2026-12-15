@@ -112,6 +112,13 @@ decided the same day: § Decided, 2026-12-14, question 28):
     composed before each processor given a child; a processor asking for it in its record; or the tool composing before
     `moveBodies` alone.
 
+**JOLT-13's object layers' trees** (asked in the eighty-fourth session, 2026-12-14, as the layers were laid out from
+`@kama/jolt`'s code):
+
+29. **Which of Jolt's broad-phase trees a layer's bodies sort into:** the tree the program names with each layer, as
+    `Layers.assign` names a table layer's; trees chosen by group, as Jolt's `BroadPhaseLayerInterfaceMask` chooses
+    them; or the binding choosing by each body's motion.
+
 ## Decided
 
 - **2026-12-05, the owner: the Jolt package** (the sixty-third session's questions 5 to 9, asked in full in the chat).
@@ -1036,7 +1043,18 @@ decided the same day: § Decided, 2026-12-14, question 28):
     count. The hello cube's is 359,616 B, 32 B under 359,648 B, written with its reason: it holds no relative child,
     its generated code is the same bytes, and `transform.kama` alone moves it, measured apart on a worktree of
     `524d153`, so the optimizer's layout.
-  - **Mutations** run after the push, each on the fixture of the case it proves.
+  - **Mutations: 43 of 43 caught** (the eighty-fourth session, on worktrees of `de1b3ea`, on kama 0.9.1152), each on
+    the fixture of the case it proves: the engine's 17, and the tool's 19 on `children` and 7 on `physical`. Two first
+    survived:
+    - **E13, a child body's angular motion left unread:** the fake backend gave a kinematic move no turn rate. It now
+      sets the one that turns the body to its target over the step, as Jolt's `MoveKinematic` does, and both kinematic
+      cases read it (`c025255`). The fake never turning is caught by both.
+    - **T19, the step's end pass composing set 1 alone:** `children` has one set, and it holds every family, since
+      its live reader of the relative kind is given them all. Run on `live`, which has no set, it is caught by the case
+      of a child placed at the step's end.
+
+    `sitsBelow` always true, run to confirm the reading, survives: it composes more chains than are needed, which
+    gives the same place. The other five read as equivalent were not run.
 
 - **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
   [examples.md](examples.md) § Decided, 2026-12-07, its built entry, has the game, its cases and its mutations). What
