@@ -2056,8 +2056,21 @@ repository was clean and even with its origin, and every sibling at `.siblings` 
   `123.5 KB · 2.34 MB, the loop's`, the page build's web code and the context's memory on wasm32, which the package's
   feature-map guard now holds to the loop's records, as `@kama/graphics`' guard holds its cube's. Each built row is held
   by its golden or by cases printed under its name. The package's gate was green, 2,477 lines `ok`.
-- **Next for the Mac:** decision 101 built, then decision 100, then AUD-29's *Done*. After those, the package's move to
-  0.9.1152, and AUD-43 and AUD-44 (kama-audio's AGENTS.audio.md, its **Next**).
+- **AUD-29 shipped** (kama-audio `927626f`), after decision 102 (`2978109`, a second thread's start held to its own
+  bound), decision 101 in three parts (`10b59a8`, `5e8c24a`, `ab1e1a4`) and decision 100 (`66caee0`), each red first
+  and proved by mutation. `examples/loop` plays from one source natively and in Firefox and Chrome for Testing, muted,
+  on both web routes, its page picking the route by `crossOriginIsolated`; its golden holds on every leg. **This
+  reaches kyoten's audio:** a device's events, `Failed`, `Lost` or `Rerouted`, read at `update()` with their time, from
+  miniaudio's notifications natively and the page context's `error` on the web. cosmic-forge can drop its seam file
+  (its CF-24), which is that project's to do.
+- **This Mac's pin is 0.9.1165** (`15d7d5d`), rebuilt from a clean clone in 1 min 29 s, with no warning.
+- **`@kama/audio` builds on no kama from 0.9.1156** (kama-audio's KAMA_GAPS.md KAUD-22): KR-531's deep `const` refuses
+  std's own `FixedArray` fill with copies for an element that holds a `Shared`, though nothing calls it, and the
+  package keeps its `AudioBuffer`s by row in one. Its KR-531 port that builds on both compilers is made (`7550801`), so
+  the package stays on 0.9.1136 until kama fixes it, or the owner takes a stopgap. **This reaches kyoten** once its
+  audio module (KYR-15) builds the package on its pin.
+- **Next for the Mac:** CI on kama-audio `7550801`, KAUD-22's answer, then AUD-43 and AUD-44 (kama-audio's
+  AGENTS.audio.md, its **Next**).
 
 **The Mac's session of 2026-12-14** (`examples/loop`'s step 6, the measurement: its player, its web code, its costs
 and what the WAV decoder adds), run on from the second session of 2026-12-13.
