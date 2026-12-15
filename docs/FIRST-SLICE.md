@@ -2018,7 +2018,17 @@ repository was clean and even with its origin, and every sibling at `.siblings` 
 - **AUD-29's *Done* gained two parts** (kama-audio's decisions 100 and 101, `3400c3d`). Mapping the loop's FEATURES
   rows found two items AUD-29 lists that were never built: decision 12's loader, which picks the isolated or the page
   route by `crossOriginIsolated`, and a device's errors with their cause (Web Audio 1.1's `onerror`, miniaudio's
-  notifications). The owner took building both before the *Done* ("Build it in AUD-29 (Rec.)").
+  notifications). The owner took building both before the *Done* ("Build it in AUD-29 (Rec.)"). For the cause's shape,
+  the owner took "Events in order (Rec.)" (`11b5298`): each device event (`Failed`, `Lost` or `Rerouted`) is kept in
+  order with its time and read at `update()`, once Web Audio 1.1, Chromium, miniaudio, Wwise and FMOD were read at
+  source. **This reaches kyoten's audio:** a game learns why its output stopped, or that it moved to a new default
+  device, at its frame.
+- **The loop's 26 FEATURES rows** (kama-audio `1379199`, `a4db3d5`): 20 built and 6 partial. Each reads
+  `123.5 KB · 2.34 MB, the loop's`, the page build's web code and the context's memory on wasm32, which the package's
+  feature-map guard now holds to the loop's records, as `@kama/graphics`' guard holds its cube's. Each built row is held
+  by its golden or by cases printed under its name. The package's gate was green, 2,477 lines `ok`.
+- **Next for the Mac:** decision 101 built, then decision 100, then AUD-29's *Done*. After those, the package's move to
+  0.9.1152, and AUD-43 and AUD-44 (kama-audio's AGENTS.audio.md, its **Next**).
 
 **The Mac's session of 2026-12-14** (`examples/loop`'s step 6, the measurement: its player, its web code, its costs
 and what the WAV decoder adds), run on from the second session of 2026-12-13.
