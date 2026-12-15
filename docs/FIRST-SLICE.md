@@ -5272,24 +5272,58 @@ commit:
   - a material's side and its state, step 1d's second part's first piece (c6f2ade): `Side`, culled as three.js r187's
     WebGPU backend culls and the normal turned to the camera, `faceDirection()`, the general form culling by side, and
     the `Material` contract's `state()`, one `MaterialState` with three.js's defaults. Its mutations found two `lit()`
-    sums sharing one varying, fixed.
+    sums sharing one varying, fixed;
+  - vertex colours, step 1d's second part going on (705fbd7, its cases sharpened in 06522d5 and c7b91be): a
+    material's `vertexColors`, off by default, `vertexColor()`, and a material compiled for each vertex layout it
+    draws, a `VertexLayout` saying which of a geometry's normal and colour the renderer binds. Its mutations found two
+    places a mesh was drawn with another layout's pipeline, each given a case;
+  - flat shading (d686865): a material's `flatShading`, and always over a geometry with no normals,
+    the face's normal taken from the position's derivatives while it is drawn, `normalFlat()`, `dFdx`, `dFdy` and
+    `cross`, and `NodeBuilder.drawing(settings:, state:, layout:)`;
+  - strips and fans made triangles (28ef7de, a case for a mutation in 4e65dac): `toTrianglesDrawMode(geometry:,
+    drawMode:)`, as three.js r187's, and `getIndex()`. Its web-size record found kama's KY-87: a release build carries
+    each trap's source line, so a record moves with a file's lines;
+  - the WGSL compiler's walk fixed twice (a00c446 and e76871b, two cases for mutations in 81179f3), after CI on d686865
+    was red on macOS: a debug web build overflowed its 256 KiB stack compiling the standard material, at about 4.4 KB a
+    nested node, now 384 B; and four walks that took 2^n steps over a graph whose nodes are each read twice now look
+    into a node once. The walk still recurses a level a node, a stopgap, and the question it leaves is the owner's
+    (rendering.md § Decided, its entry).
 
   Each has its built entry in rendering.md § Decided, 2026-12-13 or 2026-12-14, and the version's decision is in
   web-and-native.md § Decided. The owner decided where the loader lives; that a `BufferAttribute` keeps its type, one type holding a typed
   enum, a constructor a component type; that a light is aimed by a typed `LightAim`; that nodes carry three.js's names;
   that the package moves to 0.2.0; that `getObjectByName` searches a node's children until KR-395 lands; and, after a
-  survey of the peers, that a material's state is one `MaterialState`.
-- **Next here:** CI on kama-graphics c6f2ade is green on its three legs, as on aa6f9e1. Step 1d's second part goes on, test-first: vertex colours, flat normals where a primitive gives
-  none, and strips and fans drawn as triangles, as three.js's `toTrianglesDrawMode`. The first two make a material's
-  shader depend on its geometry's attributes, which the renderer's one fixed layout, position and normal, does not
-  yet: a material compiled for each vertex layout it draws, as area 3's item 3 keys a pipeline ("the material's graph,
-  the vertex layout, the pass…") and three.js r187 keys its own (`RenderObject.getGeometryCacheKey`). A question that
-  comes up on the way is asked with the peers surveyed first, as the owner asked of a material's state. Then each
-  mesh's primitives, their attributes from their accessors, `MeshStandardMaterial`'s factors and glTF's default
-  material. Then its third part, the cameras as glTF's spec has
-  them, `KHR_lights_punctual`'s lights along their -Z and `Color.fromLinear`, and its fourth, `notDrawn()` and its
-  printing (rendering.md § Decided, 2026-12-14, the owner's two entries). Then `load(path:)` with the vendored corpus
-  (1e). The goldens come with step 2, and before the first, the owner is asked how Windows' WARP goldens get written.
+  survey of the peers each time, that a material's state is one `MaterialState`, that a geometry with no normals is
+  shaded flat while it is drawn, and that vertex colours take a material's `vertexColors`, off by default.
+- **Next here:** CI on kama-graphics 81179f3 is green on Linux, Windows and macOS, as on a00c446 (on e76871b its macOS
+  job was never acquired by a runner, Linux and Windows green), and the whole gate passed here on 81179f3 with the
+  browser legs on the desktop's display; 1558c37 after it corrects a gap's id in the cube's web-size record. First, the
+  bug the compiler's mutation run found (rendering.md § Decided, its entry of 2026-12-14 on the compiler's walk): a
+  program's own `Expr`, made with `Expr.make`, of a kind that takes arguments panics the compile with an index out of
+  bounds, where a sample with no coordinate is refused in words, so each such kind is refused in words, test-first. The
+  owner's answer on the compiler's depth, a refusal at a stated depth or a walk with no recursion, is built when given.
+  Then step 1d's second part's last piece, test-first: each mesh's primitives. The schema gains `meshes`, their
+  primitives and `materials`; a primitive's attributes come from its accessors under three.js's names (r187's
+  `ATTRIBUTES`: `POSITION` `position`, `NORMAL` `normal`, `COLOR_0` `color`, `TEXCOORD_0` `uv` and on, any other name
+  lowercased), its index from `indices`, and a strip or a fan goes through `toTrianglesDrawMode`, as r187's
+  `loadGeometries`; a mesh of one primitive is a `Mesh` and one of several a `Group` of them, named as r187's `loadMesh`
+  names them (`meshDef.name || 'mesh_' + meshIndex`, through `createUniqueName`); a material is a `MeshStandardMaterial`
+  of glTF's factors (`baseColorFactor`, `metallicFactor`, `roughnessFactor`, `emissiveFactor`, `doubleSided`), and
+  glTF's default material where a primitive names none, as r187's `createDefaultMaterial` (white, metalness 1, roughness
+  1); and a primitive with `COLOR_0` draws a variant of its material with `vertexColors` on, kept per flags, as r187's
+  `assignFinalMaterial`. None is needed for flat shading, which the renderer's rule gives a geometry with no normals, so
+  a loaded material's `flatShading()` stays false where three.js's clone says true. A node with one such object is that
+  object, as r187's `_loadNodeShallow`, and a mesh two nodes use is built for each, as its `_getNodeRef` clones it.
+  Meshes, primitives and materials are held to glTF's rules as glTF-Validator holds them (`lib/src/base/mesh.dart` and
+  `material.dart` at 40a561d: a primitive's attribute names, each accessor's format for its semantic, equal counts, the
+  index's format and its values within the vertices, and each reference), its errors refusing the file and its warnings
+  not, as for the nodes. kama's derived reader fills a `Map<string, int64>`, so a primitive's `attributes` are read
+  whole, a custom `_NAME` among them (probed on 0.9.1152, `.scratch/gltf-attrs/probe.kama`). A question that comes up on
+  the way is asked plainly, the problem and the trade-offs first, with the peers surveyed. Then its third part, the
+  cameras as glTF's spec has them, `KHR_lights_punctual`'s lights along their -Z and `Color.fromLinear`, and its fourth,
+  `notDrawn()` and its printing (rendering.md § Decided, 2026-12-14, the owner's two entries). Then `load(path:)` with
+  the vendored corpus (1e). The goldens come with step 2, and before the first, the owner is asked how Windows' WARP
+  goldens get written.
 
 ## A1, the hello cube: what "done" means
 

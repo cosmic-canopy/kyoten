@@ -4042,3 +4042,158 @@ the chat that day.
   geometry a program builds: code ported from three.js draws the same, and a geometry may carry other data in its
   `color` for its own nodes without being tinted. It is also area 2's rule, that a setting has three.js's default.
   **Rejected:** always applied, Bevy's way.
+- **2026-12-14, built: vertex colours, and a material compiled for each vertex layout it draws** (kama-graphics
+  705fbd7, its cases sharpened in 06522d5 and c7b91be), as the owner's entry on vertex colours decided, and area 3's
+  item 3. `MaterialState.vertexColors`, off by default, with `vertexColors()`/`vertexColorsMut()` on
+  `MeshBasicMaterial` and `MeshStandardMaterial`, a change moving `graphVersion()`. On, a library material multiplies
+  its colour, the setting or the program's `colorNode`, by its geometry's `color` where it has one, as r187's
+  `NodeMaterial.setupDiffuseColor`, and a geometry with none is drawn as with it off. `vertexColor()` is the node,
+  TSL's, a vec4, white over a geometry with no colour. `BufferGeometry.vertexLayout()` says which attributes the
+  renderer binds beside the positions, a `VertexLayout`: its normal when that is three values a vertex, its colour when
+  three or four. A material is compiled once for each graph and each layout it draws, `MaterialGpu` keeping a form for
+  each. The vertex stage takes the normal (location 1) and the colour (location 2) only where a node reads one and the
+  geometry has it, as r187 takes an attribute where a node uses it; a pipeline's vertex buffers are those, and each
+  draw binds its own. `NodeBuilder.hasGeometryAttribute(name:)` answers for the geometry compiled for, as TSL's. A kept
+  draw is found again when its geometry's layout changes, so a colour set or deleted after a render is drawn by the
+  next. The general form and the stand-in are compiled for a layout the same way, and two layouts a material compiles
+  to the same WGSL for share one pair of pipelines. **Settled at the step, for the owner to object to:**
+  - the colour is uploaded as four floats a vertex, a colour of three values taking an alpha of 1, until step 2 binds
+    WebGPU's own formats;
+  - a geometry with no normal binds none, where step 1a bound zeros;
+  - an attribute read that the geometry does not have is a constant, as r187's: `vec4f(1.0)` for the colour, and
+    `vec3f(0.0, 1.0, 0.0)` for the normal, which the builder's `warnings()` say and the renderer reports once as
+    `GraphicsErrorKind::Material`, the mesh drawn all the same, where r187 warns. One the renderer binds of no geometry
+    is zeros of its type, warned of too, which was invalid WGSL before;
+  - a shader function named `color` is refused, since the vertex stage's colour input would hide it;
+  - a material's WGSL no longer takes a normal where it reads none, so five held texts drop the input.
+
+  60 cases: 52 with the code, of which the file was refused by kama check first, 50 then passing on their first run and
+  two failing for their own fault; six more written from reading the code before the mutations ran; and two for a
+  survivor. 76 mutations run on 06522d5: 72 caught. One kama refused to compile, was written again and is caught. Two
+  survived for want of a case, neither an equivalent, and each is caught by the cases since written for it: a kept
+  draw that does not keep its layout (c7b91be), and a stand-in found for one layout and handed every layout
+  (d686865). Each drew a mesh with a pipeline of another layout, a buffer of the draw before still bound. One is shown
+  equivalent: the stand-in's entry not kept through a render, which costs a search a draw and finds the same entry,
+  since the stand-in's general form is found by its WGSL. Natively on 0.9.1152, in debug: 851 cases at 06522d5, none
+  failed (793 before), and CI green there on its three legs. The cube's web code is 3,032 B more on 0.9.1136 and on
+  0.9.1126, CI's, against c6f2ade at the record's 192,840 B, recorded with its reason and traced by function: the
+  colours' upload and each buffer but the positions' optional, the renderer's draws by layout, and the builder's
+  inputs written by what is read.
+- **2026-12-14, built: flat shading** (kama-graphics d686865), as the owner's entry on a geometry with no normals
+  decided. `MaterialState.flatShading`, off by default, with `flatShading()`/`flatShadingMut()` on
+  `MeshStandardMaterial`, a change moving `graphVersion()`; `MeshBasicMaterial`, which reads no normal, has none, as
+  three.js's. A surface is shaded flat when the flag is on or its geometry has no normal, as r187's
+  `isFlatShading()`. The mesh's vertices and its index stay as they are, and no normal is read of it or bound. The
+  nodes: `normalFlat()`, TSL's, `normalize(cross(dFdx(positionWorld()), dFdy(positionWorld())))`; `cross(a:, b:)`;
+  and `dFdx(v:)` and `dFdy(v:)` on any float type, written `dpdx(v)` and `(-dpdy(v))`, as r187's WGSL builder writes
+  `dFdy`. `normalWorld()` is a node the builder resolves: in the fragment stage of a surface shaded flat it is
+  `normalFlat()`, not negated on a back face, as r187's `normalView` reads `builder.isFlatShading()`, and elsewhere
+  the vertices' normal as before. So `Side::Back` and `Side::Double` light a face seen from behind as one seen from
+  the front. A lit material writes the face's normal once, a `let` before its loop over the lights, so the
+  derivatives stay in uniform control flow. `NodeBuilder.drawing(settings:, state:, layout:)` makes a builder for a
+  material's state over a geometry's layout, in place of the renderer's friend grant, and `isFlatShading()` answers as
+  TSL's. A derivative taken in the vertex stage is refused, and so is a shader function that takes one, itself or by a
+  function it calls, called there. **Settled at the step, for the owner to object to:**
+  - the face's normal is taken in world space, where TSL takes it in view space and turns it to world space: the same
+    vector, since a rotation keeps a cross product;
+  - a lit material over a geometry with no normals no longer reads `(0, 1, 0)` and reports nothing, since it reads no
+    normal. Only a program's own `normalLocal()`, or `normalWorld()` in its vertex stage, still does;
+  - a program's own material lit by `normalWorld()` is shaded flat by its `state()` and its geometry, as the
+    library's are, and the stand-in over a geometry with no normals is flat too;
+  - the builder's ctor is public, so a case, or a program, can ask what a material compiles to for a state and a
+    layout.
+
+  46 cases, lit by one sun and read back: a quad with no normals held to the same quad with its normals; a roof of two
+  faces whose ridge's normals are averaged, each face lit by its own normal under the flag and smooth without it, still
+  drawn through its index; wound away under `Double` and `Back`, and mirrored; the flag changed after a render; and the
+  general form. The file was refused by kama check first; 36 of the first 37 then passed on their first run and one
+  failed for its own arithmetic, `info()`'s triangles counting both passes. Nine were written after their code, six of
+  them from reading it for the mutations to run, which also took two cases out of the builder that nothing could
+  reach. 35 mutations run on d686865, each caught. One more is shown equivalent and was not run: the stage a surface
+  normal is resolved for read from the scope it is written in, the same stage since a surface normal under a light sum
+  is hoisted to its stage's scope. Natively on 0.9.1152, in debug: 897 cases, none failed. The cube's web code is
+  733 B more on 0.9.1136 and on 0.9.1126, against 06522d5 at the record's 195,872 B, recorded with its reason and
+  traced by function: the WGSL builder's two new kinds of node, most of it.
+- **2026-12-14, built: strips and fans made triangles** (kama-graphics 28ef7de, a case for a mutation in 4e65dac),
+  FIRST-SLICE's "strips and fans drawn as triangles". `toTrianglesDrawMode(geometry:, drawMode:)` and
+  `TrianglesDrawMode { Triangles, TriangleStrip, TriangleFan }`, as three.js r187's
+  `BufferGeometryUtils.toTrianglesDrawMode`, read at source ("The conversion only rewrites the index, so the geometry is
+  modified in place and returned"), and its three draw modes, glTF's primitive modes 4, 5 and 6: the renderer draws
+  triangles alone, as WebGPU has no fan. With no index one is made of the vertices in order. A fan's triangles are
+  (0, i, i + 1); a strip's are (i, i + 1, i + 2), and (i + 2, i + 1, i) for an odd i, so each keeps the winding of the
+  first. The groups are cleared, as r187's `clearGroups()`, fewer than three vertices leave an empty index, and
+  `Triangles` leaves the geometry as it is. `BufferGeometry.getIndex()` is the index in its type, three.js's, and panics
+  with none, as `getAttribute(name:)` does with no such attribute. **Settled at the step, for the owner to object to:**
+  - an index keeps the type it came in, where r187's `setIndex` of an array makes a uint16 or a uint32 one by its
+    largest value (`arrayNeedsUint32`, `if ( array[ i ] >= 65535 ) return true;`). An index made of vertices in order
+    follows r187: uint16, and uint32 from 65,536 vertices;
+  - it is a free function taking the geometry by `ref` and returning nothing, where three.js's returns the geometry it
+    changed;
+  - `Triangles`, and a geometry with no position and no index, are left as they are silently, where three.js warns of
+    the first and logs an error for the second.
+
+  17 cases, 15 with no GPU and two on it, a strip and a fan of four triangles each drawn under `Side::Front`, so a
+  flipped odd triangle would be culled: `getIndex()`; the index of a strip of five and of six and a fan of five, with
+  no index and through one; uint8, uint16 and uint32 indices kept, the last read exactly past 2^24; 65,535 vertices in
+  order making a uint16 index and 65,536 a uint32 one; triangles left as they are; groups cleared and `version()`
+  moved; three vertices and fewer; a geometry with no position and no index left as it is, and one with an index and
+  no position made triangles through its index. 34 mutations run on 28ef7de: 28 caught by a case;
+  four by a trap that ends the run before its tally, an index read past its end or a value that does not fit uint16,
+  which the gate fails; one survived for want of a case and is caught by the case since written for it (4e65dac); and
+  one survives, said plainly: `getIndex()`'s panic with no index taken out, since a panic ends the program and no case
+  in it can hold one, as for `getAttribute(name:)`. Natively on 0.9.1152, in debug: 916 cases, none failed (899
+  before). **Found on the way: a web-size record
+  moves with a file's line numbers** (KAMA_GAPS' KY-87). The cube's web code is 377 B more on 0.9.1136 and on
+  0.9.1126 and 13 B less on 0.9.1152, with no code added to the cube, which calls none of this: before brotli its wasm
+  is the same 580,801 B, every function and data segment the size it was, and 166 bytes differ, 67 line constants and
+  one `file:line` string, since a release build carries each trap's source line and `geometry.kama` gained 75 lines.
+  It is recorded with that reason. So a raise of some hundreds of bytes is read against the two builds compared
+  function by function before it is taken as growth, as this one was. Nothing in kyoten or its games calls any of the
+  three pieces yet: the engine checks on the checkout, and `.siblings` stays at ef0c73e.
+- **2026-12-14, fixed: the WGSL compiler's walk of a graph** (kama-graphics a00c446 and e76871b, two cases for mutations
+  in 81179f3), found when CI on d686865, flat shading, was red on macOS: the tests' debug web build in Firefox and in
+  Chrome for Testing ended before its GPU cases, its release build passing. This machine's gate on 28ef7de gave the
+  cause, in the pinned Firefox: "Stack overflow detected. You can try increasing -sSTACK_SIZE (currently set to
+  262144)", inside `Renderer.compile`. The builder writes a graph a call a nested node, and a debug build gives every
+  temporary of a function its own place in its frame: its one function writing every kind of node took about 3.9 KB,
+  about 4.4 KB a level with its caller, and `MeshStandardMaterial`'s own graph nests about 49 deep, which flat shading's
+  two new kinds of node pushed past what the tests leave of the web's 256 KiB. Now each kind is written by a function of
+  its own, and the walk has one call that goes deeper, 384 B a level as read from the debug wasm's frames (a00c446). CI
+  on a00c446 is green on its three legs, and on 81179f3, after the second fix. On the way a second fault was found,
+  older: four of the builder's walks looked into a node once for each way it was reached, so a graph whose every node is
+  read twice by the next took 2^n steps at n levels, and one of 16 such rounds did not compile in 20 seconds: a value's
+  shape, taken for a varying; whether a shader function the vertex stage calls samples or takes a derivative; the parts
+  of a light's term; and a shader function reached through a call its own body also reads. Each now looks into a node
+  once, by its identity (e76871b), each walk taking no more of the stack a level than the main one. Every message and
+  every WGSL text the cases held is as it was.
+
+  **A stopgap, said plainly, and a question for the owner.** The walk still goes a level deeper a node, so a graph
+  nested past what the stack takes overflows it in place of a refusal in words: 256 operations deep is held by a case on
+  the web's 256 KiB stack in a debug build, and a probe compiled 512 there and overflowed at 768. What replaces it is
+  the owner's to decide: a compile that refuses a graph past a stated depth, measured without recursion, or a walk with
+  no recursion, which takes any depth the heap does. three.js r187 walks as this builder does, read at source
+  (`src/nodes/core/Node.js`): each child is built by a call, `childNode.build( builder, this )`, descending once a node
+  (`if ( usageCount === 1 )`) and keeping a node's text (`nodeData.snippet`), and it guards a loop, "Node: Recursion
+  detected.", but no depth: neither `Node.js` nor `NodeBuilder.js` checks one.
+
+  Ten cases: a graph nested 256 operations deep, each of its 128 rounds a `let`, seen to overflow the stack on the debug
+  web build before a00c446; the same graph handed on by `varying()`, through a shader function as deep called in the
+  vertex stage, and in a lighting model's term, and 32 shader functions each reading in its body the call it is also
+  handed, each seen to hang natively before e76871b; and three passing on their first run, from reading the code for its
+  mutations: one derivative and one sample, each read by the bodies of two shader functions the vertex stage calls, each
+  function refused by its name, and a light sum read by both stages, each stage's parts before its loop its own; and two
+  for mutations that survived, two varyings of one value told apart by the member they read and by the built-in they
+  call (81179f3). Six of their modules are compiled by each leg's GPU too, 16 lines of the tally. 56 mutations run on
+  e76871b, across both commits' code: 38 caught by a case; 11 by a hang, a walk made to look into a node again, a let
+  left unnamed or a varying walked in its stage; two by a trap that ends the run before its tally; and five survived.
+  Two survived for want of a case, a member's name and a call's dropped from a varying's shape, which no case had held
+  since 0.1.0's `shapeOf`, and each is caught by its case. Three are shown equivalent: a surface normal's node walked a
+  second time into a part nothing reads, every effect of a walk taken once; a unary's shape without its operator, `-`
+  being the one a node can carry; and nothing written between two arguments' shapes, each already written `#` and its
+  number. Natively on 0.9.1152, in debug: 932 cases, none failed (916 before); on the web in the pinned Firefox, debug,
+  975 at e76871b. The cube's web code is 980 B more at a00c446 and 316 B less at e76871b, 664 B more in all, on 0.9.1136
+  and on 0.9.1126, recorded with each reason.
+
+  **Found on the way, not fixed:** a program's own `Expr`, made with `Expr.make`, of a kind that takes arguments, a
+  binary among them, panics the compile with an index out of bounds, as it did in 0.1.0, where a sample with no
+  coordinate is refused in words (a probe on the web build, this session's scratchpad).
