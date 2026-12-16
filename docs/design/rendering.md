@@ -4405,3 +4405,72 @@ the chat that day.
     two parameters, four levels; and a function's body, a varying's source and a stage's colour bound as any value is,
     as ThreeNative's rule binds them, though a `let` for the outermost value gains nothing where nothing is written
     around it (`let n0 = …; return n0;`).
+  - **Part 5 built the same day** (kama-graphics c2073ef, and 91f5709's cases for its mutations; its SPEC § The compiler
+    and § Tests): each module the compiler writes is counted as Tint and WebKit count it, and one a browser would refuse
+    is refused by the compile, its first line past either bound named in `problems()`: "line 13 of the WGSL nests 129
+    levels as Chrome's parser counts them (Tint) and 129 as Safari's (WebKit), where each takes 128: return ((((…", the
+    line's first 48 characters past its indent. The material draws nothing, on every platform. **The module is read as
+    both parsers read it,** in one pass over its text, each open group on a list: its tokens as their lexers take them,
+    the longest operator first; its comments, a block comment holding any nested in it, and its blank space, WGSL's past
+    ASCII too, counting nothing; and its template lists found by the WGSL spec's template list discovery (§ Template
+    Lists, read at gpuweb a2614fdd7c), which Tint's lexer (`lexer.cc`, at Dawn 6072b70) and WebKit's parser run as
+    written: a `<` after a name is a candidate, closed by the first `>` at its depth of parentheses and brackets, and a
+    `;`, `{`, `:` or an assignment's `=` drops every candidate, a `)`, `]`, `&&` or `||` those at its depth. **The
+    counts, as read:** Tint counts a level at each block its `sync()` opens, a brace, a statement, a parenthesis, a
+    call's arguments, an index and a template list (`expect_template_arg_block`), and at each unary operator, `--` before
+    an operand two, as it splits it; WebKit a level at each statement, unary expression and argument list
+    (`CHECK_RECURSION`), so a parenthesis, an index and a unary operator one each and a call two, and its template lists'
+    arguments it reads as types, which no level counts, but for an `array`'s count, an expression, one level in
+    (`parseArrayType`), a type's own nesting counted apart, to 15 (`CHECK_COMPOSITE_TYPE_NESTING`). Each refuses past 128
+    levels: a function's braces and its statement take two, so 126 parentheses returned by a shader function compile and
+    127 are refused. **Measured** in the cases' runs in Chrome for Testing 157 on the RTX 4090, through Tint: 127
+    parentheses refused, "maximum parser recursive depth reached", as are 127 unary operators and, inside the loop over
+    the lights, a term over 125 parentheses where 124 compile; 63 and 64 calls compile, 65 and 66 levels to Tint; and
+    modules nesting 128 as Tint counts compile with two and with four template lists open, an array's count inside
+    arrays' types, and with a call of no argument innermost, so Tint counts each as read. Thirty-six cases
+    (`tests/src/nesting.kama`), each at the bound, a module the compile accepts compiled on each leg's GPU and one
+    refused held to its counts: 126 and 127 parentheses; 63 and 64 calls, the 64 refused past WebKit's count alone,
+    130; 126 and 127 unary operators; 124 and 125 parentheses in the loop; and the module read token by token: `&&` one
+    operator; a block comment holding another, a line comment and WGSL's blank space past ASCII counting nothing; a `<`
+    after a number a comparison and one after a name a template list, spaced or not; an array's count a level in as
+    WebKit counts, an array's type inside an array's template list none, and a count inside a count one more; calls of
+    `f32(`, of a program's own `for_2X(` and of `bitcast<f32>(`, each a call; a refused line's start cut at a character's
+    start; and, written for the mutations, each rule of the reading at the bound: a candidate `<` dropped after a number,
+    by `<<`, by `||` and by its parentheses' `)`, and kept at a `>` of another depth; `<=`, `>=`, `!=` and `==` each one
+    operator; four arrays deep, Tint's count past WebKit's, refused at 129 and 127 after a line WebKit counts 128; a call
+    with no argument; an index no call; a unary operator's level lasting past a comment and through a member and ending
+    with its operand; `--` two negations; `*` and `&` unary operators; and an array's count's level ending with its
+    template list. The first eight were written first, their four refusals seen red, each module accepted. A first
+    counter, which read characters, then failed seven of the next eight, each as predicted: it took a number's `<` for a
+    template list and a spaced name's not, `&&`'s second `&` for a unary operator and a comment's parentheses for its
+    own, and counted no level at an array's count, which a second reading of WebKit's parser found, its template list
+    costing no level but its count parsed as an expression. Each later case's counts were worked out from the parsers'
+    rules before it ran, and each held. **Every other compile the same:** the suite's 1,153 compiles dumped on part 4's
+    builder and on c2073ef's over the same tests, 22 differ, the eleven then refused, each compiled twice, in their
+    problems alone; each module's text, general form and lets identical. **94 mutations:** 49 caught as written, one of
+    them by kama's own trap on a line's start cut inside a character, and 29 by 91f5709's seventeen cases, each green on
+    91f5709 and red under its mutation. Two measured a unary operator at its own token, which its operand's measure
+    always equals, and went with their code (91f5709), so a third, an operand not measured by Tint, is caught since.
+    Fourteen were shown equivalent: a name's byte past ASCII, which no valid module the compiler writes holds outside a
+    comment; `case`, which begins a switch's clause, which neither the compiler nor a program's own name, an
+    expression, writes; a number split at its point, its exponent's sign or a hexadecimal's `p`, each part an operand
+    or a binary operator at the same level; `->` and `--` read as two operators, the first after a parameter list's `)`,
+    the second the two negations it is; a number or a `)` taken as a callee, which WGSL never calls; a `;` and an
+    assignment's `=` dropping no candidate, and a drop keeping the depth, where every candidate the compiler's text opens
+    is dropped by its parentheses or by its loop's third clause, and a depth kept shifts every candidate alike; a third
+    comma in an array's template list, which holds two arguments; and the module's last line, empty after its last line
+    feed. Natively in debug on 0.9.1126: 1,049 cases, none failed (1,028 at c2073ef); on the debug web build in the
+    pinned Chrome for Testing 157 and Firefox 160, 1,094 each (1,073 at c2073ef); CI green on Linux, Windows and macOS
+    (c2073ef). The cube's web code 3,231 B more, then 296 B less, each recorded with its reason: its wasm 9,041 B more
+    before brotli, the counter's lexer, its template list discovery and its count. **Settled at the step, for the owner
+    to object to:** the module counted and not its general form, whose deep lines are the module's own at the same
+    braces and whose others are shallow lines the compiler writes; the problem's words, one problem a module, its first
+    line past either bound, counted to its line feed, its start cut at 48 bytes back to a character's start; lines
+    numbered at each line feed alone, as an editor shows the module, WGSL's other line breaks, which the compiler never
+    writes, read as blank space; `return`, `if`, `for`, `while`, `switch`, `case` and `const_assert` taken as the
+    keywords an expression follows, so a `(` after them groups and a `-` negates, and any other name before a `(` a
+    call, an attribute's too, a level more to WebKit than it counts on a line the compiler writes shallow; any name
+    before a `<` a candidate, as the spec has it, where Tint and WebKit take an identifier or `var`, which differ only on
+    text WGSL refuses; and a compound assignment's `=` dropping no candidate, as both lexers have it, where the spec's
+    algorithm reads it as an assignment's. **Not yet verified:** WebKit's count, read and not run, which the Mac's Safari
+    block confirms, the suite's own modules at WebKit's bound among them.
