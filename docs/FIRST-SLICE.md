@@ -5328,8 +5328,8 @@ commit:
   - the WGSL compiler's walk fixed twice (a00c446 and e76871b, two cases for mutations in 81179f3), after CI on d686865
     was red on macOS: a debug web build overflowed its 256 KiB stack compiling a test's material, at about 4.4 KB a
     nested node, now 384 B; and four walks that took 2^n steps over a graph whose nodes are each read twice now look
-    into a node once. The walk still recurses a level a node, a stopgap, and the question it leaves is the owner's
-    (rendering.md § Decided, its entry).
+    into a node once. The walk still recurses a level a node, a stopgap until the owner's answer of 2026-12-16 is
+    built: no graph refused for its depth (rendering.md § Decided, its entry).
 
   Each has its built entry in rendering.md § Decided, 2026-12-13 or 2026-12-14, and the version's decision is in
   web-and-native.md § Decided. The owner decided where the loader lives; that a `BufferAttribute` keeps its type, one type holding a typed
@@ -5342,8 +5342,14 @@ commit:
   browser legs on the desktop's display; 1558c37 after it corrects a gap's id in the cube's web-size record. First, the
   bug the compiler's mutation run found (rendering.md § Decided, its entry of 2026-12-14 on the compiler's walk): a
   program's own `Expr`, made with `Expr.make`, of a kind that takes arguments panics the compile with an index out of
-  bounds, where a sample with no coordinate is refused in words, so each such kind is refused in words, test-first. The
-  owner's answer on the compiler's depth, a refusal at a stated depth or a walk with no recursion, is built when given.
+  bounds, where a sample with no coordinate is refused in words, so each such kind is refused in words, test-first.
+  Then the owner's answer on the compiler's depth (rendering.md § Decided, 2026-12-16), its five parts in order, each
+  test-first and pushed on its own, CI read after each: freeing a graph from a to-do list, a `Weak` saying whether a
+  node went, and kama's missing `Rc::into_inner` filed in KAMA_GAPS with its repro; a node met found by its identity in
+  a hash map; the walks on a stack of their own, the WGSL byte for byte what it was; a value read once written as a
+  `let` past 32 levels, counted as WebKit counts; and each module counted as Tint and WebKit count, refused with its
+  line where a browser would refuse it. A graph thousands of levels deep is held on the debug web build. Then the Mac
+  confirms WebKit's count in Safari, in a short block of the owner's time.
   Then step 1d's second part's last piece, test-first: each mesh's primitives. The schema gains `meshes`, their
   primitives and `materials`; a primitive's attributes come from its accessors under three.js's names (r187's
   `ATTRIBUTES`: `POSITION` `position`, `NORMAL` `normal`, `COLOR_0` `color`, `TEXCOORD_0` `uv` and on, any other name

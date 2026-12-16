@@ -4198,3 +4198,87 @@ the chat that day.
   **Found on the way, not fixed:** a program's own `Expr`, made with `Expr.make`, of a kind that takes arguments, a
   binary among them, panics the compile with an index out of bounds, as it did in 0.1.0, where a sample with no
   coordinate is refused in words (a probe on the web build, this session's scratchpad).
+- **2026-12-16, the owner: no graph is refused for its depth; the WGSL compiler writes what every browser parses, frees
+  and walks a graph of any depth, and refuses only what a browser would refuse** (kama-graphics, GFX-2's first part;
+  the question its entry of 2026-12-14 on the compiler's walk left). Asked whether the compiler should refuse a graph
+  past a stated depth, the owner answered: "I'm doubting any refuse past a certain depth? can we check the peers? what
+  is the practical depth? ... I don't want to arbitrarily refuse things without research", then "I don't mind having
+  sane limits assuming we understand worst case real world usage. not just our test materials", and "I do like the idea
+  of kama being safer than alternatives and catching things at compile time if possible". On the five parts below: "If
+  this is the production grade answer and it is reproducible, clean and safe it sounds like yes".
+
+  **The problem, in two limits.** The browsers' WGSL parsers recurse, and each refuses text nested past a depth of its
+  own; the compiler writes a value read once inside the expression that reads it, one more level of parentheses a
+  node, so a long chain of such values is refused there. And the compiler itself, and the freeing of a graph, recurse a
+  level a node, so a deep enough graph overflows the stack: a crash, where a refusal would say why.
+
+  **What was measured** (2026-12-14 and 15, this machine; a chain of `x + 0.25` written n times, each one more level,
+  compiled by each leg's GPU through an instrumented build of kama-graphics e76871b): the pinned Chrome for Testing
+  157, through Tint, compiles 126 parentheses inside a function's braces and refuses 127, "maximum parser recursive
+  depth reached"; the pinned Firefox 160, through naga, compiles 192 and refuses 198, "internal WGSL front end error",
+  193 to 197 untried; native wgpu-native v29 compiled 402, the longest tried. **Read at source:** Tint
+  (`src/tint/lang/wgsl/reader/parser/parser.cc`, `constexpr uint32_t kMaxParseDepth = 128;`, counted at every block
+  `sync()` opens, braces, parentheses and calls alike, and at a unary operator; its resolver refuses an expression tree
+  past `kMaxExpressionDepth = 512U`, "reached max expression depth of 512"); naga (`front/wgsl/parse/mod.rs`,
+  `track_recursion`: `if self.recursion_depth >= 200`, "Parser recursion limit exceeded"); and WebKit, Safari's, at
+  `3a4560452f` (`Source/WebGPU/WGSL/Parser.cpp`, `CHECK_RECURSION()`, `if (m_parseDepth > 128) FAIL("maximum parser
+  recursive depth reached")`, counted at each statement, each unary expression and each argument list, so a call
+  costs two levels: its argument list and the argument in it). The WGSL spec's § Limits promises no expression depth at
+  all, only "Maximum nesting depth of brace-enclosed statements in a function", 127, and "A WGSL implementation should
+  issue an error if it does not support a shader that goes beyond the specified limits." **The compiler's own
+  capacity**, on kama 0.9.1126: its walk about 620 levels on the debug web build, about 990 on the release one, where
+  past it the run ends in "memory access out of bounds", 8,192 to 16,384 natively in debug and 16,384 to 32,768 in
+  release; freeing a chain about 3,250 nodes deep on the debug web build ("Stack overflow! Stack cookie has been
+  overwritten"), about 7,800 on the release one ("Maximum call stack size exceeded"), 16,000 to 64,000 natively in debug
+  and 64,000 to 256,000 in release; and a compile's time grows with the square of the graph's nodes, every lookup of a
+  node met scanning a list: 2,000 rounds of `x * x + 0.25` 0.02 s and 4,000 0.10 s natively in release, 1,000 0.04 s and
+  2,000 0.15 s in debug.
+
+  **The practical depth.** The library's materials walk 15 levels deep at most and nest 13 as Tint counts and 16 as
+  WebKit counts; the tests' own go 19, and the pipeline-cache cases' sums of 40 to 52 values 43 to 54. Written by hand,
+  shaders stay shallow: the Go port of naga found the deepest expression in 23,000 test shaders, naga's, Tint's and two
+  engines', at 72 (gogpu/naga#166). Built by code in a loop, a graph is as deep as the loop, and three programs have
+  shipped one a browser refused: a three.js app's depth of field over 13 × 13 tiles built `max()` nested 169 deep,
+  which Chrome refused on every desktop WebGPU start until the value was put in a variable, 171 levels down to 2
+  (mdugue/bridge#283); Midway's ocean shader on ThreeNative's engine was refused by Safari, "maximum parser recursive
+  depth reached", and its WGSL emitter now binds a value read once to a `let` once it nests past 32, counted as WebKit
+  counts, its test holding each module to 64, "half of WebKit's 128, room for the statements around it"
+  (ThreeNativeHQ/threenative-engine#915); and a WebGPU game port's packs held modules 179 and 180 deep, which naga
+  accepted and Tint refused (PlayGreg6Web/playGreg6web#2591). So the worst case has no ceiling: a 25 × 25 kernel
+  unrolled is 625 levels, and kyoten's graphs will often be written by code, an agent's among it.
+
+  **The peers,** read at source, refuse none by depth: three.js r187 recurses (`childNode.build( builder, this )`),
+  checking a loop and no depth; Godot's visual shaders (`shader_graph.cpp` `write_node`, at 2940f795), Unity's Shader
+  Graph (`DepthFirstCollectNodesFromNode`, at 09e812d2) and Babylon.js' node material (`build`, at c867f4df) recurse;
+  Blender (at a6a89852) walks an explicit stack in a topological order; and the last four each write every node's
+  output to a local of its own, so their WGSL, HLSL or GLSL stays flat.
+
+  **Decided, in five parts, built in this order, each test-first in kama-graphics:**
+  1. **Freeing a node frees the graph below it from a to-do list,** not by recursion. Before a handle an `Expr` held is
+     let go, the node's own arguments, and a call's shader function, whose body and values it takes the same way, are
+     taken into the list; a `Weak` taken first says, by not upgrading after, whether the node went, and the arguments
+     of one still held elsewhere are put back. kama's `Shared` says nowhere whether a handle is the last, as Rust's
+     `Rc::into_inner` does, which would make it one step: a gap for KAMA_GAPS with its repro.
+  2. **The compiler finds a node it has met by its identity in a hash map,** so a compile's time grows with the graph's
+     size, not its square.
+  3. **The compiler's walks keep their own stack,** so a graph is as deep as the heap takes: counting a scope's uses,
+     a value's shape, whether it depends on a light, takes a derivative or samples, and writing the WGSL, a shader
+     function reached inside a call compiled the same way. The WGSL is byte for byte what it was.
+  4. **A value read once whose WGSL would nest past 32 levels, counted as WebKit counts** (a call two, a parenthesis,
+     an index and a unary operator one each), **is written as a `let`,** as a value read twice is. ThreeNative's rule
+     and number: 32 is half the 64 a statement keeps under WebKit's 128 with the statements around it, and Tint counts
+     no construct higher, so every browser parses what the compiler writes. The library's materials nest 16 at most,
+     so their WGSL does not change.
+  5. **Each module the compiler writes is counted as Tint and WebKit count before it is handed on,** and one a browser
+     would refuse, past Tint's 127 as measured or WebKit's 128 as read, is refused by the compile, its line named, on
+     every platform: natively too, where wgpu took 402, so a shader that only a Safari player would see refused is
+     seen on the developer's own machine. It refuses what a browser would refuse, never a graph's depth.
+
+  **Rejected:** a stated depth, refused in words: on the debug web build a game's own frame, up to the 64 KiB kyoten's
+  frame guard allows, leaves the walk about 450 levels by arithmetic, so a safe limit would sit at 256 to 384, 1.5 to
+  2 times what shipped programs reached; and a local for every node, as Godot, Unity, Babylon.js and Blender write,
+  flat always, but every material's WGSL rewritten and longer, where part 4 changes none written today.
+
+  **Not yet verified:** WebKit's count is read, not run, since Safari has no headless mode. A page on the Mac whose
+  modules sit one level either side of WebKit's limit, a chain of operators and a chain of calls, confirms it, in a
+  short numbered block of the owner's time at a session's start.
