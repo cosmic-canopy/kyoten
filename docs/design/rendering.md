@@ -4620,3 +4620,49 @@ the chat that day.
   `_instance_2`. The five, run again on those cases, are each caught. Natively on 0.9.1126 in debug, on the 4090: 1,107
   cases, none failed (1,094 before). CI on ab589dc, which carries 8025f5e, is green on Linux, Windows and macOS. The
   cube's web code is unchanged to the byte.
+- **2026-12-16, the owner: a glTF file's cameras and lights are placed by default, a switch on the loader skips them,
+  and the placed ones are reached by their type** (asked before step 1d's third part, the cameras and
+  `KHR_lights_punctual`; the owner first: "Not all models will have a camera will they? or do we just ignore camera and
+  sun on models that are just being placed in a scene? What is the production grade solution here?", then, of the
+  peers: "is that from memory or probed?", then "Switch + option 1 (Recommended)"). A file has a camera or a light only
+  where its author put one, a whole scene exported from Blender rather than a prop, and a file with none gains nothing.
+  Where one has them, a program needs the camera by its type to draw through it, `render(scene:, camera:)` taking a
+  `Shared<PerspectiveCamera>`, and a sun by its type to dim it, and kama narrows neither from the scene's
+  `Shared<Object3D>` (KY-14). A camera keeps its fov, near and far on itself, so the copies of a camera two nodes use,
+  unlike a mesh's, share nothing. **Decided:**
+  - **placed by default, as every peer places them, and skipped by a switch:** `GLTFLoader`'s `loadCameras()` and
+    `loadLights()`, true by default, Bevy's names. A program loading a prop turns them off, and the file's cameras or
+    lights are then not built; kyoten's import of a model into a prefab takes the same switch;
+  - **the placed ones listed by their type, one for each node that uses one,** as glTFast's and Filament's lists give
+    them: `GLTF.cameras()` and `directionalLights()` in the walk's order, every entry in a scene, so each can be drawn
+    through or dimmed, and `cameraIndexOf(object:)` and `lightIndexOf(object:)` naming the file's camera or light an
+    object came from, beside `nodeIndexOf` and `meshIndexOf`. An orthographic camera and a point or spot light, which
+    the library does not draw yet, are kept for the fourth part's `notDrawn()`, as decided on 2026-12-14, and join
+    the lists by their types when GFX-7 and GFX-4 build them.
+
+  What the others do, each read at source on 2026-12-16, at the head of its branch:
+  - Unity's glTFast (`fdb580527a`): `GameObjectSceneInstance.cs` holds "List of instantiated cameras",
+    `public IReadOnlyList<Camera> Cameras`, and `Lights` the same, each `AddCamera(Camera camera)` from
+    `GameObjectInstantiator.AddCamera(uint nodeIndex, uint cameraIndex)`, a `Camera` component a node. It skips them
+    by `if ((m_Settings.Mask & ComponentType.Camera) == 0)`, `ComponentType mask = ComponentType.All;` by default, and
+    gives the file's own data by `GetSourceCamera(uint index)` and `GetSourceLightPunctual(uint index)`.
+  - Filament's gltfio (`470a58acdf`): `FilamentAsset.h`'s `getCameraEntities()` and `getLightEntities()`, "Gets the
+    list of entities in the scene representing lights. All of these have a Light component", filled a node at a time
+    by `AssetLoader.cpp`'s `createCamera(currentNode->camera, entity, fAsset)` and `createLight(...)`.
+  - Bevy (`79896718fc`): no list. `crates/bevy_gltf/src/assets.rs`' `Gltf` holds scenes, meshes, materials, nodes,
+    skins and animations. `loader/mod.rs` puts a `Camera3d` on each camera node's own entity,
+    `Camera { is_active: !*active_camera_found, .. }`, and spawns `DirectionalLight { illuminance: light.intensity(),
+    .. }` as its child, each under `if settings.load_cameras` and `if settings.load_lights` ("If true, the loader will
+    spawn cameras for gltf camera nodes"), `load_cameras: true, load_lights: true` by default; a program queries the
+    world by type.
+  - Godot (`4e91a806c8`): `gltf_state.h`'s `get_cameras()` and `get_lights()`, the file's data at its index;
+    `gltf_document.cpp`'s `_generate_camera` makes a `Camera3D` a node, `return c->to_node();`, which
+    `get_scene_node(GLTFNodeIndex)` gives as a `Node *` a script casts.
+  - three.js r187 (`GLTFLoader.js`): `cameras: dependencies[ 2 ]`, one object a file camera, and `_getNodeRef`'s
+    `if ( cache.refs[ index ] <= 1 ) return object;`, else `object.clone()` named `'_instance_' + ( cache.uses[ index
+    ] ++ )`, so the entry of a camera two nodes use is in no scene. No list of lights, and no switch.
+  - Unreal was not read.
+
+  **Rejected:** three.js's list of one object a file camera, whose shared camera draws from the origin; both nested, at
+  the file's index each with the objects placed for it, which repeats each object's own fields; always placed with no
+  switch, as three.js; and the switch off by default, unlike every peer read.
