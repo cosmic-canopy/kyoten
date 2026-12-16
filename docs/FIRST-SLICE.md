@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-16, the eighty-fourth session's end)
+## Where it stands (2026-12-16, the eighty-fifth session's end)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -321,21 +321,35 @@ KYR-61 is laid out. CI on the push was green on every job: kyoten's run on `3505
 kama-gpu's on `6f51118`, kama-graphics' on `309f90a` and kama-jolt's on `5047227`, its scene's hash held natively on
 arm64 for the first time. The worktrees are removed. Pushed at the owner's word: kama-jolt `112493f`, its decision 8 and
 JOLT-15, and kyoten with the docs on question 29 and KYR-61.
+
+**The eighty-fifth session** found CI green on kama-jolt `112493f`, every leg, and on kyoten's `3505dee`. `.siblings`
+moved to kama-graphics `91f5709`, the Linux box's work on the WGSL compiler's depth, which every game that draws links
+in: the hello cube's web code is 10,095 B more and fps's 9,877 B (fps `51ddf92`), as `@kama/graphics`' own cube's is
+9,817 B more on the same commits. The smoke passed natively in debug: the engine's 1,343 cases and the tool's 648
+(`1803944`). Laying JOLT-13's layers out found a bug: `@kama/jolt` took up to 256 broad-phase trees, past Jolt's
+bound of 254, and 256 ended a program before its first step returned (kama-jolt `f0346f4`). Then JOLT-13's object
+layers by group and mask, test-first (kama-jolt `e6cccb1`; physics.md § Decided, 2026-12-16):
+- every system's layers in the seam's own table, which Jolt reads in place of joltc's, measured within a run's noise of
+  joltc's on question 29's scene;
+- `objectLayerFor`, with no fixed count, each layer kept for the system's life as Godot's Jolt module keeps its own;
+- a body or a character moved to another layer;
+- queries by groups. Found at first by testing every layer, at 8,192 layers they cost a ray ten times its cast, and a
+  list kept for each group holds them flat.
+
+Of its 45 mutations, 44 are caught, two after their cases were sharpened (kama-jolt `6ca3ed9`), and one is shown
+equivalent. kyoten moved to it: physics_jolt's 47 cases passed with `WALK_HASH` and `BODIES_HASH` held, and the tool's
+648. fps's web code is 2,843 B more (fps `882fb23`). KYR-82's part 4, named layers in kyoten, was laid out from the
+code, and its questions 30 to 32 are asked in full in the chat, the peers read at source: Unity, Godot, Unreal, Avian
+and bevy_rapier (physics.md § The questions). Pushed: kama-jolt `6ca3ed9`, fps `882fb23`, and kyoten with `.siblings`
+naming both.
 **Next:**
-- **CI on kama-jolt `112493f`,** read first: its gate was running at the session's end, though the commit is docs and
-  its ROADMAP alone. `.siblings` keeps kama-jolt at `5047227` until the layers move it, so the gate's `check` warns
-  here until then.
-- **`.siblings` moved to kama-graphics' newest,** `91f5709` at the session's end, 11 commits past `309f90a`: the Linux
-  box's `fea8287` and its five parts on the WGSL compiler's depth (rendering.md § Decided, 2026-12-16). The compiler
-  is linked into every game, so the hello cube's web code and fps's are measured on it and written with its reason.
-- **The object layers, JOLT-13's last item, on this machine,** as questions 27 and 29 decided (physics.md § Decided,
-  2026-12-14 and 2026-12-15): no fixed count, each distinct pair of sets and tree a program uses one of Jolt's object
-  layers, the tree count set when the system is made, tested by one bit of a table of the seam's own, sets changed
-  between steps, the sets kama's `BitSet` with KR-537's `isDisjoint`, equality and hashing, and no workaround. Built
-  test-first in `@kama/jolt`, then KYR-82's part 4, named layers, on them, the adapter naming the static tree for a
-  collider and the moving tree for a body.
-- **`@kama/jolt` 0.1.1 published** once JOLT-13's layers are built, one version for the row; until then the override
-  stands in, and no lock names it.
+- **CI on the push,** read first: kyoten's run on this session's last commit, kama-jolt's on `6ca3ed9` and fps's
+  record on `882fb23`.
+- **KYR-82's part 4, named layers in kyoten,** once the owner answers questions 30 to 32 (physics.md § The questions),
+  built test-first on JOLT-13's layers: the root records' layers and their table, each body's layers by name, refused
+  at build when misspelt, and the adapter asking `@kama/jolt` for each set's layer in Jolt's static or moving tree.
+- **`@kama/jolt` 0.1.1 published** at the owner's word, asked at the session's end: JOLT-13 is built, one version for
+  the row. Until then the override stands in, and no lock names it.
 - **The Linux box rebuilds `.kama-pin` at 0.9.1165** (`ab82a732`) after pulling, if it has not, from a clean clone as
   AGENTS.kyoten.md § Build says; until then `tools/kama` warns that its compiler is not the one pinned. The Mac's is
   rebuilt (its second session of 2026-12-14).
@@ -347,8 +361,8 @@ JOLT-15, and kyoten with the docs on question 29 and KYR-61.
   0.1.0 from the registry, which kama 0.9.1156 and later refuse (KR-531), so its pin stays below 0.9.1156 until then.
   On that bump its glTF loader's KY-85 workaround can go: a named string handed to `nameMut()` takes `give` since
   0.9.1157.
-- **KYR-82, moving bodies,** parts 4 and 5, part 3 built. Jolt's half is JOLT-13's layers, above, and JOLT-3's
-  shapes and compound, still open to any machine's claim. Then steps 13 to 15 (§ The order of work).
+- **KYR-82, moving bodies,** parts 4 and 5, part 3 built. Part 4's Jolt half, JOLT-13's layers, is built; part 5's
+  is JOLT-3's shapes and compound, still open to any machine's claim. Then steps 13 to 15 (§ The order of work).
 - **KYR-62's second part, as decided** (components.md § Decided, 2026-12-12), red first, in this order:
   1. ~~the engine's `Found<C>`, the `Current<C>` contract and the `Send<C>` queue in `kyoten::world`, and a `Handle`
      that names no entity, for a field a record leaves out~~ **built** (the seventy-fifth session; components.md

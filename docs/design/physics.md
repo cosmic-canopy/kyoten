@@ -119,6 +119,17 @@ decided the same day: § Decided, 2026-12-14, question 28):
     `Layers.assign` names a table layer's; trees chosen by group, as Jolt's `BroadPhaseLayerInterfaceMask` chooses
     them; or the binding choosing by each body's motion.
 
+**KYR-82's part 4, named layers** (asked in the eighty-fifth session, 2026-12-16, as part 4 was laid out from the code,
+JOLT-13's object layers built):
+
+30. **Where a body's layers are written, and what an entity holds:** a component of its own, `CollisionLayers`, beside a
+    `Collider` or a `Character`, holding the number of one of the game's layer sets; fields on `Collider` and on
+    `Character`; or the sets' bits in the component, a count fixed.
+31. **What a collider that names no layer is in, once a game names layers:** a `Default` layer every game holds, first,
+    meeting what its row says; refused at build; or a default the root records name.
+32. **How a body's layers change while the game runs:** a `SetLayers` the game sends, applied at the next Constraints as
+    `SetVelocity` is; the game writing `CollisionLayers`, each body read each step; or in KYR-86's row, after part 4.
+
 ## Decided
 
 - **2026-12-05, the owner: the Jolt package** (the sixty-third session's questions 5 to 9, asked in full in the chat).
@@ -1167,6 +1178,65 @@ decided the same day: § Decided, 2026-12-14, question 28):
     LOD as well." It can also be faked inside the rings with low-detail objects, and "you can't simulate the entire
     universe at once" either way. Laid out with KYR-61, its peers read then: Unreal gives each HLOD layer a grid of its
     own, with its own cell size and loading range.
+
+- **2026-12-16, built: object layers by group and mask, JOLT-13's last part, and kyoten on it** (the eighty-fifth
+  session, kama-jolt `f0346f4`, `e6cccb1` and `6ca3ed9`, fps `882fb23`), test-first on kama 0.9.1165. Questions 27 and
+  29's package half: each distinct groups, mask and tree a program asks for is one of Jolt's object layers, with no
+  fixed count, a pair of them read by one bit.
+  1. **`@kama/jolt` 0.1.1, JOLT-13's last part** (kama-jolt `e6cccb1`, its SPEC § Layers, § Bodies, § Characters and
+     § Queries):
+     - `PhysicsSystem.objectLayerFor(groups, mask, broadPhaseLayer)` answers the layer of bodies in `groups` that meet
+       those in the groups of `mask`, sorted into that tree, added between steps if the system lacks it. The same three
+       always answer the same layer, through a `Map` keyed by kama's `BitSet` equality and hashing (KR-537), so two sets
+       are equal by their bits whatever their room. Two layers meet when each one's groups share one with the other's
+       mask, Jolt's mask rule.
+     - **Every system's layers live in the seam's own table,** which Jolt reads through three objects of the seam's in
+       place of joltc's tables: a byte for each layer's tree, a bit for each pair in the matrix's lower half, as Jolt's
+       `ObjectLayerPairFilterTable` keeps it, so no bit moves as the table grows, and the trees each layer meets.
+       `Layers`' table layer i is the system's layer i, in group i, meeting its row, so every id a program used is
+       unchanged, and the determinism scene's hash held.
+     - **A layer is kept for the system's life,** never freed or renumbered, as Godot's Jolt module keeps its own
+       (`modules/jolt_physics/spaces/jolt_layers.cpp`, read at source: each distinct pair of collision layer and mask
+       an object layer of its own, at most 8,192).
+     - Read back: `objectLayerCount`, `collides` and `broadPhaseLayerOf`. Moved while the game runs: `setObjectLayer`
+       and `objectLayer`, Jolt's `SetObjectLayer`, which sorts the body into its new layer's tree, and
+       `GetObjectLayer`; and `setCharacterObjectLayer`, since the binding hands Jolt a character's layer at each update.
+     - `QueryFilter.ofGroups(groups)` meets the bodies whose groups share one with `groups`, whatever their mask, since
+       Jolt has no query filter for a group mask: the system finds their layers from a list it keeps for each group.
+     - `Layers.create` takes no object layer, for a system whose layers are all by sets.
+     - **With it, a fix** (kama-jolt `f0346f4`): a system's trees are 1 to 254, Jolt's own bound
+       (`BroadPhaseQuadTree.cpp`'s `JPH_ASSERT(mNumLayers < cBroadPhaseLayerInvalid)`, 0xff, over a loop on a `uint8`).
+       `Layers.create` took up to 256, and 256 ended a program before its first step returned ("QuadTree: Out of
+       nodes!").
+
+     It has 38 new cases, red first through kama check's refusal of each missing call, every value worked by hand,
+     and five new misuses, one in place of `layers-none`, whose panic is gone. Natively in debug on Windows: 248 cases
+     and 22 misuses.
+  2. **Measured** natively at `--release` on the Windows box, one worker thread, on question 29's scene (20,000 static
+     boxes, 3,000 crates, 180 steps, 20,000 rays), each run twice, alternated:
+
+     | Trees | joltc's tables, 180 steps | the seam's, 180 steps |
+     |---|---|---|
+     | 1, static and moving together | 364 and 328 ms | 352 and 363 ms |
+     | 2, Jolt's | 325 and 328 ms | 324 and 341 ms |
+
+     20,000 rays took 12.4 to 12.8 ms on both, so the seam's table costs what joltc's did, within a run's noise.
+     Queries by groups, first found by testing every layer at each query, took 20,000 rays over one group 25.8 ms at
+     1,000 layers and 214 ms at 8,192, against 8.6 ms over a set; the list kept for each group holds them at 9.9 and
+     10.7 ms. Adding layers grows with their square: 1,000 in about 2 ms, 8,192 in about 0.8 s.
+  3. **kyoten on it** (`.siblings`' kama-jolt at `6ca3ed9`): Jolt's adapter is unchanged, its `Layers.movingAndStatic()`
+     now registered in the seam's table. Natively in debug physics_jolt's 47 cases passed, `WALK_HASH` and `BODIES_HASH`
+     held, and the tool's thirteen groups, 648 cases.
+  - **The 45 mutations,** on a worktree of `e6cccb1` after the push, the seam's C++ among them, are each caught but one
+    shown equivalent. Two first survived and sharpened the cases (kama-jolt `6ca3ed9`): the pair matrix's rows a fixed 8
+    bits wide, which no case read over more than a few layers, now caught by forty layers' every pair read back both
+    ways; and an earlier layer never learning a later one's tree, now caught by a ball whose layer was asked for before
+    its floor's, in another tree. Shown equivalent: every layer meeting every tree, which walks trees a layer's bodies
+    cannot meet, the pair filter refusing each pair found there.
+  - **fps's web code is 645,123 B on emcc 7.0.4,** 2,843 B over 642,280 B, the wasm 2,859 B more and the JS 16 B less, written with its reason (fps `882fb23`): Jolt's seam
+    is linked into every game on Jolt. The hello cube links no physics.
+  - **Not yet published:** `physics_jolt` names `^0.1.1`, the override standing in until it is.
+  - **Next:** KYR-82's part 4, named layers in kyoten, its questions 30 to 32 asked in full in the chat.
 
 - **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
   [examples.md](examples.md) § Decided, 2026-12-07, its built entry, has the game, its cases and its mutations). What
