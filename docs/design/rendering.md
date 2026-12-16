@@ -4290,3 +4290,118 @@ the chat that day.
   **Not yet verified:** WebKit's count is read, not run, since Safari has no headless mode. A page on the Mac whose
   modules sit one level either side of WebKit's limit, a chain of operators and a chain of calls, confirms it, in a
   short numbered block of the owner's time at a session's start.
+  - **Part 1 built the same day** (kama-graphics 93aacf0, and b02810f's two cases for its mutations; its SPEC § Typed
+    nodes): a node's destructor frees all below it from a to-do list. For each handle taken off the list a `Weak` is
+    taken, the node's arguments and function swapped out into locals, the handle let go and the `Weak` asked to upgrade:
+    `None` says the node went, and what it held joins the list; `Some` says another holder keeps it, and its handles are
+    swapped back. A shader function's values and body go the same way, with no list and no destructor of its own.
+    kama's `Shared` cannot say whether a handle is the last, as Rust's `Rc::into_inner` does, whose own documentation
+    frees a linked list in this loop: KY-88, its repro dying of the stack at 100,000 links natively in debug. Five
+    cases: a chain 300,000 deep; 50,000 shader functions, each called only in the body of the next; a function whose
+    body is 300,000 deep, held at the last by the program alone; 50,000 functions, each holding the call of the one
+    before as a value handed to it after its own call, so only it holds the value; and a function its two calls alone
+    hold, which keeps its values and body when one call goes and is written as before. The first three were seen red
+    first natively in debug, each a segfault. 21 mutations, each caught: 17 by the first three cases, and four that
+    had survived them by the last two, among them a node's own function let go at the end of its destructor rather
+    than from the list, first taken for equivalent, which a chain through values frees a node at a time. The tests' web
+    build grows its memory, as the cube's and every game's on kyoten do. Natively in debug on 0.9.1126: 949 cases, none
+    failed (944 before); on the debug web build in the pinned Firefox, 992 at 93aacf0. The cube's web code 2,000 B
+    more, recorded with its reason: the destructor and its helpers, and the JS's end of static data moved.
+  - **Part 2 built the same day** (kama-graphics a2f5a9c, and 4554b61's two cases for its mutations; its SPEC § The
+    compiler and § Tests): a compile's time grows
+    with its graph's size. Every shape of graph compiled in its square before: natively in debug, 8,000 parts took
+    1.7 s summed once, 4.3 s read twice, a let each, 3.8 s through a varying, 3.2 s as the body of a function the vertex
+    stage calls, 2.0 s as 8,000 functions and 3.9 s as a lighting model's term, four times as long for each doubling;
+    now 25 to 50 ms. The compiler looked through all it had met for each node it met: a scope's uses, a node's shape and
+    a shape's text, whether a node takes a derivative, samples or depends on a light, the parts looked into, the
+    varyings, the functions reached and their names, the built-ins called and the problems said. Each is now found in a
+    hash map, `Map<usize, isize>` by a node's or a function's identity and `Map<string, isize>` by a text, two types so
+    the web build carries two. And each let and each function copied all the WGSL written before it, as kama's `string`
+    is immutable and `a = a + b` copies `a` (40,000 appends took 3.7 s, doubling them 4.7 times as long): the lets, the
+    loops' and the module's head are written into one `Formatter`, the prelude's text that grows in place, and the
+    functions' texts, already kept one by one, are written once when the module is put together. The WGSL is byte for
+    byte what it was, every case that holds a module's text unchanged. **Settled at the step, for the owner to object
+    to:** the six cases hold a compile's growth by timing it, as nothing else can see it. Each compiles a graph of
+    32,000 parts and 32 graphs of 1,000, the same parts in all, each side timed as one interval and the fastest of
+    three runs taken in turn, and holds the large to under 6 times the small: the ratio is the machine's own, so a slow
+    leg and a fast one are held alike, a browser's millisecond clock reads both sides alike, and 6 sits far from both
+    what was measured, 0.99 to 1.33 natively and in both pinned browsers, debug and release, and the 29 to 33 the old
+    code took (its large graph 29 to 67 s; a first form, 16,000 parts against 16 of 1,000, bound 3, measured 14 to 19
+    on the old code and 2.0 once in Firefox's release build while another session's build ran, so the cases were
+    widened). Each balanced, log2 of its parts deep,
+    so part 3's walk depth is no part of it: parts read once, read twice, through a varying, as a vertex-stage
+    function's body, a function a part, and a lighting model's term. Each seen red first on the old code; they add
+    about 5 s to the native debug run. Natively in debug on 0.9.1126: 955 cases, none failed; on the debug web build
+    in the pinned Firefox, 1,000; CI green on Linux, Windows and macOS. 26 mutations: 22 caught as written, 2 by ending
+    the run and 3 by never ending among them, and 2 caught by 4554b61's cases, each green on a2f5a9c and red under its
+    mutation. One brought back each let copying all the lets before it: a memcpy, it took only 4 times as long over
+    lets of 30 bytes, so the parts read twice read a setting of a 119-letter name, each let long beside the compile's
+    work on its node, and it takes 20 times. The other kept whether a node samples one place early, which no case's
+    graph could show, since each read a sample after a node that samples too: a program's own sample read by two
+    functions' bodies, each after a parameter, has each function refused. 2 were shown equivalent: a node's varying not
+    kept by the node, which its source's shape finds again, and every shape numbered one more, which keeps each apart.
+    The cube's web code 648 B more, recorded with its reason.
+  - **Part 3 built the same day** (kama-graphics 7a44954, and 4f506ca's two cases for its mutations; its SPEC § The
+    compiler and § Tests): the compiler's walks keep their own stack, so a graph is as deep as the heap takes. Each went
+    a level of the program's stack for each nested node, the measurements above. Each now keeps the nodes still to do on
+    a list of its own: counting a scope's uses and the parts of a loop's term that depend on no light, one loop, each
+    node beside what is done with it; numbering a node's shape once its arguments' are; asking whether a node reads a
+    light, takes a derivative or samples, one walk over an `Answers` for each question; and writing the WGSL, a step
+    entering a node, leaving it, reaching a shader function or ending one, a function's body written in a scope of its
+    own, swapped in with `std::memory::swap` and back at its end, so functions are still written once, callees first,
+    before the call's arguments. Five cases, seen red first natively in debug, each a segfault: 100,000 rounds of `x * x
+    + 0.25`, each a `let`, in the fragment stage, through `varying()`, as a vertex-stage function's body and in a
+    lighting model's term; and 30,000 shader functions, each calling the next. **The WGSL byte for byte:** every compile
+    the suite makes, 1,068 modules and 49 MB of WGSL, dumped on part 2's builder and on this one, each module's and its
+    general form's length and hash, its problems and warnings, its lets and the vertex stage's inputs, identical. kama
+    0.9.1165's KR-531 refused a first draft that handed one walk its node by `const ref`, the node's handles copied out
+    of it. 50 mutations: 45 caught as written, 12 of them by ending the run or never ending it, and one, a caller's
+    indent left the function's after a function is written, by 4f506ca's case, a function's result read twice inside the
+    loop over the lights, so a let follows it there. 4 were shown equivalent: a sum over the lights not counted as a
+    light's, which moves a sum inside a term before the loop, where it is refused in the same words (4f506ca's other
+    case holds that refusal for a sum of a model reading no light, which none did); a light looked for in a function's
+    body, which changes only a module refused for that light, its problems the same; a part reading no light kept before
+    it is counted; and a node's arguments numbered last first, which keeps shapes alike exactly as they were. Natively
+    in debug on 0.9.1126: 960 cases, none failed (955 before); on the web in the pinned Firefox, debug and release,
+    1,005 each; CI green on Linux, Windows and macOS (4554b61, with part 2's two cases). The cube's web code 2,839 B
+    more, recorded with its reason: each walk's loop and its typed lists. **Settled at the step, for the owner to object
+    to:** the cases' sizes, 200,000 operations and 30,000 functions, past what any leg's stack held (natively in release
+    a walk reached 16,384 to 32,768 levels), so a walk turned back to recursion fails on every leg; and the WGSL's
+    sameness proved by the dump, run once beside the suite, which needs the old builder beside the new, where the
+    suite's cases hold each module's text it names.
+  - **Part 4 built the same day** (kama-graphics ffb13df, and 7b7915e's three cases for its mutations; its SPEC § The
+    compiler and § Tests): a value read once whose WGSL would nest past 32 levels, counted as WebKit counts, is a `let`.
+    Each part the writing walk keeps carries beside it how deep it nests: `over` returns the depth of what it writes, a
+    binary operator one level over its deepest argument, a unary operator two with its parenthesis, a call two, `dpdy`
+    four as `(-dpdy(…))`, the normal turned to the face drawn two on a back side and one on both, and a member, a
+    varying and a surface's normal none; a leaf's depth is counted from its own text (`objectWorld(object)` two,
+    `objects[object].normal` one, `-1.0` one); and a name's none. A node read once past 32 is named as a node read twice
+    is. Seventeen cases (`tests/src/nesting.kama`), each module held to 64 levels as WebKit counts and compiled on the
+    leg's GPU: 300 rounds of `x + 0.25`, a `let` each 33; 99 nested `sqrt`s and 99 negations, one each 17; at the bound,
+    28 rounds inside the stage's `vec3f` and `vec4f` as they are and 29 making the `vec4f` a `let`; a shader function's
+    body of 32 rounds returned as it is and one of 33 a `let`; the rounds through `varying()`, and as a lighting model's
+    term inside the loop over the lights; and each kind of node at the bound, rounds over it nesting 33 levels, so a
+    level more or less for the kind moves the `let`: a negative number, an absent colour's `vec4f(1.0)` and its member,
+    the normal on each side, `dFdx` and `dFdy`, and a varying inside a varying's source. The first eight were written
+    first and seven seen red, each with no `let`, the eighth, 28 rounds, as written; the nine at the bound came after
+    the code, each red on the old compiler. Part 2's case of 32 shader functions, each over the one before, nests 64
+    levels, and now takes a `let` in each of `f16` to `f31` and one in the stage: its want is the WGSL the rule writes,
+    `f15`'s body held as it is. **Every other module the same:** the suite's 1,107 compiles dumped on part 3's builder
+    and on this one over the same tests, 1,060 identical; the 47 that differ are the cases above, each compiled twice,
+    and `Overflowing`'s 40 varyings summed, 40 parentheses deep, whose sum at 33 is now a `let`, 15 compiles. 42
+    mutations: 37 caught as written, 2 of them by ending the run, and 4 by 7b7915e's cases: a leaf past the bound made a
+    `let` too, which a program's own name nesting 40 levels in its text shows, written where it is read as every leaf
+    is; a name already written nesting a level where it is read again, which a `let` read twice under 32 rounds shows;
+    and, in the count of a leaf's text, a close taking one level whatever it opened and a minus after a name counted as
+    a unary operator, which a program's own name closing a call and then nesting 31 parentheses over a subtraction
+    shows, none of the library's texts having either. One was shown equivalent: a sample's count, which no graph puts
+    near the bound. Natively in debug on 0.9.1126: 993 cases, none failed; on the debug web build in the pinned Firefox
+    160 and in Chrome for Testing 157 on the RTX 4090, through Tint, 1,038 each; CI green on Linux, Windows and macOS
+    (4f506ca). The cube's web code 354 B more, recorded with its reason: its wasm 1,783 B more before brotli, and some
+    of the 354 KY-87's, the same compiler measuring 184,081 to 184,259 B of wasm after brotli as its lines were wrapped,
+    its code unchanged. **Settled at the step, for the owner to object to:** the depth kept beside each part and a
+    leaf's counted from its text, where ThreeNative's emitter counts each value's whole text (`tooDeep(text)`), so text
+    is never read twice; no case for a sample at the bound, since the library samples only inside DFGLUT's body over its
+    two parameters, four levels; and a function's body, a varying's source and a stage's colour bound as any value is,
+    as ThreeNative's rule binds them, though a `let` for the outermost value gains nothing where nothing is written
+    around it (`let n0 = …; return n0;`).

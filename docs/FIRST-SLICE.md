@@ -5328,8 +5328,13 @@ commit:
   - the WGSL compiler's walk fixed twice (a00c446 and e76871b, two cases for mutations in 81179f3), after CI on d686865
     was red on macOS: a debug web build overflowed its 256 KiB stack compiling a test's material, at about 4.4 KB a
     nested node, now 384 B; and four walks that took 2^n steps over a graph whose nodes are each read twice now look
-    into a node once. The walk still recurses a level a node, a stopgap until the owner's answer of 2026-12-16 is
-    built: no graph refused for its depth (rendering.md § Decided, its entry).
+    into a node once. The walk recursed a level a node until the owner's answer of 2026-12-16, below;
+  - the owner's answer on the compiler's depth, no graph refused for its depth, its first four parts (rendering.md §
+    Decided, 2026-12-16, an entry each): a graph freed from a to-do list, a `Weak` saying whether a node went (93aacf0,
+    b02810f), kama's missing `Rc::into_inner` filed as KY-88; a node met found in a hash map, a compile's time growing
+    with its graph's size (a2f5a9c, 4554b61); the walks on lists of their own, a graph as deep as the heap takes, its
+    WGSL byte for byte what it was (7a44954, 4f506ca); and a value read once a `let` once its WGSL would nest past 32
+    levels as WebKit counts, ThreeNative's rule (ffb13df, 7b7915e).
 
   Each has its built entry in rendering.md § Decided, 2026-12-13 or 2026-12-14, and the version's decision is in
   web-and-native.md § Decided. The owner decided where the loader lives; that a `BufferAttribute` keeps its type, one type holding a typed
@@ -5337,18 +5342,17 @@ commit:
   that the package moves to 0.2.0; that `getObjectByName` searches a node's children until KR-395 lands; and, after a
   survey of the peers each time, that a material's state is one `MaterialState`, that a geometry with no normals is
   shaded flat while it is drawn, and that vertex colours take a material's `vertexColors`, off by default.
-- **Next here:** CI on kama-graphics 81179f3 is green on Linux, Windows and macOS, as on a00c446 (on e76871b its macOS
-  job was never acquired by a runner, Linux and Windows green), and the whole gate passed here on 81179f3 with the
-  browser legs on the desktop's display; 1558c37 after it corrects a gap's id in the cube's web-size record. The bug the
-  compiler's mutation run found is fixed (fea8287, rendering.md § Decided, its entry of 2026-12-14 on the compiler's
-  walk): a program's own `Expr` of a kind that takes arguments is refused in words. The owner's answer on the compiler's
-  depth (rendering.md § Decided, 2026-12-16) is under way, its five parts in order, each test-first and pushed on its
-  own, CI read after each. The first, freeing a graph from a to-do list, a `Weak` saying whether a node went, is pushed
-  (93aacf0), kama's missing `Rc::into_inner` filed as KY-88; its mutations are next. Then a node met found by its
-  identity in a hash map; the walks on a stack of their own, the WGSL byte for byte what it was; a value read once
-  written as a `let` past 32 levels, counted as WebKit counts; and each module counted as Tint and WebKit count, refused
-  with its line where a browser would refuse it. A graph thousands of levels deep is held on the debug web build. Then
-  the Mac confirms WebKit's count in Safari, in a short block of the owner's time.
+- **Next here:** the owner's answer on the compiler's depth (rendering.md § Decided, 2026-12-16) has four of its five
+  parts pushed, each with its mutations run and the cases they called for (kama-graphics 7b7915e). CI on 4f506ca, part
+  4 and part 3's cases, is green on Linux, Windows and macOS (on ffb13df its macOS job was never acquired by a runner),
+  so CI on 7b7915e is read first. Then the fifth, test-first: each module the compiler writes counted as Tint
+  and WebKit count before it is handed on, and one a browser would refuse, past Tint's 127 as measured or WebKit's 128
+  as read, refused by the compile with its line named. Tint's count is read at Dawn 6072b70
+  (`src/tint/lang/wgsl/reader/parser/parser.cc`): a level at each `sync()`, so at each statement, brace block,
+  parenthesis block, a call's arguments among them, index and template list, and at each unary operator; each kind is
+  held to Chrome for Testing's measured 126 and 127 before the count is trusted. After part 4 no module the library
+  builds comes near either limit; what can is a program's own node whose text nests deep, such as a name. Then the Mac
+  confirms WebKit's count in Safari, in a short block of the owner's time.
   Then step 1d's second part's last piece, test-first: each mesh's primitives. The schema gains `meshes`, their
   primitives and `materials`; a primitive's attributes come from its accessors under three.js's names (r187's
   `ATTRIBUTES`: `POSITION` `position`, `NORMAL` `normal`, `COLOR_0` `color`, `TEXCOORD_0` `uv` and on, any other name
