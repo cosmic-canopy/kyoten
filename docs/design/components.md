@@ -900,7 +900,8 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
       is the zones in each ring times the layers on there. Unreal gives each HLOD layer its own grid, with its own cell
       size and loading range, and warns that "Using more than one grid can negatively impact performance"
       ([HLOD](https://dev.epicgames.com/documentation/en-us/unreal-engine/world-partition---hierarchical-level-of-detail-in-unreal-engine)).
-      kyoten does it on one grid.
+      kyoten does it on one grid. A world seen past every ring, a space game's, is the owner's note of 2026-12-16 for
+      KYR-61: "macro" zones kept at low detail farther than the rings (physics.md § Decided, 2026-12-15).
   - **Choice 4: groups are the unit of switching and organisation.** A group lives in one layer and nests freely. It
     costs an id per entity and a flag the generated loop checks, like Unity's enableable components. A child group is
     on only if its parents are. Turning a group off stops its members being simulated and drawn, and its memory stays.

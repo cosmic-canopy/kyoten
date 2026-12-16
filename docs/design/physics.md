@@ -1159,6 +1159,14 @@ decided the same day: § Decided, 2026-12-14, question 28):
     distance that merges two groups and the one that splits them, so a pair at the line does neither each step, and a
     merge one batch add; and several simulations on one thread pool, which joltc allows (`JPH_PhysicsSystem_Update`
     takes the job system at each step) and `@kama/jolt` does not yet, since it makes a pool for each system.
+  - **The owner's note for massive games (2026-12-16):** a space game sees worlds far past every ring, since one grid's
+    rings reach only its zones times its rings (on 64 m zones, rings 2 to 6, components.md's far silhouettes, end about
+    400 m out), and components.md § Decided, 2026-11-06, choice 3, puts every LOD band on that one grid. "The space
+    shooter could either change the units OR perhaps kyoten can allow games to designative "macro" zones or something
+    that would keep a zone in low LOD for much farther than the rings. These would likely be mini simulations at lower
+    LOD as well." It can also be faked inside the rings with low-detail objects, and "you can't simulate the entire
+    universe at once" either way. Laid out with KYR-61, its peers read then: Unreal gives each HLOD layer a grid of its
+    own, with its own cell size and loading range.
 
 - **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
   [examples.md](examples.md) § Decided, 2026-12-07, its built entry, has the game, its cases and its mutations). What
