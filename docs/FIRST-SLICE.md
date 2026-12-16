@@ -341,19 +341,30 @@ equivalent. kyoten moved to it: physics_jolt's 47 cases passed with `WALK_HASH` 
 648. fps's web code is 2,843 B more (fps `882fb23`). KYR-82's part 4, named layers in kyoten, was laid out from the
 code, and its questions 30 to 32 are asked in full in the chat, the peers read at source: Unity, Godot, Unreal, Avian
 and bevy_rapier (physics.md § The questions). Pushed: kama-jolt `6ca3ed9`, fps `882fb23`, and kyoten with `.siblings`
-naming both.
+naming both. The owner answered each (A) (physics.md § Decided, 2026-12-16): a `CollisionLayers` component holding the
+number of one of the game's layer sets, a `Default` layer every game has, and `SetLayers` sent. Of `Default` the owner
+was "hesitant ... as I like to be explicit", if what is on it can be seen and moved, so part 4 lists each set's records,
+`Default`'s first, by `kyoten layers`. The owner gave the word to publish `@kama/jolt` 0.1.1, which waits for a kama
+release at its floor: 0.9.1165, and the first kama it builds on is 0.9.1162 (KR-537), where the newest release is
+0.9.1126 (kama-jolt `e3423b1`, its JOLT-16). On Windows its tests passed natively and on wasm in debug, 248 and 247
+cases, and a dry run of the publish holds 606 files, 1,004,242 B.
 **Next:**
-- **CI on the push,** read first: kyoten's run on this session's last commit, kama-jolt's on `6ca3ed9` and fps's
-  record on `882fb23`.
-- **KYR-82's part 4, named layers in kyoten,** once the owner answers questions 30 to 32 (physics.md § The questions),
-  built test-first on JOLT-13's layers: the root records' layers and their table, each body's layers by name, refused
-  at build when misspelt, and the adapter asking `@kama/jolt` for each set's layer in Jolt's static or moving tree.
-- **`@kama/jolt` 0.1.1 published** at the owner's word, asked at the session's end: JOLT-13 is built, one version for
-  the row. Until then the override stands in, and no lock names it.
+- **CI on the push,** read first: kyoten's run on `a399994`, the last commit that was not docs alone, kama-jolt's on
+  `6ca3ed9` (green on every leg) and fps's record on `882fb23`.
+- **KYR-82's part 4, named layers in kyoten,** as questions 30 to 32 decided (physics.md § Decided, 2026-12-16), built
+  test-first on JOLT-13's layers: the root records' layers, `Default` first, and their table; a `CollisionLayers`
+  component naming a layer or the layers a body is in and meets, the loader numbering each set, a misspelt name refused
+  at build and at load; `kyoten layers`, listing each set's records and prefabs, the owner's condition for `Default`;
+  `SetLayers`, sent and applied at the next Constraints; and the adapter asking `@kama/jolt` for each set's layer in
+  Jolt's static or moving tree.
+- **`@kama/jolt` 0.1.1 published,** at the owner's word (2026-12-16), from the Mac with the first kama release at 0.9.1165
+  or later (kama-jolt's JOLT-16): the registry's index does not carry a package's floor yet, so a `^0.1.0` resolved on
+  a released compiler would pick 0.1.1 and be refused at install. Until then the override stands in, and no lock names
+  it; physics_jolt's range rises to `^0.1.1` with part 4, the first of its code to need it.
 - **The Mac,** after pulling, runs `tools/siblings.sh overrides` once and reinstalls
   (`tools/kama pkg install kama_workspace.json`); until then its gate fails naming that command. The Linux box's are
   done, and its `.kama-pin` is rebuilt at 0.9.1165 (2026-12-16), as the Mac's is (2026-12-14).
-- **`.siblings` moved to kama-graphics `ab589dc`,** four commits past `91f5709`: the Linux box's glTF meshes, materials
+- **`.siblings` moved to kama-graphics `ab589dc`, and kama-jolt `e3423b1`, docs alone,** four commits past `91f5709`: the Linux box's glTF meshes, materials
   and a node's mesh in its scene (rendering.md § Decided, 2026-12-16, two built entries). No game loads a glTF file
   yet, and `@kama/graphics`' own cube's web code is unchanged to the byte, so the games' are expected to be; they are
   measured all the same.
@@ -363,8 +374,9 @@ naming both.
   0.1.0 from the registry, which kama 0.9.1156 and later refuse (KR-531), so its pin stays below 0.9.1156 until then.
   On that bump its glTF loader's KY-85 workaround can go: a named string handed to `nameMut()` takes `give` since
   0.9.1157.
-- **KYR-82, moving bodies,** parts 4 and 5, part 3 built. Part 4's Jolt half, JOLT-13's layers, is built; part 5's
-  is JOLT-3's shapes and compound, still open to any machine's claim. Then steps 13 to 15 (§ The order of work).
+- **KYR-82, moving bodies,** parts 4 and 5, part 3 built. Part 4's Jolt half, JOLT-13's layers, is built and its
+  questions answered; part 5's is JOLT-3's shapes and compound, still open to any machine's claim. Then steps 13 to
+  15 (§ The order of work).
 - **KYR-62's second part, as decided** (components.md § Decided, 2026-12-12), red first, in this order:
   1. ~~the engine's `Found<C>`, the `Current<C>` contract and the `Send<C>` queue in `kyoten::world`, and a `Handle`
      that names no entity, for a field a record leaves out~~ **built** (the seventy-fifth session; components.md

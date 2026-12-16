@@ -120,7 +120,7 @@ decided the same day: § Decided, 2026-12-14, question 28):
     them; or the binding choosing by each body's motion.
 
 **KYR-82's part 4, named layers** (asked in the eighty-fifth session, 2026-12-16, as part 4 was laid out from the code,
-JOLT-13's object layers built):
+JOLT-13's object layers built; decided the same day: § Decided, 2026-12-16, questions 30 to 32):
 
 30. **Where a body's layers are written, and what an entity holds:** a component of its own, `CollisionLayers`, beside a
     `Collider` or a `Character`, holding the number of one of the game's layer sets; fields on `Collider` and on
@@ -1238,6 +1238,64 @@ JOLT-13's object layers built):
   - **Not yet published:** `physics_jolt` names `^0.1.1`, the override standing in until it is.
   - **Next:** KYR-82's part 4, named layers in kyoten, its questions 30 to 32 asked in full in the chat.
 
+- **2026-12-16, the owner: questions 30 to 32, each (A), named layers in kyoten** (the eighty-fifth session, asked in
+  full in the chat as KYR-82's part 4 was laid out from the code, JOLT-13's object layers built). The owner: "All your
+  recommendations sound good", and of question 31: "The only thing I'm hesitant on is the "Default" as I like to be
+  explicit but if we have good ways to query what is on Default and fix things if they need to move that probably
+  isn't bad."
+  30. **Question 30, (A): a body's layers are a component of their own, `CollisionLayers`,** on the entity that holds
+      the body, beside its `Collider` or its `Character`. A record writes one layer, `"CollisionLayers": { "layer":
+      "Enemy" }`, which meets what its row in the root records' table says, or the layers the body is in and those it
+      meets, `{ "in": ["Enemy", "HitBox"], "meets": ["Shot"] }`: question 20's two forms, one mechanism. The entity
+      holds 4 bytes, the number of one of the game's layer sets, and the physics world holds each set once. A child
+      shape that names layers is refused at build, naming its body.
+      - **Why:** kyoten's components are plain values (`type value`), so an entity cannot hold a `BitSet`, and question
+        27 decided against a fixed count of layers. Jolt gives a layer to a body, never to one of its shapes, so part
+        5's compound has its body's layers. One component serves both kinds of body, where fields would put layers in
+        two places and question 32's send would need two kinds.
+      - **Peers, read at source this session:** Unity, one `layer` on each GameObject, and a collider's
+        `includeLayers` and `excludeLayers`; Godot, `collision_layer` and `collision_mask` on the body; Unreal, an object
+        type and a response to each channel, or a preset the component names, the shape of (A); Avian and bevy_rapier,
+        a component of 32-bit memberships and filters.
+      - **Rejected:** (B), fields on `Collider` and on `Character`; (C), the sets' bits in the component, a count
+        fixed.
+  31. **Question 31, (A): every game has a layer named `Default`, group 0, listed first,** as Unity's layer 0
+      "Default" and Avian's reserved first layer are. A body that names no layer is in `Default`, and meets what
+      `Default`'s row in the table says. With no table, `Default` meets `Default`, so a game that names no layer runs
+      as it does now. A game gives `Default` a row as it gives any other layer.
+      - **The owner's condition, built with part 4: what is on `Default` can be seen, and moved.** `kyoten layers
+        <game>/kama.json` prints each layer set the game's content names, `Default`'s first, with every record and
+        prefab whose body is in it, by its file and its entity, the sets numbered as the loader numbers them. A body
+        is moved by writing its record's `CollisionLayers`, or while the game runs by question 32's send. The
+        listing reads the records alone, as `kyoten check` does, so it answers before a build.
+      - **Why:** a game that names no layer runs as today, and a library's prefabs, which cannot know a game's layer
+        names, land in a layer every game has, which the listing then shows.
+      - **Rejected:** (B), refused at build once a game names layers: explicit, but every prefab must be edited, a
+        library's too; (C), a default the root records name: one more setting, and a library's prefabs land wherever
+        each game chose.
+  32. **Question 32, (A): a body's layers change by a send, `SetLayers`,** one winning by `First`, applied at the next
+      Constraints, before the step, as `SetVelocity` is (question 25). The module writes `CollisionLayers` with it,
+      and Jolt's adapter moves the body between steps (`@kama/jolt`'s `setObjectLayer`, or `setCharacterObjectLayer`
+      for a character). What a game sends is a set its content names, as a record's `"becomes": { "layer": "Debris"
+      }` that the game's own processor reads, so layer names stay in the records.
+      - **Why:** the send pattern already built, and no read of every body each step. kyoten has no change detection,
+        which Avian's and bevy_rapier's plain case, the component written in place, relies on
+        (`Changed<CollisionGroups>`).
+      - **With it:** a set no content names, built from names while the game runs, which every peer allows within its
+        fixed count, joins KYR-86's row, in its turn.
+      - **Rejected:** (B), the game writing `CollisionLayers`, each body read each step; (C), changes left whole to
+        KYR-86.
+  - **Settled on the way, for the owner to object to:**
+    - A layer's number is its place in the root records' list, and each set is numbered in content order, the same on
+      every platform.
+    - A pair written once in the table meets, whichever layer's row holds it, as Unity's matrix has one checkbox a pair
+      and Jolt's `EnableCollision(a, b)` sets both directions.
+    - A misspelt layer name is refused at build and at load in the same words, as a `Handle`'s path is.
+    - The backend contract's add calls take the set's number, and the backend is handed the game's sets when the
+      physics world is made. Jolt's adapter asks `objectLayerFor` once for each set and tree: the static tree for a
+      collider with no body, the moving tree for a body or a character (question 29).
+    - A ray that names layers comes with kyoten's ray query contract, which KYR-65's hitscan needs; kyoten has no ray
+      query yet.
 - **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
   [examples.md](examples.md) § Decided, 2026-12-07, its built entry, has the game, its cases and its mutations). What
   it showed of the module:
