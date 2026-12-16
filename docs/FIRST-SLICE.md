@@ -5446,23 +5446,23 @@ commit:
   file's index, a scene's object reached as any object once kama narrows a contract (KY-14), and that a file's cameras
   and lights are placed by default, a switch on the loader skipping them, and listed by their type.
 - **Next here:** step 1d's third part is pushed, its mutations run and the cases they called for (kama-graphics c228f48,
-  rendering.md § Decided, 2026-12-16, its built entry). CI on 5e1a75a is green on Linux, Windows and macOS, and
-  c228f48's, the cases alone, is read first. Then the Mac confirms WebKit's count in Safari, in a short numbered block
-  of the owner's time at a session's start: a page compiling, through Safari's WebGPU, modules one level either side of
-  WebKit's 128, 63 calls and the same inside a parenthesis, 126 and 127 parentheses, 126 and 127 unary operators and an
-  array's count at 128 and 129, each expected to compile at 128 and be refused, "maximum parser recursive depth
-  reached", at 129. Safari has no headless mode, so it waits for the owner. Then step 1d's fourth part, test-first,
-  `notDrawn()` and its printing (rendering.md § Decided, 2026-12-14, the owner's two entries), naming each rule a drawn
-  mesh breaks (2026-12-16), a point or line primitive, a material's alpha, and an orthographic camera and a point or
-  spot light, each kept by the third part. Then `load(path:)` with the vendored corpus (1e). kama-graphics' own pin
-  stays at 0.9.1126 until `@kama/gpu` 0.1.1 is published (§ Where it stands), since 0.9.1156 and later refuse the 0.1.0
-  its tests install. The new code passes on 0.9.1165 already, and on that bump the package's older test files hold a
-  `Shared` read from a `const` place through a `const` handle, as 0.9.1165 asks, and `GLTF.scenes()`, `materials()` and
-  `meshes()` give writable handles as `cameras()` does, by value: on 0.9.1165 a handle read through their `const ref`
-  lists, a primitive's `material()` among them, is read-only, so a loaded material cannot be recoloured (probed
-  2026-12-16; the built entry of step 1d's third part). A question that comes up on the way is asked plainly, the
-  problem and the trade-offs first, with the peers surveyed. The goldens come with step 2, and before the first, the
-  owner is asked how Windows' WARP goldens get written.
+  rendering.md § Decided, 2026-12-16, its built entry). CI on 5e1a75a and on c228f48 is green on Linux, Windows and
+  macOS. Then the Mac confirms WebKit's count in Safari, in a short numbered block of the owner's time at a session's
+  start: a page compiling, through Safari's WebGPU, modules one level either side of WebKit's 128, 63 calls and the same
+  inside a parenthesis, 126 and 127 parentheses, 126 and 127 unary operators and an array's count at 128 and 129, each
+  expected to compile at 128 and be refused, "maximum parser recursive depth reached", at 129. Safari has no headless
+  mode, so it waits for the owner. Then step 1d's fourth part, test-first, `notDrawn()` and its printing (rendering.md §
+  Decided, 2026-12-14, the owner's two entries), naming each rule a drawn mesh breaks (2026-12-16), a point or line
+  primitive, a material's alpha, and an orthographic camera and a point or spot light, each kept by the third part. Then
+  `load(path:)` with the vendored corpus (1e). kama-graphics' own pin stays at 0.9.1126 until `@kama/gpu` 0.1.1 is
+  published (§ Where it stands), since 0.9.1156 and later refuse the 0.1.0 its tests install. The new code passes on
+  0.9.1165 already, and on that bump the package's older test files hold a `Shared` read from a `const` place through a
+  `const` handle, as 0.9.1165 asks, and `GLTF.scenes()`, `materials()` and `meshes()` give writable handles as
+  `cameras()` does, by value: on 0.9.1165 a handle read through their `const ref` lists, a primitive's `material()`
+  among them, is read-only, so a loaded material cannot be recoloured (probed 2026-12-16; the built entry of step 1d's
+  third part). A question that comes up on the way is asked plainly, the problem and the trade-offs first, with the
+  peers surveyed. The goldens come with step 2, and before the first, the owner is asked how Windows' WARP goldens get
+  written.
 
 ## A1, the hello cube: what "done" means
 
