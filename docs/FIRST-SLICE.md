@@ -5374,19 +5374,23 @@ commit:
   names them (`meshDef.name || 'mesh_' + meshIndex`, through `createUniqueName`); a material is a `MeshStandardMaterial`
   of glTF's factors (`baseColorFactor`, `metallicFactor`, `roughnessFactor`, `emissiveFactor`, `doubleSided`), and
   glTF's default material where a primitive names none, as r187's `createDefaultMaterial` (white, metalness 1, roughness
-  1); and a primitive with `COLOR_0` draws a variant of its material with `vertexColors` on, kept per flags, as r187's
-  `assignFinalMaterial`. None is needed for flat shading, which the renderer's rule gives a geometry with no normals, so
-  a loaded material's `flatShading()` stays false where three.js's clone says true. A node with one such object is that
+  1), one material a glTF material, its `vertexColors` on when a primitive drawing it has `COLOR_0`, where r187's
+  `assignFinalMaterial` draws a copy, since a geometry with no colour draws as with the flag off (rendering.md § Decided,
+  2026-12-16, the owner's entry on reaching what the loader built). None is needed for flat shading, which the
+  renderer's rule gives a geometry with no normals, so a loaded material's `flatShading()` stays false where three.js's
+  clone says true. `GLTF.materials()` and `meshes()` give them typed, by the file's index, and `meshIndexOf` and
+  `primitiveIndexOf(object:)` which a scene's object came from, as that entry has it. A node with one such object is that
   object, as r187's `_loadNodeShallow`, and a mesh two nodes use is built for each, as its `_getNodeRef` clones it.
-  Meshes, primitives and materials are held to glTF's rules as glTF-Validator holds them (`lib/src/base/mesh.dart` and
-  `material.dart` at 40a561d: a primitive's attribute names, each accessor's format for its semantic, equal counts, the
-  index's format and its values within the vertices, and each reference), its errors refusing the file and its warnings
-  not, as for the nodes. kama's derived reader fills a `Map<string, int64>`, so a primitive's `attributes` are read
-  whole, a custom `_NAME` among them (probed on 0.9.1152, `.scratch/gltf-attrs/probe.kama`). A question that comes up on
-  the way is asked plainly, the problem and the trade-offs first, with the peers surveyed. Then its third part, the
-  cameras as glTF's spec has them, `KHR_lights_punctual`'s lights along their -Z and `Color.fromLinear`, and its fourth,
-  `notDrawn()` and its printing (rendering.md § Decided, 2026-12-14, the owner's two entries). Then `load(path:)` with
-  the vendored corpus (1e). The goldens come with step 2, and before the first, the owner is asked how Windows' WARP
+  A mesh is refused only where it cannot be drawn as the file means it, as the owner's entry of 2026-12-16 has it: a
+  reference to what the file does not have, attributes of different counts, an index past the last vertex, not an
+  unsigned integer or primitive restart's value, a mode glTF does not have. The rest glTF-Validator holds
+  (`lib/src/base/mesh.dart` and `material.dart` at 40a561d) is drawn as three.js draws it, and the fourth part names
+  it. kama's derived reader fills a `Map<string, int64>`, so a primitive's `attributes` are read whole, a custom `_NAME`
+  among them (probed on 0.9.1152, `.scratch/gltf-attrs/probe.kama`). A question that comes up on the way is asked
+  plainly, the problem and the trade-offs first, with the peers surveyed. Then its third part, the cameras as glTF's
+  spec has them, `KHR_lights_punctual`'s lights along their -Z and `Color.fromLinear`, and its fourth, `notDrawn()` and
+  its printing (rendering.md § Decided, 2026-12-14, the owner's two entries), with each rule a drawn mesh breaks
+  (2026-12-16). Then `load(path:)` with the vendored corpus (1e). The goldens come with step 2, and before the first, the owner is asked how Windows' WARP
   goldens get written.
 
 ## A1, the hello cube: what "done" means

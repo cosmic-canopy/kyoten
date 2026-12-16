@@ -4474,3 +4474,68 @@ the chat that day.
     text WGSL refuses; and a compound assignment's `=` dropping no candidate, as both lexers have it, where the spec's
     algorithm reads it as an assignment's. **Not yet verified:** WebKit's count, read and not run, which the Mac's Safari
     block confirms, the suite's own modules at WebKit's bound among them.
+- **2026-12-16, the owner: the glTF loader refuses a mesh only where it cannot be drawn as the file means it, and draws
+  the rest, naming each rule it breaks** (asked before step 1d's second part's last piece, each mesh's primitives; the
+  owner first: "what do others do? is option 1 the production answer?", then "Refuse what can't be drawn as meant
+  (Recommended)"). glTF-Validator (40a561d, `lib/src/base/mesh.dart`, each issue's severity in `lib/src/errors.dart`)
+  reports two kinds of error on a mesh. **Refused, each `Invalid` at its JSON pointer, as the file cannot be drawn as it
+  means:** an attribute, an index or a material naming what the file does not have; a primitive's attributes of
+  different counts; an index past the last vertex, an index that is not one unsigned integer an item, and an index
+  holding its type's largest value, which glTF reserves for primitive restart and WebGL 2 always takes as one; and a mode
+  glTF does not have. **Drawn as three.js r187 draws it, and named once:** a normal off unit length, a float colour
+  outside 0 to 1, a POSITION without its `min` and `max`, data not aligned to 4 bytes, an attribute name glTF does not
+  define (kept lowercased, as three.js's `ATTRIBUTES[ gltfAttributeName ] || gltfAttributeName.toLowerCase()`), an
+  accessor of a format glTF does not allow for its attribute, and the validator's warnings. Each is printed once with
+  its pointer and the rule, through the fourth part's printing of what the loader does not draw, and kept on the `GLTF`
+  result beside that list. **The nodes' refusals stay,** each guarding a node that cannot be drawn as meant: a loop, two
+  parents, a rotation off unit length, a matrix beside a translation, rotation or scale. What the others do, each read
+  at source on 2026-12-16:
+  - three.js r187 refuses nothing on a mesh. `addPrimitiveAttributes` sets each accessor as it is, and `computeBounds`
+    warns, `console.warn( 'THREE.GLTFLoader: Missing min/max properties for accessor POSITION.' )`, under "glTF requires
+    'min' and 'max', but VRM (which extends glTF) currently ignores that requirement."
+  - Unity's glTFast (fdb5805, `GltfImport.cs`) logs a problem with a code and carries on: in a debug build,
+    `Logger?.Error(LogCode.AccessorInconsistentUsage, …)`, then `m_AccessorUsage[index] = newUsage;`.
+  - Godot (1c0ed85, `modules/gltf/gltf_document.cpp`) refuses the import for a primitive with no POSITION,
+    `ERR_FAIL_COND_V(!a.has("POSITION"), ERR_PARSE_ERROR);`, and for an indexed triangle list, "Indexed triangle meshes
+    MUST have an index array with a size that is a multiple of 3", which the validator calls a warning.
+  - Filament's gltfio (be3e59c, `AssetLoader.cpp`) refuses "Unrecognized vertex semantic", "Invalid vertex attribute
+    stride" (a stride not a multiple of 4) and a "Malformed index accessor … indices must be scalar, tightly packed and
+    non-sparse", and runs `cgltf_validate` only after decoding Draco or meshopt (`ResourceLoader.cpp`).
+  - Bevy (477989b) runs the `gltf` crate's validation by default (`validate: true`), which reads the JSON alone
+    (gltf-json 1.4.1, its `main` at 50d6522947, `src/mesh.rs`): a primitive with no POSITION refused, a POSITION with
+    no `min` or `max` ("spec: POSITION accessor **must** have `min` and `max` properties defined"), and an attribute
+    name it does not know (`_ => Invalid`). `validate: false` turns it off.
+  - Unreal's importer was not read.
+
+  **Why:** no peer refuses all that the validator calls an error, each refuses some, and the strictest gives a switch
+  that turns it off. A file every peer draws, a VRM avatar among them, loads, and its author still hears what to fix.
+  **Rejected:** refusing every error the validator reports, as the nodes do, which refuses files every peer draws; and
+  drawing the rest with no word.
+- **2026-12-16, the owner: what the glTF loader built is reached by its type, through lists on the `GLTF` result, and
+  any object in a scene once kama narrows a contract** (asked with the question above; the owner first: "again what do
+  others do that you survey? and what is the production grade general purpose engine solution?", then "Both halves:
+  typed lists now, KY-14 for the scene (Recommended)"). A scene's objects are `Shared<Object3D>` and a mesh's material
+  a `Shared<Material>`, and kama narrows neither to its type (KY-14, kama's KR-314), so a program could not recolour
+  what it loaded. **`GLTF.materials()` gives each of the file's materials as a `Shared<MeshStandardMaterial>`, the
+  file's i at i, and `GLTF.meshes()` each of its meshes, each primitive with its `BufferGeometry` and its material,
+  shared by every object drawing them, so a change reaches every node that uses it. `meshIndexOf(object:)` and
+  `primitiveIndexOf(object:)` say which a scene's object came from, beside `nodeIndexOf`, as three.js's
+  `parser.associations` do. A glTF material is one material:** its `vertexColors` is on when a primitive drawing it
+  has `COLOR_0`, where three.js draws a copy, since here a geometry with no colour draws as with the flag off. This
+  replaces the variant kept per flags in the entry of 2026-12-14 on vertex colours. **The scene's half is kama's:**
+  KY-14 gains `@kama/graphics` as a consumer, so any object found in a scene narrows to its type once KR-314 lands.
+  What the others do, each read at source on 2026-12-16:
+  - Bevy (477989b, `crates/bevy_gltf/src/assets.rs`): `pub struct Gltf` holds `meshes: Vec<Handle<GltfMesh>>`,
+    `named_meshes`, `materials: Vec<Handle<GltfMaterial>>`, `named_materials`, `nodes` and `named_nodes` ("All meshes
+    loaded from the glTF file"), and its loader spawns each mesh with its typed components,
+    `Mesh3d(mesh_handle.clone())`.
+  - Godot (1c0ed85, `modules/gltf/gltf_state.h`): `get_meshes()`, `get_materials()`, `get_nodes()`, and
+    `get_scene_node(GLTFNodeIndex)`, a `Node *` a script casts.
+  - Unity's glTFast (fdb5805, `GltfImport.cs`): `GetMaterial(int index = 0)`, `GetMeshes()` ("Returns all imported
+    meshes") and `GetSourceMesh(int meshIndex)`.
+  - three.js r187: `parser.getDependency( 'material', index )`, and `parser.associations`, set for each mesh it builds
+    as `{ meshes: meshIndex, primitives: i }`; a program narrows an object by `isMesh`, JavaScript having no static type.
+  - Unreal was not read.
+
+  **Rejected:** the lists alone, leaving kama unasked; and waiting for KY-14, until which a loaded material cannot be
+  changed.
