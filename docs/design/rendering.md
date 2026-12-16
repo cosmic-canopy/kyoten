@@ -4198,6 +4198,14 @@ the chat that day.
   **Found on the way, not fixed:** a program's own `Expr`, made with `Expr.make`, of a kind that takes arguments, a
   binary among them, panics the compile with an index out of bounds, as it did in 0.1.0, where a sample with no
   coordinate is refused in words (a probe on the web build, this session's scratchpad).
+
+  **Fixed on 2026-12-16** (kama-graphics fea8287, its SPEC § The compiler's refusals): each such node is refused in
+  words, the kind's label with the arguments it takes and has, and a program's own call names no shader function.
+  `shapedWell(e:)` is one comparison a node, asked where the compile first meets one and reads an argument by its place,
+  and the words are built only for a node refused. 12 cases, seen red first; 944 cases natively in debug on 0.9.1126,
+  none failed. 17 mutations: 15 caught, and two shown equivalent, a node taking more arguments than its kind, which
+  nothing outside the package can make since only the library gives a node its arguments, and a node refused written as
+  nothing, since a refused module is never handed on. The cube's web code 1,041 B more, recorded with its reason.
 - **2026-12-16, the owner: no graph is refused for its depth; the WGSL compiler writes what every browser parses, frees
   and walks a graph of any depth, and refuses only what a browser would refuse** (kama-graphics, GFX-2's first part;
   the question its entry of 2026-12-14 on the compiler's walk left). Asked whether the compiler should refuse a graph

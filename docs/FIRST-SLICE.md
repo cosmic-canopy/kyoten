@@ -5339,17 +5339,16 @@ commit:
   shaded flat while it is drawn, and that vertex colours take a material's `vertexColors`, off by default.
 - **Next here:** CI on kama-graphics 81179f3 is green on Linux, Windows and macOS, as on a00c446 (on e76871b its macOS
   job was never acquired by a runner, Linux and Windows green), and the whole gate passed here on 81179f3 with the
-  browser legs on the desktop's display; 1558c37 after it corrects a gap's id in the cube's web-size record. First, the
-  bug the compiler's mutation run found (rendering.md § Decided, its entry of 2026-12-14 on the compiler's walk): a
-  program's own `Expr`, made with `Expr.make`, of a kind that takes arguments panics the compile with an index out of
-  bounds, where a sample with no coordinate is refused in words, so each such kind is refused in words, test-first.
-  Then the owner's answer on the compiler's depth (rendering.md § Decided, 2026-12-16), its five parts in order, each
-  test-first and pushed on its own, CI read after each: freeing a graph from a to-do list, a `Weak` saying whether a
-  node went, and kama's missing `Rc::into_inner` filed in KAMA_GAPS with its repro; a node met found by its identity in
-  a hash map; the walks on a stack of their own, the WGSL byte for byte what it was; a value read once written as a
-  `let` past 32 levels, counted as WebKit counts; and each module counted as Tint and WebKit count, refused with its
-  line where a browser would refuse it. A graph thousands of levels deep is held on the debug web build. Then the Mac
-  confirms WebKit's count in Safari, in a short block of the owner's time.
+  browser legs on the desktop's display; 1558c37 after it corrects a gap's id in the cube's web-size record. The bug the
+  compiler's mutation run found is fixed (fea8287, rendering.md § Decided, its entry of 2026-12-14 on the compiler's
+  walk): a program's own `Expr` of a kind that takes arguments is refused in words. The owner's answer on the compiler's
+  depth (rendering.md § Decided, 2026-12-16) is under way, its five parts in order, each test-first and pushed on its
+  own, CI read after each. The first, freeing a graph from a to-do list, a `Weak` saying whether a node went, is pushed
+  (93aacf0), kama's missing `Rc::into_inner` filed as KY-88; its mutations are next. Then a node met found by its
+  identity in a hash map; the walks on a stack of their own, the WGSL byte for byte what it was; a value read once
+  written as a `let` past 32 levels, counted as WebKit counts; and each module counted as Tint and WebKit count, refused
+  with its line where a browser would refuse it. A graph thousands of levels deep is held on the debug web build. Then
+  the Mac confirms WebKit's count in Safari, in a short block of the owner's time.
   Then step 1d's second part's last piece, test-first: each mesh's primitives. The schema gains `meshes`, their
   primitives and `materials`; a primitive's attributes come from its accessors under three.js's names (r187's
   `ATTRIBUTES`: `POSITION` `position`, `NORMAL` `normal`, `COLOR_0` `color`, `TEXCOORD_0` `uv` and on, any other name
