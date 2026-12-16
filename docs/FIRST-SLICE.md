@@ -350,11 +350,13 @@ naming both.
   at build when misspelt, and the adapter asking `@kama/jolt` for each set's layer in Jolt's static or moving tree.
 - **`@kama/jolt` 0.1.1 published** at the owner's word, asked at the session's end: JOLT-13 is built, one version for
   the row. Until then the override stands in, and no lock names it.
-- **The Linux box rebuilds `.kama-pin` at 0.9.1165** (`ab82a732`) after pulling, if it has not, from a clean clone as
-  AGENTS.kyoten.md § Build says; until then `tools/kama` warns that its compiler is not the one pinned. The Mac's is
-  rebuilt (its second session of 2026-12-14).
-- **The Mac and the Linux box,** after pulling, each run `tools/siblings.sh overrides` once and reinstall
-  (`tools/kama pkg install kama_workspace.json`); until then their gate fails naming that command.
+- **The Mac,** after pulling, runs `tools/siblings.sh overrides` once and reinstalls
+  (`tools/kama pkg install kama_workspace.json`); until then its gate fails naming that command. The Linux box's are
+  done, and its `.kama-pin` is rebuilt at 0.9.1165 (2026-12-16), as the Mac's is (2026-12-14).
+- **`.siblings` moved to kama-graphics `ab589dc`,** four commits past `91f5709`: the Linux box's glTF meshes, materials
+  and a node's mesh in its scene (rendering.md § Decided, 2026-12-16, two built entries). No game loads a glTF file
+  yet, and `@kama/graphics`' own cube's web code is unchanged to the byte, so the games' are expected to be; they are
+  measured all the same.
 - **`@kama/graphics` 0.2.0 published** with its next release (0.1.1 until 2026-12-13, when `DirectionalLight`'s aim
   broke 0.1.0's API: web-and-native.md § Decided); the locks then name it, reinstalled.
 - **`@kama/gpu` 0.1.1 published** with `6f51118`'s `compilationInfo()`: `@kama/graphics`' own gate takes `@kama/gpu`
@@ -5434,11 +5436,12 @@ commit:
   spec has them and `KHR_lights_punctual`'s lights along their -Z, `Color.fromLinear` already in (70c3bdf). Then its
   fourth, `notDrawn()` and its printing (rendering.md § Decided, 2026-12-14, the owner's two entries), naming each rule
   a drawn mesh breaks (2026-12-16), a point or line primitive and a material's alpha. Then `load(path:)` with the
-  vendored corpus (1e). kama-graphics moves to kyoten's 0.9.1165 pin as a step of its own: the new code passes on it,
-  and the package's older test files and the `@kama/gpu` its tests install do not yet, 0.9.1165 refusing a writable
-  `Shared` copied out of a `const` place. A question that comes up on the way is asked plainly, the problem and the
-  trade-offs first, with the peers surveyed. The goldens come with step 2, and before the first, the owner is asked how
-  Windows' WARP goldens get written.
+  vendored corpus (1e). kama-graphics' own pin stays at 0.9.1126 until `@kama/gpu` 0.1.1 is published (§ Where it
+  stands), since 0.9.1156 and later refuse the 0.1.0 its tests install. The new code passes on 0.9.1165 already, and on
+  that bump the package's older test files hold a `Shared` read from a `const` place through a `const` handle, as
+  0.9.1165 asks. A question that comes up on the way is asked plainly, the problem and the trade-offs first, with the
+  peers surveyed. The goldens come with step 2, and before the first, the owner is asked how Windows' WARP goldens get
+  written.
 
 ## A1, the hello cube: what "done" means
 
