@@ -2066,6 +2066,48 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   a case needing only the generator's verdict asks `kyoten check`; and a mutation runs on the fixture of the case it
   proves, after the push. KYR-13's row has the order.
 
+**The Mac's session of 2026-12-16** (`@kama/audio`'s cost rows, then AUD-30's first part, the fps's sounds). The
+package stays on kama 0.9.1136, as the owner chose for KAUD-22.
+- **KAUD-22: the package waits for kama's fix, with no stopgap** (the owner: "If we are not blocked by not bumping to
+  latest kama we can continue on latest and wait... I know the linux box is working on const and it would be good for
+  it to read KAUD-22 if that relates to that work"). It does relate: kama's KR-532, a read-only handle that can be
+  kept, which the Linux box claimed on 2026-12-13, beside KR-541. It reproduces on kama's `dev` head, 0.9.1175, in
+  eight lines with any `FixedArray` of optional handles (kama-audio's KAMA_GAPS.md KAUD-22). The owner relays it, since
+  this Mac cannot message the Linux box.
+- **AUD-43, AUD-44 and AUD-45 shipped** (decision 99 made precise, and decision 98's count):
+  - a quantum walks the nodes a context holds, not its declared slots;
+  - the offline output is copied a channel at a time;
+  - CI's Linux job counts the loop's render under Valgrind and holds it to a record per toolchain.
+
+  The loop's render on this Mac fell from 1.339 to 0.592 ms of one core a second of audio natively, and from 1.961 to
+  0.730 on wasm. SPEC.md's table says what each declared row of a context costs: the node rows are 65.5 % of it at the
+  defaults.
+- **AUD-30's first part, its shape** (kama-audio's decisions 103 and 104; audio.md § Decided, 2026-12-16, `d01df39`),
+  and two decisions from building it:
+  - decision 105: a node's parameters past its own two come from a declared pool, `parameterCapacity`, in chunks of
+    two that the node chains;
+  - decision 106: a node's attributes, such as a panner's distance settings, are parameters from that pool, set at
+    once and never automated.
+- **Built test-first:**
+  - the pool, the lower tier's `PannerNode` with its parameters and attributes, and `AudioListener` (`8106574`);
+  - the panner's render (`3c61ccd`): Web Audio's equal-power panning and its three distance models. It is held to a
+    reference the tests write from the spec's formulas in float64, and to a `panning` golden that is the same on every
+    leg under `reproducible-float`. Of 61 mutations, 60 were caught and one was shown equivalent;
+  - a start at 0, Web Audio's "now", never counted late (`9588d07`), which the upper tier's plays send.
+
+  **This reaches kyoten's audio (KYR-15):** the listener, and the panning and distance an emitter's sounds take, which
+  the module binds. Next is `audio::sound`: the `Mixer`, `Sound`, `Voice`, `Bus` and `Emitter` that kyoten holds.
+- **CI:**
+  - **Windows:** red from `586cd5a`, a docs commit. msys2's git 2.56.1-2, built on 2026-12-16, stopped bringing perl,
+    so a Windows perl next on the inherited PATH ran the gate's. The fix installs msys2's perl by name, and the gate
+    refuses a perl that cannot set a process group or see msys2's paths (`66dc2b1`, `217f336`). Windows has been
+    green since. No tool or workflow of kyoten's or the other four packages runs perl, so only kama-audio was hit.
+  - **Linux:** the loop's instruction count rose twice, and each record was written with its reason (`d6ff3e4` and
+    `b9fcd2a`). The second rise, 0.04 %, was counted function by function in a container: all of it is in the mix's
+    clamped-max read.
+- **Next for the Mac:** CI on kama-audio `b9fcd2a`, then `audio::sound`, then `examples/sfx`'s first form (kama-audio's
+  AGENTS.audio.md, its **Next**).
+
 **The Mac's second session of 2026-12-14** (`@kama/audio`'s AUD-29, its last part and its *Done*). Every
 repository was clean and even with its origin, and every sibling at `.siblings` once fps was fast-forwarded to
 `2bba424`. The package's gate was green on `0346390` as the baseline: 2,464 lines `ok`, none skipped, in 12 min 48 s.
