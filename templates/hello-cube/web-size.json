@@ -261,6 +261,15 @@
       "js": 21828,
       "code": 365208,
       "why": "kyoten's kama pin 0.9.1152 -> 0.9.1165 (ab82a732), the bump past KY-85 and KY-86 (the eighty-fourth session): the game's source, the engine and its packages unchanged (@kama/graphics 34d6580, @kama/gpu 6f51118, as the last entry), 109 B more: the wasm 124 B more and the JS 15 B less; the compiler's own change across 0.9.1153 to 0.9.1165, not bisected. Measured on the Windows box"
+    },
+    {
+      "date": "2026-12-16",
+      "kama": "0.9.1165+gab82a732",
+      "emcc": "7.0.4",
+      "wasm": 353423,
+      "js": 21880,
+      "code": 375303,
+      "why": "@kama/graphics 309f90a -> 91f5709 in kyoten's .siblings (the eighty-fifth session), the Linux box's work on the WGSL compiler since 34d6580, the last entry's, whose 309f90a moved only its cube's record: a program's own node of a kind that takes arguments refused in words (fea8287), a graph of any depth freed from a to-do list (93aacf0), a compile's time growing with its graph's size, not its square (a2f5a9c), the compiler's walks keeping their own stack (7a44954), a value read once written as a let past 32 levels (ffb13df), and a module a browser would refuse for its nesting refused, its line named (c2073ef, 91f5709). 10,095 B more: the wasm 10,043 B more and the JS 52 B more. @kama/graphics' own cube records the same commits at 9,817 B more on kama 0.9.1126 (its examples/cube/web-size.json: 1,041, 2,000, 648, 2,839, 354 and 3,231 B more, then 296 B less), the node compiler being linked into every program that draws. Measured on the Windows box"
     }
   ]
 }
