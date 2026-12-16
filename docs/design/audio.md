@@ -441,3 +441,23 @@ package's design pass answers 1, 2, 4 and 5 in its own `AGENTS.audio.md`, and 3,
     the content pipeline (KYR-29) converts it with the package's whole-buffer converter and writes it at that rate, so
     the game plays it with no conversion (the owner: "the editor probably should have the ability to convert audio to
     a specific rate as well so it doesn't need to happen at runtime if the author so chooses").
+- **2026-12-16, the owner: `@kama/audio`'s upper tier takes its shape for the fps's sounds** (its `AGENTS.audio.md` §
+  Decided, 103 and 104, on its RESEARCH.md § 23, what FMOD, Unreal, Unity, Godot and miniaudio give a game, read at
+  source). The owner held the package to the general answer for any engine: "We always want to lean on the general
+  purpose library being general enough for other engiens and kyoten can be specific for it's purpose." It binds
+  kyoten's audio module (KYR-15) for the fps (KYR-65) in four ways:
+  - **One call a frame:** a `Mixer` owns its context, and its `update()` runs the context's, then steals, places and
+    stamps the frame's plays. So question 3's phase calls the mixer's `update()` in place of the context's, after every
+    processor that plays a sound in that frame.
+  - **What the module holds:** `play` answers a `Voice`, a slot and a generation, plain data that answers "gone" once
+    its voice ended or was stolen, so a component may keep it as it keeps a number. An `Emitter`, a `Bus` and a `Sound`
+    are counted resources, freed at their last drop. Whether kyoten's components hold an emitter themselves (a
+    `type resource` chunk, components.md) or kyoten keeps its own table keyed by entity is KYR-15's.
+  - **The mix's defaults, each a setting a sound may change:** a context holds 64 voices, a sound unlimited unless it
+    says; a limit steals the lowest priority (0 to 256, 128 by default), then the quietest as heard; a voice stopped or
+    stolen fades over 10 ms; a sound picks its variation by weighted random, never the last twice; and levels are
+    linear gains, dB converted beside them.
+  - **The first part's rows** (its ROADMAP_DETAIL.md § AUD-30): the listener, emitters, equal-power panning, the three
+    distance models, playback rate and detune at the linear rung, variations, voices, stealing, priority and buses.
+    HRTF, the reverbs, streams and the rest follow as the slice's second part, each an option on the same sound, voice
+    or emitter.
