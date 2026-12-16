@@ -304,8 +304,8 @@ decided the same day: § Decided, 2026-12-14, question 28):
     - **The frame physics runs in** (components § Decided, question 9, round 2, item 6): `Physics<B>` keeps its
       frame's centre zone, the origin's, and positions cross into the backend as `Transform.offsetTo` the centre and
       come back by `place(zone:, position:)`, so a body in another zone of a level lands where it is. **A stopgap,
-      named:** the rebase as the centre moves, the decided answer, is built with KYR-61's streaming sources, the first
-      thing that can move it.
+      named:** the rebase as the centre moves (past a margin since 2026-12-15, below), the decided answer, is built
+      with KYR-61's streaming sources, the first thing that can move it.
     - **A kama gap, KY-75:** kama's query cannot say that a type implements a contract another package declares, nor
       a generic type's kind or bounds. **A stopgap, named:** until it does, the tool refuses a backend naming no type
       kama lists, and kama's own check of the generated world refuses one that implements no `PhysicsBackend`, naming
@@ -1126,6 +1126,39 @@ decided the same day: § Decided, 2026-12-14, question 28):
       - **Rejected:** (B), trees by group, Jolt's `BroadPhaseLayerInterfaceMask`: a tree tied to collision groups, so a
         wall and a door in one group share it unless a game splits its groups by motion. (C), the binding choosing by
         motion: simplest to call, but every program on `@kama/jolt` held to two trees.
+
+- **2026-12-15, the owner's direction for KYR-61: the frame's centre moves only past a margin, Jolt stays in single
+  precision, and far groups run simulations of their own** (the eighty-fourth session, in the chat after question 29;
+  not yet a numbered question, each part asked in full when KYR-61 is laid out). The owner asked how zones square with
+  Jolt's advice at space scale ("Zones in kyoten are our answer to massive worlds... I suppose the centering is what
+  fixes our physics and causes us not to require multiple simulations?") and whether a world seen far away, a planet
+  blasted in the distance, wants a simulation of its own. Zones keep kyoten's own positions exact anywhere; Jolt sees
+  one `float32` frame, accurate "within roughly 5 km from the origin" (`Docs/Architecture.md`), and centring keeps that
+  frame local, so each simulation is what Jolt advises at space scale: "split the universe into multiple PhysicsSystems
+  and keep objects in each PhysicsSystem close to the origin". What zones do not answer is speed and turning: Jolt
+  "stores velocities in floats" and tracks rotations in floats, and advises a frame that moves with a fast ship and a
+  planet static in its own system.
+  - **The centre moves only past a margin:** "there would be a buffer distance so you can't just go between a zone back
+    and forward and trigger the recenter. You would have to go in X distance and then back X distance to trigger which
+    wuold make the ping pong impossible given a good X distance." components.md § Decided, 2026-11-07, question 9, item
+    6, rebased the frame "as its centre zone changes": with 64 m zones a runner at 10 m/s would cross one every 6.4 s,
+    and Jolt has no origin shift (`PhysicsSystem.h` and `BodyInterface.h`, read whole), so each move sets every body's
+    place and rebuilds the trees it dirties. The move is a whole number of zones, at a step boundary, the same on every
+    machine.
+  - **Jolt stays in single precision:** "the 32 bit jolt probably still makes sense". Its double build is "5-10% slower"
+    (`Docs/Architecture.md`).
+  - **Far groups run simulations of their own:** "one simulation per group could be something we lean on in some way
+    the game chooses", as question 9 proposed ("a server keeps one cluster per group of nearby players"). Split screen
+    with two players far apart runs two ("could need to run 2 in that case for 2 player split screen?"). What is only
+    seen far away is drawn, not simulated: a view loads drawn-only layers by rings, drawn relative to its camera's zone.
+    A far event a game simulates, a planet blasted in the distance, is a group of its own and at its own scale, since
+    Jolt is tuned for dynamic objects "in the order [0.1, 10] meters long" at "[0, 500] m/s", and static ones "[0.1,
+    2000] meter long": "consider scaling the objects before passing them on to the physics simulation".
+  - **Open, for KYR-61:** X's default, measured; how groups form, proposed: around streaming sources, which a game
+    places (a player, a camera watched in the game, a blast), nearby ones sharing a simulation, with a gap between the
+    distance that merges two groups and the one that splits them, so a pair at the line does neither each step, and a
+    merge one batch add; and several simulations on one thread pool, which joltc allows (`JPH_PhysicsSystem_Update`
+    takes the job system at each step) and `@kama/jolt` does not yet, since it makes a pool for each system.
 
 - **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
   [examples.md](examples.md) § Decided, 2026-12-07, its built entry, has the game, its cases and its mutations). What

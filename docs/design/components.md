@@ -1658,7 +1658,9 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
      the size plus the offset difference, in `float32`; near things are precise, and far ones lose only what does not
      matter at that distance. A teleport writes both parts: `t.place(zone:, position:)`.
   6. **Directions for elsewhere:** Output draws relative to the camera's zone, so the GPU sees small floats (rendering
-     question 4), and physics runs in a frame around the simulated zones, rebased as its centre zone changes (KYR-17).
+     question 4), and physics runs in a frame around the simulated zones, rebased as its centre zone changes
+     (KYR-17); since 2026-12-15 only past a margin, and far groups in simulations of their own (physics.md § Decided,
+     2026-12-15).
   7. **A zone coordinate is an `int32` per axis:** ±137 million km per axis at 64 m.
   - **The owner asked whether `float64` vectors are a kama gap** ("Would we even need it?"). std::math has `float32`
     vectors only, while its scalar functions come at both widths, and kama's roadmap names none. kyoten does not need
