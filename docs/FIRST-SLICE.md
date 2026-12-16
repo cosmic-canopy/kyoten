@@ -310,16 +310,19 @@ ports 585 B less and 390 B more. On 0.9.1165 the smoke passed natively in debug:
 cases, physics_jolt's 47 and the tool's 648. The hello cube's web code is then 109 B more and fps's 133 B less (fps
 `9c6a880`), the compiler's own. KY-85 and KY-86 are closed, each repro run on both compilers, and kama-jolt's pin is
 raised to 0.9.1165 (`5047227`), its gate green on it. JOLT-13's object layers were laid out from kama-jolt's code,
-which raised question 29: which of Jolt's broad-phase trees a layer's bodies sort into (physics.md § The questions),
-asked at the session's end.
+which raised question 29: which of Jolt's broad-phase trees a layer's bodies sort into. The owner asked for its context
+and the peers, then how many trees is too many: a probe on kama-jolt measured it, and the owner chose (A) on 2026-12-15,
+each pair of sets naming its tree, the adapter naming Jolt's two from each body (physics.md § Decided, 2026-12-15), with
+JOLT-15, a zone's bodies added and removed in one batch, and KYR-89, further trees chosen from the records.
 **Next:**
 - **CI on the push,** a red job fixed first, on kyoten and on each package pushed with it: kama-gpu `6f51118`,
   kama-graphics `309f90a` and kama-jolt `5047227`, kama-jolt's first run on 0.9.1165.
-- **The object layers, JOLT-13's last item, on this machine, once the owner answers question 29** (physics.md § The
-  questions), as question 27 decided (physics.md § Decided, 2026-12-14): no fixed count, each distinct pair of sets a
-  program uses one of Jolt's object layers, tested by one bit of a table of the seam's own, sets changed between
-  steps, the sets kama's `BitSet` with KR-537's `isDisjoint`, equality and hashing, and no workaround. Built test-first
-  in `@kama/jolt`, then KYR-82's part 4, named layers, on them.
+- **The object layers, JOLT-13's last item, on this machine,** as questions 27 and 29 decided (physics.md § Decided,
+  2026-12-14 and 2026-12-15): no fixed count, each distinct pair of sets and tree a program uses one of Jolt's object
+  layers, the tree count set when the system is made, tested by one bit of a table of the seam's own, sets changed
+  between steps, the sets kama's `BitSet` with KR-537's `isDisjoint`, equality and hashing, and no workaround. Built
+  test-first in `@kama/jolt`, then KYR-82's part 4, named layers, on them, the adapter naming the static tree for a
+  collider and the moving tree for a body.
 - **`@kama/jolt` 0.1.1 published** once JOLT-13's layers are built, one version for the row; until then the override
   stands in, and no lock names it.
 - **The Mac and the Linux box rebuild `.kama-pin` at 0.9.1165** (`ab82a732`) after pulling, from a clean clone as

@@ -113,7 +113,7 @@ decided the same day: § Decided, 2026-12-14, question 28):
     `moveBodies` alone.
 
 **JOLT-13's object layers' trees** (asked in the eighty-fourth session, 2026-12-14, as the layers were laid out from
-`@kama/jolt`'s code):
+`@kama/jolt`'s code; decided 2026-12-15: § Decided, 2026-12-15, question 29):
 
 29. **Which of Jolt's broad-phase trees a layer's bodies sort into:** the tree the program names with each layer, as
     `Layers.assign` names a table layer's; trees chosen by group, as Jolt's `BroadPhaseLayerInterfaceMask` chooses
@@ -1055,6 +1055,77 @@ decided the same day: § Decided, 2026-12-14, question 28):
 
     `sitsBelow` always true, run to confirm the reading, survives: it composes more chains than are needed, which
     gives the same place. The other five read as equivalent were not run.
+
+- **2026-12-15, the owner: question 29, (A), each object layer names its broad-phase tree** (the eighty-fourth session,
+  asked in full in the chat as JOLT-13's layers were laid out from `@kama/jolt`'s code). The owner asked first for the
+  context ("I don't understand your question 29... can you give better context? What peers did you check as well?"),
+  then how many trees is too many ("what is the ideal balance?"), noting kyoten's zone grid; then: "kama jolt should
+  basically be a wrapper around jolt and give the more customized control for those things that want to use it ( like
+  an engine such as kyoten ) and kyoten would choose the optimal choice from the data given", and, once the tree count
+  was measured, "Sounds like your recommendations here are what we will go with for now".
+  29. **Question 29, (A): a tree is named with each pair of sets.** `@kama/jolt` takes how many trees (Jolt's
+      broad-phase layers) a system has when it is made, since Jolt makes them once, and each distinct groups, meets
+      and tree a program asks for is one of Jolt's object layers, so two that collide alike may sort into different
+      trees. The binding gives a tree no meaning; the program does. kyoten's Jolt adapter names Jolt's two, as today:
+      the static tree for a collider with no body, the moving tree for a body, and asks again when a body's motion
+      changes (JOLT-14), as Godot's Jolt module moves a body when its mode changes. A game never names a tree.
+      - **Why:** Jolt sorts a body into a tree by its object layer alone (`GetBroadPhaseLayer(ObjectLayer)`), so a wall
+        and a sliding door with the same collision layers would otherwise share one. `@kama/jolt` is a general binding:
+        it keeps Jolt's control, as its table form's `Layers.assign` does, and the engine on it chooses.
+      - **Peers, read at source on 2026-12-14 and 2026-12-15:**
+        - Jolt: the trees a program asks for, up to 256, named for each object layer; "at least 2" and "only a few"
+          (`Docs/Architecture.md`); its samples' five, non-moving, moving, debris, sensor and unused
+          (`Samples/Layers.h`).
+        - Godot's Jolt module: five, chosen by the body's mode: static, static big, dynamic, and two kinds of area. A
+          static body 1,000 m or more along an axis is big, "completely arbitrary, and mostly just needs to capture
+          `WorldBoundaryShape3D`" (`jolt_shaped_object_3d.cpp`).
+        - Godot's own physics: two, `TREE_STATIC` and `TREE_DYNAMIC`, a body's `p_static` choosing, and `set_static`
+          moving it (`godot_broad_phase_3d_bvh.cpp`).
+        - PhysX 5: two query structures, since "There are usually a lot more static actors than dynamic actors in a
+          scene, so they are stored in a separate structure" (`PxSceneQueryDesc.h`), chosen by the actor's class; the
+          program picks each one's kind and the broad-phase algorithm.
+        - Unity Physics: two, `StaticTree` and `DynamicTree` (`Broadphase.cs`). Box2D v3: "One tree for each body
+          type", three. Bullet's `btDbvtBroadphase`: two, a proxy moved to the fixed one once still. Rapier: one
+          (`BroadPhaseBvh`'s `tree: Bvh`).
+        - Not read: Unity's built-in split, which its manual does not state; Unreal's Chaos, whose source needs an
+          account and whose public physics and collision pages say nothing of trees; Havok, closed.
+
+        So every engine a game is written on picks a body's tree itself, from whether it moves. Jolt, a library for
+        engines, asks the program, and Godot answers from the body's mode, as (A) has kyoten's adapter do.
+      - **What a tree costs,** in Jolt's `BroadPhaseQuadTree.cpp`: a step's pair search and each query walk every tree
+        a layer may meet (`tree.HasBodies() && inObjectVsBroadPhaseLayerFilter.ShouldCollide(...)`) and skip any other
+        for that check; only a tree a change made dirty is rebuilt.
+      - **Measured** (a probe on `@kama/jolt` `5047227`, kama 0.9.1165, natively at `--release` on the Windows box, one
+        worker thread, the best of seven runs: 20,000 static boxes in a 200 m square, 3,000 crates dropped on them, 180
+        steps at 60 Hz, then 20,000 rays down; a step's run varies about ±10%):
+
+        | Trees | 180 steps | 20,000 rays |
+        |---|---|---|
+        | 1, static and moving together | 367 ms | 12.8 ms |
+        | 2, Jolt's: static and moving | 376 ms | 12.9 ms |
+        | 33, the static bodies dealt round-robin over 32, each walked | 522 ms | 64.0 ms |
+        | 65, the static bodies dealt by area over 8×8 cells, as zones would deal them | 428 ms | 29.8 ms |
+
+        Each tree a ray must walk costs it about 80 ns, and a tree whose bounds a ray or a body misses is turned away
+        at its root. So the cost is the trees a body or a query must walk, not their count: as few as are walked
+        together, Jolt's two, and another only for a group most bodies and queries skip. Zones are not trees, since
+        each tree is already spatial. One tree and two cost alike here: Jolt rebuilds only the parts of a tree that
+        changed (`QuadTree.h`). The owner: "Your example is likely not equivalent to real games, but it does help give
+        us guidance."
+      - **With it** (the owner: "your batching point is a good call"):
+        - **A zone's bodies enter and leave physics in one batch,** Jolt's `AddBodiesPrepare`, which "can be done on a
+          background thread", `AddBodiesFinalize`, which "atomically adds all bodies", `AddBodiesAbort`, "useful when
+          streaming in level sections and the player decides to go the other way", and `RemoveBodies`
+          (`BodyInterface.h`, `Docs/Architecture.md`: "Always use the batch adding functions when possible!"):
+          `@kama/jolt`'s JOLT-15, used by KYR-61's streaming.
+        - **Trees beyond Jolt's two are kyoten's to choose from the records,** a group most bodies never meet, as
+          Jolt's debris, and a static body far larger than the rest, as Godot's, each measured on a game's scene
+          before it is added: KYR-89.
+        - **A table layer from `Layers.create` is group *i*,** its row what it meets, so the table and the sets are one
+          mechanism, and a query names the groups it meets.
+      - **Rejected:** (B), trees by group, Jolt's `BroadPhaseLayerInterfaceMask`: a tree tied to collision groups, so a
+        wall and a door in one group share it unless a game splits its groups by motion. (C), the binding choosing by
+        motion: simplest to call, but every program on `@kama/jolt` held to two trees.
 
 - **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
   [examples.md](examples.md) § Decided, 2026-12-07, its built entry, has the game, its cases and its mutations). What
