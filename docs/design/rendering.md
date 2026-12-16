@@ -4539,3 +4539,84 @@ the chat that day.
 
   **Rejected:** the lists alone, leaving kama unasked; and waiting for KY-14, until which a loaded material cannot be
   changed.
+- **2026-12-16, built: each glTF mesh's primitives and each material, step 1d's second part's last piece, its first
+  half** (kama-graphics 70c3bdf, its cases sharpened and an index's type checked once in 31dc5a3), as the owner's two
+  entries above. `GLTF.materials()` gives each material at the file's index, a `MeshStandardMaterial` of glTF's
+  factors, linear through the new `Color.fromLinear(r:, g:, b:)`, as three.js r187's `loadMaterial` makes it;
+  `defaultMaterial()` gives glTF's default, r187's `createDefaultMaterial`, one for the file, where a primitive names
+  none; and `meshes()` gives each `GLTFMesh`, its name and its `GLTFPrimitive`s, each its `geometry()` of its accessors
+  under r187's names (`ATTRIBUTES`, else lowercased), its index, a strip or a fan made triangles through
+  `toTrianglesDrawMode`, its `material()` and its `mode()`, a `GLTFMode` of glTF's seven. Primitives of the same
+  attributes, index and mode share one geometry, as r187's `primitiveCache`, and a material a primitive with `COLOR_0`
+  draws has `vertexColors` on. A mesh is refused only where it cannot be drawn as the file means it, each refusal
+  `Invalid` at its JSON pointer, an attribute's name escaped as RFC 6901 escapes it, and the rest is read as three.js
+  reads it. **Settled at the step, for the owner to object to:**
+  - **a material is refused where a factor has the wrong count of numbers or one is past float32's range, and where
+    its `alphaMode` is not one of glTF's three,** as a node's transform of the wrong count or past float32's range is
+    refused, and a primitive's mode glTF does not have. The owner's entry named a mesh's refusals and not a material's.
+    three.js draws each: r187's `loadMaterial` sets `opacity = array[ 3 ]`, which a factor of three numbers does not
+    have, and makes a material whose `alphaMode` is neither `BLEND` nor `MASK` opaque, `transparent = false` and no
+    `alphaTest`;
+  - **a primitive with no `mode` shares a geometry with one whose mode is 4,** which r187's `createPrimitiveKey`
+    tells apart, writing the mode as the file gives it, so it builds the same geometry twice;
+  - **an accessor two geometries use is copied into each,** where three.js shares one `BufferAttribute`, until step 2
+    binds a buffer of the file's own;
+  - **two names three.js names alike are both set, and the later in the file is kept,** as r187 sets each once its
+    accessor loads; and **a name is lowered in ASCII alone,** where JavaScript lowers every letter: glTF's own names
+    are ASCII;
+  - **a point or line primitive is read and kept with its mode, and not yet drawn,** and **a material's alpha,
+    `alphaMode` and `alphaCutoff` are read and not drawn,** every material opaque until the renderer draws
+    transparency (FEATURES' "Alpha: opaque, mask and blend", planned). The fourth part names both.
+
+  41 cases at 70c3bdf, 40 written first and red as the API they call was missing, and one, a node's mesh naming what the
+  file does not have, written after the code and seen red with its check off; four more in 31dc5a3. 52 mutations of
+  70c3bdf, each run alone, the code restored byte for byte: 40 caught, 37 by a case and three by a panic that ends the
+  run, which the gate fails. 11 missed. Six for want of a case, each given one in 31dc5a3: a geometry's key holding its
+  attributes sorted and their accessors; an attribute, `indices` and a `material` naming -1; a `roughnessFactor` past
+  float32's range. Four because `setIndex` already refused every index the loader's own check of its type refused, so
+  the loader now checks it once, through `setIndex`, in its own words. And a uint8 restart of 254, whose case's words
+  the refusal of an index past the last vertex said too: each restart case is now held to the whole message. One did not
+  run, its text mistyped. The attributes case reads an attribute only once `hasAttribute` says it is there, so a dropped
+  one fails a case rather than ending the run in `getAttribute`'s panic. A second pass on 31dc5a3, 12 mutations, each
+  caught, two by a panic. Natively on 0.9.1126 in debug, on the 4090: 1,094 cases, none failed (1,049 before). CI on
+  70c3bdf and 31dc5a3 is green on Linux, Windows and macOS. The cube's web code is unchanged to the byte, 187,079 B of
+  wasm and 20,354 B of JS after brotli. The new code passes `kama check` on kyoten's 0.9.1165 pin as well as on
+  0.9.1126, which kama-graphics' CI runs: 0.9.1165 refuses a writable `Shared` copied out of a `const` place, so its
+  cases hold a loaded geometry or material through a `const` handle. The package's older test files, and the `@kama/gpu`
+  its tests install, do not yet pass on 0.9.1165: that is kama-graphics' bump.
+
+- **2026-12-16, built: a glTF node's mesh drawn in its scene, step 1d's second part's last piece, its second half**
+  (kama-graphics 8025f5e, its cases sharpened in ab589dc), as the owner's entry above on reaching what the loader built,
+  each rule three.js r187's, read at source. A node with a mesh is its mesh's object, as `_loadNodeShallow` makes a node
+  of one object that object: a `Mesh` for one primitive, drawing its `geometry()` and `material()`, and an unnamed
+  `Group` of the primitives' `Mesh`es for several, as `loadMesh` makes them; the node's children go under it. A node
+  with nothing to draw stays a `Group`, where three.js makes an `Object3D`. A mesh more than one of the file's nodes
+  uses, reached or not, as `_markDefs` counts them, is a copy at each, as `_getNodeRef` makes it, sharing its geometries
+  and materials, its top object named with `_instance_` and its use in the walk's order. A mesh's objects are named once
+  every scene's and node's name is taken, as `loadMesh` names them once the mesh loads: by the mesh's name, or `mesh_`
+  and its index, made unique; and a node the file names keeps its name over its mesh's. `GLTF.meshIndexOf(object:)` and
+  `primitiveIndexOf(object:)` say which mesh and primitive a scene's object came from, as `parser.associations` give
+  `meshes` and `primitives`, so a program reaches a scene object's geometry and material through `meshes()` until KY-14.
+  **Settled at the step, for the owner to object to:**
+  - **a point or line primitive is a `Group` standing in for three.js's `Points`, `LineSegments`, `LineLoop` or
+    `Line`,** placed and named as it is, so a node that is one keeps its place, its name and its children, until the
+    renderer draws points and lines. The first half's entry had them read and not placed;
+  - **the meshes' names are taken in the order the walk first meets each mesh.** r187 takes each once its mesh loads,
+    which is that order for a file whose meshes take the same steps to load, and can differ where one waits on more,
+    such as a texture;
+  - **the three lookups answer for every scene's objects, copies included,** as `nodeIndexOf` already does, where r187
+    keeps the last scene's alone;
+  - **`nodeIndexOf`, `meshIndexOf` and `primitiveIndexOf` take a `const` handle,** which a lookup by identity needs and
+    which kama 0.9.1165 asks of a handle read from a `const` place.
+
+  12 cases at 8025f5e, eight with no GPU, each node's objects, names and associations read as a tree, and four drawn on
+  the GPU, each written first: on 70c3bdf's scenes, the two lookups answering `None`, seven of the eight and the first
+  draw were red. The eighth, `None` for an object the file did not make, is green there by construction, and a mutation
+  answering such an object with the first one turns it red. 33 mutations of 8025f5e, each run alone, the code restored
+  byte for byte: 28 caught, 5 missed, each for want of a case, each given one in ab589dc. A fan made a stand-in, and a
+  line, a line loop or a line strip made a `Mesh`, drew what no case read: a fifth draw case draws a fan, read at a
+  texel in each of its two triangles, beside the three over a centre that stays black. A use counted only once names a
+  second copy as the count kept on does: the copies case gains three nodes of one mesh, named `_instance_0` to
+  `_instance_2`. The five, run again on those cases, are each caught. Natively on 0.9.1126 in debug, on the 4090: 1,107
+  cases, none failed (1,094 before). CI on ab589dc, which carries 8025f5e, is green on Linux, Windows and macOS. The
+  cube's web code is unchanged to the byte.

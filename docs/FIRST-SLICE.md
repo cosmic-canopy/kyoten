@@ -5351,47 +5351,38 @@ commit:
     WGSL byte for byte what it was (7a44954, 4f506ca); a value read once a `let` once its WGSL would nest past 32
     levels as WebKit counts, ThreeNative's rule (ffb13df, 7b7915e); and each module counted as Tint and WebKit count
     it, read as their lexers read it and its template lists found as WGSL's spec finds them, one a browser would refuse
-    refused with its line named (c2073ef, 91f5709).
+    refused with its line named (c2073ef, 91f5709);
+  - step 1d's second part's last piece, each mesh's primitives, the owner's two answers of 2026-12-16 (rendering.md §
+    Decided, an entry each, the peers read at source): `GLTF.meshes()`, `materials()` and `defaultMaterial()` at the
+    file's index, each primitive's geometry under three.js's names, a strip or a fan made triangles, each material of
+    glTF's factors, its `vertexColors` on where `COLOR_0` is drawn, and a mesh or a material refused only where it
+    cannot be drawn as the file means it (70c3bdf, 31dc5a3); then a node's mesh in its scene, a `Mesh` or a `Group` of
+    them, named, copied and placed as r187 builds it, and `meshIndexOf` and `primitiveIndexOf(object:)` (8025f5e,
+    ab589dc). A point or line primitive stands as a `Group` until the renderer draws it, and every material is opaque.
 
-  Each has its built entry in rendering.md § Decided, 2026-12-13 or 2026-12-14, and the version's decision is in
+  Each has its built entry in rendering.md § Decided, 2026-12-13 to 2026-12-16, and the version's decision is in
   web-and-native.md § Decided. The owner decided where the loader lives; that a `BufferAttribute` keeps its type, one type holding a typed
   enum, a constructor a component type; that a light is aimed by a typed `LightAim`; that nodes carry three.js's names;
   that the package moves to 0.2.0; that `getObjectByName` searches a node's children until KR-395 lands; and, after a
   survey of the peers each time, that a material's state is one `MaterialState`, that a geometry with no normals is
-  shaded flat while it is drawn, and that vertex colours take a material's `vertexColors`, off by default.
-- **Next here:** the owner's answer on the compiler's depth (rendering.md § Decided, 2026-12-16) has its five parts
-  pushed, each with its mutations run and the cases they called for (kama-graphics 91f5709). CI on c2073ef, part 5, is
-  green on Linux, Windows and macOS, so CI on 91f5709, its mutations' cases, is read first. Then the Mac confirms
-  WebKit's count in Safari, in a short numbered block of the owner's time at a session's start: a page compiling,
-  through Safari's WebGPU, modules one level either side of WebKit's 128, 63 calls and the same inside a parenthesis,
-  126 and 127 parentheses, 126 and 127 unary operators and an array's count at 128 and 129, each expected to compile at 128 and be refused,
-  "maximum parser recursive depth reached", at 129. Safari has no headless mode, so it waits for the owner.
-  Then step 1d's second part's last piece, test-first: each mesh's primitives. The schema gains `meshes`, their
-  primitives and `materials`; a primitive's attributes come from its accessors under three.js's names (r187's
-  `ATTRIBUTES`: `POSITION` `position`, `NORMAL` `normal`, `COLOR_0` `color`, `TEXCOORD_0` `uv` and on, any other name
-  lowercased), its index from `indices`, and a strip or a fan goes through `toTrianglesDrawMode`, as r187's
-  `loadGeometries`; a mesh of one primitive is a `Mesh` and one of several a `Group` of them, named as r187's `loadMesh`
-  names them (`meshDef.name || 'mesh_' + meshIndex`, through `createUniqueName`); a material is a `MeshStandardMaterial`
-  of glTF's factors (`baseColorFactor`, `metallicFactor`, `roughnessFactor`, `emissiveFactor`, `doubleSided`), and
-  glTF's default material where a primitive names none, as r187's `createDefaultMaterial` (white, metalness 1, roughness
-  1), one material a glTF material, its `vertexColors` on when a primitive drawing it has `COLOR_0`, where r187's
-  `assignFinalMaterial` draws a copy, since a geometry with no colour draws as with the flag off (rendering.md § Decided,
-  2026-12-16, the owner's entry on reaching what the loader built). None is needed for flat shading, which the
-  renderer's rule gives a geometry with no normals, so a loaded material's `flatShading()` stays false where three.js's
-  clone says true. `GLTF.materials()` and `meshes()` give them typed, by the file's index, and `meshIndexOf` and
-  `primitiveIndexOf(object:)` which a scene's object came from, as that entry has it. A node with one such object is that
-  object, as r187's `_loadNodeShallow`, and a mesh two nodes use is built for each, as its `_getNodeRef` clones it.
-  A mesh is refused only where it cannot be drawn as the file means it, as the owner's entry of 2026-12-16 has it: a
-  reference to what the file does not have, attributes of different counts, an index past the last vertex, not an
-  unsigned integer or primitive restart's value, a mode glTF does not have. The rest glTF-Validator holds
-  (`lib/src/base/mesh.dart` and `material.dart` at 40a561d) is drawn as three.js draws it, and the fourth part names
-  it. kama's derived reader fills a `Map<string, int64>`, so a primitive's `attributes` are read whole, a custom `_NAME`
-  among them (probed on 0.9.1152, `.scratch/gltf-attrs/probe.kama`). A question that comes up on the way is asked
-  plainly, the problem and the trade-offs first, with the peers surveyed. Then its third part, the cameras as glTF's
-  spec has them, `KHR_lights_punctual`'s lights along their -Z and `Color.fromLinear`, and its fourth, `notDrawn()` and
-  its printing (rendering.md § Decided, 2026-12-14, the owner's two entries), with each rule a drawn mesh breaks
-  (2026-12-16). Then `load(path:)` with the vendored corpus (1e). The goldens come with step 2, and before the first, the owner is asked how Windows' WARP
-  goldens get written.
+  shaded flat while it is drawn, that vertex colours take a material's `vertexColors`, off by default, that the glTF
+  loader refuses only what cannot be drawn as the file means it, and that what it built is reached by its type, at the
+  file's index, a scene's object reached as any object once kama narrows a contract (KY-14).
+- **Next here:** step 1d's second part's last piece is pushed, both halves, each with its mutations run and the cases
+  they called for (kama-graphics ab589dc, rendering.md § Decided, 2026-12-16, two built entries). CI on ab589dc is green
+  on Linux, Windows and macOS. Then the Mac confirms WebKit's count in Safari, in a short numbered block of the owner's
+  time at a session's start: a page compiling, through Safari's WebGPU, modules one level either side of WebKit's 128,
+  63 calls and the same inside a parenthesis, 126 and 127 parentheses, 126 and 127 unary operators and an array's count
+  at 128 and 129, each expected to compile at 128 and be refused, "maximum parser recursive depth reached", at 129.
+  Safari has no headless mode, so it waits for the owner. Then step 1d's third part, test-first: the cameras as glTF's
+  spec has them and `KHR_lights_punctual`'s lights along their -Z, `Color.fromLinear` already in (70c3bdf). Then its
+  fourth, `notDrawn()` and its printing (rendering.md § Decided, 2026-12-14, the owner's two entries), naming each rule
+  a drawn mesh breaks (2026-12-16), a point or line primitive and a material's alpha. Then `load(path:)` with the
+  vendored corpus (1e). kama-graphics moves to kyoten's 0.9.1165 pin as a step of its own: the new code passes on it,
+  and the package's older test files and the `@kama/gpu` its tests install do not yet, 0.9.1165 refusing a writable
+  `Shared` copied out of a `const` place. A question that comes up on the way is asked plainly, the problem and the
+  trade-offs first, with the peers surveyed. The goldens come with step 2, and before the first, the owner is asked how
+  Windows' WARP goldens get written.
 
 ## A1, the hello cube: what "done" means
 
