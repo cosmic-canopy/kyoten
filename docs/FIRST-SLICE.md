@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-14, the eighty-fourth session)
+## Where it stands (2026-12-16, the eighty-fourth session's end)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -313,10 +313,21 @@ raised to 0.9.1165 (`5047227`), its gate green on it. JOLT-13's object layers we
 which raised question 29: which of Jolt's broad-phase trees a layer's bodies sort into. The owner asked for its context
 and the peers, then how many trees is too many: a probe on kama-jolt measured it, and the owner chose (A) on 2026-12-15,
 each pair of sets naming its tree, the adapter naming Jolt's two from each body (physics.md § Decided, 2026-12-15), with
-JOLT-15, a zone's bodies added and removed in one batch, and KYR-89, further trees chosen from the records.
+JOLT-15, a zone's bodies added and removed in one batch, and KYR-89, further trees chosen from the records. The owner
+then gave KYR-61 its direction (physics.md § Decided, 2026-12-15): physics' frame centred near each group of streaming
+sources and moved only past a margin, Jolt kept in single precision, far groups each in a simulation of their own, split
+screen's far players among them, and a note for massive games, worlds seen past every ring, each part asked in full when
+KYR-61 is laid out. CI on the push was green on every job: kyoten's run on `3505dee`, macOS's two parts among them,
+kama-gpu's on `6f51118`, kama-graphics' on `309f90a` and kama-jolt's on `5047227`, its scene's hash held natively on
+arm64 for the first time. The worktrees are removed. Pushed at the owner's word: kama-jolt `112493f`, its decision 8 and
+JOLT-15, and kyoten with the docs on question 29 and KYR-61.
 **Next:**
-- **CI on the push,** a red job fixed first, on kyoten and on each package pushed with it: kama-gpu `6f51118`,
-  kama-graphics `309f90a` and kama-jolt `5047227`, kama-jolt's first run on 0.9.1165.
+- **CI on kama-jolt `112493f`,** read first: its gate was running at the session's end, though the commit is docs and
+  its ROADMAP alone. `.siblings` keeps kama-jolt at `5047227` until the layers move it, so the gate's `check` warns
+  here until then.
+- **`.siblings` moved to kama-graphics' newest,** `91f5709` at the session's end, 11 commits past `309f90a`: the Linux
+  box's `fea8287` and its five parts on the WGSL compiler's depth (rendering.md § Decided, 2026-12-16). The compiler
+  is linked into every game, so the hello cube's web code and fps's are measured on it and written with its reason.
 - **The object layers, JOLT-13's last item, on this machine,** as questions 27 and 29 decided (physics.md § Decided,
   2026-12-14 and 2026-12-15): no fixed count, each distinct pair of sets and tree a program uses one of Jolt's object
   layers, the tree count set when the system is made, tested by one bit of a table of the seam's own, sets changed
@@ -325,8 +336,9 @@ JOLT-15, a zone's bodies added and removed in one batch, and KYR-89, further tre
   collider and the moving tree for a body.
 - **`@kama/jolt` 0.1.1 published** once JOLT-13's layers are built, one version for the row; until then the override
   stands in, and no lock names it.
-- **The Mac and the Linux box rebuild `.kama-pin` at 0.9.1165** (`ab82a732`) after pulling, from a clean clone as
-  AGENTS.kyoten.md § Build says; until then `tools/kama` warns that its compiler is not the one pinned.
+- **The Linux box rebuilds `.kama-pin` at 0.9.1165** (`ab82a732`) after pulling, if it has not, from a clean clone as
+  AGENTS.kyoten.md § Build says; until then `tools/kama` warns that its compiler is not the one pinned. The Mac's is
+  rebuilt (its second session of 2026-12-14).
 - **The Mac and the Linux box,** after pulling, each run `tools/siblings.sh overrides` once and reinstall
   (`tools/kama pkg install kama_workspace.json`); until then their gate fails naming that command.
 - **`@kama/graphics` 0.2.0 published** with its next release (0.1.1 until 2026-12-13, when `DirectionalLight`'s aim
