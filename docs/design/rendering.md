@@ -4666,3 +4666,49 @@ the chat that day.
   **Rejected:** three.js's list of one object a file camera, whose shared camera draws from the origin; both nested, at
   the file's index each with the objects placed for it, which repeats each object's own fields; always placed with no
   switch, as three.js; and the switch off by default, unlike every peer read.
+- **2026-12-16, built: a glTF file's cameras and lights placed in its scenes, step 1d's third part** (kama-graphics
+  5e1a75a, its cases sharpened in c228f48), as the owner's entry above, each rule three.js r187's, read at source. A node's objects are
+  `_loadNodeShallow`'s, in its order: its mesh's object, its camera and its `KHR_lights_punctual` light. A node of one
+  object is that object, of several a `Group` of them, each at the `Group`'s origin and keeping its own name, and of
+  none a `Group`. A perspective camera is a `PerspectiveCamera` of glTF's numbers, its far plane at infinity with no
+  `zfar` and its `aspect()` `None` with no `aspectRatio` (2026-12-14). A directional light is a `DirectionalLight` along
+  its own -Z (2026-12-13), of the file's linear colour and its intensity, at its node's origin, as r187's
+  `lightNode.position.set( 0, 0, 0 )`. An orthographic camera and a point or spot light are a `Group` standing in,
+  placed and named as r187's `OrthographicCamera`, `PointLight` and `SpotLight`, until the renderer draws them
+  (2026-12-13 and 2026-12-14). Names are taken as r187 takes them: the node's, then its camera's where the file names
+  it, at the first node that uses it, as `loadCamera`, then its light's, or `light_` and its index, as `_loadLight`;
+  and each camera no scene reaches once the walk ends, as `getDependencies( 'camera' )`, before the meshes'. A camera
+  or light two nodes use is a copy at each, named `_instance_` and its use, as `_markDefs` and `_getNodeRef` count
+  them. `GLTF.cameras()` and `directionalLights()`, `cameraIndexOf(object:)` and `lightIndexOf(object:)`, and
+  `GLTFLoader.loadCameras()` and `loadLights()` are as the owner decided.
+  **Settled at the step, for the owner to object to:**
+  - **what is refused,** the owner's rule of 2026-12-16 applied to cameras and lights, each `Invalid` at its pointer: a
+    camera or light the file does not have; a type glTF or the extension does not have, or a camera without the
+    projection its type names; a `yfov`, `znear` or `aspectRatio` of 0 or less, an `xmag` or `ymag` of 0, an
+    orthographic `znear` below 0, and a `zfar` not past its `znear`; a colour not of three numbers, a `range` of 0 or
+    less, and a spot's cone out of order; and a number past float32's range. What only breaks glTF-Validator's rules
+    (40a561d, `camera.dart` and `khr_lights_punctual.dart`) is read as r187 reads it: a `yfov` of π or more, a negative
+    `xmag` or `ymag`, a camera with both projections, a colour past 0 to 1, a negative intensity, a directional
+    light's `range`, and a spot light with no `spot`;
+  - **a file's cameras and lights are checked with their switches off too,** so a file loads alike as a prop and as a
+    level;
+  - **a sun's intensity is the file's number,** as r187 copies `lightDef.intensity` into three.js's;
+  - **`cameras()` and `directionalLights()` give a new list each call,** of handles to the scene's objects. kama
+    0.9.1165 hands no writable `Shared` out of a `const` place, so a list read through `const ref` gives read-only
+    handles; a list given by value gives a program holding its `GLTF` writable ones on both pins. Probed on 0.9.1165,
+    `scenes()`, `materials()` and a primitive's `material()` reached through `meshes()` give read-only handles, so there
+    a loaded material cannot be recoloured: kama-graphics' bump to 0.9.1165 gives them by value as well;
+  - **both halves in one commit,** where the plan had one each, since they share the walk that places them.
+
+  24 cases at 5e1a75a, 20 with no GPU, each node's objects, names, lists and associations read as a tree, and 4 drawn
+  on the GPU, each written first: the tests' check was red on the missing API, the switches and the four lookups, and
+  each case was green on its first run, so each is proved by mutation. 99 mutations of 5e1a75a, each run alone, the
+  code restored byte for byte: 82 caught, 17 missed, each for want of a case, each given one in c228f48. The copies
+  cases placed two of their three uses, so a use counted only once named as the count kept on does: each places three,
+  and a light two nodes use is read beside them. A light named "" was left unnamed where r187 names it `light_` and its
+  index; a node of a mesh and a light, and a one-primitive mesh in a node's `Group`, were built and not read; and seven
+  members past float32's range, a node's camera at the file's count, a colour of two numbers and a spot's cone out to
+  π/2 went untried. The 17, run again on those cases, are each caught, two by the trap of an index past its list.
+  Natively on 0.9.1126 in debug, on the 4090: 1,131 cases, none failed (1,107 before). On 0.9.1165 the new code
+  checks, the older test files' 12 errors and `@kama/gpu` 0.1.0's left as before. CI on 5e1a75a is green on Linux,
+  Windows and macOS. The cube's web code is unchanged to the byte, 207,433 B on emcc 7.0.4.

@@ -364,8 +364,8 @@ cases, and a dry run of the publish holds 606 files, 1,004,242 B.
 - **The Mac,** after pulling, runs `tools/siblings.sh overrides` once and reinstalls
   (`tools/kama pkg install kama_workspace.json`); until then its gate fails naming that command. The Linux box's are
   done, and its `.kama-pin` is rebuilt at 0.9.1165 (2026-12-16), as the Mac's is (2026-12-14).
-- **`.siblings` moved to kama-graphics `ab589dc`, and kama-jolt `e3423b1`, docs alone,** four commits past `91f5709`: the Linux box's glTF meshes, materials
-  and a node's mesh in its scene (rendering.md § Decided, 2026-12-16, two built entries). No game loads a glTF file
+- **`.siblings` moved to kama-graphics `c228f48`, and kama-jolt `e3423b1`, docs alone,** six commits past `91f5709`: the Linux box's glTF meshes, materials,
+  a node's mesh in its scene, and a file's cameras and lights (rendering.md § Decided, 2026-12-16, three built entries). No game loads a glTF file
   yet, and `@kama/graphics`' own cube's web code is unchanged to the byte, so the games' are expected to be; they are
   measured all the same.
 - **`@kama/graphics` 0.2.0 published** with its next release (0.1.1 until 2026-12-13, when `DirectionalLight`'s aim
@@ -5428,7 +5428,13 @@ commit:
     glTF's factors, its `vertexColors` on where `COLOR_0` is drawn, and a mesh or a material refused only where it
     cannot be drawn as the file means it (70c3bdf, 31dc5a3); then a node's mesh in its scene, a `Mesh` or a `Group` of
     them, named, copied and placed as r187 builds it, and `meshIndexOf` and `primitiveIndexOf(object:)` (8025f5e,
-    ab589dc). A point or line primitive stands as a `Group` until the renderer draws it, and every material is opaque.
+    ab589dc). A point or line primitive stands as a `Group` until the renderer draws it, and every material is opaque;
+  - step 1d's third part, a file's cameras and `KHR_lights_punctual` lights, the owner's answer of 2026-12-16
+    (rendering.md § Decided, the peers read at source): each placed in its node as r187 places it, a perspective camera
+    a `PerspectiveCamera` and a directional light a `DirectionalLight` along its own -Z, an orthographic camera and a
+    point or spot light a `Group` standing in; `GLTF.cameras()` and `directionalLights()`, one for each node that uses
+    one, `cameraIndexOf` and `lightIndexOf(object:)`, and `GLTFLoader.loadCameras()` and `loadLights()`, on by default;
+    and a camera or light refused only where it cannot be drawn as the file means it (5e1a75a, c228f48).
 
   Each has its built entry in rendering.md § Decided, 2026-12-13 to 2026-12-16, and the version's decision is in
   web-and-native.md § Decided. The owner decided where the loader lives; that a `BufferAttribute` keeps its type, one type holding a typed
@@ -5436,24 +5442,27 @@ commit:
   that the package moves to 0.2.0; that `getObjectByName` searches a node's children until KR-395 lands; and, after a
   survey of the peers each time, that a material's state is one `MaterialState`, that a geometry with no normals is
   shaded flat while it is drawn, that vertex colours take a material's `vertexColors`, off by default, that the glTF
-  loader refuses only what cannot be drawn as the file means it, and that what it built is reached by its type, at the
-  file's index, a scene's object reached as any object once kama narrows a contract (KY-14).
-- **Next here:** step 1d's second part's last piece is pushed, both halves, each with its mutations run and the cases
-  they called for (kama-graphics ab589dc, rendering.md § Decided, 2026-12-16, two built entries). CI on ab589dc is green
-  on Linux, Windows and macOS. Then the Mac confirms WebKit's count in Safari, in a short numbered block of the owner's
-  time at a session's start: a page compiling, through Safari's WebGPU, modules one level either side of WebKit's 128,
-  63 calls and the same inside a parenthesis, 126 and 127 parentheses, 126 and 127 unary operators and an array's count
-  at 128 and 129, each expected to compile at 128 and be refused, "maximum parser recursive depth reached", at 129.
-  Safari has no headless mode, so it waits for the owner. Then step 1d's third part, test-first: the cameras as glTF's
-  spec has them and `KHR_lights_punctual`'s lights along their -Z, `Color.fromLinear` already in (70c3bdf). Then its
-  fourth, `notDrawn()` and its printing (rendering.md § Decided, 2026-12-14, the owner's two entries), naming each rule
-  a drawn mesh breaks (2026-12-16), a point or line primitive and a material's alpha. Then `load(path:)` with the
-  vendored corpus (1e). kama-graphics' own pin stays at 0.9.1126 until `@kama/gpu` 0.1.1 is published (§ Where it
-  stands), since 0.9.1156 and later refuse the 0.1.0 its tests install. The new code passes on 0.9.1165 already, and on
-  that bump the package's older test files hold a `Shared` read from a `const` place through a `const` handle, as
-  0.9.1165 asks. A question that comes up on the way is asked plainly, the problem and the trade-offs first, with the
-  peers surveyed. The goldens come with step 2, and before the first, the owner is asked how Windows' WARP goldens get
-  written.
+  loader refuses only what cannot be drawn as the file means it, that what it built is reached by its type, at the
+  file's index, a scene's object reached as any object once kama narrows a contract (KY-14), and that a file's cameras
+  and lights are placed by default, a switch on the loader skipping them, and listed by their type.
+- **Next here:** step 1d's third part is pushed, its mutations run and the cases they called for (kama-graphics c228f48,
+  rendering.md § Decided, 2026-12-16, its built entry). CI on 5e1a75a is green on Linux, Windows and macOS, and
+  c228f48's, the cases alone, is read first. Then the Mac confirms WebKit's count in Safari, in a short numbered block
+  of the owner's time at a session's start: a page compiling, through Safari's WebGPU, modules one level either side of
+  WebKit's 128, 63 calls and the same inside a parenthesis, 126 and 127 parentheses, 126 and 127 unary operators and an
+  array's count at 128 and 129, each expected to compile at 128 and be refused, "maximum parser recursive depth
+  reached", at 129. Safari has no headless mode, so it waits for the owner. Then step 1d's fourth part, test-first,
+  `notDrawn()` and its printing (rendering.md § Decided, 2026-12-14, the owner's two entries), naming each rule a drawn
+  mesh breaks (2026-12-16), a point or line primitive, a material's alpha, and an orthographic camera and a point or
+  spot light, each kept by the third part. Then `load(path:)` with the vendored corpus (1e). kama-graphics' own pin
+  stays at 0.9.1126 until `@kama/gpu` 0.1.1 is published (§ Where it stands), since 0.9.1156 and later refuse the 0.1.0
+  its tests install. The new code passes on 0.9.1165 already, and on that bump the package's older test files hold a
+  `Shared` read from a `const` place through a `const` handle, as 0.9.1165 asks, and `GLTF.scenes()`, `materials()` and
+  `meshes()` give writable handles as `cameras()` does, by value: on 0.9.1165 a handle read through their `const ref`
+  lists, a primitive's `material()` among them, is read-only, so a loaded material cannot be recoloured (probed
+  2026-12-16; the built entry of step 1d's third part). A question that comes up on the way is asked plainly, the
+  problem and the trade-offs first, with the peers surveyed. The goldens come with step 2, and before the first, the
+  owner is asked how Windows' WARP goldens get written.
 
 ## A1, the hello cube: what "done" means
 
