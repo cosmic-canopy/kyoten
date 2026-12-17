@@ -35,6 +35,7 @@ import {
     kyoten::physics::BodyId, kyoten::physics::CharacterId, kyoten::physics::BodyShape, kyoten::physics::BodyState,
     kyoten::physics::CharacterMoved, kyoten::physics::Character, kyoten::physics::CharacterGround,
     kyoten::physics::GroundState, kyoten::physics::ColliderShape, kyoten::physics::MotionType as BodyMotionType,
+    kyoten::physics::LayerSet,
     jolt::PhysicsSystem, jolt::PhysicsError, jolt::Layers, jolt::Shape, jolt::BodyCreationSettings, jolt::MotionType,
     jolt::StepReport, jolt::CharacterVirtualSettings, jolt::ExtendedUpdateSettings, jolt::CharacterContact,
     jolt::PhysicsSettings as JoltSettings, jolt::BodyId as JoltBody, jolt::CharacterId as JoltCharacter,
@@ -100,9 +101,19 @@ type resource Jolt implements PhysicsBackend<This> {
         };
     }
 
+    // Moving a body or a character to another layer set: Jolt's layers by set are this adapter's next step, so until
+    // then each body is in Jolt's two fixed layers, as `Default` meeting `Default`, which no send can change.
+    public fn void setBodyLayers(BodyId body, const ref LayerSet layers) {
+        panic(msg: "physics_jolt: a body moved to another layer set waits for the adapter's layers by set");
+    }
+    public fn void setCharacterLayers(CharacterId character, const ref LayerSet layers) {
+        panic(msg: "physics_jolt: a character moved to another layer set waits for the adapter's layers by set");
+    }
+
     // A static body of `shape` at `position` turned by `rotation`; refused as `Shape` for a box Jolt cannot hold (a
     // half size not above its 0.05 m convex radius, or not finite), and as `BodyLimit` when it holds its bodies.
-    public fn Result<BodyId, PhysicsRefused> addStatic(BodyShape shape, F32Vec3 position, F32Quat rotation) {
+    public fn Result<BodyId, PhysicsRefused> addStatic(BodyShape shape, F32Vec3 position, F32Quat rotation,
+                                                       const ref LayerSet layers) {
         Result<Shape, PhysicsRefused> made = shapeOf(shape: shape);
         match (give made) {
             case Ok(value: s): {
@@ -122,7 +133,7 @@ type resource Jolt implements PhysicsBackend<This> {
     // moving layer; refused as `Shape` for a box Jolt cannot hold or a density not above 0 or not finite, and as
     // `BodyLimit` when it holds its bodies.
     public fn Result<BodyId, PhysicsRefused> addMoving(BodyShape shape, F32Vec3 position, F32Quat rotation,
-                                                       BodyMotionType motion) {
+                                                       BodyMotionType motion, const ref LayerSet layers) {
         Result<Shape, PhysicsRefused> made = shapeOf(shape: shape);
         match (give made) {
             case Ok(value: s): {
@@ -188,7 +199,8 @@ type resource Jolt implements PhysicsBackend<This> {
     // A character standing at `position`, of `character`'s capsule and walk; refused as `Shape` for a capsule Jolt
     // cannot hold (a radius not above 0, a height below twice it, or either not finite), and as `BodyLimit` for a solid
     // one when the system holds its bodies already, since its inner body is one of them.
-    public fn Result<CharacterId, PhysicsRefused> addCharacter(const ref Character character, F32Vec3 position) {
+    public fn Result<CharacterId, PhysicsRefused> addCharacter(const ref Character character, F32Vec3 position,
+                                                               const ref LayerSet layers) {
         float32 half = character.height * 0.5;
         float32 cylinder = half - character.radius;
         CharacterVirtualSettings s = CharacterVirtualSettings.defaults();

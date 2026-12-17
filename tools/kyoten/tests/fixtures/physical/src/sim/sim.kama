@@ -5,7 +5,8 @@
 // there, each place it is asked to printed in whole centimetres; a `Door` slides along +X at 1 m/s, moved by the game. A dynamic body's mass is its density times its box's
 // volume: a push's impulse changes its velocity at once by it, and its force over the next step; a velocity set takes
 // its place. Each push is printed as it is asked, in whole newtons and newton seconds, and each velocity set in whole
-// centimetres a second.
+// centimetres a second. A body or character moved to another layer set prints its layers' numbers, those it is in and
+// those it meets.
 
 import {
     core::println, std::math::F32Vec3, std::math::F32Quat, std::collections::SortedMap, std::collections::DynamicArray, kyoten::frame::Time, kyoten::world::WorldTransform, kyoten::world::RelativeTransform, kyoten::world::SendValue,
@@ -15,10 +16,19 @@ import {
     kyoten::physics::Physics, kyoten::physics::Character, kyoten::physics::CharacterMotion,
     kyoten::physics::CharacterGround, kyoten::physics::GroundState, kyoten::physics::Collider,
     kyoten::physics::Body, kyoten::physics::BodyMotion, kyoten::physics::Push, kyoten::physics::SetVelocity,
-    kyoten::frame::Handle, kyoten::frame::WorldPlace,
+    kyoten::physics::LayerSet, kyoten::frame::Handle, kyoten::frame::WorldPlace,
 };
 
 export { Fake, Door, walk, slide, report, moving, movingChild, counted, looked, push, shove, boost, dropped };
+
+// `layers` as "in 1 meets 0,2".
+fn string numbersOf(const ref LayerSet layers) {
+    string groups = "";
+    foreach (isize i in layers.groups()) { groups = groups.isEmpty() ? "${i}" : groups + ",${i}"; }
+    string meets = "";
+    foreach (isize i in layers.meets()) { meets = meets.isEmpty() ? "${i}" : meets + ",${i}"; }
+    return "in " + groups + " meets " + meets;
+}
 
 // A door the game slides.
 @generate(Serializable, Deserializable)
@@ -86,7 +96,8 @@ type resource Fake implements PhysicsBackend<This> {
         return Result::Ok(value: Fake.of(limit: settings.bodies, gravity: settings.gravity));
     }
 
-    public fn Result<BodyId, PhysicsRefused> addStatic(BodyShape shape, F32Vec3 position, F32Quat rotation) {
+    public fn Result<BodyId, PhysicsRefused> addStatic(BodyShape shape, F32Vec3 position, F32Quat rotation,
+                                                       const ref LayerSet layers) {
         F32Vec3 h = shape.halfExtent;
         if (!(h.x > 0.0 && h.y > 0.0 && h.z > 0.0)) { return Result::Err(error: PhysicsRefused::Shape); }
         if (this.held >= this.limit) { return Result::Err(error: PhysicsRefused::BodyLimit); }
@@ -101,7 +112,8 @@ type resource Fake implements PhysicsBackend<This> {
         return Result::Ok(value: BodyId.of(raw: id));
     }
 
-    public fn Result<BodyId, PhysicsRefused> addMoving(BodyShape shape, F32Vec3 position, F32Quat rotation, MotionType motion) {
+    public fn Result<BodyId, PhysicsRefused> addMoving(BodyShape shape, F32Vec3 position, F32Quat rotation, MotionType motion,
+                                                       const ref LayerSet layers) {
         F32Vec3 h = shape.halfExtent;
         if (!(h.x > 0.0 && h.y > 0.0 && h.z > 0.0) || !(shape.density > 0.0)) { return Result::Err(error: PhysicsRefused::Shape); }
         if (this.held >= this.limit) { return Result::Err(error: PhysicsRefused::BodyLimit); }
@@ -162,6 +174,12 @@ type resource Fake implements PhysicsBackend<This> {
         this.bodies.put(key: body.raw(), value: k);
     }
 
+    public fn void setBodyLayers(BodyId body, const ref LayerSet layers) {
+        uint64 id = body.raw();
+        string set = numbersOf(layers: layers);
+        println(s: "layers: body ${id} " + set);
+    }
+
     public fn BodyState bodyState(BodyId body) {
         Kept k = this.bodies.getRef(key: body.raw());
         bool still = k.linear.x == 0.0 && k.linear.y == 0.0 && k.linear.z == 0.0;
@@ -169,7 +187,8 @@ type resource Fake implements PhysicsBackend<This> {
                             sleeping: still);
     }
 
-    public fn Result<CharacterId, PhysicsRefused> addCharacter(const ref Character character, F32Vec3 position) {
+    public fn Result<CharacterId, PhysicsRefused> addCharacter(const ref Character character, F32Vec3 position,
+                                                               const ref LayerSet layers) {
         if (character.solid) {
             if (this.held >= this.limit) { return Result::Err(error: PhysicsRefused::BodyLimit); }
             this.held = this.held + 1;
@@ -178,6 +197,12 @@ type resource Fake implements PhysicsBackend<This> {
         uint64 id = this.next;
         this.next = this.next + 1;
         return Result::Ok(value: CharacterId.of(raw: id));
+    }
+
+    public fn void setCharacterLayers(CharacterId character, const ref LayerSet layers) {
+        uint64 id = character.raw();
+        string set = numbersOf(layers: layers);
+        println(s: "layers: character ${id} " + set);
     }
 
     public fn void removeCharacter(CharacterId character) { }

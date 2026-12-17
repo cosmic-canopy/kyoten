@@ -3,7 +3,7 @@
 // processors are called as the generated world calls them, with the fake for the backend the game would name.
 
 import {
-    Tally, std::math::F32Vec3, std::math::F32Quat, std::math::acos, std::collections::SortedMap, std::collections::DynamicArray,
+    Tally, shownSet, namesOf, std::math::F32Vec3, std::math::F32Quat, std::math::acos, std::collections::SortedMap, std::collections::DynamicArray,
     kyoten::frame::Handle, kyoten::frame::ZoneCoord, kyoten::frame::Time,
     kyoten::world::WorldTransform, kyoten::world::RelativeTransform, kyoten::world::placeChild, kyoten::world::ZoneGrid,
     kyoten::physics::PhysicsBackend, kyoten::physics::PhysicsSettings, kyoten::physics::PhysicsRefused,
@@ -12,7 +12,8 @@ import {
     kyoten::physics::MotionType, kyoten::physics::Body, kyoten::physics::BodyMotion, kyoten::physics::Push,
     kyoten::physics::SetVelocity,
     kyoten::physics::Character, kyoten::physics::CharacterMotion, kyoten::physics::CharacterGround,
-    kyoten::physics::GroundState,
+    kyoten::physics::GroundState, kyoten::physics::CollisionLayers, kyoten::physics::LayerSet, kyoten::physics::LayerTable,
+    kyoten::physics::moveLayers, kyoten::records::LayerRow,
     kyoten::physics::addCollider, kyoten::physics::removeCollider, kyoten::physics::addBody, kyoten::physics::removeBody,
     kyoten::physics::addCharacter, kyoten::physics::removeCharacter, kyoten::physics::moveBodies,
     kyoten::physics::moveCharacters, kyoten::physics::simulate, kyoten::physics::readBodies, kyoten::physics::readChildBodies,
@@ -74,6 +75,7 @@ type resource FakeBackend implements PhysicsBackend<This> {
     float32 lastDtHeld = 0.0;
     int32 stepsHeld = 0;
     Push lastPushHeld = Push.make();
+    SortedMap<uint64, string> layersHeldBy;
 
     ctor of(int32 limit, F32Vec3 gravity) {
         this.limit = limit;
@@ -81,6 +83,7 @@ type resource FakeBackend implements PhysicsBackend<This> {
         this.moving = SortedMap.empty();
         this.asked = DynamicArray.empty();
         this.where = SortedMap.empty();
+        this.layersHeldBy = SortedMap.empty();
         this.lastShapeHeld = BodyShape.box(halfExtent: F32Vec3.zero());
         this.lastAtHeld = F32Vec3.zero();
         this.lastTurnHeld = F32Quat.identity();
@@ -91,7 +94,8 @@ type resource FakeBackend implements PhysicsBackend<This> {
         return Result::Ok(value: FakeBackend.of(limit: settings.bodies, gravity: settings.gravity));
     }
 
-    public fn Result<BodyId, PhysicsRefused> addStatic(BodyShape shape, F32Vec3 position, F32Quat rotation) {
+    public fn Result<BodyId, PhysicsRefused> addStatic(BodyShape shape, F32Vec3 position, F32Quat rotation,
+                                                       const ref LayerSet layers) {
         F32Vec3 h = shape.halfExtent;
         if (!(h.x > 0.0 && h.y > 0.0 && h.z > 0.0)) { return Result::Err(error: PhysicsRefused::Shape); }
         if (this.held >= this.limit) { return Result::Err(error: PhysicsRefused::BodyLimit); }
@@ -99,13 +103,15 @@ type resource FakeBackend implements PhysicsBackend<This> {
         uint64 id = this.next;
         this.next = this.next + 1;
         this.asked.add(item: "static ${id}");
+        this.layersHeldBy.put(key: id, value: shownSet(s: layers));
         this.lastShapeHeld = shape;
         this.lastAtHeld = position;
         this.lastTurnHeld = rotation;
         return Result::Ok(value: BodyId.of(raw: id));
     }
 
-    public fn Result<BodyId, PhysicsRefused> addMoving(BodyShape shape, F32Vec3 position, F32Quat rotation, MotionType motion) {
+    public fn Result<BodyId, PhysicsRefused> addMoving(BodyShape shape, F32Vec3 position, F32Quat rotation, MotionType motion,
+                                                       const ref LayerSet layers) {
         F32Vec3 h = shape.halfExtent;
         if (!(h.x > 0.0 && h.y > 0.0 && h.z > 0.0) || !(shape.density > 0.0)) { return Result::Err(error: PhysicsRefused::Shape); }
         if (this.held >= this.limit) { return Result::Err(error: PhysicsRefused::BodyLimit); }
@@ -114,12 +120,20 @@ type resource FakeBackend implements PhysicsBackend<This> {
         this.next = this.next + 1;
         string kind = motion == MotionType::Dynamic ? "dynamic" : "kinematic";
         this.asked.add(item: kind + " ${id}");
+        this.layersHeldBy.put(key: id, value: shownSet(s: layers));
         float32 mass = shape.density * 8.0 * h.x * h.y * h.z;
         this.moving.put(key: id, value: FakeBody.of(at: position, turn: rotation, motion: motion, mass: mass));
         this.lastShapeHeld = shape;
         this.lastAtHeld = position;
         this.lastTurnHeld = rotation;
         return Result::Ok(value: BodyId.of(raw: id));
+    }
+
+    public fn void setBodyLayers(BodyId body, const ref LayerSet layers) {
+        uint64 id = body.raw();
+        string seen = shownSet(s: layers);
+        this.asked.add(item: "layers body ${id}: " + seen);
+        this.layersHeldBy.put(key: id, value: give seen);
     }
 
     public fn void removeBody(BodyId body) {
@@ -189,7 +203,8 @@ type resource FakeBackend implements PhysicsBackend<This> {
         return BodyState.of(position: b.at, rotation: b.turn, linear: b.linear, angular: b.angular, sleeping: still);
     }
 
-    public fn Result<CharacterId, PhysicsRefused> addCharacter(const ref Character character, F32Vec3 position) {
+    public fn Result<CharacterId, PhysicsRefused> addCharacter(const ref Character character, F32Vec3 position,
+                                                               const ref LayerSet layers) {
         if (character.solid) {
             if (this.held >= this.limit) { return Result::Err(error: PhysicsRefused::BodyLimit); }
             this.held = this.held + 1;
@@ -197,9 +212,17 @@ type resource FakeBackend implements PhysicsBackend<This> {
         uint64 id = this.next;
         this.next = this.next + 1;
         this.asked.add(item: "character ${id}");
+        this.layersHeldBy.put(key: id, value: shownSet(s: layers));
         this.where.put(key: id, value: position);
         this.lastAtHeld = position;
         return Result::Ok(value: CharacterId.of(raw: id));
+    }
+
+    public fn void setCharacterLayers(CharacterId character, const ref LayerSet layers) {
+        uint64 id = character.raw();
+        string seen = shownSet(s: layers);
+        this.asked.add(item: "layers character ${id}: " + seen);
+        this.layersHeldBy.put(key: id, value: give seen);
     }
 
     public fn void removeCharacter(CharacterId character) {
@@ -279,6 +302,8 @@ type resource FakeBackend implements PhysicsBackend<This> {
     // Body `id`'s velocities as the fake holds them now, before its next step.
     public const fn F32Vec3 linearOf(uint64 id) { FakeBody b = this.moving.getRef(key: id); return b.linear; }
     public const fn F32Vec3 angularOf(uint64 id) { FakeBody b = this.moving.getRef(key: id); return b.angular; }
+    // The layer set body or character `id` was made in or last moved to, as "in 1 meets 0".
+    public const fn string layersOf(uint64 id) { return copy this.layersHeldBy.getRef(key: id); }
 }
 
 // The angular velocity that turns `from` to `to` over `dt`, about the world's axes, the shorter way round: zero for the
@@ -365,7 +390,7 @@ fn void colliders(ref Tally t) {
     at.rotateY(by: 0.5);
     Handle me = Handle.of(slot: 3, generation: 1);
     Result<Unit, PhysicsRefused> added = addCollider(physics: p, grid: ZoneGrid.of(size: 64), me: me,
-                                                     collider: Collider.make(), transform: at);
+                                                     collider: Collider.make(), layers: CollisionLayers.make(), transform: at);
     string why = "";
     match (added) { case Ok(value: u): { } case Err(error: e): { why = "refused: " + e.message(); } };
     BodyShape shape = p.solver().lastShape();
@@ -398,7 +423,7 @@ fn void colliders(ref Tally t) {
     child.scale = F32Vec3.of(x: 2.0, y: 4.0, z: 6.0);
     placeChild(child: child, under: parent.world(), cuts: parent.cuts());
     Result<Unit, PhysicsRefused> held = addCollider(physics: kin, grid: ZoneGrid.of(size: 64), me: me,
-                                                    collider: Collider.make(), transform: child);
+                                                    collider: Collider.make(), layers: CollisionLayers.make(), transform: child);
     string whyKin = "";
     match (held) { case Ok(value: u): { } case Err(error: e): { whyKin = "refused: " + e.message(); } };
     BodyShape kinShape = kin.solver().lastShape();
@@ -420,7 +445,7 @@ fn void colliders(ref Tally t) {
 
     Physics<FakeBackend> wide = world();
     Result<Unit, PhysicsRefused> wider = addCollider(physics: wide, grid: ZoneGrid.of(size: 128), me: me,
-                                                     collider: Collider.make(), transform: crate());
+                                                     collider: Collider.make(), layers: CollisionLayers.make(), transform: crate());
     F32Vec3 there = wide.solver().lastAt();
     t.verdict(name: "physics: a collider's place in the frame takes the scene's zone size from its grid",
               why: nearVec(a: there, b: F32Vec3.of(x: 108.0, y: 1.0, z: 0.0)) ? "" : "at " + shown(v: there) + ", wanted (108, 1, 0) with 128 m zones");
@@ -439,9 +464,9 @@ fn void refusals(ref Tally t) {
     Physics<FakeBackend> p = world();
     match (give made) { case Ok(value: m): { p = give m; } case Err(error: e): { } };
     Result<Unit, PhysicsRefused> first = addCollider(physics: p, grid: ZoneGrid.make(), me: Handle.of(slot: 1, generation: 1),
-                                                     collider: Collider.make(), transform: crate());
+                                                     collider: Collider.make(), layers: CollisionLayers.make(), transform: crate());
     Result<Unit, PhysicsRefused> second = addCollider(physics: p, grid: ZoneGrid.make(), me: Handle.of(slot: 2, generation: 1),
-                                                      collider: Collider.make(), transform: crate());
+                                                      collider: Collider.make(), layers: CollisionLayers.make(), transform: crate());
     string why = "";
     match (first) { case Ok(value: u): { } case Err(error: e): { why = "the first refused: " + e.message(); } };
     match (second) {
@@ -462,7 +487,7 @@ fn void refusals(ref Tally t) {
     WorldTransform flat = crate();
     flat.scale = F32Vec3.of(x: 1.0, y: 0.0, z: 1.0);
     Result<Unit, PhysicsRefused> none = addCollider(physics: q, grid: ZoneGrid.make(), me: Handle.of(slot: 1, generation: 1),
-                                                    collider: Collider.make(), transform: flat);
+                                                    collider: Collider.make(), layers: CollisionLayers.make(), transform: flat);
     string whyShape = "made";
     match (none) {
         case Ok(value: u): { }
@@ -478,7 +503,7 @@ fn void characters(ref Tally t) {
     WorldTransform at = crate();
     at.position.y = 0.5;
     Result<Unit, PhysicsRefused> added = addCharacter(physics: p, grid: grid, me: me, character: Character.make(),
-                                                      transform: at);
+                                                      layers: CollisionLayers.make(), transform: at);
     string why = "";
     match (added) { case Ok(value: u): { } case Err(error: e): { why = "refused: " + e.message(); } };
     F32Vec3 stood = p.solver().lastAt();
@@ -579,8 +604,8 @@ fn void bodies(ref Tally t) {
     at.rotateY(by: 0.5);
     Collider light = Collider.make();
     light.density = 50.0;
-    string why = refusedAs(r: addBody(physics: p, grid: grid, me: me, body: Body.make(), collider: light, transform: at));
-    if (why.isEmpty()) { why = refusedAs(r: addCollider(physics: p, grid: grid, me: me, collider: light, transform: at)); }
+    string why = refusedAs(r: addBody(physics: p, grid: grid, me: me, body: Body.make(), collider: light, layers: CollisionLayers.make(), transform: at));
+    if (why.isEmpty()) { why = refusedAs(r: addCollider(physics: p, grid: grid, me: me, collider: light, layers: CollisionLayers.make(), transform: at)); }
     string said = p.solver().said();
     BodyShape shape = p.solver().lastShape();
     F32Vec3 placed = p.solver().lastAt();
@@ -598,9 +623,9 @@ fn void bodies(ref Tally t) {
 
     // `Collider`'s hook first: its static body is replaced.
     Physics<FakeBackend> q = world();
-    string whyFirst = refusedAs(r: addCollider(physics: q, grid: grid, me: me, collider: Collider.make(), transform: at));
+    string whyFirst = refusedAs(r: addCollider(physics: q, grid: grid, me: me, collider: Collider.make(), layers: CollisionLayers.make(), transform: at));
     if (whyFirst.isEmpty()) {
-        whyFirst = refusedAs(r: addBody(physics: q, grid: grid, me: me, body: Body.make(), collider: Collider.make(), transform: at));
+        whyFirst = refusedAs(r: addBody(physics: q, grid: grid, me: me, body: Body.make(), collider: Collider.make(), layers: CollisionLayers.make(), transform: at));
     }
     string saidFirst = q.solver().said();
     isize keptFirst = q.bodies();
@@ -614,8 +639,8 @@ fn void bodies(ref Tally t) {
     Physics<FakeBackend> r = world();
     Collider none = Collider.make();
     none.density = 0.0;
-    Result<Unit, PhysicsRefused> kept = addCollider(physics: r, grid: grid, me: me, collider: none, transform: at);
-    Result<Unit, PhysicsRefused> refused = addBody(physics: r, grid: grid, me: me, body: Body.make(), collider: none, transform: at);
+    Result<Unit, PhysicsRefused> kept = addCollider(physics: r, grid: grid, me: me, collider: none, layers: CollisionLayers.make(), transform: at);
+    Result<Unit, PhysicsRefused> refused = addBody(physics: r, grid: grid, me: me, body: Body.make(), collider: none, layers: CollisionLayers.make(), transform: at);
     string whyRefused = "made with no density";
     match (refused) {
         case Ok(value: u): { }
@@ -634,7 +659,7 @@ fn void bodies(ref Tally t) {
     WorldTransform door = crate();
     door.place(zone: ZoneCoord.of(x: 1, y: 0, z: 0), position: F32Vec3.of(x: -20.0, y: 1.0, z: 0.0));
     Body swing = kinematic();
-    string whyKin = refusedAs(r: addBody(physics: k, grid: grid, me: me, body: swing, collider: Collider.make(), transform: door));
+    string whyKin = refusedAs(r: addBody(physics: k, grid: grid, me: me, body: swing, collider: Collider.make(), layers: CollisionLayers.make(), transform: door));
     door.position.x = -19.0;
     door.rotateY(by: 0.25);
     moveBodies(physics: k, grid: grid, me: me, body: swing, transform: door, push: idle, velocity: still, time: Time.of(dt: 0.5, step: 1));
@@ -670,7 +695,7 @@ fn void bodies(ref Tally t) {
     Physics<FakeBackend> d = world();
     WorldTransform box = crate();
     Body falls = Body.make();
-    string whyDyn = refusedAs(r: addBody(physics: d, grid: grid, me: me, body: falls, collider: Collider.make(), transform: box));
+    string whyDyn = refusedAs(r: addBody(physics: d, grid: grid, me: me, body: falls, collider: Collider.make(), layers: CollisionLayers.make(), transform: box));
     uint32 cuts = box.cuts();
     WorldTransform turned = box;
     turned.rotateY(by: 0.5);
@@ -759,8 +784,8 @@ fn void childBodies(ref Tally t) {
     hand.scale = F32Vec3.of(x: 2.0, y: 4.0, z: 6.0);
     placeChild(child: hand, under: arm.world(), cuts: arm.cuts());
     Body swing = kinematic();
-    string why = refusedAs(r: addBody(physics: p, grid: grid, me: me, body: swing, collider: Collider.make(), transform: hand));
-    if (why.isEmpty()) { why = refusedAs(r: addCollider(physics: p, grid: grid, me: me, collider: Collider.make(), transform: hand)); }
+    string why = refusedAs(r: addBody(physics: p, grid: grid, me: me, body: swing, collider: Collider.make(), layers: CollisionLayers.make(), transform: hand));
+    if (why.isEmpty()) { why = refusedAs(r: addCollider(physics: p, grid: grid, me: me, collider: Collider.make(), layers: CollisionLayers.make(), transform: hand)); }
     string said = p.solver().said();
     BodyShape shape = p.solver().lastShape();
     F32Vec3 madeThere = p.solver().lastAt();
@@ -836,7 +861,7 @@ fn void childBodies(ref Tally t) {
 fn string madeAt(ref Physics<FakeBackend> p, const ref ZoneGrid grid, Handle me, const ref Body body, const ref WorldTransform at) {
     Collider light = Collider.make();
     light.density = 100.0;
-    return refusedAs(r: addBody(physics: p, grid: grid, me: me, body: body, collider: light, transform: at));
+    return refusedAs(r: addBody(physics: p, grid: grid, me: me, body: body, collider: light, layers: CollisionLayers.make(), transform: at));
 }
 
 // Pushes and velocities set (physics.md § Decided, 2026-12-14, questions 24 and 25), on a unit box of 100 kg: the
@@ -951,6 +976,122 @@ fn void pushes(ref Tally t) {
               why: whyKin);
 }
 
+// The table of Player, meeting Default and Enemy, and Enemy, `Default` unwritten, with Player's set and Enemy's added:
+// set 0 `Default`'s, in 0 meets 0,1; set 1 Player's, in 1 meets 0,2; set 2 Enemy's, in 2 meets 1.
+fn LayerTable arenaTable() {
+    DynamicArray<LayerRow> rows = DynamicArray.empty();
+    rows.add(item: LayerRow.of(name: "Player", meets: namesOf(spaced: "Default Enemy")));
+    rows.add(item: LayerRow.of(name: "Enemy", meets: DynamicArray.empty()));
+    DynamicArray<string> why = DynamicArray.empty();
+    LayerTable table = LayerTable.fromRows(rows: rows, why: why);
+    LayerSet player = table.setOfLayer(layer: 1);
+    LayerSet enemy = table.setOfLayer(layer: 2);
+    uint32 one = table.add(set: give player);
+    uint32 two = table.add(set: give enemy);
+    return give table;
+}
+
+fn void layerSets(ref Tally t) {
+    Physics<FakeBackend> p = world();
+    WorldTransform at = crate();
+    ZoneGrid grid = ZoneGrid.of(size: 64);
+    Handle wall = Handle.of(slot: 1, generation: 1);
+    Result<Unit, PhysicsRefused> laid = addCollider(physics: p, grid: grid, me: wall, collider: Collider.make(),
+                                                    layers: CollisionLayers.make(), transform: at);
+    string why = match (laid) { case Ok(value: u): ""; case Err(error: e): "refused: " + e.message(); };
+    if (why.isEmpty()) {
+        string held = p.solver().layersOf(id: 1);
+        if (held != "in 0 meets 0") { why = "the body is made in " + held + ", wanted `Default`'s alone, in 0 meets 0"; }
+    }
+    t.verdict(name: "physics: a body is made in its row's layer set, `Default`'s alone, meeting itself, until the game's table",
+              why: why);
+
+    Physics<FakeBackend> q = world();
+    q.useLayers(table: arenaTable());
+    Handle player = Handle.of(slot: 1, generation: 1);
+    Handle crateId = Handle.of(slot: 2, generation: 1);
+    Handle walker = Handle.of(slot: 3, generation: 1);
+    CollisionLayers one = CollisionLayers.ofSet(number: 1);
+    CollisionLayers two = CollisionLayers.ofSet(number: 2);
+    Result<Unit, PhysicsRefused> s = addCollider(physics: q, grid: grid, me: player, collider: Collider.make(), layers: one,
+                                                 transform: at);
+    Result<Unit, PhysicsRefused> c = addCollider(physics: q, grid: grid, me: crateId, collider: Collider.make(), layers: two,
+                                                 transform: at);
+    Result<Unit, PhysicsRefused> m = addBody(physics: q, grid: grid, me: crateId, body: Body.make(), collider: Collider.make(),
+                                             layers: two, transform: at);
+    WorldTransform feet = crate();
+    Result<Unit, PhysicsRefused> w = addCharacter(physics: q, grid: grid, me: walker, character: Character.make(),
+                                                  layers: one, transform: feet);
+    string made = q.solver().said();
+    string want = "static 1, static 2, dynamic 3, remove body 2, character 4";
+    string whyMade = made == want ? "" : "asked " + made + ", wanted " + want;
+    if (whyMade.isEmpty()) {
+        string a = q.solver().layersOf(id: 1);
+        string b = q.solver().layersOf(id: 3);
+        string k = q.solver().layersOf(id: 4);
+        if (a != "in 1 meets 0,2" || b != "in 2 meets 1" || k != "in 1 meets 0,2") {
+            whyMade = "made in " + a + ", " + b + " and " + k + ", wanted in 1 meets 0,2, in 2 meets 1 and in 1 meets 0,2";
+        }
+    }
+    t.verdict(name: "physics: with the game's table handed over, a static body, a body that moves and a character are each made in the set their row names",
+              why: whyMade);
+
+    Physics<FakeBackend> r = world();
+    CollisionLayers beyond = CollisionLayers.ofSet(number: 1);
+    string whyBeyond = refusedAs(r: addCollider(physics: r, grid: grid, me: wall, collider: Collider.make(), layers: beyond,
+                                                transform: at));
+    string whyBody = refusedAs(r: addBody(physics: r, grid: grid, me: wall, body: Body.make(), collider: Collider.make(),
+                                          layers: beyond, transform: at));
+    Result<Unit, PhysicsRefused> walked = addCharacter(physics: r, grid: grid, me: walker, character: Character.make(),
+                                                       layers: beyond, transform: feet);
+    string whyWalker = match (walked) {
+        case Ok(value: u): "made";
+        case Err(error: e): e == PhysicsRefused::Layers && e.message().contains(substring: "write its layers in its record") ? "" : "refused as " + e.message();
+    };
+    PhysicsRefused byLayers = PhysicsRefused::Layers;
+    string wantRefused = "refused: " + byLayers.message();
+    string beyondWhy = "";
+    if (whyBeyond != wantRefused || whyBody != wantRefused) { beyondWhy = whyBeyond + " and " + whyBody; }
+    if (beyondWhy.isEmpty()) { beyondWhy = copy whyWalker; }
+    if (beyondWhy.isEmpty() && (r.bodies() != 0 || r.characters() != 0 || !r.solver().said().isEmpty())) {
+        beyondWhy = "the backend was asked " + r.solver().said();
+    }
+    t.verdict(name: "physics: a body or a character naming a layer set the table does not hold is refused at its add hook, nothing asked of the backend",
+              why: beyondWhy);
+
+    // A send of an entity's layers moves each body it has, once: the player's static body, twice sent the same set, the
+    // crate's body that moves, and the walker's character.
+    moveLayers(physics: q, me: player, layers: two);
+    moveLayers(physics: q, me: player, layers: two);
+    moveLayers(physics: q, me: crateId, layers: one);
+    moveLayers(physics: q, me: walker, layers: two);
+    string moved = q.solver().said();
+    string wantMoved = want + ", layers body 1: in 2 meets 1, layers body 3: in 1 meets 0,2, layers character 4: in 2 meets 1";
+    string whyMoved = moved == wantMoved ? "" : "asked " + moved + ", wanted " + wantMoved;
+    if (whyMoved.isEmpty()) {
+        Optional<uint32> kept = q.layersHeld(who: player);
+        whyMoved = match (kept) { case Some(value: n): n == 2 ? "" : "kept set ${n}"; case None: "kept none"; };
+    }
+    t.verdict(name: "physics: a send of an entity's layers moves its static body, its body that moves and its character to the set sent, and the same set again moves none",
+              why: whyMoved);
+
+    Physics<FakeBackend> u = world();
+    u.useLayers(table: arenaTable());
+    Result<Unit, PhysicsRefused> kept = addCollider(physics: u, grid: grid, me: wall, collider: Collider.make(),
+                                                    layers: CollisionLayers.make(), transform: at);
+    moveLayers(physics: u, me: wall, layers: CollisionLayers.make());
+    moveLayers(physics: u, me: walker, layers: one);
+    string still = u.solver().said();
+    string whyStill = still == "static 1" ? "" : "asked " + still + ", wanted static 1 alone";
+    removeCollider(physics: u, me: wall);
+    if (whyStill.isEmpty()) {
+        Optional<uint32> gone = u.layersHeld(who: wall);
+        whyStill = match (gone) { case Some(value: n): "a removed body's layers are kept"; case None: ""; };
+    }
+    t.verdict(name: "physics: a send of the set a body is in, or to an entity with no body, moves nothing, and a removed body's layers are forgotten",
+              why: whyStill);
+}
+
 fn void physicsTests(ref Tally t) {
     makeWorld(t: t);
     colliders(t: t);
@@ -960,4 +1101,5 @@ fn void physicsTests(ref Tally t) {
     bodies(t: t);
     childBodies(t: t);
     pushes(t: t);
+    layerSets(t: t);
 }

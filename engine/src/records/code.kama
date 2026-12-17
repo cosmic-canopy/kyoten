@@ -9,7 +9,7 @@
 
 import { std::collections::SortedMap, std::collections::DynamicArray, Phase, Store, Blend, Combine, ActionKind, Tier, kyoten::frame::Scheme };
 
-export { ModuleRecord, ProcessorGroupRecord, ProcessorRecord, ComponentRecord, ActionRecord, ViewRecord };
+export { ModuleRecord, ProcessorGroupRecord, ProcessorRecord, ComponentRecord, ActionRecord, ViewRecord, LayerRow };
 
 @generate(Serializable, Deserializable)
 type resource ProcessorGroupRecord {
@@ -137,6 +137,24 @@ type resource ActionRecord {
     // `Vector3` alone (design/input.md § Decided, the second part's question 1).
     public const fn bool delta() { return this.deltaField; }
     public const fn const ref string note() { return this.noteField; }
+}
+
+// One of a game's collision layers, in its root records' ordered `collisionLayers` (physics.md § Decided, 2026-12-16,
+// questions 30 and 31): its name, and its row, the layers it meets, none for a layer with no row. A pair written once
+// meets both ways, so a layer also meets each layer whose row names it.
+@generate(Serializable, Deserializable)
+type resource LayerRow {
+    @field(name: "name") string nameField = "";
+    @field(name: "meets", default) DynamicArray<string> meetsField = DynamicArray.empty();
+
+    public default ctor make() { }
+    public ctor of(string name, DynamicArray<string> meets) {
+        this.nameField = give name;
+        this.meetsField = give meets;
+    }
+
+    public const fn const ref string name() { return this.nameField; }
+    public const fn const ref DynamicArray<string> meets() { return this.meetsField; }
 }
 
 // A module's records file: the module's own record at the top, and its groups, processors, components, actions and

@@ -12,24 +12,28 @@
 // - A body follows its entity's world place, of either kind of transform: a kinematic one on a relative child, a hand or
 //   a hit box, the place its chain has when the bodies move, composed before them (2026-12-13, question 23; 2026-12-14,
 //   question 28). A dynamic one is world-placed, since the module writes its place, which the build holds.
+// - Each body and character is made in its row's `CollisionLayers`, `Default`'s set unless a record names others, and
+//   `moveLayers`, the component's value hook, moves them to a set sent, where the send is delivered (physics.md
+//   § Decided, 2026-12-16, questions 30 to 33).
 
 import {
     kyoten::frame::Handle, kyoten::frame::Time, kyoten::frame::WorldPlace, kyoten::world::Transform, kyoten::world::WorldTransform,
     kyoten::world::RelativeTransform, kyoten::world::ZoneGrid,
     PhysicsBackend, PhysicsRefused, Physics, Collider, Body, BodyMotion, Push, SetVelocity, Character, CharacterMotion,
-    CharacterGround,
+    CharacterGround, CollisionLayers,
 };
 
-export { addCollider, removeCollider, addBody, removeBody, addCharacter, removeCharacter, moveBodies, moveCharacters,
-         simulate, readBodies, readChildBodies };
+export { addCollider, removeCollider, addBody, removeBody, addCharacter, removeCharacter, moveLayers, moveBodies,
+         moveCharacters, simulate, readBodies, readChildBodies };
 
 // `Collider`'s add hook: a static body at its entity's world place, of either kind of transform, a relative child's
 // as its chain composed it (physics.md § Decided, 2026-12-07, item 1).
 fn Result<Unit, PhysicsRefused> addCollider<B: PhysicsBackend<B>>(ref Physics<B> physics, const ref ZoneGrid grid,
                                                                   Handle me, const ref Collider collider,
+                                                                  const ref CollisionLayers layers,
                                                                   const Transform transform) {
     WorldPlace place = transform.world();
-    return physics.addCollider(grid: grid, who: me, collider: collider, place: place);
+    return physics.addCollider(grid: grid, who: me, collider: collider, layers: layers, place: place);
 }
 
 // `Collider`'s remove hook.
@@ -39,9 +43,10 @@ fn void removeCollider<B: PhysicsBackend<B>>(ref Physics<B> physics, Handle me) 
 // of transform, in place of the static body `Collider`'s hook makes.
 fn Result<Unit, PhysicsRefused> addBody<B: PhysicsBackend<B>>(ref Physics<B> physics, const ref ZoneGrid grid, Handle me,
                                                               const ref Body body, const ref Collider collider,
-                                                              const Transform transform) {
+                                                              const ref CollisionLayers layers, const Transform transform) {
     WorldPlace place = transform.world();
-    return physics.addBody(grid: grid, who: me, body: body, collider: collider, place: place, cuts: transform.cuts());
+    return physics.addBody(grid: grid, who: me, body: body, collider: collider, layers: layers, place: place,
+                           cuts: transform.cuts());
 }
 
 // `Body`'s remove hook.
@@ -50,12 +55,19 @@ fn void removeBody<B: PhysicsBackend<B>>(ref Physics<B> physics, Handle me) { ph
 // `Character`'s add hook.
 fn Result<Unit, PhysicsRefused> addCharacter<B: PhysicsBackend<B>>(ref Physics<B> physics, const ref ZoneGrid grid,
                                                                    Handle me, const ref Character character,
+                                                                   const ref CollisionLayers layers,
                                                                    const ref WorldTransform transform) {
-    return physics.addCharacter(grid: grid, who: me, character: character, transform: transform);
+    return physics.addCharacter(grid: grid, who: me, character: character, layers: layers, transform: transform);
 }
 
 // `Character`'s remove hook.
 fn void removeCharacter<B: PhysicsBackend<B>>(ref Physics<B> physics, Handle me) { physics.removeCharacter(who: me); }
+
+// `CollisionLayers`' value hook, where a send of it is delivered: the entity's bodies and character moved to the set
+// sent, between steps (physics.md § Decided, 2026-12-16, questions 32 and 33).
+fn void moveLayers<B: PhysicsBackend<B>>(ref Physics<B> physics, Handle me, const ref CollisionLayers layers) {
+    physics.moveLayers(who: me, layers: layers);
+}
 
 // Each body, in Constraints, first: one whose transform was placed, its own or its chain's root's, put there at once, and
 // a kinematic one moved to its entity's world place over the step; then a dynamic one's velocity set and its pushes

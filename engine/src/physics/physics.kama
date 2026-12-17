@@ -16,6 +16,10 @@
 // - A dynamic body's velocity set outright and its pushes are applied before the step, the velocity first, then spent
 //   (physics.md § Decided, 2026-12-14, questions 24 and 25). A kinematic body's are dropped, since the game places it,
 //   and counted by step.
+// - Each body and character is made in its entity's layer set, of the world's layer table, `Default` alone until the
+//   generated world hands it the game's (physics.md § Decided, 2026-12-16, questions 30 to 33). A send of an entity's
+//   `CollisionLayers` moves every body it has to the set sent, its value hook calling `moveLayers`, and a set unchanged
+//   moves none.
 
 import {
     std::math::F32Vec3, std::math::F32Quat, std::collections::SortedMap, kyoten::frame::Handle, kyoten::frame::ZoneCoord,
@@ -23,6 +27,7 @@ import {
     kyoten::world::WorldTransform, kyoten::world::ZoneGrid,
     PhysicsBackend, PhysicsSettings, PhysicsRefused, BodyId, CharacterId, BodyShape, BodyState, CharacterMoved,
     Collider, ColliderShape, MotionType, Body, BodyMotion, Push, SetVelocity, Character, CharacterMotion, CharacterGround,
+    CollisionLayers, LayerSet, LayerTable,
 };
 
 export { Physics };
@@ -58,6 +63,8 @@ type resource Physics<B: PhysicsBackend<B>> {
     SortedMap<Handle, BodyId> bodyOf;
     SortedMap<Handle, Moving> movingOf;
     SortedMap<Handle, Kept> characterOf;
+    LayerTable table;
+    SortedMap<Handle, uint32> layersOf;
     int64 countedStep = -1;
     int32 pushesLost = 0;
     int32 velocitiesLost = 0;
@@ -76,6 +83,31 @@ type resource Physics<B: PhysicsBackend<B>> {
         this.bodyOf = SortedMap.empty();
         this.movingOf = SortedMap.empty();
         this.characterOf = SortedMap.empty();
+        this.table = LayerTable.make();
+        this.layersOf = SortedMap.empty();
+    }
+
+    // Its layer table made `table`, the game's, before it holds any body: the generated world hands it over as it makes
+    // the world.
+    public fn void useLayers(LayerTable table) {
+        assert(cond: this.bodies() == 0 && this.characters() == 0, msg: "a physics world takes its layer table before its first body");
+        this.table = give table;
+    }
+
+    // Its layer table, read.
+    public const fn const ref LayerTable layers() { return this.table; }
+
+    // Whether its table holds `layers`' set.
+    const fn bool holds(const ref CollisionLayers layers) { return cast<isize>(layers.setNumber()) < this.table.setCount(); }
+
+    // `who`'s bodies, now in `layers`' set, kept so a send of the same set moves none.
+    fn void keepLayers(Handle who, const ref CollisionLayers layers) { this.layersOf.put(key: who, value: layers.setNumber()); }
+
+    // `who`'s layers forgotten once it has no body of either kind and no character.
+    fn void forgetLayers(Handle who) {
+        if (!this.bodyOf.contains(key: who) && !this.movingOf.contains(key: who) && !this.characterOf.contains(key: who)) {
+            Optional<uint32> gone = this.layersOf.remove(key: who);
+        }
     }
 
     // The zone its frame is centred on.
@@ -107,17 +139,21 @@ type resource Physics<B: PhysicsBackend<B>> {
     // § Decided, 2026-12-07, item 1), sized by its scale; or the backend's refusal. The place's rotation and scale are
     // its nearest fit, so a mirrored scale's sign moves to its first axis, the same box.
     // A row whose `Body` already made its body that moves keeps that one alone.
+    // It is in `layers`' set, refused when the table holds no such set.
     public fn Result<Unit, PhysicsRefused> addCollider(const ref ZoneGrid grid, Handle who, const ref Collider collider,
-                                                       const ref WorldPlace place) {
+                                                       const ref CollisionLayers layers, const ref WorldPlace place) {
         assert(cond: !this.bodyOf.contains(key: who), msg: "an entity gains its collider once");
         if (this.movingOf.contains(key: who)) { return Result::Ok(value: Unit::Unit); }
+        if (!this.holds(layers: layers)) { return Result::Err(error: PhysicsRefused::Layers); }
         BodyShape shape = BodyShape.box(halfExtent: magnitudes(v: place.scale()) * 0.5);
         shape.density = collider.density;
         F32Vec3 at = this.placeInFrame(grid: grid, place: place);
-        Result<BodyId, PhysicsRefused> added = this.backend.addStatic(shape: shape, position: at, rotation: place.rotation());
+        Result<BodyId, PhysicsRefused> added = this.backend.addStatic(shape: shape, position: at, rotation: place.rotation(),
+                                                                      layers: this.table.setAt(number: layers.setNumber()));
         match (added) {
             case Ok(value: id): {
                 this.bodyOf.put(key: who, value: id);
+                this.keepLayers(who: who, layers: layers);
                 return Result::Ok(value: Unit::Unit);
             }
             case Err(error: e): { return Result::Err(error: e); }
@@ -132,20 +168,25 @@ type resource Physics<B: PhysicsBackend<B>> {
             case None: { }
         };
         this.removeBody(who: who);
+        this.forgetLayers(who: who);
     }
 
     // A body that moves as `body` says for `who`, of its collider's box, sized by its world place's scale, and its
     // density, at `place`, its entity's world place, of either kind of transform, and `cuts`, its transform's cut count;
     // or the backend's refusal, which keeps the static body made first, if any. A static body its `Collider`'s hook made
-    // first is removed for it. The place's rotation and scale are its nearest fit, as a collider's are.
+    // first is removed for it. The place's rotation and scale are its nearest fit, as a collider's are. It is in
+    // `layers`' set, refused when the table holds no such set.
     public fn Result<Unit, PhysicsRefused> addBody(const ref ZoneGrid grid, Handle who, const ref Body body,
-                                                   const ref Collider collider, const ref WorldPlace place, uint32 cuts) {
+                                                   const ref Collider collider, const ref CollisionLayers layers,
+                                                   const ref WorldPlace place, uint32 cuts) {
         assert(cond: !this.movingOf.contains(key: who), msg: "an entity gains its body once");
+        if (!this.holds(layers: layers)) { return Result::Err(error: PhysicsRefused::Layers); }
         BodyShape shape = BodyShape.box(halfExtent: magnitudes(v: place.scale()) * 0.5);
         shape.density = collider.density;
         F32Vec3 at = this.placeInFrame(grid: grid, place: place);
         Result<BodyId, PhysicsRefused> added = this.backend.addMoving(shape: shape, position: at, rotation: place.rotation(),
-                                                                      motion: body.motion);
+                                                                      motion: body.motion,
+                                                                      layers: this.table.setAt(number: layers.setNumber()));
         match (added) {
             case Ok(value: id): {
                 Optional<BodyId> still = this.bodyOf.remove(key: who);
@@ -154,6 +195,7 @@ type resource Physics<B: PhysicsBackend<B>> {
                     case None: { }
                 };
                 this.movingOf.put(key: who, value: Moving.of(id: id, motion: body.motion, cuts: cuts));
+                this.keepLayers(who: who, layers: layers);
                 return Result::Ok(value: Unit::Unit);
             }
             case Err(error: e): { return Result::Err(error: e); }
@@ -167,6 +209,7 @@ type resource Physics<B: PhysicsBackend<B>> {
             case Some(value: m): { this.backend.removeBody(body: m.id); }
             case None: { }
         };
+        this.forgetLayers(who: who);
     }
 
     // Before the step: a body whose transform was placed since it was last read, its own or its chain's root's, `cuts`
@@ -240,15 +283,19 @@ type resource Physics<B: PhysicsBackend<B>> {
         motion.sleeping = state.sleeping;
     }
 
-    // A character for `who`, standing where its transform puts it; or the backend's refusal.
+    // A character for `who`, standing where its transform puts it, in `layers`' set; or the backend's refusal, or
+    // refused when the table holds no such set.
     public fn Result<Unit, PhysicsRefused> addCharacter(const ref ZoneGrid grid, Handle who, const ref Character character,
-                                                        const ref WorldTransform transform) {
+                                                        const ref CollisionLayers layers, const ref WorldTransform transform) {
         assert(cond: !this.characterOf.contains(key: who), msg: "an entity gains its character once");
+        if (!this.holds(layers: layers)) { return Result::Err(error: PhysicsRefused::Layers); }
         F32Vec3 at = this.inFrame(grid: grid, t: transform);
-        Result<CharacterId, PhysicsRefused> added = this.backend.addCharacter(character: character, position: at);
+        Result<CharacterId, PhysicsRefused> added = this.backend.addCharacter(character: character, position: at,
+                                                                              layers: this.table.setAt(number: layers.setNumber()));
         match (added) {
             case Ok(value: id): {
                 this.characterOf.put(key: who, value: Kept.of(id: id, cuts: transform.cuts()));
+                this.keepLayers(who: who, layers: layers);
                 return Result::Ok(value: Unit::Unit);
             }
             case Err(error: e): { return Result::Err(error: e); }
@@ -262,6 +309,41 @@ type resource Physics<B: PhysicsBackend<B>> {
             case Some(value: k): { this.backend.removeCharacter(character: k.id); }
             case None: { }
         };
+        this.forgetLayers(who: who);
+    }
+
+    // `who`'s bodies, of either kind, and its character moved to `layers`' set, when it has any and the set is not the
+    // one they are in. A set the table does not hold is a program's own number, never a record's, and traps.
+    public fn void moveLayers(Handle who, const ref CollisionLayers layers) {
+        assert(cond: this.holds(layers: layers), msg: "a `CollisionLayers` sent names a layer set the game's layer table does not hold: send one a record wrote, whose layers the build numbers, never a number of the game's own");
+        Optional<uint32> kept = this.layersOf.get(key: who);
+        match (kept) {
+            case Some(value: n): { if (n == layers.setNumber()) { return; } }
+            case None: { return; }
+        };
+        uint32 to = layers.setNumber();
+        Optional<BodyId> still = this.bodyOf.get(key: who);
+        match (still) {
+            case Some(value: id): { this.backend.setBodyLayers(body: id, layers: this.table.setAt(number: to)); }
+            case None: { }
+        };
+        Optional<Moving> moving = this.movingOf.get(key: who);
+        match (moving) {
+            case Some(value: m): { this.backend.setBodyLayers(body: m.id, layers: this.table.setAt(number: to)); }
+            case None: { }
+        };
+        Optional<Kept> walking = this.characterOf.get(key: who);
+        match (walking) {
+            case Some(value: k): { this.backend.setCharacterLayers(character: k.id, layers: this.table.setAt(number: to)); }
+            case None: { }
+        };
+        this.layersOf.put(key: who, value: to);
+    }
+
+    // The number of the layer set `who`'s bodies are in, if it has any.
+    public const fn Optional<uint32> layersHeld(Handle who) {
+        if (!this.layersOf.contains(key: who)) { return Optional::None; }
+        return Optional::Some(value: this.layersOf.getRef(key: who));
     }
 
     // Moves `who`'s character at its motion's velocity for `dt` seconds, then writes where it ended into its transform,
