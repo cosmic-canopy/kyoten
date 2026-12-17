@@ -10,6 +10,7 @@
     "lift":      { "phase": "Constraints", "note": "a child sends itself its relative transform, lifted" },
     "stoke":     { "phase": "Update", "note": "runs once, as no entity, and sends the belfry's entity -1e8 joules of heat" },
     "warm":      { "phase": "Update", "after": ["stoke"], "note": "each warmer sends the belfry's entity its heat, and its tone's load twice" },
+    "strike":    { "phase": "Update", "note": "each slider strikes its own gong, ten times the step" },
     "showSeen":  { "phase": "Output", "note": "what each child read" },
     "showMast":  { "phase": "Output", "note": "a root's place, as Output reads its own, blended at the frame's time" },
     "showAbove": { "phase": "Output", "note": "a child reads its parent's place live in Output, blended at the frame's time as the parent's own read is" },
@@ -27,4 +28,6 @@
                   "Heat":   { "combine": "Sum", "note": "warmed by sends alone, summed field by field" },
                   "Load":   { "combine": "Sum", "note": "loaded by sends alone, summed by its own `+`" },
                   "Warmer": { "note": "what an entity warms the belfry's entity with" },
-                  "Belfry": { "store": "World", "note": "the handle of the entity whose bell rings" } } }
+                  "Belfry": { "store": "World", "note": "the handle of the entity whose bell rings" },
+                  "Gong":   { "combine": "First", "onValueReceived": "pealed", "note": "struck by sends alone; its value hook counts each delivery" },
+                  "Peals":  { "store": "World", "note": "how many times a gong's value hook ran" } } }

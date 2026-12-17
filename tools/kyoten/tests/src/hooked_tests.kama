@@ -4,7 +4,10 @@
 // naming every refusal: a hook naming no function, or another module's, one that writes its row, takes the step's time,
 // returns what it may not, or is scheduled too, a world component naming one, and a prefab that does not hold a
 // component its hook takes, while one that does is not refused. An add hook may return `Result<Unit, E>` (question 14),
-// and a hook or a processor reads the scene's zone grid by `const ref` alone (components § Decided, 2026-12-06).
+// and a hook or a processor reads the scene's zone grid by `const ref` alone (components § Decided, 2026-12-06). A
+// value hook, `onValueReceived`, run where a send is delivered (physics.md § Decided, 2026-12-16, question 33), is held
+// to a component a processor may send, returns nothing, takes no step's time, and is named by no world component, and a
+// processor never writes its component in place, so a send is the only way its value changes.
 
 import { Tally, Setup, Ran, ranAs, check, none, says, allOf, install };
 
@@ -47,4 +50,17 @@ unsafe fn void hookedTests(ref Tally t, ref Setup s) {
          words: allOf(a: "hook `mishooked::sim::peeks`, `L`'s `onAdd`, takes `const ref CurrentValue<A>`", b: "outside a step", c: "in a processor"));
     says(t: t, name: "mishooked: a hook sending a component is refused: it runs outside a step, where no phase's end delivers a send", r: mis,
          words: allOf(a: "hook `mishooked::sim::rings`, `M`'s `onAdd`, takes `ref SendValue<M>`", b: "no phase's end delivers a send", c: "send in a processor"));
+    // A value hook (physics.md § Decided, 2026-12-16, question 33).
+    says(t: t, name: "mishooked: a value hook on a component that states no `combine` is refused: no processor may send it", r: mis,
+         words: allOf(a: "src/sim/sim.records.json: component `N` names an `onValueReceived`, and its record states no `combine`: a value hook runs where a send of the component is delivered, and a component sent states how sends to one entity combine: write `\"combine\": \"First\"` in its record", b: "", c: ""));
+    says(t: t, name: "mishooked: a value hook returning a value is refused: a value delivered is never refused", r: mis,
+         words: allOf(a: "src/sim/sim.kama: hook `mishooked::sim::answers`, `O`'s `onValueReceived`, returns `int32`: a value hook returns nothing, since a value delivered is never refused", b: "", c: ""));
+    says(t: t, name: "mishooked: a value hook taking the step's time is refused", r: mis,
+         words: allOf(a: "src/sim/sim.kama: hook `mishooked::sim::clocked`, `P`'s `onValueReceived`, takes `const ref Time`: a value hook runs where a send is delivered, after its phase's processors, so it takes no step's time", b: "", c: ""));
+    says(t: t, name: "mishooked: a world component naming a value hook is refused: no send is delivered to it", r: mis,
+         words: allOf(a: "src/sim/sim.records.json: world component `R` names an `onValueReceived`: the world holds one, not a row, so no send is delivered to it", b: "", c: ""));
+    says(t: t, name: "mishooked: a processor writing in place a component that names a value hook is refused, naming the send", r: mis,
+         words: allOf(a: "src/sim/sim.kama: processor `mishooked::sim::bends` takes `ref Q`: `Q` names a value hook, `onValueReceived`, run where a send of it is delivered, so its value changes only by a send: take `const ref Q`, and send it by `ref SendValue<Q>`", b: "", c: ""));
+    check(t: t, name: "mishooked: a sound value hook, and a processor reading its component and sending it, are not refused",
+          ok: !mis.says(what: "`mishooked::sim::heard`") && !mis.says(what: "`mishooked::sim::sendsQ`"), why: mis.said());
 }

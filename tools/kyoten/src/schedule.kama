@@ -42,8 +42,8 @@ import { kyoten::records::Phase, kyoten::records::Store, kyoten::records::Blend,
          kyoten::content::parentOf, familiesFor, spellingsOf, kyoten::content::LoadRefusals, kyoten::content::Subtree,
          std::serialization::text::json::JsonValue };
 
-export { Access, Param, Processor, Hook, Group, Schedule, buildSchedule, checkSums, phaseName, refuseMovingColliders,
-         refuseDynamicChildren };
+export { Access, Param, Processor, HookOn, Hook, Group, Schedule, buildSchedule, checkSums, phaseName,
+         refuseMovingColliders, refuseDynamicChildren };
 
 // What a parameter is handed. `LiveRead` is another entity's component read live, `const ref CurrentValue<C>`, and
 // `SendTo` a queue of sends of a component to other entities, `ref SendValue<C>`, each with its path C's.
@@ -106,6 +106,8 @@ type resource Processor {
     public const fn Optional<Scheme> scheme() { return this.schemeValue; }
     // The records file that declares it.
     public const fn const ref string recordFileOf() { return this.recordFile; }
+    // The code file that declares its function.
+    public const fn const ref string codeFileOf() { return this.codeFile; }
 
     // The table components it names, by full path: the family a processor runs on has all of them.
     public const fn DynamicArray<string> tableComponents() {
@@ -125,25 +127,36 @@ type resource Processor {
     }
 }
 
-// A component's hook (physics.md § Decided, 2026-12-06, question 13): a processor of its module, run for each row that
-// gains the component, or for each row about to lose it, its components still read.
+// When a component's hook runs: for each row it is added to, its record's `onAdd`; for each row it is about to be
+// removed from, `onRemove` (physics.md § Decided, 2026-12-06, question 13); or for each row a send of it reaches, where
+// the send is delivered, `onValueReceived` (2026-12-16, question 33).
+type enum HookOn { Added, Removed, ValueReceived }
+
+// The key a component record names a hook of `on` by.
+fn string hookKey(HookOn on) {
+    return match (on) { case Added: "onAdd"; case Removed: "onRemove"; case ValueReceived: "onValueReceived"; };
+}
+
+// A component's hook (physics.md § Decided, 2026-12-06, question 13, and 2026-12-16, question 33): a processor of its
+// module, run for each row that gains the component, for each row about to lose it, its components still read, or for
+// each row a send of it reaches, the value delivered already written.
 type resource Hook {
     string componentPath = "";
-    bool adding = true;
+    HookOn runsOn = HookOn::Added;
     string errorPath = "";
     Processor runs;
 
-    public ctor make(string component, bool adding, string error, Processor runs) {
+    public ctor make(string component, HookOn on, string error, Processor runs) {
         this.componentPath = give component;
-        this.adding = adding;
+        this.runsOn = on;
         this.errorPath = give error;
         this.runs = give runs;
     }
 
     // The component's full path.
     public const fn const ref string component() { return this.componentPath; }
-    // True for its `onAdd`, false for its `onRemove`.
-    public const fn bool adds() { return this.adding; }
+    // When it runs.
+    public const fn HookOn on() { return this.runsOn; }
     // The error an add hook that may fail returns, `Result<Unit, E>`'s `E`, resolved; "" for one that returns nothing
     // (question 14).
     public const fn const ref string error() { return this.errorPath; }
@@ -208,10 +221,13 @@ type resource Schedule {
     public const fn const ref DynamicArray<Group> groups() { return this.groupList; }
     public const fn const ref DynamicArray<Hook> hooks() { return this.hookList; }
     // The index of the add hook of the component at `path` in `hooks()`, or -1 when it has none.
-    public const fn isize addHookAt(const ref string path) {
+    public const fn isize addHookAt(const ref string path) { return this.hookAt(path: path, on: HookOn::Added); }
+    // The index of the value hook of the component at `path` in `hooks()`, or -1 when it has none.
+    public const fn isize valueHookAt(const ref string path) { return this.hookAt(path: path, on: HookOn::ValueReceived); }
+    const fn isize hookAt(const ref string path, HookOn on) {
         isize i = 0;
         while (i < this.hookList.length()) {
-            if (this.hookList[i].adds() && this.hookList[i].component() == path) { return i; }
+            if (this.hookList[i].on() == on && this.hookList[i].component() == path) { return i; }
             i = i + 1;
         }
         return -1;
@@ -1152,23 +1168,33 @@ unsafe fn void processorsOf(const ref DynamicArray<CodeFile> files, bool depende
     }
 }
 
-// One of a component's hooks, `name` from its record's `onAdd` (`adding`) or `onRemove` (physics.md § Decided,
-// 2026-12-06, question 13): a processor of the component's module, checked as a processor is, which reads the row it
-// runs for, writes world components, takes no step's time, is not scheduled too, and returns nothing, or, an add hook,
-// `Result<Unit, E>`, its refusal the row's (question 14). A dependency's that reaches a module left
+// One of a component's hooks, `name` from its record's `onAdd`, `onRemove` (physics.md § Decided, 2026-12-06, question
+// 13) or `onValueReceived` (2026-12-16, question 33), as `on` says: a processor of the component's module, checked as a
+// processor is, which reads the row it runs for, writes world components, takes no step's time, is not scheduled too,
+// and returns nothing, or, an add hook, `Result<Unit, E>`, its refusal the row's (question 14). A value hook is held to
+// a component a processor may send, one whose record states its `combine`. A dependency's that reaches a module left
 // out for its missing backend is left out, and its component is held in `blocked`, with why, so a prefab listing it is
 // refused; a game's is refused as its processors are.
-unsafe fn void hookOf(const ref string module, const ref string c, bool adding, const ref string name, const ref string file,
+unsafe fn void hookOf(const ref string module, const ref string c, HookOn on, const ref string name, const ref string file,
                       bool dependency, const ref Index idx, const ref Manifest game, const ref SortedMap<string, bool> world,
                       const ref SortedMap<string, bool> worldAll, const ref SortedMap<string, bool> ownState,
                       const ref SortedMap<string, string> unbacked, const ref string rootFile,
                       const ref SortedMap<string, string> combines, const ref SortedMap<string, string> recordOf,
                       ref Schedule s, ref SortedMap<string, string> blocked, ref Refusals no) {
     if (name.isEmpty()) { return; }
-    string event = adding ? "onAdd" : "onRemove";
+    string event = hookKey(on: on);
+    bool valued = on == HookOn::ValueReceived;
+    // When the hook runs, as its refusals say it.
+    string runs = valued ? "a value hook runs where a send is delivered, after its phase's processors"
+                         : "a hook runs as a row is made or removed, outside a step";
     string component = inModule(module: module, name: c);
     if (worldAll.contains(key: component)) {
-        no.add(where: file, what: "world component `${c}` names an `${event}`: the world holds one, not a row, so it is never added to or removed from a row");
+        string why = valued ? "so no send is delivered to it" : "so it is never added to or removed from a row";
+        no.add(where: file, what: "world component `${c}` names an `${event}`: the world holds one, not a row, " + why);
+        return;
+    }
+    if (valued && !combines.contains(key: component)) {
+        no.add(where: file, what: "component `${c}` names an `${event}`, and its record states no `combine`: a value hook runs where a send of the component is delivered, and a component sent states how sends to one entity combine: write `\"combine\": \"First\"` in its record");
         return;
     }
     if (name.contains(substring: "::")) {
@@ -1188,7 +1214,9 @@ unsafe fn void hookOf(const ref string module, const ref string c, bool adding, 
         return;
     }
     if (recordOf.contains(key: path)) {
-        no.add(where: recordOf.getRef(key: path), what: "processor `${name}` is `${c}`'s `${event}` hook, and is scheduled too: a hook runs as its component is added to or removed from a row, not each step: remove it from `processors`");
+        string when = valued ? "a value hook runs where a send of its component is delivered"
+                             : "a hook runs as its component is added to or removed from a row";
+        no.add(where: recordOf.getRef(key: path), what: "processor `${name}` is `${c}`'s `${event}` hook, and is scheduled too: " + when + ", not each step: remove it from `processors`");
         return;
     }
     DynamicArray<Param> params = DynamicArray.empty();
@@ -1197,18 +1225,23 @@ unsafe fn void hookOf(const ref string module, const ref string c, bool adding, 
                            params: params, no: no);
     string code = copy idx.functions()[at].file();
     // An add hook may fail, returning `Result<Unit, E>`, its refusal the row's (question 14); a remove hook returns
-    // nothing, since what a row held is removed whatever it would say.
+    // nothing, since what a row held is removed whatever it would say, and a value hook nothing, since what a send
+    // delivers is the value.
     string returned = copy idx.functions()[at].returns();
     string error = "";
     if (returned != "void") {
         DynamicArray<string> args = resultArgs(written: idx.functions()[at].returnsPath());
-        if (adding && args.length() == 2 && args[0] == "Unit") {
+        string prefix = "hook `${path}`, `${c}`'s `${event}`, returns `${returned}`: ";
+        if (on == HookOn::Added && args.length() == 2 && args[0] == "Unit") {
             error = copy args[1];
-        } else if (adding) {
-            no.add(where: code, what: "hook `${path}`, `${c}`'s `${event}`, returns `${returned}`: an add hook returns nothing, or `Result<Unit, E>` with `E` an `Error`, its refusal the row's, refused at load");
+        } else if (on == HookOn::Added) {
+            no.add(where: code, what: prefix + "an add hook returns nothing, or `Result<Unit, E>` with `E` an `Error`, its refusal the row's, refused at load");
+            typed = false;
+        } else if (on == HookOn::Removed) {
+            no.add(where: code, what: prefix + "a remove hook returns nothing, since what a row held is removed whatever it would say");
             typed = false;
         } else {
-            no.add(where: code, what: "hook `${path}`, `${c}`'s `${event}`, returns `${returned}`: a remove hook returns nothing, since what a row held is removed whatever it would say");
+            no.add(where: code, what: prefix + "a value hook returns nothing, since a value delivered is never refused");
             typed = false;
         }
     }
@@ -1218,28 +1251,31 @@ unsafe fn void hookOf(const ref string module, const ref string c, bool adding, 
     while (i < params.length()) {
         string written = copy idx.functions()[at].params()[i].type();
         if (params[i].access() == Access::StepTime) {
-            no.add(where: code, what: "hook `${path}`, `${c}`'s `${event}`, takes `const ref ${written}`: a hook runs as a row is made or removed, outside a step, so it takes no step's time");
+            no.add(where: code, what: "hook `${path}`, `${c}`'s `${event}`, takes `const ref ${written}`: " + runs + ", so it takes no step's time");
             ok = false;
         }
         if (params[i].access() == Access::TableComponent && params[i].writes()) {
             no.add(where: code, what: "hook `${path}`, `${c}`'s `${event}`, takes `ref ${written}`: a hook reads the row it runs for, `const ref ${written}`, and writes world components alone");
             ok = false;
         }
-        // A hook runs as a row is made or removed, outside a step, while the rows around it are still being made, so it
-        // reads its own row alone (components § Decided, 2026-12-12, KYR-62's second part, step 3).
+        // A hook runs as a row is made or removed, outside a step, while the rows around it are still being made, or
+        // where a phase's sends are delivered, so it reads its own row alone (components § Decided, 2026-12-12,
+        // KYR-62's second part, step 3).
         if (params[i].access() == Access::LiveRead) {
-            no.add(where: code, what: "hook `${path}`, `${c}`'s `${event}`, takes `const ref ${written}`: a hook runs as a row is made or removed, outside a step, and reads the row it runs for alone: read another entity's component live in a processor");
+            no.add(where: code, what: "hook `${path}`, `${c}`'s `${event}`, takes `const ref ${written}`: " + runs + ", and reads the row it runs for alone: read another entity's component live in a processor");
             ok = false;
         }
-        // A send is delivered at its phase's end, and a hook runs outside any phase (components § Decided, 2026-12-13).
+        // A send is delivered at its phase's end, and a hook runs outside any phase, or as that phase's sends are
+        // delivered (components § Decided, 2026-12-13).
         if (params[i].access() == Access::SendTo) {
-            no.add(where: code, what: "hook `${path}`, `${c}`'s `${event}`, takes `ref ${written}`: a hook runs as a row is made or removed, outside a step, where no phase's end delivers a send: send in a processor");
+            string never = valued ? "where a send it made would never be delivered" : "where no phase's end delivers a send";
+            no.add(where: code, what: "hook `${path}`, `${c}`'s `${event}`, takes `ref ${written}`: " + runs + ", " + never + ": send in a processor");
             ok = false;
         }
         i = i + 1;
     }
     if (!ok) { return; }
-    s.hookList.add(item: Hook.make(component: give component, adding: adding, error: give error,
+    s.hookList.add(item: Hook.make(component: give component, on: on, error: give error,
                                    runs: Processor.make(path: give path, recordFile: copy file, codeFile: give code,
                                                         phase: Phase::Update, group: "", hz: 0, times: 1, params: give params,
                                                         scheme: Optional::None)));
@@ -1255,14 +1291,18 @@ unsafe fn void hooksOf(const ref DynamicArray<CodeFile> files, bool dependency, 
     foreach (const ref CodeFile f in files.iterConst()) {
         if (dependency && unbacked.contains(key: f.module())) { continue; }
         foreach (string c in f.record().components()) {
-            hookOf(module: f.module(), c: c, adding: true, name: f.record().components().getRef(key: c).onAdd(), file: f.file(),
-                   dependency: dependency, idx: idx, game: game, world: world, worldAll: worldAll, ownState: ownState,
-                   unbacked: unbacked, rootFile: rootFile, combines: combines, recordOf: recordOf, s: s,
-            blocked: blocked, no: no);
-            hookOf(module: f.module(), c: c, adding: false, name: f.record().components().getRef(key: c).onRemove(), file: f.file(),
-                   dependency: dependency, idx: idx, game: game, world: world, worldAll: worldAll, ownState: ownState,
-                   unbacked: unbacked, rootFile: rootFile, combines: combines, recordOf: recordOf, s: s,
-            blocked: blocked, no: no);
+            hookOf(module: f.module(), c: c, on: HookOn::Added, name: f.record().components().getRef(key: c).onAdd(),
+                   file: f.file(), dependency: dependency, idx: idx, game: game, world: world, worldAll: worldAll,
+                   ownState: ownState, unbacked: unbacked, rootFile: rootFile, combines: combines, recordOf: recordOf,
+                   s: s, blocked: blocked, no: no);
+            hookOf(module: f.module(), c: c, on: HookOn::Removed, name: f.record().components().getRef(key: c).onRemove(),
+                   file: f.file(), dependency: dependency, idx: idx, game: game, world: world, worldAll: worldAll,
+                   ownState: ownState, unbacked: unbacked, rootFile: rootFile, combines: combines, recordOf: recordOf,
+                   s: s, blocked: blocked, no: no);
+            hookOf(module: f.module(), c: c, on: HookOn::ValueReceived,
+                   name: f.record().components().getRef(key: c).onValueReceived(), file: f.file(), dependency: dependency,
+                   idx: idx, game: game, world: world, worldAll: worldAll, ownState: ownState, unbacked: unbacked,
+                   rootFile: rootFile, combines: combines, recordOf: recordOf, s: s, blocked: blocked, no: no);
         }
     }
 }
@@ -1671,6 +1711,16 @@ unsafe fn Schedule buildSchedule(const ref Records r, const ref Index idx, const
     hooksOf(files: r.dependencyCode(), dependency: true, idx: idx, game: game, world: inWorld, worldAll: world,
             ownState: ownState, unbacked: unbacked, rootFile: rootFile, combines: combines, recordOf: recordOf, s: s,
             blocked: blocked, no: no);
+    // A component that names a value hook changes only by a send once its row is made, so its hook hears every change
+    // (physics.md § Decided, 2026-12-16, question 33): a processor writing it in place is refused, naming the send.
+    foreach (const ref Processor p in s.processors().iterConst()) {
+        foreach (const ref Param a in p.params().iterConst()) {
+            if (a.access() != Access::TableComponent || !a.writes() || s.valueHookAt(path: a.path()) < 0) { continue; }
+            string bare = lastOf(path: a.path());
+            string label = copy p.path();
+            no.add(where: p.codeFileOf(), what: "processor `${label}` takes `ref ${bare}`: `${bare}` names a value hook, `onValueReceived`, run where a send of it is delivered, so its value changes only by a send: take `const ref ${bare}`, and send it by `ref SendValue<${bare}>`");
+        }
+    }
     foreach (const ref Family fam in families.iterConst()) {
         string where = copy r.declOf(entity: fam.root()).where();
         string subject = subjectOf(path: fam.root());

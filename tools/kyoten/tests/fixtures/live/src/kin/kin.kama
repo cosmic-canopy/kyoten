@@ -13,13 +13,19 @@
 // `warm` from ark, whose row runs first, and from mast's eye: each sends mast heat, summed field by field, and twice its
 // load, which adds by its own `+`, counting its additions. Sent `1e8`, `1` and `-1e8` of joules, by sender, mast's heat
 // adds to 0 in senders' order, where its rows' order would give 1.
+//
+// A value hook (physics.md § Decided, 2026-12-16, question 33): in Update mast's `strike` sends its own gong a stroke
+// of ten times the step. Where it is delivered, `Gong`'s `onValueReceived`, `pealed`, runs for mast alone, writing the
+// world's `Peals` and saying what it read. Post holds a gong nothing strikes, so its hook never runs, and no hook runs
+// as a row is made.
 
 import { core::println, std::math::F32Vec3, std::math::floor, kyoten::frame::Handle, kyoten::frame::Time,
          kyoten::world::ChildOf, kyoten::world::WorldTransform, kyoten::world::RelativeTransform, kyoten::world::CurrentValue,
          kyoten::world::SendValue };
 
-export { Aim, Raiser, Slider, Seen, Bell, Heard, Ringer, Lifter, Belfry, Heat, Load, Warmer, peek, raise, slide, remember,
-         toll, bang, ring, listen, lift, stoke, warm, showSeen, showMast, showAbove, showBell, showEye, showHeat };
+export { Aim, Raiser, Slider, Seen, Bell, Heard, Ringer, Lifter, Belfry, Heat, Load, Warmer, Gong, Peals, peek, raise, slide,
+         remember, toll, bang, ring, listen, lift, stoke, warm, strike, pealed, showSeen, showMast, showAbove, showBell,
+         showEye, showHeat };
 
 @generate(Serializable, Deserializable)
 type value Aim { @field public float32 pitch = 0.0; public default ctor make() { } }
@@ -88,6 +94,14 @@ type value Warmer {
     public default ctor make() { }
 }
 
+// A gong, struck by sends alone, whose value hook counts each delivery.
+@generate(Serializable, Deserializable)
+type value Gong { @field public int32 stroke = 0; public default ctor make() { } }
+
+// The world's: how many times a gong's value hook ran.
+@generate(Serializable, Deserializable)
+type value Peals { @field public int32 count = 0; public default ctor make() { } }
+
 // The world's: the handle of the entity whose bell rings, which `remember` keeps.
 @generate(Serializable, Deserializable)
 type value Belfry { @skip public Handle who = Handle.none(); public default ctor make() { } }
@@ -153,6 +167,22 @@ fn void warm(const ref Warmer w, const ref Ringer r, const ref Belfry belfry, re
     load.grams = r.tone;
     loads.add(to: belfry.who, value: load);
     loads.add(to: belfry.who, value: load);
+}
+
+// Each slider strikes its own gong, ten times the step.
+fn void strike(const ref Slider s, Handle me, const ref Time time, ref SendValue<Gong> gongs) {
+    Gong made = Gong.make();
+    made.stroke = 10 * cast<int32>(time.step);
+    gongs.add(to: me, value: made);
+}
+
+// `Gong`'s value hook: run where a stroke is delivered, its row's gong already the delivered one.
+fn void pealed(Handle me, const ref Gong g, ref Peals peals) {
+    peals.count = peals.count + 1;
+    uint32 slot = me.slot();
+    int32 stroke = g.stroke;
+    int32 count = peals.count;
+    println(s: "pealed: slot ${slot} stroke ${stroke} peals ${count}");
 }
 
 fn void lift(const ref RelativeTransform t, const ref Lifter l, Handle me, ref SendValue<RelativeTransform> moves) {

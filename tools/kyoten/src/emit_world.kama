@@ -495,8 +495,23 @@ fn DynamicArray<string> sentOf(const ref Schedule s, Phase phase, bool all) {
 }
 
 // Each sent C's delivery, in passes.kama.
+// A value hook's call for the row at chunk `k`, row `i` of the family's table, which the send at `n` of the queue `q`
+// reached: its handle, `who`, where it takes one, and the world components it writes stamped at the delivery's step.
+fn string valueHookKama(const ref Processor hook, const ref Family f, const ref ImportSet imports,
+                        const ref ImportSet worldNames, const ref string q) {
+    string pad = "                    ";
+    string t = "";
+    foreach (const ref Param a in hook.params().iterConst()) {
+        if (a.access() == Access::EntityHandle) {
+            t = t + pad + imports.nameOf(path: "kyoten::frame::Handle") + " who = " + q + ".targetAt(index: n);\n";
+        }
+    }
+    t = t + worldHandOutsAt(p: hook, worldNames: worldNames, pad: pad, step: "step");
+    return t + pad + hookCallOf(p: hook, f: f, worldNames: worldNames) + ";\n";
+}
+
 fn string deliverKama(const ref DynamicArray<Family> families, const ref Schedule s, const ref ImportSet imports,
-                   const ref string world) {
+                      const ref ImportSet worldNames, const ref string world) {
     string place = imports.nameOf(path: "kyoten::world::Place");
     string dropType = imports.nameOf(path: "kyoten::world::SendDrop");
     string t = "";
@@ -535,6 +550,11 @@ fn string deliverKama(const ref DynamicArray<Family> families, const ref Schedul
             t = t + "// `First`, each kept send is written over its target's `" + ty + "` as a writer's write is, its column stamped at\n";
             t = t + "// `step`" + (s.blends(path: c) ? " and its previous sample kept at the step's first write" : "") + ". A send whose target is gone, or\n";
             t = t + "// holds no `" + ty + "`, is dropped and counted. The run's first send to lose is printed once, in a debug build.\n";
+        }
+        isize hooked = s.valueHookAt(path: c);
+        if (hooked >= 0) {
+            t = t + "// Right after each target's value is written, its value hook, `" + s.hooks()[hooked].processor().path()
+                + "`, runs for it (physics.md § Decided, 2026-12-16, question 33).\n";
         }
         t = t + "fn void " + deliverFn(path: c) + "(ref " + world + " w, int64 step) {\n";
         if (sums) {
@@ -577,6 +597,13 @@ fn string deliverKama(const ref DynamicArray<Family> families, const ref Schedul
                         + q + ".valueAt(index: n));\n";
                 } else {
                     t = t + "                    " + chunk + "." + column + "[i] = " + q + ".valueAt(index: n);\n";
+                }
+                // Its value hook, for the row the send reached, its value already the one delivered (physics.md
+                // § Decided, 2026-12-16, question 33), the world components it writes stamped as a processor's are.
+                isize valued = s.valueHookAt(path: c);
+                if (valued >= 0) {
+                    t = t + valueHookKama(hook: s.hooks()[valued].processor(), f: f, imports: imports, worldNames: worldNames,
+                                          q: q);
                 }
                 lead = "                } else ";
             }
@@ -789,10 +816,16 @@ fn string handOuts(const ref Processor p, const ref Family f, const ref Schedule
 // step, as a column is (rendering.md § Decided, 2026-11-27, step 9's kyoten half), so the extract lists the world's
 // `Environment` when it changed.
 fn string worldHandOuts(const ref Processor p, const ref ImportSet worldNames, const ref string pad) {
+    return worldHandOutsAt(p: p, worldNames: worldNames, pad: pad, step: "time.step");
+}
+
+// The same, stamped with the step `step` names: a value hook's, where a send is delivered, at the delivery's step.
+fn string worldHandOutsAt(const ref Processor p, const ref ImportSet worldNames, const ref string pad,
+                          const ref string step) {
     string t = "";
     foreach (const ref Param a in p.params().iterConst()) {
         if (a.access() != Access::WorldComponent || !a.writes()) { continue; }
-        t = t + pad + "w." + worldStampOf(name: worldNames.nameOf(path: a.path())) + ".handOut(step: time.step);\n";
+        t = t + pad + "w." + worldStampOf(name: worldNames.nameOf(path: a.path())) + ".handOut(step: " + step + ");\n";
     }
     return t;
 }
@@ -1001,6 +1034,11 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
         foreach (const ref string c in sends.iterConst()) {
             imports.add(path: c);
             imports.declare(name: deliverFn(path: c));
+            // Its value hook, called where a send of it is delivered (physics.md § Decided, 2026-12-16, question 33).
+            isize valued = s.valueHookAt(path: c);
+            if (valued >= 0) {
+                imports.addAs(path: s.hooks()[valued].processor().path(), alias: runName(path: s.hooks()[valued].processor().path()));
+            }
             if (s.combineOf(path: c) == "Sum") {
                 sums = true;
                 imports.declare(name: sumType(path: c));
@@ -1216,7 +1254,7 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
     }
     t = t + extractKama(families: families, s: s, imports: imports, worldNames: worldNames, world: world);
     t = t + liveKama(families: families, s: s, imports: imports, world: world);
-    t = t + deliverKama(families: families, s: s, imports: imports, world: world);
+    t = t + deliverKama(families: families, s: s, imports: imports, worldNames: worldNames, world: world);
     return t;
 }
 

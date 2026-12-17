@@ -11,5 +11,11 @@
                   "K": { "onAdd": "regrid" },
                   "L": { "onAdd": "peeks" },
                   "M": { "onAdd": "rings", "combine": "First" },
+                  "N": { "onValueReceived": "untold" },
+                  "O": { "combine": "First", "onValueReceived": "answers" },
+                  "P": { "combine": "First", "onValueReceived": "clocked" },
+                  "Q": { "combine": "First", "onValueReceived": "heard" },
+                  "R": { "store": "World", "onValueReceived": "worldlyHeard" },
                   "W": { "store": "World", "onAdd": "worldly" } },
-  "processors": { "twice": { "phase": "Update" }, "gridded": { "phase": "Update" } } }
+  "processors": { "twice": { "phase": "Update" }, "gridded": { "phase": "Update" }, "bends": { "phase": "Update" },
+                  "sendsQ": { "phase": "Constraints" } } }

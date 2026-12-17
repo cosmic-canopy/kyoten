@@ -84,6 +84,7 @@ type resource ComponentRecord {
     @field(name: "combine") Optional<Combine> combineField = Optional::None;
     @field(name: "onAdd", default) string onAddField = "";
     @field(name: "onRemove", default) string onRemoveField = "";
+    @field(name: "onValueReceived", default) string onValueReceivedField = "";
     @field(name: "note", default) string noteField = "";
 
     public default ctor make() { }
@@ -106,6 +107,9 @@ type resource ComponentRecord {
     // that gains it, and one for each row about to lose it, its components still read; "" when it has none.
     public const fn const ref string onAdd() { return this.onAddField; }
     public const fn const ref string onRemove() { return this.onRemoveField; }
+    // Its value hook (physics.md § Decided, 2026-12-16, question 33): a processor of its module, by name, run for each
+    // row a send of it reaches, right after the delivery writes the settled value; "" when it has none.
+    public const fn const ref string onValueReceived() { return this.onValueReceivedField; }
     public const fn const ref string note() { return this.noteField; }
 }
 

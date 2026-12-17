@@ -217,7 +217,7 @@ fn void backends(ref Tally t) {
 }
 
 // A component record names its hooks (physics.md § Decided, question 13, 2026-12-06): a processor of its module run
-// for each row that gains the component, and one for each row about to lose it.
+// for each row that gains the component, one for each row about to lose it, and one for each row a send of it reaches.
 fn void hooks(ref Tally t) {
     ModuleRecord m = ModuleRecord.make();
     string why = mergeModule(m: m, src: "{ \"components\": { \"Collider\": { \"onAdd\": \"addBody\", \"onRemove\": \"removeBody\" }, \"Mark\": { \"onAdd\": \"marked\" } } }");
@@ -228,6 +228,16 @@ fn void hooks(ref Tally t) {
         if (!ok) { why = "a hook read wrong"; }
     }
     t.verdict(name: "records: a component record names its hooks, `onAdd` and `onRemove`, each alone or both", why: why);
+    // A value hook, run where a send of the component is delivered (physics.md § Decided, 2026-12-16, question 33).
+    ModuleRecord v = ModuleRecord.make();
+    string valued = mergeModule(m: v, src: "{ \"components\": { \"CollisionLayers\": { \"combine\": \"First\", \"onValueReceived\": \"moveLayers\" }, \"Mark\": { \"onAdd\": \"marked\" } } }");
+    if (valued.isEmpty()) {
+        bool ok = v.components().getRef(key: "CollisionLayers").onValueReceived() == "moveLayers"
+            && v.components().getRef(key: "CollisionLayers").onAdd().isEmpty()
+            && v.components().getRef(key: "Mark").onValueReceived().isEmpty();
+        if (!ok) { valued = "a value hook read wrong"; }
+    }
+    t.verdict(name: "records: a component record names its value hook, `onValueReceived`, none when it names none", why: valued);
 }
 
 // A module's records merge with another layer's by key, as every content layer does (project-database question 11):
