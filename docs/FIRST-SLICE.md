@@ -2116,16 +2116,43 @@ package stays on kama 0.9.1136, as the owner chose for KAUD-22.
   - a start at 0, Web Audio's "now", never counted late (`9588d07`), which the upper tier's plays send.
 
   **This reaches kyoten's audio (KYR-15):** the listener, and the panning and distance an emitter's sounds take, which
-  the module binds. Next is `audio::sound`: the `Mixer`, `Sound`, `Voice`, `Bus` and `Emitter` that kyoten holds.
+  the module binds.
+- **`audio::sound`, the upper tier, its first three steps,** each detail settled for the owner to object to
+  (kama-audio's AGENTS.audio.md, the session's record):
+  - the `Mixer`, which owns its context, its one `update()` a frame's audio work (`a8ae3ed`);
+  - the `Sound`, a counted resource of variations and options (gain, priority, fade), drawn from the mixer's memory
+    (`09041bf`);
+  - `play(sound:)`, answering a `Voice`, a value id that answers gone once its voice is freed (`4aa70a5`);
+  - `stop(voice:)` with its sound's fade, a source's fade added to the lower tier past Web Audio, kama-audio's
+    decision 107 (`04a076c`);
+  - voice limits, priority and stealing (`b9af461`): a full mixer takes its least important voice, the lowest
+    priority, then the quietest, then the oldest, and never one more important than the play; a sound's own limit
+    takes one of its own; and a voice stolen or stopped in the frame of its play is never heard.
+
+  **This reaches kyoten's audio (KYR-15):** the `Mixer`'s `update()` is the one call question 3's phase makes; a
+  component holds a `Voice` as plain data; and a sound's record will carry its priority (0 to 256), its voice limit
+  and its rule. The `Bus` and the `Emitter` are steps 5 and 6.
+- **Decision 3 amended by the owner** (kama-audio `6aed790`): "Kyoten is ONE specific consumer of that package. A DAW
+  would be another", and the same holds for `@kama/graphics`, which takes three.js as a model without replicating it.
+  Web Audio is the lower tier's model, never its limit, and an addition past it is a detail settled in its row for the
+  owner to object to. The audit the owner then asked for (`3150135`) found eight places where the lower tier copied a
+  limit of Web Audio's. Five became AUD-47 to AUD-51, and AUD-48, the engine's counts public through each context's
+  `engineStats()`, shipped (`4267330`).
 - **CI:**
   - **Windows:** red from `586cd5a`, a docs commit. msys2's git 2.56.1-2, built on 2026-12-16, stopped bringing perl,
     so a Windows perl next on the inherited PATH ran the gate's. The fix installs msys2's perl by name, and the gate
     refuses a perl that cannot set a process group or see msys2's paths (`66dc2b1`, `217f336`). Windows has been
     green since. No tool or workflow of kyoten's or the other four packages runs perl, so only kama-audio was hit.
-  - **Linux:** the loop's instruction count rose twice, and each record was written with its reason (`d6ff3e4` and
-    `b9fcd2a`). The second rise, 0.04 %, was counted function by function in a container: all of it is in the mix's
-    clamped-max read.
-- **Next for the Mac:** CI on kama-audio `b9fcd2a`, then `audio::sound`, then `examples/sfx`'s first form (kama-audio's
+  - **Linux:** the loop's instruction count rose three times, and each record was written with its reason (`d6ff3e4`,
+    `b9fcd2a` and `9ce459f`). The second rise, 0.04 %, was counted function by function in a container: all of it is
+    in the mix's clamped-max read. The third, 750 instructions a second, is step 2c's fade test after each node renders.
+  - **`b9af461`, step 3:** green on Linux, Windows and macOS. `4267330`, AUD-48, was green on Linux and Windows, and
+    its macOS job was cancelled by step 3's push, whose run covers it.
+- **This Mac's gate on `4aa70a5`** (`0d95520`), macOS's leg: 2,849 lines `ok` and two red, neither in the session's work,
+  each passing three times alone. The second, a web device's event in Firefox with `main` in a worker, stamped 256 ns
+  before its window, became AUD-46: each thread reads its own `timeOrigin`.
+- **Next for the Mac:** `audio::sound`'s step 4 (the seeded picks, random pitch and volume), then AUD-47 and step 5
+  (buses), step 6 (emitters) and step 7 (`examples/sfx`), its FEATURES rows measured there (kama-audio's
   AGENTS.audio.md, its **Next**).
 
 **The Mac's second session of 2026-12-14** (`@kama/audio`'s AUD-29, its last part and its *Done*). Every
