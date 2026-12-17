@@ -5502,7 +5502,9 @@ commit:
     once by default through the library's one stderr line, `graphics::report` (87e97f2, 392a619); and `GLTF.issues()`,
     the rules a drawn file breaks and the loader reads past, each a `GLTFRule` carrying glTF-Validator's code and
     severity, 57 of its codes, the notes checked only when `GLTFLoader.checkNotes()` asks, none failing a load (b48a2fe
-    to 5386672, its cases sharpened in bd3f9dd, 0f46211, 14bf957, c859eee, d33b2f2 and 368514d).
+    to 5386672, its cases sharpened in bd3f9dd, 0f46211, 14bf957, c859eee, d33b2f2 and 368514d); and a buffer's uri read
+    as glTF's IRI, as r187 reads it, a name in UTF-8 or with a space handed to the resolver as written and a data uri's
+    scheme read in any case, the owner's answer of 2026-12-17 (acfab13, its cases sharpened in 288e216).
 
   Each has its built entry in rendering.md § Decided, 2026-12-13 to 2026-12-17, and the version's decision is in
   web-and-native.md § Decided. The owner decided where the loader lives; that a `BufferAttribute` keeps its type, one type holding a typed
@@ -5514,7 +5516,9 @@ commit:
   file's index, a scene's object reached as any object once kama narrows a contract (KY-14), and that a file's cameras
   and lights are placed by default, a switch on the loader skipping them, and listed by their type; that what the
   loader reads and does not draw is listed, typed, and printed once by default; and that the rules a drawn file breaks
-  are listed beside it, typed, each with the validator's code and severity, its notes only when a switch asks.
+  are listed beside it, typed, each with the validator's code and severity, its notes only when a switch asks; that a
+  buffer's uri is read as glTF's IRI, as r187 reads it; and that a file's skins, morph targets, animations and texture
+  maps are named now, each read whole with the step that draws it.
 - **Readied at the owner's word** ("we don't need to wait on the linux box. can you get things ready for the next
   session?", 2026-12-16): the Safari block is the Mac's, beside its other items in § Where it stands, and nothing here
   waits on it. The fetch found kama-jolt `e3423b1`, its 0.1.1 readied (JOLT-16), fast-forwarded here, and the Windows
@@ -5528,14 +5532,19 @@ commit:
   KAMA_GAPS.md; and KR-532, `const` as a type argument for what a handle points at, is in its spike, the answer to
   what 0.9.1165 makes read-only below.
 - **Its session of 2026-12-16 and 2026-12-17: step 1d's fourth part's first two pieces,** built above, its kama-graphics
-  commits, 87e97f2 to 368514d, waiting on the owner's word to push. Every case green on its first run was proved by
-  mutation: `notDrawn()`'s 66 mutations, all caught, and `issues()`' 651 over ten commits, 590 caught at first, each
-  one missed given a case and caught on its re-run, shown equivalent, or its code dropped as dead (rendering.md §
-  Decided, 2026-12-17, the built entry). Found on the way:
+  commits, 87e97f2 to 368514d, pushed at the owner's word on 2026-12-17, CI green on Linux, Windows and macOS on
+  368514d; then the uris read as r187 reads them, acfab13 and 288e216, waiting on the owner's word to push. Every case
+  green on its first run was proved by mutation: `notDrawn()`'s 66 mutations, all caught; `issues()`' 651 over ten
+  commits, 590 caught at first, each one missed given a case and caught on its re-run, shown equivalent, or its code
+  dropped as dead; and the uris' 17, 13 caught at first, the four missed each given a case and caught (rendering.md §
+  Decided, 2026-12-17, the built entries). Found on the way:
   - **three kinds of uri the loader refuses and three.js r187 loads,** each where it can be drawn as the file means it:
     a uri in UTF-8, as Khronos' own `Unicode❤♻Test` names its buffer, which glTF's schema allows, "IRI (or URI)"; one
     with an unescaped space; and a data uri whose scheme is in capitals. std's percent decoder, which the loader reads a
-    uri through, takes RFC 3986's unreserved bytes and delimiters alone (the built entry has the evidence);
+    uri through, takes RFC 3986's unreserved bytes and delimiters alone (the built entry has the evidence). Each is read
+    since as r187 reads it, at the owner's word. A fourth, a `%` without two hex digits after it, `a%zz.bin`, is still
+    refused, where Dart's `Uri.parse` under the validator reads it as a `%` standing for itself, left for the owner to
+    object to (rendering.md's entry of the day);
   - **kama's KY-89:** `kama check` passes a `match` on a field of a value a call returns, and C refuses it, the
     subject's address taken of a temporary; worked around by binding the field to a local first;
   - **for part 2's rest, the peers read at source and a probe measured:** glTF-Validator names a JSON member glTF does
@@ -5549,14 +5558,20 @@ commit:
     ms for VirtualCity's 236 KB beside 3.3 ms (glTF-Sample-Assets `6927e3f720`), an upper bound, since the records would
     be filled from the tree in place of the text.
 - **Next here,** each the owner's first where it is a decision:
-  1. **the three uris read as r187 reads them,** test-first, at the owner's word;
-  2. **part 2's rest:** the members glTF does not define, at the owner's answer on what naming them may cost; then
-     `UNUSED_OBJECT` and `NODE_EMPTY`, notes, which follow every reference the file holds and so wait for what part 3
-     reads of skins, animations, textures and images;
-  3. **part 3, skins, morph targets, animations and texture maps,** which the 2026-12-14 entry lists. Its words, "what
-     was read, as typed data", leave a question for the owner, asked at that piece's start, plainly, the peers read at
-     source: whether each is read whole now, typed and checked as the rest is, or named now by its pointer and kind
-     and read whole with the step that draws it, as the schema's comments have it.
+  1. **part 2's rest, the members glTF does not define,** at the owner's answer. The owner asked on 2026-12-17 what
+     kama's part in it is, and whether it reads something not read now: it reads nothing new, and names a key the file
+     should not hold. kama's derived reader, `strict: false` (std's `json.kama`), skips a key its record does not hold
+     without a word; so naming one takes kama's reader handing back each key it skipped with its path, a gap of kama's
+     to file, or the loader reading the file again as a `JsonValue` tree, on every load or only when a switch asks, as
+     `checkNotes()` does, or the members left unnamed, as every peer loader leaves them;
+  2. **part 3, named now** (the owner, 2026-12-17, "Name now, read later"): `notDrawn()` lists each skin, morph target,
+     animation and texture map by its pointer and kind, and the records read of each only what it references, which they
+     skip today (`schema.kama`): a skin's joints, skeleton and inverse bind matrices, and a node's skin and weights; a
+     primitive's targets and a mesh's weights; an animation's channels' nodes and its samplers' accessors; and a
+     material's texture infos, each texture's image and sampler, and an image's buffer view. FEATURES has rows for
+     skinning, morph targets and clip playback, and none for a material's texture maps, which the step proposes. A
+     reference among them out of range is a question at the step, refused as the rest are or named, since nothing draws
+     it yet. Then `UNUSED_OBJECT` and `NODE_EMPTY`, notes, which follow every reference the file holds.
 
   Then `load(path:)` with the vendored corpus (1e). kama-graphics' own pin stays at 0.9.1126 until `@kama/gpu` 0.1.1 is
   published (§ Where it stands), since 0.9.1156 and later refuse the 0.1.0 its tests install. The new code passes on

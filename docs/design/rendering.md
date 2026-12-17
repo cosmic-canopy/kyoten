@@ -4876,3 +4876,44 @@ the chat that day.
   Natively on 0.9.1126 in debug, on the 4090: 1,223 cases, none failed (1,144 before). On 0.9.1165 the new code checks,
   the older test files' 12 errors and `@kama/gpu` 0.1.0's left as before. The cube's web code is unchanged to the byte,
   207,841 B on emcc 7.0.4, at 368514d too. CI runs once the commits are pushed.
+- **2026-12-17, the owner: a buffer's uri is read as glTF's IRI, as three.js r187 reads it** (asked as step 1d's fourth
+  part's second piece closed, "Read all three (Recommended)"). The loader read a uri through std's percent decoder,
+  which takes RFC 3986's ASCII bytes alone, so it refused three kinds of uri glTF allows and r187 loads, each where the
+  file can be drawn as it means it, against the owner's rule of 2026-12-16 (the built entry above has the evidence): a
+  name in UTF-8, as Khronos' own `Unicode❤♻Test` names its buffer; a name with a space; and a data uri written `DATA:`.
+  **Decided:** each `%XX` is decoded and every other byte stands for itself, so a name in UTF-8 or with a space reaches
+  the resolver as it is written, as the URL Standard's parser escapes such a byte rather than refusing it; and a data
+  uri's scheme is read in any case, as RFC 3986 § 3.1 holds a scheme and r187 tests it, `/^data:.*,.*$/i`. **Rejected:**
+  an IRI as RFC 3987 holds it, a name in UTF-8 read and a space still refused, which r187 reads; and the three left
+  refused, Khronos' own sample among them. **Left as it was, for the owner to object to:** a `%` without two hex digits
+  after it, `a%zz.bin`, is still refused, a fourth kind the answer did not name. Dart's `Uri.parse`, the validator's,
+  reads it as a `%` standing for itself (Dart's sdk at f7c4c6d7fa, `sdk/lib/core/uri.dart`'s `_normalizeEscape`,
+  `return "%"; // Marks the escape as invalid.`, which its caller escapes as `%25`), and the URL Standard's
+  percent-decode keeps such a `%` as it is.
+- **2026-12-17, the owner: a glTF file's skins, morph targets, animations and texture maps are named now, and each is
+  read whole with the step that draws it** (asked at step 1d's fourth part's third piece's start, "Name now, read later
+  (Recommended)"). The loader skips each today, where the owner's entry of 2026-12-14 has what a file holds and the
+  library does not draw listed as typed data. three.js r187 reads each into a type of its own, which kama-graphics does
+  not have yet: a skin into `new Skeleton( bones, boneInverses )` (`GLTFLoader.js:4192`), morph targets into
+  `geometry.morphAttributes.position` (`:2510`), an animation into `new AnimationClip( animationName, undefined,
+  tracks )` (`:4286`), and a texture through `loadTexture( textureIndex )` (`:3326`). **Decided:** `notDrawn()` lists
+  each by its pointer and kind now, reading only what it references, so glTF-Validator's notes that follow every
+  reference in a file, `UNUSED_OBJECT` and `NODE_EMPTY`, can be named; each is read whole, typed, with the step that
+  draws it, which designs its type once. **Rejected:** each read whole now, typed and checked as the rest is, its
+  validator rules named now, its type designed before the renderer that draws it.
+- **2026-12-17, built: a buffer's uri read as glTF's IRI** (kama-graphics acfab13, its cases sharpened in 288e216), as
+  the owner's entry above. The loader's own `iriDecode` takes the place of std's percent decoder for a buffer's path
+  and a data uri's text and media type: each `%XX` is decoded, its hex digits in either case, a `%` without two hex
+  digits after it is refused, and every other byte stands for itself, a byte past ASCII and a space among them. A data
+  uri is told by its first five bytes in any case, `isDataUri`, in the loader and in `GLTF.issues()`' buffer rules
+  alike, so `DATA:` is decoded, and one in capitals of a media type glTF does not name is
+  `BUFFER_DATA_URI_MIME_TYPE_INVALID` as one in lower case is. This replaces what the second piece's built entry
+  settled on `DATA:`. Its cases, each red first: Khronos' name in UTF-8, written raw and escaped, and `a b.bin`, each
+  read through the resolver, which is asked for the name as written; `DATA:` and `Data:` decoded under either media
+  type glTF names, and a data uri's text with a space in it, the resolver asked for nothing; in `GLTF.issues()`, a name
+  in UTF-8 or with a space no `NON_RELATIVE_URI`, and a data uri in capitals of another media type named. Its 17
+  mutations, each run alone, the code restored byte for byte: 13 caught at first, and the four missed each given a
+  case in 288e216 and caught on its re-run, `data:` alone read as a path, an escape in lower case and an escape whose
+  first or second digit alone is not hex each kept. Natively on 0.9.1126 in debug, on the 4090: 1,224 cases, none
+  failed. On 0.9.1165 the new code checks, the older test files' 12 errors left as before; the cube's web code is
+  unchanged to the byte, 207,841 B on emcc 7.0.4.
