@@ -367,8 +367,9 @@ never its number, and nothing when the physics world is made; and the loader num
 layers, in content order, so no list of sets is generated. Part 4's engine half's 28 mutations are each caught, three
 after its cases were sharpened (`593a1c9`).
 **Next:**
-- **CI on the push,** read first: kyoten's run on `593a1c9`, and fps's record on `4300f8f`. Jolt's adapter's
-  mutations, on a worktree of `cb2804e`: its four cases were red first, so they hold the plan's practice, not a rule.
+- **CI on the push,** read first: kyoten's run on `593a1c9`, and fps's record on `4300f8f`. Then Jolt's adapter's
+  mutations, on a worktree of `cb2804e`, as the session's practice: its four cases were each red first, so the rule
+  owes none.
 - **KYR-82's part 4's tool half,** test-first, laid out from the code at this session's end:
   1. `ModuleRecord.collisionLayers`, the root's ordered `LayerRow`s, and its records case, held back from `0b06c9b` so
      no build took the key before the tool checked it (`.scratch/s86/records_field.json` and `records_case.kama`);
