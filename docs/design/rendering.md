@@ -4712,3 +4712,167 @@ the chat that day.
   Natively on 0.9.1126 in debug, on the 4090: 1,131 cases, none failed (1,107 before). On 0.9.1165 the new code
   checks, the older test files' 12 errors and `@kama/gpu` 0.1.0's left as before. CI on 5e1a75a is green on Linux,
   Windows and macOS. The cube's web code is unchanged to the byte, 207,433 B on emcc 7.0.4.
+- **2026-12-16, built: what a glTF file holds and the library does not draw yet, `GLTF.notDrawn()`, and its printing,
+  step 1d's fourth part's first piece** (kama-graphics 392a619, after 87e97f2), as the owner's entry of 2026-12-14.
+  `GLTF.notDrawn()` lists each orthographic camera, `POINTS`, `LINES`, `LINE_LOOP` and `LINE_STRIP` primitive, `MASK`
+  and `BLEND` material, and point and spot light, each a `GLTFNotDrawn`: `item()`, typed, a `GLTFUndrawn` with the
+  file's index of it and its numbers as the file gives them (`OrthographicCamera` and its `GLTFOrthographic`;
+  `PointLight` and `SpotLight` and their `GLTFPunctual`, colour, intensity and `range`, a spot's cone, the extension's
+  defaults where the file gives none; `Points`; `Lines` and its `GLTFMode`; `AlphaMask` and its `alphaCutoff`, 0.5 where
+  the file gives none; `AlphaBlend`); `pointer()`; `feature()`, the FEATURES row's test name that will draw it; and
+  `what()` and `message()`, `glTF: <pointer>, <what>, is read but not drawn yet (FEATURES: <row>)`. `parse` prints each
+  as one line to stderr through `GLTFLoader.printNotices()`, on by default, as r187's `GLTFLoader` warns of what it
+  skips, `printNoticesMut() = false` for a program that reads the list itself. The library's stderr line is written in
+  one place first (87e97f2), an internal module, `graphics::report`, where the renderer and the scene each had a copy.
+  **Settled at the step, for the owner to object to:**
+  - **one item for each of the file's elements of a kind not drawn,** whether or not a scene reaches it, so nothing
+    the file holds is dropped silently;
+  - **the order:** the file's cameras, then its meshes' primitives, its materials and its lights, each pointer the
+    element's own, `/cameras/i`, `/meshes/m/primitives/p`, `/materials/i` or `/extensions/KHR_lights_punctual/lights/i`;
+  - **a kind `loadCameras()` or `loadLights()` turned off is not listed,** since the program asked for none;
+  - **`AlphaMask` and `AlphaBlend` are two items,** where the plan had one with its mode and cutoff, so a cutoff is
+    carried only where it means something;
+  - **a material's `alphaCutoff` past float32's range is refused,** as its factors are, since the list carries it as
+    a float32;
+  - **a file refused prints nothing,** and the tests' other loaders are told not to print, so the gate counts the lines
+    of the one that prints.
+
+  13 cases at 392a619, with no GPU, each written first, the tests' check red on the missing API; and the gate's count of
+  what the run prints, `refusalsPrinted()` in `tools/test.sh`, which holds the loader that prints to its file's four
+  lines once each and every other loader to none, run on the real log and on one missing a line and one with a line
+  twice, each failing. Each case was green on its first run, so each is proved by mutation: 66 mutations of 392a619,
+  each run alone, the code restored byte for byte, all caught, 62 by a case and 4 by the gate's count alone, a loader
+  that prints with its switch off, one that prints nothing or only its first line, and the line's prefix. Natively on
+  0.9.1126 in debug, on the 4090: 1,144 cases, none failed (1,131 before). On 0.9.1165 the new code checks, the older
+  test files' 12 errors and `@kama/gpu` 0.1.0's left as before. The cube's web code is 207,841 B, 408 B more for
+  87e97f2's eight lines, not its code: its raw wasm is the same 610,135 B, its C differs in `#line` alone, and the eight
+  lines put back as comments measure 207,433 B to the byte (KY-87). Its record was moved with that reason by
+  `tools/update-web-size.sh`.
+- **2026-12-16, the owner: the rules a drawn glTF file breaks are kept as `GLTF.issues()`, each typed and carrying
+  glTF-Validator's own code** (asked at the start of step 1d's fourth part's second piece, "Typed + validator code
+  (Recommended)"). The loader draws a file that breaks some of glTF's rules, as three.js does, and the owner's entry of
+  2026-12-16 on refusing a mesh has each named once and kept beside `notDrawn()`. An author fixing a file usually runs
+  glTF-Validator next, so the validator's code finds the same issue in its report; a typed rule lets a program, an
+  editor or kyoten's import, act on one without reading words. **Decided:** `GLTF.issues()`, each a `GLTFIssue`:
+  `rule()`, a typed enum of one value a rule; `code()`, glTF-Validator's own code, such as `ACCESSOR_VECTOR3_NON_UNIT`;
+  `pointer()`; and `message()`. Each is printed through `GLTFLoader.printNotices()`, as `notDrawn()`'s items are, the
+  line naming the validator's code. What the others do, each read at source on 2026-12-16:
+  - glTF-Validator (`40a561d`, `lib/src/errors.dart`): each issue's `toMap` gives `'code': type.code`, `'message'`,
+    `'severity'` and, where it has one, `'pointer'`; its report counts `numErrors` and `numWarnings` and lists them as
+    `messages`.
+  - Unity's glTFast (`fdb5805`, `Runtime/Scripts/Logging/CollectingLogger.cs`): `public IEnumerable<LogItem> Items`,
+    each `LogItem` a `Type`, a `Code` of its own `LogCode` enum, about 60 codes and not the validator's, and its
+    `Messages`.
+  - three.js r187 (`GLTFLoader.js`): prose alone, kept nowhere, nine `console.warn` calls in all, such as
+    `console.warn( 'THREE.GLTFLoader: Missing min/max properties for accessor POSITION.' )`.
+
+  **Rejected:** the typed rule without the validator's code, which leaves an author mapping words to the validator's
+  report; and the validator's code alone as a string, which a program matches by its spelling.
+- **2026-12-17, the owner: each glTF issue carries its severity, glTF-Validator's four levels, and the notes are
+  checked only when a loader switch asks for them, off by default** (asked as step 1d's fourth part's second piece
+  reached its third group). The validator files what it finds at four levels: an Error breaks a rule a glTF file must
+  follow, a Warning one it should, and Information and Hint are notes on a file that breaks none, such as "This object
+  may be unused.", "Empty node encountered.", a triangle of no area or an image whose sides are not powers of two. The
+  entry of 2026-12-16 names the rules a drawn file breaks, and two items its second group had listed, a directional
+  light's `range` and a `spot` on a light of another type, are notes, `EXTRA_PROPERTY`: "This property should not be
+  defined as it will not be used." The owner: "for general purpose we want to be able to have reporting levels and
+  report anything that is errors, warning, etc.... so "untidy" is something we can "opt-in" or maybe "opt-out" to read
+  [...] severity is fine but untidy shouldn't break the build it would be good to know that maybe an asset needs special
+  cleanup or processing to optimize it", then "Off: opt in (Recommended)". **Decided:**
+  - each `GLTFIssue` has its severity, Error, Warning, Information or Hint, each rule's the validator's own, so a code
+    reads alike in both reports;
+  - errors and warnings are checked, listed and printed on every load, as before;
+  - the notes, Information and Hint, are checked and listed only when a switch on `GLTFLoader` asks for them, off by
+    default, and printed as the others are when it does. A note never counts against a file;
+  - nothing in the library fails a load over an issue of any level. A build that fails over one is a tool's to decide,
+    such as a later `kyoten check` of a game's content, and never over a note;
+  - the two `EXTRA_PROPERTY` items are Information, behind the switch, and the validator's other notes are a group of
+    the list's own, after its errors and warnings.
+
+  Off by default because the notes cost passes over the whole file on every load, following every reference for an
+  unused object, walking every index for a triangle of no area, reading every image's size, which a game would pay on a
+  player's machine for what only an author acts on; an author's tool turns them on. What the others do, each read at
+  source:
+  - glTF-Validator (`40a561d`): `enum Severity { Error, Warning, Information, Hint }` (`lib/src/errors.dart`), each
+    issue type one, 16 Information and 1 Hint among `errors.dart`'s; its report counts `numErrors`, `numWarnings`,
+    `numInfos` and `numHints` (`lib/src/validation_result.dart`), and its options take `severityOverrides`,
+    `ignoredIssues` and `onlyIssues` (`lib/src/context.dart`).
+  - Unity's glTFast (`fdb5805`, `Runtime/Scripts/Logging/CollectingLogger.cs`): `Error`, `Warning` and `Info`, each a
+    `LogItem` of `LogType.Error`, `LogType.Warning` or `LogType.Log`. Its runtime calls them with its own codes, 42
+    errors, 13 warnings and 2 infos, `NamingOverride` and `OperationCanceled`, and none of the validator's notes.
+  - three.js r187 (`GLTFLoader.js`): nine `console.warn` calls, no level.
+
+  **Rejected:** errors and warnings alone, the notes dropped, where the owner would know an asset needs cleanup; and the
+  notes on by default, which a player's every load pays for.
+- **2026-12-17, built: the rules a drawn glTF file breaks, `GLTF.issues()`, step 1d's fourth part's second piece**
+  (kama-graphics b48a2fe to 5386672), as the owner's entries of 2026-12-16 and 2026-12-17. `GLTF.issues()` lists each
+  rule of glTF's a file breaks and the loader reads past, once, as glTF-Validator (its `main` at 40a561d) finds it, read
+  at source, so an author finds the same issue in the validator's report. Each is a `GLTFIssue`: `rule()`, a
+  `GLTFRule`; `code()`, the validator's; `severity()`, a `GLTFSeverity`, the validator's for its rule; `pointer()`;
+  `offset()`, the byte of a .glb's framing, where the validator's report gives an `offset` in place of a pointer; and
+  `what()` and `message()`, `glTF: <pointer>, <what> (glTF-Validator: <code>, <severity>)`, printed after `notDrawn()`'s
+  under `printNotices()`. The notes, Information and Hint, are checked only when `GLTFLoader.checkNotes()` asks for
+  them, false by default (889c1b8), and no issue fails a load. 57 of the validator's 168 codes are named, in its order:
+  - a .glb's framing, each at the byte of its chunk header (c5898db);
+  - the file's own, its extension lists and its version (20551fb);
+  - a buffer's uri, a data uri's media type among them, and a uri that is not a relative reference (c5898db);
+  - each view's and accessor's, used or not (6b1ab22);
+  - the uses of a view or an accessor for two kinds of data, and indices on a view with a `byteStride` (311df35);
+  - a camera's (eac2e4c);
+  - a mesh's: a primitive's own, each attribute's, its indices' and its mode's (b48a2fe, da70f91);
+  - a material's (da70f91);
+  - a node's matrix that is the identity, a note (5386672);
+  - a light's (eac2e4c);
+  - a .glb's BIN chunk longer than its buffer (c5898db);
+  - the data of each accessor a primitive reads, then each `TRIANGLES` primitive's degenerate triangles, a note
+    (c0a7114, 5386672).
+
+  **Settled at the step, for the owner to object to:**
+  - **the order, the validator's:** a .glb's framing, the file's own, the buffers', the views', the accessors', the
+    cameras', the meshes', the materials', the nodes', the lights', the BIN chunk's, then the data, as it reads the
+    GLB, parses the JSON, links it, loads the resources and checks the data last;
+  - **a rule many elements of one accessor break is named once, at the first, with the count,** a NaN or a normal off
+    unit length among them, where the validator names each element: a file with a million bad normals is one line;
+  - **a primitive that shares another's accessors has its own issues, at its own pointer,** and an accessor's data is
+    checked once however many primitives read it, its degenerate triangles counted for each `TRIANGLES` primitive;
+  - **the data is checked only of the accessors a primitive reads, as they are read,** so nothing is read twice, and
+    an accessor no primitive reads is not read or checked; the degenerate triangles are counted only where the notes
+    are checked, so a game's load pays nothing for them;
+  - **the printed line names the severity,** and the switch is `checkNotes()`, beside `printNotices()`;
+  - **`UNSUPPORTED_EXTENSION`, what the validator cannot check of an extension it does not know, is not listed:** it
+    is not a rule the file breaks;
+  - **the schema keeps whether each extension list is given,** so an absent list and an empty one are told apart, as
+    the validator tells them;
+  - **a .glb's framing has `offset()` and an empty `pointer()`;**
+  - **a data uri's media type is read as Dart's `UriData` reads it** (Dart's sdk at f7c4c6d7fa,
+    `sdk/lib/core/uri.dart`): its text before `;` or `,` as written holds one `/`, its escapes decoded after, and
+    `text/plain` where it gives none. Dart's refusals of an authority's port or IP literal are not checked.
+
+  **Found on the way, for the owner:** the loader refuses three kinds of uri that three.js r187 loads, each refused
+  where it can be drawn as the file means it, against the owner's rule of 2026-12-16. A uri is read through std's
+  percent decoder, which takes only RFC 3986's unreserved bytes, sub-delims and gen-delims, so:
+  - **a uri written in UTF-8 is refused,** where glTF's schema types it "IRI (or URI)", `"format": "iri-reference"`
+    (glTF `main` at 5fee79829e, `specification/2.0/schema/buffer.schema.json`), and Khronos' own sample
+    `Unicode❤♻Test` (glTF-Sample-Assets at 6927e3f720) names its buffer `"uri": "Unicode❤♻Binary.bin"`;
+  - **a uri with an unescaped space, `a b.bin`, is refused** as "a byte no URL may hold", where r187 joins it to the
+    file's path as it is (`LoaderUtils.resolveURL`, `return path + url;`) and the URL Standard's parser escapes a space
+    in a path rather than refusing it (its path percent-encode set, Living Standard of 8 December 2026);
+  - **a data uri whose scheme is in capitals, `DATA:…`, is not read as one,** where r187's test is
+    `/^data:.*,.*$/i` (`src/loaders/LoaderUtils.js:47`) and RFC 3986 § 3.1 has "Although schemes are
+    case-insensitive [...] An implementation should accept uppercase letters as equivalent to lowercase".
+
+  79 cases in `tests/src/gltf_issues.kama`, each written first, red on the missing API or rule. The gate's
+  `refusalsPrinted()` holds the printing file's lines, the notices and one issue, once each. Each case green on its
+  first run is proved by mutation: 651 mutations of ten commits, each run alone, the code restored byte for byte, 590
+  caught at first. Each one missed was given a case and caught on its re-run (bd3f9dd, 0f46211, 14bf957, c859eee,
+  d33b2f2, 368514d), shown equivalent, or its code dropped as dead, and the two that did not build were rebuilt and
+  caught. Equivalent: a normalized `COLOR_0` held to 0 to 1, which its data already is; checks of what the loader
+  refuses first, a normalized FLOAT, attributes of different counts, a version whose minor it cannot read and a file
+  requiring `KHR_mesh_quantization`; an accessor's data checked again on each read, or its check not kept, which gives
+  the same issues; and an integer bound printed as a float64, which kama prints as the integer it is. Dead, and dropped:
+  a name's second `_` checked again, guards on an accessor the file does not have or with no data, a data uri with no
+  comma and a .gltf's buffer 0 with no uri, each refused first.
+
+  Natively on 0.9.1126 in debug, on the 4090: 1,223 cases, none failed (1,144 before). On 0.9.1165 the new code checks,
+  the older test files' 12 errors and `@kama/gpu` 0.1.0's left as before. The cube's web code is unchanged to the byte,
+  207,841 B on emcc 7.0.4, at 368514d too. CI runs once the commits are pushed.

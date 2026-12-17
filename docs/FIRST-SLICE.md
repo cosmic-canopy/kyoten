@@ -5496,9 +5496,15 @@ commit:
     a `PerspectiveCamera` and a directional light a `DirectionalLight` along its own -Z, an orthographic camera and a
     point or spot light a `Group` standing in; `GLTF.cameras()` and `directionalLights()`, one for each node that uses
     one, `cameraIndexOf` and `lightIndexOf(object:)`, and `GLTFLoader.loadCameras()` and `loadLights()`, on by default;
-    and a camera or light refused only where it cannot be drawn as the file means it (5e1a75a, c228f48).
+    and a camera or light refused only where it cannot be drawn as the file means it (5e1a75a, c228f48);
+  - step 1d's fourth part's first two pieces, the owner's answers of 2026-12-14, 2026-12-16 and 2026-12-17 (rendering.md
+    § Decided, an entry each): `GLTF.notDrawn()`, what a file holds that the library does not draw yet, typed, printed
+    once by default through the library's one stderr line, `graphics::report` (87e97f2, 392a619); and `GLTF.issues()`,
+    the rules a drawn file breaks and the loader reads past, each a `GLTFRule` carrying glTF-Validator's code and
+    severity, 57 of its codes, the notes checked only when `GLTFLoader.checkNotes()` asks, none failing a load (b48a2fe
+    to 5386672, its cases sharpened in bd3f9dd, 0f46211, 14bf957, c859eee, d33b2f2 and 368514d).
 
-  Each has its built entry in rendering.md § Decided, 2026-12-13 to 2026-12-16, and the version's decision is in
+  Each has its built entry in rendering.md § Decided, 2026-12-13 to 2026-12-17, and the version's decision is in
   web-and-native.md § Decided. The owner decided where the loader lives; that a `BufferAttribute` keeps its type, one type holding a typed
   enum, a constructor a component type; that a light is aimed by a typed `LightAim`; that nodes carry three.js's names;
   that the package moves to 0.2.0; that `getObjectByName` searches a node's children until KR-395 lands; and, after a
@@ -5506,7 +5512,9 @@ commit:
   shaded flat while it is drawn, that vertex colours take a material's `vertexColors`, off by default, that the glTF
   loader refuses only what cannot be drawn as the file means it, that what it built is reached by its type, at the
   file's index, a scene's object reached as any object once kama narrows a contract (KY-14), and that a file's cameras
-  and lights are placed by default, a switch on the loader skipping them, and listed by their type.
+  and lights are placed by default, a switch on the loader skipping them, and listed by their type; that what the
+  loader reads and does not draw is listed, typed, and printed once by default; and that the rules a drawn file breaks
+  are listed beside it, typed, each with the validator's code and severity, its notes only when a switch asks.
 - **Readied at the owner's word** ("we don't need to wait on the linux box. can you get things ready for the next
   session?", 2026-12-16): the Safari block is the Mac's, beside its other items in § Where it stands, and nothing here
   waits on it. The fetch found kama-jolt `e3423b1`, its 0.1.1 readied (JOLT-16), fast-forwarded here, and the Windows
@@ -5519,27 +5527,36 @@ commit:
   itself waits on (KY-58); KY-87 is filed as KR-548, claimed by kama's Windows box, both now in their rows of
   KAMA_GAPS.md; and KR-532, `const` as a type argument for what a handle points at, is in its spike, the answer to
   what 0.9.1165 makes read-only below.
-- **Next here: step 1d's fourth part,** test-first, which waits on nothing: `notDrawn()` and its printing (rendering.md §
-  Decided, 2026-12-14, the owner's two entries), and the rules a drawn file breaks, named (2026-12-16). Laid out from
-  the code at `c228f48`, nothing is named today. An orthographic camera and a point or spot light stand in the scene as
-  a `Group`, their numbers in the parser's JSON; a point or line primitive keeps its `GLTFMode`; a material's
-  `alphaMode` is read and checked and its `alphaCutoff` read, and every material is drawn opaque. Skins, morph targets,
-  animations and texture maps are not read: the schema's comments leave each to the step that draws it. In order, each
-  red first:
-  1. **`GLTF.notDrawn()` over what is kept,** each item typed, with its JSON pointer and its FEATURES row
-     (`camera-ortho`, `light-point`, `light-spot`, `points`, `lines`, `alpha`), printed once at `parse` by default,
-     "`@kama/graphics: glTF: <pointer>, <what>, is read but not drawn yet (FEATURES: <row>)`", through the stderr line
-     the renderer's `printMisuse` writes, and `GLTFLoader.printNoticesMut() = false` for a program that reads the list;
-  2. **the rules a drawn file breaks,** kept beside that list and printed the same way: the mesh rules of 2026-12-16 (a
-     normal off unit length, a float colour outside 0 to 1, a POSITION without `min` and `max`, data not aligned to 4
-     bytes, an attribute name glTF does not define, an accessor format glTF does not allow for its attribute), the
-     camera and light rules the third part reads as r187 does (a `yfov` of π or more, a negative `xmag` or `ymag`, both
-     projections, a colour past 0 to 1, a negative intensity, a directional light's `range`, a spot with no `spot`),
-     then glTF-Validator's warnings, 30 in its `errors.dart` at 40a561d, each held to the validator's own case;
-  3. **skins, morph targets, animations and texture maps,** which the 2026-12-14 entry lists. Its words, "what was
-     read, as typed data", leave a question for the owner, asked at that piece's start, plainly, the peers read at
-     source: whether each is read whole now, typed and checked as the rest is, or named now by its pointer and kind and
-     read whole with the step that draws it, as the schema's comments have it.
+- **Its session of 2026-12-16 and 2026-12-17: step 1d's fourth part's first two pieces,** built above, its kama-graphics
+  commits, 87e97f2 to 368514d, waiting on the owner's word to push. Every case green on its first run was proved by
+  mutation: `notDrawn()`'s 66 mutations, all caught, and `issues()`' 651 over ten commits, 590 caught at first, each
+  one missed given a case and caught on its re-run, shown equivalent, or its code dropped as dead (rendering.md §
+  Decided, 2026-12-17, the built entry). Found on the way:
+  - **three kinds of uri the loader refuses and three.js r187 loads,** each where it can be drawn as the file means it:
+    a uri in UTF-8, as Khronos' own `Unicode❤♻Test` names its buffer, which glTF's schema allows, "IRI (or URI)"; one
+    with an unescaped space; and a data uri whose scheme is in capitals. std's percent decoder, which the loader reads a
+    uri through, takes RFC 3986's unreserved bytes and delimiters alone (the built entry has the evidence);
+  - **kama's KY-89:** `kama check` passes a `match` on a field of a value a call returns, and C refuses it, the
+    subject's address taken of a temporary; worked around by binding the field to a local first;
+  - **for part 2's rest, the peers read at source and a probe measured:** glTF-Validator names a JSON member glTF does
+    not define, `UNEXPECTED_PROPERTY`, a Warning, and an `extras` that is not an object, `NON_OBJECT_EXTRAS`, a note
+    (`checkMembers` in `lib/src/utils.dart`, over a `Map` read first). No loader names an unknown member: three.js r187,
+    Godot `49759c5e33b0`, glTFast `fdb580527a41`, gltf-rs `50d65229477f` under Bevy and cgltf `85cd62382dfe` under
+    Filament each skip such a key unread, glTFast's Newtonsoft schema keeping the keys it does not know, unreported
+    (`[JsonExtensionData]`); three.js alone warns of a non-object `extras`. kama's derived reader skips one too, so
+    naming it takes every key: read through a `JsonValue` tree and walked, which the probe measured at release here at
+    21 µs for DamagedHelmet's 2 KB of JSON beside its 1.3 ms load, 0.67 ms for BrainStem's 90 KB beside 5.3 ms, and 1.8
+    ms for VirtualCity's 236 KB beside 3.3 ms (glTF-Sample-Assets `6927e3f720`), an upper bound, since the records would
+    be filled from the tree in place of the text.
+- **Next here,** each the owner's first where it is a decision:
+  1. **the three uris read as r187 reads them,** test-first, at the owner's word;
+  2. **part 2's rest:** the members glTF does not define, at the owner's answer on what naming them may cost; then
+     `UNUSED_OBJECT` and `NODE_EMPTY`, notes, which follow every reference the file holds and so wait for what part 3
+     reads of skins, animations, textures and images;
+  3. **part 3, skins, morph targets, animations and texture maps,** which the 2026-12-14 entry lists. Its words, "what
+     was read, as typed data", leave a question for the owner, asked at that piece's start, plainly, the peers read at
+     source: whether each is read whole now, typed and checked as the rest is, or named now by its pointer and kind
+     and read whole with the step that draws it, as the schema's comments have it.
 
   Then `load(path:)` with the vendored corpus (1e). kama-graphics' own pin stays at 0.9.1126 until `@kama/gpu` 0.1.1 is
   published (§ Where it stands), since 0.9.1156 and later refuse the 0.1.0 its tests install. The new code passes on
