@@ -273,6 +273,12 @@ fn void meeting(ref Tally t) {
         why = "a set in no layer meets one";
     }
     t.verdict(name: "layers: two bodies meet when each one's layers share one with the other's `meets`, Jolt's rule", why: why);
+
+    // A set is its layers and those they meet: the same layers meeting others are another set, as the table numbers it.
+    LayerSet again = setOfNumbers(groups: "a", meets: "bb");
+    LayerSet other = setOfNumbers(groups: "a", meets: "a");
+    t.verdict(name: "layers: two sets are equal when their layers and those they meet are, and the same layers meeting others are another",
+              why: a.equals(other: again) && !a.equals(other: other) ? "" : "a set compared wrong with its copy or with one meeting other layers");
 }
 
 fn void layersTests(ref Tally t) {

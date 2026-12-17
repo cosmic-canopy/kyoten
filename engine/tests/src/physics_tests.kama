@@ -1083,13 +1083,32 @@ fn void layerSets(ref Tally t) {
     moveLayers(physics: u, me: walker, layers: one);
     string still = u.solver().said();
     string whyStill = still == "static 1" ? "" : "asked " + still + ", wanted static 1 alone";
+    if (whyStill.isEmpty()) {
+        Optional<uint32> bodiless = u.layersHeld(who: walker);
+        whyStill = match (bodiless) { case Some(value: n): "an entity with no body keeps set ${n}, sent to it"; case None: ""; };
+    }
     removeCollider(physics: u, me: wall);
     if (whyStill.isEmpty()) {
         Optional<uint32> gone = u.layersHeld(who: wall);
         whyStill = match (gone) { case Some(value: n): "a removed body's layers are kept"; case None: ""; };
     }
-    t.verdict(name: "physics: a send of the set a body is in, or to an entity with no body, moves nothing, and a removed body's layers are forgotten",
+    t.verdict(name: "physics: a send of the set a body is in, or to an entity with no body, moves and keeps nothing, and a removed body's layers are forgotten",
               why: whyStill);
+
+    // An entity's layers are kept while it holds a body or a character: its collider removed, a send moves its character.
+    Physics<FakeBackend> v = world();
+    v.useLayers(table: arenaTable());
+    Result<Unit, PhysicsRefused> standing = addCollider(physics: v, grid: grid, me: walker, collider: Collider.make(),
+                                                        layers: one, transform: at);
+    WorldTransform stand = crate();
+    Result<Unit, PhysicsRefused> walking = addCharacter(physics: v, grid: grid, me: walker, character: Character.make(),
+                                                        layers: one, transform: stand);
+    removeCollider(physics: v, me: walker);
+    moveLayers(physics: v, me: walker, layers: two);
+    string left = v.solver().said();
+    string wantLeft = "static 1, character 2, remove body 1, layers character 2: in 2 meets 1";
+    t.verdict(name: "physics: an entity's layers are kept while it holds a body or a character, so a send after its collider is removed moves its character",
+              why: left == wantLeft ? "" : "asked " + left + ", wanted " + wantLeft);
 }
 
 fn void physicsTests(ref Tally t) {
