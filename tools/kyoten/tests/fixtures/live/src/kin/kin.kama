@@ -14,10 +14,10 @@
 // load, which adds by its own `+`, counting its additions. Sent `1e8`, `1` and `-1e8` of joules, by sender, mast's heat
 // adds to 0 in senders' order, where its rows' order would give 1.
 //
-// A value hook (physics.md § Decided, 2026-12-16, question 33): in Update mast's `strike` sends its own gong a stroke
-// of ten times the step. Where it is delivered, `Gong`'s `onValueReceived`, `pealed`, runs for mast alone, writing the
-// world's `Peals` and saying what it read. Post holds a gong nothing strikes, so its hook never runs, and no hook runs
-// as a row is made.
+// A value hook (physics.md § Decided, 2026-12-16, question 33): in Update `strike` sends mast's gong and ark's, each
+// from its own row, a stroke of ten times the step. Where each is delivered, `Gong`'s `onValueReceived`, `pealed`, runs
+// for that entity, writing the world's `Peals` and saying what it read. Post holds a gong nothing strikes, so its hook
+// never runs, and no hook runs as a row is made.
 
 import { core::println, std::math::F32Vec3, std::math::floor, kyoten::frame::Handle, kyoten::frame::Time,
          kyoten::world::ChildOf, kyoten::world::WorldTransform, kyoten::world::RelativeTransform, kyoten::world::CurrentValue,

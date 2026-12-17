@@ -8,5 +8,5 @@
     "post": { "WorldTransform": { "position": { "z": 5 } }, "Gong": {},
               "note": "holds no aim: its eye reads it as gone, and lifts itself by sends; its gong is never struck",
               "children": { "eye": { "RelativeTransform": { "position": { "y": 1 } }, "Seen": {}, "Lifter": { "dy": 1 } } } },
-    "ark":  { "Ringer": { "tone": 40 }, "Warmer": { "joules": 100000000, "flow": { "y": 2 } },
-              "note": "started last, so its handle is the highest, and its table first, so its row rings mast's bell first" } } }
+    "ark":  { "Ringer": { "tone": 40 }, "Warmer": { "joules": 100000000, "flow": { "y": 2 } }, "Slider": { "dx": 0 }, "Gong": {},
+              "note": "started last, so its handle is the highest, and its table first, so its row rings mast's bell first; it holds no place to slide, and strikes its own gong as mast does" } } }

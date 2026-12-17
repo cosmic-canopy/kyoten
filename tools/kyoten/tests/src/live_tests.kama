@@ -19,9 +19,10 @@
 // Heat's `flow`, an `F32Vec3`, is summed by kama's answer that the type has a `+`, which the tool asks and keeps in
 // `out/kyoten/library.json` for the kama that answered: erased first, so each run asks it, and read when kept.
 //
-// And a value hook (physics.md § Decided, 2026-12-16, question 33): in Update mast sends its own gong a stroke, and
-// `Gong`'s `onValueReceived` runs where it is delivered, for mast alone, reading the stroke delivered and writing a
-// world component. Post's gong, which nothing strikes, never runs it, and neither does a row as it is made.
+// And a value hook (physics.md § Decided, 2026-12-16, question 33): in Update mast and ark each send their own gong a
+// stroke, and `Gong`'s `onValueReceived` runs where each is delivered, for that entity, by its own handle, reading the
+// stroke delivered and writing a world component, stamped as a processor's write is. Post's gong, which nothing
+// strikes, never runs it, and neither does a row as it is made.
 
 import { Tally, Setup, Ran, erase, eraseDir, read, write, ranAs, none, std::collections::DynamicArray };
 
@@ -144,14 +145,22 @@ unsafe fn void liveTests(ref Tally t, ref Setup s) {
               why: lacking(text: first, part: "frame 1", lines: two(a: "load 100 adds 4", b: ""))
                    + lacking(text: second, part: "frame 2", lines: two(a: "load 200 adds 8", b: "")));
 
-    // Mast's gong is struck in Update, 10 at step 1 and 20 at step 2, each step's printed before its frame.
+    // Mast's gong and ark's are struck in Update, 10 at step 1 and 20 at step 2, each step's printed before its frame and
+    // delivered in its targets' order, mast's, slot 0, then ark's, slot 4. Two a step, each run with its own handle.
     string stepOne = between(said: said, from: "live: made 5", to: "live: frame 1");
     t.verdict(name: "live: a value hook runs where a send is delivered, for the entity it reached, reading the value delivered and writing a world component",
-              why: lacking(text: stepOne, part: "step 1", lines: two(a: "pealed: slot 0 stroke 10 peals 1", b: ""))
-                   + lacking(text: first, part: "step 2", lines: two(a: "pealed: slot 0 stroke 20 peals 2", b: "")));
+              why: lacking(text: stepOne, part: "step 1", lines: two(a: "pealed: slot 0 stroke 10 peals 1", b: "pealed: slot 4 stroke 10 peals 2"))
+                   + lacking(text: first, part: "step 2", lines: two(a: "pealed: slot 0 stroke 20 peals 3", b: "pealed: slot 4 stroke 20 peals 4")));
     isize peals = timesIn(text: said, part: "pealed: ");
     t.verdict(name: "live: a value hook runs once a step for each delivery, never for an entity no send reached, nor as a row is made",
-              why: peals == 2 && !said.contains(substring: "pealed: slot 2") ? "" : "${peals} peals, wanted 2, none for post's gong, in: ${said}");
+              why: peals == 4 && !said.contains(substring: "pealed: slot 2") ? "" : "${peals} peals, wanted 4, none for post's gong, in: ${said}");
+    // The world component it writes is stamped at the delivery's step before its call, as a processor's is, so the
+    // extract hears of a change it makes to one it reads, such as `Environment` (drawn_tests.kama). Mast's, post's and
+    // ark's tables each hold a gong, so the delivery calls it three times.
+    string passes = read(path: s.fixture(at: "live/src/live.passes.generated.kama"));
+    isize stamped = timesIn(text: passes, part: "w.stamp_world_Peals.handOut(step: step);\n                    run_live_kin_pealed(");
+    t.verdict(name: "live: a value hook's world components are stamped at the delivery's step before its call, as a processor's are",
+              why: stamped == 3 ? "" : "`pealed` called ${stamped} times right after `Peals` is stamped, wanted 3, once for each table holding a gong");
 
     // Kama is asked whether `F32Vec3` has a `+`, once, and its answer kept.
     string kept = read(path: library);
@@ -169,7 +178,7 @@ unsafe fn void liveTests(ref Tally t, ref Setup s) {
               why: (fastSaid.contains(substring: "kyoten: a send of") ? "it printed a lost send: " + fastSaid : "")
                    + lacking(text: fastSaid, part: "the release run",
                              lines: two(a: "bell: slot 0 rung 12 heard 11", b: "heat: slot 0 joules 0 sources 6 flow 2000 4000 6000 load 200 adds 8"))
-                   + lacking(text: fastSaid, part: "the release run", lines: two(a: "pealed: slot 0 stroke 20 peals 2", b: "")));
+                   + lacking(text: fastSaid, part: "the release run", lines: two(a: "pealed: slot 4 stroke 20 peals 4", b: "")));
 
     // A kept answer is read, not asked again: kept as having no `+`, for the same kama, `F32Vec3` refuses `flow`. Then
     // the answer is erased, asked again, and the game generated as it was.
