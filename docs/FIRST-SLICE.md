@@ -364,6 +364,12 @@ cases, and a dry run of the publish holds 606 files, 1,004,242 B.
 - **The Mac,** after pulling, runs `tools/siblings.sh overrides` once and reinstalls
   (`tools/kama pkg install kama_workspace.json`); until then its gate fails naming that command. The Linux box's are
   done, and its `.kama-pin` is rebuilt at 0.9.1165 (2026-12-16), as the Mac's is (2026-12-14).
+- **The Mac's Safari block,** a short numbered block of the owner's time at a Mac session's start, which nothing else
+  waits on (the owner, 2026-12-16: "we don't need to wait on the linux box"): a page compiling, through Safari's WebGPU,
+  `@kama/graphics`' modules one level either side of WebKit's 128, 63 calls and the same inside a parenthesis, 126 and
+  127 parentheses, 126 and 127 unary operators and an array's count at 128 and 129, each expected to compile at 128 and
+  be refused, "maximum parser recursive depth reached", at 129. It confirms WebKit's count, read and not run
+  (rendering.md § Decided, 2026-12-16, part 5's built entry); Safari has no headless mode, so it waits for the owner.
 - **`.siblings` moved to kama-graphics `c228f48`, and kama-jolt `e3423b1`, docs alone,** six commits past `91f5709`: the Linux box's glTF meshes, materials,
   a node's mesh in its scene, and a file's cameras and lights (rendering.md § Decided, 2026-12-16, three built entries). No game loads a glTF file
   yet, and `@kama/graphics`' own cube's web code is unchanged to the byte, so the games' are expected to be; they are
@@ -5445,16 +5451,41 @@ commit:
   loader refuses only what cannot be drawn as the file means it, that what it built is reached by its type, at the
   file's index, a scene's object reached as any object once kama narrows a contract (KY-14), and that a file's cameras
   and lights are placed by default, a switch on the loader skipping them, and listed by their type.
-- **Next here:** step 1d's third part is pushed, its mutations run and the cases they called for (kama-graphics c228f48,
-  rendering.md § Decided, 2026-12-16, its built entry). CI on 5e1a75a and on c228f48 is green on Linux, Windows and
-  macOS. Then the Mac confirms WebKit's count in Safari, in a short numbered block of the owner's time at a session's
-  start: a page compiling, through Safari's WebGPU, modules one level either side of WebKit's 128, 63 calls and the same
-  inside a parenthesis, 126 and 127 parentheses, 126 and 127 unary operators and an array's count at 128 and 129, each
-  expected to compile at 128 and be refused, "maximum parser recursive depth reached", at 129. Safari has no headless
-  mode, so it waits for the owner. Then step 1d's fourth part, test-first, `notDrawn()` and its printing (rendering.md §
-  Decided, 2026-12-14, the owner's two entries), naming each rule a drawn mesh breaks (2026-12-16), a point or line
-  primitive, a material's alpha, and an orthographic camera and a point or spot light, each kept by the third part. Then
-  `load(path:)` with the vendored corpus (1e). kama-graphics' own pin stays at 0.9.1126 until `@kama/gpu` 0.1.1 is
+- **Readied at the owner's word** ("we don't need to wait on the linux box. can you get things ready for the next
+  session?", 2026-12-16): the Safari block is the Mac's, beside its other items in § Where it stands, and nothing here
+  waits on it. The fetch found kama-jolt `e3423b1`, its 0.1.1 readied (JOLT-16), fast-forwarded here, and the Windows
+  box's physics.md commit `2b8f663`, docs alone. Every tree is clean and pushed: kyoten, kama-graphics `c228f48`,
+  kama-gpu `6f51118`, kama-window `713cecf`, kama-jolt `e3423b1`, kama-image `1672bc5`, fps `882fb23` and vr
+  `d876083`. CI is green on each repository's newest run: kyoten's on `a399994`, the last commit that was not docs
+  alone, kama-graphics' on `c228f48`, kama-jolt's on `e3423b1` and kama-gpu's on `6f51118`. kama's `dev` is at
+  0.9.1178 (`8560dc86`), 43 commits past the pin. Three of them touch kyoten's gaps: KR-395's step 1, a `shared fn`
+  handed the `Shared` holding its object, landed in 0.9.1174 (`027b8f77`), which `getObjectByName`'s check of the node
+  itself waits on (KY-58); KY-87 is filed as KR-548, claimed by kama's Windows box, both now in their rows of
+  KAMA_GAPS.md; and KR-532, `const` as a type argument for what a handle points at, is in its spike, the answer to
+  what 0.9.1165 makes read-only below.
+- **Next here: step 1d's fourth part,** test-first, which waits on nothing: `notDrawn()` and its printing (rendering.md §
+  Decided, 2026-12-14, the owner's two entries), and the rules a drawn file breaks, named (2026-12-16). Laid out from
+  the code at `c228f48`, nothing is named today. An orthographic camera and a point or spot light stand in the scene as
+  a `Group`, their numbers in the parser's JSON; a point or line primitive keeps its `GLTFMode`; a material's
+  `alphaMode` is read and checked and its `alphaCutoff` read, and every material is drawn opaque. Skins, morph targets,
+  animations and texture maps are not read: the schema's comments leave each to the step that draws it. In order, each
+  red first:
+  1. **`GLTF.notDrawn()` over what is kept,** each item typed, with its JSON pointer and its FEATURES row
+     (`camera-ortho`, `light-point`, `light-spot`, `points`, `lines`, `alpha`), printed once at `parse` by default,
+     "`@kama/graphics: glTF: <pointer>, <what>, is read but not drawn yet (FEATURES: <row>)`", through the stderr line
+     the renderer's `printMisuse` writes, and `GLTFLoader.printNoticesMut() = false` for a program that reads the list;
+  2. **the rules a drawn file breaks,** kept beside that list and printed the same way: the mesh rules of 2026-12-16 (a
+     normal off unit length, a float colour outside 0 to 1, a POSITION without `min` and `max`, data not aligned to 4
+     bytes, an attribute name glTF does not define, an accessor format glTF does not allow for its attribute), the
+     camera and light rules the third part reads as r187 does (a `yfov` of π or more, a negative `xmag` or `ymag`, both
+     projections, a colour past 0 to 1, a negative intensity, a directional light's `range`, a spot with no `spot`),
+     then glTF-Validator's warnings, 30 in its `errors.dart` at 40a561d, each held to the validator's own case;
+  3. **skins, morph targets, animations and texture maps,** which the 2026-12-14 entry lists. Its words, "what was
+     read, as typed data", leave a question for the owner, asked at that piece's start, plainly, the peers read at
+     source: whether each is read whole now, typed and checked as the rest is, or named now by its pointer and kind and
+     read whole with the step that draws it, as the schema's comments have it.
+
+  Then `load(path:)` with the vendored corpus (1e). kama-graphics' own pin stays at 0.9.1126 until `@kama/gpu` 0.1.1 is
   published (§ Where it stands), since 0.9.1156 and later refuse the 0.1.0 its tests install. The new code passes on
   0.9.1165 already, and on that bump the package's older test files hold a `Shared` read from a `const` place through a
   `const` handle, as 0.9.1165 asks, and `GLTF.scenes()`, `materials()` and `meshes()` give writable handles as
