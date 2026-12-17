@@ -9,7 +9,7 @@
 import { kyoten::records::ModuleRecord, kyoten::records::ActionRecord, kyoten::records::ActionKind,
          kyoten::content::ContentFile, kyoten::content::notMainLayer, kyoten::content::Content,
          kyoten::content::LoadRefusals, kyoten::content::Subtree, kyoten::content::addPrefab, kyoten::content::subjectOf,
-         kyoten::content::parentOf, std::collections::DynamicArray,
+         kyoten::content::parentOf, kyoten::content::FolderSource, std::collections::DynamicArray,
          std::collections::SortedMap, std::io::IoError, std::memory::Owned, std::fs::readText,
          std::serialization::text::json::JsonDeserializer, std::serialization::text::json::JsonValue,
          Manifest, Dependency, readManifest, Refusals, filesUnder, dirOf, nameProblem, isIdentifier, suggestIdentifier };
@@ -502,11 +502,17 @@ unsafe fn Records readRecords(const ref Manifest game, ref Refusals no) {
     return r;
 }
 
-// One content layer's files at `root`, outside `scenes/`, each named `label` and its path below the root.
+// One content layer's files at `root`, outside `scenes/`, each named `label` and its path below the root. They are
+// listed by the loader's own `FolderSource`, so the build reads the files the loader will: a hidden name is read by
+// neither. A layer with no folder has no files.
 unsafe fn void readLayer(ref Records r, const ref string root, const ref string label, ref Refusals no) {
-    DynamicArray<string> contents = filesUnder(dir: root);
+    Result<FolderSource, IoError> opened = FolderSource.open(root: root, label: label);
+    DynamicArray<string> contents = match (opened) {
+        case Ok(value: folder): folder.files();
+        case Err(error: e): DynamicArray.empty();
+    };
     foreach (const ref string rel in contents.iterConst()) {
-        if (!rel.endsWith(suffix: ".records.json") || rel.startsWith(prefix: "scenes/")) { continue; }
+        if (rel.startsWith(prefix: "scenes/")) { continue; }
         string file = label + rel;
         ContentFile c = ContentFile.make();
         string why = mergeContent(path: root + "/" + rel, into: c);

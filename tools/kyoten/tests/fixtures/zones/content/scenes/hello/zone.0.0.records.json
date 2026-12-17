@@ -4,4 +4,5 @@
     "c":  { "prefab": "cube", "layer": "fx" },
     "d":  { "prefab": "cube", "values": { "Mesh": {} } },
     "e":  { "values": { "Spin": {} } },
+    "g":  { "prefab": "ghost" },
     "ok": { "prefab": "cube", "layer": "main", "values": { "Spin": { "rate": 3 } }, "note": "nothing refused" } } }

@@ -422,6 +422,11 @@ unsafe fn void zonesFixture(ref Tally t, ref Setup s) {
     bool quiet = !z.says(what: "placement `ok`") && !z.says(what: "scenes/other");
     check(t: t, name: "zones: a placement nothing is wrong with, and a scene that is not the first, are not refused",
           ok: quiet, why: z.said());
+    // A content file or folder whose name starts with `.` is read by neither the loader nor the build, so the build
+    // knows no prefab the loader cannot find, and a draft kept beside the content breaks nothing.
+    says(t: t, name: "zones: a prefab only a hidden content file declares is unknown to the build, as to the loader", r: z,
+         words: allOf(a: zone + "placement `g` names prefab `ghost`, which no content file declares", b: "", c: ""));
+    check(t: t, name: "zones: a hidden content folder's broken file is not read", ok: !z.says(what: ".old/"), why: z.said());
     t.verdict(name: "zones: a refusal writes nothing",
               why: has(path: s.fixture(at: "zones/src/zones.generated.kama")) ? "it wrote the loader" : "");
 }
