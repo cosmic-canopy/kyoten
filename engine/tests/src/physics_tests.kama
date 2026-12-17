@@ -732,7 +732,7 @@ fn void bodies(ref Tally t) {
     if (whyGone.isEmpty() && !(saidSwingGone == saidSwing + ", remove body 1" && k.bodies() == 0)) {
         whyGone = "its collider's hook first asked `${saidSwingGone}`";
     }
-    t.verdict(name: "physics: a body lost removes it once, whichever of its body's and its collider's lose hooks runs first, and its collider lost alone removes it at once, since it holds the collider's shape",
+    t.verdict(name: "physics: a body lost removes it once, whichever of its body's and its collider's remove hooks runs first, and its collider lost alone removes it at once, since it holds the collider's shape",
               why: whyGone);
 
     PhysicsRefused noMotion = PhysicsRefused::Motion;

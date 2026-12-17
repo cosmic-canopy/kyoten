@@ -8,9 +8,9 @@
 //   `WorldTransform` in Constraints, or `Kinematic`, placed by the game, its body following its entity's place each step.
 // - `BodyMotion`: the module's answer for a body, written in Constraints: its velocity after its step, and whether it
 //   sleeps (question 18), so what the game asks and what physics answers never share a component.
-// - `Push` and `SetVelocity`: what the game asks of a body, each sent to it (`Send<C>`) by any processor (questions 18,
-//   24 and 25): pushes summed from every sender, and an outright velocity, one send winning by `First`. The module
-//   applies both at the next Constraints, before the step, and spends them.
+// - `Push` and `SetVelocity`: what the game asks of a body, each sent to it (`SendValue<C>`) by any processor
+//   (questions 18, 24 and 25): pushes summed from every sender, and an outright velocity, one send winning by `First`.
+//   The module applies both at the next Constraints, before the step, and spends them.
 // - `Character`: a capsule standing on its entity's origin, so a character's `WorldTransform` is at its feet, and its walking
 //   settings. Its own sizes: its `WorldTransform`'s scale does not scale it.
 // - `CharacterMotion`: the velocity the game asks for, gravity included, written by the game in Update.
@@ -89,8 +89,8 @@ type value Push {
 // A body's velocity set outright, in world space: its linear velocity in metres a second and its angular velocity in
 // radians a second about each axis, each part set or not (physics.md § Decided, 2026-12-14, question 25). Not set, a
 // part is left as the body moves, so a launch pad's linear velocity keeps a crate's spin. Of the commands sent to one
-// body in one phase one lands, by `First`; the module applies it at the next Constraints, before its pushes, and puts
-// each part back to none. A kinematic body's is dropped and counted.
+// body in one phase one is delivered, by `First`; the module applies it at the next Constraints, before its pushes, and
+// puts each part back to none. A kinematic body's is dropped and counted.
 @generate(Serializable, Deserializable)
 type value SetVelocity {
     @skip public Optional<F32Vec3> linear = Optional::None;

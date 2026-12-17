@@ -19,7 +19,7 @@ fn void stepAt(ref GameWorld world, const ref Rate clock, int64 step, const ref 
     world.constraints(time: clock.at(step: step));
 }
 
-// The step's sends of bells that could not land, by reason.
+// The step's sends of bells that could not be delivered, by reason.
 fn void drops(const ref GameWorld world, int64 step) {
     int32 lost = world.drops_live_kin_Bell(of: SendDrop::LostFirst);
     int32 gone = world.drops_live_kin_Bell(of: SendDrop::Gone);

@@ -2,7 +2,7 @@
 // over the backend, which the generated world calls with the one the game's root records name.
 //
 // - The hooks: a row gaining a `Collider` gains its static body, one gaining a `Body` beside it a body that moves in its
-//   place, and one gaining a `Character` its character; a row about to lose one loses it. A gain hook returns the
+//   place, and one gaining a `Character` its character; a row about to lose one loses it. An add hook returns the
 //   backend's refusal, which the load refuses.
 // - In Constraints (physics.md § Decided, 2026-12-13, questions 17 and 18): each body follows its entity first, a
 //   kinematic one moved to its place, so a character standing on it reads its velocity, and a dynamic one is given the
@@ -23,7 +23,7 @@ import {
 export { addCollider, removeCollider, addBody, removeBody, addCharacter, removeCharacter, moveBodies, moveCharacters,
          simulate, readBodies, readChildBodies };
 
-// `Collider`'s gain hook: a static body at its entity's world place, of either kind of transform, a relative child's
+// `Collider`'s add hook: a static body at its entity's world place, of either kind of transform, a relative child's
 // as its chain composed it (physics.md § Decided, 2026-12-07, item 1).
 fn Result<Unit, PhysicsRefused> addCollider<B: PhysicsBackend<B>>(ref Physics<B> physics, const ref ZoneGrid grid,
                                                                   Handle me, const ref Collider collider,
@@ -32,10 +32,10 @@ fn Result<Unit, PhysicsRefused> addCollider<B: PhysicsBackend<B>>(ref Physics<B>
     return physics.addCollider(grid: grid, who: me, collider: collider, place: place);
 }
 
-// `Collider`'s lose hook.
+// `Collider`'s remove hook.
 fn void removeCollider<B: PhysicsBackend<B>>(ref Physics<B> physics, Handle me) { physics.removeCollider(who: me); }
 
-// `Body`'s gain hook: a body that moves, of its collider's box and density, at its entity's world place, of either kind
+// `Body`'s add hook: a body that moves, of its collider's box and density, at its entity's world place, of either kind
 // of transform, in place of the static body `Collider`'s hook makes.
 fn Result<Unit, PhysicsRefused> addBody<B: PhysicsBackend<B>>(ref Physics<B> physics, const ref ZoneGrid grid, Handle me,
                                                               const ref Body body, const ref Collider collider,
@@ -44,17 +44,17 @@ fn Result<Unit, PhysicsRefused> addBody<B: PhysicsBackend<B>>(ref Physics<B> phy
     return physics.addBody(grid: grid, who: me, body: body, collider: collider, place: place, cuts: transform.cuts());
 }
 
-// `Body`'s lose hook.
+// `Body`'s remove hook.
 fn void removeBody<B: PhysicsBackend<B>>(ref Physics<B> physics, Handle me) { physics.removeBody(who: me); }
 
-// `Character`'s gain hook.
+// `Character`'s add hook.
 fn Result<Unit, PhysicsRefused> addCharacter<B: PhysicsBackend<B>>(ref Physics<B> physics, const ref ZoneGrid grid,
                                                                    Handle me, const ref Character character,
                                                                    const ref WorldTransform transform) {
     return physics.addCharacter(grid: grid, who: me, character: character, transform: transform);
 }
 
-// `Character`'s lose hook.
+// `Character`'s remove hook.
 fn void removeCharacter<B: PhysicsBackend<B>>(ref Physics<B> physics, Handle me) { physics.removeCharacter(who: me); }
 
 // Each body, in Constraints, first: one whose transform was placed, its own or its chain's root's, put there at once, and

@@ -6,7 +6,7 @@
 // - `staged` names `staged::sim::Quick` for both: its run schedules `solver`'s processors at their module's rate, in
 //   their group and their order, and Output reports what the stage and the journal did, the limit the world record set,
 //   and the lines of `Log`, the game's own `type resource` world component, whose error takes type arguments, natively
-//   and on wasm, debug and release. Each row's gain hooks run as it is made at load (question 13): `solver::Body`'s and
+//   and on wasm, debug and release. Each row's add hooks run as it is made at load (question 13): `solver::Body`'s and
 //   the game's `Mark`'s, heard by the stage in handle order, a row's in its components' path order. A world record a
 //   constructor refuses, one that does not read, one naming a world component by a bare name another type shares, or
 //   none when the backend refuses the settings' defaults, is refused at load, every refusal named, and the run ends
@@ -25,7 +25,7 @@
 //   its record, from what kama's query says the type implements (KY-75, closed by kama 0.9.1086's schema 2).
 // - `farstaged` names `farback::Far`, a backend in the scoped package `@kyoten/farback`, as fps names Jolt's adapter in
 //   `@kyoten/physics_jolt`, for `solver`'s world components and for `farback::Rope`, the package's own, bound by its own
-//   contract and made from its own settings, and its crate holds `farback::Knot`, whose gain hook may refuse the row by
+//   contract and made from its own settings, and its crate holds `farback::Knot`, whose add hook may refuse the row by
 //   the package's own error: kama spells each of those types by the scoped name (`solver::Solver<@kyoten/farback::Far>`,
 //   `@kyoten/farback::Pull<P>`, `@kyoten/farback::RopeSettings`, `Result<Unit, @kyoten/farback::Snag>`), and the tool
 //   reads them by the module's name, so the backend is taken and the generated world checks.
@@ -57,7 +57,7 @@ fn DynamicArray<string> stagedOptions() {
 // placements in placed-name order, `left`, `middle` and `right`, a crate, a barrel and a crate, slots 2 to 4. Every
 // body's hook runs as its row is made, in handle order across the two families, and the barrel's row runs its
 // components' in their full paths' order, `solver::Body`'s, `staged::sim::Aim`'s, then `staged::sim::Mark`'s, though
-// its `aim` column comes first; its `Quiet`'s lose hook runs nowhere.
+// its `aim` column comes first; its `Quiet`'s remove hook runs nowhere.
 fn void reported(ref Tally t, const ref string leg, const ref Ran r) {
     DynamicArray<string> lines = linesAfter(text: r.said(), prefix: "report: ");
     isize n = lines.length();
@@ -88,7 +88,7 @@ fn void reported(ref Tally t, const ref string leg, const ref Ran r) {
     foreach (const ref string line in heard.iterConst()) {
         if (line != "body 2, body 3, aim 3, mark 3, body 4" && unheard.isEmpty()) { unheard = "the hooks heard `" + line + "`"; }
     }
-    check(t: t, name: "staged: ${leg}: each row's gain hooks ran as it was made at load, in handle order across families, a row's in its components' path order",
+    check(t: t, name: "staged: ${leg}: each row's add hooks ran as it was made at load, in handle order across families, a row's in its components' path order",
           ok: unheard.isEmpty(), why: unheard);
     DynamicArray<string> zones = linesAfter(text: r.said(), prefix: "zones: ");
     isize z = zones.length();
@@ -145,7 +145,7 @@ unsafe fn void stagedRuns(ref Tally t, ref Setup s) {
     check(t: t, name: "staged: a dependency's processors are scheduled from records files holding no component, its group's and its rate's in files of their own",
           ok: passes.contains(substring: "run_solver_extra_touch(") && passes.contains(substring: "run_solver_idle("),
           why: "no call of `solver::extra::touch` or `solver::idle` in: " + passes);
-    check(t: t, name: "staged: a lose hook is checked and called nowhere until `Destroy` and `Lose<C>` are built",
+    check(t: t, name: "staged: a remove hook is checked and called nowhere until `Destroy` and `Remove<C>` are built",
           ok: passes.contains(substring: "run_solver_track(") && !passes.contains(substring: "untrack")
               && !passes.contains(substring: "hushed"),
           why: "a call of `solver::track`, and none of `solver::untrack` or `staged::sim::hushed`, wanted in: " + passes);
@@ -189,16 +189,16 @@ unsafe fn void stagedRuns(ref Tally t, ref Setup s) {
     ranAs(t: t, name: "staged: a world component's bare name another exported type shares does not name it in the world record",
           r: twoJournals, want: 1,
           says: "kyoten: refused at load: content/staged.records.json: the world record sets `Journal`, which is no world component of this game");
-    // A stage that holds two bodies, where the scene places three: the third body's gain hook refuses its row (question
+    // A stage that holds two bodies, where the scene places three: the third body's add hook refuses its row (question
     // 14), which the load refuses, naming the placement, its file, the component, the hook and why.
     write(path: record, text: heldRecord().replace(old: "\"limit\": 7", with: "\"limit\": 2"));
     DynamicArray<string> fewer = DynamicArray.empty();
     Ran full = s.kyoten(command: "run", game: "staged", more: toTheGame(flags: give fewer, options: stagedOptions()));
     write(path: record, text: heldRecord());
-    ranAs(t: t, name: "staged: a gain hook's refusal is the load's, naming the placement, its file, the component, the hook and why",
+    ranAs(t: t, name: "staged: an add hook's refusal is the load's, naming the placement, its file, the component, the hook and why",
           r: full, want: 1,
-          says: "kyoten: refused at load: content/scenes/hello/zone.0.0.records.json: placement `right`: `Body`'s gain hook `solver::track` refused it: the stage holds its limit already: raise `Stage`'s `limit` in the world record");
-    check(t: t, name: "staged: the rows a gain hook took are not refused, and a world one refused never runs",
+          says: "kyoten: refused at load: content/scenes/hello/zone.0.0.records.json: placement `right`: `Body`'s add hook `solver::track` refused it: the stage holds its limit already: raise `Stage`'s `limit` in the world record");
+    check(t: t, name: "staged: the rows an add hook took are not refused, and a world one refused never runs",
           ok: full.says(what: "kyoten: refused at load: ") && !full.says(what: "placement `left`")
               && !full.says(what: "placement `middle`") && !full.says(what: "report: "),
           why: full.said());

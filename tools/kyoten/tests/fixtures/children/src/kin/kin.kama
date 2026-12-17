@@ -3,7 +3,7 @@
 
 import { core::println, std::math::F32Vec3, std::math::floor, kyoten::frame::Handle, kyoten::frame::WorldPlace,
          kyoten::frame::Time, kyoten::world::ChildOf, kyoten::world::WorldTransform, kyoten::world::RelativeTransform,
-         kyoten::world::Transform, kyoten::world::Current, kyoten::world::Send };
+         kyoten::world::Transform, kyoten::world::CurrentValue, kyoten::world::SendValue };
 
 export { Marker, Slider, Turner, Hopper, Pacer, Reader, Watcher, Bob, Nudger, Mailer, showLink, showPlace, showRoot, showAny, slideRoot,
          slideChild, turnRoot, hopRoot, paceRoot, readPlace, readChild, readAbove, readBob, nudgeRoot, mailRoot };
@@ -46,8 +46,8 @@ type value Bob { @field public int32 n = 0; public default ctor make() { } }
 @generate(Serializable, Deserializable)
 type value Nudger { @field public float32 dx = 0.0; public default ctor make() { } }
 
-// How far `mailRoot` raises its entity along Y each step, by a place it sends itself in Update, which lands at Update's
-// end.
+// How far `mailRoot` raises its entity along Y each step, by a place it sends itself in Update, which is delivered at
+// Update's end.
 @generate(Serializable, Deserializable)
 type value Mailer { @field public float32 dy = 0.0; public default ctor make() { } }
 
@@ -123,8 +123,8 @@ fn void readChild(const ref Reader r, const ref RelativeTransform t, Handle me, 
 }
 
 // Its parent's world place, read live, in millimetres: a turned place is not whole metres.
-fn void readAbove(const ref Watcher r, const ref ChildOf link, Handle me, const ref Current<RelativeTransform> places,
-                  const ref Time time) {
+fn void readAbove(const ref Watcher r, const ref ChildOf link, Handle me,
+                  const ref CurrentValue<RelativeTransform> places, const ref Time time) {
     uint32 slot = me.slot();
     int64 step = time.step;
     match (places.get(of: link.parent())) {
@@ -151,8 +151,8 @@ fn void readBob(const ref Bob b, const ref RelativeTransform t, Handle me, const
 
 fn void nudgeRoot(const ref Nudger n, ref WorldTransform t) { t.position = F32Vec3.of(x: t.position.x + n.dx, y: t.position.y, z: t.position.z); }
 
-// Its own place raised, sent to itself: it lands at Update's end, as a writer's write.
-fn void mailRoot(const ref Mailer m, Handle me, const ref WorldTransform t, ref Send<WorldTransform> places) {
+// Its own place raised, sent to itself: it is delivered at Update's end, as a writer's write.
+fn void mailRoot(const ref Mailer m, Handle me, const ref WorldTransform t, ref SendValue<WorldTransform> places) {
     WorldTransform raised = t;
     raised.position = F32Vec3.of(x: t.position.x, y: t.position.y + m.dy, z: t.position.z);
     places.add(to: me, value: raised);

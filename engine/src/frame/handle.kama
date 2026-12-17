@@ -11,8 +11,8 @@
 //   different counts on the two.
 // - **One handle names no entity,** `none()`, its default (components § Decided, 2026-12-12, KYR-62's second part):
 //   a `Handle` field holds it when its record leaves the field out, code may point the field at an entity later, and a
-//   read through `Current<C>` answers `Gone` for it, as for an entity destroyed. Its slot is the last, which the lookup
-//   never issues, as Bevy's `Entity::PLACEHOLDER` takes the last index, so every handle issued is as it was.
+//   read through `CurrentValue<C>` answers `Gone` for it, as for an entity destroyed. Its slot is the last, which the
+//   lookup never issues, as Bevy's `Entity::PLACEHOLDER` takes the last index, so every handle issued is as it was.
 // - Its order is slot, then generation, so "ties break by handle" (question 4) is one fixed order, and `none()` orders
 //   after every handle issued.
 // - **Its wire form is its slot and generation,** `{ "slot": 3, "generation": 1 }`, since a component of a game's may

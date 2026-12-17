@@ -1,7 +1,7 @@
-// `Current<C>` written without its import (components § Decided, 2026-12-12, KYR-62's second part): refused naming the
-// import, not as a parameter decided and not built.
+// `CurrentValue<C>` written without its import (components § Decided, 2026-12-12, KYR-62's second part): refused naming
+// the import, not as a parameter decided and not built.
 import { Hp };
 
 export { liveUnimported };
 
-fn void liveUnimported(const ref Hp h, const ref Current<Hp> others) { }
+fn void liveUnimported(const ref Hp h, const ref CurrentValue<Hp> others) { }

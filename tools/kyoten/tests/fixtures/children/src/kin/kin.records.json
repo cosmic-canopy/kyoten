@@ -10,7 +10,7 @@
     "hopRoot":    { "phase": "Update", "after": ["turnRoot"], "note": "teleports a root along X" },
     "paceRoot":   { "phase": "Update", "rate": 30, "after": ["hopRoot"], "note": "slides a root along X at 30 Hz, every other step" },
     "readPlace":  { "phase": "Update", "after": ["paceRoot"], "note": "prints each reader's world place after the roots' movers, through the interface" },
-    "mailRoot":   { "phase": "Update", "after": ["readPlace"], "note": "sends a root its own place raised along Y, which lands at Update's end" },
+    "mailRoot":   { "phase": "Update", "after": ["readPlace"], "note": "sends a root its own place raised along Y, which is delivered at Update's end" },
     "readChild":  { "phase": "Constraints", "after": ["slideChild"], "note": "prints each reader's world place after a child's own mover, by the relative kind" },
     "readAbove":  { "phase": "Constraints", "after": ["readChild"], "note": "prints each watcher's parent's world place, read live" },
     "readBob":    { "group": "swing", "note": "prints each bob's world place, before its root is nudged, twice a step" },

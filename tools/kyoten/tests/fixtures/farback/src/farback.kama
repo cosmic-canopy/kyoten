@@ -4,7 +4,7 @@
 // - `Rope`, a world component of its own, bound by its own contract: kama spells the bound `@kyoten/farback::Pull<P>`,
 //   its settings `@kyoten/farback::RopeSettings`, and its constructor's return `Result<@kyoten/farback::Rope<P>,
 //   @kyoten/farback::Snag>`.
-// - `Knot`, a component whose gain hook may refuse a row by this package's own error: kama spells the hook's return
+// - `Knot`, a component whose add hook may refuse a row by this package's own error: kama spells the hook's return
 //   `Result<Unit, @kyoten/farback::Snag>`, and its parameter `@kyoten/farback::Knot`.
 
 import { kyoten::frame::Handle, solver::Solver, solver::StageSettings, solver::StageRefused, solver::Body };
@@ -51,7 +51,7 @@ type resource Far implements Solver<This>, Pull<This> {
     public const fn int32 solved() { return this.count; }
 }
 
-// A knot a row holds, which its gain hook refuses when it is untied.
+// A knot a row holds, which its add hook refuses when it is untied.
 @generate(Serializable, Deserializable)
 type value Knot { @field public int32 turns = 1; public default ctor make() { } }
 
@@ -66,7 +66,7 @@ type enum Snag implements Error {
     }
 }
 
-// `Knot`'s gain hook: a row's knot is refused when it has no turns.
+// `Knot`'s add hook: a row's knot is refused when it has no turns.
 fn Result<Unit, Snag> tie(Handle me, const ref Knot knot) {
     if (knot.turns <= 0) { return Result::Err(error: Snag::Loose); }
     return Result::Ok(value: Unit::Unit);

@@ -3,6 +3,6 @@
     "showSeen":  { "phase": "Output", "note": "what each looker's fields name, and what it read through them" },
     "showAnchor": { "phase": "Output", "note": "what an anchor read whole names" } },
   "components": { "Aim":    { "note": "an entity's pitch, which a looker reads" },
-                  "Looker": { "onGain": "gotLooker", "note": "three entities an entity looks at, each written in records as a path below it" },
+                  "Looker": { "onAdd": "gotLooker", "note": "three entities an entity looks at, each written in records as a path below it" },
                   "Seen":   { "note": "what a looker read through each field" },
                   "Anchor": { "note": "a handle in a component with no default ctor, read whole" } } }

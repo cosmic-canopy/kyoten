@@ -2,7 +2,7 @@
 // with another, but `hitA` and `hitB`, which both write `Armor` with no order between them.
 
 import { kyoten::frame::Time, kyoten::frame::TextEntry, kyoten::frame::Handle, kyoten::world::Transform, kyoten::world::WorldTransform, std::math::F32Vec3, std::math::F32Quat,
-         kyoten::world::Current, kyoten::world::Send };
+         kyoten::world::CurrentValue, kyoten::world::SendValue };
 
 export { Hp, Armor, Mark, Score, Ghostly, refTime, timeByValue, handleByRef, byValue, notKyoten, notBuilt,
          writesInOutput, returns, both, neither, lost, tooSlow, outputRated, iterates, randomly, sorted, nowhere, loopA,
@@ -69,30 +69,30 @@ fn void movesB(ref WorldTransform t) { }
 // transform.
 fn void readsA(const Transform t) { }
 fn void readsB(const ref WorldTransform t) { }
-// Another entity's component, read live through `Current<C>` or sent through `Send<C>` (components § Decided,
+// Another entity's component, read live through `CurrentValue<C>` or sent through `SendValue<C>` (components § Decided,
 // 2026-12-12, KYR-62's second part): each refused naming its fix, and one that passes built (its step 3). `Aim`'s record
 // states no `combine`, `Push`'s states `Sum`, and `Beat`'s states `First`, as the engine's `WorldTransform` does. A send
-// lands at the phase's end, so `writesBeat` and the senders of `Beat` need no order; one that runs more than once a step,
-// `sendsTwice` by its own iterations and `sendsInLoop` by its group's, is refused.
+// is delivered at the phase's end, so `writesBeat` and the senders of `Beat` need no order; one that runs more than
+// once a step, `sendsTwice` by its own iterations and `sendsInLoop` by its group's, is refused.
 type value Aim { public int32 at = 0; public default ctor make() { } }
 type value Push { public int32 by = 0; public default ctor make() { } }
 type value Beat { public int32 n = 0; public default ctor make() { } }
-fn void readsLive(const ref Hp h, const ref Current<Armor> armors) { }
-fn void refLive(const ref Hp h, ref Current<Armor> armors) { }
-fn void liveWorld(const ref Hp h, const ref Current<Score> scores) { }
-fn void liveInterface(const ref Hp h, const ref Current<Transform> others) { }
-fn void liveOwnState(const ref Hp h, const ref Current<Panel> panels) { }
-fn void liveAndWrites(ref Armor a, const ref Current<Armor> armors) { }
-fn void movesAndLive(Transform t, const ref Current<WorldTransform> others) { }
-fn void sendsBeat(const ref Hp h, ref Send<Beat> beats) { }
-fn void sendsMoves(const ref Hp h, ref Send<WorldTransform> moves) { }
-fn void constRefSend(const ref Hp h, const ref Send<Beat> beats) { }
-fn void sendsAim(const ref Hp h, ref Send<Aim> aims) { }
-fn void sendsPush(const ref Hp h, ref Send<Push> pushes) { }
-fn void sendsInOutput(const ref Hp h, ref Send<Beat> beats) { }
+fn void readsLive(const ref Hp h, const ref CurrentValue<Armor> armors) { }
+fn void refLive(const ref Hp h, ref CurrentValue<Armor> armors) { }
+fn void liveWorld(const ref Hp h, const ref CurrentValue<Score> scores) { }
+fn void liveInterface(const ref Hp h, const ref CurrentValue<Transform> others) { }
+fn void liveOwnState(const ref Hp h, const ref CurrentValue<Panel> panels) { }
+fn void liveAndWrites(ref Armor a, const ref CurrentValue<Armor> armors) { }
+fn void movesAndLive(Transform t, const ref CurrentValue<WorldTransform> others) { }
+fn void sendsBeat(const ref Hp h, ref SendValue<Beat> beats) { }
+fn void sendsMoves(const ref Hp h, ref SendValue<WorldTransform> moves) { }
+fn void constRefSend(const ref Hp h, const ref SendValue<Beat> beats) { }
+fn void sendsAim(const ref Hp h, ref SendValue<Aim> aims) { }
+fn void sendsPush(const ref Hp h, ref SendValue<Push> pushes) { }
+fn void sendsInOutput(const ref Hp h, ref SendValue<Beat> beats) { }
 fn void writesBeat(ref Beat b) { }
-fn void sendsTwice(const ref Hp h, ref Send<Beat> beats) { }
-fn void sendsInLoop(const ref Hp h, ref Send<Beat> beats) { }
+fn void sendsTwice(const ref Hp h, ref SendValue<Beat> beats) { }
+fn void sendsInLoop(const ref Hp h, ref SendValue<Beat> beats) { }
 
 // Sends that sum (components § Decided, 2026-12-14): `Push`, summed field by field, its one field an `int32`, is built.
 // `Mixed` holds a field of each kind a sum field by field cannot add, a type of kama's library among them, each refused
@@ -128,11 +128,11 @@ type value Coins implements Additive<This> {
 }
 type value Low { public int32 n = 0; public default ctor make() { } }
 type value High { public int32 n = 0; public default ctor make() { } }
-fn void sendsMixed(const ref Hp h, ref Send<Mixed> mixed) { }
-fn void sendsHoped(const ref Hp h, ref Send<Hoped> hoped) { }
-fn void sendsCoins(const ref Hp h, ref Send<Coins> coins) { }
-fn void sendsLow(const ref Hp h, ref Send<Low> lows) { }
-fn void sendsHigh(const ref Hp h, ref Send<High> highs) { }
+fn void sendsMixed(const ref Hp h, ref SendValue<Mixed> mixed) { }
+fn void sendsHoped(const ref Hp h, ref SendValue<Hoped> hoped) { }
+fn void sendsCoins(const ref Hp h, ref SendValue<Coins> coins) { }
+fn void sendsLow(const ref Hp h, ref SendValue<Low> lows) { }
+fn void sendsHigh(const ref Hp h, ref SendValue<High> highs) { }
 
 // Orders that live reads make (KYR-62's second part, step 3): a live read runs after its component's writers, so these
 // run in circles. In group `ring` only live reads close the circle; at Input's top level a stated order and a live read
@@ -140,13 +140,13 @@ fn void sendsHigh(const ref Hp h, ref Send<High> highs) { }
 type value Moon { public int32 phase = 0; public default ctor make() { } }
 type value Sun { public int32 height = 0; public default ctor make() { } }
 type value Tide { public int32 level = 0; public default ctor make() { } }
-fn void ringA(ref Moon m, const ref Current<Sun> suns) { }
-fn void ringB(ref Sun s, const ref Current<Moon> moons) { }
+fn void ringA(ref Moon m, const ref CurrentValue<Sun> suns) { }
+fn void ringB(ref Sun s, const ref CurrentValue<Moon> moons) { }
 fn void tideA(const ref Hp h, ref Tide t) { }
-fn void tideB(const ref Hp h, const ref Current<Tide> tides) { }
+fn void tideB(const ref Hp h, const ref CurrentValue<Tide> tides) { }
 // The interface writes either kind of transform, so its writer runs before a live read of either: in group `orbit`,
 // `orbitA` writes a transform through it and reads `Star` live, and `orbitB` writes `Star` and reads `WorldTransform`
 // live, a circle.
 type value Star { public int32 glow = 0; public default ctor make() { } }
-fn void orbitA(Transform t, const ref Current<Star> stars) { }
-fn void orbitB(ref Star s, const ref Current<WorldTransform> places) { }
+fn void orbitA(Transform t, const ref CurrentValue<Star> stars) { }
+fn void orbitB(ref Star s, const ref CurrentValue<WorldTransform> places) { }

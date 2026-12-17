@@ -238,7 +238,7 @@ unsafe fn void processorsFixture(ref Tally t, ref Setup s) {
               && !p.says(what: "`processors::bad::readsB` and `processors::bad::readsA`"), why: "refused: " + p.said());
     // Another entity's component, read live or sent (components § Decided, 2026-12-12, KYR-62's second part): each
     // refused naming its fix; one that passes is built (step 3).
-    check(t: t, name: "processors: `const ref Current<C>` of a component passes every check, and is built, so nothing refuses it",
+    check(t: t, name: "processors: `const ref CurrentValue<C>` of a component passes every check, and is built, so nothing refuses it",
           ok: !p.says(what: "`processors::bad::readsLive`"), why: "refused: " + p.said());
     check(t: t, name: "processors: a live read conflicts with nothing, ordered after its component's writers, which conflict with each other alone",
           ok: !p.says(what: "`processors::bad::readsLive` and") && !p.says(what: "and `processors::bad::readsLive`")
@@ -248,7 +248,7 @@ unsafe fn void processorsFixture(ref Tally t, ref Setup s) {
     says(t: t, name: "processors: a circle live reads close is refused, naming each live read and the send",
          r: p, words: allOf(a: "`processors::bad::ringA` reads `Sun` live, which `processors::bad::ringB` writes",
                             b: "`processors::bad::ringB` reads `Moon` live, which `processors::bad::ringA` writes",
-                            c: "write one of those components by a send, `ref Send<C>`"));
+                            c: "write one of those components by a send, `ref SendValue<C>`"));
     string ring = lineWith(text: p.said(), what: "`processors::bad::ringA` reads `Sun` live");
     check(t: t, name: "processors: a circle live reads alone close names no order to drop",
           ok: !ring.isEmpty() && !ring.contains(substring: "drop one of the orders"), why: "its line: " + ring);
@@ -258,36 +258,37 @@ unsafe fn void processorsFixture(ref Tally t, ref Setup s) {
     says(t: t, name: "processors: a writer through the interface runs before a live read of either kind, so a circle it closes is refused",
          r: p, words: allOf(a: "`processors::bad::orbitB` reads `WorldTransform` live, which `processors::bad::orbitA` writes",
                             b: "`processors::bad::orbitA` reads `Star` live, which `processors::bad::orbitB` writes", c: ""));
-    says(t: t, name: "processors: `ref Current<C>` is refused, naming `const ref`", r: p,
-         words: allOf(a: "`processors::bad::refLive` takes `ref Current<Armor>`", b: "read live", c: "`const ref Current<Armor>`"));
-    says(t: t, name: "processors: `Current<W>` of a world component is refused, naming the read of the one W", r: p,
-         words: allOf(a: "`processors::bad::liveWorld` takes `const ref Current<Score>`", b: "a world component", c: "`const ref Score`"));
-    says(t: t, name: "processors: `Current<Transform>` is refused, naming the kinds", r: p,
-         words: allOf(a: "`processors::bad::liveInterface` takes `const ref Current<Transform>`", b: "`Current<WorldTransform>`", c: "`Current<RelativeTransform>`"));
-    says(t: t, name: "processors: `Current<C>` of Output's own state outside Output is refused", r: p,
-         words: allOf(a: "`processors::bad::liveOwnState` is in Update", b: "`const ref Current<Panel>`", c: "Output's own state"));
-    says(t: t, name: "processors: `ref C` with `Current<C>` is refused, its rows running in parallel, naming the send", r: p,
-         words: allOf(a: "`processors::bad::liveAndWrites` takes `ref Armor` and `const ref Current<Armor>`", b: "in parallel", c: "`ref Send<Armor>`"));
-    check(t: t, name: "processors: `ref C` with `Current<C>` is refused for that alone, not also as not built",
-          ok: !p.says(what: "`processors::bad::liveAndWrites` takes `const ref Current<Armor>`, which is decided"), why: "refused: " + p.said());
-    says(t: t, name: "processors: `Transform t` with `Current<WorldTransform>` is refused, the interface writing either kind", r: p,
-         words: allOf(a: "`processors::bad::movesAndLive` takes `Transform` and `const ref Current<WorldTransform>`", b: "in parallel", c: ""));
-    check(t: t, name: "processors: `ref Send<C>` of a component stating `First` passes every check, and is built, so nothing refuses it",
+    says(t: t, name: "processors: `ref CurrentValue<C>` is refused, naming `const ref`", r: p,
+         words: allOf(a: "`processors::bad::refLive` takes `ref CurrentValue<Armor>`", b: "read live", c: "`const ref CurrentValue<Armor>`"));
+    says(t: t, name: "processors: `CurrentValue<W>` of a world component is refused, naming the read of the one W", r: p,
+         words: allOf(a: "`processors::bad::liveWorld` takes `const ref CurrentValue<Score>`", b: "a world component", c: "`const ref Score`"));
+    says(t: t, name: "processors: `CurrentValue<Transform>` is refused, naming the kinds", r: p,
+         words: allOf(a: "`processors::bad::liveInterface` takes `const ref CurrentValue<Transform>`", b: "`CurrentValue<WorldTransform>`", c: "`CurrentValue<RelativeTransform>`"));
+    says(t: t, name: "processors: `CurrentValue<C>` of Output's own state outside Output is refused", r: p,
+         words: allOf(a: "`processors::bad::liveOwnState` is in Update", b: "`const ref CurrentValue<Panel>`", c: "Output's own state"));
+    says(t: t, name: "processors: `ref C` with `CurrentValue<C>` is refused, its rows running in parallel, naming the send", r: p,
+         words: allOf(a: "`processors::bad::liveAndWrites` takes `ref Armor` and `const ref CurrentValue<Armor>`", b: "in parallel", c: "`ref SendValue<Armor>`"));
+    check(t: t, name: "processors: `ref C` with `CurrentValue<C>` is refused for that alone, not also as not built",
+          ok: !p.says(what: "`processors::bad::liveAndWrites` takes `const ref CurrentValue<Armor>`, which is decided"), why: "refused: " + p.said());
+    says(t: t, name: "processors: `Transform t` with `CurrentValue<WorldTransform>` is refused, the interface writing either kind", r: p,
+         words: allOf(a: "`processors::bad::movesAndLive` takes `Transform` and `const ref CurrentValue<WorldTransform>`", b: "in parallel", c: ""));
+    check(t: t, name: "processors: `ref SendValue<C>` of a component stating `First` passes every check, and is built, so nothing refuses it",
           ok: !p.says(what: "`processors::bad::sendsBeat`"), why: "refused: " + p.said());
     check(t: t, name: "processors: the engine's `WorldTransform` states `First`, so a game may send it, and nothing refuses it",
           ok: !p.says(what: "`processors::bad::sendsMoves`"), why: "refused: " + p.said());
-    // A send lands at the phase's end, after every processor of it (components § Decided, 2026-12-12, question 2).
+    // A send is delivered at the phase's end, after every processor of it (components § Decided, 2026-12-12, question
+    // 2).
     check(t: t, name: "processors: a send conflicts with nothing, so a writer of the component sent needs no order",
           ok: !p.says(what: "writesBeat"), why: "refused: " + p.said());
-    says(t: t, name: "processors: a processor that runs twice a step and sends is refused: its sends land once, at the phase's end", r: p,
-         words: allOf(a: "processor `sendsTwice` sends `Beat` and runs 2 times a step", b: "land once, at the phase's end", c: "runs once a step"));
+    says(t: t, name: "processors: a processor that runs twice a step and sends is refused: its sends are delivered once, at the phase's end", r: p,
+         words: allOf(a: "processor `sendsTwice` sends `Beat` and runs 2 times a step", b: "are delivered once, at the phase's end", c: "runs once a step"));
     says(t: t, name: "processors: a processor in a group that runs three times a step and sends is refused, naming the group", r: p,
          words: allOf(a: "processor `sendsInLoop` sends `Beat` in group `processors::bad::loop`, which runs 3 times a step",
-                      b: "land once, at the phase's end", c: "runs once a step"));
+                      b: "are delivered once, at the phase's end", c: "runs once a step"));
     check(t: t, name: "processors: a component sent that states `First` is refused for no `combine`",
           ok: !p.says(what: "`processors::bad::sendsBeat` sends") && !p.says(what: "`processors::bad::sendsMoves` sends"), why: "refused: " + p.said());
-    says(t: t, name: "processors: `const ref Send<C>` is refused, naming `ref`", r: p,
-         words: allOf(a: "`processors::bad::constRefSend` takes `const ref Send<Beat>`", b: "written to", c: "`ref Send<Beat>`"));
+    says(t: t, name: "processors: `const ref SendValue<C>` is refused, naming `ref`", r: p,
+         words: allOf(a: "`processors::bad::constRefSend` takes `const ref SendValue<Beat>`", b: "written to", c: "`ref SendValue<Beat>`"));
     says(t: t, name: "processors: a component sent whose record states no `combine` is refused, naming `First`", r: p,
          words: allOf(a: "`processors::bad::sendsAim` sends `Aim`", b: "states no `combine`", c: "`\"combine\": \"First\"`"));
     // Sends that sum (components § Decided, 2026-12-14): by the component's own `+`, or field by field, each field one a
@@ -318,10 +319,10 @@ unsafe fn void processorsFixture(ref Tally t, ref Setup s) {
          words: allOf(a: "`processors::bad::sendsLow` sends `Low`", b: "`\"combine\": \"Min\"`, which is not built yet: `First` and `Sum` are built", c: "KYR-87"));
     says(t: t, name: "processors: a component sent whose record states `Max` is refused as not built, naming KYR-87", r: p,
          words: allOf(a: "`processors::bad::sendsHigh` sends `High`", b: "`\"combine\": \"Max\"`, which is not built yet: `First` and `Sum` are built", c: "KYR-87"));
-    says(t: t, name: "processors: `Current<C>` written without its import is refused, naming the import", r: p,
-         words: allOf(a: "`processors::bad::liveUnimported` takes `const ref Current<Hp>`", b: "neither declares nor imports", c: "`kyoten::world::Current`"));
+    says(t: t, name: "processors: `CurrentValue<C>` written without its import is refused, naming the import", r: p,
+         words: allOf(a: "`processors::bad::liveUnimported` takes `const ref CurrentValue<Hp>`", b: "neither declares nor imports", c: "`kyoten::world::CurrentValue`"));
     says(t: t, name: "processors: a send in Output is refused: Output never writes the simulation", r: p,
-         words: allOf(a: "`processors::bad::sendsInOutput` is in Output and takes `ref Send<Beat>`", b: "never writes", c: ""));
+         words: allOf(a: "`processors::bad::sendsInOutput` is in Output and takes `ref SendValue<Beat>`", b: "never writes", c: ""));
     says(t: t, name: "processors: a prefab that lists the interface is refused, naming the kind to write", r: p,
          words: allOf(a: "prefab `placed` names `Transform`, the interface over an entity's transform", b: "`WorldTransform`", c: ""));
     says(t: t, name: "processors: a prefab whose own entity holds `RelativeTransform`, a child's, is refused, naming `WorldTransform` and `children`", r: p,

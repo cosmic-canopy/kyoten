@@ -6,12 +6,13 @@
 //   `ref W` and `const ref W` (a world component, `"store": "World"`), `Handle` by value and `const ref Time`. Every
 //   other decided parameter is refused as not built yet, and anything else as no parameter. A dependency's processors
 //   are scheduled as the game's are (physics.md § Decided, 2026-12-06).
-// - **Another entity's component** (components § Decided, 2026-12-12, KYR-62's second part): `const ref Current<C>`,
-//   read live, and `ref Send<C>`, sent, are checked here, each misuse refused naming its fix, a component sent stating
-//   its `combine`, `First` and `Sum` built (2026-12-14): a sum adds by the component's own `+`, or field by field, each
-//   field one a sum can add, which `checkSums` holds once kama can be asked. A live read runs after its phase's writers of C, an order no record states,
-//   and conflicts with nothing; a send lands at the phase's end, so it orders nothing and conflicts with nothing. A
-//   hook reads no other entity live and sends nothing, and a processor that runs more than once a step sends nothing.
+// - **Another entity's component** (components § Decided, 2026-12-12, KYR-62's second part): `const ref
+//   CurrentValue<C>`, read live, and `ref SendValue<C>`, sent, are checked here, each misuse refused naming its fix, a
+//   component sent stating its `combine`, `First` and `Sum` built (2026-12-14): a sum adds by the component's own `+`,
+//   or field by field, each field one a sum can add, which `checkSums` holds once kama can be asked. A live read runs
+//   after its phase's writers of C, an order no record states, and conflicts with nothing; a send is delivered at the
+//   phase's end, so it orders nothing and conflicts with nothing. A hook reads no other entity live and sends nothing,
+//   and a processor that runs more than once a step sends nothing.
 // - **A world component that takes a backend** is generic, `Physics<B>`: the game's root records file names the type
 //   that fills it (question 10), and the generated `run` makes it, as it does a world component that is a resource,
 //   before the world, by `make(settings:)` from the world record's values (question 11). A dependency's with no backend
@@ -25,7 +26,7 @@
 // - **Rates are whole hertz on one base clock,** their least common multiple, warned of above 1,000 Hz with the nearest
 //   rates that fit (question 2). Output runs once a display frame and takes no rate.
 // - **A component's hooks** (physics.md § Decided, 2026-12-06, question 13) are processors of its module its record
-//   names, `onGain` and `onLose`, checked as a processor is and run for each row that gains the component or is about
+//   names, `onAdd` and `onRemove`, checked as a processor is and run for each row that gains the component or is about
 //   to lose it, never scheduled. A hook reads the row it runs for and writes world components, and takes no step's time.
 //
 // Every problem is named, with its record's or its code's file and the fix, and one run names them all.
@@ -44,8 +45,8 @@ import { kyoten::records::Phase, kyoten::records::Store, kyoten::records::Blend,
 export { Access, Param, Processor, Hook, Group, Schedule, buildSchedule, checkSums, phaseName, refuseMovingColliders,
          refuseDynamicChildren };
 
-// What a parameter is handed. `LiveRead` is another entity's component read live, `const ref Current<C>`, and `SendTo`
-// a queue of sends of a component to other entities, `ref Send<C>`, each with its path C's.
+// What a parameter is handed. `LiveRead` is another entity's component read live, `const ref CurrentValue<C>`, and
+// `SendTo` a queue of sends of a component to other entities, `ref SendValue<C>`, each with its path C's.
 type enum Access { TableComponent, WorldComponent, EntityHandle, StepTime, Grid, LiveRead, SendTo }
 
 type resource Param {
@@ -128,22 +129,22 @@ type resource Processor {
 // gains the component, or for each row about to lose it, its components still read.
 type resource Hook {
     string componentPath = "";
-    bool gaining = true;
+    bool adding = true;
     string errorPath = "";
     Processor runs;
 
-    public ctor make(string component, bool gain, string error, Processor runs) {
+    public ctor make(string component, bool adding, string error, Processor runs) {
         this.componentPath = give component;
-        this.gaining = gain;
+        this.adding = adding;
         this.errorPath = give error;
         this.runs = give runs;
     }
 
     // The component's full path.
     public const fn const ref string component() { return this.componentPath; }
-    // True for its `onGain`, false for its `onLose`.
-    public const fn bool gains() { return this.gaining; }
-    // The error a gain hook that may fail returns, `Result<Unit, E>`'s `E`, resolved; "" for one that returns nothing
+    // True for its `onAdd`, false for its `onRemove`.
+    public const fn bool adds() { return this.adding; }
+    // The error an add hook that may fail returns, `Result<Unit, E>`'s `E`, resolved; "" for one that returns nothing
     // (question 14).
     public const fn const ref string error() { return this.errorPath; }
     public const fn const ref Processor processor() { return this.runs; }
@@ -206,11 +207,11 @@ type resource Schedule {
     public const fn const ref DynamicArray<Processor> processors() { return this.processorList; }
     public const fn const ref DynamicArray<Group> groups() { return this.groupList; }
     public const fn const ref DynamicArray<Hook> hooks() { return this.hookList; }
-    // The index of the gain hook of the component at `path` in `hooks()`, or -1 when it has none.
-    public const fn isize gainHookAt(const ref string path) {
+    // The index of the add hook of the component at `path` in `hooks()`, or -1 when it has none.
+    public const fn isize addHookAt(const ref string path) {
         isize i = 0;
         while (i < this.hookList.length()) {
-            if (this.hookList[i].gains() && this.hookList[i].component() == path) { return i; }
+            if (this.hookList[i].adds() && this.hookList[i].component() == path) { return i; }
             i = i + 1;
         }
         return -1;
@@ -317,7 +318,7 @@ fn string listed(const ref DynamicArray<string> items, bool plain) {
 
 // The type names a processor may take that are decided but not built yet (REFERENCE.md § What a processor takes).
 fn bool decidedNotBuilt(const ref string head) {
-    return head == "Previous" || head == "Create" || head == "Destroy" || head == "Gain" || head == "Lose" || head == "Edit"
+    return head == "PreviousValue" || head == "Create" || head == "Destroy" || head == "Add" || head == "Remove" || head == "Edit"
         || head == "Section" || head.endsWith(suffix: "RandomKeys");
 }
 
@@ -326,7 +327,7 @@ fn string headOf(const ref string written) {
     match (written.find(substring: "<")) { case Some(value: at): { return written.substring(start: 0, end: at).trim(); } case None: { return copy written; } };
 }
 
-// The one type argument of a resolved type: `kyoten::world::Current<game::Aim>` is `game::Aim`.
+// The one type argument of a resolved type: `kyoten::world::CurrentValue<game::Aim>` is `game::Aim`.
 fn string argOf(const ref string written) {
     match (written.find(substring: "<")) {
         case Some(value: at): {
@@ -390,12 +391,12 @@ unsafe fn Optional<Param> classify(const ref ParamEntry p, const ref string game
         no.add(where: file, what: "processor `${label}` takes `${shown}`, and `Prefabs` as a parameter is not built yet: it comes with the loader (step 5.5) and `Create<P>`");
         return Optional::None;
     }
-    // Another entity's component, read live, `const ref Current<C>`, or sent, `ref Send<C>` (components § Decided,
-    // 2026-12-12, KYR-62's second part, question 2). A live read that passes every check is a `LiveRead` of C, which
-    // goes into `live` too, for `signature` to hold against what the processor writes; a send is a `SendTo` of C.
-    if (path == "kyoten::world::Current" || path == "kyoten::world::Send") {
-        bool reads = path == "kyoten::world::Current";
-        string h = reads ? "Current" : "Send";
+    // Another entity's component, read live, `const ref CurrentValue<C>`, or sent, `ref SendValue<C>` (components §
+    // Decided, 2026-12-12, KYR-62's second part, question 2). A live read that passes every check is a `LiveRead` of C,
+    // which goes into `live` too, for `signature` to hold against what the processor writes; a send is a `SendTo` of C.
+    if (path == "kyoten::world::CurrentValue" || path == "kyoten::world::SendValue") {
+        bool reads = path == "kyoten::world::CurrentValue";
+        string h = reads ? "CurrentValue" : "SendValue";
         string c = argOf(written: p.path());
         string bare = lastOf(path: c);
         if (reads && mode != "const ref") {
@@ -465,7 +466,7 @@ unsafe fn Optional<Param> classify(const ref ParamEntry p, const ref string game
         return Optional::None;
     }
     // Another entity's component, read live or sent, written without its import.
-    if (!known && path.isEmpty() && (head == "Current" || head == "Send")) {
+    if (!known && path.isEmpty() && (head == "CurrentValue" || head == "SendValue")) {
         no.add(where: file, what: "processor `${label}` takes `${shown}`, a type this file neither declares nor imports: import `kyoten::world::${head}`");
         return Optional::None;
     }
@@ -878,7 +879,7 @@ unsafe fn bool signature(const ref FunctionEntry found, const ref Manifest game,
     // question 2's fifth detail): the interface writes either kind of transform.
     foreach (const ref string c in live.iterConst()) {
         string bare = lastOf(path: c);
-        string read = "kyoten::world::Current<" + c + ">";
+        string read = "kyoten::world::CurrentValue<" + c + ">";
         string readShown = "";
         string writeShown = "";
         foreach (const ref ParamEntry e in found.params().iterConst()) {
@@ -888,7 +889,7 @@ unsafe fn bool signature(const ref FunctionEntry found, const ref Manifest game,
         }
         if (writeShown.isEmpty()) { continue; }
         string label = copy found.path();
-        no.add(where: found.file(), what: "processor `${label}` takes `${writeShown}` and `${readShown}`: its rows run in parallel, so one may not read `${bare}` live while another writes its own: read it live and send it, `ref Send<${bare}>`, or write it alone");
+        no.add(where: found.file(), what: "processor `${label}` takes `${writeShown}` and `${readShown}`: its rows run in parallel, so one may not read `${bare}` live while another writes its own: read it live and send it, `ref SendValue<${bare}>`, or write it alone");
         ok = false;
     }
     return ok;
@@ -1121,10 +1122,10 @@ unsafe fn void processorsOf(const ref DynamicArray<CodeFile> files, bool depende
                 no.add(where: f.file(), what: "processor `${key}` names a scheme and reads no `Actions`: it runs over the rows whose player's active scheme it is, and a row's `Actions` names its player");
                 continue;
             }
-            // A send lands once, at the phase's end (components § Decided, 2026-12-12, question 2), so a processor that
-            // runs more than once a step, by its own iterations or its group's, sends nothing: no round would see
-            // another's sends, and each target would keep its first round's. Lifted when a solver needs sends that land
-            // each round (components § Decided, 2026-12-13).
+            // A send is delivered once, at the phase's end (components § Decided, 2026-12-12, question 2), so a
+            // processor that runs more than once a step, by its own iterations or its group's, sends nothing: no round
+            // would see another's sends, and each target would keep its first round's. Lifted when a solver needs sends
+            // that are delivered each round (components § Decided, 2026-12-13).
             int32 times = f.record().processors().getRef(key: key).iterations();
             isize gi = group.isEmpty() ? -1 : s.groupAt(path: group);
             int32 rounds = gi >= 0 ? s.groups()[gi].iterations() : 1;
@@ -1132,12 +1133,12 @@ unsafe fn void processorsOf(const ref DynamicArray<CodeFile> files, bool depende
             foreach (const ref Param a in params.iterConst()) {
                 if (a.access() != Access::SendTo) { continue; }
                 string bare = lastOf(path: a.path());
-                string land = "its sends land once, at the phase's end, so no round sees another's, and each target keeps its first round's: send from a processor that runs once a step";
+                string once = "its sends are delivered once, at the phase's end, so no round sees another's, and each target keeps its first round's: send from a processor that runs once a step";
                 if (times > 1) {
-                    no.add(where: f.file(), what: "processor `${key}` sends `${bare}` and runs ${times} times a step: " + land);
+                    no.add(where: f.file(), what: "processor `${key}` sends `${bare}` and runs ${times} times a step: " + once);
                     sends = true;
                 } else if (rounds > 1) {
-                    no.add(where: f.file(), what: "processor `${key}` sends `${bare}` in group `${group}`, which runs ${rounds} times a step: " + land);
+                    no.add(where: f.file(), what: "processor `${key}` sends `${bare}` in group `${group}`, which runs ${rounds} times a step: " + once);
                     sends = true;
                 }
             }
@@ -1151,23 +1152,23 @@ unsafe fn void processorsOf(const ref DynamicArray<CodeFile> files, bool depende
     }
 }
 
-// One of a component's hooks, `name` from its record's `onGain` (`gain`) or `onLose` (physics.md § Decided, 2026-12-06,
-// question 13): a processor of the component's module, checked as a processor is, which reads the row it runs for,
-// writes world components, takes no step's time, is not scheduled too, and returns nothing, or, a gain hook,
+// One of a component's hooks, `name` from its record's `onAdd` (`adding`) or `onRemove` (physics.md § Decided,
+// 2026-12-06, question 13): a processor of the component's module, checked as a processor is, which reads the row it
+// runs for, writes world components, takes no step's time, is not scheduled too, and returns nothing, or, an add hook,
 // `Result<Unit, E>`, its refusal the row's (question 14). A dependency's that reaches a module left
 // out for its missing backend is left out, and its component is held in `blocked`, with why, so a prefab listing it is
 // refused; a game's is refused as its processors are.
-unsafe fn void hookOf(const ref string module, const ref string c, bool gain, const ref string name, const ref string file,
+unsafe fn void hookOf(const ref string module, const ref string c, bool adding, const ref string name, const ref string file,
                       bool dependency, const ref Index idx, const ref Manifest game, const ref SortedMap<string, bool> world,
                       const ref SortedMap<string, bool> worldAll, const ref SortedMap<string, bool> ownState,
                       const ref SortedMap<string, string> unbacked, const ref string rootFile,
                       const ref SortedMap<string, string> combines, const ref SortedMap<string, string> recordOf,
                       ref Schedule s, ref SortedMap<string, string> blocked, ref Refusals no) {
     if (name.isEmpty()) { return; }
-    string event = gain ? "onGain" : "onLose";
+    string event = adding ? "onAdd" : "onRemove";
     string component = inModule(module: module, name: c);
     if (worldAll.contains(key: component)) {
-        no.add(where: file, what: "world component `${c}` names an `${event}`: the world holds one, not a row, so no row gains or loses it");
+        no.add(where: file, what: "world component `${c}` names an `${event}`: the world holds one, not a row, so it is never added to or removed from a row");
         return;
     }
     if (name.contains(substring: "::")) {
@@ -1187,7 +1188,7 @@ unsafe fn void hookOf(const ref string module, const ref string c, bool gain, co
         return;
     }
     if (recordOf.contains(key: path)) {
-        no.add(where: recordOf.getRef(key: path), what: "processor `${name}` is `${c}`'s `${event}` hook, and is scheduled too: a hook runs as a row gains or loses its component, not each step: remove it from `processors`");
+        no.add(where: recordOf.getRef(key: path), what: "processor `${name}` is `${c}`'s `${event}` hook, and is scheduled too: a hook runs as its component is added to or removed from a row, not each step: remove it from `processors`");
         return;
     }
     DynamicArray<Param> params = DynamicArray.empty();
@@ -1195,19 +1196,19 @@ unsafe fn void hookOf(const ref string module, const ref string c, bool gain, co
                            unbacked: unbacked, rootFile: rootFile, combines: combines, phase: Phase::Update, hook: true,
                            params: params, no: no);
     string code = copy idx.functions()[at].file();
-    // A gain hook may fail, returning `Result<Unit, E>`, its refusal the row's (question 14); a lose hook returns
+    // An add hook may fail, returning `Result<Unit, E>`, its refusal the row's (question 14); a remove hook returns
     // nothing, since what a row held is removed whatever it would say.
     string returned = copy idx.functions()[at].returns();
     string error = "";
     if (returned != "void") {
         DynamicArray<string> args = resultArgs(written: idx.functions()[at].returnsPath());
-        if (gain && args.length() == 2 && args[0] == "Unit") {
+        if (adding && args.length() == 2 && args[0] == "Unit") {
             error = copy args[1];
-        } else if (gain) {
-            no.add(where: code, what: "hook `${path}`, `${c}`'s `${event}`, returns `${returned}`: a gain hook returns nothing, or `Result<Unit, E>` with `E` an `Error`, its refusal the row's, refused at load");
+        } else if (adding) {
+            no.add(where: code, what: "hook `${path}`, `${c}`'s `${event}`, returns `${returned}`: an add hook returns nothing, or `Result<Unit, E>` with `E` an `Error`, its refusal the row's, refused at load");
             typed = false;
         } else {
-            no.add(where: code, what: "hook `${path}`, `${c}`'s `${event}`, returns `${returned}`: a lose hook returns nothing, since what a row held is removed whatever it would say");
+            no.add(where: code, what: "hook `${path}`, `${c}`'s `${event}`, returns `${returned}`: a remove hook returns nothing, since what a row held is removed whatever it would say");
             typed = false;
         }
     }
@@ -1230,15 +1231,15 @@ unsafe fn void hookOf(const ref string module, const ref string c, bool gain, co
             no.add(where: code, what: "hook `${path}`, `${c}`'s `${event}`, takes `const ref ${written}`: a hook runs as a row is made or removed, outside a step, and reads the row it runs for alone: read another entity's component live in a processor");
             ok = false;
         }
-        // A send lands at its phase's end, and a hook runs outside any phase (components § Decided, 2026-12-13).
+        // A send is delivered at its phase's end, and a hook runs outside any phase (components § Decided, 2026-12-13).
         if (params[i].access() == Access::SendTo) {
-            no.add(where: code, what: "hook `${path}`, `${c}`'s `${event}`, takes `ref ${written}`: a hook runs as a row is made or removed, outside a step, where no phase's end lands a send: send in a processor");
+            no.add(where: code, what: "hook `${path}`, `${c}`'s `${event}`, takes `ref ${written}`: a hook runs as a row is made or removed, outside a step, where no phase's end delivers a send: send in a processor");
             ok = false;
         }
         i = i + 1;
     }
     if (!ok) { return; }
-    s.hookList.add(item: Hook.make(component: give component, gain: gain, error: give error,
+    s.hookList.add(item: Hook.make(component: give component, adding: adding, error: give error,
                                    runs: Processor.make(path: give path, recordFile: copy file, codeFile: give code,
                                                         phase: Phase::Update, group: "", hz: 0, times: 1, params: give params,
                                                         scheme: Optional::None)));
@@ -1254,11 +1255,11 @@ unsafe fn void hooksOf(const ref DynamicArray<CodeFile> files, bool dependency, 
     foreach (const ref CodeFile f in files.iterConst()) {
         if (dependency && unbacked.contains(key: f.module())) { continue; }
         foreach (string c in f.record().components()) {
-            hookOf(module: f.module(), c: c, gain: true, name: f.record().components().getRef(key: c).onGain(), file: f.file(),
+            hookOf(module: f.module(), c: c, adding: true, name: f.record().components().getRef(key: c).onAdd(), file: f.file(),
                    dependency: dependency, idx: idx, game: game, world: world, worldAll: worldAll, ownState: ownState,
                    unbacked: unbacked, rootFile: rootFile, combines: combines, recordOf: recordOf, s: s,
             blocked: blocked, no: no);
-            hookOf(module: f.module(), c: c, gain: false, name: f.record().components().getRef(key: c).onLose(), file: f.file(),
+            hookOf(module: f.module(), c: c, adding: false, name: f.record().components().getRef(key: c).onRemove(), file: f.file(),
                    dependency: dependency, idx: idx, game: game, world: world, worldAll: worldAll, ownState: ownState,
                    unbacked: unbacked, rootFile: rootFile, combines: combines, recordOf: recordOf, s: s,
             blocked: blocked, no: no);
@@ -1325,7 +1326,7 @@ fn bool writesComponent(const ref Processor p, const ref string path) {
 }
 
 // The orders live reads make (components § Decided, 2026-12-12, question 2's fifth detail): a processor reading
-// `Current<C>` runs after each of its phase's processors that writes C directly, by `ref C` or, for a kind of
+// `CurrentValue<C>` runs after each of its phase's processors that writes C directly, by `ref C` or, for a kind of
 // transform, `Transform t`, so it reads what this step's writers left. Within one group the order is the group's;
 // otherwise it is between their places at the phase's top level, each a group's or its own. A send writes nothing
 // until the phase's end, so it orders nothing.
@@ -1763,7 +1764,7 @@ unsafe fn void refuseCircle(const ref DynamicArray<string> circle, const ref Lev
     }
     string since = "";
     foreach (const ref string r in reads.iterConst()) { since = since.isEmpty() ? copy r : since + "; " + r; }
-    string send = "write one of those components by a send, `ref Send<C>`, which lands at the phase's end and orders nothing";
+    string send = "write one of those components by a send, `ref SendValue<C>`, which is delivered at the phase's end and orders nothing";
     string fix = stated > 0 ? "drop one of the orders, or " + send : copy send;
     no.add(where: where, what: "the order in ${phase} runs in a circle, each before the next: ${shown}, since ${since}: ${fix}");
 }
@@ -1783,7 +1784,8 @@ fn bool ordered(const ref Processor a, const ref Processor b, const ref Level to
 
 // How two processors conflict, in words ("both write `X`"), or "" when they do not. A live read never meets a writer of
 // its component here: `liveOrders` orders it after each, so the two are never unordered; and a send meets nothing,
-// since it lands at the phase's end, after every processor of the phase (components § Decided, 2026-12-12, question 2).
+// since it is delivered at the phase's end, after every processor of the phase (components § Decided, 2026-12-12,
+// question 2).
 fn string conflict(const ref Processor a, const ref Processor b) {
     foreach (const ref Param pa in a.params().iterConst()) {
         if (pa.path().isEmpty() || pa.access() == Access::SendTo) { continue; }
@@ -1812,7 +1814,7 @@ fn string bodyPath() { return "kyoten::physics::Body"; }
 // when a processor that writes a transform is handed the family of one of its members: the entity itself, then, for a
 // relative transform, its nearest ancestor that has one, and on up from there, since a relative child moves with it. A
 // world transform stays where it was placed, so the chain ends with it. A processor that sends a kind of transform may
-// land it on any entity holding that kind, so it moves each family holding it (components § Decided, 2026-12-13).
+// deliver it to any entity holding that kind, so it moves each family holding it (components § Decided, 2026-12-13).
 // - A collider its own entity's mover moves is refused naming the fix: a `Body`, kinematic, whose body follows the place
 //   the game gives it.
 // - One on a relative child that moves, its own transform or its parent's, is refused naming the same fix, whose body
@@ -1875,7 +1877,7 @@ fn void refuseMovingColliders(const ref Records r, const ref DynamicArray<Family
                 if (moved != m && !heldAs(fam: families[mi], path: bodyPath()).isEmpty()) {
                     no.add(where: where, what: "${subject} holds `Collider`, and moves with `${moved}`, which holds `Body`: it would be a shape of that body, and several shapes on one body are not built yet, so hold the collider on `${moved}` itself");
                 } else if (moved == m && sends) {
-                    no.add(where: where, what: "${subject} holds `Collider`, and processor `${who}` sends `${kind}`, which may land on it" + fix);
+                    no.add(where: where, what: "${subject} holds `Collider`, and processor `${who}` sends `${kind}`, which may be delivered to it" + fix);
                 } else if (moved == m) {
                     no.add(where: where, what: "${subject} holds `Collider`, and processor `${who}` writes its transform" + fix);
                 } else if (sends) {

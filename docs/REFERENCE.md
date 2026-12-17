@@ -301,20 +301,20 @@ The generator reads the types from the compiler and refuses any other.
 | `ref C`, `const ref C` (C a component) | this entity's C, written or only read | writes or reads C |
 | `ref W`, `const ref W` (W a world component) | the world's or the zone's one W | writes or reads W |
 | `Handle` | this entity's handle | nothing |
-| `const ref Previous<C>`, `const ref Current<C>` | any entity's C, as of the last step or live; one is always written | nothing to wait for, or after C's writers |
-| `ref Create<P>` (P a prefab's generated type, `BulletPrefab`), `ref Destroy`, `ref Gain<C>`, `ref Lose<C>` | queued structural changes, applied at the end of the phase | adds or removes rows |
-| `ref Send<C>` | sends a C to other entities, combined as C's record says and delivered at the end of the phase | writes C at the end of the phase |
+| `const ref PreviousValue<C>`, `const ref CurrentValue<C>` | any entity's C, as of the last step or live; one is always written | nothing to wait for, or after C's writers |
+| `ref Create<P>` (P a prefab's generated type, `BulletPrefab`), `ref Destroy`, `ref Add<C>`, `ref Remove<C>` | queued structural changes, applied at the end of the phase | adds or removes rows |
+| `ref SendValue<C>` | sends a whole C to other entities, combined as C's record says and delivered at the end of the phase | writes C at the end of the phase |
 | `const ref Prefabs` | the prefab records' values, to start a new entity from | nothing |
 | `const ref <Processor>RandomKeys` | a random key per purpose the processor's record lists, generated into the processor's module | nothing |
 | `const ref Time` | the step's length and number | nothing |
 | `const ref ZoneGrid` | the scene's zone grid: its zones' size, and `offset(from:, to:)` between two transforms in any zones | nothing |
-| `const ref S`, `const ref Current<S>` (S a world store) | its cells by position across loaded zones, as of the last step or live | nothing to wait for, or after S's writers |
+| `const ref S`, `const ref CurrentValue<S>` (S a world store) | its cells by position across loaded zones, as of the last step or live | nothing to wait for, or after S's writers |
 | `ref Edit<S>` | cell edits, applied at the end of the phase in sorted order and combined as S's record says | writes S at the end of the phase |
-| `ref Section<S>` with `const ref Previous<S>` | a processor over the store itself: its own section, and its neighbours as of the last step | writes S, section by section |
+| `ref Section<S>` with `const ref PreviousValue<S>` | a processor over the store itself: its own section, and its neighbours as of the last step | writes S, section by section |
 
 ```kama
-fn void fly(Transform at, const ref Shot s, Handle me, const ref Previous<WorldTransform> others,
-            ref Send<Damage> damage, ref Destroy destroy, const ref FlyRandomKeys random, const ref Time time) {
+fn void fly(Transform at, const ref Shot s, Handle me, const ref PreviousValue<WorldTransform> others,
+            ref SendValue<Damage> damage, ref Destroy destroy, const ref FlyRandomKeys random, const ref Time time) {
     match (others.get(of: s.target)) {
         case Here(value: goal): { … if (random.crit.chance(who: me, p: 0.25)) { power = power * 2; } … }
         case Gone: { destroy.add(who: me); }
@@ -328,7 +328,7 @@ fn void fly(Transform at, const ref Shot s, Handle me, const ref Previous<WorldT
   included. A component field of type `BulletPrefabId`, written in records as a prefab's name, lets data choose:
   `BulletPrefab b = prefabs.bullet(id: t.shot); b.transform = at; bullets.add(prefab: b);`.
 - **A random key's counter is a derived key:** `random.spread.nth(n: i).unit(who: me)` for pellet `i`.
-- **The generator refuses** a processor that writes C and reads `Current<C>`, a module `static` in a game, and any
+- **The generator refuses** a processor that writes C and reads `CurrentValue<C>`, a module `static` in a game, and any
   parameter outside this list, each with a message naming the fix.
 
 ## The engine's day-one components
@@ -355,8 +355,8 @@ its library row.
 | `CharacterGround` | physics | the module's answer, written in Constraints: on the ground, on steep ground or in the air, the ground's normal and velocity, and the character's velocity after its move |
 | `Body` | physics | a body that moves, beside its entity's `Collider`: `motion`, `Dynamic` by default, moved by the simulation, its world transform written from the solver's answer, or `Kinematic`, moved each step to the place the game gives its entity, or on a relative child to the place its chain composes; a dynamic one on a relative child refused at build (physics § Decided, 2026-12-13, questions 17 and 23) |
 | `BodyMotion` | physics | the module's answer, written in Constraints: a body's linear and angular velocity after its step, and whether it sleeps |
-| `Push` | physics | what pushes a body, sent by `Send<Push>`: a force and a torque over the next step, an impulse and an angular impulse at once, in world space, every sender's summed; a kinematic body's dropped and counted (physics § Decided, 2026-12-14, question 24) |
-| `SetVelocity` | physics | a body's linear and angular velocity set outright, sent, each part set or not, one send a phase landing by `First`; a kinematic body's dropped and counted (question 25) |
+| `Push` | physics | what pushes a body, sent by `SendValue<Push>`: a force and a torque over the next step, an impulse and an angular impulse at once, in world space, every sender's summed; a kinematic body's dropped and counted (physics § Decided, 2026-12-14, question 24) |
+| `SetVelocity` | physics | a body's linear and angular velocity set outright, sent, each part set or not, one send a phase delivered by `First`; a kinematic body's dropped and counted (question 25) |
 | `Time` (world component) | frame | the step's length and number |
 | `ZoneGrid` (world component) | world tier | the active scene's zone size, which the world sets from the scene and a processor or a hook reads; `offset(from:, to:)` (components § Decided, 2026-12-06) |
 | `Environment` (world component) | frame tier | ambient light and the clear colour, later sky and fog |
@@ -368,7 +368,7 @@ its library row.
   at eye height (components § Decided, 2026-12-07); until then a glTF level is flattened at load.
   *Decided for it, not yet built* (components § Decided, 2026-12-07, KYR-62's own questions): a child drawn by blending
   each level and composing its chain; a processor still sees its own entity, and reaches another, a child included,
-  through `Current<C>` and `Send<C>`; and a slot drives a held thing's `WorldTransform` (KYR-83).
+  through `CurrentValue<C>` and `SendValue<C>`; and a slot drives a held thing's `WorldTransform` (KYR-83).
   *Built of it:* a prefab's `children`, an object keyed by name, each child written as a prefab is, `from` making one
   a nested prefab, a variant laying over a child by name and dropping one with `null`, each child an entity named by
   its path, `player/head`, made right after its parent, depth-first by name; `ChildOf`, its parent's handle, read by
@@ -453,7 +453,7 @@ kyoten-towers/
 | Root, the game's root module's | `backends`: per world component that takes a backend, the type implementing its contract, by kama path (`"kyoten::physics::Physics": "physics_jolt::Jolt"`), and in no other module's records; no processor or component ([design/physics.md](design/physics.md) § Decided, question 10, 2026-12-06) |
 | Processor group | `phase` (required); `after`, `before` ([]); `first`, `last` (false); `iterations` (1; a Constraints group may raise it); `parallel` (false: serial until measurement says otherwise) |
 | Processor | `phase` or `group` (one is required); `after`, `before`, `first`, `last`; `rate` (its module's); `iterations` (1); `random`, its purposes ([]); `orderBy`, a sort key such as `"towers::Initiative.value"`, ties broken by handle (none); `scheme`, `KeyboardMouse` or `Gamepad`, on an Input or Output processor that reads `Actions`: it runs over the rows whose player's active scheme it is (none: every row; design/input.md, the second part's question 1, 2026-11-23) |
-| Component | `store`, `Table`, `Side` or `World` (Table; `World`: the world holds one, a world component); `blend`, `Snap`, `Linear` or `Custom` (Snap); `history` in steps (0); `saved` (true; false is rebuilt for display); `output` (false; true is Output's own state, which only an Output processor writes and no other phase reads, never saved: design/input.md, the fifth part's question 3, 2026-11-25); `requires` ([]); `combine`, `Sum`, `Min`, `Max` or `First`, needed by a component sent with `Send<C>` (none; `First` keeps the lowest sender's send, and `Sum` adds the sends onto C, by C's own `+` or field by field: [design/components.md](design/components.md) § Decided, 2026-12-12 and 2026-12-13); `onGain` and `onLose`, a processor of its module run as a hook when a row gains it or is about to lose it (none; [design/physics.md](design/physics.md) § Decided, question 13, 2026-12-06) |
+| Component | `store`, `Table`, `Side` or `World` (Table; `World`: the world holds one, a world component); `blend`, `Snap`, `Linear` or `Custom` (Snap); `history` in steps (0); `saved` (true; false is rebuilt for display); `output` (false; true is Output's own state, which only an Output processor writes and no other phase reads, never saved: design/input.md, the fifth part's question 3, 2026-11-25); `requires` ([]); `combine`, `Sum`, `Min`, `Max` or `First`, needed by a component sent with `SendValue<C>` (none; `First` keeps the lowest sender's send, and `Sum` adds the sends onto C, by C's own `+` or field by field: [design/components.md](design/components.md) § Decided, 2026-12-12 and 2026-12-13); `onAdd` and `onRemove`, a processor of its module run as a hook when it is added to a row or is about to be removed from one (none; [design/physics.md](design/physics.md) § Decided, question 13, 2026-12-06, the names of 2026-12-16) |
 
 Every record kind also takes an optional `note`, a string.
 
@@ -551,7 +551,7 @@ that compiles in CI.
 | Put something in the world when a zone loads | a placement in the zone's record |
 | Define a kind of thing | a prefab record; a variant starts `from` another |
 | Create one while the game runs | `Create<P>` |
-| Change another entity | send it a component, `Send<C>` |
+| Change another entity | send it a component's value, `SendValue<C>` |
 | Read another entity | a lookup, in one of the two read modes |
 | Read input | the `Actions` component, with bindings in records |
 | Read time | the `Time` world component |
@@ -643,8 +643,8 @@ words.
 | **Change version** | an integer per column per chunk, which the generated world bumps when it hands that chunk's column to a `ref` parameter, and when a row is added: write access over a whole chunk, not a comparison of values, as Unity's Entities keeps one | settled (step 9's kyoten half, 2026-11-27, [design/rendering.md](design/rendering.md)) |
 | **Cut** | a teleport: `Transform.place(zone:, position:)` draws the new place at once, unblended and with no motion vector | decided (step 9's kyoten half, question 3, 2026-11-27) |
 | **Snapshot** | the world, or the columns other processors read, as it stood at the end of a step. A processor reading other entities sees it by default | decided (question 3, choice 3) |
-| **Command** | a queued change, applied at the end of its phase: structural through `Create<P>`, `Destroy`, `Gain<C>` and `Lose<C>`, or a value sent to another entity through `Send<C>` | decided (question 3, choice 4; the queues at question 8 part b, 2026-11-07) |
-| **Hook** | a processor a component record names to run for each row that gains the component (`onGain`), or is about to lose it (`onLose`, its components still read), in handle order, where the change applies: at load, and at the end of its phase for a command. For a module that keeps state per entity outside its components, as the physics module keeps the backend's bodies, as flecs' observers and Bevy's hooks do. A gain hook may refuse its row, returning `Result<Unit, E>`: at load, the load's refusal | decided (physics.md questions 13 and 14, 2026-12-06); built the same day as far as load, a row's gain hooks run as it is made, in its components' path order |
+| **Command** | a queued change, applied at the end of its phase: structural through `Create<P>`, `Destroy`, `Add<C>` and `Remove<C>`, or a value sent to another entity through `SendValue<C>` | decided (question 3, choice 4; the queues at question 8 part b, 2026-11-07) |
+| **Hook** | a processor a component record names to run for each row the component is added to (`onAdd`), or is about to be removed from (`onRemove`, its components still read), in handle order, where the change applies: at load, and at the end of its phase for a command. For a module that keeps state per entity outside its components, as the physics module keeps the backend's bodies, as flecs' observers and Bevy's hooks do. An add hook may refuse its row, returning `Result<Unit, E>`: at load, the load's refusal | decided (physics.md questions 13 and 14, 2026-12-06, named so on 2026-12-16, question 34); built the same day as far as load, a row's add hooks run as it is made, in its components' path order |
 | **Action** | a semantic input a game declares (`faster`, a button or an axis). The generator writes one field per action into an `Actions` component, which an entity carries to name the player that drives it; the Input phase fills it each step | decided (question 7, choice 4, revised 2026-11-06) |
 | **Binding** | a record mapping an action to a device's controls, a default per device, rebound by the developer and the player. Keyed by action, then device; a device's entry is a control, a list of controls, or an object with its parts, its filters and its gestures | decided (question 7, choice 4); its shape decided 2026-11-21 ([design/input.md](design/input.md) question 2) |
 | **UI profile** | the HTML and CSS a game's UI documents may use: what `@kama/ui` renders natively, checked at build. It grows as the native renderer does, and a document marked web-only is exempt | decided (web-and-native question 3, 2026-11-07) |

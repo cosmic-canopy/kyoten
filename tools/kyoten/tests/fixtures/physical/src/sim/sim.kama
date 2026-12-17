@@ -8,7 +8,7 @@
 // centimetres a second.
 
 import {
-    core::println, std::math::F32Vec3, std::math::F32Quat, std::collections::SortedMap, std::collections::DynamicArray, kyoten::frame::Time, kyoten::world::WorldTransform, kyoten::world::RelativeTransform, kyoten::world::Send,
+    core::println, std::math::F32Vec3, std::math::F32Quat, std::collections::SortedMap, std::collections::DynamicArray, kyoten::frame::Time, kyoten::world::WorldTransform, kyoten::world::RelativeTransform, kyoten::world::SendValue,
     kyoten::physics::PhysicsBackend, kyoten::physics::PhysicsSettings, kyoten::physics::PhysicsRefused,
     kyoten::physics::BodyId, kyoten::physics::CharacterId, kyoten::physics::BodyShape, kyoten::physics::BodyState,
     kyoten::physics::MotionType, kyoten::physics::CharacterMoved,
@@ -280,14 +280,14 @@ fn void counted(const ref Physics<Fake> physics) {
 fn void looked(const ref Collider collider, const ref WorldTransform transform) { }
 
 // Processors a test names in its own records for one run (`physical_tests.kama`): each sends a kind of transform, which
-// may land on any entity holding it, so each moves every collider on an entity holding that kind, or under one.
-fn void push(const ref Character character, ref Send<WorldTransform> moves) { }
-fn void shove(const ref Character character, ref Send<RelativeTransform> moves) { }
+// may be delivered to any entity holding it, so each moves every collider on an entity holding that kind, or under one.
+fn void push(const ref Character character, ref SendValue<WorldTransform> moves) { }
+fn void shove(const ref Character character, ref SendValue<RelativeTransform> moves) { }
 
 // A test's pushes (physics.md § Decided, 2026-12-14, questions 24 and 25): at step 2 each body that moves sends itself
 // two pushes, each an impulse of 1,000 N·s up and a force of 6,000 N along +X, which sum to one; at step 20, a velocity
 // of 3 m/s up, its spin left. A kinematic body's are dropped.
-fn void boost(const ref Body body, Handle me, const ref Time time, ref Send<Push> pushes, ref Send<SetVelocity> velocities) {
+fn void boost(const ref Body body, Handle me, const ref Time time, ref SendValue<Push> pushes, ref SendValue<SetVelocity> velocities) {
     if (time.step == 2) {
         Push p = Push.make();
         p.impulse = F32Vec3.of(x: 0.0, y: 1000.0, z: 0.0);

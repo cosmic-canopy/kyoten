@@ -1,11 +1,11 @@
 // A `Handle` field written in records as the path of an entity below its holder (components § Decided, 2026-12-12,
 // item 1, and 2026-12-13, KYR-62's second part, step 4). A looker reads the aim of each entity its fields name, live: a
 // root looks at its head and its head's eye, written under the key `farther`; a child at its own eye, the path relative
-// to it; a field the records leave out names no entity and reads as gone. Its gain hook shows each field already
+// to it; a field the records leave out names no entity and reads as gone. Its add hook shows each field already
 // filled as its row is made, before the rows it names: the tree's handles are reserved first. An anchor, which elects no
 // `default ctor`, is read whole.
 
-import { core::println, kyoten::frame::Handle, kyoten::world::Current };
+import { core::println, kyoten::frame::Handle, kyoten::world::CurrentValue };
 
 export { Aim, Looker, Seen, Anchor, look, gotLooker, showSeen, showAnchor };
 
@@ -41,11 +41,11 @@ type value Anchor {
     }
 }
 
-fn float32 pitchOf(const ref Current<Aim> aims, Handle who) {
+fn float32 pitchOf(const ref CurrentValue<Aim> aims, Handle who) {
     return match (aims.get(of: who)) { case Here(value: a): a.pitch; case Gone: -1.0; case Unloaded: -2.0; };
 }
 
-fn void look(const ref Looker l, ref Seen seen, const ref Current<Aim> aims) {
+fn void look(const ref Looker l, ref Seen seen, const ref CurrentValue<Aim> aims) {
     seen.head = pitchOf(aims: aims, who: l.head);
     seen.eye = pitchOf(aims: aims, who: l.eye);
     seen.spare = pitchOf(aims: aims, who: l.spare);

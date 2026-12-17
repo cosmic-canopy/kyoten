@@ -1,13 +1,13 @@
-// Another entity's component read live, `Current<C>`, and sent, `Send<C>` (components § Decided, 2026-12-12, KYR-62's
-// second part, step 3). A child reads its parent's aim through its link, after this step's writer of aims though no
-// order is stated, and reads a parent holding no aim, and the handle that names no entity, as gone. In Output, a child
-// reads its parent's place live, blended at the frame's time, as the parent's own read is.
+// Another entity's component read live, `CurrentValue<C>`, and sent, `SendValue<C>` (components § Decided, 2026-12-12,
+// KYR-62's second part, step 3). A child reads its parent's aim through its link, after this step's writer of aims
+// though no order is stated, and reads a parent holding no aim, and the handle that names no entity, as gone. In
+// Output, a child reads its parent's place live, blended at the frame's time, as the parent's own read is.
 //
 // Sends ring mast's bell in Constraints, where `toll`, `bang`, `ring` and `listen` run in that order: `toll` from mast,
 // to the handle that names no entity; `bang`, once, to mast, as no entity; `ring` from `ark`, whose handle is highest
 // and whose row runs first, then from mast's eye, each twice to mast and once to itself, which holds no bell. The sends
-// land at the phase's end by `First`, the eye's first, so `listen` hears the bell as it was. Post's eye sends itself its
-// relative transform, lifted, which is placed at the step's end.
+// are delivered at the phase's end by `First`, the eye's first, so `listen` hears the bell as it was. Post's eye sends
+// itself its relative transform, lifted, which is placed at the step's end.
 //
 // Sends that sum (components § Decided, 2026-12-14) warm mast in Update, where `stoke` runs once, as no entity, then
 // `warm` from ark, whose row runs first, and from mast's eye: each sends mast heat, summed field by field, and twice its
@@ -15,8 +15,8 @@
 // adds to 0 in senders' order, where its rows' order would give 1.
 
 import { core::println, std::math::F32Vec3, std::math::floor, kyoten::frame::Handle, kyoten::frame::Time,
-         kyoten::world::ChildOf, kyoten::world::WorldTransform, kyoten::world::RelativeTransform, kyoten::world::Current,
-         kyoten::world::Send };
+         kyoten::world::ChildOf, kyoten::world::WorldTransform, kyoten::world::RelativeTransform, kyoten::world::CurrentValue,
+         kyoten::world::SendValue };
 
 export { Aim, Raiser, Slider, Seen, Bell, Heard, Ringer, Lifter, Belfry, Heat, Load, Warmer, peek, raise, slide, remember,
          toll, bang, ring, listen, lift, stoke, warm, showSeen, showMast, showAbove, showBell, showEye, showHeat };
@@ -92,11 +92,11 @@ type value Warmer {
 @generate(Serializable, Deserializable)
 type value Belfry { @skip public Handle who = Handle.none(); public default ctor make() { } }
 
-fn float32 pitchOf(const ref Current<Aim> aims, Handle who) {
+fn float32 pitchOf(const ref CurrentValue<Aim> aims, Handle who) {
     return match (aims.get(of: who)) { case Here(value: a): a.pitch; case Gone: -1.0; case Unloaded: -2.0; };
 }
 
-fn void peek(const ref ChildOf link, ref Seen seen, const ref Current<Aim> aims) {
+fn void peek(const ref ChildOf link, ref Seen seen, const ref CurrentValue<Aim> aims) {
     seen.pitch = pitchOf(aims: aims, who: link.parent());
     seen.nobody = pitchOf(aims: aims, who: Handle.none());
 }
@@ -109,19 +109,19 @@ fn void slide(ref WorldTransform t, const ref Slider s) {
 
 fn void remember(Handle me, const ref Bell b, ref Belfry belfry) { belfry.who = me; }
 
-fn void toll(const ref Bell b, ref Send<Bell> bells) {
+fn void toll(const ref Bell b, ref SendValue<Bell> bells) {
     Bell made = Bell.make();
     made.rung = 99;
     bells.add(to: Handle.none(), value: made);
 }
 
-fn void bang(const ref Belfry belfry, ref Send<Bell> bells) {
+fn void bang(const ref Belfry belfry, ref SendValue<Bell> bells) {
     Bell made = Bell.make();
     made.rung = 7;
     bells.add(to: belfry.who, value: made);
 }
 
-fn void ring(const ref Ringer r, Handle me, const ref Belfry belfry, const ref Time time, ref Send<Bell> bells) {
+fn void ring(const ref Ringer r, Handle me, const ref Belfry belfry, const ref Time time, ref SendValue<Bell> bells) {
     Bell made = Bell.make();
     made.rung = r.tone + cast<int32>(time.step);
     bells.add(to: belfry.who, value: made);
@@ -134,7 +134,7 @@ fn void ring(const ref Ringer r, Handle me, const ref Belfry belfry, const ref T
 fn void listen(const ref Bell b, ref Heard h) { h.during = b.rung; }
 
 // Once, as no entity: -1e8 joules to the belfry's entity, flowing along +Z.
-fn void stoke(const ref Belfry belfry, ref Send<Heat> heats) {
+fn void stoke(const ref Belfry belfry, ref SendValue<Heat> heats) {
     Heat made = Heat.make();
     made.joules = -100000000.0;
     made.sources = 1;
@@ -143,7 +143,7 @@ fn void stoke(const ref Belfry belfry, ref Send<Heat> heats) {
 }
 
 // Each warmer's heat to the belfry's entity, and its tone's load, twice.
-fn void warm(const ref Warmer w, const ref Ringer r, const ref Belfry belfry, ref Send<Heat> heats, ref Send<Load> loads) {
+fn void warm(const ref Warmer w, const ref Ringer r, const ref Belfry belfry, ref SendValue<Heat> heats, ref SendValue<Load> loads) {
     Heat made = Heat.make();
     made.joules = w.joules;
     made.sources = 1;
@@ -155,7 +155,7 @@ fn void warm(const ref Warmer w, const ref Ringer r, const ref Belfry belfry, re
     loads.add(to: belfry.who, value: load);
 }
 
-fn void lift(const ref RelativeTransform t, const ref Lifter l, Handle me, ref Send<RelativeTransform> moves) {
+fn void lift(const ref RelativeTransform t, const ref Lifter l, Handle me, ref SendValue<RelativeTransform> moves) {
     RelativeTransform lifted = t;
     lifted.position = F32Vec3.of(x: t.position.x, y: t.position.y + l.dy, z: t.position.z);
     moves.add(to: me, value: lifted);
@@ -181,7 +181,7 @@ fn void showMast(const ref WorldTransform t, Handle me) {
     println(s: "own: slot ${slot} at x ${x} z ${z}");
 }
 
-fn void showAbove(const ref ChildOf link, Handle me, const ref Current<WorldTransform> places) {
+fn void showAbove(const ref ChildOf link, Handle me, const ref CurrentValue<WorldTransform> places) {
     uint32 slot = me.slot();
     match (places.get(of: link.parent())) {
         case Here(value: t): {

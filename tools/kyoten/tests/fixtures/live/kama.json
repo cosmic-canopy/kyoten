@@ -4,7 +4,7 @@
   "license": "MIT OR Apache-2.0",
   "kind": "executable",
   "kama": ">=0.9.1165",
-  "description": "a fixture for another entity's component read live, Current<C>: after this step's writer with no order stated, gone where there is none, blended at the frame's time in Output",
+  "description": "a fixture for another entity's component read live, CurrentValue<C>: after this step's writer with no order stated, gone where there is none, blended at the frame's time in Output",
   "entry": "src/app.kama",
   "preloadFiles": ["content@/live/content"],
   "dependencies": {

@@ -123,7 +123,7 @@ fn void gather<S: Solver<S>>(ref Stage<S> stage, ref Journal<S> journal) {
 // Once a step, in Update, reaching nothing of the module's: in a game only while its module is.
 fn void idle(const ref Time time) { }
 
-// `Body`'s gain hook: the stage keeps and hears each body as its row is made, and refuses one past its limit.
+// `Body`'s add hook: the stage keeps and hears each body as its row is made, and refuses one past its limit.
 fn Result<Unit, StageRefused> track<S: Solver<S>>(ref Stage<S> stage, Handle me, const ref Body body) {
     Result<Unit, StageRefused> kept = stage.keep();
     match (kept) {
@@ -133,5 +133,5 @@ fn Result<Unit, StageRefused> track<S: Solver<S>>(ref Stage<S> stage, Handle me,
     return kept;
 }
 
-// `Body`'s lose hook, checked as a processor is, and called nowhere until `Destroy` and `Lose<C>` are built.
+// `Body`'s remove hook, checked as a processor is, and called nowhere until `Destroy` and `Remove<C>` are built.
 fn void untrack<S: Solver<S>>(ref Stage<S> stage, Handle me) { stage.hear(what: "lost", slot: me.slot()); }

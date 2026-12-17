@@ -1,2 +1,2 @@
-{ "components": { "Spark": { "onGain": "spark" } },
+{ "components": { "Spark": { "onAdd": "spark" } },
   "processors": { "touch": { "phase": "Update" } } }

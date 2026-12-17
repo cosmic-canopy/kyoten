@@ -26,7 +26,7 @@
 
 import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::content::parentOf, kyoten::content::rootOf,
          headerLine, typeCase, Family, Component, Index, HandleField, ImportSet, Schedule, spellingsOf, worldSpellingsOf,
-         shownName, worldTypeIn, gainHooksIn, identOf, childOf, worldTransform, relativeTransform, heldHandles,
+         shownName, worldTypeIn, addHooksIn, identOf, childOf, worldTransform, relativeTransform, heldHandles,
          handleTargets, treeOf };
 
 export { loaderKama, loaderFile };
@@ -449,7 +449,7 @@ fn string loaderMakeAndPlace(const ref ImportSet names, const ref string game, c
         foreach (const ref Component c in f.components().iterConst()) {
             if (c.path() == cameraPath()) { camera = copy c.field(); }
         }
-        string full = gainHooksIn(f: f, s: s).length() > 0 ? "its table is full or a gain hook refuses it" : "its table is full";
+        string full = addHooksIn(f: f, s: s).length() > 0 ? "its table is full or an add hook refuses it" : "its table is full";
         t = t + "// An entity of `" + f.root() + "`'s family made from `row`" + (f.linked() ? ", its link `parent`'s handle," : "")
             + " or none when " + full + ". `what`\n";
         t = t + "// names what made it, as a refusal says it, and `file` the file that wrote it" + (camera.isEmpty() ? ".\n" : "; a camera, it claims its player's view.\n");
@@ -471,17 +471,17 @@ fn string loaderMakeAndPlace(const ref ImportSet names, const ref string game, c
         } else {
             t = t + "    Optional<" + handle + "> made = world.create_" + f.ident() + "(prefab: row" + link + ");\n";
         }
-        // A made row's gain hooks run as it is made, so they run in handle order, and what refuses it is the load's
+        // A made row's add hooks run as it is made, so they run in handle order, and what refuses it is the load's
         // refusal, naming what made it (physics.md § Decided, 2026-12-06, questions 13 and 14).
-        bool hooked = gainHooksIn(f: f, s: s).length() > 0;
-        string gained = hooked
-            ? "DynamicArray<string> refused = world.gained(who: h); foreach (const ref string r in refused.iterConst()) { no.add(where: file, what: what + \": \" + r); } "
+        bool hooked = addHooksIn(f: f, s: s).length() > 0;
+        string added = hooked
+            ? "DynamicArray<string> refused = world.added(who: h); foreach (const ref string r in refused.iterConst()) { no.add(where: file, what: what + \": \" + r); } "
             : "";
         string claim = camera.isEmpty() ? "" : "cameras.claim(player: player, view: view, what: what, file: file, no: no); ";
         string took = hooked ? "if (refused.length() > 0) { return Optional::None; } return Optional::Some(value: h);"
                              : "return Optional::Some(value: h);";
         t = t + "    match (made) {\n";
-        t = t + "        case Some(value: h): { " + gained + claim + took + " }\n";
+        t = t + "        case Some(value: h): { " + added + claim + took + " }\n";
         t = t + "        case None: {\n";
         t = t + "            no.add(where: file, what: what + \": the table of `" + f.root()
             + "`'s family is full: its budget is one chunk (components § Decided, question 7)\");\n";
@@ -530,7 +530,7 @@ fn string loaderMakeAndPlace(const ref ImportSet names, const ref string game, c
 // Each entity's tree: the entity made, then its children, each right after its parent, depth-first by name (components
 // § Decided, 2026-12-10, question 1's settled order). A prefab's is made from the row its caller hands in, the start
 // list's or a placement's; a child's from its own prefab value, its link its parent's handle. A relative child is placed
-// under its nearest ancestor that has a transform, `under`, before it is made, so its place is right when its gain hooks
+// under its nearest ancestor that has a transform, `under`, before it is made, so its place is right when its add hooks
 // run (components § Decided, 2026-12-07, KYR-62's question 4), its root's cut count 0, since a tree's root is made from a
 // prefab value, never placed since (physics.md § Decided, 2026-12-14); a child holding the world kind stays where it is
 // placed.
@@ -574,7 +574,7 @@ fn string loaderTrees(const ref ImportSet names, const ref string game, const re
             isize count = order.length();
             t = t + "    while (tree.length() < ${count}) { tree.add(item: world.reserve()); }\n";
         }
-        // Each `Handle` field set to its target's reserved handle before its row is made, so its gain hooks see it.
+        // Each `Handle` field set to its target's reserved handle before its row is made, so its add hooks see it.
         foreach (const ref Component c in families[at].components().iterConst()) {
             foreach (const ref HandleField h in idx.handlesAt(path: c.path()).iterConst()) {
                 if (!h.isPublic()) { continue; }

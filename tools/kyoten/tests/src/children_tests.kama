@@ -105,7 +105,7 @@ unsafe fn void childrenTests(ref Tally t, ref Setup s) {
     // composed, parents first. Each read says its step, so one taken before its chain was composed reads the step
     // before's place. At step 1, in Update, `rig` and `tall` slide to x 11, `lift` teleports to x 5, its cut count 1,
     // and `crane` turns a quarter; then `readPlace` reads, and `mast`, at (0, 0, 40), sends itself its place 1 m up,
-    // which lands at Update's end. In Constraints, `post/light` slides to x 1 and `crane/boom`
+    // which is delivered at Update's end. In Constraints, `post/light` slides to x 1 and `crane/boom`
     // from 2 m to 3 m along the turned crane, to (0, 0, -23), each by its own value; then `readChild` reads, then
     // `readAbove`. In Constraints' group `swing`, run twice a step, `readBob` reads `swing/bob`, then `nudgeRoot` slides
     // `swing` 1 m.
@@ -116,7 +116,7 @@ unsafe fn void childrenTests(ref Tally t, ref Setup s) {
                                                      c: "update read at step 2: slot 21 at 10 3 10 cuts 2", d: "")));
     t.verdict(name: "children: a processor given a relative child by its kind reads it under a parent whose own value the phase moved before it",
               why: missing(ran: ran, lines: linesOf(a: "constraints read at step 1: slot 10 at 1 5 7", b: "constraints read at step 2: slot 10 at 2 5 7", c: "", d: "")));
-    t.verdict(name: "children: a relative child is read under a place sent to its root, which landed at the phase before's end",
+    t.verdict(name: "children: a relative child is read under a place sent to its root, which was delivered at the phase before's end",
               why: missing(ran: ran, lines: linesOf(a: "update read at step 1: slot 30 at 0 1 40 cuts 0", b: "constraints read at step 1: slot 30 at 0 2 40",
                                                      c: "constraints read at step 2: slot 30 at 0 3 40", d: "")));
     t.verdict(name: "children: a processor reading the relative kind live reads a place this step's processors moved, of an entity it does not run on",

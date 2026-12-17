@@ -1,1 +1,1 @@
-{ "components": { "Pool": { "store": "World" }, "Ripple": { "onGain": "nowhere" } } }
+{ "components": { "Pool": { "store": "World" }, "Ripple": { "onAdd": "nowhere" } } }

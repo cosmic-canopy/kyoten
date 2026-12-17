@@ -7,7 +7,7 @@
 // - The loader fills it as it makes a prefab's children, since records never hold handles, so no record names it and
 //   no prefab's values hold it: a child's row is made with it beside them.
 // - A processor reads it, `const ref ChildOf link`, and the tool refuses one taking it by `ref`, since reparenting is not
-//   designed. The parent's side, a root finding a child by its name, comes with `Current<C>` and `Send<C>`.
+//   designed. The parent's side, a root finding a child by its name, comes with `CurrentValue<C>` and `SendValue<C>`.
 
 import { kyoten::frame::Handle };
 

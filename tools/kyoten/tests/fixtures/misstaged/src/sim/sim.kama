@@ -56,7 +56,7 @@ type resource Bin<B> { int32 n = 0; public ctor make() { } }
 
 fn void peek(const ref Body body) { }
 
-// A tag of the game's own, whose gain hook reaches `solver`'s stage.
+// A tag of the game's own, whose add hook reaches `solver`'s stage.
 @generate(Serializable, Deserializable)
 type value Tag { @field public int32 n = 0; public default ctor make() { } }
 

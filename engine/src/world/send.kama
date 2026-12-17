@@ -1,36 +1,36 @@
-// kyoten::world::Send — a change to another entity's component, sent now and landed at the phase's end (components
-// § Decided, 2026-12-12, KYR-62's second part, question 2; REFERENCE.md § What a processor takes).
+// kyoten::world::SendValue — a change to another entity's component, sent now and delivered at the phase's end
+// (components § Decided, 2026-12-12, KYR-62's second part, question 2; REFERENCE.md § What a processor takes).
 //
-// - **A processor takes `ref Send<C>`** and sends a whole C to any entity by its handle, `add(to:, value:)`. To change
-//   one field of another entity it reads that entity's C through `Current<C>`, changes the field, and sends it back.
-//   It writes only its own entity directly, so its rows stay free to run in parallel.
-// - **`Send<C>` is all a processor sees.** The generated world holds a `SendQueue<C>` for each C sent, names each row
-//   before handing it over (`from(sender:)`), and lands the sends at the phase's end. A processor cannot name the
-//   sender, so it cannot move its sends ahead of another's.
-// - **A component sent states its `combine`.** `First`: of the sends to one target, the lowest sender's handle lands,
-//   then the first of its `add` calls, as ties break by handle (question 4), and every other is dropped whole. `Sum`
-//   (components § Decided, 2026-12-13, its last entry): the sends to one target are added in the same order, by the
-//   `Adder<C>` the generated world writes for C, its own `+` or field by field, so a sum of floats is the same on every
-//   run and platform; the world adds the sum onto the target's C. `Min` and `Max` are KYR-87's.
+// - **A processor takes `ref SendValue<C>`** and sends a whole C to any entity by its handle, `add(to:, value:)`. To
+//   change one field of another entity it reads that entity's C through `CurrentValue<C>`, changes the field, and sends
+//   it back. It writes only its own entity directly, so its rows stay free to run in parallel.
+// - **`SendValue<C>` is all a processor sees.** The generated world holds a `SendQueue<C>` for each C sent, names each
+//   row before handing it over (`from(sender:)`), and delivers the sends at the phase's end. A processor cannot name
+//   the sender, so it cannot move its sends ahead of another's.
+// - **A component sent states its `combine`.** `First`: of the sends to one target, the lowest sender's send is
+//   delivered, then the first of its `add` calls, as ties break by handle (question 4), and every other is dropped
+//   whole. `Sum` (components § Decided, 2026-12-13, its last entry): the sends to one target are added in the same
+//   order, by the `Adder<C>` the generated world writes for C, its own `+` or field by field, so a sum of floats is the
+//   same on every run and platform; the world adds the sum onto the target's C. `Min` and `Max` are KYR-87's.
 // - **The first send of a run to lose `First` is kept** for the debug build's line (components § Decided, 2026-12-14):
-//   its target, the sender whose send landed and the one whose send lost, taken once; `lostLine` words it in a debug
-//   build, and a release build words none, so it carries none of the line's text.
-// - **A send that cannot land is dropped and counted:** its target gone, unloaded or holding no C is ordinary play, a
-//   bullet whose target died this phase. The counts are the step's, by reason, a lost `First` among them, so tooling
-//   sees every drop.
+//   its target, the sender whose send was delivered and the one whose send lost, taken once; `lostLine` words it in a
+//   debug build, and a release build words none, so it carries none of the line's text.
+// - **A send that cannot be delivered is dropped and counted:** its target gone, unloaded or holding no C is ordinary
+//   play, a bullet whose target died this phase. The counts are the step's, by reason, a lost `First` among them, so
+//   tooling sees every drop.
 // - **The queue keeps its buffer** from phase to phase, and settles by sorting in place, which allocates nothing.
 
 import { std::collections::DynamicArray, std::collections::Order, std::collections::sortUnstableWith,
          kyoten::frame::Handle };
 
-export { Send, SendQueue, SendDrop, Adder, LostSend, lostLine };
+export { SendValue, SendQueue, SendDrop, Adder, LostSend, lostLine };
 
-// Why a send did not land: another send to its target came first; its target is destroyed or names no entity; its
+// Why a send was not delivered: another send to its target came first; its target is destroyed or names no entity; its
 // target's zone is not loaded; its target holds no C.
 type enum SendDrop { LostFirst, Gone, Unloaded, NoComponent }
 
-type contract Send<C> for resource {
-    // `value` sent to the entity `to` names, landing at the phase's end.
+type contract SendValue<C> for resource {
+    // `value` sent to the entity `to` names, delivered at the phase's end.
     fn void add(Handle to, C value);
 }
 
@@ -40,8 +40,8 @@ type contract Adder<C> for value {
     const fn C add(C a, C b);
 }
 
-// The first send of a run to lose `First`: its target, the sender whose send landed, and the sender of the one that
-// lost, the same sender when its own earlier send landed.
+// The first send of a run to lose `First`: its target, the sender whose send was delivered, and the sender of the one
+// that lost, the same sender when its own earlier send was delivered.
 type value LostSend {
     public Handle target;
     public Handle kept;
@@ -71,10 +71,10 @@ fn string lostLine(const ref string component, const ref LostSend lost) {
     string loser = entityText(who: lost.lost);
     string tail = "and each other is dropped. Printed once a run, in a debug build; the world counts every lost send by step";
     if (lost.kept == lost.lost) {
-        return "kyoten: a send of `${component}` to ${target} from ${loser} lost to its own earlier one: of one sender's sends to one entity in one phase, its first lands (`First`), ${tail}";
+        return "kyoten: a send of `${component}` to ${target} from ${loser} lost to its own earlier one: of one sender's sends to one entity in one phase, its first is delivered (`First`), ${tail}";
     }
     string winner = entityText(who: lost.kept);
-    return "kyoten: a send of `${component}` to ${target} from ${loser} lost to one from ${winner}: of the sends to one entity in one phase, the lowest sender's lands (`First`), ${tail}";
+    return "kyoten: a send of `${component}` to ${target} from ${loser} lost to one from ${winner}: of the sends to one entity in one phase, the lowest sender's is delivered (`First`), ${tail}";
 }
 
 // A release build words no line: it prints nothing (`kyoten::platform::sayInDebug`), and carries none of its text.
@@ -111,7 +111,7 @@ type value FirstOrder<C> implements Order<Sent<C>> {
     }
 }
 
-type resource SendQueue<C> implements Send<C> {
+type resource SendQueue<C> implements SendValue<C> {
     DynamicArray<Sent<C>> sends = DynamicArray.empty();
     Handle sender = Handle.none();
     int64 adds = 0;
@@ -199,15 +199,15 @@ type resource SendQueue<C> implements Send<C> {
         return taken;
     }
 
-    // How many sends it holds: once settled, one for each target, which the generated world lands.
+    // How many sends it holds: once settled, one for each target, which the generated world delivers.
     public const fn isize count() { return this.sends.length(); }
 
     // The target of send `index`, and its C.
     public const fn Handle targetAt(isize index) { return this.sends[index].target; }
     public const fn const ref C valueAt(isize index) { return this.sends[index].value; }
 
-    // A send that could not land, counted by its reason: the generated world finds its target gone, unloaded or holding
-    // no C as it lands the settled sends.
+    // A send that could not be delivered, counted by its reason: the generated world finds its target gone, unloaded or
+    // holding no C as it delivers the settled sends.
     public fn void dropped(SendDrop why) {
         match (why) {
             case LostFirst: { this.lostFirst = this.lostFirst + 1; }
@@ -227,7 +227,7 @@ type resource SendQueue<C> implements Send<C> {
         };
     }
 
-    // The phase's sends landed: empty, its buffer kept, the step's counts kept.
+    // The phase's sends delivered: empty, its buffer kept, the step's counts kept.
     public fn void clear() {
         this.sends.clear();
         this.adds = 0;

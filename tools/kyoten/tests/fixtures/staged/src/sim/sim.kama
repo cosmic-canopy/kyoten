@@ -48,7 +48,7 @@ type resource Log {
     public const fn int32 lines() { return this.kept; }
 }
 
-// A mark on a row, whose gain hook the stage hears too: a row holding it and `solver::Body` runs both hooks.
+// A mark on a row, whose add hook the stage hears too: a row holding it and `solver::Body` runs both hooks.
 @generate(Serializable, Deserializable)
 type value Mark { @field public int32 n = 0; public default ctor make() { } }
 
@@ -64,7 +64,7 @@ fn void aimed(ref Stage<Quick> stage, const ref ZoneGrid grid, Handle me) {
     stage.hearZones(size: grid.size());
 }
 
-// A component with a lose hook alone, which no row runs at load.
+// A component with a remove hook alone, which no row runs at load.
 @generate(Serializable, Deserializable)
 type value Quiet { @field public int32 n = 0; public default ctor make() { } }
 
