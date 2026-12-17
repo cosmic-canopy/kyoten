@@ -139,6 +139,15 @@ decided the same day: § Decided, 2026-12-16, questions 33 and 34):
 34. **The names of a send, its read and the new hook:** `SendValue<C>`, `CurrentValue<C>` and `onValueReceived`;
     the same with `Current<C>` kept; or `onValueChanged`, the delivery comparing old and new.
 
+**KYR-82's part 4, a body's collision layer** (asked in the eighty-seventh session, 2026-12-17, as part 4's tool half
+was laid out from the code; decided the same day: § Decided, 2026-12-17, questions 35 and 36):
+
+35. **How a body's collision layers are written:** one collision layer a body, the collision matrix alone saying what
+    meets what; or a collision layer, or the collision layers a body is in and those it meets, each record writing one
+    form whole.
+36. **The names:** "collision layer" always, the "collision matrix" and `CollisionLayer`; or `CollisionLayers` and a
+    record's `"layer"` kept.
+
 ## Decided
 
 - **2026-12-05, the owner: the Jolt package** (the sixty-third session's questions 5 to 9, asked in full in the chat).
@@ -513,8 +522,9 @@ decided the same day: § Decided, 2026-12-16, questions 33 and 34):
         (`Density(1.0)`) compute mass from density.
       - **Rejected:** (B), a mass on the body, 1 kg by default, as Unity's ("Mass is set to 1 by default") and Godot's
         (`mass = 1.0`) are: a 10 m container weighs what a 10 cm cube does until someone writes it.
-  20. **Question 20, (C): named collision layers, both ways, one mechanism.** The game's root records name its layers
-      and a table of which meet, as Unity's Layer Collision Matrix and Jolt's table filter do; a collider names its one
+  20. **Question 20, (C): named collision layers, both ways, one mechanism** (narrowed 2026-12-17 by question 35 to
+      the table's form alone, one collision layer a body). The game's root records name its layers and a table of which
+      meet, as Unity's Layer Collision Matrix and Jolt's table filter do; a collider names its one
       layer, whose row is its default. A collider may instead name the layers it is in and those it meets, as Avian's
       `CollisionLayers`, bevy_rapier's `CollisionGroups` and Godot's layer and mask do, two colliders meeting only when
       both directions agree, as Jolt's mask filter and bevy_rapier's default rule have it. Both forms are built on
@@ -1258,6 +1268,8 @@ decided the same day: § Decided, 2026-12-16, questions 33 and 34):
       meets, `{ "in": ["Enemy", "HitBox"], "meets": ["Shot"] }`: question 20's two forms, one mechanism. The entity
       holds 4 bytes, the number of one of the game's layer sets, and the physics world holds each set once. A child
       shape that names layers is refused at build, naming its body.
+      - **Narrowed 2026-12-17** (questions 35 and 36, each (A)): a body names one collision layer, the per-body form
+        dropped, and the component is `CollisionLayer`, written `{ "name": "Enemy" }`.
       - **Why:** kyoten's components are plain values (`type value`), so an entity cannot hold a `BitSet`, and question
         27 decided against a fixed count of layers. Jolt gives a layer to a body, never to one of its shapes, so part
         5's compound has its body's layers. One component serves both kinds of body, where fields would put layers in
@@ -1276,7 +1288,8 @@ decided the same day: § Decided, 2026-12-16, questions 33 and 34):
         <game>/kama.json` prints each layer set the game's content names, `Default`'s first, with every record and
         prefab whose body is in it, by its file and its entity, the sets numbered as the loader numbers them. A body
         is moved by writing its record's `CollisionLayers`, or while the game runs by question 32's send. The
-        listing reads the records alone, as `kyoten check` does, so it answers before a build.
+        listing reads the records alone, as `kyoten check` does, so it answers before a build. Since 2026-12-17 it
+        is `kyoten collision-layers`, listing each collision layer's bodies (questions 35 and 36).
       - **Why:** a game that names no layer runs as today, and a library's prefabs, which cannot know a game's layer
         names, land in a layer every game has, which the listing then shows.
       - **Rejected:** (B), refused at build once a game names layers: explicit, but every prefab must be edited, a
@@ -1291,12 +1304,13 @@ decided the same day: § Decided, 2026-12-16, questions 33 and 34):
         which Avian's and bevy_rapier's plain case, the component written in place, relies on
         (`Changed<CollisionGroups>`).
       - **With it:** a set no content names, built from names while the game runs, which every peer allows within its
-        fixed count, joins KYR-86's row, in its turn.
+        fixed count, joins KYR-86's row, in its turn. *Removed 2026-12-17 by question 35: a body is sent a collision
+        layer the matrix names, and KYR-86 holds Unity's per-collider adjustment in its place.*
       - **Rejected:** (B), the game writing `CollisionLayers`, each body read each step; (C), changes left whole to
         KYR-86.
   - **Settled on the way, for the owner to object to:**
     - A layer's number is its place in the root records' list, and each set is numbered in content order, the same on
-      every platform.
+      every platform. *Superseded 2026-12-17 by question 35: a body's number is its collision layer's.*
     - A pair written once in the table meets, whichever layer's row holds it, as Unity's matrix has one checkbox a pair
       and Jolt's `EnableCollision(a, b)` sets both directions.
     - A misspelt layer name is refused at build and at load in the same words, as a `Handle`'s path is.
@@ -1421,6 +1435,7 @@ decided the same day: § Decided, 2026-12-16, questions 33 and 34):
     - **The loader numbers each set as it lifts a record's layers,** adding it to the physics world's table in content
       order, which the build follows to number them for `kyoten layers`. So no list of sets is generated, and a content
       file edited after a build numbers its own sets, where the plan had refused a set the build never saw.
+      *Superseded 2026-12-17 by question 35: nothing is numbered in content order.*
   - **fps's web code is 648,520 B on emcc 7.0.4,** written with its reasons: 645,397 B after the renames, 274 B more
     with the wasm the same size before brotli, the loader's words for a refused hook 2 B shorter ("add hook"), which
     moves every string after them and each address of one (fps `def9bc7`); then 2,878 B for part 4's engine half and
@@ -1428,6 +1443,68 @@ decided the same day: § Decided, 2026-12-16, questions 33 and 34):
     375,303 B.
   - **Next:** part 4's tool half: the root records' `collisionLayers`, a record's layers lifted by the loader and
     checked at build, and the generated world handing the table to `useLayers`; then `kyoten layers`.
+- **2026-12-17, the owner: questions 35 and 36, each (A), one collision layer a body, and the names** (the
+  eighty-seventh session, asked in the chat as part 4's tool half was laid out from the code). The first asking, how a
+  record writes part of a body's layers (`in` without `meets`) or writes them over its base's, drew the owner's
+  questions back: "what is "layer" in this context? [...] perhaps we need to be more explicit in our terminology? Isn't
+  the physics matrix known ahead of time? why does EACH object need to specify meets if the physics layer matrix already
+  has this info? [...] so really does the physics system even support granular per object collision mappings?", then
+  "Should we have the matrix as a separate configuration that maps layers as unity does? should we only be specifying
+  "layer" in the "CollisionsLayers"? [...] any "from" would inherit and possibly override. I agree that overrides would
+  need to be explicit over implied." Asked again, the owner took 36 (A) and asked back on 35: "Do we still get the per
+  object override? is it equivalent to the "in" "meets"? When is the per object override useful?", then "does the "in"
+  "meets" override answer better than what we may otherwise create with the new rows in Option A? or is "in" "meets"
+  too spread out and granular?" Answered case by case, then (A).
+  35. **Question 35, (A): each body names one collision layer, and the collision matrix alone says what meets what.**
+      The game's root records hold the matrix, known and checked at build: each collision layer in order, `Default`
+      first, and the collision layers it meets, a pair written once meeting both ways, as Unity's Layer Collision
+      Matrix has one checkbox a pair. A body's record names its collision layer, `"CollisionLayer": { "name": "Enemy"
+      }`; a `from` variant and a placement inherit their base's and override it only by writing their own. A body that
+      is two kinds at once is in a collision layer named for the two, with a row of its own. This narrows question 20's
+      (C) and question 30's two forms to the matrix's: the per-body form, `{ "in": [...], "meets": [...] }`, is dropped.
+      - **Why:** what meets what is read in one place, the matrix, which `kyoten collision-layers` prints. A body
+        written with its own `meets` would replace its row, so a collision layer added to the matrix later would miss it
+        silently. The case a per-object rule is truly needed for, two particular bodies that never touch, is per pair,
+        which no per-body list answers: each player would need a collision layer of its own for a thrower's grenade to
+        miss the thrower alone. With no fixed count of collision layers (question 27), a one-off costs a name, never one
+        of a fixed number of slots, as each of Unity's 32 is.
+      - **Underneath, Jolt sees no matrix:** a body's collision layer is handed to the backend as the pair it is in and
+        meets, its row, which `@kama/jolt`'s `objectLayerFor` turns into one of Jolt's object layers (question 27).
+      - **Peers, read at source this session:** Unity's `Collider.includeLayers` and `excludeLayers` adjust a
+        collider's row, "the Layer Collision Matrix first includes layers, then excludes layers. If a layer is set to be
+        included and excluded, it is excluded", with `layerOverridePriority` deciding "when there is a conflicting
+        decision on whether a Collider can contact another Collider", and `Physics.IgnoreCollision` for a pair, "useful,
+        say, for preventing projectiles from colliding with the object that fires them" (ScriptReference 2023.2);
+        Godot's `collision_layer` and `collision_mask` on each body, each 1 by default and no matrix
+        (`collision_object_3d.h`), and `add_collision_exception_with`, "Adds a body to the list of bodies that this
+        body can't collide with." (`PhysicsBody3D.xml`); Avian's `CollisionLayers::new(memberships, filters)`, its
+        `DEFAULT` one that "Contains the default layer and all filters" (`layers.rs`); Jolt's `GroupFilterTable`,
+        whose sub groups of one group collide by a table, and its `Ragdoll`, which gives "a GroupFilterTable collision
+        filter to all bodies" and disables each joint's with its parent's (`GroupFilterTable.h`, `Ragdoll.h`). Not read
+        again: bevy_rapier (its file moved) and Unreal (its source is private).
+      - **With it, filed:** Unity's per-collider adjustment, a row adjusted and never replaced, in KYR-86's list in
+        place of question 32's set no record names, which (A) removes; and **KYR-90, two bodies that never touch**, on
+        Jolt's collision groups, beside KYR-85's ragdolls, which need it. Each is asked in full when its turn comes.
+      - **Rejected:** (B), both forms kept, each record writing one whole.
+  36. **Question 36, (A): "collision layer" always, never a bare "layer",** which REFERENCE keeps for a scene's layer;
+      the table is the **collision matrix**; the component is `CollisionLayer`, written `{ "name": "Enemy" }`.
+      REFERENCE's vocabulary gains both, and `@kama/jolt`'s "groups" stay its own.
+      - **Rejected:** (B), `CollisionLayers` and a record's `"layer"` kept, the terms added to REFERENCE alone.
+  - **Settled on the way, for the owner to object to:**
+    - **A body's number is its collision layer's place in the matrix,** `Default` 0, so no set is numbered in content
+      order. The matrix holds one pair a collision layer, the layer and its row, which the backend is still handed. The
+      2026-12-16 entries' settled details on numbering go with it.
+    - **The matrix is made before the prefabs load:** the generated `run()` loads them before it makes the physics
+      world, so the tool writes the root rows into the generated code, the loader resolves each record's name against
+      them in the build's words, and the matrix is handed to the physics world as it is made. `Physics<B>` gains no
+      public call: one numbering a set while the game runs would be KYR-86's.
+    - **The root records' key is `collisionMatrix`,** an ordered list of rows `{ "name": "Player", "meets": [...] }`;
+      the pair a backend is handed is a `CollisionLayerSet`; the listing is `kyoten collision-layers <game>/kama.json`.
+    - **A record's collision layer is lifted for every family holding `CollisionLayer`,** whatever its content writes
+      today, so a content file edited after a build still loads.
+    - **A child shape naming a collision layer is refused with part 5,** since a collider under a body is refused as
+      not built until then; and **`collisionMatrix` in a game with no physics world is refused at build**, naming
+      `backends`.
 - **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
   [examples.md](examples.md) § Decided, 2026-12-07, its built entry, has the game, its cases and its mutations). What
   it showed of the module:

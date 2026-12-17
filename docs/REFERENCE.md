@@ -613,6 +613,8 @@ words.
 | **Layer group** | a set inside one layer that switches as one, nested freely: an id per entity, and no memory of its own | decided (2026-11-06); named at question 8 part b (2026-11-07) |
 | **Read-only layer** | a layer marked `"readOnly": true`: processors read it and never write it, so it needs no snapshot, stays out of the per-step hash, and is never saved | decided (question 9, 2026-11-07) |
 | **Screen layer** | rendering's target composed onto the screen: a 2D layer over a 3D scene, or alone. Always written so, since a bare "layer" is a scene's | rendering's (2026-11-01); named at question 8 part b (2026-11-07) |
+| **Collision layer** | physics' label for what a body touches: each body is in one, `Default` unless its record names another (`"CollisionLayer": { "name": "Enemy" }`), and the collision matrix says which meet. Always written so, since a bare "layer" is a scene's | decided (physics questions 20, 30, 31 and 35); named at physics question 36 (2026-12-17) |
+| **Collision matrix** | the game's collision layers in order, `Default` first, each with the collision layers it meets, a pair written once meeting both ways: its root records' `collisionMatrix`, as Unity's Layer Collision Matrix. The one place to read what meets what | decided (physics questions 20, 30 and 35); named at physics question 36 (2026-12-17) |
 | **Budget** | a record limiting one scope (world, scene, zone, layer, match, player, team). A (zone, layer, prefab) budget sizes a table, and a limit over a group is a count rule. Every store's ceiling comes from one | decided (question 6) |
 | **Footprint** | the sum of every ceiling per scope, which the generator reports as the game's simulation floor | decided (question 6) |
 | **Archetype** | a set of component types, fixed when the game is built. The generator writes one table type per archetype | decided (question 5, choice 3) |
@@ -681,7 +683,7 @@ knowledge, not checked against each engine's docs.*
 | a **resource** (Bevy), a **singleton** (Unity Entities, flecs) | a world component |
 | a **system group** (Unity Entities) | a processor group |
 | a **random number generator** (a stream, such as kama's `Rng`) | not a random key, which holds no state |
-| a **Layer** (Unity: a 32-slot mask for physics and camera culling) | not a layer. Unreal's **Data Layer** is the closest to a layer here |
+| a **Layer** (Unity: a 32-slot mask for physics and camera culling) | not a layer: for physics, a collision layer, and its Layer Collision Matrix the collision matrix. Unreal's **Data Layer** is the closest to a layer here |
 | a **chunk** (Minecraft) | a zone. A chunk here is Unity Entities' chunk: up to N entities of one archetype |
 | a **block** (Minecraft) | a cell of world data (question 9) |
 | a **level** or **map** (Unreal, most games) | a scene |
