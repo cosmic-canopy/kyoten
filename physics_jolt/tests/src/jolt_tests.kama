@@ -4,14 +4,14 @@
 // kept, with gravity added, and nothing else, since the velocity kept is the one asked less what the move met.
 
 import {
-    Tally, core::println, std::math::F32Vec3, std::math::F32Quat,
+    Tally, core::println, std::math::F32Vec3, std::math::F32Quat, std::collections::DynamicArray,
     kyoten::frame::Handle, kyoten::frame::ZoneCoord, kyoten::frame::Time,
     kyoten::world::WorldTransform, kyoten::world::ZoneGrid,
     kyoten::physics::PhysicsSettings, kyoten::physics::PhysicsRefused, kyoten::physics::BodyId,
     kyoten::physics::CharacterId, kyoten::physics::BodyShape, kyoten::physics::CharacterMoved,
     kyoten::physics::Physics, kyoten::physics::Collider, kyoten::physics::Character, kyoten::physics::CharacterMotion,
     kyoten::physics::CharacterGround, kyoten::physics::GroundState, kyoten::physics::MotionType,
-    kyoten::physics::CollisionLayers, kyoten::physics::LayerSet, kyoten::physics::LayerTable,
+    kyoten::physics::CollisionLayers, kyoten::physics::LayerSet, kyoten::physics::LayerTable, kyoten::records::LayerRow,
     kyoten::physics::addCollider, kyoten::physics::addCharacter, kyoten::physics::moveCharacters,
     kyoten::physics::simulate, kyoten::physics::Body, kyoten::physics::BodyMotion, kyoten::physics::Push,
     kyoten::physics::SetVelocity, kyoten::physics::BodyState, kyoten::physics::addBody, kyoten::physics::moveBodies, kyoten::physics::readBodies,
@@ -943,6 +943,142 @@ fn void walkCases(ref Tally t) {
               why: went && again == first ? "" : "it went ${went}, hashing ${again} after ${first}");
 }
 
+// A game's layers: Floor, meeting Crate; Crate, with no row; and Ghost, with none, which meets nothing. So Floor is
+// in 1 meeting 2, Crate in 2 meeting 1, a pair written once, and Ghost in 3 meeting none.
+fn LayerTable yardLayers() {
+    DynamicArray<LayerRow> rows = DynamicArray.empty();
+    DynamicArray<string> crate = DynamicArray.empty();
+    crate.add(item: "Crate");
+    rows.add(item: LayerRow.of(name: "Floor", meets: give crate));
+    rows.add(item: LayerRow.of(name: "Crate", meets: DynamicArray.empty()));
+    rows.add(item: LayerRow.of(name: "Ghost", meets: DynamicArray.empty()));
+    DynamicArray<string> why = DynamicArray.empty();
+    LayerTable table = LayerTable.fromRows(rows: rows, why: why);
+    if (why.length() > 0) { panic(msg: "the yard's layers are refused"); }
+    return give table;
+}
+
+// A floor 40 m across, its top at y = 0, in `layers`.
+fn BodyId floorIn(ref Jolt j, const ref LayerSet layers) {
+    Result<BodyId, PhysicsRefused> added = j.addStatic(shape: BodyShape.box(halfExtent: F32Vec3.of(x: 20.0, y: 0.5, z: 20.0)),
+                                                       position: F32Vec3.of(x: 0.0, y: -0.5, z: 0.0),
+                                                       rotation: F32Quat.identity(), layers: layers);
+    match (added) {
+        case Ok(value: id): { return id; }
+        case Err(error: e): { panic(msg: "Jolt refused a floor a case needs"); }
+    };
+}
+
+// A dynamic 1 m box at `at`, in `layers`.
+fn BodyId boxIn(ref Jolt j, F32Vec3 at, const ref LayerSet layers) {
+    Result<BodyId, PhysicsRefused> added = j.addMoving(shape: BodyShape.box(halfExtent: F32Vec3.of(x: 0.5, y: 0.5, z: 0.5)),
+                                                       position: at, rotation: F32Quat.identity(), motion: MotionType::Dynamic,
+                                                       layers: layers);
+    match (added) {
+        case Ok(value: id): { return id; }
+        case Err(error: e): { panic(msg: "Jolt refused a box a case needs"); }
+    };
+}
+
+// A solid character standing at `at`, in `layers`.
+fn CharacterId walkerIn(ref Jolt j, F32Vec3 at, const ref LayerSet layers) {
+    Result<CharacterId, PhysicsRefused> added = j.addCharacter(character: Character.make(), position: at, layers: layers);
+    match (added) {
+        case Ok(value: id): { return id; }
+        case Err(error: e): { panic(msg: "Jolt refused a character a case needs"); }
+    };
+}
+
+// `n` steps of 1/60 s.
+fn void stepFor(ref Jolt j, int32 n) {
+    int32 i = 0;
+    while (i < n) {
+        j.step(dt: 1.0 / 60.0);
+        i = i + 1;
+    }
+}
+
+// Body `b`'s height.
+fn float32 heightOf(ref Jolt j, BodyId b) {
+    BodyState s = j.bodyState(body: b);
+    return s.position.y;
+}
+
+// `c` falling at 5 m/s for `n` steps of 1/60 s, its height after.
+fn float32 fallFor(ref Jolt j, CharacterId c, int32 n) {
+    float32 y = 0.0;
+    int32 i = 0;
+    while (i < n) {
+        CharacterMoved moved = j.moveCharacter(character: c, velocity: F32Vec3.of(x: 0.0, y: -5.0, z: 0.0), dt: 1.0 / 60.0);
+        y = moved.position.y;
+        i = i + 1;
+    }
+    return y;
+}
+
+// Layer sets as kyoten's physics module hands them (physics.md § Decided, 2026-12-16, questions 30 to 33): each body
+// and character in the object layer of its set, in Jolt's static or moving tree, and moved between them.
+fn void layerCases(ref Tally t) {
+    LayerTable yard = yardLayers();
+    LayerSet floorSet = yard.setOfLayer(layer: 1);
+    LayerSet crateSet = yard.setOfLayer(layer: 2);
+    LayerSet ghostSet = yard.setOfLayer(layer: 3);
+
+    Jolt j = fresh();
+    BodyId floor = floorIn(j: ref j, layers: floorSet);
+    BodyId crate = boxIn(j: ref j, at: F32Vec3.of(x: -3.0, y: 2.0, z: 0.0), layers: crateSet);
+    BodyId ghost = boxIn(j: ref j, at: F32Vec3.of(x: 3.0, y: 2.0, z: 0.0), layers: ghostSet);
+    stepFor(j: ref j, n: 120);
+    float32 rests = heightOf(j: ref j, b: crate);
+    float32 falls = heightOf(j: ref j, b: ghost);
+    t.verdict(name: "jolt: a body falls through a floor whose layers it does not meet, and stops on one it meets, a pair written once in one row meeting both ways",
+              why: near(a: rests, b: 0.5, within: 0.05) && falls < -5.0 ? ""
+                   : "the crate at ${rests}, wanted 0.5 on the floor; the ghost at ${falls}, wanted below -5");
+
+    Jolt k = fresh();
+    BodyId kFloor = floorIn(j: ref k, layers: floorSet);
+    BodyId caught = boxIn(j: ref k, at: F32Vec3.of(x: -3.0, y: 2.0, z: 0.0), layers: ghostSet);
+    BodyId dropped = boxIn(j: ref k, at: F32Vec3.of(x: 3.0, y: 2.0, z: 0.0), layers: crateSet);
+    stepFor(j: ref k, n: 10);
+    k.setBodyLayers(body: caught, layers: crateSet);
+    k.setBodyLayers(body: dropped, layers: ghostSet);
+    stepFor(j: ref k, n: 110);
+    float32 caughtAt = heightOf(j: ref k, b: caught);
+    float32 droppedAt = heightOf(j: ref k, b: dropped);
+    t.verdict(name: "jolt: a body moved to layers that meet the floor stops on it, and one moved to layers that do not falls through it",
+              why: near(a: caughtAt, b: 0.5, within: 0.05) && droppedAt < -5.0 ? ""
+                   : "the body moved to meet it at ${caughtAt}, wanted 0.5; the one moved away at ${droppedAt}, wanted below -5");
+
+    Jolt w = fresh();
+    BodyId wFloor = floorIn(j: ref w, layers: floorSet);
+    CharacterId stands = walkerIn(j: ref w, at: F32Vec3.of(x: -3.0, y: 1.0, z: 0.0), layers: crateSet);
+    CharacterId sinks = walkerIn(j: ref w, at: F32Vec3.of(x: 3.0, y: 1.0, z: 0.0), layers: ghostSet);
+    CharacterId saved = walkerIn(j: ref w, at: F32Vec3.of(x: 9.0, y: 1.0, z: 0.0), layers: ghostSet);
+    w.setCharacterLayers(character: saved, layers: crateSet);
+    float32 stood = fallFor(j: ref w, c: stands, n: 60);
+    float32 sank = fallFor(j: ref w, c: sinks, n: 60);
+    float32 kept = fallFor(j: ref w, c: saved, n: 60);
+    t.verdict(name: "jolt: a character stands on a floor its layers meet, falls through one they do not, and moved to layers that meet it, stands",
+              why: near(a: stood, b: 0.0, within: 0.05) && sank < -3.0 && near(a: kept, b: 0.0, within: 0.05) ? ""
+                   : "standing at ${stood}, sinking to ${sank} and moved at ${kept}, wanted 0, below -3 and 0");
+
+    // A character's inner body is in its layers, and moves with them: a box meeting Floor alone passes through a solid
+    // character in Ghost to the floor, and lands on one moved to Floor.
+    Jolt c = fresh();
+    BodyId cFloor = floorIn(j: ref c, layers: floorSet);
+    CharacterId haunt = walkerIn(j: ref c, at: F32Vec3.of(x: -3.0, y: 0.0, z: 0.0), layers: ghostSet);
+    CharacterId host = walkerIn(j: ref c, at: F32Vec3.of(x: 3.0, y: 0.0, z: 0.0), layers: ghostSet);
+    c.setCharacterLayers(character: host, layers: floorSet);
+    BodyId through = boxIn(j: ref c, at: F32Vec3.of(x: -3.0, y: 4.0, z: 0.0), layers: crateSet);
+    BodyId onto = boxIn(j: ref c, at: F32Vec3.of(x: 3.0, y: 4.0, z: 0.0), layers: crateSet);
+    stepFor(j: ref c, n: 120);
+    float32 throughAt = heightOf(j: ref c, b: through);
+    float32 ontoAt = heightOf(j: ref c, b: onto);
+    t.verdict(name: "jolt: a solid character's inner body is in its layers and moves with them: a box passes through one in layers it does not meet, and lands on one moved to layers it does",
+              why: near(a: throughAt, b: 0.5, within: 0.05) && ontoAt > 1.2 ? ""
+                   : "the box over the ghost at ${throughAt}, wanted 0.5 on the floor; the one over the host at ${ontoAt}, wanted above 1.2");
+}
+
 fn void joltTests(ref Tally t) {
     makeCases(t: t);
     staticCases(t: t);
@@ -958,4 +1094,5 @@ fn void joltTests(ref Tally t) {
     placeCases(t: t);
     worldCases(t: t);
     walkCases(t: t);
+    layerCases(t: t);
 }
