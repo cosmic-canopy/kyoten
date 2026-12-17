@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-16, the eighty-fifth session's end)
+## Where it stands (2026-12-16, the eighty-sixth session's end)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -348,15 +348,44 @@ was "hesitant ... as I like to be explicit", if what is on it can be seen and mo
 release at its floor: 0.9.1165, and the first kama it builds on is 0.9.1162 (KR-537), where the newest release is
 0.9.1126 (kama-jolt `e3423b1`, its JOLT-16). On Windows its tests passed natively and on wasm in debug, 248 and 247
 cases, and a dry run of the publish holds 606 files, 1,004,242 B.
+
+**The eighty-sixth session** found CI green on `a399994`, every leg. Laying part 4 out from the code raised questions 33
+and 34, which the owner answered (A) with better names (physics.md § Decided, 2026-12-16): a value hook,
+`onValueReceived`, which the tool writes into the generated delivery of a send, and `SendValue<C>`, `CurrentValue<C>`,
+`onAdd` and `onRemove`. It built, test-first, and pushed (physics.md § Decided, 2026-12-16, its built entry):
+- the tool reading a content layer's files as the loader does, a hidden file or folder read by neither (`31a680e`);
+- the renames, no behaviour changed (`7bc4656`, fps `a80b8bc`): fps's web code 274 B more, its wasm the same size before
+  brotli, the loader's words for a refused hook 2 B shorter (fps `def9bc7`);
+- the value hook (`095677d`), its 12 mutations each caught, two after `live` was sharpened (`62cb68d`);
+- part 4's engine half (`0b06c9b`): `LayerTable`, `LayerSet` and `CollisionLayers`, the backend handed a set itself at
+  each add and move, `Physics<B>` holding the game's table, `useLayers` and `moveLayers`, 18 new cases;
+- Jolt's adapter on layer sets (`cb2804e`), 4 new cases, the walk's and the bodies' hashes held.
+
+fps's web code is 648,520 B, 3,123 B more for part 4, written with its reason (fps `b5a287f`, `4300f8f`), and the hello
+cube holds at 375,303 B. Two details changed on the way, for the owner to object to: the backend is handed a set itself,
+never its number, and nothing when the physics world is made; and the loader numbers each set as it lifts a record's
+layers, in content order, so no list of sets is generated. Part 4's engine half's 28 mutations were running on a
+worktree of `0b06c9b` at the session's end (`.scratch/s86/mut5.py`).
 **Next:**
-- **CI on the push,** read first: kyoten's run on `a399994`, the last commit that was not docs alone, kama-jolt's on
-  `6ca3ed9` (green on every leg) and fps's record on `882fb23`.
-- **KYR-82's part 4, named layers in kyoten,** as questions 30 to 32 decided (physics.md § Decided, 2026-12-16), built
-  test-first on JOLT-13's layers: the root records' layers, `Default` first, and their table; a `CollisionLayers`
-  component naming a layer or the layers a body is in and meets, the loader numbering each set, a misspelt name refused
-  at build and at load; `kyoten layers`, listing each set's records and prefabs, the owner's condition for `Default`;
-  `SetLayers`, sent and applied at the next Constraints; and the adapter asking `@kama/jolt` for each set's layer in
-  Jolt's static or moving tree.
+- **CI on the push,** read first: kyoten's run on `78d068c`, and fps's record on `4300f8f`. Then the count of part 4's
+  engine half's 28 mutations, rerun on a worktree of `0b06c9b` where the session's run did not finish
+  (`.scratch/s86/mut5.py`), each survivor sharpening a case or shown equivalent.
+- **KYR-82's part 4's tool half,** test-first, laid out from the code at this session's end:
+  1. `ModuleRecord.collisionLayers`, the root's ordered `LayerRow`s, and its records case, held back from `0b06c9b` so
+     no build took the key before the tool checked it (`.scratch/s86/records_field.json` and `records_case.kama`);
+  2. read from the game's root records file alone, as `backends` is (`records.kama`'s `readRecords`), refused in a
+     library or in another file, and `LayerTable.fromRows`' refusals reported on the root file;
+  3. `kyoten::content`'s `liftLayers`, as `liftPath` lifts a handle's path (`lay.kama`): a record's `layer`, or its
+     `in` and `meets`, lifted out of each tree, so the strict reader merges the rest. The content module imports no
+     physics, so the generated loader resolves the names against the physics world's table, `setNamed` or `setOf`,
+     each set added in content order by a new `Physics<B>` call that numbers it, in the build's words (`unknownLayer`);
+  4. the generated prefab and placement functions lifting a family's `CollisionLayers` where they lift a handle's path
+     (`emit_loader.kama`), and the generated world handing the root's rows to `useLayers` right after making `Physics`
+     (`madeBefore`, `schedule.kama`);
+  5. the build checking every record's layers through the same table, numbering the sets in the loader's order, and
+     refusing a child shape that names layers, naming its body (question 30);
+  6. cases on a `physical` variant, with a refusal fixture for each misuse. Then `kyoten layers <game>/kama.json`, then
+     fps, its records and `.siblings`.
 - **`@kama/jolt` 0.1.1 published,** at the owner's word (2026-12-16), from the Mac with the first kama release at 0.9.1165
   or later (kama-jolt's JOLT-16): the registry's index does not carry a package's floor yet, so a `^0.1.0` resolved on
   a released compiler would pick 0.1.1 and be refused at install. Until then the override stands in, and no lock names
@@ -380,9 +409,9 @@ cases, and a dry run of the publish holds 606 files, 1,004,242 B.
   0.1.0 from the registry, which kama 0.9.1156 and later refuse (KR-531), so its pin stays below 0.9.1156 until then.
   On that bump its glTF loader's KY-85 workaround can go: a named string handed to `nameMut()` takes `give` since
   0.9.1157.
-- **KYR-82, moving bodies,** parts 4 and 5, part 3 built. Part 4's Jolt half, JOLT-13's layers, is built and its
-  questions answered; part 5's is JOLT-3's shapes and compound, still open to any machine's claim. Then steps 13 to
-  15 (§ The order of work).
+- **KYR-82, moving bodies,** parts 4 and 5, part 3 built. Part 4's Jolt half, JOLT-13's layers, its engine half and
+  Jolt's adapter on layer sets are built, its tool half next; part 5's is JOLT-3's shapes and compound, still open to
+  any machine's claim. Then steps 13 to 15 (§ The order of work).
 - **KYR-62's second part, as decided** (components.md § Decided, 2026-12-12), red first, in this order:
   1. ~~the engine's `Found<C>`, the `Current<C>` contract and the `Send<C>` queue in `kyoten::world`, and a `Handle`
      that names no entity, for a field a record leaves out~~ **built** (the seventy-fifth session; components.md

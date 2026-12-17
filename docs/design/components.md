@@ -3954,3 +3954,6 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
     components, as physics keeps a body's layers in Jolt, is told of the one entity that changed. A processor taking
     `ref C` of such a component is refused at build, naming `SendValue<C>`, so the value changes only by a send once
     its row is made.
+  - **Built** (the eighty-sixth session, `7bc4656` and `095677d`, `live`'s cases sharpened in `62cb68d`): the
+    renames, every fixture and game generating as before, and the value hook, checked at build and called from the
+    generated delivery; physics.md § Decided, 2026-12-16, its built entry, holds the cases and the mutations.

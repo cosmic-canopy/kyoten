@@ -1352,6 +1352,78 @@ decided the same day: § Decided, 2026-12-16, questions 33 and 34):
     beside `CurrentValue<C>`, and the decided structural commands `Gain<C>` and `Lose<C>` are `Add<C>` and `Remove<C>`,
     beside the hooks' names. The send of a component that names a value hook needs no other record: any component
     with a `combine` may name one.
+- **2026-12-16, built: questions 33 and 34, and KYR-82's part 4's engine half and Jolt's adapter on layer sets** (the
+  eighty-sixth session, `7bc4656`, `095677d`, `62cb68d`, `0b06c9b` and `cb2804e`, fps `a80b8bc` and `4300f8f`),
+  test-first on kama 0.9.1165.
+  1. **The renames, question 34** (`7bc4656`, fps `a80b8bc`), no behaviour changed: a component record's hooks are
+     `onAdd` and `onRemove`; a processor reads another entity's component through `CurrentValue<C>` and sends it one
+     through `SendValue<C>`; a send is delivered at its phase's end by the generated `deliver_<C>`. The decided, unbuilt
+     names the tool refuses moved with them: `PreviousValue<C>`, `Add<C>` and `Remove<C>`. The engine's physics
+     records, nine fixtures' records, the tool's words and its cases, REFERENCE and fps's player follow. The tool's
+     tests, the template and fps with them: 650 cases, none failed.
+  2. **The value hook, question 33** (`095677d`): a component's record may name `onValueReceived`, a function of its
+     module that the tool checks as it checks `onAdd`, and writes into the generated `deliver_<C>` as a direct call,
+     right after each target's value is written, the world components it writes stamped at the delivery's step as a
+     processor's are. Refused at build, each naming its fix: a value hook on a component whose record states no
+     `combine`, on a world component, returning a value, or taking the step's time; and a processor taking `ref C` of a
+     component that names one, naming `SendValue<C>`. `hooked` holds the refusals, and `live` the hook run once for each
+     entity a send reached, by its own handle, reading the value delivered, never for one no send reached nor as a row
+     is made, and in a release build as in a debug one.
+     - **Its 12 mutations,** on a worktree of `095677d` after the push, are each caught. Two first survived, and
+       sharpened `live` (`62cb68d`): the hook's world components left unstamped, and its handle read from the queue's
+       first send, since one gong was struck a step and nothing read `Peals`' stamp. Ark now strikes its own gong, two
+       deliveries a step, and a case reads the generated stamp before each call, as `drawn`'s reads `Environment`'s,
+       the one world component whose stamp the extract reads.
+  3. **Part 4's engine half** (`0b06c9b`; `engine/src/physics/layers.kama`):
+     - `LayerTable`, a game's layers from its rows, `Default` first, number 0, written or not, its row `Default` alone
+       when unwritten. A pair written once meets both ways, and a layer with no row meets only what other rows name it
+       in. It refuses, in words the build and the loader will share: a layer that is no name, one written twice,
+       `Default` written after another, and a row meeting no layer of the game's. It resolves a record's one layer, or
+       its `in` and `meets`, to a set, refusing a misspelt name by every layer the game has, and numbers the sets it
+       holds in the order added, `Default`'s first.
+     - `LayerSet`, the layers a body is in and those it meets, two `BitSet`s, meeting by Jolt's rule both ways; and
+       `CollisionLayers`, 4 bytes, the number of one of the table's sets, `Default`'s by default, which `Collider`,
+       `Body` and `Character` require. Its record states `"combine": "First"` and names the value hook `moveLayers`.
+     - The backend contract takes the set itself at `addStatic`, `addMoving` and `addCharacter`, and moves a body or a
+       character by `setBodyLayers` and `setCharacterLayers`. `PhysicsRefused::Layers` refuses a body whose set the
+       table does not hold.
+     - `Physics<B>` holds the game's table, `Default` alone until `useLayers` hands it the game's before any body, and
+       the set each entity's bodies are in; `moveLayers` moves its static and moving bodies and its character, and
+       skips a set unchanged.
+     - `kyoten::records::LayerRow`, a root row's shape, for the tool half.
+
+     18 new cases, 1,362 natively in debug: 15 red first on a stub of the table, `useLayers` and `moveLayers`, and
+     three green on it, each proved by mutation (`CollisionLayers`' default, a set the table does not hold refused, and
+     a send of the same set or to an entity with no body moving nothing). **Its 28 mutations** run on a worktree of
+     `0b06c9b` after the push, their count the next session's first record.
+  4. **Jolt's adapter on layer sets** (`cb2804e`): each body and character is in the object layer `objectLayerFor`
+     answers for its set's layers and those they meet, in Jolt's static tree for a collider with no body and its moving
+     tree for a body, a character and its inner body (question 29). Jolt's system starts with no object layer and two
+     trees, and a layer is added the first time a set and a tree ask for it. `setBodyLayers` moves a body in its own
+     tree by Jolt's `SetObjectLayer`, which skips a layer unchanged, and `setCharacterLayers` a character and its inner
+     body. Four cases, each red first on the adapter's two fixed layers, its moves stubbed to do nothing: a body falls
+     through a floor whose layers it does not meet and stops on one it meets, a pair written once meeting both ways; a
+     body moved to layers that meet the floor stops on it, and one moved away falls; a character stands on a floor its
+     layers meet, sinks through one they do not, and stands once moved; a solid character's inner body moves with its
+     layers. 51 cases, `WALK_HASH` and `BODIES_HASH` held, since every game's bodies so far are in `Default`, which
+     meets itself as the two fixed layers met.
+  - **Settled on the way, for the owner to object to:**
+    - **The backend is handed a set itself, at each add and each move, and nothing when the physics world is made,**
+      where questions 30 to 32's settled detail had the add calls take the set's number and the backend handed the
+      game's sets at the world's making. Jolt's `objectLayerFor` answers the same layer for the same set, so the adapter
+      keeps no list of its own; a set built while the game runs, KYR-86's, needs no other call; and a game that names no
+      layer needs no generated call. PhysX's filter data and Rapier's `InteractionGroups` are handed with each shape
+      too.
+    - **The loader numbers each set as it lifts a record's layers,** adding it to the physics world's table in content
+      order, which the build follows to number them for `kyoten layers`. So no list of sets is generated, and a content
+      file edited after a build numbers its own sets, where the plan had refused a set the build never saw.
+  - **fps's web code is 648,520 B on emcc 7.0.4,** written with its reasons: 645,397 B after the renames, 274 B more
+    with the wasm the same size before brotli, the loader's words for a refused hook 2 B shorter ("add hook"), which
+    moves every string after them and each address of one (fps `def9bc7`); then 2,878 B for part 4's engine half and
+    245 B for Jolt's adapter (fps `b5a287f`, its reason's hashes corrected in `4300f8f`). The hello cube holds at
+    375,303 B.
+  - **Next:** part 4's tool half: the root records' `collisionLayers`, a record's layers lifted by the loader and
+    checked at build, and the generated world handing the table to `useLayers`; then `kyoten layers`.
 - **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
   [examples.md](examples.md) § Decided, 2026-12-07, its built entry, has the game, its cases and its mutations). What
   it showed of the module:
