@@ -130,6 +130,15 @@ JOLT-13's object layers built; decided the same day: § Decided, 2026-12-16, que
 32. **How a body's layers change while the game runs:** a `SetLayers` the game sends, applied at the next Constraints as
     `SetVelocity` is; the game writing `CollisionLayers`, each body read each step; or in KYR-86's row, after part 4.
 
+**KYR-82's part 4's mechanism** (asked in the eighty-sixth session, 2026-12-16, as part 4 was laid out from the code;
+decided the same day: § Decided, 2026-12-16, questions 33 and 34):
+
+33. **How a change of layers reaches physics without reading every body each step:** a hook a component's record names,
+    run where a send is delivered; a change filter on each chunk, as Unity's Entities and flecs have; every entity's
+    `SetLayers` read each step; or bodies and characters alone, on the passes they already have.
+34. **The names of a send, its read and the new hook:** `SendValue<C>`, `CurrentValue<C>` and `onValueReceived`;
+    the same with `Current<C>` kept; or `onValueChanged`, the delivery comparing old and new.
+
 ## Decided
 
 - **2026-12-05, the owner: the Jolt package** (the sixty-third session's questions 5 to 9, asked in full in the chat).
@@ -1296,6 +1305,53 @@ JOLT-13's object layers built; decided the same day: § Decided, 2026-12-16, que
       collider with no body, the moving tree for a body or a character (question 29).
     - A ray that names layers comes with kyoten's ray query contract, which KYR-65's hitscan needs; kyoten has no ray
       query yet.
+- **2026-12-16, the owner: questions 33 and 34, each (A), a value hook run where a send is delivered, and the names of a
+  send, its read and the hooks** (the eighty-sixth session, asked in full in the chat as part 4 was laid out from the
+  code). The owner, of the names first proposed: "onAdd and onRemove are better than onGain and onLose. onLand should
+  probably be something like onValueChanged or onValueRecieved ( send and recieve )... Send should be more explicit
+  than "send" as well if it is specific to values being sent. "SendValue" for example. [...] Given better names I would
+  agree with your hook idea", then "if they only speak in "value" then I like your option A".
+  33. **Question 33, (A): a component's record may name a value hook, `onValueReceived`, run where a send of it is
+      delivered,** for each entity that received one, once a phase, after `First` or `Sum` has settled the sends. As
+      the record's `onAdd` and `onRemove` are, it is a function of the component's module that the tool checks at build
+      and writes into the generated code as a direct call, here in the delivery of the sends, right after the write of
+      each target's value. Nothing registers it while the game runs. Physics names one on `CollisionLayers`, which a
+      game sends itself, so question 32's `SetLayers` is `CollisionLayers` sent: 4 bytes an entity, not 4 and 8.
+      - **Why:** a sent value reaching a static collider, which no processor visits each step, could otherwise be seen
+        only by a new walk of every collider each step, the cost question 32's (A) was chosen to avoid. With the hook,
+        a change costs one call, and a step nothing.
+      - **The trap, closed at build:** a hook run on a set misses a value changed in place. Bevy's `on_insert`
+        (`lifecycle.rs`): "The hook won't run if the component is already present and is only mutated [...] this
+        needs to be combined with immutable components"; flecs' `OnSet`: "not invoked when a system directly modifies
+        a component"; Avian's `CollisionLayers` is `#[component(immutable)]` for it (`layers.rs`). So a processor
+        taking `ref C` of a component that names a value hook is refused, naming `SendValue<C>`, and a send is the only
+        way the value changes after its row is made.
+      - **Peers, read at source this session:** Jolt's `SetObjectLayer` skips an unchanged layer, "updating the
+        broadphase is rather expensive"; Godot's Jolt module calls it at once from the setter
+        (`jolt_object_3d.cpp`); Avian updates its broad phase's copy from an observer on the component's insertion
+        (`update.rs`: "On insert `CollisionLayers`, update proxy layers"); bevy_rapier reads `Changed<CollisionGroups>`
+        each frame and calls Rapier's `set_collision_groups`, and Bevy's `Changed` "will iterate over all of them"
+        (`filter.rs`); Unity Physics copies every dynamic body's filter each step and rebuilds the static tree only
+        where a chunk's version moved, read from an unofficial mirror of the package; Unity Entities' change filter, a
+        version on each chunk and component moved by any write access; flecs, a dirty counter on each table and
+        component, for cached queries. Unity's PhysX integration and Unreal's source could not be read.
+      - **Rejected:** (B), a change filter on each chunk, which reads a stamp a chunk a step, then every entity of a
+        chunk that changed, with false alarms, and needs a version in place of kyoten's step stamps; (C), every
+        entity's `SetLayers` read each step, a stopgap; (D), bodies and characters alone, a static collider's layers
+        as its record writes them until KYR-86.
+  34. **Question 34, (A): `Send<C>` is `SendValue<C>`, `Current<C>` is `CurrentValue<C>`, the value hook is
+      `onValueReceived`, and a send is "delivered", never "landed".** A send carries a whole value of C, which a
+      `First` component takes in place of its own and a `Sum` component adds on, so the pair are named for the values
+      they carry, and the hook for the value the entity receives. It runs on every delivery, a value equal to the one
+      held included; physics compares and does nothing then, as Jolt's `SetObjectLayer` does.
+      - **With it, the lifecycle hooks are `onAdd` and `onRemove`,** the owner's names, as Bevy's `on_add` and
+        `on_remove` and flecs' `OnAdd` and `OnRemove` are, in place of `onGain` and `onLose`.
+      - **Rejected:** (B), `Current<C>` kept; (C), `onValueChanged`, the delivery comparing old and new field by field,
+        a float that is not a number then changed at every delivery.
+  - **Settled on the way, for the owner to object to:** the decided, unbuilt `Previous<C>` is `PreviousValue<C>`,
+    beside `CurrentValue<C>`, and the decided structural commands `Gain<C>` and `Lose<C>` are `Add<C>` and `Remove<C>`,
+    beside the hooks' names. The send of a component that names a value hook needs no other record: any component
+    with a `combine` may name one.
 - **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
   [examples.md](examples.md) § Decided, 2026-12-07, its built entry, has the game, its cases and its mutations). What
   it showed of the module:

@@ -3940,3 +3940,17 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
     each run asks. It holds the answer kept, `F32Vec3` with a `+`, and a kept answer read: one kept as having no `+`
     refuses `Heat`'s `flow`, and once it is erased kama is asked again and `Heat` summed. 21 cases, 3 more. The
     mutation turned 18 of them red, and the kept answer never read, written with them, turns its case red.
+- **2026-12-16, the owner: a send and its read are named for the values they carry, and a component may name a value
+  hook** (the eighty-sixth session, physics questions 33 and 34, each (A), asked in full in the chat as physics' layers
+  were laid out; physics.md § Decided, 2026-12-16, holds the questions, the owner's words and the peers). For what this
+  doc decided:
+  - **`Send<C>` is `SendValue<C>`, `Current<C>` is `CurrentValue<C>`,** and the decided `Previous<C>` is
+    `PreviousValue<C>`: a processor reaches another entity only through a whole value of one of its components, read
+    or sent. A send is "delivered" at the end of its phase, the word "landed" in the entries above.
+  - **A component's hooks are `onAdd` and `onRemove`,** in place of `onGain` and `onLose`, and the decided structural
+    commands `Gain<C>` and `Lose<C>` are `Add<C>` and `Remove<C>`.
+  - **A third hook, `onValueReceived`,** a function of the component's module, runs for each entity a send of the
+    component reached, right after the delivery writes the settled value, so a module that keeps a copy outside its
+    components, as physics keeps a body's layers in Jolt, is told of the one entity that changed. A processor taking
+    `ref C` of such a component is refused at build, naming `SendValue<C>`, so the value changes only by a send once
+    its row is made.
