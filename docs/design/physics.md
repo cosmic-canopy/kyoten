@@ -1394,8 +1394,12 @@ decided the same day: § Decided, 2026-12-16, questions 33 and 34):
 
      18 new cases, 1,362 natively in debug: 15 red first on a stub of the table, `useLayers` and `moveLayers`, and
      three green on it, each proved by mutation (`CollisionLayers`' default, a set the table does not hold refused, and
-     a send of the same set or to an entity with no body moving nothing). **Its 28 mutations** run on a worktree of
-     `0b06c9b` after the push, their count the next session's first record.
+     a send of the same set or to an entity with no body moving nothing). **Its 28 mutations,** on a worktree of
+     `0b06c9b` after the push, are each caught, three after the cases were sharpened (`593a1c9`): a send to an entity
+     with no body keeping its set; an entity's layers forgotten as its collider is removed while its character is left;
+     and two sets with the same layers meeting others equal, which the table never asked, since its map finds a set by
+     a hash of both. Four, each check of a set the table does not hold dropped or loosened, are caught by the run's end
+     rather than a case's words: the number reaches the table's `setAt` out of its bounds, and the program panics.
   4. **Jolt's adapter on layer sets** (`cb2804e`): each body and character is in the object layer `objectLayerFor`
      answers for its set's layers and those they meet, in Jolt's static tree for a collider with no body and its moving
      tree for a body, a character and its inner body (question 29). Jolt's system starts with no object layer and two

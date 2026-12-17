@@ -364,12 +364,11 @@ and 34, which the owner answered (A) with better names (physics.md § Decided, 2
 fps's web code is 648,520 B, 3,123 B more for part 4, written with its reason (fps `b5a287f`, `4300f8f`), and the hello
 cube holds at 375,303 B. Two details changed on the way, for the owner to object to: the backend is handed a set itself,
 never its number, and nothing when the physics world is made; and the loader numbers each set as it lifts a record's
-layers, in content order, so no list of sets is generated. Part 4's engine half's 28 mutations were running on a
-worktree of `0b06c9b` at the session's end (`.scratch/s86/mut5.py`).
+layers, in content order, so no list of sets is generated. Part 4's engine half's 28 mutations are each caught, three
+after its cases were sharpened (`593a1c9`).
 **Next:**
-- **CI on the push,** read first: kyoten's run on `78d068c`, and fps's record on `4300f8f`. Then the count of part 4's
-  engine half's 28 mutations, rerun on a worktree of `0b06c9b` where the session's run did not finish
-  (`.scratch/s86/mut5.py`), each survivor sharpening a case or shown equivalent.
+- **CI on the push,** read first: kyoten's run on `593a1c9`, and fps's record on `4300f8f`. Jolt's adapter's
+  mutations, on a worktree of `cb2804e`: its four cases were red first, so they hold the plan's practice, not a rule.
 - **KYR-82's part 4's tool half,** test-first, laid out from the code at this session's end:
   1. `ModuleRecord.collisionLayers`, the root's ordered `LayerRow`s, and its records case, held back from `0b06c9b` so
      no build took the key before the tool checked it (`.scratch/s86/records_field.json` and `records_case.kama`);
