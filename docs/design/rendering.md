@@ -5000,3 +5000,35 @@ the chat that day.
   output; and the words of three of the five maps, which the words case had not held. Natively on 0.9.1126 in debug, on
   the 4090: 1,230 cases, none failed (1,224 before). On 0.9.1165 the new code checks, the older test files' 12 errors
   and `@kama/gpu` 0.1.0's left as before; the cube's web code is unchanged to the byte, 207,841 B on emcc 7.0.4.
+- **2026-12-18, the owner: what counts as used for glTF-Validator's `UNUSED_OBJECT` is read from every extension the
+  validator or glTF-Transform reads that names another object, for its references alone, and an extension neither reads
+  is named the validator's way** (asked at step 1d's fourth part's fourth piece's start, "Option 1, both lists
+  (Recommended)", once the owner had asked whether it is the production answer and what the peers do). `UNUSED_OBJECT`
+  is a note, *"This object may be unused."* (glTF-Validator `40a561d`, `lib/src/errors.dart:811`), named only when
+  `GLTFLoader.checkNotes()` asks, and saying an object is unused takes every reference to it. The loader reads one
+  extension, `KHR_lights_punctual`, and a material's extensions name textures of their own, `KHR_materials_variants`
+  names materials. Measured on glTF-Sample-Assets `6927e3f`'s 157 `.gltf` files: 87 use an extension the loader does not
+  read, 49 hold an object only such an extension names, the loader refuses 10 of them as requiring one, and on the 39 it
+  loads the validator's rule over the loader's references alone would name 71 objects unused that the validator calls
+  used, a clearcoat texture among them (`.scratch/unused/unused_count.py`). No loader names an unused object: three.js
+  r187, Godot `49759c5e33b0`, glTFast `fdb5805`, cgltf `85cd62382dfe` and gltf-rs `50d65229477f` each have no such
+  report. The two tools that do read each extension they know for its references: the validator, 22 extensions, its
+  clearcoat's `link` linking each texture info (`lib/src/ext/KHR_materials_clearcoat/khr_materials_clearcoat.dart:84`),
+  which marks its texture used, `_texture.markAsUsed()` (`lib/src/base/material.dart:300`), and for an extension it does
+  not know, `UNSUPPORTED_EXTENSION`, *"Cannot validate an extension as it is not supported by the validator"*
+  (`lib/src/context.dart:186`), every object only it names left *"may be unused"*; and glTF-Transform `c5cfdeb`, 30
+  extensions in its command line's `ALL_EXTENSIONS` (`packages/extensions/src/index.ts:60`), whose `prune` counts *"a
+  property unused if it has no references from another property"* (`packages/functions/src/prune.ts:286`), a clearcoat
+  texture an edge of the extension's own property (`packages/extensions/src/khr-materials-clearcoat/clearcoat.ts:14`),
+  and which drops an extension it does not know when it writes, *"Some extensions were not registered for I/O, and will
+  not be written."* (`packages/core/src/io/writer.ts:71`). **Decided:** the loader reads, for its references alone,
+  every extension of the 34 the two read that names another object, a texture, image, material, accessor, buffer view,
+  buffer or node, a reference out of range among them refused as the owner's entry of 2026-12-18 above has it; an object
+  only an extension neither reads names is *"may be unused"*, as the validator words it, and each such extension the
+  file uses is named once, `UNSUPPORTED_EXTENSION`, a note. Keeping the list current as Khronos ratifies an extension is
+  the cost, as it is each tool's, and the records are the start of each extension's read when the step that draws it
+  comes. **Rejected:** the validator's 22 alone, which names *"may be unused"* a texture of
+  `KHR_materials_diffuse_transmission`'s or an accessor of `EXT_mesh_gpu_instancing`'s that glTF-Transform reads; no
+  `UNUSED_OBJECT` in a file using an extension the loader does not read, never wrong, but most files of today's
+  materials named nothing; and the validator's rule over the loader's references alone, wrong for 71 objects in 39 of
+  the samples.

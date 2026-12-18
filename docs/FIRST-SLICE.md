@@ -5607,7 +5607,8 @@ commit:
   animations and texture maps are named now, each read whole with the step that draws it; and that a member glTF does
   not define is named by default, a Warning, through a setting kama's JSON reader is asked for (KY-90); and that a
   reference out of range in a skin, a morph target, an animation or a texture map refuses the file, as every other
-  reference does.
+  reference does; and that what counts as used for `UNUSED_OBJECT` is read from every extension the validator or
+  glTF-Transform reads that names another object.
 - **Readied at the owner's word** ("we don't need to wait on the linux box. can you get things ready for the next
   session?", 2026-12-16): the Safari block is the Mac's, beside its other items in § Where it stands, and nothing here
   waits on it. The fetch found kama-jolt `e3423b1`, its 0.1.1 readied (JOLT-16), fast-forwarded here, and the Windows
@@ -5655,8 +5656,9 @@ commit:
      `issues()` when `checkNotes()` asks, now that part 3 has the records read each reference: an object nothing in the
      file names, over the validator's collections in `gltf.dart`, an animation's sampler no channel uses and a
      `TEXCOORD_n` no map reads among them; and a node that is not a joint and holds nothing, no children, mesh, camera,
-     extensions or extras. Which objects count as used where an extension the loader does not read names one, a
-     `KHR_materials_*` texture among them, is a question at its start;
+     extensions or extras. What counts as used is read from every extension the validator or glTF-Transform reads that
+     names another object, for its references alone, and an extension neither reads is named `UNSUPPORTED_EXTENSION`,
+     its objects *"may be unused"* (the owner, 2026-12-18, "Option 1, both lists");
   2. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
      each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then.
 
