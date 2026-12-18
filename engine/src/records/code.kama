@@ -160,7 +160,8 @@ type resource CollisionMatrixRow {
 
 // A module's records file: the module's own record at the top, and its groups, processors, components, actions and
 // views keyed by name. An engine module states its tier there too, and a library's platform module says it is one. A
-// game's root module's records file holds its wiring, `backends`, and no processor or component.
+// game's root module's records file holds its wiring, `backends`, and its `collisionMatrix`, and no processor or
+// component.
 @generate(Serializable, Deserializable)
 type resource ModuleRecord {
     @field(name: "rate") Optional<int32> rateField = Optional::None;
@@ -172,6 +173,7 @@ type resource ModuleRecord {
     @field(name: "actions", default) SortedMap<string, ActionRecord> actionsField = SortedMap.empty();
     @field(name: "views", default) SortedMap<string, ViewRecord> viewsField = SortedMap.empty();
     @field(name: "backends", default) SortedMap<string, string> backendsField = SortedMap.empty();
+    @field(name: "collisionMatrix", default) DynamicArray<CollisionMatrixRow> collisionMatrixField = DynamicArray.empty();
     @field(name: "note", default) string noteField = "";
 
     public default ctor make() { }
@@ -192,5 +194,9 @@ type resource ModuleRecord {
     // contract (`"kyoten::physics::Physics": "physics_jolt::Jolt"`), which the generated world is made with
     // (physics.md § Decided, question 10, 2026-12-06). The tool refuses them in any other module's records.
     public const fn const ref SortedMap<string, string> backends() { return this.backendsField; }
+    // A game's root records' collision matrix: each collision layer's row, in order, `Default` first, written or not
+    // (physics.md § Decided, 2026-12-16, questions 30 and 31, and 2026-12-17, questions 35 and 36). The tool refuses it
+    // in any other module's records, and in a game with no physics world.
+    public const fn const ref DynamicArray<CollisionMatrixRow> collisionMatrix() { return this.collisionMatrixField; }
     public const fn const ref string note() { return this.noteField; }
 }

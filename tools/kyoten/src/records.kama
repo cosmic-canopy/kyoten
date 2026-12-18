@@ -7,6 +7,7 @@
 // alone; their values are the loader's to read (step 5.5). Every file is read strictly, so a misspelt key is named.
 
 import { kyoten::records::ModuleRecord, kyoten::records::ActionRecord, kyoten::records::ActionKind,
+         kyoten::records::CollisionMatrixRow, kyoten::physics::CollisionMatrix,
          kyoten::content::ContentFile, kyoten::content::notMainLayer, kyoten::content::Content,
          kyoten::content::LoadRefusals, kyoten::content::Subtree, kyoten::content::addPrefab, kyoten::content::subjectOf,
          kyoten::content::parentOf, kyoten::content::FolderSource, std::collections::DynamicArray,
@@ -115,6 +116,11 @@ type resource Records {
     // The game's wiring, from its root records file (physics.md § Decided, 2026-12-06, question 10): each world
     // component that takes a backend, by full path, to the type that fills it.
     SortedMap<string, string> backendsRead = SortedMap.empty();
+    // The game's collision matrix, from its root records file too (physics.md § Decided, 2026-12-17, questions 35 and
+    // 36): its rows as written, which the generated loader makes the matrix from, and the matrix they make, `Default`
+    // alone when they name none.
+    DynamicArray<CollisionMatrixRow> rowsRead = DynamicArray.empty();
+    CollisionMatrix matrixRead = CollisionMatrix.make();
     // What the content layer being read holds, so one layer holding a key twice is refused while a higher layer lays
     // over a lower one: its app record's file, its input record's, and each binding's and prefab's.
     string appFile = "";
@@ -130,8 +136,8 @@ type resource Records {
     SortedMap<string, PrefabDecl> childDecls = SortedMap.empty();
     DynamicArray<string> entityList = DynamicArray.empty();
 
-    friend readRecords[codeFiles, depCodeFiles, kindsByAction, backendsRead, addAction, addView, nextLayer, crossCheck,
-                       expand];
+    friend readRecords[codeFiles, depCodeFiles, kindsByAction, backendsRead, rowsRead, matrixRead, addAction, addView,
+                       nextLayer, crossCheck, expand];
     friend readLayer[addContent];
 
     public ctor make() { }
@@ -141,6 +147,11 @@ type resource Records {
     // The backends the game's root records file names: each world component that takes one, by full path, to the type
     // that fills it, as written.
     public const fn const ref SortedMap<string, string> backends() { return this.backendsRead; }
+    // The rows of the game's collision matrix, as its root records file writes them, none when it names none.
+    public const fn const ref DynamicArray<CollisionMatrixRow> collisionMatrixRows() { return this.rowsRead; }
+    // The game's collision matrix, made from those rows as the generated loader makes it, `Default` alone when they
+    // name none.
+    public const fn const ref CollisionMatrix collisionMatrix() { return this.matrixRead; }
     // An action's kind, and whether it is a delta, by its name, which `actions()` lists.
     public const fn ActionKind kindOf(const ref string action) { return this.kindsByAction.getRef(key: action); }
     public const fn bool isDelta(const ref string action) { return this.deltasByAction.getRef(key: action); }
@@ -407,8 +418,11 @@ fn bool refusedInRoot(const ref ModuleRecord record, const ref string file, ref 
     return any;
 }
 
+// The physics world, the world component whose backend a game names to have one.
+fn string physicsWorldPath() { return "kyoten::physics::Physics"; }
+
 // The game's root records file, from the game's root: the one file that names its backends (physics.md § Decided,
-// 2026-12-06, question 10).
+// 2026-12-06, question 10) and its collision matrix (2026-12-17, question 35).
 fn string rootRecordsFile(const ref Manifest game) { return "src/" + game.name() + ".records.json"; }
 
 // Read every module's records and every content file of the game, refusing what the records alone show is wrong.
@@ -446,6 +460,18 @@ unsafe fn Records readRecords(const ref Manifest game, ref Refusals no) {
                 foreach (string k in m.backends()) { r.backendsRead.put(key: copy k, value: copy m.backends().getRef(key: k)); }
             }
         }
+        // So is its collision matrix, which says in one place what meets what.
+        if (m.collisionMatrix().length() > 0) {
+            if (game.isLibrary()) {
+                no.add(where: file, what: "`collisionMatrix` is a game's, read from its root records file alone: a library names none");
+            } else if (file != rootFile) {
+                no.add(where: file, what: "`collisionMatrix` is the game's, read from its root records file, ${rootFile}, alone: move it there");
+            } else {
+                foreach (const ref CollisionMatrixRow row in m.collisionMatrix().iterConst()) {
+                    r.rowsRead.add(item: CollisionMatrixRow.of(name: copy row.name(), meets: copy row.meets()));
+                }
+            }
+        }
         if (!game.isLibrary() && module == game.name() && refusedInRoot(record: m, file: file, no: no)) { continue; }
         r.codeFiles.add(item: CodeFile.of(module: copy module, file: copy file, record: give m));
     }
@@ -467,6 +493,9 @@ unsafe fn Records readRecords(const ref Manifest game, ref Refusals no) {
                     if (m.backends().length() > 0) {
                         no.add(where: file, what: "`backends` is a game's wiring, read from its root records file alone: a library names none");
                     }
+                    if (m.collisionMatrix().length() > 0) {
+                        no.add(where: file, what: "`collisionMatrix` is a game's, read from its root records file alone: a library names none");
+                    }
                     bool schedules = m.processors().length() > 0 || m.groups().length() > 0 || m.rate().isSome();
                     if (m.components().length() == 0 && !schedules) { continue; }
                     r.depCodeFiles.add(item: CodeFile.of(module: dm.moduleOf(folder: dirOf(path: rel)), file: give file,
@@ -487,6 +516,17 @@ unsafe fn Records readRecords(const ref Manifest game, ref Refusals no) {
                 no.add(where: "kama.json", what: "action `${a}` is a `${word}`, which the generated `Actions` holds as std::math's `${vec}`: add \"std::math\" to the `generated` module's `importsOnly`");
             }
         }
+    }
+    // The collision matrix the root's rows make, what they break refused on the root file in the matrix's own words, and
+    // refused whole in a game with no physics world, whose backend `backends` names.
+    if (r.rowsRead.length() > 0) {
+        if (!r.backendsRead.contains(key: physicsWorldPath())) {
+            no.add(where: rootFile, what: "`collisionMatrix` lays out the collision layers of the game's physics world, and `backends` names no backend for `kyoten::physics::Physics`, so it has none: name one there, or leave `collisionMatrix` out");
+        }
+        DynamicArray<string> broken = DynamicArray.empty();
+        CollisionMatrix made = CollisionMatrix.fromRows(rows: r.rowsRead, why: broken);
+        foreach (const ref string w in broken.iterConst()) { no.add(where: rootFile, what: w); }
+        r.matrixRead = give made;
     }
     // The content layers, lowest first, as the generated `openContent` stacks them: the engine's, every game's lowest
     // (project-database § Decided, 2026-11-08), whose prefabs every game builds (rendering.md § Decided, 2026-12-04,

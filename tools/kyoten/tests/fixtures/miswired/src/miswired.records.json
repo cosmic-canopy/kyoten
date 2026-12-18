@@ -1,0 +1,2 @@
+{ "collisionMatrix": [ { "name": "Shot" } ],
+  "note": "a collision matrix in a game that names no backend for its physics world, so has none" }

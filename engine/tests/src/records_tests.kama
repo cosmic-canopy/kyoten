@@ -216,6 +216,30 @@ fn void backends(ref Tally t) {
             want: "backends.kyoten::physics::Physics");
 }
 
+// A game's root records hold its collision matrix in order (physics.md § Decided, 2026-12-16, questions 30 and 31, and
+// 2026-12-17, question 36): each collision layer's name and those its row meets, none for one with no row; a row with
+// no name is refused by its key.
+fn void collisionMatrix(ref Tally t) {
+    ModuleRecord m = ModuleRecord.make();
+    string why = mergeModule(m: m, src: "{ \"collisionMatrix\": [ { \"name\": \"Player\", \"meets\": [\"Default\", \"Enemy\"] }, { \"name\": \"Enemy\" } ] }");
+    if (why.isEmpty()) {
+        bool ok = m.collisionMatrix().length() == 2 && m.collisionMatrix()[0].name() == "Player"
+            && m.collisionMatrix()[0].meets().length() == 2 && m.collisionMatrix()[0].meets()[0] == "Default"
+            && m.collisionMatrix()[0].meets()[1] == "Enemy" && m.collisionMatrix()[1].name() == "Enemy"
+            && m.collisionMatrix()[1].meets().length() == 0;
+        if (!ok) { why = "a row read wrong"; }
+    }
+    ModuleRecord none = ModuleRecord.make();
+    string noneWhy = mergeModule(m: none, src: "{ }");
+    if (why.isEmpty() && (!noneWhy.isEmpty() || none.collisionMatrix().length() != 0)) { why = "a record naming none holds some"; }
+    t.verdict(name: "records: a root record's collision matrix reads in order, each collision layer's name and its row, none when it names none",
+              why: why);
+
+    ModuleRecord nameless = ModuleRecord.make();
+    string noName = mergeModule(m: nameless, src: "{ \"collisionMatrix\": [ { \"meets\": [\"Default\"] } ] }");
+    refused(t: t, name: "records: a collision matrix's row without its name is refused", why: noName, want: "name");
+}
+
 // A component record names its hooks (physics.md § Decided, question 13, 2026-12-06): a processor of its module run
 // for each row that gains the component, one for each row about to lose it, and one for each row a send of it reaches.
 fn void hooks(ref Tally t) {
@@ -424,6 +448,7 @@ fn void recordsTests(ref Tally t) {
     actionKinds(t: t);
     codeRefusals(t: t);
     backends(t: t);
+    collisionMatrix(t: t);
     hooks(t: t);
     tiers(t: t);
     layering(t: t);

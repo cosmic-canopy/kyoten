@@ -106,6 +106,19 @@ fn string bodiesScene() {
             + "    \"door\": { \"prefab\": \"door\", \"values\": { \"WorldTransform\": { \"position\": { \"x\": -5, \"y\": 1 } } } },\n");
 }
 
+// The root records `physical` holds, its wiring, which a test writes over for one run, then puts back.
+fn string rootRecord() {
+    return "{ \"backends\": { \"kyoten::physics::Physics\": \"physical::sim::Fake\" },\n"
+        + "  \"note\": \"the game's wiring: its own fake backend for kyoten's physics world (physics.md § Decided, question 10)\" }\n";
+}
+
+// The root records a run writes over `physical`'s with a collision matrix its rows break: a row naming a collision
+// layer the game has none of, and a collision layer written twice (physics.md § Decided, 2026-12-17, question 35).
+fn string brokenMatrixRoot() {
+    return rootRecord().replace(old: "{ \"backends\":",
+        with: "{ \"collisionMatrix\": [ { \"name\": \"Player\", \"meets\": [\"Enmy\"] }, { \"name\": \"Player\" } ],\n  \"backends\":");
+}
+
 // The sim records `physical` holds, which a test writes over for one run, then puts back.
 fn string simRecord() {
     return "{ \"components\": { \"Door\": { \"requires\": [\"kyoten::world::WorldTransform\"], \"note\": \"a door the game slides\" } },\n"
@@ -433,4 +446,21 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
                                  b: "", c: ""));
     check(t: t, name: "physical: a collider on an entity holding no kind sent, under none, is not refused, a wall's",
           ok: shoved.says(what: "child `wall/post` holds") && !shoved.says(what: "prefab `wall`"), why: shoved.said());
+
+    // The game's collision matrix is its root records file's, what its rows break refused there in the matrix's own
+    // words (physics.md § Decided, 2026-12-17, questions 35 and 36).
+    string root = s.fixture(at: "physical/src/physical.records.json");
+    check(t: t, name: "physical: its root records file is the one the tests put back", ok: read(path: root) == rootRecord(),
+          why: root + " was changed: restore it from git");
+    write(path: root, text: brokenMatrixRoot());
+    Ran broken = s.kyoten(command: "generate", game: "physical", more: none());
+    write(path: root, text: rootRecord());
+    ranAs(t: t, name: "physical: a collision matrix its rows break is refused at build", r: broken, want: 1, says: "");
+    string onRoot = "src/physical.records.json: ";
+    says(t: t, name: "physical: a collision matrix's row naming no collision layer of the game's is refused on the root records file, naming the game's",
+         r: broken, words: allOf(a: onRoot + "`collisionMatrix`'s row for `Player` meets `Enmy`, which is no collision layer of the game's: its collision layers are `Default` and `Player`, in the root records' `collisionMatrix`",
+                                 b: "", c: ""));
+    says(t: t, name: "physical: a collision layer the matrix writes twice is refused on the root records file",
+         r: broken, words: allOf(a: onRoot + "`collisionMatrix` names collision layer `Player` twice: write each once, its row naming every collision layer it meets",
+                                 b: "", c: ""));
 }
