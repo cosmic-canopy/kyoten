@@ -5032,3 +5032,35 @@ the chat that day.
   `UNUSED_OBJECT` in a file using an extension the loader does not read, never wrong, but most files of today's
   materials named nothing; and the validator's rule over the loader's references alone, wrong for 71 objects in 39 of
   the samples.
+- **2026-12-18, the owner: every buffer view and every accessor of a glTF file is held up front, read or not, with the
+  checks the loader makes when it reads one** (asked at step 1d's fourth part's fourth piece, "Check all up front
+  (Recommended)"). The loader held a view only where an accessor it read named it, and an accessor only where a mesh it
+  draws read it (`GLTFParser.runOf` and `loadAccessor`), so a view naming buffer 9 of a file of one, or an accessor
+  naming view 99, loaded without a word where nothing drawn read it (two probe cases at kama-graphics `cd59aa8`,
+  removed), though every other reference is held up front, as the owner's entries of 2026-12-18 above have it.
+  glTF-Validator `40a561d` names each, *"Unresolved reference"*, `UNRESOLVED_REFERENCE`, an Error
+  (`lib/src/errors.dart:802`, a `LinkError` an Error by default, `:829`), a view's buffer
+  (`lib/src/base/buffer_view.dart:114`) and an accessor's view (`lib/src/base/accessor.dart:283`), whether or not
+  anything uses it; glTF-Transform `c5cfdeb` reads every view and accessor as it reads the file
+  (`packages/core/src/io/reader.ts:117-150`), so one it cannot place fails the read; and three.js r187 reads only what a
+  scene, an animation or a camera reaches (`GLTFLoader.js:2775-2777`), each view as it is asked for (`loadBufferView`,
+  `:3164`). **Decided:** every view, then every accessor, in the file's order, is held before the meshes are built, an
+  accessor placed in its view as reading it places it, its values unread, so whether a file loads does not depend on
+  what the library draws yet. **Rejected:** each view's buffer and each accessor's view held up front and the rest when
+  read, where an animation's accessor running past its view loads today and is refused once animations are drawn; and
+  the reading three.js does, where the validator names an Error the loader does not.
+- **2026-12-18, the owner: each texture map's `texCoord`, and `KHR_texture_transform`'s, is read now, for
+  glTF-Validator's unused `TEXCOORD_n` and its `MESH_PRIMITIVE_TOO_FEW_TEXCOORDS`** (asked at step 1d's fourth part's
+  fourth piece, "Read texCoord now (Recommended)"), amending the owner's entry of 2026-12-17 above, which left a texture
+  map's `texCoord`, `scale` and `strength` to the step that draws it. The validator records each texture map's
+  `texCoord` (`lib/src/base/material.dart:308`), and `KHR_texture_transform`'s beside it under the transform's own
+  pointer (`lib/src/ext/KHR_texture_transform/khr_texture_transform.dart:65`), and names one past the primitive's sets
+  at the primitive's material, *"Material is incompatible with mesh primitive: Texture binding '…' needs 'TEXCOORD_n'
+  attribute."*, an Error (`lib/src/base/mesh.dart:537-541`, `lib/src/errors.dart:723`), and each set no map reads,
+  `UNUSED_OBJECT` at `/meshes/m/primitives/p/attributes/TEXCOORD_n` (`mesh.dart:556-561`). three.js r187 reads it as the
+  texture's channel (`GLTFLoader.js:3529`), the transform's in its stead (`:2105`), and so does glTF-Transform `c5cfdeb`
+  (`packages/core/src/io/reader-context.ts:44`). **Decided:** each map's `texCoord`, 0 where the file gives none, the
+  core's five and the 17 of the material extensions, and `KHR_texture_transform`'s, are read for these two rules now; a
+  map's `scale` and `strength` and the transform's offset, rotation and scale wait for the step that draws texture maps,
+  which reads `texCoord` as this does. **Rejected:** waiting for that step, which leaves the unused sets and the Error
+  unnamed until then.
