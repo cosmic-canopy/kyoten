@@ -2135,6 +2135,33 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   a case needing only the generator's verdict asks `kyoten check`; and a mutation runs on the fixture of the case it
   proves, after the push. KYR-13's row has the order.
 
+**The Mac's session of 2026-12-18** (`@kama/audio`'s AUD-30, the upper tier's step 4). kyoten was 20 commits behind
+and fast-forwarded, and so were kama-gpu, kama-graphics, kama-jolt and fps, every checkout clean; kama-graphics' origin is
+ahead of `.siblings` by the Linux box's glTF work, the Windows box's to record. The package stays on kama 0.9.1136 for
+KAUD-22: kama's `dev`, read to about 0.9.1185 (`e036d66b`), still has KR-532 at its spike. On 0.9.1165, kyoten's pin, the
+package now has three errors: two of KAUD-22's shape, and a copy out of a `ConstView` that KR-531 refuses by design,
+the package's to answer at its move.
+- **`audio::sound`'s step 4, built test-first in three commits,** each detail settled for the owner to object to
+  (kama-audio's AGENTS.audio.md, the session's record):
+  - the picks (`3cc2302`): `MixerOptions.seed`, the mixer's one stream std's `Rng`, the same on every platform, or with
+    no seed one from the OS, as Godot and Unity seed theirs at start; and a sound's `PickRule`, `RandomNoRepeat` by
+    default, `Shuffle`, `Sequential` or `Random`, by weight, a weight of 0 never played;
+  - random pitch and volume (`7941066`): `randomPitch` in cents and `randomVolume` in dB, each either way and none by
+    default, drawn after the variation, the level drawn the one stealing weighs;
+  - `StealRule::Oldest` (`9f4b7e7`): a sound at its limit takes its own oldest voice however loud, as FMOD's Oldest and
+    Unreal's StopOldest do; and the case step 3 owed, a play drawn quieter than each of its sound's voices refused under
+    `Quietest`, which catches the mutation step 3 had shown equivalent.
+
+  70 mutations across the three, every one caught but two of the picks', one shown equivalent and one no case can
+  reach; 621 cases natively in debug and release and 601 on wasm, none failed. **This reaches kyoten's audio
+  (KYR-15):** the mixer's seed, which a replay or a test gives and a game leaves to the OS; and a sound record's pick
+  rule, its random pitch and volume, and `Oldest` among its steal rules.
+- **CI:** the runs on `3cc2302` and `7941066` were cancelled by the pushes after them, as CI's concurrency does; the run
+  on `9f4b7e7` was under way at this record.
+- **Next for the Mac:** AUD-47, a change heard from where it lands, laid out from the code with its questions brought to
+  the owner; then step 5 (buses), step 6 (emitters) and step 7 (`examples/sfx`), its FEATURES rows measured there
+  (kama-audio's AGENTS.audio.md, its **Next**).
+
 **The Mac's session of 2026-12-16** (`@kama/audio`'s cost rows, then AUD-30's first part, the fps's sounds). The
 package stays on kama 0.9.1136, as the owner chose for KAUD-22.
 - **KAUD-22: the package waits for kama's fix, with no stopgap** (the owner: "If we are not blocked by not bumping to
