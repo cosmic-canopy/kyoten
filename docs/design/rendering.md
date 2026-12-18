@@ -4917,3 +4917,19 @@ the chat that day.
   first or second digit alone is not hex each kept. Natively on 0.9.1126 in debug, on the 4090: 1,224 cases, none
   failed. On 0.9.1165 the new code checks, the older test files' 12 errors left as before; the cube's web code is
   unchanged to the byte, 207,841 B on emcc 7.0.4.
+- **2026-12-17, the owner: a member glTF does not define is named by default, glTF-Validator's `UNEXPECTED_PROPERTY`,
+  through a setting kama's JSON reader is asked for** (asked as the second piece's rest, "Ask kama, warn by default
+  (Recommended)", once the owner had asked what kama's part in it is, whether it reads anything not read now, and
+  whether the peers name one). A file may hold a key glTF does not define, a typo such as `baseColorFactr` or an
+  exporter's own outside `extras`, and the loader drops it without a word, a misspelt factor falling back to its default
+  unseen: kama's derived reader, lenient as a glTF reader must be, since a file may carry an extension's members and a
+  newer minor version's, skips any key a record does not hold (std's `json.kama:639`). Naming one reads nothing new to
+  draw. glTF-Validator names each, a Warning (`checkMembers`, `lib/src/utils.dart:614-620` at 40a561d); no peer loader
+  does, three.js r187, Godot, glTFast, gltf-rs and cgltf each skipping it unread. **Decided:** kama is asked for a third
+  setting of its reader, opt-in, each key it skips handed back with its path, every reader that does not ask unchanged
+  (KAMA_GAPS KY-90), as Rust's `serde_ignored` is to serde (dtolnay/serde-ignored at `4c888acd5b`: "invokes a callback
+  on every ignored field. You can use this to warn users about extraneous keys in a config file"); and the loader turns
+  it on and names each on every load, a Warning, as the owner's entry of the day names every Warning and asks for the
+  notes alone. Nothing is named until kama has the setting. **Rejected:** the loader reading the file a second time as
+  a `JsonValue` tree until then, on request, measured at 21 µs to 1.8 ms beside a 1.3 to 5.3 ms load, or on every
+  load; and the members left unnamed, as every peer loader leaves them.

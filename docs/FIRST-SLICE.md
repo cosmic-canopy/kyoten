@@ -5537,8 +5537,9 @@ commit:
   and lights are placed by default, a switch on the loader skipping them, and listed by their type; that what the
   loader reads and does not draw is listed, typed, and printed once by default; and that the rules a drawn file breaks
   are listed beside it, typed, each with the validator's code and severity, its notes only when a switch asks; that a
-  buffer's uri is read as glTF's IRI, as r187 reads it; and that a file's skins, morph targets, animations and texture
-  maps are named now, each read whole with the step that draws it.
+  buffer's uri is read as glTF's IRI, as r187 reads it; that a file's skins, morph targets, animations and texture maps
+  are named now, each read whole with the step that draws it; and that a member glTF does not define is named by
+  default, a Warning, through a setting kama's JSON reader is asked for (KY-90).
 - **Readied at the owner's word** ("we don't need to wait on the linux box. can you get things ready for the next
   session?", 2026-12-16): the Safari block is the Mac's, beside its other items in § Where it stands, and nothing here
   waits on it. The fetch found kama-jolt `e3423b1`, its 0.1.1 readied (JOLT-16), fast-forwarded here, and the Windows
@@ -5567,6 +5568,8 @@ commit:
     object to (rendering.md's entry of the day);
   - **kama's KY-89:** `kama check` passes a `match` on a field of a value a call returns, and C refuses it, the
     subject's address taken of a temporary; worked around by binding the field to a local first;
+  - **kama's KY-90:** std's JSON reader cannot say which keys a lenient read skipped, though a strict one names each
+    key's path, an array's index among it; filed at the owner's answer on the members glTF does not define;
   - **for part 2's rest, the peers read at source and a probe measured:** glTF-Validator names a JSON member glTF does
     not define, `UNEXPECTED_PROPERTY`, a Warning, and an `extras` that is not an object, `NON_OBJECT_EXTRAS`, a note
     (`checkMembers` in `lib/src/utils.dart`, over a `Map` read first). No loader names an unknown member: three.js r187,
@@ -5578,20 +5581,16 @@ commit:
     ms for VirtualCity's 236 KB beside 3.3 ms (glTF-Sample-Assets `6927e3f720`), an upper bound, since the records would
     be filled from the tree in place of the text.
 - **Next here,** each the owner's first where it is a decision:
-  1. **part 2's rest, the members glTF does not define,** at the owner's answer. The owner asked on 2026-12-17 what
-     kama's part in it is, and whether it reads something not read now: it reads nothing new, and names a key the file
-     should not hold. kama's derived reader, `strict: false` (std's `json.kama`), skips a key its record does not hold
-     without a word; so naming one takes kama's reader handing back each key it skipped with its path, a gap of kama's
-     to file, or the loader reading the file again as a `JsonValue` tree, on every load or only when a switch asks, as
-     `checkNotes()` does, or the members left unnamed, as every peer loader leaves them;
-  2. **part 3, named now** (the owner, 2026-12-17, "Name now, read later"): `notDrawn()` lists each skin, morph target,
+  1. **part 3, named now** (the owner, 2026-12-17, "Name now, read later"): `notDrawn()` lists each skin, morph target,
      animation and texture map by its pointer and kind, and the records read of each only what it references, which they
      skip today (`schema.kama`): a skin's joints, skeleton and inverse bind matrices, and a node's skin and weights; a
      primitive's targets and a mesh's weights; an animation's channels' nodes and its samplers' accessors; and a
      material's texture infos, each texture's image and sampler, and an image's buffer view. FEATURES has rows for
      skinning, morph targets and clip playback, and none for a material's texture maps, which the step proposes. A
      reference among them out of range is a question at the step, refused as the rest are or named, since nothing draws
-     it yet. Then `UNUSED_OBJECT` and `NODE_EMPTY`, notes, which follow every reference the file holds.
+     it yet. Then `UNUSED_OBJECT` and `NODE_EMPTY`, notes, which follow every reference the file holds;
+  2. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
+     each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then.
 
   Then `load(path:)` with the vendored corpus (1e). kama-graphics' own pin stays at 0.9.1126 until `@kama/gpu` 0.1.1 is
   published (§ Where it stands), since 0.9.1156 and later refuse the 0.1.0 its tests install. The new code passes on
