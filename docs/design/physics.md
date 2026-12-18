@@ -1564,7 +1564,7 @@ was laid out from the code; decided the same day: § Decided, 2026-12-17, questi
     physics world, and each family's collision layer lifted and resolved. The hello cube holds at 375,303 B.
   - **Windows Defender quarantined a freshly built `tools/kyoten/out/kyoten.exe` mid-run** as `Trojan:Win32/Bearfoos.A!ml`,
     a machine-learning verdict, as it did kama-gdk-windows' `packager.exe` on 2026-12-09, failing the run's later cases;
-    the binary rebuilt ran clean. Nothing was excluded, which is the owner's to decide.
+    the binary rebuilt ran clean. The owner chose to exclude the build output (2026-12-18, AGENTS.kyoten.md § Build).
   - **Next:** the mutations of each commit's changed lines, on a worktree of `9a34df3`, the cases green on their first
     run among them (three of `fbefea3`'s, two of `9f2ef6b`'s, and the refusal at load); then part 5, several shapes on
     one body, on JOLT-3's compound, claimed by the Windows box (kama-jolt `dbb9fbc`).

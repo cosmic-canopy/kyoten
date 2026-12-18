@@ -389,15 +389,20 @@ fps's web code is 651,819 B, 3,299 B more, written with its reason (fps `6a2394d
 375,303 B. JOLT-3, `@kama/jolt`'s shapes, is claimed by the Windows box for part 5, the compound first (kama-jolt
 `dbb9fbc`), at the owner's word. Windows Defender quarantined a freshly built `tools/kyoten/out/kyoten.exe` mid-run as
 `Trojan:Win32/Bearfoos.A!ml`, a machine-learning verdict, as it did kama-gdk-windows' `packager.exe` on 2026-12-09; the
-binary rebuilt ran clean, and nothing was excluded, which is the owner's to decide.
+binary rebuilt ran clean, and the owner chose to exclude the build output (2026-12-18, `tools/defender-exclusions.ps1`,
+AGENTS.kyoten.md § Build).
 **Next:**
-- **CI on the push,** read first: kyoten's run on this push's last commit, the record (`9a34df3`'s code), every leg,
-  macOS's first since `a399994`; and fps's record on `6a2394d`.
+- **CI on the push,** read first: kyoten's run on `c71a80d`'s push, every leg, macOS's first full run since `a399994`;
+  and fps's record on `6a2394d`. The run on `0527ac5` failed every leg at its first step, the workspace's install: the
+  `miswired` fixture's description, lengthened in `5cfa68d`, was 215 characters, over kama's 200, and no local run
+  reinstalled that fixture. `c71a80d` shortens it, the install green on all 53 projects and the `staged` group with it.
 - **Part 4's mutations, as the practice,** on a worktree of `9a34df3` (`.scratch/s77/unlink-wt.ps1` to remove it): each
   commit's changed lines, `collision_layers.kama`'s and `physics.kama`'s (`fbefea3`), `records.kama`'s (`5cfa68d`),
   `lay.kama`'s `liftName` (`9f2ef6b`), and `emit_loader.kama`'s, `collision_names.kama`'s and the listing's
   (`9a34df3`), each on the fixture of the case it proves, the engine's cases or `physical`. Among them the cases green
   on their first run: three of `fbefea3`'s, two of `9f2ef6b`'s, and the refusal at load, whose red run did not build.
+  On the Windows box, once `tools/defender-exclusions.ps1` has run (AGENTS.kyoten.md § Build): a quarantine mid-run
+  fails every case after it, which reads as a mutation caught.
 - **KYR-82's part 5, several shapes on one body,** laid out from the code, its questions asked then: JOLT-3's compound
   first in `@kama/jolt` (claimed, kama-jolt `dbb9fbc`), then the engine and the tool, a collider under a body a shape of
   it where the build refuses it now, and a child shape naming a collision layer refused, naming its body (physics.md
