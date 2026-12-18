@@ -2156,11 +2156,17 @@ the package's to answer at its move.
   reach; 621 cases natively in debug and release and 601 on wasm, none failed. **This reaches kyoten's audio
   (KYR-15):** the mixer's seed, which a replay or a test gives and a game leaves to the OS; and a sound record's pick
   rule, its random pitch and volume, and `Oldest` among its steal rules.
-- **CI:** the runs on `3cc2302` and `7941066` were cancelled by the pushes after them, as CI's concurrency does; the run
-  on `9f4b7e7` was under way at this record.
-- **Next for the Mac:** AUD-47, a change heard from where it lands, laid out from the code with its questions brought to
-  the owner; then step 5 (buses), step 6 (emitters) and step 7 (`examples/sfx`), its FEATURES rows measured there
-  (kama-audio's AGENTS.audio.md, its **Next**).
+- **AUD-47 decided by the owner** (kama-audio's decision 108, `3e7277d`), each answer as recommended, the first once
+  asked "is that the production answer?" and answered with the engines' own calls (Unreal's `AdjustVolume` and
+  `FadeOut`, miniaudio's fades, FMOD Studio's fade-out stop): a parameter's change from now takes a duration and starts
+  at the quantum its command lands in, from the value there, replacing the parameter's later events; each parameter
+  keeps a smoothing time for its sets, 0 by default; and Web Audio's timed calls keep Web Audio's rule. A fixed margin,
+  Tone.js's lookAhead, was turned down as a stopgap. **This reaches kyoten's audio (KYR-15):** a bus fader, a duck or
+  an emitter moved each frame changes without a click however late the game's frame.
+- **CI:** the runs on `3cc2302`, `7941066` and `9f4b7e7` were each cancelled by the push after them, as CI's
+  concurrency does; the run on `3e7277d`, the same code, was under way at this record.
+- **Next for the Mac:** AUD-47 built test-first from decision 108, then step 5 (buses), step 6 (emitters) and step 7
+  (`examples/sfx`), its FEATURES rows measured there (kama-audio's AGENTS.audio.md, its **Next**).
 
 **The Mac's session of 2026-12-16** (`@kama/audio`'s cost rows, then AUD-30's first part, the fps's sounds). The
 package stays on kama 0.9.1136, as the owner chose for KAUD-22.
