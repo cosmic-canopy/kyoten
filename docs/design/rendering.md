@@ -4933,3 +4933,70 @@ the chat that day.
   notes alone. Nothing is named until kama has the setting. **Rejected:** the loader reading the file a second time as
   a `JsonValue` tree until then, on request, measured at 21 µs to 1.8 ms beside a 1.3 to 5.3 ms load, or on every
   load; and the members left unnamed, as every peer loader leaves them.
+- **2026-12-18, the owner: a reference out of range in a skin, a morph target, an animation or a texture map refuses
+  the file at its pointer, as every other reference the loader reads does** (asked at step 1d's fourth part's third
+  piece's start, "Refuse, as the rest are (Recommended)"). Naming each of them now reads its references, a skin's
+  joints, an animation's target nodes, a material's texture index, and an index past the end of its list is a broken
+  file, glTF-Validator's `UNRESOLVED_REFERENCE`, an Error. The loader refuses every reference it reads that way, at its
+  pointer, *"there is no mesh 7: the file has 3"*, a part nothing draws among them. The peers, read at source: cgltf
+  `85cd62382dfe` refuses the file for any, `CGLTF_PTRFIXUP` returning `CGLTF_ERROR_JSON` (`cgltf.h:2755`), a node's skin
+  (`:6830`) and a texture's image (`:6748`) among them; Godot `49759c5e33b0` refuses it for a skin's joint and an
+  animation channel's node, `ERR_FAIL_INDEX_V(node, p_state->nodes.size(), ERR_PARSE_ERROR)`
+  (`modules/gltf/gltf_document.cpp:3382`, `:3913`), and for a texture prints an error and makes the material without
+  it, `ERR_FAIL_INDEX_V(p_texture, p_state->textures.size(), Ref<Texture2D>())` (`:2530`); glTFast `fdb5805` logs
+  *"Texture #{0} not found"* and makes the material without it (`Material/MaterialGenerator.cs:376`); and three.js r187
+  follows an index unchecked, `const textureDef = json.textures[ textureIndex ]` then `textureDef.source`
+  (`GLTFLoader.js:3330`), so a bad one throws and fails the load wherever it is followed. **Decided:** refused, so the
+  loader holds each reference it reads alike, and nothing changes when the step that draws each comes. **Rejected:**
+  each named as an issue and the file loaded, since nothing draws them yet; and a bad texture index alone named, the
+  material drawn without it, as Godot and glTFast do.
+- **2026-12-18, built: a glTF file's skins, morph targets, animations and texture maps named, step 1d's fourth part's
+  third piece** (kama-graphics 7f550d6, 14d585b, 11edf86 and 1caddbb, their cases sharpened in 9e3f867, 412ff62 and
+  3cbd453), as the owner's entries of 2026-12-17 and 2026-12-18 above. `notDrawn()` lists four kinds more, each a
+  `GLTFUndrawn` carrying the file's indices: `MorphTargets`, a primitive's mesh and primitive and how many targets it
+  has, at `/meshes/m/primitives/p/targets` (FEATURES: morph-targets); `TextureMap`, a material, its slot, a new
+  `GLTFTextureSlot` (`BaseColor`, `MetallicRoughness`, `Normal`, `Occlusion` or `Emissive`), and the texture it names,
+  at the texture info's own pointer, `/materials/i/pbrMetallicRoughness/baseColorTexture` and so on (FEATURES:
+  normal-maps for a normal map, texture-maps for the rest); `Skin`, at `/skins/i` (FEATURES: skinning); and `Animation`,
+  at `/animations/i` (FEATURES: clips). The records read of each only what it references, and each reference out of
+  range is refused at its pointer, as the owner's entry of 2026-12-18 has it: a node's `skin`; a skin's `joints`,
+  `skeleton` and `inverseBindMatrices`; each of a primitive's targets' accessors, as its attributes' are; an animation's
+  channels' `sampler` and `target.node`, and its samplers' `input` and `output`; a material's five texture infos'
+  `index`; a texture's `source` and `sampler`; and an image's `bufferView`. A member glTF requires and the file leaves
+  out is refused as the rest are, at its pointer by kama's reader: a skin's `joints`, an animation's `channels` and
+  `samplers`, a channel's `sampler` and `target`, a sampler's `input` and `output`, and a texture info's `index`.
+  **Settled at the step, for the owner to object to:**
+  - **the order:** a primitive's morph targets just after its own item, where it has one, a material's maps just after
+    its own in glTF's order of the five, and the skins and the animations last, after the lights;
+  - **one item for a primitive's targets,** carrying their count, not one a target, as r187 holds a primitive's targets
+    together, one array a geometry's `morphAttributes` (`geometry.morphAttributes.position = morphPositions`,
+    `GLTFLoader.js:2510`);
+  - **a map, not a texture, is listed,** so a texture, image or sampler no material names is not, which is the
+    validator's `UNUSED_OBJECT`, a note, the next piece;
+  - **a new FEATURES row, `texture-maps`,** for the base color, metallic-roughness, occlusion and emissive maps, beside
+    `normal-maps`, which a normal map takes;
+  - **a skin without its `joints` is refused,** as glTF requires the member, and an empty list is read, which the
+    validator names `EMPTY_ENTITY`, an Error (`getIndicesList` in `lib/src/utils.dart`), a skin's rule named with the
+    step that draws it; and a channel with no `node`, KHR_animation_pointer's, is held to nothing;
+  - **the refusals' order:** a primitive's targets after its attributes, then after the lights the skins, the animations
+    and the texture maps, material by material, then each texture and each image;
+  - **nothing else of each is read:** a skin's joint count against its matrices, a sampler's `interpolation`, a
+    texture's sampler's filters and an image's `uri` and `mimeType` among them, each read whole with the step that draws
+    it, its validator rules with it.
+
+  Six cases, each written first, the tests' check red on the missing API: a skin listed, used by a node or by none; the
+  skins after the lights; a primitive's morph targets; a material's texture maps, in their order, each with its texture;
+  an animation, with a KHR_animation_pointer channel; and one refusal case holding each reference above. The words case
+  holds each new kind, the five maps among them. Each case was green on its first run, so each is proved by mutation,
+  each mutation run alone and the code restored byte for byte: the skins' 29, 23 caught at first; the morph targets' 17,
+  all caught; the animations' 32, 23 caught at first and one kama refused to build, written again; and the texture maps'
+  42, 35 caught at first and one kama refused to build, written again. Each one missed was given a case and caught on
+  its re-run: a reference held to a list of another kind of the same length in every case, a joint or a skeleton held to
+  the skins, inverse bind matrices to the nodes, a map's texture or a texture's sampler to the images, an image's buffer
+  view to the accessors, each given lists of two lengths; an index past the end or below 0 kept, inverse bind matrices'
+  and a sampler's input; only the first node's skin or the first skin held; a channel's or a sampler's pointer written
+  with its animation's index, the case's faults all at index 0 until they moved to the second animation's third channel
+  and sampler; a member glTF requires read as optional, an animation's samplers, a channel's sampler and a sampler's
+  output; and the words of three of the five maps, which the words case had not held. Natively on 0.9.1126 in debug, on
+  the 4090: 1,230 cases, none failed (1,224 before). On 0.9.1165 the new code checks, the older test files' 12 errors
+  and `@kama/gpu` 0.1.0's left as before; the cube's web code is unchanged to the byte, 207,841 B on emcc 7.0.4.

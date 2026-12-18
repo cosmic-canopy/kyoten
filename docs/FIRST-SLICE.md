@@ -5517,29 +5517,34 @@ commit:
     point or spot light a `Group` standing in; `GLTF.cameras()` and `directionalLights()`, one for each node that uses
     one, `cameraIndexOf` and `lightIndexOf(object:)`, and `GLTFLoader.loadCameras()` and `loadLights()`, on by default;
     and a camera or light refused only where it cannot be drawn as the file means it (5e1a75a, c228f48);
-  - step 1d's fourth part's first two pieces, the owner's answers of 2026-12-14, 2026-12-16 and 2026-12-17 (rendering.md
-    § Decided, an entry each): `GLTF.notDrawn()`, what a file holds that the library does not draw yet, typed, printed
-    once by default through the library's one stderr line, `graphics::report` (87e97f2, 392a619); and `GLTF.issues()`,
-    the rules a drawn file breaks and the loader reads past, each a `GLTFRule` carrying glTF-Validator's code and
-    severity, 57 of its codes, the notes checked only when `GLTFLoader.checkNotes()` asks, none failing a load (b48a2fe
-    to 5386672, its cases sharpened in bd3f9dd, 0f46211, 14bf957, c859eee, d33b2f2 and 368514d); and a buffer's uri read
-    as glTF's IRI, as r187 reads it, a name in UTF-8 or with a space handed to the resolver as written and a data uri's
-    scheme read in any case, the owner's answer of 2026-12-17 (acfab13, its cases sharpened in 288e216).
+  - step 1d's fourth part's first three pieces, the owner's answers of 2026-12-14 to 2026-12-18 (rendering.md § Decided,
+    an entry each): `GLTF.notDrawn()`, what a file holds that the library does not draw yet, typed, printed once by
+    default through the library's one stderr line, `graphics::report` (87e97f2, 392a619); and `GLTF.issues()`, the rules
+    a drawn file breaks and the loader reads past, each a `GLTFRule` carrying glTF-Validator's code and severity, 57 of
+    its codes, the notes checked only when `GLTFLoader.checkNotes()` asks, none failing a load (b48a2fe to 5386672, its
+    cases sharpened in bd3f9dd, 0f46211, 14bf957, c859eee, d33b2f2 and 368514d); and a buffer's uri read as glTF's IRI,
+    as r187 reads it, a name in UTF-8 or with a space handed to the resolver as written and a data uri's scheme read in
+    any case, the owner's answer of 2026-12-17 (acfab13, its cases sharpened in 288e216); and a file's skins, morph
+    targets, animations and texture maps named in `notDrawn()`, the records reading of each only what it references, and
+    a reference out of range refused at its pointer as every other is (7f550d6, 14d585b, 11edf86 and 1caddbb, their
+    cases sharpened in 9e3f867, 412ff62 and 3cbd453).
 
-  Each has its built entry in rendering.md § Decided, 2026-12-13 to 2026-12-17, and the version's decision is in
-  web-and-native.md § Decided. The owner decided where the loader lives; that a `BufferAttribute` keeps its type, one type holding a typed
-  enum, a constructor a component type; that a light is aimed by a typed `LightAim`; that nodes carry three.js's names;
-  that the package moves to 0.2.0; that `getObjectByName` searches a node's children until KR-395 lands; and, after a
-  survey of the peers each time, that a material's state is one `MaterialState`, that a geometry with no normals is
-  shaded flat while it is drawn, that vertex colours take a material's `vertexColors`, off by default, that the glTF
-  loader refuses only what cannot be drawn as the file means it, that what it built is reached by its type, at the
-  file's index, a scene's object reached as any object once kama narrows a contract (KY-14), and that a file's cameras
-  and lights are placed by default, a switch on the loader skipping them, and listed by their type; that what the
-  loader reads and does not draw is listed, typed, and printed once by default; and that the rules a drawn file breaks
-  are listed beside it, typed, each with the validator's code and severity, its notes only when a switch asks; that a
-  buffer's uri is read as glTF's IRI, as r187 reads it; that a file's skins, morph targets, animations and texture maps
-  are named now, each read whole with the step that draws it; and that a member glTF does not define is named by
-  default, a Warning, through a setting kama's JSON reader is asked for (KY-90).
+  Each has its built entry in rendering.md § Decided, 2026-12-13 to 2026-12-18, and the version's decision is in
+  web-and-native.md § Decided. The owner decided where the loader lives; that a `BufferAttribute` keeps its type, one
+  type holding a typed enum, a constructor a component type; that a light is aimed by a typed `LightAim`; that nodes
+  carry three.js's names; that the package moves to 0.2.0; that `getObjectByName` searches a node's children until
+  KR-395 lands; and, after a survey of the peers each time, that a material's state is one `MaterialState`, that a
+  geometry with no normals is shaded flat while it is drawn, that vertex colours take a material's `vertexColors`, off
+  by default, that the glTF loader refuses only what cannot be drawn as the file means it, that what it built is reached
+  by its type, at the file's index, a scene's object reached as any object once kama narrows a contract (KY-14), and
+  that a file's cameras and lights are placed by default, a switch on the loader skipping them, and listed by their
+  type; that what the loader reads and does not draw is listed, typed, and printed once by default; and that the rules a
+  drawn file breaks are listed beside it, typed, each with the validator's code and severity, its notes only when a
+  switch asks; that a buffer's uri is read as glTF's IRI, as r187 reads it; that a file's skins, morph targets,
+  animations and texture maps are named now, each read whole with the step that draws it; and that a member glTF does
+  not define is named by default, a Warning, through a setting kama's JSON reader is asked for (KY-90); and that a
+  reference out of range in a skin, a morph target, an animation or a texture map refuses the file, as every other
+  reference does.
 - **Readied at the owner's word** ("we don't need to wait on the linux box. can you get things ready for the next
   session?", 2026-12-16): the Safari block is the Mac's, beside its other items in § Where it stands, and nothing here
   waits on it. The fetch found kama-jolt `e3423b1`, its 0.1.1 readied (JOLT-16), fast-forwarded here, and the Windows
@@ -5552,13 +5557,15 @@ commit:
   itself waits on (KY-58); KY-87 is filed as KR-548, claimed by kama's Windows box, both now in their rows of
   KAMA_GAPS.md; and KR-532, `const` as a type argument for what a handle points at, is in its spike, the answer to
   what 0.9.1165 makes read-only below.
-- **Its session of 2026-12-16 and 2026-12-17: step 1d's fourth part's first two pieces,** built above, its kama-graphics
-  commits, 87e97f2 to 368514d, pushed at the owner's word on 2026-12-17, CI green on Linux, Windows and macOS on
-  368514d; then the uris read as r187 reads them, acfab13 and 288e216, waiting on the owner's word to push. Every case
-  green on its first run was proved by mutation: `notDrawn()`'s 66 mutations, all caught; `issues()`' 651 over ten
-  commits, 590 caught at first, each one missed given a case and caught on its re-run, shown equivalent, or its code
-  dropped as dead; and the uris' 17, 13 caught at first, the four missed each given a case and caught (rendering.md §
-  Decided, 2026-12-17, the built entries). Found on the way:
+- **Its session of 2026-12-16 to 2026-12-18: step 1d's fourth part's first three pieces,** built above, its
+  kama-graphics commits, 87e97f2 to 368514d, pushed at the owner's word on 2026-12-17, CI green on Linux, Windows and
+  macOS on 368514d; then the uris read as r187 reads them, acfab13 and 288e216, pushed at the owner's word on
+  2026-12-17, CI green on the three on 288e216; and part 3, 7f550d6 to 3cbd453, waiting on the owner's word to push.
+  Every case green on its first run was proved by mutation: `notDrawn()`'s 66 mutations, all caught; `issues()`' 651
+  over ten commits, 590 caught at first, each one missed given a case and caught on its re-run, shown equivalent, or its
+  code dropped as dead; the uris' 17, 13 caught at first, the four missed each given a case and caught; and part 3's
+  120, 98 caught at first and two kama refused to build, written again, each one missed given a case and caught on its
+  re-run (rendering.md § Decided, 2026-12-17 and 2026-12-18, the built entries). Found on the way:
   - **three kinds of uri the loader refuses and three.js r187 loads,** each where it can be drawn as the file means it:
     a uri in UTF-8, as Khronos' own `Unicode❤♻Test` names its buffer, which glTF's schema allows, "IRI (or URI)"; one
     with an unescaped space; and a data uri whose scheme is in capitals. std's percent decoder, which the loader reads a
@@ -5581,14 +5588,12 @@ commit:
     ms for VirtualCity's 236 KB beside 3.3 ms (glTF-Sample-Assets `6927e3f720`), an upper bound, since the records would
     be filled from the tree in place of the text.
 - **Next here,** each the owner's first where it is a decision:
-  1. **part 3, named now** (the owner, 2026-12-17, "Name now, read later"): `notDrawn()` lists each skin, morph target,
-     animation and texture map by its pointer and kind, and the records read of each only what it references, which they
-     skip today (`schema.kama`): a skin's joints, skeleton and inverse bind matrices, and a node's skin and weights; a
-     primitive's targets and a mesh's weights; an animation's channels' nodes and its samplers' accessors; and a
-     material's texture infos, each texture's image and sampler, and an image's buffer view. FEATURES has rows for
-     skinning, morph targets and clip playback, and none for a material's texture maps, which the step proposes. A
-     reference among them out of range is a question at the step, refused as the rest are or named, since nothing draws
-     it yet. Then `UNUSED_OBJECT` and `NODE_EMPTY`, notes, which follow every reference the file holds;
+  1. **`UNUSED_OBJECT` and `NODE_EMPTY`,** glTF-Validator's notes that follow every reference a file holds, named in
+     `issues()` when `checkNotes()` asks, now that part 3 has the records read each reference: an object nothing in the
+     file names, over the validator's collections in `gltf.dart`, an animation's sampler no channel uses and a
+     `TEXCOORD_n` no map reads among them; and a node that is not a joint and holds nothing, no children, mesh, camera,
+     extensions or extras. Which objects count as used where an extension the loader does not read names one, a
+     `KHR_materials_*` texture among them, is a question at its start;
   2. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
      each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then.
 
