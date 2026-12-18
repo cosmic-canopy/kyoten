@@ -4,7 +4,7 @@
   "license": "MIT OR Apache-2.0",
   "kind": "executable",
   "kama": ">=0.9.1165",
-  "description": "a fixture: backends and a collision matrix named outside the game's root records file, in a module's records and a dependency's, and a collision matrix in a game with no physics world, refused from the records alone",
+  "description": "a fixture: backends and a collision matrix outside the root records file, in a module's records and a dependency's, and a collision matrix with no physics world, each refused from the records alone",
   "entry": "src/app.kama",
   "dependencies": {
     "kyoten": { "path": "../../../../../engine" },
