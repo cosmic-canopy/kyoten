@@ -1,0 +1,196 @@
+// A collision layer as records write it, `"CollisionLayer": { "name": "Enemy" }` (physics.md § Decided, 2026-12-17,
+// questions 35 and 36): a name the component does not hold, which the loader resolves against the game's collision
+// matrix, the root records' `collisionMatrix`, as it lays each prefab and placement. The build reads each name as the
+// loader will, through kyoten::content's `liftName` and the matrix's own `layerNamed`, so the two refuse in the same
+// words, variants and content layers applied: a name that is not a string, an empty one, and one naming no collision
+// layer of the game's.
+
+import { std::collections::DynamicArray, std::collections::SortedMap, std::io::IoError, std::memory::Owned,
+         std::fs::exists, kyoten::content::LoadRefusals, kyoten::content::Subtree, kyoten::content::Placement,
+         kyoten::content::liftName, kyoten::content::LiftedName, kyoten::content::subjectOf,
+         kyoten::content::RecordSource, kyoten::content::FolderSource, kyoten::content::LayerStack,
+         kyoten::content::Content, kyoten::content::readScene, kyoten::physics::CollisionMatrix,
+         kyoten::physics::CollisionLayer, Manifest, Records, Index, Refusals, Family, Component, spellingsOf, shownName,
+         addOnce, rootRecordsFile };
+
+export { collisionLayerPath, collisionLayerKey, holdsCollisionLayer, checkCollisionLayers, checkPlacedCollisionLayers,
+         collisionListing };
+
+// The component a record names its collision layer in.
+fn string collisionLayerPath() { return "kyoten::physics::CollisionLayer"; }
+
+// The key it writes the name under, which the component does not hold.
+fn string collisionLayerKey() { return "name"; }
+
+// Whether a family holds a collision layer, whose name its prefab and placement functions resolve.
+fn bool holdsCollisionLayer(const ref Family f) {
+    foreach (const ref Component c in f.components().iterConst()) {
+        if (c.path() == collisionLayerPath()) { return true; }
+    }
+    return false;
+}
+
+// `lifted` resolved against `matrix` as the generated loader resolves it, a name naming no collision layer refused in
+// `found` on the file that wrote it.
+fn void resolveNamed(const ref LiftedName lifted, const ref CollisionMatrix matrix, ref LoadRefusals found) {
+    if (lifted.isNone()) { return; }
+    DynamicArray<string> why = DynamicArray.empty();
+    Optional<CollisionLayer> named = matrix.layerNamed(name: lifted.name(), said: lifted.said(), why: why);
+    foreach (const ref string w in why.iterConst()) { found.add(where: lifted.file(), what: w); }
+}
+
+// The collision layer of every entity the content makes, its prefabs, their variants and their children, as records
+// write it, each refusal said once: a variant's chain lays its base's trees again.
+unsafe fn void checkCollisionLayers(const ref Records r, const ref Index idx, const ref DynamicArray<Family> families,
+                                    ref Refusals no) {
+    SortedMap<string, bool> said = SortedMap.empty();
+    foreach (const ref Family f in families.iterConst()) {
+        foreach (const ref Component c in f.components().iterConst()) {
+            if (c.path() != collisionLayerPath()) { continue; }
+            string shown = shownName(c: c, idx: idx);
+            DynamicArray<string> spellings = spellingsOf(c: c, idx: idx);
+            foreach (const ref string e in f.members().iterConst()) {
+                LoadRefusals quiet = LoadRefusals.make();
+                DynamicArray<Subtree> trees = r.content().subtreesOf(prefab: e, spellings: spellings, no: quiet);
+                LoadRefusals found = LoadRefusals.make();
+                LiftedName lifted = liftName(trees: trees, key: collisionLayerKey(), component: shown, no: found);
+                resolveNamed(lifted: lifted, matrix: r.collisionMatrix(), found: found);
+                addOnce(found: found, said: said, no: no);
+            }
+        }
+    }
+}
+
+// The collision layer a placement's values name, read as the loader's `lay_` function reads it.
+unsafe fn void checkPlacedCollisionLayers(const ref Placement p, const ref Family f, const ref Records r,
+                                          const ref Index idx, ref LoadRefusals found) {
+    foreach (const ref Component c in f.components().iterConst()) {
+        if (c.path() != collisionLayerPath()) { continue; }
+        DynamicArray<string> spellings = spellingsOf(c: c, idx: idx);
+        DynamicArray<Subtree> trees = p.subtreesOf(spellings: spellings);
+        LiftedName lifted = liftName(trees: trees, key: collisionLayerKey(), component: shownName(c: c, idx: idx),
+                                     no: found);
+        resolveNamed(lifted: lifted, matrix: r.collisionMatrix(), found: found);
+    }
+}
+
+// What names an entity's collision layer, as the listing says it: its own record, nothing (it is then in `Default`), or
+// the record it is laid from, a variant's base or a placement's prefab.
+fn string namedBy(const ref string own, const ref LiftedName lifted) {
+    if (lifted.isNone()) { return ": names none"; }
+    if (lifted.subject() == own) { return ""; }
+    return ": named by " + lifted.subject() + ", " + lifted.file();
+}
+
+// The collision layer `lifted` names in `matrix`, `Default`'s 0 when it names none, or -1 when it names none of the
+// game's, which the build refuses first.
+fn isize layerOfName(const ref LiftedName lifted, const ref CollisionMatrix matrix) {
+    if (lifted.isNone()) { return 0; }
+    Optional<uint32> n = matrix.layerNumber(name: lifted.name());
+    return match (n) { case Some(value: v): cast<isize>(v); case None: -1; };
+}
+
+// The game's collision matrix and what is in each collision layer, as `kyoten collision-layers` prints it (physics.md
+// § Decided, 2026-12-16, question 31's condition, and 2026-12-17, questions 35 and 36): each collision layer in the
+// matrix's order, `Default` first, with the collision layers it meets, then each prefab, variant and child holding a
+// collision layer in it, by path, and each placement of the first scene, by its placed name, each with its file, and
+// with what names its collision layer when its own record does not. Its lines end in no newline.
+unsafe fn string collisionListing(const ref Manifest game, const ref Records r, const ref Index idx,
+                                  const ref DynamicArray<Family> families) {
+    isize count = r.collisionMatrix().layerCount();
+    // Each line, by the path or placed name it lists, and the collision layer it is in.
+    SortedMap<string, string> entityLines = SortedMap.empty();
+    SortedMap<string, string> placedLines = SortedMap.empty();
+    SortedMap<string, isize> placedIn = SortedMap.empty();
+    // The collision layer of each prefab, variant and child, by its path, and what names it, for the placements laid
+    // from it.
+    SortedMap<string, isize> layerOf = SortedMap.empty();
+    SortedMap<string, string> namerOf = SortedMap.empty();
+    foreach (const ref Family f in families.iterConst()) {
+        foreach (const ref Component c in f.components().iterConst()) {
+            if (c.path() != collisionLayerPath()) { continue; }
+            DynamicArray<string> spellings = spellingsOf(c: c, idx: idx);
+            string shown = shownName(c: c, idx: idx);
+            foreach (const ref string e in f.members().iterConst()) {
+                LoadRefusals quiet = LoadRefusals.make();
+                DynamicArray<Subtree> trees = r.content().subtreesOf(prefab: e, spellings: spellings, no: quiet);
+                LiftedName lifted = liftName(trees: trees, key: collisionLayerKey(), component: shown, no: quiet);
+                isize at = layerOfName(lifted: lifted, matrix: r.collisionMatrix());
+                if (at < 0) { continue; }
+                string own = subjectOf(path: e);
+                string file = r.content().fileOf(prefab: e);
+                string by = namedBy(own: own, lifted: lifted);
+                entityLines.put(key: copy e, value: own + ", " + file + by);
+                layerOf.put(key: copy e, value: at);
+                namerOf.put(key: copy e, value: lifted.isNone() ? ": names none" : ": named by " + lifted.subject() + ", " + lifted.file());
+            }
+        }
+    }
+    // Each placement of the first scene, its own name over its prefab's.
+    string root = game.root() + "/content";
+    if (exists(path: root)) {
+        Result<FolderSource, IoError> opened = FolderSource.open(root: root, label: "content");
+        LayerStack stack = LayerStack.make();
+        bool open = false;
+        match (give opened) {
+            case Ok(value: folder): { Owned<RecordSource> boxed = give folder; stack.push(source: give boxed); open = true; }
+            case Err(error: e): { }
+        };
+        if (open) {
+            LoadRefusals quiet = LoadRefusals.make();
+            Content scene = readScene(stack: stack, prefabs: r.prefabNames(), firstScene: r.firstScene(),
+                                      firstSceneFile: r.firstSceneFile(), no: quiet);
+            foreach (const ref Placement p in scene.placements().iterConst()) {
+                if (!layerOf.contains(key: p.prefab())) { continue; }
+                foreach (const ref Family f in families.iterConst()) {
+                    if (!f.members().contains(item: p.prefab())) { continue; }
+                    foreach (const ref Component c in f.components().iterConst()) {
+                        if (c.path() != collisionLayerPath()) { continue; }
+                        DynamicArray<Subtree> trees = p.subtreesOf(spellings: spellingsOf(c: c, idx: idx));
+                        LiftedName lifted = liftName(trees: trees, key: collisionLayerKey(), component: shownName(c: c, idx: idx),
+                                                     no: quiet);
+                        string own = "placement `" + p.placed() + "`";
+                        if (lifted.isNone()) {
+                            isize at = layerOf.getRef(key: p.prefab());
+                            placedLines.put(key: copy p.placed(), value: own + ", " + p.file() + namerOf.getRef(key: p.prefab()));
+                            placedIn.put(key: copy p.placed(), value: at);
+                        } else {
+                            isize at = layerOfName(lifted: lifted, matrix: r.collisionMatrix());
+                            if (at >= 0) {
+                                placedLines.put(key: copy p.placed(), value: own + ", " + p.file());
+                                placedIn.put(key: copy p.placed(), value: at);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    string name = copy game.name();
+    string t = "kyoten: the collision matrix of `${name}`, from " + rootRecordsFile(game: game) + ", and what is in each collision layer:";
+    isize l = 0;
+    while (l < count) {
+        CollisionLayer layer = CollisionLayer.of(number: cast<uint32>(l));
+        string meets = "";
+        DynamicArray<string> met = DynamicArray.empty();
+        foreach (isize m in r.collisionMatrix().setOf(layer: layer).meets()) { met.add(item: copy r.collisionMatrix().layerName(layer: m)); }
+        isize i = 0;
+        while (i < met.length()) {
+            if (i > 0) { meets = meets + (i == met.length() - 1 ? " and " : ", "); }
+            meets = meets + met[i];
+            i = i + 1;
+        }
+        if (met.length() == 0) { meets = "none"; }
+        string lines = "";
+        foreach (string e in entityLines) {
+            if (layerOf.getRef(key: e) == l) { lines = lines + "\n    " + entityLines.getRef(key: e); }
+        }
+        foreach (string p in placedLines) {
+            if (placedIn.getRef(key: p) == l) { lines = lines + "\n    " + placedLines.getRef(key: p); }
+        }
+        string head = "\n  " + r.collisionMatrix().layerName(layer: l) + ", meeting " + meets;
+        t = t + head + (lines.isEmpty() ? ": nothing" : ":" + lines);
+        l = l + 1;
+    }
+    return t;
+}

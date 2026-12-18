@@ -119,6 +119,71 @@ fn string brokenMatrixRoot() {
         with: "{ \"collisionMatrix\": [ { \"name\": \"Player\", \"meets\": [\"Enmy\"] }, { \"name\": \"Player\" } ],\n  \"backends\":");
 }
 
+// The root records a run writes over `physical`'s with a collision matrix of four collision layers past `Default`
+// (physics.md § Decided, 2026-12-17, questions 35 and 36), numbered in its order: `Player` 1, meeting `Default` and
+// `Wall`; `Wall` 2, meeting `Player`; `Glass` 3, meeting `Player`; and `Ghost` 4, meeting none.
+fn string layeredRoot() {
+    return rootRecord().replace(old: "{ \"backends\":",
+        with: "{ \"collisionMatrix\": [ { \"name\": \"Player\", \"meets\": [\"Default\", \"Wall\"] }, { \"name\": \"Wall\", \"meets\": [\"Player\"] },\n"
+            + "                       { \"name\": \"Glass\", \"meets\": [\"Player\"] }, { \"name\": \"Ghost\" } ],\n  \"backends\":");
+}
+
+// The content record a run writes over `physical`'s to name collision layers: the wall's `Wall`, the player's `Player`,
+// a `from` variant of the wall naming its own, `glass`, and one naming none, `fence`.
+fn string layeredRecord() {
+    return physicalRecord().replace(old: "\"wall\": { \"Collider\": {} }",
+            with: "\"wall\": { \"Collider\": {}, \"CollisionLayer\": { \"name\": \"Wall\" } },\n"
+                + "               \"glass\": { \"from\": \"wall\", \"CollisionLayer\": { \"name\": \"Glass\" } },\n"
+                + "               \"fence\": { \"from\": \"wall\" }")
+        .replace(old: "\"player\": { \"Character\": {} }",
+                 with: "\"player\": { \"Character\": {}, \"CollisionLayer\": { \"name\": \"Player\" } }");
+}
+
+// The scene a run writes over `physical`'s with those: the floor a wall placed in `Ghost`, the north wall glass, and
+// the south a fence.
+fn string layeredScene() {
+    return sceneRecord().replace(old: "\"floor\": { \"prefab\": \"wall\", \"values\": { ",
+            with: "\"floor\": { \"prefab\": \"wall\", \"values\": { \"CollisionLayer\": { \"name\": \"Ghost\" }, ")
+        .replace(old: "\"north\": { \"prefab\": \"wall\"", with: "\"north\": { \"prefab\": \"glass\"")
+        .replace(old: "\"south\": { \"prefab\": \"wall\"", with: "\"south\": { \"prefab\": \"fence\"");
+}
+
+// How many times `part` occurs in `text`, none overlapping.
+fn isize occurrences(const ref string text, const ref string part) {
+    isize n = 0;
+    string rest = copy text;
+    bool more = true;
+    while (more) {
+        Optional<isize> at = rest.find(substring: part);
+        match (at) {
+            case Some(value: i): {
+                n = n + 1;
+                rest = rest.substring(start: i + part.length(), end: rest.length());
+            }
+            case None: { more = false; }
+        };
+    }
+    return n;
+}
+
+// "" when each of `lines` is in `text`, in their order, or what is missing.
+fn string inOrder(const ref string text, const ref DynamicArray<string> lines) {
+    string rest = copy text;
+    foreach (const ref string l in lines.iterConst()) {
+        Optional<isize> at = rest.find(substring: l);
+        match (at) {
+            case Some(value: i): { rest = rest.substring(start: i + l.length(), end: rest.length()); }
+            case None: { return "no `" + l + "` after the lines before it in: " + text; }
+        };
+    }
+    return "";
+}
+
+// The game's collision layers, as a refusal names them.
+fn string layeredNames() {
+    return "its collision layers are `Default`, `Player`, `Wall`, `Glass` and `Ghost`, in the root records' `collisionMatrix`";
+}
+
 // The sim records `physical` holds, which a test writes over for one run, then puts back.
 fn string simRecord() {
     return "{ \"components\": { \"Door\": { \"requires\": [\"kyoten::world::WorldTransform\"], \"note\": \"a door the game slides\" } },\n"
@@ -463,4 +528,101 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
     says(t: t, name: "physical: a collision layer the matrix writes twice is refused on the root records file",
          r: broken, words: allOf(a: onRoot + "`collisionMatrix` names collision layer `Player` twice: write each once, its row naming every collision layer it meets",
                                  b: "", c: ""));
+
+    // A body's collision layer as records name it, resolved at load against the game's collision matrix (physics.md
+    // § Decided, 2026-12-17, questions 35 and 36): the prefab's; a `from` variant's own, or its base's where it names
+    // none; and a placement's own over its prefab's. The fake prints each pair as its body is added, in placed-name
+    // order: the floor, the north wall, the player, the south wall.
+    write(path: root, text: layeredRoot());
+    write(path: record, text: layeredRecord());
+    write(path: scene, text: layeredScene());
+    DynamicArray<string> layeredFlags = DynamicArray.empty();
+    Ran layered = s.kyoten(command: "run", game: "physical", more: toTheGame(flags: give layeredFlags, options: physicalOptions()));
+    // `kyoten collision-layers` on it: what is in each collision layer, and what names it (physics.md § Decided,
+    // 2026-12-16, question 31's condition).
+    Ran listed = s.kyoten(command: "collision-layers", game: "physical", more: none());
+    // A content file edited after the build, as a mod's is, refused at load in the build's words: the wall's name
+    // misspelt, with the loader the run above generated, run by kama as the tool runs it, `--webgpu` with it.
+    write(path: record, text: layeredRecord().replace(old: "{ \"name\": \"Wall\" }", with: "{ \"name\": \"Wal\" }"));
+    DynamicArray<string> loadArgs = DynamicArray.empty();
+    loadArgs.add(item: "run");
+    loadArgs.add(item: s.fixture(at: "physical/kama.json"));
+    loadArgs.add(item: "--webgpu");
+    loadArgs.add(item: "--");
+    DynamicArray<string> loadOptions = physicalOptions();
+    foreach (const ref string o in loadOptions.iterConst()) { loadArgs.add(item: copy o); }
+    Ran edited = s.kamaRun(argv: loadArgs);
+    // Each misuse refused at build, in the loader's words: a prefab's name misspelt, a variant's written as a number,
+    // and a placement's misspelt.
+    write(path: record, text: layeredRecord().replace(old: "{ \"name\": \"Wall\" }", with: "{ \"name\": \"Wal\" }")
+                                             .replace(old: "{ \"name\": \"Glass\" }", with: "{ \"name\": 3 }"));
+    write(path: scene, text: layeredScene().replace(old: "{ \"name\": \"Ghost\" }", with: "{ \"name\": \"Gost\" }"));
+    Ran misnamed = s.kyoten(command: "generate", game: "physical", more: none());
+    write(path: root, text: rootRecord());
+    write(path: record, text: physicalRecord());
+    write(path: scene, text: sceneRecord());
+    Ran plain = s.kyoten(command: "collision-layers", game: "physical", more: none());
+
+    ranAs(t: t, name: "physical: bodies in collision layers their records name run", r: layered, want: 0, says: "");
+    DynamicArray<string> added = linesAfter(text: layered.said(), prefix: "collision layer: ");
+    check(t: t, name: "physical: a prefab's collision layer, named, is its body's: the south wall, a variant naming none, in its base's `Wall`, meeting `Player`",
+          ok: added.contains(item: "static at 0 0 1000 in 2 meets 1"), why: layered.said());
+    check(t: t, name: "physical: a `from` variant's own collision layer is its body's: the north wall, glass, in `Glass`",
+          ok: added.contains(item: "static at 0 0 -1000 in 3 meets 1"), why: layered.said());
+    check(t: t, name: "physical: a placement's own collision layer is laid over its prefab's: the floor, a wall placed in `Ghost`, meeting none",
+          ok: added.contains(item: "static at 0 -50 0 in 4 meets none"), why: layered.said());
+    check(t: t, name: "physical: a character's collision layer, named, is its own: the player's `Player`, meeting `Default`, `Wall` and `Glass`, whose row names it",
+          ok: added.contains(item: "character in 1 meets 0,2,3"), why: layered.said());
+    isize addedCount = added.length();
+    check(t: t, name: "physical: each body and character is added once, in one collision layer",
+          ok: addedCount == 4, why: "${addedCount} lines of `collision layer: ` in: " + layered.said());
+
+    ranAs(t: t, name: "physical: a collision layer's name misspelt in a content file edited after the build is refused at load, in the build's words",
+          r: edited, want: 1,
+          says: "kyoten: refused at load: content/physical.records.json: prefab `wall`, `CollisionLayer`: `name` names `Wal`, which is no collision layer of the game's: " + layeredNames());
+
+    ranAs(t: t, name: "physical: a collision layer named wrong is refused at build", r: misnamed, want: 1, says: "");
+    says(t: t, name: "physical: a prefab's collision layer naming none of the game's is refused at build, naming the game's",
+         r: misnamed, words: allOf(a: "content/physical.records.json: prefab `wall`, `CollisionLayer`: `name` names `Wal`, which is no collision layer of the game's: " + layeredNames(),
+                                   b: "", c: ""));
+    says(t: t, name: "physical: a variant's collision layer written as anything but a string is refused at build, naming the string form",
+         r: misnamed, words: allOf(a: "content/physical.records.json: prefab `glass`, `CollisionLayer`: `name` holds a name, written as a string, and it is 3",
+                                   b: "", c: ""));
+    says(t: t, name: "physical: a placement's collision layer naming none of the game's is refused at build, on the scene's file",
+         r: misnamed, words: allOf(a: "content/scenes/hello/zone.0.0.records.json: placement `floor`, `CollisionLayer`: `name` names `Gost`, which is no collision layer of the game's: " + layeredNames(),
+                                   b: "", c: ""));
+    DynamicArray<string> listing = DynamicArray.empty();
+    listing.add(item: "kyoten: the collision matrix of `physical`, from src/physical.records.json, and what is in each collision layer:");
+    listing.add(item: "  Default, meeting Default and Player: nothing");
+    listing.add(item: "  Player, meeting Default, Wall and Glass:");
+    listing.add(item: "    prefab `player`, content/physical.records.json");
+    listing.add(item: "    placement `player`, content/scenes/hello/zone.0.0.records.json: named by prefab `player`, content/physical.records.json");
+    listing.add(item: "  Wall, meeting Player:");
+    listing.add(item: "    prefab `fence`, content/physical.records.json: named by prefab `wall`, content/physical.records.json");
+    listing.add(item: "    prefab `wall`, content/physical.records.json");
+    listing.add(item: "    placement `south`, content/scenes/hello/zone.0.0.records.json: named by prefab `wall`, content/physical.records.json");
+    listing.add(item: "  Glass, meeting Player:");
+    listing.add(item: "    prefab `glass`, content/physical.records.json");
+    listing.add(item: "    placement `north`, content/scenes/hello/zone.0.0.records.json: named by prefab `glass`, content/physical.records.json");
+    listing.add(item: "  Ghost, meeting none:");
+    listing.add(item: "    placement `floor`, content/scenes/hello/zone.0.0.records.json");
+    ranAs(t: t, name: "physical: `kyoten collision-layers` ends with 0", r: listed, want: 0, says: "");
+    check(t: t, name: "physical: `kyoten collision-layers` prints each collision layer in the matrix's order, what it meets, and what is in it, by file and entity, with what names it",
+          ok: inOrder(text: listed.said(), lines: listing).isEmpty(), why: inOrder(text: listed.said(), lines: listing));
+    DynamicArray<string> onDefault = DynamicArray.empty();
+    onDefault.add(item: "  Default, meeting Default:");
+    onDefault.add(item: "    prefab `player`, content/physical.records.json: names none");
+    onDefault.add(item: "    prefab `wall`, content/physical.records.json: names none");
+    onDefault.add(item: "    placement `floor`, content/scenes/hello/zone.0.0.records.json: names none");
+    onDefault.add(item: "    placement `north`, content/scenes/hello/zone.0.0.records.json: names none");
+    onDefault.add(item: "    placement `player`, content/scenes/hello/zone.0.0.records.json: names none");
+    onDefault.add(item: "    placement `south`, content/scenes/hello/zone.0.0.records.json: names none");
+    check(t: t, name: "physical: in a game that names no collision layer, `kyoten collision-layers` shows every body on `Default`, the one it has",
+          ok: plain.code() == 0 && inOrder(text: plain.said(), lines: onDefault).isEmpty() && !plain.says(what: "  Player"),
+          why: inOrder(text: plain.said(), lines: onDefault) + " " + plain.said());
+
+    string wal = "prefab `wall`, `CollisionLayer`: `name` names `Wal`";
+    isize said = occurrences(text: misnamed.said(), part: wal);
+    check(t: t, name: "physical: a base's misspelt collision layer is refused once, not again for each variant laid from it",
+          ok: said == 1, why: "said ${said} times in: " + misnamed.said());
 }

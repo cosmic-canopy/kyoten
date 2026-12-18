@@ -23,11 +23,16 @@
 //   (`spellingsOf`), so a record may write either, as the tool reads it.
 // - **What the build does not know is refused at load,** as a mod's would be: a prefab no family holds, and a
 //   placement naming one. Every refusal names its file, and one load names them all.
+// - **A collision layer is named, and resolved against the game's collision matrix** (physics.md § Decided,
+//   2026-12-17, questions 35 and 36): the matrix is made from the root records' rows, written here as code, the
+//   physics world takes it as it is made, and each prefab's and placement's `CollisionLayer` name is lifted from its
+//   trees (kyoten::content's `liftName`) and resolved in the build's words, the highest layer writing it winning.
 
 import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::content::parentOf, kyoten::content::rootOf,
+         kyoten::records::CollisionMatrixRow,
          headerLine, typeCase, Family, Component, Index, HandleField, ImportSet, Schedule, spellingsOf, worldSpellingsOf,
          shownName, worldTypeIn, addHooksIn, identOf, childOf, worldTransform, relativeTransform, heldHandles,
-         handleTargets, treeOf };
+         handleTargets, treeOf, holdsCollisionLayer, collisionLayerPath, collisionLayerKey, physicsWorldPath };
 
 export { loaderKama, loaderFile };
 
@@ -145,12 +150,15 @@ fn string pushFolder(const ref string package, const ref string native, const re
 fn string loaderKama(const ref string game, const ref DynamicArray<Family> families, const ref DynamicArray<string> entities,
                      const ref Index idx, const ref string contentDir, const ref string engineDir,
                      const ref SortedMap<string, string> worldFields, const ref Schedule s,
-                     const ref SortedMap<string, bool> trees, const ref SortedMap<string, bool> reserving) {
+                     const ref SortedMap<string, bool> trees, const ref SortedMap<string, bool> reserving,
+                     const ref DynamicArray<CollisionMatrixRow> rows) {
     ImportSet names = ImportSet.make(module: copy game);
     bool anyMade = loaderImports(names: names, game: game, families: families, entities: entities, idx: idx,
                                  contentDir: contentDir, engineDir: engineDir, worldFields: worldFields, s: s);
+    matrixImports(names: names, families: families, worldFields: worldFields, s: s);
     string t = loaderHead(names: names, game: game, contentDir: contentDir, engineDir: engineDir);
     t = t + loaderKeys(families: families, idx: idx, worldFields: worldFields);
+    t = t + loaderMatrix(names: names, game: game, families: families, rows: rows, worldFields: worldFields, s: s);
     t = t + loaderWorldMakers(names: names, game: game, worldFields: worldFields, s: s);
     t = t + loaderPrefabFns(names: names, game: game, families: families, idx: idx);
     t = t + loaderLoadPrefabs(names: names, game: game, families: families);
@@ -159,6 +167,83 @@ fn string loaderKama(const ref string game, const ref DynamicArray<Family> famil
     t = t + loaderStartWorld(names: names, game: game, families: families, idx: idx, worldFields: worldFields, s: s,
                              anyMade: anyMade);
     t = t + loaderRun(names: names, game: game, worldFields: worldFields, s: s, anyMade: anyMade);
+    return t;
+}
+
+// Whether any family holds a collision layer, whose name its prefab and placement functions resolve; `placed`, only
+// the families a placement lays.
+fn bool namesLayers(const ref DynamicArray<Family> families, bool placed) {
+    foreach (const ref Family f in families.iterConst()) {
+        if (placed && f.linked()) { continue; }
+        if (holdsCollisionLayer(f: f)) { return true; }
+    }
+    return false;
+}
+
+// Whether the loader makes the game's collision matrix (physics.md § Decided, 2026-12-17, question 35): when a family
+// holds a collision layer, or the game has a physics world, which takes the matrix as it is made.
+fn bool makesMatrix(const ref DynamicArray<Family> families, const ref SortedMap<string, string> worldFields,
+                    const ref Schedule s) {
+    if (namesLayers(families: families, placed: false)) { return true; }
+    return worldFields.contains(key: physicsWorldPath()) && s.madeBefore(path: physicsWorldPath());
+}
+
+// The names the collision matrix's functions import and declare.
+fn void matrixImports(ref ImportSet names, const ref DynamicArray<Family> families,
+                      const ref SortedMap<string, string> worldFields, const ref Schedule s) {
+    if (!makesMatrix(families: families, worldFields: worldFields, s: s)) { return; }
+    names.declare(name: "collisionMatrixOf");
+    names.add(path: "kyoten::physics::CollisionMatrix");
+    names.add(path: "kyoten::records::CollisionMatrixRow");
+    if (!namesLayers(families: families, placed: false)) { return; }
+    names.declare(name: "namedCollisionLayer");
+    names.add(path: collisionLayerPath());
+    names.add(path: "kyoten::content::Subtree");
+    names.add(path: "kyoten::content::liftName");
+    names.add(path: "kyoten::content::LiftedName");
+}
+
+// The game's collision matrix, its rows written as code, and the function each prefab and placement resolves its
+// collision layer's name with.
+fn string loaderMatrix(const ref ImportSet names, const ref string game, const ref DynamicArray<Family> families,
+                       const ref DynamicArray<CollisionMatrixRow> rows, const ref SortedMap<string, string> worldFields,
+                       const ref Schedule s) {
+    if (!makesMatrix(families: families, worldFields: worldFields, s: s)) { return ""; }
+    string rootFile = "src/" + game + ".records.json";
+    string matrix = names.nameOf(path: "kyoten::physics::CollisionMatrix");
+    string row = names.nameOf(path: "kyoten::records::CollisionMatrixRow");
+    string t = "";
+    t = t + "// The game's collision matrix, from its root records' `collisionMatrix` (physics.md § Decided, 2026-12-17, questions\n";
+    t = t + "// 35 and 36), `Default` alone when they name none: what its rows break, which the build refuses first, refused in\n";
+    t = t + "// `no`.\n";
+    t = t + "fn " + matrix + " collisionMatrixOf(ref LoadRefusals no) {\n";
+    t = t + "    DynamicArray<" + row + "> rows = DynamicArray.empty();\n";
+    isize i = 0;
+    foreach (const ref CollisionMatrixRow r in rows.iterConst()) {
+        t = t + "    DynamicArray<string> meets_${i} = DynamicArray.empty();\n";
+        foreach (const ref string m in r.meets().iterConst()) { t = t + "    meets_${i}.add(item: " + literal(s: m) + ");\n"; }
+        t = t + "    rows.add(item: " + row + ".of(name: " + literal(s: r.name()) + ", meets: give meets_${i}));\n";
+        i = i + 1;
+    }
+    t = t + "    DynamicArray<string> why = DynamicArray.empty();\n";
+    t = t + "    " + matrix + " matrix = " + matrix + ".fromRows(rows: rows, why: why);\n";
+    t = t + "    foreach (const ref string w in why.iterConst()) { no.add(where: " + literal(s: rootFile) + ", what: w); }\n";
+    t = t + "    return matrix;\n";
+    t = t + "}\n\n";
+    if (!namesLayers(families: families, placed: false)) { return t; }
+    string layer = names.nameOf(path: collisionLayerPath());
+    string lifted = names.nameOf(path: "kyoten::content::LiftedName");
+    t = t + "// The collision layer a record names, lifted from its trees, resolved against the game's collision matrix as the build\n";
+    t = t + "// resolves it: `laid`, the value laid without the name, where no layer names one; a name naming no collision layer\n";
+    t = t + "// refused on the file that wrote it.\n";
+    t = t + "fn " + layer + " namedCollisionLayer(const ref " + lifted + " lifted, const ref " + matrix + " matrix, " + layer
+        + " laid, ref LoadRefusals no) {\n";
+    t = t + "    if (lifted.isNone()) { return laid; }\n";
+    t = t + "    DynamicArray<string> why = DynamicArray.empty();\n";
+    t = t + "    Optional<" + layer + "> named = matrix.layerNamed(name: lifted.name(), said: lifted.said(), why: why);\n";
+    t = t + "    foreach (const ref string w in why.iterConst()) { no.add(where: lifted.file(), what: w); }\n";
+    t = t + "    return match (named) { case Some(value: l): l; case None: laid; };\n";
+    t = t + "}\n\n";
     return t;
 }
 
@@ -318,7 +403,17 @@ fn string loaderWorldMakers(const ref ImportSet names, const ref string game,
         t = t + "    if (no.count() > before) { return Optional::None; }\n";
         t = t + "    Result<" + full + ", " + error + "> made = " + maker + ".make(settings: settings);\n";
         t = t + "    match (give made) {\n";
-        t = t + "        case Ok(value: v): { return Optional::Some(value: give v); }\n";
+        if (w == physicsWorldPath()) {
+            // The physics world takes the game's collision matrix before its first body (physics.md § Decided,
+            // 2026-12-17, question 35).
+            t = t + "        case Ok(value: v): {\n";
+            t = t + "            " + full + " world = give v;\n";
+            t = t + "            world.useMatrix(matrix: collisionMatrixOf(no: no));\n";
+            t = t + "            return Optional::Some(value: give world);\n";
+            t = t + "        }\n";
+        } else {
+            t = t + "        case Ok(value: v): { return Optional::Some(value: give v); }\n";
+        }
         t = t + "        case Err(error: e): {\n";
         t = t + "            string why = e.message();\n";
         t = t + "            if (trees.length() == 0) {\n";
@@ -341,7 +436,10 @@ fn string loaderPrefabFns(const ref ImportSet names, const ref string game, cons
     foreach (const ref Family f in families.iterConst()) {
         string ty = names.nameOf(path: game + "::generated::" + typeCase(s: f.ident()) + "Prefab");
         t = t + "// A prefab of `" + f.root() + "`'s family, each component laid in layer order.\n";
-        t = t + "fn Optional<" + ty + "> " + prefabFn(f: f) + "(const ref Content content, const ref string name, ref LoadRefusals no) {\n";
+        string matrixParam = holdsCollisionLayer(f: f)
+            ? "const ref " + names.nameOf(path: "kyoten::physics::CollisionMatrix") + " matrix, " : "";
+        t = t + "fn Optional<" + ty + "> " + prefabFn(f: f) + "(const ref Content content, const ref string name, " + matrixParam
+            + "ref LoadRefusals no) {\n";
         t = t + "    content.checkPrefab(prefab: name, spellings: " + familyKeysName(f: f) + "(), no: no);\n";
         bool targeted = heldHandles(f: f, idx: idx);
         if (targeted) {
@@ -370,9 +468,18 @@ fn string loaderPrefabFns(const ref ImportSet names, const ref string game, cons
                 }
                 trees = "trees_" + c.field();
             }
+            // A collision layer's name, lifted out of its trees before the strict reader reads them, and resolved once
+            // it has.
+            if (c.path() == collisionLayerPath()) {
+                t = t + "    DynamicArray<Subtree> trees_" + c.field() + " = " + trees + ";\n";
+                t = t + "    LiftedName name_" + c.field() + " = liftName(trees: trees_" + c.field() + ", key: "
+                    + literal(s: collisionLayerKey()) + ", component: " + literal(s: shown) + ", no: no);\n";
+                trees = "trees_" + c.field();
+            }
             if (idx.defaultAt(path: c.path())) {
                 t = t + "    " + cty + " " + local + " = " + cty + ".default();\n";
                 t = t + "    layOver::<" + cty + ">(into: " + local + ", trees: " + trees + ", component: " + literal(s: shown) + ", no: no);\n";
+                if (c.path() == collisionLayerPath()) { t = t + namedLine(field: c.field(), into: local); }
                 args = args + (args.isEmpty() ? "" : ", ") + c.field() + ": " + local;
             } else {
                 t = t + "    Optional<" + cty + "> read_" + c.field() + " = readWhole::<" + cty + ">(trees: " + trees + ", component: "
@@ -385,6 +492,7 @@ fn string loaderPrefabFns(const ref ImportSet names, const ref string game, cons
             string cty = names.nameOf(path: c.path());
             t = t + "    " + cty + " v_" + c.field() + " = match (read_" + c.field()
                 + ") { case Some(value: v): v; case None: { return Optional::None; } };\n";
+            if (c.path() == collisionLayerPath()) { t = t + namedLine(field: c.field(), into: "v_" + c.field()); }
         }
         if (targeted) {
             t = t + "    " + ty + " made = " + ty + ".of(" + args + ");\n";
@@ -398,6 +506,11 @@ fn string loaderPrefabFns(const ref ImportSet names, const ref string game, cons
     return t;
 }
 
+// The line that resolves a collision layer's name, lifted as `name_<field>`, into `into`, laid without it.
+fn string namedLine(const ref string field, const ref string into) {
+    return "    " + into + " = namedCollisionLayer(lifted: name_" + field + ", matrix: matrix, laid: " + into + ", no: no);\n";
+}
+
 fn string loaderLoadPrefabs(const ref ImportSet names, const ref string game, const ref DynamicArray<Family> families) {
     string t = "";
     // Every family's prefabs, its children's included.
@@ -405,6 +518,9 @@ fn string loaderLoadPrefabs(const ref ImportSet names, const ref string game, co
     t = t + "// member is an entity the content makes, a prefab or a child by its path.\n";
     t = t + "fn Result<Prefabs, LoadRefusals> loadPrefabs(const ref Content content) {\n";
     t = t + "    LoadRefusals no = LoadRefusals.make();\n";
+    if (namesLayers(families: families, placed: false)) {
+        t = t + "    " + names.nameOf(path: "kyoten::physics::CollisionMatrix") + " matrix = collisionMatrixOf(no: no);\n";
+    }
     t = t + "    DynamicArray<string> built = DynamicArray.empty();\n";
     foreach (const ref Family f in families.iterConst()) {
         foreach (const ref string m in f.members().iterConst()) { t = t + "    built.add(item: " + literal(s: m) + ");\n"; }
@@ -423,10 +539,12 @@ fn string loaderLoadPrefabs(const ref ImportSet names, const ref string game, co
         string ty = names.nameOf(path: game + "::generated::" + typeCase(s: f.ident()) + "Prefab");
         string id = f.ident();
         t = t + "    DynamicArray<" + ty + "> of_" + id + " = DynamicArray.empty();\n";
+        string matrixArg = holdsCollisionLayer(f: f) ? "matrix: matrix, " : "";
         isize i = 0;
         foreach (const ref string m in f.members().iterConst()) {
             string made = "made_" + id + "_${i}";
-            t = t + "    Optional<" + ty + "> " + made + " = " + prefabFn(f: f) + "(content: content, name: " + literal(s: m) + ", no: no);\n";
+            t = t + "    Optional<" + ty + "> " + made + " = " + prefabFn(f: f) + "(content: content, name: " + literal(s: m) + ", "
+                + matrixArg + "no: no);\n";
             t = t + "    match (" + made + ") { case Some(value: v): { of_" + id + ".add(item: v); } case None: { } };\n";
             i = i + 1;
         }
@@ -493,7 +611,10 @@ fn string loaderMakeAndPlace(const ref ImportSet names, const ref string game, c
         t = t + "// A placement of `" + f.root() + "`'s family: its prefab's values, `start`, with its own laid over them.\n";
         bool targeted = heldHandles(f: f, idx: idx);
         string content = targeted ? "const ref Content content, " : "";
-        t = t + "fn " + ty + " " + layFn(f: f) + "(" + ty + " start, const ref Placement p, " + content + "ref LoadRefusals no) {\n";
+        string matrixParam = holdsCollisionLayer(f: f)
+            ? "const ref " + names.nameOf(path: "kyoten::physics::CollisionMatrix") + " matrix, " : "";
+        t = t + "fn " + ty + " " + layFn(f: f) + "(" + ty + " start, const ref Placement p, " + content + matrixParam
+            + "ref LoadRefusals no) {\n";
         t = t + "    p.checkValues(spellings: " + familyKeysName(f: f) + "(), no: no);\n";
         t = t + "    " + ty + " row = start;\n";
         if (targeted) {
@@ -519,7 +640,15 @@ fn string loaderMakeAndPlace(const ref ImportSet names, const ref string game, c
                 }
                 trees = "trees_" + c.field();
             }
+            bool named = c.path() == collisionLayerPath();
+            if (named) {
+                t = t + "    DynamicArray<Subtree> trees_" + c.field() + " = " + trees + ";\n";
+                t = t + "    LiftedName name_" + c.field() + " = liftName(trees: trees_" + c.field() + ", key: "
+                    + literal(s: collisionLayerKey()) + ", component: " + literal(s: shown) + ", no: no);\n";
+                trees = "trees_" + c.field();
+            }
             t = t + "    layOver::<" + cty + ">(into: row." + c.field() + ", trees: " + trees + ", component: " + literal(s: shown) + ", no: no);\n";
+            if (named) { t = t + namedLine(field: c.field(), into: "row." + c.field()); }
         }
         t = t + "    return row;\n";
         t = t + "}\n\n";
@@ -640,6 +769,9 @@ fn string loaderStartWorld(const ref ImportSet names, const ref string game, con
     }
     t = t + "fn Result<isize, LoadRefusals> startWorld(ref GameWorld world, const ref Prefabs prefabs, const ref Content content) {\n";
     t = t + "    LoadRefusals no = LoadRefusals.make();\n";
+    if (namesLayers(families: families, placed: true)) {
+        t = t + "    " + names.nameOf(path: "kyoten::physics::CollisionMatrix") + " matrix = collisionMatrixOf(no: no);\n";
+    }
     t = t + "    content.checkWorld(spellings: " + allWorldKeysName() + "(), no: no);\n";
     foreach (string w in worldFields) {
         if (s.madeBefore(path: w)) { continue; }
@@ -677,8 +809,9 @@ fn string loaderStartWorld(const ref ImportSet names, const ref string game, con
         foreach (const ref string m in f.members().iterConst()) {
             t = t + chain + "if (p.prefab() == " + literal(s: m) + ") {\n";
             string content = heldHandles(f: f, idx: idx) ? "content: content, " : "";
+            string matrixArg = holdsCollisionLayer(f: f) ? "matrix: matrix, " : "";
             t = t + "            " + ty + " row = " + layFn(f: f) + "(start: prefabs." + f.ident() + "(id: " + idTy + "." + identOf(path: m)
-                + "()), p: p, " + content + "no: no);\n";
+                + "()), p: p, " + content + matrixArg + "no: no);\n";
             t = t + "            made = made + " + treeFn(entity: m) + "(world: world, prefabs: prefabs, row: row, what: what, file: p.file(), cameras: cameras, no: no);\n";
             t = t + "        }\n";
             chain = "        else ";

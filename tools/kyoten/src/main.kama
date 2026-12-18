@@ -5,6 +5,8 @@
 //   kyoten build    <game kama.json> [flags…]   generate, then `kama build`
 //   kyoten run      <game kama.json> [flags…]   generate, then `kama run`
 //   kyoten clean    <game kama.json>            remove every generated file
+//   kyoten collision-layers <game kama.json>    generate, then print the game's collision matrix and what is in each
+//                                                collision layer, by file and entity (physics.md § Decided, 2026-12-17)
 //   kyoten check    <library kama.json> [flags…] hold a library, the engine, to the simulation's fence, the tiers and
 //                                                the platform flags (KYR-53), then `kama check`; nothing is generated
 //
@@ -17,7 +19,7 @@ import { core::eprintln, core::env::args, std::collections::DynamicArray, Kama, 
          generate, clean, checkLibrary };
 
 fn void usage() {
-    eprintln(s: "usage: kyoten <generate|check|build|run|clean> <game kama.json> [--kama <path>] [kama's flags…]");
+    eprintln(s: "usage: kyoten <generate|check|build|run|clean|collision-layers> <game kama.json> [--kama <path>] [kama's flags…]");
     eprintln(s: "       kyoten check <library kama.json> [--kama <path>] [kama's flags…]");
 }
 
@@ -34,7 +36,8 @@ unsafe fn uint8 go() {
     if (all.length() < 2) { usage(); return 2; }
     string command = copy all[0];
     string manifest = copy all[1];
-    if (command != "generate" && command != "check" && command != "build" && command != "run" && command != "clean") {
+    if (command != "generate" && command != "check" && command != "build" && command != "run" && command != "clean"
+        && command != "collision-layers") {
         usage();
         return 2;
     }
@@ -69,8 +72,9 @@ unsafe fn uint8 go() {
     if (game.isLibrary()) {
         if (!checkLibrary(lib: game)) { return 1; }
     } else {
-        if (!generate(kama: kama, game: game)) { return 1; }
-        if (command == "generate") { return 0; }
+        bool list = command == "collision-layers";
+        if (!generate(kama: kama, game: game, list: list)) { return 1; }
+        if (command == "generate" || list) { return 0; }
     }
     DynamicArray<string> argv = DynamicArray.empty();
     argv.add(item: copy command);

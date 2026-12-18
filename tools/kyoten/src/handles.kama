@@ -14,7 +14,7 @@ import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::co
          kyoten::content::Subtree, kyoten::content::Placement, kyoten::content::liftPath, kyoten::content::targetOf,
          kyoten::content::subjectOf, kyoten::content::rootOf, Records, Index, HandleField, Refusals, Family, Component, spellingsOf, shownName };
 
-export { checkHandles, checkPlacedHandles, treeOf, heldHandles, handleTargets, handleTrees, reservingFamilies };
+export { checkHandles, checkPlacedHandles, treeOf, heldHandles, handleTargets, handleTrees, reservingFamilies, addOnce };
 
 // The entities `root`'s tree makes, in the order its `tree_` function reserves their handles: the root, then each
 // entity below it, depth-first by name, as the content's `entityNames` lists them.

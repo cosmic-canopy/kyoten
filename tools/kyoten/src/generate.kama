@@ -16,14 +16,16 @@
 import { core::println, core::eprintln, std::collections::DynamicArray, std::io::IoError, std::fs::removeDir,
          std::fs::exists, std::fs::canonicalPath, std::fs::removeDirAll, Kama, Manifest, Dependency, Refusals, Records, Index,
          StaticEntry, Family, Kept, Schedule, readRecords,
-         buildIndex, resolveFamilies, checkHandles, handleTrees, reservingFamilies, buildSchedule, checkSums, refuseMovingColliders, refuseDynamicChildren, actionsKama, prefabsStub, prefabsKama, tablesKama, passesKama,
+         buildIndex, resolveFamilies, checkHandles, checkCollisionLayers, handleTrees, reservingFamilies, buildSchedule, checkSums, refuseMovingColliders, refuseDynamicChildren, actionsKama, prefabsStub, prefabsKama, tablesKama, passesKama,
          worldKama, tablesFile, passesFile, worldFile, generatedFiles, checkHeaders, checkFence, checkFlags, checkBehindBackends, writeIfChanged, removeFile, checkZones, loaderKama, loaderFile,
          actionListLines, viewNameLines, worldFieldsOf, moduleOfPath, Component, std::collections::SortedMap, childOf,
+         collisionListing,
          kyoten::content::subjectOf };
 
 export { generate, clean };
 
-unsafe fn bool generate(ref Kama kama, const ref Manifest game) {
+// `list`: then print the game's collision matrix and what is in each collision layer, `kyoten collision-layers`.
+unsafe fn bool generate(ref Kama kama, const ref Manifest game, bool list) {
     Refusals no = Refusals.make();
     if (!game.lists(folder: "generated")) {
         no.add(where: "kama.json", what: "its `modules` list no \"generated\", the folder kyoten writes the game's generated kama to: add \"generated\": { \"visibility\": \"internal\", \"importsOnly\": [ … ] }, listing the modules its prefabs' components come from");
@@ -63,6 +65,7 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game) {
         refuseStatics(idx: idx, no: no);
         families = resolveFamilies(r: records, idx: idx, no: no);
         checkHandles(r: records, idx: idx, families: families, no: no);
+        checkCollisionLayers(r: records, idx: idx, families: families, no: no);
         checkGeneratedImports(game: game, r: records, families: families, no: no);
         schedule = buildSchedule(r: records, idx: idx, game: game, families: families, warnings: warnings, no: no);
         checkSums(kama: kama, game: game, r: records, idx: idx, s: schedule, no: no);
@@ -125,13 +128,15 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game) {
                                                                        contentDir: contentDir, engineDir: engineDir,
                                                                        worldFields: worldFieldsOf(game: gameName, families: families, s: schedule),
                                                                        s: schedule, trees: handleRoots,
-                                                                       reserving: reserving));
+                                                                       reserving: reserving,
+                                                                       rows: records.collisionMatrixRows()));
     written.add(item: give loader);
     foreach (const ref string f in before.iterConst()) {
         if (!written.contains(item: f)) { removeFile(path: game.root() + "/" + f); }
     }
     println(s: "kyoten: generated src/generated/: actions and prefabs; and in the root module, src/${gameName}.generated.kama "
              + "(the loader) and its tables, passes and world");
+    if (list) { println(s: collisionListing(game: game, r: records, idx: idx, families: families)); }
     return true;
 }
 

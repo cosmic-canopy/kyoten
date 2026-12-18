@@ -15,7 +15,7 @@ import { kyoten::records::ModuleRecord, kyoten::records::ActionRecord, kyoten::r
          std::serialization::text::json::JsonDeserializer, std::serialization::text::json::JsonValue,
          Manifest, Dependency, readManifest, Refusals, filesUnder, dirOf, nameProblem, isIdentifier, suggestIdentifier };
 
-export { Records, PrefabDecl, CodeFile, readRecords, rootRecordsFile };
+export { Records, PrefabDecl, CodeFile, readRecords, rootRecordsFile, physicsWorldPath };
 
 // An action's kind as a records file writes it.
 fn string kindWord(ActionKind kind) {

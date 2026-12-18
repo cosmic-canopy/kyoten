@@ -5,8 +5,8 @@
 // there, each place it is asked to printed in whole centimetres; a `Door` slides along +X at 1 m/s, moved by the game. A dynamic body's mass is its density times its box's
 // volume: a push's impulse changes its velocity at once by it, and its force over the next step; a velocity set takes
 // its place. Each push is printed as it is asked, in whole newtons and newton seconds, and each velocity set in whole
-// centimetres a second. A body or character moved to another collision layer prints its pair's numbers, the collision
-// layers it is in and those it meets.
+// centimetres a second. A body or character added, or moved to another collision layer, prints its pair's numbers,
+// the collision layers it is in and those it meets.
 
 import {
     core::println, std::math::F32Vec3, std::math::F32Quat, std::collections::SortedMap, std::collections::DynamicArray, kyoten::frame::Time, kyoten::world::WorldTransform, kyoten::world::RelativeTransform, kyoten::world::SendValue,
@@ -21,13 +21,13 @@ import {
 
 export { Fake, Door, walk, slide, report, moving, movingChild, counted, looked, push, shove, boost, dropped };
 
-// `collisionLayer` as "in 1 meets 0,2".
+// `collisionLayer` as "in 1 meets 0,2", or "in 4 meets none".
 fn string numbersOf(const ref CollisionLayerSet collisionLayer) {
     string inside = "";
     foreach (isize i in collisionLayer.collisionLayers()) { inside = inside.isEmpty() ? "${i}" : inside + ",${i}"; }
     string meets = "";
     foreach (isize i in collisionLayer.meets()) { meets = meets.isEmpty() ? "${i}" : meets + ",${i}"; }
-    return "in " + inside + " meets " + meets;
+    return "in " + inside + " meets " + (meets.isEmpty() ? "none" : meets);
 }
 
 // A door the game slides.
@@ -107,6 +107,8 @@ type resource Fake implements PhysicsBackend<This> {
         int32 y = cast<int32>(position.y * 100.0);
         int32 z = cast<int32>(position.z * 100.0);
         println(s: "static: at ${x} ${y} ${z}");
+        string set = numbersOf(collisionLayer: collisionLayer);
+        println(s: "collision layer: static at ${x} ${y} ${z} " + set);
         uint64 id = this.next;
         this.next = this.next + 1;
         return Result::Ok(value: BodyId.of(raw: id));
@@ -123,6 +125,8 @@ type resource Fake implements PhysicsBackend<This> {
         int32 z = cast<int32>(position.z * 100.0);
         string kind = motion == MotionType::Dynamic ? "dynamic" : "kinematic";
         println(s: kind + ": at ${x} ${y} ${z}");
+        string set = numbersOf(collisionLayer: collisionLayer);
+        println(s: "collision layer: " + kind + " at ${x} ${y} ${z} " + set);
         uint64 id = this.next;
         this.next = this.next + 1;
         float32 mass = shape.density * 8.0 * h.x * h.y * h.z;
@@ -194,6 +198,8 @@ type resource Fake implements PhysicsBackend<This> {
             this.held = this.held + 1;
         }
         this.at = position;
+        string set = numbersOf(collisionLayer: collisionLayer);
+        println(s: "collision layer: character " + set);
         uint64 id = this.next;
         this.next = this.next + 1;
         return Result::Ok(value: CharacterId.of(raw: id));
