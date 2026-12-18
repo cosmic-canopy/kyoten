@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-16, the eighty-sixth session's end)
+## Where it stands (2026-12-17, the eighty-seventh session's end)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -366,30 +366,46 @@ cube holds at 375,303 B. Two details changed on the way, for the owner to object
 never its number, and nothing when the physics world is made; and the loader numbers each set as it lifts a record's
 layers, in content order, so no list of sets is generated. Part 4's engine half's 28 mutations are each caught, three
 after its cases were sharpened (`593a1c9`).
+
+**The eighty-seventh session** found CI green on Linux and Windows on `edae881`, `593a1c9`'s code. macOS never ran
+there, its runner "not acquired" (GitHub's macOS arm64 capacity), so macOS last ran on `a399994`, and this push covers
+it. kama is at 0.9.1184, 54 commits past the pin, nothing on the FPS path, so no bump: its 0.9.1174 (KR-395's first
+step) may close KY-58 and 0.9.1182 (KR-552) KY-88, both `@kama/graphics`' gaps, for whoever bumps. Jolt's adapter's 12
+mutations, on a worktree of `cb2804e`: four caught and eight shown equivalent. Laying part 4's tool half out from the
+code raised question 35, and the owner's questions back on it ("what is "layer" in this context?") question 36; the
+owner answered each (A) (physics.md § Decided, 2026-12-17): each body names one collision layer, `"CollisionLayer": {
+"name": "Enemy" }`, and the root records' collision matrix alone says what meets what; and "collision layer" always,
+never a bare "layer". Filed with them: Unity's per-collider adjustment in KYR-86, and KYR-90, two bodies that never
+touch. It built, test-first, and pushed (physics.md § Decided, 2026-12-17, its built entry):
+- the engine on the two answers (`fbefea3`): `CollisionLayer`, `CollisionMatrix` and `CollisionLayerSet`, the per-body
+  form and the sets numbered in content order gone;
+- the root's `collisionMatrix`, read at build from the root records file alone (`5cfa68d`);
+- `kyoten::content`'s `liftName` (`9f2ef6b`);
+- the tool half (`9a34df3`): the generated loader making the matrix, handing it to the physics world as it is made and
+  resolving each record's name, the build checking every name in the same words, and `kyoten collision-layers`, the
+  owner's condition on `Default`.
+
+fps's web code is 651,819 B, 3,299 B more, written with its reason (fps `6a2394d`), and the hello cube holds at
+375,303 B. JOLT-3, `@kama/jolt`'s shapes, is claimed by the Windows box for part 5, the compound first (kama-jolt
+`dbb9fbc`), at the owner's word. Windows Defender quarantined a freshly built `tools/kyoten/out/kyoten.exe` mid-run as
+`Trojan:Win32/Bearfoos.A!ml`, a machine-learning verdict, as it did kama-gdk-windows' `packager.exe` on 2026-12-09; the
+binary rebuilt ran clean, and nothing was excluded, which is the owner's to decide.
 **Next:**
-- **CI on the push,** read first: kyoten's run on `593a1c9`, and fps's record on `4300f8f`. Then Jolt's adapter's
-  mutations, on a worktree of `cb2804e`, as the session's practice: its four cases were each red first, so the rule
-  owes none.
-- **KYR-82's part 4's tool half,** test-first, laid out from the code at this session's end:
-  1. `ModuleRecord.collisionLayers`, the root's ordered `LayerRow`s, and its records case, held back from `0b06c9b` so
-     no build took the key before the tool checked it (`.scratch/s86/records_field.json` and `records_case.kama`);
-  2. read from the game's root records file alone, as `backends` is (`records.kama`'s `readRecords`), refused in a
-     library or in another file, and `LayerTable.fromRows`' refusals reported on the root file;
-  3. `kyoten::content`'s `liftLayers`, as `liftPath` lifts a handle's path (`lay.kama`): a record's `layer`, or its
-     `in` and `meets`, lifted out of each tree, so the strict reader merges the rest. The content module imports no
-     physics, so the generated loader resolves the names against the physics world's table, `setNamed` or `setOf`,
-     each set added in content order by a new `Physics<B>` call that numbers it, in the build's words (`unknownLayer`);
-  4. the generated prefab and placement functions lifting a family's `CollisionLayers` where they lift a handle's path
-     (`emit_loader.kama`), and the generated world handing the root's rows to `useLayers` right after making `Physics`
-     (`madeBefore`, `schedule.kama`);
-  5. the build checking every record's layers through the same table, numbering the sets in the loader's order, and
-     refusing a child shape that names layers, naming its body (question 30);
-  6. cases on a `physical` variant, with a refusal fixture for each misuse. Then `kyoten layers <game>/kama.json`, then
-     fps, its records and `.siblings`.
+- **CI on the push,** read first: kyoten's run on this push's last commit, the record (`9a34df3`'s code), every leg,
+  macOS's first since `a399994`; and fps's record on `6a2394d`.
+- **Part 4's mutations, as the practice,** on a worktree of `9a34df3` (`.scratch/s77/unlink-wt.ps1` to remove it): each
+  commit's changed lines, `collision_layers.kama`'s and `physics.kama`'s (`fbefea3`), `records.kama`'s (`5cfa68d`),
+  `lay.kama`'s `liftName` (`9f2ef6b`), and `emit_loader.kama`'s, `collision_names.kama`'s and the listing's
+  (`9a34df3`), each on the fixture of the case it proves, the engine's cases or `physical`. Among them the cases green
+  on their first run: three of `fbefea3`'s, two of `9f2ef6b`'s, and the refusal at load, whose red run did not build.
+- **KYR-82's part 5, several shapes on one body,** laid out from the code, its questions asked then: JOLT-3's compound
+  first in `@kama/jolt` (claimed, kama-jolt `dbb9fbc`), then the engine and the tool, a collider under a body a shape of
+  it where the build refuses it now, and a child shape naming a collision layer refused, naming its body (physics.md
+  § Decided, 2026-12-17, settled).
 - **`@kama/jolt` 0.1.1 published,** at the owner's word (2026-12-16), from the Mac with the first kama release at 0.9.1165
   or later (kama-jolt's JOLT-16): the registry's index does not carry a package's floor yet, so a `^0.1.0` resolved on
   a released compiler would pick 0.1.1 and be refused at install. Until then the override stands in, and no lock names
-  it; physics_jolt's range rises to `^0.1.1` with part 4, the first of its code to need it.
+  it; physics_jolt names `^0.1.1` since `cb2804e`, the first of its code to need it.
 - **The Mac,** after pulling, runs `tools/siblings.sh overrides` once and reinstalls
   (`tools/kama pkg install kama_workspace.json`); until then its gate fails naming that command. The Linux box's are
   done, and its `.kama-pin` is rebuilt at 0.9.1165 (2026-12-16), as the Mac's is (2026-12-14).
@@ -409,9 +425,8 @@ after its cases were sharpened (`593a1c9`).
   0.1.0 from the registry, which kama 0.9.1156 and later refuse (KR-531), so its pin stays below 0.9.1156 until then.
   On that bump its glTF loader's KY-85 workaround can go: a named string handed to `nameMut()` takes `give` since
   0.9.1157.
-- **KYR-82, moving bodies,** parts 4 and 5, part 3 built. Part 4's Jolt half, JOLT-13's layers, its engine half and
-  Jolt's adapter on layer sets are built, its tool half next; part 5's is JOLT-3's shapes and compound, still open to
-  any machine's claim. Then steps 13 to 15 (§ The order of work).
+- **KYR-82, moving bodies,** part 5, parts 1 to 4 built. Part 5's is JOLT-3's shapes and compound, claimed by the
+  Windows box (2026-12-17). Then steps 13 to 15 (§ The order of work).
 - **KYR-62's second part, as decided** (components.md § Decided, 2026-12-12), red first, in this order:
   1. ~~the engine's `Found<C>`, the `Current<C>` contract and the `Send<C>` queue in `kyoten::world`, and a `Handle`
      that names no entity, for a field a record leaves out~~ **built** (the seventy-fifth session; components.md

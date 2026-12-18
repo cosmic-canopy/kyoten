@@ -1505,6 +1505,69 @@ was laid out from the code; decided the same day: § Decided, 2026-12-17, questi
     - **A child shape naming a collision layer is refused with part 5,** since a collider under a body is refused as
       not built until then; and **`collisionMatrix` in a game with no physics world is refused at build**, naming
       `backends`.
+- **2026-12-17, built: questions 35 and 36, KYR-82's part 4's tool half, and `kyoten collision-layers`** (the
+  eighty-seventh session, `fbefea3`, `5cfa68d`, `9f2ef6b` and `9a34df3`, fps `6a2394d`), test-first on kama 0.9.1165.
+  1. **The engine on questions 35 and 36** (`fbefea3`; `engine/src/physics/collision_layers.kama`, renamed from
+     `layers.kama`): `CollisionLayer`, written `{ "name": "Enemy" }`, holds its collision layer's number, its place in
+     the matrix, `Default` 0. `CollisionMatrix`, from the root's `CollisionMatrixRow`s, holds one pair a collision
+     layer, the `CollisionLayerSet` a backend is handed: `holds`, `setOf` and `layerNamed`, its refusals in the words the
+     build and the loader share. The per-body form, the sets numbered in content order and the set's equality and hash,
+     which served only that numbering, went with question 35. `useMatrix`, `moveCollisionLayer`,
+     `setBodyCollisionLayer`, `setCharacterCollisionLayer` and `PhysicsRefused::CollisionLayer` say "collision layer"
+     throughout, and Jolt's adapter turns a pair into its object layer as before. 10 cases replace the 14 on layer
+     sets, seven red first on a stub of the new names over the old behaviour, and the physics case on the game's matrix
+     trapped there; physics_jolt's 51 held, `WALK_HASH` and `BODIES_HASH` with them.
+  2. **The root's collision matrix read at build** (`5cfa68d`): `collisionMatrix`, an ordered list of rows, read from
+     the game's root records file alone, as `backends` is, its rows kept for the generated loader and made into the
+     matrix the loader will make; what they break refused on the root file in the matrix's words. Refused in another
+     module's records, in a library's own or a dependency's, and in a game whose `backends` names no backend for
+     `kyoten::physics::Physics`, which so has no physics world. Two engine cases and eight of the tool's, each red
+     first but the one that checks the root file is the one the tests put back.
+  3. **`kyoten::content`'s `liftName`** (`9f2ef6b`), beside `liftPath`: a name a record writes that the component does
+     not hold, lifted out of its trees, the highest layer writing it winning, with its file, its subject and the field
+     as a refusal names it; each tree laid without it, so the strict reader merges the rest; a name written as anything
+     but a string, or an empty one, refused once. Seven cases, five red first on a stub lifting nothing.
+  4. **The tool half** (`9a34df3`): the generated loader's `collisionMatrixOf` makes the matrix from the root's rows,
+     written into it as code; the physics world takes it as it is made, before its first body; each prefab, variant,
+     child and placement of a family holding `CollisionLayer` lifts its name and resolves it with
+     `namedCollisionLayer`, a `from` variant and a placement keeping their base's where they write none, a name naming
+     none of the game's refused on the file that wrote it. The build reads every name the same way
+     (`collision_names.kama`, as `handles.kama` reads a path), each refusal said once. **`kyoten collision-layers
+     <game>/kama.json`**, question 31's condition, generates as `check` does and prints each collision layer in the
+     matrix's order, `Default` first, what it meets, and what is in it, each prefab, variant and child by path and each
+     placement of the first scene by its placed name, with its file and the record that names it when its own does
+     not, or that it names none. 15 cases on `physical`, each red first: five bodies' pairs read back as the fake is
+     handed them, a name misspelt in a content file edited after the build refused at load in the build's words, three
+     misuses refused at build, a base's once, and the listing on a four-layer game and on one naming none. The refusal
+     at load was red for another reason: its direct `kama run`, which skips generating, lacked the `--webgpu` the tool
+     passes every game, so its game did not build; it passes it now, and the case owes a mutation. At the end, 1,369
+     engine cases natively in debug and every group of the tool's tests, none failed: spin 108, bare 12, schedule 13,
+     requires 89, drawn 18, refusal 176, staged 70, hooked 24, physical 70, fence 39, template 15, example 48, fps
+     played by script; physics_jolt's 51 with the engine's rework.
+  - **Settled on the way, for the owner to object to:**
+    - **`kyoten collision-layers` generates as `check` does,** writing the generated files, where question 31's
+      condition had it read the records alone: which entity holds a collision layer is its family's, which kama's
+      index resolves. It still answers before a build.
+    - **The loader makes the matrix where each of its steps needs it,** in `loadPrefabs`, `startWorld` and the physics
+      world's maker, from the same rows, so `loadPrefabs(content:)` and `startWorld(...)`, which fixtures call, keep
+      their signatures.
+    - **A base's misspelt name is refused at load once for each entity laid from it,** as a `Handle` field's path is,
+      and once at build.
+    - **The listing names, for a placement writing none, the record that names its prefab's,** a variant's base where
+      the variant writes none, or that it names none.
+  - **Jolt's adapter's mutations** (part 4's, `cb2804e`, on a worktree of it): of 12, four caught (the mask set to
+    the groups, and a body's, a character's and a character's inner body's move dropped). Eight are equivalent: the
+    groups and the mask swapped, which Jolt's rule reads both ways; and seven that only move bodies between Jolt's
+    trees, since the seam gives each object layer the trees of the layers it meets (`jolt_seam.cpp`'s `Meet`), so a
+    tree is where a body is looked for, never what it meets: `WALK_HASH` and `BODIES_HASH` held under each.
+  - **fps's web code is 651,819 B on emcc 7.0.4** (fps `6a2394d`), 3,299 B more: the matrix made and handed to the
+    physics world, and each family's collision layer lifted and resolved. The hello cube holds at 375,303 B.
+  - **Windows Defender quarantined a freshly built `tools/kyoten/out/kyoten.exe` mid-run** as `Trojan:Win32/Bearfoos.A!ml`,
+    a machine-learning verdict, as it did kama-gdk-windows' `packager.exe` on 2026-12-09, failing the run's later cases;
+    the binary rebuilt ran clean. Nothing was excluded, which is the owner's to decide.
+  - **Next:** the mutations of each commit's changed lines, on a worktree of `9a34df3`, the cases green on their first
+    run among them (three of `fbefea3`'s, two of `9f2ef6b`'s, and the refusal at load); then part 5, several shapes on
+    one body, on JOLT-3's compound, claimed by the Windows box (kama-jolt `dbb9fbc`).
 - **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
   [examples.md](examples.md) § Decided, 2026-12-07, its built entry, has the game, its cases and its mutations). What
   it showed of the module:
