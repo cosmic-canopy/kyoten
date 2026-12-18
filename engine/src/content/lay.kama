@@ -10,7 +10,7 @@ import { std::memory::Owned, std::collections::DynamicArray, std::serialization:
          std::serialization::text::json::deserializeJsonBuffer, std::collections::OrderedMap, kyoten::frame::Handle,
          Subtree, LoadRefusals, listed };
 
-export { layOver, readWhole, mergeTree, readTree, mergeText, subtreeText, liftPath, targetOf, pick };
+export { layOver, readWhole, mergeTree, readTree, mergeText, subtreeText, liftPath, liftName, LiftedName, targetOf, pick };
 
 // A value written as JSON text, to quote it in a refusal. Never on the read path.
 fn string subtreeText(const ref JsonValue of) {
@@ -154,6 +154,104 @@ unsafe fn string liftPath(ref DynamicArray<Subtree> trees, const ref string key,
         i = i + 1;
     }
     return path;
+}
+
+// A name a record writes for the loader to resolve, lifted out of a component's trees (physics.md § Decided,
+// 2026-12-17, question 35): what the highest layer writing it wrote, with that tree's file, its subject, and the field
+// as a refusal names it, so a name the loader cannot resolve is refused where it was written; or none, when no layer
+// writes it.
+type resource LiftedName {
+    string written;
+    string fileWritten;
+    string subjectWritten;
+    string saidAs;
+
+    // No layer writes it.
+    public ctor none() {
+        this.written = "";
+        this.fileWritten = "";
+        this.subjectWritten = "";
+        this.saidAs = "";
+    }
+    public ctor of(string name, string file, string subject, string said) {
+        this.written = give name;
+        this.fileWritten = give file;
+        this.subjectWritten = give subject;
+        this.saidAs = give said;
+    }
+
+    // Whether no layer writes it.
+    public const fn bool isNone() { return this.written.isEmpty(); }
+    public const fn const ref string name() { return this.written; }
+    // The file of the tree that wrote it, where a refusal of it is said.
+    public const fn const ref string file() { return this.fileWritten; }
+    // What wrote it, `prefab `crate`` or `placement `boss``.
+    public const fn const ref string subject() { return this.subjectWritten; }
+    // The field as a refusal names it: "prefab `crate`, `CollisionLayer`: `name`".
+    public const fn const ref string said() { return this.saidAs; }
+}
+
+// `tree` without its member `key`, the others where they stand; anything but an object as it is, for the strict reader
+// to refuse.
+unsafe fn JsonValue without(const ref JsonValue tree, const ref string key) {
+    match (tree) {
+        case Object(members: m): {
+            OrderedMap<string, JsonValue> kept = OrderedMap.empty();
+            foreach (string k in m) {
+                if (k != key) { kept.put(key: copy k, value: copy m.getRef(key: k)); }
+            }
+            return JsonValue::Object(members: give kept);
+        }
+        case _: { }
+    };
+    return copy tree;
+}
+
+// A name lifted out of a component's trees, one a layer, lowest first (physics.md § Decided, 2026-12-17, question 35):
+// the highest layer's, or none when no layer writes it.
+//
+// - A record writes, under `key`, a name the component does not hold, a collision layer's `{ "name": "Enemy" }`, which
+//   only the loader can turn into what it names. Each tree that writes it is laid without it, so the strict reader
+//   merges the rest, and a layer that leaves it out keeps the one below's, as a `from` variant and a placement keep
+//   their base's.
+// - A value that is not a name, or an empty one, is refused, named with its tree's file and subject, and lifted all
+//   the same, so the strict reader does not refuse it a second time.
+unsafe fn LiftedName liftName(ref DynamicArray<Subtree> trees, const ref string key, const ref string component,
+                              ref LoadRefusals no) {
+    LiftedName lifted = LiftedName.none();
+    isize i = 0;
+    while (i < trees.length()) {
+        Optional<JsonValue> value = trees[i].tree().get(key: key);
+        string said = trees[i].subject() + ", `" + component + "`: `" + key + "`";
+        bool lift = false;
+        match (value) {
+            case Some(value: v): {
+                lift = true;
+                match (v) {
+                    case String(value: n): {
+                        if (n.isEmpty()) {
+                            no.add(where: trees[i].file(), what: said + " is an empty name, which names nothing: write one, or leave the field out to keep the one it is laid over");
+                        } else {
+                            lifted = LiftedName.of(name: copy n, file: copy trees[i].file(), subject: copy trees[i].subject(),
+                                                   said: copy said);
+                        }
+                    }
+                    case _: {
+                        no.add(where: trees[i].file(), what: said + " holds a name, written as a string, and it is " + subtreeText(of: v));
+                    }
+                };
+            }
+            case None: { }
+        };
+        if (lift) {
+            string file = copy trees[i].file();
+            string subject = copy trees[i].subject();
+            JsonValue laid = without(tree: trees[i].tree(), key: key);
+            trees[i] = Subtree.of(file: give file, subject: give subject, tree: give laid);
+        }
+        i = i + 1;
+    }
+    return lifted;
 }
 
 // Where a `Handle` field's lifted path points (components § Decided, 2026-12-13, question 2): the place of the entity

@@ -1,0 +1,103 @@
+// A name a record writes for the loader to resolve (physics.md § Decided, 2026-12-17, question 35): a collision
+// layer's `{ "name": "Enemy" }`, which the component holds as its number in the game's collision matrix. kama's strict
+// reader knows no such field, so the loader lifts the name out of the record's trees, `liftName`, the highest layer
+// writing it winning, with that tree's file and subject for a refusal, and the strict reader merges the rest.
+
+import { Tally, kyoten::content::Subtree, kyoten::content::LoadRefusals, kyoten::content::layOver,
+         kyoten::content::liftName, kyoten::content::LiftedName, kyoten::physics::CollisionLayer,
+         std::collections::DynamicArray, std::memory::Owned,
+         std::serialization::text::json::JsonValue, std::serialization::text::json::deserializeJsonBuffer };
+
+export { liftNameTests };
+
+fn JsonValue parsed(const ref string text) {
+    Result<JsonValue, Owned<Error>> r = deserializeJsonBuffer::<JsonValue>(src: copy text, strict: true);
+    return match (give r) { case Ok(value: v): give v; case Err(error: e): JsonValue::Null; };
+}
+
+// A tree of `file`, for `subject`, from `text`.
+fn Subtree treeOf(string file, string subject, const ref string text) {
+    return Subtree.of(file: give file, subject: give subject, tree: parsed(text: text));
+}
+
+fn string lines(const ref LoadRefusals no) {
+    string all = "";
+    foreach (const ref string l in no.lines().iterConst()) { all = all + (all.isEmpty() ? "" : " | ") + l; }
+    return all;
+}
+
+// `n` as "Shot from placement `boss` in content/...", or "none", its field as a refusal names it checked against its
+// subject's.
+fn string shown(const ref LiftedName n) {
+    if (n.isNone()) { return "none"; }
+    string said = n.subject() + ", `CollisionLayer`: `name`";
+    string field = n.said() == said ? "" : " said as " + n.said();
+    return n.name() + " from " + n.subject() + " in " + n.file() + field;
+}
+
+fn void lifted(ref Tally t) {
+    DynamicArray<Subtree> trees = DynamicArray.empty();
+    trees.add(item: treeOf(file: "content/crate.records.json", subject: "prefab `crate`", text: "{ \"name\": \"Enemy\" }"));
+    trees.add(item: treeOf(file: "content/crate.records.json", subject: "prefab `heavy`", text: "{ }"));
+    trees.add(item: treeOf(file: "content/scenes/hello/zone.0.0.records.json", subject: "placement `boss`",
+                           text: "{ \"name\": \"Shot\" }"));
+    LoadRefusals no = LoadRefusals.make();
+    LiftedName n = liftName(trees: trees, key: "name", component: "CollisionLayer", no: no);
+    string got = shown(n: n);
+    string want = "Shot from placement `boss` in content/scenes/hello/zone.0.0.records.json";
+    t.verdict(name: "liftName: a name is the highest layer's that writes it, with that tree's file and subject",
+              why: got == want ? "" : "lifted " + got + ", wanted " + want);
+    CollisionLayer c = CollisionLayer.of(number: 4);
+    layOver::<CollisionLayer>(into: c, trees: trees, component: "CollisionLayer", no: no);
+    t.verdict(name: "liftName: each tree it lifts from is laid without the name, and the strict reader merges the rest",
+              why: c.number() == 4 && !no.any() ? "" : "refused: " + lines(no: no));
+
+    DynamicArray<Subtree> kept = DynamicArray.empty();
+    kept.add(item: treeOf(file: "content/crate.records.json", subject: "prefab `crate`", text: "{ \"name\": \"Enemy\" }"));
+    kept.add(item: treeOf(file: "content/scenes/hello/zone.0.0.records.json", subject: "placement `boss`", text: "{ }"));
+    LoadRefusals keptNo = LoadRefusals.make();
+    LiftedName below = liftName(trees: kept, key: "name", component: "CollisionLayer", no: keptNo);
+    string gotBelow = shown(n: below);
+    t.verdict(name: "liftName: a layer that leaves the name out keeps the one below's, as a placement keeps its prefab's",
+              why: gotBelow == "Enemy from prefab `crate` in content/crate.records.json" && !keptNo.any() ? ""
+                   : "lifted " + gotBelow + ", refused: " + lines(no: keptNo));
+
+    DynamicArray<Subtree> unnamed = DynamicArray.empty();
+    unnamed.add(item: treeOf(file: "content/crate.records.json", subject: "prefab `crate`", text: "{ }"));
+    LoadRefusals none = LoadRefusals.make();
+    LiftedName nothing = liftName(trees: unnamed, key: "name", component: "CollisionLayer", no: none);
+    t.verdict(name: "liftName: a component no layer names lifts none", why: nothing.isNone() && !none.any() ? "" : "lifted " + shown(n: nothing));
+}
+
+fn void refusals(ref Tally t) {
+    DynamicArray<Subtree> plain = DynamicArray.empty();
+    plain.add(item: treeOf(file: "content/crate.records.json", subject: "prefab `crate`", text: "{ \"name\": \"Enemy\" }"));
+    LoadRefusals strict = LoadRefusals.make();
+    CollisionLayer c = CollisionLayer.make();
+    layOver::<CollisionLayer>(into: c, trees: plain, component: "CollisionLayer", no: strict);
+    t.verdict(name: "CollisionLayer: kama's strict reader refuses its `name`, which only the loader reads",
+              why: strict.any() ? "" : "it read one");
+
+    DynamicArray<Subtree> numbered = DynamicArray.empty();
+    numbered.add(item: treeOf(file: "content/crate.records.json", subject: "prefab `crate`", text: "{ \"name\": 3 }"));
+    LoadRefusals no = LoadRefusals.make();
+    LiftedName n = liftName(trees: numbered, key: "name", component: "CollisionLayer", no: no);
+    CollisionLayer d = CollisionLayer.make();
+    layOver::<CollisionLayer>(into: d, trees: numbered, component: "CollisionLayer", no: no);
+    string want = "content/crate.records.json: prefab `crate`, `CollisionLayer`: `name` holds a name, written as a string, and it is 3";
+    t.verdict(name: "liftName: a name written as anything but a string is refused once, naming the string form",
+              why: no.count() == 1 && no.says(what: want) && n.isNone() ? "" : "lifted " + shown(n: n) + ", refused: " + lines(no: no));
+
+    DynamicArray<Subtree> blank = DynamicArray.empty();
+    blank.add(item: treeOf(file: "content/crate.records.json", subject: "prefab `crate`", text: "{ \"name\": \"\" }"));
+    LoadRefusals said = LoadRefusals.make();
+    LiftedName empty = liftName(trees: blank, key: "name", component: "CollisionLayer", no: said);
+    string wanted = "content/crate.records.json: prefab `crate`, `CollisionLayer`: `name` is an empty name, which names nothing: write one, or leave the field out to keep the one it is laid over";
+    t.verdict(name: "liftName: an empty name is refused, naming what to write",
+              why: said.count() == 1 && said.says(what: wanted) && empty.isNone() ? "" : "refused: " + lines(no: said));
+}
+
+fn void liftNameTests(ref Tally t) {
+    lifted(t: t);
+    refusals(t: t);
+}
