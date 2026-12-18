@@ -9,7 +9,7 @@
 
 import { std::collections::SortedMap, std::collections::DynamicArray, Phase, Store, Blend, Combine, ActionKind, Tier, kyoten::frame::Scheme };
 
-export { ModuleRecord, ProcessorGroupRecord, ProcessorRecord, ComponentRecord, ActionRecord, ViewRecord, LayerRow };
+export { ModuleRecord, ProcessorGroupRecord, ProcessorRecord, ComponentRecord, ActionRecord, ViewRecord, CollisionMatrixRow };
 
 @generate(Serializable, Deserializable)
 type resource ProcessorGroupRecord {
@@ -139,11 +139,12 @@ type resource ActionRecord {
     public const fn const ref string note() { return this.noteField; }
 }
 
-// One of a game's collision layers, in its root records' ordered `collisionLayers` (physics.md § Decided, 2026-12-16,
-// questions 30 and 31): its name, and its row, the layers it meets, none for a layer with no row. A pair written once
-// meets both ways, so a layer also meets each layer whose row names it.
+// One of a game's collision layers, a row of its root records' ordered `collisionMatrix` (physics.md § Decided,
+// 2026-12-16, questions 30 and 31, and 2026-12-17, questions 35 and 36): its name, and the collision layers it meets,
+// none for one with no row. A pair written once meets both ways, so a collision layer also meets each one whose row
+// names it.
 @generate(Serializable, Deserializable)
-type resource LayerRow {
+type resource CollisionMatrixRow {
     @field(name: "name") string nameField = "";
     @field(name: "meets", default) DynamicArray<string> meetsField = DynamicArray.empty();
 

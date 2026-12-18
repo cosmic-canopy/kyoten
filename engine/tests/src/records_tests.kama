@@ -230,10 +230,10 @@ fn void hooks(ref Tally t) {
     t.verdict(name: "records: a component record names its hooks, `onAdd` and `onRemove`, each alone or both", why: why);
     // A value hook, run where a send of the component is delivered (physics.md § Decided, 2026-12-16, question 33).
     ModuleRecord v = ModuleRecord.make();
-    string valued = mergeModule(m: v, src: "{ \"components\": { \"CollisionLayers\": { \"combine\": \"First\", \"onValueReceived\": \"moveLayers\" }, \"Mark\": { \"onAdd\": \"marked\" } } }");
+    string valued = mergeModule(m: v, src: "{ \"components\": { \"CollisionLayer\": { \"combine\": \"First\", \"onValueReceived\": \"moveCollisionLayer\" }, \"Mark\": { \"onAdd\": \"marked\" } } }");
     if (valued.isEmpty()) {
-        bool ok = v.components().getRef(key: "CollisionLayers").onValueReceived() == "moveLayers"
-            && v.components().getRef(key: "CollisionLayers").onAdd().isEmpty()
+        bool ok = v.components().getRef(key: "CollisionLayer").onValueReceived() == "moveCollisionLayer"
+            && v.components().getRef(key: "CollisionLayer").onAdd().isEmpty()
             && v.components().getRef(key: "Mark").onValueReceived().isEmpty();
         if (!ok) { valued = "a value hook read wrong"; }
     }

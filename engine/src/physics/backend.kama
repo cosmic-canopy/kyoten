@@ -21,15 +21,16 @@
 //   Rapier's `KinematicCharacterController.move_shape`, Havok's character proxy), and placed at once
 //   (`PxController.setPosition`, Rapier's position being the caller's, Havok's `setPosition`);
 // - a step of a given length (`PxScene.simulate`, `PhysicsPipeline.step`, `hknpWorld.stepSync`);
-// - each body and character made in a set of collision layers, and moved to another (PhysX's filter data on a shape,
+// - each body and character made in a collision layer, and moved to another (PhysX's filter data on a shape,
 //   `setSimulationFilterData`; Rapier's `InteractionGroups` and `set_collision_groups`; Havok's collision filter info
-//   on a body; Jolt's object layer and `SetObjectLayer`). A backend is handed the set itself, its layers and those it
-//   meets, and turns it into its own form, so a set built while the game runs (KYR-86) needs no other call (physics.md
-//   § Decided, 2026-12-16, questions 30 and 32).
+//   on a body; Jolt's object layer and `SetObjectLayer`). A backend is handed the collision layer's pair, the collision
+//   layers a body of it is in and those it meets, and turns it into its own form, so a row adjusted for one body while
+//   the game runs (KYR-86) needs no other call (physics.md § Decided, 2026-12-16, questions 30 and 32, and 2026-12-17,
+//   question 35).
 //
 // Positions are in the physics world's frame, metres from its centre zone's centre; `Physics<B>` carries them across.
 
-import { std::math::F32Vec3, std::math::F32Quat, Character, ColliderShape, CharacterGround, MotionType, LayerSet };
+import { std::math::F32Vec3, std::math::F32Quat, Character, ColliderShape, CharacterGround, MotionType, CollisionLayerSet };
 
 export { PhysicsSettings, PhysicsRefused, BodyId, CharacterId, BodyShape, BodyState, CharacterMoved, PhysicsBackend };
 
@@ -50,7 +51,7 @@ type value PhysicsSettings {
 
 // What a backend refuses. Each message names what to change.
 type enum PhysicsRefused implements Error {
-    Settings, BodyLimit, Shape, Motion, Layers;
+    Settings, BodyLimit, Shape, Motion, CollisionLayer;
 
     public const fn string message() {
         match (this) {
@@ -66,8 +67,8 @@ type enum PhysicsRefused implements Error {
             case Motion: {
                 return "the physics backend the game names moves no body of this motion yet: drop `Body`, or name a backend that does in the root records' `backends`";
             }
-            case Layers: {
-                return "the body's `CollisionLayers` names a layer set the game's layer table does not hold: write its layers in its record, which the build numbers, never a number of the game's own";
+            case CollisionLayer: {
+                return "the body's `CollisionLayer` names a collision layer the game's collision matrix does not hold: name one in its record, which the loader numbers, never a number of the game's own";
             }
         };
     }
@@ -138,16 +139,17 @@ type contract PhysicsBackend<T is This> for resource {
     // Made from `settings`, or refused: a capacity it cannot hold.
     ctor Result<T, PhysicsRefused> make(PhysicsSettings settings);
 
-    // A body that never moves, of `shape`, at `position` turned by `rotation`, in `layers`, or refused: no room, or a
-    // shape it cannot hold.
+    // A body that never moves, of `shape`, at `position` turned by `rotation`, in `collisionLayer`, or refused: no
+    // room, or a shape it cannot hold.
     fn Result<BodyId, PhysicsRefused> addStatic(BodyShape shape, F32Vec3 position, F32Quat rotation,
-                                                const ref LayerSet layers);
+                                                const ref CollisionLayerSet collisionLayer);
     // A body that moves as `motion` says, of `shape`, its mass from the shape's density, at `position` turned by
-    // `rotation`, in `layers`, or refused: no room, a shape or density it cannot hold, or a motion it moves no body of.
+    // `rotation`, in `collisionLayer`, or refused: no room, a shape or density it cannot hold, or a motion it moves no
+    // body of.
     fn Result<BodyId, PhysicsRefused> addMoving(BodyShape shape, F32Vec3 position, F32Quat rotation, MotionType motion,
-                                                const ref LayerSet layers);
-    // Either kind of body moved to `layers`, between steps.
-    fn void setBodyLayers(BodyId body, const ref LayerSet layers);
+                                                const ref CollisionLayerSet collisionLayer);
+    // Either kind of body moved to `collisionLayer`, between steps.
+    fn void setBodyCollisionLayer(BodyId body, const ref CollisionLayerSet collisionLayer);
     // Either kind of body removed.
     fn void removeBody(BodyId body);
     // Moves kinematic `body` to `position` turned by `rotation` over the next `dt` seconds, at the velocity that takes it
@@ -163,12 +165,12 @@ type contract PhysicsBackend<T is This> for resource {
     // Sets dynamic `body`'s linear velocity, its angular velocity, or both, at once, waking it; a part not given is left.
     fn void setVelocity(BodyId body, Optional<F32Vec3> linear, Optional<F32Vec3> angular);
 
-    // A character, standing at `position`, in `layers`, its own body too when it is solid, or refused: no room for that
-    // body.
+    // A character, standing at `position`, in `collisionLayer`, its own body too when it is solid, or refused: no room
+    // for that body.
     fn Result<CharacterId, PhysicsRefused> addCharacter(const ref Character character, F32Vec3 position,
-                                                        const ref LayerSet layers);
-    // `character` moved to `layers`, its own body too, between steps.
-    fn void setCharacterLayers(CharacterId character, const ref LayerSet layers);
+                                                        const ref CollisionLayerSet collisionLayer);
+    // `character` moved to `collisionLayer`, its own body too, between steps.
+    fn void setCharacterCollisionLayer(CharacterId character, const ref CollisionLayerSet collisionLayer);
     fn void removeCharacter(CharacterId character);
     // Puts `character` at `position` at once, as a teleport: nothing between is met.
     fn void placeCharacter(CharacterId character, F32Vec3 position);

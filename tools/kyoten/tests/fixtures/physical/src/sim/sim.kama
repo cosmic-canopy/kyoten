@@ -5,8 +5,8 @@
 // there, each place it is asked to printed in whole centimetres; a `Door` slides along +X at 1 m/s, moved by the game. A dynamic body's mass is its density times its box's
 // volume: a push's impulse changes its velocity at once by it, and its force over the next step; a velocity set takes
 // its place. Each push is printed as it is asked, in whole newtons and newton seconds, and each velocity set in whole
-// centimetres a second. A body or character moved to another layer set prints its layers' numbers, those it is in and
-// those it meets.
+// centimetres a second. A body or character moved to another collision layer prints its pair's numbers, the collision
+// layers it is in and those it meets.
 
 import {
     core::println, std::math::F32Vec3, std::math::F32Quat, std::collections::SortedMap, std::collections::DynamicArray, kyoten::frame::Time, kyoten::world::WorldTransform, kyoten::world::RelativeTransform, kyoten::world::SendValue,
@@ -16,18 +16,18 @@ import {
     kyoten::physics::Physics, kyoten::physics::Character, kyoten::physics::CharacterMotion,
     kyoten::physics::CharacterGround, kyoten::physics::GroundState, kyoten::physics::Collider,
     kyoten::physics::Body, kyoten::physics::BodyMotion, kyoten::physics::Push, kyoten::physics::SetVelocity,
-    kyoten::physics::LayerSet, kyoten::frame::Handle, kyoten::frame::WorldPlace,
+    kyoten::physics::CollisionLayerSet, kyoten::frame::Handle, kyoten::frame::WorldPlace,
 };
 
 export { Fake, Door, walk, slide, report, moving, movingChild, counted, looked, push, shove, boost, dropped };
 
-// `layers` as "in 1 meets 0,2".
-fn string numbersOf(const ref LayerSet layers) {
-    string groups = "";
-    foreach (isize i in layers.groups()) { groups = groups.isEmpty() ? "${i}" : groups + ",${i}"; }
+// `collisionLayer` as "in 1 meets 0,2".
+fn string numbersOf(const ref CollisionLayerSet collisionLayer) {
+    string inside = "";
+    foreach (isize i in collisionLayer.collisionLayers()) { inside = inside.isEmpty() ? "${i}" : inside + ",${i}"; }
     string meets = "";
-    foreach (isize i in layers.meets()) { meets = meets.isEmpty() ? "${i}" : meets + ",${i}"; }
-    return "in " + groups + " meets " + meets;
+    foreach (isize i in collisionLayer.meets()) { meets = meets.isEmpty() ? "${i}" : meets + ",${i}"; }
+    return "in " + inside + " meets " + meets;
 }
 
 // A door the game slides.
@@ -97,7 +97,7 @@ type resource Fake implements PhysicsBackend<This> {
     }
 
     public fn Result<BodyId, PhysicsRefused> addStatic(BodyShape shape, F32Vec3 position, F32Quat rotation,
-                                                       const ref LayerSet layers) {
+                                                       const ref CollisionLayerSet collisionLayer) {
         F32Vec3 h = shape.halfExtent;
         if (!(h.x > 0.0 && h.y > 0.0 && h.z > 0.0)) { return Result::Err(error: PhysicsRefused::Shape); }
         if (this.held >= this.limit) { return Result::Err(error: PhysicsRefused::BodyLimit); }
@@ -113,7 +113,7 @@ type resource Fake implements PhysicsBackend<This> {
     }
 
     public fn Result<BodyId, PhysicsRefused> addMoving(BodyShape shape, F32Vec3 position, F32Quat rotation, MotionType motion,
-                                                       const ref LayerSet layers) {
+                                                       const ref CollisionLayerSet collisionLayer) {
         F32Vec3 h = shape.halfExtent;
         if (!(h.x > 0.0 && h.y > 0.0 && h.z > 0.0) || !(shape.density > 0.0)) { return Result::Err(error: PhysicsRefused::Shape); }
         if (this.held >= this.limit) { return Result::Err(error: PhysicsRefused::BodyLimit); }
@@ -174,10 +174,10 @@ type resource Fake implements PhysicsBackend<This> {
         this.bodies.put(key: body.raw(), value: k);
     }
 
-    public fn void setBodyLayers(BodyId body, const ref LayerSet layers) {
+    public fn void setBodyCollisionLayer(BodyId body, const ref CollisionLayerSet collisionLayer) {
         uint64 id = body.raw();
-        string set = numbersOf(layers: layers);
-        println(s: "layers: body ${id} " + set);
+        string set = numbersOf(collisionLayer: collisionLayer);
+        println(s: "collision layer: body ${id} " + set);
     }
 
     public fn BodyState bodyState(BodyId body) {
@@ -188,7 +188,7 @@ type resource Fake implements PhysicsBackend<This> {
     }
 
     public fn Result<CharacterId, PhysicsRefused> addCharacter(const ref Character character, F32Vec3 position,
-                                                               const ref LayerSet layers) {
+                                                               const ref CollisionLayerSet collisionLayer) {
         if (character.solid) {
             if (this.held >= this.limit) { return Result::Err(error: PhysicsRefused::BodyLimit); }
             this.held = this.held + 1;
@@ -199,10 +199,10 @@ type resource Fake implements PhysicsBackend<This> {
         return Result::Ok(value: CharacterId.of(raw: id));
     }
 
-    public fn void setCharacterLayers(CharacterId character, const ref LayerSet layers) {
+    public fn void setCharacterCollisionLayer(CharacterId character, const ref CollisionLayerSet collisionLayer) {
         uint64 id = character.raw();
-        string set = numbersOf(layers: layers);
-        println(s: "layers: character ${id} " + set);
+        string set = numbersOf(collisionLayer: collisionLayer);
+        println(s: "collision layer: character ${id} " + set);
     }
 
     public fn void removeCharacter(CharacterId character) { }

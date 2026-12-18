@@ -3,12 +3,14 @@
 // game names it in its root records, `"backends": { "kyoten::physics::Physics": "physics_jolt::Jolt" }`, and never
 // imports Jolt.
 //
-// - Its layers are a game's layer sets (physics.md § Decided, 2026-12-16, questions 30 to 33): each body and character
-//   is in the object layer `@kama/jolt`'s `objectLayerFor` answers for its set's layers and those they meet, in Jolt's
-//   static tree for a collider with no body and its moving tree for a body that moves, a character and its inner body
-//   (question 29), so two bodies meet when each one's layers share one with the other's `meets`. Jolt adds a layer
-//   the first time a set and a tree ask for it and keeps it for the system's life, so a set built while the game runs
-//   needs no other call. Moved to another set, a body keeps its tree, and a character's inner body moves with it.
+// - Its object layers are a game's collision layers (physics.md § Decided, 2026-12-16, questions 30 to 33, and
+//   2026-12-17, question 35): each body and character is in the object layer `@kama/jolt`'s `objectLayerFor` answers
+//   for its collision layer's pair, the collision layers it is in as Jolt's groups and those it meets as its mask, in
+//   Jolt's static tree for a collider with no body and its moving tree for a body that moves, a character and its inner
+//   body (question 29), so two bodies meet when each one's collision layers share one with those the other meets. Jolt
+//   adds an object layer the first time a pair and a tree ask for it and keeps it for the system's life, so a row
+//   adjusted while the game runs needs no other call. Moved to another collision layer, a body keeps its tree, and a
+//   character's inner body moves with it.
 // - A character is Jolt's `CharacterVirtual`, standing on its position: its capsule is raised by half its height
 //   (`shapeOffset`), and only contacts below its lower half sphere's centre hold it up, as Jolt's samples stand theirs.
 //   A solid one carries an inner body 0.9 of its size, as Jolt's character sample's (`cInnerShapeFraction`), which
@@ -39,7 +41,7 @@ import {
     kyoten::physics::BodyId, kyoten::physics::CharacterId, kyoten::physics::BodyShape, kyoten::physics::BodyState,
     kyoten::physics::CharacterMoved, kyoten::physics::Character, kyoten::physics::CharacterGround,
     kyoten::physics::GroundState, kyoten::physics::ColliderShape, kyoten::physics::MotionType as BodyMotionType,
-    kyoten::physics::LayerSet,
+    kyoten::physics::CollisionLayerSet,
     jolt::PhysicsSystem, jolt::PhysicsError, jolt::Layers, jolt::Shape, jolt::BodyCreationSettings, jolt::MotionType,
     jolt::StepReport, jolt::CharacterVirtualSettings, jolt::ExtendedUpdateSettings, jolt::CharacterContact,
     jolt::PhysicsSettings as JoltSettings, jolt::BodyId as JoltBody, jolt::CharacterId as JoltCharacter,
@@ -105,38 +107,40 @@ type resource Jolt implements PhysicsBackend<This> {
         };
     }
 
-    // The object layer of `layers` in `tree`, added the first time they are asked for.
-    fn uint32 layerOf(const ref LayerSet layers, uint32 tree) {
-        return this.system.objectLayerFor(groups: layers.groups(), mask: layers.meets(), broadPhaseLayer: tree);
+    // The object layer of `collisionLayer` in `tree`, added the first time they are asked for.
+    fn uint32 objectLayerOf(const ref CollisionLayerSet collisionLayer, uint32 tree) {
+        return this.system.objectLayerFor(groups: collisionLayer.collisionLayers(), mask: collisionLayer.meets(),
+                                          broadPhaseLayer: tree);
     }
 
-    // `body` moved to `layers`, in the tree it is in: Jolt's `SetObjectLayer`, which skips a layer unchanged.
-    public fn void setBodyLayers(BodyId body, const ref LayerSet layers) {
+    // `body` moved to `collisionLayer`, in the tree it is in: Jolt's `SetObjectLayer`, which skips an object layer
+    // unchanged.
+    public fn void setBodyCollisionLayer(BodyId body, const ref CollisionLayerSet collisionLayer) {
         JoltBody b = joltBody(id: body);
         uint32 tree = this.system.broadPhaseLayerOf(objectLayer: this.system.objectLayer(body: b));
-        this.system.setObjectLayer(body: b, objectLayer: this.layerOf(layers: layers, tree: tree));
+        this.system.setObjectLayer(body: b, objectLayer: this.objectLayerOf(collisionLayer: collisionLayer, tree: tree));
     }
 
-    // `character` moved to `layers`, its inner body too, if it has one, in the moving tree.
-    public fn void setCharacterLayers(CharacterId character, const ref LayerSet layers) {
+    // `character` moved to `collisionLayer`, its inner body too, if it has one, in the moving tree.
+    public fn void setCharacterCollisionLayer(CharacterId character, const ref CollisionLayerSet collisionLayer) {
         JoltCharacter c = joltCharacter(id: character);
-        uint32 layer = this.layerOf(layers: layers, tree: MOVING);
+        uint32 layer = this.objectLayerOf(collisionLayer: collisionLayer, tree: MOVING);
         this.system.setCharacterObjectLayer(character: c, objectLayer: layer);
         JoltBody inner = this.system.characterInnerBody(character: c);
         if (inner.isValid()) { this.system.setObjectLayer(body: inner, objectLayer: layer); }
     }
 
-    // A static body of `shape` at `position` turned by `rotation`, in its set's layer in Jolt's static tree; refused as
-    // `Shape` for a box Jolt cannot hold (a half size not above its 0.05 m convex radius, or not finite), and as
-    // `BodyLimit` when it holds its bodies.
+    // A static body of `shape` at `position` turned by `rotation`, in its pair's object layer in Jolt's static tree;
+    // refused as `Shape` for a box Jolt cannot hold (a half size not above its 0.05 m convex radius, or not finite), and
+    // as `BodyLimit` when it holds its bodies.
     public fn Result<BodyId, PhysicsRefused> addStatic(BodyShape shape, F32Vec3 position, F32Quat rotation,
-                                                       const ref LayerSet layers) {
+                                                       const ref CollisionLayerSet collisionLayer) {
         Result<Shape, PhysicsRefused> made = shapeOf(shape: shape);
         match (give made) {
             case Ok(value: s): {
                 BodyCreationSettings b = BodyCreationSettings.of(position: position, rotation: rotation,
                                                                  motionType: MotionType::Static,
-                                                                 objectLayer: this.layerOf(layers: layers, tree: STILL));
+                                                                 objectLayer: this.objectLayerOf(collisionLayer: collisionLayer, tree: STILL));
                 Result<JoltBody, PhysicsError> added = this.system.addBody(shape: s, settings: b);
                 match (added) {
                     case Ok(value: id): { return Result::Ok(value: BodyId.of(raw: cast<uint64>(id.raw()))); }
@@ -147,11 +151,11 @@ type resource Jolt implements PhysicsBackend<This> {
         };
     }
 
-    // A body that moves as `motion` says, of `shape` and its density, at `position` turned by `rotation`, in its set's
-    // layer in Jolt's moving tree; refused as `Shape` for a box Jolt cannot hold or a density not above 0 or not
+    // A body that moves as `motion` says, of `shape` and its density, at `position` turned by `rotation`, in its pair's
+    // object layer in Jolt's moving tree; refused as `Shape` for a box Jolt cannot hold or a density not above 0 or not
     // finite, and as `BodyLimit` when it holds its bodies.
     public fn Result<BodyId, PhysicsRefused> addMoving(BodyShape shape, F32Vec3 position, F32Quat rotation,
-                                                       BodyMotionType motion, const ref LayerSet layers) {
+                                                       BodyMotionType motion, const ref CollisionLayerSet collisionLayer) {
         Result<Shape, PhysicsRefused> made = shapeOf(shape: shape);
         match (give made) {
             case Ok(value: s): {
@@ -160,7 +164,7 @@ type resource Jolt implements PhysicsBackend<This> {
                 if (weighed.isErr()) { return Result::Err(error: PhysicsRefused::Shape); }
                 BodyCreationSettings b = BodyCreationSettings.of(position: position, rotation: rotation,
                                                                  motionType: joltMotion(motion: motion),
-                                                                 objectLayer: this.layerOf(layers: layers, tree: MOVING));
+                                                                 objectLayer: this.objectLayerOf(collisionLayer: collisionLayer, tree: MOVING));
                 Result<JoltBody, PhysicsError> added = this.system.addBody(shape: dense, settings: b);
                 match (added) {
                     case Ok(value: id): { return Result::Ok(value: BodyId.of(raw: cast<uint64>(id.raw()))); }
@@ -215,12 +219,12 @@ type resource Jolt implements PhysicsBackend<This> {
                             sleeping: !this.system.isActive(body: b));
     }
 
-    // A character standing at `position`, of `character`'s capsule and walk, it and its inner body in its set's layer
-    // in Jolt's moving tree; refused as `Shape` for a capsule Jolt cannot hold (a radius not above 0, a height below
-    // twice it, or either not finite), and as `BodyLimit` for a solid one when the system holds its bodies already,
-    // since its inner body is one of them.
+    // A character standing at `position`, of `character`'s capsule and walk, it and its inner body in its pair's object
+    // layer in Jolt's moving tree; refused as `Shape` for a capsule Jolt cannot hold (a radius not above 0, a height
+    // below twice it, or either not finite), and as `BodyLimit` for a solid one when the system holds its bodies
+    // already, since its inner body is one of them.
     public fn Result<CharacterId, PhysicsRefused> addCharacter(const ref Character character, F32Vec3 position,
-                                                               const ref LayerSet layers) {
+                                                               const ref CollisionLayerSet collisionLayer) {
         float32 half = character.height * 0.5;
         float32 cylinder = half - character.radius;
         CharacterVirtualSettings s = CharacterVirtualSettings.defaults();
@@ -228,7 +232,7 @@ type resource Jolt implements PhysicsBackend<This> {
         s.supportingVolumeNormal = F32Vec3.unitY();
         s.supportingVolumeConstant = 0.0 - character.radius;
         s.maxSlopeAngle = radians(deg: character.maxSlope);
-        uint32 layer = this.layerOf(layers: layers, tree: MOVING);
+        uint32 layer = this.objectLayerOf(collisionLayer: collisionLayer, tree: MOVING);
         Result<Shape, PhysicsRefused> outerMade = standing(cylinder: cylinder, radius: character.radius);
         match (give outerMade) {
             case Err(error: e): { return Result::Err(error: e); }

@@ -1,0 +1,243 @@
+// kyoten::physics' collision layers (physics.md § Decided, 2026-12-16, questions 30, 31 and 33, and 2026-12-17,
+// questions 35 and 36): the collision matrix a game's root records lay out, `Default` first, written or not; the pair
+// each collision layer is handed to a backend as, by its number; the collision layer a record names; and the words a
+// misspelt name is refused in, which the build and the loader share.
+
+import { Tally, std::collections::BitSet, std::collections::DynamicArray, kyoten::records::CollisionMatrixRow,
+         kyoten::physics::CollisionLayerSet, kyoten::physics::CollisionMatrix, kyoten::physics::CollisionLayer };
+
+export { collisionLayersTests, shownSet, namesOf };
+
+// `spaced`'s words, split at each space: "" is none.
+fn DynamicArray<string> namesOf(const ref string spaced) {
+    DynamicArray<string> words = DynamicArray.empty();
+    isize start = 0;
+    isize i = 0;
+    while (i <= spaced.length()) {
+        if (i == spaced.length() || spaced[i] == 32) {
+            if (i > start) { words.add(item: spaced.substring(start: start, end: i)); }
+            start = i + 1;
+        }
+        i = i + 1;
+    }
+    return words;
+}
+
+// A row: `name`, meeting `meets`' words.
+fn CollisionMatrixRow row(string name, string meets) {
+    return CollisionMatrixRow.of(name: give name, meets: namesOf(spaced: meets));
+}
+
+// `s`'s numbers, ascending, joined by ",".
+fn string numbersOf(const ref BitSet s) {
+    string t = "";
+    foreach (isize i in s) { t = t.isEmpty() ? "${i}" : t + ",${i}"; }
+    return t;
+}
+
+// `s` as "in 1 meets 0,2".
+fn string shownSet(const ref CollisionLayerSet s) {
+    return "in " + numbersOf(s: s.collisionLayers()) + " meets " + numbersOf(s: s.meets());
+}
+
+// `why`'s lines joined by " | ".
+fn string joined(const ref DynamicArray<string> why) {
+    string t = "";
+    foreach (const ref string w in why.iterConst()) { t = t.isEmpty() ? copy w : t + " | " + w; }
+    return t;
+}
+
+// The matrix of Player, meeting Default and Enemy; Enemy, meeting Shot; and Shot, with no row: `Default` unwritten.
+fn CollisionMatrix arena(ref DynamicArray<string> why) {
+    DynamicArray<CollisionMatrixRow> rows = DynamicArray.empty();
+    rows.add(item: row(name: "Player", meets: "Default Enemy"));
+    rows.add(item: row(name: "Enemy", meets: "Shot"));
+    rows.add(item: row(name: "Shot", meets: ""));
+    return CollisionMatrix.fromRows(rows: rows, why: why);
+}
+
+// The collision layers in `m`, by number, joined by " ".
+fn string namesIn(const ref CollisionMatrix m) {
+    string s = "";
+    isize i = 0;
+    while (i < m.layerCount()) {
+        s = s + (i == 0 ? "" : " ") + m.layerName(layer: i);
+        i = i + 1;
+    }
+    return s;
+}
+
+// The pair `m` hands a backend for its collision layer numbered `n`, as "in N meets M".
+fn string pairOf(const ref CollisionMatrix m, isize n) {
+    CollisionLayer layer = CollisionLayer.of(number: cast<uint32>(n));
+    return shownSet(s: m.setOf(layer: layer));
+}
+
+// `o`'s number, or "none".
+fn string numberShown(const ref Optional<CollisionLayer> o) {
+    match (o) {
+        case Some(value: l): {
+            uint32 n = l.number();
+            return "${n}";
+        }
+        case None: { return "none"; }
+    };
+}
+
+fn void defaults(ref Tally t) {
+    CollisionMatrix none = CollisionMatrix.make();
+    string why = "";
+    if (namesIn(m: none) != "Default") { why = "its collision layers are " + namesIn(m: none) + ", wanted Default alone"; }
+    if (why.isEmpty()) {
+        string shown = pairOf(m: none, n: 0);
+        if (shown != "in 0 meets 0") { why = "`Default`'s pair is " + shown + ", wanted in 0 meets 0"; }
+    }
+    t.verdict(name: "collision layers: a game that names none has `Default` alone, number 0, meeting itself", why: why);
+
+    CollisionLayer held = CollisionLayer.make();
+    CollisionLayer third = CollisionLayer.of(number: 3);
+    string component = "";
+    if (held.number() != 0) { component = "a body's collision layer is not `Default` by default"; }
+    CollisionLayer same = CollisionLayer.of(number: 3);
+    if (component.isEmpty() && (third.number() != 3 || third.equals(other: held) || !third.equals(other: same))) {
+        component = "a collision layer's number is not kept";
+    }
+    t.verdict(name: "collision layers: a body's `CollisionLayer` is `Default`, 0, unless it names another", why: component);
+}
+
+fn void numbering(ref Tally t) {
+    DynamicArray<string> refused = DynamicArray.empty();
+    CollisionMatrix a = arena(why: refused);
+    string why = joined(why: refused);
+    if (why.isEmpty() && namesIn(m: a) != "Default Player Enemy Shot") {
+        why = "its collision layers are " + namesIn(m: a) + ", wanted Default Player Enemy Shot";
+    }
+    DynamicArray<CollisionMatrixRow> first = DynamicArray.empty();
+    first.add(item: row(name: "Default", meets: "Player"));
+    first.add(item: row(name: "Player", meets: ""));
+    DynamicArray<string> refusedFirst = DynamicArray.empty();
+    CollisionMatrix written = CollisionMatrix.fromRows(rows: first, why: refusedFirst);
+    if (why.isEmpty()) { why = joined(why: refusedFirst); }
+    if (why.isEmpty() && namesIn(m: written) != "Default Player") {
+        why = "written first, its collision layers are " + namesIn(m: written) + ", wanted Default Player";
+    }
+    t.verdict(name: "collision layers: the root records' are numbered in their order, `Default` first, written first or not",
+              why: why);
+}
+
+// Each collision layer's pair, by its number, as "Name in N meets M".
+fn string pairsOf(const ref CollisionMatrix m) {
+    string s = "";
+    isize i = 0;
+    while (i < m.layerCount()) {
+        s = s + (i == 0 ? "" : "; ") + m.layerName(layer: i) + " " + pairOf(m: m, n: i);
+        i = i + 1;
+    }
+    return s;
+}
+
+fn void rowPairs(ref Tally t) {
+    DynamicArray<string> refused = DynamicArray.empty();
+    CollisionMatrix a = arena(why: refused);
+    string got = pairsOf(m: a);
+    string want = "Default in 0 meets 0,1; Player in 1 meets 0,2; Enemy in 2 meets 1,3; Shot in 3 meets 2";
+    t.verdict(name: "collision layers: each one's pair, by its number, is in it and meets its row and each whose row names it, a pair written once meeting both ways",
+              why: got == want ? "" : "the pairs are " + got + ", wanted " + want);
+
+    DynamicArray<CollisionMatrixRow> own = DynamicArray.empty();
+    own.add(item: row(name: "Default", meets: "Player"));
+    own.add(item: row(name: "Player", meets: ""));
+    own.add(item: row(name: "HitBox", meets: ""));
+    DynamicArray<string> refusedOwn = DynamicArray.empty();
+    CollisionMatrix written = CollisionMatrix.fromRows(rows: own, why: refusedOwn);
+    string gotOwn = pairsOf(m: written);
+    string wantOwn = "Default in 0 meets 1; Player in 1 meets 0; HitBox in 2 meets ";
+    t.verdict(name: "collision layers: `Default` written meets what its row says, unwritten it meets itself, and one no row names meets nothing",
+              why: gotOwn == wantOwn ? joined(why: refusedOwn) : "the pairs are " + gotOwn + ", wanted " + wantOwn);
+
+    CollisionLayer shot = CollisionLayer.of(number: 3);
+    CollisionLayer beyond = CollisionLayer.of(number: 4);
+    CollisionLayer second = CollisionLayer.of(number: 1);
+    CollisionMatrix none = CollisionMatrix.make();
+    string whyHeld = "";
+    if (!a.holds(layer: shot) || a.holds(layer: beyond)) {
+        whyHeld = "a matrix of four collision layers does not hold 3, or holds 4";
+    }
+    if (whyHeld.isEmpty() && (!none.holds(layer: CollisionLayer.make()) || none.holds(layer: second))) {
+        whyHeld = "a matrix of `Default` alone does not hold 0, or holds 1";
+    }
+    t.verdict(name: "collision layers: a matrix holds each of its collision layers' numbers, and none beyond", why: whyHeld);
+}
+
+// Whether every one of `wants` is in one line of `why`, in order, and `why` holds as many lines.
+fn string says(const ref DynamicArray<string> why, const ref DynamicArray<string> wants) {
+    isize lines = wants.length();
+    if (why.length() != lines) { return "told " + joined(why: why) + "; wanted ${lines} lines"; }
+    isize i = 0;
+    while (i < why.length()) {
+        if (!why[i].contains(substring: wants[i])) { return "line " + why[i] + " does not say " + wants[i]; }
+        i = i + 1;
+    }
+    return "";
+}
+
+fn void rowRefusals(ref Tally t) {
+    DynamicArray<CollisionMatrixRow> bad = DynamicArray.empty();
+    bad.add(item: row(name: "Player", meets: "Enemy Enmy"));
+    bad.add(item: row(name: "Enemy", meets: ""));
+    bad.add(item: row(name: "Pl ayer", meets: ""));
+    bad.add(item: row(name: "2nd", meets: ""));
+    bad.add(item: row(name: "Enemy", meets: "Player"));
+    bad.add(item: row(name: "Default", meets: ""));
+    DynamicArray<string> why = DynamicArray.empty();
+    CollisionMatrix matrix = CollisionMatrix.fromRows(rows: bad, why: why);
+    DynamicArray<string> wants = DynamicArray.empty();
+    wants.add(item: "`collisionMatrix` holds a collision layer named `Pl ayer`, which is no name: write a letter or `_`, then letters, digits or `_`");
+    wants.add(item: "`collisionMatrix` holds a collision layer named `2nd`, which is no name");
+    wants.add(item: "`collisionMatrix` names collision layer `Enemy` twice: write each once, its row naming every collision layer it meets");
+    wants.add(item: "`collisionMatrix` names `Default` after another collision layer: `Default` is every game's first, so write it first, or leave it out, its row then `Default` alone");
+    wants.add(item: "`collisionMatrix`'s row for `Player` meets `Enmy`, which is no collision layer of the game's: its collision layers are `Default`, `Player` and `Enemy`, in the root records' `collisionMatrix`");
+    string said = says(why: why, wants: wants);
+    if (said.isEmpty() && namesIn(m: matrix) != "Default Player Enemy") {
+        said = "its collision layers are " + namesIn(m: matrix) + ", wanted the refused left out: Default Player Enemy";
+    }
+    t.verdict(name: "collision layers: one that is no name, one written twice, `Default` after another and a row's misspelt name are each refused, naming the fix, and left out",
+              why: said);
+}
+
+fn void named(ref Tally t) {
+    DynamicArray<string> refused = DynamicArray.empty();
+    CollisionMatrix a = arena(why: refused);
+    DynamicArray<string> why = DynamicArray.empty();
+    Optional<CollisionLayer> enemy = a.layerNamed(name: "Enemy", said: "prefab `crate`, `CollisionLayer`", why: why);
+    Optional<CollisionLayer> first = a.layerNamed(name: "Default", said: "prefab `crate`, `CollisionLayer`", why: why);
+    string got = numberShown(o: enemy) + " and " + numberShown(o: first);
+    t.verdict(name: "collision layers: a record's collision layer, by name, is that one's number, `Default` 0",
+              why: got == "2 and 0" && why.length() == 0 ? "" : "named " + got + ", wanted 2 and 0, told " + joined(why: why));
+
+    DynamicArray<string> whyBad = DynamicArray.empty();
+    Optional<CollisionLayer> bad = a.layerNamed(name: "Enmy", said: "prefab `crate`, `CollisionLayer`", why: whyBad);
+    DynamicArray<string> wants = DynamicArray.empty();
+    wants.add(item: "prefab `crate`, `CollisionLayer` names `Enmy`, which is no collision layer of the game's: its collision layers are `Default`, `Player`, `Enemy` and `Shot`, in the root records' `collisionMatrix`");
+    string said = says(why: whyBad, wants: wants);
+    if (said.isEmpty() && numberShown(o: bad) != "none") { said = "a misspelt name named " + numberShown(o: bad); }
+    t.verdict(name: "collision layers: a record's misspelt collision layer is refused, naming the game's", why: said);
+
+    CollisionMatrix none = CollisionMatrix.make();
+    DynamicArray<string> whyNone = DynamicArray.empty();
+    Optional<CollisionLayer> lone = none.layerNamed(name: "Enemy", said: "placement `boss`, `CollisionLayer`", why: whyNone);
+    DynamicArray<string> wantsNone = DynamicArray.empty();
+    wantsNone.add(item: "placement `boss`, `CollisionLayer` names `Enemy`, which is no collision layer of the game's: its one collision layer is `Default`: name others in the root records' `collisionMatrix`");
+    string saidNone = says(why: whyNone, wants: wantsNone);
+    if (saidNone.isEmpty() && numberShown(o: lone) != "none") { saidNone = "a name in a game of `Default` alone named " + numberShown(o: lone); }
+    t.verdict(name: "collision layers: a record naming one in a game that names none is refused, saying where they are named",
+              why: saidNone);
+}
+
+fn void collisionLayersTests(ref Tally t) {
+    defaults(t: t);
+    numbering(t: t);
+    rowPairs(t: t);
+    rowRefusals(t: t);
+    named(t: t);
+}

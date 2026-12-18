@@ -4,14 +4,15 @@
 // kept, with gravity added, and nothing else, since the velocity kept is the one asked less what the move met.
 
 import {
-    Tally, core::println, std::math::F32Vec3, std::math::F32Quat, std::collections::DynamicArray,
+    Tally, core::println, std::math::F32Vec3, std::math::F32Quat, std::collections::DynamicArray, std::collections::BitSet,
     kyoten::frame::Handle, kyoten::frame::ZoneCoord, kyoten::frame::Time,
     kyoten::world::WorldTransform, kyoten::world::ZoneGrid,
     kyoten::physics::PhysicsSettings, kyoten::physics::PhysicsRefused, kyoten::physics::BodyId,
     kyoten::physics::CharacterId, kyoten::physics::BodyShape, kyoten::physics::CharacterMoved,
     kyoten::physics::Physics, kyoten::physics::Collider, kyoten::physics::Character, kyoten::physics::CharacterMotion,
     kyoten::physics::CharacterGround, kyoten::physics::GroundState, kyoten::physics::MotionType,
-    kyoten::physics::CollisionLayers, kyoten::physics::LayerSet, kyoten::physics::LayerTable, kyoten::records::LayerRow,
+    kyoten::physics::CollisionLayer, kyoten::physics::CollisionLayerSet, kyoten::physics::CollisionMatrix,
+    kyoten::records::CollisionMatrixRow,
     kyoten::physics::addCollider, kyoten::physics::addCharacter, kyoten::physics::moveCharacters,
     kyoten::physics::simulate, kyoten::physics::Body, kyoten::physics::BodyMotion, kyoten::physics::Push,
     kyoten::physics::SetVelocity, kyoten::physics::BodyState, kyoten::physics::addBody, kyoten::physics::moveBodies, kyoten::physics::readBodies,
@@ -20,10 +21,13 @@ import {
 
 export { joltTests };
 
-// `Default`'s set alone, meeting itself: a game's that names no layer.
-fn LayerSet defaultSet() {
-    LayerTable table = LayerTable.make();
-    return table.setAt(number: 0).copied();
+// `Default`'s pair, in it and meeting it alone: a game's that names no other collision layer.
+fn CollisionLayerSet defaultSet() {
+    BitSet own = BitSet.empty();
+    own.set(index: 0);
+    BitSet met = BitSet.empty();
+    met.set(index: 0);
+    return CollisionLayerSet.of(collisionLayers: give own, meets: give met);
 }
 
 // A step at 60 Hz, kyoten's default.
@@ -74,7 +78,7 @@ fn string refusal(PhysicsRefused e) {
         case BodyLimit: { return "BodyLimit"; }
         case Shape: { return "Shape"; }
         case Motion: { return "Motion"; }
-        case Layers: { return "Layers"; }
+        case CollisionLayer: { return "CollisionLayer"; }
     };
 }
 
@@ -107,7 +111,7 @@ fn string madeAs(PhysicsSettings settings) {
 
 fn string staticAs(ref Jolt j, F32Vec3 half, F32Vec3 at) {
     Result<BodyId, PhysicsRefused> added = j.addStatic(shape: BodyShape.box(halfExtent: half), position: at,
-                                                       rotation: F32Quat.identity(), layers: defaultSet());
+                                                       rotation: F32Quat.identity(), collisionLayer: defaultSet());
     match (added) {
         case Ok(value: id): { return "added"; }
         case Err(error: e): { return refusal(e: e); }
@@ -115,7 +119,7 @@ fn string staticAs(ref Jolt j, F32Vec3 half, F32Vec3 at) {
 }
 
 fn BodyId boxAt(ref Jolt j, F32Vec3 half, F32Vec3 at, F32Quat turned) {
-    Result<BodyId, PhysicsRefused> added = j.addStatic(shape: BodyShape.box(halfExtent: half), position: at, rotation: turned, layers: defaultSet());
+    Result<BodyId, PhysicsRefused> added = j.addStatic(shape: BodyShape.box(halfExtent: half), position: at, rotation: turned, collisionLayer: defaultSet());
     match (added) {
         case Ok(value: id): { return id; }
         case Err(error: e): { panic(msg: "Jolt refused a box a case needs"); }
@@ -129,7 +133,7 @@ fn BodyId floorOf(ref Jolt j) {
 }
 
 fn string characterAs(ref Jolt j, const ref Character c) {
-    Result<CharacterId, PhysicsRefused> added = j.addCharacter(character: c, position: F32Vec3.of(x: 0.0, y: 5.0, z: 0.0), layers: defaultSet());
+    Result<CharacterId, PhysicsRefused> added = j.addCharacter(character: c, position: F32Vec3.of(x: 0.0, y: 5.0, z: 0.0), collisionLayer: defaultSet());
     match (added) {
         case Ok(value: id): { return "added"; }
         case Err(error: e): { return refusal(e: e); }
@@ -137,7 +141,7 @@ fn string characterAs(ref Jolt j, const ref Character c) {
 }
 
 fn CharacterId walkerAt(ref Jolt j, const ref Character c, F32Vec3 at) {
-    Result<CharacterId, PhysicsRefused> added = j.addCharacter(character: c, position: at, layers: defaultSet());
+    Result<CharacterId, PhysicsRefused> added = j.addCharacter(character: c, position: at, collisionLayer: defaultSet());
     match (added) {
         case Ok(value: id): { return id; }
         case Err(error: e): { panic(msg: "Jolt refused a character a case needs"); }
@@ -199,7 +203,7 @@ fn void staticCases(ref Tally t) {
 // What `addMoving` answers for a unit box of `motion` at the origin: "added", or its refusal.
 fn string movingAs(ref Jolt j, MotionType motion) {
     Result<BodyId, PhysicsRefused> added = j.addMoving(shape: BodyShape.box(halfExtent: F32Vec3.of(x: 0.5, y: 0.5, z: 0.5)),
-                                                       position: F32Vec3.zero(), rotation: F32Quat.identity(), motion: motion, layers: defaultSet());
+                                                       position: F32Vec3.zero(), rotation: F32Quat.identity(), motion: motion, collisionLayer: defaultSet());
     match (added) {
         case Ok(value: id): { return "added"; }
         case Err(error: e): { return refusal(e: e); }
@@ -211,7 +215,7 @@ fn string movingAs(ref Jolt j, MotionType motion) {
 fn Result<BodyId, PhysicsRefused> movingBox(ref Jolt j, F32Vec3 at, MotionType motion, float32 density) {
     BodyShape s = BodyShape.box(halfExtent: F32Vec3.of(x: 0.5, y: 0.5, z: 0.5));
     s.density = density;
-    return j.addMoving(shape: s, position: at, rotation: F32Quat.identity(), motion: motion, layers: defaultSet());
+    return j.addMoving(shape: s, position: at, rotation: F32Quat.identity(), motion: motion, collisionLayer: defaultSet());
 }
 
 fn BodyId mover(ref Jolt j, F32Vec3 at, MotionType motion, float32 density) {
@@ -755,13 +759,13 @@ fn void worldCases(ref Tally t) {
     floor.position = F32Vec3.of(x: 0.0, y: -0.5, z: 0.0);
     floor.scale = F32Vec3.of(x: 40.0, y: 1.0, z: 40.0);
     Result<Unit, PhysicsRefused> laid = addCollider(physics: ref p, grid: grid, me: Handle.of(slot: 1, generation: 1),
-                                                    collider: Collider.make(), layers: CollisionLayers.make(), transform: floor);
+                                                    collider: Collider.make(), collisionLayer: CollisionLayer.make(), transform: floor);
     WorldTransform player = WorldTransform.identity();
     player.zone = zone;
     player.position = F32Vec3.of(x: 0.0, y: 0.5, z: 0.0);
     Handle who = Handle.of(slot: 2, generation: 1);
     Result<Unit, PhysicsRefused> stood = addCharacter(physics: ref p, grid: grid, me: who, character: Character.make(),
-                                                      layers: CollisionLayers.make(), transform: player);
+                                                      collisionLayer: CollisionLayer.make(), transform: player);
     CharacterMotion motion = CharacterMotion.make();
     CharacterGround ground = CharacterGround.make();
     Time time = Time.of(step: 0, dt: DT);
@@ -798,7 +802,7 @@ fn uint64 bodiesRun(ref F32Vec3 crateRest, ref F32Vec3 afterPush, ref F32Vec3 af
     floor.position = F32Vec3.of(x: 0.0, y: -0.5, z: 0.0);
     floor.scale = F32Vec3.of(x: 40.0, y: 1.0, z: 40.0);
     Result<Unit, PhysicsRefused> laid = addCollider(physics: ref p, grid: grid, me: Handle.of(slot: 1, generation: 1),
-                                                    collider: Collider.make(), layers: CollisionLayers.make(), transform: floor);
+                                                    collider: Collider.make(), collisionLayer: CollisionLayer.make(), transform: floor);
 
     Handle crateId = Handle.of(slot: 2, generation: 1);
     WorldTransform crate = WorldTransform.identity();
@@ -806,9 +810,9 @@ fn uint64 bodiesRun(ref F32Vec3 crateRest, ref F32Vec3 afterPush, ref F32Vec3 af
     crate.position = F32Vec3.of(x: 0.0, y: 3.0, z: 0.0);
     Body crateBody = Body.make();
     Result<Unit, PhysicsRefused> cratePut = addCollider(physics: ref p, grid: grid, me: crateId, collider: Collider.make(),
-                                                        layers: CollisionLayers.make(), transform: crate);
+                                                        collisionLayer: CollisionLayer.make(), transform: crate);
     Result<Unit, PhysicsRefused> crateMade = addBody(physics: ref p, grid: grid, me: crateId, body: crateBody,
-                                                     collider: Collider.make(), layers: CollisionLayers.make(), transform: crate);
+                                                     collider: Collider.make(), collisionLayer: CollisionLayer.make(), transform: crate);
 
     Handle doorId = Handle.of(slot: 3, generation: 1);
     WorldTransform doorAt = WorldTransform.identity();
@@ -818,9 +822,9 @@ fn uint64 bodiesRun(ref F32Vec3 crateRest, ref F32Vec3 afterPush, ref F32Vec3 af
     Body doorBody = Body.make();
     doorBody.motion = MotionType::Kinematic;
     Result<Unit, PhysicsRefused> doorPut = addCollider(physics: ref p, grid: grid, me: doorId, collider: Collider.make(),
-                                                       layers: CollisionLayers.make(), transform: doorAt);
+                                                       collisionLayer: CollisionLayer.make(), transform: doorAt);
     Result<Unit, PhysicsRefused> doorMade = addBody(physics: ref p, grid: grid, me: doorId, body: doorBody,
-                                                    collider: Collider.make(), layers: CollisionLayers.make(), transform: doorAt);
+                                                    collider: Collider.make(), collisionLayer: CollisionLayer.make(), transform: doorAt);
     if (!(laid.isOk() && cratePut.isOk() && crateMade.isOk() && doorPut.isOk() && doorMade.isOk())) {
         panic(msg: "kyoten's physics world on Jolt refused a body the bodies' run needs");
     }
@@ -943,46 +947,47 @@ fn void walkCases(ref Tally t) {
               why: went && again == first ? "" : "it went ${went}, hashing ${again} after ${first}");
 }
 
-// A game's layers: Floor, meeting Crate; Crate, with no row; and Ghost, with none, which meets nothing. So Floor is
-// in 1 meeting 2, Crate in 2 meeting 1, a pair written once, and Ghost in 3 meeting none.
-fn LayerTable yardLayers() {
-    DynamicArray<LayerRow> rows = DynamicArray.empty();
+// A game's collision matrix: Floor, meeting Crate; Crate, with no row; and Ghost, with none, which meets nothing. So
+// Floor is in 1 meeting 2, Crate in 2 meeting 1, a pair written once, and Ghost in 3 meeting none.
+fn CollisionMatrix yardMatrix() {
+    DynamicArray<CollisionMatrixRow> rows = DynamicArray.empty();
     DynamicArray<string> crate = DynamicArray.empty();
     crate.add(item: "Crate");
-    rows.add(item: LayerRow.of(name: "Floor", meets: give crate));
-    rows.add(item: LayerRow.of(name: "Crate", meets: DynamicArray.empty()));
-    rows.add(item: LayerRow.of(name: "Ghost", meets: DynamicArray.empty()));
+    rows.add(item: CollisionMatrixRow.of(name: "Floor", meets: give crate));
+    rows.add(item: CollisionMatrixRow.of(name: "Crate", meets: DynamicArray.empty()));
+    rows.add(item: CollisionMatrixRow.of(name: "Ghost", meets: DynamicArray.empty()));
     DynamicArray<string> why = DynamicArray.empty();
-    LayerTable table = LayerTable.fromRows(rows: rows, why: why);
-    if (why.length() > 0) { panic(msg: "the yard's layers are refused"); }
+    CollisionMatrix table = CollisionMatrix.fromRows(rows: rows, why: why);
+    if (why.length() > 0) { panic(msg: "the yard's collision matrix is refused"); }
     return give table;
 }
 
-// A floor 40 m across, its top at y = 0, in `layers`.
-fn BodyId floorIn(ref Jolt j, const ref LayerSet layers) {
+// A floor 40 m across, its top at y = 0, in `collisionLayer`.
+fn BodyId floorIn(ref Jolt j, const ref CollisionLayerSet collisionLayer) {
     Result<BodyId, PhysicsRefused> added = j.addStatic(shape: BodyShape.box(halfExtent: F32Vec3.of(x: 20.0, y: 0.5, z: 20.0)),
                                                        position: F32Vec3.of(x: 0.0, y: -0.5, z: 0.0),
-                                                       rotation: F32Quat.identity(), layers: layers);
+                                                       rotation: F32Quat.identity(), collisionLayer: collisionLayer);
     match (added) {
         case Ok(value: id): { return id; }
         case Err(error: e): { panic(msg: "Jolt refused a floor a case needs"); }
     };
 }
 
-// A dynamic 1 m box at `at`, in `layers`.
-fn BodyId boxIn(ref Jolt j, F32Vec3 at, const ref LayerSet layers) {
+// A dynamic 1 m box at `at`, in `collisionLayer`.
+fn BodyId boxIn(ref Jolt j, F32Vec3 at, const ref CollisionLayerSet collisionLayer) {
     Result<BodyId, PhysicsRefused> added = j.addMoving(shape: BodyShape.box(halfExtent: F32Vec3.of(x: 0.5, y: 0.5, z: 0.5)),
                                                        position: at, rotation: F32Quat.identity(), motion: MotionType::Dynamic,
-                                                       layers: layers);
+                                                       collisionLayer: collisionLayer);
     match (added) {
         case Ok(value: id): { return id; }
         case Err(error: e): { panic(msg: "Jolt refused a box a case needs"); }
     };
 }
 
-// A solid character standing at `at`, in `layers`.
-fn CharacterId walkerIn(ref Jolt j, F32Vec3 at, const ref LayerSet layers) {
-    Result<CharacterId, PhysicsRefused> added = j.addCharacter(character: Character.make(), position: at, layers: layers);
+// A solid character standing at `at`, in `collisionLayer`.
+fn CharacterId walkerIn(ref Jolt j, F32Vec3 at, const ref CollisionLayerSet collisionLayer) {
+    Result<CharacterId, PhysicsRefused> added = j.addCharacter(character: Character.make(), position: at,
+                                                               collisionLayer: collisionLayer);
     match (added) {
         case Ok(value: id): { return id; }
         case Err(error: e): { panic(msg: "Jolt refused a character a case needs"); }
@@ -1016,65 +1021,66 @@ fn float32 fallFor(ref Jolt j, CharacterId c, int32 n) {
     return y;
 }
 
-// Layer sets as kyoten's physics module hands them (physics.md § Decided, 2026-12-16, questions 30 to 33): each body
-// and character in the object layer of its set, in Jolt's static or moving tree, and moved between them.
+// Collision layers as kyoten's physics module hands them (physics.md § Decided, 2026-12-16, questions 30 to 33, and
+// 2026-12-17, question 35): each body and character in the object layer of its collision layer's pair, in Jolt's
+// static or moving tree, and moved between them.
 fn void layerCases(ref Tally t) {
-    LayerTable yard = yardLayers();
-    LayerSet floorSet = yard.setOfLayer(layer: 1);
-    LayerSet crateSet = yard.setOfLayer(layer: 2);
-    LayerSet ghostSet = yard.setOfLayer(layer: 3);
+    CollisionMatrix yard = yardMatrix();
+    CollisionLayer onFloor = CollisionLayer.of(number: 1);
+    CollisionLayer onCrate = CollisionLayer.of(number: 2);
+    CollisionLayer onGhost = CollisionLayer.of(number: 3);
 
     Jolt j = fresh();
-    BodyId floor = floorIn(j: ref j, layers: floorSet);
-    BodyId crate = boxIn(j: ref j, at: F32Vec3.of(x: -3.0, y: 2.0, z: 0.0), layers: crateSet);
-    BodyId ghost = boxIn(j: ref j, at: F32Vec3.of(x: 3.0, y: 2.0, z: 0.0), layers: ghostSet);
+    BodyId floor = floorIn(j: ref j, collisionLayer: yard.setOf(layer: onFloor));
+    BodyId crate = boxIn(j: ref j, at: F32Vec3.of(x: -3.0, y: 2.0, z: 0.0), collisionLayer: yard.setOf(layer: onCrate));
+    BodyId ghost = boxIn(j: ref j, at: F32Vec3.of(x: 3.0, y: 2.0, z: 0.0), collisionLayer: yard.setOf(layer: onGhost));
     stepFor(j: ref j, n: 120);
     float32 rests = heightOf(j: ref j, b: crate);
     float32 falls = heightOf(j: ref j, b: ghost);
-    t.verdict(name: "jolt: a body falls through a floor whose layers it does not meet, and stops on one it meets, a pair written once in one row meeting both ways",
+    t.verdict(name: "jolt: a body falls through a floor whose collision layer it does not meet, and stops on one it meets, a pair written once in one row meeting both ways",
               why: near(a: rests, b: 0.5, within: 0.05) && falls < -5.0 ? ""
                    : "the crate at ${rests}, wanted 0.5 on the floor; the ghost at ${falls}, wanted below -5");
 
     Jolt k = fresh();
-    BodyId kFloor = floorIn(j: ref k, layers: floorSet);
-    BodyId caught = boxIn(j: ref k, at: F32Vec3.of(x: -3.0, y: 2.0, z: 0.0), layers: ghostSet);
-    BodyId dropped = boxIn(j: ref k, at: F32Vec3.of(x: 3.0, y: 2.0, z: 0.0), layers: crateSet);
+    BodyId kFloor = floorIn(j: ref k, collisionLayer: yard.setOf(layer: onFloor));
+    BodyId caught = boxIn(j: ref k, at: F32Vec3.of(x: -3.0, y: 2.0, z: 0.0), collisionLayer: yard.setOf(layer: onGhost));
+    BodyId dropped = boxIn(j: ref k, at: F32Vec3.of(x: 3.0, y: 2.0, z: 0.0), collisionLayer: yard.setOf(layer: onCrate));
     stepFor(j: ref k, n: 10);
-    k.setBodyLayers(body: caught, layers: crateSet);
-    k.setBodyLayers(body: dropped, layers: ghostSet);
+    k.setBodyCollisionLayer(body: caught, collisionLayer: yard.setOf(layer: onCrate));
+    k.setBodyCollisionLayer(body: dropped, collisionLayer: yard.setOf(layer: onGhost));
     stepFor(j: ref k, n: 110);
     float32 caughtAt = heightOf(j: ref k, b: caught);
     float32 droppedAt = heightOf(j: ref k, b: dropped);
-    t.verdict(name: "jolt: a body moved to layers that meet the floor stops on it, and one moved to layers that do not falls through it",
+    t.verdict(name: "jolt: a body moved to a collision layer that meets the floor stops on it, and one moved to one that does not falls through it",
               why: near(a: caughtAt, b: 0.5, within: 0.05) && droppedAt < -5.0 ? ""
                    : "the body moved to meet it at ${caughtAt}, wanted 0.5; the one moved away at ${droppedAt}, wanted below -5");
 
     Jolt w = fresh();
-    BodyId wFloor = floorIn(j: ref w, layers: floorSet);
-    CharacterId stands = walkerIn(j: ref w, at: F32Vec3.of(x: -3.0, y: 1.0, z: 0.0), layers: crateSet);
-    CharacterId sinks = walkerIn(j: ref w, at: F32Vec3.of(x: 3.0, y: 1.0, z: 0.0), layers: ghostSet);
-    CharacterId saved = walkerIn(j: ref w, at: F32Vec3.of(x: 9.0, y: 1.0, z: 0.0), layers: ghostSet);
-    w.setCharacterLayers(character: saved, layers: crateSet);
+    BodyId wFloor = floorIn(j: ref w, collisionLayer: yard.setOf(layer: onFloor));
+    CharacterId stands = walkerIn(j: ref w, at: F32Vec3.of(x: -3.0, y: 1.0, z: 0.0), collisionLayer: yard.setOf(layer: onCrate));
+    CharacterId sinks = walkerIn(j: ref w, at: F32Vec3.of(x: 3.0, y: 1.0, z: 0.0), collisionLayer: yard.setOf(layer: onGhost));
+    CharacterId saved = walkerIn(j: ref w, at: F32Vec3.of(x: 9.0, y: 1.0, z: 0.0), collisionLayer: yard.setOf(layer: onGhost));
+    w.setCharacterCollisionLayer(character: saved, collisionLayer: yard.setOf(layer: onCrate));
     float32 stood = fallFor(j: ref w, c: stands, n: 60);
     float32 sank = fallFor(j: ref w, c: sinks, n: 60);
     float32 kept = fallFor(j: ref w, c: saved, n: 60);
-    t.verdict(name: "jolt: a character stands on a floor its layers meet, falls through one they do not, and moved to layers that meet it, stands",
+    t.verdict(name: "jolt: a character stands on a floor its collision layer meets, falls through one it does not, and moved to one that meets it, stands",
               why: near(a: stood, b: 0.0, within: 0.05) && sank < -3.0 && near(a: kept, b: 0.0, within: 0.05) ? ""
                    : "standing at ${stood}, sinking to ${sank} and moved at ${kept}, wanted 0, below -3 and 0");
 
-    // A character's inner body is in its layers, and moves with them: a box meeting Floor alone passes through a solid
-    // character in Ghost to the floor, and lands on one moved to Floor.
+    // A character's inner body is in its collision layer, and moves with it: a box meeting Floor alone passes through a
+    // solid character in Ghost to the floor, and lands on one moved to Floor.
     Jolt c = fresh();
-    BodyId cFloor = floorIn(j: ref c, layers: floorSet);
-    CharacterId haunt = walkerIn(j: ref c, at: F32Vec3.of(x: -3.0, y: 0.0, z: 0.0), layers: ghostSet);
-    CharacterId host = walkerIn(j: ref c, at: F32Vec3.of(x: 3.0, y: 0.0, z: 0.0), layers: ghostSet);
-    c.setCharacterLayers(character: host, layers: floorSet);
-    BodyId through = boxIn(j: ref c, at: F32Vec3.of(x: -3.0, y: 4.0, z: 0.0), layers: crateSet);
-    BodyId onto = boxIn(j: ref c, at: F32Vec3.of(x: 3.0, y: 4.0, z: 0.0), layers: crateSet);
+    BodyId cFloor = floorIn(j: ref c, collisionLayer: yard.setOf(layer: onFloor));
+    CharacterId haunt = walkerIn(j: ref c, at: F32Vec3.of(x: -3.0, y: 0.0, z: 0.0), collisionLayer: yard.setOf(layer: onGhost));
+    CharacterId host = walkerIn(j: ref c, at: F32Vec3.of(x: 3.0, y: 0.0, z: 0.0), collisionLayer: yard.setOf(layer: onGhost));
+    c.setCharacterCollisionLayer(character: host, collisionLayer: yard.setOf(layer: onFloor));
+    BodyId through = boxIn(j: ref c, at: F32Vec3.of(x: -3.0, y: 4.0, z: 0.0), collisionLayer: yard.setOf(layer: onCrate));
+    BodyId onto = boxIn(j: ref c, at: F32Vec3.of(x: 3.0, y: 4.0, z: 0.0), collisionLayer: yard.setOf(layer: onCrate));
     stepFor(j: ref c, n: 120);
     float32 throughAt = heightOf(j: ref c, b: through);
     float32 ontoAt = heightOf(j: ref c, b: onto);
-    t.verdict(name: "jolt: a solid character's inner body is in its layers and moves with them: a box passes through one in layers it does not meet, and lands on one moved to layers it does",
+    t.verdict(name: "jolt: a solid character's inner body is in its collision layer and moves with it: a box passes through one in a collision layer it does not meet, and lands on one moved to one it does",
               why: near(a: throughAt, b: 0.5, within: 0.05) && ontoAt > 1.2 ? ""
                    : "the box over the ghost at ${throughAt}, wanted 0.5 on the floor; the one over the host at ${ontoAt}, wanted above 1.2");
 }

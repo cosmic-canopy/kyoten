@@ -1,0 +1,224 @@
+// kyoten::physics' collision layers (physics.md § Decided, 2026-12-16, questions 30, 31 and 33, and 2026-12-17,
+// questions 35 and 36): the game's named collision layers, the collision matrix of which meet which, and the pair each
+// collision layer is handed to a backend as. A body's component holds its collision layer's number, 4 bytes, as
+// kyoten's components are plain values and no count of collision layers is fixed (question 27).
+//
+// - A collision layer is named in the root records' ordered `collisionMatrix`, and numbered by its place there.
+//   `Default` is every game's first, number 0, written or not (question 31). Unwritten, its row is `Default` alone, so
+//   rows for others never stop `Default` meeting `Default`, and a game that names none runs as before.
+// - A collision layer's row names those it meets, and a pair written once meets both ways, as Unity's Layer Collision
+//   Matrix has one checkbox a pair and Jolt's `EnableCollision(a, b)` sets both directions; one with no row meets only
+//   what other rows name it in.
+// - A record names its body's collision layer, `{ "name": "Enemy" }`, and the matrix alone says what it meets
+//   (question 35): the loader lifts the name to its number.
+// - A backend is handed a collision layer's pair, the collision layers a body of it is in and those it meets, which
+//   Jolt's adapter turns into one of its object layers. Two bodies meet when each one's collision layers share one with
+//   those the other meets, Jolt's rule for its masks.
+// - A name a record misspells is refused in words this matrix writes, so the build and the loader say the same.
+
+import { std::collections::BitSet, std::collections::DynamicArray, kyoten::records::CollisionMatrixRow };
+
+export { CollisionLayerSet, CollisionLayer, CollisionMatrix, defaultCollisionLayer };
+
+// The name of every game's first collision layer.
+fn string defaultCollisionLayer() { return "Default"; }
+
+// A collision layer as a backend is handed it: the collision layers a body of it is in, and those it meets, each by its
+// number in the game's collision matrix.
+type resource CollisionLayerSet {
+    BitSet inLayers;
+    BitSet meetsLayers;
+
+    public ctor of(BitSet collisionLayers, BitSet meets) {
+        this.inLayers = give collisionLayers;
+        this.meetsLayers = give meets;
+    }
+
+    // The collision layers a body of this pair is in.
+    public const fn const ref BitSet collisionLayers() { return this.inLayers; }
+    // Those it meets.
+    public const fn const ref BitSet meets() { return this.meetsLayers; }
+}
+
+// A body's collision layer: its number in the game's collision matrix, `Default`, 0, unless a record names another. A
+// record writes it by name, `{ "name": "Enemy" }`, which the loader lifts to its number; a game moves a body to another
+// by sending the component (physics.md § Decided, 2026-12-16, question 32), never by writing it in place (question 33).
+@generate(Serializable, Deserializable)
+type value CollisionLayer implements Equatable<This> {
+    @skip uint32 place = 0;
+
+    // `Default`.
+    public default ctor make() { }
+    // The collision layer numbered `number` in the game's collision matrix, as the loader makes it from a record's
+    // name.
+    public ctor of(uint32 number) { this.place = number; }
+
+    public const fn uint32 number() { return this.place; }
+    public const fn bool equals(const ref CollisionLayer other) { return this.place == other.number(); }
+}
+
+// A game's collision matrix: its collision layers by name, numbered, `Default` first, each one's row, and each one's
+// pair, as a backend is handed it, by its number.
+type resource CollisionMatrix {
+    DynamicArray<string> names;
+    DynamicArray<BitSet> rows;
+    DynamicArray<CollisionLayerSet> sets;
+
+    // `Default` alone, meeting itself: the matrix of a game that names no collision layer.
+    public default ctor make() {
+        this.names = DynamicArray.empty();
+        this.rows = DynamicArray.empty();
+        this.sets = DynamicArray.empty();
+        this.names.add(item: defaultCollisionLayer());
+        BitSet own = BitSet.empty();
+        own.set(index: 0);
+        this.rows.add(item: give own);
+        this.pairUp();
+    }
+
+    // The matrix the root records' `collisionMatrix` lays out, `Default` first, written or not. What its rows break is
+    // told in `why`, a line each, and left out: a name that is no name, a name written twice, `Default` written after
+    // another, and a row naming a collision layer the matrix does not hold.
+    public ctor fromRows(const ref DynamicArray<CollisionMatrixRow> rows, ref DynamicArray<string> why) {
+        this.names = DynamicArray.empty();
+        this.rows = DynamicArray.empty();
+        this.sets = DynamicArray.empty();
+        this.names.add(item: defaultCollisionLayer());
+        DynamicArray<isize> rowOf = DynamicArray.empty();
+        rowOf.add(item: -1);
+        isize i = 0;
+        while (i < rows.length()) {
+            string name = copy rows[i].name();
+            if (name == defaultCollisionLayer()) {
+                if (i == 0) {
+                    rowOf[0] = 0;
+                } else {
+                    why.add(item: "`collisionMatrix` names `Default` after another collision layer: `Default` is every game's first, so write it first, or leave it out, its row then `Default` alone");
+                }
+            } else if (!isName(s: name)) {
+                why.add(item: "`collisionMatrix` holds a collision layer named `" + name + "`, which is no name: write a letter or `_`, then letters, digits or `_`");
+            } else if (this.has(name: name)) {
+                why.add(item: "`collisionMatrix` names collision layer `" + name + "` twice: write each once, its row naming every collision layer it meets");
+            } else {
+                this.names.add(item: copy name);
+                rowOf.add(item: i);
+            }
+            i = i + 1;
+        }
+        isize l = 0;
+        while (l < this.names.length()) {
+            BitSet row = BitSet.empty();
+            isize at = rowOf[l];
+            if (at < 0) {
+                row.set(index: 0);
+            } else {
+                foreach (const ref string met in rows[at].meets().iterConst()) {
+                    Optional<uint32> n = this.layerNumber(name: met);
+                    match (n) {
+                        case Some(value: v): { row.set(index: cast<isize>(v)); }
+                        case None: {
+                            why.add(item: "`collisionMatrix`'s row for `" + this.names[l] + "` meets `" + met + "`, which is no collision layer of the game's: " + this.theLayers());
+                        }
+                    };
+                }
+            }
+            this.rows.add(item: give row);
+            l = l + 1;
+        }
+        this.pairUp();
+    }
+
+    // Each collision layer's pair, made once every row is: in it, meeting what `meetsOf` says.
+    fn void pairUp() {
+        isize l = 0;
+        while (l < this.names.length()) {
+            BitSet own = BitSet.empty();
+            own.set(index: l);
+            BitSet met = this.meetsOf(layer: l);
+            this.sets.add(item: CollisionLayerSet.of(collisionLayers: give own, meets: give met));
+            l = l + 1;
+        }
+    }
+
+    const fn bool has(const ref string name) {
+        foreach (const ref string n in this.names.iterConst()) {
+            if (n == name) { return true; }
+        }
+        return false;
+    }
+
+    // How many collision layers it holds, `Default` among them.
+    public const fn isize layerCount() { return this.names.length(); }
+    // The name of the collision layer numbered `layer`.
+    public const fn const ref string layerName(isize layer) { return this.names[layer]; }
+    // The number of the collision layer named `name`, if it holds one.
+    public const fn Optional<uint32> layerNumber(const ref string name) {
+        isize i = 0;
+        while (i < this.names.length()) {
+            if (this.names[i] == name) { return Optional::Some(value: cast<uint32>(i)); }
+            i = i + 1;
+        }
+        return Optional::None;
+    }
+
+    // Those the collision layer numbered `layer` meets: its row, and every one whose row names it.
+    const fn BitSet meetsOf(isize layer) {
+        BitSet met = copy this.rows[layer];
+        isize other = 0;
+        while (other < this.rows.length()) {
+            if (this.rows[other].test(index: layer)) { met.set(index: other); }
+            other = other + 1;
+        }
+        return give met;
+    }
+
+    // Whether `layer` is one of its collision layers.
+    public const fn bool holds(const ref CollisionLayer layer) { return cast<isize>(layer.number()) < this.names.length(); }
+
+    // The pair of `layer`, one of its collision layers, as a backend is handed it.
+    public const fn const ref CollisionLayerSet setOf(const ref CollisionLayer layer) {
+        return this.sets[cast<isize>(layer.number())];
+    }
+
+    // The collision layer a record names, `{ "name": "Enemy" }`, or none, a misspelt name told in `why`, `said` naming
+    // where it was written.
+    public const fn Optional<CollisionLayer> layerNamed(const ref string name, const ref string said,
+                                                         ref DynamicArray<string> why) {
+        Optional<uint32> n = this.layerNumber(name: name);
+        match (n) {
+            case Some(value: v): { return Optional::Some(value: CollisionLayer.of(number: v)); }
+            case None: { }
+        };
+        why.add(item: said + " names `" + name + "`, which is no collision layer of the game's: " + this.theLayers());
+        return Optional::None;
+    }
+
+    // Its collision layers, as a refusal names them, and where a game names them.
+    const fn string theLayers() {
+        if (this.names.length() == 1) {
+            return "its one collision layer is `Default`: name others in the root records' `collisionMatrix`";
+        }
+        string t = "its collision layers are ";
+        isize i = 0;
+        while (i < this.names.length()) {
+            if (i > 0) { t = t + (i == this.names.length() - 1 ? " and " : ", "); }
+            t = t + "`" + this.names[i] + "`";
+            i = i + 1;
+        }
+        return t + ", in the root records' `collisionMatrix`";
+    }
+}
+
+// Whether `s` is a name: a letter or `_`, then letters, digits or `_`.
+fn bool isName(const ref string s) {
+    if (s.isEmpty()) { return false; }
+    isize i = 0;
+    while (i < s.length()) {
+        uint8 c = s[i];
+        bool letter = (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c == 95;
+        bool digit = c >= 48 && c <= 57;
+        if (!letter && !(digit && i > 0)) { return false; }
+        i = i + 1;
+    }
+    return true;
+}
