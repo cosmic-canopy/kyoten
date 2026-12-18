@@ -148,6 +148,13 @@ was laid out from the code; decided the same day: § Decided, 2026-12-17, questi
 36. **The names:** "collision layer" always, the "collision matrix" and `CollisionLayer`; or `CollisionLayers` and a
     record's `"layer"` kept.
 
+**KYR-82's part 5, several shapes on one body** (asked in the eighty-eighth session, 2026-12-18, as part 5 was laid out
+from the code; decided the same day: § Decided, 2026-12-18, questions 37 and 38):
+
+37. **Whether a body's shapes may all be on its children:** `Body` no longer requiring `Collider`, a body with no shape
+    anywhere refused at build; or the body's own entity always holding its first shape.
+38. **When a body is reshaped as a shape joins it:** at once, each time; or at its next step.
+
 ## Decided
 
 - **2026-12-05, the owner: the Jolt package** (the sixty-third session's questions 5 to 9, asked in full in the chat).
@@ -1568,6 +1575,66 @@ was laid out from the code; decided the same day: § Decided, 2026-12-17, questi
   - **Next:** the mutations of each commit's changed lines, on a worktree of `9a34df3`, the cases green on their first
     run among them (three of `fbefea3`'s, two of `9f2ef6b`'s, and the refusal at load); then part 5, several shapes on
     one body, on JOLT-3's compound, claimed by the Windows box (kama-jolt `dbb9fbc`).
+- **2026-12-18, the owner: questions 37 and 38, each (A), several shapes on one body** (the eighty-eighth session, asked
+  in full in the chat as KYR-82's part 5 was laid out from the code; the owner: "Both A (Recommended)").
+  - **What the code does, which raised them:** `Body` requires `Collider`, and its add hook makes one body of its own
+    entity's box. Rows load parents first, each row's add hooks run as it is made, so a body's hook always runs before
+    the hooks of the shapes below it. Jolt makes no body without a shape, and names `EmptyShape` for this order: "a
+    placeholder for a shape that will be created later. E.g. if you first need to create a body and only then know
+    what shape it will have" (`EmptyShape.h`, v5.6.0). Remove hooks run nowhere until `Destroy` and `Remove<C>` are
+    built, so for now a body's shapes change only at load.
+  37. **Question 37, (A): a body's shapes may all be on its children.** `Body` no longer requires `Collider`: a body's
+      shapes are its own entity's `Collider`, if it holds one, and each `Collider` below it that holds no `Body` of its
+      own. A body with no shape anywhere is refused at build, naming the fix. A cart is `"cart": { "Body": {},
+      "children": { "bed": { ..., "Collider": {} }, "wheel": { ..., "Collider": {} } } }`, its origin the point it turns
+      about, never one of its boxes.
+      - **Peers, read at source:** Godot 4.6's shapes are always children, a `CollisionShape3D` being "A node that
+        provides a [Shape3D] to a [CollisionObject3D] parent" (`CollisionShape3D.xml`), and its Jolt module gives a body
+        with none an `EmptyShape` (`jolt_shaped_object_3d.cpp`, `build_shapes`); Unity 6000.0's compound colliders put
+        "only one Rigidbody, which should be on the root GameObject", with colliders on "Empty child GameObjects"; Avian
+        0.8's `ColliderOf` "is automatically initialized with the nearest rigid body up the chain"
+        (`collider_hierarchy/mod.rs`); bevy_rapier 0.36 walks `ChildOf` up to the nearest body
+        (`systems/collider.rs`); PhysX 5.9.1 attaches shapes to an actor one by one (`PxRigidActor.h`). Not read: Unreal
+        (its source needs a licence, and its public pages say nothing usable) and Havok (no public documents).
+      - **Rejected:** (B), the body's own entity always holding its first shape, which ties the body's origin to one
+        of its boxes, and which no peer asks.
+  38. **Question 38, (A): a body is reshaped at once as a shape joins it,** as Godot's Jolt module does, so physics
+      always matches the world, a ray in the first step's Update meets the whole body, and a shape its backend refuses
+      is refused at load, naming its entity, as a collider's is today. On Jolt each change makes the body's shape a
+      mutable compound, cheap to make, and each body changed is made a static compound, faster to collide, before its
+      next step, as Godot's Jolt module does: `commit_shapes` rebuilds the whole shape at every add, removal or move
+      and hands it to `SetShape`, a `MutableCompoundShape` while not optimized, and `JoltSpace3D::_pre_step` commits
+      each body queued as a `StaticCompoundShape` (Godot 4.6, `jolt_shaped_object_3d.cpp`, `jolt_space_3d.cpp`, checked
+      by curl). Jolt's own words: a `StaticCompoundShape` "cannot be changed afterwards. Child shapes are organized in a
+      tree to speed up collision detection"; a `MutableCompoundShape` is "optimized for adding / removing and changing
+      the rotation / translation of sub shapes but is less efficient in querying" (`Docs/Architecture.md`,
+      `MutableCompoundShape.h`). Cost: a body of n shapes is reshaped n times as it loads, measured when built.
+      - **Peers:** bevy_rapier hands bodies, then colliders, over in a sync step before the physics step
+        (`plugin.rs`); Avian attaches a collider at once and recomputes mass at the step; Rapier attaches at once and
+        recomputes mass in the step; PhysX attaches at once, its mass changed only when the program calls
+        `updateMassAndInertia`.
+      - **Rejected:** (B), at the next step, bevy_rapier's: one reshape a body, but until that step a body holds only
+        some of its shapes, and a shape its backend refuses is found in Constraints, where no load can refuse it.
+  - **Settled with them, for the owner to object to:**
+    - **The backend contract takes a body's shapes one at a time,** `addShape` and `removeShape`, as PhysX's
+      `attachShape` and Rapier's collider with a parent do, which the contract's own rule asks, each member one PhysX,
+      Rapier and Havok each have; a body that moves is made on no shape, and its backend recomputes its mass from its
+      shapes' densities (question 19). Jolt's adapter rebuilds the whole shape at each, Godot's way, on `EmptyShape`
+      until the first. A static body stays one collider's.
+    - **A shape finds its body through `ShapeOf { body }`,** a handle the generated loader fills with the nearest body
+      above, as Avian's `ColliderOf` is; its add hook adds the shape. Its place is its world place relative to its
+      body's, read as it is made, its size its world scale's magnitudes, as a collider's box is.
+    - **The collision layer stays the body's** (question 35), as Jolt's object layer and Godot's layer are; Unity,
+      PhysX, Rapier and Avian filter per collider, and Jolt filters a body's part only after its broad phase
+      (`SimShapeFilter`), which KYR-86's per-collider row weighs in its turn. A child shape naming a collision layer is
+      refused, naming its body (2026-12-17, settled).
+    - **A shape whose chain moves relative to its body stays refused,** the stopgap of 2026-12-13; Godot's rebuild at
+      each move, Jolt's `ModifyShape` and Rapier's `set_position_wrt_parent` are what KYR-86 weighs to replace it.
+    - **A mass written on a body (KYR-86) sets it after each reshape:** Jolt's `SetShape(..., true)` recomputes mass
+      and inertia from the shape and drops any override (`Body.cpp`, `UpdateCenterOfMassInternal`), so Godot passes
+      false and sets its own (`jolt_body_3d.cpp`).
+  - **The package half is `@kama/jolt`'s JOLT-3,** claimed by the Windows box: `StaticCompoundShape`,
+    `MutableCompoundShape`, `RotatedTranslatedShape`, `EmptyShape` and a body's shape set, under Jolt's own names.
 - **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
   [examples.md](examples.md) § Decided, 2026-12-07, its built entry, has the game, its cases and its mutations). What
   it showed of the module:
