@@ -2135,7 +2135,7 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   a case needing only the generator's verdict asks `kyoten check`; and a mutation runs on the fixture of the case it
   proves, after the push. KYR-13's row has the order.
 
-**The Mac's session of 2026-12-18** (`@kama/audio`'s AUD-30, the upper tier's step 4). kyoten was 20 commits behind
+**The Mac's session of 2026-12-18** (`@kama/audio`'s AUD-30, the upper tier's step 4, then AUD-47's first part). kyoten was 20 commits behind
 and fast-forwarded, and so were kama-gpu, kama-graphics, kama-jolt and fps, every checkout clean; kama-graphics' origin is
 ahead of `.siblings` by the Linux box's glTF work, the Windows box's to record. The package stays on kama 0.9.1136 for
 KAUD-22: kama's `dev`, read to about 0.9.1185 (`e036d66b`), still has KR-532 at its spike. On 0.9.1165, kyoten's pin, the
@@ -2163,10 +2163,23 @@ the package's to answer at its move.
   keeps a smoothing time for its sets, 0 by default; and Web Audio's timed calls keep Web Audio's rule. A fixed margin,
   Tone.js's lookAhead, was turned down as a stopgap. **This reaches kyoten's audio (KYR-15):** a bus fader, a duck or
   an emitter moved each frame changes without a click however late the game's frame.
+- **AUD-47's first part, built test-first** (`aef8bca`; details settled for the owner to object to): the first change
+  from now, `AudioParam.cancelAndHold()` with no time, held at the first frame of the quantum its command lands in. The
+  audio side reports where each landed in its snapshot, the last four quanta that applied any, and the program side
+  places it there in its copy of the timeline, the calls on that parameter after it waiting their turn as points of
+  the pool, so the copy stays the audio side's (decision 42). A ramp behind it is anchored where it landed; until it
+  lands, a curve on its parameter is `InvalidState`; a flush holds back while four flushes of them are unplaced. 50
+  mutations, 45 caught, 4 more once their cases were sharpened, 1 shown equivalent; 634 cases natively and 614 on wasm,
+  debug and release, none failed. Its cost: 16 bytes a node row and 416 a context, 27,040 B at the defaults, and the
+  loop's page web code 2,351 B more after brotli, 142.4 KB, measured function by function. **This reaches kyoten's
+  audio (KYR-15):** a parameter held where the game's call lands, the first of the calls a fader or an emitter makes
+  each frame; the ramps and the target from now are the second part.
 - **CI:** the runs on `3cc2302`, `7941066` and `9f4b7e7` were each cancelled by the push after them, as CI's
-  concurrency does; the run on `3e7277d`, the same code, was under way at this record.
-- **Next for the Mac:** AUD-47 built test-first from decision 108, then step 5 (buses), step 6 (emitters) and step 7
-  (`examples/sfx`), its FEATURES rows measured there (kama-audio's AGENTS.audio.md, its **Next**).
+  concurrency does; on `3e7277d`, the same code, Linux and Windows were green and GitHub never gave macOS a runner; the
+  run on `aef8bca` was under way at this record.
+- **Next for the Mac:** AUD-47's second part, the ramps and the target from now, then each parameter's smoothing time,
+  then step 5 (buses), step 6 (emitters) and step 7 (`examples/sfx`), its FEATURES rows measured there (kama-audio's
+  AGENTS.audio.md, its **Next**).
 
 **The Mac's session of 2026-12-16** (`@kama/audio`'s cost rows, then AUD-30's first part, the fps's sounds). The
 package stays on kama 0.9.1136, as the owner chose for KAUD-22.
