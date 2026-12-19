@@ -480,10 +480,12 @@ its 17 cases red first (`engine/tests/src/asset_tests.kama`):
 - `Assets<K>`, a kind's store: `has`, `getRef` and `length` as kama's maps have them, and the loader's `readInto`.
 
 The frame tier names `std::memory` for `Owned<Error>`, and holds the fence. A generic type's own constant cannot be
-assigned to its field (KY-93, filed).
+assigned to its field (KY-93, filed). Pushed as `6c8876b`, then proved by 13 mutations on a worktree of it, each caught
+by the case it proves. The hello cube's web code is as its record says; fps's is 60 B under its record, which was not
+lowered.
 **Next:**
-- **CI on the push,** read first: kyoten's run on this session's push, every leg. Run 50466560555 on `15f87f8` ended
-  green on all seven jobs.
+- **CI on the push,** read first: kyoten's run on this session's push, every leg: run 50524666914 on `6c8876b`, the
+  frame tier's asset types, running at the session's end. Run 50466560555 on `15f87f8` ended green on all seven jobs.
 - **`@kama/jolt` 0.1.1 published,** at the owner's word (2026-12-16), from the Mac with the first kama release at 0.9.1165
   or later (kama-jolt's JOLT-16): the registry's index does not carry a package's floor yet, so a `^0.1.0` resolved on
   a released compiler would pick 0.1.1 and be refused at install. Until then the override stands in, and no lock names
