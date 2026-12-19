@@ -5837,9 +5837,17 @@ commit:
     any case, the owner's answer of 2026-12-17 (acfab13, its cases sharpened in 288e216); and a file's skins, morph
     targets, animations and texture maps named in `notDrawn()`, the records reading of each only what it references, and
     a reference out of range refused at its pointer as every other is (7f550d6, 14d585b, 11edf86 and 1caddbb, their
-    cases sharpened in 9e3f867, 412ff62 and 3cbd453).
+    cases sharpened in 9e3f867, 412ff62 and 3cbd453);
+  - step 1d's fourth part's fourth piece, the owner's answers of 2026-12-18 and 2026-12-19 (rendering.md § Decided, an
+    entry each): a node that holds nothing, `NODE_EMPTY`, and each object nothing the loader reads names,
+    `UNUSED_OBJECT`, what names one read from the core and from the 34 extensions glTF-Validator or glTF-Transform
+    reads, every view and accessor held up front, and each texture map's `texCoord` held to its primitive's sets
+    (70fc55a to 123ebe8); then `EXT_mesh_features`' feature ID textures and `EXT_structural_metadata`'s tables and
+    property textures, the last two of the 34, their sets held to the primitive as a map's are (d79308c, b347d4e); and
+    `UNSUPPORTED_EXTENSION`, a note for each used extension neither tool reads (b41574a). `issues()` names 61 of the
+    validator's codes.
 
-  Each has its built entry in rendering.md § Decided, 2026-12-13 to 2026-12-18, and the version's decision is in
+  Each has its built entry in rendering.md § Decided, 2026-12-13 to 2026-12-19, and the version's decision is in
   web-and-native.md § Decided. The owner decided where the loader lives; that a `BufferAttribute` keeps its type, one
   type holding a typed enum, a constructor a component type; that a light is aimed by a typed `LightAim`; that nodes
   carry three.js's names; that the package moves to 0.2.0; that `getObjectByName` searches a node's children until
@@ -5855,7 +5863,8 @@ commit:
   not define is named by default, a Warning, through a setting kama's JSON reader is asked for (KY-90); and that a
   reference out of range in a skin, a morph target, an animation or a texture map refuses the file, as every other
   reference does; and that what counts as used for `UNUSED_OBJECT` is read from every extension the validator or
-  glTF-Transform reads that names another object.
+  glTF-Transform reads that names another object, each other extension used named `UNSUPPORTED_EXTENSION`; and that the
+  set a feature ID texture or a property texture reads is held to its primitive as a material's map's is.
 - **Readied at the owner's word** ("we don't need to wait on the linux box. can you get things ready for the next
   session?", 2026-12-16): the Safari block is the Mac's, beside its other items in § Where it stands, and nothing here
   waits on it. The fetch found kama-jolt `e3423b1`, its 0.1.1 readied (JOLT-16), fast-forwarded here, and the Windows
@@ -5934,18 +5943,27 @@ commit:
   `dev` is at 0.9.1214 (`d52e5b57`), 107 commits past the pin. Since the last readying two of them touch kyoten's gaps,
   each now in its row of KAMA_GAPS.md: KR-548, KY-87's, is briefed, the lines kept by default and a program's opt-out,
   `release.locations: false`, waiting on kama's maintainer; and KR-329, KY-18's, is held with KR-532's `const` arc.
+- **Its session of 2026-12-19: step 1d's fourth part's fourth piece's rest,** built above (rendering.md § Decided,
+  2026-12-19, the built entry), its kama-graphics commits d79308c, b347d4e and b41574a, and 1343902 sharpening their
+  cases. The owner answered one question on the way, the sets a feature ID texture or a property texture reads, held to
+  the primitive as a material's map's are, after asking whether it is the production answer and what others do, answered
+  from the peers read at source: both extensions' specs, CesiumJS, cesium-native, Cesium's 3d-tiles-validator,
+  glTF-Validator and glTF-Transform (rendering.md § Decided, 2026-12-19, the owner's entry). Every case green on its
+  first run was proved by mutation: 127, `EXT_mesh_features`' 35, `EXT_structural_metadata`'s 48 and
+  `UNSUPPORTED_EXTENSION`'s 44, 118 caught at first, the 8 missed each given a case and caught on their re-run, and one
+  shown equivalent, each run alone, two worktrees side by side. Found on the way: glTF-Validator's npm build
+  2.0.0-dev.3.10, which every case's document is checked on, reads four extensions fewer than its `main` at `40a561d`,
+  `KHR_materials_retroreflection` and `KHR_node_hoverability`, `_selectability` and `_visibility`, and so names them
+  `UNSUPPORTED_EXTENSION` where `main` does not; the loader follows `main`, as each of its rules does.
 - **Next here,** each the owner's first where it is a decision:
-  1. **the fourth piece's rest:** what `EXT_mesh_features` and `EXT_structural_metadata` name, the two of the 34
-     extensions not yet read for their references, then `UNSUPPORTED_EXTENSION`, a note at `/extensionsUsed/i`, first
-     after the file's framing, for each extension the file uses that neither the validator nor glTF-Transform reads, its
-     objects *"may be unused"* (the owner, 2026-12-18, "Option 1, both lists");
-  2. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
-     each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then;
-  3. **the rules the diff against the validator found the loader does not name yet,** each read with the step that reads
-     what it checks, or asked first where none does: `NODE_SKINNED_MESH_NON_ROOT`; a morph target's link rules and its
-     accessors' and views' uses; `IMAGE_NPOT_DIMENSIONS` and the image rules, the image's data unread;
+  1. **the rules the diff against the validator found the loader does not name yet,** each read with the step that
+     reads what it checks, or asked first where none does: `NODE_SKINNED_MESH_NON_ROOT`; a morph target's link rules
+     and its accessors' and views' uses; `IMAGE_NPOT_DIMENSIONS` and the image rules, the image's data unread;
      `UNUSED_MESH_TANGENT` and the tangent-space notes; and `UNDECLARED_EXTENSION` (rendering.md's built entry of
-     2026-12-18).
+     2026-12-18). Each falls in GFX-2's first part, the loader core, which the Linux box holds claimed (kama-graphics
+     `a29709b`), but the image rules, which come with its second part, textures and images, not yet claimed;
+  2. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
+     each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then.
 
   Then `load(path:)` with the vendored corpus (1e). kama-graphics' own pin stays at 0.9.1126 until `@kama/gpu` 0.1.1 is
   published (§ Where it stands), since 0.9.1156 and later refuse the 0.1.0 its tests install. The new code passes on

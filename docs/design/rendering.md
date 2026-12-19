@@ -4840,7 +4840,8 @@ the chat that day.
     are checked, so a game's load pays nothing for them;
   - **the printed line names the severity,** and the switch is `checkNotes()`, beside `printNotices()`;
   - **`UNSUPPORTED_EXTENSION`, what the validator cannot check of an extension it does not know, is not listed:** it
-    is not a rule the file breaks;
+    is not a rule the file breaks; *(superseded 2026-12-18 by the owner's entry on what counts as used, a note for each
+    extension neither glTF-Validator nor glTF-Transform reads, built 2026-12-19)*
   - **the schema keeps whether each extension list is given,** so an absent list and an empty one are told apart, as
     the validator tells them;
   - **a .glb's framing has `offset()` and an empty `pointer()`;**
@@ -5169,3 +5170,76 @@ the chat that day.
        `childCount()` and `child(index:)`, and `GLTF.nodeIndexOf` and `meshIndexOf` lead back to the file's node and
        mesh. So kyoten asks the Linux box for nothing now. A gap found when the model's part is built is written as a
        request in [FIRST-SLICE.md](../FIRST-SLICE.md) § The Linux box. `child(index:)` is an `unsafe` reader today.
+- **2026-12-19, the owner: the TEXCOORD set an `EXT_mesh_features` feature ID texture or an `EXT_structural_metadata`
+  property texture reads is held to its primitive as a material's map is, used, and one the primitive lacks an Error**
+  (asked at step 1d's fourth part's fourth piece's rest, "Used; missing is Error (Recommended)", once the owner had
+  asked whether it is the production answer and what others do). Each such texture is glTF's `textureInfo`, its
+  `texCoord` a set of the primitive that names it: both extensions' specs say *"The `texCoord` specifies a texture
+  coordinate set in the referring primitive"* (CesiumGS/glTF `d823f17`, `EXT_structural_metadata/README.md:460`, and
+  `EXT_mesh_features`' alike). glTF-Validator `40a561d` reads neither extension, so it calls a set only they read *"may
+  be unused"* and names none missing. glTF-Transform `c5cfdeb`'s `prune` counts only a material's maps as reading a set
+  (`packages/functions/src/prune.ts:343-379`), so under its default `keepAttributes: false` it deletes one, and the
+  texture reads nothing. The runtimes read through the set: CesiumJS `b982cf7` samples `v_texCoord_${texCoord}` with no
+  check (`FeatureIdPipelineStage.js:386-410`) and a property texture through `attributes.texCoord_${texCoord}`
+  (`MetadataPipelineStage.js:656-701`), and cesium-native `c7d37db` returns an empty view where the set is missing,
+  silently (`AccessorUtility.cpp:180-189`). The extensions' own validator, Cesium's 3d-tiles-validator `5216152`, names
+  a missing set `IDENTIFIER_NOT_FOUND`, an Error, at the texture's `texCoord`: a feature ID texture's only where it
+  gives one (`TextureValidator.ts:74-110`), a property texture's with 0 where it gives none
+  (`PropertyTextureValuesValidator.ts:91-130`). **Decided:** each such texture's `texCoord`, 0 where it gives none, and
+  its `KHR_texture_transform`'s are held to the primitive's sets after its material's maps: the set it reads is used,
+  never *"may be unused"*, and one the primitive does not have is `MESH_PRIMITIVE_TOO_FEW_TEXCOORDS`, the validator's
+  Error for a material's map, at the texture's own `texCoord`, where Cesium's validator names it. **Rejected:** the set
+  used and a missing one named nothing, as the runtimes check nothing at load, which loads a broken feature texture
+  without a word; and the set left to the two tools, *"may be unused"*, wrong by both specs and by every runtime that
+  reads it.
+- **2026-12-19, built: step 1d's fourth part's fourth piece's rest, the last two of the 34 extensions read for what
+  they name, and `UNSUPPORTED_EXTENSION`** (kama-graphics d79308c, b347d4e and b41574a, their cases sharpened in
+  1343902), as the owner's entries of 2026-12-18 on what counts as used and of 2026-12-19 above on the sets have it:
+  - **`EXT_mesh_features`,** on a primitive: each feature ID's `texture`, glTF's `textureInfo`, read for its texture and
+    its sets alone (glTF-Transform `c5cfdeb`, `ext-mesh-features/mesh-features.ts:97-206`). A texture the file does not
+    have is refused as `Invalid` at its `index`, after the primitive's `KHR_materials_variants` mappings; the texture it
+    names is used;
+  - **`EXT_structural_metadata`,** at the root, read by hand beside `KHR_lights_punctual` and `KHR_materials_variants`
+    (`ext-structural-metadata/structural-metadata.ts:459-723`): each property table's properties' `values`,
+    `arrayOffsets` and `stringOffsets` name buffer views, and each property texture's properties' `index` a texture,
+    one the file does not have refused as `Invalid` at that member after every texture map, texture and image, the
+    tables first, each table, texture and property in the file's order; each it names is used;
+  - **their sets,** held to the primitive after its material's maps, its feature ID textures in the file's order, then
+    the properties of each property texture its `propertyTextures` names, in that list's order: each `texCoord`, 0 where
+    it gives none, then its `KHR_texture_transform`'s. The set read is used, and one the primitive lacks is
+    `MESH_PRIMITIVE_TOO_FEW_TEXCOORDS` at the texture's `texCoord`, or at the texture where it gives none, a property's
+    naming the primitive. One below 0 is `VALUE_NOT_IN_RANGE` and reads none: a feature ID texture's at the end of its
+    primitive's read, a property's after the lights' issues, as the root extensions are read;
+  - **`UNSUPPORTED_EXTENSION`,** a note, at `/extensionsUsed/i` for each used extension that neither glTF-Validator's 22
+    (`40a561d`, `lib/src/ext/extensions.dart`'s `kDefaultExtensions`) nor glTF-Transform's 30 (`c5cfdeb`,
+    `packages/extensions/src/index.ts`'s `ALL_EXTENSIONS`) names, each list read at source: after its name's
+    `INVALID_EXTENSION_NAME_FORMAT`, each time the list gives it, and with no `NON_REQUIRED_EXTENSION` after it, as the
+    validator names one it does not read (`lib/src/context.dart:162-190`). The 12 of the 34 that glTF-Transform alone
+    reads, which the validator names, are not. `issues()` names 61 of the validator's codes.
+
+  **Settled at the step, for the owner to object to,** each following a precedent of the loader's:
+  - **a required member of these left out is `Json` at it,** the `featureIds`, a feature ID texture's or a property
+    texture property's `index`, and a table property's `values`, as a texture map's `index` is;
+  - **each is read where the file does not declare it in `extensionsUsed`,** as a material extension's maps are;
+  - **an index into the extension's own lists names no object and is held to none:** a feature ID's `propertyTable`,
+    and a primitive's `propertyTextures` and `propertyAttributes`, one past the file's reading nothing; a feature ID's
+    `attribute`, a `_FEATURE_ID_n` the primitive's `attributes` already name, a node's metadata and the schema name
+    nothing either;
+  - **`notDrawn()` names neither extension,** as it names none of Draco, meshopt or instancing;
+  - **a missing set is named at the texture's or the property's own `texCoord`,** at its texture where it gives none,
+    and a property's under the root's `extensions`, its words naming the primitive that lacks it;
+  - **an extension the list gives twice is named twice,** as the validator names it.
+
+  The diff against glTF-Validator's npm build 2.0.0-dev.3.10, on each new case's document: alike but where the
+  validator does not read the two extensions, where it names them `UNSUPPORTED_EXTENSION`, calls the sets, views and
+  textures only they name *"may be unused"*, and names no set missing. On the 34, it names the 12 glTF-Transform alone
+  reads, and four more, `KHR_materials_retroreflection` and `KHR_node_hoverability`, `_selectability` and `_visibility`,
+  which its `main` at `40a561d` reads and that build, older, does not.
+
+  Each commit's cases were written first, and its code proved by mutation, each mutation run alone and the code restored
+  byte for byte: `EXT_mesh_features`' 35, all caught, one by a trap; `EXT_structural_metadata`'s 48, 40 caught at first,
+  the 8 missed each given a case (1343902) and caught on their re-run; and `UNSUPPORTED_EXTENSION`'s 44, 43 caught, and
+  one shown equivalent, `NON_REQUIRED_EXTENSION` checked after a name the rule names too, since `KHR_mesh_quantization`
+  is one of the 34. Natively on 0.9.1126 in debug, on the 4090: 1,277 cases, none failed (1,265 before). On 0.9.1165 the
+  new code checks, the older test files' 12 errors and `@kama/gpu` 0.1.0's left as before; the cube's web code is
+  unchanged to the byte, 207,841 B on emcc 7.0.4.
