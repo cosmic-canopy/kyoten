@@ -431,9 +431,14 @@ tree as `GLTF.scene()` (kama-graphics `123ebe8`), so the Linux box is asked for 
   reason (fps `c03ac06`), its wasm the same 2,838,808 B either side with 1,632 of its bytes in another order, which
   brotli packs worse.
 
-Part 5's mutations (KYR-82) are running on `../kyoten-wt-p5` (`.scratch/s89/mut/batch2.log`), past the session, as the
-practice is: 34 of 41 run at its end, 26 caught and eight missed, P06 and seven of the sixteen on Jolt's adapter. The
-asynchronous load, KYR-10's first part, is laid out from the code and its four questions decided, each the
+Part 5's 41 mutations (KYR-82) ran on a worktree of `c668409`, each on the cases of what it changes (physics.md
+§ Decided, 2026-12-18, its built entry): 32 caught as written; three caught once their cases were sharpened
+(`a3f6eff`): a wheel turned about another axis than its cart, a rod spun before any step, and two boxes of different
+mass; two shown equivalent; and three, which changed only Jolt's speed in queries or the adapter's memory, caught once
+the owner chose to make them readable ((A), physics.md § Decided, 2026-12-19): `@kama/jolt` reads what a shape is,
+Jolt's `GetSubType`, as `Shape.subType()` and `PhysicsSystem.shapeSubType(body)` (kama-jolt `ee67bdb`, its 12
+mutations each caught, `f94cd8e`), and Jolt's adapter reads a body's shape and counts the shapes it keeps (`d70aae1`).
+The asynchronous load, KYR-10's first part, is laid out from the code and its four questions decided, each the
 recommendation (content-delivery-tool.md § Decided, 2026-12-19, questions 13 to 16): records ask for files and the
 platform answers between frames, polled, kama's threads and channels doing natively what a future would; each level of
 the world reports its loading, and a layer's `appears` says whether its entities appear with their zone, with their
@@ -442,26 +447,14 @@ streaming source able to hold the simulation and a simulated entity appearing on
 § Decided, 2026-12-19); the `kyoten` tool serves a web build's files while it runs one, with CORS, the content tools
 and the pipeline hooking into what kyoten hosts; and the asset manifest is a file the tool writes at `kyoten generate`.
 **Next:**
-- **CI on the push,** read first: kyoten's run on this session's push, every leg. Run 50425793439 on `822389c` ended
+- **CI on the push,** read first: kyoten's run on this session's push, every leg. Run 50449083634 on `1ab9669` ended
   green on all seven jobs.
-- **Part 5's mutations, read and finished:** 41, running since the eighty-ninth session on `../kyoten-wt-p5`, a
-  worktree of `c668409` (`.scratch/s89/mut/`, its log `batch2.log`, `mutate.py` in a UCRT64 login shell, never Git
-  Bash), each on the fixture of the case it proves. At the session's end 34 had run, eight missed:
-  - P06, a part's turn applied in the wrong order, the cart's and the wheel's turns both being about Y: a wheel turned
-    about another axis sharpens it;
-  - on Jolt's adapter, each run against physics_jolt's 56 cases alone: J03 (a refused part kept), J07 (a static body's
-    mass not updated), J08 (never queued to settle), J09 (parts outliving their body), J12 (a mutable part unturned),
-    J14 (the wrong part taken) and J16 (never settled before a step). Each is run again on the tool's `physical` group
-    and fps's, whose games build on the adapter, then sharpened in physics_jolt's own tests or shown equivalent.
-
-  The seven on the tool, T01 to T07, were still to run: if the log does not end `restored: every file as it was`, the
-  run was stopped, its worktree is checked with `git status` first, and `mutate.py T` runs them. The count goes in
-  physics.md § Decided, 2026-12-18's built entry, and the worktree is removed with `.scratch/s77/unlink-wt.ps1`.
 - **`@kama/jolt` 0.1.1 published,** at the owner's word (2026-12-16), from the Mac with the first kama release at 0.9.1165
   or later (kama-jolt's JOLT-16): the registry's index does not carry a package's floor yet, so a `^0.1.0` resolved on
   a released compiler would pick 0.1.1 and be refused at install. Until then the override stands in, and no lock names
   it; physics_jolt names `^0.1.1` since `cb2804e`, the first of its code to need it. 0.1.1 carries JOLT-3's compound
-  (kama-jolt `3dc7cb6`), which physics_jolt needs since `c668409`, and its convex hull and triangle mesh (`8722f78`).
+  (kama-jolt `3dc7cb6`), which physics_jolt needs since `c668409`, its convex hull and triangle mesh (`8722f78`), and
+  its shape's sub type read (`ee67bdb`), which physics_jolt's tests need since `d70aae1`.
 - **The Mac,** after pulling, runs `tools/siblings.sh overrides` once and reinstalls
   (`tools/kama pkg install kama_workspace.json`); until then its gate fails naming that command. The Linux box's are
   done, and its `.kama-pin` is rebuilt at 0.9.1165 (2026-12-16), as the Mac's is (2026-12-14).

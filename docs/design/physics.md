@@ -1697,7 +1697,28 @@ from the code; decided the same day: § Decided, 2026-12-18, questions 37 and 38
   - **fps's web code is 655,122 B on emcc 7.0.4** (fps `34e4615`), 3,303 B more, wasm 3,339 B more and JS 36 B less:
     every collider's row taking its `ShapeOf`, the physics world's shapes given one at a time, and Jolt's adapter's
     compounds. The hello cube holds at 375,303 B.
-  - **Next:** its mutations on a worktree of `c668409`, the engine's four and the adapter's five cases among them.
+  - **Its mutations** (the eighty-ninth session, on a worktree of `c668409`, each run on the cases of what it changes:
+    the engine's tests, physics_jolt's, or the tool's `physical`): 41, the engine's 18, the adapter's 16 and the tool's
+    7, a green run first.
+    - **32 caught as written:** the engine's 17, the adapter's 9 and the tool's 6.
+    - **3 missed, then caught once their cases were sharpened** (`a3f6eff`):
+      - P06, a shape's turn composed with its body's in the wrong order: the cart and its wheel were both turned about
+        Y, and turns about one axis compose the same either way. The wheel now turns about X.
+      - J12, a shape's turn dropped from Jolt's mutable compound: every case stepped first, and the static compound
+        made at the step carries the turn. A rod turned to lie along Y now spins before any step.
+      - J14, the wrong shape taken: the dumbbell's two boxes weighed the same. Now they are 500 and 250 kg, and the
+        second is taken.
+    - **3 that changed only speed or memory, made readable and then caught** (`d70aae1`, the owner's (A) of 2026-12-19
+      below): J08 and J16, a body never made Jolt's static compound, and J09, a removed body's shapes kept.
+    - **2 shown equivalent:**
+      - J03, a shape Jolt refused kept in its body: nothing reaches that refusal. A body's shapes are boxes alone, the
+        engine's only `ColliderShape`, and a box's density is refused unless above 0 and finite before it joins (J04,
+        caught), so Jolt's mutable compound of them always has mass and `SetShape` takes it. Its case comes with the
+        first shape a compound can refuse.
+      - J07, the static compound's mass not recomputed: it is made of the parts the mutable compound was, whose mass
+        and inertia are already set.
+    - **T03, a body with no shape passing, did not compile as first written:** a constant `continue` leaves the code
+      after it unreachable, which kama refuses. Rewritten as a condition always true, it was caught.
 - **2026-12-19, the owner: step 13's question 2, (A): a model's collision is said by records, where the model is placed
   and on each part** (the eighty-ninth session, asked in full in the chat; [components.md](components.md) § Decided,
   2026-12-19, places a model, its parts its entity's children). The owner asked: "the level can be composed of
@@ -1723,6 +1744,34 @@ from the code; decided the same day: § Decided, 2026-12-18, questions 37 and 38
     knowledge, not checked)*.
   - **Rejected:** (B) the file's KHR physics extensions now, a draft few tools write; and (C) part-name conventions,
     since records already say a part's components, and one way says a thing.
+- **2026-12-19, the owner: what Jolt makes a body's shape, and the shapes Jolt's adapter keeps, made readable, (A)** (the
+  eighty-ninth session, asked in full in the chat as part 5's mutations were read; the owner: "your recommendation, make
+  them visible").
+  - **What raised it:** Jolt's adapter makes a body that moves again as Jolt's `MutableCompoundShape` at each shape given
+    or taken, and as its `StaticCompoundShape` before the next step, since the mutable one "is optimized for adding /
+    removing and changing the rotation / translation of sub shapes but is less efficient in querying"
+    (`MutableCompoundShape.h`, v5.6.0); a body removed takes the shapes the adapter keeps for it. Three of part 5's
+    mutations changed nothing a case could read: a body never queued to be made static (J08) or never made so before a
+    step (J16) costs only queries' speed, and a removed body's shapes kept (J09) only memory, since Jolt's body ids carry
+    a sequence number and no later body reads the stale entry.
+  - **(A), chosen:** `@kama/jolt` reads what a shape is, Jolt's own `Shape::GetSubType`, which an inspector or a debug
+    view needs anyway, and Jolt's adapter reads what Jolt makes a body's shape and counts the shapes it keeps, as the
+    physics world counts its bodies and shapes; cases then hold each.
+  - **Rejected:** (B) showing the three equivalent, which leaves a regression in speed or memory unseen.
+  - **Built,** test-first on kama 0.9.1165:
+    1. **`@kama/jolt`** (kama-jolt `ee67bdb`, its mutations `f94cd8e`): `Shape.subType()` and
+       `PhysicsSystem.shapeSubType(body)`, a `ShapeSubType` naming each kind of shape the package makes under Jolt's
+       name, `@nonExhaustive`, one more with each it learns to make; `None` for a body the system does not hold. joltc's
+       enum stops at `SoftBody` and Jolt numbers the empty shape 33, so the binding names each number by Jolt's
+       `EShapeSubType`, and a number it names no shape of panics, reached only by a Jolt pin that renumbered its list.
+       Five cases, red on a stub, then green; 313 cases natively in debug; its 12 mutations each caught.
+    2. **Jolt's adapter** (`d70aae1`): `shapeSubType(body)` and `keptShapes()`. Two cases, red on stubs, then green: a
+       body that moves is Jolt's empty shape with none, its mutable compound from two shapes given until a step, its
+       static compound from that step, its mutable compound again with one taken, and of one shape off its origin
+       Jolt's shape moved after the next step; and the shapes kept, 3 of two bodies and a floor, then 2, 1 and none as
+       a shape is taken and each body removed. 60 cases natively in debug. On a worktree of `d70aae1`, J08, J09 and J16
+       run again were each caught, and the two reads' own mutations too.
+    - fps's web code is 655,591 B, 60 B under its record, and the hello cube's as its record says.
 - **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
   [examples.md](examples.md) § Decided, 2026-12-07, its built entry, has the game, its cases and its mutations). What
   it showed of the module:
