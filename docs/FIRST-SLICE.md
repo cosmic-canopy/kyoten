@@ -2351,8 +2351,9 @@ the package's to answer at its move.
 - **CI** (2026-12-19): the runs on `2643929` and `a6685e3` were each cancelled by the push after them. On `1b74075`
   Linux and Windows were green and macOS red on `sfx live`, the first run of the sfx web legs; `21500b3` to `3eb3c3c`
   went in one push, whose run was red on every job: sfx's web code over its record on all three, step 7's fifth piece
-  having grown it 186 B unrecorded, macOS's `sfx live` again, and on Windows both examples' native players refused
-  their context on the first output a Windows runner listed, which its real-output leg had opened.
+  having grown it 186 B unrecorded, and macOS's `sfx live` again. Its Windows annotations also carried both examples'
+  players' "the context was refused" lines, first read as a new failure: they are each player's own output on a
+  runner with no output, which the gate then skips, and every green Windows job carries them.
 - **CI's macOS job fixed, test-first** (`fc844cf`; details settled for the owner to object to): three causes.
   - **A start lost with its voice:** the mixer freed a voice whose end it read in the update that read its start, so
     `startFrame` answered none; a step is about 120 ms, and frames that far apart lose it. The mixer now keeps each
@@ -2364,18 +2365,19 @@ the package's to answer at its move.
   - **A scene played late, past its own end:** the rebuild renders the scripted scene and its latest lateness, and a
     play stolen before the update that would start it is put where the plays made with it landed.
 
-  `sfx live --hitch <ms>` holds frames that far apart, and the gate runs it at 200 ms natively and on the web. A native
-  player that fails now says what the real-output leg opened the output at, so Windows' next such runner names its
-  rate and period; GitHub's job logs need the repository's admin, so that one's were not read. 11 mutations of the
+  `sfx live --hitch <ms>` holds frames that far apart, and the gate runs it at 200 ms natively and on the web. 11 mutations of the
   package, all caught; 20 of the example, 15 caught, 3 shown equivalent and 2 of the checks themselves; 4 of the web
   run, all caught; 697 cases natively, none failed. Its records: the mixer of 64 voices 37,240 B natively and 23,604
   on wasm32, sfx's page web code 159,773 B and the loop's 144,193 B (+164, the engine's change), each with its reason.
   **This reaches kyoten's audio (KYR-15):** what the sound tier costs a game, 15.6 KB of web code over the lower
   tier's after brotli, a mixer of 64 voices 23.6 KB on the web, no memory a play, and about 3 ms of one core a second
   for a scene of steps and shots; and a voice's start answered after it is freed, so a frame that runs long loses none.
-- **Next for the Mac:** CI on kama-audio `fc844cf`: if Windows' players fail again, the output's rate and period read
-  from its summary and the context's path fixed test-first; then sfx's instructions recorded from its Linux job's
-  warning, which closes step 7 and AUD-30's first part (kama-audio's AGENTS.audio.md, its **Next**).
+- **AUD-30's first part built** (`df61a08`): on `fc844cf` all three were green. Linux's job counted
+  sfx's render at 79,299,500 instructions a second of audio, about 4.6 times the loop's, now its record, which that job
+  requires, as the loop's. The gate's change written for the misread Windows lines was taken out.
+- **Next for the Mac:** kama-audio's AUD-49, where a source plays and a pause, which AUD-30's second part needs first,
+  its questions laid out from the code and brought to the owner; then AUD-30's second part with AUD-50; and the loop's
+  times re-recorded on a quiet machine (kama-audio's AGENTS.audio.md, its **Next**).
 
 **The Mac's session of 2026-12-16** (`@kama/audio`'s cost rows, then AUD-30's first part, the fps's sounds). The
 package stays on kama 0.9.1136, as the owner chose for KAUD-22.
