@@ -2148,7 +2148,8 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   a case needing only the generator's verdict asks `kyoten check`; and a mutation runs on the fixture of the case it
   proves, after the push. KYR-13's row has the order.
 
-**The Mac's session of 2026-12-18** (`@kama/audio`'s AUD-30, the upper tier's step 4, then AUD-47's first three parts). kyoten was 20 commits behind
+**The Mac's session of 2026-12-18** (`@kama/audio`'s AUD-30, the upper tier's step 4, then AUD-47's first three parts,
+then step 5, the buses). kyoten was 20 commits behind
 and fast-forwarded, and so were kama-gpu, kama-graphics, kama-jolt and fps, every checkout clean; kama-graphics' origin is
 ahead of `.siblings` by the Linux box's glTF work, the Windows box's to record. The package stays on kama 0.9.1136 for
 KAUD-22: kama's `dev`, read to about 0.9.1185 (`e036d66b`), still has KR-532 at its spike. On 0.9.1165, kyoten's pin, the
@@ -2203,13 +2204,33 @@ the package's to answer at its move.
   code 413 B more after brotli, 143.4 KB. **This reaches kyoten's audio (KYR-15):** a listener, an emitter or a fader
   the game sets each frame, smoothed by the parameter itself. Its FEATURES row stays planned until `examples/sfx`
   measures it (`2901c3d`, its test renamed to the name its cases print).
+- **Step 5's question decided by the owner** (kama-audio's decision 109, `8c3fd4d`, "10 ms (Recommended)"): a bus's
+  level, the master's included, glides over a smoothing time of 10 ms by default, each bus able to set its own, 0
+  included, asked with the peers read at source: Godot ramps a player's volume over its 11 ms mix step and steps a
+  bus's, Wwise ramps every input across its 21 ms frame, FMOD Core over 64 samples, and miniaudio not at all. **This
+  reaches kyoten's audio (KYR-15):** a bus fader or a duck the game moves never clicks, with no glide of the game's own.
+- **Step 5's first part, built test-first** (`978c8f6`; details settled for the owner to object to): `audio::sound::Bus`,
+  a counted resource made under a parent named at its make, the master (`Mixer.master()`) or another bus, a `GainNode`
+  into its parent's; `BusOptions`' gain (1) and smoothing time (10 ms); `setGain(gain:)` and
+  `setSmoothingTime(smoothingTime:)`, a change being the parameter's smoothed `setValue`; `Sound.setBus(bus:)`, a
+  property of the sound as Godot's and Unity's are; `MixerOptions.busCapacity` (64) and `AudioError::TooManyBuses`. A
+  voice holds its bus, a bus its parent, and a bus's state is drawn before its node is made, so a refusal for memory
+  leaves the graph as it was. 41 mutations, all caught, and step 2b's equivalent, a voice wired past the master, now
+  caught; 660 cases natively and 640 on wasm, debug and release, none failed. The loop's web code moved by
+  `AudioError`'s new text alone, 30 to 204 B after brotli by route, re-recorded.
+- **Step 5's second part, built test-first** (`80613e2`): a voice is heard through its buses when a full mixer steals,
+  decision 103's "heard": its level times its bus's and each parent's up to the master's, as last set, read at each
+  steal; the master's level counts too. 7 mutations, all caught; 665 cases natively, none failed. **This reaches
+  kyoten's audio (KYR-15):** a game's buses, music, effects and the interface under one master, set by records or by
+  code, each level gliding as it changes, and a voice on a quiet bus the first a full mixer gives up.
 - **CI:** the runs on `3cc2302`, `7941066` and `9f4b7e7` were each cancelled by the push after them, as CI's
   concurrency does; on `3e7277d`, the same code, Linux and Windows were green and GitHub never gave macOS a runner. On
   `aef8bca` Windows was green and Linux red on the loop's instruction count alone, 19 more a quantum on CI's x86_64,
-  re-recorded with its reason in `8ea4453`, green on Linux; on `e53ab7d` Linux and Windows were green; the run on
-  `2901c3d`, which holds part 3's code, was under way at this record.
-- **Next for the Mac:** step 5 (buses), the first upper-tier levels changed through AUD-47, then step 6 (emitters) and
-  step 7 (`examples/sfx`), its FEATURES rows measured there (kama-audio's AGENTS.audio.md, its **Next**).
+  re-recorded with its reason in `8ea4453`, green on Linux; on `e53ab7d` Linux and Windows were green; on `2901c3d`,
+  which holds part 3's code, all three were green. `8c3fd4d`'s was cancelled by `978c8f6`'s push, and the run on
+  `80613e2`, which holds step 5's both parts, was under way at this record.
+- **Next for the Mac:** step 6 (emitters and placed plays on the panner, with `Farthest`), then step 7
+  (`examples/sfx`), its FEATURES rows measured there (kama-audio's AGENTS.audio.md, its **Next**).
 
 **The Mac's session of 2026-12-16** (`@kama/audio`'s cost rows, then AUD-30's first part, the fps's sounds). The
 package stays on kama 0.9.1136, as the owner chose for KAUD-22.
