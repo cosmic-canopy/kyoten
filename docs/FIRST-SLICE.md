@@ -430,11 +430,11 @@ owner to object to.
   127 parentheses, 126 and 127 unary operators and an array's count at 128 and 129, each expected to compile at 128 and
   be refused, "maximum parser recursive depth reached", at 129. It confirms WebKit's count, read and not run
   (rendering.md § Decided, 2026-12-16, part 5's built entry); Safari has no headless mode, so it waits for the owner.
-- **`.siblings` moved to kama-graphics' newest,** `cd59aa8` as of 2026-12-18, 41 commits past `91f5709`, which
+- **`.siblings` moved to kama-graphics' newest,** `123ebe8` as of 2026-12-18, 49 commits past `91f5709`, which
   `.siblings` still names: the Linux box's glTF meshes, materials, a node's mesh in its scene, a file's cameras and
-  lights, and its texture maps (rendering.md § Decided, 2026-12-16 to 2026-12-18). No game loads a glTF file yet, so
-  the games' web code is expected to hold; it is measured all the same, with the engine's tests and the tool's drawn
-  groups, `spin` and `template`.
+  lights, its texture maps, and the rules a file breaks, listed beside it (rendering.md § Decided, 2026-12-16 to
+  2026-12-18). No game loads a glTF file yet, so the games' web code is expected to hold; it is measured all the same,
+  with the engine's tests and the tool's drawn groups, `spin` and `template`.
 - **`@kama/graphics` 0.2.0 published** with its next release (0.1.1 until 2026-12-13, when `DirectionalLight`'s aim
   broke 0.1.0's API: web-and-native.md § Decided); the locks then name it, reinstalled.
 - **`@kama/gpu` 0.1.1 published** with `6f51118`'s `compilationInfo()`: `@kama/graphics`' own gate takes `@kama/gpu`
@@ -5694,13 +5694,13 @@ commit:
   pushed at the owner's word on 2026-12-18, CI green on the three on 3cbd453; and the fourth piece, 70fc55a to cd59aa8
   pushed at the owner's word on 2026-12-18, CI green on Linux and macOS on cd59aa8, its Windows leg stopped before any
   case by the runner timing out after 300 s fetching kama from GitHub, which the next push runs again, and 144062f to
-  123ebe8 waiting on the owner's word to push. Every case green on its first run was proved by mutation: `notDrawn()`'s
-  66 mutations, all caught; `issues()`' 651 over ten commits, 590 caught at first, each one missed given a case and
-  caught on its re-run, shown equivalent, or its code dropped as dead; the uris' 17, 13 caught at first, the four missed
-  each given a case and caught; part 3's 120, 98 caught at first and two kama refused to build, written again, each one
-  missed given a case and caught on its re-run; and the fourth piece's 307, 286 caught at first, 15 more once given
-  cases, and 6 shown equivalent (rendering.md § Decided, 2026-12-17 and 2026-12-18, the built entries). Found on the
-  way:
+  123ebe8 pushed at the owner's word on 2026-12-18, CI as the readying below records. Every case green on its first run
+  was proved by mutation: `notDrawn()`'s 66 mutations, all caught; `issues()`' 651 over ten commits, 590 caught at
+  first, each one missed given a case and caught on its re-run, shown equivalent, or its code dropped as dead; the uris'
+  17, 13 caught at first, the four missed each given a case and caught; part 3's 120, 98 caught at first and two kama
+  refused to build, written again, each one missed given a case and caught on its re-run; and the fourth piece's 307,
+  286 caught at first, 15 more once given cases, and 6 shown equivalent (rendering.md § Decided, 2026-12-17 and
+  2026-12-18, the built entries). Found on the way:
   - **three kinds of uri the loader refuses and three.js r187 loads,** each where it can be drawn as the file means it:
     a uri in UTF-8, as Khronos' own `Unicode❤♻Test` names its buffer, which glTF's schema allows, "IRI (or URI)"; one
     with an unescaped space; and a data uri whose scheme is in capitals. std's percent decoder, which the loader reads a
@@ -5729,6 +5729,21 @@ commit:
   - **kama's KY-91:** std's JSON reader reads a comma left out between two members or two elements, and one before the
     first, as if JSON allowed them, so a .gltf missing a comma is read where the validator refuses it as JSON that does
     not parse; filed for the owner to relay.
+- **Readied at the owner's word** ("get things ready for the next session", 2026-12-18): kama-graphics `144062f` to
+  `123ebe8` pushed at the owner's word, and kyoten's built entry with them, rebased on the Windows box's six commits
+  (`b557df0`). The fetch found kama-jolt `dcf920b`, JOLT-3's compound, and fps `34e4615`, its web-size records, each
+  fast-forwarded here to `.siblings`' commit. Every tree is clean and pushed: kyoten, kama-graphics `123ebe8`, kama-gpu
+  `6f51118`, kama-window `713cecf`, kama-jolt `dcf920b`, kama-image `1672bc5`, fps `34e4615` and vr `d876083`; and
+  `.siblings`' move to kama-graphics' newest, in § Where it stands, names `123ebe8`. CI on kama-graphics' `123ebe8`:
+  macOS green; Linux and Windows stopped before any case, as Windows did on `cd59aa8`, each runner timing out after 300
+  s fetching kama's `tools/` from GitHub, which the step clones `--filter=blob:none` and fetches as it checks the files
+  out, while kyoten's and kama-jolt's runs of the same hour fetched it; the two legs wait on a re-run, the owner's or
+  the next push's. kyoten's on `822389c`, the Windows box's, green on its seven jobs, Linux, Windows and macOS;
+  kama-jolt's green on `dcf920b`, kama-gpu's on `6f51118`, kama-window's on `713cecf` and kama-image's on `1672bc5`.
+  kama's `dev` is at 0.9.1214 (`d52e5b57`), 107 commits past the pin. Since the last readying two of them touch kyoten's
+  gaps, each now in its row of KAMA_GAPS.md: KR-548, KY-87's, is briefed, the lines kept by default and a program's
+  opt-out, `release.locations: false`, waiting on kama's maintainer; and KR-329, KY-18's, is held with KR-532's `const`
+  arc.
 - **Next here,** each the owner's first where it is a decision:
   1. **the fourth piece's rest:** what `EXT_mesh_features` and `EXT_structural_metadata` name, the two of the 34
      extensions not yet read for their references, then `UNSUPPORTED_EXTENSION`, a note at `/extensionsUsed/i`, first
