@@ -2375,7 +2375,11 @@ the package's to answer at its move.
 - **AUD-30's first part built** (`df61a08`): on `fc844cf` all three were green. Linux's job counted
   sfx's render at 79,299,500 instructions a second of audio, about 4.6 times the loop's, now its record, which that job
   requires, as the loop's. The gate's change written for the misread Windows lines was taken out.
-- **Next for the Mac:** kama-audio's AUD-49, where a source plays and a pause, which AUD-30's second part needs first,
+- **CI on `df61a08`:** Linux and Windows green; macOS red on one run, `examples/sfx` hitched by 200 ms in Firefox
+  on the isolated route at release, whose latest play landed 4,736 frames late, under its guard's floor of 4,800,
+  half the hitch. The same runs were green on `fc844cf`, so the floor is not what the hitch guarantees.
+- **Next for the Mac:** that red run first, reproduced here and the guard held to what a hitch guarantees; then
+  kama-audio's AUD-49 (claimed, 2026-12-19), where a source plays and a pause, which AUD-30's second part needs first,
   its questions laid out from the code and brought to the owner; then AUD-30's second part with AUD-50; and the loop's
   times re-recorded on a quiet machine (kama-audio's AGENTS.audio.md, its **Next**).
 
