@@ -419,19 +419,21 @@ asynchronous load is built first; and the glTF loader and its node tree are `@ka
 tree as `GLTF.scene()` (kama-graphics `123ebe8`), so the Linux box is asked for nothing. It built, test-first:
 - `@kama/jolt`'s JOLT-3 convex hull and triangle mesh (kama-jolt `8722f78`, pushed): `Shape.convexHull` and
   `Shape.mesh`, each refusal answered as a `PhysicsError` before Jolt sees it, a mesh refused to every body that moves,
-  24 cases and its scene's hash re-recorded and held on every leg; its mutations follow, after the push. A sphere on a
-  mesh rests sunk by Jolt's penetration slop, 0.02 m (kama-jolt's AGENTS.jolt.md § Settled), and the character cases
-  its earlier mutations could not reach, a back face, internal edges and hit reduction, can now be written on a mesh;
-- `.siblings` moved to kama-graphics `123ebe8` and kama-jolt `8722f78` (`46a489d`): the engine's tests (1,372),
-  physics_jolt's (56), the tool's spin, drawn and template groups green natively in debug, and the games' web code
-  measured: the hello cube's 316 B less, its record lowered, and fps's 529 B more, its record raised with its reason
-  (fps `c03ac06`), its wasm the same 2,838,808 B either side with 1,632 of its bytes in another order, which brotli
-  packs worse.
+  24 cases and its scene's hash re-recorded and held on every leg; its 19 mutations, after the push, each caught, four
+  after five cases sharpened them (kama-jolt `69322a2`): a z not finite, and an index far past the vertices in each
+  place of a triangle, since one just past them reads whatever follows and Jolt made a mesh of it in one run and refused
+  it in another. A sphere on a mesh rests sunk by Jolt's penetration slop, 0.02 m (kama-jolt's AGENTS.jolt.md §
+  Settled), and the character cases its earlier mutations could not reach, a back face, internal edges and hit
+  reduction, can now be written on a mesh;
+- `.siblings` moved to kama-graphics `123ebe8` and kama-jolt `8722f78` (`46a489d`), then `69322a2`: the engine's tests
+  (1,372), physics_jolt's (56), the tool's spin, drawn and template groups green natively in debug, and the games' web
+  code measured: the hello cube's 316 B less, its record lowered, and fps's 529 B more, its record raised with its
+  reason (fps `c03ac06`), its wasm the same 2,838,808 B either side with 1,632 of its bytes in another order, which
+  brotli packs worse.
 
-Part 5's mutations (KYR-82) are running on `../kyoten-wt-p5` (`.scratch/s89/mut/batch2.log`), and JOLT-3's on
-`../kama-jolt-s89` (`.scratch/s89/jmut/batch.log`); each goes on past the session, as the practice is. The asynchronous
-load, KYR-10's first part, is laid out from the code and its four questions asked (content-delivery-tool.md, questions
-13 to 16).
+Part 5's mutations (KYR-82) are running on `../kyoten-wt-p5` (`.scratch/s89/mut/batch2.log`), past the session, as the
+practice is. The asynchronous load, KYR-10's first part, is laid out from the code and its four questions asked
+(content-delivery-tool.md, questions 13 to 16).
 **Next:**
 - **CI on the push,** read first: kyoten's run on this session's push, every leg, and run 50425793439's Windows part 3,
   the one job of `822389c`'s still running at the eighty-ninth session's end.
@@ -440,11 +442,6 @@ load, KYR-10's first part, is laid out from the code and its four questions aske
   miss sharpened or shown equivalent, the count in physics.md § Decided, 2026-12-18's built entry, and the worktree
   removed with `.scratch/s77/unlink-wt.ps1`. P06, a part's turn applied in the wrong order, may survive, the cart's
   and the wheel's turns both being about Y: a wheel turned about another axis sharpens it.
-- **JOLT-3's hull and mesh mutations,** 19, on `../kama-jolt-s89`, a worktree of kama-jolt `8722f78`
-  (`.scratch/s89/jmut/`, `python -I mutate.py` from a UCRT64 login shell, never Git Bash, one driver at a time): its log
-  read, each miss sharpened or shown equivalent, J05 (a point's z not checked finite) and J14 (a triangle's first index
-  not checked) likely among them, since no case puts a NaN in z or a bad index first, the count in kama-jolt's
-  AGENTS.jolt.md § Where things stand, and the worktree removed.
 - **`@kama/jolt` 0.1.1 published,** at the owner's word (2026-12-16), from the Mac with the first kama release at 0.9.1165
   or later (kama-jolt's JOLT-16): the registry's index does not carry a package's floor yet, so a `^0.1.0` resolved on
   a released compiler would pick 0.1.1 and be refused at install. Until then the override stands in, and no lock names
