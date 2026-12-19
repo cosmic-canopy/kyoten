@@ -2235,9 +2235,9 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   a case needing only the generator's verdict asks `kyoten check`; and a mutation runs on the fixture of the case it
   proves, after the push. KYR-13's row has the order.
 
-**The Mac's session of 2026-12-19** (`@kama/audio`'s CI, the macOS red on `df61a08` fixed, then AUD-49 decided). Every
-repository was clean and even with its origin, and kyoten's CI green on `15f87f8`. The package stays on kama 0.9.1136
-for KAUD-22: kama's `dev`, read to 0.9.1222 (`efff8766`), still has KR-532 open. KAUD-21 is fixed upstream as KR-528
+**The Mac's session of 2026-12-19** (`@kama/audio`'s CI, the macOS red on `df61a08` fixed, then AUD-49 decided and
+its three steps built). Every repository was clean and even with its origin, and kyoten's CI green on `15f87f8`. The
+package stays on kama 0.9.1136 for KAUD-22: kama's `dev`, read to 0.9.1222 (`efff8766`), still has KR-532 open. KAUD-21 is fixed upstream as KR-528
 (0.9.1186), and 0.9.1220 turned memory growth on in every wasm build, a worklet build's kept fixed by 0.9.1222 (KR-575):
 each is read again at the move.
 - **CI's macOS red, fixed test-first** (kama-audio's decision 112, its RESEARCH.md § 20.5; `5c59dfb`): `sfx live
@@ -2258,10 +2258,50 @@ each is read again at the move.
   played. The owner asked of the second and the third "is option 1 the production answer?": each is. **This reaches
   kyoten's audio (KYR-15):** a game reads where a sound plays and pauses it through the package, a pause menu's sounds
   faded rather than clicked, as every peer engine offers and Web Audio does not.
-- **CI on `4506bd1`**, the two code commits in one run: running when this record was written.
-- **Next for the Mac:** AUD-49's step 1, the playhead in the snapshot, test-first; then its steps 2 and 3, the pause;
-  then AUD-30's second part with AUD-50; and the loop's times re-recorded on a quiet machine (kama-audio's
-  AGENTS.audio.md, its **Next**).
+- **CI on `4506bd1`**, the two code commits in one run: macOS green, its hitched runs held by the new guard, and
+  Windows green; Linux red on one count, sfx's render 311 instructions a second of audio over its record (0.00039 %),
+  the scene keeping where each cue was made, which only that job's toolchain counts: recorded from its line (`8a2ef44`).
+- **AUD-49's step 1 built, test-first** (`a107f4a`): each buffer source's playhead in its snapshot row, read as
+  `AudioBufferSourceNode.playbackPosition()` and `Mixer.position(voice:)` in seconds of its buffer, `None` until the
+  audio side has placed it, held between the buffer's start and its end; on the page route a playing source's row is
+  posted each quantum it moves. 10 cases, three of their parts written for mutations; 19 mutations, all caught, two
+  after sharpening; 707 cases natively and 687 on wasm. It costs 24 B a snapshot row in its three copies, as decided: a
+  context at the defaults 40,080 B more, 2,698,452 natively, and the web code 12 to 217 B more a route, each record
+  written with its reason. **This reaches kyoten's audio (KYR-15):** a game reads where each sound plays, under loops
+  and varispeed, for a progress bar, a clip's playhead or a voice resumed where it was.
+- **CI on `febe8fd`** (`a107f4a`'s code): Linux red on the render's instructions, the loop's 0.08 % more and sfx's 0.04 %,
+  each held node's row staging its playhead each quantum, recorded from that job's lines; Linux and Windows red on the
+  loop's page route, 57 B over its record. That one was mine: I measured the web code before the commit's last two
+  changes to the code. Measured again at the commit, each route matched Linux's job to the byte, so the Mac and Linux
+  build the same web code; each record took that measure with its reason (`a852fe3`).
+- **CI on `a852fe3`:** green on Linux, Windows and macOS, the two instruction records and the five routes held.
+- **AUD-49's step 2 built, test-first** (`ae9a835`): a buffer source's `pause(when:, fade:)` and `resume(when:,
+  fade:)`, its level ramped over the fade from where it stands. Decision 113 left some rules to the build, and each is
+  settled and recorded there: each source keeps one ramp, the latest call's, which takes over one under way from the
+  level reached; a frame at level 0 reads nothing, so the playhead and a `duration` hold and nothing is heard twice; a
+  stop ends it, paused or not; and a released source held for good ends and is freed. 10 cases and one by message, red
+  first against stubs; 36 mutations, 34 caught (6 after five sharpenings) and 2 shown equivalent; 718 cases natively
+  and 698 on wasm. It costs 24 B a node row, a context at the defaults 2,723,564 B, and the web code 592 to 1,447 B more
+  a route, each record written with its reason. **This reaches kyoten's audio (KYR-15):** a pause menu fades a sound
+  out and back in where it stood, rather than clicking or restarting it.
+- **CI on `ae9a835`:** Windows green, and on Linux every route's web code and sfx's count held; Linux red on the
+  loop's render, 1.17 % over its record. Counted in a container on the Mac, the step had netted 5.8 % less on clang 18,
+  the compiler reshuffling the render; its own cost was a test on every frame of every source, paused or not. The
+  frames a quantum holds are one run, at its start or its end, so the render now narrows them once a quantum, 2.0 % less
+  there (`fbb45e0`); CI's Linux job counts it on x86_64, and the record follows from its line.
+- **AUD-49's step 3 built, test-first** (`fbb45e0`): the mixer's `pause(voice:)` and `resume(voice:)` at the sound's
+  fade. Decision 113 left its rules to the build, and each is recorded there: a paused voice keeps its slot and its
+  nodes, so it counts against its sound's limit and the mixer's voices, and a steal weighs it as heard, silent, taking
+  it before a voice heard; one paused before its start waits for its resume, then starts at full level, so a sound's
+  attack is never faded in. Six cases, four red first against stubs; 25 mutations, all caught, the render's narrowing's
+  nine among them; 724 cases natively and 704 on wasm. **This reaches kyoten's audio (KYR-15):** a pause menu pauses
+  the world's voices through the mixer, its own sounds playing on, and a voice a steal takes while paused is lost until
+  AUD-30's virtual voices keep it.
+- **CI on `fbb45e0`:** green on Linux, Windows and macOS, the loop's render and sfx's held to their records on Linux, so
+  neither moved.
+- **Next for the Mac:** AUD-30's second part with AUD-50, laid out first, its steps and the questions they leave for the
+  owner: virtual voices among them, which keep a paused voice a steal takes and close AUD-49; and the loop's times
+  re-recorded on a quiet machine (kama-audio's AGENTS.audio.md, its **Next**).
 
 **The Mac's session of 2026-12-18** (`@kama/audio`'s AUD-30, the upper tier's step 4, then AUD-47's first three parts,
 then step 5, the buses, then step 6, emitters and the listener, then step 7's question, a start reported,
