@@ -457,7 +457,8 @@ load's probe before any of it is built (content-delivery-tool.md § Decided, 202
 - **Where it ran:** Edge 159, Firefox 160 and Chrome for Testing 157, debug and release, unthreaded and threaded,
   every leg alike.
 - **What it showed:** a missing file asked with `integrity` is refused as a wrong hash or a missing CORS header is,
-  so the web's load must learn why another way (question 18, asked). CORP is not needed under COEP.
+  so the web's load must learn why another way (question 18, asked). With `integrity`, the page is handed nothing
+  until the whole file is in, so a loading screen shows no bytes arriving. CORP is not needed under COEP.
 
 Laying out the manifest at `kyoten generate` raised question 17, how a component's field names a file, which part 1
 needs before anything else, since no record names a file until part 2.

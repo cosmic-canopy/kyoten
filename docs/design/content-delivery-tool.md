@@ -204,16 +204,21 @@ manifest holds its hash; the id's scheme is still open.
     part 2, so part 1 needs this answered before anything else.
     - A typed asset handle, `Asset<K>`, beside `Handle` in `kyoten::frame`, `K` the kind of file, which records write as
       the path:
-      - **Kinds:** the engine's first is raw bytes, as Unity's `TextAsset` holds a `.bytes` file. A model follows with
-        part 2 and a texture with step 14, and a game may add its own kind.
+      - **Kinds:** the engine's first is raw bytes, as Unity's `TextAsset` holds a `.bytes` file ("Text assets can also
+        store binary data", Unity 6.7's manual). Every kind's reader starts from a file's bytes, so this is the kind
+        with no reader, for a file in a format the game reads itself: a tool's baked output, a game's own binary format.
+        Data a game writes as JSON stays in records, which are checked, layered and merged, so there is one way to
+        write it. A model follows with part 2 and a texture with step 14, and a game may add its own kind, with a
+        reader from bytes to its type.
       - **At build:** a path naming no file, or a file its kind does not read, is refused, naming the record.
         `generate` lists the file in the manifest.
       - **At load:** the loader asks for the file, and the entity holding the field appears once it has arrived
         (question 14).
       - **In a processor:** the field holds the asset's handle. A processor reads the asset read-only through the
         kind's store, which it takes as it takes a world component (`const ref Assets<Bytes>`).
-      - **Beside the world, not in it:** an asset is never written, and the manifest's hash already pins it in a save
-        (2026-11-16's item 6).
+      - **It builds kind 3 of [components.md](components.md) § Decided, 2026-11-05,** shared read-only data: "an asset
+        store loaded with the zone and unchanged while it runs; the component holds a `Handle`", a snapshot holding
+        "the handle only". The manifest's hash pins what a handle names in a save (2026-11-16's item 6).
       - **The peers:** Bevy's `Handle<Mesh>`, written in a scene as `Path("models/…")` and read through
         `Assets<Mesh>::get`; Godot's `Ref<Mesh>` with its type hint; Unreal's `TSoftObjectPtr<UStaticMesh>`; and Unity
         Addressables' `AssetReferenceT<T>`.
@@ -226,13 +231,23 @@ manifest holds its hash; the id's scheme is still open.
     the asset host (a 404, such as a deploy that missed it), the host sent no CORS header (a misconfigured CDN), the bytes
     differ from the manifest's hash (a stale cache, a damaged or altered copy), or the network dropped. Edge and Chrome
     said `TypeError: Failed to fetch` for each, and Firefox `NetworkError when attempting to fetch resource.`. Natively,
-    the loader thread knows which.
+    the loader thread knows which. **And with `integrity`, the page is handed nothing until the whole file has arrived
+    and been checked** (the probe's cases 8 and 9), so a loading screen cannot show a file's bytes arriving, which
+    question 14 decided it shows.
     - On a refusal, the same URL asked once more without `integrity`, as a `HEAD`: a status names a missing file, a
       second refusal names the host or the network, and a 200 leaves the hash. The browser still checks every file
-      itself, and only a failure costs the second request.
-    - Or every file fetched without `integrity`, its status read, and its hash checked by the engine: by kama's
-      SHA-256 in wasm, or by `crypto.subtle`, which only a secure context has. This replaces the browser's check that
-      2026-11-16's item 9 decided.
+      itself, and only a failure costs the second request. But a file's progress is still lost; a transfer cut short and
+      then answered 200 reads as a wrong hash; and a URL signed for `GET` alone, as an S3 presigned URL is, refuses the
+      `HEAD` *(general knowledge, not checked)*.
+    - Or every file fetched without `integrity`, its status read, its body read as it streams into wasm memory, and its
+      SHA-256 checked by the engine against the manifest before any of it is used:
+      - **The hash:** `crypto.subtle`, the browser's own SHA-256, or kama's in wasm. `crypto.subtle` is there on every
+        page kyoten can draw on, since WebGPU's `navigator.gpu` and Web Crypto's `crypto.subtle` are both
+        `[SecureContext]` in their specs' IDL.
+      - **What it gives:** the bytes arrived, for a loading screen; a missing file named by its status; and a wrong
+        hash named with both hashes.
+      - **Parity:** the check is the native loader thread's, in the same words.
+      - **What it amends:** the browser's check, which 2026-11-16's item 9 and 2026-12-19's item 2 decided.
     - Or the refusal reported as it is, with no reason: the browser's console says why, but the game cannot.
 
 ## Decided
@@ -367,7 +382,7 @@ manifest holds its hash; the id's scheme is still open.
        The host was a native kama program on one thread. It bound a `TcpListener` to `127.0.0.1` on port 0, served a
        300,000 B file, and accepted with a 50 ms deadline, asking `Process.tryWait()` between requests. It ran
        `kama run --target WASM --headless` with its address and the file's `sha256-…` handed through `-- <args>`. The
-       page ran on `std::app`'s loop: its JS started seven fetches at once, and kama polled them once a tick. It then
+       page ran on `std::app`'s loop: its JS started nine fetches at once, and kama polled them once a tick. It then
        copied the body into wasm memory, where kama hashed it again.
        - **Where it ran:** Edge 159 as installed, the pinned Firefox 160 and the pinned Chrome for Testing 157, each
          debug and release. The release builds ran Closure, which kept `integrity`. Each also ran as a page built
@@ -383,8 +398,12 @@ manifest holds its hash; the id's scheme is still open.
            `integrity`, the 404 is a status the page reads;
          - **CORP is not needed for a threaded build:** under COEP `require-corp`, a fetch with CORS and no
            `Cross-Origin-Resource-Policy` arrived on every leg. A CORS request needs no CORP, and the tool sends it
-           anyway, harmless, for a resource a page loads without CORS.
-       - **One thread was enough** for a page's seven requests at once, each answered in turn while `tryWait` watched
+           anyway, harmless, for a resource a page loads without CORS;
+         - **with `integrity`, the page is handed nothing until the whole file is in** (cases 8 and 9, added once
+           question 18 was asked). The host sent the file in ten pieces 150 ms apart. Asked with `integrity`, it was
+           read in one go once whole: one read within 1 ms, or five within 4 ms in Firefox's threaded page. Asked
+           without, it was read in ten pieces over about 1.35 s, as it arrived.
+       - **One thread was enough** for a page's nine requests at once, each answered in turn while `tryWait` watched
          kama's run, and the host ended with the run's status.
   2. **Question 16: the asset manifest is a file the tool writes at `kyoten generate`.** The tool hashes each file a
      record places, again only where it changed, and copies each into the build named by its hash
