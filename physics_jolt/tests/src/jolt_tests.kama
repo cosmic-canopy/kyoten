@@ -17,7 +17,7 @@ import {
     kyoten::physics::addCollider, kyoten::physics::addCharacter, kyoten::physics::moveCharacters,
     kyoten::physics::simulate, kyoten::physics::Body, kyoten::physics::BodyMotion, kyoten::physics::Push,
     kyoten::physics::SetVelocity, kyoten::physics::BodyState, kyoten::physics::addBody, kyoten::physics::moveBodies, kyoten::physics::readBodies,
-    physics_jolt::Jolt,
+    physics_jolt::Jolt, jolt::ShapeSubType,
 };
 
 export { joltTests };
@@ -88,6 +88,31 @@ fn string groundName(GroundState g) {
         case Ground: { return "Ground"; }
         case Steep: { return "Steep"; }
         case Air: { return "Air"; }
+    };
+}
+
+// What `kind` names, for a verdict's reason.
+fn string kindName(Optional<ShapeSubType> kind) {
+    match (kind) {
+        case None: { return "none"; }
+        case Some(value: k): {
+            match (k) {
+                case Box: { return "Box"; }
+                case StaticCompound: { return "StaticCompound"; }
+                case MutableCompound: { return "MutableCompound"; }
+                case RotatedTranslated: { return "RotatedTranslated"; }
+                case Empty: { return "Empty"; }
+                case _: { return "another"; }
+            };
+        }
+    };
+}
+
+// Whether `kind` is `want`.
+fn bool readsAs(Optional<ShapeSubType> kind, ShapeSubType want) {
+    match (kind) {
+        case None: { return false; }
+        case Some(value: k): { return k == want; }
     };
 }
 
@@ -423,6 +448,56 @@ fn void shapeCases(ref Tally t) {
     string aloneLinear = shown(v: alone.linear);
     t.verdict(name: "jolt: a body removed takes its shapes, and a body made after it is its own shapes alone",
               why: nearVec(a: alone.linear, b: F32Vec3.of(x: 1.0, y: 0.0, z: 0.0), within: 0.00001) ? "" : "it moves at ${aloneLinear}");
+
+    // Jolt's own shape of a body that moves, as the backend makes it: its empty shape with no shape, its mutable compound
+    // from a shape given or taken until the next step, which Jolt changes at little cost, and its static compound from
+    // that step, which Jolt queries faster; of one shape, Jolt's simplest of it, here that shape moved.
+    Jolt m = madeWith(settings: weightless);
+    BodyId parts = bare(j: ref m, at: F32Vec3.zero(), motion: MotionType::Dynamic);
+    Optional<ShapeSubType> unshaped = m.shapeSubType(body: parts);
+    ShapeId west = given(j: ref m, body: parts, shape: cube(density: 500.0), at: F32Vec3.of(x: -1.0, y: 0.0, z: 0.0),
+                         turn: F32Quat.identity());
+    ShapeId east = given(j: ref m, body: parts, shape: cube(density: 500.0), at: F32Vec3.of(x: 1.0, y: 0.0, z: 0.0),
+                         turn: F32Quat.identity());
+    Optional<ShapeSubType> changed = m.shapeSubType(body: parts);
+    m.step(dt: DT);
+    Optional<ShapeSubType> stepped = m.shapeSubType(body: parts);
+    m.removeShape(body: parts, shape: west);
+    Optional<ShapeSubType> taken = m.shapeSubType(body: parts);
+    m.step(dt: DT);
+    Optional<ShapeSubType> takenStepped = m.shapeSubType(body: parts);
+    string unshapedName = kindName(kind: unshaped);
+    string changedName = kindName(kind: changed);
+    string steppedName = kindName(kind: stepped);
+    string takenName = kindName(kind: taken);
+    string takenSteppedName = kindName(kind: takenStepped);
+    t.verdict(name: "jolt: a body that moves is Jolt's empty shape with none, its mutable compound from a shape given or taken until the next step, and its static compound from that step, of one shape that shape moved",
+              why: readsAs(kind: unshaped, want: ShapeSubType::Empty) && readsAs(kind: changed, want: ShapeSubType::MutableCompound)
+                   && readsAs(kind: stepped, want: ShapeSubType::StaticCompound)
+                   && readsAs(kind: taken, want: ShapeSubType::MutableCompound)
+                   && readsAs(kind: takenStepped, want: ShapeSubType::RotatedTranslated) ? ""
+                   : "it read ${unshapedName}, given two ${changedName}, stepped ${steppedName}, one taken ${takenName}, stepped ${takenSteppedName}");
+
+    // The shapes the backend keeps, each of a body that moves to make it anew, go with the shape taken and the body
+    // removed; a static body's shape is Jolt's alone.
+    Jolt c = madeWith(settings: weightless);
+    BodyId two = bare(j: ref c, at: F32Vec3.zero(), motion: MotionType::Dynamic);
+    BodyId lone = bare(j: ref c, at: F32Vec3.of(x: 5.0, y: 0.0, z: 0.0), motion: MotionType::Kinematic);
+    ShapeId first = given(j: ref c, body: two, shape: cube(density: 500.0), at: F32Vec3.zero(), turn: F32Quat.identity());
+    ShapeId second = given(j: ref c, body: two, shape: cube(density: 500.0), at: F32Vec3.of(x: 1.0, y: 0.0, z: 0.0),
+                           turn: F32Quat.identity());
+    ShapeId only = given(j: ref c, body: lone, shape: cube(density: 500.0), at: F32Vec3.zero(), turn: F32Quat.identity());
+    BodyId ground = floorOf(j: ref c);
+    isize all = c.keptShapes();
+    c.removeShape(body: two, shape: first);
+    isize lessOne = c.keptShapes();
+    c.removeBody(body: two);
+    isize lessBody = c.keptShapes();
+    c.removeBody(body: lone);
+    isize none = c.keptShapes();
+    t.verdict(name: "jolt: the backend keeps the shapes of each body that moves, and lets each go with its shape taken or its body removed: 3 of two bodies and a floor, then 2, 1 and none",
+              why: all == 3 && lessOne == 2 && lessBody == 1 && none == 0 ? ""
+                   : "it kept ${all}, then ${lessOne}, ${lessBody} and ${none}");
 }
 
 // A body moved as kyoten's physics module moves one, in a world with no gravity, worked by hand: Jolt damps a dynamic

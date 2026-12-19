@@ -52,7 +52,7 @@ import {
     jolt::MutableCompoundShapeSettings, jolt::BodyCreationSettings, jolt::MotionType,
     jolt::StepReport, jolt::CharacterVirtualSettings, jolt::ExtendedUpdateSettings, jolt::CharacterContact,
     jolt::PhysicsSettings as JoltSettings, jolt::BodyId as JoltBody, jolt::CharacterId as JoltCharacter,
-    jolt::GroundState as JoltGround,
+    jolt::GroundState as JoltGround, jolt::ShapeSubType,
 };
 
 export { Jolt };
@@ -334,6 +334,21 @@ type resource Jolt implements PhysicsBackend<This> {
         return BodyState.of(position: this.system.position(body: b), rotation: this.system.rotation(body: b),
                             linear: this.system.linearVelocity(body: b), angular: this.system.angularVelocity(body: b),
                             sleeping: !this.system.isActive(body: b));
+    }
+
+    // What Jolt makes `body`'s shape now, Jolt's `GetSubType`, for a debug view and the backend's tests: a body that moves
+    // is Jolt's empty shape with none, its mutable compound from a shape given or taken until the next step, and its
+    // static compound from that step, of one shape Jolt's simplest of it; `None` for a body Jolt does not hold.
+    public const fn Optional<ShapeSubType> shapeSubType(BodyId body) {
+        return this.system.shapeSubType(body: joltBody(id: body));
+    }
+
+    // How many shapes the backend keeps, each of a body that moves, from which it makes the body anew when one is given
+    // or taken. A static body's shape is Jolt's alone.
+    public const fn isize keptShapes() {
+        isize n = 0;
+        foreach (uint32 key in this.partsOf) { n = n + this.partsOf.getRef(key: key).length(); }
+        return n;
     }
 
     // A character standing at `position`, of `character`'s capsule and walk, it and its inner body in its pair's object
