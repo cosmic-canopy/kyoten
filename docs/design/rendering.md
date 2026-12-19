@@ -5243,3 +5243,41 @@ the chat that day.
   is one of the 34. Natively on 0.9.1126 in debug, on the 4090: 1,277 cases, none failed (1,265 before). On 0.9.1165 the
   new code checks, the older test files' 12 errors and `@kama/gpu` 0.1.0's left as before; the cube's web code is
   unchanged to the byte, 207,841 B on emcc 7.0.4.
+- **2026-12-19, the owner: every glTF-Validator rule of a skin or a morph target whose inputs the loader reads now is
+  named now, the weights' with the step that reads them** (asked as the Linux box took up the rules the diff of
+  2026-12-18 found unnamed, "All readable now (Recommended)"). The owner's entry of 2026-12-17 has a skin and a morph
+  target read whole with the step that draws them, GFX-3's, so each type is designed once, and the built entry of
+  2026-12-18 settled that their rules come with it. That diff found the validator naming two of them on
+  glTF-Sample-Assets' models: `NODE_SKINNED_MESH_NON_ROOT`, a note, in 4, and a morph target's link rules in 2. Every
+  input of these and of their siblings is read now: the node tree and each node's transform, a node's skin, a skin's
+  joints and skeleton, its inverse bind matrices' accessor, held up front with its data, a primitive's JOINTS sets, and
+  each target's accessors. A mesh's and a node's weights alone are not. Naming them reads nothing new and designs no
+  type, the two reasons of 2026-12-17. glTF-Validator (`40a561d`) names each: a skinned node's own transform, its
+  parents', its not being a root, and a scene holding it without its joints' root (`lib/src/base/gltf.dart:309-334`); a
+  skin on a node whose mesh has no JOINTS, and a mesh with them on a node with no skin
+  (`lib/src/base/node.dart:205-215`); a skin's joints with no common root, its skeleton not one of their roots, and its
+  inverse bind matrices' byteStride, format and count (`lib/src/base/skin.dart:80-136`), and their values (`:154`); a
+  primitive's targets' attribute names (`lib/src/base/mesh.dart:285-302`), the primitives of one mesh with unequal
+  counts of targets (`:51-62`), and each target's accessor linked as an attribute's is, its base attribute, its count,
+  its POSITION's bounds, its format and its alignment (`:575-640`). three.js r187 names none, and binds each skin with
+  the identity matrix (`GLTFLoader.js:4378`); no other loader was read for them. **Decided:** each is named now, as the
+  validator names it; `MESH_INVALID_WEIGHTS_COUNT`, `NODE_WEIGHTS_INVALID` and `UNUSED_MESH_WEIGHTS`, which read the
+  weights, come with the step that reads them, and the animations' rules with the animations'. **Rejected:**
+  `NODE_SKINNED_MESH_NON_ROOT` and the morph targets' link rules alone, the two the diff found, which leaves a skinned
+  node's Warnings unnamed beside its note; and every one with GFX-3.
+- **2026-12-19, the owner: every object's `extensions` is read for its names, so an extension the file does not declare
+  is named, glTF-Validator's `UNDECLARED_EXTENSION`** (asked with the entry above, "Hand-read names now (Recommended)").
+  The validator names each extension of any object that `extensionsUsed` does not list, *"Extension is not declared in
+  extensionsUsed."*, an Error (`lib/src/errors.dart:794`, a `LinkError`), as it reads the object's `extensions`: an
+  extension is loaded only where the list names it (`lib/src/context.dart:206`), and one not loaded is named where the
+  list does not (`lib/src/utils.dart:545-549`). It reads `extensions` on 29 kinds of the core's objects, and within the
+  extensions it loads. The loader sees the names in a node's, a material's and the root's alone, each read by hand; the
+  rest are derived, and kama's reader skips a key no field claims without a word (KAMA_GAPS KY-90). glTF-Transform
+  `c5cfdeb` reads an extension only where `extensionsUsed` lists it (`packages/core/src/io/reader.ts:73`), so one
+  undeclared is dropped unread; three.js r187 makes its four built-in handlers only for an extension the list names
+  (`GLTFLoader.js:520-546`), while its plugins read a material's extension whether it is listed or not
+  (`getMaterialExtension`, `:913`); neither names one. **Decided:** each kind of object the validator reads `extensions`
+  on has its `extensions` read by a reader that keeps each member's name, the extensions the loader reads still read
+  inside it, and each name `extensionsUsed` does not list is `UNDECLARED_EXTENSION` at it. **Rejected:** naming it among
+  the 34 extensions the loader reads alone, which misses an unknown one; and waiting for KY-90, after which each kind
+  still needs an `extensions` member for its names to be handed back.
