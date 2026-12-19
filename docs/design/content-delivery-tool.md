@@ -258,23 +258,43 @@ manifest holds its hash; the id's scheme is still open.
     kind's contract (its extensions and its reader)" to its layout). Question 17 refuses at build a file its kind does
     not read, so the build must know each kind's extensions. The tool reads a game's declarations through `kama query`
     and runs none of its code.
-    - **Probed on the 0.9.1165 pin** (`.scratch/s90/asset-probe/`):
+    - **Probed on the 0.9.1165 pin** (`.scratch/s90/asset-probe/`, `.scratch/ky92/`):
       - `type value Asset<K>`, holding only a `uint32` slot with `K` never stored, compiles with
         `@generate(Serializable, Deserializable)`, as `Handle` does.
       - `kama query` gives a field of it as `"path": "assetprobe::Asset<assetprobe::Bytes>"`, so the tool finds each
         such field and its kind, as it finds `Handle` fields.
-      - A kind cannot state its extensions in code the tool reads. `comptime string extensions = "glb gltf"` is
-        refused ("unsupported expression in comptime fn (no I/O, allocation, pointers, or strings)"), and `kama
-        query` gives a constant's name, never its value.
-    - **A kind is a type implementing a contract, its reader from a file's bytes to the kind, and its extensions are
-      stated in its module's records,** beside that module's `components` record of what the build checks about each
-      component (`blend`, `combine`). For example `"assetKinds": { "Bytes": { "extensions": "any", "note": "a file's
-      bytes, for a format the game reads itself" } }`, and with part 2, `"Model": { "extensions": ["glb", "gltf"] }`.
-      The build reads it, and a game declares its own kinds the same way.
-    - Or the extensions in the kind's code, as the peers have them (Bevy's `AssetLoader::extensions()`, Godot's
-      `get_recognized_extensions`, Unity's `[ScriptedImporter(1, "cube")]` attribute), once kama allows a `comptime`
-      string and its query reports a constant's value: a gap to file, the build's check waiting on it.
+      - **A kind can state its extensions in code:** a contract requiring `static fn string extensions();`, which a
+        kind implements beside its reader, checks and runs, `K::extensions()` resolved at compile time.
+      - **The tool cannot read them there** (KY-92): `kama query` gives a constant's name with neither type nor
+        value; a `comptime string` is refused ("`string` owns memory. Build it at run time, as a `const` local or
+        what a function returns"); and a contract cannot require a constant ("a `contract` holds no state").
+    - **Asked against kama's goals** (the owner: "what is the kama goals production grade answer for 19?"; kama's
+      `docs/GOALS.md`):
+      - goal 4, "One way to do a thing": a kind is said once, where its reader is;
+      - goal 7, "`kama query --json` already exposes what the compiler resolved **about a program**": a tool reads
+        what a type states through the compiler, and never from a second copy;
+      - and its working principles: a language-surface feature "is decided on its merits against these goals rather
+        than deferred until a consumer asks".
+
+      By these, the extensions in records are a workaround for KY-92. components.md's choice 5 (2026-11-05) keeps
+      a component's and a processor's facts in records for two reasons: kama refuses an attribute it does not know,
+      and layering needs records to be data. No content layer may change what a reader reads, so only the first
+      applies to a kind.
+    - **A kind is one type implementing one contract, in code:** its reader from a file's bytes, and the extensions
+      it reads. A kind lacking either does not compile, where a kind with a records entry may be missing its
+      entry. The build reads the extensions through `kama query` once KY-92 closes.
+      - **Part 1 waits on nothing:** its one kind, raw bytes, reads any file, so there is no extension to check. The
+        check comes with part 2's `Model`.
+      - **If KY-92 is still open at part 2,** the stopgap is the extensions in the kind's module's records
+        (`"assetKinds": { "Model": { "extensions": ["glb", "gltf"] } }`), which keeps question 17's build refusal
+        whole, and is removed when the build reads them from the code.
+    - Or the extensions in the kind's module's records for good, beside its `components` record: built today, the
+      kind said in two places.
     - Or no extension checked at build, the reader refusing at load, which amends question 17's build refusal.
+    - **The peers** state them on the loader, each read by an editor that runs the code: Bevy's
+      `fn extensions(&self) -> &[&str]` (`4795b43`, `crates/bevy_asset/src/loader.rs`), Godot's
+      `get_recognized_extensions` (`1c20993`, `core/io/resource_loader.h`), and Unity's `[ScriptedImporter(1, "cube")]`
+      attribute (Unity 6's manual, Scripted Importers).
     - **Settled with it, for the owner to object to:** a processor takes a kind's store as a read-only parameter,
       `const ref Assets<K>`, which the tool classifies. The loop keeps the stores beside the world, not in it, so a
       snapshot or a rollback copies the handles only, as kind 3 decided. Only the loader writes a store, between

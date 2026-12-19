@@ -506,7 +506,8 @@ answered both with the recommendation (content-delivery-tool.md § Decided, 2026
   `kyoten` tool serves on a port of its own, with CORS and `integrity`, in each pinned browser~~ **done** (the
   ninetieth session, above), and questions 17 and 18 answered (content-delivery-tool.md § Decided, 2026-12-19).
   Then, once question 19 is answered (how an asset's kind is declared, content-delivery-tool.md, asked in the
-  ninetieth session from `.scratch/s90/asset-probe/`):
+  ninetieth session from `.scratch/s90/asset-probe/`, and asked again against kama's goals: in code, one contract,
+  the build reading a kind's extensions through `kama query` once KY-92 closes, filed the same day):
   - `Asset<K>` and the raw-bytes kind, and the manifest at `kyoten generate`;
   - the native loader thread, which reads and hashes each file;
   - the web's `fetch` in kyoten's JS, each file streamed into wasm memory and hashed by the engine, and the tool
