@@ -430,7 +430,7 @@ owner to object to.
   127 parentheses, 126 and 127 unary operators and an array's count at 128 and 129, each expected to compile at 128 and
   be refused, "maximum parser recursive depth reached", at 129. It confirms WebKit's count, read and not run
   (rendering.md § Decided, 2026-12-16, part 5's built entry); Safari has no headless mode, so it waits for the owner.
-- **`.siblings` moved to kama-graphics' newest,** `3cbd453` as of 2026-12-18, 33 commits past `91f5709`, which
+- **`.siblings` moved to kama-graphics' newest,** `cd59aa8` as of 2026-12-18, 41 commits past `91f5709`, which
   `.siblings` still names: the Linux box's glTF meshes, materials, a node's mesh in its scene, a file's cameras and
   lights, and its texture maps (rendering.md § Decided, 2026-12-16 to 2026-12-18). No game loads a glTF file yet, so
   the games' web code is expected to hold; it is measured all the same, with the engine's tests and the tool's drawn
@@ -442,8 +442,9 @@ owner to object to.
   On that bump its glTF loader's KY-85 workaround can go: a named string handed to `nameMut()` takes `give` since
   0.9.1157.
 - **Step 13, the glTF level** (§ The order of work), KYR-82 done: `@kama/graphics`' GFX-2 loader core, claimed by
-  the Linux box, then KYR-10's first version, the glTF's node tree flattened into the same entities; where the level's
-  collision comes from is its question, asked as it is laid out. Then steps 14 and 15.
+  the Linux box, then KYR-10's first version, the glTF's node tree flattened into the same entities, its first part
+  claimed by the Windows box (2026-12-18), laid out from the code with its questions asked; where the level's
+  collision comes from is one of them. Then steps 14 and 15.
 - **KYR-62's second part, as decided** (components.md § Decided, 2026-12-12), red first, in this order:
   1. ~~the engine's `Found<C>`, the `Current<C>` contract and the `Send<C>` queue in `kyoten::world`, and a `Handle`
      that names no entity, for a field a record leaves out~~ **built** (the seventy-fifth session; components.md
