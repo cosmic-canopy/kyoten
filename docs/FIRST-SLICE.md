@@ -505,7 +505,8 @@ answered both with the recommendation (content-delivery-tool.md § Decided, 2026
   and built next, test-first. ~~First a probe that a page under `kama run --target WASM --headless` fetches a file the
   `kyoten` tool serves on a port of its own, with CORS and `integrity`, in each pinned browser~~ **done** (the
   ninetieth session, above), and questions 17 and 18 answered (content-delivery-tool.md § Decided, 2026-12-19).
-  Then:
+  Then, once question 19 is answered (how an asset's kind is declared, content-delivery-tool.md, asked in the
+  ninetieth session from `.scratch/s90/asset-probe/`):
   - `Asset<K>` and the raw-bytes kind, and the manifest at `kyoten generate`;
   - the native loader thread, which reads and hashes each file;
   - the web's `fetch` in kyoten's JS, each file streamed into wasm memory and hashed by the engine, and the tool

@@ -6,7 +6,8 @@ fetched on the web and checked. Question 4's id scheme, a path, is decided (2026
 load, built now. What each leaves open, and questions 2, 9, 11 and 12, are still questions. Of the asynchronous load's
 four, asked in the eighty-ninth session, all four are decided (2026-12-19). Questions 17 and 18, raised in the
 ninetieth session by laying out the manifest and by the probe, are decided (2026-12-19): a component names a file
-with a typed asset handle, and the web checks each file's hash in the engine.
+with a typed asset handle, and the web checks each file's hash in the engine. Question 19, how an asset's kind is
+declared, is asked.
 
 ## What the vision asks
 
@@ -253,6 +254,32 @@ manifest holds its hash; the id's scheme is still open.
       - **Parity:** the check is the native loader thread's, in the same words.
       - **What it amends:** the browser's check, which 2026-11-16's item 9 and 2026-12-19's item 2 decided.
     - Or the refusal reported as it is, with no reason: the browser's console says why, but the game cannot.
+19. **How an asset's kind is declared** (the ninetieth session, laying out question 17's `Asset<K>`, which left "a
+    kind's contract (its extensions and its reader)" to its layout). Question 17 refuses at build a file its kind does
+    not read, so the build must know each kind's extensions. The tool reads a game's declarations through `kama query`
+    and runs none of its code.
+    - **Probed on the 0.9.1165 pin** (`.scratch/s90/asset-probe/`):
+      - `type value Asset<K>`, holding only a `uint32` slot with `K` never stored, compiles with
+        `@generate(Serializable, Deserializable)`, as `Handle` does.
+      - `kama query` gives a field of it as `"path": "assetprobe::Asset<assetprobe::Bytes>"`, so the tool finds each
+        such field and its kind, as it finds `Handle` fields.
+      - A kind cannot state its extensions in code the tool reads. `comptime string extensions = "glb gltf"` is
+        refused ("unsupported expression in comptime fn (no I/O, allocation, pointers, or strings)"), and `kama
+        query` gives a constant's name, never its value.
+    - **A kind is a type implementing a contract, its reader from a file's bytes to the kind, and its extensions are
+      stated in its module's records,** beside that module's `components` record of what the build checks about each
+      component (`blend`, `combine`). For example `"assetKinds": { "Bytes": { "extensions": "any", "note": "a file's
+      bytes, for a format the game reads itself" } }`, and with part 2, `"Model": { "extensions": ["glb", "gltf"] }`.
+      The build reads it, and a game declares its own kinds the same way.
+    - Or the extensions in the kind's code, as the peers have them (Bevy's `AssetLoader::extensions()`, Godot's
+      `get_recognized_extensions`, Unity's `[ScriptedImporter(1, "cube")]` attribute), once kama allows a `comptime`
+      string and its query reports a constant's value: a gap to file, the build's check waiting on it.
+    - Or no extension checked at build, the reader refusing at load, which amends question 17's build refusal.
+    - **Settled with it, for the owner to object to:** a processor takes a kind's store as a read-only parameter,
+      `const ref Assets<K>`, which the tool classifies. The loop keeps the stores beside the world, not in it, so a
+      snapshot or a rollback copies the handles only, as kind 3 decided. Only the loader writes a store, between
+      steps, so a store orders no processor. A store inside the world, a world component, would be copied with every
+      snapshot. Reaching an asset with no parameter would be global state, which § Rules refuses.
 
 ## Decided
 
