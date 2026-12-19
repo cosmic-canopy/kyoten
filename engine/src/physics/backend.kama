@@ -7,8 +7,11 @@
 // - made from settings, refusing what it cannot hold (PhysX's `PxScene` from `PxSceneDesc`, Rapier's sets, Havok's
 //   `hknpWorldCinfo`);
 // - a static body of a shape at a place (`PxRigidStatic`, a fixed `RigidBody` with its `Collider`, a static body);
-// - a body that moves, dynamic or kinematic, its mass from its shape's density (`PxRigidDynamic` and its kinematic flag,
-//   a dynamic or kinematic `RigidBody`, a dynamic or keyframed body); a kinematic one moved to a place over a step
+// - a body that moves, dynamic or kinematic (`PxRigidDynamic` and its kinematic flag, a dynamic or kinematic `RigidBody`,
+//   a dynamic or keyframed body), made with no shape and given its shapes one at a time, each placed in the body's own
+//   frame, its mass and inertia recomputed from their densities (PhysX's `attachShape` and `detachShape`, Rapier's
+//   collider inserted with its parent body and removed, Jolt's compound shapes; Havok's not read, its documents not
+//   public; physics.md § Decided, 2026-12-18, questions 37 and 38); a kinematic one moved to a place over a step
 //   (`setKinematicTarget`, `set_next_kinematic_position`, Havok's keyframe); either placed at once (`setGlobalPose`,
 //   `set_position`, `setBodyTransform`); and where it is and how it moves (`getGlobalPose` and its velocities and
 //   `isSleeping`, Rapier's `position`, `linvel`, `angvel` and `is_sleeping`, Havok's transform, velocity and activation);
@@ -32,7 +35,7 @@
 
 import { std::math::F32Vec3, std::math::F32Quat, Character, ColliderShape, CharacterGround, MotionType, CollisionLayerSet };
 
-export { PhysicsSettings, PhysicsRefused, BodyId, CharacterId, BodyShape, BodyState, CharacterMoved, PhysicsBackend };
+export { PhysicsSettings, PhysicsRefused, BodyId, ShapeId, CharacterId, BodyShape, BodyState, CharacterMoved, PhysicsBackend };
 
 // What a physics world is made from, which the world record's `Physics` entry lays its values over. The capacities
 // are what a backend with fixed pools, as Jolt's are, holds at most, and what one that grows reserves: Jolt's defaults.
@@ -81,6 +84,15 @@ type value BodyId implements Equatable<This> {
     public ctor of(uint64 raw) { this.id = raw; }
     public const fn uint64 raw() { return this.id; }
     public const fn bool equals(const ref BodyId other) { return this.id == other.id; }
+}
+
+// A shape of a body that moves, as its backend numbers it.
+type value ShapeId implements Equatable<This> {
+    uint64 id;
+
+    public ctor of(uint64 raw) { this.id = raw; }
+    public const fn uint64 raw() { return this.id; }
+    public const fn bool equals(const ref ShapeId other) { return this.id == other.id; }
 }
 
 // A character, as its backend numbers it.
@@ -143,11 +155,16 @@ type contract PhysicsBackend<T is This> for resource {
     // room, or a shape it cannot hold.
     fn Result<BodyId, PhysicsRefused> addStatic(BodyShape shape, F32Vec3 position, F32Quat rotation,
                                                 const ref CollisionLayerSet collisionLayer);
-    // A body that moves as `motion` says, of `shape`, its mass from the shape's density, at `position` turned by
-    // `rotation`, in `collisionLayer`, or refused: no room, a shape or density it cannot hold, or a motion it moves no
-    // body of.
-    fn Result<BodyId, PhysicsRefused> addMoving(BodyShape shape, F32Vec3 position, F32Quat rotation, MotionType motion,
+    // A body that moves as `motion` says, with no shape until `addShape` gives it one, at `position` turned by
+    // `rotation`, in `collisionLayer`, or refused: no room, or a motion it moves no body of.
+    fn Result<BodyId, PhysicsRefused> addMoving(F32Vec3 position, F32Quat rotation, MotionType motion,
                                                 const ref CollisionLayerSet collisionLayer);
+    // `shape` given to `body`, a body that moves, at `position` turned by `rotation` in the body's own frame, between
+    // steps, its mass and inertia recomputed from its shapes' densities; or refused, the body as it was: a shape or
+    // density it cannot hold.
+    fn Result<ShapeId, PhysicsRefused> addShape(BodyId body, BodyShape shape, F32Vec3 position, F32Quat rotation);
+    // `shape` taken from `body`, between steps, its mass and inertia recomputed from the shapes left.
+    fn void removeShape(BodyId body, ShapeId shape);
     // Either kind of body moved to `collisionLayer`, between steps.
     fn void setBodyCollisionLayer(BodyId body, const ref CollisionLayerSet collisionLayer);
     // Either kind of body removed.

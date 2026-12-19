@@ -32,7 +32,8 @@ import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::co
          kyoten::records::CollisionMatrixRow,
          headerLine, typeCase, Family, Component, Index, HandleField, ImportSet, Schedule, spellingsOf, worldSpellingsOf,
          shownName, worldTypeIn, addHooksIn, identOf, childOf, worldTransform, relativeTransform, heldHandles,
-         handleTargets, treeOf, holdsCollisionLayer, collisionLayerPath, collisionLayerKey, physicsWorldPath };
+         handleTargets, treeOf, holdsCollisionLayer, collisionLayerPath, collisionLayerKey, physicsWorldPath, heldAs,
+         colliderPath, bodyPath, shapeOfPath, bodyAbove };
 
 export { loaderKama, loaderFile };
 
@@ -661,7 +662,10 @@ fn string loaderMakeAndPlace(const ref ImportSet names, const ref string game, c
 // under its nearest ancestor that has a transform, `under`, before it is made, so its place is right when its add hooks
 // run (components § Decided, 2026-12-07, KYR-62's question 4), its root's cut count 0, since a tree's root is made from a
 // prefab value, never placed since (physics.md § Decided, 2026-12-14); a child holding the world kind stays where it is
-// placed.
+// placed. A collider whose entity holds no body of its own is a shape of its nearest ancestor that holds `Body`
+// (physics.md § Decided, 2026-12-18, question 37), which is made first: each child below a body is handed that body's
+// handle, `bodyUp`, which the collider's `ShapeOf` is set to before its row is made, so its add hook gives its body its
+// shape.
 // Each returns how many entities it made, and makes no child of an entity that was not made.
 fn string loaderTrees(const ref ImportSet names, const ref string game, const ref DynamicArray<Family> families,
                       const ref DynamicArray<string> entities, const ref Index idx, const ref SortedMap<string, bool> trees) {
@@ -687,9 +691,12 @@ fn string loaderTrees(const ref ImportSet names, const ref string game, const re
         // The place its children are relative to: its own, else its nearest placed ancestor's.
         bool kidsPlaced = false;
         foreach (const ref string k in kids.iterConst()) { if (placedAbove(families: families, entity: k)) { kidsPlaced = true; } }
+        bool ownBody = !heldAs(fam: families[at], path: bodyPath()).isEmpty();
+        bool bodied = child && !bodyAbove(families: families, entity: e).isEmpty();
         string params = child ? handle + " up, " : ty + " row, ";
         if (child && above) { params = params + "const ref " + names.nameOf(path: "kyoten::frame::WorldPlace") + " under, "; }
         if (child && reserved) { params = params + "const ref " + names.nameOf(path: "std::collections::DynamicArray") + "<" + handle + "> tree, "; }
+        if (bodied) { params = params + handle + " bodyUp, "; }
         t = t + "// `" + e + "`" + (child ? ", `" + parentOf(path: e) + "`'s child," : "") + " and its children.\n";
         t = t + "fn isize " + treeFn(entity: e) + "(ref GameWorld world, const ref Prefabs prefabs, " + params
             + "const ref string what, const ref string file, ref CameraClaims cameras, ref LoadRefusals no) {\n";
@@ -709,6 +716,11 @@ fn string loaderTrees(const ref ImportSet names, const ref string game, const re
                 t = t + "    row." + c.field() + "." + h.name() + " = pick(tree: tree, at: row." + handleTargets() + "." + c.field() + "_"
                     + h.name() + ");\n";
             }
+        }
+        // A shape of the body above it told its body before its row is made, so its add hook finds it.
+        string shapeOfField = fieldOf(f: families[at], path: shapeOfPath());
+        if (bodied && !ownBody && !heldAs(fam: families[at], path: colliderPath()).isEmpty() && !shapeOfField.isEmpty()) {
+            t = t + "    row." + shapeOfField + " = " + names.nameOf(path: shapeOfPath()) + ".of(body: bodyUp);\n";
         }
         string kidPlace = "";
         if (kidsPlaced && !own.isEmpty()) {
@@ -741,7 +753,10 @@ fn string loaderTrees(const ref ImportSet names, const ref string game, const re
         foreach (const ref string k in kids.iterConst()) {
             string under = placedAbove(families: families, entity: k) ? copy kidPlace : "";
             string kidTree = reserved ? "tree: tree, " : "";
-            t = t + "            n = n + " + treeFn(entity: k) + "(world: world, prefabs: prefabs, up: h, " + under + kidTree
+            // Its body: this entity, if it holds one, else the one above it.
+            string kidBody = "";
+            if (!bodyAbove(families: families, entity: k).isEmpty()) { kidBody = ownBody ? "bodyUp: h, " : "bodyUp: bodyUp, "; }
+            t = t + "            n = n + " + treeFn(entity: k) + "(world: world, prefabs: prefabs, up: h, " + under + kidTree + kidBody
                 + "what: what, file: file, cameras: cameras, no: no);\n";
         }
         t = t + "            return n;\n";

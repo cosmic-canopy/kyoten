@@ -4,8 +4,11 @@
 // - `Collider`: a shape. On an entity with only a `WorldTransform`, a static body. A `Box` is a unit cube about the entity's
 //   origin which its `WorldTransform` scales, as `Mesh`'s `Box` is, so what is drawn is what collides. Other shapes join
 //   when a game first needs one. Its density gives a moving body its mass (physics.md § Decided, 2026-12-13, question 19).
-// - `Body`: beside a `Collider`, a body that moves (question 17): `Dynamic`, moved by the simulation, which writes its
-//   `WorldTransform` in Constraints, or `Kinematic`, placed by the game, its body following its entity's place each step.
+// - `Body`: a body that moves (question 17): `Dynamic`, moved by the simulation, which writes its `WorldTransform` in
+//   Constraints, or `Kinematic`, placed by the game, its body following its entity's place each step. Its shapes are its
+//   own entity's `Collider` and each `Collider` below it that holds no `Body` of its own (2026-12-18, question 37).
+// - `ShapeOf`: which body a `Collider` is a shape of, the nearest `Body` above it, as Avian's `ColliderOf` is: the loader
+//   fills it, and no record names it (2026-12-18, settled with question 37).
 // - `BodyMotion`: the module's answer for a body, written in Constraints: its velocity after its step, and whether it
 //   sleeps (question 18), so what the game asks and what physics answers never share a component.
 // - `Push` and `SetVelocity`: what the game asks of a body, each sent to it (`SendValue<C>`) by any processor
@@ -18,10 +21,10 @@
 //   and its velocity after its move, which a game reads to carry its fall, as Jolt's character sample reads
 //   `GetLinearVelocity`.
 
-import { std::math::F32Vec3 };
+import { std::math::F32Vec3, kyoten::frame::Handle };
 
-export { ColliderShape, Collider, MotionType, Body, BodyMotion, Push, SetVelocity, Character, CharacterMotion, GroundState,
-         CharacterGround };
+export { ColliderShape, Collider, ShapeOf, MotionType, Body, BodyMotion, Push, SetVelocity, Character, CharacterMotion,
+         GroundState, CharacterGround };
 
 // A collider's built-in shape, read and written by its case name.
 @generate(Serializable, Deserializable)
@@ -38,14 +41,31 @@ type value Collider {
     public default ctor make() { }
 }
 
+// The body a `Collider` is a shape of: the nearest entity above it that holds `Body`, or none, the generated loader
+// filling it as it makes the collider's row. A collider on an entity that holds its own `Body` is a shape of that body,
+// whatever this names; one with no body anywhere above, a static body.
+@generate(Serializable, Deserializable)
+type value ShapeOf {
+    @skip Handle bodyHandle = Handle.none();
+
+    // A shape of no body above.
+    public default ctor none() { }
+
+    // A shape of the body `body` names.
+    public ctor of(Handle body) { this.bodyHandle = body; }
+
+    // The body above, or the handle that names none.
+    public const fn Handle body() { return this.bodyHandle; }
+}
+
 // How a body moves, read and written by its case name: by the simulation, gravity, contacts and pushes; or by the
 // game, which places it, its body moved to that place each step so it pushes what is in its way and carries what
 // stands on it.
 @generate(Serializable, Deserializable)
 type enum MotionType { Dynamic, Kinematic }
 
-// A body that moves, beside its entity's `Collider`: dynamic by default, as Jolt's, Unity's, Godot's, Avian's and
-// bevy_rapier's are.
+// A body that moves, of its own entity's `Collider` and those below it: dynamic by default, as Jolt's, Unity's, Godot's,
+// Avian's and bevy_rapier's are.
 @generate(Serializable, Deserializable)
 type value Body {
     @field public MotionType motion = MotionType::Dynamic;

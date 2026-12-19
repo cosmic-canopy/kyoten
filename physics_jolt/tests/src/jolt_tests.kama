@@ -7,11 +7,12 @@ import {
     Tally, core::println, std::math::F32Vec3, std::math::F32Quat, std::collections::DynamicArray, std::collections::BitSet,
     kyoten::frame::Handle, kyoten::frame::ZoneCoord, kyoten::frame::Time,
     kyoten::world::WorldTransform, kyoten::world::ZoneGrid,
-    kyoten::physics::PhysicsSettings, kyoten::physics::PhysicsRefused, kyoten::physics::BodyId,
+    kyoten::physics::PhysicsSettings, kyoten::physics::PhysicsRefused, kyoten::physics::BodyId, kyoten::physics::ShapeId,
     kyoten::physics::CharacterId, kyoten::physics::BodyShape, kyoten::physics::CharacterMoved,
     kyoten::physics::Physics, kyoten::physics::Collider, kyoten::physics::Character, kyoten::physics::CharacterMotion,
     kyoten::physics::CharacterGround, kyoten::physics::GroundState, kyoten::physics::MotionType,
     kyoten::physics::CollisionLayer, kyoten::physics::CollisionLayerSet, kyoten::physics::CollisionMatrix,
+    kyoten::physics::ShapeOf,
     kyoten::records::CollisionMatrixRow,
     kyoten::physics::addCollider, kyoten::physics::addCharacter, kyoten::physics::moveCharacters,
     kyoten::physics::simulate, kyoten::physics::Body, kyoten::physics::BodyMotion, kyoten::physics::Push,
@@ -200,22 +201,39 @@ fn void staticCases(ref Tally t) {
               why: thin == "Shape" && flat == "Shape" && edge == "added" ? "" : "0.04 ${thin}, 0 ${flat}, 0.06 ${edge}");
 }
 
-// What `addMoving` answers for a unit box of `motion` at the origin: "added", or its refusal.
+// What a body of `motion` at the origin given a unit box answers: "added", or its refusal.
 fn string movingAs(ref Jolt j, MotionType motion) {
-    Result<BodyId, PhysicsRefused> added = j.addMoving(shape: BodyShape.box(halfExtent: F32Vec3.of(x: 0.5, y: 0.5, z: 0.5)),
-                                                       position: F32Vec3.zero(), rotation: F32Quat.identity(), motion: motion, collisionLayer: defaultSet());
+    Result<BodyId, PhysicsRefused> added = movingBox(j: ref j, at: F32Vec3.zero(), motion: motion, density: 1000.0);
     match (added) {
         case Ok(value: id): { return "added"; }
         case Err(error: e): { return refusal(e: e); }
     };
 }
 
-// A box of `motion` and `density`, half a metre on each side of its centre, at `at`: 1 m across, so 500 kg/m³ is
-// 500 kg, and its inertia m (a² + b²) / 12 about each axis, 83.33 kg·m².
-fn Result<BodyId, PhysicsRefused> movingBox(ref Jolt j, F32Vec3 at, MotionType motion, float32 density) {
+// A box half a metre on each side of its centre, of `density`, as Jolt's adapter makes a body's shape: 1 m across, so
+// 500 kg/m³ is 500 kg, and its inertia m (a² + b²) / 12 about each axis, 83.33 kg·m².
+fn BodyShape cube(float32 density) {
     BodyShape s = BodyShape.box(halfExtent: F32Vec3.of(x: 0.5, y: 0.5, z: 0.5));
     s.density = density;
-    return j.addMoving(shape: s, position: at, rotation: F32Quat.identity(), motion: motion, collisionLayer: defaultSet());
+    return s;
+}
+
+// A body of `motion` at `at`, unturned, given a box of `density` at its origin, as kyoten's physics module makes one for
+// an entity's own collider; its refusal, or the box's.
+fn Result<BodyId, PhysicsRefused> movingBox(ref Jolt j, F32Vec3 at, MotionType motion, float32 density) {
+    Result<BodyId, PhysicsRefused> made = j.addMoving(position: at, rotation: F32Quat.identity(), motion: motion,
+                                                      collisionLayer: defaultSet());
+    match (made) {
+        case Err(error: e): { return Result::Err(error: e); }
+        case Ok(value: id): {
+            Result<ShapeId, PhysicsRefused> gave = j.addShape(body: id, shape: cube(density: density), position: F32Vec3.zero(),
+                                                               rotation: F32Quat.identity());
+            match (gave) {
+                case Ok(value: s): { return Result::Ok(value: id); }
+                case Err(error: e): { return Result::Err(error: e); }
+            };
+        }
+    };
 }
 
 fn BodyId mover(ref Jolt j, F32Vec3 at, MotionType motion, float32 density) {
@@ -226,11 +244,32 @@ fn BodyId mover(ref Jolt j, F32Vec3 at, MotionType motion, float32 density) {
     };
 }
 
-fn string movingDenseAs(ref Jolt j, float32 density) {
-    Result<BodyId, PhysicsRefused> added = movingBox(j: ref j, at: F32Vec3.zero(), motion: MotionType::Dynamic, density: density);
-    match (added) {
-        case Ok(value: id): { return "added"; }
+// What `body` given a unit box of `density` at its origin answers: "added", or its refusal.
+fn string shapeDenseAs(ref Jolt j, BodyId body, float32 density) {
+    Result<ShapeId, PhysicsRefused> gave = j.addShape(body: body, shape: cube(density: density), position: F32Vec3.zero(),
+                                                       rotation: F32Quat.identity());
+    match (gave) {
+        case Ok(value: s): { return "added"; }
         case Err(error: e): { return refusal(e: e); }
+    };
+}
+
+// A body of `motion` at `at`, unturned, with no shape yet.
+fn BodyId bare(ref Jolt j, F32Vec3 at, MotionType motion) {
+    Result<BodyId, PhysicsRefused> made = j.addMoving(position: at, rotation: F32Quat.identity(), motion: motion,
+                                                      collisionLayer: defaultSet());
+    match (made) {
+        case Ok(value: id): { return id; }
+        case Err(error: e): { panic(msg: "Jolt refused a body a case needs"); }
+    };
+}
+
+// `shape` given to `body` at `at` turned by `turn`, for a case that needs it.
+fn ShapeId given(ref Jolt j, BodyId body, BodyShape shape, F32Vec3 at, F32Quat turn) {
+    Result<ShapeId, PhysicsRefused> made = j.addShape(body: body, shape: shape, position: at, rotation: turn);
+    match (made) {
+        case Ok(value: s): { return s; }
+        case Err(error: e): { panic(msg: "Jolt refused a shape a case needs"); }
     };
 }
 
@@ -247,18 +286,111 @@ fn void movingCases(ref Tally t) {
               why: dynamic == "added" && kinematic == "added" && still == "added" && fourth == "BodyLimit" ? ""
                    : "dynamic ${dynamic}, kinematic ${kinematic}, static ${still}, then ${fourth}");
 
-    PhysicsSettings one = PhysicsSettings.make();
-    one.bodies = 1;
-    Jolt k = madeWith(settings: one);
+    // Each refused shape leaves the body as it was: the box of 500 kg given after them is all it weighs, so 500 N·s
+    // moves it at 1 m/s.
+    PhysicsSettings weightless = PhysicsSettings.make();
+    weightless.gravity = F32Vec3.zero();
+    Jolt k = madeWith(settings: weightless);
+    BodyId body = bare(j: ref k, at: F32Vec3.zero(), motion: MotionType::Dynamic);
     float32 zero = 0.0;
-    string none = movingDenseAs(j: ref k, density: 0.0);
-    string negative = movingDenseAs(j: ref k, density: -1.0);
-    string notANumber = movingDenseAs(j: ref k, density: zero / zero);
-    string endless = movingDenseAs(j: ref k, density: 1.0 / zero);
-    string after = staticAs(j: ref k, half: F32Vec3.of(x: 1.0, y: 1.0, z: 1.0), at: F32Vec3.zero());
-    t.verdict(name: "jolt: a moving body of a density not above 0, or not finite, is refused as `Shape`, and holds no room",
-              why: none == "Shape" && negative == "Shape" && notANumber == "Shape" && endless == "Shape" && after == "added" ? ""
-                   : "0 ${none}, -1 ${negative}, NaN ${notANumber}, infinite ${endless}, then a static box ${after}");
+    string none = shapeDenseAs(j: ref k, body: body, density: 0.0);
+    string negative = shapeDenseAs(j: ref k, body: body, density: -1.0);
+    string notANumber = shapeDenseAs(j: ref k, body: body, density: zero / zero);
+    string endless = shapeDenseAs(j: ref k, body: body, density: 1.0 / zero);
+    Result<ShapeId, PhysicsRefused> thin = k.addShape(body: body, shape: BodyShape.box(halfExtent: F32Vec3.of(x: 0.04, y: 0.5, z: 0.5)),
+                                                      position: F32Vec3.zero(), rotation: F32Quat.identity());
+    string thinAs = match (thin) { case Ok(value: s): "added"; case Err(error: e): refusal(e: e); };
+    string after = shapeDenseAs(j: ref k, body: body, density: 500.0);
+    k.pushBody(body: body, force: F32Vec3.zero(), torque: F32Vec3.zero(), impulse: F32Vec3.of(x: 500.0, y: 0.0, z: 0.0),
+               angularImpulse: F32Vec3.zero());
+    BodyState moved = k.bodyState(body: body);
+    string movedAt = shown(v: moved.linear);
+    t.verdict(name: "jolt: a shape of a density not above 0, or not finite, or a box Jolt cannot hold, is refused as `Shape`, its body as it was",
+              why: none == "Shape" && negative == "Shape" && notANumber == "Shape" && endless == "Shape" && thinAs == "Shape"
+                   && after == "added" && nearVec(a: moved.linear, b: F32Vec3.of(x: 1.0, y: 0.0, z: 0.0), within: 0.00001) ? ""
+                   : "0 ${none}, -1 ${negative}, NaN ${notANumber}, infinite ${endless}, thin ${thinAs}, then 500 ${after}, moved at ${movedAt}");
+}
+
+// A body's shapes (physics.md § Decided, 2026-12-18, questions 37 and 38): given and taken one at a time, each where it
+// sits in the body's own frame, its mass and inertia theirs, and made into Jolt's static compound before a step.
+fn void shapeCases(ref Tally t) {
+    PhysicsSettings weightless = PhysicsSettings.make();
+    weightless.gravity = F32Vec3.zero();
+
+    // A dumbbell: two boxes of 500 kg a metre each side of its origin, 1,000 kg, its inertia about Y each box's own
+    // 83.33 kg·m² and 500 kg at a metre, 1,166.67 kg·m² in all.
+    Jolt j = madeWith(settings: weightless);
+    BodyId bell = bare(j: ref j, at: F32Vec3.zero(), motion: MotionType::Dynamic);
+    ShapeId left = given(j: ref j, body: bell, shape: cube(density: 500.0), at: F32Vec3.of(x: -1.0, y: 0.0, z: 0.0),
+                         turn: F32Quat.identity());
+    ShapeId right = given(j: ref j, body: bell, shape: cube(density: 500.0), at: F32Vec3.of(x: 1.0, y: 0.0, z: 0.0),
+                          turn: F32Quat.identity());
+    j.pushBody(body: bell, force: F32Vec3.zero(), torque: F32Vec3.zero(), impulse: F32Vec3.of(x: 0.0, y: 1000.0, z: 0.0),
+               angularImpulse: F32Vec3.of(x: 0.0, y: 1166.6666, z: 0.0));
+    BodyState both = j.bodyState(body: bell);
+    string bothLinear = shown(v: both.linear);
+    string bothAngular = shown(v: both.angular);
+    t.verdict(name: "jolt: a body's shapes are its mass and inertia together: two boxes of 500 kg a metre each side of its origin, 1,000 N·s moves it 1 m/s and 1,166.67 N·m·s turns it 1 rad/s",
+              why: nearVec(a: both.linear, b: F32Vec3.of(x: 0.0, y: 1.0, z: 0.0), within: 0.00001)
+                   && nearVec(a: both.angular, b: F32Vec3.of(x: 0.0, y: 1.0, z: 0.0), within: 0.0001) ? ""
+                   : "it moves at ${bothLinear}, turning at ${bothAngular}");
+
+    // One taken: the body is the other box alone, 500 kg, its origin kept where it was, a metre off its centre of mass.
+    j.setVelocity(body: bell, linear: Optional::Some(value: F32Vec3.zero()), angular: Optional::Some(value: F32Vec3.zero()));
+    j.removeShape(body: bell, shape: left);
+    j.removeShape(body: bell, shape: left);
+    j.pushBody(body: bell, force: F32Vec3.zero(), torque: F32Vec3.zero(), impulse: F32Vec3.of(x: 0.0, y: 0.0, z: 500.0),
+               angularImpulse: F32Vec3.zero());
+    BodyState one = j.bodyState(body: bell);
+    string oneAt = shown(v: one.position);
+    string oneLinear = shown(v: one.linear);
+    t.verdict(name: "jolt: a shape taken from a body leaves it the mass of those left, once, its origin where it was",
+              why: nearVec(a: one.linear, b: F32Vec3.of(x: 0.0, y: 0.0, z: 1.0), within: 0.00001)
+                   && nearVec(a: one.position, b: F32Vec3.zero(), within: 0.00001) ? "" : "it is at ${oneAt}, moving at ${oneLinear}");
+
+    // The last taken: Jolt's empty shape, 1 kg.
+    j.setVelocity(body: bell, linear: Optional::Some(value: F32Vec3.zero()), angular: Optional::Some(value: F32Vec3.zero()));
+    j.removeShape(body: bell, shape: right);
+    j.pushBody(body: bell, force: F32Vec3.zero(), torque: F32Vec3.zero(), impulse: F32Vec3.of(x: 2.0, y: 0.0, z: 0.0),
+               angularImpulse: F32Vec3.zero());
+    BodyState empty = j.bodyState(body: bell);
+    string emptyLinear = shown(v: empty.linear);
+    t.verdict(name: "jolt: a body whose last shape is taken is Jolt's empty shape again, of 1 kg",
+              why: nearVec(a: empty.linear, b: F32Vec3.of(x: 2.0, y: 0.0, z: 0.0), within: 0.00001) ? "" : "it moves at ${emptyLinear}");
+
+    // A post on a floor: a box 2 m tall, its long side along X, turned a quarter about Z within its body, so it stands;
+    // a body at 3 m whose one shape sits a metre below its origin. It falls until the post's foot is on the floor, its
+    // origin 2 m up: the post's half height and the metre it sits below the origin. Turned the other way or not at all,
+    // it lies at 1.25 m. Between its shape given and its first step it is Jolt's mutable compound, and from then its
+    // static one, which collides the same.
+    Jolt g = fresh();
+    BodyId floor = floorOf(j: ref g);
+    BodyId post = bare(j: ref g, at: F32Vec3.of(x: 0.0, y: 3.0, z: 0.0), motion: MotionType::Dynamic);
+    BodyShape tall = BodyShape.box(halfExtent: F32Vec3.of(x: 1.0, y: 0.25, z: 0.25));
+    ShapeId stem = given(j: ref g, body: post, shape: tall, at: F32Vec3.of(x: 0.0, y: -1.0, z: 0.0),
+                         turn: F32Quat.fromAxisAngle(axis: F32Vec3.unitZ(), rad: 1.5707964));
+    for (int32 i = 0; i < 120; i = i + 1) { g.step(dt: DT); }
+    BodyState stood = g.bodyState(body: post);
+    string stoodAt = shown(v: stood.position);
+    // Jolt lets a resting contact sink by up to its penetration slop, 0.02 m.
+    t.verdict(name: "jolt: a body's shape sits in its own frame, placed and turned there: a post standing a metre below its origin rests with it 2 m up",
+              why: stood.position.y >= 1.97 && stood.position.y <= 2.01 && near(a: stood.position.x, b: 0.0, within: 0.01) ? ""
+                   : "it rests at ${stoodAt}");
+
+    // A body lost takes its shapes with it: a body made after it, given its own box, weighs that box alone.
+    Jolt h = madeWith(settings: weightless);
+    BodyId gone = bare(j: ref h, at: F32Vec3.zero(), motion: MotionType::Dynamic);
+    ShapeId lost = given(j: ref h, body: gone, shape: cube(density: 500.0), at: F32Vec3.zero(), turn: F32Quat.identity());
+    h.removeBody(body: gone);
+    h.step(dt: DT);
+    BodyId next = bare(j: ref h, at: F32Vec3.zero(), motion: MotionType::Dynamic);
+    ShapeId own = given(j: ref h, body: next, shape: cube(density: 250.0), at: F32Vec3.zero(), turn: F32Quat.identity());
+    h.pushBody(body: next, force: F32Vec3.zero(), torque: F32Vec3.zero(), impulse: F32Vec3.of(x: 250.0, y: 0.0, z: 0.0),
+               angularImpulse: F32Vec3.zero());
+    BodyState alone = h.bodyState(body: next);
+    string aloneLinear = shown(v: alone.linear);
+    t.verdict(name: "jolt: a body removed takes its shapes, and a body made after it is its own shapes alone",
+              why: nearVec(a: alone.linear, b: F32Vec3.of(x: 1.0, y: 0.0, z: 0.0), within: 0.00001) ? "" : "it moves at ${aloneLinear}");
 }
 
 // A body moved as kyoten's physics module moves one, in a world with no gravity, worked by hand: Jolt damps a dynamic
@@ -759,7 +891,7 @@ fn void worldCases(ref Tally t) {
     floor.position = F32Vec3.of(x: 0.0, y: -0.5, z: 0.0);
     floor.scale = F32Vec3.of(x: 40.0, y: 1.0, z: 40.0);
     Result<Unit, PhysicsRefused> laid = addCollider(physics: ref p, grid: grid, me: Handle.of(slot: 1, generation: 1),
-                                                    collider: Collider.make(), collisionLayer: CollisionLayer.make(), transform: floor);
+                                                    collider: Collider.make(), collisionLayer: CollisionLayer.make(), shapeOf: ShapeOf.none(), transform: floor);
     WorldTransform player = WorldTransform.identity();
     player.zone = zone;
     player.position = F32Vec3.of(x: 0.0, y: 0.5, z: 0.0);
@@ -802,17 +934,17 @@ fn uint64 bodiesRun(ref F32Vec3 crateRest, ref F32Vec3 afterPush, ref F32Vec3 af
     floor.position = F32Vec3.of(x: 0.0, y: -0.5, z: 0.0);
     floor.scale = F32Vec3.of(x: 40.0, y: 1.0, z: 40.0);
     Result<Unit, PhysicsRefused> laid = addCollider(physics: ref p, grid: grid, me: Handle.of(slot: 1, generation: 1),
-                                                    collider: Collider.make(), collisionLayer: CollisionLayer.make(), transform: floor);
+                                                    collider: Collider.make(), collisionLayer: CollisionLayer.make(), shapeOf: ShapeOf.none(), transform: floor);
 
     Handle crateId = Handle.of(slot: 2, generation: 1);
     WorldTransform crate = WorldTransform.identity();
     crate.zone = zone;
     crate.position = F32Vec3.of(x: 0.0, y: 3.0, z: 0.0);
     Body crateBody = Body.make();
-    Result<Unit, PhysicsRefused> cratePut = addCollider(physics: ref p, grid: grid, me: crateId, collider: Collider.make(),
-                                                        collisionLayer: CollisionLayer.make(), transform: crate);
     Result<Unit, PhysicsRefused> crateMade = addBody(physics: ref p, grid: grid, me: crateId, body: crateBody,
-                                                     collider: Collider.make(), collisionLayer: CollisionLayer.make(), transform: crate);
+                                                     collisionLayer: CollisionLayer.make(), transform: crate);
+    Result<Unit, PhysicsRefused> cratePut = addCollider(physics: ref p, grid: grid, me: crateId, collider: Collider.make(),
+                                                        collisionLayer: CollisionLayer.make(), shapeOf: ShapeOf.none(), transform: crate);
 
     Handle doorId = Handle.of(slot: 3, generation: 1);
     WorldTransform doorAt = WorldTransform.identity();
@@ -821,10 +953,10 @@ fn uint64 bodiesRun(ref F32Vec3 crateRest, ref F32Vec3 afterPush, ref F32Vec3 af
     doorAt.scale = F32Vec3.of(x: 0.2, y: 2.0, z: 1.0);
     Body doorBody = Body.make();
     doorBody.motion = MotionType::Kinematic;
-    Result<Unit, PhysicsRefused> doorPut = addCollider(physics: ref p, grid: grid, me: doorId, collider: Collider.make(),
-                                                       collisionLayer: CollisionLayer.make(), transform: doorAt);
     Result<Unit, PhysicsRefused> doorMade = addBody(physics: ref p, grid: grid, me: doorId, body: doorBody,
-                                                    collider: Collider.make(), collisionLayer: CollisionLayer.make(), transform: doorAt);
+                                                    collisionLayer: CollisionLayer.make(), transform: doorAt);
+    Result<Unit, PhysicsRefused> doorPut = addCollider(physics: ref p, grid: grid, me: doorId, collider: Collider.make(),
+                                                       collisionLayer: CollisionLayer.make(), shapeOf: ShapeOf.none(), transform: doorAt);
     if (!(laid.isOk() && cratePut.isOk() && crateMade.isOk() && doorPut.isOk() && doorMade.isOk())) {
         panic(msg: "kyoten's physics world on Jolt refused a body the bodies' run needs");
     }
@@ -975,11 +1107,13 @@ fn BodyId floorIn(ref Jolt j, const ref CollisionLayerSet collisionLayer) {
 
 // A dynamic 1 m box at `at`, in `collisionLayer`.
 fn BodyId boxIn(ref Jolt j, F32Vec3 at, const ref CollisionLayerSet collisionLayer) {
-    Result<BodyId, PhysicsRefused> added = j.addMoving(shape: BodyShape.box(halfExtent: F32Vec3.of(x: 0.5, y: 0.5, z: 0.5)),
-                                                       position: at, rotation: F32Quat.identity(), motion: MotionType::Dynamic,
+    Result<BodyId, PhysicsRefused> added = j.addMoving(position: at, rotation: F32Quat.identity(), motion: MotionType::Dynamic,
                                                        collisionLayer: collisionLayer);
     match (added) {
-        case Ok(value: id): { return id; }
+        case Ok(value: id): {
+            ShapeId box = given(j: ref j, body: id, shape: cube(density: 1000.0), at: F32Vec3.zero(), turn: F32Quat.identity());
+            return id;
+        }
         case Err(error: e): { panic(msg: "Jolt refused a box a case needs"); }
     };
 }
@@ -1090,6 +1224,7 @@ fn void joltTests(ref Tally t) {
     staticCases(t: t);
     movingCases(t: t);
     movedCases(t: t);
+    shapeCases(t: t);
     bodyCases(t: t);
     characterCases(t: t);
     meetCases(t: t);

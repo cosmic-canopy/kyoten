@@ -2,11 +2,15 @@
 // 2026-12-06, questions 7, 11, 13 and 14): made before the world from its settings, the world record laid over them,
 // by the backend's constructor, which may refuse them, so no world holds one without its backend.
 //
-// - Its hooks make and remove a body for each `Collider` and a character for each `Character`, as rows gain and lose
-//   them, and keep each beside its entity's handle; a backend's refusal is the hook's, refused at load.
-// - A row holding `Body` beside its `Collider` keeps one body that moves (physics.md § Decided, 2026-12-13, question 17),
-//   made by `Body`'s hook in place of the static body `Collider`'s makes, whichever runs first. A kinematic body moves
-//   to its entity's place each step, and a dynamic one's place is written into its entity's transform after the step.
+// - Its hooks make and remove a body for each `Body` and each `Collider` of no body, a shape for each `Collider` of a
+//   body, and a character for each `Character`, as rows gain and lose them, and keep each beside its entity's handle; a
+//   backend's refusal is the hook's, refused at load.
+// - A `Body` is a body that moves (physics.md § Decided, 2026-12-13, question 17), made with no shape. Its shapes are its
+//   own entity's `Collider` and each `Collider` below it that holds no `Body` of its own, each given to it as its row is
+//   made, placed where it sits relative to the body (2026-12-18, questions 37 and 38). A row's add hooks run in the
+//   order of their components' full paths, so a body's own collider finds its body made. A `Collider` of no body is a
+//   static body of its own. A kinematic body moves to its entity's place each step, and a dynamic one's place is written
+//   into its entity's transform after the step.
 // - The frame physics runs in is its centre zone's: positions cross into the backend as the offset from that zone's
 //   centre, and come back into the entity's own zone, written, so they blend. The centre is the origin's zone until
 //   KYR-61's streaming sources move it, which rebases the frame (a stopgap, named in physics.md § Decided, 2026-12-06).
@@ -22,12 +26,12 @@
 //   hook calling `moveCollisionLayer`, and one unchanged moves none.
 
 import {
-    std::math::F32Vec3, std::math::F32Quat, std::collections::SortedMap, kyoten::frame::Handle, kyoten::frame::ZoneCoord,
+    std::math::F32Vec3, std::math::F32Quat, std::collections::SortedMap, std::collections::DynamicArray, kyoten::frame::Handle, kyoten::frame::ZoneCoord,
     kyoten::frame::WorldPlace,
     kyoten::world::WorldTransform, kyoten::world::ZoneGrid,
-    PhysicsBackend, PhysicsSettings, PhysicsRefused, BodyId, CharacterId, BodyShape, BodyState, CharacterMoved,
-    Collider, ColliderShape, MotionType, Body, BodyMotion, Push, SetVelocity, Character, CharacterMotion, CharacterGround,
-    CollisionLayer, CollisionMatrix,
+    PhysicsBackend, PhysicsSettings, PhysicsRefused, BodyId, ShapeId, CharacterId, BodyShape, BodyState, CharacterMoved,
+    Collider, ColliderShape, ShapeOf, MotionType, Body, BodyMotion, Push, SetVelocity, Character, CharacterMotion,
+    CharacterGround, CollisionLayer, CollisionMatrix,
 };
 
 export { Physics };
@@ -43,17 +47,33 @@ type value Kept {
     }
 }
 
-// A body that moves as the world keeps it: its backend's id, the motion it was made with, and the cuts its transform had
-// when the module last placed it or read it.
+// A body that moves as the world keeps it: its backend's id, the motion it was made with, the cuts its transform had
+// when the module last placed it or read it, and where it was made, in the frame, which its shapes are placed from as
+// they join it in the same load.
 type value Moving {
     public BodyId id;
     public MotionType motion;
     public uint32 cuts;
+    public F32Vec3 at;
+    public F32Quat turn;
 
-    public ctor of(BodyId id, MotionType motion, uint32 cuts) {
+    public ctor of(BodyId id, MotionType motion, uint32 cuts, F32Vec3 at, F32Quat turn) {
         this.id = id;
         this.motion = motion;
         this.cuts = cuts;
+        this.at = at;
+        this.turn = turn;
+    }
+}
+
+// A collider that is a shape of a body that moves: the body's entity and the shape's backend id.
+type value Part {
+    public Handle body;
+    public ShapeId id;
+
+    public ctor of(Handle body, ShapeId id) {
+        this.body = body;
+        this.id = id;
     }
 }
 
@@ -62,6 +82,7 @@ type resource Physics<B: PhysicsBackend<B>> {
     ZoneCoord centreZone;
     SortedMap<Handle, BodyId> bodyOf;
     SortedMap<Handle, Moving> movingOf;
+    SortedMap<Handle, Part> partOf;
     SortedMap<Handle, Kept> characterOf;
     CollisionMatrix collisionMatrix;
     SortedMap<Handle, uint32> layerOf;
@@ -82,6 +103,7 @@ type resource Physics<B: PhysicsBackend<B>> {
         this.centreZone = ZoneCoord.origin();
         this.bodyOf = SortedMap.empty();
         this.movingOf = SortedMap.empty();
+        this.partOf = SortedMap.empty();
         this.characterOf = SortedMap.empty();
         this.collisionMatrix = CollisionMatrix.make();
         this.layerOf = SortedMap.empty();
@@ -134,20 +156,32 @@ type resource Physics<B: PhysicsBackend<B>> {
         return position - this.inFrame(grid: grid, t: at);
     }
 
-    // A static body for `who`'s collider at `place`, its entity's world place, of either kind of transform (physics.md
-    // § Decided, 2026-12-07, item 1), sized by its scale; or the backend's refusal. The place's rotation and scale are
-    // its nearest fit, so a mirrored scale's sign moves to its first axis, the same box.
-    // A row whose `Body` already made its body that moves keeps that one alone.
-    // It is in `collisionLayer`, refused when the matrix holds no such collision layer.
+    // `who`'s collider, at `place`, its entity's world place, of either kind of transform (physics.md § Decided,
+    // 2026-12-07, item 1), a box sized by its scale, of its density; or the backend's refusal. The place's rotation and
+    // scale are its nearest fit, so a mirrored scale's sign moves to its first axis, the same box.
+    // - A shape of `who`'s own body that moves, when its `Body` made one, at the body's origin; else of the body
+    //   `shapeOf` names above it, placed where it sits relative to that body (2026-12-18, questions 37 and 38). Its
+    //   collision layer is its body's.
+    // - Else a static body, in `collisionLayer`, refused when the matrix holds no such collision layer.
     public fn Result<Unit, PhysicsRefused> addCollider(const ref ZoneGrid grid, Handle who, const ref Collider collider,
-                                                       const ref CollisionLayer collisionLayer,
+                                                       const ref CollisionLayer collisionLayer, const ref ShapeOf shapeOf,
                                                        const ref WorldPlace place) {
-        assert(cond: !this.bodyOf.contains(key: who), msg: "an entity gains its collider once");
-        if (this.movingOf.contains(key: who)) { return Result::Ok(value: Unit::Unit); }
-        if (!this.collisionMatrix.holds(layer: collisionLayer)) { return Result::Err(error: PhysicsRefused::CollisionLayer); }
+        assert(cond: !this.bodyOf.contains(key: who) && !this.partOf.contains(key: who), msg: "an entity gains its collider once");
         BodyShape shape = BodyShape.box(halfExtent: magnitudes(v: place.scale()) * 0.5);
         shape.density = collider.density;
         F32Vec3 at = this.placeInFrame(grid: grid, place: place);
+        if (this.movingOf.contains(key: who)) {
+            return this.addPart(who: who, body: who, shape: shape, position: F32Vec3.zero(), rotation: F32Quat.identity());
+        }
+        Handle above = shapeOf.body();
+        if (!above.equals(other: Handle.none())) {
+            assert(cond: this.movingOf.contains(key: above), msg: "a collider's body above it is made before it: rows load parents first");
+            Moving body = this.movingOf.getRef(key: above);
+            F32Quat back = body.turn.conjugate();
+            return this.addPart(who: who, body: above, shape: shape, position: back.rotate(v: at - body.at),
+                                rotation: back * place.rotation());
+        }
+        if (!this.collisionMatrix.holds(layer: collisionLayer)) { return Result::Err(error: PhysicsRefused::CollisionLayer); }
         Result<BodyId, PhysicsRefused> added = this.backend.addStatic(shape: shape, position: at, rotation: place.rotation(),
                                                                       collisionLayer: this.collisionMatrix.setOf(layer: collisionLayer));
         match (added) {
@@ -160,41 +194,58 @@ type resource Physics<B: PhysicsBackend<B>> {
         };
     }
 
-    // `who`'s body removed, of either kind, when it has one: a body that moves holds its collider's shape.
+    // `who`'s collider, a shape of `body`'s body that moves, `shape` at `position` turned by `rotation` in the body's own
+    // frame; or the backend's refusal, the body as it was.
+    fn Result<Unit, PhysicsRefused> addPart(Handle who, Handle body, BodyShape shape, F32Vec3 position, F32Quat rotation) {
+        Moving kept = this.movingOf.getRef(key: body);
+        Result<ShapeId, PhysicsRefused> added = this.backend.addShape(body: kept.id, shape: shape, position: position,
+                                                                      rotation: rotation);
+        match (added) {
+            case Ok(value: id): {
+                this.partOf.put(key: who, value: Part.of(body: body, id: id));
+                return Result::Ok(value: Unit::Unit);
+            }
+            case Err(error: e): { return Result::Err(error: e); }
+        };
+    }
+
+    // `who`'s collider removed: its static body, or its shape taken from its body, which stays.
     public fn void removeCollider(Handle who) {
         Optional<BodyId> gone = this.bodyOf.remove(key: who);
         match (gone) {
             case Some(value: id): { this.backend.removeBody(body: id); }
             case None: { }
         };
-        this.removeBody(who: who);
+        Optional<Part> part = this.partOf.remove(key: who);
+        match (part) {
+            case Some(value: s): {
+                Optional<Moving> body = this.movingOf.get(key: s.body);
+                match (body) {
+                    case Some(value: m): { this.backend.removeShape(body: m.id, shape: s.id); }
+                    case None: { }
+                };
+            }
+            case None: { }
+        };
         this.forgetLayer(who: who);
     }
 
-    // A body that moves as `body` says for `who`, of its collider's box, sized by its world place's scale, and its
-    // density, at `place`, its entity's world place, of either kind of transform, and `cuts`, its transform's cut count;
-    // or the backend's refusal, which keeps the static body made first, if any. A static body its `Collider`'s hook made
-    // first is removed for it. The place's rotation and scale are its nearest fit, as a collider's are. It is in
-    // `collisionLayer`, refused when the matrix holds no such collision layer.
+    // A body that moves as `body` says for `who`, with no shape until its colliders join it, at `place`, its entity's
+    // world place, of either kind of transform, its rotation the place's nearest fit, and `cuts`, its transform's cut
+    // count; or the backend's refusal. It is in `collisionLayer`, refused when the matrix holds no such collision layer.
     public fn Result<Unit, PhysicsRefused> addBody(const ref ZoneGrid grid, Handle who, const ref Body body,
-                                                   const ref Collider collider, const ref CollisionLayer collisionLayer,
-                                                   const ref WorldPlace place, uint32 cuts) {
-        assert(cond: !this.movingOf.contains(key: who), msg: "an entity gains its body once");
+                                                   const ref CollisionLayer collisionLayer, const ref WorldPlace place,
+                                                   uint32 cuts) {
+        assert(cond: !this.movingOf.contains(key: who) && !this.bodyOf.contains(key: who),
+               msg: "an entity gains its body once, before its own collider: `kyoten::physics::Body`'s hook runs first");
         if (!this.collisionMatrix.holds(layer: collisionLayer)) { return Result::Err(error: PhysicsRefused::CollisionLayer); }
-        BodyShape shape = BodyShape.box(halfExtent: magnitudes(v: place.scale()) * 0.5);
-        shape.density = collider.density;
         F32Vec3 at = this.placeInFrame(grid: grid, place: place);
-        Result<BodyId, PhysicsRefused> added = this.backend.addMoving(shape: shape, position: at, rotation: place.rotation(),
-                                                                      motion: body.motion,
+        F32Quat turn = place.rotation();
+        Result<BodyId, PhysicsRefused> added = this.backend.addMoving(position: at, rotation: turn, motion: body.motion,
                                                                       collisionLayer: this.collisionMatrix.setOf(layer: collisionLayer));
         match (added) {
             case Ok(value: id): {
-                Optional<BodyId> still = this.bodyOf.remove(key: who);
-                match (still) {
-                    case Some(value: was): { this.backend.removeBody(body: was); }
-                    case None: { }
-                };
-                this.movingOf.put(key: who, value: Moving.of(id: id, motion: body.motion, cuts: cuts));
+                this.movingOf.put(key: who, value: Moving.of(id: id, motion: body.motion, cuts: cuts, at: at, turn: turn));
                 this.keepLayer(who: who, collisionLayer: collisionLayer);
                 return Result::Ok(value: Unit::Unit);
             }
@@ -202,13 +253,19 @@ type resource Physics<B: PhysicsBackend<B>> {
         };
     }
 
-    // `who`'s body that moves removed, when it has one.
+    // `who`'s body that moves removed, when it has one, and with it its shapes, which its colliders no longer name.
     public fn void removeBody(Handle who) {
         Optional<Moving> gone = this.movingOf.remove(key: who);
         match (gone) {
             case Some(value: m): { this.backend.removeBody(body: m.id); }
             case None: { }
         };
+        DynamicArray<Handle> orphans = DynamicArray.empty();
+        foreach (Handle shape in this.partOf) {
+            Part p = this.partOf.getRef(key: shape);
+            if (p.body.equals(other: who)) { orphans.add(item: shape); }
+        }
+        foreach (Handle shape in orphans) { Optional<Part> forgotten = this.partOf.remove(key: shape); }
         this.forgetLayer(who: who);
     }
 
@@ -374,8 +431,9 @@ type resource Physics<B: PhysicsBackend<B>> {
     // Advances the bodies by `dt` seconds.
     public fn void step(float32 dt) { this.backend.step(dt: dt); }
 
-    // How many bodies, of either kind, and characters it keeps for entities.
+    // How many bodies, of either kind, shapes of bodies that move, and characters it keeps for entities.
     public const fn isize bodies() { return this.bodyOf.length() + this.movingOf.length(); }
+    public const fn isize shapes() { return this.partOf.length(); }
     public const fn isize characters() { return this.characterOf.length(); }
 
     // Its backend, read: a test's fake says what it was asked.

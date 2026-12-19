@@ -1,9 +1,10 @@
 // kyoten::physics' hooks and processors (physics.md § Decided, 2026-12-06, questions 7, 13, 14 and 15), each generic
 // over the backend, which the generated world calls with the one the game's root records name.
 //
-// - The hooks: a row gaining a `Collider` gains its static body, one gaining a `Body` beside it a body that moves in its
-//   place, and one gaining a `Character` its character; a row about to lose one loses it. An add hook returns the
-//   backend's refusal, which the load refuses.
+// - The hooks: a row gaining a `Body` gains a body that moves, with no shape; one gaining a `Collider` gives it to its own
+//   body, else to the body `ShapeOf` names above it, else gains a static body of it (physics.md § Decided, 2026-12-18,
+//   questions 37 and 38); and one gaining a `Character` gains its character; a row about to lose one loses it. An add
+//   hook returns the backend's refusal, which the load refuses.
 // - In Constraints (physics.md § Decided, 2026-12-13, questions 17 and 18): each body follows its entity first, a
 //   kinematic one moved to its place, so a character standing on it reads its velocity, and a dynamic one is given the
 //   velocity and the pushes sent to it, which are spent (2026-12-14, questions 24 and 25); then each character moves, its
@@ -19,34 +20,35 @@
 import {
     kyoten::frame::Handle, kyoten::frame::Time, kyoten::frame::WorldPlace, kyoten::world::Transform, kyoten::world::WorldTransform,
     kyoten::world::RelativeTransform, kyoten::world::ZoneGrid,
-    PhysicsBackend, PhysicsRefused, Physics, Collider, Body, BodyMotion, Push, SetVelocity, Character, CharacterMotion,
-    CharacterGround, CollisionLayer,
+    PhysicsBackend, PhysicsRefused, Physics, Collider, ShapeOf, Body, BodyMotion, Push, SetVelocity, Character,
+    CharacterMotion, CharacterGround, CollisionLayer,
 };
 
 export { addCollider, removeCollider, addBody, removeBody, addCharacter, removeCharacter, moveCollisionLayer, moveBodies,
          moveCharacters, simulate, readBodies, readChildBodies };
 
-// `Collider`'s add hook: a static body at its entity's world place, of either kind of transform, a relative child's
-// as its chain composed it (physics.md § Decided, 2026-12-07, item 1).
+// `Collider`'s add hook: a shape of its own body, else of the body above it, placed where it sits relative to it, else
+// a static body at its entity's world place, of either kind of transform, a relative child's as its chain composed it
+// (physics.md § Decided, 2026-12-07, item 1).
 fn Result<Unit, PhysicsRefused> addCollider<B: PhysicsBackend<B>>(ref Physics<B> physics, const ref ZoneGrid grid,
                                                                   Handle me, const ref Collider collider,
                                                                   const ref CollisionLayer collisionLayer,
-                                                                  const Transform transform) {
+                                                                  const ref ShapeOf shapeOf, const Transform transform) {
     WorldPlace place = transform.world();
-    return physics.addCollider(grid: grid, who: me, collider: collider, collisionLayer: collisionLayer, place: place);
+    return physics.addCollider(grid: grid, who: me, collider: collider, collisionLayer: collisionLayer, shapeOf: shapeOf,
+                               place: place);
 }
 
 // `Collider`'s remove hook.
 fn void removeCollider<B: PhysicsBackend<B>>(ref Physics<B> physics, Handle me) { physics.removeCollider(who: me); }
 
-// `Body`'s add hook: a body that moves, of its collider's box and density, at its entity's world place, of either kind
-// of transform, in place of the static body `Collider`'s hook makes.
+// `Body`'s add hook: a body that moves, at its entity's world place, of either kind of transform, its shapes given as
+// its colliders' rows are made, its own first.
 fn Result<Unit, PhysicsRefused> addBody<B: PhysicsBackend<B>>(ref Physics<B> physics, const ref ZoneGrid grid, Handle me,
-                                                              const ref Body body, const ref Collider collider,
-                                                              const ref CollisionLayer collisionLayer,
+                                                              const ref Body body, const ref CollisionLayer collisionLayer,
                                                               const Transform transform) {
     WorldPlace place = transform.world();
-    return physics.addBody(grid: grid, who: me, body: body, collider: collider, collisionLayer: collisionLayer, place: place,
+    return physics.addBody(grid: grid, who: me, body: body, collisionLayer: collisionLayer, place: place,
                            cuts: transform.cuts());
 }
 

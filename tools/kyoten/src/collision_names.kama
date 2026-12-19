@@ -11,7 +11,7 @@ import { std::collections::DynamicArray, std::collections::SortedMap, std::io::I
          kyoten::content::RecordSource, kyoten::content::FolderSource, kyoten::content::LayerStack,
          kyoten::content::Content, kyoten::content::readScene, kyoten::physics::CollisionMatrix,
          kyoten::physics::CollisionLayer, Manifest, Records, Index, Refusals, Family, Component, spellingsOf, shownName,
-         addOnce, rootRecordsFile };
+         addOnce, rootRecordsFile, heldAs, colliderPath, bodyPath, bodyAbove };
 
 export { collisionLayerPath, collisionLayerKey, holdsCollisionLayer, checkCollisionLayers, checkPlacedCollisionLayers,
          collisionListing };
@@ -49,12 +49,21 @@ unsafe fn void checkCollisionLayers(const ref Records r, const ref Index idx, co
             if (c.path() != collisionLayerPath()) { continue; }
             string shown = shownName(c: c, idx: idx);
             DynamicArray<string> spellings = spellingsOf(c: c, idx: idx);
+            // A shape of a body below it is in its body's collision layer (physics.md § Decided, 2026-12-18, settled with
+            // questions 37 and 38), so one naming its own is refused, naming its body.
+            bool shape = !heldAs(fam: f, path: colliderPath()).isEmpty() && heldAs(fam: f, path: bodyPath()).isEmpty();
             foreach (const ref string e in f.members().iterConst()) {
                 LoadRefusals quiet = LoadRefusals.make();
                 DynamicArray<Subtree> trees = r.content().subtreesOf(prefab: e, spellings: spellings, no: quiet);
                 LoadRefusals found = LoadRefusals.make();
                 LiftedName lifted = liftName(trees: trees, key: collisionLayerKey(), component: shown, no: found);
                 resolveNamed(lifted: lifted, matrix: r.collisionMatrix(), found: found);
+                string body = shape ? bodyAbove(families: families, entity: e) : "";
+                if (!body.isEmpty() && !lifted.isNone()) {
+                    found.add(where: lifted.file(), what: subjectOf(path: e) + " names a collision layer, and holds `Collider` under `" + body
+                              + "`, which holds `Body`, so it is a shape of that body, in the body's collision layer: name the collision layer on `"
+                              + body + "`");
+                }
                 addOnce(found: found, said: said, no: no);
             }
         }

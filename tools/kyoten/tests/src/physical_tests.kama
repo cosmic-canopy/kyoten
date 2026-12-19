@@ -65,8 +65,8 @@ fn string bodiesRecord() {
 }
 
 // The content record a run writes over `physical`'s to give the player a kinematic body, which follows the player its
-// character moves, so its own collider is no collider refused; a child `hand` with a collider of its own, which would
-// be a shape of the player's body; a child `grip` holding a dynamic body on a relative transform, whose place the
+// character moves, so its own collider is no collider refused; a child `hand` with a collider of its own, which is a
+// shape of the player's body; a child `grip` holding a dynamic body on a relative transform, whose place the
 // physics world cannot write; a child `lever` holding a kinematic one, which follows its chain; and a variant,
 // `climber`, laying a dynamic motion over its lever.
 fn string bodiedRecord() {
@@ -87,6 +87,46 @@ fn string handledRecord() {
             + "                         \"children\": { \"knob\": { \"RelativeTransform\": { \"position\": { \"x\": 0.5, \"y\": 0.25 } }, \"Collider\": {},\n"
             + "                                                   \"Body\": { \"motion\": \"Kinematic\" } } } }")
         .replace(old: "\"bodies\": 6", with: "\"bodies\": 7");
+}
+
+// The content record a run writes over `physical`'s to hold bodies whose shapes are on their children (physics.md
+// § Decided, 2026-12-18, question 37). A cart's `bed`, relative to it, is its shape; its `flag`, on a world transform,
+// and its `rack`'s `pole`, relative to a world transform, each stay where they are placed while the cart moves; its
+// `gate`'s `hinge` moves with the gate, a door the game slides; and its `fin` names a collision layer of its own. A
+// kart's `pin` is its shape past `kit`, a group with no transform; `bare` holds a body and no shape; and a sled's
+// `rider` holds a body of its own, whose shape its collider is, so the sled has none.
+fn string shapedRecord() {
+    return physicalRecord().replace(old: "\"player\": { \"Character\": {} }",
+        with: "\"player\": { \"Character\": {} },\n"
+            + "               \"cart\": { \"Body\": {}, \"children\": {\n"
+            + "                   \"bed\": { \"RelativeTransform\": { \"position\": { \"y\": 0.5 } }, \"Collider\": {} },\n"
+            + "                   \"flag\": { \"WorldTransform\": {}, \"Collider\": {} },\n"
+            + "                   \"rack\": { \"WorldTransform\": {}, \"children\": { \"pole\": { \"RelativeTransform\": {}, \"Collider\": {} } } },\n"
+            + "                   \"gate\": { \"WorldTransform\": {}, \"Door\": {}, \"children\": { \"hinge\": { \"RelativeTransform\": {}, \"Collider\": {} } } },\n"
+            + "                   \"fin\": { \"RelativeTransform\": {}, \"Collider\": {}, \"CollisionLayer\": { \"name\": \"Wall\" } } } },\n"
+            + "               \"kart\": { \"Body\": { \"motion\": \"Kinematic\" },\n"
+            + "                         \"children\": { \"kit\": { \"children\": { \"pin\": { \"RelativeTransform\": {}, \"Collider\": {} } } } } },\n"
+            + "               \"bare\": { \"Body\": {} },\n"
+            + "               \"sled\": { \"Body\": {}, \"children\": { \"rider\": { \"RelativeTransform\": {}, \"Collider\": {}, \"Body\": { \"motion\": \"Kinematic\" } } } }");
+}
+
+// The content record a run writes over `physical`'s to hold a cart whose shapes are its children's colliders, a bed half
+// a metre up its Y and a wheel a metre along its X and a quarter down (physics.md § Decided, 2026-12-18, questions 37
+// and 38). Room for the walls, the player's own body and the cart's.
+fn string cartRecord() {
+    return physicalRecord().replace(old: "\"player\": { \"Character\": {} }",
+        with: "\"player\": { \"Character\": {} },\n"
+            + "               \"cart\": { \"Body\": {}, \"children\": {\n"
+            + "                   \"bed\": { \"RelativeTransform\": { \"position\": { \"y\": 0.5 } }, \"Collider\": {} },\n"
+            + "                   \"wheel\": { \"RelativeTransform\": { \"position\": { \"x\": 1, \"y\": -0.25 } }, \"Collider\": {} } } }")
+        .replace(old: "\"bodies\": 4", with: "\"bodies\": 5");
+}
+
+// The scene a run writes over `physical`'s to place the cart 3 m along X and 2 m up.
+fn string cartScene() {
+    return sceneRecord().replace(old: "{ \"place\": {\n",
+        with: "{ \"place\": {\n"
+            + "    \"cart\": { \"prefab\": \"cart\", \"values\": { \"WorldTransform\": { \"position\": { \"x\": 3, \"y\": 2 } } } },\n");
 }
 
 // The scene `physical` holds, which a test writes over for one run, then puts back.
@@ -385,6 +425,39 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
           ok: handledPasses.contains(substring: "// `kyoten::physics::moveBodies` is given a relative child's place"),
           why: handledPasses);
 
+    // A body whose shapes are its children's colliders (physics.md § Decided, 2026-12-18, questions 37 and 38): the cart's
+    // body is made at load where it is placed, then given its bed's and its wheel's boxes, each where it sits in the
+    // cart's own frame, and no static body; and it falls as one.
+    write(path: record, text: cartRecord());
+    write(path: scene, text: cartScene());
+    DynamicArray<string> cartFlags = DynamicArray.empty();
+    Ran carted = s.kyoten(command: "run", game: "physical", more: toTheGame(flags: give cartFlags, options: physicalOptions()));
+    write(path: scene, text: sceneRecord());
+    write(path: record, text: physicalRecord());
+    ranAs(t: t, name: "physical: a game holding a body whose shapes are its children's runs", r: carted, want: 0, says: "");
+    DynamicArray<string> cartShapes = linesAfter(text: carted.said(), prefix: "shape: of body ");
+    isize cartShapeCount = cartShapes.length();
+    string bedShape = cartShapeCount > 0 ? copy cartShapes[0] : "";
+    string wheelShape = cartShapeCount > 1 ? copy cartShapes[1] : "";
+    DynamicArray<string> cartCounts = linesAfter(text: carted.said(), prefix: "physics: bodies ");
+    string cartCount = cartCounts.length() > 0 ? copy cartCounts[0] : "";
+    DynamicArray<string> cartShaped = linesAfter(text: carted.said(), prefix: "physics shapes: ");
+    string cartShapesHeld = cartShaped.length() > 0 ? copy cartShaped[0] : "";
+    check(t: t, name: "physical: a body's children's colliders are its shapes, given it at load where each sits in its own frame, and no static body",
+          ok: carted.says(what: "dynamic: at 300 200 0") && cartShapeCount == 2 && bedShape.endsWith(suffix: " at 0 50 0 in it")
+              && wheelShape.endsWith(suffix: " at 100 -25 0 in it")
+              && bedShape.replace(old: " at 0 50 0 in it", with: "") == wheelShape.replace(old: " at 100 -25 0 in it", with: "")
+              && !carted.says(what: "static: at 300 250 0") && cartCount.startsWith(prefix: "4 characters 1 statics 3 ")
+              && cartShapesHeld == "2",
+          why: "${cartShapeCount} shapes, `${bedShape}` and `${wheelShape}`, the first count `${cartCount}`, shapes `${cartShapesHeld}`: wanted one body's shapes at (0, 0.5, 0) and (1, -0.25, 0) in it, four bodies, the walls' three and the cart's, and two shapes, in: " + carted.said());
+    DynamicArray<string> cartFall = linesAfter(text: carted.said(), prefix: "body: dynamic ");
+    isize cartFalls = cartFall.length();
+    string cartLast = cartFalls > 0 ? copy cartFall[cartFalls - 1] : "";
+    int32 cartTo = numberAfter(line: cartLast, key: "y");
+    check(t: t, name: "physical: a body whose shapes are its children's falls as one, its transform written from the backend's answer",
+          ok: cartFalls == 30 && cartTo < 200 && cartTo > 0 && cartLast.startsWith(prefix: "x 300 "),
+          why: "${cartFalls} cart lines, the last `${cartLast}`: wanted it fallen from 2 m, its X held");
+
     // Pushes and velocities set (physics.md § Decided, 2026-12-14, questions 24 and 25): at step 2 each body sends
     // itself two pushes, summed to one, which the crate's backend is asked at the next Constraints, by its mass, 1,000 kg,
     // and which is then spent; at step 20, a velocity of 3 m/s up, which takes the crate's. The door, kinematic, drops
@@ -468,19 +541,18 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
     check(t: t, name: "physical: a collider nothing moves is not refused, a wall's", ok: !moving.says(what: "prefab `wall`"),
           why: moving.said());
 
-    // A body that moves follows its own entity, so its collider is not refused; a collider under it would be a shape of
-    // its body, not built yet; and a dynamic body is world-placed, so one on a relative child is refused naming the fix,
-    // where a kinematic one follows its chain (physics.md § Decided, 2026-12-13, question 23).
+    // A body that moves follows its own entity, so its collider is not refused; a collider under it is a shape of its
+    // body, which moves only with it (physics.md § Decided, 2026-12-18, question 37); and a dynamic body is world-placed,
+    // so one on a relative child is refused naming the fix, where a kinematic one follows its chain (physics.md
+    // § Decided, 2026-12-13, question 23).
     write(path: record, text: bodiedRecord());
     Ran bodiedRun = s.kyoten(command: "generate", game: "physical", more: none());
     write(path: record, text: physicalRecord());
-    ranAs(t: t, name: "physical: a collider under a body that moves is refused at build", r: bodiedRun, want: 1, says: "");
+    ranAs(t: t, name: "physical: a dynamic body on a relative child is refused at build", r: bodiedRun, want: 1, says: "");
     check(t: t, name: "physical: a collider on an entity a processor moves, beside a `Body`, is not refused",
-          ok: bodiedRun.says(what: "child `player/hand` holds") && !bodiedRun.says(what: "prefab `player` holds"), why: bodiedRun.said());
-    says(t: t, name: "physical: a collider under a body that moves is refused as a shape of that body, not built yet, naming the body",
-         r: bodiedRun,
-         words: allOf(a: at + "child `player/hand` holds `Collider`, and moves with `player`, which holds `Body`: it would be a shape of that body, and several shapes on one body are not built yet, so hold the collider on `player` itself",
-                      b: "", c: ""));
+          ok: bodiedRun.says(what: "child `player/grip`") && !bodiedRun.says(what: "prefab `player` holds"), why: bodiedRun.said());
+    check(t: t, name: "physical: a collider under a body, which moves only with it, is not refused: it is a shape of that body",
+          ok: bodiedRun.says(what: "child `player/grip`") && !bodiedRun.says(what: "child `player/hand`"), why: bodiedRun.said());
     string dynamicChild = " holds a dynamic `Body` and `RelativeTransform`: the physics world writes a dynamic body's place in the world, and a relative child's place is its chain's: make it kinematic, `\"Body\": { \"motion\": \"Kinematic\" }`, which follows the place its chain composes each step, or place it in the world, `WorldTransform` in place of `RelativeTransform`";
     says(t: t, name: "physical: a dynamic body on a relative child, dynamic by `Body`'s default, is refused, naming the fix",
          r: bodiedRun, words: allOf(a: at + "child `player/grip`" + dynamicChild, b: "", c: ""));
@@ -490,6 +562,54 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
           ok: !bodiedRun.says(what: "child `player/lever`"), why: bodiedRun.said());
     check(t: t, name: "physical: a body on a relative child is refused once, not also as a collider that moves",
           ok: !bodiedRun.says(what: "child `player/grip` holds `Collider`"), why: bodiedRun.said());
+
+    // A body's shapes may all be on its children (physics.md § Decided, 2026-12-18, question 37): each collider below
+    // it holding no body of its own, which moves only with it. One its body would move away from where its transform
+    // stays, or one moving within its body, is refused naming the fix; a body with no shape anywhere is refused; and a
+    // shape is in its body's collision layer, so one naming its own is refused, naming the body.
+    string rootRecords = s.fixture(at: "physical/src/physical.records.json");
+    write(path: record, text: shapedRecord());
+    write(path: rootRecords, text: layeredRoot());
+    Ran shaped = s.kyoten(command: "generate", game: "physical", more: none());
+    string shapeSim = s.fixture(at: "physical/src/sim/sim.records.json");
+    write(path: shapeSim, text: sendingRecord(name: "shove"));
+    Ran shovedShapes = s.kyoten(command: "generate", game: "physical", more: none());
+    write(path: shapeSim, text: simRecord());
+    write(path: rootRecords, text: rootRecord());
+    write(path: record, text: physicalRecord());
+    ranAs(t: t, name: "physical: a game holding loose shapes and a body with none is refused at build", r: shaped, want: 1, says: "");
+    string shapeOf = " holds `Collider` under `cart`, which holds `Body`, so it is a shape of that body";
+    string within = ": a shape moving within its body is not built yet, so give it a body of its own, `\"Body\": { \"motion\": \"Kinematic\" }`, which follows the place its chain composes each step";
+    says(t: t, name: "physical: a shape on a world transform under its body is refused, its body moving it away from where its transform stays",
+         r: shaped,
+         words: allOf(a: at + "child `cart/flag`" + shapeOf + ", which moves it, and its `WorldTransform` stays where it is placed: place it relative to its body, `RelativeTransform` in place of `WorldTransform`",
+                      b: "", c: ""));
+    says(t: t, name: "physical: a shape relative to a world transform under its body is refused, naming the entity to place relative to its parent",
+         r: shaped,
+         words: allOf(a: at + "child `cart/rack/pole`" + shapeOf + ", which moves it, and it is placed relative to `cart/rack`, whose `WorldTransform` stays where it is placed: place `cart/rack` relative to its parent, `RelativeTransform` in place of `WorldTransform`",
+                      b: "", c: ""));
+    says(t: t, name: "physical: a shape moving with an entity a processor moves within its body is refused, naming the processor and a body of its own as the fix",
+         r: shaped,
+         words: allOf(a: at + "child `cart/gate/hinge`" + shapeOf + ", and moves with `cart/gate`, whose transform processor `physical::sim::slide` writes" + within,
+                      b: "", c: ""));
+    says(t: t, name: "physical: a shape naming a collision layer of its own is refused, naming its body, whose collision layer it is in",
+         r: shaped,
+         words: allOf(a: at + "child `cart/fin` names a collision layer, and" + shapeOf + ", in the body's collision layer: name the collision layer on `cart`",
+                      b: "", c: ""));
+    string shapeless = " holds `Body` and no shape: give it a `Collider`, on its own entity or on an entity below it that holds no `Body` of its own";
+    says(t: t, name: "physical: a body with no shape anywhere is refused at build, naming the fix", r: shaped,
+         words: allOf(a: at + "prefab `bare`" + shapeless, b: "", c: ""));
+    says(t: t, name: "physical: a body whose children's colliders are each another body's shape has none of its own, and is refused", r: shaped,
+         words: allOf(a: at + "prefab `sled`" + shapeless, b: "", c: ""));
+    check(t: t, name: "physical: a body whose shapes are on its children, past a group with no transform too, is not refused, nor are its shapes",
+          ok: shaped.says(what: "prefab `bare`") && !shaped.says(what: "prefab `cart`") && !shaped.says(what: "cart/bed")
+              && !shaped.says(what: "kart") && !shaped.says(what: "sled/rider"),
+          why: shaped.said());
+    ranAs(t: t, name: "physical: a game sending the relative transform a body's shape holds is refused at build", r: shovedShapes, want: 1, says: "");
+    says(t: t, name: "physical: a shape a processor may send its kind of transform to is refused, naming the sender and a body of its own as the fix",
+         r: shovedShapes,
+         words: allOf(a: at + "child `cart/bed`" + shapeOf + ", and processor `physical::sim::shove` sends `RelativeTransform`, which may be delivered to it" + within,
+                      b: "", c: ""));
 
     // A send of a kind of transform may be delivered to any entity holding that kind, so it moves each collider on one,
     // or under one, refused the same way until moving bodies are built, naming the sender (components § Decided,

@@ -26,10 +26,16 @@
 // - A placed character's contacts are found again where it was put (Jolt's `RefreshContacts`), as Jolt advises after a
 //   teleport, so its next move does not start from the ground it left.
 // - A body that moves, dynamic or kinematic (kyoten's KYR-82, physics.md § Decided, 2026-12-13 and 2026-12-14), is
-//   Jolt's, on `@kama/jolt`'s JOLT-13: its mass and inertia from its box and its collider's density; a kinematic one
-//   moved to its entity's place over each step by Jolt's `MoveKinematic`, so it pushes what is in its way; a body
-//   placed by its game set there at once (`SetPositionAndRotation`); a push given to Jolt part by part, each only when
-//   it is not zero, so a part not sent wakes nothing; and a velocity set part by part.
+//   Jolt's, on `@kama/jolt`'s JOLT-13: made of Jolt's empty shape, which collides with nothing, then given its shapes
+//   one at a time; a kinematic one moved to its entity's place over each step by Jolt's `MoveKinematic`, so it pushes
+//   what is in its way; a body placed by its game set there at once (`SetPositionAndRotation`); a push given to Jolt
+//   part by part, each only when it is not zero, so a part not sent wakes nothing; and a velocity set part by part.
+// - Its shapes (physics.md § Decided, 2026-12-18, questions 37 and 38) are kept beside it, each of its density, where
+//   it sits in the body's own frame. Each one given or taken makes the body again at once of those left, as Jolt's
+//   mutable compound, which Jolt changes at little cost, its mass and inertia recomputed from their densities, and of
+//   Jolt's empty shape again when none is left; and before the next step each body so changed is made of them once more
+//   as Jolt's static compound, which Jolt queries faster, as Godot's Jolt module does (`JoltShapedObject3D`). Jolt keeps
+//   a body's origin through each, so where it is stays its entity's place.
 // - A step is Jolt's update in one collision step per 1/60 s, rounded up, as Jolt advises. Its report is not read yet:
 //   a step that dropped contacts reaches no one until the contract's step answers it (physics.md § Decided, a stopgap,
 //   named), and no step of a world of static bodies and characters can drop one.
@@ -38,11 +44,12 @@ import {
     std::math::F32Vec3, std::math::F32Quat, std::math::cos, std::math::radians, std::collections::SortedMap,
     std::collections::DynamicArray,
     kyoten::physics::PhysicsBackend, kyoten::physics::PhysicsSettings, kyoten::physics::PhysicsRefused,
-    kyoten::physics::BodyId, kyoten::physics::CharacterId, kyoten::physics::BodyShape, kyoten::physics::BodyState,
+    kyoten::physics::BodyId, kyoten::physics::ShapeId, kyoten::physics::CharacterId, kyoten::physics::BodyShape, kyoten::physics::BodyState,
     kyoten::physics::CharacterMoved, kyoten::physics::Character, kyoten::physics::CharacterGround,
     kyoten::physics::GroundState, kyoten::physics::ColliderShape, kyoten::physics::MotionType as BodyMotionType,
     kyoten::physics::CollisionLayerSet,
-    jolt::PhysicsSystem, jolt::PhysicsError, jolt::Layers, jolt::Shape, jolt::BodyCreationSettings, jolt::MotionType,
+    jolt::PhysicsSystem, jolt::PhysicsError, jolt::Layers, jolt::Shape, jolt::StaticCompoundShapeSettings,
+    jolt::MutableCompoundShapeSettings, jolt::BodyCreationSettings, jolt::MotionType,
     jolt::StepReport, jolt::CharacterVirtualSettings, jolt::ExtendedUpdateSettings, jolt::CharacterContact,
     jolt::PhysicsSettings as JoltSettings, jolt::BodyId as JoltBody, jolt::CharacterId as JoltCharacter,
     jolt::GroundState as JoltGround,
@@ -79,13 +86,48 @@ type value Walk {
     }
 }
 
+// A shape of a body that moves, kept so its body can be made again of its shapes: its Jolt shape, of its density, where
+// it sits in the body's own frame, and its number.
+type resource Part {
+    Shape shape;
+    F32Vec3 at;
+    F32Quat turn;
+    uint64 number;
+
+    public ctor of(Shape shape, F32Vec3 at, F32Quat turn, uint64 number) {
+        this.shape = give shape;
+        this.at = at;
+        this.turn = turn;
+        this.number = number;
+    }
+
+    public const fn uint64 id() { return this.number; }
+
+    public const fn void addTo(ref MutableCompoundShapeSettings parts) {
+        parts.addShape(position: this.at, rotation: this.turn, shape: this.shape);
+    }
+
+    public const fn void addToStatic(ref StaticCompoundShapeSettings parts) {
+        parts.addShape(position: this.at, rotation: this.turn, shape: this.shape);
+    }
+}
+
 type resource Jolt implements PhysicsBackend<This> {
     PhysicsSystem system;
     SortedMap<uint32, Walk> walks;
+    // Each body that moves, by its Jolt id: its shapes, in the order they were given.
+    SortedMap<uint32, DynamicArray<Part>> partsOf;
+    // The bodies whose shapes changed since the last step, each once, to be made of them as Jolt's static compound.
+    DynamicArray<uint32> reshaped;
+    // The last shape's number.
+    uint64 lastShape;
 
     ctor of(PhysicsSystem system) {
         this.system = give system;
         this.walks = SortedMap.empty();
+        this.partsOf = SortedMap.empty();
+        this.reshaped = DynamicArray.empty();
+        this.lastShape = 0;
     }
 
     // A Jolt system of `settings`' capacities and gravity, with Jolt's own count of worker threads; refused as
@@ -151,31 +193,106 @@ type resource Jolt implements PhysicsBackend<This> {
         };
     }
 
-    // A body that moves as `motion` says, of `shape` and its density, at `position` turned by `rotation`, in its pair's
-    // object layer in Jolt's moving tree; refused as `Shape` for a box Jolt cannot hold or a density not above 0 or not
-    // finite, and as `BodyLimit` when it holds its bodies.
-    public fn Result<BodyId, PhysicsRefused> addMoving(BodyShape shape, F32Vec3 position, F32Quat rotation,
-                                                       BodyMotionType motion, const ref CollisionLayerSet collisionLayer) {
+    // A body that moves as `motion` says, of Jolt's empty shape until `addShape` gives it one, at `position` turned by
+    // `rotation`, in its pair's object layer in Jolt's moving tree; refused as `BodyLimit` when Jolt holds its bodies.
+    // An empty shape is 1 kg, and collides with nothing.
+    public fn Result<BodyId, PhysicsRefused> addMoving(F32Vec3 position, F32Quat rotation, BodyMotionType motion,
+                                                       const ref CollisionLayerSet collisionLayer) {
+        Shape none = Shape.empty(centerOfMass: F32Vec3.zero());
+        BodyCreationSettings b = BodyCreationSettings.of(position: position, rotation: rotation,
+                                                         motionType: joltMotion(motion: motion),
+                                                         objectLayer: this.objectLayerOf(collisionLayer: collisionLayer, tree: MOVING));
+        Result<JoltBody, PhysicsError> added = this.system.addBody(shape: none, settings: b);
+        match (added) {
+            case Ok(value: id): {
+                this.partsOf.put(key: id.raw(), value: DynamicArray.empty());
+                return Result::Ok(value: BodyId.of(raw: cast<uint64>(id.raw())));
+            }
+            case Err(error: e): { return Result::Err(error: PhysicsRefused::BodyLimit); }
+        };
+    }
+
+    // `shape` of its density given to `body` at `position` turned by `rotation` in its own frame, the body made again at
+    // once of its shapes as Jolt's mutable compound; refused as `Shape`, the body as it was, for a box Jolt cannot hold
+    // or a density not above 0 or not finite.
+    public fn Result<ShapeId, PhysicsRefused> addShape(BodyId body, BodyShape shape, F32Vec3 position, F32Quat rotation) {
         Result<Shape, PhysicsRefused> made = shapeOf(shape: shape);
         match (give made) {
+            case Err(error: e): { return Result::Err(error: e); }
             case Ok(value: s): {
                 Shape dense = give s;
                 Result<Unit, PhysicsError> weighed = dense.setDensity(density: shape.density);
                 if (weighed.isErr()) { return Result::Err(error: PhysicsRefused::Shape); }
-                BodyCreationSettings b = BodyCreationSettings.of(position: position, rotation: rotation,
-                                                                 motionType: joltMotion(motion: motion),
-                                                                 objectLayer: this.objectLayerOf(collisionLayer: collisionLayer, tree: MOVING));
-                Result<JoltBody, PhysicsError> added = this.system.addBody(shape: dense, settings: b);
-                match (added) {
-                    case Ok(value: id): { return Result::Ok(value: BodyId.of(raw: cast<uint64>(id.raw()))); }
-                    case Err(error: e): { return Result::Err(error: PhysicsRefused::BodyLimit); }
-                };
+                uint32 key = joltBody(id: body).raw();
+                uint64 number = this.lastShape + 1;
+                this.partsOf.getRefMut(key: key).add(item: Part.of(shape: give dense, at: position, turn: rotation, number: number));
+                Result<Unit, PhysicsRefused> remade = this.reshape(key: key);
+                if (remade.isErr()) {
+                    Optional<Part> dropped = this.partsOf.getRefMut(key: key).pop();
+                    return Result::Err(error: PhysicsRefused::Shape);
+                }
+                this.lastShape = number;
+                return Result::Ok(value: ShapeId.of(raw: number));
             }
-            case Err(error: e): { return Result::Err(error: e); }
         };
     }
 
-    public fn void removeBody(BodyId body) { this.system.removeBody(body: joltBody(id: body)); }
+    // `shape` taken from `body`, which is made again at once of the shapes left, or of Jolt's empty shape when none is.
+    public fn void removeShape(BodyId body, ShapeId shape) {
+        uint32 key = joltBody(id: body).raw();
+        isize at = partAt(parts: this.partsOf.getRef(key: key), number: shape.raw());
+        if (at < 0) { return; }
+        Part gone = this.partsOf.getRefMut(key: key).remove(index: at);
+        // Fewer shapes than a compound Jolt made already, or none: Jolt refuses neither.
+        Result<Unit, PhysicsRefused> remade = this.reshape(key: key);
+    }
+
+    // Body `key` made again of its shapes as Jolt's mutable compound, or of its empty shape when it has none, its mass and
+    // inertia recomputed, and queued to be made of them as Jolt's static compound before the next step.
+    fn Result<Unit, PhysicsRefused> reshape(uint32 key) {
+        Result<Shape, PhysicsRefused> made = mutableOf(parts: this.partsOf.getRef(key: key));
+        match (give made) {
+            case Err(error: e): { return Result::Err(error: e); }
+            case Ok(value: s): {
+                Result<Unit, PhysicsError> set = this.system.setShape(body: JoltBody.fromRaw(raw: key), shape: s,
+                                                                      updateMassProperties: true);
+                if (set.isErr()) { return Result::Err(error: PhysicsRefused::Shape); }
+                if (!this.reshaped.contains(item: key)) { this.reshaped.add(item: key); }
+                return Result::Ok(value: Unit::Unit);
+            }
+        };
+    }
+
+    // Each body whose shapes changed since the last step made of them as Jolt's static compound, which Jolt queries
+    // faster than its mutable one. A body with none keeps its empty shape, and one Jolt refuses keeps its mutable
+    // compound, of the same shapes.
+    fn void settleShapes() {
+        isize i = 0;
+        while (i < this.reshaped.length()) {
+            uint32 key = this.reshaped[i];
+            if (this.partsOf.contains(key: key) && this.partsOf.getRef(key: key).length() > 0) {
+                Result<Shape, PhysicsRefused> made = staticOf(parts: this.partsOf.getRef(key: key));
+                match (give made) {
+                    case Ok(value: s): {
+                        Result<Unit, PhysicsError> set = this.system.setShape(body: JoltBody.fromRaw(raw: key), shape: s,
+                                                                              updateMassProperties: true);
+                    }
+                    case Err(error: e): { }
+                };
+            }
+            i = i + 1;
+        }
+        this.reshaped.clear();
+    }
+
+    // Either kind of body removed, and the shapes kept for one that moves.
+    public fn void removeBody(BodyId body) {
+        JoltBody b = joltBody(id: body);
+        this.system.removeBody(body: b);
+        Optional<DynamicArray<Part>> gone = this.partsOf.remove(key: b.raw());
+        isize queued = this.reshaped.indexOf(item: b.raw());
+        if (queued >= 0) { uint32 dropped = this.reshaped.remove(index: queued); }
+    }
 
     // Jolt's `MoveKinematic`: the velocities that take kinematic `body` there over the next `dt` seconds.
     public fn void moveKinematic(BodyId body, F32Vec3 position, F32Quat rotation, float32 dt) {
@@ -292,8 +409,10 @@ type resource Jolt implements PhysicsBackend<This> {
         return CharacterMoved.of(position: this.system.characterPosition(character: c), ground: ground);
     }
 
-    // Advances Jolt's bodies by `dt` seconds.
+    // Advances Jolt's bodies by `dt` seconds, each body whose shapes changed made of them as Jolt's static compound
+    // first.
     public fn void step(float32 dt) {
+        this.settleShapes();
         StepReport r = this.system.step(deltaTime: dt, collisionSteps: collisionSteps(dt: dt));
     }
 
@@ -323,6 +442,40 @@ fn Result<Shape, PhysicsRefused> shapeOf(BodyShape shape) {
     match (kind) {
         case Box: { return asRefused(made: Shape.box(halfExtent: shape.halfExtent)); }
     };
+}
+
+// The shapes of `parts` as Jolt's mutable compound, which Jolt changes at little cost; Jolt's empty shape when there are
+// none.
+fn Result<Shape, PhysicsRefused> mutableOf(const ref DynamicArray<Part> parts) {
+    if (parts.length() == 0) { return Result::Ok(value: Shape.empty(centerOfMass: F32Vec3.zero())); }
+    MutableCompoundShapeSettings settings = MutableCompoundShapeSettings.make();
+    isize i = 0;
+    while (i < parts.length()) {
+        parts[i].addTo(parts: ref settings);
+        i = i + 1;
+    }
+    return asRefused(made: Shape.mutableCompound(settings: give settings));
+}
+
+// The shapes of `parts`, at least one, as Jolt's static compound, which Jolt queries faster.
+fn Result<Shape, PhysicsRefused> staticOf(const ref DynamicArray<Part> parts) {
+    StaticCompoundShapeSettings settings = StaticCompoundShapeSettings.make();
+    isize i = 0;
+    while (i < parts.length()) {
+        parts[i].addToStatic(parts: ref settings);
+        i = i + 1;
+    }
+    return asRefused(made: Shape.staticCompound(settings: give settings));
+}
+
+// Where the part numbered `number` is in `parts`, or -1.
+fn isize partAt(const ref DynamicArray<Part> parts, uint64 number) {
+    isize i = 0;
+    while (i < parts.length()) {
+        if (parts[i].id() == number) { return i; }
+        i = i + 1;
+    }
+    return -1;
 }
 
 // A capsule of `cylinder`'s half height and `radius`, standing along Y; a sphere when the cylinder is none.

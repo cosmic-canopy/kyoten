@@ -18,7 +18,7 @@ import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::re
          lastOf, moduleOfPath, identOf };
 
 export { Component, Family, resolveFamilies, spellingsOf, worldSpellingsOf, shownName, transformInterface, worldTransform,
-         relativeTransform, isTransformKind, heldAs, childOf };
+         relativeTransform, isTransformKind, heldAs, childOf, colliderPath, bodyPath, shapeOfPath, bodyAbove };
 
 // A component as a prefab type holds it: its full path, its bare name, its field, and the component whose
 // requirement added it ("" when the prefab lists it).
@@ -86,6 +86,25 @@ fn string relativeTransform() { return "kyoten::world::RelativeTransform"; }
 fn bool isTransformKind(const ref string path) { return path == worldTransform() || path == relativeTransform(); }
 // A child's link to its parent (components § Decided, 2026-12-10, question 1), which the loader fills.
 fn string childOf() { return "kyoten::world::ChildOf"; }
+
+// The physics module's collider, a shape; its body that moves; and a shape's link to the body it is a shape of, which
+// the loader fills (physics.md § Decided, 2026-12-18, questions 37 and 38).
+fn string colliderPath() { return "kyoten::physics::Collider"; }
+fn string bodyPath() { return "kyoten::physics::Body"; }
+fn string shapeOfPath() { return "kyoten::physics::ShapeOf"; }
+
+// The nearest ancestor of `entity` that holds `Body`, or "" for none: the body a collider on `entity` is a shape of when
+// `entity` holds no body of its own (physics.md § Decided, 2026-12-18, question 37, as Avian's `ColliderOf` is found).
+fn string bodyAbove(const ref DynamicArray<Family> families, const ref string entity) {
+    string up = parentOf(path: entity);
+    while (!up.isEmpty()) {
+        foreach (const ref Family f in families.iterConst()) {
+            if (f.members().contains(item: up) && !heldAs(fam: f, path: bodyPath()).isEmpty()) { return up; }
+        }
+        up = parentOf(path: up);
+    }
+    return "";
+}
 
 // The component a family holds for the path a parameter or a requirement names: the path itself, or for the
 // transform's interface the kind the family holds; "" when it holds none.

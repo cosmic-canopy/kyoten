@@ -38,12 +38,13 @@ import { kyoten::records::Phase, kyoten::records::Store, kyoten::records::Blend,
          std::collections::DynamicArray, std::collections::SortedMap, Records, CodeFile, Index, FunctionEntry,
          ParamEntry, CtorEntry, FieldEntry, Family, Component, Refusals, Manifest, Dependency, Kama, readManifest,
          libraryAdditive, inModule, lastOf, moduleOfPath, rootRecordsFile,
-         transformInterface, worldTransform, relativeTransform, isTransformKind, heldAs, childOf, kyoten::content::subjectOf,
+         transformInterface, worldTransform, relativeTransform, isTransformKind, heldAs, childOf, colliderPath, bodyPath,
+         bodyAbove, kyoten::content::subjectOf,
          kyoten::content::parentOf, familiesFor, spellingsOf, kyoten::content::LoadRefusals, kyoten::content::Subtree,
          std::serialization::text::json::JsonValue };
 
 export { Access, Param, Processor, HookOn, Hook, Group, Schedule, buildSchedule, checkSums, phaseName,
-         refuseMovingColliders, refuseDynamicChildren };
+         refuseMovingColliders, refuseShapelessBodies, refuseDynamicChildren };
 
 // What a parameter is handed. `LiveRead` is another entity's component read live, `const ref CurrentValue<C>`, and
 // `SendTo` a queue of sends of a component to other entities, `ref SendValue<C>`, each with its path C's.
@@ -1855,10 +1856,6 @@ fn string conflict(const ref Processor a, const ref Processor b) {
     return "";
 }
 
-// The physics module's collider, a static body on its own; and its body that moves, beside it on one entity.
-fn string colliderPath() { return "kyoten::physics::Collider"; }
-fn string bodyPath() { return "kyoten::physics::Body"; }
-
 // A collider whose chain moves is refused at build, naming what moves (physics.md § Decided, 2026-12-07, item 2), unless
 // its entity holds `Body`, a body that moves, which follows its entity (2026-12-13, question 17). An entity's chain moves
 // when a processor that writes a transform is handed the family of one of its members: the entity itself, then, for a
@@ -1869,7 +1866,8 @@ fn string bodyPath() { return "kyoten::physics::Body"; }
 //   the game gives it.
 // - One on a relative child that moves, its own transform or its parent's, is refused naming the same fix, whose body
 //   follows the place its chain composes each step (physics.md § Decided, 2026-12-13, question 23).
-// - One under a body is a shape of that body, and is refused as not built yet, several shapes on one body (its fifth).
+// - One under a body is a shape of that body (2026-12-18, question 37), which moves with its body alone, and is refused
+//   when it would not (`refuseLooseShape`).
 fn void refuseMovingColliders(const ref Records r, const ref DynamicArray<Family> families, const ref Schedule s,
                               ref Refusals no) {
     // The processor that writes each family's transform, the first the schedule holds, by the family's root; then for a
@@ -1911,6 +1909,12 @@ fn void refuseMovingColliders(const ref Records r, const ref DynamicArray<Family
     while (f < families.length()) {
         if (!heldAs(fam: families[f], path: colliderPath()).isEmpty() && heldAs(fam: families[f], path: bodyPath()).isEmpty()) {
             foreach (const ref string m in families[f].members().iterConst()) {
+                string body = bodyAbove(families: families, entity: m);
+                if (!body.isEmpty()) {
+                    refuseLooseShape(r: r, entity: m, body: body, families: families, familyOf: familyOf, mover: mover, sent: sent,
+                                     no: no);
+                    continue;
+                }
                 string moved = movedIn(entity: m, families: families, familyOf: familyOf, mover: mover);
                 if (moved.isEmpty()) { continue; }
                 isize mi = familyOf.getRef(key: moved);
@@ -1924,9 +1928,7 @@ fn void refuseMovingColliders(const ref Records r, const ref DynamicArray<Family
                 string fix = ": a static body never follows it: give it a body that moves, `\"Body\": { \"motion\": \"Kinematic\" }`, which follows " + follows;
                 bool sends = sent.contains(key: families[mi].root());
                 string kind = sends ? copy sent.getRef(key: families[mi].root()) : "";
-                if (moved != m && !heldAs(fam: families[mi], path: bodyPath()).isEmpty()) {
-                    no.add(where: where, what: "${subject} holds `Collider`, and moves with `${moved}`, which holds `Body`: it would be a shape of that body, and several shapes on one body are not built yet, so hold the collider on `${moved}` itself");
-                } else if (moved == m && sends) {
+                if (moved == m && sends) {
                     no.add(where: where, what: "${subject} holds `Collider`, and processor `${who}` sends `${kind}`, which may be delivered to it" + fix);
                 } else if (moved == m) {
                     no.add(where: where, what: "${subject} holds `Collider`, and processor `${who}` writes its transform" + fix);
@@ -1938,6 +1940,76 @@ fn void refuseMovingColliders(const ref Records r, const ref DynamicArray<Family
             }
         }
         f = f + 1;
+    }
+}
+
+// A collider on `entity`, under `body`, which holds `Body`, is a shape of that body (physics.md § Decided, 2026-12-18,
+// question 37), placed in it as it is made, so it must move with its body alone. Walking up from it to its body, as
+// `movedIn` walks: one a processor moves, or one between it and its body, would move within its body, which is not built
+// yet (the stopgap of 2026-12-13, which KYR-86 weighs replacing), and is refused naming a body of its own as the fix,
+// which follows the place its chain composes each step; and one on a world transform, or placed relative to one below
+// its body, stays where it is placed while its body moves it, and is refused naming the entity to place relative.
+fn void refuseLooseShape(const ref Records r, const ref string entity, const ref string body,
+                         const ref DynamicArray<Family> families, const ref SortedMap<string, isize> familyOf,
+                         const ref SortedMap<string, string> mover, const ref SortedMap<string, string> sent, ref Refusals no) {
+    string where = copy r.declOf(entity: entity).where();
+    string shape = subjectOf(path: entity) + " holds `Collider` under `" + body + "`, which holds `Body`, so it is a shape of that body";
+    string within = ": a shape moving within its body is not built yet, so give it a body of its own, `\"Body\": { \"motion\": \"Kinematic\" }`, which follows the place its chain composes each step";
+    string e = copy entity;
+    while (!e.isEmpty() && e != body && familyOf.contains(key: e)) {
+        isize fi = familyOf.getRef(key: e);
+        if (mover.contains(key: families[fi].root())) {
+            string who = copy mover.getRef(key: families[fi].root());
+            bool sends = sent.contains(key: families[fi].root());
+            string kind = sends ? copy sent.getRef(key: families[fi].root()) : "";
+            if (e == entity && sends) {
+                no.add(where: where, what: shape + ", and processor `${who}` sends `${kind}`, which may be delivered to it" + within);
+            } else if (e == entity) {
+                no.add(where: where, what: shape + ", and processor `${who}` writes its transform" + within);
+            } else if (sends) {
+                no.add(where: where, what: shape + ", and moves with `${e}`, to which processor `${who}` sends `${kind}`" + within);
+            } else {
+                no.add(where: where, what: shape + ", and moves with `${e}`, whose transform processor `${who}` writes" + within);
+            }
+            return;
+        }
+        if (heldAs(fam: families[fi], path: relativeTransform()).isEmpty()) {
+            if (e == entity) {
+                no.add(where: where, what: shape + ", which moves it, and its `WorldTransform` stays where it is placed: place it relative to its body, `RelativeTransform` in place of `WorldTransform`");
+            } else {
+                no.add(where: where, what: shape + ", which moves it, and it is placed relative to `${e}`, whose `WorldTransform` stays where it is placed: place `${e}` relative to its parent, `RelativeTransform` in place of `WorldTransform`");
+            }
+            return;
+        }
+        string up = parentOf(path: e);
+        while (!up.isEmpty() && up != body && familyOf.contains(key: up)
+               && heldAs(fam: families[familyOf.getRef(key: up)], path: transformInterface()).isEmpty()) {
+            up = parentOf(path: up);
+        }
+        e = give up;
+    }
+}
+
+// A body with no shape anywhere is refused at build, naming the fix (physics.md § Decided, 2026-12-18, question 37): its
+// shapes are its own entity's `Collider` and each one below it on an entity that holds no `Body` of its own.
+fn void refuseShapelessBodies(const ref Records r, const ref DynamicArray<Family> families, ref Refusals no) {
+    SortedMap<string, bool> shaped = SortedMap.empty();
+    foreach (const ref Family fam in families.iterConst()) {
+        if (heldAs(fam: fam, path: colliderPath()).isEmpty()) { continue; }
+        bool own = !heldAs(fam: fam, path: bodyPath()).isEmpty();
+        foreach (const ref string m in fam.members().iterConst()) {
+            string body = own ? copy m : bodyAbove(families: families, entity: m);
+            if (!body.isEmpty()) { shaped.put(key: copy body, value: true); }
+        }
+    }
+    foreach (const ref Family fam in families.iterConst()) {
+        if (heldAs(fam: fam, path: bodyPath()).isEmpty()) { continue; }
+        foreach (const ref string m in fam.members().iterConst()) {
+            if (shaped.contains(key: m)) { continue; }
+            string where = copy r.declOf(entity: m).where();
+            no.add(where: where,
+                   what: subjectOf(path: m) + " holds `Body` and no shape: give it a `Collider`, on its own entity or on an entity below it that holds no `Body` of its own");
+        }
     }
 }
 
