@@ -6010,14 +6010,31 @@ commit:
   2.0.0-dev.3.10, which every case's document is checked on, reads four extensions fewer than its `main` at `40a561d`,
   `KHR_materials_retroreflection` and `KHR_node_hoverability`, `_selectability` and `_visibility`, and so names them
   `UNSUPPORTED_EXTENSION` where `main` does not; the loader follows `main`, as each of its rules does.
+- **Its session of 2026-12-19, later: the rules the diff found unnamed, but the image rules,** built above
+  (rendering.md § Decided, 2026-12-19, the built entry), kama-graphics bac8ecf to ec82912, fourteen commits: a
+  primitive's tangent space, its morph targets, a skin, its node, its inverse bind matrices' values and its influences,
+  and `UNDECLARED_EXTENSION` on each object and inside each extension the validator loads, `issues()` naming 85 of the
+  validator's codes. The owner answered two questions on the way, each asked with the problem and the peers read at
+  source first: every rule of a skin or a morph target whose inputs the loader reads now ("All readable now") and every
+  object's `extensions` read for its names ("Hand-read names now", rendering.md § Decided, 2026-12-19, both entries).
+  Every case green on its first run was proved by mutation: 558, each run alone, up to three worktrees side by side,
+  the 21 missed each given a case and caught on their re-run, and 3 shown equivalent. Settled on the way for the owner
+  to object to, each in the built entry: the validator's source followed where its npm build differs; a FLOAT JOINTS
+  primitive held to no influence; nothing inside an extension `extensionsUsed` does not list read for any rule, which
+  reverses the step before's reading of `EXT_mesh_features` and `EXT_structural_metadata` undeclared; and nothing
+  inside `KHR_lights_punctual` named with `loadLights()` off. Nothing is pushed: kama-graphics is 14 commits past
+  `origin/main` (`1343902`), its CI not yet run on them.
 - **Next here,** each the owner's first where it is a decision:
-  1. **the rules the diff against the validator found the loader does not name yet,** each read with the step that
-     reads what it checks, or asked first where none does: `NODE_SKINNED_MESH_NON_ROOT`; a morph target's link rules
-     and its accessors' and views' uses; `IMAGE_NPOT_DIMENSIONS` and the image rules, the image's data unread;
-     `UNUSED_MESH_TANGENT` and the tangent-space notes; and `UNDECLARED_EXTENSION` (rendering.md's built entry of
-     2026-12-18). Each falls in GFX-2's first part, the loader core, which the Linux box holds claimed (kama-graphics
-     `a29709b`), but the image rules, which come with its second part, textures and images, not yet claimed;
-  2. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
+  1. **the three rules glTF-Validator names as it reads an object's `extensions` beside `UNDECLARED_EXTENSION`,**
+     which the loader can read now and does not name, a question for the owner (`lib/src/utils.dart:528-590`): an
+     extension the validator loads on an object it is not for, `UNEXPECTED_EXTENSION_OBJECT`, an Error, such as a
+     material's `KHR_lights_punctual`; `KHR_materials_unlit` or `KHR_materials_pbrSpecularGlossiness` beside another
+     extension on its material, `MULTIPLE_EXTENSIONS`, a Warning; and an extension whose value is not an object,
+     `TYPE_MISMATCH`, which the validator names for any extension, read or not, where the loader refuses one it reads
+     and skips the rest;
+  2. **the image rules,** `IMAGE_NPOT_DIMENSIONS` and the rest, with GFX-2's second part, textures and images, not yet
+     claimed, the last of the rules the diff of 2026-12-18 found unnamed;
+  3. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
      each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then.
 
   Then `load(path:)` with the vendored corpus (1e). kama-graphics' own pin stays at 0.9.1126 until `@kama/gpu` 0.1.1 is

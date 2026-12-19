@@ -5281,3 +5281,75 @@ the chat that day.
   inside it, and each name `extensionsUsed` does not list is `UNDECLARED_EXTENSION` at it. **Rejected:** naming it among
   the 34 extensions the loader reads alone, which misses an unknown one; and waiting for KY-90, after which each kind
   still needs an `extensions` member for its names to be handed back.
+- **2026-12-19, built: the rules the diff of 2026-12-18 found unnamed, but the image rules, so a primitive's tangent
+  space, its morph targets, a skin, its node and its influences, and `UNDECLARED_EXTENSION`** (kama-graphics bac8ecf to
+  ec82912), as the owner's two entries above have it, each named as glTF-Validator's source (`40a561d`) names it, at its
+  place in the validator's order:
+  - **a primitive's tangent space** (bac8ecf): a normal map that needs one, the material's `normalTexture`, an
+    anisotropy's or a clearcoat's, on a primitive without both `NORMAL` and `TANGENT`,
+    `MESH_PRIMITIVE_GENERATED_TANGENT_SPACE`, a Warning, where the `normalTexture` gives one to generate it from, else
+    `MESH_PRIMITIVE_NO_TANGENT_SPACE`; and a `TANGENT` no map of its material needs, or of a primitive with no material,
+    `UNUSED_MESH_TANGENT`, a note;
+  - **a primitive's morph targets** (57284c9): read, an empty list or target and a name a target cannot have, and a
+    count other than its mesh's first primitive's, `MESH_PRIMITIVES_UNEQUAL_TARGETS_COUNT`; linked, each target's
+    attributes, their uses, `MESH_PRIMITIVE_MORPH_TARGET_NO_BASE_ACCESSOR` and `_INVALID_ATTRIBUTE_COUNT`, a POSITION's
+    bounds, the format by a target's own list, and the alignment and byteStride, shared with the attributes'. A list
+    holding an empty target is read as none;
+  - **a skin and its node** (a7c93bf, 2656def and 14801b7): a skin on a node with no mesh, `UNSATISFIED_DEPENDENCY`, and
+    `NODE_SKIN_WITH_NON_SKINNED_MESH` and `NODE_SKINNED_MESH_WITHOUT_SKIN`, its sets counted as the validator counts
+    them; a skin's joints empty or listed twice, `SKIN_NO_COMMON_ROOT`, its inverse bind matrices' uses,
+    `SKIN_IBM_ACCESSOR_WITH_BYTESTRIDE`, `SKIN_IBM_INVALID_FORMAT` and `INVALID_IBM_ACCESSOR_COUNT`, and
+    `SKIN_SKELETON_INVALID`; and once the file is linked, a skinned node's own transform, an ancestor's,
+    `NODE_SKINNED_MESH_LOCAL_TRANSFORMS` and `_PARENT_TRANSFORMS`, its parent, `NODE_SKINNED_MESH_NON_ROOT`, a note, and
+    a scene holding it without its joints' root, `NODE_SKIN_NO_SCENE`;
+  - **a skin's inverse bind matrices' values** (d5c517a): their data read and checked as an attribute's, and a FLOAT
+    MAT4's bottom row other than 0, 0, 0, 1, `ACCESSOR_INVALID_IBM`, as `IbmMatrixFloatChecker`;
+  - **a skinned primitive's influences** (1c627f1), after every accessor's data, as `InfluencesChecker` walks them, held
+    to the skin with the fewest joints: `ACCESSOR_JOINTS_INDEX_OOB`, `_DUPLICATE`, `ACCESSOR_WEIGHTS_NEGATIVE`,
+    `_NON_NORMALIZED`, its sum of each nonzero weight whose joint the vertex names first, rounded to float32 at each,
+    held within 2e-7 a weight summed (`validate_accessors.dart:300-330`), and `ACCESSOR_JOINTS_USED_ZERO_WEIGHT`, each
+    once at its attribute, counted;
+  - **`UNDECLARED_EXTENSION`** (8a71a74, 60e9c29, 19fb7e0, b6c4829 and ec82912), as the owner's "Hand-read names now":
+    each of the 29 kinds' `extensions` read for its names, a hand reader keeping them where a derived one read it, the
+    records read as `type value` becoming resources that keep theirs; each name `extensionsUsed` does not list named at
+    its object's place; and inside each extension the validator loads, one of its 22 the list names, the names within
+    it, after the extension's own members, as each `fromMap` reads them last: the 13 material extensions', a texture
+    map's `KHR_texture_transform`'s, a texture's `EXT_texture_webp`'s, a channel target's `KHR_animation_pointer`'s, a
+    primitive's `KHR_materials_variants`' and its mappings', a node's `KHR_lights_punctual`'s and three `KHR_node_*`'s,
+    and the file's `KHR_lights_punctual`'s, each light's and each spot's, and its `KHR_materials_variants`' and each
+    variant's. Each `extensions` read, and each extension read for it, is refused where it is not an object or its JSON
+    is broken. `issues()` names 85 of the validator's codes.
+
+  **Settled at the step, for the owner to object to,** each following a precedent of the loader's or the validator's:
+  - **where the validator's npm build 2.0.0-dev.3.10 and its source differ, the loader follows the source,** as the
+    entry above found for four extensions: `NODE_SKINNED_MESH_PARENT_TRANSFORMS`, which the build predates, and
+    `NODE_SKINNED_MESH_NON_ROOT` a note (its 2be17ea, #247); a UINT weight read over 4294967295, where dart2js reads the
+    validator's `(1 << 32) - 1` as -1 and the build negates each; and the names inside `KHR_materials_retroreflection`
+    and the three `KHR_node_*`, which the build does not load;
+  - **a primitive whose JOINTS are FLOAT is held to no influence rule:** glTF names that format an error, which the
+    loader names (`MESH_PRIMITIVE_ATTRIBUTES_ACCESSOR_INVALID_FORMAT`), and the npm build stops on it with a TypeError;
+  - **nothing inside an extension `extensionsUsed` does not list is read for any rule,** an issue, a TEXCOORD set, a
+    tangent space or a use, as the validator loads none (`lib/src/utils.dart:545-549`) and glTF-Transform `c5cfdeb`
+    reads none (`packages/core/src/io/reader.ts:73`): this reverses the entry above's "each is read where the file does
+    not declare it", for `EXT_mesh_features` and `EXT_structural_metadata`, and the precedent it followed, a material
+    extension's maps; an object only such an extension names is `UNUSED_OBJECT`. A declared
+    `KHR_materials_diffuse_transmission`'s maps are read as the owner's 17 (2026-12-18);
+  - **a refusal inside such an extension is kept:** its `extensions`, or a member the loader reads, of the wrong type is
+    refused, as the document is read before it is held to the list;
+  - **with `loadLights()` off, nothing inside `KHR_lights_punctual`, the root's or a node's, is named,** as a light's
+    other issues are not, and a camera's own names are not with `loadCameras()` off;
+  - **a variant that is not an object is refused,** where the validator names `ARRAY_TYPE_MISMATCH`, as each is now read
+    for its names.
+
+  Each commit's cases were written first, each document listed by glTF-Validator's npm build as the cases want but where
+  it differs from the source as above, and its code proved by mutation, each run alone and the code restored byte for
+  byte, two or three worktrees side by side: the tangent space's 39, all caught; the morph targets' 79, 72 caught at
+  first, the 5 missed each given a case (7cf17ba) and caught on their re-run, and 2 shown equivalent, a normalized FLOAT
+  held, which is refused before it is read, and an empty list read whole, which each of its four readers reads alike;
+  the skin's 21, 44 and 45, 106 caught at first, the 3 missed given cases (7cf17ba and d5c517a) and caught, and one
+  shown equivalent, a normalized FLOAT again; the inverse bind matrices' 17 and the influences' 86, 90 caught at first,
+  the 13 missed given cases (4f66ec4) and caught; and `UNDECLARED_EXTENSION`'s 52, 64, 30, 36 and 45, all 227 caught,
+  three of them written again where kama refused to build their first form, as a mutation it refuses is not caught.
+  Natively on 0.9.1126 in debug, on the 4090: 1,322 cases, none failed (1,277 before). On 0.9.1165 the new code checks,
+  the older test files' 12 errors and `@kama/gpu` 0.1.0's left as before; the cube's web code is unchanged to the byte,
+  207,841 B on emcc 7.0.4.
