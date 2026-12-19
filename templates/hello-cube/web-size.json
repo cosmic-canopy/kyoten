@@ -270,6 +270,15 @@
       "js": 21880,
       "code": 375303,
       "why": "@kama/graphics 309f90a -> 91f5709 in kyoten's .siblings (the eighty-fifth session), the Linux box's work on the WGSL compiler since 34d6580, the last entry's, whose 309f90a moved only its cube's record: a program's own node of a kind that takes arguments refused in words (fea8287), a graph of any depth freed from a to-do list (93aacf0), a compile's time growing with its graph's size, not its square (a2f5a9c), the compiler's walks keeping their own stack (7a44954), a value read once written as a let past 32 levels (ffb13df), and a module a browser would refuse for its nesting refused, its line named (c2073ef, 91f5709). 10,095 B more: the wasm 10,043 B more and the JS 52 B more. @kama/graphics' own cube records the same commits at 9,817 B more on kama 0.9.1126 (its examples/cube/web-size.json: 1,041, 2,000, 648, 2,839, 354 and 3,231 B more, then 296 B less), the node compiler being linked into every program that draws. Measured on the Windows box"
+    },
+    {
+      "date": "2026-12-18",
+      "kama": "0.9.1165+gab82a732",
+      "emcc": "7.0.4",
+      "wasm": 353107,
+      "js": 21880,
+      "code": 374987,
+      "why": "@kama/graphics 91f5709 -> 123ebe8 in kyoten's .siblings (the eighty-ninth session): the Linux box's glTF loader since, its meshes, materials, a node's mesh in its scene, a file's cameras and lights and its texture maps, which no game reaches yet, and the line the library prints of a misuse written in one place, a module of its own (87e97f2), where the renderer and the scene graph each had a copy. The wasm 316 B less and the JS the same to the byte; fps's wasm, on the same move, is the same length with 1,632 of its bytes in another order."
     }
   ]
 }
