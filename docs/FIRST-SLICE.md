@@ -446,8 +446,23 @@ layer's block or each alone, a prefab or a placement overriding it, the first st
 streaming source able to hold the simulation and a simulated entity appearing on a recorded step (components.md
 § Decided, 2026-12-19); the `kyoten` tool serves a web build's files while it runs one, with CORS, the content tools
 and the pipeline hooking into what kyoten hosts; and the asset manifest is a file the tool writes at `kyoten generate`.
+
+**The ninetieth session** found CI on `15f87f8` green on all seven jobs (run 50466560555). It ran the asynchronous
+load's probe before any of it is built (content-delivery-tool.md § Decided, 2026-12-19, question 15, its probe;
+`.scratch/s90/fetch-probe/`):
+- **The host:** a native kama program, the tool's server's prototype, on one `TcpListener` thread, ran
+  `kama run --target WASM --headless` and served a file on a port of its own.
+- **The page:** it fetched the file with CORS and `integrity`, polling the fetches once a tick, and kama hashed the
+  body again in wasm memory.
+- **Where it ran:** Edge 159, Firefox 160 and Chrome for Testing 157, debug and release, unthreaded and threaded,
+  every leg alike.
+- **What it showed:** a missing file asked with `integrity` is refused as a wrong hash or a missing CORS header is,
+  so the web's load must learn why another way (question 18, asked). CORP is not needed under COEP.
+
+Laying out the manifest at `kyoten generate` raised question 17, how a component's field names a file, which part 1
+needs before anything else, since no record names a file until part 2.
 **Next:**
-- **CI on the push,** read first: kyoten's run on this session's push, every leg. Run 50449083634 on `1ab9669` ended
+- **CI on the push,** read first: kyoten's run on this session's push, every leg. Run 50466560555 on `15f87f8` ended
   green on all seven jobs.
 - **`@kama/jolt` 0.1.1 published,** at the owner's word (2026-12-16), from the Mac with the first kama release at 0.9.1165
   or later (kama-jolt's JOLT-16): the registry's index does not carry a package's floor yet, so a `^0.1.0` resolved on
@@ -479,10 +494,17 @@ and the pipeline hooking into what kyoten hosts; and the asset manifest is a fil
   `123ebe8`), so the Linux box is asked for nothing. KYR-10's four parts in ROADMAP's order, the Windows box's;
   `@kama/jolt`'s triangle mesh and convex hull, which the third needs, are built (JOLT-3, kama-jolt `8722f78`). **The
   first part, the asynchronous load, is decided** (content-delivery-tool.md § Decided, 2026-12-19, questions 13 to 16)
-  and built next, test-first: first a probe that a page under `kama run --target WASM --headless` fetches a file the
-  `kyoten` tool serves on a port of its own, with CORS and `integrity`, in each pinned browser; then the manifest at
-  `kyoten generate`, the native loader thread, the web's `fetch` in kyoten's JS, the states and `appears` on the one
-  zone and the layer `main` built, and the first step waiting. Then parts 2 to 4, then steps 14 and 15.
+  and built next, test-first. ~~First a probe that a page under `kama run --target WASM --headless` fetches a file the
+  `kyoten` tool serves on a port of its own, with CORS and `integrity`, in each pinned browser~~ **done** (the
+  ninetieth session, above). Then, once questions 17 and 18 are answered (content-delivery-tool.md, the ninetieth
+  session's):
+  - the manifest at `kyoten generate`;
+  - the native loader thread;
+  - the web's `fetch` in kyoten's JS, and the tool serving the build's files;
+  - the states and `appears` on the one zone and the layer `main` built;
+  - the first step waiting.
+
+  Then parts 2 to 4, then steps 14 and 15.
 - **KYR-62's second part, as decided** (components.md § Decided, 2026-12-12), red first, in this order:
   1. ~~the engine's `Found<C>`, the `Current<C>` contract and the `Send<C>` queue in `kyoten::world`, and a `Handle`
      that names no entity, for a field a record leaves out~~ **built** (the seventy-fifth session; components.md

@@ -4,7 +4,8 @@
 3 to 8 and 10 are decided in part (2026-11-16): how a built asset is keyed, packed, named, matched to the code, hosted,
 fetched on the web and checked. Question 4's id scheme, a path, is decided (2026-12-19), and so is the asynchronous
 load, built now. What each leaves open, and questions 2, 9, 11 and 12, are still questions. Of the asynchronous load's
-four, asked in the eighty-ninth session, all four are decided (2026-12-19).
+four, asked in the eighty-ninth session, all four are decided (2026-12-19). Questions 17 and 18, raised in the
+ninetieth session by laying out the manifest and by the probe, are asked.
 
 ## What the vision asks
 
@@ -195,6 +196,44 @@ manifest holds its hash; the id's scheme is still open.
       copies into the build named by their hashes, read at start with the records, as Unity's Addressables read their
       catalog, so content can change without a new build of the code.
     - Or compiled into the generated code, with nothing to read at start, and a changed asset a new build.
+17. **How a component's field names a file** (the ninetieth session, laying out the manifest at `kyoten generate`). A
+    record names a file by its path (question 4), and the tool hashes each file a record places into the manifest
+    (question 16). Part 2's `Mesh` names one (`"model": "models/kit.glb"`), and a game's own component may too, such as
+    a `Footsteps` component's `"clip": "sounds/step.ogg"`. The tool reads a component's fields from kama's answer, so it
+    can tell a field that names a file only by the field's type. A `string` says nothing. No record names a file until
+    part 2, so part 1 needs this answered before anything else.
+    - A typed asset handle, `Asset<K>`, beside `Handle` in `kyoten::frame`, `K` the kind of file, which records write as
+      the path:
+      - **Kinds:** the engine's first is raw bytes, as Unity's `TextAsset` holds a `.bytes` file. A model follows with
+        part 2 and a texture with step 14, and a game may add its own kind.
+      - **At build:** a path naming no file, or a file its kind does not read, is refused, naming the record.
+        `generate` lists the file in the manifest.
+      - **At load:** the loader asks for the file, and the entity holding the field appears once it has arrived
+        (question 14).
+      - **In a processor:** the field holds the asset's handle. A processor reads the asset read-only through the
+        kind's store, which it takes as it takes a world component (`const ref Assets<Bytes>`).
+      - **Beside the world, not in it:** an asset is never written, and the manifest's hash already pins it in a save
+        (2026-11-16's item 6).
+      - **The peers:** Bevy's `Handle<Mesh>`, written in a scene as `Path("models/…")` and read through
+        `Assets<Mesh>::get`; Godot's `Ref<Mesh>` with its type hint; Unreal's `TSoftObjectPtr<UStaticMesh>`; and Unity
+        Addressables' `AssetReferenceT<T>`.
+    - Or the same handle untyped, `Asset`, the kind told by the file's extension, so a wrong kind is found only when
+      read, as Unity's `AssetReference` and Bevy's `UntypedHandle` allow.
+    - Or a `string` field, with a record of its own telling the tool which fields name files: two places to keep in
+      step.
+18. **Why a load failed, on the web** (the ninetieth session's probe, under question 15's entry in § Decided). The
+    browser refuses a `fetch` given `integrity` with one error when any of four things went wrong: the file is not on
+    the asset host (a 404, such as a deploy that missed it), the host sent no CORS header (a misconfigured CDN), the bytes
+    differ from the manifest's hash (a stale cache, a damaged or altered copy), or the network dropped. Edge and Chrome
+    said `TypeError: Failed to fetch` for each, and Firefox `NetworkError when attempting to fetch resource.`. Natively,
+    the loader thread knows which.
+    - On a refusal, the same URL asked once more without `integrity`, as a `HEAD`: a status names a missing file, a
+      second refusal names the host or the network, and a 200 leaves the hash. The browser still checks every file
+      itself, and only a failure costs the second request.
+    - Or every file fetched without `integrity`, its status read, and its hash checked by the engine: by kama's
+      SHA-256 in wasm, or by `crypto.subtle`, which only a secure context has. This replaces the browser's check that
+      2026-11-16's item 9 decided.
+    - Or the refusal reported as it is, with no reason: the browser's console says why, but the game cannot.
 
 ## Decided
 
@@ -324,6 +363,29 @@ manifest holds its hash; the id's scheme is still open.
      - **Rejected:** kama placing files beside the page, never preloaded, for `kama run` to serve on the page's origin,
        which leaves the web half waiting on kama and meets the cross-origin case only when a game ships; and preloading
        in development, a stopgap.
+     - **The probe before the build** (the ninetieth session, 2026-12-19, on the 0.9.1165 pin; `.scratch/s90/fetch-probe/`).
+       The host was a native kama program on one thread. It bound a `TcpListener` to `127.0.0.1` on port 0, served a
+       300,000 B file, and accepted with a 50 ms deadline, asking `Process.tryWait()` between requests. It ran
+       `kama run --target WASM --headless` with its address and the file's `sha256-…` handed through `-- <args>`. The
+       page ran on `std::app`'s loop: its JS started seven fetches at once, and kama polled them once a tick. It then
+       copied the body into wasm memory, where kama hashed it again.
+       - **Where it ran:** Edge 159 as installed, the pinned Firefox 160 and the pinned Chrome for Testing 157, each
+         debug and release. The release builds ran Closure, which kept `integrity`. Each also ran as a page built
+         threaded, whose fetches were made from a worker, `crossOriginIsolated`. Chrome as installed is not on the
+         Windows box, so it was not run.
+       - **Every leg answered the same:**
+         - the right `integrity` with CORS arrived whole in 8 to 80 ms, and kama's hash of it in wasm memory matched;
+         - a wrong `integrity` was refused;
+         - a host sending no `Access-Control-Allow-Origin` was refused, with or without `integrity`;
+         - **a missing file asked with `integrity` was refused the same way.** Edge and Chrome said
+           `TypeError: Failed to fetch`, and Firefox `TypeError: NetworkError when attempting to fetch resource.`, so a
+           page cannot tell a 404 from a wrong hash or from a missing CORS header by the refusal alone. Asked without
+           `integrity`, the 404 is a status the page reads;
+         - **CORP is not needed for a threaded build:** under COEP `require-corp`, a fetch with CORS and no
+           `Cross-Origin-Resource-Policy` arrived on every leg. A CORS request needs no CORP, and the tool sends it
+           anyway, harmless, for a resource a page loads without CORS.
+       - **One thread was enough** for a page's seven requests at once, each answered in turn while `tryWait` watched
+         kama's run, and the host ended with the run's status.
   2. **Question 16: the asset manifest is a file the tool writes at `kyoten generate`.** The tool hashes each file a
      record places, again only where it changed, and copies each into the build named by its hash
      (`assets/<sha256>.glb`), with one manifest a content layer beside them. The game reads it at start with its
