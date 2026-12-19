@@ -469,6 +469,18 @@ answered both with the recommendation (content-delivery-tool.md § Decided, 2026
   SHA-256 against the manifest, as the native loader thread does. This amends 2026-11-16's item 9. Asked whether 18's
   first recommendation, `integrity` with a `HEAD` on a refusal, was the production answer, the probe's cases 8 and 9
   showed it was not, and it was withdrawn.
+
+Laying out `Asset<K>` raised question 19, how a kind is declared. The owner answered with the recommendation, asked
+again against kama's goals: one type implementing one contract, in code, its reader and its extensions, the build
+reading them through `kama query` once kama's KY-92 closes. Then the frame tier's half of part 1 was built, test-first,
+its 17 cases red first (`engine/tests/src/asset_tests.kama`):
+- `Asset<K>`, the file's slot in the stack's asset manifest, its default `none()`;
+- `AssetKind`, a kind's contract, its `read` ctor from a file's bytes, taken whole and owned, and its `extensions()`;
+- `Bytes`, the raw-bytes kind, which keeps a file's bytes with no copy;
+- `Assets<K>`, a kind's store: `has`, `getRef` and `length` as kama's maps have them, and the loader's `readInto`.
+
+The frame tier names `std::memory` for `Owned<Error>`, and holds the fence. A generic type's own constant cannot be
+assigned to its field (KY-93, filed).
 **Next:**
 - **CI on the push,** read first: kyoten's run on this session's push, every leg. Run 50466560555 on `15f87f8` ended
   green on all seven jobs.
@@ -508,8 +520,9 @@ answered both with the recommendation (content-delivery-tool.md § Decided, 2026
   Question 19 is answered too (content-delivery-tool.md § Decided, 2026-12-19): a kind is one type implementing one
   contract, in code, its reader and its extensions, the build reading them through `kama query` once KY-92 closes.
   Part 1's raw bytes read any file, so nothing waits on KY-92 until part 2's `Model`. Then, each test-first:
-  - `Asset<K>`, the kind's contract, the raw-bytes kind and `Assets<K>` in the engine; the tool finding each
-    `Asset<K>` field and checking its path at build; and the manifest at `kyoten generate`;
+  - ~~`Asset<K>`, the kind's contract, the raw-bytes kind and `Assets<K>` in the engine~~ **built** (the ninetieth
+    session, above); the tool finding each `Asset<K>` field and checking its path at build, and the loader lifting it
+    as it lifts a `Handle`'s path; and the manifest at `kyoten generate`;
   - the native loader thread, which reads and hashes each file;
   - the web's `fetch` in kyoten's JS, each file streamed into wasm memory and hashed by the engine, and the tool
     serving the build's files;

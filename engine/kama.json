@@ -18,7 +18,7 @@
   ],
   "modules": {
     ".": { "visibility": "public", "importsOnly": [] },
-    "frame": { "visibility": "public", "importsOnly": ["std::math", "std::collections"] },
+    "frame": { "visibility": "public", "importsOnly": ["std::math", "std::collections", "std::memory"] },
     "world": { "visibility": "public", "importsOnly": ["std::math", "std::collections", "frame"] },
     "records": { "visibility": "public", "importsOnly": ["std::collections", "std::memory", "frame"] },
     "input": { "visibility": "public",

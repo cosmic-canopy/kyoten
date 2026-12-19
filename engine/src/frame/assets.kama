@@ -1,0 +1,43 @@
+// kyoten::frame::Assets<K> — a kind's store: each file of kind `K` that has arrived, at its handle's slot
+// (content-delivery-tool.md § Decided, 2026-12-19, questions 17 and 19). Kind 3 of components § Decided, 2026-11-05:
+// "an asset store loaded with the zone and unchanged while it runs".
+//
+// - **A processor takes it read-only,** `const ref Assets<K>`, as it takes a world component, and the generated code
+//   hands it over. The loop keeps the stores beside the world, not in it, so a snapshot or a rollback copies the
+//   handles only.
+// - **Only the loader writes it, between steps,** reading each file that arrived through its kind's reader, so a store
+//   orders no processor.
+// - **Its reads are kama's maps':** `has` says whether a file is held, and `getRef` hands it over read-only and traps
+//   for one that is not, as `SortedMap.getRef` does. An entity naming a file appears once the file has arrived
+//   (question 14), so a processor reading its own entity's handle always finds it; `none()` and a handle copied from
+//   elsewhere are what `has` answers.
+
+import { Asset, AssetKind, std::collections::DynamicArray, std::collections::SortedMap, std::memory::Owned };
+
+export { Assets };
+
+type resource Assets<K: AssetKind<K>> {
+    SortedMap<uint32, K> held;
+
+    public default ctor empty() { this.held = SortedMap.empty(); }
+
+    // Whether the file a handle names has arrived and been read.
+    public const fn bool has(Asset<K> asset) { return this.held.contains(key: asset.slot()); }
+
+    // The file a handle names, read-only. It traps when the file is not held, as a map's `getRef` does.
+    public const fn const ref K getRef(Asset<K> asset) { return this.held.getRef(key: asset.slot()); }
+
+    // How many files the store holds.
+    public const fn isize length() { return this.held.length(); }
+
+    // The loader's: a file's bytes, their hash already checked, read through the kind's reader and held at the
+    // handle's slot, replacing what it held. A refusal is handed back with the kind's reason, and nothing is held.
+    public fn Result<Unit, Owned<Error>> readInto(Asset<K> asset, DynamicArray<uint8> bytes) {
+        Result<K, Owned<Error>> r = K.read(bytes: give bytes);
+        match (give r) {
+            case Ok(value: k): { this.held.put(key: asset.slot(), value: give k); }
+            case Err(error: e): { return Result::Err(error: give e); }
+        };
+        return Result::Ok(value: Unit::Unit);
+    }
+}

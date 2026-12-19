@@ -1,0 +1,144 @@
+// A typed asset handle, `Asset<K>`, the kind of file it names, and the kind's store (content-delivery-tool.md § Decided,
+// 2026-12-19, questions 17 and 19). A component names a file with an `Asset<K>`, which holds the file's slot in the
+// stack's asset manifest; a kind is one type implementing `AssetKind`, its reader from a file's bytes and the extensions
+// it reads; and a processor reads an asset through the kind's store, `Assets<K>`, which the loader fills as files arrive.
+
+import { Tally, kyoten::frame::Asset, kyoten::frame::AssetKind, kyoten::frame::Assets, kyoten::frame::Bytes,
+         std::collections::DynamicArray, std::memory::Owned,
+         std::serialization::text::json::serializeJsonBuffer, std::serialization::text::json::deserializeJsonBuffer };
+
+export { assetTests };
+
+// A component of the tests' own naming a file, its default naming none, so a case sees what a read leaves in place.
+@generate(Serializable, Deserializable)
+type value Footsteps {
+    @field public Asset<Bytes> clip;
+    @field public int32 loud = 0;
+    public default ctor make() { this.clip = Asset::<Bytes>.none(); }
+}
+
+// One whose handle is optional in its data, `@field(default)`, which takes the type's default.
+@generate(Deserializable)
+type value Quiet {
+    @field(default) public Asset<Bytes> clip;
+    @field public int32 loud;
+}
+
+// A kind of the tests' own: a file's first byte, refusing an empty file, so a case sees a kind's refusal and its reason.
+type value FirstByte implements AssetKind<This> {
+    uint8 first;
+    public ctor Result<FirstByte, Owned<Error>> read(DynamicArray<uint8> bytes) {
+        if (bytes.length() == 0) { return Result::Err(error: EmptyFile.make()); }
+        return Result::Ok(value: FirstByte.of(first: bytes[0]));
+    }
+    ctor of(uint8 first) { this.first = first; }
+    public static fn string extensions() { return "first"; }
+    public const fn uint8 value() { return this.first; }
+}
+
+type value EmptyFile implements Error {
+    public ctor make() { }
+    public const fn string message() { return "the file is empty"; }
+}
+
+fn DynamicArray<uint8> fileOf(uint8 a, uint8 b) {
+    DynamicArray<uint8> f = DynamicArray.empty();
+    f.add(item: a);
+    f.add(item: b);
+    return f;
+}
+
+fn void handle(ref Tally t) {
+    Asset<Bytes> none = Asset::<Bytes>.none();
+    uint32 last = Asset::<Bytes>::noneSlot;
+    t.verdict(name: "Asset: none() names no file, by the last slot, which no manifest issues",
+              why: none.slot() == last && last == 4294967295 ? "" : "it names another slot");
+    Asset<Bytes> three = Asset::<Bytes>.at(slot: 3);
+    t.verdict(name: "Asset: at(slot:) names the file at that slot of the manifest",
+              why: three.slot() == 3 ? "" : "it names another slot");
+    bool same = three == Asset::<Bytes>.at(slot: 3);
+    bool other = three == Asset::<Bytes>.at(slot: 4);
+    bool fromNone = three == none;
+    t.verdict(name: "Asset: two handles are equal when they name one slot",
+              why: same && !other && !fromNone ? "" : "equality does not follow the slot");
+    bool before = three < Asset::<Bytes>.at(slot: 4);
+    bool noneLast = three < none;
+    t.verdict(name: "Asset: handles order by slot, none() after every file",
+              why: before && noneLast ? "" : "the order is not the slot's");
+}
+
+fn void wireForm(ref Tally t) {
+    Footsteps f = Footsteps.make();
+    f.clip = Asset::<Bytes>.at(slot: 3);
+    Result<string, Owned<Error>> written = serializeJsonBuffer(v: f);
+    string text = match (give written) { case Ok(value: s): give s; case Err(error: e): "refused"; };
+    t.verdict(name: "Asset: kama writes it as its slot",
+              why: text == "{\"clip\":{\"slot\":3},\"loud\":0}" ? "" : "wrote " + text);
+    Result<Footsteps, Owned<Error>> back = deserializeJsonBuffer::<Footsteps>(src: copy text, strict: true);
+    bool same = match (back) { case Ok(value: v): v.clip == Asset::<Bytes>.at(slot: 3); case Err(error: e): false; };
+    t.verdict(name: "Asset: kama reads it back from its slot", why: same ? "" : "it read another handle, or refused it");
+    Asset<Bytes> made = Asset::<Bytes>.default();
+    t.verdict(name: "Asset: its default is none(), what kama makes when nothing names a file",
+              why: made == Asset::<Bytes>.none() ? "" : "its default names a file");
+    Result<Quiet, Owned<Error>> left = deserializeJsonBuffer::<Quiet>(src: "{\"loud\":2}", strict: true);
+    string none = match (left) {
+        case Ok(value: v): v.clip == Asset::<Bytes>.none() && v.loud == 2 ? "" : "it holds a file";
+        case Err(error: e): "refused: " + e.message();
+    };
+    t.verdict(name: "Asset: a field marked default that its data leaves out holds none()", why: none);
+    Result<Footsteps, Owned<Error>> path = deserializeJsonBuffer::<Footsteps>(src: "{\"clip\":\"sounds/step.ogg\"}", strict: true);
+    bool refused = match (path) { case Ok(value: v): false; case Err(error: e): true; };
+    t.verdict(name: "Asset: kama's reader refuses a path for one, which only the loader reads", why: refused ? "" : "it read one");
+}
+
+fn void rawBytes(ref Tally t) {
+    string any = Bytes::extensions();
+    t.verdict(name: "Bytes: reads a file of any extension", why: any == "*" ? "" : "it reads only " + any);
+    Result<Bytes, Owned<Error>> r = Bytes.read(bytes: fileOf(a: 7, b: 9));
+    string kept = match (r) {
+        case Ok(value: b): b.bytes().length() == 2 && b.bytes()[0] == 7 && b.bytes()[1] == 9 ? "" : "it kept other bytes";
+        case Err(error: e): "it refused the file: " + e.message();
+    };
+    t.verdict(name: "Bytes: keeps a file's bytes as they are", why: kept);
+    Result<Bytes, Owned<Error>> empty = Bytes.read(bytes: DynamicArray.empty());
+    string read = match (empty) {
+        case Ok(value: b): b.bytes().length() == 0 ? "" : "it holds bytes";
+        case Err(error: e): "it refused the file: " + e.message();
+    };
+    t.verdict(name: "Bytes: reads an empty file, holding no bytes", why: read);
+}
+
+fn void store(ref Tally t) {
+    Assets<Bytes> s = Assets.empty();
+    Asset<Bytes> three = Asset::<Bytes>.at(slot: 3);
+    bool none = !s.has(asset: three) && !s.has(asset: Asset::<Bytes>.none()) && s.length() == 0;
+    t.verdict(name: "Assets: an empty store holds no file", why: none ? "" : "it holds one");
+
+    Result<Unit, Owned<Error>> r = s.readInto(asset: three, bytes: fileOf(a: 7, b: 9));
+    string read = match (r) { case Ok(value: _): ""; case Err(error: e): "it refused: " + e.message(); };
+    bool held = s.has(asset: three) && s.length() == 1 && s.getRef(asset: three).bytes()[1] == 9;
+    bool alone = !s.has(asset: Asset::<Bytes>.at(slot: 4)) && !s.has(asset: Asset::<Bytes>.none());
+    t.verdict(name: "Assets: readInto reads a file through its kind and holds it at its handle's slot alone",
+              why: !read.isEmpty() ? read : held && alone ? "" : "it holds it elsewhere, or not at all");
+
+    Result<Unit, Owned<Error>> again = s.readInto(asset: three, bytes: fileOf(a: 1, b: 2));
+    bool replaced = again.isOk() && s.length() == 1 && s.getRef(asset: three).bytes()[1] == 2;
+    t.verdict(name: "Assets: reading a slot again replaces what it held", why: replaced ? "" : "it kept the first file");
+
+    Assets<FirstByte> firsts = Assets.empty();
+    Asset<FirstByte> one = Asset::<FirstByte>.at(slot: 1);
+    Result<Unit, Owned<Error>> no = firsts.readInto(asset: one, bytes: DynamicArray.empty());
+    string why = match (no) { case Ok(value: _): "it read an empty file"; case Err(error: e): e.message(); };
+    t.verdict(name: "Assets: a kind's refusal is handed back with its reason, and nothing is held",
+              why: why == "the file is empty" && !firsts.has(asset: one) && firsts.length() == 0 ? "" : why);
+    Result<Unit, Owned<Error>> yes = firsts.readInto(asset: one, bytes: fileOf(a: 5, b: 6));
+    t.verdict(name: "Assets: a store reads through its own kind's reader",
+              why: yes.isOk() && firsts.getRef(asset: one).value() == 5 ? "" : "it read another way");
+}
+
+fn void assetTests(ref Tally t) {
+    handle(t: t);
+    wireForm(t: t);
+    rawBytes(t: t);
+    store(t: t);
+}

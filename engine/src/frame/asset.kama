@@ -1,0 +1,46 @@
+// kyoten::frame::Asset<K> — a typed asset handle: a component's field naming a file, `K` the kind of file
+// (content-delivery-tool.md § Decided, 2026-12-19, question 17). It sits beside `Handle`, and kind 3 of components
+// § Decided, 2026-11-05: shared read-only data in an asset store, which a component names by handle alone.
+//
+// - **It holds the file's slot in the stack's asset manifest,** an entry the tool writes at `kyoten generate`
+//   (question 16). One path is one slot, so every entity naming a file holds one handle, and a slot is the same on
+//   every run, every peer and every replay of one stack: the manifest's hash joins the stack's identity
+//   (2026-11-16's item 6), which is what makes "the manifest's hash pins what a handle names in a save" hold.
+// - **Records write it as the file's path inside the content folder,** `"sounds/step.ogg"` (question 4), which the
+//   loader lifts out and turns into the file's handle, as it does a `Handle`'s entity path. kama's reader refuses a
+//   path for one, and its wire form is its slot, `{ "slot": 3 }`, for a save, a replay and the network.
+// - **A processor reads the file through its kind's store,** `const ref Assets<K>`, which the loader fills between
+//   steps as files arrive; an entity holding a handle appears once its file has arrived (question 14).
+// - **One handle names no file,** `none()`, its default: what a field holds when its record leaves it out. Its slot is
+//   the last, which no manifest issues, as `Handle::none()`'s, so it orders after every file's.
+// - `K` is never stored: a handle is 4 bytes whatever its kind, and `Asset<Bytes>` and `Asset<Model>` are different
+//   types, so a field names only a file its kind reads.
+
+import { AssetKind };
+
+export { Asset };
+
+@generate(Serializable, Deserializable)
+type value Asset<K: AssetKind<K>> implements Equatable<This>, Comparable<This> {
+    // The last slot, `noneSlot`, written as its literal: a generic type's field cannot take its own constant (KY-93).
+    @field(name: "slot") uint32 slotIndex = 4294967295;
+
+    // The slot of the handle that names no file, which no manifest issues.
+    public comptime uint32 noneSlot = 4294967295;
+
+    // The handle that names no file: what an `Asset<K>` field holds when nothing set it.
+    public default ctor none() { }
+
+    // The loader hands handles out from the manifest; a test makes its own.
+    public ctor at(uint32 slot) { this.slotIndex = slot; }
+
+    public const fn uint32 slot() { return this.slotIndex; }
+
+    public const fn bool equals(const ref Asset<K> other) { return this.slotIndex == other.slotIndex; }
+
+    public const fn Ordering compareTo(const ref Asset<K> other) {
+        if (this.slotIndex < other.slotIndex) { return Ordering::Less; }
+        if (this.slotIndex > other.slotIndex) { return Ordering::Greater; }
+        return Ordering::Equal;
+    }
+}
