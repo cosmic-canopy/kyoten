@@ -2153,7 +2153,8 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   proves, after the push. KYR-13's row has the order.
 
 **The Mac's session of 2026-12-18** (`@kama/audio`'s AUD-30, the upper tier's step 4, then AUD-47's first three parts,
-then step 5, the buses, then step 6, emitters and the listener). kyoten was 20 commits behind
+then step 5, the buses, then step 6, emitters and the listener, then step 7's question, a start reported, and
+`examples/sfx`'s first form). kyoten was 20 commits behind
 and fast-forwarded, and so were kama-gpu, kama-graphics, kama-jolt and fps, every checkout clean; kama-graphics' origin is
 ahead of `.siblings` by the Linux box's glTF work, the Windows box's to record. The package stays on kama 0.9.1136 for
 KAUD-22: kama's `dev`, read to about 0.9.1185 (`e036d66b`), still has KR-532 at its spike. On 0.9.1165, kyoten's pin, the
@@ -2259,10 +2260,38 @@ the package's to answer at its move.
   which holds part 3's code, all three were green. `8c3fd4d`'s was cancelled by `978c8f6`'s push, and the run on
   `80613e2`, which holds step 5's both parts, was cancelled by `828fc9d`'s, on which Linux and Windows were green;
   on `fe60bf4`, step 6's first part, Linux and Windows were green and macOS under way when `3c5a48f`, its second
-  part, was pushed.
-- **Next for the Mac:** step 7, `examples/sfx`'s first form: footsteps with variations around a listener and shots
-  past a limit stolen, on two buses, rendered to its golden on every leg and played live, muted, its FEATURES rows
-  measured there (kama-audio's AGENTS.audio.md, its **Next**).
+  part, was pushed. The runs on `3c5a48f` and `27a7d9f` were each cancelled by the push after them; on `dc985f0`, step
+  7's first part, Linux and Windows were green and macOS under way when `2643929` was pushed.
+- **Step 7's question decided by the owner** (kama-audio's decision 111, `27a7d9f`, "Report each start
+  (Recommended)"): the audio side reports the frame each source started on, an event on the way back beside `Ended`,
+  and the mixer answers it for each voice. The peers were read at source: Unity's `AudioSource.timeSamples`, FMOD Core's
+  `Channel::getPosition`, Wwise's `GetSourcePlayPosition` and miniaudio's `ma_sound_get_cursor_in_pcm_frames` each let
+  a game read where a playing sound is; Web Audio has none. Plays scheduled at a time, which music's quantized starts
+  will need, and a search of the live render were turned down. **This reaches kyoten's audio (KYR-15):** a game reads
+  the frame each of its sounds started on, to sync a subtitle, a line or a beat to it.
+- **Step 7's first part, built test-first** (`dc985f0`; details settled for the owner to object to):
+  `Event::Started(node, frame)` in the quantum a source's start lands in, the frame an `int64` on the context's clock;
+  `AudioBufferSourceNode.startFrame()`, `ConstantSourceNode.startFrame()` and `Mixer.startFrame(voice:)`, none until an
+  update reads it and none once a voice is freed; and three reports a row on the way back. 17 mutations, 14 caught, 2
+  more once their cases were sharpened, 1 shown equivalent; 694 cases natively and 674 on wasm, none failed. Its cost:
+  48 bytes a node row, the loop's context 57,392 B more natively (2.66 MB), and its page web code 437 B more after
+  brotli (144.0 KB), each re-recorded with its reason; its render's instructions did not move.
+- **Step 7's second part, its first piece, built** (`2643929`; details settled for the owner to object to):
+  `examples/sfx`, a program beside the loop. Its six WAVs, four footsteps and two shots, are written by its script. Its
+  scene is 13 cues over 3 s on a mixer of 64 voices with a fixed seed: steps with variations, random pitch and volume, at
+  a walker circling the listener; five shots past their limit of 3, the oldest stolen; two buses under the master, the
+  steps' ducked at the first shot and restored; and the listener moved once. `sfx offline` holds the scene to its golden
+  on every leg. `sfx live` plays it natively on the null device, its cues made as a game makes its plays, reads where
+  each play started, prints how far each landed past its update's playhead (0 to 128 frames here), and holds every
+  frame, bit for bit, to the scene rendered offline again from those frames. 12 mutations, all caught; no package code
+  changed. Its golden check and recording device are the loop's, copied, a stopgap the brief names, which a library of
+  the examples' harness replaces. **This reaches kyoten's audio (KYR-15):** a fps's sounds made as kyoten's audio
+  processor will make them, a frame's plays, a walker's emitter, buses and a duck, held frame for frame as they play
+  live.
+- **Next for the Mac:** step 7's second part, its next piece: `sfx live` on the web, on both routes, in the pinned
+  browsers, held to the scene rebuilt from where each play started, and how far each route lands a play past its
+  update's playhead, measured there; then the player's build, its costs, and the first part's FEATURES rows measured
+  there (kama-audio's AGENTS.audio.md, its **Next**).
 
 **The Mac's session of 2026-12-16** (`@kama/audio`'s cost rows, then AUD-30's first part, the fps's sounds). The
 package stays on kama 0.9.1136, as the owner chose for KAUD-22.
