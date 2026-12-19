@@ -3,7 +3,8 @@
 **Status:** draft, split out of KYR-29 on 2026-11-08 as KYR-66. Question 1, its name, is decided for now. Questions
 3 to 8 and 10 are decided in part (2026-11-16): how a built asset is keyed, packed, named, matched to the code, hosted,
 fetched on the web and checked. Question 4's id scheme, a path, is decided (2026-12-19), and so is the asynchronous
-load, built now. What each leaves open, and questions 2, 9, 11 and 12, are still questions.
+load, built now. What each leaves open, and questions 2, 9, 11 and 12, are still questions, and so are 13 to 16, the
+asynchronous load's, asked in the eighty-ninth session.
 
 ## What the vision asks
 
@@ -149,6 +150,34 @@ manifest holds its hash; the id's scheme is still open.
     - The lock or manifest of question 5, and a `kyoten` command that fetches and verifies (beside `kyoten generate`).
     - Whether a fresh clone fetches assets before it builds, as it generates code first (KY-28).
     - Whether captures share the store.
+13. **How the game asks for a file, and learns it arrived** (the asynchronous load, KYR-10's first part; the eighty-ninth
+    session). A file arrives frames after it is asked for, and a processor never waits or reads past its components.
+    - The engine's content module asks for each file a record places, and the platform answers between frames, as it
+      answers input (`pumped`), the content module making the file's parts before the next step; a game reads a zone's
+      or a file's state (loading, loaded, failed and why), as Godot's `load_threaded_get_status` and Bevy's `load_state`
+      are polled.
+    - Or a handle a game's own code holds as well, as Bevy's `Handle<A>`, for a file no record names.
+14. **What waits for a file: a zone made whole, or each model as it lands.** A body may step before the floor under it
+    has arrived, and a replay must make a streamed zone on the step its recording did.
+    - The zones a game starts in loaded before the first step, and a zone streamed later made whole on the step after
+      every file it places has arrived, that step recorded as a replay's input, as Unity's `allowSceneActivation` and
+      Unreal's level streaming make a level appear whole.
+    - Or each model's entity made at once and its parts as its file lands, as Bevy spawns a scene when its handle loads.
+15. **Where a web build fetches its files from while a game is developed.** `kyoten run --target WASM` is `kama run`,
+    which serves only the page's build products: kama places a file on the web only preloaded before `main`
+    (`preloadFiles`, `assets`). A shipped game's files are on an asset host (question 6), often another origin, where a
+    `fetch` with `integrity` must be CORS (Subresource Integrity § 5.3).
+    - The `kyoten` tool serving the game's built files itself while it runs a web build, on a port of its own, with
+      CORS and CORP, as an asset host serves them, as Unity's Addressables served content from the editor (its Hosting
+      Services, documented in 1.20).
+    - kama placing files beside the page, never preloaded, which `kama run` serves on the page's origin (a gap to
+      file), as Bevy's `assets/` folder sits beside its page; the web half waits for it.
+    - Preloaded in development and fetched only when shipped, a stopgap.
+16. **The asset manifest: where it lives and when it is written** (question 4's manifest, 2026-11-16's item 6).
+    - Written by the tool at `kyoten generate` from the records, one a content layer, a file beside the assets it
+      copies into the build named by their hashes, read at start with the records, as Unity's Addressables read their
+      catalog, so content can change without a new build of the code.
+    - Or compiled into the generated code, with nothing to read at start, and a changed asset a new build.
 
 ## Decided
 

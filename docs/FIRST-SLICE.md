@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-18, the eighty-eighth session's end)
+## Where it stands (2026-12-19, the eighty-ninth session's end)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -410,17 +410,46 @@ module does. It built, test-first (physics.md § Decided, 2026-12-18, its built 
 KYR-82, moving bodies, is done, its five parts built. fps's web code is 655,122 B, 3,303 B more, written with its reason
 (fps `34e4615`), and the hello cube holds at 375,303 B. Five details settled on the way are in the built entry, for the
 owner to object to.
+
+**The eighty-ninth session** found CI on `822389c` green on six of its seven jobs, macOS's part 2 among them, acquired
+again, Windows' part 3 still running at the session's end. It asked step 13's five questions in full over three rounds,
+and the owner answered (components, physics, content-delivery-tool and rendering § Decided, 2026-12-19; `0544b84`): a
+model is a file a record places, never a prefab; records say its collision; an asset is named by its path; the
+asynchronous load is built first; and the glTF loader and its node tree are `@kama/graphics`', which already gives the
+tree as `GLTF.scene()` (kama-graphics `123ebe8`), so the Linux box is asked for nothing. It built, test-first:
+- `@kama/jolt`'s JOLT-3 convex hull and triangle mesh (kama-jolt `8722f78`, pushed): `Shape.convexHull` and
+  `Shape.mesh`, each refusal answered as a `PhysicsError` before Jolt sees it, a mesh refused to every body that moves,
+  24 cases and its scene's hash re-recorded and held on every leg; its mutations follow, after the push. A sphere on a
+  mesh rests sunk by Jolt's penetration slop, 0.02 m (kama-jolt's AGENTS.jolt.md § Settled), and the character cases
+  its earlier mutations could not reach, a back face, internal edges and hit reduction, can now be written on a mesh;
+- `.siblings` moved to kama-graphics `123ebe8` and kama-jolt `8722f78` (`46a489d`): the engine's tests (1,372),
+  physics_jolt's (56), the tool's spin, drawn and template groups green natively in debug, and the games' web code
+  measured: the hello cube's 316 B less, its record lowered, and fps's 529 B more, its record raised with its reason
+  (fps `c03ac06`), its wasm the same 2,838,808 B either side with 1,632 of its bytes in another order, which brotli
+  packs worse.
+
+Part 5's mutations (KYR-82) are running on `../kyoten-wt-p5` (`.scratch/s89/mut/batch2.log`), and JOLT-3's on
+`../kama-jolt-s89` (`.scratch/s89/jmut/batch.log`); each goes on past the session, as the practice is. The asynchronous
+load, KYR-10's first part, is laid out from the code and its four questions asked (content-delivery-tool.md, questions
+13 to 16).
 **Next:**
-- **CI on the push,** read first: kyoten's run on this push, every leg; macOS's part 2 has not been acquired on the
-  last two pushes, so its groups last ran on macOS at `a399994`, and a re-run is a click on GitHub's Actions page.
-- **Part 5's mutations, as the practice,** on a worktree of `c668409` (`.scratch/s77/unlink-wt.ps1` to remove it): the
-  changed lines of the engine, Jolt's adapter and the tool, each on the fixture of the case it proves, the engine's
-  four cases and the adapter's five green on their first run among them.
+- **CI on the push,** read first: kyoten's run on this session's push, every leg, and run 50425793439's Windows part 3,
+  the one job of `822389c`'s still running at the eighty-ninth session's end.
+- **Part 5's mutations, read and finished:** 41, running since the eighty-ninth session on `../kyoten-wt-p5`, a
+  worktree of `c668409` (`.scratch/s89/mut/`, its log `batch2.log`), each on the fixture of the case it proves: each
+  miss sharpened or shown equivalent, the count in physics.md § Decided, 2026-12-18's built entry, and the worktree
+  removed with `.scratch/s77/unlink-wt.ps1`. P06, a part's turn applied in the wrong order, may survive, the cart's
+  and the wheel's turns both being about Y: a wheel turned about another axis sharpens it.
+- **JOLT-3's hull and mesh mutations,** 19, on `../kama-jolt-s89`, a worktree of kama-jolt `8722f78`
+  (`.scratch/s89/jmut/`, `python -I mutate.py` from a UCRT64 login shell, never Git Bash, one driver at a time): its log
+  read, each miss sharpened or shown equivalent, J05 (a point's z not checked finite) and J14 (a triangle's first index
+  not checked) likely among them, since no case puts a NaN in z or a bad index first, the count in kama-jolt's
+  AGENTS.jolt.md § Where things stand, and the worktree removed.
 - **`@kama/jolt` 0.1.1 published,** at the owner's word (2026-12-16), from the Mac with the first kama release at 0.9.1165
   or later (kama-jolt's JOLT-16): the registry's index does not carry a package's floor yet, so a `^0.1.0` resolved on
   a released compiler would pick 0.1.1 and be refused at install. Until then the override stands in, and no lock names
   it; physics_jolt names `^0.1.1` since `cb2804e`, the first of its code to need it. 0.1.1 carries JOLT-3's compound
-  (kama-jolt `3dc7cb6`), which physics_jolt needs since `c668409`.
+  (kama-jolt `3dc7cb6`), which physics_jolt needs since `c668409`, and its convex hull and triangle mesh (`8722f78`).
 - **The Mac,** after pulling, runs `tools/siblings.sh overrides` once and reinstalls
   (`tools/kama pkg install kama_workspace.json`); until then its gate fails naming that command. The Linux box's are
   done, and its `.kama-pin` is rebuilt at 0.9.1165 (2026-12-16), as the Mac's is (2026-12-14).
@@ -430,11 +459,6 @@ owner to object to.
   127 parentheses, 126 and 127 unary operators and an array's count at 128 and 129, each expected to compile at 128 and
   be refused, "maximum parser recursive depth reached", at 129. It confirms WebKit's count, read and not run
   (rendering.md § Decided, 2026-12-16, part 5's built entry); Safari has no headless mode, so it waits for the owner.
-- **`.siblings` moved to kama-graphics' newest,** `123ebe8` as of 2026-12-18, 49 commits past `91f5709`, which
-  `.siblings` still names: the Linux box's glTF meshes, materials, a node's mesh in its scene, a file's cameras and
-  lights, its texture maps, and the rules a file breaks, listed beside it (rendering.md § Decided, 2026-12-16 to
-  2026-12-18). No game loads a glTF file yet, so the games' web code is expected to hold; it is measured all the same,
-  with the engine's tests and the tool's drawn groups, `spin` and `template`.
 - **`@kama/graphics` 0.2.0 published** with its next release (0.1.1 until 2026-12-13, when `DirectionalLight`'s aim
   broke 0.1.0's API: web-and-native.md § Decided); the locks then name it, reinstalled.
 - **`@kama/gpu` 0.1.1 published** with `6f51118`'s `compilationInfo()`: `@kama/graphics`' own gate takes `@kama/gpu`
@@ -447,8 +471,12 @@ owner to object to.
   say its collision, `TriangleMesh` where it is placed and `ConvexHull` or `null` on a part; an asset is named by its
   path; the asynchronous load is built first, the web's `fetch` with `integrity` and natively off the main thread;
   and the loader and its node tree are `@kama/graphics`', which already gives the tree as `GLTF.scene()` (kama-graphics
-  `123ebe8`), so the Linux box is asked for nothing. KYR-10's four parts in ROADMAP's order, the Windows box's, with
-  `@kama/jolt`'s triangle mesh and convex hull (JOLT-3) first. Then steps 14 and 15.
+  `123ebe8`), so the Linux box is asked for nothing. KYR-10's four parts in ROADMAP's order, the Windows box's;
+  `@kama/jolt`'s triangle mesh and convex hull, which the third needs, are built (JOLT-3, kama-jolt `8722f78`). **The
+  first part, the asynchronous load, is laid out and its four questions asked** (content-delivery-tool.md, questions 13
+  to 16, the eighty-ninth session's end): how the game asks for a file and learns it arrived, what waits for one, where
+  a web build fetches from in development, since `kama run` serves only the page's build products, and where the asset
+  manifest lives. Built on the answers, test-first, then parts 2 to 4. Then steps 14 and 15.
 - **KYR-62's second part, as decided** (components.md § Decided, 2026-12-12), red first, in this order:
   1. ~~the engine's `Found<C>`, the `Current<C>` contract and the `Send<C>` queue in `kyoten::world`, and a `Handle`
      that names no entity, for a field a record leaves out~~ **built** (the seventy-fifth session; components.md
