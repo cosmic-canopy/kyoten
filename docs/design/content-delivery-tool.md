@@ -2,7 +2,8 @@
 
 **Status:** draft, split out of KYR-29 on 2026-11-08 as KYR-66. Question 1, its name, is decided for now. Questions
 3 to 8 and 10 are decided in part (2026-11-16): how a built asset is keyed, packed, named, matched to the code, hosted,
-fetched on the web and checked. What each leaves open, and questions 2, 9, 11 and 12, are still questions.
+fetched on the web and checked. Question 4's id scheme, a path, is decided (2026-12-19), and so is the asynchronous
+load, built now. What each leaves open, and questions 2, 9, 11 and 12, are still questions.
 
 ## What the vision asks
 
@@ -106,7 +107,8 @@ manifest holds its hash; the id's scheme is still open.
    - **Its relation to a pack:** is a bundle the heavy half of a pack, shipped and identified together, or separate
      with its own identity?
 4. **How a record names an asset.** *(Where the hash lives decided 2026-11-16, below: in the asset manifest, whose hash
-   the stack's identity covers. The id's scheme is still open.)* The open proposal is "by id and content hash":
+   the stack's identity covers. The id's scheme decided 2026-12-19, below: a path inside the content folder.)* The
+   open proposal is "by id and content hash":
    - **The id:** forge's UUIDv7, or a name a record already uses?
    - **Where the hash lives:** in each record, or in a manifest the stack's identity covers? This decides whether
      replays and saves pin asset contents as the replay doc assumes.
@@ -230,3 +232,34 @@ manifest holds its hash; the id's scheme is still open.
     manifest. Its "bundled on the web" becomes asset packs fetched when needed.
   - **What it keeps:** `std::asset` as the shipped source natively and on the Quest (project-database § Decided,
     2026-11-09), probed again when KYR-66 or the Quest leg comes.
+- **2026-12-19, the owner: question 4's id scheme is a path, and the asynchronous load is built now, as step 13's
+  first part** (the eighty-ninth session, step 13's questions 3 and 4, asked in full in the chat;
+  [components.md](components.md) § Decided, 2026-12-19, places a model by its path).
+  1. **A record names an asset by its path inside the content folder,** `models/house_walls.glb`, checked at build: a
+     path naming no file is refused, naming the record. The owner asked: "Is there an advantage to having the id
+     abstraction?" An id survives a move, at the cost of a second name to keep in step with the first and a file
+     beside each asset. Unity keeps a GUID in each asset's `.meta` (`AssetDatabase.AssetPathToGUID`), Godot 4 a
+     `uid://` beside the path, writing both in a scene's `ext_resource` (`uid=` and `path=`), and Bevy names an asset
+     by its path (`AssetPath`). Then: "A: the path (Recommended)".
+     - **A move is one command:** a `kyoten` command moves a file and rewrites every record naming it, so a move is
+       never a broken reference.
+     - **The asset manifest maps each path** to its SHA-256 and its place, as item 6 of 2026-11-16 maps an id.
+     - **Rejected:** forge's UUIDv7 in records, which forge keeps for its own catalogue; and both an id and a path, as
+       Godot writes, two names for one file.
+  2. **The asynchronous load is built now, as step 13's first part, on every platform.** A file is requested while the
+     game runs and its parts are made when it arrives, so a base level loads first and more streams in later, and
+     KYR-61's streaming decides what loads when without reworking the load. The owner asked: "what about streaming
+     assets? sometimes you want to load a base level and stream in more data." Then: "B: now (Recommended)".
+     - **On the web, through the browser's own `fetch`** with `integrity: "sha256-…"` (item 9 of 2026-11-16), from
+       kyoten's web code, since kama has no fetch (`@kama/http` is kama's KR-173, planned). **Natively, the file is
+       read off the main thread.**
+     - **The asset manifest and each file's SHA-256 are checked at load** on every platform.
+     - **The peers:** Godot's web export preloads its whole pack before the game starts (`startGame`), and Unity's
+       WebGL build downloads its data file first. Unity's Addressables, Bevy (its wasm reader, `fetch_with_str`),
+       PlayCanvas and Unreal's ChunkDownloader fetch when needed. None checks a download's hash by default.
+       Emscripten's own advice is to "minimize the amount of preloaded asset data".
+     - **Rejected:** (A) the first version reading every model before the game starts, through `std::asset`'s
+       preloaded files, with the asynchronous load later, which a streamed game would rework.
+     - **Its own questions come when its part is laid out:** the load's interface, what a zone shows while it waits,
+       the manifest's form and where the tool writes it.
+  - **This settles** the 2026-11-16 entry's open "question 4's id scheme".

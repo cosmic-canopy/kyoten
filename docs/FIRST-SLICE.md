@@ -441,10 +441,14 @@ owner to object to.
   0.1.0 from the registry, which kama 0.9.1156 and later refuse (KR-531), so its pin stays below 0.9.1156 until then.
   On that bump its glTF loader's KY-85 workaround can go: a named string handed to `nameMut()` takes `give` since
   0.9.1157.
-- **Step 13, the glTF level** (§ The order of work), KYR-82 done: `@kama/graphics`' GFX-2 loader core, claimed by
-  the Linux box, then KYR-10's first version, the glTF's node tree flattened into the same entities, its first part
-  claimed by the Windows box (2026-12-18), laid out from the code with its questions asked; where the level's
-  collision comes from is one of them. Then steps 14 and 15.
+- **Step 13, the glTF level** (§ The order of work), KYR-82 done, its five questions decided (the owner, 2026-12-19;
+  components, physics, content-delivery-tool and rendering § Decided, 2026-12-19): a model is a file a record places,
+  never a prefab, its nodes that entity's children, laid over by name, and a record may place one mesh of it; records
+  say its collision, `TriangleMesh` where it is placed and `ConvexHull` or `null` on a part; an asset is named by its
+  path; the asynchronous load is built first, the web's `fetch` with `integrity` and natively off the main thread;
+  and the loader and its node tree are `@kama/graphics`', which already gives the tree as `GLTF.scene()` (kama-graphics
+  `123ebe8`), so the Linux box is asked for nothing. KYR-10's four parts in ROADMAP's order, the Windows box's, with
+  `@kama/jolt`'s triangle mesh and convex hull (JOLT-3) first. Then steps 14 and 15.
 - **KYR-62's second part, as decided** (components.md § Decided, 2026-12-12), red first, in this order:
   1. ~~the engine's `Found<C>`, the `Current<C>` contract and the `Send<C>` queue in `kyoten::world`, and a `Handle`
      that names no entity, for a field a record leaves out~~ **built** (the seventy-fifth session; components.md
@@ -5822,8 +5826,9 @@ depth-first through the cube.
     collides first, then its head, a `RelativeTransform` child written in the prefab's `children`, then
     `Current<C>` and `Send<C>`, first used by the look written at the root. Moving bodies follow, KYR-82, before
     step 13 (physics.md § Decided, 2026-12-07).
-13. **The glTF level:** `@kama/graphics`' GFX-2 loader core, KYR-10's first version, and the glTF's node tree flattened
-    into the same entities until KYR-62. Where its collision comes from is that step's question.
+13. **The glTF level:** `@kama/graphics`' GFX-2 loader core, and KYR-10's first version on it, its four parts decided
+    on 2026-12-19 (ROADMAP's KYR-10): the asynchronous load; one mesh of a model placed; a collider from a mesh; and a
+    model placed, its nodes its entity's children, with its collision.
 14. **Textures:** GFX-2's KTX2 and images, on `@kama/image`'s IMG-4 and IMG-5.
 15. **The scale and A2's measurement:** GFX-2's instancing and culling, on `@kama/gpu`'s GPU-6 and GPU-7, and the
     display's rate held on the reference machines with frame time per phase reported, A1's numbers still holding.

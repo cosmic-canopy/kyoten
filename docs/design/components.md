@@ -1625,7 +1625,8 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
        relationship (part a) plus a world transform computed from the chain each step, parents before children, in a
        sorted order. It is KYR-62.
      - **Until then a glTF level's node tree is flattened at load** into entities with their world transforms. Slice
-       A's level is static, so nothing is lost.
+       A's level is static, so nothing is lost. *(Amended 2026-12-19, below: a model's nodes are kept as its entity's
+       children.)*
   6. **No `Name` component on day one.** Some engines give every entity a name at run time, for debugging, editor lists
      and finding by name (Unity's `GameObject.name`, Godot's `Node.name`, Bevy's `Name`; general knowledge). Here a
      placed entity's name lives in its zone's records, and the loader's map from placed names to handles answers "where
@@ -3957,3 +3958,47 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
   - **Built** (the eighty-sixth session, `7bc4656` and `095677d`, `live`'s cases sharpened in `62cb68d`): the
     renames, every fixture and game generating as before, and the value hook, checked at build and called from the
     generated delivery; physics.md § Decided, 2026-12-16, its built entry, holds the cases and the mutations.
+- **2026-12-19, the owner: step 13's question 1, (A) with (C): a model is a file a record places, never a prefab, and
+  its parts become that entity's children** (the eighty-ninth session, asked in full in the chat over three rounds;
+  questions 2 to 5 are in [physics.md](physics.md), [content-delivery-tool.md](content-delivery-tool.md) and
+  [rendering.md](rendering.md) § Decided, 2026-12-19). This amends question 8 part b (2026-11-07), which flattened a
+  glTF level's node tree at load until KYR-62. KYR-62 is done, and a model's nodes are kept.
+  - **The owner's question back,** on the first framing, a model as a prefab of its own: "A prefab is typically more
+    than just a 3d model isn't it? it typically is an engine file format that is an abstraction right?" Then, on the
+    second framing: "1 sounds good so far".
+  1. **A model is a 3D file, a glTF or a GLB, and never a prefab.** A prefab is kyoten's own: records of components,
+     which may place models, other prefabs, or both. `from` still means a prefab.
+  2. **A record places a model with `"model": "<path>"`,** on a prefab, a child or a placement, the path inside the
+     content folder (question 3). The file's nodes become that entity's children. Each is an entity named by its
+     node's name under its path (`house/door`), placed relative to its parent as the file places it
+     (`RelativeTransform`), and a node with a mesh is drawn with its `Mesh` and `Material`.
+  3. **A part is laid over by its name, as a child is:** beside `model`, the record's `children` adds components to a
+     part (a `Body`, a game's `Door`), changes its place, or drops it with `null`.
+  4. **One prefab places several models and prefabs:** a level is a prefab whose children place its platforms, its
+     buildings and its props, each a model or a prefab. The owner asked: "the level can be composed of multiple
+     platforms, terrain, etc. I assume A supports that?" Yes. A heightmap terrain is the world store's (question 9;
+     [physics.md](physics.md) § Decided, 2026-12-19).
+  5. **A part that a record names and the file no longer holds is refused at build,** naming the record, the part and
+     the parts the file holds, since a re-export can rename or remove a part. The peers load without the edit: Godot
+     warns at load that a node vanished (`scene/resources/packed_scene.cpp`), and the others keep the edit, orphaned,
+     or drop it without a word.
+  6. **(C) beside it: a record may place one mesh out of a model,** `"Mesh": { "model": "models/kit.glb", "mesh":
+     "crate" }`, a kit of parts in one file, which is Unreal's everyday case. `Mesh`'s form is in
+     [rendering.md](rendering.md) § Decided, 2026-12-19.
+  - **The peers, each read for this question:**
+
+    | Peer | A model in a level | An edit to one of its parts |
+    |---|---|---|
+    | Unity | a Model Prefab, read-only ("You can't edit Model Prefabs"), nested in a prefab or made a variant of | an override on the instance, or a variant's |
+    | Godot | an imported scene, instanced, its parts opened by Editable Children | an override in the instancing scene, by the node's path |
+    | PlayCanvas | a template made from the model | an override on the template's instance |
+    | Unreal | a `StaticMeshComponent` naming one mesh, the file split into meshes on import | a component of the actor, not a part of the file |
+    | Bevy | a scene spawned at run time from the file | code that finds a part after the spawn |
+
+  - **Rejected:** (B) a model as a prefab of its own, the first framing, which the owner questioned; flattening a model
+    into world places, question 8 part b's stopgap, which loses the parts a processor moves; and a part-name
+    convention, since one way says a thing.
+  - **Its own questions come when its part is laid out:** a node with no name, two siblings of one name, a file's
+    cameras and lights, and a scene other than the file's default.
+  - **Built in KYR-10's part 4,** on the node tree `@kama/graphics`' loader gives ([rendering.md](rendering.md)
+    § Decided, 2026-12-19).

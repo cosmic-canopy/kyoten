@@ -344,12 +344,12 @@ its library row.
 | `WorldTransform` | world tier | the kind that is already the world's, a root's: `zone` (a `ZoneCoord`, an `int32` per axis), `position` (the `float32` offset from the zone's centre) and `scale` (`std::math::F32Vec3`, scale 1), `rotation` (`std::math::F32Quat`); `rotateY(by:)` (about its own Y axis), `offsetTo(other:, zoneSize:)`, `place(zone:, position:)`, a teleport, which cuts the blend (2026-11-27) |
 | `RelativeTransform` | world tier | a child's kind, relative to its nearest ancestor that has a transform: its own value, `position`, `rotation` and `scale`, blended `Linear` as a world transform's is, and its world place, a `WorldPlace`, which the engine's `placeChild` alone writes; refused on a root and on a child with no placed ancestor (2026-12-09) |
 | `ChildOf` | world tier | a child's link to its parent, the parent's `Handle`, read by `parent()`: the loader fills it as it makes a prefab's children, and no record names it; a processor may read it, and the tool refuses one taking it by `ref` until reparenting is designed (2026-12-10) |
-| `Mesh` | frame tier | a built-in `shape` (`Box`, `Sphere`, `Plane`…) or a glTF mesh; requires a Transform and a Material |
+| `Mesh` | frame tier | a built-in `shape` (`Box`, `Sphere`, `Plane`…), or *decided, not yet built* one mesh of a model, `{ "model": <path>, "mesh": <name> }` (rendering § Decided, 2026-12-19); requires a Transform and a Material |
 | `Material` | frame tier | a lit material (base colour, metallic, roughness), or a glTF one |
 | `Camera` | frame tier | a perspective or orthographic projection, near and far, and a `target`, the screen by default: a view is an entity with a Camera |
 | `Light` | frame tier | `Directional`, `Point` or `Spot`, with colour, intensity and range |
 | `Actions` | input | generated per game; the engine fixes `player` |
-| `Collider` | physics | a shape, `Box`: a unit box its `Transform` scales, as a `Mesh`'s is, of its `density`: a shape of its own entity's `Body`, else of the nearest `Body` above it, placed in that body's own frame, else a static body, which its hooks make and remove (physics § Decided, 2026-12-18, question 37) |
+| `Collider` | physics | a shape, `Box`: a unit box its `Transform` scales, as a `Mesh`'s is, of its `density`: a shape of its own entity's `Body`, else of the nearest `Body` above it, placed in that body's own frame, else a static body, which its hooks make and remove (physics § Decided, 2026-12-18, question 37). *Decided, not yet built* (physics § Decided, 2026-12-19): a model's `"collide"`, `TriangleMesh` where it is placed, static only, and `ConvexHull` or `null` on a part |
 | `ShapeOf` | physics | the body a collider below it is a shape of, the nearest `Body` above it, which the loader fills as it makes the collider's row; no record names it |
 | `Character` | physics | a capsule standing on its entity's origin, so its `Transform` is at its feet: `height` (1.8 m), `radius` (0.3 m), `maxSlope` (50 degrees), `stepHeight` (0.4 m), and `solid`, whether rays and bodies meet it (yes) |
 | `CharacterMotion` | physics | the velocity the game asks for, gravity included, which the game writes in Update |
@@ -364,8 +364,10 @@ its library row.
 | `Physics<B>` (world component) | physics | the physics world and its backend `B`, which implements `PhysicsBackend` (static bodies, bodies that move and their shapes, a character moved and placed, a step) and which the game names in its root records' `backends`; made before the world, refused at load if its settings are |
 
 - **Not yet:** streaming sources, audio, UI and network components arrive with their rows. Parent and child
-  (the transform hierarchy) is KYR-62, built next for the first-person camera, which sits on the player's head, a child
-  at eye height (components § Decided, 2026-12-07); until then a glTF level is flattened at load.
+  (the transform hierarchy) is KYR-62, done 2026-12-13, first for the first-person camera, which sits on the player's
+  head, a child at eye height (components § Decided, 2026-12-07). *Decided, not yet built* (components § Decided,
+  2026-12-19): a record places a **model**, a glTF or GLB file and never a prefab, with `"model": <path>`, its nodes
+  becoming that entity's children, each laid over by its name as a child is.
   *Decided for it, not yet built* (components § Decided, 2026-12-07, KYR-62's own questions): a child drawn by blending
   each level and composing its chain; a processor still sees its own entity, and reaches another, a child included,
   through `CurrentValue<C>` and `SendValue<C>`; and a slot drives a held thing's `WorldTransform` (KYR-83).
@@ -539,6 +541,8 @@ game reads a **pack** per source, its merge patches in JSON, through the same st
 **captures**, kept in the asset store with the recipe that retakes them. Built assets ship apart from the code, in
 **asset packs** of what loads together, each named by its hash and found through an **asset manifest** that the game
 locks and the stack's identity covers (*decided in part*, content-delivery-tool questions 3 to 8 and 10, 2026-11-16).
+A record names an asset by its **path** inside the content folder, and a file is loaded while the game runs, its
+hash checked as it arrives (*decided, not yet built*, content-delivery-tool § Decided, 2026-12-19).
 
 ## One way to do each thing
 

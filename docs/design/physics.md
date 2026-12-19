@@ -1698,6 +1698,31 @@ from the code; decided the same day: § Decided, 2026-12-18, questions 37 and 38
     every collider's row taking its `ShapeOf`, the physics world's shapes given one at a time, and Jolt's adapter's
     compounds. The hello cube holds at 375,303 B.
   - **Next:** its mutations on a worktree of `c668409`, the engine's four and the adapter's five cases among them.
+- **2026-12-19, the owner: step 13's question 2, (A): a model's collision is said by records, where the model is placed
+  and on each part** (the eighty-ninth session, asked in full in the chat; [components.md](components.md) § Decided,
+  2026-12-19, places a model, its parts its entity's children). The owner asked: "the level can be composed of
+  multiple platforms, terrain, etc. I assume A supports that?" Then: "2 I think this sounds good so far".
+  1. **Where a model is placed, `"collide": "TriangleMesh"`** makes its meshes' every triangle the shape of a static
+     body. It is static only: Jolt's `MeshShape` "is mostly used for static geometry" (Jolt's `Docs/Architecture.md`),
+     and a body that moves needs a volume.
+  2. **On a part, beside it:** `"collide": "ConvexHull"` for a part that is a body that moves (a crate, a door), its
+     mesh's convex hull, and `null` for no collision (foliage, a decal). A part with `"Mesh": null` collides and is not
+     drawn, a collision mesh of its own.
+  3. **Each is a `Collider`'s shape:** `ColliderShape` gains `TriangleMesh` and `ConvexHull` beside `Box`, made from
+     the model's mesh at load, and the backend contract's `BodyShape` gains both. `@kama/jolt` builds Jolt's
+     `MeshShape` and `ConvexHullShape` first (its JOLT-3's remainder).
+  4. **A level of several models is several placements,** its platforms and buildings each placed and each saying its
+     own collision. Jolt removes ghost collisions within one body and not across two (`Docs/Architecture.md`), so
+     whether a model's triangles are one body or a body a part is a question for its part's layout.
+  5. **Later, each its own row:** the file's own physics, `KHR_physics_rigid_bodies` and `KHR_collision_shapes`
+     (a Review Draft in Khronos' registry), read once ratified (KYR-91); and a heightmap terrain, which stays the world
+     store (components question 9), collided against on Jolt's `HeightFieldShape` (KYR-92).
+  - **The peers:** Godot's `SHAPE_TYPE_AUTOMATIC` makes a static body's shape a triangle mesh and a moving body's a
+    convex decomposition; Avian's `ColliderConstructorHierarchy` defaults to `TrimeshFromMesh`; Jolt keeps `MeshShape`
+    for static geometry. Unreal's `UCX_` prefix and Godot's `-col` suffix name collision by a part's name *(general
+    knowledge, not checked)*.
+  - **Rejected:** (B) the file's KHR physics extensions now, a draft few tools write; and (C) part-name conventions,
+    since records already say a part's components, and one way says a thing.
 - **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
   [examples.md](examples.md) § Decided, 2026-12-07, its built entry, has the game, its cases and its mutations). What
   it showed of the module:

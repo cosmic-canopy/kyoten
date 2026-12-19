@@ -5153,3 +5153,19 @@ the chat that day.
   has them; and 123ebe8's 2, each call moved, both caught. Natively on 0.9.1126 in debug, on the 4090: 1,265 cases, none
   failed (1,230 before). On 0.9.1165 the new code checks, the older test files' 12 errors and `@kama/gpu` 0.1.0's left
   as before; the cube's web code is unchanged to the byte, 207,841 B on emcc 7.0.4.
+- **2026-12-19, the owner: a `Mesh` may name one mesh of a model, and the glTF loader's node tree is `@kama/graphics`'**
+  (the eighty-ninth session, step 13's questions 1 and 5, asked in full in the chat; [components.md](components.md)
+  § Decided, 2026-12-19, holds question 1, a model placed by a record, its parts that entity's children).
+  1. **`Mesh` names a model's mesh beside its built-in shapes** (question 1's (C)): `"Mesh": { "model":
+     "models/kit.glb", "mesh": "crate" }`, the mesh as the file names it, so a kit of parts in one file places one part
+     at a time, which is Unreal's everyday case, a `StaticMeshComponent` naming one mesh. Its own questions come when its
+     part is laid out: the material it draws with, and a mesh name the file does not hold.
+  2. **The glTF loader, its node tree and its checks are `@kama/graphics`'** (GFX-2, the Linux box's claim), and
+     kyoten builds its prefabs, zones and layers on them. The owner: "ya the gltf file load and tree is basic building
+     block belonging to kama graphics. Kyoten builds on that with prefabs and the zone and layer system and such."
+     Asked whether reading the node tree is the Linux box's to build: "Yes, the Linux box's (Recommended)".
+     - **Found after the answer, at kama-graphics `123ebe8`:** the loader already gives the tree, as three.js's does.
+       `GLTF.scene()` and `scenes()` hold each object's `name()`, `position()`, `quaternion()`, `scale()`,
+       `childCount()` and `child(index:)`, and `GLTF.nodeIndexOf` and `meshIndexOf` lead back to the file's node and
+       mesh. So kyoten asks the Linux box for nothing now. A gap found when the model's part is built is written as a
+       request in [FIRST-SLICE.md](../FIRST-SLICE.md) § The Linux box. `child(index:)` is an `unsafe` reader today.

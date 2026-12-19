@@ -245,7 +245,9 @@ KYR-29 and KYR-40.
      slides and says whether the body stands on the ground; the game's processor sets the velocity it wants, its jump
      and its gravity.
   - **Waits for its part:** where the level's collision comes from once it is glTF (its nodes' names, glTF's physics
-    extensions, or every triangle), laid out when the glTF level comes up, on question 4's answer.
+    extensions, or every triangle), laid out when the glTF level comes up, on question 4's answer. *Decided
+    2026-12-19* ([physics.md](physics.md) § Decided, 2026-12-19): records say it, `"collide": "TriangleMesh"` where a
+    model is placed and `ConvexHull` or `null` on a part.
 - **2026-12-07, the owner: the hello cube lives in kyoten, `templates/hello-cube/`, a test project, and fps grows into
   the FPS demo** (the sixty-fifth session's question 18, asked twice in the chat; the owner: "A, as recommended. Yes
   hello cube is more of a "test" project than an actual "example" demo game project."). Asked first as where A1's
