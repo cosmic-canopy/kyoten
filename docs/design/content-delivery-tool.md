@@ -3,8 +3,8 @@
 **Status:** draft, split out of KYR-29 on 2026-11-08 as KYR-66. Question 1, its name, is decided for now. Questions
 3 to 8 and 10 are decided in part (2026-11-16): how a built asset is keyed, packed, named, matched to the code, hosted,
 fetched on the web and checked. Question 4's id scheme, a path, is decided (2026-12-19), and so is the asynchronous
-load, built now. What each leaves open, and questions 2, 9, 11 and 12, are still questions, and so are 13 to 16, the
-asynchronous load's, asked in the eighty-ninth session.
+load, built now. What each leaves open, and questions 2, 9, 11 and 12, are still questions. Of the asynchronous load's
+four, asked in the eighty-ninth session, 15 and 16 are decided (2026-12-19), and 13 and 14 are asked again.
 
 ## What the vision asks
 
@@ -156,14 +156,29 @@ manifest holds its hash; the id's scheme is still open.
       answers input (`pumped`), the content module making the file's parts before the next step; a game reads a zone's
       or a file's state (loading, loaded, failed and why), as Godot's `load_threaded_get_status` and Bevy's `load_state`
       are polled.
-    - Or a handle a game's own code holds as well, as Bevy's `Handle<A>`, for a file no record names.
-14. **What waits for a file: a zone made whole, or each model as it lands.** A body may step before the floor under it
-    has arrived, and a replay must make a streamed zone on the step its recording did.
-    - The zones a game starts in loaded before the first step, and a zone streamed later made whole on the step after
-      every file it places has arrived, that step recorded as a replay's input, as Unity's `allowSceneActivation` and
-      Unreal's level streaming make a level appear whole.
-    - Or each model's entity made at once and its parts as its file lands, as Bevy spawns a scene when its handle loads.
-15. **Where a web build fetches its files from while a game is developed.** `kyoten run --target WASM` is `kama run`,
+    - Or a handle a game's own code holds as well, as Bevy's `Handle<A>`, for a file no record names. The owner, asked
+      again: "A sounds pretty good... does B buy us anything we need?" Every asset a game loads is named in its records,
+      checked at build and hashed in the manifest; a file no record names would be neither. Loading ahead is a layer
+      switched to `Loaded`, and a player's own file (an upload, a level editor's) is the platform's file access, not an
+      asset.
+14. **What waits for a file, at each level of the world** (asked again, 2026-12-19). The owner: "We probably need to
+    support finer grained loads and streaming. [...] I would imagine each "level of the abstraction" should be able to
+    flag completion. Some games may want the entire zone, some may want layer granularity, some may want objects to
+    load and pop in." The levels that load, from [components.md](components.md) § Decided (2026-11-06): the scene, one
+    active; the zone, a cell of its grid loaded by rings; the layer, spanning every zone, `Off`, `Loaded` or `Active`;
+    the block, one layer in one zone, what is loaded; the entity, a prefab placed, a model's parts its children; the
+    asset, a file several entities share; and a world store's section. A layer group is a switch with no memory of its
+    own, so nothing of its own loads.
+    - Each level that loads reports its state (waiting, loaded, failed and why) and its progress; each layer says at
+      which level its entities appear, its zone's, its own or each entity's, which a prefab or a placement may override,
+      as a Roblox model's streaming mode is set per model; the first step waits for whatever appears whole in the start
+      zones; a streaming source may hold the simulation while its own zone loads, as Unreal's "block on slow streaming"
+      and Roblox's `StreamingIntegrityMode` do; and a simulated block appears on a step the simulation records, a drawn
+      one on each machine as it arrives.
+    - Or the same with the choice on the layer alone; or states alone, everything appearing as it arrives and a game's
+      own code holding back what it wants, as Godot leaves it to the game.
+15. **Where a web build fetches its files from while a game is developed.** *(Decided 2026-12-19, below: the `kyoten`
+    tool serves them.)* `kyoten run --target WASM` is `kama run`,
     which serves only the page's build products: kama places a file on the web only preloaded before `main`
     (`preloadFiles`, `assets`). A shipped game's files are on an asset host (question 6), often another origin, where a
     `fetch` with `integrity` must be CORS (Subresource Integrity § 5.3).
@@ -174,6 +189,7 @@ manifest holds its hash; the id's scheme is still open.
       file), as Bevy's `assets/` folder sits beside its page; the web half waits for it.
     - Preloaded in development and fetched only when shipped, a stopgap.
 16. **The asset manifest: where it lives and when it is written** (question 4's manifest, 2026-11-16's item 6).
+    *(Decided 2026-12-19, below: a file the tool writes at `kyoten generate`.)*
     - Written by the tool at `kyoten generate` from the records, one a content layer, a file beside the assets it
       copies into the build named by their hashes, read at start with the records, as Unity's Addressables read their
       catalog, so content can change without a new build of the code.
@@ -292,3 +308,26 @@ manifest holds its hash; the id's scheme is still open.
      - **Its own questions come when its part is laid out:** the load's interface, what a zone shows while it waits,
        the manifest's form and where the tool writes it.
   - **This settles** the 2026-11-16 entry's open "question 4's id scheme".
+- **2026-12-19, the owner: questions 15 and 16, two of the asynchronous load's four** (the eighty-ninth session, asked in
+  full in the chat; 13 and 14 asked again).
+  1. **Question 15: the `kyoten` tool serves a web build's files while a game is developed.** While it runs a web build,
+     the tool serves the game's built files on a port of its own, with CORS, and CORP for a threaded build, as an asset
+     host serves them, so a page fetches in development as a shipped game does, through `fetch` with `integrity`, and
+     nothing waits on kama. The owner: "I would agree kyoten would likely be the one serving. I plan on also hooking
+     into other "middleware" like the content creation tools and pipeline, but in general kyoten is the engine hosting
+     the system."
+     - **The content tools and the pipeline hook into what kyoten hosts** (question 11, the boundary with forge), never
+       the reverse.
+     - **The peers:** Unity's Addressables served built content from the editor over HTTP (its Hosting Services,
+       documented in 1.20, not found in 5.0's manual), and Bevy fetches `assets/` beside its page, with no hash checked.
+     - **Rejected:** kama placing files beside the page, never preloaded, for `kama run` to serve on the page's origin,
+       which leaves the web half waiting on kama and meets the cross-origin case only when a game ships; and preloading
+       in development, a stopgap.
+  2. **Question 16: the asset manifest is a file the tool writes at `kyoten generate`.** The tool hashes each file a
+     record places, again only where it changed, and copies each into the build named by its hash
+     (`assets/<sha256>.glb`), with one manifest a content layer beside them. The game reads it at start with its
+     records and loads each file by its hash, natively from disk and on the web from the asset host. Content can change
+     without a new build of the code, as Unreal's ChunkDownloader reads a hosted manifest. A file edited since the last
+     `generate` is refused at load, naming `kyoten generate`, until hot reload (KYR-23) generates on save. The owner: "I
+     think your rec sounds good so far."
+     - **Rejected:** the manifest compiled into the generated code, where a changed asset is a new build.

@@ -411,8 +411,8 @@ KYR-82, moving bodies, is done, its five parts built. fps's web code is 655,122 
 (fps `34e4615`), and the hello cube holds at 375,303 B. Five details settled on the way are in the built entry, for the
 owner to object to.
 
-**The eighty-ninth session** found CI on `822389c` green on six of its seven jobs, macOS's part 2 among them, acquired
-again, Windows' part 3 still running at the session's end. It asked step 13's five questions in full over three rounds,
+**The eighty-ninth session** found CI on `822389c` green on all seven of its jobs, macOS's part 2 among them, acquired
+again. It asked step 13's five questions in full over three rounds,
 and the owner answered (components, physics, content-delivery-tool and rendering § Decided, 2026-12-19; `0544b84`): a
 model is a file a record places, never a prefab; records say its collision; an asset is named by its path; the
 asynchronous load is built first; and the glTF loader and its node tree are `@kama/graphics`', which already gives the
@@ -433,10 +433,11 @@ tree as `GLTF.scene()` (kama-graphics `123ebe8`), so the Linux box is asked for 
 
 Part 5's mutations (KYR-82) are running on `../kyoten-wt-p5` (`.scratch/s89/mut/batch2.log`), past the session, as the
 practice is. The asynchronous load, KYR-10's first part, is laid out from the code and its four questions asked
-(content-delivery-tool.md, questions 13 to 16).
+(content-delivery-tool.md, questions 13 to 16): 15 and 16 are decided, the `kyoten` tool serving a web build's files
+and a manifest file written at `kyoten generate`, and 13 and 14 asked again, 14 at every level of the world.
 **Next:**
-- **CI on the push,** read first: kyoten's run on this session's push, every leg, and run 50425793439's Windows part 3,
-  the one job of `822389c`'s still running at the eighty-ninth session's end.
+- **CI on the push,** read first: kyoten's run on this session's push, every leg. Run 50425793439 on `822389c` ended green
+  on all seven jobs.
 - **Part 5's mutations, read and finished:** 41, running since the eighty-ninth session on `../kyoten-wt-p5`, a
   worktree of `c668409` (`.scratch/s89/mut/`, its log `batch2.log`), each on the fixture of the case it proves: each
   miss sharpened or shown equivalent, the count in physics.md § Decided, 2026-12-18's built entry, and the worktree
