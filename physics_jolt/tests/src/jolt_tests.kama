@@ -348,6 +348,38 @@ fn void shapeCases(ref Tally t) {
               why: nearVec(a: one.linear, b: F32Vec3.of(x: 0.0, y: 0.0, z: 1.0), within: 0.00001)
                    && nearVec(a: one.position, b: F32Vec3.zero(), within: 0.00001) ? "" : "it is at ${oneAt}, moving at ${oneLinear}");
 
+    // The shape taken is the one named, whichever it is: a box of 500 kg given first and one of 250 kg second, both at the
+    // origin, the second taken, leave 500 kg, which 500 N·s moves at 1 m/s, where the first taken would leave 250 kg,
+    // moving it at 2 m/s.
+    Jolt w = madeWith(settings: weightless);
+    BodyId pair = bare(j: ref w, at: F32Vec3.zero(), motion: MotionType::Dynamic);
+    ShapeId heavy = given(j: ref w, body: pair, shape: cube(density: 500.0), at: F32Vec3.zero(), turn: F32Quat.identity());
+    ShapeId light = given(j: ref w, body: pair, shape: cube(density: 250.0), at: F32Vec3.zero(), turn: F32Quat.identity());
+    w.removeShape(body: pair, shape: light);
+    w.pushBody(body: pair, force: F32Vec3.zero(), torque: F32Vec3.zero(), impulse: F32Vec3.of(x: 500.0, y: 0.0, z: 0.0),
+               angularImpulse: F32Vec3.zero());
+    BodyState kept = w.bodyState(body: pair);
+    string keptLinear = shown(v: kept.linear);
+    t.verdict(name: "jolt: the shape taken from a body is the one named: of a box of 500 kg and one of 250 kg, the second taken leaves 500 kg, which 500 N·s moves at 1 m/s",
+              why: nearVec(a: kept.linear, b: F32Vec3.of(x: 1.0, y: 0.0, z: 0.0), within: 0.00001) ? "" : "it moves at ${keptLinear}");
+
+    // A shape's turn within its body counts at once, before any step, while the body is Jolt's mutable compound: a rod
+    // 2 m along X and half a metre across, 500 kg, turned a quarter about Z so it lies along Y, spins about Y as a rod
+    // about its length, 500 / 12 × (0.5² + 0.5²) = 20.83 kg·m², so 20.83 N·m·s turns it at 1 rad/s. Unturned, it would
+    // spin about Y end over end, 177.08 kg·m², at 0.118 rad/s.
+    Jolt r = madeWith(settings: weightless);
+    BodyId rod = bare(j: ref r, at: F32Vec3.zero(), motion: MotionType::Dynamic);
+    BodyShape bar = BodyShape.box(halfExtent: F32Vec3.of(x: 1.0, y: 0.25, z: 0.25));
+    bar.density = 1000.0;
+    ShapeId lying = given(j: ref r, body: rod, shape: bar, at: F32Vec3.zero(),
+                          turn: F32Quat.fromAxisAngle(axis: F32Vec3.unitZ(), rad: 1.5707964));
+    r.pushBody(body: rod, force: F32Vec3.zero(), torque: F32Vec3.zero(), impulse: F32Vec3.zero(),
+               angularImpulse: F32Vec3.of(x: 0.0, y: 20.833334, z: 0.0));
+    BodyState spun = r.bodyState(body: rod);
+    string spunAngular = shown(v: spun.angular);
+    t.verdict(name: "jolt: a shape's turn within its body counts before any step: a rod of 500 kg turned to lie along Y spins about Y as about its length, 20.83 N·m·s turning it at 1 rad/s",
+              why: nearVec(a: spun.angular, b: F32Vec3.of(x: 0.0, y: 1.0, z: 0.0), within: 0.0001) ? "" : "it turns at ${spunAngular}");
+
     // The last taken: Jolt's empty shape, 1 kg.
     j.setVelocity(body: bell, linear: Optional::Some(value: F32Vec3.zero()), angular: Optional::Some(value: F32Vec3.zero()));
     j.removeShape(body: bell, shape: right);

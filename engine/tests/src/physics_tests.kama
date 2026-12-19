@@ -676,14 +676,16 @@ fn void bodies(ref Tally t) {
               why: why);
 
     // A cart: a body whose only shape is a child's, as question 37 has it, its origin the point it turns about. The wheel
-    // sits 1.5 m along the cart's own X, 0.5 m down and 0.25 m along its Z, turned 0.3 rad about Y within it, and half a
-    // metre wide, a quarter high and a metre deep; its collision layer, one the matrix does not hold, is the body's.
+    // sits 1.5 m along the cart's own X, 0.5 m down and 0.25 m along its Z, turned 0.3 rad about X within it, and half a
+    // metre wide, a quarter high and a metre deep; its collision layer, one the matrix does not hold, is the body's. The
+    // cart turns about Y and the wheel about X, so the order the two turns are taken in shows: turns about one axis give
+    // the same either way.
     Physics<FakeBackend> q = world();
     WorldTransform cart = crate();
     cart.rotateY(by: 0.5);
     RelativeTransform wheel = RelativeTransform.identity();
     wheel.position = F32Vec3.of(x: 1.5, y: -0.5, z: 0.25);
-    wheel.rotation = F32Quat.fromAxisAngle(axis: F32Vec3.unitY(), rad: 0.3);
+    wheel.rotation = F32Quat.fromAxisAngle(axis: F32Vec3.unitX(), rad: 0.3);
     wheel.scale = F32Vec3.of(x: 0.5, y: 0.25, z: 1.0);
     placeChild(child: wheel, under: cart.world(), cuts: cart.cuts());
     Handle wheelId = Handle.of(slot: 5, generation: 1);
