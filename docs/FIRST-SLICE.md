@@ -505,10 +505,11 @@ answered both with the recommendation (content-delivery-tool.md § Decided, 2026
   and built next, test-first. ~~First a probe that a page under `kama run --target WASM --headless` fetches a file the
   `kyoten` tool serves on a port of its own, with CORS and `integrity`, in each pinned browser~~ **done** (the
   ninetieth session, above), and questions 17 and 18 answered (content-delivery-tool.md § Decided, 2026-12-19).
-  Then, once question 19 is answered (how an asset's kind is declared, content-delivery-tool.md, asked in the
-  ninetieth session from `.scratch/s90/asset-probe/`, and asked again against kama's goals: in code, one contract,
-  the build reading a kind's extensions through `kama query` once KY-92 closes, filed the same day):
-  - `Asset<K>` and the raw-bytes kind, and the manifest at `kyoten generate`;
+  Question 19 is answered too (content-delivery-tool.md § Decided, 2026-12-19): a kind is one type implementing one
+  contract, in code, its reader and its extensions, the build reading them through `kama query` once KY-92 closes.
+  Part 1's raw bytes read any file, so nothing waits on KY-92 until part 2's `Model`. Then, each test-first:
+  - `Asset<K>`, the kind's contract, the raw-bytes kind and `Assets<K>` in the engine; the tool finding each
+    `Asset<K>` field and checking its path at build; and the manifest at `kyoten generate`;
   - the native loader thread, which reads and hashes each file;
   - the web's `fetch` in kyoten's JS, each file streamed into wasm memory and hashed by the engine, and the tool
     serving the build's files;

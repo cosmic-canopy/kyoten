@@ -7,7 +7,7 @@ load, built now. What each leaves open, and questions 2, 9, 11 and 12, are still
 four, asked in the eighty-ninth session, all four are decided (2026-12-19). Questions 17 and 18, raised in the
 ninetieth session by laying out the manifest and by the probe, are decided (2026-12-19): a component names a file
 with a typed asset handle, and the web checks each file's hash in the engine. Question 19, how an asset's kind is
-declared, is asked.
+declared, is decided (2026-12-19): one type implementing one contract, in code.
 
 ## What the vision asks
 
@@ -254,7 +254,9 @@ manifest holds its hash; the id's scheme is still open.
       - **Parity:** the check is the native loader thread's, in the same words.
       - **What it amends:** the browser's check, which 2026-11-16's item 9 and 2026-12-19's item 2 decided.
     - Or the refusal reported as it is, with no reason: the browser's console says why, but the game cannot.
-19. **How an asset's kind is declared** (the ninetieth session, laying out question 17's `Asset<K>`, which left "a
+19. **How an asset's kind is declared** *(Decided 2026-12-19, below: one type implementing one contract, in code, its
+    extensions read through `kama query` once KY-92 closes.)* (the ninetieth session, laying out question 17's
+    `Asset<K>`, which left "a
     kind's contract (its extensions and its reader)" to its layout). Question 17 refuses at build a file its kind does
     not read, so the build must know each kind's extensions. The tool reads a game's declarations through `kama query`
     and runs none of its code.
@@ -584,3 +586,34 @@ manifest holds its hash; the id's scheme is still open.
        - and a URL signed for `GET` alone, as an S3 presigned URL is, refuses the `HEAD` *(general knowledge, not
          checked)*.
      - **Rejected:** that, and a refusal reported with no reason, which leaves the why to the browser's console.
+- **2026-12-19, the owner: question 19, the recommendation, asked twice** (the ninetieth session, asked in full in the
+  chat). First recommended, the extensions in records. Asked "what is the kama goals production grade answer for
+  19?", the recommendation was checked against kama's `docs/GOALS.md` and changed, and then: "19 your
+  recommendation."
+  1. **An asset's kind is one type implementing one contract, in code:** its reader from a file's bytes to the kind,
+     and the extensions it reads (`static fn string extensions()`, probed on the pin). A kind missing either does not
+     compile, and a game declares its own kinds the same way.
+     - **The build reads a kind's extensions through `kama query`** once KY-92 closes, kama's gap filed the same day:
+       the query gives a constant no type and no value, and a type has no compile-time form for text.
+     - **Why, by kama's goals:**
+       - goal 4, one way to do a thing: a kind is said once, where its reader is;
+       - goal 7, `kama query` exposing what the compiler resolved: a tool reads what a type states through the
+         compiler, never from a second copy.
+
+       components.md's choice 5 (2026-11-05) keeps a component's and a processor's facts in records, because kama
+       refuses an attribute it does not know, and because layering needs records to be data. No content layer may
+       change what a reader reads, so only the first reason applies to a kind, and that is KY-92's to close.
+     - **Part 1 waits on nothing:** its one kind, raw bytes, reads any file, so there is no extension to check.
+     - **If KY-92 is still open when part 2 brings `Model`,** the stopgap is the extensions in the kind's module's
+       records (`"assetKinds": { "Model": { "extensions": ["glb", "gltf"] } }`), keeping question 17's build refusal
+       whole until the build reads the code. It is removed when it does.
+     - **The peers** state a loader's extensions on the loader, each read by an editor that runs the code: Bevy's
+       `fn extensions(&self) -> &[&str]` (`4795b43`, `crates/bevy_asset/src/loader.rs`), Godot's
+       `get_recognized_extensions` (`1c20993`, `core/io/resource_loader.h`), and Unity's
+       `[ScriptedImporter(1, "cube")]` attribute (Unity 6's manual, Scripted Importers).
+     - **Rejected:** the extensions in records for good, the kind said in two places, which was the first
+       recommendation; and no extension checked at build, which would amend question 17.
+  2. **Settled with it, unobjected:** a processor takes a kind's store as a read-only parameter, `const ref Assets<K>`,
+     which the tool classifies. The loop keeps the stores beside the world, not in it, so a snapshot or a rollback
+     copies the handles only, as kind 3 decided. Only the loader writes a store, between steps, so a store orders no
+     processor.
