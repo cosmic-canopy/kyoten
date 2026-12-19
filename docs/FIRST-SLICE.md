@@ -2153,7 +2153,7 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   proves, after the push. KYR-13's row has the order.
 
 **The Mac's session of 2026-12-18** (`@kama/audio`'s AUD-30, the upper tier's step 4, then AUD-47's first three parts,
-then step 5, the buses). kyoten was 20 commits behind
+then step 5, the buses, then step 6, emitters and the listener). kyoten was 20 commits behind
 and fast-forwarded, and so were kama-gpu, kama-graphics, kama-jolt and fps, every checkout clean; kama-graphics' origin is
 ahead of `.siblings` by the Linux box's glTF work, the Windows box's to record. The package stays on kama 0.9.1136 for
 KAUD-22: kama's `dev`, read to about 0.9.1185 (`e036d66b`), still has KR-532 at its spike. On 0.9.1165, kyoten's pin, the
@@ -2227,14 +2227,42 @@ the package's to answer at its move.
   steal; the master's level counts too. 7 mutations, all caught; 665 cases natively, none failed. **This reaches
   kyoten's audio (KYR-15):** a game's buses, music, effects and the interface under one master, set by records or by
   code, each level gliding as it changes, and a voice on a quiet bus the first a full mixer gives up.
+- **Step 6's question decided by the owner** (kama-audio's decision 110, `828fc9d`, "The mixer moves it
+  (Recommended)", once the owner asked "is option 1 the production answer? what do others do?"): the mixer moves the
+  listener, each move kept as set and applied by its next update with the emitters', gliding over 10 ms by default, and
+  a steal weighing a voice where it and the listener were last set. The peers were read at source: FMOD Studio's
+  `setListenerAttributes` passes the listener to FMOD Core, whose own call tells Studio's users to use Studio's;
+  miniaudio's engine moves its own; Wwise's listener is a game object placed like any other; Unity, Godot and Unreal hear
+  from the camera. The context's `AudioListener` stays for a program's own panners. **This reaches kyoten's audio
+  (KYR-15):** the game's listener, its camera or its player, set through the mixer each frame, never stepping.
+- **Step 6's first part, built test-first** (`fe60bf4`; details settled for the owner to object to):
+  `audio::sound::Emitter`, a counted resource with its position and a smoothing time of 10 ms; a sound's `placed`, false
+  by default, and its panner's distance settings, Web Audio's; `playAt(sound:, emitter:)` and
+  `playAtPosition(sound:, x:, y:, z:)`, a placed voice through a `PannerNode` of its own, following its emitter, and
+  holding where it was last set once the emitter is dropped; the mixer's listener calls; `MixerOptions.emitterCapacity`
+  (1,024). 68 mutations, 65 caught, 2 more once their cases were sharpened, 1 shown equivalent until the second part;
+  677 cases natively, none failed. The loop's web code moved by `AudioError`'s new text alone, re-recorded. **This
+  reaches kyoten's audio (KYR-15):** an entity's emitter component as an `Emitter` its processor sets each frame, and
+  a sound record's placed flag and distance settings.
+- **Step 6's second part, built test-first** (`3c5a48f`; details settled for the owner to object to): a placed voice
+  is weighed in a steal at its distance's gain, from where it and the listener were last set; `StealRule::Farthest`
+  takes a sound's farthest voice, the oldest of those as far, and refuses a play farther than each, which neither
+  FMOD's Furthest nor Unreal's StopFarthestThenOldest says either way in its text; an unplaced voice is at the
+  listener; and `distanceGain` makes the panner's distance gain public in the lower tier. 35 mutations, 30 caught, 5
+  more once their cases were sharpened, and step 6a's equivalent caught; 687 cases natively, none failed; the loop's
+  web code did not move. **This reaches kyoten's audio (KYR-15):** `Farthest` among a sound record's steal rules, and
+  a full mixer giving up its farthest, quietest voices first.
 - **CI:** the runs on `3cc2302`, `7941066` and `9f4b7e7` were each cancelled by the push after them, as CI's
   concurrency does; on `3e7277d`, the same code, Linux and Windows were green and GitHub never gave macOS a runner. On
   `aef8bca` Windows was green and Linux red on the loop's instruction count alone, 19 more a quantum on CI's x86_64,
   re-recorded with its reason in `8ea4453`, green on Linux; on `e53ab7d` Linux and Windows were green; on `2901c3d`,
   which holds part 3's code, all three were green. `8c3fd4d`'s was cancelled by `978c8f6`'s push, and the run on
-  `80613e2`, which holds step 5's both parts, was under way at this record.
-- **Next for the Mac:** step 6 (emitters and placed plays on the panner, with `Farthest`), then step 7
-  (`examples/sfx`), its FEATURES rows measured there (kama-audio's AGENTS.audio.md, its **Next**).
+  `80613e2`, which holds step 5's both parts, was cancelled by `828fc9d`'s, on which Linux and Windows were green;
+  on `fe60bf4`, step 6's first part, Linux and Windows were green and macOS under way when `3c5a48f`, its second
+  part, was pushed.
+- **Next for the Mac:** step 7, `examples/sfx`'s first form: footsteps with variations around a listener and shots
+  past a limit stolen, on two buses, rendered to its golden on every leg and played live, muted, its FEATURES rows
+  measured there (kama-audio's AGENTS.audio.md, its **Next**).
 
 **The Mac's session of 2026-12-16** (`@kama/audio`'s cost rows, then AUD-30's first part, the fps's sounds). The
 package stays on kama 0.9.1136, as the owner chose for KAUD-22.
