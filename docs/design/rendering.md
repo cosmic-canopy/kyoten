@@ -5057,10 +5057,99 @@ the chat that day.
   pointer (`lib/src/ext/KHR_texture_transform/khr_texture_transform.dart:65`), and names one past the primitive's sets
   at the primitive's material, *"Material is incompatible with mesh primitive: Texture binding '…' needs 'TEXCOORD_n'
   attribute."*, an Error (`lib/src/base/mesh.dart:537-541`, `lib/src/errors.dart:723`), and each set no map reads,
-  `UNUSED_OBJECT` at `/meshes/m/primitives/p/attributes/TEXCOORD_n` (`mesh.dart:556-561`). three.js r187 reads it as the
+  `UNUSED_OBJECT` at `/meshes/m/primitives/p/attributes/TEXCOORD_n` (`mesh.dart:557-562`). three.js r187 reads it as the
   texture's channel (`GLTFLoader.js:3529`), the transform's in its stead (`:2105`), and so does glTF-Transform `c5cfdeb`
   (`packages/core/src/io/reader-context.ts:44`). **Decided:** each map's `texCoord`, 0 where the file gives none, the
   core's five and the 17 of the material extensions, and `KHR_texture_transform`'s, are read for these two rules now; a
   map's `scale` and `strength` and the transform's offset, rotation and scale wait for the step that draws texture maps,
   which reads `texCoord` as this does. **Rejected:** waiting for that step, which leaves the unused sets and the Error
   unnamed until then.
+- **2026-12-18, built: a glTF file's empty nodes and unused objects named, its views and accessors held up front, and
+  its texture maps' sets held to its primitives, step 1d's fourth part's fourth piece, but for two extensions and
+  `UNSUPPORTED_EXTENSION`** (kama-graphics 70fc55a, 81649c7, ff4dbb3, dc997b5, 530a102, 567e7b2, cd59aa8, 06768fc and
+  738f229, their cases sharpened in f47eb91, 144062f, 1f56b21 and e19da35, two fixes found on the way, 6f72dbc and
+  24e05a5, and 24e05a5's two lists made one, 123ebe8), as the owner's entries of 2026-12-18 above. `issues()` names two
+  of glTF-Validator's notes, Information, each only when `checkNotes()` asks:
+  - **`NODE_EMPTY`** at a node that is no skin's joint and has no children, mesh, camera, member of its `extensions`, or
+    `extras` but null, a name or a transform holding nothing, as the validator finds it once the file is linked
+    (`lib/src/base/gltf.dart:284-290`). A node's `extensions` are read by hand to count every member, since kama's
+    derived reader counts none it skips (KY-90);
+  - **`UNUSED_OBJECT`**, after the empty nodes, at each object nothing the loader reads names (`gltf.dart:337`), in the
+    validator's order, the accessors, buffers, views, cameras, images, materials, meshes, nodes, samplers, skins and
+    textures, then the lights and `KHR_materials_variants`' variants in the order the file's `extensions` gives the two;
+    before them, as the validator links the animations, an animation's sampler no channel of that animation names
+    (`lib/src/base/animation.dart:286`); and, as it links each primitive, each `TEXCOORD_n` no texture map of its
+    material reads, at the attribute (`lib/src/base/mesh.dart:557-562`).
+
+  What names an object is what the loader reads: the core's references and those of the 34 extensions that name one,
+  each read for its references alone, a reference out of range refused at its pointer: the image `EXT_texture_avif`,
+  `EXT_texture_webp` or `KHR_texture_basisu` gives a texture; the 17 texture maps of the ten material extensions that
+  name textures, each extension a typed record of its maps in its spec's order; a primitive's `KHR_materials_variants`
+  mappings, their variants and materials, and the file's variants, read for their count; and a primitive's
+  `KHR_draco_mesh_compression` view, a node's `EXT_mesh_gpu_instancing` accessors and a view's
+  `EXT_meshopt_compression` buffer. Every view and then every accessor is held before the meshes are built, as the
+  owner's entry above has it. Each texture map's `texCoord`, 0 where it gives none, and its `KHR_texture_transform`'s
+  are read: one past its primitive's sets is `MESH_PRIMITIVE_TOO_FEW_TEXCOORDS`, an Error, at the primitive's
+  `material`, and one below 0 is `VALUE_NOT_IN_RANGE` where its material is read.
+
+  **Settled at the step, for the owner to object to:**
+  - **marking is the validator's one step:** an object named by one that is itself unused is named all the same, so an
+    unused mesh's accessors are used; and a skin's `skeleton` names no node, as the validator reads it;
+  - **the cameras or the lights are not listed unused where `loadCameras()` or `loadLights()` turns them off,** as
+    `notDrawn()` does not list them, the program having asked for none;
+  - **any member of a node's `extensions` keeps it from `NODE_EMPTY`,** one the loader reads or not, as the validator's
+    `node.extensions.isEmpty`;
+  - **a node's `EXT_mesh_gpu_instancing` accessors are refused after its mesh,** where its own references are;
+  - **a variant one primitive's mappings repeat, `KHR_MATERIALS_VARIANTS_NON_UNIQUE_VARIANT`, an Error, is not named:**
+    a rule of an extension the library does not draw, named with the step that draws variants;
+  - **a negative `texCoord` is named `VALUE_NOT_IN_RANGE` and reads no set,** as the validator holds it to -1;
+  - **a texture map of an extension the file does not declare, or of one the validator does not read, is read all the
+    same,** where the validator parses only an extension the file declares in `extensionsUsed` and knows, so the loader
+    names `MESH_PRIMITIVE_TOO_FEW_TEXCOORDS` for such a map where the validator names none, the departure the owner's
+    "both lists" makes.
+
+  **Found on the way and fixed,** each by diffing the loader's list against the validator's, the npm build
+  2.0.0-dev.3.10 that every case's document was checked on:
+  - **the list's order was not the validator's,** though the built entry of 2026-12-17 settled it as the validator's:
+    the loader listed each kind whole, the buffers and views before the accessors, the meshes before the materials, a
+    primitive's own issues beside its links, an attribute name glTF does not define after the sets' numbering, and what
+    an attribute's data breaks among its links. The validator reads every object of the file, its kinds in the order
+    `accessors`, `animations`, `buffers`, `bufferViews`, `cameras`, `images`, `materials`, `meshes`, `nodes`,
+    `samplers`, `scenes`, `skins`, `textures` and the root extensions (`gltf.dart:161-195`), before it links any, in a
+    fixed order of its own (`:249-264`); then it checks the linked file, and last the data, each accessor in the order
+    it was given its first checker (`lib/src/data_access/validate_accessors.dart`), every FLOAT accessor and every one
+    with bounds as it is read (`lib/src/base/accessor.dart:208-262`), the rest as the meshes link them
+    (`mesh.dart:388-413`), each checker of a value reporting as it reaches it. The list now follows it (24e05a5), a rule
+    many elements of one accessor break still named once, at the first, as settled on 2026-12-17: a correction of that
+    entry's order, carrying out what it meant, for the owner to object to;
+  - **the data of an accessor of neither a bufferView nor sparse values was checked:** zeros, so every NORMAL and
+    TANGENT of one was off unit length and every triangle of its indices degenerate, where the validator skips it,
+    *"Skip empty accessors"* (`validate_accessors.dart:33`). It is not checked now (6f72dbc).
+
+  The diff since: on the 23 of glTF-Sample-Assets' models held here whole, 15 alike line for line and 8 differing only
+  in what the loader does not read yet; and on each of the 106 documents the issue cases read, every one alike in order,
+  4 differing only in the maps of extensions the validator does not read. What the loader does not name yet, each found
+  so: `NODE_SKINNED_MESH_NON_ROOT` (4 of the models); a morph target's link rules, its accessors' and views' uses,
+  `MESH_PRIMITIVE_MORPH_TARGET_NO_BASE_ACCESSOR`, `…_INVALID_ATTRIBUTE_COUNT`, its POSITION's bounds, its formats and
+  its alignment (2); an image's `IMAGE_NPOT_DIMENSIONS`, its data unread (1); `UNUSED_MESH_TANGENT` and the
+  tangent-space notes; and `UNDECLARED_EXTENSION`.
+
+  Each commit's cases were written first, and every commit's code is proved by mutation as well, each mutation run alone
+  and the code restored byte for byte: `NODE_EMPTY`'s 28, 22 caught at first, 4 more once sharpened (f47eb91), and 2
+  shown equivalent, a failed read of a node's `extensions` kept, which the derived reader beneath names at the member
+  all the same, and a key that is no name kept, which the check after `endObject` refuses with the same failure;
+  `UNUSED_OBJECT`'s 66, all caught, 20 of them run again once a fault in the mutations' own file was fixed; the unused
+  samplers' 11; the image extensions' 13; the material extensions' maps' 16; the variants' 30, one written again that
+  kama refused to build; Draco's, instancing's and meshopt's 34, two written again, and 3 more at each reference's
+  boundary, caught once sharpened (144062f); the up-front holding's 18, 17 caught at first, the one missed, a view
+  nothing reads held only after the meshes are built, given a case (1f56b21); texCoord's 46, all caught; the empty
+  accessors' 8, 6 caught at first, the two missed, an accessor of sparse values alone and an empty index accessor's
+  bounds, given cases (e19da35); the order's 32, 23 caught at first, 5 more once given cases (e19da35), and 4 shown
+  equivalent: the accessors' link issues added to the list of those found as the file is read, which nothing read
+  follows, so that 123ebe8 makes the two lists one; an accessor placed twice, its issues moved at its first place; the
+  placing of a NORMAL's, a TANGENT's or a float COLOR_0's accessor as the meshes link it dropped, each format the loader
+  allows them FLOAT and placed as it is read, until `KHR_mesh_quantization`'s integer formats are read; and an integer
+  COLOR_0's accessor placed there too, which has no data checked but its bounds, and is placed as it is read where it
+  has them; and 123ebe8's 2, each call moved, both caught. Natively on 0.9.1126 in debug, on the 4090: 1,265 cases, none
+  failed (1,230 before). On 0.9.1165 the new code checks, the older test files' 12 errors and `@kama/gpu` 0.1.0's left
+  as before; the cube's web code is unchanged to the byte, 207,841 B on emcc 7.0.4.

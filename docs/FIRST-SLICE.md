@@ -5634,15 +5634,20 @@ commit:
   itself waits on (KY-58); KY-87 is filed as KR-548, claimed by kama's Windows box, both now in their rows of
   KAMA_GAPS.md; and KR-532, `const` as a type argument for what a handle points at, is in its spike, the answer to
   what 0.9.1165 makes read-only below.
-- **Its session of 2026-12-16 to 2026-12-18: step 1d's fourth part's first three pieces,** built above, its
-  kama-graphics commits, 87e97f2 to 368514d, pushed at the owner's word on 2026-12-17, CI green on Linux, Windows and
-  macOS on 368514d; then the uris read as r187 reads them, acfab13 and 288e216, pushed at the owner's word on
-  2026-12-17, CI green on the three on 288e216; and part 3, 7f550d6 to 3cbd453, waiting on the owner's word to push.
-  Every case green on its first run was proved by mutation: `notDrawn()`'s 66 mutations, all caught; `issues()`' 651
-  over ten commits, 590 caught at first, each one missed given a case and caught on its re-run, shown equivalent, or its
-  code dropped as dead; the uris' 17, 13 caught at first, the four missed each given a case and caught; and part 3's
-  120, 98 caught at first and two kama refused to build, written again, each one missed given a case and caught on its
-  re-run (rendering.md § Decided, 2026-12-17 and 2026-12-18, the built entries). Found on the way:
+- **Its session of 2026-12-16 to 2026-12-18: step 1d's fourth part's first three pieces, and its fourth but for two
+  extensions and one rule,** built above, its kama-graphics commits, 87e97f2 to 368514d, pushed at the owner's word on
+  2026-12-17, CI green on Linux, Windows and macOS on 368514d; then the uris read as r187 reads them, acfab13 and
+  288e216, pushed at the owner's word on 2026-12-17, CI green on the three on 288e216; part 3, 7f550d6 to 3cbd453,
+  pushed at the owner's word on 2026-12-18, CI green on the three on 3cbd453; and the fourth piece, 70fc55a to cd59aa8
+  pushed at the owner's word on 2026-12-18, CI green on Linux and macOS on cd59aa8, its Windows leg stopped before any
+  case by the runner timing out after 300 s fetching kama from GitHub, which the next push runs again, and 144062f to
+  123ebe8 waiting on the owner's word to push. Every case green on its first run was proved by mutation: `notDrawn()`'s
+  66 mutations, all caught; `issues()`' 651 over ten commits, 590 caught at first, each one missed given a case and
+  caught on its re-run, shown equivalent, or its code dropped as dead; the uris' 17, 13 caught at first, the four missed
+  each given a case and caught; part 3's 120, 98 caught at first and two kama refused to build, written again, each one
+  missed given a case and caught on its re-run; and the fourth piece's 307, 286 caught at first, 15 more once given
+  cases, and 6 shown equivalent (rendering.md § Decided, 2026-12-17 and 2026-12-18, the built entries). Found on the
+  way:
   - **three kinds of uri the loader refuses and three.js r187 loads,** each where it can be drawn as the file means it:
     a uri in UTF-8, as Khronos' own `Unicode❤♻Test` names its buffer, which glTF's schema allows, "IRI (or URI)"; one
     with an unescaped space; and a data uri whose scheme is in capitals. std's percent decoder, which the loader reads a
@@ -5664,16 +5669,25 @@ commit:
     21 µs for DamagedHelmet's 2 KB of JSON beside its 1.3 ms load, 0.67 ms for BrainStem's 90 KB beside 5.3 ms, and 1.8
     ms for VirtualCity's 236 KB beside 3.3 ms (glTF-Sample-Assets `6927e3f720`), an upper bound, since the records would
     be filled from the tree in place of the text.
+  - **the issues' order was not glTF-Validator's,** though the built entry of 2026-12-17 settled it as the validator's,
+    found by diffing the loader's list against the validator's on every document the issue cases read: corrected to the
+    validator's, each object read, then linked, then the data (24e05a5), recorded for the owner to object to; and an
+    accessor of neither a bufferView nor sparse values had its zeros checked, where the validator skips it (6f72dbc);
+  - **kama's KY-91:** std's JSON reader reads a comma left out between two members or two elements, and one before the
+    first, as if JSON allowed them, so a .gltf missing a comma is read where the validator refuses it as JSON that does
+    not parse; filed for the owner to relay.
 - **Next here,** each the owner's first where it is a decision:
-  1. **`UNUSED_OBJECT` and `NODE_EMPTY`,** glTF-Validator's notes that follow every reference a file holds, named in
-     `issues()` when `checkNotes()` asks, now that part 3 has the records read each reference: an object nothing in the
-     file names, over the validator's collections in `gltf.dart`, an animation's sampler no channel uses and a
-     `TEXCOORD_n` no map reads among them; and a node that is not a joint and holds nothing, no children, mesh, camera,
-     extensions or extras. What counts as used is read from every extension the validator or glTF-Transform reads that
-     names another object, for its references alone, and an extension neither reads is named `UNSUPPORTED_EXTENSION`,
-     its objects *"may be unused"* (the owner, 2026-12-18, "Option 1, both lists");
+  1. **the fourth piece's rest:** what `EXT_mesh_features` and `EXT_structural_metadata` name, the two of the 34
+     extensions not yet read for their references, then `UNSUPPORTED_EXTENSION`, a note at `/extensionsUsed/i`, first
+     after the file's framing, for each extension the file uses that neither the validator nor glTF-Transform reads, its
+     objects *"may be unused"* (the owner, 2026-12-18, "Option 1, both lists");
   2. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
-     each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then.
+     each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then;
+  3. **the rules the diff against the validator found the loader does not name yet,** each read with the step that reads
+     what it checks, or asked first where none does: `NODE_SKINNED_MESH_NON_ROOT`; a morph target's link rules and its
+     accessors' and views' uses; `IMAGE_NPOT_DIMENSIONS` and the image rules, the image's data unread;
+     `UNUSED_MESH_TANGENT` and the tangent-space notes; and `UNDECLARED_EXTENSION` (rendering.md's built entry of
+     2026-12-18).
 
   Then `load(path:)` with the vendored corpus (1e). kama-graphics' own pin stays at 0.9.1126 until `@kama/gpu` 0.1.1 is
   published (§ Where it stands), since 0.9.1156 and later refuse the 0.1.0 its tests install. The new code passes on
