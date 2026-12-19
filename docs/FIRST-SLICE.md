@@ -2194,8 +2194,9 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   proves, after the push. KYR-13's row has the order.
 
 **The Mac's session of 2026-12-18** (`@kama/audio`'s AUD-30, the upper tier's step 4, then AUD-47's first three parts,
-then step 5, the buses, then step 6, emitters and the listener, then step 7's question, a start reported, and
-`examples/sfx`'s first form). kyoten was 20 commits behind
+then step 5, the buses, then step 6, emitters and the listener, then step 7's question, a start reported,
+`examples/sfx`'s first form, its web run, player, costs and FEATURES rows, and CI's macOS job fixed). kyoten was 20
+commits behind
 and fast-forwarded, and so were kama-gpu, kama-graphics, kama-jolt and fps, every checkout clean; kama-graphics' origin is
 ahead of `.siblings` by the Linux box's glTF work, the Windows box's to record. The package stays on kama 0.9.1136 for
 KAUD-22: kama's `dev`, read to about 0.9.1185 (`e036d66b`), still has KR-532 at its spike. On 0.9.1165, kyoten's pin, the
@@ -2329,10 +2330,59 @@ the package's to answer at its move.
   the examples' harness replaces. **This reaches kyoten's audio (KYR-15):** a fps's sounds made as kyoten's audio
   processor will make them, a frame's plays, a walker's emitter, buses and a duck, held frame for frame as they play
   live.
-- **Next for the Mac:** step 7's second part, its next piece: `sfx live` on the web, on both routes, in the pinned
-  browsers, held to the scene rebuilt from where each play started, and how far each route lands a play past its
-  update's playhead, measured there; then the player's build, its costs, and the first part's FEATURES rows measured
-  there (kama-audio's AGENTS.audio.md, its **Next**).
+- **Step 7's second part, its second piece, built** (`a6685e3`): `sfx live` on the web, on both routes, in the pinned
+  Firefox and Chrome for Testing, debug and release, each on its browser's fake output: its cues made at the app's
+  ticks, its output read through an analyser and stitched, and held bit for bit to the scene rendered offline again
+  from where each play started. A play lands 0 to 128 frames past its update's playhead on the isolated route, and on
+  the page route up to 512 in Firefox and 256 in Chrome, most at 0. 8 mutations, 7 caught, 1 once the run was
+  sharpened, then 9 of 9 on a second pass.
+- **Its third piece, built** (`1b74075`; details settled for the owner to object to): `sfx play [--volume <0 to
+  100>]`, the scene's player, natively and on both web routes, as the loop's: the volume is the master's, set at once
+  with no glide, and it holds only that it played to the scene's end with every cue made. The gate plays the player's
+  build at volume 0, natively and in each pinned browser. 19 mutations, 14 caught, 3 once the gate was sharpened, 2
+  shown equivalent.
+- **Its fourth piece, built** (`21500b3`): the player's web code held to its record as the loop's is: the page route
+  157,677 B after brotli, 13,648 B more than the loop's, the sound tier, its worklet's instance the loop's to the byte;
+  the isolated route 114,190 B.
+- **Its fifth piece, built** (`c9d43cb`; details settled for the owner to object to): `sfx cost`, the scene played 8
+  times over on one mixer, its 104 plays timed with their updates, and the memory of its offline context, its mixer
+  and its sounds' buffers held to `examples/sfx/cost.json`. The context draws the loop's to the byte, so a play draws
+  no memory, and nothing is drawn while the scene plays; the mixer of 64 voices with the scene's buses, sounds and
+  walker draws 31,608 B natively and 19,508 on wasm32. On the M4 the scene's render is 2.994 ms of one core a second of
+  audio natively, about 4.7 times the loop's, and 3.197 on wasm. `sfx count` is counted under Valgrind on CI's Linux
+  job, its first count to be recorded from that run. 22 mutations, 19 caught, 1 a cost alone, 2 shown equivalent.
+- **Its sixth piece, built** (`3eb3c3c`): the first part's FEATURES rows measured by sfx, `157.7 KB · 2.62 MB, the
+  sfx's`: sounds and their variations, voices, limits and stealing, priority, buses, emitters and placed plays, a
+  stop's fade, a change from where it lands and the panner's place built; the listener, panning, distance attenuation
+  and playback rate partial, a rung each built.
+- **CI** (2026-12-19): the runs on `2643929` and `a6685e3` were each cancelled by the push after them. On `1b74075`
+  Linux and Windows were green and macOS red on `sfx live`, the first run of the sfx web legs; `21500b3` to `3eb3c3c`
+  went in one push, whose run was red on every job: sfx's web code over its record on all three, step 7's fifth piece
+  having grown it 186 B unrecorded, macOS's `sfx live` again, and on Windows both examples' native players refused
+  their context on the first output a Windows runner listed, which its real-output leg had opened.
+- **CI's macOS job fixed, test-first** (`fc844cf`; details settled for the owner to object to): three causes.
+  - **A start lost with its voice:** the mixer freed a voice whose end it read in the update that read its start, so
+    `startFrame` answered none; a step is about 120 ms, and frames that far apart lose it. The mixer now keeps each
+    slot's last freed voice and its start, or a copy of its source until an update reads it, so a voice freed answers
+    until its slot is freed again.
+  - **An ended source, held, added +0:** the engine rendered an ended buffer source every quantum the program still
+    held it, turning the mix's −0 to +0. It is now silent from the next quantum, held or not, as Chromium's finished
+    source.
+  - **A scene played late, past its own end:** the rebuild renders the scripted scene and its latest lateness, and a
+    play stolen before the update that would start it is put where the plays made with it landed.
+
+  `sfx live --hitch <ms>` holds frames that far apart, and the gate runs it at 200 ms natively and on the web. A native
+  player that fails now says what the real-output leg opened the output at, so Windows' next such runner names its
+  rate and period; GitHub's job logs need the repository's admin, so that one's were not read. 11 mutations of the
+  package, all caught; 20 of the example, 15 caught, 3 shown equivalent and 2 of the checks themselves; 4 of the web
+  run, all caught; 697 cases natively, none failed. Its records: the mixer of 64 voices 37,240 B natively and 23,604
+  on wasm32, sfx's page web code 159,773 B and the loop's 144,193 B (+164, the engine's change), each with its reason.
+  **This reaches kyoten's audio (KYR-15):** what the sound tier costs a game, 15.6 KB of web code over the lower
+  tier's after brotli, a mixer of 64 voices 23.6 KB on the web, no memory a play, and about 3 ms of one core a second
+  for a scene of steps and shots; and a voice's start answered after it is freed, so a frame that runs long loses none.
+- **Next for the Mac:** CI on kama-audio `fc844cf`: if Windows' players fail again, the output's rate and period read
+  from its summary and the context's path fixed test-first; then sfx's instructions recorded from its Linux job's
+  warning, which closes step 7 and AUD-30's first part (kama-audio's AGENTS.audio.md, its **Next**).
 
 **The Mac's session of 2026-12-16** (`@kama/audio`'s cost rows, then AUD-30's first part, the fps's sounds). The
 package stays on kama 0.9.1136, as the owner chose for KAUD-22.
