@@ -5,7 +5,8 @@
 fetched on the web and checked. Question 4's id scheme, a path, is decided (2026-12-19), and so is the asynchronous
 load, built now. What each leaves open, and questions 2, 9, 11 and 12, are still questions. Of the asynchronous load's
 four, asked in the eighty-ninth session, all four are decided (2026-12-19). Questions 17 and 18, raised in the
-ninetieth session by laying out the manifest and by the probe, are asked.
+ninetieth session by laying out the manifest and by the probe, are decided (2026-12-19): a component names a file
+with a typed asset handle, and the web checks each file's hash in the engine.
 
 ## What the vision asks
 
@@ -196,7 +197,8 @@ manifest holds its hash; the id's scheme is still open.
       copies into the build named by their hashes, read at start with the records, as Unity's Addressables read their
       catalog, so content can change without a new build of the code.
     - Or compiled into the generated code, with nothing to read at start, and a changed asset a new build.
-17. **How a component's field names a file** (the ninetieth session, laying out the manifest at `kyoten generate`). A
+17. **How a component's field names a file** (the ninetieth session, laying out the manifest at `kyoten generate`).
+    *(Decided 2026-12-19, below: a typed asset handle, `Asset<K>`, raw bytes the first kind.)* A
     record names a file by its path (question 4), and the tool hashes each file a record places into the manifest
     (question 16). Part 2's `Mesh` names one (`"model": "models/kit.glb"`), and a game's own component may too, such as
     a `Footsteps` component's `"clip": "sounds/step.ogg"`. The tool reads a component's fields from kama's answer, so it
@@ -226,7 +228,9 @@ manifest holds its hash; the id's scheme is still open.
       read, as Unity's `AssetReference` and Bevy's `UntypedHandle` allow.
     - Or a `string` field, with a record of its own telling the tool which fields name files: two places to keep in
       step.
-18. **Why a load failed, on the web** (the ninetieth session's probe, under question 15's entry in § Decided). The
+18. **Why a load failed, on the web** (the ninetieth session's probe, under question 15's entry in § Decided).
+    *(Decided 2026-12-19, below: fetched without `integrity`, its bytes counted as they arrive and its hash checked by
+    the engine.)* The
     browser refuses a `fetch` given `integrity` with one error when any of four things went wrong: the file is not on
     the asset host (a 404, such as a deploy that missed it), the host sent no CORS header (a misconfigured CDN), the bytes
     differ from the manifest's hash (a stale cache, a damaged or altered copy), or the network dropped. Edge and Chrome
@@ -304,7 +308,9 @@ manifest holds its hash; the id's scheme is still open.
      pack is one fetch at its hash's URL, and a browser caches it until it changes. That is how a record pack reaches
      the web ([project-database.md](project-database.md) § Decided, question 8, items 10 and 11).
   9. **Every asset's hash is checked at load** (question 10). On the web the browser does it: a `fetch` given
-     `integrity: "sha256-…"` refuses a body that does not match.
+     `integrity: "sha256-…"` refuses a body that does not match. *(Amended 2026-12-19, question 18, below: on the web
+     the engine checks it, the file fetched without `integrity` so that its bytes are counted as they arrive and a
+     failure says why.)*
   10. **An asset pack is built deterministically:** a fixed order, each asset compressed alone, never the pack as a
       whole. So one changed asset changes only its own bytes, the web fetches again only the asset packs whose hash
       changed, and a store's patcher, which compares files in chunks, sends a small patch *(Steam's, general
@@ -352,7 +358,8 @@ manifest holds its hash; the id's scheme is still open.
      assets? sometimes you want to load a base level and stream in more data." Then: "B: now (Recommended)".
      - **On the web, through the browser's own `fetch`** with `integrity: "sha256-…"` (item 9 of 2026-11-16), from
        kyoten's web code, since kama has no fetch (`@kama/http` is kama's KR-173, planned). **Natively, the file is
-       read off the main thread.**
+       read off the main thread.** *(Amended 2026-12-19, question 18, below: fetched without `integrity`, its SHA-256
+       checked by the engine.)*
      - **The asset manifest and each file's SHA-256 are checked at load** on every platform.
      - **The peers:** Godot's web export preloads its whole pack before the game starts (`startGame`), and Unity's
        WebGL build downloads its data file first. Unity's Addressables, Bevy (its wasm reader, `fetch_with_str`),
@@ -368,7 +375,8 @@ manifest holds its hash; the id's scheme is still open.
   1. **Question 15: the `kyoten` tool serves a web build's files while a game is developed.** While it runs a web build,
      the tool serves the game's built files on a port of its own, with CORS, and CORP for a threaded build, as an asset
      host serves them, so a page fetches in development as a shipped game does, through `fetch` with `integrity`, and
-     nothing waits on kama. The owner: "I would agree kyoten would likely be the one serving. I plan on also hooking
+     nothing waits on kama. *(Since question 18, 2026-12-19, below: through `fetch` without `integrity`, the engine
+     checking each file's hash.)* The owner: "I would agree kyoten would likely be the one serving. I plan on also hooking
      into other "middleware" like the content creation tools and pipeline, but in general kyoten is the engine hosting
      the system."
      - **The content tools and the pipeline hook into what kyoten hosts** (question 11, the boundary with forge), never
@@ -469,3 +477,63 @@ manifest holds its hash; the id's scheme is still open.
      - **Built in two places:** KYR-10's first part builds the load, the states and `appears` on what is built, one
        zone and the layer `main`; KYR-61 builds them across many zones and layers with the streaming, and the streaming
        source's hold.
+- **2026-12-19, the owner: questions 17 and 18, each the recommendation** (the ninetieth session, each asked twice in
+  full in the chat). The owner first asked of each whether it was "the production answer" or "a stop gap", and of 17
+  whether its raw-bytes kind was "genuinely useful"; then: "17 your recommendation / 18 your recommendation". Asked
+  that, 18's first recommendation was measured and withdrawn (below).
+  1. **Question 17: a component names a file with a typed asset handle, `Asset<K>`,** beside `Handle` in
+     `kyoten::frame`, `K` the kind of file. Records write it as the file's path inside the content folder (question 4).
+     - **At build,** a path naming no file, or a file its kind does not read, is refused, naming the record, and
+       `kyoten generate` lists each file named in the manifest (question 16).
+     - **At load,** the loader asks for each file, and an entity holding one appears once it has arrived (question 14).
+     - **In a processor,** the field holds the asset's handle, and the processor reads the asset read-only through
+       the kind's store, taken as a world component is (`const ref Assets<K>`).
+     - **This builds kind 3** of [components.md](components.md) § Decided, 2026-11-05: shared read-only data in "an
+       asset store loaded with the zone and unchanged while it runs", a snapshot holding "the handle only". The
+       manifest's hash pins what a handle names in a save (2026-11-16's item 6).
+     - **The kinds.** Raw bytes come first, built with part 1. Every kind's reader starts from a file's bytes, and
+       this is the kind with no reader, for a file in a format the game reads itself: a tool's baked output, or a
+       game's own binary format.
+       - **It is not a stopgap:** a model joins it with part 2 and a texture with step 14, beside it, and a game may
+         add its own kind, with a reader from bytes to its type.
+       - **One way to write data:** data a game writes as JSON stays in records, which are checked, layered and
+         merged.
+       - **Unity's `TextAsset` is the precedent:** "Text assets can also store binary data. If you create a file with
+         the .bytes extension, you can load it as a text asset and access it through the bytes property" (Unity
+         6.7's manual).
+     - **The peers,** each read at source on 2026-12-19:
+
+       | Peer | The field's type | Written in the saved scene as | Data read via |
+       |---|---|---|---|
+       | Bevy (`4795b43`, `crates/bevy_asset/src/reflect.rs`) | `Handle<Mesh>`, typed | `Path("models/FlightHelmet/FlightHelmet.gltf#Scene0")` | `Assets<Mesh>::get(&handle)` |
+       | Godot (`1c20993`, `scene/resources/resource_format_text.cpp`) | `Ref<Mesh>`, limited by its type hint | `[ext_resource type= uid= path= id=]`, then `ExtResource("id")` | the field itself |
+       | Unity Addressables 2.11.2 | `AssetReferenceT<T>`, typed, or `AssetReference` | `m_AssetGUID: <guid>` | `reference.Asset` after `LoadAssetAsync` |
+       | Unreal 5.9 | `TSoftObjectPtr<UStaticMesh>`, typed | a soft object path, `/package/path.assetname` | the pointer, once loaded |
+
+     - **Rejected:** an untyped `Asset`, the kind told by the file's extension, so a wrong kind is found only when
+       read; and a `string` field with a record of its own naming the fields that are paths, two places to keep in
+       step.
+     - **Its own questions come when its part is laid out:** a kind's contract (its extensions and its reader), and
+       how the generated code hands a kind's store to a processor.
+  2. **Question 18: the web fetches each file without `integrity`, and the engine checks it.** It reads the status,
+     streams the body into wasm memory as it arrives, and checks its SHA-256 against the manifest before any of it is
+     used, through `crypto.subtle` or kama's own SHA-256.
+     - **What it gives:** a loading screen counts each file's bytes arriving (question 14). A missing file is named by
+       its status, a wrong hash with both hashes, and a refusal as the host's or the network's, which a page cannot
+       tell apart.
+     - **Parity:** the check and its words are the native loader thread's.
+     - **Every asset's hash is still checked at load,** on every platform, as 2026-11-16's item 9 decided. Only who
+       checks it on the web changes: the engine instead of the browser. This amends item 9 and 2026-12-19's item 2.
+     - **Measured** by the probe (question 15's entry, above):
+       - with `integrity`, a page is handed nothing until the whole file is in;
+       - a 404, a wrong hash and a missing CORS header are refused alike.
+     - **`crypto.subtle` is on every page kyoten can draw on:** WebGPU's `navigator.gpu` is
+       `[SameObject, SecureContext]` in its spec's IDL (W3C Candidate Recommendation Draft), and Web Crypto's
+       `crypto.subtle` is `[SecureContext]`.
+     - **The first recommendation, withdrawn:** keeping `integrity` and asking a `HEAD` on a refusal. Asked whether it
+       was the production answer, it was not:
+       - it loses a file's progress;
+       - it reads a transfer cut short and then answered 200 as a wrong hash;
+       - and a URL signed for `GET` alone, as an S3 presigned URL is, refuses the `HEAD` *(general knowledge, not
+         checked)*.
+     - **Rejected:** that, and a refusal reported with no reason, which leaves the why to the browser's console.

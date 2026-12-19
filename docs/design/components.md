@@ -306,6 +306,10 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
     | **3. Shared read-only data** | a mesh, a clip, a navmesh, a dialogue table | an asset store loaded with the zone and unchanged while it runs; the component holds a `Handle` | the handle only | within one table; across tables once KY-5 or KY-18 closes |
     | **4. Owned per-entity data** | a long path found at run time, a script's state, a mesh being cut | owned by the chunk, which becomes a resource | a deep copy (`copy`) | across chunks, and a worker may grow it |
 
+    *(Kind 3 made exact 2026-12-19: a component holds an asset as `Asset<K>`, typed by the file's kind, which records
+    write as the file's path, and a processor reads it through the kind's store; [content-delivery-tool.md](content-delivery-tool.md)
+    § Decided, 2026-12-19, question 17.)*
+
   - **A chunk owns memory only when its prefab needs it.** A prefab with kind-4 data, or a list that may spill, gets a
     `type resource` chunk, and the generator writes its methods and its `copy` constructor. Every other chunk stays a
     plain value, which copies with no allocation.

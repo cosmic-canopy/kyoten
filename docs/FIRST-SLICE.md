@@ -457,11 +457,18 @@ load's probe before any of it is built (content-delivery-tool.md § Decided, 202
 - **Where it ran:** Edge 159, Firefox 160 and Chrome for Testing 157, debug and release, unthreaded and threaded,
   every leg alike.
 - **What it showed:** a missing file asked with `integrity` is refused as a wrong hash or a missing CORS header is,
-  so the web's load must learn why another way (question 18, asked). With `integrity`, the page is handed nothing
-  until the whole file is in, so a loading screen shows no bytes arriving. CORP is not needed under COEP.
+  so the web's load must learn why another way. With `integrity`, the page is handed nothing until the whole file is
+  in, so a loading screen shows no bytes arriving. CORP is not needed under COEP.
 
 Laying out the manifest at `kyoten generate` raised question 17, how a component's field names a file, which part 1
-needs before anything else, since no record names a file until part 2.
+needs before anything else, since no record names a file until part 2. The probe raised question 18. The owner
+answered both with the recommendation (content-delivery-tool.md § Decided, 2026-12-19):
+- **17:** a component names a file with a typed asset handle, `Asset<K>`, which records write as its path. Raw bytes
+  are its first kind, built with part 1, the kind with no reader.
+- **18:** the web fetches each file without `integrity`, counts its bytes as they arrive, and the engine checks its
+  SHA-256 against the manifest, as the native loader thread does. This amends 2026-11-16's item 9. Asked whether 18's
+  first recommendation, `integrity` with a `HEAD` on a refusal, was the production answer, the probe's cases 8 and 9
+  showed it was not, and it was withdrawn.
 **Next:**
 - **CI on the push,** read first: kyoten's run on this session's push, every leg. Run 50466560555 on `15f87f8` ended
   green on all seven jobs.
@@ -497,11 +504,12 @@ needs before anything else, since no record names a file until part 2.
   first part, the asynchronous load, is decided** (content-delivery-tool.md § Decided, 2026-12-19, questions 13 to 16)
   and built next, test-first. ~~First a probe that a page under `kama run --target WASM --headless` fetches a file the
   `kyoten` tool serves on a port of its own, with CORS and `integrity`, in each pinned browser~~ **done** (the
-  ninetieth session, above). Then, once questions 17 and 18 are answered (content-delivery-tool.md, the ninetieth
-  session's):
-  - the manifest at `kyoten generate`;
-  - the native loader thread;
-  - the web's `fetch` in kyoten's JS, and the tool serving the build's files;
+  ninetieth session, above), and questions 17 and 18 answered (content-delivery-tool.md § Decided, 2026-12-19).
+  Then:
+  - `Asset<K>` and the raw-bytes kind, and the manifest at `kyoten generate`;
+  - the native loader thread, which reads and hashes each file;
+  - the web's `fetch` in kyoten's JS, each file streamed into wasm memory and hashed by the engine, and the tool
+    serving the build's files;
   - the states and `appears` on the one zone and the layer `main` built;
   - the first step waiting.
 
