@@ -5799,24 +5799,29 @@ commit:
   - **kama's KY-91:** std's JSON reader reads a comma left out between two members or two elements, and one before the
     first, as if JSON allowed them, so a .gltf missing a comma is read where the validator refuses it as JSON that does
     not parse; filed for the owner to relay.
-- **Readied at the owner's word** ("get things ready for the next session", 2026-12-18): kama-graphics `144062f` to
-  `123ebe8` pushed at the owner's word, and kyoten's built entry with them, rebased on the Windows box's six commits
+- **Readied at the owner's word** ("get things ready for the next session", 2026-12-18 and 19): kama-graphics `144062f`
+  to `123ebe8` pushed at the owner's word, and kyoten's built entry with them, rebased on the Windows box's six commits
   (`b557df0`). The fetch found kama-jolt `dcf920b`, JOLT-3's compound, and fps `34e4615`, its web-size records, each
-  fast-forwarded here to `.siblings`' commit. Every tree is clean and pushed: kyoten, kama-graphics `123ebe8`, kama-gpu
-  `6f51118`, kama-window `713cecf`, kama-jolt `dcf920b`, kama-image `1672bc5`, fps `34e4615` and vr `d876083`; and
-  `.siblings`' move to kama-graphics' newest, in § Where it stands, names `123ebe8`. CI on kama-graphics' `123ebe8`:
-  macOS green; Linux and Windows stopped before any case, as Windows did on `cd59aa8`, each runner timing out after 300
-  s fetching kama's `tools/` from GitHub, which the step clones `--filter=blob:none` and fetches as it checks the files
-  out, while kyoten's and kama-jolt's runs of the same hour fetched it; the two legs wait on a re-run, the owner's or
-  the next push's. Why, found at the owner's question: on a cache hit the step checked kama's `tools/` out by path from
-  a clone with no file contents, which fetches each of its 173 files over a connection of its own, and one that never
-  opened failed the step after curl's 300 s, which git gives no setting to shorten; no GitHub incident covers either
-  time, and kyoten's legs fetched the same files in the same minutes. At the owner's word kama-graphics' CI (`157ace8`)
-  and kyoten's check `tools/` out sparse, in one fetch, and try the clone three times, a stalled transfer ended after 60
-  s. kyoten's on `822389c`, the Windows box's, green on its seven jobs, Linux, Windows and macOS; kama-jolt's green on
-  `dcf920b`, kama-gpu's on `6f51118`, kama-window's on `713cecf` and kama-image's on `1672bc5`. kama's `dev` is at
-  0.9.1214 (`d52e5b57`), 107 commits past the pin. Since the last readying two of them touch kyoten's gaps, each now in
-  its row of KAMA_GAPS.md: KR-548, KY-87's, is briefed, the lines kept by default and a program's opt-out,
+  fast-forwarded here to `.siblings`' commit. CI on kama-graphics' `123ebe8`: macOS green; Linux and Windows stopped
+  before any case, as Windows did on `cd59aa8`, each runner timing out after 300 s fetching kama's `tools/` from GitHub.
+  Why, found at the owner's question: on a cache hit the step checked kama's `tools/` out by path from a clone with no
+  file contents, which fetches each of its 173 files over a connection of its own, and one that never opened failed the
+  step after curl's 300 s, which git gives no setting to shorten; no GitHub incident covers either time, and kyoten's
+  legs fetched the same files in the same minutes. At the owner's word kama-graphics' CI (`157ace8`), kama-gpu's
+  (`3699981`) and kyoten's (`a21cfcf`) check `tools/` out sparse, in one fetch, and try the clone three times, a stalled
+  transfer ended after 60 s; kama-window's, kama-jolt's and kama-image's (`1b1608a`, `93d5261`, `39cfe60`), which clone
+  kama on a cache miss alone, the whole tree in one fetch already, take the three tries. CI green on each:
+  kama-graphics' `157ace8`, its Linux and Windows legs among them, kama-gpu's `3699981`, and kyoten's seven jobs on the
+  Windows box's `1ab9669`, past `a21cfcf`, whose own run that push cancelled, each job fetching kama in 1 to 3 s where
+  kyoten's took 17 to 73 s, and no try failing; kama-window's, kama-jolt's and kama-image's green, their clone skipped
+  on the cache's hit, so CI first runs it at the next kama bump. kyoten's `822389c` was green on its seven jobs too. Of
+  the six commits on top, the Mac's `1f47edc` and the Windows box's `7dacc7c` to `1ab9669`, the Windows box's moved
+  `.siblings` to kama-graphics `123ebe8`, kama-jolt `69322a2` and fps `c03ac06`, each fast-forwarded here. Every tree is
+  clean and pushed: kyoten, kama-graphics `157ace8`, kama-gpu `3699981`, kama-window `1b1608a`, kama-jolt `93d5261`,
+  kama-image `39cfe60`, fps `c03ac06` and vr `d876083`; each package's newest is past `.siblings`' commit by its CI
+  workflow alone, which the gate's check warns of, and `.siblings` moves with the next change that needs it. kama's
+  `dev` is at 0.9.1214 (`d52e5b57`), 107 commits past the pin. Since the last readying two of them touch kyoten's gaps,
+  each now in its row of KAMA_GAPS.md: KR-548, KY-87's, is briefed, the lines kept by default and a program's opt-out,
   `release.locations: false`, waiting on kama's maintainer; and KR-329, KY-18's, is held with KR-532's `const` arc.
 - **Next here,** each the owner's first where it is a decision:
   1. **the fourth piece's rest:** what `EXT_mesh_features` and `EXT_structural_metadata` name, the two of the 34
