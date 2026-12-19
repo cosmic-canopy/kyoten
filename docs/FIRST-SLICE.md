@@ -5738,12 +5738,16 @@ commit:
   macOS green; Linux and Windows stopped before any case, as Windows did on `cd59aa8`, each runner timing out after 300
   s fetching kama's `tools/` from GitHub, which the step clones `--filter=blob:none` and fetches as it checks the files
   out, while kyoten's and kama-jolt's runs of the same hour fetched it; the two legs wait on a re-run, the owner's or
-  the next push's. kyoten's on `822389c`, the Windows box's, green on its seven jobs, Linux, Windows and macOS;
-  kama-jolt's green on `dcf920b`, kama-gpu's on `6f51118`, kama-window's on `713cecf` and kama-image's on `1672bc5`.
-  kama's `dev` is at 0.9.1214 (`d52e5b57`), 107 commits past the pin. Since the last readying two of them touch kyoten's
-  gaps, each now in its row of KAMA_GAPS.md: KR-548, KY-87's, is briefed, the lines kept by default and a program's
-  opt-out, `release.locations: false`, waiting on kama's maintainer; and KR-329, KY-18's, is held with KR-532's `const`
-  arc.
+  the next push's. Why, found at the owner's question: on a cache hit the step checked kama's `tools/` out by path from
+  a clone with no file contents, which fetches each of its 173 files over a connection of its own, and one that never
+  opened failed the step after curl's 300 s, which git gives no setting to shorten; no GitHub incident covers either
+  time, and kyoten's legs fetched the same files in the same minutes. At the owner's word kama-graphics' CI (`157ace8`)
+  and kyoten's check `tools/` out sparse, in one fetch, and try the clone three times, a stalled transfer ended after 60
+  s. kyoten's on `822389c`, the Windows box's, green on its seven jobs, Linux, Windows and macOS; kama-jolt's green on
+  `dcf920b`, kama-gpu's on `6f51118`, kama-window's on `713cecf` and kama-image's on `1672bc5`. kama's `dev` is at
+  0.9.1214 (`d52e5b57`), 107 commits past the pin. Since the last readying two of them touch kyoten's gaps, each now in
+  its row of KAMA_GAPS.md: KR-548, KY-87's, is briefed, the lines kept by default and a program's opt-out,
+  `release.locations: false`, waiting on kama's maintainer; and KR-329, KY-18's, is held with KR-532's `const` arc.
 - **Next here,** each the owner's first where it is a decision:
   1. **the fourth piece's rest:** what `EXT_mesh_features` and `EXT_structural_metadata` name, the two of the 34
      extensions not yet read for their references, then `UNSUPPORTED_EXTENSION`, a note at `/extensionsUsed/i`, first
