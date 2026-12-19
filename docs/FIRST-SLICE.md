@@ -2220,6 +2220,34 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   a case needing only the generator's verdict asks `kyoten check`; and a mutation runs on the fixture of the case it
   proves, after the push. KYR-13's row has the order.
 
+**The Mac's session of 2026-12-19** (`@kama/audio`'s CI, the macOS red on `df61a08` fixed, then AUD-49 decided). Every
+repository was clean and even with its origin, and kyoten's CI green on `15f87f8`. The package stays on kama 0.9.1136
+for KAUD-22: kama's `dev`, read to 0.9.1222 (`efff8766`), still has KR-532 open. KAUD-21 is fixed upstream as KR-528
+(0.9.1186), and 0.9.1220 turned memory growth on in every wasm build, a worklet build's kept fixed by 0.9.1222 (KR-575):
+each is read again at the move.
+- **CI's macOS red, fixed test-first** (kama-audio's decision 112, its RESEARCH.md § 20.5; `5c59dfb`): `sfx live
+  --hitch 200` in Firefox, isolated, release, its latest play 4,736 frames late under its guard's 4,800. The guard
+  counted the hitch's wall-clock ms in the context's frames, and Firefox's mock output runs slower than real time,
+  0.89 of it at rest here and 0.24 to 0.25 under the utility clamp, the runner's pace, which failed it in 2 runs of 8 in
+  CI's words. A frame acts on the wall clock, and each play is decided from the playhead the update before settled, so
+  every play lands at least its update's step late on the context's clock: every play of 13 runs, every leg, did. The
+  guard now holds each half where it is true: the frames that could make cues at least the hitch apart on the wall
+  clock, and each play at least its update's step late on the context's. The owner took it, asking "what is the
+  production grade answer? is that option 1?": it is. Crafted runs hold the guard first in every live run, natively and
+  on the web; 22 mutations, 21 caught, one of the checks themselves. sfx's web code grows 114 B on the page route and
+  5 B isolated, each record written with its reason.
+- **AUD-49 decided by the owner** (kama-audio's decision 113, `4506bd1`): a source's playhead read in seconds of its
+  buffer from the snapshot, `AudioBufferSourceNode.playbackPosition()` and `Mixer.position(voice:)`, 8 B a row;
+  `pause(when:, fade:)` and `resume(when:, fade:)` faded as a stop's fade is, the playhead moving through the fade and a
+  resume going on from where it ended; and one clock, a stop at its time paused or not, a `duration` counting the audio
+  played. The owner asked of the second and the third "is option 1 the production answer?": each is. **This reaches
+  kyoten's audio (KYR-15):** a game reads where a sound plays and pauses it through the package, a pause menu's sounds
+  faded rather than clicked, as every peer engine offers and Web Audio does not.
+- **CI on `4506bd1`**, the two code commits in one run: running when this record was written.
+- **Next for the Mac:** AUD-49's step 1, the playhead in the snapshot, test-first; then its steps 2 and 3, the pause;
+  then AUD-30's second part with AUD-50; and the loop's times re-recorded on a quiet machine (kama-audio's
+  AGENTS.audio.md, its **Next**).
+
 **The Mac's session of 2026-12-18** (`@kama/audio`'s AUD-30, the upper tier's step 4, then AUD-47's first three parts,
 then step 5, the buses, then step 6, emitters and the listener, then step 7's question, a start reported,
 `examples/sfx`'s first form, its web run, player, costs and FEATURES rows, and CI's macOS job fixed). kyoten was 20
