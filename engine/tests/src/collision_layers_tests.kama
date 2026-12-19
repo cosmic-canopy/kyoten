@@ -203,6 +203,15 @@ fn void rowRefusals(ref Tally t) {
     }
     t.verdict(name: "collision layers: one that is no name, one written twice, `Default` after another and a row's misspelt name are each refused, naming the fix, and left out",
               why: said);
+
+    DynamicArray<CollisionMatrixRow> underscored = DynamicArray.empty();
+    underscored.add(item: row(name: "_Ghost", meets: "Wall_2"));
+    underscored.add(item: row(name: "Wall_2", meets: ""));
+    DynamicArray<string> whyUnder = DynamicArray.empty();
+    CollisionMatrix under = CollisionMatrix.fromRows(rows: underscored, why: whyUnder);
+    string gotUnder = namesIn(m: under);
+    t.verdict(name: "collision layers: a name may start with `_`, and hold `_` and digits after its first",
+              why: whyUnder.length() == 0 && gotUnder == "Default _Ghost Wall_2" ? "" : "its collision layers are " + gotUnder + ", told " + joined(why: whyUnder));
 }
 
 fn void named(ref Tally t) {

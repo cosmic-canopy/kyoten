@@ -129,9 +129,11 @@ fn string layeredRoot() {
 }
 
 // The content record a run writes over `physical`'s to name collision layers: the wall's `Wall`, the player's `Player`,
-// a `from` variant of the wall naming its own, `glass`, and one naming none, `fence`.
+// a `from` variant of the wall naming its own, `glass`, and one naming none, `fence`; and room for five bodies, the
+// layered scene's four walls and the player's.
 fn string layeredRecord() {
-    return physicalRecord().replace(old: "\"wall\": { \"Collider\": {} }",
+    return physicalRecord().replace(old: "\"bodies\": 4", with: "\"bodies\": 5")
+        .replace(old: "\"wall\": { \"Collider\": {} }",
             with: "\"wall\": { \"Collider\": {}, \"CollisionLayer\": { \"name\": \"Wall\" } },\n"
                 + "               \"glass\": { \"from\": \"wall\", \"CollisionLayer\": { \"name\": \"Glass\" } },\n"
                 + "               \"fence\": { \"from\": \"wall\" }")
@@ -139,10 +141,14 @@ fn string layeredRecord() {
                  with: "\"player\": { \"Character\": {}, \"CollisionLayer\": { \"name\": \"Player\" } }");
 }
 
-// The scene a run writes over `physical`'s with those: the floor a wall placed in `Ghost`, the north wall glass, and
-// the south a fence.
+// The scene a run writes over `physical`'s with those: the floor a wall placed in `Ghost`, the north wall glass, the
+// south a fence, and an east wall placed in `Default`, named.
 fn string layeredScene() {
-    return sceneRecord().replace(old: "\"floor\": { \"prefab\": \"wall\", \"values\": { ",
+    return sceneRecord().replace(old: "{ \"place\": {\n",
+            with: "{ \"place\": {\n"
+                + "    \"east\": { \"prefab\": \"wall\", \"values\": { \"CollisionLayer\": { \"name\": \"Default\" }, "
+                + "\"WorldTransform\": { \"position\": { \"x\": 10 }, \"scale\": { \"x\": 1, \"y\": 4, \"z\": 20 } } } },\n")
+        .replace(old: "\"floor\": { \"prefab\": \"wall\", \"values\": { ",
             with: "\"floor\": { \"prefab\": \"wall\", \"values\": { \"CollisionLayer\": { \"name\": \"Ghost\" }, ")
         .replace(old: "\"north\": { \"prefab\": \"wall\"", with: "\"north\": { \"prefab\": \"glass\"")
         .replace(old: "\"south\": { \"prefab\": \"wall\"", with: "\"south\": { \"prefab\": \"fence\"");
@@ -166,15 +172,15 @@ fn isize occurrences(const ref string text, const ref string part) {
     return n;
 }
 
-// "" when each of `lines` is in `text`, in their order, or what is missing.
+// "" when each of `lines` is a whole line of `text`, in their order, or what is missing.
 fn string inOrder(const ref string text, const ref DynamicArray<string> lines) {
-    string rest = copy text;
+    DynamicArray<string> said = DynamicArray.empty();
+    foreach (string line in text.split(separator: "\n")) { said.add(item: line.trimEnd()); }
+    isize next = 0;
     foreach (const ref string l in lines.iterConst()) {
-        Optional<isize> at = rest.find(substring: l);
-        match (at) {
-            case Some(value: i): { rest = rest.substring(start: i + l.length(), end: rest.length()); }
-            case None: { return "no `" + l + "` after the lines before it in: " + text; }
-        };
+        while (next < said.length() && said[next] != l) { next = next + 1; }
+        if (next == said.length()) { return "no line `" + l + "` after the lines before it in: " + text; }
+        next = next + 1;
     }
     return "";
 }
@@ -531,8 +537,8 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
 
     // A body's collision layer as records name it, resolved at load against the game's collision matrix (physics.md
     // § Decided, 2026-12-17, questions 35 and 36): the prefab's; a `from` variant's own, or its base's where it names
-    // none; and a placement's own over its prefab's. The fake prints each pair as its body is added, in placed-name
-    // order: the floor, the north wall, the player, the south wall.
+    // none; and a placement's own over its prefab's, `Default` named among them. The fake prints each pair as its body
+    // is added, in placed-name order: the east wall, the floor, the north wall, the player, the south wall.
     write(path: root, text: layeredRoot());
     write(path: record, text: layeredRecord());
     write(path: scene, text: layeredScene());
@@ -571,11 +577,13 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
           ok: added.contains(item: "static at 0 0 -1000 in 3 meets 1"), why: layered.said());
     check(t: t, name: "physical: a placement's own collision layer is laid over its prefab's: the floor, a wall placed in `Ghost`, meeting none",
           ok: added.contains(item: "static at 0 -50 0 in 4 meets none"), why: layered.said());
+    check(t: t, name: "physical: a placement may name `Default`, laid over its prefab's: the east wall, meeting `Default` and `Player`",
+          ok: added.contains(item: "static at 1000 0 0 in 0 meets 0,1"), why: layered.said());
     check(t: t, name: "physical: a character's collision layer, named, is its own: the player's `Player`, meeting `Default`, `Wall` and `Glass`, whose row names it",
           ok: added.contains(item: "character in 1 meets 0,2,3"), why: layered.said());
     isize addedCount = added.length();
     check(t: t, name: "physical: each body and character is added once, in one collision layer",
-          ok: addedCount == 4, why: "${addedCount} lines of `collision layer: ` in: " + layered.said());
+          ok: addedCount == 5, why: "${addedCount} lines of `collision layer: ` in: " + layered.said());
 
     ranAs(t: t, name: "physical: a collision layer's name misspelt in a content file edited after the build is refused at load, in the build's words",
           r: edited, want: 1,
@@ -593,7 +601,8 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
                                    b: "", c: ""));
     DynamicArray<string> listing = DynamicArray.empty();
     listing.add(item: "kyoten: the collision matrix of `physical`, from src/physical.records.json, and what is in each collision layer:");
-    listing.add(item: "  Default, meeting Default and Player: nothing");
+    listing.add(item: "  Default, meeting Default and Player:");
+    listing.add(item: "    placement `east`, content/scenes/hello/zone.0.0.records.json");
     listing.add(item: "  Player, meeting Default, Wall and Glass:");
     listing.add(item: "    prefab `player`, content/physical.records.json");
     listing.add(item: "    placement `player`, content/scenes/hello/zone.0.0.records.json: named by prefab `player`, content/physical.records.json");

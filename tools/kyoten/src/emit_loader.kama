@@ -492,7 +492,6 @@ fn string loaderPrefabFns(const ref ImportSet names, const ref string game, cons
             string cty = names.nameOf(path: c.path());
             t = t + "    " + cty + " v_" + c.field() + " = match (read_" + c.field()
                 + ") { case Some(value: v): v; case None: { return Optional::None; } };\n";
-            if (c.path() == collisionLayerPath()) { t = t + namedLine(field: c.field(), into: "v_" + c.field()); }
         }
         if (targeted) {
             t = t + "    " + ty + " made = " + ty + ".of(" + args + ");\n";
