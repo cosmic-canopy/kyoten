@@ -4,7 +4,7 @@
 3 to 8 and 10 are decided in part (2026-11-16): how a built asset is keyed, packed, named, matched to the code, hosted,
 fetched on the web and checked. Question 4's id scheme, a path, is decided (2026-12-19), and so is the asynchronous
 load, built now. What each leaves open, and questions 2, 9, 11 and 12, are still questions. Of the asynchronous load's
-four, asked in the eighty-ninth session, 15 and 16 are decided (2026-12-19), and 13 and 14 are asked again.
+four, asked in the eighty-ninth session, all four are decided (2026-12-19).
 
 ## What the vision asks
 
@@ -151,7 +151,7 @@ manifest holds its hash; the id's scheme is still open.
     - Whether a fresh clone fetches assets before it builds, as it generates code first (KY-28).
     - Whether captures share the store.
 13. **How the game asks for a file, and learns it arrived** (the asynchronous load, KYR-10's first part; the eighty-ninth
-    session). A file arrives frames after it is asked for, and a processor never waits or reads past its components.
+    session). *(Decided 2026-12-19, below: records ask, and the platform answers between frames.)* A file arrives frames after it is asked for, and a processor never waits or reads past its components.
     - The engine's content module asks for each file a record places, and the platform answers between frames, as it
       answers input (`pumped`), the content module making the file's parts before the next step; a game reads a zone's
       or a file's state (loading, loaded, failed and why), as Godot's `load_threaded_get_status` and Bevy's `load_state`
@@ -161,7 +161,8 @@ manifest holds its hash; the id's scheme is still open.
       checked at build and hashed in the manifest; a file no record names would be neither. Loading ahead is a layer
       switched to `Loaded`, and a player's own file (an upload, a level editor's) is the platform's file access, not an
       asset.
-14. **What waits for a file, at each level of the world** (asked again, 2026-12-19). The owner: "We probably need to
+14. **What waits for a file, at each level of the world** (asked again, 2026-12-19). *(Decided 2026-12-19, below: each
+    level reports its state, and each layer says where its entities appear.)* The owner: "We probably need to
     support finer grained loads and streaming. [...] I would imagine each "level of the abstraction" should be able to
     flag completion. Some games may want the entire zone, some may want layer granularity, some may want objects to
     load and pop in." The levels that load, from [components.md](components.md) § Decided (2026-11-06): the scene, one
@@ -331,3 +332,59 @@ manifest holds its hash; the id's scheme is still open.
      `generate` is refused at load, naming `kyoten generate`, until hot reload (KYR-23) generates on save. The owner: "I
      think your rec sounds good so far."
      - **Rejected:** the manifest compiled into the generated code, where a changed asset is a new build.
+- **2026-12-19, the owner: questions 13 and 14, the asynchronous load's last two, each the recommendation** (the
+  eighty-ninth session, each asked twice in full in the chat). The owner: "13 your recommendation / 14 your
+  recommendation".
+  1. **Question 13: records ask for files, and the platform answers between frames.**
+     - The engine asks for each file a record places. Between frames the platform answers which requested files have
+       arrived, as it answers input, and the engine makes each one's parts before the next step. A processor never
+       sees a load: its entities appear. A game reads each level's state (question 14).
+     - **Polled, as kyoten's packages are:** natively a loader thread (a kama `Isolate`) reads and hashes each file and
+       hands it back on a `Channel` the loop checks once a frame, an uncontended lock and a count; on the web one call a
+       frame gives every file the browser's `fetch` delivered since the last. The step a file is made on is chosen at a
+       fixed point between steps, which a replay needs, where a callback fired on arrival would make it depend on
+       timing. The owner asked whether kama's lack of futures is a problem: it is not, its threads, channels and atomics
+       doing what a future would, and the frame loop already the scheduler.
+     - **No handle for a file no record names** (question 13's second option, rejected). The owner: "does B buy us
+       anything we need?" It does not: every asset a game loads is named in its records, checked at build and hashed in
+       the manifest, and a file named only by code would be neither; a game's code choosing at run time picks a record,
+       and the load follows it; loading ahead is a layer switched to `Loaded`. A player's own file, an upload or a
+       level editor's, is the platform's file access, not an asset, and a remote source arrives as a content layer
+       with its own manifest (question 10).
+     - **The peers** each hand back a handle a game polls: Bevy's `Handle<A>` and `load_state`, Godot's
+       `load_threaded_get_status`, Unity Addressables' `AsyncOperationHandle.Status`, Unreal's `FStreamableHandle`
+       (`HasLoadCompleted`); three offer a callback as well.
+  2. **Question 14: each level of the world reports its state, and each layer says where its entities appear.** The
+     owner's direction: "each "level of the abstraction" should be able to flag completion. Some games may want the
+     entire zone, some may want layer granularity, some may want objects to load and pop in."
+     - **The levels that load**, from [components.md](components.md) § Decided, 2026-11-06: the asset, a file several
+       entities share; the entity, a prefab placed, a model's parts its children; the block, one layer in one zone; the
+       layer; the zone; and the scene. Each reports waiting, loaded, or failed and why, and its progress, the files and
+       bytes arrived of those it needs, for a loading screen. A layer group is a switch with no memory of its own, so
+       it reports none. A world store's sections load with their zone's block of its spatial layer.
+     - **Where entities appear, a layer's `appears`:** `Zone`, its block appearing on one step with every block of its
+       zone that says `Zone`; `Layer`, its block appearing whole once its own files are in; or `Entity`, each entity
+       appearing with all its parts once its own files are in. `Layer` by default, the layer being the unit of loading;
+       a prefab or a placement may override it, as a Roblox model's `ModelStreamingMode` is set per model (`Atomic`
+       streams a model in whole).
+     - **The first step waits** for whatever appears whole, `Zone` or `Layer`, in the zones a game starts in; what says
+       `Entity` appears after.
+     - **A streaming source may hold the simulation** while its own zone is loading, so a fast player never outruns the
+       floor, off by default. Unreal's World Partition stalls the game thread when cells lag behind a source that
+       blocks on slow streaming, off by default per partition, and Roblox's `StreamingIntegrityMode` pauses a client's
+       simulation outside the loaded area.
+     - **A simulated block or entity appears on a step the simulation records:** a replay's input, and in a networked
+       game the authority's, so pop-in is the same on every machine. A drawn-only layer's appears on each machine as
+       its files arrive, never recorded.
+     - **The peers** report at several levels and differ on what appears together: Unreal a cell, a streaming source,
+       a data layer or a place queried (`IsStreamingCompleted`), a cell one streaming level; Unity's Entities a scene
+       and each of its sections (`SceneStreamingState`, `SectionStreamingState`), section 0 first; Unity's classic
+       scenes held by `allowSceneActivation`; Bevy each asset and everything it depends on
+       (`RecursiveDependencyLoadState`), its scene system spawning once all have loaded; and Godot leaving it to the
+       game.
+     - **Rejected:** `appears` on the layer alone, with no prefab or placement overriding it; and states alone, a
+       game's own code holding back what it wants, which leaves a floor's safety and a replay's determinism to each
+       game.
+     - **Built in two places:** KYR-10's first part builds the load, the states and `appears` on what is built, one
+       zone and the layer `main`; KYR-61 builds them across many zones and layers with the streaming, and the streaming
+       source's hold.

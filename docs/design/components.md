@@ -4002,3 +4002,13 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
     cameras and lights, and a scene other than the file's default.
   - **Built in KYR-10's part 4,** on the node tree `@kama/graphics`' loader gives ([rendering.md](rendering.md)
     § Decided, 2026-12-19).
+- **2026-12-19, the owner: each level of the world reports its loading, and each layer says where its entities appear**
+  ([content-delivery-tool.md](content-delivery-tool.md) § Decided, 2026-12-19, question 14, the asynchronous load's,
+  with its reasons and peers). This adds to 2026-11-06's scenes, zones and layers:
+  - **Each level that loads reports its state:** the asset, the entity, the block (one layer in one zone), the layer,
+    the zone and the scene, each waiting, loaded, or failed and why, with its progress. A layer group reports none.
+  - **A layer's record gains `appears`:** `Zone`, `Layer` (the default) or `Entity`, and a prefab or a placement may
+    override it.
+  - **The first step waits** for what appears whole in the zones a game starts in, **a streaming source may hold the
+    simulation** while its own zone loads (off by default), and **a simulated block or entity appears on a recorded
+    step**, a drawn-only layer's on each machine as it arrives.

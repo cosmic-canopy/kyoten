@@ -425,24 +425,38 @@ tree as `GLTF.scene()` (kama-graphics `123ebe8`), so the Linux box is asked for 
   it in another. A sphere on a mesh rests sunk by Jolt's penetration slop, 0.02 m (kama-jolt's AGENTS.jolt.md §
   Settled), and the character cases its earlier mutations could not reach, a back face, internal edges and hit
   reduction, can now be written on a mesh;
-- `.siblings` moved to kama-graphics `123ebe8` and kama-jolt `8722f78` (`46a489d`), then `69322a2`: the engine's tests
+- `.siblings` moved to kama-graphics `123ebe8` and kama-jolt `8722f78` (`7dacc7c`), then `69322a2`: the engine's tests
   (1,372), physics_jolt's (56), the tool's spin, drawn and template groups green natively in debug, and the games' web
   code measured: the hello cube's 316 B less, its record lowered, and fps's 529 B more, its record raised with its
   reason (fps `c03ac06`), its wasm the same 2,838,808 B either side with 1,632 of its bytes in another order, which
   brotli packs worse.
 
 Part 5's mutations (KYR-82) are running on `../kyoten-wt-p5` (`.scratch/s89/mut/batch2.log`), past the session, as the
-practice is. The asynchronous load, KYR-10's first part, is laid out from the code and its four questions asked
-(content-delivery-tool.md, questions 13 to 16): 15 and 16 are decided, the `kyoten` tool serving a web build's files
-and a manifest file written at `kyoten generate`, and 13 and 14 asked again, 14 at every level of the world.
+practice is: 34 of 41 run at its end, 26 caught and eight missed, P06 and seven of the sixteen on Jolt's adapter. The
+asynchronous load, KYR-10's first part, is laid out from the code and its four questions decided, each the
+recommendation (content-delivery-tool.md § Decided, 2026-12-19, questions 13 to 16): records ask for files and the
+platform answers between frames, polled, kama's threads and channels doing natively what a future would; each level of
+the world reports its loading, and a layer's `appears` says whether its entities appear with their zone, with their
+layer's block or each alone, a prefab or a placement overriding it, the first step waiting for what appears whole, a
+streaming source able to hold the simulation and a simulated entity appearing on a recorded step (components.md
+§ Decided, 2026-12-19); the `kyoten` tool serves a web build's files while it runs one, with CORS, the content tools
+and the pipeline hooking into what kyoten hosts; and the asset manifest is a file the tool writes at `kyoten generate`.
 **Next:**
-- **CI on the push,** read first: kyoten's run on this session's push, every leg. Run 50425793439 on `822389c` ended green
-  on all seven jobs.
+- **CI on the push,** read first: kyoten's run on this session's push, every leg. Run 50425793439 on `822389c` ended
+  green on all seven jobs.
 - **Part 5's mutations, read and finished:** 41, running since the eighty-ninth session on `../kyoten-wt-p5`, a
-  worktree of `c668409` (`.scratch/s89/mut/`, its log `batch2.log`), each on the fixture of the case it proves: each
-  miss sharpened or shown equivalent, the count in physics.md § Decided, 2026-12-18's built entry, and the worktree
-  removed with `.scratch/s77/unlink-wt.ps1`. P06, a part's turn applied in the wrong order, may survive, the cart's
-  and the wheel's turns both being about Y: a wheel turned about another axis sharpens it.
+  worktree of `c668409` (`.scratch/s89/mut/`, its log `batch2.log`, `mutate.py` in a UCRT64 login shell, never Git
+  Bash), each on the fixture of the case it proves. At the session's end 34 had run, eight missed:
+  - P06, a part's turn applied in the wrong order, the cart's and the wheel's turns both being about Y: a wheel turned
+    about another axis sharpens it;
+  - on Jolt's adapter, each run against physics_jolt's 56 cases alone: J03 (a refused part kept), J07 (a static body's
+    mass not updated), J08 (never queued to settle), J09 (parts outliving their body), J12 (a mutable part unturned),
+    J14 (the wrong part taken) and J16 (never settled before a step). Each is run again on the tool's `physical` group
+    and fps's, whose games build on the adapter, then sharpened in physics_jolt's own tests or shown equivalent.
+
+  The seven on the tool, T01 to T07, were still to run: if the log does not end `restored: every file as it was`, the
+  run was stopped, its worktree is checked with `git status` first, and `mutate.py T` runs them. The count goes in
+  physics.md § Decided, 2026-12-18's built entry, and the worktree is removed with `.scratch/s77/unlink-wt.ps1`.
 - **`@kama/jolt` 0.1.1 published,** at the owner's word (2026-12-16), from the Mac with the first kama release at 0.9.1165
   or later (kama-jolt's JOLT-16): the registry's index does not carry a package's floor yet, so a `^0.1.0` resolved on
   a released compiler would pick 0.1.1 and be refused at install. Until then the override stands in, and no lock names
@@ -471,10 +485,11 @@ and a manifest file written at `kyoten generate`, and 13 and 14 asked again, 14 
   and the loader and its node tree are `@kama/graphics`', which already gives the tree as `GLTF.scene()` (kama-graphics
   `123ebe8`), so the Linux box is asked for nothing. KYR-10's four parts in ROADMAP's order, the Windows box's;
   `@kama/jolt`'s triangle mesh and convex hull, which the third needs, are built (JOLT-3, kama-jolt `8722f78`). **The
-  first part, the asynchronous load, is laid out and its four questions asked** (content-delivery-tool.md, questions 13
-  to 16, the eighty-ninth session's end): how the game asks for a file and learns it arrived, what waits for one, where
-  a web build fetches from in development, since `kama run` serves only the page's build products, and where the asset
-  manifest lives. Built on the answers, test-first, then parts 2 to 4. Then steps 14 and 15.
+  first part, the asynchronous load, is decided** (content-delivery-tool.md § Decided, 2026-12-19, questions 13 to 16)
+  and built next, test-first: first a probe that a page under `kama run --target WASM --headless` fetches a file the
+  `kyoten` tool serves on a port of its own, with CORS and `integrity`, in each pinned browser; then the manifest at
+  `kyoten generate`, the native loader thread, the web's `fetch` in kyoten's JS, the states and `appears` on the one
+  zone and the layer `main` built, and the first step waiting. Then parts 2 to 4, then steps 14 and 15.
 - **KYR-62's second part, as decided** (components.md § Decided, 2026-12-12), red first, in this order:
   1. ~~the engine's `Found<C>`, the `Current<C>` contract and the `Send<C>` queue in `kyoten::world`, and a `Handle`
      that names no entity, for a field a record leaves out~~ **built** (the seventy-fifth session; components.md
