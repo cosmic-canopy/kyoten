@@ -1572,9 +1572,16 @@ from the code; decided the same day: § Decided, 2026-12-18, questions 37 and 38
   - **Windows Defender quarantined a freshly built `tools/kyoten/out/kyoten.exe` mid-run** as `Trojan:Win32/Bearfoos.A!ml`,
     a machine-learning verdict, as it did kama-gdk-windows' `packager.exe` on 2026-12-09, failing the run's later cases;
     the binary rebuilt ran clean. The owner chose to exclude the build output (2026-12-18, AGENTS.kyoten.md § Build).
-  - **Next:** the mutations of each commit's changed lines, on a worktree of `9a34df3`, the cases green on their first
-    run among them (three of `fbefea3`'s, two of `9f2ef6b`'s, and the refusal at load); then part 5, several shapes on
-    one body, on JOLT-3's compound, claimed by the Windows box (kama-jolt `dbb9fbc`).
+  - **Its mutations** (the eighty-eighth session, on a worktree of `9a34df3` after the push, each on the fixture of the
+    case it proves, the cases green on their first run among them): of 52, `fbefea3`'s 19, `9f2ef6b`'s 7, `5cfa68d`'s
+    7 and `9a34df3`'s 19, 47 were caught as written. Of the five the cases missed, three sharpened a case,
+    each red on its mutation (`d6bf4e3`): a collision layer's name starting with `_` (E14, `_` dropped from a name's
+    letters); and the listing, its lines now matched whole and a placement naming `Default` among them (N01, a record
+    naming its own collision layer said to be named by itself; N06, a placement naming `Default` left out). One cut a
+    line no loader reaches, now removed: a collision layer read whole, which its `default ctor` never lets the loader
+    take (G07). One is equivalent: the loader's refusals of its own matrix's rows dropped (G03), since the rows it is
+    written with are the ones the build made the same matrix from, by the same `CollisionMatrix.fromRows`, refusing
+    anything broken before it writes a file.
 - **2026-12-18, the owner: questions 37 and 38, each (A), several shapes on one body** (the eighty-eighth session, asked
   in full in the chat as KYR-82's part 5 was laid out from the code; the owner: "Both A (Recommended)").
   - **What the code does, which raised them:** `Body` requires `Collider`, and its add hook makes one body of its own
@@ -1635,6 +1642,62 @@ from the code; decided the same day: § Decided, 2026-12-18, questions 37 and 38
       false and sets its own (`jolt_body_3d.cpp`).
   - **The package half is `@kama/jolt`'s JOLT-3,** claimed by the Windows box: `StaticCompoundShape`,
     `MutableCompoundShape`, `RotatedTranslatedShape`, `EmptyShape` and a body's shape set, under Jolt's own names.
+- **2026-12-18, built: questions 37 and 38, KYR-82's part 5, several shapes on one body** (the eighty-eighth session,
+  `c668409`, on kama-jolt `3dc7cb6` and `dcf920b`), test-first on kama 0.9.1165.
+  1. **`@kama/jolt`'s JOLT-3 compound** (kama-jolt `3dc7cb6`, its docs `dcf920b`), each under Jolt's own name:
+     `Shape.staticCompound` and `Shape.mutableCompound` from their settings, each part placed and turned; a
+     `RotatedTranslatedShape`; an `EmptyShape`, its centre of mass given; and `PhysicsSystem.setShape`, its mass
+     recomputed when asked. Refused as a `PhysicsError`: a static compound of no part (`ShapeFailed`), a density set on
+     a shape that is not convex, whose density is its parts' own, and a body that moves on a shape of no mass, at
+     `addBody` and at `setShape` (`MassRefused`), which Jolt only asserts. `density()` answers an `Optional`, none for
+     a compound. 31 cases, the package's tests 279 natively and 278 on wasm in debug; the scene's hash gains an L
+     dropped on a step and a cube made a tower at step 100; its 23 mutations each caught.
+  2. **The engine** (`c668409`): the contract's `addMoving` makes a body with no shape, `addShape` gives it one in its
+     own frame, answering a `ShapeId`, its mass and inertia recomputed, or refuses it with the body as it was, and
+     `removeShape` takes one. `ShapeOf { body }`, which `Collider` requires and no record names, is filled by the
+     loader; `Body` no longer requires `Collider`. A collider on an entity holding a body is its shape at its origin,
+     unturned, since `Body`'s hook runs first, its path first; one whose `ShapeOf` names a body is that body's shape,
+     where it sits in the body's frame, sized by its own world scale; any other a static body. A collider lost takes
+     its shape and keeps its body; a body lost forgets its shapes. The fake backend's body is 1 kg until a shape joins
+     it, as Jolt's empty shape is. Four new cases, green on their first run, and five read the order the backend is
+     asked again; 1,372 cases with E14's (`d6bf4e3`).
+  3. **Jolt's adapter** (`c668409`): a body that moves is made of Jolt's `EmptyShape`, its shapes kept beside it, each of
+     its density, where it sits in the body. Each given or taken makes the body again at once as a
+     `MutableCompoundShape`, its mass recomputed (`SetShape`), and its empty shape when none is left; before the next
+     step each body so changed is made again as a `StaticCompoundShape`, as Godot's Jolt module does. Jolt keeps the
+     body's origin through each. Five new cases, green on their first run: a dumbbell's mass and inertia, a shape
+     taken keeping the origin, the last taken leaving 1 kg, a post placed and turned a metre below its body's origin
+     standing on the floor with the origin 2 m up, and a body removed with its shapes. 56 cases; `WALK_HASH` and
+     `BODIES_HASH` held, so a body of one shape moves as before.
+  4. **The tool** (`c668409`): the generated loader hands each child below a body that body's handle, `bodyUp`, and a
+     shape's row takes it in its `ShapeOf` before it is made. Refused at build, each naming the fix: a body with no
+     shape anywhere; a shape on a world transform under its body, or placed relative to one below it, which stays
+     where it is placed while its body moves it; a shape a processor moves within its body, itself or with an entity
+     between them, by writing or sending its transform, the stopgap of 2026-12-13, the fix a kinematic body of its own;
+     and a shape naming a collision layer of its own, naming its body. The refusal of a collider under a body as not
+     built yet is gone. 13 new cases on `physical`, red first: the tool before refused the cart's children as not built
+     yet and said none of the new refusals. The physical group is 84 cases with the listing's (`d6bf4e3`).
+  - **Settled on the way, for the owner to object to:**
+    - **A shape whose transform would not follow its body is refused,** as one moving within its body is: a collider
+      on a world transform under a body, or placed relative to one below it, would be moved by its body while its
+      transform stays. The fix named is `RelativeTransform`.
+    - **A shape moving within its body names a kinematic body of its own as the fix,** which follows the place its
+      chain composes each step, as the moving collider's refusal does.
+    - **A body whose last shape is taken is Jolt's empty shape again,** 1 kg, colliding with nothing, until a shape
+      joins it; the fakes weigh it 1 kg too. A body with no shape anywhere is still refused at build.
+    - **A shape's place in its body is read from the body's place as it was made,** exact since a body's shapes join it
+      in the load or spawn that makes it, before any step. A shape joining a body that has moved since needs the
+      body's place then, which arrives with the first way to add one (`Add<C>`, or a child given to an entity that
+      exists).
+    - **Only a shape naming a collision layer is refused,** `"CollisionLayer": { "name": … }`; one writing none is in
+      its body's all the same.
+  - **Checked natively in debug:** the engine's 1,372 cases, physics_jolt's 56, and every group of the tool's tests
+    (spin 108, bare 12, schedule 13, requires 89, drawn 18, refusal 176, staged 70, hooked 24, physical 84, fence
+    39, template 15, example 48), none failed; `kama check` on each, and `kyoten check` on the engine.
+  - **fps's web code is 655,122 B on emcc 7.0.4** (fps `34e4615`), 3,303 B more, wasm 3,339 B more and JS 36 B less:
+    every collider's row taking its `ShapeOf`, the physics world's shapes given one at a time, and Jolt's adapter's
+    compounds. The hello cube holds at 375,303 B.
+  - **Next:** its mutations on a worktree of `c668409`, the engine's four and the adapter's five cases among them.
 - **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
   [examples.md](examples.md) § Decided, 2026-12-07, its built entry, has the game, its cases and its mutations). What
   it showed of the module:

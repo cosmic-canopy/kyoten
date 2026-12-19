@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-17, the eighty-seventh session's end)
+## Where it stands (2026-12-18, the eighty-eighth session's end)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -391,26 +391,36 @@ fps's web code is 651,819 B, 3,299 B more, written with its reason (fps `6a2394d
 `Trojan:Win32/Bearfoos.A!ml`, a machine-learning verdict, as it did kama-gdk-windows' `packager.exe` on 2026-12-09; the
 binary rebuilt ran clean, and the owner chose to exclude the build output (2026-12-18, `tools/defender-exclusions.ps1`,
 AGENTS.kyoten.md § Build).
+
+**The eighty-eighth session** found CI green on `f97f172`, `c71a80d`'s fix of the workspace's install with the Defender
+script, every leg but macOS's part 2, "not acquired" again, so that part last ran on macOS at `a399994`. The owner ran
+`tools/defender-exclusions.ps1`. Part 4's 52 mutations, on a worktree of `9a34df3`: 47 caught as written; three
+sharpened a case and one cut a line no loader reaches, removed (`d6bf4e3`); and one is shown equivalent (physics.md
+§ Decided, 2026-12-17, its built entry). Laying part 5 out from the code raised questions 37 and 38, which the owner
+answered (A) (physics.md § Decided, 2026-12-18): a body's shapes may all be on its children, `Body` no longer requiring
+`Collider`, and a body with no shape refused at build; and a body reshaped at once as a shape joins it, as Godot's Jolt
+module does. It built, test-first (physics.md § Decided, 2026-12-18, its built entry):
+- `@kama/jolt`'s JOLT-3 compound (kama-jolt `3dc7cb6`, `dcf920b`): Jolt's static and mutable compounds, its rotated and
+  translated shape, its empty shape and a body's shape set, each under Jolt's name, its 23 mutations each caught;
+- the engine, Jolt's adapter and the tool on the two answers (`c668409`): the backend handed a body's shapes one at a
+  time, `ShapeOf` filled by the loader with the nearest body above, Jolt's mutable compound made at each change and a
+  static one before the next step, and the build refusing a body with no shape, a shape that would not follow its body,
+  and a shape naming a collision layer of its own.
+
+KYR-82, moving bodies, is done, its five parts built. fps's web code is 655,122 B, 3,303 B more, written with its reason
+(fps `34e4615`), and the hello cube holds at 375,303 B. Five details settled on the way are in the built entry, for the
+owner to object to.
 **Next:**
-- **CI on the push,** read first: kyoten's run on `c71a80d`'s push, every leg, macOS's first full run since `a399994`;
-  and fps's record on `6a2394d`. The run on `0527ac5` failed every leg at its first step, the workspace's install: the
-  `miswired` fixture's description, lengthened in `5cfa68d`, was 215 characters, over kama's 200, and no local run
-  reinstalled that fixture. `c71a80d` shortens it, the install green on all 53 projects and the `staged` group with it.
-- **Part 4's mutations, as the practice,** on a worktree of `9a34df3` (`.scratch/s77/unlink-wt.ps1` to remove it): each
-  commit's changed lines, `collision_layers.kama`'s and `physics.kama`'s (`fbefea3`), `records.kama`'s (`5cfa68d`),
-  `lay.kama`'s `liftName` (`9f2ef6b`), and `emit_loader.kama`'s, `collision_names.kama`'s and the listing's
-  (`9a34df3`), each on the fixture of the case it proves, the engine's cases or `physical`. Among them the cases green
-  on their first run: three of `fbefea3`'s, two of `9f2ef6b`'s, and the refusal at load, whose red run did not build.
-  On the Windows box, once `tools/defender-exclusions.ps1` has run (AGENTS.kyoten.md § Build): a quarantine mid-run
-  fails every case after it, which reads as a mutation caught.
-- **KYR-82's part 5, several shapes on one body,** laid out from the code, its questions asked then: JOLT-3's compound
-  first in `@kama/jolt` (claimed, kama-jolt `dbb9fbc`), then the engine and the tool, a collider under a body a shape of
-  it where the build refuses it now, and a child shape naming a collision layer refused, naming its body (physics.md
-  § Decided, 2026-12-17, settled).
+- **CI on the push,** read first: kyoten's run on this push, every leg; macOS's part 2 has not been acquired on the
+  last two pushes, so its groups last ran on macOS at `a399994`, and a re-run is a click on GitHub's Actions page.
+- **Part 5's mutations, as the practice,** on a worktree of `c668409` (`.scratch/s77/unlink-wt.ps1` to remove it): the
+  changed lines of the engine, Jolt's adapter and the tool, each on the fixture of the case it proves, the engine's
+  four cases and the adapter's five green on their first run among them.
 - **`@kama/jolt` 0.1.1 published,** at the owner's word (2026-12-16), from the Mac with the first kama release at 0.9.1165
   or later (kama-jolt's JOLT-16): the registry's index does not carry a package's floor yet, so a `^0.1.0` resolved on
   a released compiler would pick 0.1.1 and be refused at install. Until then the override stands in, and no lock names
-  it; physics_jolt names `^0.1.1` since `cb2804e`, the first of its code to need it.
+  it; physics_jolt names `^0.1.1` since `cb2804e`, the first of its code to need it. 0.1.1 carries JOLT-3's compound
+  (kama-jolt `3dc7cb6`), which physics_jolt needs since `c668409`.
 - **The Mac,** after pulling, runs `tools/siblings.sh overrides` once and reinstalls
   (`tools/kama pkg install kama_workspace.json`); until then its gate fails naming that command. The Linux box's are
   done, and its `.kama-pin` is rebuilt at 0.9.1165 (2026-12-16), as the Mac's is (2026-12-14).
@@ -420,18 +430,20 @@ AGENTS.kyoten.md § Build).
   127 parentheses, 126 and 127 unary operators and an array's count at 128 and 129, each expected to compile at 128 and
   be refused, "maximum parser recursive depth reached", at 129. It confirms WebKit's count, read and not run
   (rendering.md § Decided, 2026-12-16, part 5's built entry); Safari has no headless mode, so it waits for the owner.
-- **`.siblings` moved to kama-graphics `c228f48`, and kama-jolt `e3423b1`, docs alone,** six commits past `91f5709`: the Linux box's glTF meshes, materials,
-  a node's mesh in its scene, and a file's cameras and lights (rendering.md § Decided, 2026-12-16, three built entries). No game loads a glTF file
-  yet, and `@kama/graphics`' own cube's web code is unchanged to the byte, so the games' are expected to be; they are
-  measured all the same.
+- **`.siblings` moved to kama-graphics' newest,** `3cbd453` as of 2026-12-18, 33 commits past `91f5709`, which
+  `.siblings` still names: the Linux box's glTF meshes, materials, a node's mesh in its scene, a file's cameras and
+  lights, and its texture maps (rendering.md § Decided, 2026-12-16 to 2026-12-18). No game loads a glTF file yet, so
+  the games' web code is expected to hold; it is measured all the same, with the engine's tests and the tool's drawn
+  groups, `spin` and `template`.
 - **`@kama/graphics` 0.2.0 published** with its next release (0.1.1 until 2026-12-13, when `DirectionalLight`'s aim
   broke 0.1.0's API: web-and-native.md § Decided); the locks then name it, reinstalled.
 - **`@kama/gpu` 0.1.1 published** with `6f51118`'s `compilationInfo()`: `@kama/graphics`' own gate takes `@kama/gpu`
   0.1.0 from the registry, which kama 0.9.1156 and later refuse (KR-531), so its pin stays below 0.9.1156 until then.
   On that bump its glTF loader's KY-85 workaround can go: a named string handed to `nameMut()` takes `give` since
   0.9.1157.
-- **KYR-82, moving bodies,** part 5, parts 1 to 4 built. Part 5's is JOLT-3's shapes and compound, claimed by the
-  Windows box (2026-12-17). Then steps 13 to 15 (§ The order of work).
+- **Step 13, the glTF level** (§ The order of work), KYR-82 done: `@kama/graphics`' GFX-2 loader core, claimed by
+  the Linux box, then KYR-10's first version, the glTF's node tree flattened into the same entities; where the level's
+  collision comes from is its question, asked as it is laid out. Then steps 14 and 15.
 - **KYR-62's second part, as decided** (components.md § Decided, 2026-12-12), red first, in this order:
   1. ~~the engine's `Found<C>`, the `Current<C>` contract and the `Send<C>` queue in `kyoten::world`, and a `Handle`
      that names no entity, for a field a record leaves out~~ **built** (the seventy-fifth session; components.md

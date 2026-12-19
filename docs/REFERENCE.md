@@ -349,21 +349,21 @@ its library row.
 | `Camera` | frame tier | a perspective or orthographic projection, near and far, and a `target`, the screen by default: a view is an entity with a Camera |
 | `Light` | frame tier | `Directional`, `Point` or `Spot`, with colour, intensity and range |
 | `Actions` | input | generated per game; the engine fixes `player` |
-| `Collider` | physics | a shape, `Box`: a unit box its `Transform` scales, as a `Mesh`'s is; on an entity with only a `Transform`, a static body, which its hooks make and remove |
+| `Collider` | physics | a shape, `Box`: a unit box its `Transform` scales, as a `Mesh`'s is, of its `density`: a shape of its own entity's `Body`, else of the nearest `Body` above it, placed in that body's own frame, else a static body, which its hooks make and remove (physics § Decided, 2026-12-18, question 37) |
+| `ShapeOf` | physics | the body a collider below it is a shape of, the nearest `Body` above it, which the loader fills as it makes the collider's row; no record names it |
 | `Character` | physics | a capsule standing on its entity's origin, so its `Transform` is at its feet: `height` (1.8 m), `radius` (0.3 m), `maxSlope` (50 degrees), `stepHeight` (0.4 m), and `solid`, whether rays and bodies meet it (yes) |
 | `CharacterMotion` | physics | the velocity the game asks for, gravity included, which the game writes in Update |
 | `CharacterGround` | physics | the module's answer, written in Constraints: on the ground, on steep ground or in the air, the ground's normal and velocity, and the character's velocity after its move |
-| `Body` | physics | a body that moves, beside its entity's `Collider`: `motion`, `Dynamic` by default, moved by the simulation, its world transform written from the solver's answer, or `Kinematic`, moved each step to the place the game gives its entity, or on a relative child to the place its chain composes; a dynamic one on a relative child refused at build (physics § Decided, 2026-12-13, questions 17 and 23) |
+| `Body` | physics | a body that moves, of its entity's `Collider` and each one below it on an entity holding no `Body` of its own, refused at build with none (physics § Decided, 2026-12-18, question 37): `motion`, `Dynamic` by default, moved by the simulation, its world transform written from the solver's answer, or `Kinematic`, moved each step to the place the game gives its entity, or on a relative child to the place its chain composes; a dynamic one on a relative child refused at build (physics § Decided, 2026-12-13, questions 17 and 23) |
 | `BodyMotion` | physics | the module's answer, written in Constraints: a body's linear and angular velocity after its step, and whether it sleeps |
 | `Push` | physics | what pushes a body, sent by `SendValue<Push>`: a force and a torque over the next step, an impulse and an angular impulse at once, in world space, every sender's summed; a kinematic body's dropped and counted (physics § Decided, 2026-12-14, question 24) |
 | `SetVelocity` | physics | a body's linear and angular velocity set outright, sent, each part set or not, one send a phase delivered by `First`; a kinematic body's dropped and counted (question 25) |
 | `Time` (world component) | frame | the step's length and number |
 | `ZoneGrid` (world component) | world tier | the active scene's zone size, which the world sets from the scene and a processor or a hook reads; `offset(from:, to:)` (components § Decided, 2026-12-06) |
 | `Environment` (world component) | frame tier | ambient light and the clear colour, later sky and fog |
-| `Physics<B>` (world component) | physics | the physics world and its backend `B`, which implements `PhysicsBackend` (static bodies, bodies that move, a character moved and placed, a step) and which the game names in its root records' `backends`; made before the world, refused at load if its settings are |
+| `Physics<B>` (world component) | physics | the physics world and its backend `B`, which implements `PhysicsBackend` (static bodies, bodies that move and their shapes, a character moved and placed, a step) and which the game names in its root records' `backends`; made before the world, refused at load if its settings are |
 
-- **Not yet:** streaming sources, audio, UI and network components arrive with their rows, and physics' named layers
-  and several shapes on one body in KYR-82's fourth and fifth parts. Parent and child
+- **Not yet:** streaming sources, audio, UI and network components arrive with their rows. Parent and child
   (the transform hierarchy) is KYR-62, built next for the first-person camera, which sits on the player's head, a child
   at eye height (components § Decided, 2026-12-07); until then a glTF level is flattened at load.
   *Decided for it, not yet built* (components § Decided, 2026-12-07, KYR-62's own questions): a child drawn by blending
