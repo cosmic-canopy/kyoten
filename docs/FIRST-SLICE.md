@@ -524,11 +524,16 @@ lowered.
   contract, in code, its reader and its extensions, the build reading them through `kama query` once KY-92 closes.
   Part 1's raw bytes read any file, so nothing waits on KY-92 until part 2's `Model`. Then, each test-first:
   - ~~`Asset<K>`, the kind's contract, the raw-bytes kind and `Assets<K>` in the engine~~ **built** (the ninetieth
-    session, above); **the next session starts here:** the tool finding each `Asset<K>` field and checking its path
-    at build, and the loader lifting it as it lifts a `Handle`'s path (`tools/kyoten/src/index.kama`'s `HandleField`,
-    the content tier's `liftPath`); and the manifest at `kyoten generate`. Lay it out first from that code: the
-    manifest's form and name, its slots across content layers, which files the build copies and where, and how a
-    file's hash is kept from one `generate` to the next. Ask any question it leaves open before building on it;
+    session, above); **the ninety-first session laid out the tool's half and the manifest from the code,** and the
+    owner decided its two questions (content-delivery-tool.md § Decided, 2026-12-19, questions 20 and 21): in
+    development each file is read where it sits, through the source holding it, nothing copied; and a path names the
+    highest source in the stack that holds it, as records layer (project-database question 11's sources by priority).
+    Settled with them: the source contract renamed `ContentSource`, one manifest a source in
+    `out/kyoten/assets/<source>.json`, slots the stack's sorted paths, a path's form, the hash cache, and a kind other
+    than `Bytes` refused at build until KY-92. **Built in this order, each test-first:** (1) the content tier's
+    `ContentSource`, `liftAsset`, the path's form, `AssetManifest` and `AssetTable`; (2) the tool's build half,
+    `AssetField`, the path checked at build and the manifests and hash cache written at `generate` (fixtures `filed`
+    and `misfiled`); (3) the loader's half, the manifests read at start and each `Asset` field lifted to its slot;
   - the native loader thread, which reads and hashes each file;
   - the web's `fetch` in kyoten's JS, each file streamed into wasm memory and hashed by the engine, and the tool
     serving the build's files;

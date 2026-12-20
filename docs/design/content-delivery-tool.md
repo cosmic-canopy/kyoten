@@ -7,7 +7,9 @@ load, built now. What each leaves open, and questions 2, 9, 11 and 12, are still
 four, asked in the eighty-ninth session, all four are decided (2026-12-19). Questions 17 and 18, raised in the
 ninetieth session by laying out the manifest and by the probe, are decided (2026-12-19): a component names a file
 with a typed asset handle, and the web checks each file's hash in the engine. Question 19, how an asset's kind is
-declared, is decided (2026-12-19): one type implementing one contract, in code.
+declared, is decided (2026-12-19): one type implementing one contract, in code. Questions 20 and 21, raised in the
+ninety-first session by laying out the manifest, are decided (2026-12-19): in development each file is read where it
+sits, through the source holding it, and a path names the highest source's file.
 
 ## What the vision asks
 
@@ -302,6 +304,24 @@ manifest holds its hash; the id's scheme is still open.
       snapshot or a rollback copies the handles only, as kind 3 decided. Only the loader writes a store, between
       steps, so a store orders no processor. A store inside the world, a world component, would be copied with every
       snapshot. Reaching an asset with no parameter would be global state, which § Rules refuses.
+20. **In development, whether a file is read where it sits or from a copy the build makes** *(Decided 2026-12-19,
+    below: where it sits, through the source holding it.)* (the ninety-first session, laying out the manifest at
+    `kyoten generate`). Question 16 decided both that `generate` "copies each into the build named by its hash" and that
+    "a file edited since the last `generate` is refused at load". They meet: fps's `content/models/crate.glb` is hashed
+    to `9f86…` and copied to `assets/9f86….glb`; the artist exports the crate again; a game started without `generate`
+    (from a debugger, `kama run`, later hot reload) loads `9f86….glb`, the old crate, which matches the manifest, so the
+    refusal never fires and the edit is unseen. Records are read where they sit, so a record edited after `generate` is
+    seen.
+    - Read where it sits, natively and through the tool's server on the web, the URL still the file's hash, nothing
+      copied until a game ships.
+    - Or copied as decided: a build folder movable as it is, an edit unseen until the next `generate`, never refused.
+21. **When two content layers hold a file at the same path, which a record gets** *(Decided 2026-12-19, below: the
+    highest source's, whole.)* (the ninety-first session). An `Asset<K>` holds one slot in the stack's table, so the
+    table needs a rule for a path several layers hold, such as a mod laid above fps holding its own
+    `models/crate.glb`.
+    - The highest layer's file, replaced whole, as records are replaced by key: a mod or DLC replaces a file without
+      touching a record.
+    - Or each record naming only the files of its own layer, as Bevy's sources are separate namespaces.
 
 ## Decided
 
@@ -336,7 +356,9 @@ manifest holds its hash; the id's scheme is still open.
      - SHA-256 is kama's default digest (`std::digest::sha256`, "content ids, integrity checks"). kama's registry and
        forge's catalogue already use it, and a browser checks it itself (below).
   4. **In development, each asset is a file of its own, named by its hash and fetched when needed.** Hot reload (KYR-23)
-     swaps the one asset whose hash changed.
+     swaps the one asset whose hash changed. *(Amended 2026-12-19, question 20, below: a file the pipeline does not
+     make is read where it sits, through its source, its URL its hash; only a form the pipeline makes is a file named by
+     its key.)*
   5. **When a game ships, assets go in asset packs, one per unit that loads together** (question 3's unit, and question
      7). The unit is:
      - a content layer: the base game, each DLC, each mod;
@@ -468,7 +490,9 @@ manifest holds its hash; the id's scheme is still open.
      records and loads each file by its hash, natively from disk and on the web from the asset host. Content can change
      without a new build of the code, as Unreal's ChunkDownloader reads a hosted manifest. A file edited since the last
      `generate` is refused at load, naming `kyoten generate`, until hot reload (KYR-23) generates on save. The owner: "I
-     think your rec sounds good so far."
+     think your rec sounds good so far." *(Amended 2026-12-19, questions 20 and 21, below: nothing is copied in
+     development, each file read where it sits through its source, so the refusal can fire; and one manifest a source,
+     a content layer holding any number.)*
      - **Rejected:** the manifest compiled into the generated code, where a changed asset is a new build.
 - **2026-12-19, the owner: questions 13 and 14, the asynchronous load's last two, each the recommendation** (the
   eighty-ninth session, each asked twice in full in the chat). The owner: "13 your recommendation / 14 your
@@ -617,3 +641,84 @@ manifest holds its hash; the id's scheme is still open.
      which the tool classifies. The loop keeps the stores beside the world, not in it, so a snapshot or a rollback
      copies the handles only, as kind 3 decided. Only the loader writes a store, between steps, so a store orders no
      processor.
+- **2026-12-19, the owner: questions 20 and 21, each the recommendation, a file read through the content layers'
+  sources** (the ninety-first session, laying out the manifest at `kyoten generate`, asked in full in the chat). The
+  owner, to 20: "A sounds good to me... I believe, however, that we discussed "registering asset databases based on
+  priority" and I believe we want to use that interface to access assets as an abstraction. Then a developer can have
+  local changes that are not in the repo for example as an override and DLC can override, etc."; to 21: "It sounds like
+  A is basically what I was talking about in Q20?" It is: [project-database.md](project-database.md) § Decided,
+  2026-11-01 ("a game's lookups go through an abstraction, and sources stack by priority... Nothing reads a source
+  directly") and question 11's choice 5 of 2026-11-05 ("you can add priority asset 'databases' to each layer"), the
+  content layers engine, game, DLC, content patch, mod and local, each holding any number of sources by priority, which
+  KYR-24 builds past today's two.
+  1. **Question 20: in development each file is read where it sits, through the source that holds it.** The loader asks
+     the stack for a path, and the source holding it answers: today a folder source from its folder, later a pack, a
+     database or a URI where the platform allows. Nothing opens a file by its path.
+     - **Natively** the source reads it off the main thread, and its SHA-256 is checked against the manifest. **On the
+       web** the page fetches it at its hash's URL, as a shipped game does, and the tool's server answers with the file
+       its source holds; the engine checks the hash. A file edited since the last `generate` is refused on both, in the
+       same words, naming `kyoten generate`, as question 16 decided.
+     - **Nothing is copied in development.** A file named by its hash is made where files leave the machine: an asset
+       pack when a game ships (2026-11-16, item 5). A form the pipeline makes (KTX2, an optimized glTF) is kept in its
+       cache, named by its key (item 1).
+     - **Why:** question 16's copy hid its refusal. A game loading the copy of a file edited since `generate` loads the
+       old bytes, which match the manifest, so the refusal could never fire; and the copy doubled every asset on disk.
+     - **The peers,** read at source on 2026-12-19:
+
+       | Peer | In development |
+       |---|---|
+       | Bevy (`12d8cb5`, `crates/bevy_asset/src/lib.rs`) | reads `assets/` in place, `AssetMode::Unprocessed` by default; processed forms in `imported_assets/Default` |
+       | bevy_cli (`faedd02`, `src/web/serve.rs`, `src/web/bundle.rs`) | `bevy run web` serves `assets/` in place, `nest_service("/assets", ServeDir::new(assets_path))`; only `--bundle` copies it |
+       | Unity Addressables 2.11 (manual, Groups window) | "Use Asset Database": "You don't have to build Addressable content"; "Use Existing Build" loads built bundles |
+       | Unreal 5.9 (docs, Build Operations) | cook by the book, everything ahead; or cook on the fly, a server handing a device its files as asked |
+       | Godot `4.8-stable` (`6b1d992`) | the editor reads `res://` in place with no main pack; "Run in browser" exports a `.pck` first (`platform/web/export/export_plugin.cpp`) |
+
+     - **Rejected:** (B) copying into the build as question 16 had it, a folder movable as it is, an edit unseen until
+       the next `generate` and never refused.
+     - **What it amends:** question 16's "copies each into the build named by its hash", and 2026-11-16's item 4,
+       "named by its hash", for a file the pipeline does not make: its URL is its hash, and its source finds it by its
+       path.
+  2. **Question 21: a path names the highest source in the stack that holds it, its file replaced whole,** as a higher
+     layer replaces a record by key. A developer's source in the `local` layer, a DLC's or a mod's replaces a file
+     without touching a record or the repository. A record in any layer may name a file in any source, and the build
+     refuses a path no source holds. The stack's identity covers each source's manifest, so a save or a replay pins
+     which file won.
+     - **The peers,** read at source on 2026-12-19:
+
+       | Peer | The same path in two places |
+       |---|---|
+       | Godot `4.8-stable` (`6b1d992`, `core/io/file_access_pack.cpp:70`) | replaced whole, the pack loaded last winning: `else if (!exists \|\| p_replace_files) { files[pmd5] = pf;`, `replace_files` true by default |
+       | Unreal 5.9 (docs, How to Create a Patch) | a patch pak mounted "with a higher priority", a `_p` file name giving it |
+       | Bevy (`12d8cb5`, `crates/bevy_asset/src/io/source.rs`) | none: each source a namespace of its own (`remote://path`), with no fall-through |
+       | Unity Addressables 2.11.2 (a third-party mirror of the package, `Runtime/AddressablesImpl.cs`) | the first catalog loaded wins in `LoadAssetAsync`, which its docs do not state |
+
+     - **Rejected:** (B) each record naming only the files of its own layer, so a mod re-points every record naming a
+       file it replaces.
+  3. **Settled with them, for the owner to object to:**
+     - **One contract for a source's records and its files,** `ContentSource`, renamed from `RecordSource`, since it
+       now serves more than records. `FolderSource` implements it. It says whether it holds a path, spelled as its file
+       is, and from step 2 hands a file's bytes, read off the main thread.
+     - **One manifest per source,** a content layer holding any number of sources. This refines question 16's "one a
+       content layer", the same while each layer holds one. `kyoten generate` writes each to the game's
+       `out/kyoten/assets/<source>.json`, which `kyoten clean` removes:
+       `{ "format": 1, "source": "<name>", "files": { "<path>": { "sha256": "<hex>", "size": <bytes> } } }`, its keys
+       sorted. It lists each file of its own that a record of the stack names, never every file in its folder. An entry
+       gains its asset pack and offset when packs come.
+     - **Slots:** the stack's table is made at load from its sources' manifests. Each path resolves to the highest
+       source listing it, and its slot is its place among every path, sorted bytewise, so one stack gives the same
+       slots on every run, peer and replay.
+     - **A path's form,** refused at build and at load in the same words: relative and `/`-separated; no empty, `.` or
+       `..` segment; no backslash; no hidden segment, which content folders and `preloadFiles` leave out; not a records
+       file; not a folder; and spelled as its file is, since Windows and macOS find a miscased path that Linux does not.
+     - **A file's hash between `generate`s:** `out/kyoten/hashes.json` keeps each file's size, `modified`, `changed`
+       and `FileId` with its SHA-256, which kama's `std::fs` `Metadata` gives. It is hashed again when one of them
+       differs, or when its `modified` is not older than the cache's own writing, git's rule for a racily clean entry
+       (`Documentation/technical/racy-git.adoc`, `2b8f67c`). Godot checks times, then MD5 (`editor_file_system.cpp`,
+       `6b1d992`), and Bevy hashes every source at each start (`processor/mod.rs`, `12d8cb5`).
+     - **Kinds in part 1:** the build knows the engine's `Bytes` reads any file. A field of another kind is refused at
+       build, naming kama's KY-92, until part 2's stopgap or KY-92's fix lets it read the kind's extensions, so question
+       17's refusal is never passed by.
+     - **The manifests at load:** natively the generated loader reads them at start, from where `generate` wrote them,
+       as it opens the content folders; on the web each is fetched from the asset host first, with step 3. A path the
+       table lacks is refused at load, naming `kyoten generate`.
+     - **A kind's store reaches a processor** (question 19's settled item) with step 2, when files first arrive in it.

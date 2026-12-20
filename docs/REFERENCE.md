@@ -60,8 +60,8 @@ engine's, importing nothing, read by the loader and by the `kyoten` tool alike. 
 components (a prefab, a placement's values) are generated per game.
 
 **The loader is its own module, `kyoten::content`,** outside the simulation's fence (*decided* 2026-11-09,
-[design/components.md](design/components.md) § Decided, the loader's four questions): the `RecordSource` contract,
-the folder source and the layer stack, which read files, as no simulation module may. The game-shaped part, prefab
+[design/components.md](design/components.md) § Decided, the loader's four questions): the `ContentSource` contract
+(`RecordSource` until 2026-12-19), the folder source and the layer stack, which read files, as no simulation module may. The game-shaped part, prefab
 values and a zone's placements, is generated into the game's root module beside `run`, which calls it.
 
 **The platform seam is its own module, `kyoten::platform`,** outside the simulation's fence (*decided* 2026-11-20,
@@ -397,7 +397,7 @@ engine's own kama type, read from strict JSON (question 5). **A record lives wit
 describe code sit beside it, and content records sit under `content/`. The generator and the loader read every
 `*.records.json` under both. The engine's own default records are its content layer, in `engine/content/`, under
 each game's (project-database § Decided, 2026-11-08). In development a running game reads the folders, through a
-`RecordSource`: natively from disk, and on the web from the one `.data` file kama's `preloadFiles` packs them into,
+`ContentSource`: natively from disk, and on the web from the one `.data` file kama's `preloadFiles` packs them into,
 which a game's manifest declares (`"preloadFiles": ["content@/<game>/content"]`; the build refuses a game without
 it). A shipped game reads packs. Each record is laid over its component's `default ctor` in layer order: the
 engine's content, the game's, a base prefab, its variant, a placement's `values` (components § Decided, 2026-11-09).
@@ -599,7 +599,7 @@ words.
 | **Game** | a separate package and repository: its records, its processors, and the world generated from them | decided |
 | **Record** | a project-database entry declaring a component, prefab, module, processor, budget or zone. Its format is the kama type it describes, through serde | decided (question 5, choice 2) |
 | **Data kind** | a game's own record kind for keyed data that is neither a component nor a world component (a loot table, dialogue, quests): a kama type listed in its module's records, its entries under `content/`, read through the stack by generated ids | decided (project-database question 1, 2026-11-07) |
-| **Source** | anything that satisfies the record-source contract: files in git, a baked pack, a database, a URI where the platform allows | decided (project-database question 11); the name is proposed |
+| **Source** | anything that satisfies the content-source contract, `ContentSource`, which serves its content layer's records and files: files in git, a baked pack, a database, a URI where the platform allows. A path names the highest source holding it | decided (project-database question 11; its files, content-delivery-tool questions 20 and 21, 2026-12-19); the name is proposed |
 | **Content layer** | short for a **content database priority level**: a named slot in the order of sources, engine, game, DLC, content patch, mod, local by default. Each holds any number of sources, each with its own priority within it. Always written with "content", since a bare "layer" is a scene's | decided (project-database question 11); named in full at components question 8 part b (2026-11-07) |
 | **Merge patch** | what a source says about a record: only the fields it changes, merged by RFC 7396 ("JSON Merge Patch"). A bare "patch" is a game's patch, and the content patch is the content layer that holds them | decided (project-database question 11); named at components question 8 part b (2026-11-07) |
 | **Wiki** | the project database's other half: the game's direction, design notes, decisions and tasks. Generated pages for every record and written Markdown pages under `wiki/`, sharing the records' ids. Never read by the running game, and not layered | decided (project-database questions 1 and 3, 2026-11-07) |

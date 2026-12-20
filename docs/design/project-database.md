@@ -375,3 +375,14 @@ least prior art in the peers, and the one most worth getting right before code.
     be moved, and the game's content would already be in an APK. But the engine's content would still need
     `preloadFiles` and an absolute path, two mechanisms for one stack, and a built binary would see no edit without a
     rebuild.
+- **2026-12-19, the owner: a content layer's files are looked up through the same stack of sources, by the same
+  priority** ([content-delivery-tool.md](content-delivery-tool.md) § Decided, 2026-12-19, questions 20 and 21). Asked
+  whether a game reads each asset where it sits, the owner: "we discussed "registering asset databases based on
+  priority" and I believe we want to use that interface to access assets as an abstraction. Then a developer can have
+  local changes that are not in the repo for example as an override and DLC can override, etc." That is this doc's
+  2026-11-01 entry and question 11's choice 5.
+  - **A record names a file by its path, and the path names the highest source in the stack that holds it,** the file
+    replaced whole, as a higher layer replaces a record by key. Nothing opens a file by its path: the source holding
+    it reads it.
+  - **The source contract serves both halves,** renamed `ContentSource` from `RecordSource` (2026-11-08's entry, above),
+    since it now serves a content layer's files as well as its records.
