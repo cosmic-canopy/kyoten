@@ -62,7 +62,10 @@ components (a prefab, a placement's values) are generated per game.
 **The loader is its own module, `kyoten::content`,** outside the simulation's fence (*decided* 2026-11-09,
 [design/components.md](design/components.md) § Decided, the loader's four questions): the `ContentSource` contract
 (`RecordSource` until 2026-12-19), the folder source and the layer stack, which read files, as no simulation module may. The game-shaped part, prefab
-values and a zone's placements, is generated into the game's root module beside `run`, which calls it.
+values and a zone's placements, is generated into the game's root module beside `run`, which calls it. **A source hands
+the platform a reader of its own,** which the platform's loader thread runs natively, its contract in the frame tier so
+neither module names the other (*decided* 2026-12-20, [design/content-delivery-tool.md](design/content-delivery-tool.md)
+§ Decided, question 22): a thread makes a web build threaded, so it is behind the platform module's target gate.
 
 **The platform seam is its own module, `kyoten::platform`,** outside the simulation's fence (*decided* 2026-11-20,
 [design/target-platforms.md](design/target-platforms.md) § Decided; built at the first slice's step 7): the `Platform`

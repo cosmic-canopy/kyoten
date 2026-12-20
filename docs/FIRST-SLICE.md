@@ -580,7 +580,10 @@ neither calls (fps `c6df661`, then `2a11392`). KY-94 filed: an enum literal argu
     field lifted to its slot~~ **built** (the ninety-first session, above: `45abdb9`, `6d99697`, `efb6980`);
   - **next, the Windows box's:** the native loader thread, which reads each file through the source holding it, off
     the main thread, and checks its SHA-256 against the manifest, a file edited since `generate` refused naming it;
-    then a kind's store handed to processors (question 19's settled item);
+    then a kind's store handed to processors (question 19's settled item). **Laid out and decided** (the
+    ninety-second session; content-delivery-tool.md § Decided, 2026-12-20, questions 22 and 23): each source's reader
+    runs on the platform's loader thread, natively behind its target gate; and the first step waits for the start's
+    files, for the one zone and the layer `main`, ahead of step 5's rest;
   - the web's `fetch` in kyoten's JS, each file streamed into wasm memory and hashed by the engine, and the tool
     serving the build's files;
   - the states and `appears` on the one zone and the layer `main` built;

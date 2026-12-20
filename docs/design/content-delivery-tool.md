@@ -303,7 +303,9 @@ manifest holds its hash; the id's scheme is still open.
       `const ref Assets<K>`, which the tool classifies. The loop keeps the stores beside the world, not in it, so a
       snapshot or a rollback copies the handles only, as kind 3 decided. Only the loader writes a store, between
       steps, so a store orders no processor. A store inside the world, a world component, would be copied with every
-      snapshot. Reaching an asset with no parameter would be global state, which § Rules refuses.
+      snapshot. Reaching an asset with no parameter would be global state, which § Rules refuses. *(Read 2026-12-20,
+      with question 22, below: each store a field of the generated world beside its world components, never in a table
+      or a world component.)*
 20. **In development, whether a file is read where it sits or from a copy the build makes** *(Decided 2026-12-19,
     below: where it sits, through the source holding it.)* (the ninety-first session, laying out the manifest at
     `kyoten generate`). Question 16 decided both that `generate` "copies each into the build named by its hash" and that
@@ -322,6 +324,24 @@ manifest holds its hash; the id's scheme is still open.
     - The highest layer's file, replaced whole, as records are replaced by key: a mod or DLC replaces a file without
       touching a record.
     - Or each record naming only the files of its own layer, as Bevy's sources are separate namespaces.
+22. **Where the native loader thread lives, and how it reaches a source's file** *(Decided 2026-12-20, below: each
+    source's reader, run on the platform's thread.)* (the ninety-second session, laying out step 2, the loader thread,
+    from the code). A `spawn` anywhere in a build makes kama build its web page threaded, even in a function nothing
+    calls, so the thread must be marked native-only, as `@kama/gpu`'s compile threads are, and in kyoten only the
+    platform module may name a target. The file is a source's, in `kyoten::content`, and question 20 decided the source
+    holding it reads it.
+    - Each source hands the platform a reader of its own, which moves into the one loader thread; the platform decides
+      only which thread runs it, and on the web fetches from the asset host instead.
+    - Or each source says where its bytes are, a file and a byte range, and the platform reads that place itself, as
+      Godot, Defold, O3DE and Unreal split it.
+    - Or the thread in `kyoten::content`, which may then name a target for it.
+23. **What waits for a file before the states and `appears` are built** *(Decided 2026-12-20, below: the first step,
+    for what is built.)* (the ninety-second session). The world is made at load, so an entity naming a file exists
+    before its file arrives, and a processor reading it through its kind's store would trap. Holding an entity back
+    until its files are in is step 4's and step 5's (question 14), which the order of work put after the web's `fetch`.
+    - The first step's wait built now, for one zone and the layer `main`, which appears whole by default.
+    - Or the states, `appears` and the first step's wait first, and the store handed to processors after them.
+    - Or a stopgap: the game waits for every file before its window opens.
 
 ## Decided
 
@@ -729,3 +749,68 @@ manifest holds its hash; the id's scheme is still open.
        a file is refused at load, saying its asset host is not built: a stopgap, which step 3's manifest fetched from the
        asset host replaces.
      - **A kind's store reaches a processor** (question 19's settled item) with step 2, when files first arrive in it.
+- **2026-12-20, the owner: questions 22 and 23, each the recommendation, the native loader thread** (the ninety-second
+  session, laying out step 2 from the code, asked in full in the chat). The owner: "I'll take your recs".
+  - **The probes before asking** (`.scratch/s92/`, on the 0.9.1165 pin, natively and for the web, debug and release):
+
+    | Probe | Measured |
+    |---|---|
+    | A `spawn` in `main`, built `--target WASM` | the page built threaded: its JS names `SharedArrayBuffer` and starts a `Worker` (9,493 B release), so it needs COOP and COEP (kama's KR-327) |
+    | The same `spawn` in a function nothing calls | built threaded the same (9,474 B release) |
+    | The `spawn` behind `@compileFor(!ARCH_WASM32)`, a stub on the web | single-threaded (4,607 B release), as `@kama/gpu`'s `CompilePool` is gated |
+    | A reader per source, `Owned<FileReader>` with `type contract FileReader for resource implements Sendable`, moved into `spawn`; asks and arrivals on two `Channel`s, drained with `tryRecv` each tick | works: a file, a missing file, a wrong size and a wrong hash each answered in turn |
+    | SHA-256 of 64 MiB in 64 KiB pieces, `std::digest` | 4,942 ms debug, 201 ms release; 244 ms debug with `"debug": { "optimize": ["std::digest"] }` |
+    | The loader dropped with three 64 MiB asks pending | joined after 15.9 s debug and 0.86 s release, every ask drained; with a stop channel read between asks and between pieces, 373 ms and 66 ms |
+
+  - **The peers,** read at source by a research pass and their key lines checked again (Bevy v0.20.1 `a0577b5c`, Godot
+    4.8-stable `6b1d9928`, O3DE 2610.0 `b6122815`, Defold 1.14.2 `6e41e89f`; Unreal 5.9 and Unity 6000.7 from their
+    docs, Addressables 2.10.4 from its package):
+
+    | Engine | Who reads a file's bytes | Which thread | How it reaches the loop | Native and web |
+    |---|---|---|---|---|
+    | Bevy | the source is the reader (`ErasedAssetReader`) | its `IoTaskPool` | a channel drained in `PreUpdate` (`server/mod.rs:1890-1895`) | a reader per target by `#[cfg]` (`io/source.rs:475-486`): files, `fetch`, Android's assets; on the web its tasks run on the main thread |
+    | Godot | the platform's `FileAccess`; a pack maps a path to its pack, offset and md5 and opens its own (`file_access.cpp:160-185`) | `WorkerThreadPool`, on the caller when it has no threads (`worker_thread_pool.cpp:224-237`) | a polled status (`load_threaded_get_status`) | the web fetches the whole `.pck` before `main` |
+    | Defold | the platform's call (`dmSys::LoadResource`) under mounts read by priority, the first holding it winning (`resource_mounts.cpp:333-356`) | one loader job thread | polled each frame (`UpdatePreloader`) | no threads on the web (`thread.h:20-28`): reads inline, after the archive is fetched and its SHA-1 checked |
+    | O3DE | the bottom node of a stack (`StorageDrive`); an archive resolves a path to its offset | an "IO Scheduler" thread | a callback, or a polled status | the stack chosen per platform by settings |
+    | Unreal (docs) | the platform file chain, `FPakPlatformFile` over a lower level | not checked | a callback | backends "filesystem or via HTTP" |
+    | Unity (docs) | its file system, or `UnityWebRequest` | not stated | a polled status | `fetch` on the web, chosen by the path's `://` |
+
+  1. **Question 22: each source hands the platform a reader of its own, which runs on the platform's loader thread.**
+     The loader thread is `kyoten::platform`'s, natively one isolate behind `@compileFor(!ARCH_WASM32)`, so every web
+     build stays single-threaded. Each source makes a reader that moves into it: a folder's reads its folder, a pack's
+     will read and unpack its entries, a database's will query. The platform decides only which thread runs a reader.
+     On the web it runs none, and fetches each file from the asset host (step 3). The reader's contract sits in the
+     frame tier beside `AssetKind`, the vocabulary every engine module may name: the sources implement it and the
+     platform runs it, so no engine module names another (architecture § Decided, question 2). Asked, it read "the
+     platform's contract, `kyoten::content` naming `kyoten::platform`"; the tool's tier check refuses that edge, so it
+     moved to the frame tier before anything was built, the decision itself unchanged.
+     - **Why:** question 20's "the source holding it reads it" holds as decided, for any source, whatever holds its
+       bytes. The one place the engine names a target stays the platform module.
+     - **Rejected:** (B) each source saying where its bytes are, a file and a byte range, and the platform reading that
+       place itself, as Godot, Defold, O3DE and Unreal split it: a source whose bytes are not in a plain file (a
+       database, a remote URI, an encrypted pack) would need the platform to learn its kind, and question 20 would read
+       "the source says where". (C) the thread in `kyoten::content`, naming a target there: two engine modules would
+       name targets.
+  2. **Question 23: the first step waits for the start's files, built now for what is built.** The world is one zone
+     and the layer `main`, which appears whole by default (question 14). The game asks for every file its start's
+     entities name, and the loop runs no step until each has arrived, drawing frames meanwhile with nothing of the layer
+     shown. A file refused ends the run with 1, as a refusal at load does. Step 4 then adds each level's state and
+     progress and the `Zone` and `Entity` choices, and step 5 the rest: a streaming source holding the simulation, with
+     KYR-61.
+     - **Rejected:** (B) the states, `appears` and the first step's wait before the store reaches a processor, which
+       leaves step 2's stores filled and unread; (C) a stopgap, the game waiting for every file before its window opens,
+       which step 5 would replace.
+  3. **Settled with them, unobjected:**
+     - **The check is the thread's.** Each ask carries the manifest's size and SHA-256. The thread reads, measures and
+       hashes, and refuses in the words the web's check will share: a file that cannot be read, one whose size differs
+       ("is 999 B, and the asset manifest says 1000 B: run `kyoten generate`") and one whose hash differs ("has SHA-256
+       …, and the asset manifest says …: run `kyoten generate`").
+     - **Closing a game never waits on pending loads.** The thread reads a stop between asks and between pieces.
+     - **Each kind's store is a field of the generated world,** beside its world components (`world_Environment`),
+       never in a table or a world component, so a snapshot copies the handles only. A processor takes it read-only,
+       as it takes a world component, and only the loader writes it, between frames. This reads question 19's "the loop
+       keeps the stores beside the world": the loop is the engine's and generic over the generated world, and the
+       kinds are each game's.
+     - **A game that names files optimizes `std::digest` in its debug builds,** as fps names `@kama/jolt`: 64 MiB hashed
+       in 0.24 s against 4.9 s. Whether that holds on the web leg is checked at the build, and comes back to the owner if
+       it does not.
