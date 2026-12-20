@@ -1,6 +1,7 @@
 // The filed fixture's main: the content read, each source's asset manifest read into the table of every file they
-// list, the prefabs loaded and the world started as `run` starts it, `stepper` with its echo, `quiet` with its echo and `silent`, then the first scene's placement `loud` with its echo. Then one
-// step, and Output after it, marked by a line.
+// list, the prefabs loaded and the world started as `run` starts it, `stepper` with its echo, `quiet` with its echo,
+// `silent` and `hush`, then the first scene's placement `loud` with its echo. Then one step, and Output after it,
+// marked by a line.
 
 import { core::println, kyoten::frame::Rate, kyoten::frame::FrameTime, kyoten::frame::Handoff,
          filed::generated::Prefabs, kyoten::content::LayerStack, kyoten::content::Content,

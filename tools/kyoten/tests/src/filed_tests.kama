@@ -1,10 +1,11 @@
 // The filed fixture: an `Asset<K>` field written in records as the path of a file inside the content folder
 // (content-delivery-tool.md § Decided, 2026-12-19, questions 16, 17, 20 and 21). `stepper` names a file and, under the
 // key `backing`, a second, and its child's echo, read whole, names a third; `quiet`, a variant, re-points its clip and
-// keeps its base's backing; `silent` names none; and the first scene's placement `loud` re-points its clip. A sixth
-// file in the content folder is named by no record. `kyoten generate` writes each source's asset manifest, listing
-// each file of its own a record names with its SHA-256 and size, and keeps each file's hash between runs, hashing again
-// only a file written since. At load the generated loader reads each manifest and sets each field to its file's slot.
+// keeps its base's backing; `silent` names none; `hush`'s echo, read whole, leaves its file out; and the first scene's
+// placement `loud` re-points its clip. A sixth file in the content folder is named by no record. `kyoten generate`
+// writes each source's asset manifest, listing each file of its own a record names with its SHA-256 and size, and keeps
+// each file's hash between runs, hashing again only a file written since. At load the generated loader reads each
+// manifest and sets each field to its file's slot.
 
 import { Tally, Setup, Ran, has, read, write, erase, eraseDir, ranAs, none, install, std::collections::DynamicArray,
          std::io::IoError, std::fs::readFile, std::fs::writeFile, std::digest::sha256::Sha256,
@@ -77,7 +78,7 @@ unsafe fn void filedTests(ref Tally t, ref Setup s) {
     // the file its platform names, and each `Asset` field set to its file's slot, its place among every path the
     // stack's manifests list, sorted: data/loud.bin 0, data/under.bin 1, sounds/Echo.wav 2, sounds/quiet.ogg 3,
     // sounds/step.ogg 4. The entities are made in `app.start`'s order, each child right after its parent, then the
-    // placement: `stepper` 0 and its echo 1, `quiet` 2 and its echo 3, `silent` 4, then `loud` 5 and its echo 6.
+    // placement: `stepper` 0 and its echo 1, `quiet` 2 and its echo 3, `silent` 4, `hush` 5, then `loud` 6 and its echo 7.
     string program = s.fixture(at: "filed/out/played/filed");
     DynamicArray<string> more = DynamicArray.empty();
     more.add(item: "-o");
@@ -86,7 +87,7 @@ unsafe fn void filedTests(ref Tally t, ref Setup s) {
     ranAs(t: t, name: "filed: `kyoten build` builds it, its loader reading each source's asset manifest", r: built, want: 0, says: "");
     DynamicArray<string> nothing = DynamicArray.empty();
     Ran ran = s.runProgram(program: program, argv: nothing);
-    ranAs(t: t, name: "filed: its run makes every entity", r: ran, want: 0, says: "filed: made 7");
+    ranAs(t: t, name: "filed: its run makes every entity", r: ran, want: 0, says: "filed: made 8");
     t.verdict(name: "filed: a prefab's field names its file's slot, and a field under another key its own",
               why: printed(ran: ran, line: "clip: slot 0 clip 4 backing 1 gain 0.5"));
     t.verdict(name: "filed: a variant re-points its field, and the field it leaves out keeps its base's file",
@@ -94,10 +95,12 @@ unsafe fn void filedTests(ref Tally t, ref Setup s) {
     t.verdict(name: "filed: a field no layer writes names no file",
               why: printed(ran: ran, line: "clip: slot 4 clip 4294967295 backing 4294967295 gain 0.25"));
     t.verdict(name: "filed: a placement re-points its field, and the field it leaves out keeps its prefab's file",
-              why: printed(ran: ran, line: "clip: slot 5 clip 0 backing 1 gain 0.5"));
+              why: printed(ran: ran, line: "clip: slot 6 clip 0 backing 1 gain 0.5"));
     t.verdict(name: "filed: a child's component read whole names its file, under each prefab and placement that makes it",
               why: printed(ran: ran, line: "echo: slot 1 echo 2 times 2") + printed(ran: ran, line: "echo: slot 3 echo 2 times 2")
-                   + printed(ran: ran, line: "echo: slot 6 echo 2 times 2"));
+                   + printed(ran: ran, line: "echo: slot 7 echo 2 times 2"));
+    t.verdict(name: "filed: a component read whole whose record leaves its field out names no file",
+              why: printed(ran: ran, line: "echo: slot 5 echo 4294967295 times 1"));
 
     // A manifest that lacks a path a record names, as one written before the record was, refused at load.
     string manifest = s.fixture(at: "filed/out/kyoten/assets/filed.json");
