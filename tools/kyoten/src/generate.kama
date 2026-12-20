@@ -110,7 +110,7 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game, bool list) {
     writeIfChanged(path: game.root() + "/" + passes, text: passesKama(game: gameName, families: families, s: schedule,
                                                                        hasActions: hasActions));
     writeIfChanged(path: game.root() + "/" + world, text: worldKama(game: gameName, families: families, s: schedule,
-                                                                     actionLines: actionLines,
+                                                                     idx: idx, actionLines: actionLines,
                                                                      views: records.views().length(),
                                                                      viewLines: viewNameLines(r: records),
                                                                      reserving: reserving));

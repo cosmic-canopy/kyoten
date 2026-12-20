@@ -68,6 +68,9 @@ type resource Recorder implements World {
     // It asks nothing of its devices.
     public fn void requests(ref Requests into) { into.reset(players: 1); }
     public fn void extract(ref RenderFrame into, const ref FrameTime at) { }
+    // It names no file.
+    public fn Optional<string> arrived(uint32 slot, DynamicArray<uint8> bytes) { return Optional::None; }
+    public const fn bool waiting() { return false; }
 
     public const fn string calls() { return copy this.log; }
     public const fn string pressedSteps() { return copy this.pressedLog; }

@@ -32,12 +32,18 @@
 //   to the platform. The first list is whole, and a later one whole when the platform asked. Each camera's view the
 //   platform drew joins the world's own views before they go to the input source, what was drawn winning where both
 //   name one player's view.
+// - **The files the world asks for** (content-delivery-tool.md § Decided, 2026-12-20, question 23): each tick, before
+//   the frame, every file that came back is handed to the world, which reads it into its stores. Until each file the
+//   start's entities name has arrived, no step runs and no frame is counted: the tick draws nothing of the layer and
+//   takes the samples, and `--quit-after`, `--fixed-fps` and `--input` count from the first step's frame, whose clock
+//   sets its baseline then, so the wait is owed as no steps. A file refused, by the loader or by its kind's reader,
+//   ends the run with 1, printed as a refusal at load is.
 
 import { core::println, std::app::App, std::app::Lifecycle, std::app::Pace, std::app::run, std::memory::Owned,
          std::memory::Shared, std::collections::DynamicArray, kyoten::frame::World, kyoten::frame::Clock,
          kyoten::frame::Owed, kyoten::frame::frame, kyoten::frame::InputSource, kyoten::frame::Sample,
          kyoten::frame::Requests, kyoten::frame::DrawnView, kyoten::frame::CursorMode, kyoten::frame::RenderFrame,
-         kyoten::frame::FrameTime, Platform, Presented, FrameWrite,
+         kyoten::frame::FrameTime, kyoten::frame::FileArrival, Platform, Presented, FrameWrite,
          RunOptions, RunOptionError };
 
 export { Ending, Play, play, fixedTimestamp };
@@ -97,6 +103,8 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
     bool asked = false;
     bool refused = false;
     bool away = false;
+    // Whether the first step has run: until the start's files have arrived, none does (question 23).
+    bool started = false;
     // Whether the frame `--write-frame` asked for is awaited: the frames are run, and the loop asks each tick.
     bool writing = false;
     int64 writeAsked = 0;
@@ -143,6 +151,7 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
         this.samples.clear();
         if (!this.platform.pumped(into: this.samples)) { return this.end(code: 0); }
         if (this.writing) { return this.awaitFrame(); }
+        if (!this.takeArrivals()) { return this.end(code: 1); }
         int64 now = 0;
         if (this.options.fixedFps() > 0) {
             now = fixedTimestamp(index: this.frames, fps: this.options.fixedFps());
@@ -152,6 +161,13 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
                 i = i + 1;
             }
         } else { now = this.platform.now(); }
+        if (!this.started) {
+            if (this.world.waiting()) {
+                this.input.take(samples: this.samples);
+                return this.drawWaiting();
+            }
+            this.started = true;
+        }
         this.options.playScript(frame: this.frames + 1, at: now, into: this.samples);
         this.input.take(samples: this.samples);
         bool last = this.options.quitAfter() > 0 && this.frames + 1 >= this.options.quitAfter();
@@ -170,6 +186,44 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
             return this.frameAnswer();
         }
         if (last) { return this.end(code: 0); }
+        return true;
+    }
+
+    // Each file that came back since the last tick (content-delivery-tool.md § Decided, 2026-12-20, question 23), handed
+    // to the world, which reads it into each store that wants it; false once one is refused, by the loader or by its
+    // kind's reader, which is printed as a refusal at load is.
+    fn bool takeArrivals() {
+        DynamicArray<FileArrival> came = DynamicArray.empty();
+        this.platform.arrivals(into: came);
+        foreach (FileArrival a in came) {
+            match (give a) {
+                case Refused(slot: s, where: w, what: x): {
+                    println(s: "kyoten: refused at load: " + w + ": " + x);
+                    return false;
+                }
+                case Arrived(slot: s, where: w, bytes: b): {
+                    Optional<string> no = this.world.arrived(slot: s, bytes: give b);
+                    match (give no) {
+                        case Some(value: x): {
+                            println(s: "kyoten: refused at load: " + w + ": " + x);
+                            return false;
+                        }
+                        case None: { }
+                    };
+                }
+            };
+        }
+        return true;
+    }
+
+    // A frame while the start's files load: no step run and no frame counted, the samples taken, and an empty list
+    // presented whole, so nothing of the layer is shown. It comes before the first list, which is whole.
+    fn bool drawWaiting() {
+        this.rendered.begin(whole: true);
+        this.drawnViews.clear();
+        Presented answered = this.platform.present(list: this.rendered, views: this.drawnViews);
+        bool noGpu = match (answered) { case Refused: true; case _: false; };
+        if (noGpu) { return this.end(code: 1); }
         return true;
     }
 

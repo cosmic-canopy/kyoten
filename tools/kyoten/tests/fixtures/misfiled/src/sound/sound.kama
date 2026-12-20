@@ -1,11 +1,12 @@
 // The `Asset<K>` fields `kyoten generate` refuses (content-delivery-tool.md § Decided, 2026-12-19, questions 17, 20 and
 // 21): a clip whose records name files no content folder holds as written, a private field its serialization reads,
-// and a field of a kind of the game's own, whose extensions the build cannot read yet (KY-92).
+// and a field of a kind of the game's own, whose extensions the build cannot read yet (KY-92). A processor takes a
+// kind's store to write it, and another by value (content-delivery-tool.md § Decided, 2026-12-20, question 23).
 
-import { kyoten::frame::Asset, kyoten::frame::AssetKind, kyoten::frame::Bytes, std::collections::DynamicArray,
-         std::memory::Owned };
+import { kyoten::frame::Asset, kyoten::frame::Assets, kyoten::frame::AssetKind, kyoten::frame::Bytes,
+         std::collections::DynamicArray, std::memory::Owned };
 
-export { Clip, Hidden, Text, Paged };
+export { Clip, Hidden, Text, Paged, rewrite, copied };
 
 @generate(Serializable, Deserializable)
 type value Clip {
@@ -38,3 +39,6 @@ type value Paged {
     @field public Asset<Text> page;
     public default ctor make() { this.page = Asset::<Text>.none(); }
 }
+
+fn void rewrite(ref Assets<Bytes> files) { }
+fn void copied(Assets<Bytes> files) { }

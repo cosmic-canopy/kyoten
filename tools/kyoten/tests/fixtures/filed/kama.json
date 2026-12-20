@@ -7,6 +7,7 @@
   "description": "a fixture for an Asset field a record writes as a file's path: found through the content folders, each source's asset manifest written with its files' hashes, kept between runs",
   "entry": "src/app.kama",
   "preloadFiles": ["content@/filed/content"],
+  "debug": { "optimize": ["std::digest"] },
   "dependencies": {
     "kyoten": { "path": "../../../../../engine" }
   },

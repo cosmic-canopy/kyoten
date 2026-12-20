@@ -30,7 +30,8 @@ import { core::println, core::env::args, std::app::quit, std::time::Instant, std
          std::collections::DynamicArray, window::Window, window::WindowOptions, window::WindowError, window::Event, window::TimedEvent,
          window::PointerKind, window::Pointer, window::Gamepad, window::Size, window::CursorMode as WindowCursor,
          kyoten::frame::Sample, kyoten::frame::Device, kyoten::frame::CursorMode, kyoten::frame::RenderFrame,
-         kyoten::frame::DrawnView, Platform, Presented, FrameWrite, Screen };
+         kyoten::frame::DrawnView, kyoten::frame::FileReader, kyoten::frame::FileAsk, kyoten::frame::FileArrival,
+         std::memory::Owned, Platform, Presented, FrameWrite, Screen, FileLoader };
 
 export { OpenPlatform, PadReadings, CursorAsk, pumpInto, askCursor, windowMode };
 
@@ -73,6 +74,8 @@ type resource OpenPlatform implements Platform {
     // The browser drops a lock at Escape or a tab switch, and grants one only at a click: asked again at once, it is the
     // player's next click that locks.
     CursorAsk cursorAsk = CursorAsk.make(againAtOnce: true);
+    // The files the game asks for, read through each source's reader (loader.kama).
+    FileLoader files = FileLoader.empty();
 
     public ctor make() { }
 
@@ -84,6 +87,9 @@ type resource OpenPlatform implements Platform {
         return Optional::None;
     }
     public const fn DynamicArray<string> arguments() { return commandLine(); }
+    public fn void readThrough(DynamicArray<Owned<FileReader>> readers) { this.files = FileLoader.of(readers: give readers); }
+    public unsafe fn void ask(FileAsk file) { this.files.ask(file: give file); }
+    public unsafe fn void arrivals(ref DynamicArray<FileArrival> into) { this.files.arrivals(into: into); }
     public unsafe fn bool openWindow(const ref string title, int32 width, int32 height, bool noWindow, bool noDraw,
                                      bool focused) {
         if (!openOn(slot: this.window, title: title, width: width, height: height, noWindow: noWindow, focused: focused)) {
@@ -126,6 +132,8 @@ type resource OpenPlatform implements Platform {
     Size size = Size.of(width: 0, height: 0);
     // A system window drops a lock when it loses the focus: asked again once it has it back.
     CursorAsk cursorAsk = CursorAsk.make(againAtOnce: false);
+    // The files the game asks for, read through each source's reader (loader.kama).
+    FileLoader files = FileLoader.empty();
 
     public ctor make() { }
 
@@ -134,6 +142,9 @@ type resource OpenPlatform implements Platform {
         return Optional::Some(value: copy native);
     }
     public const fn DynamicArray<string> arguments() { return commandLine(); }
+    public fn void readThrough(DynamicArray<Owned<FileReader>> readers) { this.files = FileLoader.of(readers: give readers); }
+    public unsafe fn void ask(FileAsk file) { this.files.ask(file: give file); }
+    public unsafe fn void arrivals(ref DynamicArray<FileArrival> into) { this.files.arrivals(into: into); }
     public unsafe fn bool openWindow(const ref string title, int32 width, int32 height, bool noWindow, bool noDraw,
                                      bool focused) {
         if (!openOn(slot: this.window, title: title, width: width, height: height, noWindow: noWindow, focused: focused)) {

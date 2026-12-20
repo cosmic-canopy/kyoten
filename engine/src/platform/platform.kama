@@ -12,8 +12,9 @@
 //   for each and calls it directly (target-platforms question 2). A closed platform is a private package's type
 //   implementing the same contract, with its own module marked as this one is.
 
-import { std::collections::DynamicArray, kyoten::frame::Sample, kyoten::frame::CursorMode, kyoten::frame::RenderFrame,
-         kyoten::frame::DrawnView };
+import { std::collections::DynamicArray, std::memory::Owned, kyoten::frame::Sample, kyoten::frame::CursorMode,
+         kyoten::frame::RenderFrame, kyoten::frame::DrawnView, kyoten::frame::FileReader, kyoten::frame::FileAsk,
+         kyoten::frame::FileArrival };
 
 export { Platform, Presented, FrameWrite };
 
@@ -38,6 +39,15 @@ type contract Platform for resource {
     // native development build reads; on the web none yet: there each source's manifest is its asset host's to serve,
     // and until that is built (KYR-10 part 1) a web build reads none, so a game naming a file is refused at load there.
     const fn Optional<string> assetManifest(const ref string source, const ref string native);
+    // Each source's reader, lowest first as the stack holds them, which the files the game asks for are read through
+    // (content-delivery-tool.md § Decided, 2026-12-20, question 22): natively on the platform's loader thread, which the
+    // first ask starts; on the web, where each file will be fetched from its asset host, none. Handed once, before the
+    // first ask.
+    fn void readThrough(DynamicArray<Owned<FileReader>> readers);
+    // A file asked for, to be read and checked against what its asset manifest lists, off the main thread; never waits.
+    fn void ask(FileAsk file);
+    // Every file that came back since the last call, added to `into` in the order they were answered; never waits.
+    fn void arrivals(ref DynamicArray<FileArrival> into);
     // The command line after the program's name: on the web the page's query. The run reads its three options from it
     // (`RunOptions`), and leaves the rest to the game.
     const fn DynamicArray<string> arguments();

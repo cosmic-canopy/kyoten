@@ -20,14 +20,96 @@
 // no record's name has, so none can meet one a game chose.
 
 import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::records::Phase, Family, Component,
-         Schedule, Processor, Group, Param, Access, headerLine, typeCase, lastOf, heldAs, worldTransform, childOf,
-         relativeTransform, transformInterface, isTransformKind };
+         Schedule, Processor, Group, Param, Access, Index, AssetField, headerLine, typeCase, lastOf, heldAs,
+         worldTransform, childOf, relativeTransform, transformInterface, isTransformKind };
 
 export { tablesKama, passesKama, worldKama, worldTypeName, worldFieldsOf, worldTypeIn, addHooksIn, ImportSet, tablesFile, passesFile, worldFile,
          familiesFor };
 
 // The world type's name, which the fixtures and, at step 7, the generated `run` name.
 fn string worldTypeName() { return "GameWorld"; }
+
+// The world's field holding the store of `kind`'s files (content-delivery-tool.md § Decided, 2026-12-20).
+fn string storeField(const ref ImportSet names, const ref string kind) { return "store_" + names.nameOf(path: kind); }
+
+// The lines that want each file a row of `f`'s family names from its kind's store, keeping the slot of each newly
+// wanted one for the loader to ask for; "" when its components name none.
+fn string wantLines(const ref Family f, const ref Index idx, const ref ImportSet names) {
+    string t = "";
+    foreach (const ref Component c in f.components().iterConst()) {
+        foreach (const ref AssetField a in idx.assetsAt(path: c.path()).iterConst()) {
+            if (!a.isPublic()) { continue; }
+            string handle = "prefab." + c.field() + "." + a.name();
+            t = t + "        if (this." + storeField(names: names, kind: a.kind()) + ".want(asset: " + handle + ")) { this.unasked.add(item: "
+                + handle + ".slot()); }\n";
+        }
+    }
+    return t;
+}
+
+// A `create_` or `place_`'s body: the row added by `add`, and when it was, each file it names wanted.
+fn string madeAndWanted(const ref Family f, const ref string wants, const ref string add, const ref string handle) {
+    if (wants.isEmpty()) { return "        return " + add + ";\n"; }
+    string t = "        Optional<" + handle + "> made = " + add + ";\n";
+    t = t + "        if (made.isSome()) { this.want_" + f.ident() + "(prefab: prefab); }\n";
+    t = t + "        return made;\n";
+    return t;
+}
+
+// The world's half of the loader's hand-off (content-delivery-tool.md § Decided, 2026-12-20, questions 22 and 23):
+// each file arrived read into every store wanting its slot, whether the first step still waits, and the slots wanted
+// since the loader last asked. A game whose stores are none names no file, and waits for none.
+fn string storeMethods(const ref Schedule s, const ref ImportSet imports) {
+    string arrayType = imports.nameOf(path: "std::collections::DynamicArray");
+    string t = "\n    // A file the loader read, into each kind's store that wants its slot, between frames: none when each took it, else\n";
+    t = t + "    // what the kind refused, which ends the run as a refusal at load does.\n";
+    t = t + "    public fn Optional<string> arrived(uint32 slot, " + arrayType + "<uint8> bytes) {\n";
+    if (s.stores().length() == 0) {
+        t = t + "        // It names no file.\n";
+        t = t + "        return Optional::None;\n";
+        t = t + "    }\n";
+        t = t + "    public const fn bool waiting() { return false; }\n";
+        return t;
+    }
+    string assetType = imports.nameOf(path: "kyoten::frame::Asset");
+    isize i = 0;
+    foreach (const ref string k in s.stores().iterConst()) {
+        string kind = imports.nameOf(path: k);
+        string store = "this." + storeField(names: imports, kind: k);
+        string handed = i + 1 == s.stores().length() ? "give bytes" : "copy bytes";
+        t = t + "        if (" + store + ".wants(slot: slot)) {\n";
+        t = t + "            " + assetType + "<" + kind + "> file_" + kind + " = " + assetType + ".at(slot: slot);\n";
+        t = t + "            match (" + store + ".readInto(asset: file_" + kind + ", bytes: " + handed + ")) {\n";
+        t = t + "                case Ok(value: _): { }\n";
+        t = t + "                case Err(error: e): { return Optional::Some(value: \"cannot be read as `" + kind + "`: \" + e.message()); }\n";
+        t = t + "            };\n";
+        if (i + 1 == s.stores().length()) {
+            // The bytes are moved on every path: given to the last store, or dropped when it does not want them.
+            t = t + "        } else {\n";
+            t = t + "            " + arrayType + "<uint8> unread = give bytes;\n";
+        }
+        t = t + "        }\n";
+        i = i + 1;
+    }
+    t = t + "        return Optional::None;\n";
+    t = t + "    }\n";
+    t = t + "    // Whether a file the world's rows name has yet to arrive, which holds the first step.\n";
+    string waits = "";
+    foreach (const ref string k in s.stores().iterConst()) {
+        waits = waits + (waits.isEmpty() ? "" : " || ") + "this." + storeField(names: imports, kind: k) + ".waiting()";
+    }
+    t = t + "    public const fn bool waiting() { return " + waits + "; }\n";
+    string mapType = imports.nameOf(path: "std::collections::SortedMap");
+    t = t + "    // The slots wanted since the loader last asked, each once, which it asks the platform for.\n";
+    t = t + "    public fn " + arrayType + "<uint32> takeAsks() {\n";
+    t = t + "        " + mapType + "<uint32, bool> seen = " + mapType + ".empty();\n";
+    t = t + "        " + arrayType + "<uint32> asks = " + arrayType + ".empty();\n";
+    t = t + "        foreach (uint32 slot in this.unasked) { if (!seen.contains(key: slot)) { seen.put(key: slot, value: true); asks.add(item: slot); } }\n";
+    t = t + "        this.unasked.clear();\n";
+    t = t + "        return asks;\n";
+    t = t + "    }\n";
+    return t;
+}
 
 // Where each name lives: the world, its tables and its passes in the game's root module, and the prefab types in the
 // fenced `<game>::generated`, which processors import.
@@ -385,6 +467,8 @@ fn string hookCallOf(const ref Processor p, const ref Family f, const ref Import
             // Refused in a hook, which reads its own row alone and sends nothing.
             case LiveRead: "";
             case SendTo: "";
+            // Refused in a hook, which runs before its entity's files may have arrived.
+            case AssetStore: "";
         };
         args = args.isEmpty() ? a.name() + ": " + value : args + ", " + a.name() + ": " + value;
     }
@@ -771,6 +855,7 @@ fn string callOf(const ref Processor p, const ref Family f, bool perRow, const r
             case Grid: "w." + gridField();
             case LiveRead: liveLocal(path: a.path());
             case SendTo: sentLocal(path: a.path());
+            case AssetStore: "w." + storeField(names: worldNames, kind: a.path());
         };
         args = args.isEmpty() ? a.name() + ": " + value : args + ", " + a.name() + ": " + value;
     }
@@ -1954,6 +2039,14 @@ fn ImportSet worldImports(const ref string game, const ref DynamicArray<Family> 
         string backend = s.backendOf(path: w);
         if (!backend.isEmpty()) { imports.add(path: backend); }
     }
+    // Each kind's store, and what the loader reads a file into it with (content-delivery-tool.md § Decided, 2026-12-20).
+    if (s.stores().length() > 0) {
+        imports.add(path: "kyoten::frame::Assets");
+        imports.add(path: "kyoten::frame::Asset");
+        imports.add(path: "std::memory::Owned");
+        imports.add(path: "std::collections::SortedMap");
+        foreach (const ref string k in s.stores().iterConst()) { imports.add(path: k); }
+    }
     // The loader's `startWorld` lays the world record over each world component (rendering.md § Decided, 2026-12-04).
     if (s.worldComponents().length() > 0) { imports.add(path: inRoot(game: game, name: "startWorld")); }
     if (anyAdd(families: families, s: s)) { imports.add(path: inRoot(game: game, name: addedPass())); }
@@ -1990,7 +2083,7 @@ fn int32 actionsWindow(const ref string game, const ref Schedule s) {
 }
 
 fn string worldKama(const ref string game, const ref DynamicArray<Family> families, const ref Schedule s,
-                    const ref string actionLines, isize views, const ref string viewLines,
+                    const ref Index idx, const ref string actionLines, isize views, const ref string viewLines,
                     const ref SortedMap<string, bool> reserving) {
     string worldType = worldTypeName();
     ImportSet imports = worldImports(game: game, families: families, s: s);
@@ -2012,6 +2105,7 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
     }
     DynamicArray<string> sends = sentOf(s: s, phase: Phase::Input, all: true);
     foreach (const ref string c in sends.iterConst()) { fields = fields + ", " + sendField(path: c); }
+    foreach (const ref string k in s.stores().iterConst()) { fields = fields + ", " + storeField(names: imports, kind: k); }
 
     string t = headerLine() + "\n";
     t = t + "// The world (components § Decided): each prefab family's table, each world component and the lookup, which the\n";
@@ -2072,6 +2166,18 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
         string queue = imports.nameOf(path: "kyoten::world::SendQueue");
         t = t + "    // The sends of `" + c + "` a phase makes, delivered at its end (components § Decided, 2026-12-12).\n";
         t = t + "    " + queue + "<" + imports.nameOf(path: c) + "> " + sendField(path: c) + " = " + queue + ".make();\n";
+    }
+    string storeArray = imports.nameOf(path: "std::collections::DynamicArray");
+    foreach (const ref string k in s.stores().iterConst()) {
+        string assetsType = imports.nameOf(path: "kyoten::frame::Assets");
+        t = t + "    // The store of `" + k + "`'s files, which the loader alone writes, as each arrives between frames, and a\n";
+        t = t + "    // processor reads (content-delivery-tool.md § Decided, 2026-12-20).\n";
+        t = t + "    " + assetsType + "<" + imports.nameOf(path: k) + "> " + storeField(names: imports, kind: k) + " = " + assetsType
+            + ".empty();\n";
+    }
+    if (s.stores().length() > 0) {
+        t = t + "    // The slots of the files wanted since the loader last asked, which it asks for next.\n";
+        t = t + "    " + storeArray + "<uint32> unasked = " + storeArray + ".empty();\n";
     }
     t = t + "\n";
     foreach (Phase p in phases()) { t = t + "    friend " + passName(phase: p) + "[" + fields + "];\n"; }
@@ -2145,6 +2251,7 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
     string renderListType = imports.nameOf(path: "kyoten::frame::RenderFrame");
     t = t + "    public fn void extract(ref " + renderListType + " into, const ref " + frameTime + " at) { " + extractPass()
         + "(w: this, into: into, at: at); }\n";
+    t = t + storeMethods(s: s, imports: imports);
     if (reserving.length() > 0) {
         t = t + "\n    // A handle for an entity whose row is made later, as a tree whose rows hold `Handle` fields reserves each of its\n";
         t = t + "    // handles before it makes a row (components § Decided, 2026-12-13, question 2): it answers gone until placed.\n";
@@ -2157,15 +2264,23 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
         t = t + "    // loader (step 5.5) and `Create<" + prefabType(f: f) + ">` call.\n";
         string link = f.linked() ? ", " + imports.nameOf(path: childOf()) + " link" : "";
         string linked = f.linked() ? ", link: link" : "";
+        string wants = wantLines(f: f, idx: idx, names: imports);
         t = t + "    public fn Optional<" + handle + "> create_" + f.ident() + "(" + prefab + " prefab" + link + ") {\n";
-        t = t + "        return this." + tableField(f: f) + ".add(lookup: this.lookup, table: ${k}, row: prefab" + linked + ");\n";
+        t = t + madeAndWanted(f: f, wants: wants, add: "this." + tableField(f: f) + ".add(lookup: this.lookup, table: ${k}, row: prefab" + linked + ")",
+                              handle: handle);
         t = t + "    }\n";
         if (reserving.contains(key: f.root())) {
             t = t + "\n    // A new entity of `" + f.root() + "`'s family at `who`, a handle `reserve` gave, or none when its table is full and\n";
             t = t + "    // `who` stays gone: what the loader calls for a tree whose rows hold `Handle` fields.\n";
             t = t + "    public fn Optional<" + handle + "> place_" + f.ident() + "(" + handle + " who, " + prefab + " prefab" + link + ") {\n";
-            t = t + "        return this." + tableField(f: f) + ".addAs(lookup: this.lookup, who: who, table: ${k}, row: prefab" + linked + ");\n";
+            t = t + madeAndWanted(f: f, wants: wants, add: "this." + tableField(f: f) + ".addAs(lookup: this.lookup, who: who, table: ${k}, row: prefab"
+                                  + linked + ")", handle: handle);
             t = t + "    }\n";
+        }
+        if (!wants.isEmpty()) {
+            t = t + "\n    // The files a row of `" + f.root() + "`'s family names, wanted from their kinds' stores, each newly wanted one kept for\n";
+            t = t + "    // the loader to ask for (content-delivery-tool.md § Decided, 2026-12-20, question 23).\n";
+            t = t + "    fn void want_" + f.ident() + "(const ref " + prefab + " prefab) {\n" + wants + "    }\n";
         }
         k = k + 1;
     }

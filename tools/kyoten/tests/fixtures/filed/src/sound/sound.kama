@@ -1,11 +1,12 @@
 // An `Asset<K>` field written in records as the path of a file inside the content folder (content-delivery-tool.md
 // § Decided, 2026-12-19, questions 17, 20 and 21). A clip names a file and, under the key `backing`, a second; an echo,
 // which elects no `default ctor`, is read whole. Each shows the slot of the file each field names, and a field the
-// records leave out names no file.
+// records leave out names no file. A clip's files are read from their kind's store, which holds each before the
+// first step (content-delivery-tool.md § Decided, 2026-12-20, questions 22 and 23).
 
-import { core::println, kyoten::frame::Asset, kyoten::frame::Bytes, kyoten::frame::Handle };
+import { core::println, kyoten::frame::Asset, kyoten::frame::Assets, kyoten::frame::Bytes, kyoten::frame::Handle };
 
-export { Clip, Echo, showClip, showEcho };
+export { Clip, Echo, showClip, showEcho, hearClip };
 
 // Two files a component names, with defaults, laid over its default.
 @generate(Serializable, Deserializable)
@@ -43,4 +44,17 @@ fn void showEcho(const ref Echo e, Handle me) {
     uint32 echo = e.echo.slot();
     int32 times = e.times;
     println(s: "echo: slot ${slot} echo ${echo} times ${times}");
+}
+
+// What a clip's files hold, read from their kind's store: each one's length in bytes, -1 for a field naming no file.
+fn void hearClip(const ref Clip c, const ref Assets<Bytes> files, Handle me) {
+    uint32 slot = me.slot();
+    isize clip = heldLength(files: files, file: c.clip);
+    isize under = heldLength(files: files, file: c.under);
+    println(s: "heard: slot ${slot} clip ${clip} B backing ${under} B");
+}
+
+fn isize heldLength(const ref Assets<Bytes> files, Asset<Bytes> file) {
+    if (!files.has(asset: file)) { return -1; }
+    return files.getRef(asset: file).bytes().length();
 }

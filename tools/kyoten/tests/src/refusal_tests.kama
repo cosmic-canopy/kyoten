@@ -484,8 +484,13 @@ unsafe fn void misfiledFixture(ref Tally t, ref Setup s) {
          words: allOf(a: "src/sound/sound.kama: `Paged`'s `page` is an `Asset` of `misfiled::sound::Text`, whose extensions the build cannot read yet, since kama's query gives no constant's value (KY-92): hold an `Asset<Bytes>` until it can", b: "", c: ""));
     says(t: t, name: "misfiled: a placement's path no content folder holds is refused at build", r: m,
          words: allOf(a: "content/scenes/yard/zone.0.0.records.json: placement `far`, `Clip`: `clip` names `sounds/none.ogg`, which no content folder holds as a file", b: "", c: ""));
+    // A kind's store, written by the loader alone (content-delivery-tool.md § Decided, 2026-12-20, question 23).
+    says(t: t, name: "misfiled: a processor taking a kind's store by `ref` is refused: the loader alone writes it", r: m,
+         words: allOf(a: "src/sound/sound.kama: processor `misfiled::sound::rewrite` takes `ref Assets<Bytes>`: a kind's store is written by the loader alone, as its files arrive between frames: write `const ref Assets<Bytes>`", b: "", c: ""));
+    says(t: t, name: "misfiled: a processor taking a kind's store by value is refused, naming `const ref`", r: m,
+         words: allOf(a: "src/sound/sound.kama: processor `misfiled::sound::copied` takes `Assets<Bytes>`: a kind's store is handed in by reference: write `const ref Assets<Bytes>`", b: "", c: ""));
     t.verdict(name: "misfiled: each is refused once, and nothing else",
-              why: m.said().contains(substring: "kyoten: 9 refused") ? "" : m.said());
+              why: m.said().contains(substring: "kyoten: 11 refused") ? "" : m.said());
     t.verdict(name: "misfiled: a refusal writes no manifest",
               why: has(path: s.fixture(at: "misfiled/out/kyoten/assets")) ? "it wrote the manifests" : "");
 }

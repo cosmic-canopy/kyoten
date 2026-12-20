@@ -3,10 +3,12 @@
 // "an asset store loaded with the zone and unchanged while it runs".
 //
 // - **A processor takes it read-only,** `const ref Assets<K>`, as it takes a world component, and the generated code
-//   hands it over. The loop keeps the stores beside the world, not in it, so a snapshot or a rollback copies the
-//   handles only.
-// - **Only the loader writes it, between steps,** reading each file that arrived through its kind's reader, so a store
+//   hands it over. Each store is a field of the generated world beside its world components, never in a table or a
+//   world component, so a snapshot or a rollback copies the handles only (2026-12-20, question 23's settled items).
+// - **Only the loader writes it, between frames,** reading each file that arrived through its kind's reader, so a store
 //   orders no processor.
+// - **It knows the files the world waits for** (2026-12-20, question 23): each handle the start's entities name is
+//   wanted, and the loop runs no step while a file wanted has not arrived.
 // - **Its reads are kama's maps':** `has` says whether a file is held, and `getRef` hands it over read-only and traps
 //   for one that is not, as `SortedMap.getRef` does. An entity naming a file appears once the file has arrived
 //   (question 14), so a processor reading its own entity's handle always finds it; `none()` and a handle copied from
@@ -18,8 +20,14 @@ export { Assets };
 
 type resource Assets<K: AssetKind<K>> {
     SortedMap<uint32, K> held;
+    SortedMap<uint32, bool> wantedSlots;
+    // How many files wanted have not arrived.
+    isize missing = 0;
 
-    public default ctor empty() { this.held = SortedMap.empty(); }
+    public default ctor empty() {
+        this.held = SortedMap.empty();
+        this.wantedSlots = SortedMap.empty();
+    }
 
     // Whether the file a handle names has arrived and been read.
     public const fn bool has(Asset<K> asset) { return this.held.contains(key: asset.slot()); }
@@ -30,12 +38,32 @@ type resource Assets<K: AssetKind<K>> {
     // How many files the store holds.
     public const fn isize length() { return this.held.length(); }
 
+    // The loader's: the file a handle names is wanted, so the world waits for it until it arrives. True when it was not
+    // wanted before, so the loader asks for it once; the handle that names no file is never wanted.
+    public fn bool want(Asset<K> asset) {
+        uint32 slot = asset.slot();
+        if (slot == Asset::<K>::noneSlot || this.wantedSlots.contains(key: slot)) { return false; }
+        this.wantedSlots.put(key: slot, value: true);
+        if (!this.held.contains(key: slot)) { this.missing = this.missing + 1; }
+        return true;
+    }
+
+    // Whether the file at `slot` is wanted, so an arrival at it is this store's to read.
+    public const fn bool wants(uint32 slot) { return this.wantedSlots.contains(key: slot); }
+
+    // Whether a file wanted has not arrived yet.
+    public const fn bool waiting() { return this.missing > 0; }
+
     // The loader's: a file's bytes, their hash already checked, read through the kind's reader and held at the
     // handle's slot, replacing what it held. A refusal is handed back with the kind's reason, and nothing is held.
     public fn Result<Unit, Owned<Error>> readInto(Asset<K> asset, DynamicArray<uint8> bytes) {
         Result<K, Owned<Error>> r = K.read(bytes: give bytes);
         match (give r) {
-            case Ok(value: k): { this.held.put(key: asset.slot(), value: give k); }
+            case Ok(value: k): {
+                bool arrives = !this.held.contains(key: asset.slot()) && this.wantedSlots.contains(key: asset.slot());
+                this.held.put(key: asset.slot(), value: give k);
+                if (arrives) { this.missing = this.missing - 1; }
+            }
             case Err(error: e): { return Result::Err(error: give e); }
         };
         return Result::Ok(value: Unit::Unit);

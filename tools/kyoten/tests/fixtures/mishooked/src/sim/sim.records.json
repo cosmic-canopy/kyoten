@@ -16,6 +16,7 @@
                   "P": { "combine": "First", "onValueReceived": "clocked" },
                   "Q": { "combine": "First", "onValueReceived": "heard" },
                   "R": { "store": "World", "onValueReceived": "worldlyHeard" },
+                  "S": { "onAdd": "filedHook" },
                   "W": { "store": "World", "onAdd": "worldly" } },
   "processors": { "twice": { "phase": "Update" }, "gridded": { "phase": "Update" }, "bends": { "phase": "Update" },
                   "sendsQ": { "phase": "Constraints" } } }

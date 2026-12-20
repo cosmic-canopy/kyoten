@@ -19,19 +19,40 @@ unsafe fn DynamicArray<uint8> bytesOf(const ref string path) {
     return match (give r) { case Ok(value: b): give b; case Err(error: e): DynamicArray.empty(); };
 }
 
-// The entry the game's manifest holds for a file of its content folder, hashed here from the file itself.
-unsafe fn string entryOf(const ref Setup s, const ref string path) {
+// The SHA-256 of a file of the fixture's content folder, in lowercase hex, hashed here from the file itself.
+unsafe fn string shaOf(const ref Setup s, const ref string path) {
     DynamicArray<uint8> bytes = bytesOf(path: s.fixture(at: "filed/content/" + path));
     Sha256 h = Sha256.make();
     h.update(bytes: bytes.view());
     InlineArray<uint8>#(32) digest = h.finish();
-    string sha = encode(bytes: digest.view());
-    isize n = bytes.length();
-    return "\"" + path + "\":{\"sha256\":\"" + sha + "\",\"size\":${n}}";
+    return encode(bytes: digest.view());
+}
+
+// A manifest's entry for `path` as the tool writes one.
+fn string entryAs(const ref string path, const ref string sha256, int64 size) {
+    return "\"" + path + "\":{\"sha256\":\"" + sha256 + "\",\"size\":${size}}";
+}
+
+// The entry the game's manifest holds for a file of its content folder, hashed here from the file itself.
+unsafe fn string entryOf(const ref Setup s, const ref string path) {
+    int64 n = cast<int64>(bytesOf(path: s.fixture(at: "filed/content/" + path)).length());
+    return entryAs(path: path, sha256: shaOf(s: s, path: path), size: n);
 }
 
 // "" when `ran` printed `line`, else what it printed.
 fn string printed(const ref Ran ran, const ref string line) { return ran.says(what: line) ? "" : copy ran.said(); }
+
+// "" when `ran` printed `first` before `later`, else what it printed.
+fn string inOrder(const ref Ran ran, const ref string first, const ref string later) {
+    string out = copy ran.said();
+    Optional<isize> a = out.find(substring: first);
+    Optional<isize> b = out.find(substring: later);
+    match (a) {
+        case Some(value: i): { match (b) { case Some(value: j): { if (i < j) { return ""; } } case None: { } }; }
+        case None: { }
+    };
+    return out;
+}
 
 unsafe fn Ran generated(ref Setup s) { return s.kyoten(command: "generate", game: "filed", more: none()); }
 
@@ -102,8 +123,38 @@ unsafe fn void filedTests(ref Tally t, ref Setup s) {
     t.verdict(name: "filed: a component read whole whose record leaves its field out names no file",
               why: printed(ran: ran, line: "echo: slot 5 echo 4294967295 times 1"));
 
-    // A manifest that lacks a path a record names, as one written before the record was, refused at load.
+    // The start's files (content-delivery-tool.md § Decided, 2026-12-20, questions 22 and 23): each file a row names
+    // asked for once, step.ogg, under.bin, Echo.wav, quiet.ogg and loud.bin, read off the main thread, checked against
+    // the manifest and read into its kind's store before the first step, where `hearClip` reads each clip's two.
+    t.verdict(name: "filed: its run asks for each file its rows name, once each", why: printed(ran: ran, line: "filed: asked 5"));
+    t.verdict(name: "filed: every file asked for arrives before the first step",
+              why: inOrder(ran: ran, first: "filed: every file arrived", later: "filed: frame 1, at step 1"));
+    t.verdict(name: "filed: a processor reads each file a clip names from its kind's store, a prefab's, a variant's and a placement's",
+              why: printed(ran: ran, line: "heard: slot 0 clip 12 B backing 11 B") + printed(ran: ran, line: "heard: slot 2 clip 11 B backing 11 B")
+                   + printed(ran: ran, line: "heard: slot 6 clip 6 B backing 11 B"));
+    t.verdict(name: "filed: a field naming no file finds none in its kind's store",
+              why: printed(ran: ran, line: "heard: slot 4 clip -1 B backing -1 B"));
+
+    // A file changed since `kyoten generate` wrote its manifest, its size or its bytes, refused before the first step.
     string manifest = s.fixture(at: "filed/out/kyoten/assets/filed.json");
+    string listed = read(path: manifest);
+    string stepSha = shaOf(s: s, path: "sounds/step.ogg");
+    string echoSha = shaOf(s: s, path: "sounds/Echo.wav");
+    write(path: manifest, text: listed.replace(old: entryOf(s: s, path: "sounds/Echo.wav"),
+                                               with: entryAs(path: "sounds/Echo.wav", sha256: echoSha, size: 14)));
+    Ran resized = s.runProgram(program: program, argv: nothing);
+    ranAs(t: t, name: "filed: a file whose size is not its manifest's is refused before the first step, naming `kyoten generate`",
+          r: resized, want: 1, says: "filed refused: content/sounds/Echo.wav: is 13 B, and the asset manifest says 14 B: run `kyoten generate`");
+    t.verdict(name: "filed: a file refused runs no step", why: resized.says(what: "filed: frame 1") ? resized.said() : "");
+    string zeros = "0000000000000000000000000000000000000000000000000000000000000000";
+    write(path: manifest, text: listed.replace(old: entryOf(s: s, path: "sounds/step.ogg"),
+                                               with: entryAs(path: "sounds/step.ogg", sha256: zeros, size: 12)));
+    Ran rehashed = s.runProgram(program: program, argv: nothing);
+    ranAs(t: t, name: "filed: a file whose SHA-256 is not its manifest's is refused before the first step, naming `kyoten generate`",
+          r: rehashed, want: 1, says: "filed refused: content/sounds/step.ogg: has SHA-256 " + stepSha + ", and the asset manifest says "
+                                      + zeros + ": run `kyoten generate`");
+
+    // A manifest that lacks a path a record names, as one written before the record was, refused at load.
     write(path: manifest, text: "{\"format\":1,\"source\":\"filed\",\"files\":{}}\n");
     Ran stale = s.runProgram(program: program, argv: nothing);
     ranAs(t: t, name: "filed: a path its source's manifest does not list is refused at load, naming `kyoten generate`", r: stale,

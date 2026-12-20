@@ -1001,6 +1001,13 @@ fn string loaderRun(const ref ImportSet names, const ref string game, const ref 
     t = t + "    GameWorld world = GameWorld.make(zoneSize: content.zoneSize()" + handed + ");\n";
     t = t + "    Result<isize, LoadRefusals> placed = startWorld(world: world, prefabs: prefabs, content: content" + handedAssets + ");\n";
     t = t + "    match (give placed) { case Ok(value: n): { } case Err(error: e): { refusedAtLoad(no: e); return 1; } };\n";
+    if (holdsAssets) {
+        t = t + "    // The start's files asked for, each read through the source holding it, off the main thread; the loop runs no\n";
+        t = t + "    // step until each has arrived (content-delivery-tool.md § Decided, 2026-12-20, questions 22 and 23).\n";
+        t = t + "    platform.readThrough(readers: stack.readers());\n";
+        t = t + "    DynamicArray<uint32> asks = world.takeAsks();\n";
+        t = t + "    foreach (uint32 slot in asks) { platform.ask(file: assets.askFor(slot: slot, stack: stack)); }\n";
+    }
     t = t + "    int32 width = content.windowWidth();\n";
     t = t + "    int32 height = content.windowHeight();\n";
     t = t + "    if (width < 1 || height < 1) {\n";

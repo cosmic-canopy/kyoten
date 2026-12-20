@@ -146,6 +146,8 @@ type resource FileLoader {
     // The asks the thread's channel had no room for yet, oldest first.
     Deque<FileAsk> queued = Deque.empty();
 
+    // A loader holding no reader, as a platform starts.
+    public default ctor empty() { }
     // A loader reading through `readers`, each source's, lowest first, as an ask names its source.
     public ctor of(DynamicArray<Owned<FileReader>> readers) { this.readers = give readers; }
 
@@ -193,6 +195,7 @@ type resource FileLoader {
 type resource FileLoader {
     Deque<FileArrival> refused = Deque.empty();
 
+    public default ctor empty() { }
     public ctor of(DynamicArray<Owned<FileReader>> readers) { }
 
     public unsafe fn void ask(FileAsk file) {

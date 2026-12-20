@@ -36,8 +36,8 @@ import { kyoten::records::Phase, kyoten::records::Store, kyoten::records::Blend,
          kyoten::frame::Scheme,
          kyoten::records::ProcessorGroupRecord, kyoten::records::ComponentRecord, kyoten::frame::Rate,
          std::collections::DynamicArray, std::collections::SortedMap, Records, CodeFile, Index, FunctionEntry,
-         ParamEntry, CtorEntry, FieldEntry, Family, Component, Refusals, Manifest, Dependency, Kama, readManifest,
-         libraryAdditive, inModule, lastOf, moduleOfPath, rootRecordsFile,
+         ParamEntry, CtorEntry, FieldEntry, Family, Component, AssetField, Refusals, Manifest, Dependency, Kama,
+         readManifest, libraryAdditive, inModule, lastOf, moduleOfPath, rootRecordsFile,
          transformInterface, worldTransform, relativeTransform, isTransformKind, heldAs, childOf, colliderPath, bodyPath,
          bodyAbove, kyoten::content::subjectOf,
          kyoten::content::parentOf, familiesFor, spellingsOf, kyoten::content::LoadRefusals, kyoten::content::Subtree,
@@ -47,8 +47,9 @@ export { Access, Param, Processor, HookOn, Hook, Group, Schedule, buildSchedule,
          refuseMovingColliders, refuseShapelessBodies, refuseDynamicChildren };
 
 // What a parameter is handed. `LiveRead` is another entity's component read live, `const ref CurrentValue<C>`, and
-// `SendTo` a queue of sends of a component to other entities, `ref SendValue<C>`, each with its path C's.
-type enum Access { TableComponent, WorldComponent, EntityHandle, StepTime, Grid, LiveRead, SendTo }
+// `SendTo` a queue of sends of a component to other entities, `ref SendValue<C>`, each with its path C's; `AssetStore` a
+// kind's store, `const ref Assets<K>`, with its path K's (content-delivery-tool.md § Decided, 2026-12-20).
+type enum Access { TableComponent, WorldComponent, EntityHandle, StepTime, Grid, LiveRead, SendTo, AssetStore }
 
 type resource Param {
     string paramName = "";
@@ -207,8 +208,11 @@ type resource Schedule {
     SortedMap<string, string> combineList = SortedMap.empty();
     SortedMap<string, bool> ownSumList = SortedMap.empty();
     SortedMap<string, DynamicArray<string>> sumFieldList = SortedMap.empty();
+    // Each kind of file the world keeps a store of, by full path, sorted (content-delivery-tool.md § Decided, 2026-12-20).
+    DynamicArray<string> storeList = DynamicArray.empty();
 
-    friend buildSchedule[baseRate, worldList, blendList, orders, backendList, settingsList, errorList, combineList];
+    friend buildSchedule[baseRate, worldList, blendList, orders, backendList, settingsList, errorList, combineList,
+                         storeList];
     friend checkSums[combineList, ownSumList, sumFieldList];
     friend ratesAndGroups[groupList];
     friend processorsOf[processorList];
@@ -235,6 +239,9 @@ type resource Schedule {
     }
     // The world components, by full path, sorted.
     public const fn const ref DynamicArray<string> worldComponents() { return this.worldList; }
+    // Each kind of file the world keeps a store of, by full path, sorted: each kind a component's public `Asset<K>` field
+    // names, whose files the loader asks for, and each a processor reads.
+    public const fn const ref DynamicArray<string> stores() { return this.storeList; }
     // Whether the component at `path` blends, so its table keeps its previous sample.
     // The transform's interface blends as its kinds do: a writer of `Transform t` keeps the previous sample, as one of
     // `ref WorldTransform` does.
@@ -402,6 +409,17 @@ unsafe fn Optional<Param> classify(const ref ParamEntry p, const ref string game
     if (path == "kyoten::frame::Handle") {
         if (mode.isEmpty()) { return Optional::Some(value: Param.make(name: copy p.name(), kind: Access::EntityHandle, writes: false, path: "")); }
         no.add(where: file, what: "processor `${label}` takes `${shown}`: an entity's handle is taken by value, `${written} me`");
+        return Optional::None;
+    }
+    // A kind's store (content-delivery-tool.md § Decided, 2026-12-20, question 23's settled items): a field of the world
+    // beside its world components, read as one is, and written by the loader alone, between frames.
+    if (path == "kyoten::frame::Assets") {
+        if (mode == "const ref") {
+            return Optional::Some(value: Param.make(name: copy p.name(), kind: Access::AssetStore, writes: false,
+                                                    path: argOf(written: p.path())));
+        }
+        if (mode == "ref") { no.add(where: file, what: "processor `${label}` takes `ref ${written}`: a kind's store is written by the loader alone, as its files arrive between frames: write `const ref ${written}`"); }
+        else { no.add(where: file, what: "processor `${label}` takes `${shown}`: a kind's store is handed in by reference: write `const ref ${written}`"); }
         return Optional::None;
     }
     if (path == game + "::generated::Prefabs") {
@@ -1273,6 +1291,13 @@ unsafe fn void hookOf(const ref string module, const ref string c, HookOn on, co
             no.add(where: code, what: "hook `${path}`, `${c}`'s `${event}`, takes `ref ${written}`: " + runs + ", " + never + ": send in a processor");
             ok = false;
         }
+        // A row's files are sure to have arrived only in a step's processors: a hook runs as a row is made, before the
+        // first step's wait, or later where a row may be made before its files arrive (content-delivery-tool.md
+        // § Decided, 2026-12-20, question 23).
+        if (params[i].access() == Access::AssetStore) {
+            no.add(where: code, what: "hook `${path}`, `${c}`'s `${event}`, takes `const ref ${written}`: " + runs + ", where the files a row names are not sure to have arrived: read a kind's store in a processor");
+            ok = false;
+        }
         i = i + 1;
     }
     if (!ok) { return; }
@@ -1764,6 +1789,22 @@ unsafe fn Schedule buildSchedule(const ref Records r, const ref Index idx, const
     if (shared > 1000) { warnings.add(item: baseWarning(over: shared, distinct: distinct)); }
     if (shared > 2147483647) { shared = 2147483647; }
     s.baseRate = cast<int32>(shared);
+
+    // The stores (content-delivery-tool.md § Decided, 2026-12-20).
+    SortedMap<string, bool> kinds = SortedMap.empty();
+    foreach (const ref Family fam in families.iterConst()) {
+        foreach (const ref Component c in fam.components().iterConst()) {
+            foreach (const ref AssetField a in idx.assetsAt(path: c.path()).iterConst()) {
+                if (a.isPublic()) { kinds.put(key: copy a.kind(), value: true); }
+            }
+        }
+    }
+    foreach (const ref Processor p in s.processors().iterConst()) {
+        foreach (const ref Param a in p.params().iterConst()) {
+            if (a.access() == Access::AssetStore) { kinds.put(key: copy a.path(), value: true); }
+        }
+    }
+    foreach (string k in kinds) { s.storeList.add(item: give k); }
     return s;
 }
 
@@ -1836,13 +1877,14 @@ fn bool ordered(const ref Processor a, const ref Processor b, const ref Level to
 // How two processors conflict, in words ("both write `X`"), or "" when they do not. A live read never meets a writer of
 // its component here: `liveOrders` orders it after each, so the two are never unordered; and a send meets nothing,
 // since it is delivered at the phase's end, after every processor of the phase (components § Decided, 2026-12-12,
-// question 2).
+// question 2). Nor does a kind's store, which only the loader writes, between frames (content-delivery-tool.md
+// § Decided, 2026-12-20).
 fn string conflict(const ref Processor a, const ref Processor b) {
     foreach (const ref Param pa in a.params().iterConst()) {
-        if (pa.path().isEmpty() || pa.access() == Access::SendTo) { continue; }
+        if (pa.path().isEmpty() || pa.access() == Access::SendTo || pa.access() == Access::AssetStore) { continue; }
         string what = copy pa.path();
         foreach (const ref Param pb in b.params().iterConst()) {
-            if (pb.access() == Access::SendTo) { continue; }
+            if (pb.access() == Access::SendTo || pb.access() == Access::AssetStore) { continue; }
             // The transform's interface is whichever kind a row holds, so it meets either kind.
             bool same = pa.path() == pb.path()
                 || (pa.path() == transformInterface() && isTransformKind(path: pb.path()))

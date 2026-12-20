@@ -136,9 +136,47 @@ fn void store(ref Tally t) {
               why: yes.isOk() && firsts.getRef(asset: one).value() == 5 ? "" : "it read another way");
 }
 
+// The files a store waits for (content-delivery-tool.md § Decided, 2026-12-20, question 23): each handle the start's
+// entities name is wanted once, and the world waits until each has arrived.
+fn void wanted(ref Tally t) {
+    Assets<Bytes> s = Assets.empty();
+    t.verdict(name: "Assets: a store wanting nothing waits for nothing", why: s.waiting() ? "it waits" : "");
+    bool first = s.want(asset: Asset::<Bytes>.at(slot: 3));
+    bool again = s.want(asset: Asset::<Bytes>.at(slot: 3));
+    t.verdict(name: "Assets: a handle is wanted once, so its file is asked for once",
+              why: first && !again ? "" : first ? "it was wanted twice" : "it was not wanted");
+    bool noFile = s.want(asset: Asset::<Bytes>.none());
+    t.verdict(name: "Assets: the handle that names no file is never wanted",
+              why: !noFile && !s.wants(slot: Asset::<Bytes>::noneSlot) ? "" : "it was wanted");
+    bool marks = s.wants(slot: 3) && !s.wants(slot: 4);
+    t.verdict(name: "Assets: a store wants the slots of the handles it was handed alone",
+              why: marks ? "" : "it wants another slot, or not its own");
+    t.verdict(name: "Assets: a store waits while a file it wants has not arrived", why: s.waiting() ? "" : "it does not wait");
+    bool second = s.want(asset: Asset::<Bytes>.at(slot: 5));
+    Result<Unit, Owned<Error>> r = s.readInto(asset: Asset::<Bytes>.at(slot: 3), bytes: fileOf(a: 1, b: 2));
+    t.verdict(name: "Assets: and while one of two has not", why: second && s.waiting() ? "" : "it stopped waiting");
+    Result<Unit, Owned<Error>> twice = s.readInto(asset: Asset::<Bytes>.at(slot: 3), bytes: fileOf(a: 1, b: 2));
+    t.verdict(name: "Assets: a file read again is not counted as arriving twice",
+              why: s.waiting() ? "" : "it stopped waiting with one file still to come");
+    Result<Unit, Owned<Error>> last = s.readInto(asset: Asset::<Bytes>.at(slot: 5), bytes: fileOf(a: 3, b: 4));
+    t.verdict(name: "Assets: and stops once each has arrived", why: s.waiting() ? "it still waits" : "");
+
+    Assets<Bytes> held = Assets.empty();
+    Result<Unit, Owned<Error>> early = held.readInto(asset: Asset::<Bytes>.at(slot: 8), bytes: fileOf(a: 1, b: 2));
+    bool late = held.want(asset: Asset::<Bytes>.at(slot: 8));
+    t.verdict(name: "Assets: a file held before its handle is wanted is not waited for",
+              why: late && !held.waiting() ? "" : "it waits for a file it holds");
+
+    Assets<FirstByte> firsts = Assets.empty();
+    bool wants = firsts.want(asset: Asset::<FirstByte>.at(slot: 1));
+    Result<Unit, Owned<Error>> no = firsts.readInto(asset: Asset::<FirstByte>.at(slot: 1), bytes: DynamicArray.empty());
+    t.verdict(name: "Assets: a file its kind refused has not arrived", why: wants && firsts.waiting() ? "" : "it stopped waiting");
+}
+
 fn void assetTests(ref Tally t) {
     handle(t: t);
     wireForm(t: t);
     rawBytes(t: t);
     store(t: t);
+    wanted(t: t);
 }

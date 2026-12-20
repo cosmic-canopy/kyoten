@@ -50,6 +50,9 @@ unsafe fn void hookedTests(ref Tally t, ref Setup s) {
          words: allOf(a: "hook `mishooked::sim::peeks`, `L`'s `onAdd`, takes `const ref CurrentValue<A>`", b: "outside a step", c: "in a processor"));
     says(t: t, name: "mishooked: a hook sending a component is refused: it runs outside a step, where no phase's end delivers a send", r: mis,
          words: allOf(a: "hook `mishooked::sim::rings`, `M`'s `onAdd`, takes `ref SendValue<M>`", b: "no phase's end delivers a send", c: "send in a processor"));
+    // A kind's store (content-delivery-tool.md § Decided, 2026-12-20, question 23).
+    says(t: t, name: "mishooked: a hook reading a kind's store is refused: a row's files are sure to have arrived only in a step's processors", r: mis,
+         words: allOf(a: "src/sim/sim.kama: hook `mishooked::sim::filedHook`, `S`'s `onAdd`, takes `const ref Assets<Bytes>`: a hook runs as a row is made or removed, outside a step, where the files a row names are not sure to have arrived: read a kind's store in a processor", b: "", c: ""));
     // A value hook (physics.md § Decided, 2026-12-16, question 33).
     says(t: t, name: "mishooked: a value hook on a component that states no `combine` is refused: no processor may send it", r: mis,
          words: allOf(a: "src/sim/sim.records.json: component `N` names an `onValueReceived`, and its record states no `combine`: a value hook runs where a send of the component is delivered, and a component sent states how sends to one entity combine: write `\"combine\": \"First\"` in its record", b: "", c: ""));

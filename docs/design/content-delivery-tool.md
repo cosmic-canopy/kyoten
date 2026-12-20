@@ -814,3 +814,27 @@ manifest holds its hash; the id's scheme is still open.
      - **A game that names files optimizes `std::digest` in its debug builds,** as fps names `@kama/jolt`: 64 MiB hashed
        in 0.24 s against 4.9 s. Whether that holds on the web leg is checked at the build, and comes back to the owner if
        it does not.
+  4. **Settled in the build** (the ninety-second session, each told to the owner at its end):
+     - **The optimize line holds on the web leg.** 8 MiB hashed in a wasm debug build under node took 1,409 ms, and
+       32 ms with `std::digest` optimized (natively 533 ms and 27 ms), the same digest every way
+       (`.scratch/s92/NOTES.md`, P5). 64 MiB did not fit: the pin's web memory is a fixed 16 MiB, which kama 0.9.1220
+       lets grow, so step 3's web loader is held to it until the bump that carries it.
+     - **The reader's contract is the frame tier's** (decision 1), and an ask is a `FileAsk` carrying its slot, its
+       source, its path, the size and SHA-256 the manifest lists, and the name a refusal gives it, the source's label
+       and the path (`content/sounds/Echo.wav`). An arrival is a `FileArrival`: the file's bytes, or why it was refused.
+     - **The stores a world holds** are one a kind: each kind a public `Asset` field of a family's component names, and
+       each a processor's `const ref Assets<K>` names. A processor taking one by `ref` or by value is refused, naming
+       `const ref`. A hook taking one is refused: a row's files are sure to have arrived only in a step's processors,
+       and a hook runs as a row is made, before the first step's wait, or where a row may be made before its files
+       arrive.
+     - **A row's files are wanted as it is made,** by `create_` and `place_`, and each file is asked for once, whichever
+       rows name it. The generated `run` hands the platform each source's reader and asks for the start's files after
+       `startWorld`.
+     - **While the start's files load,** each tick takes the arrivals, runs no step and counts no frame, and presents an
+       empty list whole. The samples it takes wait in the binder for the first step's hand-off, so a control pressed
+       during the load reads pressed when the game starts. `--quit-after`, `--fixed-fps` and `--input` count from the
+       first step's frame, whose clock takes its baseline then and owes nothing for the wait.
+     - **A kind's reader runs on the main thread, between frames,** as the world reads each arrival into its stores; a
+       kind's refusal reads "cannot be read as `Bytes`: …" and ends the run as the loader's does. `Bytes` keeps the
+       bytes as they came. A kind whose reading is costly, part 2's `Model` first, raises where it runs, which part 2
+       asks.

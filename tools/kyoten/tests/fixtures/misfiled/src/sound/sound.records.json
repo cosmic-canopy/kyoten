@@ -1,3 +1,5 @@
 { "components": { "Clip": { "note": "a file, written in records as its path inside the content folder" },
                   "Hidden": { "note": "a file in a private field" },
-                  "Paged": { "note": "a file of a kind of the game's own" } } }
+                  "Paged": { "note": "a file of a kind of the game's own" } },
+  "processors": { "rewrite": { "phase": "Update", "note": "takes a kind's store to write it" },
+                  "copied": { "phase": "Update", "note": "takes a kind's store by value" } } }
