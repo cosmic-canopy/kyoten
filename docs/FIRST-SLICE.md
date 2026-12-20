@@ -2239,6 +2239,32 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   a case needing only the generator's verdict asks `kyoten check`; and a mutation runs on the fixture of the case it
   proves, after the push. KYR-13's row has the order.
 
+**The Mac's second session of 2026-12-19** (`@kama/audio`'s AUD-30, its second part laid out and decided, then
+AUD-50's step 1). Every repository was clean, kyoten pulled and kama-graphics fast-forwarded; CI green on the package's
+`fbb45e0` and on kyoten's `6c8876b`. The package stays on kama 0.9.1136 for KAUD-22: kama's `dev`, read to 0.9.1228
+(`4a175260`), still has KR-532 open, with KR-576 and KR-578 filed beside it.
+- **AUD-30's second part laid out voices first, and decided by the owner** (kama-audio's decisions 114 to 116,
+  `b23c095`; its RESEARCH.md § 24, FMOD, Unreal, Unity, Wwise and miniaudio read at source): thirteen steps, every
+  planned sound-tier row placed. First a buffer source that starts again (AUD-50), then the voice pool wired once at
+  the mixer's make, then virtual voices past the 64 real ones and below −60 dB, 512 in all, coming back from their
+  elapsed time, which close AUD-49. The owner took every recommendation.
+- **AUD-50's step 1 built, test-first** (`183de39`): a buffer source starts again once an update has read its end,
+  played out or stopped, and begins afresh, its loop and its parameters kept; its buffer is set whenever it is not
+  playing. A start or a set while it plays is still `InvalidState`, so a program written for Web Audio is unaffected.
+  The snapshot's row names the start its playhead belongs to, so a source started again reads no position until its
+  new start lands; the events carry no count, since a start again waits for the last end to be read, which decision
+  115 records for the owner to object to. Reading the audio side's gates found the step's first engine replaying the
+  last playback on a start forged with no cue; the cue now makes an ended source anew, and a case holds it. 8 cases
+  and one on both routes; 27 mutations, 22 caught and 5 shown equivalent; 733 cases natively and 713 on wasm. It costs
+  40 B a node row, a context at the defaults 2,780,036 B, and the web code 159 to 627 B a route, each record written
+  with its reason. A mutation met a kama bug, filed as the package's KAUD-23: a local named as a `match` arm's binding
+  of an enum payload passes `kama check`, and its C does not compile (0.9.1136 to 0.9.1230). **This reaches kyoten's
+  audio (KYR-15):** the mixer can keep a voice's nodes wired and start its source again for each play, which step 2
+  builds, so a play in a full graph searches no order.
+- **CI on `183de39`** runs after the push; its Linux job counts the render's instructions, which no machine here can.
+- **Next for the Mac:** AUD-30's second part, step 2, the voice pool, its question asked first (kama-audio's
+  AGENTS.audio.md, its **Next**); and the loop's times re-recorded on a quiet machine.
+
 **The Mac's session of 2026-12-19** (`@kama/audio`'s CI, the macOS red on `df61a08` fixed, then AUD-49 decided and
 its three steps built). Every repository was clean and even with its origin, and kyoten's CI green on `15f87f8`. The
 package stays on kama 0.9.1136 for KAUD-22: kama's `dev`, read to 0.9.1222 (`efff8766`), still has KR-532 open. KAUD-21 is fixed upstream as KR-528
