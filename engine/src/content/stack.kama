@@ -29,7 +29,7 @@
 
 import { std::collections::DynamicArray, std::collections::SortedMap, std::io::IoError, std::memory::Owned,
          std::serialization::text::json::JsonValue, kyoten::records::BindingRecord, kyoten::records::InputRecord,
-         kyoten::records::SceneRecord, ContentSource, ContentFile, ZoneFile,
+         kyoten::records::SceneRecord, kyoten::frame::FileReader, ContentSource, ContentFile, ZoneFile,
          PlacementRecord, subtreeText, mergeText, readTree };
 
 export { LoadRefusals, LayerStack, Subtree, Placement, Content, readContent, readScene, addPrefab, notMainLayer,
@@ -71,6 +71,12 @@ type resource LayerStack {
 
     public const fn isize count() { return this.sources.length(); }
     public const fn const ref DynamicArray<Owned<ContentSource>> layers() { return this.sources; }
+    // Each source's reader, lowest first, as an ask names its source by its place in the stack.
+    public const fn DynamicArray<Owned<FileReader>> readers() {
+        DynamicArray<Owned<FileReader>> made = DynamicArray.empty();
+        foreach (const ref Owned<ContentSource> s in this.sources.iterConst()) { made.add(item: s.reader()); }
+        return made;
+    }
 }
 
 // One JSON value and where it was written: its file, by its source's name, and its subject, `prefab `cube`` or

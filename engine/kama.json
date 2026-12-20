@@ -30,7 +30,8 @@
     "physics": { "visibility": "public", "importsOnly": ["std::math", "std::collections", "frame", "world", "records"] },
     "platform": { "visibility": "public",
                   "importsOnly": ["core", "core::env", "std::app", "std::fmt", "std::memory", "std::collections", "std::time", "std::math",
-                                  "std::fs", "std::io", "std::path", "std::serialization::text::json", "frame",
+                                  "std::fs", "std::io", "std::path", "std::serialization::text::json", "std::concurrent",
+                                  "std::digest::sha256", "std::encoding::hex", "frame",
                                   "window", "gpu", "image", "image::png", "graphics"] }
   },
   "dependencies": {

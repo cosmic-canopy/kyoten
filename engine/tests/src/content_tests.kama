@@ -9,13 +9,13 @@ import { Tally, kyoten::content::ContentSource, kyoten::content::FolderSource, k
          kyoten::content::readWhole, kyoten::content::mergeTree, kyoten::content::readTree,
          kyoten::world::WorldTransform, kyoten::frame::Camera, kyoten::frame::Light, kyoten::frame::Environment,
          std::math::F32Vec3, kyoten::records::BindingRecord, kyoten::records::ControlEntry,
-         kyoten::records::FilterRecord, kyoten::records::GestureTimes,
+         kyoten::records::FilterRecord, kyoten::records::GestureTimes, kyoten::frame::FileReader,
          core::env::programPath, std::memory::Owned, std::io::IoError, std::io::IoErrorKind,
          std::collections::DynamicArray, std::collections::SortedMap, std::fs::writeText, std::fs::createDirAll,
          std::fs::removeDirAll, std::path::parent, std::serialization::text::json::JsonValue,
          std::serialization::text::json::deserializeJsonBuffer };
 
-export { contentTests };
+export { contentTests, MemorySource, MemoryReader, bytesOf };
 
 // A component with defaults, and one without, which a prefab lists whole.
 @generate(Serializable, Deserializable)
@@ -41,6 +41,32 @@ type resource MemorySource implements ContentSource {
         if (!this.texts.contains(key: path)) { return Result::Err(error: IoError.make(kind: IoErrorKind::NotFound)); }
         return Result::Ok(value: copy this.texts.getRef(key: path));
     }
+    public const fn Owned<FileReader> reader() {
+        Owned<FileReader> r = new MemoryReader.of(texts: copy this.texts);
+        return give r;
+    }
+}
+
+// A memory source's reader: its files' texts, each read as its bytes.
+type resource MemoryReader implements FileReader, Sendable {
+    SortedMap<string, string> texts = SortedMap.empty();
+
+    public ctor of(SortedMap<string, string> texts) { this.texts = give texts; }
+
+    public const fn Result<DynamicArray<uint8>, Owned<Error>> bytes(const ref string path) {
+        if (!this.texts.contains(key: path)) {
+            Owned<Error> why = IoError.make(kind: IoErrorKind::NotFound);
+            return Result::Err(error: give why);
+        }
+        return Result::Ok(value: bytesOf(text: this.texts.getRef(key: path)));
+    }
+}
+
+// A text's bytes, as a file holding it reads.
+fn DynamicArray<uint8> bytesOf(const ref string text) {
+    DynamicArray<uint8> made = DynamicArray.empty();
+    foreach (uint8 b in text) { made.add(item: b); }
+    return made;
 }
 
 fn DynamicArray<string> spellings(const ref string a, const ref string b) {

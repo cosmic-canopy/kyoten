@@ -13,8 +13,8 @@
 
 import { std::collections::DynamicArray, std::collections::SortedMap, std::memory::Owned,
          std::serialization::text::json::JsonValue, std::serialization::text::json::deserializeJsonBuffer,
-         std::io::IoError, std::fs::readText, kyoten::frame::Asset, kyoten::frame::AssetKind, LoadRefusals, LiftedName,
-         readTree };
+         std::io::IoError, std::fs::readText, kyoten::frame::Asset, kyoten::frame::AssetKind, kyoten::frame::FileAsk,
+         LoadRefusals, LayerStack, LiftedName, readTree };
 
 export { assetPathRefusal, ManifestEntry, AssetManifest, manifestOf, readManifest, AssetTable, assetNamed };
 
@@ -206,6 +206,15 @@ type resource AssetTable {
     public const fn const ref string sha256At(uint32 slot) { return this.shaList[cast<isize>(slot)]; }
     // The size in bytes the file at a slot must have.
     public const fn int64 sizeAt(uint32 slot) { return this.sizeList[cast<isize>(slot)]; }
+    // The ask for the file at a slot, from `stack`, the stack whose manifests made the table: the source holding it,
+    // its path there, the name a refusal gives it (its source's name and its path, as a records file's is), and the size
+    // and SHA-256 its manifest lists.
+    public const fn FileAsk askFor(uint32 slot, const ref LayerStack stack) {
+        isize source = this.sourceAt(slot: slot);
+        string where = stack.layers()[source].name() + "/" + this.pathAt(slot: slot);
+        return FileAsk.of(slot: slot, source: source, path: copy this.pathAt(slot: slot), where: give where,
+                          sha256: copy this.sha256At(slot: slot), size: this.sizeAt(slot: slot));
+    }
 }
 
 // The handle of the file a lifted path names: its slot's in `table`; the handle that names no file where nothing was

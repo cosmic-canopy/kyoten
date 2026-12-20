@@ -14,8 +14,9 @@
 // on the web where `preloadFiles` put them, which the platform says (kyoten::platform's `contentFolder`). A shipped game
 // reads packs, and on Android and the Quest through `std::asset`, since an asset there is not a file.
 
-import { std::collections::DynamicArray, std::collections::SortedMap, std::io::IoError, std::fs::readDir,
-         std::fs::readText, std::fs::stat, std::fs::Metadata };
+import { std::collections::DynamicArray, std::collections::SortedMap, std::memory::Owned, std::io::IoError,
+         std::fs::readDir, std::fs::readText, std::fs::readFile, std::fs::stat, std::fs::Metadata,
+         kyoten::frame::FileReader };
 
 export { ContentSource, FolderSource };
 
@@ -28,6 +29,9 @@ type contract ContentSource for resource {
     const fn DynamicArray<string> files();
     // A file's text, by its path under the source.
     const fn Result<string, IoError> text(const ref string path);
+    // A reader of its files, which the platform's loader thread runs natively, so it reads wherever the source's bytes
+    // are, off the main thread (content-delivery-tool.md § Decided, 2026-12-20, question 22).
+    const fn Owned<FileReader> reader();
 }
 
 // A folder on the file system: natively a game's `content/`, on the web the folder `preloadFiles` packed.
@@ -61,10 +65,32 @@ type resource FolderSource implements ContentSource {
     public const fn string name() { return copy this.label; }
     public const fn DynamicArray<string> files() { return copy this.fileList; }
     public const fn Result<string, IoError> text(const ref string path) { return readUnder(root: this.rootDir, path: path); }
+    public const fn Owned<FileReader> reader() {
+        Owned<FileReader> r = new FolderReader.of(root: copy this.rootDir);
+        return give r;
+    }
     // The path of the file the folder holds at `path`, spelled as its file is: each name matched as written, else with
     // its letters' case aside, as Windows and macOS find a file and Linux does not, so the build can name the
     // spelling; None where it holds no file, a folder being none.
     public const fn Optional<string> heldAs(const ref string path) { return heldUnder(root: this.rootDir, path: path); }
+}
+
+// A folder's reader: its root, read with std::fs on whichever thread holds it.
+type resource FolderReader implements FileReader, Sendable {
+    string rootDir = "";
+
+    public ctor of(string root) { this.rootDir = give root; }
+
+    public unsafe const fn Result<DynamicArray<uint8>, Owned<Error>> bytes(const ref string path) {
+        Result<DynamicArray<uint8>, IoError> read = readFile(path: this.rootDir + "/" + path);
+        match (give read) {
+            case Ok(value: b): { return Result::Ok(value: give b); }
+            case Err(error: e): {
+                Owned<Error> why = give e;
+                return Result::Err(error: give why);
+            }
+        };
+    }
 }
 
 // The file under `root` at `path`, spelled as it is, each name matched as written, else with its letters' case aside;
