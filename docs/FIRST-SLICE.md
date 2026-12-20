@@ -527,8 +527,9 @@ each caught by the case it proves: 8 on the first two halves and 7 on the loader
 neither calls (fps `c6df661`, then `2a11392`). KY-94 filed: an enum literal argument typed by the call's destination.
 
 **Next:**
-- **CI on the push,** read first: kyoten's run on `1448b97`, the newest push of code, every leg; the run on `6d99697`
-  was red and is fixed by `cf60f69` (the ninety-first session, above).
+- **CI on the push,** read first: kyoten's run on the next push of code, every leg. Run 50596850205 on `1448b97`, the
+  asset manifest's three halves, ended green on all seven jobs; the run on `6d99697` was red and is fixed by `cf60f69`
+  (the ninety-first session, above).
 - **`@kama/jolt` 0.1.1 published,** at the owner's word (2026-12-16), from the Mac with the first kama release at 0.9.1165
   or later (kama-jolt's JOLT-16): the registry's index does not carry a package's floor yet, so a `^0.1.0` resolved on
   a released compiler would pick 0.1.1 and be refused at install. Until then the override stands in, and no lock names
