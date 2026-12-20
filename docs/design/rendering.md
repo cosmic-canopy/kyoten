@@ -5353,3 +5353,18 @@ the chat that day.
   Natively on 0.9.1126 in debug, on the 4090: 1,322 cases, none failed (1,277 before). On 0.9.1165 the new code checks,
   the older test files' 12 errors and `@kama/gpu` 0.1.0's left as before; the cube's web code is unchanged to the byte,
   207,841 B on emcc 7.0.4.
+- **2026-12-19, the owner: the three rules glTF-Validator names beside `UNDECLARED_EXTENSION`, as it reads an object's
+  `extensions`, are named too** (asked once that rule was built, the entry above; the owner: "sounds like they should be
+  reported?"). The validator reads each extension of an object in `getExtensions` (`40a561d`,
+  `lib/src/utils.dart:528-590`), in the object's order, and names three things there that the loader sees now, since
+  each object's `extensions` is read for its names: a value that is not an object, `TYPE_MISMATCH`, an Error, for any
+  extension, loaded or not, after which a loaded one is read as an empty object (`getMap`, `:185-205`); an extension it
+  loads, one `extensionsUsed` lists among those it reads, on a kind of object it has no reader of it for,
+  `UNEXPECTED_EXTENSION_OBJECT`, an Error (`lib/src/errors.dart:798`, a `LinkError`), such as a material's
+  `KHR_lights_punctual`, nothing inside it read; and a listed `KHR_materials_unlit` or
+  `KHR_materials_pbrSpecularGlossiness`, the two it marks `standalone`, on a material with any other extension, listed
+  or not, `MULTIPLE_EXTENSIONS`, a Warning (`:477`), the extension read all the same. **Decided:** each is named as the
+  validator names it, at its extension, in its order. **Rejected:** leaving them unnamed, so that the loader lists fewer
+  of the validator's issues than the validator on a file that breaks one. **Settled with it, for the owner to object
+  to:** an extension the loader reads, listed or not, whose value is not an object stays refused, as every member it
+  reads of the wrong type is, and `TYPE_MISMATCH` is named at each other one.

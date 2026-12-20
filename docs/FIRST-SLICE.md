@@ -5830,6 +5830,9 @@ commit:
 - **GFX-2's first part is claimed here** (rendering.md § Decided, 2026-12-13, its last entry): `@kama/graphics`' glTF
   loader core with no textures, `GLTFLoader.parse(bytes:, resolver:)` and `load(path:)` over it, held to Khronos'
   sample models under CC0-1.0 or CC-BY-4.0, vendored in its tests.
+- **GFX-2's second part is claimed here too** (the owner, 2026-12-19: "make any claims you need"; kama-graphics
+  `5577b6c`): textures and images, glTF-Validator's image rules first; its questions, the native image decoder and its
+  license and Basis Universal's transcoder as vendored C, asked when the part reaches them.
 - **Built so far:**
   - `BufferGeometry` from a program's own attributes (kama-graphics 83b2bfd);
   - the glTF document read from bytes in `graphics::loaders` (1af3f90);
@@ -6010,30 +6013,37 @@ commit:
   2.0.0-dev.3.10, which every case's document is checked on, reads four extensions fewer than its `main` at `40a561d`,
   `KHR_materials_retroreflection` and `KHR_node_hoverability`, `_selectability` and `_visibility`, and so names them
   `UNSUPPORTED_EXTENSION` where `main` does not; the loader follows `main`, as each of its rules does.
-- **Its session of 2026-12-19, later: the rules the diff found unnamed, but the image rules,** built above
-  (rendering.md § Decided, 2026-12-19, the built entry), kama-graphics bac8ecf to ec82912, fourteen commits: a
-  primitive's tangent space, its morph targets, a skin, its node, its inverse bind matrices' values and its influences,
-  and `UNDECLARED_EXTENSION` on each object and inside each extension the validator loads, `issues()` naming 85 of the
+- **Its session of 2026-12-19, later: the rules the diff found unnamed, but the image rules,** built above (rendering.md
+  § Decided, 2026-12-19, the built entry), kama-graphics bac8ecf to ec82912, fourteen commits: a primitive's tangent
+  space, its morph targets, a skin, its node, its inverse bind matrices' values and its influences, and
+  `UNDECLARED_EXTENSION` on each object and inside each extension the validator loads, `issues()` naming 85 of the
   validator's codes. The owner answered two questions on the way, each asked with the problem and the peers read at
   source first: every rule of a skin or a morph target whose inputs the loader reads now ("All readable now") and every
   object's `extensions` read for its names ("Hand-read names now", rendering.md § Decided, 2026-12-19, both entries).
-  Every case green on its first run was proved by mutation: 558, each run alone, up to three worktrees side by side,
-  the 21 missed each given a case and caught on their re-run, and 3 shown equivalent. Settled on the way for the owner
-  to object to, each in the built entry: the validator's source followed where its npm build differs; a FLOAT JOINTS
+  Every case green on its first run was proved by mutation: 558, each run alone, up to three worktrees side by side, the
+  21 missed each given a case and caught on their re-run, and 3 shown equivalent. Settled on the way for the owner to
+  object to, each in the built entry: the validator's source followed where its npm build differs; a FLOAT JOINTS
   primitive held to no influence; nothing inside an extension `extensionsUsed` does not list read for any rule, which
-  reverses the step before's reading of `EXT_mesh_features` and `EXT_structural_metadata` undeclared; and nothing
-  inside `KHR_lights_punctual` named with `loadLights()` off. Nothing is pushed: kama-graphics is 14 commits past
-  `origin/main` (`1343902`), its CI not yet run on them.
-- **Next here,** each the owner's first where it is a decision:
-  1. **the three rules glTF-Validator names as it reads an object's `extensions` beside `UNDECLARED_EXTENSION`,**
-     which the loader can read now and does not name, a question for the owner (`lib/src/utils.dart:528-590`): an
-     extension the validator loads on an object it is not for, `UNEXPECTED_EXTENSION_OBJECT`, an Error, such as a
-     material's `KHR_lights_punctual`; `KHR_materials_unlit` or `KHR_materials_pbrSpecularGlossiness` beside another
-     extension on its material, `MULTIPLE_EXTENSIONS`, a Warning; and an extension whose value is not an object,
-     `TYPE_MISMATCH`, which the validator names for any extension, read or not, where the loader refuses one it reads
-     and skips the rest;
-  2. **the image rules,** `IMAGE_NPOT_DIMENSIONS` and the rest, with GFX-2's second part, textures and images, not yet
-     claimed, the last of the rules the diff of 2026-12-18 found unnamed;
+  reverses the step before's reading of `EXT_mesh_features` and `EXT_structural_metadata` undeclared; and nothing inside
+  `KHR_lights_punctual` named with `loadLights()` off. At its end the owner answered the question it left, the three
+  rules beside `UNDECLARED_EXTENSION` named too ("sounds like they should be reported?", rendering.md § Decided,
+  2026-12-19, its last entry), and at the owner's word the fourteen were pushed with GFX-2's second part's claim
+  (kama-graphics `1343902` to `5577b6c`), kyoten's records after them, CI's run 50558724143 on `5577b6c` queued at the
+  session's end. `.siblings` stays at kama-graphics `123ebe8`, the Windows box's to move when its work needs the
+  loader's rules.
+- **Next here,** each the owner's first where it is a decision. First, kama-graphics' CI run 50558724143 on `5577b6c` is
+  read, and a red leg fixed before anything else:
+  1. **the three rules glTF-Validator names beside `UNDECLARED_EXTENSION`,** decided (rendering.md § Decided,
+     2026-12-19, its last entry), each at its extension in the validator's order (`lib/src/utils.dart:528-590`): a value
+     that is not an object, `TYPE_MISMATCH`, where the loader does not read the extension, the loader's refusal kept
+     where it does; an extension the validator loads on a kind of object it has no reader of it for,
+     `UNEXPECTED_EXTENSION_OBJECT`, nothing inside it named; and a listed `KHR_materials_unlit` or
+     `KHR_materials_pbrSpecularGlossiness` beside any other extension on its material, `MULTIPLE_EXTENSIONS`, a Warning.
+     Test-first, each case's document listed by glTF-Validator's npm build first, and proved by mutation;
+  2. **the image rules,** `IMAGE_NPOT_DIMENSIONS` and the rest, the first of GFX-2's second part, claimed here
+     (kama-graphics `5577b6c`), the last of the rules the diff of 2026-12-18 found unnamed: laid out from the
+     validator's source first, which rules and which formats' data each reads, and a question asked where the part's own
+     questions reach it;
   3. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
      each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then.
 
