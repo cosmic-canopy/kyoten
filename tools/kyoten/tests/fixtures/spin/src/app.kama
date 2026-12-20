@@ -8,7 +8,7 @@
 import { core::println, kyoten::world::WorldTransform, kyoten::frame::Handle, kyoten::frame::Time, kyoten::frame::Rate,
          kyoten::frame::FrameTime, kyoten::frame::Clock, kyoten::frame::Owed, kyoten::world::ColumnStamp,
          kyoten::platform::fixedTimestamp,
-         kyoten::frame::step, kyoten::frame::Handoff, kyoten::frame::Digital, kyoten::content::RecordSource, kyoten::content::LayerStack, kyoten::content::Content,
+         kyoten::frame::step, kyoten::frame::Handoff, kyoten::frame::Digital, kyoten::content::ContentSource, kyoten::content::LayerStack, kyoten::content::Content,
          kyoten::content::LoadRefusals, kyoten::content::readContent, std::collections::DynamicArray,
          std::collections::SortedMap, std::io::IoError, std::io::IoErrorKind, std::memory::Owned, glow::Glow, glow::Spark,
          spin::cube::Spin, spin::cube::Size, spin::cube::Taps, spin::cube::Aim, spin::cube::SlowAim, spin::cube::Steering,
@@ -23,7 +23,7 @@ import { core::println, kyoten::world::WorldTransform, kyoten::frame::Handle, ky
          startWorld, run };
 
 // A mod's content, held in memory: a source the loader is handed like the game's folder (dependencies are injected).
-type resource MemorySource implements RecordSource {
+type resource MemorySource implements ContentSource {
     string label = "";
     SortedMap<string, string> texts = SortedMap.empty();
 
@@ -98,7 +98,7 @@ fn void loadMod() {
     MemorySource mod = MemorySource.make(label: "mod");
     mod.put(path: "cube.records.json", text: "{ \"prefabs\": { \"cube\": { \"WorldTransform\": {}, \"Spin\": { \"rat\": 3 }, \"Actions\": {} }, \"fastCube\": { \"from\": \"cube\" }, \"bigCube\": { \"from\": \"cube\", \"spin::cube::Size\": {}, \"Glow\": {}, \"Glw\": {} }, \"extra\": { \"Spin\": {} } } }");
     LayerStack stack = LayerStack.make();
-    Owned<RecordSource> boxed = give mod;
+    Owned<ContentSource> boxed = give mod;
     stack.push(source: give boxed);
     LoadRefusals no = LoadRefusals.make();
     Content content = readContent(stack: stack, no: no);
@@ -119,7 +119,7 @@ fn void loadTwoCameras() {
     mod.put(path: "scenes/hello/zone.0.0.records.json", text: "{ \"place\": { \"twin\": { \"prefab\": \"camera\" } } }");
     // And a world record setting what is no world component of the game, refused at load the same way.
     mod.put(path: "world.records.json", text: "{ \"world\": { \"Weather\": { \"rain\": 1 } } }");
-    Owned<RecordSource> boxed = give mod;
+    Owned<ContentSource> boxed = give mod;
     stack.push(source: give boxed);
     LoadRefusals no = LoadRefusals.make();
     Content content = readContent(stack: stack, no: no);
