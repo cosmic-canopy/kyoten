@@ -6130,6 +6130,20 @@ commit:
   (kama-image `4c98d03`), and GFX-2's detail names it (kama-graphics `954fa6f`). Found on the way, not named yet: a
   `KHR_materials_variants` mapping's material held to its primitive's TEXCOORD sets, `MESH_PRIMITIVE_TOO_FEW_TEXCOORDS`,
   and `INCOMPLETE_EXTENSION_SUPPORT`, a note at each `KHR_animation_pointer` the validator loads.
+- **Readied at the owner's word** ("make any claims you need and push them and get things ready for the next session",
+  2026-12-20): IMG-14 claimed in `@kama/image` (`f2b3dde`), its brief saying it is next there (`a123570`); GFX-2's
+  second part was already claimed here (kama-graphics `5577b6c`). The fetch found fps' `c6df661` and `2a11392`, its
+  web-size records, fast-forwarded here to `.siblings`' commit, and the Windows box's `3cf98f0`, which the records
+  rebased on. Every tree is clean and pushed: kyoten, kama-graphics `954fa6f`, kama-image `a123570`, kama-gpu `3699981`,
+  kama-window `1b1608a`, kama-jolt `f94cd8e`, fps `2a11392` and vr `d876083`; kama-graphics, kama-gpu and kama-window
+  are past `.siblings`' commits as before, the Windows box's to move. CI: kama-graphics' `88cccee`, its last code, green
+  on all three legs (50574773819), and its docs' `954fa6f` too (50644554829); kama-image's `4c98d03` green, and its
+  claim's `f2b3dde` (50645960323), on all three legs; `a123570`, its brief alone, runs nothing, as its CI skips Markdown
+  but its roadmap's. kama's `dev` is at 0.9.1230 (`0cef13f5`), 35 commits past the last readying's `d52e5b57`. Three
+  touch kyoten: KY-90 is filed as KR-595, scheduled, design first (`ab86e823`, its row updated); KR-548, KY-87's, is
+  built in 0.9.1218, as its row says; and 0.9.1227 (`91132028`) has std's JSON reader refuse a missing comma and a
+  leading one, which kama-graphics' pin, 0.9.1126, reads past (`{"a": 1 "b": 2}` as two members), so a glTF document
+  with one is read, not refused: a case comes with that pin's bump.
 - **Next here,** each the owner's first where it is a decision:
   1. **the three image rules that read no image,** decided (rendering.md § Decided, 2026-12-20, the owner's first
      entry), in kama-graphics: an image's buffer view with a stride, `IMAGE_BUFFER_VIEW_WITH_BYTESTRIDE`; an image's
@@ -6138,8 +6152,8 @@ commit:
      of another type than its own, `TEXTURE_INVALID_IMAGE_MIME_TYPE`, a `KHR_texture_basisu` source's held to
      `image/ktx2`. Test-first, each case's document listed by glTF-Validator's npm build first, the KTX2 departure as
      decided, and proved by mutation;
-  2. **`@kama/image`'s IMG-14, the header read:** claimed in kama-image's ROADMAP and pushed before the work starts,
-     then laid out from the peers read at source, the validator's `ImageInfo` and glTF-Transform's `ImageUtilsFormat`
+  2. **`@kama/image`'s IMG-14, the header read,** claimed here at the owner's word (kama-image `f2b3dde`), laid out
+     from the peers read at source, the validator's `ImageInfo` and glTF-Transform's `ImageUtilsFormat`
      among them, and its two questions asked (the type the facts come in, beside `Image`'s `PixelFormat` and
      `ColorSpace`, and whether PNG's decode reads its header through it); PNG first, then JPEG, WebP and KTX2, each
      test-first;
