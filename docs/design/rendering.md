@@ -5452,3 +5452,31 @@ the chat that day.
   #177. Where the file does not list the extension, a KTX2 image is unrecognized, as the validator has it.
   **Rejected:** following the validator there, a Warning on every texture of a correct file that the specification
   allows.
+- **2026-12-20, the owner: an image's four other rules that read no image are named with the three** ("Name them now
+  (Recommended)", asked as the Linux box laid the three out from glTF-Validator's source, `40a561d`). Beside its
+  `mimeType`, the validator's `Image.fromMap` (`lib/src/base/image.dart:39-95`) names a `bufferView` with no `mimeType`,
+  `UNSATISFIED_DEPENDENCY`, an Error (`:51`); both a `bufferView` and a `uri`, or neither, `ONE_OF_MISMATCH`, an Error
+  (`:57`); and its `uri` as `Buffer.fromMap` names a buffer's (`buffer.dart:48-80`): `URI_GLB`, a note, and a parsed
+  data uri's `DATA_URI_GLB` in a .glb (`:66`, `:78`), and any other through `getUri` (`lib/src/utils.dart:171-183`),
+  `NON_RELATIVE_URI` or `INVALID_URI`. Its `link` (`image.dart:101-115`) marks its view's use, an image's,
+  `BUFFER_VIEW_TARGET_OVERRIDE` where the view's target or an earlier use says vertex data or indices
+  (`buffer_view.dart:51-63`, `:108-112`), just before `IMAGE_BUFFER_VIEW_WITH_BYTESTRIDE`. None of them reads an image,
+  and the entry of 2026-12-18 left an image's `uri` and `mimeType` "with the step that draws it, its validator rules
+  with it", which GFX-2's second part is. **Decided:** each named in this step, in the validator's order, an image's uri
+  through the checks a buffer's takes. A data uri whose declared media type is not its content's, `INVALID_URI`
+  (`image.dart:83-90`), reads the image's signature, so it comes with `@kama/image`'s IMG-14. **Rejected:** the three
+  alone, the issue list differing from the validator's at those images until the step that draws them.
+- **2026-12-20, the owner: an AVIF image follows glTF-Validator** ("Follow the validator (Recommended)", asked with the
+  KTX2 entry above in view). The validator does not read `EXT_texture_avif` (`lib/src/ext/`, 22 extensions), so an
+  image of `image/avif` is `VALUE_NOT_IN_LIST`, a Warning, where the file lists the extension too. Unlike
+  `KHR_texture_basisu`, the extension is not ratified: Khronos' registry has no `extensions/2.0/Vendor/EXT_texture_avif`
+  on `main`, and its specification is the open KhronosGroup/glTF#2235, "EXT_texture_avif", since 2022-12-22, beside the
+  open #1866, "Enhancement: AVIF support", since 2020-09-19 (read through GitHub's API on 2026-12-20). three.js r187
+  reads it (`GLTFTextureAVIFExtension`, `GLTFLoader.js:1603`), and so does glTF-Transform, whose documentation says it
+  allows "the `image/avif` MIME type", which "without the Extension" would "yield an invalid glTF document, under the
+  stricter core glTF specification" (`packages/extensions/src/ext-texture-avif/texture-avif.ts:66-68`); Godot,
+  glTFast and Bevy do not read it. The loader reads its `source` for what it names, `UNUSED_OBJECT` (the owner's
+  "Option 1, both lists", 2026-12-18). **Decided:** `image/avif` is not a type an image may declare, and an
+  `EXT_texture_avif` source's type is not checked, as the validator has it, since no ratified specification allows the
+  type; revisited if #2235 merges. **Rejected:** recognizing it as KTX2 is, which would also have `@kama/image` read
+  AVIF's header, its size from ISOBMFF's `ispe` box, as glTF-Transform's `AVIFImageUtils.getSize` does.
