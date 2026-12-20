@@ -2290,6 +2290,40 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   a case needing only the generator's verdict asks `kyoten check`; and a mutation runs on the fixture of the case it
   proves, after the push. KYR-13's row has the order.
 
+**The Mac's session of 2026-12-20** (`@kama/audio`'s AUD-30, its second part's step 2 laid out and decided, then
+its first two parts built). Every repository was clean, kyoten fast-forwarded to `57436cf` as the other machines
+pushed, kama-graphics to `954fa6f` and fps to `2a11392`; CI green on the package's `183de39`, all three jobs. The
+package stays on kama 0.9.1136 for KAUD-22: kama's `dev`, read to `0cef13f5`, still has KR-532 open.
+- **Step 2, the voice pool, laid out, measured and decided by the owner** (kama-audio's decisions 117 to 119,
+  `a0537dc`; its RESEARCH.md § 24.3, Chromium's, FMOD's, miniaudio's, Godot's, Unreal's and Unity's read at source or
+  in their docs). sfx's scene searched its render's order in 26 of its 1,125 quanta, and a play added 8.0 µs to its
+  quantum. The owner asked whether the first recommendations were the state of the art; reading the peers again
+  answered no for rewiring a placed voice around its panner, and found a voice in one node missing from the layout.
+  The owner took the revised three: the order kept between quanta (117), placement a 2D-to-3D level inside the voice
+  (118), and a voice in one node (119).
+- **The order kept between quanta built** (`4919e24`): a make appends, a connection that fits moves nothing, one
+  against the order moves only the span between its ends (Marchetti-Spaccamela, Nanni and Rohnert's), and the whole
+  search runs only for a cycle and while a node is muted. sfx's scene now searches once, in its first quantum, at one,
+  two and four times over; the worst connection costs 0.3 µs natively at 1,024 nodes and 4 µs at 4,096, where the
+  whole search cost 42 and about 300. 7 cases; 29 mutations, 28 caught and one shown equivalent. CI green on it, all
+  three jobs.
+- **A voice in one node built** (`08e5f9f`): `VoiceNode`, past Web Audio's, a buffer's playback levelled and placed in
+  one pass, its `spatialBlend` taking it from unpanned to placed; each law written once, shared with the buffer source,
+  the gain and the panner. 9 cases, held to the bit to a source into a gain into a panner at 1 and to the source into
+  the gain at 0, and to the two chains blended between; 65 mutations, all caught, two after the cases were sharpened.
+  Counted under cachegrind in an aarch64 Linux container, a placed voice takes 12 % fewer instructions than its chain
+  and an unplaced one 6 % fewer, once a parameter with nothing scheduled costs nothing at a quantum's end (`77706eb`,
+  which took the loop's render 4.5 % lower and sfx's 1.5 %). A kama cost was filed as the package's KAUD-24: every
+  function is emitted with external linkage, so clang inlines none called from one place, about 25 instructions a
+  source a quantum until the playback was put back at its one call site. 749 cases natively in debug, 729 on wasm.
+- **CI's annotations** (`37eb9a3`): a gate's line saying to lower a record is a notice, so a fall's count is read
+  without signing in, as a rise's is from its FAIL line. CI on it runs after the push.
+- **This reaches kyoten's audio (KYR-15):** a game's sound is one node a voice, its 3D placement a level the game can
+  glide, and a play in a full graph runs no whole search of the render's order.
+- **Next for the Mac:** the records lowered from CI's notices on `37eb9a3`; then step 2's third part, the mixer's pool,
+  one voice node a real voice at the mixer's make, which closes AUD-50 (kama-audio's AGENTS.audio.md, its **Next**);
+  and the loop's times on a quiet machine.
+
 **The Mac's second session of 2026-12-19** (`@kama/audio`'s AUD-30, its second part laid out and decided, then
 AUD-50's step 1). Every repository was clean, kyoten pulled and kama-graphics fast-forwarded; CI green on the package's
 `fbb45e0` and on kyoten's `6c8876b`. The package stays on kama 0.9.1136 for KAUD-22: kama's `dev`, read to 0.9.1228
