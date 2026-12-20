@@ -4,12 +4,14 @@
 // the build and the loader refuse a path's form in the same words, `assetPathRefusal`. Each source's asset manifest
 // lists the files of its own a record names; the stack's table resolves each path to the highest source listing it,
 // its slot its place among every path, sorted; and a path the table lacks is refused, naming `kyoten generate`. A
-// source says whether it holds a path, spelled as its file is, `heldAs`.
+// source says whether it holds a path, spelled as its file is, `heldAs`. At load each source's manifest is read from the
+// file its platform names, `readManifest`.
 
 import { Tally, kyoten::content::Subtree, kyoten::content::LoadRefusals, kyoten::content::layOver,
          kyoten::content::readWhole, kyoten::content::LiftedName, kyoten::content::liftAsset,
          kyoten::content::assetPathRefusal, kyoten::content::AssetManifest, kyoten::content::ManifestEntry,
          kyoten::content::AssetTable, kyoten::content::manifestOf, kyoten::content::assetNamed,
+         kyoten::content::readManifest,
          kyoten::content::FolderSource, kyoten::frame::Asset, kyoten::frame::Bytes,
          core::env::programPath, std::path::parent, std::io::IoError,
          std::collections::DynamicArray, std::collections::SortedMap, std::memory::Owned,
@@ -374,6 +376,47 @@ unsafe fn void folderHeld(ref Tally t) {
     Result<Unit, IoError> after = removeDirAll(path: root);
 }
 
+// Each source's manifest read at load from the file its platform names for it (content-delivery-tool.md § Decided,
+// 2026-12-19, question 21's settled items): natively the one `kyoten generate` wrote; none yet on the web, whose
+// manifests its asset host will serve.
+unsafe fn void manifestFiles(ref Tally t) {
+    string root = assetScratch() + "-manifests";
+    Result<Unit, IoError> gone = removeDirAll(path: root);
+    Result<Unit, IoError> made = createDirAll(path: root);
+    string at = root + "/hello.json";
+    Result<isize, IoError> w = writeText(path: at, text: "{\"format\":1,\"source\":\"hello\",\"files\":{\"sounds/a.ogg\":{\"sha256\":\"ab\",\"size\":3}}}\n");
+    LoadRefusals no = LoadRefusals.make();
+    Optional<string> named = Optional::Some(value: copy at);
+    Optional<AssetManifest> read = readManifest(at: named, source: "hello", no: no);
+    string got = match (give read) { case Some(value: m): manifestShown(m: m); case None: "none"; };
+    t.verdict(name: "readManifest: the file the platform names is read as its source's manifest",
+              why: got == "hello 1" && !no.any() ? "" : got + ", " + lines(no: no));
+
+    string lost = root + "/gone.json";
+    LoadRefusals lostNo = LoadRefusals.make();
+    Optional<string> lostAt = Optional::Some(value: copy lost);
+    Optional<AssetManifest> none = readManifest(at: lostAt, source: "hello", no: lostNo);
+    string line = lostNo.count() == 1 ? copy lostNo.lines()[0] : lines(no: lostNo);
+    t.verdict(name: "readManifest: a file that cannot be read is refused, naming `kyoten generate`",
+              why: none.isNone() && line.startsWith(prefix: lost + ": cannot be read: ") && line.endsWith(suffix: ": run `kyoten generate`")
+                   ? "" : line);
+
+    LoadRefusals webNo = LoadRefusals.make();
+    Optional<AssetManifest> web = readManifest(at: Optional::None, source: "hello", no: webNo);
+    t.verdict(name: "readManifest: a build whose platform names no manifest, the web's until its asset host is built, is refused saying so",
+              why: web.isNone() ? said(no: webNo, line: "hello: this build has no asset manifest for it: the web reads one from its asset host, which is not built yet (KYR-10 part 1)")
+                   : "read one");
+
+    string other = root + "/kyoten.json";
+    Result<isize, IoError> w2 = writeText(path: other, text: "{\"format\":1,\"source\":\"kyoten\",\"files\":{}}\n");
+    LoadRefusals otherNo = LoadRefusals.make();
+    Optional<string> otherAt = Optional::Some(value: copy other);
+    Optional<AssetManifest> theirs = readManifest(at: otherAt, source: "hello", no: otherNo);
+    t.verdict(name: "readManifest: another source's manifest is refused, naming `kyoten generate`",
+              why: theirs.isNone() ? said(no: otherNo, line: other + ": is the asset manifest of `kyoten`, where `hello`'s was looked for: run `kyoten generate`")
+                   : "read it");
+}
+
 unsafe fn void contentAssetTests(ref Tally t) {
     lifted(t: t);
     whole(t: t);
@@ -383,4 +426,5 @@ unsafe fn void contentAssetTests(ref Tally t) {
     namedAsset(t: t);
     manifests(t: t);
     folderHeld(t: t);
+    manifestFiles(t: t);
 }

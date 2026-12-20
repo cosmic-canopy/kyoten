@@ -34,6 +34,10 @@ type contract Platform for resource {
     // Where a package's content folder is in this build. `native` is the folder the generator found, which a native
     // development build reads; on the web, where the package's `preloadFiles` packed it, `/<package>/content`.
     const fn string contentFolder(const ref string package, const ref string native);
+    // Where a content source's asset manifest is in this build. `native` is the file `kyoten generate` wrote, which a
+    // native development build reads; on the web none yet: there each source's manifest is its asset host's to serve,
+    // and until that is built (KYR-10 part 1) a web build reads none, so a game naming a file is refused at load there.
+    const fn Optional<string> assetManifest(const ref string source, const ref string native);
     // The command line after the program's name: on the web the page's query. The run reads its three options from it
     // (`RunOptions`), and leaves the rest to the game.
     const fn DynamicArray<string> arguments();

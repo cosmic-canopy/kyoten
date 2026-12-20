@@ -4,7 +4,7 @@
 // keeps its base's backing; `silent` names none; and the first scene's placement `loud` re-points its clip. A sixth
 // file in the content folder is named by no record. `kyoten generate` writes each source's asset manifest, listing
 // each file of its own a record names with its SHA-256 and size, and keeps each file's hash between runs, hashing again
-// only a file written since.
+// only a file written since. At load the generated loader reads each manifest and sets each field to its file's slot.
 
 import { Tally, Setup, Ran, has, read, write, erase, eraseDir, ranAs, none, install, std::collections::DynamicArray,
          std::io::IoError, std::fs::readFile, std::fs::writeFile, std::digest::sha256::Sha256,
@@ -28,6 +28,9 @@ unsafe fn string entryOf(const ref Setup s, const ref string path) {
     isize n = bytes.length();
     return "\"" + path + "\":{\"sha256\":\"" + sha + "\",\"size\":${n}}";
 }
+
+// "" when `ran` printed `line`, else what it printed.
+fn string printed(const ref Ran ran, const ref string line) { return ran.says(what: line) ? "" : copy ran.said(); }
 
 unsafe fn Ran generated(ref Setup s) { return s.kyoten(command: "generate", game: "filed", more: none()); }
 
@@ -69,4 +72,44 @@ unsafe fn void filedTests(ref Tally t, ref Setup s) {
     string again = read(path: s.fixture(at: "filed/out/kyoten/assets/filed.json"));
     t.verdict(name: "filed: a file hashed again with the same bytes leaves its manifest as it was",
               why: again == want ? "" : "wrote " + again);
+
+    // At load (content-delivery-tool.md § Decided, 2026-12-19, questions 20 and 21): each source's manifest read from
+    // the file its platform names, and each `Asset` field set to its file's slot, its place among every path the
+    // stack's manifests list, sorted: data/loud.bin 0, data/under.bin 1, sounds/Echo.wav 2, sounds/quiet.ogg 3,
+    // sounds/step.ogg 4. The entities are made in `app.start`'s order, each child right after its parent, then the
+    // placement: `stepper` 0 and its echo 1, `quiet` 2 and its echo 3, `silent` 4, then `loud` 5 and its echo 6.
+    string program = s.fixture(at: "filed/out/played/filed");
+    DynamicArray<string> more = DynamicArray.empty();
+    more.add(item: "-o");
+    more.add(item: copy program);
+    Ran built = s.kyoten(command: "build", game: "filed", more: more);
+    ranAs(t: t, name: "filed: `kyoten build` builds it, its loader reading each source's asset manifest", r: built, want: 0, says: "");
+    DynamicArray<string> nothing = DynamicArray.empty();
+    Ran ran = s.runProgram(program: program, argv: nothing);
+    ranAs(t: t, name: "filed: its run makes every entity", r: ran, want: 0, says: "filed: made 7");
+    t.verdict(name: "filed: a prefab's field names its file's slot, and a field under another key its own",
+              why: printed(ran: ran, line: "clip: slot 0 clip 4 backing 1 gain 0.5"));
+    t.verdict(name: "filed: a variant re-points its field, and the field it leaves out keeps its base's file",
+              why: printed(ran: ran, line: "clip: slot 2 clip 3 backing 1 gain 0.5"));
+    t.verdict(name: "filed: a field no layer writes names no file",
+              why: printed(ran: ran, line: "clip: slot 4 clip 4294967295 backing 4294967295 gain 0.25"));
+    t.verdict(name: "filed: a placement re-points its field, and the field it leaves out keeps its prefab's file",
+              why: printed(ran: ran, line: "clip: slot 5 clip 0 backing 1 gain 0.5"));
+    t.verdict(name: "filed: a child's component read whole names its file, under each prefab and placement that makes it",
+              why: printed(ran: ran, line: "echo: slot 1 echo 2 times 2") + printed(ran: ran, line: "echo: slot 3 echo 2 times 2")
+                   + printed(ran: ran, line: "echo: slot 6 echo 2 times 2"));
+
+    // A manifest that lacks a path a record names, as one written before the record was, refused at load.
+    string manifest = s.fixture(at: "filed/out/kyoten/assets/filed.json");
+    write(path: manifest, text: "{\"format\":1,\"source\":\"filed\",\"files\":{}}\n");
+    Ran stale = s.runProgram(program: program, argv: nothing);
+    ranAs(t: t, name: "filed: a path its source's manifest does not list is refused at load, naming `kyoten generate`", r: stale,
+          want: 1, says: "names `sounds/step.ogg`, which the asset manifest does not list: run `kyoten generate`");
+    // A source's manifest that is not there, refused at load.
+    erase(path: manifest);
+    Ran lost = s.runProgram(program: program, argv: nothing);
+    ranAs(t: t, name: "filed: a source's manifest that cannot be read is refused at load, naming `kyoten generate`", r: lost,
+          want: 1, says: "filed.json: cannot be read: ");
+    t.verdict(name: "filed: the refusal of a manifest that cannot be read names `kyoten generate`",
+              why: lost.says(what: ": run `kyoten generate`") && !lost.says(what: "filed: made") ? "" : lost.said());
 }

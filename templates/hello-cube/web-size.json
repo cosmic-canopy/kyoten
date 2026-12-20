@@ -288,6 +288,15 @@
       "js": 21880,
       "code": 375234,
       "why": "The content tier's asset half (KYR-10 part 1, the ninety-first session): the source contract renamed `ContentSource`, `FolderSource.heldAs`, `liftAsset`, and the asset manifest and table in a new `assets.kama`, none of which the hello cube calls. Bisected on the Windows box against HEAD (353,107 B, the record's to the byte): the rename alone measures 353,107 B, and so does `assets.kama` alone; `lay.kama`'s `withNone` made `withMember`, shared by `liftPath` and `liftAsset`, measures 353,409 B without `liftAsset` and 353,354 B with it, though the game calls none of `lay.kama`'s lifts and none of their text is in the wasm: code layout under brotli. `heldAs` was first in the contract, where every game linked it through `FolderSource`'s vtable, 728 B more; it is the build's question alone, so it is `FolderSource`'s. The JS the same to the byte."
+    },
+    {
+      "date": "2026-12-19",
+      "kama": "0.9.1165+gab82a732",
+      "emcc": "7.0.4",
+      "wasm": 353299,
+      "js": 21880,
+      "code": 375179,
+      "why": "The loader's asset half (KYR-10 part 1, the ninety-first session): the platform names each content source's asset manifest, `assetManifest`, and the content tier's `readManifest` reads one, neither of which the hello cube calls, its records naming no file, so its generated code is the same to the byte. 375,234 B to 375,179 B, 55 B less in the wasm, code layout under brotli; the JS the same to the byte."
     }
   ]
 }

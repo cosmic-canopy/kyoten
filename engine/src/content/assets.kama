@@ -13,9 +13,10 @@
 
 import { std::collections::DynamicArray, std::collections::SortedMap, std::memory::Owned,
          std::serialization::text::json::JsonValue, std::serialization::text::json::deserializeJsonBuffer,
-         kyoten::frame::Asset, kyoten::frame::AssetKind, LoadRefusals, LiftedName, readTree };
+         std::io::IoError, std::fs::readText, kyoten::frame::Asset, kyoten::frame::AssetKind, LoadRefusals, LiftedName,
+         readTree };
 
-export { assetPathRefusal, ManifestEntry, AssetManifest, manifestOf, AssetTable, assetNamed };
+export { assetPathRefusal, ManifestEntry, AssetManifest, manifestOf, readManifest, AssetTable, assetNamed };
 
 // Why `path` is no path of a file inside a content folder, as a clause a refusal ends with ("which starts with `/`:
 // …"), or "" when it is one. `path` is not empty: an empty one is refused before it is read.
@@ -130,6 +131,39 @@ fn Optional<AssetManifest> manifestOf(const ref string text, const ref string fi
 
 // The stack's files: each path any source lists, resolved to the highest source listing it, its slot its place among
 // every path, sorted bytewise.
+// The asset manifest of the source `source`, read from `at`, the file its platform names for it (content-delivery-tool.md
+// § Decided, 2026-12-19, questions 20 and 21); none, refused, where the platform names none (the web, until its asset
+// host is built), where it cannot be read, or where it is another source's.
+fn Optional<AssetManifest> readManifest(const ref Optional<string> at, const ref string source, ref LoadRefusals no) {
+    string path = "";
+    match (at) { case Some(value: p): { path = copy p; } case None: { } };
+    if (path.isEmpty()) {
+        no.add(where: source, what: "this build has no asset manifest for it: the web reads one from its asset host, which is not built yet (KYR-10 part 1)");
+        return Optional::None;
+    }
+    Result<string, IoError> read = readText(path: path);
+    string text = "";
+    match (give read) {
+        case Ok(value: s): { text = give s; }
+        case Err(error: e): {
+            string why = e.message();
+            no.add(where: path, what: "cannot be read: " + why + ": run `kyoten generate`");
+            return Optional::None;
+        }
+    };
+    Optional<AssetManifest> made = manifestOf(text: text, file: path, no: no);
+    match (give made) {
+        case Some(value: m): {
+            if (m.source() != source) {
+                no.add(where: path, what: "is the asset manifest of `" + m.source() + "`, where `" + source + "`'s was looked for: run `kyoten generate`");
+                return Optional::None;
+            }
+            return Optional::Some(value: give m);
+        }
+        case None: { return Optional::None; }
+    };
+}
+
 type resource AssetTable {
     SortedMap<string, uint32> slots = SortedMap.empty();
     DynamicArray<string> pathList = DynamicArray.empty();

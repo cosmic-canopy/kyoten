@@ -176,6 +176,9 @@ type resource FakePlatform implements Platform {
     public ctor make(Shared<Log> log) { this.log = give log; }
 
     public const fn string contentFolder(const ref string package, const ref string native) { return copy native; }
+    public const fn Optional<string> assetManifest(const ref string source, const ref string native) {
+        return Optional::Some(value: copy native);
+    }
     public const fn DynamicArray<string> arguments() { return this.log.deref().args(); }
     public fn bool openWindow(const ref string title, int32 width, int32 height, bool noWindow, bool noDraw, bool focused) {
         return this.log.derefMut().open(title: title, width: width, height: height, noWindow: noWindow, noDraw: noDraw,
@@ -593,6 +596,12 @@ fn void playCases(ref Tally t) {
 fn string expectedFolder() { return "/hello/content"; }
 @compileFor(!ARCH_WASM32)
 fn string expectedFolder() { return "C:/games/hello/content"; }
+// Where a source's asset manifest is: natively the file `kyoten generate` wrote; none yet on the web, whose manifests its
+// asset host will serve (KYR-10 part 1).
+@compileFor(ARCH_WASM32)
+fn string expectedManifest() { return "none"; }
+@compileFor(!ARCH_WASM32)
+fn string expectedManifest() { return "C:/games/hello/out/kyoten/assets/hello.json"; }
 
 fn void openCases(ref Tally t) {
     OpenPlatform here = OpenPlatform.make();
@@ -600,6 +609,11 @@ fn void openCases(ref Tally t) {
     string want = expectedFolder();
     t.verdict(name: "OpenPlatform: a package's content folder in the build being made, the platform's per target",
               why: at == want ? "" : "`${at}`, wanted `${want}`");
+    Optional<string> manifest = here.assetManifest(source: "hello", native: "C:/games/hello/out/kyoten/assets/hello.json");
+    string got = match (give manifest) { case Some(value: m): give m; case None: "none"; };
+    string wanted = expectedManifest();
+    t.verdict(name: "OpenPlatform: a source's asset manifest in the build being made, the platform's per target",
+              why: got == wanted ? "" : "`${got}`, wanted `${wanted}`");
 }
 
 // The loop hands its source the samples each tick's pump handed in, at the times they carry; under `--fixed-fps`, at

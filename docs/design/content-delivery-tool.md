@@ -722,5 +722,10 @@ manifest holds its hash; the id's scheme is still open.
        17's refusal is never passed by.
      - **The manifests at load:** natively the generated loader reads them at start, from where `generate` wrote them,
        as it opens the content folders; on the web each is fetched from the asset host first, with step 3. A path the
-       table lacks is refused at load, naming `kyoten generate`.
+       table lacks is refused at load, naming `kyoten generate`. **Built so** (the ninety-first session): the platform
+       names each source's manifest as it names its content folder, `assetManifest(source:, native:)`, and the generated
+       `openAssets` reads each into the stack's table, which `loadPrefabs` and `startWorld` take only in a game whose
+       components hold an `Asset` field, so no other game's code changes. The web names none yet, so a web game naming
+       a file is refused at load, saying its asset host is not built: a stopgap, which step 3's manifest fetched from the
+       asset host replaces.
      - **A kind's store reaches a processor** (question 19's settled item) with step 2, when files first arrive in it.

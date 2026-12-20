@@ -79,6 +79,10 @@ type resource OpenPlatform implements Platform {
     public const fn string contentFolder(const ref string package, const ref string native) {
         return "/" + package + "/content";
     }
+    // None yet: the web's manifests are its asset host's to serve, which is not built yet (KYR-10 part 1).
+    public const fn Optional<string> assetManifest(const ref string source, const ref string native) {
+        return Optional::None;
+    }
     public const fn DynamicArray<string> arguments() { return commandLine(); }
     public unsafe fn bool openWindow(const ref string title, int32 width, int32 height, bool noWindow, bool noDraw,
                                      bool focused) {
@@ -126,6 +130,9 @@ type resource OpenPlatform implements Platform {
     public ctor make() { }
 
     public const fn string contentFolder(const ref string package, const ref string native) { return copy native; }
+    public const fn Optional<string> assetManifest(const ref string source, const ref string native) {
+        return Optional::Some(value: copy native);
+    }
     public const fn DynamicArray<string> arguments() { return commandLine(); }
     public unsafe fn bool openWindow(const ref string title, int32 width, int32 height, bool noWindow, bool noDraw,
                                      bool focused) {

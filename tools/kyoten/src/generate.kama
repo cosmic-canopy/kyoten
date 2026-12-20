@@ -132,9 +132,15 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game, bool list) {
         Result<string, IoError> e = canonicalPath(path: d.root() + "/content");
         engineDir = match (give e) { case Ok(value: p): give p; case Err(error: x): d.root() + "/content"; };
     }
+    // Where this generator writes each source's asset manifest, which the native loader reads (content-delivery-tool.md
+    // § Decided, 2026-12-19, questions 20 and 21).
+    Result<string, IoError> rootAt = canonicalPath(path: game.root());
+    string gameAt = match (give rootAt) { case Ok(value: p): give p; case Err(error: e): copy game.root(); };
+    string assetsDir = gameAt + "/out/kyoten/assets";
     writeIfChanged(path: game.root() + "/" + loader, text: loaderKama(game: gameName, families: families,
                                                                        entities: records.entityNames(), idx: idx,
                                                                        contentDir: contentDir, engineDir: engineDir,
+                                                                       assetsDir: assetsDir,
                                                                        worldFields: worldFieldsOf(game: gameName, families: families, s: schedule),
                                                                        s: schedule, trees: handleRoots,
                                                                        reserving: reserving,

@@ -1,11 +1,11 @@
-// The filed fixture's main: the content read, the prefabs loaded and the world started as `run` starts it, `stepper`
-// with its echo, `quiet` with its echo and `silent`, then the first scene's placement `loud` with its echo. Then one
+// The filed fixture's main: the content read, each source's asset manifest read into the table of every file they
+// list, the prefabs loaded and the world started as `run` starts it, `stepper` with its echo, `quiet` with its echo and `silent`, then the first scene's placement `loud` with its echo. Then one
 // step, and Output after it, marked by a line.
 
 import { core::println, kyoten::frame::Rate, kyoten::frame::FrameTime, kyoten::frame::Handoff,
          filed::generated::Prefabs, kyoten::content::LayerStack, kyoten::content::Content,
-         kyoten::content::LoadRefusals, kyoten::content::readContent, kyoten::platform::OpenPlatform, GameWorld,
-         openContent, loadPrefabs, startWorld };
+         kyoten::content::LoadRefusals, kyoten::content::readContent, kyoten::content::AssetTable,
+         kyoten::platform::OpenPlatform, GameWorld, openContent, openAssets, loadPrefabs, startWorld };
 
 fn void refused(const ref LoadRefusals no) {
     foreach (const ref string l in no.lines().iterConst()) { println(s: "filed refused: " + l); }
@@ -19,10 +19,12 @@ fn uint8 main() {
     LoadRefusals no = LoadRefusals.make();
     Content content = readContent(stack: stack, no: no);
     if (no.any()) { refused(no: no); return 1; }
-    Result<Prefabs, LoadRefusals> loaded = loadPrefabs(content: content);
+    Result<AssetTable, LoadRefusals> tabled = openAssets(platform: platform);
+    AssetTable assets = match (give tabled) { case Ok(value: a): give a; case Err(error: e): { refused(no: e); return 1; } };
+    Result<Prefabs, LoadRefusals> loaded = loadPrefabs(content: content, assets: assets);
     Prefabs prefabs = match (give loaded) { case Ok(value: p): give p; case Err(error: e): { refused(no: e); return 1; } };
     GameWorld world = GameWorld.make(zoneSize: content.zoneSize());
-    Result<isize, LoadRefusals> started = startWorld(world: world, prefabs: prefabs, content: content);
+    Result<isize, LoadRefusals> started = startWorld(world: world, prefabs: prefabs, content: content, assets: assets);
     match (give started) {
         case Ok(value: n): { println(s: "filed: made ${n}"); }
         case Err(error: e): { refused(no: e); return 1; }
