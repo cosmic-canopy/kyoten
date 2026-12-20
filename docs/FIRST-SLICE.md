@@ -484,8 +484,8 @@ assigned to its field (KY-93, filed). Pushed as `6c8876b`, then proved by 13 mut
 by the case it proves. The hello cube's web code is as its record says; fps's is 60 B under its record, which was not
 lowered.
 **Next:**
-- **CI on the push,** read first: kyoten's run on this session's push, every leg: run 50524666914 on `6c8876b`, the
-  frame tier's asset types, running at the session's end. Run 50466560555 on `15f87f8` ended green on all seven jobs.
+- **CI on the push,** read first: kyoten's run on the next push of code, every leg. Run 50524666914 on `6c8876b`, the
+  frame tier's asset types, ended green on all seven jobs.
 - **`@kama/jolt` 0.1.1 published,** at the owner's word (2026-12-16), from the Mac with the first kama release at 0.9.1165
   or later (kama-jolt's JOLT-16): the registry's index does not carry a package's floor yet, so a `^0.1.0` resolved on
   a released compiler would pick 0.1.1 and be refused at install. Until then the override stands in, and no lock names
@@ -511,7 +511,8 @@ lowered.
   components, physics, content-delivery-tool and rendering § Decided, 2026-12-19): a model is a file a record places,
   never a prefab, its nodes that entity's children, laid over by name, and a record may place one mesh of it; records
   say its collision, `TriangleMesh` where it is placed and `ConvexHull` or `null` on a part; an asset is named by its
-  path; the asynchronous load is built first, the web's `fetch` with `integrity` and natively off the main thread;
+  path; the asynchronous load is built first, the web's `fetch`, each file's hash checked by the engine (question 18),
+  and natively off the main thread;
   and the loader and its node tree are `@kama/graphics`', which already gives the tree as `GLTF.scene()` (kama-graphics
   `123ebe8`), so the Linux box is asked for nothing. KYR-10's four parts in ROADMAP's order, the Windows box's;
   `@kama/jolt`'s triangle mesh and convex hull, which the third needs, are built (JOLT-3, kama-jolt `8722f78`). **The
@@ -523,8 +524,11 @@ lowered.
   contract, in code, its reader and its extensions, the build reading them through `kama query` once KY-92 closes.
   Part 1's raw bytes read any file, so nothing waits on KY-92 until part 2's `Model`. Then, each test-first:
   - ~~`Asset<K>`, the kind's contract, the raw-bytes kind and `Assets<K>` in the engine~~ **built** (the ninetieth
-    session, above); the tool finding each `Asset<K>` field and checking its path at build, and the loader lifting it
-    as it lifts a `Handle`'s path; and the manifest at `kyoten generate`;
+    session, above); **the next session starts here:** the tool finding each `Asset<K>` field and checking its path
+    at build, and the loader lifting it as it lifts a `Handle`'s path (`tools/kyoten/src/index.kama`'s `HandleField`,
+    the content tier's `liftPath`); and the manifest at `kyoten generate`. Lay it out first from that code: the
+    manifest's form and name, its slots across content layers, which files the build copies and where, and how a
+    file's hash is kept from one `generate` to the next. Ask any question it leaves open before building on it;
   - the native loader thread, which reads and hashes each file;
   - the web's `fetch` in kyoten's JS, each file streamed into wasm memory and hashed by the engine, and the tool
     serving the build's files;
