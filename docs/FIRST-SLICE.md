@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-19, the eighty-ninth session's end)
+## Where it stands (2026-12-19, the ninety-first session's end)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -483,9 +483,52 @@ The frame tier names `std::memory` for `Owned<Error>`, and holds the fence. A ge
 assigned to its field (KY-93, filed). Pushed as `6c8876b`, then proved by 13 mutations on a worktree of it, each caught
 by the case it proves. The hello cube's web code is as its record says; fps's is 60 B under its record, which was not
 lowered.
+
+**The ninety-first session** found CI on `6c8876b` green on all seven jobs (run 50524666914). It laid out the tool's
+half of part 1 and the asset manifest from the code, and the owner decided questions 20 and 21, each the
+recommendation (content-delivery-tool.md § Decided, 2026-12-19; `112a589`): in development each file is read where it
+sits, through the source holding it, nothing copied; and a path names the highest source holding it, its file
+replaced whole, as project-database's sources stack by priority. Then part 1's manifest was built, test-first, in three
+commits:
+- **The content tier's half** (`45abdb9`, 40 cases):
+  - the source contract renamed `ContentSource`;
+  - `liftAsset`, a field's path lifted out of a component's trees;
+  - a path's form, refused at build and at load in the same words;
+  - `AssetManifest`, read strictly;
+  - `AssetTable`, each path resolved to the highest source listing it, its slot its place among every path, sorted;
+  - `assetNamed`.
+
+  Whether a folder holds a path, `heldAs`, is the folder source's alone: in the contract every game linked it through
+  the vtable, 728 B of the hello cube's wasm.
+- **The tool's build half** (`6d99697`, fixtures `filed` and `misfiled`):
+  - `AssetField`, the cache's format 8;
+  - each path checked at `generate` against the stack's sources, refusing a miscased path, a private field and a kind
+    other than `Bytes` (KY-92);
+  - one manifest a source in `out/kyoten/assets/`;
+  - each file's hash kept in `out/kyoten/hashes.json` under git's racy-git rule.
+- **The loader's half** (`efb6980`, sharpened by `1448b97`):
+  - the platform names each source's manifest, `assetManifest`: natively the file `generate` wrote, and on the web
+    none yet, so a web game naming a file is refused at load until the asset host is built, a stopgap;
+  - `readManifest`;
+  - the generated `openAssets`, and each prefab, child and placement setting a field to its file's slot, only in a game
+    holding an `Asset` field, so every other game generates byte-identical.
+
+  `filed`'s run prints each file's slot.
+
+CI's run on `6d99697` (50582847351) went red on six of seven jobs, in groups the commits' own runs before each push
+had not reached:
+- the rename had missed `spin`'s own `main`;
+- two cases held the cache's format at 7;
+- the gate's list of fixtures lacked the two new ones.
+
+All three were fixed in `cf60f69`, `spin` and `staged` green natively. Mutations ran on a worktree after each push,
+each caught by the case it proves: 8 on the first two halves and 7 on the loader's half. The hello cube's web code is
+375,179 B and fps' 655,276 B, each raised with its reason in `45abdb9`, then lowered with the loader's half, which
+neither calls (fps `c6df661`, then `2a11392`). KY-94 filed: an enum literal argument typed by the call's destination.
+
 **Next:**
-- **CI on the push,** read first: kyoten's run on the next push of code, every leg. Run 50524666914 on `6c8876b`, the
-  frame tier's asset types, ended green on all seven jobs.
+- **CI on the push,** read first: kyoten's run on `1448b97`, the newest push of code, every leg; the run on `6d99697`
+  was red and is fixed by `cf60f69` (the ninety-first session, above).
 - **`@kama/jolt` 0.1.1 published,** at the owner's word (2026-12-16), from the Mac with the first kama release at 0.9.1165
   or later (kama-jolt's JOLT-16): the registry's index does not carry a package's floor yet, so a `^0.1.0` resolved on
   a released compiler would pick 0.1.1 and be refused at install. Until then the override stands in, and no lock names
@@ -530,11 +573,13 @@ lowered.
     highest source in the stack that holds it, as records layer (project-database question 11's sources by priority).
     Settled with them: the source contract renamed `ContentSource`, one manifest a source in
     `out/kyoten/assets/<source>.json`, slots the stack's sorted paths, a path's form, the hash cache, and a kind other
-    than `Bytes` refused at build until KY-92. **Built in this order, each test-first:** (1) the content tier's
-    `ContentSource`, `liftAsset`, the path's form, `AssetManifest` and `AssetTable`; (2) the tool's build half,
-    `AssetField`, the path checked at build and the manifests and hash cache written at `generate` (fixtures `filed`
-    and `misfiled`); (3) the loader's half, the manifests read at start and each `Asset` field lifted to its slot;
-  - the native loader thread, which reads and hashes each file;
+    than `Bytes` refused at build until KY-92. ~~(1) the content tier's `ContentSource`, `liftAsset`, the path's form,
+    `AssetManifest` and `AssetTable`; (2) the tool's build half, `AssetField`, the path checked at build and the
+    manifests and hash cache written at `generate`; (3) the loader's half, the manifests read at start and each `Asset`
+    field lifted to its slot~~ **built** (the ninety-first session, above: `45abdb9`, `6d99697`, `efb6980`);
+  - **next, the Windows box's:** the native loader thread, which reads each file through the source holding it, off
+    the main thread, and checks its SHA-256 against the manifest, a file edited since `generate` refused naming it;
+    then a kind's store handed to processors (question 19's settled item);
   - the web's `fetch` in kyoten's JS, each file streamed into wasm memory and hashed by the engine, and the tool
     serving the build's files;
   - the states and `appears` on the one zone and the layer `main` built;
