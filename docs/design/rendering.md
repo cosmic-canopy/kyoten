@@ -5368,3 +5368,87 @@ the chat that day.
   of the validator's issues than the validator on a file that breaks one. **Settled with it, for the owner to object
   to:** an extension the loader reads, listed or not, whose value is not an object stays refused, as every member it
   reads of the wrong type is, and `TYPE_MISMATCH` is named at each other one.
+- **2026-12-20, built: the three rules beside `UNDECLARED_EXTENSION`, and CI's red run on the image part's claim made
+  green** (kama-graphics 6fffaa0 to 88cccee), as the owner's entry above has them, each named as glTF-Validator's
+  source (`40a561d`) names it in `getExtensions`, at its extension, in its order:
+  - **CI's run 50558724143 on 5577b6c, red on every leg** (6fffaa0): the gate counts the loader's printed glTF lines and
+    found 7, not 5, as the file a printing loader reads used `KHR_lights_punctual` without listing it, so
+    `UNDECLARED_EXTENSION` printed twice; that file now lists it, and a case holds it to its one rule. On macOS the
+    debug browser legs overflowed the debug wasm stack, 262,144 B, under `GLTFLoader.parse`: a debug build gives each
+    local its own slot, and the document cases' one function held a 164,736 B frame, 269,936 B down the chain, read
+    with `wasm-dis`. Split in four, the largest is 57,616 B and the chain 162,816 B. Its run, 50567539659, was green on
+    all three legs;
+  - **`TYPE_MISMATCH`** (dbdad37), an Error, at an extension whose value is not an object, before
+    `UNDECLARED_EXTENSION`, listed or not, its words naming the value's kind: each `extensions` reader keeps each name
+    with its value's kind (`GltfExtensionName`, `peekKind` before a skip), a name given twice keeping its first place
+    and its last value, as the validator's map does and its npm build confirms;
+  - **`UNEXPECTED_EXTENSION_OBJECT`** (8b807ce), an Error, at an extension the validator loads on a kind of object it
+    has no reader of it for, `describedAt` mirroring the descriptors under `lib/src/ext/`: the file's
+    `KHR_lights_punctual` and `KHR_materials_variants`, a node's `KHR_lights_punctual` and three `KHR_node_*`, a
+    material's 13, a primitive's `KHR_materials_variants`, a texture's `EXT_texture_webp`, a texture map's
+    `KHR_texture_transform` and a channel target's `KHR_animation_pointer`; `KHR_mesh_quantization` has none, and an
+    extension inside another none. Nothing inside it is read;
+  - **`MULTIPLE_EXTENSIONS`** (7eb2032), a Warning, at a listed `KHR_materials_unlit` or
+    `KHR_materials_pbrSpecularGlossiness`, the two descriptors marked `standalone`, on a material with another
+    extension, before what is inside it, which is still read;
+  - **a node whose every extension is `UNEXPECTED_EXTENSION_OBJECT` is `NODE_EMPTY`** (88cccee), found comparing the
+    third rule's document with the npm build: `getExtensions` keeps no such extension (`lib/src/utils.dart:556-559`),
+    so its `NODE_EMPTY` (`lib/src/base/gltf.dart:288`) finds the node empty where the loader counted every member.
+
+  `issues()` names 88 of the validator's codes. **Settled at the step, for the owner to object to:** an `extensions`
+  member that is itself null or not an object is left as before, refused where a hand reader reads it, and a null
+  read as absent where a derived one does, which kama cannot tell apart until its KY-90; and a
+  `KHR_materials_diffuse_transmission`'s maps are a texture map's place, as the owner's 17 of 2026-12-18 read them.
+  **Found on the way, outside the three rules, not named yet:** `MESH_PRIMITIVE_TOO_FEW_TEXCOORDS` at a
+  `KHR_materials_variants` mapping's material, which the validator names as it links the mapping
+  (`lib/src/ext/KHR_materials_variants/KHR_materials_variants.dart:224-232`); and `INCOMPLETE_EXTENSION_SUPPORT`, a
+  note at each `KHR_animation_pointer` it loads (`khr_animation_pointer.dart:46`). Each case was written first, its
+  document listed alike by the npm build, and each rule's code proved by mutation after the push, each alone and
+  restored byte for byte: `TYPE_MISMATCH`'s 45, `UNEXPECTED_EXTENSION_OBJECT`'s 41 and `NODE_EMPTY`'s 9, all caught;
+  `MULTIPLE_EXTENSIONS`' 16, 15 caught and one shown equivalent, `standsAlone` asked at any object, since only a
+  material reaches it past `UNEXPECTED_EXTENSION_OBJECT`. Natively on 0.9.1126 in debug, on the 4090: 1,330 cases, none
+  failed (1,322 before); the debug web leg in headless Chrome for Testing, 1,400 cases and 23 goldens; over the 18
+  samples, the 12 alike and 6 differing as on ec82912; the cube's web code 207,841 B. CI's run 50574773819 on 88cccee
+  was green on all three legs.
+- **2026-12-20, the owner: the facts glTF-Validator's image rules read come from a header read in `@kama/image`**
+  (asked as the Linux box reached GFX-2's second part, "@kama/image header read (Recommended)"). Of the validator's nine
+  image rules three read no image: a buffer view of an image with a stride, `IMAGE_BUFFER_VIEW_WITH_BYTESTRIDE`
+  (`lib/src/base/image.dart:111`); a texture's source of another type than JPEG or PNG, or WebP under
+  `EXT_texture_webp`, `TEXTURE_INVALID_IMAGE_MIME_TYPE` (`texture.dart:80`, `ext_texture_webp.dart:79`); and an
+  image's `mimeType` outside the list, `VALUE_NOT_IN_LIST`, which the loader does not read yet. Six read the image:
+  `IMAGE_UNRECOGNIZED_FORMAT`, a Warning, `_DATA_INVALID` and `_UNEXPECTED_EOS`, `_MIME_TYPE_INVALID`,
+  `_NON_ENABLED_MIME_TYPE`, `IMAGE_NPOT_DIMENSIONS`, a note, and `IMAGE_FEATURES_UNSUPPORTED`, a Warning
+  (`lib/src/data_access/resources_loader.dart:159-260`), each from the image's header alone
+  (`image_decoder.dart`): its format by signature, a JPEG to its frame header, a PNG to its first IDAT, its colour
+  chunks and pixel aspect, a WebP its first chunk with its animation and ICC flags; an image is fetched only where the
+  validator keeps none of its extensions (`:175`). glTF-Transform reads headers too, in its own `ImageUtils`
+  (`packages/core/src/utils/image-utils.ts`: `getSize`, a PNG's size from bytes 16 to 23); three.js hands an image to
+  the browser (`ImageBitmapLoader`); Godot decodes it whole, PNG then JPEG by trial, "lenient with bogus glb files which
+  do exist in production" (`gltf_document.cpp`, `_parse_image_bytes_into_image`); Bevy decodes it whole
+  (`Image::from_buffer`); glTFast sniffs its signature (`ImageFormatDetection.cs`); none of the four names an image
+  rule. **Decided:** `@kama/image` reads each format's header, no pixels decoded, and the loader names the six from it
+  (`@kama/image`'s IMG-14). **Rejected:** header readers of the loader's own, a second reader of each format beside
+  `@kama/image`'s decoders; and a whole decode at parse, PNG alone today, and on the web JPEG and WebP through the
+  browser's decoder, which a parse cannot wait for (`@kama/image`'s decision 5). The three that read no image come
+  first.
+- **2026-12-20, the owner: a KTX2 image is recognized where the file lists `KHR_texture_basisu`, as the validator
+  treats its own `EXT_texture_webp`** ("Recognize KTX2 (Recommended)", asked again after the owner's "is option 1 the
+  production answer? what do others do?" on following the validator). The validator detects KTX2's signature and has no
+  reader of it (`image_decoder.dart:149-153`, its `parseStreamAsync` none), and does not know `KHR_texture_basisu`: its
+  npm build names `IMAGE_UNRECOGNIZED_FORMAT` at a KTX2 image and `VALUE_NOT_IN_LIST` at its `image/ktx2`, as tried
+  here, so a level of KTX2 textures, GFX-2's, would carry a Warning on every texture. That is a gap the validator
+  owns: its issue #177, "Add support for KTX textures and KHR_texture_basisu?", open since 2022-02-07, where its
+  maintainer answered the next day "This feature is going to be included in the upcoming validator release", which
+  `40a561d` does not hold. The extension's specification allows `image/ktx2` for an image its `source` names
+  (`KHR_texture_basisu/README.md:32`). three.js loads one through its `GLTFTextureBasisUExtension` and KTX2Loader
+  (`GLTFLoader.js:1503-1547`); Godot's `GLTFDocumentExtensionTextureKTX` decodes an `image/ktx2` with
+  `load_ktx_from_buffer`; glTFast through KTX for Unity; glTF-Transform reads its size from its header
+  (`KTX2ImageUtils.getSize`, `khr-texture-basisu/texture-basisu.ts:43-63`); Bevy decodes KTX2 but marks the extension
+  unsupported (its #19104). The validator adds `image/webp` to the types it allows where `EXT_texture_webp` is loaded
+  (`ext_texture_webp.dart:32`) and names `TEXTURE_INVALID_IMAGE_MIME_TYPE` at its source of another type (`:79`).
+  **Decided:** where `extensionsUsed` lists `KHR_texture_basisu`, `image/ktx2` is a type an image may declare, a KTX2
+  image's header is read through `@kama/image` for its size, so `IMAGE_NPOT_DIMENSIONS`, and a `KHR_texture_basisu`
+  source of another type is `TEXTURE_INVALID_IMAGE_MIME_TYPE`, a departure from the validator written down with its
+  #177. Where the file does not list the extension, a KTX2 image is unrecognized, as the validator has it.
+  **Rejected:** following the validator there, a Warning on every texture of a correct file that the specification
+  allows.

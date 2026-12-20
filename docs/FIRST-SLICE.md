@@ -6112,20 +6112,42 @@ commit:
   (kama-graphics `1343902` to `5577b6c`), kyoten's records after them, CI's run 50558724143 on `5577b6c` queued at the
   session's end. `.siblings` stays at kama-graphics `123ebe8`, the Windows box's to move when its work needs the
   loader's rules.
-- **Next here,** each the owner's first where it is a decision. First, kama-graphics' CI run 50558724143 on `5577b6c` is
-  read, and a red leg fixed before anything else:
-  1. **the three rules glTF-Validator names beside `UNDECLARED_EXTENSION`,** decided (rendering.md § Decided,
-     2026-12-19, its last entry), each at its extension in the validator's order (`lib/src/utils.dart:528-590`): a value
-     that is not an object, `TYPE_MISMATCH`, where the loader does not read the extension, the loader's refusal kept
-     where it does; an extension the validator loads on a kind of object it has no reader of it for,
-     `UNEXPECTED_EXTENSION_OBJECT`, nothing inside it named; and a listed `KHR_materials_unlit` or
-     `KHR_materials_pbrSpecularGlossiness` beside any other extension on its material, `MULTIPLE_EXTENSIONS`, a Warning.
-     Test-first, each case's document listed by glTF-Validator's npm build first, and proved by mutation;
-  2. **the image rules,** `IMAGE_NPOT_DIMENSIONS` and the rest, the first of GFX-2's second part, claimed here
-     (kama-graphics `5577b6c`), the last of the rules the diff of 2026-12-18 found unnamed: laid out from the
-     validator's source first, which rules and which formats' data each reads, and a question asked where the part's own
-     questions reach it;
-  3. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
+- **Its session of 2026-12-20: CI's red run made green, the three rules beside `UNDECLARED_EXTENSION` built, and the
+  image rules laid out and decided,** built above (rendering.md § Decided, 2026-12-20, the built entry). CI's run
+  50558724143 on `5577b6c` was red on every leg: the printing file broke a second rule, and the debug web stack
+  overflowed under one large test function on macOS, reproduced here in headless Chrome for Testing; kama-graphics
+  `6fffaa0` fixed both, pushed at the owner's word, and its run was green on all three legs. Then `TYPE_MISMATCH`,
+  `UNEXPECTED_EXTENSION_OBJECT` and `MULTIPLE_EXTENSIONS` (`dbdad37`, `8b807ce` and `7eb2032`), and a node holding only
+  extensions the validator names unexpected made `NODE_EMPTY` (`88cccee`), found comparing a case's document with the
+  npm build; pushed at the owner's word, CI's run 50574773819 on `88cccee` green on all three legs, and `issues()`
+  naming 88 of the validator's codes. Their mutations, 111 run after the push, each alone, three worktrees side by
+  side: 110 caught and one shown equivalent. The owner answered two questions, each asked with the problem and the peers
+  read at source first: the facts the image rules read come from a header read in `@kama/image` ("@kama/image header
+  read"), and a KTX2 image is recognized where the file lists `KHR_texture_basisu`, as the validator treats its own
+  `EXT_texture_webp` ("Recognize KTX2", after the owner's "is option 1 the production answer? what do others do?",
+  answered from three.js, Godot, glTFast, glTF-Transform, Bevy, the extension's specification and the validator's own
+  issue #177; rendering.md § Decided, 2026-12-20, both entries). `@kama/image`'s IMG-14 roadmaps the header read
+  (kama-image `4c98d03`), and GFX-2's detail names it (kama-graphics `954fa6f`). Found on the way, not named yet: a
+  `KHR_materials_variants` mapping's material held to its primitive's TEXCOORD sets, `MESH_PRIMITIVE_TOO_FEW_TEXCOORDS`,
+  and `INCOMPLETE_EXTENSION_SUPPORT`, a note at each `KHR_animation_pointer` the validator loads.
+- **Next here,** each the owner's first where it is a decision:
+  1. **the three image rules that read no image,** decided (rendering.md § Decided, 2026-12-20, the owner's first
+     entry), in kama-graphics: an image's buffer view with a stride, `IMAGE_BUFFER_VIEW_WITH_BYTESTRIDE`; an image's
+     `mimeType` read, one outside the types allowed `VALUE_NOT_IN_LIST`, `image/webp` allowed where `EXT_texture_webp`
+     is loaded and `image/ktx2` where `KHR_texture_basisu` is listed (the owner's second entry); and a texture's source
+     of another type than its own, `TEXTURE_INVALID_IMAGE_MIME_TYPE`, a `KHR_texture_basisu` source's held to
+     `image/ktx2`. Test-first, each case's document listed by glTF-Validator's npm build first, the KTX2 departure as
+     decided, and proved by mutation;
+  2. **`@kama/image`'s IMG-14, the header read:** claimed in kama-image's ROADMAP and pushed before the work starts,
+     then laid out from the peers read at source, the validator's `ImageInfo` and glTF-Transform's `ImageUtilsFormat`
+     among them, and its two questions asked (the type the facts come in, beside `Image`'s `PixelFormat` and
+     `ColorSpace`, and whether PNG's decode reads its header through it); PNG first, then JPEG, WebP and KTX2, each
+     test-first;
+  3. **the six image rules that read an image,** in kama-graphics through it, each image read where the validator keeps
+     none of its extensions (`keepsExtension` at an image's place), a file's through the resolver;
+  4. **the two found on the way** asked, each readable now: `MESH_PRIMITIVE_TOO_FEW_TEXCOORDS` at a variants mapping's
+     material, and `INCOMPLETE_EXTENSION_SUPPORT` at a loaded `KHR_animation_pointer`;
+  5. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
      each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then.
 
   Then `load(path:)` with the vendored corpus (1e). kama-graphics' own pin stays at 0.9.1126 until `@kama/gpu` 0.1.1 is
