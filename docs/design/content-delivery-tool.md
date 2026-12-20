@@ -696,8 +696,10 @@ manifest holds its hash; the id's scheme is still open.
        file it replaces.
   3. **Settled with them, for the owner to object to:**
      - **One contract for a source's records and its files,** `ContentSource`, renamed from `RecordSource`, since it
-       now serves more than records. `FolderSource` implements it. It says whether it holds a path, spelled as its file
-       is, and from step 2 hands a file's bytes, read off the main thread.
+       now serves more than records. `FolderSource` implements it, and from step 2 it hands a file's bytes, read off the
+       main thread. Whether a source holds a path, spelled as its file is, is the build's question alone, asked of
+       the folder source (`heldAs`) and left out of the contract: in it, every game linked an answer it never asks, 728 B
+       of the hello cube's wasm and 357 B of fps' after brotli (measured 2026-12-19).
      - **One manifest per source,** a content layer holding any number of sources. This refines question 16's "one a
        content layer", the same while each layer holds one. `kyoten generate` writes each to the game's
        `out/kyoten/assets/<source>.json`, which `kyoten clean` removes:

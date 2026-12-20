@@ -1,9 +1,9 @@
 // kyoten::content (components § Decided, the loader's four questions of 2026-11-09; project-database § Decided,
-// 2026-11-08 and 2026-11-09): the `RecordSource` contract, the folder source and the layer stack, and the generic half
+// 2026-11-08 and 2026-11-09): the `ContentSource` contract, the folder source and the layer stack, and the generic half
 // of the loader: each prefab read as a tree, each component's subtree laid over its default in layer order, and the
 // first scene's placements. The game-shaped half is generated (tools/kyoten), and calls these.
 
-import { Tally, kyoten::content::RecordSource, kyoten::content::FolderSource, kyoten::content::LayerStack,
+import { Tally, kyoten::content::ContentSource, kyoten::content::FolderSource, kyoten::content::LayerStack,
          kyoten::content::Content, kyoten::content::Placement, kyoten::content::Subtree,
          kyoten::content::LoadRefusals, kyoten::content::CameraClaims, kyoten::content::readContent, kyoten::content::readScene, kyoten::content::layOver,
          kyoten::content::readWhole, kyoten::content::mergeTree, kyoten::content::readTree,
@@ -24,7 +24,7 @@ type value Spin { @field public float32 rate = 1; @field public float32 limit = 
 type value Seat { @field public int32 player; public ctor forPlayer(int32 player) { this.player = player; } }
 
 // A source held in memory: what a test hands the stack in place of a folder (dependencies are injected).
-type resource MemorySource implements RecordSource {
+type resource MemorySource implements ContentSource {
     string label = "";
     SortedMap<string, string> texts = SortedMap.empty();
 
@@ -68,10 +68,10 @@ fn string said(const ref LoadRefusals no, const ref string line) {
 // A stack of one or two memory sources.
 fn LayerStack stackOf(MemorySource low, Optional<MemorySource> high) {
     LayerStack stack = LayerStack.make();
-    Owned<RecordSource> first = give low;
+    Owned<ContentSource> first = give low;
     stack.push(source: give first);
     match (give high) {
-        case Some(value: h): { Owned<RecordSource> second = give h; stack.push(source: give second); }
+        case Some(value: h): { Owned<ContentSource> second = give h; stack.push(source: give second); }
         case None: { }
     };
     return stack;
@@ -745,7 +745,7 @@ unsafe fn void engineInput(ref Tally t) {
     match (give opened) {
         case Ok(value: f): {
             LayerStack stack = LayerStack.make();
-            Owned<RecordSource> boxed = give f;
+            Owned<ContentSource> boxed = give f;
             stack.push(source: give boxed);
             LoadRefusals no = LoadRefusals.make();
             Content c = readContent(stack: stack, no: no);
@@ -783,7 +783,7 @@ unsafe fn void engineDefaults(ref Tally t) {
     match (give opened) {
         case Ok(value: f): {
             LayerStack stack = LayerStack.make();
-            Owned<RecordSource> boxed = give f;
+            Owned<ContentSource> boxed = give f;
             stack.push(source: give boxed);
             LoadRefusals no = LoadRefusals.make();
             Content c = readContent(stack: stack, no: no);

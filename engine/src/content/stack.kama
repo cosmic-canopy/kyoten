@@ -29,7 +29,7 @@
 
 import { std::collections::DynamicArray, std::collections::SortedMap, std::io::IoError, std::memory::Owned,
          std::serialization::text::json::JsonValue, kyoten::records::BindingRecord, kyoten::records::InputRecord,
-         kyoten::records::SceneRecord, RecordSource, ContentFile, ZoneFile,
+         kyoten::records::SceneRecord, ContentSource, ContentFile, ZoneFile,
          PlacementRecord, subtreeText, mergeText, readTree };
 
 export { LoadRefusals, LayerStack, Subtree, Placement, Content, readContent, readScene, addPrefab, notMainLayer,
@@ -62,15 +62,15 @@ type resource LoadRefusals implements Error {
 
 // The sources, lowest first. Each is handed in already open.
 type resource LayerStack {
-    DynamicArray<Owned<RecordSource>> sources = DynamicArray.empty();
+    DynamicArray<Owned<ContentSource>> sources = DynamicArray.empty();
 
     public ctor make() { }
 
     // `source` becomes the highest layer.
-    public fn void push(Owned<RecordSource> source) { this.sources.add(item: give source); }
+    public fn void push(Owned<ContentSource> source) { this.sources.add(item: give source); }
 
     public const fn isize count() { return this.sources.length(); }
-    public const fn const ref DynamicArray<Owned<RecordSource>> layers() { return this.sources; }
+    public const fn const ref DynamicArray<Owned<ContentSource>> layers() { return this.sources; }
 }
 
 // One JSON value and where it was written: its file, by its source's name, and its subject, `prefab `cube`` or

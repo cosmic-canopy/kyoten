@@ -8,9 +8,10 @@
 import { std::memory::Owned, std::collections::DynamicArray, std::serialization::text::json::JsonValue,
          std::serialization::text::json::JsonDeserializer, std::serialization::text::json::serializeJsonBuffer,
          std::serialization::text::json::deserializeJsonBuffer, std::collections::OrderedMap, kyoten::frame::Handle,
-         Subtree, LoadRefusals, listed };
+         kyoten::frame::Asset, kyoten::frame::Bytes, Subtree, LoadRefusals, listed, assetPathRefusal };
 
-export { layOver, readWhole, mergeTree, readTree, mergeText, subtreeText, liftPath, liftName, LiftedName, targetOf, pick };
+export { layOver, readWhole, mergeTree, readTree, mergeText, subtreeText, liftPath, liftName, liftAsset, LiftedName, targetOf,
+         pick };
 
 // A value written as JSON text, to quote it in a refusal. Never on the read path.
 fn string subtreeText(const ref JsonValue of) {
@@ -80,26 +81,37 @@ fn Optional<T> readWhole<T: MergeDeserializable<T>>(const ref DynamicArray<Subtr
     return Optional::Some(value: give value);
 }
 
-// The wire form of the handle that names no entity, as kama writes a `Handle`: what a lifted path leaves in its place.
-fn JsonValue noneTree() {
-    Handle none = Handle.none();
-    Result<string, Owned<Error>> written = serializeJsonBuffer(v: none);
-    string text = match (give written) { case Ok(value: s): give s; case Err(error: e): "null"; };
+// JSON text as a tree, or null where it is none, which kama's own writer never gives.
+fn JsonValue treeOfText(string text) {
     Result<JsonValue, Owned<Error>> read = deserializeJsonBuffer::<JsonValue>(src: give text, strict: true);
     return match (give read) { case Ok(value: v): give v; case Err(error: e): JsonValue::Null; };
 }
 
-// `tree` with its member `key` set to the handle that names no entity, in its place where it has one, since `put`
-// replaces a present key's value where it stands, and last where it has none; anything but an object as it is, for the
-// strict reader to refuse.
-unsafe fn JsonValue withNone(const ref JsonValue tree, const ref string key) {
+// The wire form of the handle that names no entity, as kama writes a `Handle`: what a lifted path leaves in its place.
+fn JsonValue noneTree() {
+    Handle none = Handle.none();
+    Result<string, Owned<Error>> written = serializeJsonBuffer(v: none);
+    return treeOfText(text: match (give written) { case Ok(value: s): give s; case Err(error: e): "null"; });
+}
+
+// The wire form of the handle that names no file, as kama writes an `Asset<K>`, whatever its kind: what a lifted
+// file's path leaves in its place.
+fn JsonValue noFileTree() {
+    Asset<Bytes> none = Asset::<Bytes>.none();
+    Result<string, Owned<Error>> written = serializeJsonBuffer(v: none);
+    return treeOfText(text: match (give written) { case Ok(value: s): give s; case Err(error: e): "null"; });
+}
+
+// `tree` with its member `key` set to `value`, in its place where it has one, since `put` replaces a present key's
+// value where it stands, and last where it has none; anything but an object as it is, for the strict reader to refuse.
+unsafe fn JsonValue withMember(const ref JsonValue tree, const ref string key, JsonValue value) {
     match (tree) {
         case Object(members: m): {
             OrderedMap<string, JsonValue> kept = OrderedMap.empty();
             foreach (string k in m) {
                 kept.put(key: copy k, value: copy m.getRef(key: k));
             }
-            kept.put(key: copy key, value: noneTree());
+            kept.put(key: copy key, value: give value);
             return JsonValue::Object(members: give kept);
         }
         case _: { }
@@ -148,7 +160,7 @@ unsafe fn string liftPath(ref DynamicArray<Subtree> trees, const ref string key,
         if (lift) {
             string file = copy trees[i].file();
             string subject = copy trees[i].subject();
-            JsonValue laid = withNone(tree: trees[i].tree(), key: key);
+            JsonValue laid = withMember(tree: trees[i].tree(), key: key, value: noneTree());
             trees[i] = Subtree.of(file: give file, subject: give subject, tree: give laid);
         }
         i = i + 1;
@@ -159,7 +171,8 @@ unsafe fn string liftPath(ref DynamicArray<Subtree> trees, const ref string key,
 // A name a record writes for the loader to resolve, lifted out of a component's trees (physics.md § Decided,
 // 2026-12-17, question 35): what the highest layer writing it wrote, with that tree's file, its subject, and the field
 // as a refusal names it, so a name the loader cannot resolve is refused where it was written; or none, when no layer
-// writes it.
+// writes it. A file's path is one (content-delivery-tool.md § Decided, 2026-12-19), refused where it was written when
+// no source holds it.
 type resource LiftedName {
     string written;
     string fileWritten;
@@ -247,6 +260,60 @@ unsafe fn LiftedName liftName(ref DynamicArray<Subtree> trees, const ref string 
             string file = copy trees[i].file();
             string subject = copy trees[i].subject();
             JsonValue laid = without(tree: trees[i].tree(), key: key);
+            trees[i] = Subtree.of(file: give file, subject: give subject, tree: give laid);
+        }
+        i = i + 1;
+    }
+    return lifted;
+}
+
+// An `Asset<K>` field's path lifted out of a component's trees, one a layer, lowest first (content-delivery-tool.md
+// § Decided, 2026-12-19, questions 17 and 20): the highest layer's, with that tree's file and subject, or none when no
+// layer sets the field.
+//
+// - A record writes an `Asset<K>` field as the path of a file inside the content folder (`"sounds/step.ogg"`), which
+//   only the loader can turn into its handle, from the stack's asset table. kama reads an `Asset<K>` as its slot, which
+//   a record never writes, so each tree that sets the field is laid as setting the handle that names no file, and the
+//   strict reader merges the rest.
+// - `whole` is a component read whole from its first tree, which then holds that handle where the record leaves the
+//   field out, as a component laid over its default keeps the default's.
+// - A value that is not a path, an empty one or one of the wrong form (`assetPathRefusal`) is refused, named with its
+//   tree's file and subject, and lifted all the same, so the strict reader does not refuse it a second time.
+unsafe fn LiftedName liftAsset(ref DynamicArray<Subtree> trees, const ref string key, const ref string component, bool whole,
+                               ref LoadRefusals no) {
+    LiftedName lifted = LiftedName.none();
+    string form = "(\"sounds/step.ogg\")";
+    isize i = 0;
+    while (i < trees.length()) {
+        Optional<JsonValue> value = trees[i].tree().get(key: key);
+        bool lift = whole && i == 0;
+        string said = trees[i].subject() + ", `" + component + "`: `" + key + "`";
+        match (value) {
+            case Some(value: v): {
+                lift = true;
+                match (v) {
+                    case String(value: p): {
+                        string wrong = p.isEmpty() ? "" : assetPathRefusal(path: p);
+                        if (p.isEmpty()) {
+                            no.add(where: trees[i].file(), what: said + " is an empty path, which names no file: write the path of a file inside the content folder " + form + ", or leave the field out to name none");
+                        } else if (!wrong.isEmpty()) {
+                            no.add(where: trees[i].file(), what: said + " names `" + p + "`, " + wrong);
+                        } else {
+                            lifted = LiftedName.of(name: copy p, file: copy trees[i].file(), subject: copy trees[i].subject(),
+                                                   said: copy said);
+                        }
+                    }
+                    case _: {
+                        no.add(where: trees[i].file(), what: said + " holds a file, written as its path inside the content folder " + form + ", and it is " + subtreeText(of: v));
+                    }
+                };
+            }
+            case None: { }
+        };
+        if (lift) {
+            string file = copy trees[i].file();
+            string subject = copy trees[i].subject();
+            JsonValue laid = withMember(tree: trees[i].tree(), key: key, value: noFileTree());
             trees[i] = Subtree.of(file: give file, subject: give subject, tree: give laid);
         }
         i = i + 1;

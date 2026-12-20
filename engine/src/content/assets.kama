@@ -1,0 +1,189 @@
+// A content layer's files, as the stack names them (content-delivery-tool.md § Decided, 2026-12-19, questions 16, 17,
+// 20 and 21). A record writes an `Asset<K>` field as a file's path inside the content folder; each source's asset
+// manifest lists the files of its own that a record names, with each one's SHA-256 and size; and the stack's table
+// resolves each path to the highest source listing it, so a developer's `local` source, a DLC's or a mod's replaces a
+// file whole without touching a record, as a higher layer replaces a record by key.
+//
+// - **A path's form** is checked at build and at load in the same words, `assetPathRefusal`.
+// - **A manifest** is written by `kyoten generate`, one a source, to the game's `out/kyoten/assets/<source>.json`, and
+//   read strictly, `manifestOf`: one of another format is refused, naming `kyoten generate`.
+// - **The table's slots** are its paths' places, sorted bytewise, so one stack gives the same slots on every run, peer
+//   and replay. A handle holds its file's slot, `assetNamed`, and a path the table lacks is refused, naming
+//   `kyoten generate`, since a record edited after it names a file no manifest lists.
+
+import { std::collections::DynamicArray, std::collections::SortedMap, std::memory::Owned,
+         std::serialization::text::json::JsonValue, std::serialization::text::json::deserializeJsonBuffer,
+         kyoten::frame::Asset, kyoten::frame::AssetKind, LoadRefusals, LiftedName, readTree };
+
+export { assetPathRefusal, ManifestEntry, AssetManifest, manifestOf, AssetTable, assetNamed };
+
+// Why `path` is no path of a file inside a content folder, as a clause a refusal ends with ("which starts with `/`:
+// …"), or "" when it is one. `path` is not empty: an empty one is refused before it is read.
+//
+// A path is relative and `/`-separated, as the web's URLs and every file system's API take it, so it names one file
+// on every platform; it names the file itself, through no `.` or `..` folder; and it names a file the content folder
+// serves, which no hidden name and no records file is.
+fn string assetPathRefusal(const ref string path) {
+    if (path.startsWith(prefix: "/")) {
+        return "which starts with `/`: write it from inside the content folder, as `sounds/step.ogg`";
+    }
+    if (path.contains(substring: "\\")) { return "which holds a `\\`: separate its folders with `/`"; }
+    if (path.contains(substring: ":")) {
+        return "which holds a `:`, as a drive or a URL does: write it from inside the content folder, as `sounds/step.ogg`";
+    }
+    foreach (string name in path.split(separator: "/")) {
+        if (name.isEmpty()) { return "which has an empty folder name (`//`, or a `/` at its end)"; }
+        if (name == "." || name == "..") { return "which has a `.` or `..` folder: write the path itself"; }
+        if (name.startsWith(prefix: ".")) { return "whose `" + name + "` starts with `.`, which a content folder leaves out"; }
+    }
+    if (path.endsWith(suffix: ".records.json")) { return "which is a records file, read as records: name an asset file"; }
+    return "";
+}
+
+// One file of a manifest: its SHA-256, in lowercase hex, and its size in bytes.
+@generate(Serializable, Deserializable)
+type resource ManifestEntry {
+    @field(name: "sha256") string shaHex = "";
+    @field(name: "size") int64 byteCount = 0;
+
+    public default ctor empty() { }
+    public ctor of(string sha256, int64 size) {
+        this.shaHex = give sha256;
+        this.byteCount = size;
+    }
+
+    public const fn const ref string sha256() { return this.shaHex; }
+    public const fn int64 size() { return this.byteCount; }
+}
+
+// The manifest's format, which a manifest of another is refused for.
+fn int64 manifestFormat() { return 1; }
+
+// One source's asset manifest: its format, the source's name, and each file of its own a record names, by its path.
+@generate(Serializable, Deserializable)
+type resource AssetManifest {
+    @field(name: "format") int64 formatNumber = 0;
+    @field(name: "source") string sourceName = "";
+    @field(name: "files") SortedMap<string, ManifestEntry> fileMap = SortedMap.empty();
+
+    public default ctor empty() { }
+    public ctor of(string source, SortedMap<string, ManifestEntry> files) {
+        this.formatNumber = manifestFormat();
+        this.sourceName = give source;
+        this.fileMap = give files;
+    }
+
+    public const fn int64 format() { return this.formatNumber; }
+    public const fn const ref string source() { return this.sourceName; }
+    public const fn const ref SortedMap<string, ManifestEntry> files() { return this.fileMap; }
+}
+
+// The format `tree` states, or -1 where it states none.
+fn int64 formatOf(const ref JsonValue tree) {
+    Optional<JsonValue> stated = tree.get(key: "format");
+    match (stated) {
+        case Some(value: v): {
+            match (v) {
+                case Number(value: n): {
+                    Optional<int64> f = n.asInt64();
+                    match (f) { case Some(value: x): { return x; } case None: { } };
+                }
+                case _: { }
+            };
+        }
+        case None: { }
+    };
+    return -1;
+}
+
+// A manifest read strictly from `text`, the file `file`: None, refused naming `kyoten generate`, when it is not one,
+// or is one of another format. Its format is read first, so a manifest of another is refused for that, whatever else
+// it holds.
+fn Optional<AssetManifest> manifestOf(const ref string text, const ref string file, ref LoadRefusals no) {
+    Result<JsonValue, Owned<Error>> parsed = deserializeJsonBuffer::<JsonValue>(src: copy text, strict: true);
+    JsonValue tree = match (give parsed) {
+        case Ok(value: v): give v;
+        case Err(error: e): {
+            no.add(where: file, what: e.message() + ": run `kyoten generate`");
+            return Optional::None;
+        }
+    };
+    int64 format = formatOf(tree: tree);
+    int64 want = manifestFormat();
+    if (format == -1) {
+        no.add(where: file, what: "states no format, as an asset manifest does: run `kyoten generate`");
+        return Optional::None;
+    }
+    if (format != want) {
+        no.add(where: file, what: "is a manifest of format ${format}, and this engine reads format ${want}: run `kyoten generate`");
+        return Optional::None;
+    }
+    string why = "";
+    Optional<AssetManifest> read = readTree::<AssetManifest>(tree: tree, why: why);
+    match (give read) {
+        case Some(value: m): { return Optional::Some(value: give m); }
+        case None: { }
+    };
+    no.add(where: file, what: why + ": run `kyoten generate`");
+    return Optional::None;
+}
+
+// The stack's files: each path any source lists, resolved to the highest source listing it, its slot its place among
+// every path, sorted bytewise.
+type resource AssetTable {
+    SortedMap<string, uint32> slots = SortedMap.empty();
+    DynamicArray<string> pathList = DynamicArray.empty();
+    DynamicArray<isize> sourceList = DynamicArray.empty();
+    DynamicArray<string> shaList = DynamicArray.empty();
+    DynamicArray<int64> sizeList = DynamicArray.empty();
+
+    // The table of `manifests`, one a source, lowest first, as the stack holds its sources.
+    public unsafe ctor of(const ref DynamicArray<AssetManifest> manifests) {
+        SortedMap<string, isize> holder = SortedMap.empty();
+        isize s = 0;
+        while (s < manifests.length()) {
+            foreach (string p in manifests[s].files()) { holder.put(key: give p, value: s); }
+            s = s + 1;
+        }
+        isize slot = 0;
+        foreach (string p in holder) {
+            isize from = holder.getRef(key: p);
+            this.slots.put(key: copy p, value: cast<uint32>(slot));
+            this.sourceList.add(item: from);
+            this.shaList.add(item: copy manifests[from].files().getRef(key: p).sha256());
+            this.sizeList.add(item: manifests[from].files().getRef(key: p).size());
+            this.pathList.add(item: give p);
+            slot = slot + 1;
+        }
+    }
+
+    // How many files the stack names.
+    public const fn isize length() { return this.pathList.length(); }
+    // The slot of the file at `path`, or None when no source lists it.
+    public const fn Optional<uint32> slotOf(const ref string path) {
+        if (!this.slots.contains(key: path)) { return Optional::None; }
+        return Optional::Some(value: this.slots.getRef(key: path));
+    }
+    // The path of the file at a slot.
+    public const fn const ref string pathAt(uint32 slot) { return this.pathList[cast<isize>(slot)]; }
+    // The source holding the file at a slot: its place in the stack, lowest first.
+    public const fn isize sourceAt(uint32 slot) { return this.sourceList[cast<isize>(slot)]; }
+    // The SHA-256 the file at a slot must have.
+    public const fn const ref string sha256At(uint32 slot) { return this.shaList[cast<isize>(slot)]; }
+    // The size in bytes the file at a slot must have.
+    public const fn int64 sizeAt(uint32 slot) { return this.sizeList[cast<isize>(slot)]; }
+}
+
+// The handle of the file a lifted path names: its slot's in `table`; the handle that names no file where nothing was
+// lifted, or where the table lacks the path, which is refused on the file that wrote it, naming `kyoten generate`.
+fn Asset<K> assetNamed<K: AssetKind<K>>(const ref AssetTable table, const ref LiftedName lifted, ref LoadRefusals no) {
+    if (lifted.isNone()) { return Asset::<K>.none(); }
+    Optional<uint32> slot = table.slotOf(path: lifted.name());
+    match (slot) {
+        case Some(value: s): { return Asset::<K>.at(slot: s); }
+        case None: { }
+    };
+    no.add(where: lifted.file(), what: lifted.said() + " names `" + lifted.name()
+                                   + "`, which the asset manifest does not list: run `kyoten generate`");
+    return Asset::<K>.none();
+}

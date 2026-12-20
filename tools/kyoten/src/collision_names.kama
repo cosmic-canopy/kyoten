@@ -8,7 +8,7 @@
 import { std::collections::DynamicArray, std::collections::SortedMap, std::io::IoError, std::memory::Owned,
          std::fs::exists, kyoten::content::LoadRefusals, kyoten::content::Subtree, kyoten::content::Placement,
          kyoten::content::liftName, kyoten::content::LiftedName, kyoten::content::subjectOf,
-         kyoten::content::RecordSource, kyoten::content::FolderSource, kyoten::content::LayerStack,
+         kyoten::content::ContentSource, kyoten::content::FolderSource, kyoten::content::LayerStack,
          kyoten::content::Content, kyoten::content::readScene, kyoten::physics::CollisionMatrix,
          kyoten::physics::CollisionLayer, Manifest, Records, Index, Refusals, Family, Component, spellingsOf, shownName,
          addOnce, rootRecordsFile, heldAs, colliderPath, bodyPath, bodyAbove };
@@ -142,7 +142,7 @@ unsafe fn string collisionListing(const ref Manifest game, const ref Records r, 
         LayerStack stack = LayerStack.make();
         bool open = false;
         match (give opened) {
-            case Ok(value: folder): { Owned<RecordSource> boxed = give folder; stack.push(source: give boxed); open = true; }
+            case Ok(value: folder): { Owned<ContentSource> boxed = give folder; stack.push(source: give boxed); open = true; }
             case Err(error: e): { }
         };
         if (open) {

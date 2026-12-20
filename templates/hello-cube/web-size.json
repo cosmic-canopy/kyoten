@@ -279,6 +279,15 @@
       "js": 21880,
       "code": 374987,
       "why": "@kama/graphics 91f5709 -> 123ebe8 in kyoten's .siblings (the eighty-ninth session): the Linux box's glTF loader since, its meshes, materials, a node's mesh in its scene, a file's cameras and lights and its texture maps, which no game reaches yet, and the line the library prints of a misuse written in one place, a module of its own (87e97f2), where the renderer and the scene graph each had a copy. The wasm 316 B less and the JS the same to the byte; fps's wasm, on the same move, is the same length with 1,632 of its bytes in another order."
+    },
+    {
+      "date": "2026-12-19",
+      "kama": "0.9.1165+gab82a732",
+      "emcc": "7.0.4",
+      "wasm": 353354,
+      "js": 21880,
+      "code": 375234,
+      "why": "The content tier's asset half (KYR-10 part 1, the ninety-first session): the source contract renamed `ContentSource`, `FolderSource.heldAs`, `liftAsset`, and the asset manifest and table in a new `assets.kama`, none of which the hello cube calls. Bisected on the Windows box against HEAD (353,107 B, the record's to the byte): the rename alone measures 353,107 B, and so does `assets.kama` alone; `lay.kama`'s `withNone` made `withMember`, shared by `liftPath` and `liftAsset`, measures 353,409 B without `liftAsset` and 353,354 B with it, though the game calls none of `lay.kama`'s lifts and none of their text is in the wasm: code layout under brotli. `heldAs` was first in the contract, where every game linked it through `FolderSource`'s vtable, 728 B more; it is the build's question alone, so it is `FolderSource`'s. The JS the same to the byte."
     }
   ]
 }

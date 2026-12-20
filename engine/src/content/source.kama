@@ -1,8 +1,14 @@
 // kyoten::content's sources (project-database § Decided, 2026-11-08 and 2026-11-09; components § Decided, the loader's
-// four questions of 2026-11-09). The loader reads records through a `RecordSource`, whatever satisfies it: a folder in
-// development, read with std::fs, and later a pack, which on the web is fetched before it is read. A source is handed
-// to the loader already open, so the loader itself never waits: its files are listed when it is opened, and reading
-// one is synchronous.
+// four questions of 2026-11-09). The loader reads a content layer through a `ContentSource`, whatever satisfies it: a
+// folder in development, read with std::fs, and later a pack, which on the web is fetched before it is read. A source
+// is handed to the loader already open, so the loader itself never waits: its records files are listed when it is
+// opened, and reading one is synchronous.
+//
+// A source serves its content layer's files as well as its records (content-delivery-tool.md § Decided, 2026-12-19,
+// questions 20 and 21; project-database § Decided, 2026-12-19): a record names a file by its path, the path names the
+// highest source in the stack that holds it, and nothing opens a file by its path, the source holding it reads it. It
+// was `RecordSource` until then. The build asks the folder source whether it holds a path, spelled as its file is
+// (`heldAs`), a question of the build's alone, so the contract leaves it out and no game carries it.
 //
 // The folder source is the development one: natively it reads the game's folders where the generator found them, and
 // on the web where `preloadFiles` put them, which the platform says (kyoten::platform's `contentFolder`). A shipped game
@@ -11,10 +17,10 @@
 import { std::collections::DynamicArray, std::collections::SortedMap, std::io::IoError, std::fs::readDir,
          std::fs::readText, std::fs::stat, std::fs::Metadata };
 
-export { RecordSource, FolderSource };
+export { ContentSource, FolderSource };
 
-// Where records come from: one layer of the stack.
-type contract RecordSource for resource {
+// Where a content layer's records and files come from: one source of the stack.
+type contract ContentSource for resource {
     // The name a refusal gives the source's files: `content/cube.records.json` for a game's `content` folder.
     const fn string name();
     // Every records file the source holds (`*.records.json`), by its path under the source, `/`-separated and sorted,
@@ -25,7 +31,7 @@ type contract RecordSource for resource {
 }
 
 // A folder on the file system: natively a game's `content/`, on the web the folder `preloadFiles` packed.
-type resource FolderSource implements RecordSource {
+type resource FolderSource implements ContentSource {
     string rootDir = "";
     string label = "";
     DynamicArray<string> fileList = DynamicArray.empty();
@@ -55,6 +61,48 @@ type resource FolderSource implements RecordSource {
     public const fn string name() { return copy this.label; }
     public const fn DynamicArray<string> files() { return copy this.fileList; }
     public const fn Result<string, IoError> text(const ref string path) { return readUnder(root: this.rootDir, path: path); }
+    // The path of the file the folder holds at `path`, spelled as its file is: each name matched as written, else with
+    // its letters' case aside, as Windows and macOS find a file and Linux does not, so the build can name the
+    // spelling; None where it holds no file, a folder being none.
+    public const fn Optional<string> heldAs(const ref string path) { return heldUnder(root: this.rootDir, path: path); }
+}
+
+// The file under `root` at `path`, spelled as it is, each name matched as written, else with its letters' case aside;
+// None where there is no file. A hidden name is held as the folder's walk lists it: never.
+unsafe fn Optional<string> heldUnder(const ref string root, const ref string path) {
+    string here = copy root;
+    string spelled = "";
+    foreach (string name in path.split(separator: "/")) {
+        if (name.isEmpty() || name.startsWith(prefix: ".")) { return Optional::None; }
+        Optional<string> found = nameIn(dir: here, name: name);
+        string got = match (give found) { case Some(value: n): give n; case None: ""; };
+        if (got.isEmpty()) { return Optional::None; }
+        here = here + "/" + got;
+        spelled = spelled.isEmpty() ? copy got : spelled + "/" + got;
+    }
+    Result<Metadata, IoError> md = stat(path: here);
+    bool isFile = match (md) { case Ok(value: m): m.isFile(); case Err(error: e): false; };
+    if (!isFile) { return Optional::None; }
+    return Optional::Some(value: give spelled);
+}
+
+// The name in the folder `dir` that `name` names: itself where it is there, else the bytewise-smallest of those that
+// differ from it in their letters' case alone, which a case-sensitive file system can hold side by side; None where
+// there is neither, or no folder.
+unsafe fn Optional<string> nameIn(const ref string dir, const ref string name) {
+    Result<DynamicArray<string>, IoError> names = readDir(path: dir);
+    SortedMap<string, bool> cased = SortedMap.empty();
+    match (names) {
+        case Ok(value: ns): {
+            foreach (const ref string n in ns.iterConst()) {
+                if (n == name) { return Optional::Some(value: copy n); }
+                if (n.equalsIgnoringAsciiCase(other: name)) { cased.put(key: copy n, value: true); }
+            }
+        }
+        case Err(error: e): { }
+    };
+    foreach (string n in cased) { return Optional::Some(value: give n); }
+    return Optional::None;
 }
 
 unsafe fn Result<string, IoError> readUnder(const ref string root, const ref string path) {

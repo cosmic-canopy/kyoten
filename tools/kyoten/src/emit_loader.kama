@@ -135,7 +135,7 @@ fn string pushFolder(const ref string package, const ref string native, const re
     string t = "    string " + local + " = platform.contentFolder(package: " + literal(s: package) + ", native: " + literal(s: native) + ");\n";
     t = t + "    Result<FolderSource, IoError> " + local + "Opened = FolderSource.open(root: " + local + ", label: " + literal(s: label) + ");\n";
     t = t + "    match (give " + local + "Opened) {\n";
-    t = t + "        case Ok(value: folder): { Owned<RecordSource> boxed = give folder; stack.push(source: give boxed); }\n";
+    t = t + "        case Ok(value: folder): { Owned<ContentSource> boxed = give folder; stack.push(source: give boxed); }\n";
     t = t + "        case Err(error: e): { string why = e.message(); no.add(where: " + local + ", what: \"cannot be opened: \" + why); }\n";
     t = t + "    };\n";
     return t;
@@ -283,7 +283,7 @@ fn bool loaderImports(ref ImportSet names, const ref string game, const ref Dyna
     if (!contentDir.isEmpty() || !engineDir.isEmpty()) {
         names.add(path: "std::io::IoError");
         names.add(path: "std::memory::Owned");
-        names.add(path: "kyoten::content::RecordSource");
+        names.add(path: "kyoten::content::ContentSource");
         names.add(path: "kyoten::content::FolderSource");
     }
     names.add(path: game + "::generated::Prefabs");

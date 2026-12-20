@@ -6,7 +6,7 @@
 // (collision_names.kama).
 
 import { std::collections::DynamicArray, std::io::IoError, std::memory::Owned, std::fs::exists,
-         kyoten::content::RecordSource, kyoten::content::FolderSource, kyoten::content::LayerStack,
+         kyoten::content::ContentSource, kyoten::content::FolderSource, kyoten::content::LayerStack,
          kyoten::content::Content, kyoten::content::Placement, kyoten::content::LoadRefusals,
          kyoten::content::readScene, Manifest, Records, Family, Component, Index, Refusals, spellingsOf, checkPlacedHandles,
          checkPlacedCollisionLayers };
@@ -20,7 +20,7 @@ unsafe fn void checkZones(const ref Manifest game, const ref Records r, const re
     Result<FolderSource, IoError> opened = FolderSource.open(root: root, label: "content");
     LayerStack stack = LayerStack.make();
     match (give opened) {
-        case Ok(value: folder): { Owned<RecordSource> boxed = give folder; stack.push(source: give boxed); }
+        case Ok(value: folder): { Owned<ContentSource> boxed = give folder; stack.push(source: give boxed); }
         case Err(error: e): { string why = e.message(); no.add(where: "content", what: "cannot be listed: ${why}"); return; }
     };
     LoadRefusals found = LoadRefusals.make();

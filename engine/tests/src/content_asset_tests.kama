@@ -1,0 +1,386 @@
+// The content tier's half of an asset (content-delivery-tool.md § Decided, 2026-12-19, questions 17, 20 and 21). A record
+// writes an `Asset<K>` field as a file's path inside the content folder, which kama's strict reader refuses, so the
+// loader lifts the path out of the record's trees, `liftAsset`, and lays the handle that names no file in its place;
+// the build and the loader refuse a path's form in the same words, `assetPathRefusal`. Each source's asset manifest
+// lists the files of its own a record names; the stack's table resolves each path to the highest source listing it,
+// its slot its place among every path, sorted; and a path the table lacks is refused, naming `kyoten generate`. A
+// source says whether it holds a path, spelled as its file is, `heldAs`.
+
+import { Tally, kyoten::content::Subtree, kyoten::content::LoadRefusals, kyoten::content::layOver,
+         kyoten::content::readWhole, kyoten::content::LiftedName, kyoten::content::liftAsset,
+         kyoten::content::assetPathRefusal, kyoten::content::AssetManifest, kyoten::content::ManifestEntry,
+         kyoten::content::AssetTable, kyoten::content::manifestOf, kyoten::content::assetNamed,
+         kyoten::content::FolderSource, kyoten::frame::Asset, kyoten::frame::Bytes,
+         core::env::programPath, std::path::parent, std::io::IoError,
+         std::collections::DynamicArray, std::collections::SortedMap, std::memory::Owned,
+         std::fs::writeText, std::fs::createDirAll, std::fs::removeDirAll,
+         std::serialization::text::json::JsonValue, std::serialization::text::json::deserializeJsonBuffer,
+         std::serialization::text::json::serializeJsonBuffer };
+
+export { contentAssetTests };
+
+// A component naming a file, with defaults, laid over its default.
+@generate(Serializable, Deserializable)
+type value Stepper {
+    @field public Asset<Bytes> clip;
+    @field public float32 gain = 1;
+    public default ctor make() { this.clip = Asset::<Bytes>.none(); }
+}
+
+// One with no `default ctor`, read whole from its first tree.
+@generate(Serializable, Deserializable)
+type value Echoed {
+    @field public Asset<Bytes> clip;
+    @field public int32 times;
+    public ctor of(int32 times) { this.clip = Asset::<Bytes>.none(); this.times = times; }
+}
+
+fn JsonValue parsed(const ref string text) {
+    Result<JsonValue, Owned<Error>> r = deserializeJsonBuffer::<JsonValue>(src: copy text, strict: true);
+    return match (give r) { case Ok(value: v): give v; case Err(error: e): JsonValue::Null; };
+}
+
+fn Subtree treeOf(string file, string subject, const ref string text) {
+    return Subtree.of(file: give file, subject: give subject, tree: parsed(text: text));
+}
+
+fn string lines(const ref LoadRefusals no) {
+    if (!no.any()) { return "no refusals"; }
+    string all = "";
+    foreach (const ref string l in no.lines().iterConst()) { all = all + (all.isEmpty() ? "" : " | ") + l; }
+    return all;
+}
+
+fn string said(const ref LoadRefusals no, const ref string line) {
+    if (no.says(what: line)) { return ""; }
+    string got = lines(no: no);
+    return "no `${line}` in: ${got}";
+}
+
+// `n` as "sounds/b.ogg from placement `boss` in content/...", or "none".
+fn string shown(const ref LiftedName n) {
+    if (n.isNone()) { return "none"; }
+    return n.name() + " from " + n.subject() + " in " + n.file();
+}
+
+fn string treeText(const ref Subtree s) {
+    Result<string, Owned<Error>> w = serializeJsonBuffer(v: s.tree());
+    return match (give w) { case Ok(value: t): give t; case Err(error: e): "?"; };
+}
+
+fn void lifted(ref Tally t) {
+    DynamicArray<Subtree> trees = DynamicArray.empty();
+    trees.add(item: treeOf(file: "content/hero.records.json", subject: "prefab `hero`",
+                           text: "{ \"clip\": \"sounds/step.ogg\", \"gain\": 0.5 }"));
+    trees.add(item: treeOf(file: "content/hero.records.json", subject: "prefab `heavy`", text: "{ \"gain\": 0.25 }"));
+    trees.add(item: treeOf(file: "content/scenes/yard/zone.0.0.records.json", subject: "placement `boss`",
+                           text: "{ \"clip\": \"sounds/stomp.ogg\" }"));
+    LoadRefusals no = LoadRefusals.make();
+    LiftedName n = liftAsset(trees: trees, key: "clip", component: "Stepper", whole: false, no: no);
+    string got = shown(n: n);
+    string want = "sounds/stomp.ogg from placement `boss` in content/scenes/yard/zone.0.0.records.json";
+    t.verdict(name: "liftAsset: a path is the highest layer's that writes it, with that tree's file and subject",
+              why: got == want ? "" : "lifted " + got + ", wanted " + want);
+    t.verdict(name: "liftAsset: its field is named as a refusal names it",
+              why: n.said() == "placement `boss`, `Stepper`: `clip`" ? "" : "said as " + n.said());
+    string first = treeText(s: trees[0]);
+    t.verdict(name: "liftAsset: each tree it lifts from holds the handle that names no file in its place",
+              why: first == "{\"clip\":{\"slot\":4294967295},\"gain\":0.5}" ? "" : "laid as " + first);
+    string second = treeText(s: trees[1]);
+    t.verdict(name: "liftAsset: a tree that leaves the field out is left as it is",
+              why: second == "{\"gain\":0.25}" ? "" : "laid as " + second);
+    Stepper s = Stepper.make();
+    s.clip = Asset::<Bytes>.at(slot: 6);
+    layOver::<Stepper>(into: s, trees: trees, component: "Stepper", no: no);
+    uint32 slot = s.clip.slot();
+    t.verdict(name: "liftAsset: the strict reader merges the rest, the field naming no file",
+              why: slot == 4294967295 && s.gain == 0.25 && !no.any() ? "" : "slot ${slot}, " + lines(no: no));
+
+    DynamicArray<Subtree> kept = DynamicArray.empty();
+    kept.add(item: treeOf(file: "content/hero.records.json", subject: "prefab `hero`", text: "{ \"clip\": \"sounds/step.ogg\" }"));
+    kept.add(item: treeOf(file: "content/scenes/yard/zone.0.0.records.json", subject: "placement `boss`", text: "{ }"));
+    LoadRefusals keptNo = LoadRefusals.make();
+    LiftedName below = liftAsset(trees: kept, key: "clip", component: "Stepper", whole: false, no: keptNo);
+    string gotBelow = shown(n: below);
+    t.verdict(name: "liftAsset: a layer that leaves the path out keeps the one below's",
+              why: gotBelow == "sounds/step.ogg from prefab `hero` in content/hero.records.json" && !keptNo.any() ? ""
+                   : "lifted " + gotBelow + ", " + lines(no: keptNo));
+
+    DynamicArray<Subtree> unnamed = DynamicArray.empty();
+    unnamed.add(item: treeOf(file: "content/hero.records.json", subject: "prefab `hero`", text: "{ \"gain\": 2 }"));
+    LoadRefusals none = LoadRefusals.make();
+    LiftedName nothing = liftAsset(trees: unnamed, key: "clip", component: "Stepper", whole: false, no: none);
+    t.verdict(name: "liftAsset: a component no layer sets the field of lifts none",
+              why: nothing.isNone() && !none.any() ? "" : "lifted " + shown(n: nothing));
+}
+
+fn string echoShown(const ref Echoed e) {
+    uint32 slot = e.clip.slot();
+    int32 times = e.times;
+    return "slot ${slot} times ${times}";
+}
+
+fn void whole(ref Tally t) {
+    DynamicArray<Subtree> trees = DynamicArray.empty();
+    trees.add(item: treeOf(file: "content/hero.records.json", subject: "prefab `hero`", text: "{ \"times\": 3 }"));
+    LoadRefusals no = LoadRefusals.make();
+    LiftedName n = liftAsset(trees: trees, key: "clip", component: "Echoed", whole: true, no: no);
+    Optional<Echoed> read = readWhole::<Echoed>(trees: trees, component: "Echoed", prefab: "hero",
+                                                file: "content/hero.records.json", no: no);
+    string got = match (read) { case Some(value: e): echoShown(e: e); case None: "refused"; };
+    t.verdict(name: "liftAsset: a component read whole holds none where its first record leaves the field out",
+              why: got == "slot 4294967295 times 3" && n.isNone() && !no.any() ? "" : got + ", " + lines(no: no));
+
+    DynamicArray<Subtree> named = DynamicArray.empty();
+    named.add(item: treeOf(file: "content/hero.records.json", subject: "prefab `hero`",
+                           text: "{ \"clip\": \"sounds/echo.ogg\", \"times\": 2 }"));
+    LoadRefusals namedNo = LoadRefusals.make();
+    LiftedName m = liftAsset(trees: named, key: "clip", component: "Echoed", whole: true, no: namedNo);
+    Optional<Echoed> readNamed = readWhole::<Echoed>(trees: named, component: "Echoed", prefab: "hero",
+                                                     file: "content/hero.records.json", no: namedNo);
+    bool made = match (readNamed) { case Some(value: e): e.times == 2; case None: false; };
+    t.verdict(name: "liftAsset: a component read whole lifts the path its first record names",
+              why: made && shown(n: m) == "sounds/echo.ogg from prefab `hero` in content/hero.records.json" && !namedNo.any() ? ""
+                   : "lifted " + shown(n: m) + ", " + lines(no: namedNo));
+}
+
+// `text` as a tree of prefab `hero`, lifted: the refusals it gives.
+fn LoadRefusals liftedFrom(const ref string text) {
+    DynamicArray<Subtree> trees = DynamicArray.empty();
+    trees.add(item: treeOf(file: "content/hero.records.json", subject: "prefab `hero`", text: text));
+    LoadRefusals no = LoadRefusals.make();
+    LiftedName n = liftAsset(trees: trees, key: "clip", component: "Stepper", whole: false, no: no);
+    if (!n.isNone()) { no.add(where: "test", what: "lifted " + n.name()); }
+    return no;
+}
+
+fn void refused(ref Tally t) {
+    LoadRefusals number = liftedFrom(text: "{ \"clip\": 3 }");
+    t.verdict(name: "liftAsset: a value that is not a path is refused, naming its file and subject, and lifts none",
+              why: said(no: number, line: "content/hero.records.json: prefab `hero`, `Stepper`: `clip` holds a file, written as its path inside the content folder (\"sounds/step.ogg\"), and it is 3"));
+    LoadRefusals slot = liftedFrom(text: "{ \"clip\": { \"slot\": 2 } }");
+    t.verdict(name: "liftAsset: a record never writes a handle's slot",
+              why: said(no: slot, line: "content/hero.records.json: prefab `hero`, `Stepper`: `clip` holds a file, written as its path inside the content folder (\"sounds/step.ogg\"), and it is {\"slot\":2}"));
+    LoadRefusals empty = liftedFrom(text: "{ \"clip\": \"\" }");
+    t.verdict(name: "liftAsset: an empty path is refused",
+              why: said(no: empty, line: "content/hero.records.json: prefab `hero`, `Stepper`: `clip` is an empty path, which names no file: write the path of a file inside the content folder (\"sounds/step.ogg\"), or leave the field out to name none"));
+    LoadRefusals up = liftedFrom(text: "{ \"clip\": \"../secret.bin\" }");
+    t.verdict(name: "liftAsset: a path of the wrong form is refused in assetPathRefusal's words, and lifts none",
+              why: said(no: up, line: "content/hero.records.json: prefab `hero`, `Stepper`: `clip` names `../secret.bin`, which has a `.` or `..` folder: write the path itself"));
+    DynamicArray<Subtree> trees = DynamicArray.empty();
+    trees.add(item: treeOf(file: "content/hero.records.json", subject: "prefab `hero`", text: "{ \"clip\": 3, \"gain\": 2 }"));
+    LoadRefusals laid = LoadRefusals.make();
+    LiftedName n = liftAsset(trees: trees, key: "clip", component: "Stepper", whole: false, no: laid);
+    Stepper s = Stepper.make();
+    LoadRefusals merged = LoadRefusals.make();
+    layOver::<Stepper>(into: s, trees: trees, component: "Stepper", no: merged);
+    t.verdict(name: "liftAsset: a refused value is lifted all the same, so the strict reader does not refuse it again",
+              why: !merged.any() && s.gain == 2 ? "" : lines(no: merged));
+}
+
+// "" when `path` is refused with `want`, else what was said of it.
+fn string form(const ref string path, const ref string want) {
+    string got = assetPathRefusal(path: path);
+    return got == want ? "" : "said `" + got + "` of `" + path + "`";
+}
+
+fn void forms(ref Tally t) {
+    string fine = form(path: "sounds/forest/step_01.ogg", want: "") + form(path: "a.bin", want: "")
+        + form(path: "Models/Crate-2.glb", want: "");
+    t.verdict(name: "assetPathRefusal: a path inside the content folder is fine", why: fine);
+    t.verdict(name: "assetPathRefusal: a path from the root is refused",
+              why: form(path: "/sounds/step.ogg", want: "which starts with `/`: write it from inside the content folder, as `sounds/step.ogg`"));
+    t.verdict(name: "assetPathRefusal: a backslash is refused",
+              why: form(path: "sounds\\step.ogg", want: "which holds a `\\`: separate its folders with `/`"));
+    t.verdict(name: "assetPathRefusal: a drive or a URL is refused",
+              why: form(path: "C:/step.ogg", want: "which holds a `:`, as a drive or a URL does: write it from inside the content folder, as `sounds/step.ogg`")
+                   + form(path: "https://host/step.ogg", want: "which holds a `:`, as a drive or a URL does: write it from inside the content folder, as `sounds/step.ogg`"));
+    t.verdict(name: "assetPathRefusal: an empty folder name is refused, inside or at its end",
+              why: form(path: "sounds//step.ogg", want: "which has an empty folder name (`//`, or a `/` at its end)")
+                   + form(path: "sounds/", want: "which has an empty folder name (`//`, or a `/` at its end)"));
+    t.verdict(name: "assetPathRefusal: a `.` or `..` folder is refused",
+              why: form(path: "sounds/./step.ogg", want: "which has a `.` or `..` folder: write the path itself")
+                   + form(path: "sounds/../step.ogg", want: "which has a `.` or `..` folder: write the path itself")
+                   + form(path: "..", want: "which has a `.` or `..` folder: write the path itself"));
+    t.verdict(name: "assetPathRefusal: a hidden name, which a content folder leaves out, is refused",
+              why: form(path: "sounds/.cache/step.ogg", want: "whose `.cache` starts with `.`, which a content folder leaves out")
+                   + form(path: ".step.ogg", want: "whose `.step.ogg` starts with `.`, which a content folder leaves out"));
+    t.verdict(name: "assetPathRefusal: a records file is refused",
+              why: form(path: "hero.records.json", want: "which is a records file, read as records: name an asset file")
+                   + form(path: "scenes/yard/zone.0.0.records.json", want: "which is a records file, read as records: name an asset file"));
+}
+
+// A manifest of `source` listing `paths`, each with a hash of its own made from `mark`.
+fn AssetManifest manifestNamed(const ref string source, const ref DynamicArray<string> paths, const ref string mark) {
+    SortedMap<string, ManifestEntry> files = SortedMap.empty();
+    int64 size = 10;
+    foreach (const ref string p in paths.iterConst()) {
+        files.put(key: copy p, value: ManifestEntry.of(sha256: mark + p, size: size));
+        size = size + 1;
+    }
+    return AssetManifest.of(source: copy source, files: give files);
+}
+
+fn DynamicArray<string> pathsOf(const ref string a, const ref string b) {
+    DynamicArray<string> ps = DynamicArray.empty();
+    ps.add(item: copy a);
+    if (!b.isEmpty()) { ps.add(item: copy b); }
+    return ps;
+}
+
+fn string slotOf(const ref AssetTable table, const ref string path) {
+    Optional<uint32> s = table.slotOf(path: path);
+    return match (s) { case Some(value: n): "${n}"; case None: "none"; };
+}
+
+unsafe fn void tabled(ref Tally t) {
+    DynamicArray<AssetManifest> both = DynamicArray.empty();
+    both.add(item: manifestNamed(source: "kyoten", paths: pathsOf(a: "textures/a.png", b: "z.bin"), mark: "e:"));
+    both.add(item: manifestNamed(source: "hello", paths: pathsOf(a: "sounds/step.ogg", b: "B.bin"), mark: "g:"));
+    AssetTable tab = AssetTable.of(manifests: both);
+    string got = slotOf(table: tab, path: "B.bin") + " " + slotOf(table: tab, path: "sounds/step.ogg") + " "
+        + slotOf(table: tab, path: "textures/a.png") + " " + slotOf(table: tab, path: "z.bin");
+    isize n = tab.length();
+    t.verdict(name: "AssetTable: every path of every source, sorted bytewise, its slot its place",
+              why: got == "0 1 2 3" && n == 4 ? "" : "slots ${got}, ${n} files");
+    t.verdict(name: "AssetTable: a slot gives back its path, its source, its hash and its size",
+              why: tab.pathAt(slot: 2) == "textures/a.png" && tab.sourceAt(slot: 2) == 0 && tab.sourceAt(slot: 1) == 1
+                   && tab.sha256At(slot: 1) == "g:sounds/step.ogg" && tab.sizeAt(slot: 0) == 11 ? "" : "read back wrong");
+    t.verdict(name: "AssetTable: a path no source lists has no slot", why: slotOf(table: tab, path: "c.bin") == "none" ? "" : "found");
+
+    DynamicArray<AssetManifest> over = DynamicArray.empty();
+    over.add(item: manifestNamed(source: "hello", paths: pathsOf(a: "models/crate.glb", b: "sounds/step.ogg"), mark: "low:"));
+    over.add(item: manifestNamed(source: "local", paths: pathsOf(a: "models/crate.glb", b: ""), mark: "high:"));
+    AssetTable laid = AssetTable.of(manifests: over);
+    isize m = laid.length();
+    t.verdict(name: "AssetTable: a path two sources list names the higher source's file, in one slot",
+              why: m == 2 && slotOf(table: laid, path: "models/crate.glb") == "0" && laid.sourceAt(slot: 0) == 1
+                   && laid.sha256At(slot: 0) == "high:models/crate.glb" && laid.sourceAt(slot: 1) == 0 ? "" : "${m} files");
+}
+
+fn LiftedName liftedPath(const ref string path) {
+    return LiftedName.of(name: copy path, file: "content/hero.records.json", subject: "prefab `hero`",
+                         said: "prefab `hero`, `Stepper`: `clip`");
+}
+
+unsafe fn void namedAsset(ref Tally t) {
+    DynamicArray<AssetManifest> one = DynamicArray.empty();
+    one.add(item: manifestNamed(source: "hello", paths: pathsOf(a: "sounds/a.ogg", b: "sounds/b.ogg"), mark: "g:"));
+    AssetTable tab = AssetTable.of(manifests: one);
+    LoadRefusals no = LoadRefusals.make();
+    Asset<Bytes> b = assetNamed::<Bytes>(table: tab, lifted: liftedPath(path: "sounds/b.ogg"), no: no);
+    uint32 slot = b.slot();
+    t.verdict(name: "assetNamed: a path the table lists gives its slot's handle",
+              why: slot == 1 && !no.any() ? "" : "slot ${slot}, " + lines(no: no));
+    Asset<Bytes> none = assetNamed::<Bytes>(table: tab, lifted: LiftedName.none(), no: no);
+    t.verdict(name: "assetNamed: nothing lifted gives the handle that names no file",
+              why: none.slot() == 4294967295 && !no.any() ? "" : lines(no: no));
+    Asset<Bytes> lost = assetNamed::<Bytes>(table: tab, lifted: liftedPath(path: "sounds/c.ogg"), no: no);
+    t.verdict(name: "assetNamed: a path the table lacks is refused naming `kyoten generate`, and names no file",
+              why: lost.slot() == 4294967295 ? said(no: no, line: "content/hero.records.json: prefab `hero`, `Stepper`: `clip` names `sounds/c.ogg`, which the asset manifest does not list: run `kyoten generate`")
+                   : "named a file");
+}
+
+fn string manifestShown(const ref AssetManifest m) {
+    isize n = m.files().length();
+    return m.source() + " ${n}";
+}
+
+fn void manifests(ref Tally t) {
+    DynamicArray<string> ps = pathsOf(a: "sounds/a.ogg", b: "B.bin");
+    AssetManifest made = manifestNamed(source: "hello", paths: ps, mark: "h:");
+    Result<string, Owned<Error>> written = serializeJsonBuffer(v: made);
+    string text = match (give written) { case Ok(value: s): give s; case Err(error: e): ""; };
+    string want = "{\"format\":1,\"source\":\"hello\",\"files\":{\"B.bin\":{\"sha256\":\"h:B.bin\",\"size\":11},\"sounds/a.ogg\":{\"sha256\":\"h:sounds/a.ogg\",\"size\":10}}}";
+    t.verdict(name: "AssetManifest: written as its format, its source and its files by path, sorted",
+              why: text == want ? "" : "written " + text);
+    LoadRefusals no = LoadRefusals.make();
+    Optional<AssetManifest> read = manifestOf(text: text, file: "out/kyoten/assets/hello.json", no: no);
+    string back = match (read) { case Some(value: m): manifestShown(m: m); case None: "refused"; };
+    t.verdict(name: "manifestOf: reads a manifest back", why: back == "hello 2" && !no.any() ? "" : back + ", " + lines(no: no));
+    LoadRefusals stray = LoadRefusals.make();
+    Optional<AssetManifest> odd = manifestOf(text: "{\"format\":1,\"source\":\"hello\",\"files\":{},\"extra\":1}",
+                                             file: "out/kyoten/assets/hello.json", no: stray);
+    bool refusedOdd = match (odd) { case Some(value: m): false; case None: true; };
+    t.verdict(name: "manifestOf: reads strictly, refusing what it does not know and naming `kyoten generate`",
+              why: refusedOdd && stray.count() == 1 && stray.lines()[0].startsWith(prefix: "out/kyoten/assets/hello.json: ")
+                   && stray.lines()[0].endsWith(suffix: ": run `kyoten generate`") ? "" : lines(no: stray));
+    LoadRefusals old = LoadRefusals.make();
+    Optional<AssetManifest> other = manifestOf(text: "{\"format\":2,\"source\":\"hello\",\"files\":{}}",
+                                               file: "out/kyoten/assets/hello.json", no: old);
+    bool refusedOther = match (other) { case Some(value: m): false; case None: true; };
+    t.verdict(name: "manifestOf: a manifest of another format is refused, naming `kyoten generate`",
+              why: refusedOther ? said(no: old, line: "out/kyoten/assets/hello.json: is a manifest of format 2, and this engine reads format 1: run `kyoten generate`") : "read");
+    LoadRefusals later = LoadRefusals.make();
+    Optional<AssetManifest> newer = manifestOf(text: "{\"format\":2,\"source\":\"hello\",\"files\":{},\"packs\":[]}",
+                                               file: "out/kyoten/assets/hello.json", no: later);
+    t.verdict(name: "manifestOf: its format is read first, so a later format's fields are not what it is refused for",
+              why: said(no: later, line: "out/kyoten/assets/hello.json: is a manifest of format 2, and this engine reads format 1: run `kyoten generate`"));
+    LoadRefusals bare = LoadRefusals.make();
+    Optional<AssetManifest> unstated = manifestOf(text: "{\"source\":\"hello\",\"files\":{}}", file: "out/kyoten/assets/hello.json", no: bare);
+    bool refusedBare = match (unstated) { case Some(value: m): false; case None: true; };
+    t.verdict(name: "manifestOf: a manifest that states no format is refused, naming `kyoten generate`",
+              why: refusedBare ? said(no: bare, line: "out/kyoten/assets/hello.json: states no format, as an asset manifest does: run `kyoten generate`") : "read");
+    LoadRefusals torn = LoadRefusals.make();
+    Optional<AssetManifest> cut = manifestOf(text: "{\"format\":1,", file: "out/kyoten/assets/hello.json", no: torn);
+    bool refusedCut = match (cut) { case Some(value: m): false; case None: true; };
+    t.verdict(name: "manifestOf: text that is no JSON is refused, naming `kyoten generate`",
+              why: refusedCut && torn.count() == 1 && torn.lines()[0].startsWith(prefix: "out/kyoten/assets/hello.json: ")
+                   && torn.lines()[0].endsWith(suffix: ": run `kyoten generate`") ? "" : lines(no: torn));
+}
+
+// The folder source on a folder the test writes, as content_tests' does.
+@compileFor(ARCH_WASM32)
+fn string assetScratch() { return "/tmp/kyotentests-assets"; }
+@compileFor(!ARCH_WASM32)
+fn string assetScratch() {
+    Optional<string> exe = programPath();
+    string path = match (give exe) { case Some(value: p): give p; case None: "."; };
+    Optional<string> dir = parent(path: path);
+    string at = match (give dir) { case Some(value: d): give d; case None: "."; };
+    return at.replace(old: "\\", with: "/") + "/asset-fixture";
+}
+
+fn string held(const ref FolderSource f, const ref string path) {
+    Optional<string> h = f.heldAs(path: path);
+    return match (give h) { case Some(value: p): give p; case None: "none"; };
+}
+
+unsafe fn void folderHeld(ref Tally t) {
+    string root = assetScratch();
+    Result<Unit, IoError> gone = removeDirAll(path: root);
+    Result<Unit, IoError> made = createDirAll(path: root + "/Models/Props");
+    Result<isize, IoError> a = writeText(path: root + "/Models/Props/Crate.glb", text: "glTF");
+    Result<isize, IoError> b = writeText(path: root + "/step.ogg", text: "OggS");
+    Result<FolderSource, IoError> opened = FolderSource.open(root: root, label: "content");
+    match (give opened) {
+        case Ok(value: f): {
+            t.verdict(name: "FolderSource: holds a file at its path, spelled as its file is",
+                      why: held(f: f, path: "Models/Props/Crate.glb") == "Models/Props/Crate.glb" && held(f: f, path: "step.ogg") == "step.ogg"
+                           ? "" : held(f: f, path: "Models/Props/Crate.glb"));
+            t.verdict(name: "FolderSource: a path spelled in another case finds the file, spelled as the file is",
+                      why: held(f: f, path: "models/props/crate.glb") == "Models/Props/Crate.glb" ? "" : held(f: f, path: "models/props/crate.glb"));
+            t.verdict(name: "FolderSource: holds no file where there is none, and a folder is no file",
+                      why: held(f: f, path: "Models/Props/Barrel.glb") == "none" && held(f: f, path: "Models/Props") == "none"
+                           && held(f: f, path: "step.ogg/more") == "none" ? "" : "held one");
+            t.verdict(name: "FolderSource: lists no asset file among its records files",
+                      why: f.files().length() == 0 ? "" : "listed one");
+        }
+        case Err(error: e): {
+            string m = e.message();
+            t.verdict(name: "FolderSource: holds a file at its path, spelled as its file is", why: "not opened: ${m}");
+        }
+    };
+    Result<Unit, IoError> after = removeDirAll(path: root);
+}
+
+unsafe fn void contentAssetTests(ref Tally t) {
+    lifted(t: t);
+    whole(t: t);
+    refused(t: t);
+    forms(t: t);
+    tabled(t: t);
+    namedAsset(t: t);
+    manifests(t: t);
+    folderHeld(t: t);
+}
