@@ -1,0 +1,367 @@
+// A component's `Asset<K>` fields as records write them, and the asset manifests `kyoten generate` writes
+// (content-delivery-tool.md § Decided, 2026-12-19, questions 16, 17, 20 and 21). A record writes an `Asset<K>` field as
+// the path of a file inside the content folder, which the loader turns into the file's handle through the stack's asset
+// table. The build reads each path as the loader will, through kyoten::content's own `liftAsset`, so the two refuse in
+// the same words, variants, placements and content layers applied, and then finds the file through the stack's sources,
+// each asked whether it holds the path, highest first, as the loader's table resolves it:
+//
+// - a value that is not a path, an empty one, or one of the wrong form (kyoten::content's `assetPathRefusal`);
+// - a path no source holds as a file, or one spelled otherwise than its file, which a case-sensitive file system would
+//   not find;
+// - an `Asset<K>` field its serialization reads that is not public, which the loader could not set;
+// - and a kind other than the engine's `Bytes`, whose extensions the build cannot read until kama's query gives a
+//   type's constant (KY-92), so no file passes a check nothing made.
+//
+// Then each source's manifest: the files of its own a record names, each with its SHA-256 and size, written to the
+// game's `out/kyoten/assets/<source>.json`. A file's hash is kept in `out/kyoten/hashes.json` between runs, by its size,
+// times and identity, and hashed again when one differs or when it is not older than the cache's own writing, git's
+// rule for a racily clean entry.
+
+import { core::println, std::collections::DynamicArray, std::collections::SortedMap, std::io::IoError,
+         std::memory::Owned, std::fs::exists, std::fs::canonicalPath, std::fs::stat, std::fs::Metadata, std::fs::File,
+         std::fs::OpenMode, std::fs::readDir, std::fs::readText, std::digest::sha256::Sha256, std::encoding::hex::encode,
+         std::serialization::text::json::serializeJsonBuffer, std::serialization::text::json::deserializeJsonBuffer,
+         kyoten::content::LoadRefusals, kyoten::content::Subtree, kyoten::content::Placement,
+         kyoten::content::LiftedName, kyoten::content::liftAsset, kyoten::content::FolderSource,
+         kyoten::content::ContentSource, kyoten::content::AssetManifest, kyoten::content::ManifestEntry,
+         kyoten::content::subjectOf, Manifest, Dependency, Records, Index, AssetField, Refusals, Family, Component,
+         spellingsOf, shownName, addOnce, writeIfChanged, removeFile };
+
+export { BuildSource, AssetSources, NamedFiles, Manifests, assetSources, checkAssets, checkPlacedAssets, makeManifests, writeManifests };
+
+// The kind the build reads every file of: the engine's raw bytes, which reads any file.
+fn string bytesKind() { return "kyoten::frame::Bytes"; }
+
+// One source of the stack at build: its name, which its manifest is named by (its package's), and its folder.
+type resource BuildSource {
+    string sourceName = "";
+    string rootDir = "";
+    FolderSource folder;
+
+    public ctor of(string name, string root, FolderSource folder) {
+        this.sourceName = give name;
+        this.rootDir = give root;
+        this.folder = give folder;
+    }
+
+    public const fn const ref string name() { return this.sourceName; }
+    public const fn const ref string root() { return this.rootDir; }
+    // The path of the file it holds at `path`, spelled as its file is; None where it holds none.
+    public unsafe const fn Optional<string> heldAs(const ref string path) { return this.folder.heldAs(path: path); }
+}
+
+// The stack's sources at build, lowest first, as the loader stacks them: the engine's content folder, then the game's.
+type resource AssetSources {
+    DynamicArray<BuildSource> list = DynamicArray.empty();
+
+    public ctor make() { }
+    public fn void add(BuildSource s) { this.list.add(item: give s); }
+    public const fn isize length() { return this.list.length(); }
+    public const fn const ref BuildSource at(isize i) { return this.list[i]; }
+}
+
+// The folder at `dir`, as `name`, opened into `sources`, its root made absolute and `/`-separated, so each file the
+// hash cache keeps is keyed by one spelling of its path; one that cannot be listed is refused.
+unsafe fn void addFolder(ref AssetSources sources, const ref string name, const ref string dir, const ref string label,
+                         ref Refusals no) {
+    Result<string, IoError> c = canonicalPath(path: dir);
+    string found = match (give c) { case Ok(value: p): give p; case Err(error: e): copy dir; };
+    string root = found.replace(old: "\\", with: "/");
+    Result<FolderSource, IoError> opened = FolderSource.open(root: root, label: label);
+    match (give opened) {
+        case Ok(value: f): { sources.add(s: BuildSource.of(name: copy name, root: copy root, folder: give f)); }
+        case Err(error: e): { string why = e.message(); no.add(where: label, what: "cannot be listed: ${why}"); }
+    };
+}
+
+// The stack's sources at build: the engine's `content/`, found where the game's manifest has the engine, as
+// `kyoten`, then the game's own, by its package's name.
+unsafe fn AssetSources assetSources(const ref Manifest game, ref Refusals no) {
+    AssetSources sources = AssetSources.make();
+    foreach (const ref Dependency d in game.deps().iterConst()) {
+        if (d.name() != "kyoten" || !exists(path: d.root() + "/content")) { continue; }
+        addFolder(sources: sources, name: "kyoten", dir: d.root() + "/content", label: "kyoten: content", no: no);
+    }
+    if (exists(path: game.root() + "/content")) {
+        addFolder(sources: sources, name: game.name(), dir: game.root() + "/content", label: "content", no: no);
+    }
+    return sources;
+}
+
+// Each file a record names, by its path, with the place in the stack of the source holding it.
+type resource NamedFiles {
+    SortedMap<string, isize> held = SortedMap.empty();
+
+    public ctor make() { }
+    public fn void put(const ref string path, isize source) { this.held.put(key: copy path, value: source); }
+    public const fn isize length() { return this.held.length(); }
+    public const fn const ref SortedMap<string, isize> files() { return this.held; }
+}
+
+// The file `lifted` names, found through `sources`, highest first, into `named`; refused into `found` where no source
+// holds it as a file, or holds it spelled otherwise.
+unsafe fn void findFile(const ref LiftedName lifted, const ref AssetSources sources, ref NamedFiles named,
+                        ref LoadRefusals found) {
+    if (lifted.isNone()) { return; }
+    string path = copy lifted.name();
+    isize i = sources.length() - 1;
+    while (i >= 0) {
+        Optional<string> held = sources.at(i: i).heldAs(path: path);
+        match (give held) {
+            case Some(value: spelled): {
+                if (spelled != path) {
+                    found.add(where: lifted.file(), what: lifted.said() + " names `" + path + "`, which is spelled `" + spelled + "`: write it so, as a case-sensitive file system finds it");
+                } else {
+                    named.put(path: path, source: i);
+                }
+                return;
+            }
+            case None: { }
+        };
+        i = i - 1;
+    }
+    found.add(where: lifted.file(), what: lifted.said() + " names `" + path + "`, which no content folder holds as a file");
+}
+
+// Whether `a` is a field the build reads: public, and of a kind it reads. One that is not is refused once, naming its
+// file.
+fn bool readable(const ref AssetField a, const ref string shown, ref SortedMap<string, bool> said, ref Refusals no) {
+    string line = "";
+    if (!a.isPublic()) {
+        line = a.file() + ": `" + shown + "`'s `" + a.name() + "` is an `Asset` its serialization reads, which a record writes as a file's path and the loader sets: make it `public`, or `@skip` it to keep it out of records";
+    } else if (a.kind() != bytesKind()) {
+        line = a.file() + ": `" + shown + "`'s `" + a.name() + "` is an `Asset` of `" + a.kind() + "`, whose extensions the build cannot read yet, since kama's query gives no constant's value (KY-92): hold an `Asset<Bytes>` until it can";
+    }
+    if (line.isEmpty()) { return true; }
+    if (!said.contains(key: line)) {
+        said.put(key: copy line, value: true);
+        no.addLine(line: line);
+    }
+    return false;
+}
+
+// The `Asset<K>` fields of every entity the content makes, its prefabs and their children, as records write them,
+// each file found into `named`.
+unsafe fn void checkAssets(const ref Records r, const ref Index idx, const ref DynamicArray<Family> families,
+                           const ref AssetSources sources, ref NamedFiles named, ref Refusals no) {
+    SortedMap<string, bool> said = SortedMap.empty();
+    foreach (const ref Family f in families.iterConst()) {
+        foreach (const ref Component c in f.components().iterConst()) {
+            string shown = shownName(c: c, idx: idx);
+            bool whole = !idx.defaultAt(path: c.path());
+            DynamicArray<string> spellings = spellingsOf(c: c, idx: idx);
+            foreach (const ref AssetField a in idx.assetsAt(path: c.path()).iterConst()) {
+                if (!readable(a: a, shown: shown, said: said, no: no)) { continue; }
+                foreach (const ref string e in f.members().iterConst()) {
+                    LoadRefusals quiet = LoadRefusals.make();
+                    DynamicArray<Subtree> trees = r.content().subtreesOf(prefab: e, spellings: spellings, no: quiet);
+                    LoadRefusals found = LoadRefusals.make();
+                    LiftedName lifted = liftAsset(trees: trees, key: a.key(), component: shown, whole: whole, no: found);
+                    findFile(lifted: lifted, sources: sources, named: named, found: found);
+                    addOnce(found: found, said: said, no: no);
+                }
+            }
+        }
+    }
+}
+
+// The `Asset<K>` fields a placement's values set, read as the loader's `lay_` function reads them.
+unsafe fn void checkPlacedAssets(const ref Placement p, const ref Family f, const ref Index idx,
+                                 const ref AssetSources sources, ref NamedFiles named, ref LoadRefusals found) {
+    foreach (const ref Component c in f.components().iterConst()) {
+        string shown = shownName(c: c, idx: idx);
+        DynamicArray<string> spellings = spellingsOf(c: c, idx: idx);
+        foreach (const ref AssetField a in idx.assetsAt(path: c.path()).iterConst()) {
+            if (!a.isPublic() || a.kind() != bytesKind()) { continue; }
+            DynamicArray<Subtree> trees = p.subtreesOf(spellings: spellings);
+            LiftedName lifted = liftAsset(trees: trees, key: a.key(), component: shown, whole: false, no: found);
+            findFile(lifted: lifted, sources: sources, named: named, found: found);
+        }
+    }
+}
+
+// What the hash cache keeps of a file: its size, its times and its identity, which say it is unchanged, and its SHA-256.
+@generate(Serializable, Deserializable)
+type resource HashedFile {
+    @field(name: "size") int64 byteCount = 0;
+    @field(name: "modified") int64 modifiedNanos = 0;
+    @field(name: "changed") int64 changedNanos = 0;
+    @field(name: "id") string fileId = "";
+    @field(name: "sha256") string shaHex = "";
+
+    public default ctor empty() { }
+    public ctor of(int64 size, int64 modified, int64 changed, string id, string sha256) {
+        this.byteCount = size;
+        this.modifiedNanos = modified;
+        this.changedNanos = changed;
+        this.fileId = give id;
+        this.shaHex = give sha256;
+    }
+
+    public const fn int64 size() { return this.byteCount; }
+    public const fn int64 modified() { return this.modifiedNanos; }
+    public const fn int64 changed() { return this.changedNanos; }
+    public const fn const ref string id() { return this.fileId; }
+    public const fn const ref string sha256() { return this.shaHex; }
+    // Whether it describes the same bytes as `other`, a file just stat'ed, its hash aside.
+    public const fn bool sameAs(const ref HashedFile other) {
+        return this.byteCount == other.byteCount && this.modifiedNanos == other.modifiedNanos
+            && this.changedNanos == other.changedNanos && this.fileId == other.fileId;
+    }
+}
+
+// The cache's format, raised whenever what it keeps changes, so a cache of another is read as empty.
+fn int32 hashCacheFormat() { return 1; }
+
+// `out/kyoten/hashes.json`: each file hashed, by its full path.
+@generate(Serializable, Deserializable)
+type resource HashCache {
+    @field(name: "format") int32 formatNumber = 0;
+    @field(name: "files") SortedMap<string, HashedFile> fileMap = SortedMap.empty();
+
+    public default ctor empty() { }
+    public ctor of(SortedMap<string, HashedFile> files) {
+        this.formatNumber = hashCacheFormat();
+        this.fileMap = give files;
+    }
+
+    public const fn int32 format() { return this.formatNumber; }
+    public const fn const ref SortedMap<string, HashedFile> files() { return this.fileMap; }
+}
+
+// The hash cache at `path`, empty where there is none, or one of another format.
+unsafe fn HashCache readHashCache(const ref string path) {
+    if (!exists(path: path)) { return HashCache.empty(); }
+    Result<string, IoError> text = readText(path: path);
+    string t = match (give text) { case Ok(value: s): give s; case Err(error: e): ""; };
+    Result<HashCache, Owned<Error>> read = deserializeJsonBuffer::<HashCache>(src: give t, strict: true);
+    HashCache c = match (give read) { case Ok(value: x): give x; case Err(error: e): HashCache.empty(); };
+    if (c.format() != hashCacheFormat()) { return HashCache.empty(); }
+    return c;
+}
+
+// A file's SHA-256 in lowercase hex, read 64 KiB at a time; "" where it cannot be read.
+unsafe fn string sha256Of(const ref string path) {
+    Result<File, IoError> opened = File.open(path: path, mode: OpenMode::Read);
+    File f = match (give opened) { case Ok(value: x): give x; case Err(error: e): { return ""; } };
+    DynamicArray<uint8> buf = DynamicArray.withCapacity(capacity: 65536);
+    while (buf.length() < 65536) { buf.add(item: 0ui8); }
+    Sha256 h = Sha256.make();
+    while (true) {
+        Result<isize, IoError> n = f.read(into: buf.viewMut());
+        isize got = match (n) { case Ok(value: k): k; case Err(error: e): -1; };
+        if (got < 0) { return ""; }
+        if (got == 0) { break; }
+        h.update(bytes: buf.slice(from: 0, count: got));
+    }
+    InlineArray<uint8>#(32) digest = h.finish();
+    return encode(bytes: digest.view());
+}
+
+// The manifest's name for a source's file: `out/kyoten/assets/<source>.json`.
+fn string manifestFile(const ref string source) { return "out/kyoten/assets/" + source + ".json"; }
+
+// The manifests a run writes, made before any is: each manifest's text by its file, the hash cache's text when any file
+// was hashed, and how many files the records name and how many were hashed.
+type resource Manifests {
+    SortedMap<string, string> texts = SortedMap.empty();
+    string cacheText = "";
+    isize namedCount = 0;
+    isize hashedCount = 0;
+
+    public ctor make() { }
+    public fn void put(string file, string text) { this.texts.put(key: give file, value: give text); }
+    public fn void holdCache(string text) { this.cacheText = give text; }
+    public fn void count(isize named, isize hashed) {
+        this.namedCount = named;
+        this.hashedCount = hashed;
+    }
+    public const fn const ref SortedMap<string, string> files() { return this.texts; }
+    public const fn const ref string cache() { return this.cacheText; }
+    public const fn isize named() { return this.namedCount; }
+    public const fn isize hashed() { return this.hashedCount; }
+}
+
+// Each source's manifest, made: each file named hashed, or its hash kept from `out/kyoten/hashes.json` (above); a file
+// that cannot be read is refused.
+unsafe fn Manifests makeManifests(const ref Manifest game, const ref AssetSources sources, const ref NamedFiles named,
+                                  ref Refusals no) {
+    Manifests made = Manifests.make();
+    string cachePath = game.root() + "/out/kyoten/hashes.json";
+    HashCache cache = readHashCache(path: cachePath);
+    int64 cacheWritten = 0;
+    Result<Metadata, IoError> cacheMd = stat(path: cachePath);
+    match (cacheMd) { case Ok(value: m): { cacheWritten = m.modified.asUnixNanos(); } case Err(error: e): { } };
+    SortedMap<string, HashedFile> kept = SortedMap.empty();
+    isize hashed = 0;
+    isize s = 0;
+    while (s < sources.length()) {
+        SortedMap<string, ManifestEntry> files = SortedMap.empty();
+        foreach (string path in named.files()) {
+            if (named.files().getRef(key: path) != s) { continue; }
+            string full = sources.at(i: s).root() + "/" + path;
+            Result<Metadata, IoError> md = stat(path: full);
+            HashedFile now = match (md) {
+                case Ok(value: m): HashedFile.of(size: cast<int64>(m.size), modified: m.modified.asUnixNanos(),
+                                                 changed: m.changed.asUnixNanos(), id: "${m.id}", sha256: "");
+                case Err(error: e): HashedFile.empty();
+            };
+            string sha = "";
+            // Kept only when it describes these bytes and was older than the cache's writing (racy-git).
+            if (cache.files().contains(key: full)) {
+                if (cache.files().getRef(key: full).sameAs(other: now) && now.modified() < cacheWritten) {
+                    sha = copy cache.files().getRef(key: full).sha256();
+                }
+            }
+            if (sha.isEmpty()) {
+                sha = sha256Of(path: full);
+                hashed = hashed + 1;
+            }
+            if (sha.isEmpty()) {
+                no.add(where: sources.at(i: s).name() + ": " + path, what: "cannot be read to hash it");
+                continue;
+            }
+            files.put(key: copy path, value: ManifestEntry.of(sha256: copy sha, size: now.size()));
+            kept.put(key: copy full, value: HashedFile.of(size: now.size(), modified: now.modified(),
+                                                        changed: now.changed(), id: copy now.id(), sha256: give sha));
+        }
+        string file = manifestFile(source: sources.at(i: s).name());
+        AssetManifest m = AssetManifest.of(source: copy sources.at(i: s).name(), files: give files);
+        Result<string, Owned<Error>> text = serializeJsonBuffer(v: m);
+        match (give text) {
+            case Ok(value: t): { made.put(file: copy file, text: t + "\n"); }
+            case Err(error: e): { string why = e.message(); no.add(where: file, what: "cannot be written: ${why}"); }
+        };
+        s = s + 1;
+    }
+    HashCache c = HashCache.of(files: give kept);
+    if (hashed > 0) {
+        Result<string, Owned<Error>> text = serializeJsonBuffer(v: c);
+        match (give text) { case Ok(value: t): { made.holdCache(text: t + "\n"); } case Err(error: e): { } };
+    }
+    made.count(named: named.length(), hashed: hashed);
+    return made;
+}
+
+// The manifests written to the game's `out/kyoten/assets/`, any there of a source the stack no longer holds removed,
+// and the hash cache when a file was hashed. Prints how many files the records name and how many were hashed, when
+// they name any.
+unsafe fn void writeManifests(const ref Manifest game, const ref Manifests made) {
+    foreach (string file in made.files()) {
+        writeIfChanged(path: game.root() + "/" + file, text: made.files().getRef(key: file));
+    }
+    Result<DynamicArray<string>, IoError> there = readDir(path: game.root() + "/out/kyoten/assets");
+    match (there) {
+        case Ok(value: ns): {
+            foreach (const ref string n in ns.iterConst()) {
+                string f = "out/kyoten/assets/" + n;
+                if (!made.files().contains(key: f)) { removeFile(path: game.root() + "/" + f); }
+            }
+        }
+        case Err(error: e): { }
+    };
+    if (!made.cache().isEmpty()) { writeIfChanged(path: game.root() + "/out/kyoten/hashes.json", text: made.cache()); }
+    isize n = made.named();
+    isize h = made.hashed();
+    if (n > 0) { println(s: "kyoten: ${n} asset files named, ${h} hashed"); }
+}

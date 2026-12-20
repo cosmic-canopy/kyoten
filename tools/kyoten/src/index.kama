@@ -46,7 +46,7 @@ import { core::println, std::memory::replace, std::collections::DynamicArray, st
          std::serialization::text::json::deserializeJsonBuffer, std::serialization::text::json::serializeJsonBuffer,
          Kama, Manifest, Dependency, Refusals, readManifest, filesUnder, dirOf, lastOf };
 
-export { TypeEntry, TypeParamEntry, HandleField, FieldEntry, ParamEntry, FunctionEntry, CtorEntry, StaticEntry, Index, buildIndex,
+export { TypeEntry, TypeParamEntry, HandleField, AssetField, FieldEntry, ParamEntry, FunctionEntry, CtorEntry, StaticEntry, Index, buildIndex,
          libraryAdditive };
 
 // A type parameter as kama gives it (schema 2, KR-482): its name, and the contracts that bound it, by full path, each
@@ -90,6 +90,41 @@ type resource HandleField {
     public const fn const ref string file() { return this.fileName; }
 }
 
+// A component's field of type `Asset<K>` that its serialization reads (content-delivery-tool.md § Decided, 2026-12-19,
+// question 17): its name, the key a record writes it under, whether it is public, since the loader sets it from the
+// record's path, the file that declares it, and its kind's full path (`kyoten::frame::Bytes`).
+@generate(Serializable, Deserializable)
+type resource AssetField {
+    @field(name: "name") string fieldName = "";
+    @field(name: "key") string recordKey = "";
+    @field(name: "public", default) bool openField = false;
+    @field(name: "file") string fileName = "";
+    @field(name: "kind") string kindPath = "";
+
+    public default ctor empty() { }
+    public ctor make(string name, string key, bool open, string file, string kind) {
+        this.fieldName = give name;
+        this.recordKey = give key;
+        this.openField = open;
+        this.fileName = give file;
+        this.kindPath = give kind;
+    }
+
+    public const fn const ref string name() { return this.fieldName; }
+    public const fn const ref string key() { return this.recordKey; }
+    public const fn bool isPublic() { return this.openField; }
+    public const fn const ref string file() { return this.fileName; }
+    public const fn const ref string kind() { return this.kindPath; }
+}
+
+// The kind of an `Asset<K>` a field's type resolved to, `kyoten::frame::Bytes` of
+// `kyoten::frame::Asset<kyoten::frame::Bytes>`, or "" for any other type.
+fn string assetKindOf(const ref string path) {
+    string head = "kyoten::frame::Asset<";
+    if (!path.startsWith(prefix: head) || !path.endsWith(suffix: ">")) { return ""; }
+    return path.substring(start: head.length(), end: path.length() - 1);
+}
+
 // A field of a type as kama's answer gives it (KR-520): its name, the path its type resolved to (`std::math::F32Vec3`,
 // a primitive's own name), whether it is public, and whether it is `@skip`ped, its `wire` `{"skip":true}`. A sum made
 // field by field adds each (components § Decided, 2026-12-14).
@@ -127,6 +162,7 @@ type resource TypeEntry {
     @field(name: "typeParams", default) DynamicArray<TypeParamEntry> typeParamList = DynamicArray.empty();
     @field(name: "implements", default) DynamicArray<string> implementedList = DynamicArray.empty();
     @field(name: "handles", default) DynamicArray<HandleField> handleList = DynamicArray.empty();
+    @field(name: "assets", default) DynamicArray<AssetField> assetList = DynamicArray.empty();
     @field(name: "fields", default) DynamicArray<FieldEntry> fieldList = DynamicArray.empty();
 
     public default ctor empty() { }
@@ -158,6 +194,9 @@ type resource TypeEntry {
     // Its fields of type `Handle` that its serialization reads, in declaration order; none for most types.
     public const fn const ref DynamicArray<HandleField> handles() { return this.handleList; }
     public fn void holdHandles(DynamicArray<HandleField> held) { this.handleList = give held; }
+    // Its fields of type `Asset<K>` that its serialization reads, in declaration order; none for most types.
+    public const fn const ref DynamicArray<AssetField> assets() { return this.assetList; }
+    public fn void holdAssets(DynamicArray<AssetField> held) { this.assetList = give held; }
     // Every field it declares, in declaration order.
     public const fn const ref DynamicArray<FieldEntry> fields() { return this.fieldList; }
     public fn void holdFields(DynamicArray<FieldEntry> held) { this.fieldList = give held; }
@@ -270,8 +309,9 @@ type resource StaticEntry {
 // hook that may fail names (physics.md § Decided, 2026-12-06, question 14); 5 a type's own kind, generic or not, its
 // type parameters and the contracts it implements, and a parameter's `const` as kama marks it (schema 2 and 3, closing
 // KY-75 and KY-78); 6 a type's `Handle` fields (KR-520, closing KY-83); 7 every field of a type, with its type, whether it
-// is public and whether it is `@skip`ped (components § Decided, 2026-12-14); before 1, none was written.
-fn int32 cacheFormat() { return 7; }
+// is public and whether it is `@skip`ped (components § Decided, 2026-12-14); 8 a type's `Asset<K>` fields
+// (content-delivery-tool.md § Decided, 2026-12-19); before 1, none was written.
+fn int32 cacheFormat() { return 8; }
 
 // A dependency's answer, as cached.
 @generate(Serializable, Deserializable)
@@ -314,6 +354,7 @@ type resource Index {
     DynamicArray<CtorEntry> ctorList = DynamicArray.empty();
     DynamicArray<StaticEntry> staticList = DynamicArray.empty();
     DynamicArray<HandleField> noHandles = DynamicArray.empty();
+    DynamicArray<AssetField> noAssets = DynamicArray.empty();
     DynamicArray<FieldEntry> noFields = DynamicArray.empty();
     string kamaVersionHeld = "";
 
@@ -395,6 +436,12 @@ type resource Index {
     public const fn const ref DynamicArray<HandleField> handlesAt(const ref string path) {
         foreach (const ref TypeEntry e in this.entries.iterConst()) { if (e.path() == path) { return e.handles(); } }
         return this.noHandles;
+    }
+
+    // The `Asset<K>` fields of the type at this full path that its serialization reads; none when none is there.
+    public const fn const ref DynamicArray<AssetField> assetsAt(const ref string path) {
+        foreach (const ref TypeEntry e in this.entries.iterConst()) { if (e.path() == path) { return e.assets(); } }
+        return this.noAssets;
     }
 
     // Every field of the type at this full path, in declaration order; none when none is there.
@@ -555,6 +602,7 @@ unsafe fn Optional<DynamicArray<TypeEntry>> ask(ref Kama kama, const ref Manifes
     DynamicArray<TypeEntry> found = DynamicArray.empty();
     SortedMap<string, bool> defaulted = SortedMap.empty();
     SortedMap<string, DynamicArray<HandleField>> handles = SortedMap.empty();
+    SortedMap<string, DynamicArray<AssetField>> assets = SortedMap.empty();
     SortedMap<string, DynamicArray<FieldEntry>> fields = SortedMap.empty();
     Optional<JsonValue> results = doc.get(key: "results");
     match (results) {
@@ -585,6 +633,17 @@ unsafe fn Optional<DynamicArray<TypeEntry>> ask(ref Kama kama, const ref Manifes
                                                                                    type: unscoped(path: textAt(doc: x, key: "path")),
                                                                                    open: flagAt(doc: x, key: "exported"),
                                                                                    skip: skippedAt(doc: x)));
+                            string assetKind = assetKindOf(path: unscoped(path: textAt(doc: x, key: "path")));
+                            if (!assetKind.isEmpty()) {
+                                string assetKey = wireKeyOf(doc: x);
+                                if (assetKey.isEmpty()) { continue; }
+                                string holder = module + "::" + textAt(doc: x, key: "container");
+                                if (!assets.contains(key: holder)) { assets.put(key: copy holder, value: DynamicArray.empty()); }
+                                assets.getRefMut(key: holder).add(item: AssetField.make(name: give name, key: give assetKey,
+                                                                                       open: flagAt(doc: x, key: "exported"),
+                                                                                       file: label + rel, kind: give assetKind));
+                                continue;
+                            }
                             if (unscoped(path: textAt(doc: x, key: "path")) != "kyoten::frame::Handle") { continue; }
                             string key = wireKeyOf(doc: x);
                             if (key.isEmpty()) { continue; }
@@ -634,6 +693,8 @@ unsafe fn Optional<DynamicArray<TypeEntry>> ask(ref Kama kama, const ref Manifes
         if (defaulted.contains(key: e.path())) { e.markDefault(); }
         Optional<DynamicArray<HandleField>> held = handles.remove(key: e.path());
         match (give held) { case Some(value: hs): { e.holdHandles(held: give hs); } case None: { } };
+        Optional<DynamicArray<AssetField>> named = assets.remove(key: e.path());
+        match (give named) { case Some(value: xs): { e.holdAssets(held: give xs); } case None: { } };
         Optional<DynamicArray<FieldEntry>> own = fields.remove(key: e.path());
         match (give own) { case Some(value: fs): { e.holdFields(held: give fs); } case None: { } };
     }

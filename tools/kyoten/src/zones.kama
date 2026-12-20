@@ -2,19 +2,19 @@
 // question 4 of 2026-11-09), so a typo is a build error and the loader refuses the same, in the same words, when a
 // mod's arrives at load: a placement naming no prefab, a `values` key naming no component of its prefab's family, a
 // layer group or a layer other than `main`, a zone other than the origin (KYR-61), a `Handle` field's path naming no
-// entity below the placed prefab (handles.kama), and a collision layer's name naming none of the game's
-// (collision_names.kama).
+// entity below the placed prefab (handles.kama), a collision layer's name naming none of the game's
+// (collision_names.kama), and an `Asset<K>` field's path naming no file a content folder holds (assets.kama).
 
 import { std::collections::DynamicArray, std::io::IoError, std::memory::Owned, std::fs::exists,
          kyoten::content::ContentSource, kyoten::content::FolderSource, kyoten::content::LayerStack,
          kyoten::content::Content, kyoten::content::Placement, kyoten::content::LoadRefusals,
          kyoten::content::readScene, Manifest, Records, Family, Component, Index, Refusals, spellingsOf, checkPlacedHandles,
-         checkPlacedCollisionLayers };
+         checkPlacedCollisionLayers, checkPlacedAssets, AssetSources, NamedFiles };
 
 export { checkZones };
 
 unsafe fn void checkZones(const ref Manifest game, const ref Records r, const ref DynamicArray<Family> families,
-                          const ref Index idx, ref Refusals no) {
+                          const ref Index idx, const ref AssetSources sources, ref NamedFiles named, ref Refusals no) {
     string root = game.root() + "/content";
     if (!exists(path: root)) { return; }
     Result<FolderSource, IoError> opened = FolderSource.open(root: root, label: "content");
@@ -36,6 +36,7 @@ unsafe fn void checkZones(const ref Manifest game, const ref Records r, const re
             }
             p.checkValues(spellings: keys, no: found);
             checkPlacedHandles(p: p, f: f, r: r, idx: idx, found: found);
+            checkPlacedAssets(p: p, f: f, idx: idx, sources: sources, named: named, found: found);
             checkPlacedCollisionLayers(p: p, f: f, r: r, idx: idx, found: found);
         }
     }

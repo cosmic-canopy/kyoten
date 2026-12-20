@@ -1,0 +1,12 @@
+{ "app": { "start": ["fine"], "firstScene": "yard" },
+  "prefabs": {
+    "fine": { "WorldTransform": {}, "Clip": { "clip": "sounds/step.ogg" }, "note": "names a file the content folder holds" },
+    "lost": { "WorldTransform": {}, "Clip": { "clip": "sounds/gone.ogg" }, "note": "names a file no content folder holds" },
+    "cased": { "WorldTransform": {}, "Clip": { "clip": "sounds/Step.ogg" }, "note": "names a file spelled otherwise" },
+    "up": { "WorldTransform": {}, "Clip": { "clip": "../secret.bin" }, "note": "names a file outside the content folder" },
+    "numbered": { "WorldTransform": {}, "Clip": { "clip": 3 }, "note": "names no path" },
+    "foldered": { "WorldTransform": {}, "Clip": { "clip": "sounds" }, "note": "names a folder" },
+    "recorded": { "WorldTransform": {}, "Clip": { "clip": "misfiled.records.json" }, "note": "names a records file" },
+    "hidden": { "WorldTransform": {}, "Hidden": {}, "note": "a private field" },
+    "paged": { "WorldTransform": {}, "Paged": { "page": "notes/a.txt" }, "note": "a kind of the game's own" },
+    "echoed": { "from": "lost", "note": "a variant laid from `lost`: its base's path is refused once" } } }

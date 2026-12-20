@@ -1,0 +1,72 @@
+// The filed fixture: an `Asset<K>` field written in records as the path of a file inside the content folder
+// (content-delivery-tool.md § Decided, 2026-12-19, questions 16, 17, 20 and 21). `stepper` names a file and, under the
+// key `backing`, a second, and its child's echo, read whole, names a third; `quiet`, a variant, re-points its clip and
+// keeps its base's backing; `silent` names none; and the first scene's placement `loud` re-points its clip. A sixth
+// file in the content folder is named by no record. `kyoten generate` writes each source's asset manifest, listing
+// each file of its own a record names with its SHA-256 and size, and keeps each file's hash between runs, hashing again
+// only a file written since.
+
+import { Tally, Setup, Ran, has, read, write, erase, eraseDir, ranAs, none, install, std::collections::DynamicArray,
+         std::io::IoError, std::fs::readFile, std::fs::writeFile, std::digest::sha256::Sha256,
+         std::encoding::hex::encode };
+
+export { filedTests };
+
+// A fixture file's bytes, none where it cannot be read.
+unsafe fn DynamicArray<uint8> bytesOf(const ref string path) {
+    Result<DynamicArray<uint8>, IoError> r = readFile(path: path);
+    return match (give r) { case Ok(value: b): give b; case Err(error: e): DynamicArray.empty(); };
+}
+
+// The entry the game's manifest holds for a file of its content folder, hashed here from the file itself.
+unsafe fn string entryOf(const ref Setup s, const ref string path) {
+    DynamicArray<uint8> bytes = bytesOf(path: s.fixture(at: "filed/content/" + path));
+    Sha256 h = Sha256.make();
+    h.update(bytes: bytes.view());
+    InlineArray<uint8>#(32) digest = h.finish();
+    string sha = encode(bytes: digest.view());
+    isize n = bytes.length();
+    return "\"" + path + "\":{\"sha256\":\"" + sha + "\",\"size\":${n}}";
+}
+
+unsafe fn Ran generated(ref Setup s) { return s.kyoten(command: "generate", game: "filed", more: none()); }
+
+unsafe fn void filedTests(ref Tally t, ref Setup s) {
+    install(t: t, s: s, game: "filed");
+    eraseDir(path: s.fixture(at: "filed/src/generated"));
+    eraseDir(path: s.fixture(at: "filed/out/kyoten/assets"));
+    erase(path: s.fixture(at: "filed/out/kyoten/hashes.json"));
+    write(path: s.fixture(at: "filed/out/kyoten/assets/gone.json"), text: "{}\n");
+
+    Ran first = generated(s: s);
+    ranAs(t: t, name: "filed: `kyoten generate`, components holding `Asset` fields written as paths, generated, each file named hashed",
+          r: first, want: 0, says: "kyoten: 5 asset files named, 5 hashed");
+    string game = read(path: s.fixture(at: "filed/out/kyoten/assets/filed.json"));
+    string want = "{\"format\":1,\"source\":\"filed\",\"files\":{" + entryOf(s: s, path: "data/loud.bin") + ","
+        + entryOf(s: s, path: "data/under.bin") + "," + entryOf(s: s, path: "sounds/Echo.wav") + ","
+        + entryOf(s: s, path: "sounds/quiet.ogg") + "," + entryOf(s: s, path: "sounds/step.ogg") + "}}\n";
+    t.verdict(name: "filed: the game's manifest lists each file a record names, by its path, sorted bytewise, with its SHA-256 and size: a prefab's, a key's, a child's read whole, a variant's and a placement's, and no other",
+              why: game == want ? "" : "wrote " + game + " where " + want);
+    string engine = read(path: s.fixture(at: "filed/out/kyoten/assets/kyoten.json"));
+    t.verdict(name: "filed: the engine's content folder has a manifest of its own, listing no file, since no record names one of its",
+              why: engine == "{\"format\":1,\"source\":\"kyoten\",\"files\":{}}\n" ? "" : "wrote " + engine);
+    t.verdict(name: "filed: a manifest of a source the stack does not hold is removed",
+              why: has(path: s.fixture(at: "filed/out/kyoten/assets/gone.json")) ? "kept gone.json" : "");
+    t.verdict(name: "filed: each file's hash is kept in out/kyoten/hashes.json",
+              why: read(path: s.fixture(at: "filed/out/kyoten/hashes.json")).contains(substring: "sounds/quiet.ogg") ? "" : "no cache");
+
+    Ran second = generated(s: s);
+    ranAs(t: t, name: "filed: a second run keeps each file's hash, hashing none", r: second, want: 0,
+          says: "kyoten: 5 asset files named, 0 hashed");
+
+    // The same bytes written again: the file's times move, so its kept hash is not trusted.
+    string quiet = s.fixture(at: "filed/content/sounds/quiet.ogg");
+    DynamicArray<uint8> bytes = bytesOf(path: quiet);
+    Result<isize, IoError> rewrote = writeFile(path: quiet, bytes: bytes);
+    Ran third = generated(s: s);
+    ranAs(t: t, name: "filed: a file written since the last run is hashed again, and no other", r: third, want: 0,
+          says: "kyoten: 5 asset files named, 1 hashed");
+    string again = read(path: s.fixture(at: "filed/out/kyoten/assets/filed.json"));
+    t.verdict(name: "filed: a file hashed again with the same bytes leaves its manifest as it was",
+              why: again == want ? "" : "wrote " + again);
+}

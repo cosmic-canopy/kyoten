@@ -1,0 +1,40 @@
+// The `Asset<K>` fields `kyoten generate` refuses (content-delivery-tool.md § Decided, 2026-12-19, questions 17, 20 and
+// 21): a clip whose records name files no content folder holds as written, a private field its serialization reads,
+// and a field of a kind of the game's own, whose extensions the build cannot read yet (KY-92).
+
+import { kyoten::frame::Asset, kyoten::frame::AssetKind, kyoten::frame::Bytes, std::collections::DynamicArray,
+         std::memory::Owned };
+
+export { Clip, Hidden, Text, Paged };
+
+@generate(Serializable, Deserializable)
+type value Clip {
+    @field public Asset<Bytes> clip;
+    public default ctor make() { this.clip = Asset::<Bytes>.none(); }
+}
+
+// A file in a field the loader could not set.
+@generate(Serializable, Deserializable)
+type value Hidden {
+    @field Asset<Bytes> data;
+    public default ctor make() { this.data = Asset::<Bytes>.none(); }
+}
+
+// A kind of the game's own: a text file's bytes.
+type resource Text implements AssetKind<This> {
+    DynamicArray<uint8> held;
+
+    public ctor Result<Text, Owned<Error>> read(DynamicArray<uint8> bytes) {
+        return Result::Ok(value: Text.keep(held: give bytes));
+    }
+
+    ctor keep(DynamicArray<uint8> held) { this.held = give held; }
+
+    public static fn string extensions() { return "txt"; }
+}
+
+@generate(Serializable, Deserializable)
+type value Paged {
+    @field public Asset<Text> page;
+    public default ctor make() { this.page = Asset::<Text>.none(); }
+}

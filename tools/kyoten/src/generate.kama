@@ -7,7 +7,8 @@
 // 2. The first pass writes `Actions` whole and the prefab types' names, so the game's imports resolve.
 // 3. kama is asked which types and functions the game and its dependencies declare; a module `static` in the game is
 //    refused; each prefab's components resolve, and each processor record meets its function, whose parameters are
-//    classified (the schedule).
+//    classified (the schedule); each `Asset<K>` field's file is found through the stack's sources, and each source's
+//    asset manifest made, its files hashed (assets.kama).
 // 4. The second pass writes the prefab types whole, then the tables, the passes and the world, and what this run did
 //    not write is deleted.
 //
@@ -19,7 +20,7 @@ import { core::println, core::eprintln, std::collections::DynamicArray, std::io:
          buildIndex, resolveFamilies, checkHandles, checkCollisionLayers, handleTrees, reservingFamilies, buildSchedule, checkSums, refuseMovingColliders, refuseShapelessBodies, refuseDynamicChildren, actionsKama, prefabsStub, prefabsKama, tablesKama, passesKama,
          worldKama, tablesFile, passesFile, worldFile, generatedFiles, checkHeaders, checkFence, checkFlags, checkBehindBackends, writeIfChanged, removeFile, checkZones, loaderKama, loaderFile,
          actionListLines, viewNameLines, worldFieldsOf, moduleOfPath, Component, std::collections::SortedMap, childOf,
-         collisionListing,
+         collisionListing, AssetSources, NamedFiles, Manifests, assetSources, checkAssets, makeManifests, writeManifests,
          kyoten::content::subjectOf };
 
 export { generate, clean };
@@ -61,10 +62,15 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game, bool list) {
     DynamicArray<Family> families = DynamicArray.empty();
     Schedule schedule = Schedule.make();
     DynamicArray<string> warnings = DynamicArray.empty();
+    AssetSources sources = AssetSources.make();
+    NamedFiles named = NamedFiles.make();
+    Manifests manifests = Manifests.make();
     if (!no.any()) {
         refuseStatics(idx: idx, no: no);
         families = resolveFamilies(r: records, idx: idx, no: no);
         checkHandles(r: records, idx: idx, families: families, no: no);
+        sources = assetSources(game: game, no: no);
+        checkAssets(r: records, idx: idx, families: families, sources: sources, named: named, no: no);
         checkCollisionLayers(r: records, idx: idx, families: families, no: no);
         checkGeneratedImports(game: game, r: records, families: families, no: no);
         schedule = buildSchedule(r: records, idx: idx, game: game, families: families, warnings: warnings, no: no);
@@ -72,7 +78,9 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game, bool list) {
         refuseMovingColliders(r: records, families: families, s: schedule, no: no);
         refuseShapelessBodies(r: records, families: families, no: no);
         refuseDynamicChildren(r: records, families: families, idx: idx, no: no);
-        checkZones(game: game, r: records, families: families, idx: idx, no: no);
+        checkZones(game: game, r: records, families: families, idx: idx, sources: sources, named: named, no: no);
+        // Hashed before anything is written, so a file that cannot be read leaves every file as it was.
+        if (!no.any()) { manifests = makeManifests(game: game, sources: sources, named: named, no: no); }
     }
     foreach (const ref string w in warnings.iterConst()) { eprintln(s: "kyoten: warning: ${w}"); }
     if (no.any()) {
@@ -132,6 +140,7 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game, bool list) {
                                                                        reserving: reserving,
                                                                        rows: records.collisionMatrixRows()));
     written.add(item: give loader);
+    writeManifests(game: game, made: manifests);
     foreach (const ref string f in before.iterConst()) {
         if (!written.contains(item: f)) { removeFile(path: game.root() + "/" + f); }
     }

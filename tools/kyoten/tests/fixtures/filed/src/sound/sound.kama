@@ -1,0 +1,46 @@
+// An `Asset<K>` field written in records as the path of a file inside the content folder (content-delivery-tool.md
+// § Decided, 2026-12-19, questions 17, 20 and 21). A clip names a file and, under the key `backing`, a second; an echo,
+// which elects no `default ctor`, is read whole. Each shows the slot of the file each field names, and a field the
+// records leave out names no file.
+
+import { core::println, kyoten::frame::Asset, kyoten::frame::Bytes, kyoten::frame::Handle };
+
+export { Clip, Echo, showClip, showEcho };
+
+// Two files a component names, with defaults, laid over its default.
+@generate(Serializable, Deserializable)
+type value Clip {
+    @field public Asset<Bytes> clip;
+    @field(name: "backing") public Asset<Bytes> under;
+    @field public float32 gain = 1.0;
+    public default ctor make() {
+        this.clip = Asset::<Bytes>.none();
+        this.under = Asset::<Bytes>.none();
+    }
+}
+
+// A file in a component that elects no `default ctor`, so a prefab lists it and the loader reads it whole.
+@generate(Serializable, Deserializable)
+type value Echo {
+    @field public Asset<Bytes> echo;
+    @field public int32 times;
+    public ctor of(Asset<Bytes> echo, int32 times) {
+        this.echo = echo;
+        this.times = times;
+    }
+}
+
+fn void showClip(const ref Clip c, Handle me) {
+    uint32 slot = me.slot();
+    uint32 clip = c.clip.slot();
+    uint32 under = c.under.slot();
+    float32 gain = c.gain;
+    println(s: "clip: slot ${slot} clip ${clip} backing ${under} gain ${gain}");
+}
+
+fn void showEcho(const ref Echo e, Handle me) {
+    uint32 slot = me.slot();
+    uint32 echo = e.echo.slot();
+    int32 times = e.times;
+    println(s: "echo: slot ${slot} echo ${echo} times ${times}");
+}

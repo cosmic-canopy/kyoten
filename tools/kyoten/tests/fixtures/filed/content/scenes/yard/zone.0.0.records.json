@@ -1,0 +1,3 @@
+{ "place": {
+    "loud": { "prefab": "stepper", "values": { "Clip": { "clip": "data/loud.bin" } },
+              "note": "a placement re-points its clip, its backing laid from its prefab" } } }

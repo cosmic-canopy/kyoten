@@ -1,0 +1,21 @@
+{
+  "name": "misfiled",
+  "version": "0.1.0",
+  "license": "MIT OR Apache-2.0",
+  "kind": "executable",
+  "kama": ">=0.9.1165",
+  "description": "a fixture for the Asset fields kyoten generate refuses: a path no content folder holds, one miscased or of the wrong form, a private field, and a kind the build cannot check yet",
+  "entry": "src/app.kama",
+  "preloadFiles": ["content@/misfiled/content"],
+  "dependencies": {
+    "kyoten": { "path": "../../../../../engine" }
+  },
+  "modules": {
+    ".": { "visibility": "internal" },
+    "sound": { "visibility": "internal", "importsOnly": ["core", "std::collections", "std::memory", "kyoten::frame"] },
+    "generated": {
+      "visibility": "internal",
+      "importsOnly": ["kyoten::world", "kyoten::frame", "std::collections", "sound"]
+    }
+  }
+}

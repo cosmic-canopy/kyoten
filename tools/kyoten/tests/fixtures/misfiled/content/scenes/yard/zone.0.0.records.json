@@ -1,0 +1,3 @@
+{ "place": {
+    "far": { "prefab": "fine", "values": { "Clip": { "clip": "sounds/none.ogg" } },
+             "note": "a placement naming a file no content folder holds" } } }

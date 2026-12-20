@@ -1,0 +1,40 @@
+// The filed fixture's main: the content read, the prefabs loaded and the world started as `run` starts it, `stepper`
+// with its echo, `quiet` with its echo and `silent`, then the first scene's placement `loud` with its echo. Then one
+// step, and Output after it, marked by a line.
+
+import { core::println, kyoten::frame::Rate, kyoten::frame::FrameTime, kyoten::frame::Handoff,
+         filed::generated::Prefabs, kyoten::content::LayerStack, kyoten::content::Content,
+         kyoten::content::LoadRefusals, kyoten::content::readContent, kyoten::platform::OpenPlatform, GameWorld,
+         openContent, loadPrefabs, startWorld };
+
+fn void refused(const ref LoadRefusals no) {
+    foreach (const ref string l in no.lines().iterConst()) { println(s: "filed refused: " + l); }
+}
+
+fn uint8 main() {
+    OpenPlatform platform = OpenPlatform.make();
+    Result<LayerStack, LoadRefusals> opened = openContent(platform: platform);
+    LayerStack stack = LayerStack.make();
+    match (give opened) { case Ok(value: s): { stack = give s; } case Err(error: e): { refused(no: e); return 1; } };
+    LoadRefusals no = LoadRefusals.make();
+    Content content = readContent(stack: stack, no: no);
+    if (no.any()) { refused(no: no); return 1; }
+    Result<Prefabs, LoadRefusals> loaded = loadPrefabs(content: content);
+    Prefabs prefabs = match (give loaded) { case Ok(value: p): give p; case Err(error: e): { refused(no: e); return 1; } };
+    GameWorld world = GameWorld.make(zoneSize: content.zoneSize());
+    Result<isize, LoadRefusals> started = startWorld(world: world, prefabs: prefabs, content: content);
+    match (give started) {
+        case Ok(value: n): { println(s: "filed: made ${n}"); }
+        case Err(error: e): { refused(no: e); return 1; }
+    };
+    int32 baseHz = GameWorld::baseHz;
+    Rate clock = Rate.of(hz: baseHz, over: baseHz);
+    Handoff none = Handoff.make(players: GameWorld::players, actions: GameWorld::actions());
+    world.input(time: clock.at(step: 1), handoff: none);
+    world.update(time: clock.at(step: 1));
+    world.constraints(time: clock.at(step: 1));
+    println(s: "filed: frame 1, at step 1");
+    world.output(time: clock.at(step: 1), newest: none, at: FrameTime.of(step: 1, fraction: 0.0));
+    println(s: "filed: done");
+    return 0;
+}

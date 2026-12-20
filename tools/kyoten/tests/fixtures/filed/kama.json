@@ -1,0 +1,21 @@
+{
+  "name": "filed",
+  "version": "0.1.0",
+  "license": "MIT OR Apache-2.0",
+  "kind": "executable",
+  "kama": ">=0.9.1165",
+  "description": "a fixture for an Asset field a record writes as a file's path: found through the content folders, each source's asset manifest written with its files' hashes, kept between runs",
+  "entry": "src/app.kama",
+  "preloadFiles": ["content@/filed/content"],
+  "dependencies": {
+    "kyoten": { "path": "../../../../../engine" }
+  },
+  "modules": {
+    ".": { "visibility": "internal" },
+    "sound": { "visibility": "internal", "importsOnly": ["core", "kyoten::frame", "kyoten::world"] },
+    "generated": {
+      "visibility": "internal",
+      "importsOnly": ["kyoten::world", "kyoten::frame", "std::collections", "sound"]
+    }
+  }
+}

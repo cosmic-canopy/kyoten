@@ -60,6 +60,7 @@ unsafe fn void refusalTests(ref Tally t, ref Setup s, ref Pick p) {
     if (p.fixture(name: "nested")) { nestedFixture(t: t, s: s); }
     if (p.fixture(name: "kinship")) { kinshipFixture(t: t, s: s); }
     if (p.fixture(name: "misaimed")) { misaimedFixture(t: t, s: s); }
+    if (p.fixture(name: "misfiled")) { misfiledFixture(t: t, s: s); }
 }
 
 unsafe fn void lostdepFixture(ref Tally t, ref Setup s) {
@@ -453,6 +454,40 @@ unsafe fn void misaimedFixture(ref Tally t, ref Setup s) {
          words: allOf(a: "content/scenes/field/zone.0.0.records.json: placement `bad`, `Looker`: `head` names `nowhere`, which is no entity below this one: the entities below it are `ear` and `head`", b: "", c: ""));
     t.verdict(name: "misaimed: each is refused once, and nothing else",
               why: m.said().contains(substring: "kyoten: 5 refused") ? "" : m.said());
+}
+
+unsafe fn void misfiledFixture(ref Tally t, ref Setup s) {
+    // An `Asset<K>` field written in records as the path of a file inside the content folder, refused at build in the
+    // loader's own words, variants, placements and content layers applied (content-delivery-tool.md § Decided,
+    // 2026-12-19, questions 17, 20 and 21).
+    install(t: t, s: s, game: "misfiled");
+    eraseDir(path: s.fixture(at: "misfiled/src/generated"));
+    erase(path: s.fixture(at: "misfiled/src/misfiled.generated.kama"));
+    eraseDir(path: s.fixture(at: "misfiled/out/kyoten/assets"));
+    Ran m = s.kyoten(command: "generate", game: "misfiled", more: none());
+    ranAs(t: t, name: "misfiled: refused", r: m, want: 1, says: "");
+    string content = "content/misfiled.records.json: ";
+    says(t: t, name: "misfiled: a path no content folder holds is refused, once for its prefab and the variant laid from it", r: m,
+         words: allOf(a: content + "prefab `lost`, `Clip`: `clip` names `sounds/gone.ogg`, which no content folder holds as a file", b: "", c: ""));
+    says(t: t, name: "misfiled: a path spelled otherwise than its file is refused, naming the file's spelling", r: m,
+         words: allOf(a: content + "prefab `cased`, `Clip`: `clip` names `sounds/Step.ogg`, which is spelled `sounds/step.ogg`: write it so, as a case-sensitive file system finds it", b: "", c: ""));
+    says(t: t, name: "misfiled: a path of the wrong form is refused in the loader's words", r: m,
+         words: allOf(a: content + "prefab `up`, `Clip`: `clip` names `../secret.bin`, which has a `.` or `..` folder: write the path itself",
+                      b: content + "prefab `recorded`, `Clip`: `clip` names `misfiled.records.json`, which is a records file, read as records: name an asset file", c: ""));
+    says(t: t, name: "misfiled: a file written as anything but a path is refused", r: m,
+         words: allOf(a: content + "prefab `numbered`, `Clip`: `clip` holds a file, written as its path inside the content folder (\"sounds/step.ogg\"), and it is 3", b: "", c: ""));
+    says(t: t, name: "misfiled: a folder is no file", r: m,
+         words: allOf(a: content + "prefab `foldered`, `Clip`: `clip` names `sounds`, which no content folder holds as a file", b: "", c: ""));
+    says(t: t, name: "misfiled: a private `Asset` field its serialization reads is refused, naming its file", r: m,
+         words: allOf(a: "src/sound/sound.kama: `Hidden`'s `data` is an `Asset` its serialization reads, which a record writes as a file's path and the loader sets: make it `public`, or `@skip` it to keep it out of records", b: "", c: ""));
+    says(t: t, name: "misfiled: an `Asset` of a kind whose extensions the build cannot read yet is refused, naming KY-92", r: m,
+         words: allOf(a: "src/sound/sound.kama: `Paged`'s `page` is an `Asset` of `misfiled::sound::Text`, whose extensions the build cannot read yet, since kama's query gives no constant's value (KY-92): hold an `Asset<Bytes>` until it can", b: "", c: ""));
+    says(t: t, name: "misfiled: a placement's path no content folder holds is refused at build", r: m,
+         words: allOf(a: "content/scenes/yard/zone.0.0.records.json: placement `far`, `Clip`: `clip` names `sounds/none.ogg`, which no content folder holds as a file", b: "", c: ""));
+    t.verdict(name: "misfiled: each is refused once, and nothing else",
+              why: m.said().contains(substring: "kyoten: 9 refused") ? "" : m.said());
+    t.verdict(name: "misfiled: a refusal writes no manifest",
+              why: has(path: s.fixture(at: "misfiled/out/kyoten/assets")) ? "it wrote the manifests" : "");
 }
 
 unsafe fn void nogenFixture(ref Tally t, ref Setup s) {

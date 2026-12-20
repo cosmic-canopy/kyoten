@@ -1,0 +1,8 @@
+{ "app": { "start": ["stepper", "quiet", "silent"], "firstScene": "yard" },
+  "prefabs": {
+    "stepper": { "WorldTransform": {}, "Clip": { "clip": "sounds/step.ogg", "backing": "data/under.bin", "gain": 0.5 },
+                 "note": "names a file and, as `backing`, a second; its child's echo, read whole, names a third",
+                 "children": { "echo": { "RelativeTransform": {}, "Echo": { "echo": "sounds/Echo.wav", "times": 2 } } } },
+    "quiet": { "from": "stepper", "Clip": { "clip": "sounds/quiet.ogg" },
+               "note": "a variant re-points its clip, its backing laid from its base" },
+    "silent": { "WorldTransform": {}, "Clip": { "gain": 0.25 }, "note": "names no file: each field none" } } }

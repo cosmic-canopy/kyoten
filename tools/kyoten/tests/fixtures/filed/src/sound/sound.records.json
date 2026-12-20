@@ -1,0 +1,5 @@
+{ "processors": {
+    "showClip": { "phase": "Output", "note": "the slot of each file a clip names" },
+    "showEcho": { "phase": "Output", "note": "the slot of the file an echo names" } },
+  "components": { "Clip": { "note": "two files, each written in records as its path inside the content folder" },
+                  "Echo": { "note": "a file in a component with no default ctor, read whole" } } }
