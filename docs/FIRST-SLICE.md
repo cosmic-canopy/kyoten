@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-20, the ninety-second session's end)
+## Where it stands (2026-12-20, the ninety-third session's end)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -568,13 +568,36 @@ natively in debug. The second half raised both games' web code again, the hello 
 
 KAMA_GAPS: KY-92, KY-93 and KY-94 given their upstream ids (KR-598 and KR-599, KR-597, KR-602).
 
+**The ninety-third session** found CI's run 50703496407 on `b1a70f6` green on all seven jobs. It ran step 2's
+mutations on a worktree of the push, 36 in all: 29 caught by the cases, six caught once their cases were sharpened
+(`fa7b68f`, `2e2583c`, `ca77e07`, `5b2aaca`, `filed` now run through its generated `run` as well), and one equivalent
+while a game holds one kind (content-delivery-tool.md § Decided, 2026-12-20, questions 22 and 23, item 5). kama was
+bumped to 0.9.1232 at the owner's word ("A: bump first (Recommended)"; `fcc942a`): no source needed a port, KY-91 to
+KY-94 are closed and removed, their repros run on both compilers, the smoke is green, and both games' web code is
+smaller, the hello cube's 368,916 B and fps' 647,851 B (fps `e4fbca8`), each with its reason. KY-93's and KY-94's
+workarounds came out (`3afc3a0`). The engine's web builds already grew their memory, so step 3 never waited on the bump.
+
+Step 3 was laid out from the code, with probes in each pinned browser, debug and release (`.scratch/s93/web/`), and the
+peers read at source. The owner decided questions 24 to 27, each the recommendation ("All four recommendations";
+content-delivery-tool.md § Decided, 2026-12-20; `ef38980`):
+- each source's manifest packed into the `.data` with the records;
+- the asset host a records setting, `assets/` beside the page by default, and the tool's own host passed as
+  `--asset-host` in development;
+- kama's own SHA-256 as each piece arrives, a limit each tick, since Chrome and Edge run `crypto.subtle`'s whole digest
+  inside the call;
+- kama asked for a way to pack records alone, KY-96. The Linux box filed its own KY-95 meanwhile, so this one was
+  renumbered before its push.
+
+Then the fetch loader was built, test-first (`c5714f7`, 17 cases, 15 red first), on a `Fetches` contract it is handed,
+so its logic runs natively on a fake host.
+
 **Next:**
-- **CI on the push,** read first: kyoten's run on `b1a70f6`, the push of step 2's two halves (`388b1a8`, `6221f9f`) and
-  `.siblings` naming fps' records (`9c32169`), every leg.
-  Run 50596850205 on `1448b97`, the asset manifest's three halves, ended green on all seven jobs.
-- **Step 2's mutations,** on a worktree of the push (`git worktree` and `kama pkg install`), each on the fixture of the
-  case it proves: the cases green on their first run (the ninety-second session, above), and a sample over each half,
-  the count going into ROADMAP's built entry.
+- **CI on the push,** read first: kyoten's run on this session's push, `ef38980` to `c5714f7` and the readying commit
+  with `.siblings` naming fps `e4fbca8`, every leg. Run 50703496407 on `b1a70f6`, step 2's two halves, ended green on
+  all seven jobs.
+- **The fetch loader's mutations,** on a worktree of the push (`git worktree` and `kama pkg install`): its two cases
+  green on stubs, "nothing comes back while its body is arriving" and "and comes back once", and a sample over the
+  loader, the count going into ROADMAP's built entry.
 - **`@kama/jolt` 0.1.1 published,** at the owner's word (2026-12-16), from the Mac with the first kama release at 0.9.1165
   or later (kama-jolt's JOLT-16): the registry's index does not carry a package's floor yet, so a `^0.1.0` resolved on
   a released compiler would pick 0.1.1 and be refused at install. Until then the override stands in, and no lock names
@@ -629,11 +652,17 @@ KAMA_GAPS: KY-92, KY-93 and KY-94 given their upstream ids (KR-598 and KR-599, K
     § Decided, 2026-12-20, questions 22 and 23, decided it: each source's reader run on the platform's loader thread,
     natively behind its target gate, and the first step waiting for the start's files, for the one zone and the
     layer `main`;
-  - **next, the Windows box's:** the web's `fetch` in kyoten's JS, each file streamed into wasm memory and hashed by
-    the engine, and the tool serving the build's files. It starts where the code holds the web's stopgaps: the web's
-    `FileLoader` (`engine/src/platform/loader.kama`) refuses each ask, and the web's `assetManifest` names none. It
-    needs memory that grows: the pin's web memory is a fixed 16 MiB, which kama 0.9.1220 lets grow, so its bump
-    comes first (with KR-599 or KR-602 if either has landed);
+  - ~~the web's `fetch` in kyoten's JS, each file streamed into wasm memory and hashed by the engine~~: questions 24
+    to 27 **decided** and the fetch loader **built** (the ninety-third session, above: `ef38980`, `c5714f7`);
+  - **next, the Windows box's,** step 3's rest, as `.scratch/s93/step3/NOTES.md` lays it out from the code:
+    - the page's `Fetches` through kyoten's JS (`engine/js/files.js`, drafted there, `Module['kyotenFetch']` the
+      page's seam) and the web's `FileLoader` on `FetchLoader`, its limit a tick measured and reported;
+    - the manifests packed, the web's `assetManifest` naming `/kyoten/assets/<source>.json`, a game holding files
+      preloading `out/kyoten/assets@/kyoten/assets` and `generate` refusing one that does not;
+    - the asset host wired: `app.assetHost` set in the engine's content layer, `assets` by default, `--asset-host` a
+      run option, the options parsed by the generated `run` before it hands the platform its readers and the host;
+    - the tool's host inside `kyoten run --target WASM`, then `filed` on the page in each browser, debug and release,
+      red today since the web refuses each ask;
   - the states and `appears` on the one zone and the layer `main` built;
   - the rest of the first step's wait, step 5's: a streaming source holding the simulation, with KYR-61.
 

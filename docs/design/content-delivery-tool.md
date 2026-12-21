@@ -865,6 +865,17 @@ manifest holds its hash; the id's scheme is still open.
        kind's refusal reads "cannot be read as `Bytes`: …" and ends the run as the loader's does. `Bytes` keeps the
        bytes as they came. A kind whose reading is costly, part 2's `Model` first, raises where it runs, which part 2
        asks.
+  5. **Proved by mutation** (the ninety-third session, on a worktree of `b1a70f6` and kama 0.9.1165, each on the
+     fixture of the case it proves): 36 mutations, 27 on the engine (the size and hash checks, the stop between asks and
+     between pieces, the loader thread's queue, the readers' order, a store's wants, waits and reads, and the loop's
+     wait, refusals and samples) and 9 on the tool (the generated world's waits, wants and asks, the generated `run`'s
+     readers and asks, and a store's parameter refused), 29 caught by the cases. Six survived and are caught by cases
+     sharpened for them: a file not wanted arriving ending a store's wait (E20, `fa7b68f`); the samples not taken while
+     the world waits (E24, `2e2583c`); the waiting frame's list not whole, and a refused present going on (E27 and E28,
+     `ca77e07`); and the generated `run`'s asks and readers (T1 and T2, `5b2aaca`), `filed` now run through it as well.
+     One is equivalent while a game holds one kind: the generated `takeAsks` asking for a slot as often as its stores
+     want it (T6), since the build refuses every kind but `Bytes` until it reads a kind's extensions (KY-92's stopgap),
+     and a store answers a slot's want once. Its case comes with a second kind.
 
 - **2026-12-20, the owner: questions 24 to 27, each the recommendation, the web's `fetch`** (the ninety-third session,
   laying out step 3 from the code with probes, asked in full in the chat). The owner: "All four recommendations".
@@ -927,3 +938,11 @@ manifest holds its hash; the id's scheme is still open.
      - **The limit each tick** is set in the build, measured, and reported.
      - **A web refusal is worded as the native thread's:** a status, the host or the network, a transfer cut short, a
        wrong size, a wrong hash.
+  8. **Built** (the ninety-third session): the fetch loader (`c5714f7`), `kyoten::platform`'s `FetchLoader<F: Fetches>`,
+     the page's fetch a contract it is handed, so its logic runs natively on a fake host. Each file asked for is fetched
+     at once from `<host>/<sha256>`. Each tick takes what arrived, up to its limit in all, oldest ask first, into a
+     buffer as long as the limit, and hashes each piece as it is taken. A fetch counts as whole only once its body has
+     ended and every byte was taken; a whole body is checked as the native thread checks a file, its size then its
+     SHA-256, and a refused fetch says why and names its URL. Each fetch is let go once it comes back. 17 cases, 15 red
+     first; the other two go to mutation after the push. Next: the page's `Fetches` through kyoten's JS, the web's
+     `FileLoader` on it, the manifests packed and the asset host wired, then the tool's host and `filed` on the page.
