@@ -842,5 +842,31 @@
 #   0.9.1165 (KR-538): `removeDirAll` aimed at a link removes the link, not what it points at: the tool's `clean` and
 #           the cache `generate` removes.
 #   Every manifest's "kama" minimum is raised to >=0.9.1165, the owner's rule of 2026-12-08.
-KAMA_VERSION=0.9.1165
-KAMA_BUILD=gab82a732
+#
+# 2026-12-20: 0.9.1165 -> 0.9.1232 (94f35abb), the head of kama's public dev, the kama that fixes KY-91 to KY-94, at the
+# owner's word (the ninety-third session: "A: bump first (Recommended)", before step 3 of KYR-10 part 1). Built from a
+# clean clone (.scratch/kama-pin-src-1232, make -j8 in UCRT64); the 0.9.1165 binary is kept in
+# .scratch/kama-pin-0.9.1165. No source here needed a port: kama check was green on it on every project the workspace
+# lists, on the hello cube and on fps and vr. @kama/graphics' own tests are refused on it, a `Shared` copied out of a
+# `const` place into a writable local (11 errors), which its own pin, 0.9.1126, does not meet yet; its sources check in
+# kyoten's workspace. On it: the engine's 1,485 cases and physics_jolt's 60 natively in debug, none failed; the tool's
+# thirteen groups, 738 cases natively in debug, none failed; and kyoten check holds the engine's fence. The hello cube's
+# web code is 7,451 B smaller and fps' 8,875 B, each record written with the bump's reason. CI runs the rest. What
+# moved, for kyoten:
+#   0.9.1171 to 0.9.1173, 0.9.1176 (KR-534): a contract value is judged as the borrow it is, `const` on a borrowing
+#           parameter is compared wherever a signature is matched, a `const fnptr` is called only where nothing it runs
+#           writes, and a `const` field is read-only once its object is built. No source here moved.
+#   0.9.1219, 0.9.1220: a wasm program's fallible allocation answers instead of ending the program, and its memory
+#           grows, from 16 MiB up to 2 GiB. The engine has asked for growth since 6995170 (2026-12-04).
+#   0.9.1227 (closing KY-91): std's JSON reader refuses a missing comma and a comma before the first member or element.
+#   0.9.1229 (KR-597, closing KY-93): a generic type's own constant stores into a field, and `This` names the type.
+#   0.9.1230 (KR-598) and 0.9.1232 (KR-599), closing KY-92: `kama query` answers a constant's type and value, and a
+#           `comptime string` and a contract that requires a constant compile.
+#   0.9.1231 (KR-602, closing KY-94): an argument's case is typed by its parameter, wherever the call's result goes.
+#   Also 0.9.1166 to 0.9.1232's others, none of which kyoten names: std::fs::Root on Windows and tar's extraction
+#   through one, `kama run` and a snap browser, an isolate's panic at a boundary and fibers waiting in one (KR-502),
+#   `Shared.intoInner()`, CRC-32 by slices, a worklet build packing no file, lock borrows, deflate's preset dictionary,
+#   a release leaving trap locations out, and lldb's formatters.
+#   Every manifest's "kama" minimum is raised to >=0.9.1232, the owner's rule of 2026-12-08.
+KAMA_VERSION=0.9.1232
+KAMA_BUILD=g94f35abb
