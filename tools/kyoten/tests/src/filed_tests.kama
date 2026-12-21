@@ -134,6 +134,19 @@ unsafe fn void filedTests(ref Tally t, ref Setup s) {
                    + printed(ran: ran, line: "heard: slot 6 clip 6 B backing 11 B"));
     t.verdict(name: "filed: a field naming no file finds none in its kind's store",
               why: printed(ran: ran, line: "heard: slot 4 clip -1 B backing -1 B"));
+    // The same through the game's generated `run`, as a game's main calls it: the platform handed each source's
+    // reader, the start's files asked for and waited for in the loop, and the first step reading each.
+    DynamicArray<string> played = DynamicArray.empty();
+    played.add(item: "--run");
+    played.add(item: "--no-window");
+    played.add(item: "--no-draw");
+    played.add(item: "--quit-after");
+    played.add(item: "2");
+    Ran byRun = s.runProgram(program: program, argv: played);
+    ranAs(t: t, name: "filed: its generated `run` asks for the start's files through the platform's readers, and its first step reads each",
+          r: byRun, want: 0, says: "heard: slot 0 clip 12 B backing 11 B");
+    t.verdict(name: "filed: and reads a variant's and a placement's",
+              why: printed(ran: byRun, line: "heard: slot 2 clip 11 B backing 11 B") + printed(ran: byRun, line: "heard: slot 6 clip 6 B backing 11 B"));
 
     // A file changed since `kyoten generate` wrote its manifest, its size or its bytes, refused before the first step.
     string manifest = s.fixture(at: "filed/out/kyoten/assets/filed.json");

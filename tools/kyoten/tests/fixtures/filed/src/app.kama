@@ -2,18 +2,20 @@
 // list, the prefabs loaded and the world started as `run` starts it, `stepper` with its echo, `quiet` with its echo,
 // `silent` and `hush`, then the first scene's placement `loud` with its echo. Then each file the world names asked
 // for and waited for, as `run` waits before its first step, then one step, and Output after it, marked by a line.
+// Given `--run`, the game's generated `run` instead, with the rest of the run's options.
 
 import { core::println, kyoten::frame::Rate, kyoten::frame::FrameTime, kyoten::frame::Handoff,
          filed::generated::Prefabs, kyoten::content::LayerStack, kyoten::content::Content,
          kyoten::content::LoadRefusals, kyoten::content::readContent, kyoten::content::AssetTable,
          kyoten::frame::FileArrival, kyoten::platform::OpenPlatform, std::time::sleep, std::time::Duration,
-         std::collections::DynamicArray, GameWorld, openContent, openAssets, loadPrefabs, startWorld };
+         std::collections::DynamicArray, core::env::args, GameWorld, openContent, openAssets, loadPrefabs, startWorld, run };
 
 fn void refused(const ref LoadRefusals no) {
     foreach (const ref string l in no.lines().iterConst()) { println(s: "filed refused: " + l); }
 }
 
 fn uint8 main() {
+    foreach (string a in args()) { if (a == "--run") { return run(); } }
     OpenPlatform platform = OpenPlatform.make();
     Result<LayerStack, LoadRefusals> opened = openContent(platform: platform);
     LayerStack stack = LayerStack.make();
