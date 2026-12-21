@@ -991,3 +991,12 @@ manifest holds its hash; the id's scheme is still open.
        choice to serve (`0059c5a`). Green, natively in debug: the engine's 1,517 cases and the tool's 744 in its twelve
        groups but `browser`; on wasm under node, the engine's 1,500 debug and 1,498 release; filed's 33 with its release
        web build, and its 15 page cases in Edge, Firefox 160 and Chrome for Testing 157, debug and release; none failed.
+     - **Its 16 mutations,** after the push, on two worktrees of `b283186`, each on the fixture of the case it proves:
+       natively, on wasm under node, or on the page in Chrome for Testing 157. 13 were caught by the cases, and three
+       once their cases were sharpened:
+       - the options case's records named `assets`, as the engine's own content does, so `assetHostOr` answering
+         `assets` with no option given passed (`c7cc9b9`);
+       - each of filed's files was smaller than a tick, so `files.js` answering a fetch whole while bytes of it were
+         still to take passed: its `loud.bin` is now 1,500,000 B, fetched over three ticks (`db81c4d`);
+       - each page run of filed passed its options after a `--` of the test's, so the tool's own `--` before the host
+         went untested: a page run given no game options now reaches the game (`3dd60db`).

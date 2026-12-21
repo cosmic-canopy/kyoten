@@ -615,15 +615,18 @@ given; until asset packs (KYR-21) a web build holding files runs only under `kyo
 run with 2 before a refusal at load could end it with 1; and the limit a tick is 512 KiB, since 1 MiB's ticks passed a
 quarter of a 60 Hz frame.
 
+After the push, CI's run 50820128473 on `b283186` was green on the six jobs that ran, the last of them at 3 h 4 min
+macOS's first part, which holds filed's page legs. GitHub dropped the seventh, macOS's second part, for want of a runner
+("The job was not acquired by Runner of type hosted even after multiple attempts"), so the next push's run holds it.
+Step 3's 16 mutations ran on two worktrees of `b283186`, each on the fixture of the case it proves: 13 were caught by
+the cases, and three once their cases were sharpened (`c7cc9b9`, `db81c4d`, `3dd60db`; content-delivery-tool.md item 9).
+filed's `loud.bin` is now 1,500,000 B, so the page legs hold a file fetched over three ticks, and a page run given no
+game options holds the tool's own `--` before the host.
+
 **Next:**
-- **CI on the push,** read first: kyoten's run on this session's push, `2888f67` to the readying commit, with
-  `.siblings` naming fps `b39db8f`, every leg; filed's page legs run on macOS's runner. Run 50756251312 on `8b51daa`
-  ended green on all seven jobs.
-- **Step 3's mutations,** on a worktree of the push (`git worktree` and `kama pkg install`), each on the fixture of the
-  case it proves, the count going into ROADMAP's built entry: the cases that passed on their first run, no layer naming
-  a host and no `--asset-host` given (`2888f67`), an ask before the host refused, `kyoten run` natively serving
-  nothing, filed's release web build and its page legs (`0059c5a`), with mutations on the web's loader, the page's
-  `Fetches`, files.js, the tool's host and its choice to serve.
+- **CI on the push,** read first: kyoten's run on this session's second push, `c7cc9b9` to the readying commit, every
+  leg, macOS's second part among them, which GitHub dropped from run 50820128473 for want of a runner; filed's page
+  legs run on macOS's first part.
 - **`@kama/jolt` 0.1.1 published,** at the owner's word (2026-12-16), from the Mac with the first kama release at 0.9.1165
   or later (kama-jolt's JOLT-16): the registry's index does not carry a package's floor yet, so a `^0.1.0` resolved on
   a released compiler would pick 0.1.1 and be refused at install. Until then the override stands in, and no lock names
