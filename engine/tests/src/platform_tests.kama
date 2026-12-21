@@ -478,8 +478,10 @@ fn void optionCases(ref Tally t) {
     string over = match (give given) { case Ok(value: o): o.assetHostOr(records: "assets"); case Err(error: e): e.message(); };
     t.verdict(name: "options: `--asset-host` is the host over the records'", why: over == "https://cdn.example/fps" ? "" : "`${over}`");
     Result<RunOptions, RunOptionError> none = RunOptions.fromArguments(args: argsOf(line: "--no-window"));
-    string records = match (give none) { case Ok(value: o): o.assetHostOr(records: "assets"); case Err(error: e): e.message(); };
-    t.verdict(name: "options: with no `--asset-host`, the records' host", why: records == "assets" ? "" : "`${records}`");
+    // A host of the records' own, not the engine's `assets`, so a default in its place is told apart.
+    string records = match (give none) { case Ok(value: o): o.assetHostOr(records: "https://records.example/game"); case Err(error: e): e.message(); };
+    t.verdict(name: "options: with no `--asset-host`, the records' host",
+              why: records == "https://records.example/game" ? "" : "`${records}`");
 }
 
 fn void timestampCases(ref Tally t) {
