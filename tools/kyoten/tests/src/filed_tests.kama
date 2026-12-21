@@ -48,6 +48,14 @@ unsafe fn void filedBrowserLeg(ref Tally t, ref Setup s, const ref string browse
                             more: toTheGame(flags: pageFlags(flags: flags, release: release), options: pageOptions(host: "missing")));
     ranAs(t: t, name: "filed: ${leg}: a host relative to the page is fetched beside it, and one answering 404 ends the run with 1 at load",
           r: absent, want: 1, says: ": cannot be read: the asset host answered 404");
+    // Given no game options, the tool hands the host after a `--` of its own, so kama takes no option of the game's and
+    // runs the page. Once a browser, since it is the tool's command line: filed's own main, run without `--run`, then
+    // waits for its files without yielding to the page and ends 1, so only its start is held.
+    if (!release) {
+        Ran bare = s.kyotenIn(browser: browser, command: "run", game: "filed", more: pageFlags(flags: flags, release: false));
+        t.verdict(name: "filed: ${leg}: given no game options, the tool hands the host after a `--` of its own, and the page runs the game",
+                  why: printed(ran: bare, line: servedAt()) + printed(ran: bare, line: "filed: made 8"));
+    }
 }
 
 // The game's options for a page leg: its generated `run`, no window, nothing drawn, two steps, and `--asset-host <host>`
