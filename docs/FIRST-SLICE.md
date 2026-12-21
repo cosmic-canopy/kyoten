@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-20, the ninety-third session's end)
+## Where it stands (2026-12-21, the ninety-fourth session's end)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -591,13 +591,39 @@ content-delivery-tool.md § Decided, 2026-12-20; `ef38980`):
 Then the fetch loader was built, test-first (`c5714f7`, 17 cases, 15 red first), on a `Fetches` contract it is handed,
 so its logic runs natively on a fake host.
 
+**The ninety-fourth session** found CI's run 50756251312 on `8b51daa` green on all seven jobs, Windows' third part the
+last, at 3 h 44 min. It ran the fetch loader's 13 mutations on a worktree of that push, each caught by its cases, the
+two that passed on stubs among them. Then it built step 3's rest, the web's fetch end to end, test-first
+(content-delivery-tool.md § Decided, 2026-12-20, questions 24 to 26, item 9):
+- the asset host wired (`2888f67`): the app record's `assetHost`, `assets` beside the page by default, the run option
+  `--asset-host` over it, and the run's options read before the load, so the platform is handed the host with each
+  source's reader;
+- the manifests packed (`c002f0b`): the web's manifest at `/kyoten/assets/<source>.json`, which a game naming files
+  preloads, `generate` refusing one that does not;
+- the page's fetch, the web's loader and the tool's host (`0059c5a`): kyoten's JS fetching each file and the engine
+  taking and hashing up to 512 KiB a tick, measured in each pinned browser (64 MiB arrives in under 3 s); `kyoten run
+  --target WASM` serving a game's files at a host of its own; `filed` reading its files on the page in each browser,
+  debug and release.
+
+The hello cube's web code rose from 368,916 B to 373,390 B and fps' from 647,851 B to 651,622 B (fps `b39db8f`), each
+with its reason: the web's loader ticks its arrivals in every game, so kama's SHA-256 links into a game that names no
+file.
+
+Settled at the step, for the owner to object to: `--asset-host` is parsed on every platform and used where files are
+fetched, the web today; the tool serves files only for `kyoten run --target WASM`, and only when no `--asset-host` was
+given; until asset packs (KYR-21) a web build holding files runs only under `kyoten run`; a malformed option ends the
+run with 2 before a refusal at load could end it with 1; and the limit a tick is 512 KiB, since 1 MiB's ticks passed a
+quarter of a 60 Hz frame.
+
 **Next:**
-- **CI on the push,** read first: kyoten's run on this session's push, `ef38980` to `c5714f7` and the readying commit
-  with `.siblings` naming fps `e4fbca8`, every leg. Run 50703496407 on `b1a70f6`, step 2's two halves, ended green on
-  all seven jobs.
-- **The fetch loader's mutations,** on a worktree of the push (`git worktree` and `kama pkg install`): its two cases
-  green on stubs, "nothing comes back while its body is arriving" and "and comes back once", and a sample over the
-  loader, the count going into ROADMAP's built entry.
+- **CI on the push,** read first: kyoten's run on this session's push, `2888f67` to the readying commit, with
+  `.siblings` naming fps `b39db8f`, every leg; filed's page legs run on macOS's runner. Run 50756251312 on `8b51daa`
+  ended green on all seven jobs.
+- **Step 3's mutations,** on a worktree of the push (`git worktree` and `kama pkg install`), each on the fixture of the
+  case it proves, the count going into ROADMAP's built entry: the cases that passed on their first run, no layer naming
+  a host and no `--asset-host` given (`2888f67`), an ask before the host refused, `kyoten run` natively serving
+  nothing, filed's release web build and its page legs (`0059c5a`), with mutations on the web's loader, the page's
+  `Fetches`, files.js, the tool's host and its choice to serve.
 - **`@kama/jolt` 0.1.1 published,** at the owner's word (2026-12-16), from the Mac with the first kama release at 0.9.1165
   or later (kama-jolt's JOLT-16): the registry's index does not carry a package's floor yet, so a `^0.1.0` resolved on
   a released compiler would pick 0.1.1 and be refused at install. Until then the override stands in, and no lock names
@@ -654,16 +680,11 @@ so its logic runs natively on a fake host.
     layer `main`;
   - ~~the web's `fetch` in kyoten's JS, each file streamed into wasm memory and hashed by the engine~~: questions 24
     to 27 **decided** and the fetch loader **built** (the ninety-third session, above: `ef38980`, `c5714f7`);
-  - **next, the Windows box's,** step 3's rest, as `.scratch/s93/step3/NOTES.md` lays it out from the code:
-    - the page's `Fetches` through kyoten's JS (`engine/js/files.js`, drafted there, `Module['kyotenFetch']` the
-      page's seam) and the web's `FileLoader` on `FetchLoader`, its limit a tick measured and reported;
-    - the manifests packed, the web's `assetManifest` naming `/kyoten/assets/<source>.json`, a game holding files
-      preloading `out/kyoten/assets@/kyoten/assets` and `generate` refusing one that does not;
-    - the asset host wired: `app.assetHost` set in the engine's content layer, `assets` by default, `--asset-host` a
-      run option, the options parsed by the generated `run` before it hands the platform its readers and the host;
-    - the tool's host inside `kyoten run --target WASM`, then `filed` on the page in each browser, debug and release,
-      red today since the web refuses each ask;
-  - the states and `appears` on the one zone and the layer `main` built;
+  - ~~step 3's rest: the page's `Fetches` through kyoten's JS and the web's `FileLoader` on it, its limit a tick
+    measured; the manifests packed; the asset host wired; the tool's host inside `kyoten run --target WASM`, and
+    `filed` on the page in each browser~~ **built** (the ninety-fourth session, above: `2888f67`, `c002f0b`,
+    `0059c5a`), its limit a tick 512 KiB;
+  - **next, the Windows box's,** the states and `appears` on the one zone and the layer `main` built;
   - the rest of the first step's wait, step 5's: a streaming source holding the simulation, with KYR-61.
 
   Then parts 2 to 4, then steps 14 and 15.

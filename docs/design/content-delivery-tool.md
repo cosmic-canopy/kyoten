@@ -946,3 +946,48 @@ manifest holds its hash; the id's scheme is still open.
      SHA-256, and a refused fetch says why and names its URL. Each fetch is let go once it comes back. 17 cases, 15 red
      first; the other two go to mutation after the push. Next: the page's `Fetches` through kyoten's JS, the web's
      `FileLoader` on it, the manifests packed and the asset host wired, then the tool's host and `filed` on the page.
+  9. **Built** (the ninety-fourth session): step 3's rest, the web's fetch end to end.
+     - **The fetch loader's 13 mutations,** on a worktree of `8b51daa`, were each caught by its cases, the two that
+       passed on stubs among them.
+     - **The asset host wired** (`2888f67`): the app record's `assetHost`, a URL absolute or relative to the page, the
+       highest layer's, `assets` in the engine's own content; the run option `--asset-host <url>` over it; and the run's
+       options read before the game's content (`runOptions`), so the generated `run` hands the platform each source's
+       reader and the host, `readThrough(readers:, assetHost:)`, before the first file is asked for.
+     - **The manifests packed** (`c002f0b`): the web's `assetManifest` names `/kyoten/assets/<source>.json`, a game
+       holding files preloads `out/kyoten/assets@/kyoten/assets`, and `generate` refuses one that does not, naming the
+       line to add (fixture `unpacked`). The template preloads it too.
+     - **The page's fetch, the web's loader and the tool's host** (`0059c5a`). `engine/js/files.js` is the page's
+       `fetch`, or the page's own as `Module['kyotenFetch']`, each body read as it streams. `PageFetches` is the
+       `Fetches` on it, and the web's `FileLoader` holds a `FetchLoader<PageFetches>`, made at `readThrough`, an ask
+       before then refused. kama gates an `import` only by its file, so the web's loader and the page's fetch are files
+       of their own, gated `file @compileFor(ARCH_WASM32);`. `kyoten run --target WASM` of a game naming files, given no
+       `--asset-host`, serves each file its manifests list at `http://127.0.0.1:<port>/<sha256>` while kama runs the
+       page, each answer with CORS and CORP, and hands the game that host. `filed` runs on the page in each browser,
+       debug and release: its files fetched from the tool's host before its first step reads each; a host the network
+       refuses, and one relative to the page that answers 404, each end the run with 1 at load, in the native thread's
+       words. The gate holds `files.js`'s names to filed's release build, since a game that names no file links none of
+       it.
+     - **The limit a tick, measured** (`.scratch/s94/tick/`: the engine's own `FetchLoader<PageFetches>` fetching a
+       64 MiB file, release, after a warm-up fetch), a tick that takes bytes:
+
+       | Limit | Edge | Firefox | Chrome for Testing | 64 MiB arrives in |
+       |---|---|---|---|---|
+       | 512 KiB | 2.3 ms on average, 5.9 ms at worst | 2.4, 4.0 | 2.3, 3.6 | 2.7 to 2.8 s |
+       | 1 MiB | 3.8, 5.6 | 4.6, 8.0 | 4.6, 6.7 | 1.5 to 2.2 s |
+       | 2 MiB | 8.0, 12.3 | 8.5, 12.0 | 8.5, 14.0 | 1.0 to 1.3 s |
+
+       Set at **512 KiB**, about a quarter of a 60 Hz frame, where 1 MiB's passed it: 30 MiB a second at 60 Hz.
+     - **Settled at the step, for the owner to object to:** `--asset-host` is parsed on every platform and used where
+       files are fetched, the web today; the tool serves files only for `kyoten run --target WASM`, and only when no
+       `--asset-host` was given; until asset packs (KYR-21) a web build holding files runs only under `kyoten run`,
+       since nothing writes `assets/` beside a page `kyoten build` makes; and a malformed option ends the run with 2
+       before a refusal at load could end it with 1.
+     - **Web code:** the hello cube's from 368,916 B to 373,390 B, fps' from 647,851 B to 651,622 B (fps `b39db8f`),
+       each with its reason: the asset host and the options read before the load, the template's preload, and the web's
+       loader, whose arrivals every game ticks, so kama's SHA-256 links into a game that names no file.
+     - **Each red first,** but those that passed on their first run, which go to mutation after the push: no layer
+       naming a host and no `--asset-host` given (`2888f67`); an ask before the host refused, `kyoten run` natively
+       serving nothing, filed's release web build and its page legs, on the web's loader, the host and the tool's
+       choice to serve (`0059c5a`). Green, natively in debug: the engine's 1,517 cases and the tool's 744 in its twelve
+       groups but `browser`; on wasm under node, the engine's 1,500 debug and 1,498 release; filed's 33 with its release
+       web build, and its 15 page cases in Edge, Firefox 160 and Chrome for Testing 157, debug and release; none failed.
