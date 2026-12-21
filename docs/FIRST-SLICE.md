@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-19, the ninety-first session's end)
+## Where it stands (2026-12-20, the ninety-second session's end)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -526,10 +526,54 @@ each caught by the case it proves: 8 on the first two halves and 7 on the loader
 375,179 B and fps' 655,276 B, each raised with its reason in `45abdb9`, then lowered with the loader's half, which
 neither calls (fps `c6df661`, then `2a11392`). KY-94 filed: an enum literal argument typed by the call's destination.
 
+**The ninety-second session** found CI's last run of code, 50596850205 on `1448b97`, green on all seven jobs. It laid
+out step 2 of part 1, the native loader thread, from the code, with probes on the 0.9.1165 pin (`.scratch/s92/`) and
+the peers read at source (Bevy, Godot, Defold, O3DE; Unreal and Unity from their docs). The owner decided questions 22
+and 23, each the recommendation (content-delivery-tool.md § Decided, 2026-12-20; `991909c`):
+- each source hands the platform a reader of its own, which the platform's loader thread runs natively, behind its
+  target gate, since a `spawn` anywhere makes a web build threaded (kama's KR-327); the reader's contract is the frame
+  tier's, so neither module names the other;
+- the first step waits for the start's files, for the one zone and the layer `main`.
+
+Then step 2 was built, test-first, in two commits:
+- **The native loader thread** (`388b1a8`, 27 cases in `engine/tests/src/loader_tests.kama`):
+  - the frame tier's `FileReader`, `FileAsk` and `FileArrival`, the refusals' words every loader shares;
+  - `ContentSource.reader()`, the folder source's reading through `std::fs`, `LayerStack.readers()` and
+    `AssetTable.askFor`;
+  - the platform's `FileLoader`: one isolate natively, started at the first ask, each file's size then SHA-256
+    checked against the manifest, never waiting to ask or to take, a stop read between asks and between 64 KiB pieces;
+    on the web each ask refused until step 3.
+
+  Its web code: the reader links into every game through the source's vtable, so the hello cube's rose 401 B and fps'
+  411 B, each raised with its reason (fps `5173483`).
+- **The stores and the wait** (`6221f9f`, 23 engine cases and 10 of the tool's):
+  - `Assets<K>` wanting a row's files and waiting for those not arrived;
+  - the `World` contract's `arrived` and `waiting`, and the `Platform` contract's `readThrough`, `ask` and
+    `arrivals`;
+  - `Play` taking the arrivals before each frame, running no step until the start's files have arrived, and ending
+    with 1 on a file refused;
+  - the tool: a processor's `const ref Assets<K>`, `ref`, by value and in a hook refused; a world's store a kind, each
+    row's files wanted as it is made, each arrival routed to its stores, and `run` asking for the start's files.
+
+  `filed` reads each clip's files from its store, and a file whose size or SHA-256 is not its manifest's is refused
+  before the first step. `std::digest` optimized in a debug build holds on the web leg (32 ms against 1,409 ms for
+  8 MiB); the pin's web memory is a fixed 16 MiB until kama 0.9.1220.
+
+The first half's 27 cases went red on stubs in two passes, 12 and 16 failing, and the second's too, 19 of its 23
+engine cases and 8 of its 10 of the tool's. Those green on their first run, the first half's `loadEach` ask by ask,
+its web loader and its stop between pieces, and the second's six, go to mutation after the push. Green: the engine's
+1,483 cases natively and 1,465 on wasm, its JS naming no `SharedArrayBuffer`, and the tool's 738 in thirteen groups,
+natively in debug. The second half raised both games' web code again, the hello cube's to 376,367 B and fps' to
+656,726 B (fps `9c32169`), each with its reason; neither game names a file, so neither asks for one or waits.
+
+KAMA_GAPS: KY-92, KY-93 and KY-94 given their upstream ids (KR-598 and KR-599, KR-597, KR-602).
+
 **Next:**
-- **CI on the push,** read first: kyoten's run on the next push of code, every leg. Run 50596850205 on `1448b97`, the
-  asset manifest's three halves, ended green on all seven jobs; the run on `6d99697` was red and is fixed by `cf60f69`
-  (the ninety-first session, above).
+- **CI on the push,** read first: kyoten's run on the push of step 2's two halves (`388b1a8`, `6221f9f`), every leg.
+  Run 50596850205 on `1448b97`, the asset manifest's three halves, ended green on all seven jobs.
+- **Step 2's mutations,** on a worktree of the push (`git worktree` and `kama pkg install`), each on the fixture of the
+  case it proves: the cases green on their first run (the ninety-second session, above), and a sample over each half,
+  the count going into ROADMAP's built entry.
 - **`@kama/jolt` 0.1.1 published,** at the owner's word (2026-12-16), from the Mac with the first kama release at 0.9.1165
   or later (kama-jolt's JOLT-16): the registry's index does not carry a package's floor yet, so a `^0.1.0` resolved on
   a released compiler would pick 0.1.1 and be refused at install. Until then the override stands in, and no lock names
@@ -578,16 +622,19 @@ neither calls (fps `c6df661`, then `2a11392`). KY-94 filed: an enum literal argu
     `AssetManifest` and `AssetTable`; (2) the tool's build half, `AssetField`, the path checked at build and the
     manifests and hash cache written at `generate`; (3) the loader's half, the manifests read at start and each `Asset`
     field lifted to its slot~~ **built** (the ninety-first session, above: `45abdb9`, `6d99697`, `efb6980`);
-  - **next, the Windows box's:** the native loader thread, which reads each file through the source holding it, off
-    the main thread, and checks its SHA-256 against the manifest, a file edited since `generate` refused naming it;
-    then a kind's store handed to processors (question 19's settled item). **Laid out and decided** (the
-    ninety-second session; content-delivery-tool.md § Decided, 2026-12-20, questions 22 and 23): each source's reader
-    runs on the platform's loader thread, natively behind its target gate; and the first step waits for the start's
-    files, for the one zone and the layer `main`, ahead of step 5's rest;
-  - the web's `fetch` in kyoten's JS, each file streamed into wasm memory and hashed by the engine, and the tool
-    serving the build's files;
+  - ~~the native loader thread, which reads each file through the source holding it, off the main thread, and checks
+    its SHA-256 against the manifest, a file edited since `generate` refused naming it; then a kind's store handed to
+    processors~~ **built** (the ninety-second session, above: `388b1a8`, `6221f9f`), as content-delivery-tool.md
+    § Decided, 2026-12-20, questions 22 and 23, decided it: each source's reader run on the platform's loader thread,
+    natively behind its target gate, and the first step waiting for the start's files, for the one zone and the
+    layer `main`;
+  - **next, the Windows box's:** the web's `fetch` in kyoten's JS, each file streamed into wasm memory and hashed by
+    the engine, and the tool serving the build's files. It starts where the code holds the web's stopgaps: the web's
+    `FileLoader` (`engine/src/platform/loader.kama`) refuses each ask, and the web's `assetManifest` names none. It
+    needs memory that grows: the pin's web memory is a fixed 16 MiB, which kama 0.9.1220 lets grow, so its bump
+    comes first (with KR-599 or KR-602 if either has landed);
   - the states and `appears` on the one zone and the layer `main` built;
-  - the first step waiting.
+  - the rest of the first step's wait, step 5's: a streaming source holding the simulation, with KYR-61.
 
   Then parts 2 to 4, then steps 14 and 15.
 - **KYR-62's second part, as decided** (components.md § Decided, 2026-12-12), red first, in this order:
