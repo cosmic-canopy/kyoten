@@ -6178,21 +6178,40 @@ commit:
   built in 0.9.1218, as its row says; and 0.9.1227 (`91132028`) has std's JSON reader refuse a missing comma and a
   leading one, which kama-graphics' pin, 0.9.1126, reads past (`{"a": 1 "b": 2}` as two members), so a glTF document
   with one is read, not refused: a case comes with that pin's bump.
+- **Its session of 2026-12-20, later: an image's rules that read no image,** built (rendering.md § Decided, 2026-12-20,
+  the built entry), kama-graphics `acbfbb8` to `39f50d2`, five commits: an image's `mimeType`, `VALUE_NOT_IN_LIST`;
+  `UNSATISFIED_DEPENDENCY` and `ONE_OF_MISMATCH`; its uri held as a buffer's; its view's use and stride,
+  `BUFFER_VIEW_TARGET_OVERRIDE` and `IMAGE_BUFFER_VIEW_WITH_BYTESTRIDE`; and a texture's source's type,
+  `TEXTURE_INVALID_IMAGE_MIME_TYPE`, `issues()` naming 90 of the validator's codes. The owner answered two questions at
+  its start, each asked with the problem and the peers read at source first: an image's four other rules that read no
+  image named with the three ("Name them now"), and an AVIF image following the validator, `EXT_texture_avif` unratified
+  ("Follow the validator"; rendering.md § Decided, 2026-12-20, both entries). Its 21 cases, each red first but one, gave
+  1,351 natively in debug, none failed; the debug web leg in headless Chrome for Testing 1,421 and 23 goldens; the 18
+  samples as on `88cccee`; and the cube's web code 207,841 B. Settled for the owner to object to, in the built entry: a
+  `uri` or `mimeType` that is not a string refused; an image with neither a `bufferView` nor a `uri` named, not refused;
+  and a texture's source held to the type its image declares until IMG-14.
+- **Readied at the owner's word** ("yes, push both... be sure to make any claims first and get things ready for the next
+  session... we can watch CI next session", 2026-12-20): no claim was needed, GFX-2's second part (kama-graphics
+  `5577b6c`) and IMG-14 (kama-image `f2b3dde`) each still the Linux box's. kama-graphics `954fa6f..39f50d2` and kyoten's
+  two decisions (`47e8c15`) were pushed, kyoten's rebased on the Mac's `eb38bfc`. CI's run 50702666564 on kama-graphics'
+  `39f50d2` was in progress at the push, for the next session to read; kyoten's commits are docs alone and run nothing.
+  Every tree is clean and pushed: kyoten, kama-graphics `39f50d2`, kama-image `a123570`, kama-gpu `3699981`, kama-window
+  `1b1608a`, kama-jolt `f94cd8e`, fps `2a11392` and vr `d876083`. kama's `dev` is one commit past the last readying's
+  `0cef13f5`, a roadmap commit filing and claiming KR-604 (`e330df3b`), which touches none of kyoten's gaps.
 - **Next here,** each the owner's first where it is a decision:
-  1. **the three image rules that read no image,** decided (rendering.md § Decided, 2026-12-20, the owner's first
-     entry), in kama-graphics: an image's buffer view with a stride, `IMAGE_BUFFER_VIEW_WITH_BYTESTRIDE`; an image's
-     `mimeType` read, one outside the types allowed `VALUE_NOT_IN_LIST`, `image/webp` allowed where `EXT_texture_webp`
-     is loaded and `image/ktx2` where `KHR_texture_basisu` is listed (the owner's second entry); and a texture's source
-     of another type than its own, `TEXTURE_INVALID_IMAGE_MIME_TYPE`, a `KHR_texture_basisu` source's held to
-     `image/ktx2`. Test-first, each case's document listed by glTF-Validator's npm build first, the KTX2 departure as
-     decided, and proved by mutation;
+  1. **CI's run 50702666564 on kama-graphics' `39f50d2` read first,** on all three legs, a red run fixed first; then the
+     five commits' mutations, each alone, up to three worktrees side by side (`../kg-mut`, `../kg-mut2`, `../kg-mut3`),
+     each one missed given a case and caught on its re-run or shown equivalent, the counts written into rendering.md's
+     built entry of 2026-12-20;
   2. **`@kama/image`'s IMG-14, the header read,** claimed here at the owner's word (kama-image `f2b3dde`), laid out
      from the peers read at source, the validator's `ImageInfo` and glTF-Transform's `ImageUtilsFormat`
      among them, and its two questions asked (the type the facts come in, beside `Image`'s `PixelFormat` and
      `ColorSpace`, and whether PNG's decode reads its header through it); PNG first, then JPEG, WebP and KTX2, each
      test-first;
   3. **the six image rules that read an image,** in kama-graphics through it, each image read where the validator keeps
-     none of its extensions (`keepsExtension` at an image's place), a file's through the resolver;
+     none of its extensions (`keepsExtension` at an image's place), a file's through the resolver, and with them a
+     texture's source held to the type its image's bytes give where it declares none, and an image's data uri's declared
+     type held to its content, `INVALID_URI` (`image.dart:83-90`);
   4. **the two found on the way** asked, each readable now: `MESH_PRIMITIVE_TOO_FEW_TEXCOORDS` at a variants mapping's
      material, and `INCOMPLETE_EXTENSION_SUPPORT` at a loaded `KHR_animation_pointer`;
   5. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back

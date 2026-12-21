@@ -5480,3 +5480,40 @@ the chat that day.
   `EXT_texture_avif` source's type is not checked, as the validator has it, since no ratified specification allows the
   type; revisited if #2235 merges. **Rejected:** recognizing it as KTX2 is, which would also have `@kama/image` read
   AVIF's header, its size from ISOBMFF's `ispe` box, as glTF-Transform's `AVIFImageUtils.getSize` does.
+- **2026-12-20, built: an image's rules that read no image** (kama-graphics acbfbb8 to 39f50d2), as the owner's four
+  entries above have them, each named as glTF-Validator's source (`40a561d`) names it, in its order:
+  - **`VALUE_NOT_IN_LIST` at an image's `mimeType`** (acbfbb8), a Warning, as `getString` names a value outside its list
+    and keeps it (`lib/src/utils.dart:147-169`): `image/jpeg` and `image/png`, `image/webp` where the validator loads
+    `EXT_texture_webp`, and `image/ktx2` where `extensionsUsed` lists `KHR_texture_basisu`, the departure (#177),
+    `image/avif` never, its words naming the types the file allows;
+  - **`UNSATISFIED_DEPENDENCY` and `ONE_OF_MISMATCH`** (ccdd060), each an Error, after the `mimeType`'s and before the
+    image's extensions': a `bufferView` with no `mimeType`, at the `bufferView`, and both a `bufferView` and a `uri`, or
+    neither, at the image;
+  - **an image's `uri` held as a buffer's** (30e1ce6), a buffer's uri checks made one function both call: `URI_GLB`, a
+    note, in a .glb; a data uri `DATA_URI_GLB` in a .glb, or `INVALID_URI` where it does not parse, one with no `,`
+    among them, as Dart's `UriData` refuses one and `Uri.parse` sends a `data:` uri to it too, so `getUri` names it; and
+    any other uri `NON_RELATIVE_URI` or `INVALID_URI` as a buffer's is. A buffer's data uri keeps
+    `BUFFER_DATA_URI_MIME_TYPE_INVALID`;
+  - **an image's view** (b9be7c3), as the images link after the accessors and before the meshes: its use, an image's,
+    `BUFFER_VIEW_TARGET_OVERRIDE` at its `bufferView` on a view whose target or earlier use says vertex data or indices,
+    and at a primitive's attribute or indices on a view an image used first; then `IMAGE_BUFFER_VIEW_WITH_BYTESTRIDE`,
+    an Error, at its `bufferView`;
+  - **`TEXTURE_INVALID_IMAGE_MIME_TYPE`** (39f50d2), an Error, last, after each skinned primitive's influences, as
+    `validateResources` runs after the accessors' data (`lib/src/data_access/resources_loader.dart:68-80`): every
+    texture's own source not `image/jpeg` or `image/png` first, then texture by texture, in the order the file gives its
+    extensions, an `EXT_texture_webp` the validator loads whose source is not `image/webp`, and a `KHR_texture_basisu`
+    the file lists whose source is not `image/ktx2`, the departure; an `EXT_texture_avif`'s source not held.
+
+  `issues()` names 90 of the validator's codes. **Settled at the step, for the owner to object to:** a `uri` or
+  `mimeType` that is not a string is refused at it by kama's reader, as every member of the wrong type is; an image with
+  neither a `bufferView` nor a `uri` is named and not refused, since nothing draws an image yet, whether a map naming
+  one is refused coming with the step that draws maps; and a texture's source is held to the type its image declares, as
+  the validator holds it first (`_source?.mimeType ?? _source?.info?.mimeType`), the type its bytes give where it
+  declares none and an image's data uri's declared type against its content (`image.dart:83-90`) each coming with
+  IMG-14's header read. Each case was written first and seen red, but one green on its first run, a texture's extension
+  `extensionsUsed` does not list holding its source to no type, and each document was listed alike by the npm build,
+  `image/ktx2` under `KHR_texture_basisu` and that extension's source aside. Natively on 0.9.1126 in debug, on the 4090:
+  1,351 cases, none failed (1,330 before); the debug web leg in headless Chrome for Testing, 1,421 cases and 23 goldens;
+  over the 18 samples, the 12 alike and 6 differing as on 88cccee; the cube's web code 207,841 B. Pushed at the owner's
+  word; CI's run 50702666564 on 39f50d2 is read by the next session, which then runs each commit's mutations, each
+  alone.
