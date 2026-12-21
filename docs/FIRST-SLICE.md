@@ -2341,6 +2341,67 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   a case needing only the generator's verdict asks `kyoten check`; and a mutation runs on the fixture of the case it
   proves, after the push. KYR-13's row has the order.
 
+**The Mac's session of 2026-12-20, continued to 2026-12-21** (`@kama/audio`'s AUD-30, its second part's step 2
+finished: the work that follows what changed, then the mixer's voice nodes made once). Every repository was clean and
+kyoten pulled to `f05cb2a`; the package stays on kama 0.9.1136 for KAUD-22.
+- **The owner's two decisions** (kama-audio's decisions 120 and 121, `2b58416`; its RESEARCH.md § 24.4). A voice node
+  at rest cost 1,330 to 1,375 instructions a quantum, so a pool of 64 made at the mixer's make would have cost more at
+  rest than a play's makes did. The owner asked "is option 1 the production answer or a guess? I need the best
+  solution rec": the work following what changed was prototyped and measured before it was recommended, and the owner
+  took it (120), with voices fading out on spare voice nodes, declared, 16 by default (121).
+- **The work that follows what changed built** (`43e7e46`, `d96c3be`, `436ec09`): a quantum's end runs for the
+  parameters with something to do, the snapshot stages the rows of the owners that changed, and a source at rest is
+  passed. A voice at rest costs 39 instructions a quantum; CI's count of sfx's render fell 70.33 %, to 22,883,275 a
+  second of audio, and the loop's 3.76 %. 14 cases; 82 mutations, 78 caught and four shown equivalent. A kama bug was
+  filed as the package's KAUD-25: a name imported under another with `as` still takes its own name in the importing
+  file.
+- **CI's red run on `436ec09`, fixed first:** a web-size record 4 B over on every leg, written as it measures
+  (`d9ebc20`); and on macOS sfx's hitched live run in Chrome for Testing, whose reader stitched an analyser's windows
+  by their overlap and could place none whose overlap was silent. The reader is now a worklet node of the page's own
+  that posts every quantum (`ed7a6f6`), its recorder counting its own frames and the run ending on its tape
+  (`c382839`). 26 mutations on the first left 10 uncaught, which the second answers; 42 on the second, 38 caught on
+  the pass, one on 5 of 8 further runs, and three guards against races no run here loses.
+- **Found in Chromium, read at 157.0.8103.50:** its render thread sets a worklet's `currentFrame` at a quantum's end
+  only when it takes the graph's lock at a try, so a quantum rendered while the page's thread holds that lock reads
+  the frame of the one before: one quantum of 11,680 in 10 runs here. The package reads `currentFrame` once, at its
+  worklet's first callback, to place its frames on the context's clock, so an output timestamp can be 128 frames ahead
+  for a context's life: the package's AUD-52, with a report for Chromium to draft.
+- **The mixer's voice nodes built** (`75d0ce8`): `voiceCapacity + fadeCapacity` voice nodes made at the mixer's make;
+  a play makes no node and sends nothing, and the update gives each of the frame's plays a node at rest, most
+  important first, sets only what differs from what the node last played with, and starts it. In the engine, a node
+  that plays a buffer takes at each start the place in the render's order of a node just made, so a bus sums its
+  voices in the order they were played and sfx's golden is unchanged: a mixer's render is, to the bit, that of a graph
+  with a node made for each play. It closes AUD-50.
+- **What a play costs now:** 0.53 to 0.58 µs natively with 8 buffers declared, and 6.7 to 6.8 µs at the defaults.
+  The 6.2 µs between are two walks older than the pool, a start's over every declared buffer and an end's over every
+  declared row: the package's AUD-53, which also takes the mixer's update's own walks.
+- **The pool proved by mutation, and sharpened by it** (`4afb0c3`, its records `c51f43a`): 80 mutations on `75d0ce8`
+  left 16 uncaught. Three showed state no start reaches: a voice node's record of the voice on it said only what its
+  being at rest says, and is removed with the checks that read it. The count of nodes wired into a dropped bus is a flag
+  its walk clears, a cut names its node wired into none in one place, and five cases were written for what slipped
+  through: a node keeping its wiring, a play refused at its node's cut or its connection, a maximum distance kept, an
+  emitter moved before its voice's start, and a source into several nodes. On `4afb0c3` 76 of 80 are caught, three shown
+  equivalent and one a cost alone; 785 cases natively in debug. One simplification was counted before it was kept:
+  checking every voice node for a dropped bus at each update cost 1.8 % more, 325,478 instructions a second of sfx's
+  audio, so the walk stayed behind a flag, at 175 more.
+- **CI:** on `75d0ce8` Linux and Windows were green, and macOS failed one line, the real-output leg's latency (the
+  package's decision 87), a second time and with no code of the device's changed. The check holds the longest of 21
+  latency readings to the open's 4.75 ms within 0.5 ms, which needs one of the 21 callbacks to have started on time; on
+  GitHub's hosted Mac none did, the longest 557,458 ns under, as on `2db960f` on 2026-12-16 (525,833 ns under), about 2
+  of the 50 macOS jobs that ran to their end since 2026-12-12. The first's record left the choice to the owner if it
+  recurred, and it is asked at this session's end. How near the bound a hosted Mac's best reading is on a run that
+  passes had never been read, so the leg's line is now a notice (`c419144`). On `c51f43a` Linux and Windows were green,
+  and sfx's instruction record is lowered from Linux's notice (`b46b7c7`): 22,858,707 a second of audio. The run on
+  `6188cb9`, the session's record, runs after the push.
+- **This reaches kyoten's audio (KYR-15):** a game's play makes no node and changes no graph. A game declares its real
+  voices and the ones fading out, 64 and 16 by default, and a play past them waits unheard until step 3's virtual
+  voices. kyoten's binding sizes the context's parameters past the mixer's own: at the defaults the mixer's 80 voice
+  nodes take 1,120 of the 1,280.
+- **Next for the Mac:** CI on `6188cb9` first, its macOS job's notices the real-output leg's readings; the latency check
+  as the owner answers; then AUD-53, a start and an end that cost what they change; AUD-52, the worklet's first frame,
+  with the report for Chromium; step 3, virtual voices; and the loop's times on a quiet machine (kama-audio's
+  AGENTS.audio.md, its **Next**).
+
 **The Mac's session of 2026-12-20** (`@kama/audio`'s AUD-30, its second part's step 2 laid out and decided, then
 its first two parts built). Every repository was clean, kyoten fast-forwarded to `57436cf` as the other machines
 pushed, kama-graphics to `954fa6f` and fps to `2a11392`; CI green on the package's `183de39`, all three jobs. The
