@@ -6263,10 +6263,23 @@ commit:
   its gate green on 0.9.1165 at `ecdfc53`, 1,933 cases on every leg, and the sweep. Their 141 mutations, each alone:
   137 caught and four shown equivalent, 15 of JPEG's caught only once `13ee528` sharpened its cases, its gate green with 1,940 cases on every leg.
   Filed on the way: KAMA_GAPS KY-95, a module a dependency's manifest does not list reported as the dependency not
-  installed. Not pushed: kama-graphics `6233d57`, kama-image `246805b` to `13ee528`, and kyoten's docs.
+  installed.
+- **Readied at the owner's word** ("yes, push all three and get ready for the next session. be sure to push any new
+  claims needed and we can watch CI in the next session", 2026-12-20): no claim was needed, IMG-14 (kama-image
+  `f2b3dde`) and GFX-2's second part (kama-graphics `5577b6c`) each still the Linux box's; kama-image's brief names
+  WebP's and KTX2's header reads next (`e9448e8`). kama-image `a123570..e9448e8`, kama-graphics `39f50d2..6233d57` and
+  kyoten's docs were pushed, none rebased, as no origin held anything new; fps was fast-forwarded here to `.siblings`'
+  `9c32169`. CI's runs 50715545547 on kama-image's `e9448e8` and 50715548264 on kama-graphics' `6233d57` were queued at
+  the push, for the next session to read; kyoten's commits are docs alone and run nothing. Every tree is clean and
+  pushed: kyoten, kama-graphics `6233d57`, kama-image `e9448e8`, kama-gpu `3699981`, kama-window `1b1608a`, kama-jolt
+  `f94cd8e`, fps `9c32169` and vr `d876083`; kama-graphics, kama-gpu and kama-window are past `.siblings`' commits as
+  before. kama's `dev` is at `94f35abb`, four commits past the last readying's `e330df3b`, and two touch kyoten's gaps:
+  KR-602, KY-94's, is built in 0.9.1231, and KR-599, KY-92's text half, in 0.9.1232, each past the pin and not yet run
+  here, as their rows now say. The mutation worktrees stay for the next session: `../ki-mut` and `../ki-mut2` at
+  kama-image `ecdfc53`, driven by `.scratch/ki-tools` (its README), and `../kg-mut` to `../kg-mut3`.
 - **Next here,** each the owner's first where it is a decision:
-  1. **CI's runs on kama-graphics' `6233d57` and kama-image's `13ee528` read first,** once pushed at the owner's word,
-     on all three legs, a red run fixed first;
+  1. **CI's runs 50715548264 on kama-graphics' `6233d57` and 50715545547 on kama-image's `e9448e8` read first,** on all
+     three legs, a red run fixed first;
   2. **IMG-14's rest in `@kama/image`:** WebP's header read, laid out from libwebp's `WebPGetFeatures` and its demuxer
      read at source (`VP8 `, `VP8L` and `VP8X`, alpha, and the frames an animation's `ANMF` chunks give) beside the
      validator's own; then KTX2's, from the KTX2 specification's header, ktx-parse and glTF-Transform's `getSize`; each
