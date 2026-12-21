@@ -560,6 +560,17 @@ fn void waitCases(ref Tally t) {
     p.tick();
     expectCount(t: t, name: "loop: and a step later one is owed", got: p.stepsSettled(), want: 1);
 
+    Shared<Log> pressed = new Log.make();
+    pressed.derefMut().waitFor(files: 1);
+    pressed.derefMut().arriveAt(pump: 3, a: FileArrival::Arrived(slot: 7, where: "content/a.bin", bytes: threeBytes()));
+    Play<Counter, FakePlatform, Taker> w = loopOn(log: copy pressed, line: "");
+    hostStarts(p: w);
+    pressed.derefMut().pumpNext(s: Sample.make(device: Device::Keyboard, slot: 0, control: 82, value: 1.0, at: T0 - 5));
+    bool waits = w.tick();
+    string heldOver = pressed.deref().taken();
+    t.verdict(name: "loop: a sample pumped while the world waits is handed to its source then, so a control pressed during the load reads pressed when the game starts",
+              why: waits && w.stepsSettled() == 0 && heldOver == "4999999995 " ? "" : "took `${heldOver}`");
+
     Shared<Log> counted = new Log.make();
     counted.derefMut().waitFor(files: 1);
     counted.derefMut().arriveAt(pump: 3, a: FileArrival::Arrived(slot: 7, where: "content/a.bin", bytes: threeBytes()));
