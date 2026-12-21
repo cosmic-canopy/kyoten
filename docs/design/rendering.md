@@ -5762,9 +5762,10 @@ the chat that day.
 - **2026-12-21, the owner: a `KHR_materials_variants` mapping's material is held to its primitive's TEXCOORD sets now**
   ("Hold them now (Recommended)", asked as item 3 of the Linux box's list, found on 2026-12-20 beside the three rules).
   glTF-Validator links each mapping of a primitive's `KHR_materials_variants` before the primitive itself
-  (`lib/src/base/mesh.dart:86-97`), and where the file's `extensions` gives the extension, holds the mapping's material's
-  maps to the primitive's sets as it holds the primitive's own material's: one past them `MESH_PRIMITIVE_TOO_FEW_TEXCOORDS`
-  at the mapping's `material`, else that set used (`lib/src/ext/KHR_materials_variants/KHR_materials_variants.dart:186-240`).
+  (`lib/src/base/mesh.dart:86-97`), and where the file's `extensions` gives the extension, holds the mapping's
+  material's maps to the primitive's sets as it holds the primitive's own material's: one past them
+  `MESH_PRIMITIVE_TOO_FEW_TEXCOORDS` at the mapping's `material`, else that set used
+  (`lib/src/ext/KHR_materials_variants/KHR_materials_variants.dart:186-240`).
   The loader held the primitive's own material alone, so it missed the Error and named `UNUSED_OBJECT` at a set only a
   variant's material reads. No peer validates it: glTFast reads variants, three.js r187 leaves them to a third-party
   plugin (`GLTFLoader.js:110`), and Bevy marks them unsupported (`lib.rs:115`). **Decided:** as the validator, each
@@ -5784,8 +5785,8 @@ the chat that day.
   that animates through it. **Rejected:** naming it with those rules, a note fewer than the validator a channel until
   then; and never, a standing departure.
 - **2026-12-21, built: the six rules that read an image, and the two found on the way** (kama-graphics `9bcd2e4`,
-  `161aa33`, `8cddb11` and `d3422d1`, GFX-2's second part), as the owner's entries above have them, each named as glTF-Validator's
-  source (`40a561d`) names it, in its order:
+  `161aa33`, `8cddb11` and `d3422d1`, GFX-2's second part), as the owner's entries above have them, each named as
+  glTF-Validator's source (`40a561d`) names it, in its order:
   - **an image's bytes** (`9bcd2e4`), read where the validator keeps none of the image's extensions
     (`resources_loader.dart:159-260`): a `uri`'s file through the `Resolver` at parse, as a buffer's, `IO_ERROR` where
     it cannot be read; a data uri's data where it is what the uri declares; and a view's bytes from its buffer. With
@@ -5838,3 +5839,13 @@ the chat that day.
   it, its material then counted unused, where the loader refuses a variant index the file has no variant for and, its
   `variants` empty, names nothing; and a channel target's `path` of `pointer` where the validator does not load
   `KHR_animation_pointer` is `VALUE_NOT_IN_LIST`, a Warning, which the loader does not name.
+
+  **Pushed once 0.1.1 was published** (by the owner, from the Mac, 2026-12-21): kama-graphics `97f6166` names
+  `@kama/image` `^0.1.1` in its three manifests, the package's, the tests' and the cube's, each lock reinstalled from
+  the registry, whose copy is the tag's 490 files byte for byte, and no override left. On it, on 0.9.1126: `kama check`
+  on the three; natively in debug 1,383 cases, none failed; the debug web leg 1,453 cases and 23 goldens; and the
+  cube's web code 207,179 B, 662 B less, its record lowered with the reason: `ImageError`'s message, which the
+  renderer's readback keeps, no longer inlines `error::letter`, which 0.1.1 gave a digit and a space for WebP's
+  `VP8 `, measured by function against 0.1.0 and 0.1.1 on the same kama. `6233d57..97f6166` was pushed. CI's run
+  50921159538 was green on Linux and Windows; GitHub dropped macOS for want of a runner ("not acquired by Runner of
+  type hosted even after multiple attempts"), so that leg waits for a re-run or the next push.

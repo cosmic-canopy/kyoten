@@ -6461,20 +6461,27 @@ commit:
     its gate green at `64ba7cd` on 0.9.1232 and on its floor, 0.9.1111, 2,774 cases on every leg and the sweep; `kama
     publish --dry-run` 490 files, 286,521 bytes. Pushed with its tag; CI skips a commit of docs alone, so its last
     code run, 50857162458 on `117bfd0`, green on all three legs, stands. The owner was told it is ready.
-  - **kama-graphics**, four commits, not pushed until 0.1.1 is on the registry (rendering.md § Decided, the built
+  - **kama-graphics**, four commits, held until 0.1.1 was on the registry (rendering.md § Decided, the built
     entry): `9bcd2e4`, the six rules; `161aa33`, the two found; and `8cddb11` and `d3422d1`, each's cases sharpened by
-    mutation. It builds on the kama-image checkout meanwhile through a git-ignored `kama.local.json` in each of its two
-    projects, and so does `kg-probe`. 1,383 cases natively in debug, none failed; the debug web leg 1,453 cases and 23
+    mutation. It built on the kama-image checkout meanwhile through a git-ignored `kama.local.json` in each of its two
+    projects, and so did `kg-probe`. 1,383 cases natively in debug, none failed; the debug web leg 1,453 cases and 23
     goldens; the 18 samples and the cube's web code as the built entry says. Their 112 mutations, each alone: 111
     caught, 11 of them only once the cases were sharpened and one once written to build, and one shown equivalent.
-    `../kg-mut4` joined the mutation worktrees, all four now at `d3422d1`.
+    `../kg-mut4` joined the mutation worktrees.
+  - **After the owner published 0.1.1** ("I published kama image"): the registry lists it at `64ba7cd`, its 490 files
+    the tag's byte for byte. kama-graphics `97f6166` names `^0.1.1` in its three manifests, the cube's among them,
+    each lock from the registry, and every override, `kg-probe`'s too, is gone. On the registry's copy: `kama check` on
+    the three, 1,383 cases natively in debug, the debug web leg 1,453 cases and 23 goldens, and the cube's web code
+    207,179 B, 662 B less, its record lowered with its reason (rendering.md, the built entry's last paragraph).
+    `6233d57..97f6166` was pushed, and CI's run 50921159538 was green on Linux and Windows; GitHub dropped macOS for
+    want of a runner. kyoten's docs (`7b65775`) were pushed at the owner's word, and the Mac's session marked 0.1.1
+    published in kama-image's AGENTS.image.md (`b45f2c6`). The mutation worktrees `../kg-mut` to `../kg-mut4` are at
+    `97f6166`, each on the registry's 0.1.1.
 - **Next here,** each the owner's first where it is a decision:
-  1. **once the owner has published `@kama/image` 0.1.1 from the Mac:** `registry.kama-lang.org/@kama/image/index.json`
-     lists it; kama-graphics' two manifests name `^0.1.1` and their locks are reinstalled from the registry; its two
-     `kama.local.json` and `kg-probe`'s go; its gate runs on the registry's copy; and `9bcd2e4..d3422d1` is pushed and
-     CI read;
-  2. **the three found on the way,** asked, each older than the image rules (rendering.md, the built entry's last
-     paragraph): `EMPTY_ENTITY` at every empty list the validator reads; a variants mapping where the file's
+  1. **macOS's leg of `97f6166`,** which GitHub dropped for want of a runner: the owner re-runs it from the Actions
+     page (there is no `gh` here), else the next push's run holds it;
+  2. **the three found on the way,** asked, each older than the image rules (rendering.md, the built entry's paragraph
+     *Found on the way*): `EMPTY_ENTITY` at every empty list the validator reads; a variants mapping where the file's
      `extensions` gives no `KHR_materials_variants`, `UNSATISFIED_DEPENDENCY`, which the loader refuses or passes; and
      a target's `path` of `pointer` where the extension is not loaded, `VALUE_NOT_IN_LIST`;
   3. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
