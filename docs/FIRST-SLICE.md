@@ -6376,13 +6376,30 @@ commit:
   KR-602, KY-94's, is built in 0.9.1231, and KR-599, KY-92's text half, in 0.9.1232, each past the pin and not yet run
   here, as their rows now say. The mutation worktrees stay for the next session: `../ki-mut` and `../ki-mut2` at
   kama-image `ecdfc53`, driven by `.scratch/ki-tools` (its README), and `../kg-mut` to `../kg-mut3`.
+- **Its session of 2026-12-20 to 2026-12-21, the fourth: CI read, `@kama/image`'s WebP header read built and proved,
+  and KTX2's two questions answered** (rendering.md § Decided, 2026-12-20 and 2026-12-21, its last two entries).
+  - **CI:** run 50715545547 on kama-image's `e9448e8` and run 50715548264 on kama-graphics' `6233d57` were each green
+    on all three legs; the last leg, kama-graphics' macOS, finished at 04:00 UTC.
+  - **WebP's header read** was built test-first in kama-image (`117cc97`). It refuses a file as libwebp's demuxer
+    refuses it, read at source; Chrome and Firefox both read WebP through that demuxer. Its gate was green on 0.9.1165
+    and on 0.9.1111: 2,067 cases on every leg, and the sweep. Its 182 mutations, each run alone: 181 caught (one only
+    once `a5b9ec0` added its case) and one shown equivalent.
+  - **The owner answered KTX2's two questions,** asked with the engines' readers read at source: libktx, Basis
+    Universal's transcoder, ktx-parse, the `ktx2` crate and `ktx validate`, and three.js', Bevy's and Godot's loads
+    through them. Its refusals are libktx's ("libktx's (Recommended)"), and `KTX2Header` holds a KTX2's own facts now
+    ("Hold them now (Recommended)"). Both are in kama-image's decision 6.
 - **Next here,** each the owner's first where it is a decision:
-  1. **CI's runs 50715548264 on kama-graphics' `6233d57` and 50715545547 on kama-image's `e9448e8` read first,** on all
-     three legs, a red run fixed first;
-  2. **IMG-14's rest in `@kama/image`:** WebP's header read, laid out from libwebp's `WebPGetFeatures` and its demuxer
-     read at source (`VP8 `, `VP8L` and `VP8X`, alpha, and the frames an animation's `ANMF` chunks give) beside the
-     validator's own; then KTX2's, from the KTX2 specification's header, ktx-parse and glTF-Transform's `getSize`; each
-     test-first, each commit's mutations after it;
+  1. **CI read first,** a red run fixed first: kama-image's run on `a5b9ec0` once it is pushed;
+  2. **KTX2's header read in `@kama/image`, as the owner decided.** Its refusals are libktx's (KTX-Software
+     `7078dfd`): `ktxCheckHeader2_`, `ktxTexture2_constructFromStreamAndHeader`, `ktxFormatSize_initFromDfd` with
+     dfdutils' `interpretDFD`, and `ktxHashList_Deserialize`. Three things are settled at the step, as found while
+     reading:
+     - libktx reads the DFD from just after the level index, whatever the DFD's offset says;
+     - its check of the levels' order wraps around when a level lies before the smallest;
+     - glTF-Transform's `getChannels` counts only uncompressed and Basis formats, so a block format's channels come
+       from the Khronos Data Format specification's channel ids.
+
+     Test-first, with each commit's mutations after it;
   3. **the six image rules that read an image,** in kama-graphics through it, each image read where the validator keeps
      none of its extensions (`keepsExtension` at an image's place), a file's through the resolver, and with them a
      texture's source held to the type its image's bytes give where it declares none, and an image's data uri's declared
