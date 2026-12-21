@@ -166,6 +166,11 @@ fn void wanted(ref Tally t) {
     bool late = held.want(asset: Asset::<Bytes>.at(slot: 8));
     t.verdict(name: "Assets: a file held before its handle is wanted is not waited for",
               why: late && !held.waiting() ? "" : "it waits for a file it holds");
+    Assets<Bytes> unasked = Assets.empty();
+    bool asked = unasked.want(asset: Asset::<Bytes>.at(slot: 3));
+    Result<Unit, Owned<Error>> stray = unasked.readInto(asset: Asset::<Bytes>.at(slot: 8), bytes: fileOf(a: 1, b: 2));
+    t.verdict(name: "Assets: a file not wanted arriving does not end the wait for one that is",
+              why: asked && unasked.waiting() ? "" : "it stopped waiting with its own file still to come");
 
     Assets<FirstByte> firsts = Assets.empty();
     bool wants = firsts.want(asset: Asset::<FirstByte>.at(slot: 1));
