@@ -6399,7 +6399,8 @@ commit:
   here, as their rows now say. The mutation worktrees stay for the next session: `../ki-mut` and `../ki-mut2` at
   kama-image `ecdfc53`, driven by `.scratch/ki-tools` (its README), and `../kg-mut` to `../kg-mut3`.
 - **Its session of 2026-12-20 to 2026-12-21, the fourth: CI read, `@kama/image`'s WebP header read built and proved,
-  and KTX2's two questions answered** (rendering.md § Decided, 2026-12-20 and 2026-12-21, its last two entries).
+  KTX2's two questions answered, and its header read built and proved** (rendering.md § Decided, 2026-12-20 and
+  2026-12-21, its last three entries).
   - **CI:** run 50715545547 on kama-image's `e9448e8` and run 50715548264 on kama-graphics' `6233d57` were each green
     on all three legs; the last leg, kama-graphics' macOS, finished at 04:00 UTC.
   - **WebP's header read** was built test-first in kama-image (`117cc97`). It refuses a file as libwebp's demuxer
@@ -6408,27 +6409,51 @@ commit:
     once `a5b9ec0` added its case) and one shown equivalent.
   - **The owner answered KTX2's two questions,** asked with the engines' readers read at source: libktx, Basis
     Universal's transcoder, ktx-parse, the `ktx2` crate and `ktx validate`, and three.js', Bevy's and Godot's loads
-    through them. Its refusals are libktx's ("libktx's (Recommended)"), and `KTX2Header` holds a KTX2's own facts now
+    through them. Its refusals are libktx's ("libktx's (Recommended)"), and `Ktx2Header` holds a KTX2's own facts now
     ("Hold them now (Recommended)"). Both are in kama-image's decision 6.
+  - **Readied at the owner's word** ("yes, push both and start KTX2's header read"): kama-image `e9448e8..1a91770`
+    and kyoten's docs were pushed. CI's run 50762357485 on `1a91770` was green on all three legs.
+  - **KTX2's header read** was built test-first in kama-image (`eefe965`), refusing what libktx refuses, read at
+    source, and stricter in five places, each with its reason (rendering.md § Decided, 2026-12-21, the built entry). It
+    is held to libktx itself: a harness on libktx records its answer for 32 files `ktx create` wrote, 191 crafted and
+    612 `vkFormat` rows. Its 255 mutations, each alone (seven on wasm, where only a 32-bit `isize` reaches its `Limit`
+    code): 197 caught at first, 53 once `2b7063a` gave each a crafted case, four shown equivalent, and one line with
+    no effect removed. The gate is green on 0.9.1232 and 0.9.1111 at `2b7063a`: 2,755 cases on every leg, and the
+    sweep.
+  - **Readied again at the owner's word** ("make sure you have your claims and push and then get things ready for next
+    session"). No claim was needed: IMG-14 ships with `eefe965`, its row and its claim leaving kama-image's roadmap,
+    and items 2 to 4 below are all GFX-2's second part, still the Linux box's (kama-graphics `5577b6c`). Each count in
+    the built entry was checked against its files and logs before the push. kama-image `1a91770..2b7063a` was pushed,
+    and CI's run 50840739942 on `2b7063a` was green on all three legs. kyoten's docs were rebased onto origin's six
+    commits, the Mac's one and the ninety-fourth session's five, and `kama check` on the engine is OK here on the pin.
+    kama-image's gate is green on kama-graphics' pin, 0.9.1126, too: 2,755 cases on every leg, and the sweep. Every
+    tree is clean and pushed: kyoten, kama-graphics `6233d57`, kama-image `2b7063a`, kama-gpu `3699981`, kama-window
+    `1b1608a`, kama-jolt `f94cd8e`, fps `b39db8f` (fast-forwarded here to `.siblings`') and vr `d876083`;
+    kama-graphics, kama-gpu and kama-window are past `.siblings`' commits as before. kama's `dev` is at `ee429dee`, 32
+    commits past `94f35abb` (0.9.1233 to 0.9.1254), none of them naming a KR that kyoten's gaps cite. Its roadmap
+    reopens KR-579 for a new ruling: its first build, reopened before its commit, made an operator's `this` read-only,
+    which refused `@kama/graphics`' 33 node operators (`src/nodes.kama`) and took kyoten from `OK` to 33 errors. The
+    new ruling is not built yet, and a pin bump past it is to weigh it. The mutation worktrees `../ki-mut` to
+    `../ki-mut4` are at kama-image `2b7063a`, and `../kg-mut` to `../kg-mut3` are as they were.
 - **Next here,** each the owner's first where it is a decision:
-  1. **CI read first,** a red run fixed first: kama-image's run on `a5b9ec0` once it is pushed;
-  2. **KTX2's header read in `@kama/image`, as the owner decided.** Its refusals are libktx's (KTX-Software
-     `7078dfd`): `ktxCheckHeader2_`, `ktxTexture2_constructFromStreamAndHeader`, `ktxFormatSize_initFromDfd` with
-     dfdutils' `interpretDFD`, and `ktxHashList_Deserialize`. Three things are settled at the step, as found while
-     reading:
-     - libktx reads the DFD from just after the level index, whatever the DFD's offset says;
-     - its check of the levels' order wraps around when a level lies before the smallest;
-     - glTF-Transform's `getChannels` counts only uncompressed and Basis formats, so a block format's channels come
-       from the Khronos Data Format specification's channel ids.
-
-     Test-first, with each commit's mutations after it;
-  3. **the six image rules that read an image,** in kama-graphics through it, each image read where the validator keeps
+  1. **`@kama/image`'s header reads reaching kama-graphics,** the owner asked first. No published version has them,
+     and kama-graphics' CI installs `@kama/image` from the registry at the version its lock records, so a rule that
+     imports `image::header` is red there until one does. kama-image's `[Unreleased]` only adds: nothing 0.1.0
+     exported is removed or changed (`git diff v0.1.0`), `ImageErrorKind` gains no kind, and the two changes are a
+     chunk type's printed name and where a palette with no `PLTE` is refused. It also raises the compiler floor from
+     0.9.949 to 0.9.1111 (`1672bc5`, the owner's rule of raising it at each bump), which `[Unreleased]` does not say and
+     the README and SPEC still give as 0.9.949, to be put right before it is published. The recommendation: kama-image's
+     manifest says 0.1.1, as AGENTS.graphics.md's rule for a version that runs ahead of the registry says, and 0.1.1 is
+     published before the first rule is pushed. Meanwhile kama-graphics builds on the checkout through a
+     `kama.local.json` override beside `kama.json` and `tests/kama.json` (AGENTS.graphics.md), and names `^0.1.1` once
+     it is published;
+  2. **the six image rules that read an image,** in kama-graphics through it, each image read where the validator keeps
      none of its extensions (`keepsExtension` at an image's place), a file's through the resolver, and with them a
      texture's source held to the type its image's bytes give where it declares none, and an image's data uri's declared
      type held to its content, `INVALID_URI` (`image.dart:83-90`);
-  4. **the two found on the way** asked, each readable now: `MESH_PRIMITIVE_TOO_FEW_TEXCOORDS` at a variants mapping's
+  3. **the two found on the way** asked, each readable now: `MESH_PRIMITIVE_TOO_FEW_TEXCOORDS` at a variants mapping's
      material, and `INCOMPLETE_EXTENSION_SUPPORT` at a loaded `KHR_animation_pointer`;
-  5. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
+  4. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
      each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then.
 
   Then `load(path:)` with the vendored corpus (1e). kama-graphics' own pin stays at 0.9.1126 until `@kama/gpu` 0.1.1 is

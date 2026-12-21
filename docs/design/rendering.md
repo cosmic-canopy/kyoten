@@ -5663,7 +5663,7 @@ the chat that day.
   - **`ktx validate`** checks every rule the specification states.
 
   libktx's refusals are taken, as PNG's read follows libpng, JPEG's libjpeg-turbo and WebP's libwebp's demuxer.
-  `KTX2Header` holds what the read checks: `vkFormat`, the size with depth, layers, faces, levels, supercompression,
+  `Ktx2Header` holds what the read checks: `vkFormat`, the size with depth, layers, faces, levels, supercompression,
   the DFD's colour model and an animation's `KTXanimData`. `@kama/graphics`' `KHR_texture_basisu` rules read these, as
   libktx's own glTF check does, rather than waiting for IMG-5's decode, which adds the level data and transcoding.
 
@@ -5673,3 +5673,58 @@ the chat that day.
   - **Channels, bits and alpha:** read from the DFD's samples, as glTF-Transform's `getChannels` counts them.
   - **Frames:** the layers where `KTXanimData` marks an animation (the specification's § Animation Sequence), else 1.
   - **Square pixels:** always, since KTX2 holds no pixel aspect.
+- **2026-12-21, built: KTX2's header read** (IMG-14's fourth part, kama-image `eefe965` and `2b7063a`):
+  `image::ktx2::readHeader`, `Ktx2Header` and `Ktx2Supercompression`, as the owner decided above, and
+  `ImageFormat::Ktx2`, told by its first byte, `0xAB`. It reads in libktx's order (KTX-Software `7078dfd`, read at
+  source):
+  - the header as `ktxCheckHeader2_` checks it, the `vkFormat` against libktx's own lists;
+  - every region and level inside the file, each level's length and its place in the levels' span;
+  - the DFD as `ktxFormatSize_initFromDfd` and dfdutils' `interpretDFD` read it, and the constructor's checks of it;
+  - the key/value data as `ktxHashList_Deserialize` reads it, with `KTXorientation`'s and `KTXanimData`'s checks;
+  - the supercompression global data.
+
+  It reads no level's data. `info()` gives `ImageInfo`, its channels, bits and alpha from the DFD's samples.
+
+  **Settled while building it, for the owner to object to** (kama-image's decision 6):
+  - **Stricter than libktx in five places,** each where libktx reads other bytes than the file names, or has no single
+    answer:
+    - S1: the DFD straight after the level index, where libktx reads it whatever its offset says;
+    - S2: every level inside the levels' span, where libktx's check wraps around below the smallest level;
+    - S3: a descriptor block's size a multiple of 4, where libktx's walk steps by whole words;
+    - S4: a basic block of at least 24 bytes before its samples are counted, where libktx's count wraps around;
+    - S5: `KTXorientation` and `KTXanimData` each given once. Which entry libktx finds depends on its hash table: of
+      two, the second; of ten, the first.
+  - **A KTX 1 file is `Unsupported` at byte 5.** A file whose first bytes are not KTX2's is `Signature` at the first
+    that differs, even one shorter than the identifier, which libktx calls cut short.
+  - **A width, height, depth or layer count past `isize` is `Limit`** at its field, which happens on wasm32 alone.
+  - **A block format's channels come from its model and the Khronos Data Format specification's channel ids,**
+    where glTF-Transform's `getChannels` counts only uncompressed and Basis formats.
+
+  **How it was tested.** The read is held to libktx itself: `tools/reference/ktx2.sh` builds a harness on libktx and
+  records its answer for each fixture. The fixtures are 32 files `ktx create` wrote and 191 crafted field by field,
+  each keeping or breaking one of libktx's rules. Each file has the read's own answer, kind and byte or facts, and must
+  give libktx's facts or a refusal of the kind libktx's error names. The exceptions are S1 to S5's seven files, each
+  listed with its reason and each required to differ, and the cut KTX 1 file. Besides those:
+  - 306 `vkFormat`s on an sRGB file and a linear one, 612 rows held to libktx;
+  - a size of 2³¹ in each of four fields, read as libktx reads it natively and `Limit` on wasm32;
+  - every single-bit flip and every cut of five files, each read or refused with no trap.
+
+  Against a stub reader, 324 of 2,581 cases failed first. At `2b7063a`, on 0.9.1232 (kyoten's pin) and 0.9.1111 (the
+  package's own), `tools/test.sh` is green: 2,755 cases natively and on wasm under node, in debug and release, plus the
+  sweep, with every leg's encoded bytes alike. kama 0.9.1111 refuses `try cast<isize>` of the literal 2³¹ for wasm32
+  while compiling, so the test makes the value at run time; 0.9.1232 builds it.
+
+  **Proved by mutation:** 255 mutations of `eefe965`, each alone, in three worktrees natively and seven on wasm, where
+  only a 32-bit `isize` reaches the `Limit` code. 197 were caught at first, and the other 53 that needed a case were
+  caught once `2b7063a` added one (a crafted file each, with libktx's answer). Most of those 53 were in the DFD: the
+  rebuilt `bytesPlane0`, `interpretDFD`'s walk, depth and stencil after another channel, and the block formats'
+  channels. The 53 also brought S5's first `KTXorientation` fixture. Four are equivalent:
+  - more than 33 levels against 32, since a chain of 33 needs a size of 2³², past every 32-bit field;
+  - a level starting past the span, whose length then runs past it too;
+  - ETC1S's rebuilt `bytesPlane0` of 8 against 16, which only the 255 limit reads;
+  - a channel's size added up against its last sample's, which is only compared with 0.
+
+  One was code with no effect, ETC1S's rebuilt `bytesPlane1`, which only the 16-byte block check would read, and that
+  check never covers ETC1S. It was removed. Pushed at the owner's word, kama-image `1a91770..2b7063a`; CI's run
+  50840739942 on `2b7063a` was green on all three legs. The loader's six image rules that read an image come next,
+  through `ImageInfo`.
