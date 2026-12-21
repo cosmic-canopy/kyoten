@@ -6477,6 +6477,15 @@ commit:
     want of a runner. kyoten's docs (`7b65775`) were pushed at the owner's word, and the Mac's session marked 0.1.1
     published in kama-image's AGENTS.image.md (`b45f2c6`). The mutation worktrees `../kg-mut` to `../kg-mut4` are at
     `97f6166`, each on the registry's 0.1.1.
+  - **Readied for the next session:** every tree clean and pushed: kyoten, kama-graphics `97f6166`, kama-image
+    `b45f2c6`, kama-gpu `3699981`, kama-window `1b1608a`, kama-jolt `f94cd8e`, fps `b39db8f` and vr `d876083`;
+    kama-graphics, kama-gpu and kama-window past `.siblings`' commits as before (37, 1 and 1 commits on), and
+    `tools/siblings.sh overridden` passes. No code run is red. kyoten's 50857490363 on `2f4fb5b` ended green on its
+    six parts that ran, Windows' third among them, and macOS's first was dropped for want of a runner, as kama-image's
+    on `0ae1e30` was, whose next run, on `117bfd0`, is green on all three. kama's `dev` is at `20fb0df8`, 10 commits
+    past `ee429dee` (0.9.1255 to 0.9.1257), none naming a KR that kyoten's gaps cite; KR-579 still awaits its new
+    ruling, the Mac having claimed eight KRs with it, so the pin stays 0.9.1232. The mutation worktrees `../ki-mut` to
+    `../ki-mut4` are at kama-image `b45f2c6`.
 - **Next here,** each the owner's first where it is a decision:
   1. **macOS's leg of `97f6166`,** which GitHub dropped for want of a runner: the owner re-runs it from the Actions
      page (there is no `gh` here), else the next push's run holds it;
