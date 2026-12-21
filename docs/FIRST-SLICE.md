@@ -6249,16 +6249,28 @@ commit:
   Every tree is clean and pushed: kyoten, kama-graphics `39f50d2`, kama-image `a123570`, kama-gpu `3699981`, kama-window
   `1b1608a`, kama-jolt `f94cd8e`, fps `2a11392` and vr `d876083`. kama's `dev` is one commit past the last readying's
   `0cef13f5`, a roadmap commit filing and claiming KR-604 (`e330df3b`), which touches none of kyoten's gaps.
+- **Its session of 2026-12-20, the third: an image's rules that read no image proved, and `@kama/image`'s header read
+  decided and built for PNG and JPEG** (rendering.md § Decided, 2026-12-20, its last three entries). CI's run
+  50702666564 on kama-graphics' `39f50d2` was green on all three legs. The five commits' 130 mutations, each alone at
+  its commit, three worktrees side by side: 129 caught and one shown equivalent, two caught only once kama-graphics
+  `6233d57` sharpened their cases, 1,352 natively in debug. The owner answered IMG-14's two questions, asked with the
+  peers read at source (Skia, image-rs and its `png` crate, Wuffs, stb_image, libpng, glTF-Validator and
+  glTF-Transform): one `ImageInfo` for every format, built from each format's own header ("ImageInfo over format headers
+  (Recommended)", after the owner's "is option 1 the production answer? what do peers do?"), and PNG's decode reading
+  its header through the header read's one parse ("Yes, one parse (Recommended)"; kama-image `246805b`, its decision 6).
+  Built test-first in kama-image: PNG's header read (`ed524f5`), `ImageInfo` and `image::header::readHeader`
+  (`b7d9c16`), and JPEG's (`ecdfc53`), refused as libjpeg-turbo refuses a file up to its frame header, read at source;
+  its gate green on 0.9.1165 at `ecdfc53`, 1,933 cases on every leg, and the sweep. Their 141 mutations, each alone:
+  137 caught and four shown equivalent, 15 of JPEG's caught only once `13ee528` sharpened its cases, its gate green with 1,940 cases on every leg.
+  Filed on the way: KAMA_GAPS KY-95, a module a dependency's manifest does not list reported as the dependency not
+  installed. Not pushed: kama-graphics `6233d57`, kama-image `246805b` to `13ee528`, and kyoten's docs.
 - **Next here,** each the owner's first where it is a decision:
-  1. **CI's run 50702666564 on kama-graphics' `39f50d2` read first,** on all three legs, a red run fixed first; then the
-     five commits' mutations, each alone, up to three worktrees side by side (`../kg-mut`, `../kg-mut2`, `../kg-mut3`),
-     each one missed given a case and caught on its re-run or shown equivalent, the counts written into rendering.md's
-     built entry of 2026-12-20;
-  2. **`@kama/image`'s IMG-14, the header read,** claimed here at the owner's word (kama-image `f2b3dde`), laid out
-     from the peers read at source, the validator's `ImageInfo` and glTF-Transform's `ImageUtilsFormat`
-     among them, and its two questions asked (the type the facts come in, beside `Image`'s `PixelFormat` and
-     `ColorSpace`, and whether PNG's decode reads its header through it); PNG first, then JPEG, WebP and KTX2, each
-     test-first;
+  1. **CI's runs on kama-graphics' `6233d57` and kama-image's `13ee528` read first,** once pushed at the owner's word,
+     on all three legs, a red run fixed first;
+  2. **IMG-14's rest in `@kama/image`:** WebP's header read, laid out from libwebp's `WebPGetFeatures` and its demuxer
+     read at source (`VP8 `, `VP8L` and `VP8X`, alpha, and the frames an animation's `ANMF` chunks give) beside the
+     validator's own; then KTX2's, from the KTX2 specification's header, ktx-parse and glTF-Transform's `getSize`; each
+     test-first, each commit's mutations after it;
   3. **the six image rules that read an image,** in kama-graphics through it, each image read where the validator keeps
      none of its extensions (`keepsExtension` at an image's place), a file's through the resolver, and with them a
      texture's source held to the type its image's bytes give where it declares none, and an image's data uri's declared
