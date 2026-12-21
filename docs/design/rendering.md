@@ -5517,3 +5517,18 @@ the chat that day.
   over the 18 samples, the 12 alike and 6 differing as on 88cccee; the cube's web code 207,841 B. Pushed at the owner's
   word; CI's run 50702666564 on 39f50d2 is read by the next session, which then runs each commit's mutations, each
   alone.
+- **2026-12-20, the owner: `@kama/image`'s header read gives one `ImageInfo` for every format, built from each format's
+  own header, and PNG's decode reads its header through it** ("ImageInfo over format headers (Recommended)", asked
+  again after the owner's "is option 1 the production answer? what do peers do?", and "Yes, one parse (Recommended)";
+  IMG-14's two questions). Every library read at source that day that reads several formats gives one shared facts type
+  and keeps a format's own facts on that format's type, which its decode reads through: Skia's `SkCodec` and
+  `SkEncodedInfo`, image-rs' `ImageDecoder` over the `png` crate's `Info`, Wuffs' `image_config`, stb_image's
+  `stbi_info`, and libpng's `png_read_info` before every decode; glTF-Validator has one `ImageInfo`, and glTF-Transform
+  one `ImageUtilsFormat` a format, a fact a call. **Decided,** with its reasons in `@kama/image`'s decision 6
+  (AGENTS.image.md § Decided, its evidence RESEARCH § 6): an `ImageInfo` of the image's format, size, stored channels and
+  bits, alpha, `ColorSpace`, pixel shape and frames, from one `readHeader(bytes:)` that tells the format by its
+  signature, in a module that imports no decoder; each format module keeping its own header type, KTX2's with IMG-5; and
+  one parse of a PNG to its first IDAT for the header read and the decode. The loader's six rules that read an image,
+  and a texture's source held to the type its bytes give, read `ImageInfo`. **Rejected:** `ImageInfo` alone, a header
+  type a format with no shared one, the facts as a decoded image's `PixelFormat`, and a PNG header reader beside its
+  decode.
