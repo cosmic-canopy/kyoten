@@ -5604,3 +5604,72 @@ the chat that day.
     JFIF, so without one the density is 0 and the pixels square either way.
 
   At 13ee528, with its cases, `tools/test.sh` on 0.9.1165 is green: 1,940 cases on every leg, the sweep and every leg's encoded bytes alike. Not pushed: WebP's and KTX2's header reads come next, then the loader's six image rules through `ImageInfo`.
+- **2026-12-20, built: `@kama/image`'s WebP header read** (kama-image 117cc97, IMG-14's fourth part, and a5b9ec0's
+  case), as the owner's entry above decides it:
+  - **`image::webp::readHeader` and `WebPHeader`** read the RIFF header. Then they read a simple file's one frame, or
+    an extended file's VP8X and every chunk after it, to the RIFF's end. Each frame's bitstream header is read, and no
+    pixel. A file is refused as libwebp's demuxer refuses it (`src/demux/demux.c` and the `VP8GetInfo` and
+    `VP8LGetInfo` it calls, at `8d94efee91`, read at source). Chrome and Firefox both read WebP through that demuxer
+    (`WebPDemuxPartial`: blink's `webp_image_decoder.cc` at `e53da48072`, Firefox's `nsWebPDecoder.cpp` at `566fc83f68`).
+  - **Its facts:**
+    - the size (the canvas's, for an extended file);
+    - simple or extended;
+    - lossy, lossless, or both across an animation's frames;
+    - alpha and an ICC profile;
+    - animated, the frame count, and the loop count.
+  - **`ImageInfo` from it:** `ImageFormat::WebP`, told by its first byte, `R`. It has 3 channels, or 4 with alpha, at 8
+    bits, with square pixels. Its frames are the animation's `ANMF` chunks, or 1. Its colour space is the ICC profile's,
+    or unspecified.
+
+  **Settled at the step, for the owner to object to** (kama-image's decision 6, settled while building):
+  - **Reserved VP8X flag bits are refused,** as the demuxer's `IsValidExtendedFormat` refuses them. RFC 9649 § 2.7 has
+    readers ignore them.
+  - **A VP8X that is not 10 bytes is refused.** The demuxer reads a longer one, but `WebPGetFeatures` refuses it, and
+    Chrome reads a still opaque file through `WebPGetFeatures`.
+  - **Alpha is VP8X's flag, as the demuxer reports it:** an `ALPH` without the flag, or a simple file's, is dropped,
+    where `WebPGetFeatures` would keep it.
+  - **An ICC profile is the flag with an `ICCP` chunk,** as Firefox reads it.
+  - **With no `ICCP`, the colour is unspecified,** as decision 6 says, and not the sRGB that RFC 9649 § 2.7.1.4 says
+    SHOULD be assumed.
+
+  **Where the validator reads a WebP otherwise,** the loader's rules settle it when they are built. The validator reads
+  only the first chunk's 30 bytes, so it reads a file that the demuxer refuses past them. Its colour flag is VP8X's ICC
+  bit alone, with or without an `ICCP` chunk. And it takes sRGB.
+
+  **How it was tested.** Each case was written first and seen red, on WebPs built chunk by chunk:
+  - glTF-Validator's own four WebP files (`40a561d`, Apache-2.0) give the validator's facts, 256 by 128, `rgb` or
+    `rgba`, 8 bits. The one difference is the colour, as settled.
+  - Three files made by libwebp 1.3.2's encoder through Pillow 10.2.0 give the facts Pillow reads back through the
+    demuxer: lossy with alpha, an ICC profile, and an animation of three lossless frames that loops twice.
+  - Every single-bit flip and every cut of three of these files is read or refused, with no trap.
+  - On 0.9.1165 (kyoten's pin) and on 0.9.1111 (the package's own), `tools/test.sh` is green at 117cc97: 2,067 cases
+    natively and on wasm under node, in debug and release, plus the sweep, with every leg's encoded bytes alike.
+
+  **Proved by mutation:** 182 mutations, each run alone at 117cc97 in two worktrees side by side, each file restored
+  byte for byte. 181 were caught, one of them only once a5b9ec0's case was added: that case reads a VP8 chunk of exactly
+  10 bytes, as `VP8GetInfo` reads it. One is equivalent: a VP8L chunk's `padded < 5` against `< 6`, since a padded size
+  is always even. At a5b9ec0, 2,068 cases pass natively in debug. Not pushed: KTX2's header read comes next, then the
+  loader's six image rules through `ImageInfo`.
+- **2026-12-21, the owner: KTX2's header read refuses what libktx refuses, and holds a KTX2's own facts now**
+  ("libktx's (Recommended)" and "Hold them now (Recommended)"; kama-image's decision 6). Each question was asked with
+  the readers read at source. The engines' KTX2 readers disagree widely on what they refuse:
+  - **libktx** (`ktxTexture2_constructFromStreamAndHeader`, KTX-Software `7078dfd`) is Khronos' reference loader, and
+    Godot 4 reads KTX through it (`modules/ktx`, `1c20993`). It checks the header, that every region and level is
+    inside the file, the levels' order, the DFD's size and samples, and an sRGB format's transfer.
+  - **Basis Universal's `ktx2_transcoder::init`** (`c9891ef`), three.js' path for a Basis file, refuses every format
+    but Basis and ASTC.
+  - **ktx-parse** (`d54092f`, three.js) and the **`ktx2` crate** (`d18d65f`, Bevy at `addd6a4`) check only that the
+    regions are inside the file.
+  - **`ktx validate`** checks every rule the specification states.
+
+  libktx's refusals are taken, as PNG's read follows libpng, JPEG's libjpeg-turbo and WebP's libwebp's demuxer.
+  `KTX2Header` holds what the read checks: `vkFormat`, the size with depth, layers, faces, levels, supercompression,
+  the DFD's colour model and an animation's `KTXanimData`. `@kama/graphics`' `KHR_texture_basisu` rules read these, as
+  libktx's own glTF check does, rather than waiting for IMG-5's decode, which adds the level data and transcoding.
+
+  **Settled at the step under kama-image's decision 6,** and shown to the owner beside the questions, to object to:
+  - **Colour:** the DFD's primaries and transfer become a `ColorSpace` wherever it names them, and anything else is
+    unspecified, as three.js' `parseColorSpace` gives no colour space for other primaries.
+  - **Channels, bits and alpha:** read from the DFD's samples, as glTF-Transform's `getChannels` counts them.
+  - **Frames:** the layers where `KTXanimData` marks an animation (the specification's § Animation Sequence), else 1.
+  - **Square pixels:** always, since KTX2 holds no pixel aspect.
