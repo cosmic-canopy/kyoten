@@ -36,8 +36,9 @@ type contract Platform for resource {
     // development build reads; on the web, where the package's `preloadFiles` packed it, `/<package>/content`.
     const fn string contentFolder(const ref string package, const ref string native);
     // Where a content source's asset manifest is in this build. `native` is the file `kyoten generate` wrote, which a
-    // native development build reads; on the web none yet: there each source's manifest is its asset host's to serve,
-    // and until that is built (KYR-10 part 1) a web build reads none, so a game naming a file is refused at load there.
+    // native development build reads; on the web `/kyoten/assets/<source>.json`, where a game's `preloadFiles` packs
+    // the folder `kyoten generate` writes them to, with the records (content-delivery-tool.md § Decided, 2026-12-20,
+    // question 24). None where this build reads none.
     const fn Optional<string> assetManifest(const ref string source, const ref string native);
     // Each source's reader, lowest first as the stack holds them, which the files the game asks for are read through
     // (content-delivery-tool.md § Decided, 2026-12-20, question 22): natively on the platform's loader thread, which the

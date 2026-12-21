@@ -791,10 +791,10 @@ fn void playCases(ref Tally t) {
 fn string expectedFolder() { return "/hello/content"; }
 @compileFor(!ARCH_WASM32)
 fn string expectedFolder() { return "C:/games/hello/content"; }
-// Where a source's asset manifest is: natively the file `kyoten generate` wrote; none yet on the web, whose manifests its
-// asset host will serve (KYR-10 part 1).
+// Where a source's asset manifest is: natively the file `kyoten generate` wrote; on the web where a game's
+// `preloadFiles` packs the folder it writes them to (content-delivery-tool.md § Decided, 2026-12-20, question 24).
 @compileFor(ARCH_WASM32)
-fn string expectedManifest() { return "none"; }
+fn string expectedManifest() { return "/kyoten/assets/hello.json"; }
 @compileFor(!ARCH_WASM32)
 fn string expectedManifest() { return "C:/games/hello/out/kyoten/assets/hello.json"; }
 

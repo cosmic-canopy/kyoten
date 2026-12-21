@@ -132,13 +132,13 @@ fn Optional<AssetManifest> manifestOf(const ref string text, const ref string fi
 // The stack's files: each path any source lists, resolved to the highest source listing it, its slot its place among
 // every path, sorted bytewise.
 // The asset manifest of the source `source`, read from `at`, the file its platform names for it (content-delivery-tool.md
-// § Decided, 2026-12-19, questions 20 and 21); none, refused, where the platform names none (the web, until its asset
-// host is built), where it cannot be read, or where it is another source's.
+// § Decided, 2026-12-19, questions 20 and 21); none, refused, where the platform names none (a port with no file system
+// yet), where it cannot be read, or where it is another source's.
 fn Optional<AssetManifest> readManifest(const ref Optional<string> at, const ref string source, ref LoadRefusals no) {
     string path = "";
     match (at) { case Some(value: p): { path = copy p; } case None: { } };
     if (path.isEmpty()) {
-        no.add(where: source, what: "this build has no asset manifest for it: the web reads one from its asset host, which is not built yet (KYR-10 part 1)");
+        no.add(where: source, what: "this build's platform names no asset manifest for it, so it reads none of the source's files");
         return Optional::None;
     }
     Result<string, IoError> read = readText(path: path);

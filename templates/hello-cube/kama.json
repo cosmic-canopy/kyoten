@@ -4,7 +4,7 @@
   "license": "MIT OR Apache-2.0",
   "kind": "executable",
   "entry": "src/app.kama",
-  "preloadFiles": ["content@/hello/content"],
+  "preloadFiles": ["content@/hello/content", "out/kyoten/assets@/kyoten/assets"],
   "dependencies": {
     "kyoten": { "path": "../../engine" }
   },

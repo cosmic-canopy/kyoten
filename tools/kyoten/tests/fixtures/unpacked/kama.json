@@ -1,0 +1,21 @@
+{
+  "name": "unpacked",
+  "version": "0.1.0",
+  "license": "MIT OR Apache-2.0",
+  "kind": "executable",
+  "kama": ">=0.9.1232",
+  "description": "a fixture for a game that names a file and does not preload its asset manifests' folder, which kyoten generate refuses, naming the preloadFiles entry to add",
+  "entry": "src/app.kama",
+  "preloadFiles": ["content@/unpacked/content"],
+  "dependencies": {
+    "kyoten": { "path": "../../../../../engine" }
+  },
+  "modules": {
+    ".": { "visibility": "internal" },
+    "sound": { "visibility": "internal", "importsOnly": ["kyoten::frame"] },
+    "generated": {
+      "visibility": "internal",
+      "importsOnly": ["kyoten::world", "kyoten::frame", "std::collections", "sound"]
+    }
+  }
+}

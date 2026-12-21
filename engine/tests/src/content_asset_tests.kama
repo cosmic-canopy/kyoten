@@ -401,8 +401,8 @@ unsafe fn void manifestFiles(ref Tally t) {
 
     LoadRefusals webNo = LoadRefusals.make();
     Optional<AssetManifest> web = readManifest(at: Optional::None, source: "hello", no: webNo);
-    t.verdict(name: "readManifest: a build whose platform names no manifest, the web's until its asset host is built, is refused saying so",
-              why: web.isNone() ? said(no: webNo, line: "hello: this build has no asset manifest for it: the web reads one from its asset host, which is not built yet (KYR-10 part 1)")
+    t.verdict(name: "readManifest: a build whose platform names no manifest, as a port with no file system yet, is refused saying so",
+              why: web.isNone() ? said(no: webNo, line: "hello: this build's platform names no asset manifest for it, so it reads none of the source's files")
                    : "read one");
 
     string other = root + "/kyoten.json";

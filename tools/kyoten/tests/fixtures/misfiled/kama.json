@@ -6,7 +6,7 @@
   "kama": ">=0.9.1232",
   "description": "a fixture for the Asset fields kyoten generate refuses: a path no content folder holds, one miscased or of the wrong form, a private field, and a kind the build cannot check yet",
   "entry": "src/app.kama",
-  "preloadFiles": ["content@/misfiled/content"],
+  "preloadFiles": ["content@/misfiled/content", "out/kyoten/assets@/kyoten/assets"],
   "dependencies": {
     "kyoten": { "path": "../../../../../engine" }
   },

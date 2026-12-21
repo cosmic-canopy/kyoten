@@ -25,6 +25,10 @@ import { core::println, core::eprintln, std::collections::DynamicArray, std::io:
 
 export { generate, clean };
 
+// The `preloadFiles` entry that packs each source's asset manifest into a web build, where the engine's web platform
+// reads it (`kyoten::platform`'s `OpenPlatform.assetManifest`, `/kyoten/assets/<source>.json`).
+fn string assetsPreload() { return "out/kyoten/assets@/kyoten/assets"; }
+
 // `list`: then print the game's collision matrix and what is in each collision layer, `kyoten collision-layers`.
 unsafe fn bool generate(ref Kama kama, const ref Manifest game, bool list) {
     Refusals no = Refusals.make();
@@ -79,6 +83,13 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game, bool list) {
         refuseShapelessBodies(r: records, families: families, no: no);
         refuseDynamicChildren(r: records, families: families, idx: idx, no: no);
         checkZones(game: game, r: records, families: families, idx: idx, sources: sources, named: named, no: no);
+        // A web build reads each source's asset manifest where `preloadFiles` packed it with the records
+        // (content-delivery-tool.md § Decided, 2026-12-20, question 24), so a game naming a file preloads the folder this
+        // generator writes them to.
+        if (named.length() > 0 && !game.preloads(entry: assetsPreload())) {
+            string entry = assetsPreload();
+            no.add(where: "kama.json", what: "it names files, and a web build reads their asset manifests only where `preloadFiles` packs them: add \"${entry}\" to the list there");
+        }
         // Hashed before anything is written, so a file that cannot be read leaves every file as it was.
         if (!no.any()) { manifests = makeManifests(game: game, sources: sources, named: named, no: no); }
     }

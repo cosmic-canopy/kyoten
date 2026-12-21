@@ -1,0 +1,13 @@
+// A clip naming a file, in a game whose manifest packs its content and not the asset manifests `kyoten generate`
+// writes, which a web build reads where `preloadFiles` packs them (content-delivery-tool.md § Decided, 2026-12-20,
+// question 24).
+
+import { kyoten::frame::Asset, kyoten::frame::Bytes };
+
+export { Clip };
+
+@generate(Serializable, Deserializable)
+type value Clip {
+    @field public Asset<Bytes> clip;
+    public default ctor make() { this.clip = Asset::<Bytes>.none(); }
+}

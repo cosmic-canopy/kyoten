@@ -1,0 +1,3 @@
+{ "app": { "start": ["step"] },
+  "prefabs": {
+    "step": { "WorldTransform": {}, "Clip": { "clip": "sounds/step.ogg" }, "note": "names a file the content folder holds" } } }

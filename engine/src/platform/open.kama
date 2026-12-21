@@ -5,7 +5,9 @@
 //
 // - **The content folders:** natively the folder the generator found, which a development build reads in place; on
 //   the web where each package's `preloadFiles` packed it, `/<package>/content` (project-database § Decided,
-//   2026-11-08).
+//   2026-11-08). And each source's asset manifest: natively the file `kyoten generate` wrote, on the web where the
+//   game's `preloadFiles` packed it, `/kyoten/assets/<source>.json` (content-delivery-tool.md § Decided, 2026-12-20,
+//   question 24).
 // - **The window is `@kama/window`'s:** natively a system window, on the web the page's `#canvas`, and under
 //   `--no-window` a headless window, which needs no display and no page.
 // - **The frame's timestamp is `std::time`'s monotonic clock,** read at the tick, as Bevy and Godot read theirs.
@@ -82,9 +84,10 @@ type resource OpenPlatform implements Platform {
     public const fn string contentFolder(const ref string package, const ref string native) {
         return "/" + package + "/content";
     }
-    // None yet: the web's manifests are its asset host's to serve, which is not built yet (KYR-10 part 1).
+    // Where a game's `preloadFiles` packs the folder `kyoten generate` writes each source's manifest to, with the
+    // records (content-delivery-tool.md § Decided, 2026-12-20, question 24).
     public const fn Optional<string> assetManifest(const ref string source, const ref string native) {
-        return Optional::None;
+        return Optional::Some(value: "/kyoten/assets/" + source + ".json");
     }
     public const fn DynamicArray<string> arguments() { return commandLine(); }
     // Each file is fetched from `assetHost`; the readers are a native build's.

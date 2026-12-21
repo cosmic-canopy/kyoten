@@ -1,0 +1,3 @@
+// The unpacked fixture's main, which `kyoten generate` never reaches: it refuses the game's manifest first.
+
+fn uint8 main() { return 0; }

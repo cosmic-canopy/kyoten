@@ -61,6 +61,7 @@ unsafe fn void refusalTests(ref Tally t, ref Setup s, ref Pick p) {
     if (p.fixture(name: "kinship")) { kinshipFixture(t: t, s: s); }
     if (p.fixture(name: "misaimed")) { misaimedFixture(t: t, s: s); }
     if (p.fixture(name: "misfiled")) { misfiledFixture(t: t, s: s); }
+    if (p.fixture(name: "unpacked")) { unpackedFixture(t: t, s: s); }
 }
 
 unsafe fn void lostdepFixture(ref Tally t, ref Setup s) {
@@ -510,6 +511,16 @@ unsafe fn void nopreloadFixture(ref Tally t, ref Setup s) {
     Ran pre = s.kyoten(command: "generate", game: "nopreload", more: none());
     ranAs(t: t, name: "nopreload: a game whose manifest does not preload its content is refused, naming the line to add",
           r: pre, want: 1, says: "add \"preloadFiles\": [\"content@/nopreload/content\"]");
+}
+
+unsafe fn void unpackedFixture(ref Tally t, ref Setup s) {
+    // A game naming a file must preload the folder of the asset manifests `kyoten generate` writes, which a web build
+    // reads where `preloadFiles` packs them with the records (content-delivery-tool.md § Decided, 2026-12-20, question
+    // 24). Preloading its content alone is not enough.
+    install(t: t, s: s, game: "unpacked");
+    Ran gen = s.kyoten(command: "generate", game: "unpacked", more: none());
+    ranAs(t: t, name: "unpacked: a game naming a file whose manifest does not preload its asset manifests is refused, naming the entry to add",
+          r: gen, want: 1, says: "kama.json: it names files, and a web build reads their asset manifests only where `preloadFiles` packs them: add \"out/kyoten/assets@/kyoten/assets\" to the list there");
 }
 
 unsafe fn void nestedFixture(ref Tally t, ref Setup s) {

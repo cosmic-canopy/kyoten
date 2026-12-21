@@ -429,10 +429,11 @@ fn string loaderHead(const ref ImportSet names, const ref string game, const ref
     if (!holdsAssets) { return t; }
 
     // Each source's manifest, in the stack's order, at the file the platform names (content-delivery-tool.md § Decided,
-    // 2026-12-19, questions 20 and 21): natively the one this generator writes beside its other output.
+    // 2026-12-19, questions 20 and 21): natively the one this generator writes beside its other output, on the web where
+    // the game's `preloadFiles` packed it (2026-12-20, question 24).
     t = t + "// Each source's asset manifest, lowest first as the stack holds its sources, read from the file the platform names\n";
-    t = t + "// for it (natively the one `kyoten generate` wrote), and the table of every file they list. A manifest the platform\n";
-    t = t + "// names none of, or that cannot be read, is refused.\n";
+    t = t + "// for it (natively the one `kyoten generate` wrote, on the web where `preloadFiles` packed it), and the table of\n";
+    t = t + "// every file they list. A manifest the platform names none of, or that cannot be read, is refused.\n";
     t = t + "fn Result<AssetTable, LoadRefusals> openAssets<P: Platform>(const ref P platform) {\n";
     t = t + "    DynamicArray<AssetManifest> manifests = DynamicArray.empty();\n";
     t = t + "    LoadRefusals no = LoadRefusals.make();\n";
