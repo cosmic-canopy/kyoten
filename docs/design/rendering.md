@@ -5517,6 +5517,24 @@ the chat that day.
   over the 18 samples, the 12 alike and 6 differing as on 88cccee; the cube's web code 207,841 B. Pushed at the owner's
   word; CI's run 50702666564 on 39f50d2 is read by the next session, which then runs each commit's mutations, each
   alone.
+
+  **Proved the next session:** CI's run 50702666564 on 39f50d2 was green on all three legs. Each commit's mutations ran
+  alone at its commit, three worktrees side by side, each file restored byte for byte, 130 in all: 129 caught and one
+  shown equivalent.
+  - **acbfbb8:** all 32 caught. kama refused one as written, the type read in any case, and caught it when written to
+    build.
+  - **ccdd060:** 22 of 23 caught. The dependency named before the type is equivalent: `VALUE_NOT_IN_LIST` needs a
+    `mimeType` and `UNSATISFIED_DEPENDENCY` needs none, so the two never fire for one image.
+  - **30e1ce6:** all 23 caught. Two needed a second run:
+    - one built only when written again, the image's uri pointer at the image;
+    - one was missed until a case was added: the validator names `ONE_OF_MISMATCH` before anything about the uri, and
+      no case held that order.
+  - **b9be7c3:** all 20 caught.
+  - **39f50d2:** all 32 caught. One was missed until the extensions case gained a texture whose `EXT_texture_avif` names
+    an `image/avif` image: holding AVIF's source as a texture's own.
+
+  The two cases are kama-graphics 6233d57, each document listed alike by the npm build: 1,352 cases natively in debug,
+  none failed.
 - **2026-12-20, the owner: `@kama/image`'s header read gives one `ImageInfo` for every format, built from each format's
   own header, and PNG's decode reads its header through it** ("ImageInfo over format headers (Recommended)", asked
   again after the owner's "is option 1 the production answer? what do peers do?", and "Yes, one parse (Recommended)";
