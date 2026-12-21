@@ -1,2 +1,2 @@
-{ "app": { "window": { "width": 1280, "height": 720 }, "start": ["camera", "sun"],
-           "note": "the engine's defaults, the lowest content layer: a game's app record lays its own over them, field by field, and its own start list replaces this one whole (render.records.json holds the two prefabs)" } }
+{ "app": { "window": { "width": 1280, "height": 720 }, "start": ["camera", "sun"], "assetHost": "assets",
+           "note": "the engine's defaults, the lowest content layer: a game's app record lays its own over them, field by field, and its own start list replaces this one whole (render.records.json holds the two prefabs); a web build fetches its files from `assets` beside the page, a URL absolute or relative to the page, which a game's record or the run's `--asset-host` replaces (content-delivery-tool.md § Decided, 2026-12-20, question 25)" } }

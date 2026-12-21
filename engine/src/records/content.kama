@@ -28,6 +28,7 @@ type resource AppRecord {
     @field(name: "title") Optional<string> titleField = Optional::None;
     @field(name: "window") Optional<WindowRecord> windowField = Optional::None;
     @field(name: "start") Optional<DynamicArray<string>> startField = Optional::None;
+    @field(name: "assetHost") Optional<string> assetHostField = Optional::None;
     @field(name: "note", default) string noteField = "";
 
     public default ctor make() { }
@@ -40,6 +41,9 @@ type resource AppRecord {
     // The prefabs every world starts with, by name: None when this record names none, so a lower layer's stands. A
     // higher layer's list replaces a lower's whole (rendering.md § Decided, 2026-11-27, question 4).
     public const fn const ref Optional<DynamicArray<string>> start() { return this.startField; }
+    // Where a web build fetches its files from (content-delivery-tool.md § Decided, 2026-12-20, question 25): a URL,
+    // absolute or relative to the page; None when this record names none, so a lower layer's stands.
+    public const fn const ref Optional<string> assetHost() { return this.assetHostField; }
     public const fn const ref string note() { return this.noteField; }
 }
 

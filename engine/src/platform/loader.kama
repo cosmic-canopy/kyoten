@@ -196,7 +196,7 @@ type resource FileLoader {
     Deque<FileArrival> refused = Deque.empty();
 
     public default ctor empty() { }
-    public ctor of(DynamicArray<Owned<FileReader>> readers) { }
+    public ctor of(DynamicArray<Owned<FileReader>> readers, const ref string assetHost) { }
 
     public unsafe fn void ask(FileAsk file) {
         this.refused.pushBack(item: file.unread(why: "a web build reads no file yet, until its fetch from the asset host "

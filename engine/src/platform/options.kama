@@ -13,7 +13,10 @@
 //   on the web as one printed line (rendering.md § Decided, 2026-12-03); the run ends with 0 once it is written;
 // - `--input <script>`: a scripted keyboard, mouse and pad, each entry a device's sample in a frame of the run
 //   (`30:keyboard.KeyW=1,90:keyboard.KeyW=0`), which the loop adds to the platform's own (script.kama; KYR-84,
-//   design/input.md § Decided, 2026-12-07). Given twice, both scripts play.
+//   design/input.md § Decided, 2026-12-07). Given twice, both scripts play;
+// - `--asset-host <url>`: where a web build fetches its files from, over the records' `app.assetHost`, which
+//   `kyoten run --target WASM` passes as its own development host (content-delivery-tool.md § Decided, 2026-12-20,
+//   question 25). A native build reads each file through the source holding it, and takes it unused.
 //
 // Every other argument is the game's. A malformed option is refused, and the run prints it and ends with 2 before its
 // loop starts. `--headless`, renamed away, is refused by name.
@@ -30,6 +33,7 @@ type resource RunOptions {
     int32 fps = 0;
     string framePath = "";
     InputScript script = InputScript.empty();
+    Optional<string> hostGiven = Optional::None;
 
     // No option given: a window, drawn, no limit, the host's clock, no frame written, no script.
     public ctor empty() { }
@@ -53,6 +57,14 @@ type resource RunOptions {
             if (a == "--write-frame") {
                 if (i >= args.length()) { return Result::Err(error: RunOptionError.of(words: "`--write-frame` wants a file after it")); }
                 o.framePath = copy args[i];
+                i = i + 1;
+                continue;
+            }
+            if (a == "--asset-host") {
+                if (i >= args.length() || args[i].isEmpty()) {
+                    return Result::Err(error: RunOptionError.of(words: "`--asset-host` wants the asset host's URL after it"));
+                }
+                o.hostGiven = Optional::Some(value: copy args[i]);
                 i = i + 1;
                 continue;
             }
@@ -80,7 +92,7 @@ type resource RunOptions {
                 }
                 continue;
             }
-            if (a.startsWith(prefix: "--quit-after=") || a.startsWith(prefix: "--fixed-fps=") || a.startsWith(prefix: "--write-frame=") || a.startsWith(prefix: "--input=")) {
+            if (a.startsWith(prefix: "--quit-after=") || a.startsWith(prefix: "--fixed-fps=") || a.startsWith(prefix: "--write-frame=") || a.startsWith(prefix: "--input=") || a.startsWith(prefix: "--asset-host=")) {
                 return Result::Err(error: RunOptionError.of(words: "`" + a + "`: write the option and its value as two arguments, `--quit-after 30`"));
             }
         }
@@ -112,6 +124,12 @@ type resource RunOptions {
     public const fn isize scripted() { return this.script.length(); }
     public fn void playScript(int64 frame, int64 at, ref DynamicArray<Sample> into) {
         this.script.play(frame: frame, at: at, into: into);
+    }
+    // The asset host `--asset-host` named, None when it was not given; and the one a web build fetches its files from,
+    // that, else `records`, the records' `app.assetHost`.
+    public const fn const ref Optional<string> assetHost() { return this.hostGiven; }
+    public const fn string assetHostOr(const ref string records) {
+        return match (this.hostGiven) { case Some(value: h): copy h; case None: copy records; };
     }
 }
 

@@ -87,7 +87,10 @@ type resource OpenPlatform implements Platform {
         return Optional::None;
     }
     public const fn DynamicArray<string> arguments() { return commandLine(); }
-    public fn void readThrough(DynamicArray<Owned<FileReader>> readers) { this.files = FileLoader.of(readers: give readers); }
+    // Each file is fetched from `assetHost`; the readers are a native build's.
+    public fn void readThrough(DynamicArray<Owned<FileReader>> readers, const ref string assetHost) {
+        this.files = FileLoader.of(readers: give readers, assetHost: assetHost);
+    }
     public unsafe fn void ask(FileAsk file) { this.files.ask(file: give file); }
     public unsafe fn void arrivals(ref DynamicArray<FileArrival> into) { this.files.arrivals(into: into); }
     public unsafe fn bool openWindow(const ref string title, int32 width, int32 height, bool noWindow, bool noDraw,
@@ -142,7 +145,10 @@ type resource OpenPlatform implements Platform {
         return Optional::Some(value: copy native);
     }
     public const fn DynamicArray<string> arguments() { return commandLine(); }
-    public fn void readThrough(DynamicArray<Owned<FileReader>> readers) { this.files = FileLoader.of(readers: give readers); }
+    // Each file is read through the source holding it, on the loader thread; the asset host is a web build's.
+    public fn void readThrough(DynamicArray<Owned<FileReader>> readers, const ref string assetHost) {
+        this.files = FileLoader.of(readers: give readers);
+    }
     public unsafe fn void ask(FileAsk file) { this.files.ask(file: give file); }
     public unsafe fn void arrivals(ref DynamicArray<FileArrival> into) { this.files.arrivals(into: into); }
     public unsafe fn bool openWindow(const ref string title, int32 width, int32 height, bool noWindow, bool noDraw,

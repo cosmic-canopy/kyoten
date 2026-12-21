@@ -11,7 +11,7 @@ import { Tally, std::app::Lifecycle, std::collections::DynamicArray, std::memory
          std::time::Duration, std::time::monotonicNow, kyoten::frame::World, kyoten::frame::Time, kyoten::frame::Handoff, kyoten::frame::ActionList,
          kyoten::frame::InputSource, kyoten::frame::Sample, kyoten::frame::SampleKind, kyoten::frame::Device,
          kyoten::platform::Platform, kyoten::platform::RunOptions, kyoten::platform::Presented, kyoten::platform::FrameWrite, kyoten::platform::RunOptionError,
-         kyoten::platform::Ending, kyoten::platform::Play, kyoten::platform::play, kyoten::platform::fixedTimestamp,
+         kyoten::platform::Ending, kyoten::platform::Play, kyoten::platform::runOptions, kyoten::platform::fixedTimestamp,
          kyoten::platform::OpenPlatform, kyoten::platform::pumpInto, kyoten::platform::PadReadings, window::Window,
          window::Event, window::Key, window::Pointer, window::PointerKind, window::PointerButton, window::PadButton,
          window::PadAxis, window::Gamepad, kyoten::frame::Requests, kyoten::frame::DrawnView, std::math::F32Vec3, window::Size,
@@ -235,7 +235,7 @@ type resource FakePlatform implements Platform {
     public fn void ended(uint8 code) { this.log.derefMut().end(code: code); }
     // The files the world asks for: the readers and the asks are the generated `run`'s to hand, so dropped here, and
     // what the log says comes back.
-    public fn void readThrough(DynamicArray<Owned<FileReader>> readers) { }
+    public fn void readThrough(DynamicArray<Owned<FileReader>> readers, const ref string assetHost) { }
     public fn void ask(FileAsk file) { }
     public unsafe fn void arrivals(ref DynamicArray<FileArrival> into) { this.log.derefMut().arrive(into: into); }
     // Counts the lights it is handed, and hands back its cameras' views when the log says so: player 1's views 0 and 1,
@@ -394,6 +394,7 @@ fn string readFrom(const ref string line) {
             if (!o.writeFrame().isEmpty()) { read = read + " write-frame " + o.writeFrame(); }
             isize scripted = o.scripted();
             if (scripted > 0) { read = read + " input ${scripted}"; }
+            match (o.assetHost()) { case Some(value: h): { read = read + " asset-host " + h; } case None: { } };
             return read;
         }
         case Err(error: e): { string w = e.message(); return "refused: " + w; }
@@ -457,6 +458,28 @@ fn void optionCases(ref Tally t) {
                want: "windowed drawn quit-after 0 fixed-fps 1000000");
     expectRefused(t: t, name: "options: an option written with `=` is refused, naming the two-argument form",
                   line: "--quit-after=30", words: "two arguments");
+    expectRead(t: t, name: "options: `--asset-host` names where a web build fetches its files from",
+               line: "--asset-host http://127.0.0.1:9000 --no-window",
+               want: "no-window drawn quit-after 0 fixed-fps 0 asset-host http://127.0.0.1:9000");
+    expectRead(t: t, name: "options: the URL after `--asset-host` is the URL, even one that reads like an option",
+               line: "--asset-host --no-draw", want: "windowed drawn quit-after 0 fixed-fps 0 asset-host --no-draw");
+    expectRefused(t: t, name: "options: `--asset-host` with no URL is refused", line: "--no-window --asset-host",
+                  words: "`--asset-host` wants the asset host's URL after it");
+    expectRefused(t: t, name: "options: `--asset-host=url` is refused, naming the two-argument form",
+                  line: "--asset-host=assets", words: "`--asset-host=assets`: write the option and its value as two arguments");
+    DynamicArray<string> blank = DynamicArray.empty();
+    blank.add(item: "--asset-host");
+    blank.add(item: "");
+    Result<RunOptions, RunOptionError> empty = RunOptions.fromArguments(args: blank);
+    string emptyRead = match (give empty) { case Ok(value: o): "read"; case Err(error: e): e.message(); };
+    t.verdict(name: "options: an empty `--asset-host` is refused",
+              why: emptyRead == "`--asset-host` wants the asset host's URL after it" ? "" : "`${emptyRead}`");
+    Result<RunOptions, RunOptionError> given = RunOptions.fromArguments(args: argsOf(line: "--asset-host https://cdn.example/fps"));
+    string over = match (give given) { case Ok(value: o): o.assetHostOr(records: "assets"); case Err(error: e): e.message(); };
+    t.verdict(name: "options: `--asset-host` is the host over the records'", why: over == "https://cdn.example/fps" ? "" : "`${over}`");
+    Result<RunOptions, RunOptionError> none = RunOptions.fromArguments(args: argsOf(line: "--no-window"));
+    string records = match (give none) { case Ok(value: o): o.assetHostOr(records: "assets"); case Err(error: e): e.message(); };
+    t.verdict(name: "options: with no `--asset-host`, the records' host", why: records == "assets" ? "" : "`${records}`");
 }
 
 fn void timestampCases(ref Tally t) {
@@ -733,17 +756,32 @@ fn void fixedCases(ref Tally t) {
     expectCount(t: t, name: "loop: under `--fixed-fps 30`, each frame owes two 60 Hz steps", got: h.stepsSettled(), want: 20);
 }
 
-// `play` itself, before its loop: a malformed option ends the run with 2, and asks for no window.
+// The run's options read before its content (`runOptions`): a malformed one gives none, so the generated `run` ends
+// with 2, and asks for no window; well formed, they are the platform's command line's.
 fn void playCases(ref Tally t) {
     Shared<Log> log = new Log.make();
     log.derefMut().takeArgs(args: argsOf(line: "--quit-after soon"));
-    Shared<Log> forWorld = copy log;
     Shared<Log> forPlatform = copy log;
-    Shared<Log> forInput = copy log;
-    uint8 code = play(world: Counter.make(log: give forWorld), platform: FakePlatform.make(log: give forPlatform),
-                      input: Taker.make(log: give forInput), hz: 60, title: "probe", width: 640, height: 400);
-    expectCount(t: t, name: "play: a malformed option ends the run with 2", got: cast<int64>(code), want: 2);
-    expectCount(t: t, name: "play: before its loop, so no window is asked for", got: log.deref().openings(), want: 0);
+    FakePlatform bad = FakePlatform.make(log: give forPlatform);
+    Optional<RunOptions> refused = runOptions(platform: bad);
+    t.verdict(name: "runOptions: a malformed option gives none, so the run ends with 2", why: refused.isNone() ? "" : "read");
+    expectCount(t: t, name: "runOptions: before the loop, so no window is asked for", got: log.deref().openings(), want: 0);
+
+    Shared<Log> good = new Log.make();
+    good.derefMut().takeArgs(args: argsOf(line: "--quit-after 7 --asset-host http://127.0.0.1:9000"));
+    Shared<Log> forGood = copy good;
+    FakePlatform fine = FakePlatform.make(log: give forGood);
+    Optional<RunOptions> read = runOptions(platform: fine);
+    string got = "none";
+    match (give read) {
+        case Some(value: o): {
+            int64 q = o.quitAfter();
+            got = "quit-after ${q} asset-host " + o.assetHostOr(records: "assets");
+        }
+        case None: { }
+    };
+    t.verdict(name: "runOptions: the options of the platform's command line",
+              why: got == "quit-after 7 asset-host http://127.0.0.1:9000" ? "" : "`${got}`");
 }
 
 // Where a package's content folder is in this build: `/<package>/content` on the web, where its manifest's

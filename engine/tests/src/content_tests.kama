@@ -492,6 +492,44 @@ fn void appWindow(ref Tally t) {
               why: said(no: refused, line: "content/app.records.json: `app.window.height` is -4: a window is at least 1 high"));
 }
 
+// The app record's asset host (content-delivery-tool.md § Decided, 2026-12-20, question 25): the highest layer's, the
+// engine's content holding the default, `assets` beside the page; an empty one refused, naming its file.
+fn void appAssetHost(ref Tally t) {
+    MemorySource low = MemorySource.make(label: "kyoten/content");
+    low.put(path: "app.records.json", text: "{ \"app\": { \"assetHost\": \"assets\" } }");
+    MemorySource high = MemorySource.make(label: "content");
+    high.put(path: "app.records.json", text: "{ \"app\": { \"assetHost\": \"https://cdn.example/fps\" } }");
+    LoadRefusals no = LoadRefusals.make();
+    Content c = readContent(stack: stackOf(low: give low, high: Optional::Some(value: give high)), no: no);
+    string host = c.assetHost();
+    t.verdict(name: "readContent: the app's asset host is the highest layer's",
+              why: host == "https://cdn.example/fps" && !no.any() ? "" : "`${host}`, " + all(no: no));
+
+    MemorySource kept = MemorySource.make(label: "kyoten/content");
+    kept.put(path: "app.records.json", text: "{ \"app\": { \"assetHost\": \"assets\" } }");
+    MemorySource silent = MemorySource.make(label: "content");
+    silent.put(path: "app.records.json", text: "{ \"app\": { \"title\": \"Towers\" } }");
+    LoadRefusals none = LoadRefusals.make();
+    Content k = readContent(stack: stackOf(low: give kept, high: Optional::Some(value: give silent)), no: none);
+    string lower = k.assetHost();
+    t.verdict(name: "readContent: a layer naming no asset host leaves the one below it",
+              why: lower == "assets" ? "" : "`${lower}`");
+
+    MemorySource bare = MemorySource.make(label: "content");
+    bare.put(path: "cube.records.json", text: "{ \"prefabs\": { } }");
+    LoadRefusals nothing = LoadRefusals.make();
+    Content b = readContent(stack: stackOf(low: give bare, high: Optional::None), no: nothing);
+    string unnamed = b.assetHost();
+    t.verdict(name: "readContent: with no layer naming an asset host, it is empty", why: unnamed.isEmpty() ? "" : "`${unnamed}`");
+
+    MemorySource empty = MemorySource.make(label: "content");
+    empty.put(path: "app.records.json", text: "{ \"app\": { \"assetHost\": \"\" } }");
+    LoadRefusals refused = LoadRefusals.make();
+    Content e = readContent(stack: stackOf(low: give empty, high: Optional::None), no: refused);
+    t.verdict(name: "readContent: an empty asset host is refused, naming its file",
+              why: said(no: refused, line: "content/app.records.json: `app.assetHost` is empty: the asset host's URL, absolute or relative to the page, `assets` beside it by default"));
+}
+
 // A list of names as text, comma-separated, "" for none.
 fn string namesText(const ref DynamicArray<string> names) {
     string t = "";
@@ -853,6 +891,9 @@ unsafe fn void engineDefaults(ref Tally t) {
             bool black = around.background.r == 0.0 && around.background.g == 0.0 && around.background.b == 0.0;
             t.verdict(name: "the engine's world record: the ambient light white at 0.5, black behind",
                       why: ambient == 0.5 && whiteAmbient && black && !no.any() ? "" : "ambient ${ambient}, " + all(no: no));
+            string host = c.assetHost();
+            t.verdict(name: "the engine's app record: a web build fetches its files from `assets` beside the page",
+                      why: host == "assets" ? "" : "`${host}`");
         }
         case Err(error: e): {
             string m = e.message();
@@ -1123,5 +1164,6 @@ unsafe fn void contentTests(ref Tally t) {
     sceneZoneSize(t: t);
     subtrees(t: t);
     appWindow(t: t);
+    appAssetHost(t: t);
     bindingLayers(t: t);
 }

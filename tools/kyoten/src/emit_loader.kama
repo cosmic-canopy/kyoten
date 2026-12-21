@@ -333,6 +333,8 @@ fn bool loaderImports(ref ImportSet names, const ref string game, const ref Dyna
     names.add(path: "kyoten::platform::Platform");
     names.add(path: "kyoten::platform::OpenPlatform");
     names.add(path: "kyoten::platform::play");
+    names.add(path: "kyoten::platform::runOptions");
+    names.add(path: "kyoten::platform::RunOptions");
     names.add(path: "kyoten::input::Binder");
     names.add(path: "kyoten::input::BindingError");
     if (!contentDir.isEmpty() || !engineDir.isEmpty()) {
@@ -962,9 +964,12 @@ fn string loaderRun(const ref ImportSet names, const ref string game, const ref 
     t = t + "}\n\n";
     t = t + "// The game's run, which its `main` calls (target-platforms § Decided, questions 1 and 2, and 2026-11-20): the build's\n";
     t = t + "// open platform, the content read at its folders, the prefabs loaded and the first scene placed, then kyoten's loop\n";
-    t = t + "// until the window closes or the run's options end it. A refusal at load is printed, and the run ends with 1.\n";
+    t = t + "// until the window closes or the run's options end it. A refusal at load is printed, and the run ends with 1; a\n";
+    t = t + "// malformed option is printed before the content is read, and the run ends with 2.\n";
     t = t + "fn uint8 run() {\n";
     t = t + "    OpenPlatform platform = OpenPlatform.make();\n";
+    t = t + "    Optional<RunOptions> optionsRead = runOptions(platform: platform);\n";
+    t = t + "    RunOptions options = match (give optionsRead) { case Some(value: o): give o; case None: { return 2; } };\n";
     t = t + "    Result<LayerStack, LoadRefusals> opened = openContent(platform: platform);\n";
     t = t + "    LayerStack stack = LayerStack.make();\n";
     t = t + "    match (give opened) { case Ok(value: s): { stack = give s; } case Err(error: e): { refusedAtLoad(no: e); return 1; } };\n";
@@ -1002,9 +1007,10 @@ fn string loaderRun(const ref ImportSet names, const ref string game, const ref 
     t = t + "    Result<isize, LoadRefusals> placed = startWorld(world: world, prefabs: prefabs, content: content" + handedAssets + ");\n";
     t = t + "    match (give placed) { case Ok(value: n): { } case Err(error: e): { refusedAtLoad(no: e); return 1; } };\n";
     if (holdsAssets) {
-        t = t + "    // The start's files asked for, each read through the source holding it, off the main thread; the loop runs no\n";
-        t = t + "    // step until each has arrived (content-delivery-tool.md § Decided, 2026-12-20, questions 22 and 23).\n";
-        t = t + "    platform.readThrough(readers: stack.readers());\n";
+        t = t + "    // The start's files asked for, each read through the source holding it, off the main thread, or on the web\n";
+        t = t + "    // fetched from the asset host, the run's `--asset-host` else the records'; the loop runs no step until each has\n";
+        t = t + "    // arrived (content-delivery-tool.md § Decided, 2026-12-20, questions 22, 23 and 25).\n";
+        t = t + "    platform.readThrough(readers: stack.readers(), assetHost: options.assetHostOr(records: content.assetHost()));\n";
         t = t + "    DynamicArray<uint32> asks = world.takeAsks();\n";
         t = t + "    foreach (uint32 slot in asks) { platform.ask(file: assets.askFor(slot: slot, stack: stack)); }\n";
     }
@@ -1026,8 +1032,8 @@ fn string loaderRun(const ref ImportSet names, const ref string game, const ref 
     t = t + "            return 1;\n";
     t = t + "        }\n";
     t = t + "    };\n";
-    t = t + "    return play(world: give world, platform: give platform, input: give input, hz: GameWorld::baseHz, title: give title,\n";
-    t = t + "                width: width, height: height);\n";
+    t = t + "    return play(world: give world, platform: give platform, input: give input, options: give options,\n";
+    t = t + "                hz: GameWorld::baseHz, title: give title, width: width, height: height);\n";
     t = t + "}\n";
     return t;
 }

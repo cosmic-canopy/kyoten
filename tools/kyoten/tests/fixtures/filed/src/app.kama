@@ -34,8 +34,9 @@ fn uint8 main() {
         case Err(error: e): { refused(no: e); return 1; }
     };
     // The start's files, each read off the main thread through the source holding it, its size and SHA-256 checked
-    // against the asset manifest, then read into its kind's store between polls, as `run` waits for them.
-    platform.readThrough(readers: stack.readers());
+    // against the asset manifest, then read into its kind's store between polls, as `run` waits for them; on the web
+    // fetched from the records' asset host.
+    platform.readThrough(readers: stack.readers(), assetHost: content.assetHost());
     DynamicArray<uint32> asks = world.takeAsks();
     isize asked = asks.length();
     foreach (uint32 slot in asks) { platform.ask(file: assets.askFor(slot: slot, stack: stack)); }

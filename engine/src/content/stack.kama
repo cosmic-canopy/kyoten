@@ -154,6 +154,7 @@ type resource Content {
     Optional<string> titleSet = Optional::None;
     int32 widthSet = 0;
     int32 heightSet = 0;
+    string assetHostSet = "";
     SortedMap<string, BindingRecord> bindingsSet = SortedMap.empty();
     InputRecord inputSet = InputRecord.make();
     int32 zoneSizeSet = 64;
@@ -163,7 +164,7 @@ type resource Content {
     DynamicArray<string> worldKeys = DynamicArray.empty();
     DynamicArray<Subtree> worldValues = DynamicArray.empty();
 
-    friend readContent[titleSet, widthSet, heightSet, bindingsSet, inputSet, startSet, startFileSet, worldKeys, worldValues];
+    friend readContent[titleSet, widthSet, heightSet, assetHostSet, bindingsSet, inputSet, startSet, startFileSet, worldKeys, worldValues];
     friend addPrefab[prefabTrees, addChildren];
     friend fillScene[sceneName, placementList, zoneSizeSet];
 
@@ -194,6 +195,9 @@ type resource Content {
     // The window's size in logical pixels, the highest layer's of each; 0 when no layer sets it.
     public const fn int32 windowWidth() { return this.widthSet; }
     public const fn int32 windowHeight() { return this.heightSet; }
+    // Where a web build fetches its files from, the highest layer's `app.assetHost` (content-delivery-tool.md § Decided,
+    // 2026-12-20, question 25): `assets` beside the page by the engine's own content; "" when no layer names one.
+    public const fn string assetHost() { return copy this.assetHostSet; }
 
     // The start list: the prefabs every world starts with, the highest layer's `app.start`, replaced whole; none when no
     // layer writes one. And the file of the layer that wrote it, which a refusal names, "" for none.
@@ -691,6 +695,14 @@ fn Content readContent(const ref LayerStack stack, ref LoadRefusals no) {
                 case Some(value: a): {
                     match (a.firstScene()) { case Some(value: s): { firstScene = copy s; firstSceneFile = copy file; } case None: { } };
                     match (a.title()) { case Some(value: s): { c.titleSet = Optional::Some(value: copy s); } case None: { } };
+                    match (a.assetHost()) {
+                        case Some(value: h): {
+                            if (h.isEmpty()) {
+                                no.add(where: file, what: "`app.assetHost` is empty: the asset host's URL, absolute or relative to the page, `assets` beside it by default");
+                            } else { c.assetHostSet = copy h; }
+                        }
+                        case None: { }
+                    };
                     match (a.start()) {
                         case Some(value: list): { c.startSet = copy list; c.startFileSet = copy file; }
                         case None: { }

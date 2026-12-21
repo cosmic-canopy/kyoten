@@ -8,7 +8,8 @@
 //   says surfaces may be made: portable code opens its window there (std::app's docs).
 // - **`Resumed` after `Suspended` resets the clock's baseline,** so the time away is never owed as a burst of steps.
 //   A game saves on `Suspended`, never in a destructor: on the web the world is never dropped.
-// - **The run's three options** (`RunOptions`) are read once, before the loop: a malformed one ends the run with 2.
+// - **The run's options** (`RunOptions`) are read once, before the game's content is (`runOptions`), so the asset
+//   host they name reaches the platform before the first file is asked for: a malformed one ends the run with 2.
 //   `--quit-after` and `--fixed-fps` are the loop's, so every platform takes them alike; `--no-window` and `--no-draw`
 //   are handed to the platform with the window it opens.
 // - **How it ends:** the window closing ends it with 0, `--quit-after`'s last frame with 0, a window that could not be
@@ -46,7 +47,7 @@ import { core::println, std::app::App, std::app::Lifecycle, std::app::Pace, std:
          kyoten::frame::FrameTime, kyoten::frame::FileArrival, Platform, Presented, FrameWrite,
          RunOptions, RunOptionError };
 
-export { Ending, Play, play, fixedTimestamp };
+export { Ending, Play, play, runOptions, fixedTimestamp };
 
 comptime int64 NS = 1000000000;
 // How long the loop waits, by the host's clock, for the frame `--write-frame` asked for: a GPU that never answers fails
@@ -315,23 +316,27 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
     }
 }
 
-// Runs `world` on `platform` until the window closes or the run's options end it, its input from `input`, `hz` the
-// world's base rate and the window `width` × `height`, titled `title`. Natively it returns the status the run ended
-// with; on the web std::app's `run` never returns, and the platform ends the program. A malformed option is printed,
-// and the run ends with 2 before its loop starts.
-fn uint8 play<W: World, P: Platform, S: InputSource>(W world, P platform, S input, int32 hz, string title, int32 width,
-                                                    int32 height) {
+// The run's options, read from `platform`'s command line before the game's content is: None when one is malformed,
+// which it prints, and the run then ends with 2 before its loop starts.
+fn Optional<RunOptions> runOptions<P: Platform>(const ref P platform) {
     DynamicArray<string> args = platform.arguments();
     Result<RunOptions, RunOptionError> read = RunOptions.fromArguments(args: args);
-    RunOptions options = RunOptions.empty();
     match (give read) {
-        case Ok(value: o): { options = give o; }
+        case Ok(value: o): { return Optional::Some(value: give o); }
         case Err(error: e): {
             string why = e.message();
             println(s: "kyoten: " + why);
-            return 2;
+            return Optional::None;
         }
     };
+}
+
+// Runs `world` on `platform` until the window closes or the run's options end it, its input from `input`, `options`
+// as `runOptions` read them, `hz` the world's base rate and the window `width` × `height`, titled `title`. Natively
+// it returns the status the run ended with; on the web std::app's `run` never returns, and the platform ends the
+// program.
+fn uint8 play<W: World, P: Platform, S: InputSource>(W world, P platform, S input, RunOptions options, int32 hz,
+                                                    string title, int32 width, int32 height) {
     Shared<Ending> ending = new Ending.make();
     Shared<Ending> held = copy ending;
     Owned<App> app = new Play<W, P, S>.make(world: give world, platform: give platform, input: give input,
