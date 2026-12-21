@@ -2433,12 +2433,13 @@ kyoten pulled to `f05cb2a`; the package stays on kama 0.9.1136 for KAUD-22.
   voices and the ones fading out, 64 and 16 by default, and a play past them waits unheard until step 3's virtual
   voices. kyoten's binding sizes the context's parameters past the mixer's own: at the defaults the mixer's 80 voice
   nodes take 1,120 of the 1,280.
-- **Next for the Mac:** CI on `06def42` first, its macOS job's notices saying how many readings the leg took; then
-  AUD-53, a start and an end that cost what they change; AUD-52, the worklet's first frame, its report for Chromium
-  drafted for the owner to file (`.scratch/chromium/` in kama-audio: a page of plain JS on which 1,581 of 3,720 quanta
-  read a `currentFrame` behind while the page connects and disconnects two nodes, none idle and none in Firefox); step
-  3, virtual voices; and the loop's times and sfx's on a quiet machine, tried once at a load of 3 to 5 and not written,
-  a leg's five runs 5 to 25 % apart (kama-audio's AGENTS.audio.md, its **Next**).
+- **Next for the Mac:** CI on its next push first (`06def42`, decision 122's, was green on all three jobs, macOS's leg
+  taking 21 readings in each build); then AUD-53, a start and an end that cost what they change; AUD-52, the worklet's
+  first frame, its report for Chromium drafted for the owner to file (`.scratch/chromium/` in kama-audio: a page of
+  plain JS on which 1,581 of 3,720 quanta read a `currentFrame` behind while the page connects and disconnects two
+  nodes, none idle and none in Firefox); step 3, virtual voices; and the loop's times and sfx's on a quiet machine,
+  tried once at a load of 3 to 5 and not written, a leg's five runs 5 to 25 % apart (kama-audio's AGENTS.audio.md, its
+  **Next**).
 
 **The Mac's session of 2026-12-20** (`@kama/audio`'s AUD-30, its second part's step 2 laid out and decided, then
 its first two parts built). Every repository was clean, kyoten fast-forwarded to `57436cf` as the other machines
