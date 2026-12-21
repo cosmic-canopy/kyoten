@@ -342,6 +342,33 @@ manifest holds its hash; the id's scheme is still open.
     - The first step's wait built now, for one zone and the layer `main`, which appears whole by default.
     - Or the states, `appears` and the first step's wait first, and the store handed to processors after them.
     - Or a stopgap: the game waits for every file before its window opens.
+24. **Where a web build gets each source's asset manifest** *(Decided 2026-12-20, below: packed into the `.data` with
+    the records.)* (the ninety-third session, laying out step 3, the web's `fetch`, from the code). The generated `run`
+    reads each manifest before it makes the world, since each `Asset` field takes its file's slot as a row is made.
+    Natively that is a file read; a browser cannot wait on a fetch inside a call, and the web build reads none yet.
+    - Packed into the `.data` with the records, and read at start as natively, from the folder `generate` writes.
+    - Or fetched by the engine's JS before `main`, as a run dependency, as emscripten's `.data`, Godot's `.pck` and
+      Defold's `archive_files.json` are: the page must then know the stack's sources and the host before any kama runs.
+    - Or the loop waiting for them before the world is made, each fetched through the loader as a file is, as Unity's
+      catalog and Unreal's build manifest arrive while their game runs.
+25. **Where a web game finds its asset host** *(Decided 2026-12-20, below: a records setting, beside the page by
+    default.)* A shipped game's files are on a static host, often another origin (question 6), and in development on
+    the tool's own port, another each run.
+    - A records setting, a URL absolute or relative to the page, `assets/` beside the page by default, and the tool's
+      development host passed as a run option.
+    - Or the page's own config, as Godot's `mainPack` is.
+    - Or both, the page overriding the records.
+26. **Who hashes a file on the web** *(Decided 2026-12-20, below: kama's own SHA-256, as each piece arrives.)* Question
+    18 left it open: `crypto.subtle` or kama's own.
+    - kama's own SHA-256 as each piece arrives, the main thread's share held to a limit each tick.
+    - Or `crypto.subtle`, once the whole file is in.
+27. **Asset files in a web build's `.data`** *(Decided 2026-12-20, below: kama asked for a way to pack records alone,
+    KY-96.)* Each game's `preloadFiles` packs its whole content folder, asset files included, so once step 3 fetches
+    them a player downloads each file twice.
+    - kama giving `preloadFiles` a way to pack records alone, as emscripten's packager's `--exclude` and Godot's export
+      filters leave files out.
+    - Or records and asset files in separate folders.
+    - Or the tool copying the records into a folder of their own, which a game preloads instead.
 
 ## Decided
 
@@ -838,3 +865,65 @@ manifest holds its hash; the id's scheme is still open.
        kind's refusal reads "cannot be read as `Bytes`: …" and ends the run as the loader's does. `Bytes` keeps the
        bytes as they came. A kind whose reading is costly, part 2's `Model` first, raises where it runs, which part 2
        asks.
+
+- **2026-12-20, the owner: questions 24 to 27, each the recommendation, the web's `fetch`** (the ninety-third session,
+  laying out step 3 from the code with probes, asked in full in the chat). The owner: "All four recommendations".
+  1. **Question 24: each source's manifest is packed into the web build's `.data` with the records,** and read at start
+     as natively, from the folder `kyoten generate` writes (`out/kyoten/assets/`). A game's `kama.json` preloads that
+     folder beside its content folder, as the template writes it, and `generate` refuses a game that holds files and
+     does not. On the web a changed file is a new `.data`, as a changed record is; when the records move to the asset
+     host, the manifests move with them, one root. Unity's local catalog ships inside the player the same way.
+     - **Rejected:** (B) fetched by the engine's JS before `main`, which the probe measured working: the page would
+       need the stack's sources and the host before any kama runs, one more file on the host listing the manifests,
+       fetched first, and the host could not be a records setting; (C) the loop waiting for them before the world is
+       made: `run` and `play` split in two on every platform.
+  2. **Question 25: a web game's asset host is a records setting,** a URL absolute or relative to the page, `assets/`
+     beside the page by default, as Bevy's `assets` and Defold's `archive_location_prefix` default. `kyoten run
+     --target WASM` passes its own development host as a run option, `--asset-host`, as `--input` is passed.
+     - **Rejected:** (B) the page's own config, as Godot's `mainPack`; (C) both.
+  3. **Question 26: the web hashes with kama's own SHA-256, as each piece arrives.** The bytes arrived are taken into
+     wasm memory and hashed up to a limit each tick, so the check is ready with the last byte, no tick runs past the
+     limit, and the code and its words are the native thread's.
+     - **Rejected:** (B) `crypto.subtle` once the whole file is in: about five times as fast in all, but Chrome and
+       Edge run the whole digest inside the call, on the main thread, in one piece no limit can split.
+  4. **Question 27: kama is asked for a way to pack records alone** (KY-96). Until it lands, a web build packs a
+     game's asset files as well, which no game holds yet, and both games' web-size records show it when one does.
+     kama hands emcc's `--exclude-file` to emscripten's packager already, which leaves a kind of file out
+     (`*.glb`), but matches folders as well as files against their full paths, so it cannot keep records alone.
+     - **Rejected:** (B) records and asset files in separate folders, which reopens question 20's paths inside the
+       content folder; (C) the tool copying the records into a folder of their own at each `generate`.
+  5. **The probes before asking** (`.scratch/s93/web/`, on kama 0.9.1232 staged, a page served by a host program of
+     kama's own that runs `kama run --target WASM --headless` as the tool will, in each pinned browser, debug and
+     release):
+
+     | Probe | Edge | Firefox | Chrome for Testing |
+     |---|---|---|---|
+     | P1: three manifests fetched before `main`, a run dependency writing each into the file system | settled in 9 ms (release) | 10 ms | 7 ms |
+     | P1: a 404, and a host sending no CORS header | each left its reason for kama to read | the same | the same |
+     | P2: a file streamed into wasm memory and hashed as it arrives | its SHA-256 the manifest's | the same | the same |
+     | P2: a 404, no CORS header, a body cut short, a wrong size, a wrong hash | each refused in its own words | the same | the same |
+     | P3: 64 MiB, kama's SHA-256 as it arrives (release) | 296 ms, the worst tick 62 ms | 423 ms, the worst tick 30 ms | 334 ms, the worst 79 ms; 258 ms in one tick when the file was whole before the first |
+     | P3: 64 MiB, `crypto.subtle` (release) | 58 ms, all inside the call | 60 ms, 19 inside the call and 20 blocked after | 54 ms, all inside the call |
+
+     The engine's web builds grow their memory already (`ALLOW_MEMORY_GROWTH` since `6995170`), so step 3 waits on no
+     bump: the ninety-second session's fixed 16 MiB was its own probe's.
+  6. **The peers,** read at source by a research pass and their key lines checked again (Bevy v0.20.1 `a0577b5c`,
+     Godot 4.8-stable `6b1d9928`, Defold 1.14.2 `6e41e89f`, emscripten 7.0.5 `8a476966`; Unity Addressables 5.0 and
+     Unreal 5.9's ChunkDownloader from their docs):
+
+     | Engine | What arrives before the game | Where its files come from by default | A download's check on the web | Files left out of a bundle |
+     |---|---|---|---|---|
+     | emscripten | its `.data`, a run dependency in `preRun` (`file_packager.py:988, 1055`) | beside the page; `Module.locateFile` | the status | `--exclude`, fnmatch patterns over full paths, `!` negating |
+     | Godot | its `.pck`, `Promise.all` with the engine (`engine.js:210-215`) | `<name>.pck` beside the page; `mainPack` in the page's config | the status | the export preset's include and exclude filters |
+     | Defold | `archive_files.json`, then the archive (`dmloader.js:664, 758-767`) | `archive_location_prefix` in `game.project` | SHA-1 through `crypto.subtle`, with `--with-sha1` (`dmloader.js:441`) | the archive manifest's rules |
+     | Unity Addressables | the catalog, a local one in the player, a remote one checked against its `.hash` as it initializes | a build profile's `RemoteLoadPath` | a CRC, in its own loader | each group's build path |
+     | Unreal ChunkDownloader | `BuildManifest-<Platform>.txt`, fetched while the game runs | `CdnBaseUrls` in `DefaultGame.ini` | a size; no hash found | chunks, chunk 0 shipped |
+     | Bevy | nothing; each file fetched when loaded | `assets/` beside the page; `AssetPlugin.file_path` | none | nothing bundled |
+
+  7. **Settled with them, unobjected:**
+     - **The tool's development host is the probe's shape** (question 15): one thread accepting with a deadline while
+       `kama run` runs the page, each answer with CORS and CORP, a file served by its hash from the manifests
+       `generate` wrote and read from its source as it is now, so a file edited since is refused by the engine.
+     - **The limit each tick** is set in the build, measured, and reported.
+     - **A web refusal is worded as the native thread's:** a status, the host or the network, a transfer cut short, a
+       wrong size, a wrong hash.
