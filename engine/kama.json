@@ -7,7 +7,7 @@
   "reproducible-float": true,
   "preloadFiles": ["content@/kyoten/content"],
   "cincludes": ["csrc"],
-  "jsLibraries": ["js/frame.js"],
+  "jsLibraries": ["js/frame.js", "js/files.js"],
   "emSettings": { "ALLOW_MEMORY_GROWTH": 1, "STACK_SIZE": 262144 },
   "cflags": [
     { "flag": "-Wframe-larger-than=65536", "compileFor": ["!OS_WINDOWS"] },
@@ -31,7 +31,7 @@
     "platform": { "visibility": "public",
                   "importsOnly": ["core", "core::env", "std::app", "std::fmt", "std::memory", "std::collections", "std::time", "std::math",
                                   "std::fs", "std::io", "std::path", "std::serialization::text::json", "std::concurrent",
-                                  "std::digest::sha256", "std::encoding::hex", "frame",
+                                  "std::digest::sha256", "std::encoding::hex", "std::encoding::utf8", "frame",
                                   "window", "gpu", "image", "image::png", "graphics"] }
   },
   "dependencies": {

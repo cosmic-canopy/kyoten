@@ -366,7 +366,7 @@ toolProgramCases() {
         "spin bare browser schedule requires drawn refusal staged hooked physical fence template example" \
         "$("$prog" --groups | tr -d '\r' | tr '\n' ' ' | sed 's/ $//')"
     gateCase "the tool's tests name each group's fixtures, group:fixture, one a line, in the order they run" \
-        "spin:spin bare:bare browser:spin browser:bare schedule:schedule requires:requires requires:children requires:live requires:aimed requires:filed drawn:drawn refusal:lostdep refusal:names refusal:components refusal:processors refusal:zones refusal:nogen refusal:nopreload refusal:nested refusal:kinship refusal:misaimed refusal:misfiled refusal:unpacked staged:staged staged:unstaged staged:miswired staged:misstaged staged:wrongstage staged:farstaged hooked:mishooked physical:physical fence:fence fence:flags fence:jolted fence:tiers fence:engine template:hello-cube example:fps" \
+        "spin:spin bare:bare browser:spin browser:bare browser:filed schedule:schedule requires:requires requires:children requires:live requires:aimed requires:filed drawn:drawn refusal:lostdep refusal:names refusal:components refusal:processors refusal:zones refusal:nogen refusal:nopreload refusal:nested refusal:kinship refusal:misaimed refusal:misfiled refusal:unpacked staged:staged staged:unstaged staged:miswired staged:misstaged staged:wrongstage staged:farstaged hooked:mishooked physical:physical fence:fence fence:flags fence:jolted fence:tiers fence:engine template:hello-cube example:fps" \
         "$("$prog" --fixtures | tr -d '\r' | tr '\n' ' ' | sed 's/ $//')"
     gateCase "the tool's tests refuse a lone argument that is neither --groups nor --fixtures" "exit 2" \
         "$("$prog" --group > /dev/null 2>&1; echo "exit $?")"
@@ -868,7 +868,8 @@ fi
 # on the fixture games in tools/kyoten/tests/fixtures/, with the tool, the compiler and the fixtures handed to it. The
 # spin and schedule fixtures' web builds, debug and release, run under node when emcc and node are there, and the spin
 # fixture's page in each browser tools/browsers.mjs names, debug and release, drawn on the page's canvas, its frame
-# printed and held (rendering.md § Decided, 2026-12-03, the drawing part's web half). The program asks
+# printed and held (rendering.md § Decided, 2026-12-03, the drawing part's web half), and the filed fixture's, its
+# files fetched from the tool's asset host (content-delivery-tool.md § Decided, 2026-12-20). The program asks
 # tools/browsers.mjs for them itself; where it names one, a run holding fewer frames than two a browser fails, so the
 # leg is never skipped by accident.
 TOOL=tools/kyoten
@@ -969,11 +970,25 @@ if [ "$tool_built" = 1 ]; then
             echo "FAIL bare in a browser: $held frames held, where $browsed named, debug and release, want $((browsed * 2))"
             failed=1
         fi
+        # filed's files fetched on the page from the tool's asset host (content-delivery-tool.md § Decided, 2026-12-20,
+        # questions 24 to 26), each leg's run saying where they were served.
+        held="$(grep -c "^ok   filed: in .*: the tool says where it serves them" "$OUT/tool-tests.log" || true)"
+        if [ "$held" = "$((browsed * 2))" ]; then
+            echo "ok   filed in a browser: $held runs fetched its files, debug and release in each browser named"
+        else
+            echo "FAIL filed in a browser: $held runs fetched its files, where $browsed named, debug and release, want $((browsed * 2))"
+            failed=1
+        fi
     fi
     if runs spin && [ "$wasm" = 1 ]; then
         # The engine's JS keeps the names the browser reads through Closure, held to the build a game ships.
         must "spin's release build keeps engine/js/frame.js's names" \
             node tools/closure-names.mjs engine/js/frame.js "$TOOL/tests/fixtures/spin/out/web-release/spin.js"
+    fi
+    if runs requires && [ "$wasm" = 1 ]; then
+        # The page's fetch, held to filed's release build, since a game that names no file links none of it.
+        must "filed's release build keeps engine/js/files.js's names" \
+            node tools/closure-names.mjs engine/js/files.js "$TOOL/tests/fixtures/filed/out/web-release/filed.js"
     fi
     # The engine held to its own rules (KYR-53): the simulation's fence, the tiers and the platform flags, then kama.
     if runs engine; then

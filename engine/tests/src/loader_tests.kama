@@ -1,7 +1,7 @@
 // Each source's files read off the main thread (content-delivery-tool.md § Decided, 2026-12-20, questions 22 and 23):
 // a file's ask and the words every loader refuses in, a folder source's reader and the stack's readers, the ask the
 // asset table makes for a slot, and the platform's loader, natively a thread that checks each file's size and SHA-256
-// and reads a stop between asks and between pieces, and on the web a refusal until its fetch is built.
+// and reads a stop between asks and between pieces, and on the web the fetch from the asset host.
 
 import { Tally, MemorySource, MemoryReader, bytesOf, kyoten::frame::FileReader, kyoten::frame::FileAsk,
          kyoten::frame::FileArrival, kyoten::content::FolderSource, kyoten::content::ContentSource,
@@ -360,19 +360,29 @@ unsafe fn void threaded(ref Tally t) {
               why: seen == "a" ? "" : "read " + seen);
 }
 
-// The loader on the web: until the fetch from the asset host is built, each ask is refused, naming it.
+// The loader on the web (content-delivery-tool.md § Decided, 2026-12-20, questions 25 and 26): each file asked for is
+// fetched from the asset host it was handed, through the page's fetch, which settles only after a test's `main` returns,
+// so nothing comes back while it runs; the page's fetch is held by the tool's tests, `filed` under node and on the page.
+// An ask before the platform was handed the host is refused, naming why.
 @compileFor(ARCH_WASM32)
 unsafe fn void webLoader(ref Tally t) {
-    FileLoader loader = FileLoader.of(readers: twoReaders(), assetHost: "assets");
+    FileLoader loader = FileLoader.of(readers: twoReaders(), assetHost: "http://127.0.0.1:9/kyoten-tests");
     loader.ask(file: FileAsk.of(slot: 4, source: 0, path: "a.bin", where: "content/a.bin", sha256: shaAbc(), size: 3));
     DynamicArray<FileArrival> got = DynamicArray.empty();
     loader.arrivals(into: got);
-    t.verdict(name: "FileLoader: on the web each ask is refused until its fetch is built", why: counted(got: got, count: 1));
-    if (got.length() == 1) {
-        t.verdict(name: "FileLoader: the web's refusal names its file and the step that builds its fetch",
-                  why: refusal(a: got[0], slot: 4, where: "content/a.bin",
-                               what: "cannot be read: a web build reads no file yet, until its fetch from the asset "
-                                     + "host is built (KYR-10 part 1, step 3)"));
+    t.verdict(name: "FileLoader: on the web a file asked for is fetched from the asset host, nothing coming back before its body has",
+              why: counted(got: got, count: 0));
+
+    FileLoader early = FileLoader.empty();
+    early.ask(file: FileAsk.of(slot: 5, source: 0, path: "b.bin", where: "content/b.bin", sha256: shaAbc(), size: 3));
+    DynamicArray<FileArrival> refused = DynamicArray.empty();
+    early.arrivals(into: refused);
+    t.verdict(name: "FileLoader: on the web an ask before the platform was handed the asset host is refused",
+              why: counted(got: refused, count: 1));
+    if (refused.length() == 1) {
+        t.verdict(name: "FileLoader: and its refusal names its file and why",
+                  why: refusal(a: refused[0], slot: 5, where: "content/b.bin",
+                               what: "cannot be read: the platform was asked for it before it was handed the asset host"));
     }
 }
 

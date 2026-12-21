@@ -27,7 +27,8 @@ import { core::println, std::collections::DynamicArray, std::collections::Sorted
          kyoten::content::subjectOf, Manifest, Dependency, Records, Index, AssetField, Refusals, Family, Component,
          spellingsOf, shownName, addOnce, writeIfChanged, removeFile };
 
-export { BuildSource, AssetSources, NamedFiles, Manifests, assetSources, checkAssets, checkPlacedAssets, makeManifests, writeManifests };
+export { BuildSource, AssetSources, NamedFiles, Manifests, assetSources, checkAssets, checkPlacedAssets, makeManifests, writeManifests,
+         manifestFile };
 
 // The kind the build reads every file of: the engine's raw bytes, which reads any file.
 fn string bytesKind() { return "kyoten::frame::Bytes"; }

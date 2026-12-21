@@ -7,11 +7,74 @@
 // each file's hash between runs, hashing again only a file written since. At load the generated loader reads each
 // manifest and sets each field to its file's slot.
 
-import { Tally, Setup, Ran, has, read, write, erase, eraseDir, ranAs, none, install, std::collections::DynamicArray,
-         std::io::IoError, std::fs::readFile, std::fs::writeFile, std::digest::sha256::Sha256,
-         std::encoding::hex::encode };
+import { Tally, Setup, Ran, has, read, write, erase, eraseDir, ranAs, none, install, toTheGame, clipped, closured, releaseWeb,
+         std::collections::DynamicArray, std::io::IoError, std::fs::readFile, std::fs::writeFile,
+         std::digest::sha256::Sha256, std::encoding::hex::encode };
 
-export { filedTests };
+export { filedTests, filedBrowserLeg };
+
+// What `kyoten run` says as it starts serving a game's files, before the host's URL.
+fn string servedAt() { return "kyoten: the game's files served at http://127.0.0.1:"; }
+
+// filed on the page (content-delivery-tool.md § Decided, 2026-12-20, questions 24 to 26), in a browser, debug or
+// release: `kyoten run --target WASM` serves the game's files at an asset host of its own and hands the game its URL,
+// the page fetches each file at its SHA-256's URL, the engine takes and hashes it, and the run's first step reads each.
+// Given `--asset-host`, the tool serves nothing, and the page fetches from that host: one that refuses ends the run
+// with 1, naming the file and why. Port 9 is one each browser refuses to fetch from.
+unsafe fn void filedBrowserLeg(ref Tally t, ref Setup s, const ref string browser, const ref string kind,
+                               const ref DynamicArray<string> flags, bool release) {
+    string mode = release ? "release" : "debug";
+    string leg = "in ${kind}, ${mode}";
+    Ran played = s.kyotenIn(browser: browser, command: "run", game: "filed",
+                            more: toTheGame(flags: pageFlags(flags: flags, release: release), options: pageOptions(host: "")));
+    ranAs(t: t, name: "filed: ${leg}: `kyoten run` serves the game's files, and the page fetches each from that host before its first step reads it",
+          r: played, want: 0, says: "heard: slot 0 clip 12 B backing 11 B");
+    t.verdict(name: "filed: ${leg}: and reads a variant's and a placement's",
+              why: printed(ran: played, line: "heard: slot 2 clip 11 B backing 11 B") + printed(ran: played, line: "heard: slot 6 clip 6 B backing 11 B"));
+    t.verdict(name: "filed: ${leg}: the tool says where it serves them", why: printed(ran: played, line: servedAt()));
+    Ran refused = s.kyotenIn(browser: browser, command: "run", game: "filed",
+                             more: toTheGame(flags: pageFlags(flags: flags, release: release),
+                                             options: pageOptions(host: "http://127.0.0.1:9")));
+    ranAs(t: t, name: "filed: ${leg}: given `--asset-host`, the page fetches from it, and a host that refuses ends the run with 1 at load",
+          r: refused, want: 1, says: "kyoten: refused at load: content/");
+    t.verdict(name: "filed: ${leg}: the refusal says the host or the network refused the file, naming its URL",
+              why: refused.says(what: ": cannot be read: the asset host or the network refused it")
+                   && refused.says(what: "http://127.0.0.1:9/") ? "" : clipped(text: refused.said(), most: 2000));
+    t.verdict(name: "filed: ${leg}: and the tool serves nothing", why: refused.says(what: servedAt()) ? refused.said() : "");
+    // A host relative to the page, as the records' own `assets` is: `missing/<sha256>` asked of kama's page server, which
+    // holds no such path and answers 404.
+    Ran absent = s.kyotenIn(browser: browser, command: "run", game: "filed",
+                            more: toTheGame(flags: pageFlags(flags: flags, release: release), options: pageOptions(host: "missing")));
+    ranAs(t: t, name: "filed: ${leg}: a host relative to the page is fetched beside it, and one answering 404 ends the run with 1 at load",
+          r: absent, want: 1, says: ": cannot be read: the asset host answered 404");
+}
+
+// The game's options for a page leg: its generated `run`, no window, nothing drawn, two steps, and `--asset-host <host>`
+// unless `host` is empty.
+fn DynamicArray<string> pageOptions(const ref string host) {
+    DynamicArray<string> o = DynamicArray.empty();
+    o.add(item: "--run");
+    o.add(item: "--no-window");
+    o.add(item: "--no-draw");
+    o.add(item: "--quit-after");
+    o.add(item: "2");
+    if (!host.isEmpty()) {
+        o.add(item: "--asset-host");
+        o.add(item: copy host);
+    }
+    return o;
+}
+
+// kama's flags for a page leg: `--release` for one, the web, headless, and the browser's own.
+fn DynamicArray<string> pageFlags(const ref DynamicArray<string> flags, bool release) {
+    DynamicArray<string> f = DynamicArray.empty();
+    if (release) { f.add(item: "--release"); }
+    f.add(item: "--target");
+    f.add(item: "WASM");
+    f.add(item: "--headless");
+    foreach (const ref string g in flags.iterConst()) { f.add(item: copy g); }
+    return f;
+}
 
 // A fixture file's bytes, none where it cannot be read.
 unsafe fn DynamicArray<uint8> bytesOf(const ref string path) {
@@ -147,6 +210,22 @@ unsafe fn void filedTests(ref Tally t, ref Setup s) {
           r: byRun, want: 0, says: "heard: slot 0 clip 12 B backing 11 B");
     t.verdict(name: "filed: and reads a variant's and a placement's",
               why: printed(ran: byRun, line: "heard: slot 2 clip 11 B backing 11 B") + printed(ran: byRun, line: "heard: slot 6 clip 6 B backing 11 B"));
+    // `kyoten run` natively serves nothing: a native run reads each file through its source.
+    Ran nativeRun = s.kyoten(command: "run", game: "filed", more: toTheGame(flags: none(), options: played));
+    ranAs(t: t, name: "filed: `kyoten run` natively reads each file through its source, the run's first step reading each",
+          r: nativeRun, want: 0, says: "heard: slot 0 clip 12 B backing 11 B");
+    t.verdict(name: "filed: and serves none of them at an asset host",
+              why: nativeRun.says(what: servedAt()) ? nativeRun.said() : "");
+    // The web build a game ships, where the page fetches its files: the gate holds engine/js/files.js's names to it, as
+    // a game that names no file links none of it.
+    if (s.wasm()) {
+        string releaseJs = s.fixture(at: "filed/out/web-release/filed.js");
+        erase(path: releaseJs);
+        Ran web = s.kyoten(command: "build", game: "filed", more: releaseWeb(js: releaseJs));
+        ranAs(t: t, name: "filed: `kyoten build --release --target WASM`, the build a game ships, fetching its files", r: web, want: 0,
+              says: "");
+        closured(t: t, name: "filed: the release web build ran under Closure", js: releaseJs);
+    }
 
     // A file changed since `kyoten generate` wrote its manifest, its size or its bytes, refused before the first step.
     string manifest = s.fixture(at: "filed/out/kyoten/assets/filed.json");

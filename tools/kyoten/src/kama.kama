@@ -5,7 +5,7 @@ import { core::eprintln, core::env::envOr, std::process::Command, std::process::
          std::process::ExitStatus, std::io::IoError, std::collections::DynamicArray, std::encoding::utf8::decodeLossy,
          std::fs::exists };
 
-export { Kama, findKama };
+export { Kama, findKama, exitCodeOf };
 
 type resource Kama {
     string path = "";
@@ -34,21 +34,23 @@ type resource Kama {
 
     // Run kama with the tool's own streams, and give its exit status (1 when it did not start).
     public unsafe fn int64 pass(const ref DynamicArray<string> argv) {
+        Optional<Process> started = this.start(argv: argv);
+        Process p = match (give started) { case Some(value: pr): give pr; case None: { return 1; } };
+        Result<ExitStatus, IoError> waited = p.wait();
+        return match (waited) { case Ok(value: st): exitCodeOf(status: st); case Err(error: e): 1; };
+    }
+
+    // Start kama with the tool's own streams; None, said, when it does not start.
+    public unsafe fn Optional<Process> start(const ref DynamicArray<string> argv) {
         Command c = Command.make(program: copy this.path);
         foreach (const ref string a in argv.iterConst()) { c.arg(a: copy a); }
         Result<Process, IoError> started = c.start();
         match (give started) {
-            case Ok(value: p): {
-                Result<ExitStatus, IoError> waited = p.wait();
-                match (waited) {
-                    case Ok(value: st): { return match (st) { case Exited(code: x): cast<int64>(x); case _: 1; }; }
-                    case Err(error: e): { return 1; }
-                };
-            }
+            case Ok(value: p): { return Optional::Some(value: give p); }
             case Err(error: e): {
                 string why = this.notStarted();
                 eprintln(s: "kyoten: ${why}");
-                return 1;
+                return Optional::None;
             }
         };
     }
@@ -57,6 +59,11 @@ type resource Kama {
         if (this.path == "kama") { return "could not run `kama`: put kama on PATH, or name it with --kama or $KAMA"; }
         return "could not run kama at `${this.path}`";
     }
+}
+
+// A child's exit status: its code, or 1 when a signal ended it.
+fn int64 exitCodeOf(const ref ExitStatus status) {
+    return match (status) { case Exited(code: x): cast<int64>(x); case _: 1; };
 }
 
 // The compiler named by --kama, else by $KAMA, else `kama` on PATH, where kama's toolchain shim applies the project's

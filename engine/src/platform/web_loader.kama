@@ -1,0 +1,46 @@
+file @compileFor(ARCH_WASM32);
+
+// The web's loader (content-delivery-tool.md § Decided, 2026-12-20, questions 24 to 26): each file fetched from the
+// asset host the platform was handed (`FetchLoader` in fetch.kama, through the page's fetch in page_fetches.kama),
+// its bytes taken and hashed up to `FetchPerTick` a tick, and checked against its manifest in the native loader
+// thread's words. A file of its own, as kama gates an import only by its file.
+
+import { std::collections::DynamicArray, std::collections::Deque, std::memory::Owned, kyoten::frame::FileReader,
+         kyoten::frame::FileAsk, kyoten::frame::FileArrival, FetchLoader, PageFetches };
+
+export { FileLoader };
+
+// The most of the files' bytes the web takes into wasm memory and hashes a tick, in all (content-delivery-tool.md
+// § Decided, 2026-12-20, question 26): 512 KiB, measured in each pinned browser on a 64 MiB file in a release build (the
+// ninety-fourth session), a tick that takes bytes 2.3 to 2.4 ms on average and 3.6 to 5.9 ms at worst, about a quarter
+// of a 60 Hz frame, where 1 MiB's averaged 3.8 to 4.6 ms and reached 8 ms. At 60 Hz that takes in 30 MiB a second.
+comptime isize FetchPerTick = 524288;
+
+// The platform's loader on the web, made with the asset host at `readThrough`; an ask before then is refused.
+type resource FileLoader {
+    Optional<FetchLoader<PageFetches>> fetching = Optional::None;
+    Deque<FileArrival> refused = Deque.empty();
+
+    public default ctor empty() { }
+    // The readers are a native build's: the web fetches each file from `assetHost`.
+    public ctor of(DynamicArray<Owned<FileReader>> readers, const ref string assetHost) {
+        this.fetching = Optional::Some(value: FetchLoader.make(fetches: PageFetches.make(), host: copy assetHost,
+                                                               perTick: FetchPerTick));
+    }
+
+    public unsafe fn void ask(FileAsk file) {
+        match (this.fetching) { case Some(value: f): { f.ask(file: give file); return; } case None: { } };
+        this.refused.pushBack(item: file.unread(why: "the platform was asked for it before it was handed the asset host"));
+    }
+
+    public unsafe fn void arrivals(ref DynamicArray<FileArrival> into) {
+        while (true) {
+            Optional<FileArrival> next = this.refused.popFront();
+            match (give next) { case Some(value: a): { into.add(item: give a); } case None: { break; } };
+        }
+        match (this.fetching) {
+            case Some(value: f): { f.arrivals(into: into); }
+            case None: { }
+        };
+    }
+}

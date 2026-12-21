@@ -12,11 +12,13 @@
 //
 // `--kama <path>` names the compiler; without it, `$KAMA`, then `kama` on PATH. Every other flag goes to kama as it is,
 // after `--webgpu`, which the tool asks for every game, since a game draws through WebGPU and only its root manifest
-// could ask it (rendering.md § Decided, 2026-12-03).
+// could ask it (rendering.md § Decided, 2026-12-03). `run --target WASM` of a game that names files, given no
+// `--asset-host` after `--`, serves them while kama runs the page, and hands the game that host (host.kama;
+// content-delivery-tool.md § Decided, 2026-12-20, question 25).
 // kama cannot run a generator before it analyzes a project (KY-28), so these commands run it first.
 
 import { core::eprintln, core::env::args, std::collections::DynamicArray, Kama, Manifest, findKama, readManifest,
-         generate, clean, checkLibrary };
+         generate, clean, checkLibrary, HostedFiles, hostedFiles, servesFiles, runServing };
 
 fn void usage() {
     eprintln(s: "usage: kyoten <generate|check|build|run|clean|collision-layers> <game kama.json> [--kama <path>] [kama's flags…]");
@@ -83,6 +85,11 @@ unsafe fn uint8 go() {
     // the tool asks it for every game, so a game's manifest names no graphics API (rendering.md § Decided, 2026-12-03).
     if (!game.isLibrary()) { argv.add(item: "--webgpu"); }
     foreach (const ref string p in passed.iterConst()) { argv.add(item: copy p); }
+    if (servesFiles(command: command, passed: passed)) {
+        Optional<HostedFiles> hosted = hostedFiles(game: game);
+        HostedFiles files = match (give hosted) { case Some(value: f): give f; case None: { return 1; } };
+        if (files.length() > 0) { return statusOf(code: runServing(kama: kama, argv: give argv, files: files)); }
+    }
     return statusOf(code: kama.pass(argv: argv));
 }
 

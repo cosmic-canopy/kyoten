@@ -1,0 +1,51 @@
+file @compileFor(ARCH_WASM32);
+
+// The page's fetch (content-delivery-tool.md § Decided, 2026-12-20, questions 24 to 26): the `Fetches` the web's fetch
+// loader reads each file through, on the browser's own `fetch` in the engine's js/files.js, or on the page's own,
+// `Module['kyotenFetch']`, where it hands one (an asset host whose URLs are signed, a test's fake host). Each body is
+// read as it streams, its pieces queued in the page until the loader takes them into wasm memory, so the page holds no
+// file whole and the engine hashes each piece as it takes it.
+
+import { std::collections::FixedArray, std::encoding::utf8::decodeLossy, Fetches, FetchState };
+
+export { PageFetches };
+
+extern "kyoten_files.h";
+
+extern fn int32 kyoten_fetch_start(UnsafeConstPtr<cchar> url);
+extern fn int32 kyoten_fetch_state(int32 id);
+extern fn int32 kyoten_fetch_take(int32 id, UnsafePtr<uint8> into, int32 room);
+extern fn int32 kyoten_fetch_why_length(int32 id);
+extern fn void kyoten_fetch_why(int32 id, UnsafePtr<uint8> into, int32 room);
+extern fn void kyoten_fetch_forget(int32 id);
+
+// The page's fetch, through js/files.js.
+type resource PageFetches implements Fetches {
+    public ctor make() { }
+
+    public unsafe fn int32 start(const ref string url) { return kyoten_fetch_start(url: url.cstr()); }
+
+    public unsafe fn FetchState state(int32 id) {
+        int32 s = kyoten_fetch_state(id: id);
+        if (s == 2) { return FetchState::Refused; }
+        if (s == 1) { return FetchState::Whole; }
+        return FetchState::Streaming;
+    }
+
+    // `most` is never more than the loader's limit a tick, a few MiB, so it fits the page's `int32`.
+    public unsafe fn isize take(int32 id, ref FixedArray<uint8> into, isize most) {
+        int32 n = kyoten_fetch_take(id: id, into: into.dataPtrMut(), room: cast<int32>(most));
+        return cast<isize>(n);
+    }
+
+    public unsafe fn string why(int32 id) {
+        int32 n = kyoten_fetch_why_length(id: id);
+        FixedArray<uint8> bytes = FixedArray.make(size: cast<isize>(n) + 1);
+        kyoten_fetch_why(id: id, into: bytes.dataPtrMut(), room: n + 1);
+        string said = "";
+        borrow bytes.view() as all { said = decodeLossy(bytes: all.slice(from: 0, count: cast<isize>(n))); }
+        return said;
+    }
+
+    public unsafe fn void forget(int32 id) { kyoten_fetch_forget(id: id); }
+}

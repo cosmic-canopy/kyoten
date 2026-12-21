@@ -1,0 +1,203 @@
+// The development asset host (content-delivery-tool.md § Decided, 2026-12-20, question 25): `kyoten run --target WASM`
+// of a game that names files, given no `--asset-host`, serves each file the manifests `kyoten generate` wrote list at its
+// SHA-256's URL, `http://127.0.0.1:<port>/<sha256>`, and hands the game that host after `--`, so the page fetches its
+// files as it will from a game's own host. A game's deployment serves them from its own host or CDN.
+//
+// - **Only what the manifests list:** any other path, a method other than `GET`, or a file no longer there is answered
+//   404.
+// - **Each file as it is now,** read when it is asked for, so one changed since `kyoten generate` is refused by the game
+//   in its loader's words, as a native run refuses it.
+// - **Cross-origin:** `kama run` serves the page from another port, so every answer carries
+//   `Access-Control-Allow-Origin: *`, and `Cross-Origin-Resource-Policy: cross-origin` for a page whose memory is
+//   shared, which kama serves with `require-corp`.
+// - **One thread, one request a connection:** it accepts with a 50 ms deadline and asks between connections whether
+//   kama's run has ended, as the ninety-third session's probe did.
+
+import { core::println, core::eprintln, std::collections::DynamicArray, std::collections::SortedMap,
+         std::collections::ConstView, std::net::TcpListener, std::net::TcpStream, std::io::IoError,
+         std::process::Process, std::process::ExitStatus, std::time::Duration, std::time::monotonicNow,
+         std::fs::readFile, std::fs::readText, std::encoding::utf8::decodeLossy, kyoten::content::LoadRefusals,
+         kyoten::content::AssetManifest, kyoten::content::manifestOf, Kama, exitCodeOf, Manifest, AssetSources,
+         assetSources, manifestFile, Refusals };
+
+export { HostedFiles, hostedFiles, servesFiles, runServing };
+
+// Each file the game's manifests list, by its SHA-256: the path of the file in its source's folder.
+type resource HostedFiles {
+    SortedMap<string, string> bySha = SortedMap.empty();
+
+    public ctor make() { }
+    public fn void put(string sha256, string path) { this.bySha.put(key: give sha256, value: give path); }
+    public const fn isize length() { return this.bySha.length(); }
+
+    public const fn Optional<string> pathOf(const ref string sha256) {
+        if (!this.bySha.contains(key: sha256)) { return Optional::None; }
+        return Optional::Some(value: copy this.bySha.getRef(key: sha256));
+    }
+}
+
+// The files the game's manifests list, read from what `kyoten generate` wrote; None when one cannot be read, each
+// refusal printed.
+unsafe fn Optional<HostedFiles> hostedFiles(const ref Manifest game) {
+    Refusals no = Refusals.make();
+    AssetSources sources = assetSources(game: game, no: no);
+    HostedFiles files = HostedFiles.make();
+    isize s = 0;
+    while (s < sources.length()) {
+        string path = game.root() + "/" + manifestFile(source: sources.at(i: s).name());
+        Result<string, IoError> read = readText(path: path);
+        string text = match (give read) {
+            case Ok(value: t): give t;
+            case Err(error: e): {
+                string why = e.message();
+                no.add(where: path, what: "cannot be read: ${why}: run `kyoten generate`");
+                s = s + 1;
+                continue;
+            }
+        };
+        LoadRefusals refused = LoadRefusals.make();
+        Optional<AssetManifest> m = manifestOf(text: text, file: path, no: refused);
+        match (m) {
+            case Some(value: listed): {
+                foreach (string p in listed.files()) {
+                    files.put(sha256: copy listed.files().getRef(key: p).sha256(), path: sources.at(i: s).root() + "/" + p);
+                }
+            }
+            case None: { foreach (const ref string l in refused.lines().iterConst()) { no.addLine(line: l); } }
+        };
+        s = s + 1;
+    }
+    if (no.any()) { no.print(); return Optional::None; }
+    return Optional::Some(value: give files);
+}
+
+// Whether `kyoten <command> … <passed>` runs a web build whose files the tool serves: `run` for the web, its target
+// `WASM` or a `wasm32-` triple, and no `--asset-host` handed to the game after `--`.
+fn bool servesFiles(const ref string command, const ref DynamicArray<string> passed) {
+    if (command != "run") { return false; }
+    bool web = false;
+    bool toGame = false;
+    isize i = 0;
+    while (i < passed.length()) {
+        if (toGame) {
+            if (passed[i] == "--asset-host" || passed[i].startsWith(prefix: "--asset-host=")) { return false; }
+        } else if (passed[i] == "--") {
+            toGame = true;
+        } else if (passed[i] == "--target" && i + 1 < passed.length()) {
+            web = passed[i + 1] == "WASM" || passed[i + 1].startsWith(prefix: "wasm32-");
+        }
+        i = i + 1;
+    }
+    return web;
+}
+
+// `kama <argv>` run with the game's files served: the host listening on 127.0.0.1 at a free port, its URL handed to
+// the game after `--` as `--asset-host`, and each request answered until kama's run ends. Its exit status, or 1 when
+// the host cannot listen or kama does not start.
+unsafe fn int64 runServing(ref Kama kama, DynamicArray<string> argv, const ref HostedFiles files) {
+    Result<TcpListener, IoError> bound = TcpListener.bind(host: "127.0.0.1", port: 0);
+    TcpListener listener = match (give bound) {
+        case Ok(value: l): give l;
+        case Err(error: e): {
+            string why = e.message();
+            eprintln(s: "kyoten: the asset host cannot listen on 127.0.0.1: ${why}");
+            return 1;
+        }
+    };
+    uint16 port = match (listener.localAddr()) { case Ok(value: sa): sa.port; case Err(error: e): 0; };
+    string origin = "http://127.0.0.1:${port}";
+    bool toGame = false;
+    foreach (const ref string a in argv.iterConst()) { if (a == "--") { toGame = true; } }
+    if (!toGame) { argv.add(item: "--"); }
+    argv.add(item: "--asset-host");
+    argv.add(item: copy origin);
+    println(s: "kyoten: the game's files served at ${origin}, its asset host");
+    Optional<Process> started = kama.start(argv: argv);
+    Process p = match (give started) { case Some(value: pr): give pr; case None: { return 1; } };
+    while (true) {
+        listener.setAcceptDeadline(at: Optional::Some(value: monotonicNow() + Duration.fromMillis(ms: 50)));
+        Result<TcpStream, IoError> got = listener.accept();
+        match (give got) {
+            case Ok(value: s): {
+                TcpStream stream = give s;
+                serve(s: stream, files: files);
+            }
+            case Err(error: e): { }
+        };
+        Result<Optional<ExitStatus>, IoError> w = p.tryWait();
+        match (w) {
+            case Ok(value: done): {
+                match (done) { case Some(value: st): { return exitCodeOf(status: st); } case None: { } };
+            }
+            case Err(error: e): {
+                string why = e.message();
+                eprintln(s: "kyoten: cannot wait on kama's run: ${why}");
+                return 1;
+            }
+        };
+    }
+}
+
+// Every byte of `bytes` to `s`; false when the peer went.
+unsafe fn bool sendAll(ref TcpStream s, ConstView<uint8> bytes) {
+    isize off = 0;
+    isize total = bytes.length();
+    while (off < total) {
+        Result<isize, IoError> w = s.write(bytes: bytes.slice(from: off, count: total - off));
+        isize n = match (w) { case Ok(value: k): k; case Err(error: e): -1; };
+        if (n <= 0) { return false; }
+        off = off + n;
+    }
+    return true;
+}
+
+// The request's head, up to its blank line, read within two seconds; "" when none came.
+unsafe fn string headOf(ref TcpStream s) {
+    s.setReadDeadline(at: Optional::Some(value: monotonicNow() + Duration.fromMillis(ms: 2000)));
+    DynamicArray<uint8> got = DynamicArray.empty();
+    DynamicArray<uint8> buf = DynamicArray.empty();
+    while (buf.length() < 4096) { buf.add(item: 0); }
+    string end = "\r\n\r\n";
+    while (got.length() < 65536) {
+        Result<isize, IoError> r = s.read(into: buf.viewMut());
+        isize n = match (r) { case Ok(value: k): k; case Err(error: e): 0; };
+        if (n <= 0) { break; }
+        isize i = 0;
+        while (i < n) { got.add(item: buf[i]); i = i + 1; }
+        string text = decodeLossy(bytes: got.view());
+        if (text.contains(substring: end)) { return text; }
+    }
+    return "";
+}
+
+// One request answered: `GET /<sha256>` of a file the manifests list, the file as it is now; anything else a 404.
+unsafe fn void serve(ref TcpStream s, const ref HostedFiles files) {
+    string head = headOf(s: s);
+    if (head.isEmpty()) { return; }
+    string line = match (head.find(substring: "\r\n")) {
+        case Some(value: at): head.substring(start: 0, end: at);
+        case None: copy head;
+    };
+    DynamicArray<string> words = DynamicArray.empty();
+    foreach (string w in line.split(separator: " ")) { words.add(item: copy w); }
+    string method = words.length() > 0 ? copy words[0] : "";
+    string path = words.length() > 1 ? copy words[1] : "";
+    string sha = path.startsWith(prefix: "/") ? path.substring(start: 1, end: path.length()) : "";
+    DynamicArray<uint8> body = DynamicArray.empty();
+    bool found = false;
+    Optional<string> at = method == "GET" ? files.pathOf(sha256: sha) : Optional::None;
+    match (at) {
+        case Some(value: file): {
+            Result<DynamicArray<uint8>, IoError> read = readFile(path: file);
+            match (give read) { case Ok(value: b): { body = give b; found = true; } case Err(error: e): { } };
+        }
+        case None: { }
+    };
+    string status = found ? "200 OK" : "404 Not Found";
+    isize length = body.length();
+    string answer = "HTTP/1.1 ${status}\r\nContent-Type: application/octet-stream\r\nContent-Length: ${length}\r\n"
+                    + "Cache-Control: no-store\r\nAccess-Control-Allow-Origin: *\r\n"
+                    + "Cross-Origin-Resource-Policy: cross-origin\r\nConnection: close\r\n\r\n";
+    if (!sendAll(s: s, bytes: answer.bytes())) { return; }
+    if (found) { sendAll(s: s, bytes: body.view()); }
+}

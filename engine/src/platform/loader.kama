@@ -11,8 +11,8 @@
 //   comes, and arrivals are taken with `tryRecv`.
 // - **Closing never waits on pending loads:** the thread reads a stop between asks and between a file's 64 KiB pieces,
 //   and the thread's fields are dropped in reverse order, the stop first and the join last.
-// - **On the web none yet:** each file will be fetched from the asset host (KYR-10 part 1, step 3), and until then an
-//   ask is refused. A web build reads no asset manifest yet, so no game asks one there.
+// - **On the web, fetched:** web_loader.kama's `FileLoader`, in a file of its own, as its import of the page's
+//   fetch is the web's alone.
 
 import { std::collections::DynamicArray, std::collections::Deque, std::memory::Owned, std::memory::replace,
          std::concurrent::Isolate, std::concurrent::Channel, std::concurrent::Sender, std::concurrent::Receiver,
@@ -186,27 +186,5 @@ type resource FileLoader {
             }
             case None: { }
         };
-    }
-}
-
-// On the web: none yet. Each file will be fetched from the asset host (KYR-10 part 1, step 3); until then an ask is
-// refused, which ends the run as a refusal at load does.
-@compileFor(ARCH_WASM32)
-type resource FileLoader {
-    Deque<FileArrival> refused = Deque.empty();
-
-    public default ctor empty() { }
-    public ctor of(DynamicArray<Owned<FileReader>> readers, const ref string assetHost) { }
-
-    public unsafe fn void ask(FileAsk file) {
-        this.refused.pushBack(item: file.unread(why: "a web build reads no file yet, until its fetch from the asset host "
-                                                     + "is built (KYR-10 part 1, step 3)"));
-    }
-
-    public unsafe fn void arrivals(ref DynamicArray<FileArrival> into) {
-        while (true) {
-            Optional<FileArrival> next = this.refused.popFront();
-            match (give next) { case Some(value: a): { into.add(item: give a); } case None: { return; } };
-        }
     }
 }
