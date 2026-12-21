@@ -6450,25 +6450,34 @@ commit:
     which refused `@kama/graphics`' 33 node operators (`src/nodes.kama`) and took kyoten from `OK` to 33 errors. The
     new ruling is not built yet, and a pin bump past it is to weigh it. The mutation worktrees `../ki-mut` to
     `../ki-mut4` are at kama-image `2b7063a`, and `../kg-mut` to `../kg-mut3` are as they were.
+- **Its session of 2026-12-21, the fifth: `@kama/image` 0.1.1 readied, the six image rules and the two found on the
+  way built and proved** (rendering.md § Decided, 2026-12-21, its last five entries).
+  - **The owner's answers:** `@kama/image` 0.1.1 is readied here and published from the Mac ("Option 1 is fine... let
+    me know when it is ready and I will publish on the other box with the registry project", and "The Mac");
+    `IMAGE_FEATURES_UNSUPPORTED` reads `ImageInfo`'s facts ("ImageInfo's facts (Recommended)"), asked with 925 of
+    glTF-Sample-Assets' textures read three ways; and item 3's two rules are built now ("Hold them now
+    (Recommended)", "Name it now (Recommended)").
+  - **kama-image 0.1.1** (`0ae1e30`, then `64ba7cd`, "0.1.1: released 2026-12-21", and the annotated tag `v0.1.1`):
+    its gate green at `64ba7cd` on 0.9.1232 and on its floor, 0.9.1111, 2,774 cases on every leg and the sweep; `kama
+    publish --dry-run` 490 files, 286,521 bytes. Pushed with its tag; CI skips a commit of docs alone, so its last
+    code run, 50857162458 on `117bfd0`, green on all three legs, stands. The owner was told it is ready.
+  - **kama-graphics**, four commits, not pushed until 0.1.1 is on the registry (rendering.md § Decided, the built
+    entry): `9bcd2e4`, the six rules; `161aa33`, the two found; and `8cddb11` and `d3422d1`, each's cases sharpened by
+    mutation. It builds on the kama-image checkout meanwhile through a git-ignored `kama.local.json` in each of its two
+    projects, and so does `kg-probe`. 1,383 cases natively in debug, none failed; the debug web leg 1,453 cases and 23
+    goldens; the 18 samples and the cube's web code as the built entry says. Their 112 mutations, each alone: 111
+    caught, 11 of them only once the cases were sharpened and one once written to build, and one shown equivalent.
+    `../kg-mut4` joined the mutation worktrees, all four now at `d3422d1`.
 - **Next here,** each the owner's first where it is a decision:
-  1. **`@kama/image`'s header reads reaching kama-graphics,** the owner asked first. No published version has them,
-     and kama-graphics' CI installs `@kama/image` from the registry at the version its lock records, so a rule that
-     imports `image::header` is red there until one does. kama-image's `[Unreleased]` only adds: nothing 0.1.0
-     exported is removed or changed (`git diff v0.1.0`), `ImageErrorKind` gains no kind, and the two changes are a
-     chunk type's printed name and where a palette with no `PLTE` is refused. It also raises the compiler floor from
-     0.9.949 to 0.9.1111 (`1672bc5`, the owner's rule of raising it at each bump), which `[Unreleased]` does not say and
-     the README and SPEC still give as 0.9.949, to be put right before it is published. The recommendation: kama-image's
-     manifest says 0.1.1, as AGENTS.graphics.md's rule for a version that runs ahead of the registry says, and 0.1.1 is
-     published before the first rule is pushed. Meanwhile kama-graphics builds on the checkout through a
-     `kama.local.json` override beside `kama.json` and `tests/kama.json` (AGENTS.graphics.md), and names `^0.1.1` once
-     it is published;
-  2. **the six image rules that read an image,** in kama-graphics through it, each image read where the validator keeps
-     none of its extensions (`keepsExtension` at an image's place), a file's through the resolver, and with them a
-     texture's source held to the type its image's bytes give where it declares none, and an image's data uri's declared
-     type held to its content, `INVALID_URI` (`image.dart:83-90`);
-  3. **the two found on the way** asked, each readable now: `MESH_PRIMITIVE_TOO_FEW_TEXCOORDS` at a variants mapping's
-     material, and `INCOMPLETE_EXTENSION_SUPPORT` at a loaded `KHR_animation_pointer`;
-  4. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
+  1. **once the owner has published `@kama/image` 0.1.1 from the Mac:** `registry.kama-lang.org/@kama/image/index.json`
+     lists it; kama-graphics' two manifests name `^0.1.1` and their locks are reinstalled from the registry; its two
+     `kama.local.json` and `kg-probe`'s go; its gate runs on the registry's copy; and `9bcd2e4..d3422d1` is pushed and
+     CI read;
+  2. **the three found on the way,** asked, each older than the image rules (rendering.md, the built entry's last
+     paragraph): `EMPTY_ENTITY` at every empty list the validator reads; a variants mapping where the file's
+     `extensions` gives no `KHR_materials_variants`, `UNSATISFIED_DEPENDENCY`, which the loader refuses or passes; and
+     a target's `path` of `pointer` where the extension is not loaded, `VALUE_NOT_IN_LIST`;
+  3. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
      each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then.
 
   Then `load(path:)` with the vendored corpus (1e). kama-graphics' own pin stays at 0.9.1126 until `@kama/gpu` 0.1.1 is

@@ -5728,3 +5728,113 @@ the chat that day.
   check never covers ETC1S. It was removed. Pushed at the owner's word, kama-image `1a91770..2b7063a`; CI's run
   50840739942 on `2b7063a` was green on all three legs. The loader's six image rules that read an image come next,
   through `ImageInfo`.
+- **2026-12-21, the owner: `@kama/image` 0.1.1 is readied on the Linux box and published from the Mac** ("Option 1 is
+  fine... let me know when it is ready and I will publish on the other box with the registry project", and "The Mac").
+  IMG-14's header reads were pushed (kama-image `2b7063a`) while the registry held 0.1.0 alone, and kama-graphics' CI
+  installs `@kama/image` from the registry at its lock's version, so the first rule importing `image::header` would be
+  red there until a version holding it is published. **Decided:** the Cargo book's "Working with an unpublished minor
+  version", as web-and-native.md § Decided of 2026-12-13 has it: kama-image's manifest says 0.1.1 (`0ae1e30`), and
+  kama-graphics builds on the checkout through a git-ignored `kama.local.json` in each of its two projects while the
+  rules are written, none pushed. Once the rules are green on it, so the API about to be frozen has met its first
+  consumer, kama-image is released as 0.1.0 was (`a2f584b`): a commit dating `[Unreleased]`, an annotated tag
+  `v0.1.1`, the gate green on kyoten's pin and on the package's floor, 0.9.1111, and `kama publish --dry-run` read. The
+  owner then publishes it from the Mac through kama-registry, and the Linux box never does. After that, kama-graphics'
+  two manifests name `^0.1.1`, their locks come from the registry, the overrides go, and the rules are pushed.
+  **Rejected:** publishing from this machine; and pushing the rules against an unpublished version, CI red until it is.
+- **2026-12-21, the owner: `IMAGE_FEATURES_UNSUPPORTED` reads the facts `ImageInfo` gives** ("ImageInfo's facts
+  (Recommended)"). The rule is a Warning that an image carries colour information other than the default, non-square
+  pixels or animation (glTF-Validator `40a561d`, `resources_loader.dart:243-247`). The validator decides it with its own
+  2019 header reader (`image_decoder.dart`): a PNG's `iCCP`, `gAMA` and `cHRM` (`:418-444`, `gAMA` 45455 sRGB and
+  100000 linear, else custom) and `pHYs`; a WebP's `VP8X` ICC and animation flags (`:723-724`); nothing of a JPEG; no
+  APNG frames and no `cICP`. glTF's specification has since said a JPEG should carry no ICC profile and a PNG no
+  animation, `cICP` and more (its PR #2663, merged 2026-10-02), and the validator has not followed: its #21, open
+  since 2017, still lists such checks to do. Measured over Khronos' glTF-Sample-Assets, 925 textures, each read to
+  64 KiB (the Linux box's `.scratch/kg-tools/cases/2026-12-21/features-survey/`): PNG 531, the validator naming 4,
+  `ImageInfo` under the validator's three conditions the same 4, and the specification's whole list 11, adding files
+  that state only sRGB, `sBIT` or `eXIf`; JPEG 298, 0, 14 and 14, each of the 14 holding an ICC profile; KTX2 60 and
+  WebP 36, none. No peer names an image rule: three.js, Godot, Bevy and glTFast pass over these facts. **Decided:** the
+  validator's three conditions on what `@kama/image`'s `ImageInfo` reads, so a JPEG's ICC profile, a PNG's `cICP` and
+  an APNG's frames count, a departure from the validator written down with #2663 and #21, as KTX2's was with #177. Of
+  the loader's 18 sample models, VirtualCity's five JPEGs with an ICC profile carry it. **Rejected:** the validator's
+  facts exactly, which leaves an ICC JPEG the specification now warns of unnamed and needs each format's raw chunks
+  read beside `ImageInfo`; and the specification's whole list, which warns of a PNG stating only sRGB, glTF's own
+  default, and needs chunk facts `ImageInfo` does not hold.
+- **2026-12-21, the owner: a `KHR_materials_variants` mapping's material is held to its primitive's TEXCOORD sets now**
+  ("Hold them now (Recommended)", asked as item 3 of the Linux box's list, found on 2026-12-20 beside the three rules).
+  glTF-Validator links each mapping of a primitive's `KHR_materials_variants` before the primitive itself
+  (`lib/src/base/mesh.dart:86-97`), and where the file's `extensions` gives the extension, holds the mapping's material's
+  maps to the primitive's sets as it holds the primitive's own material's: one past them `MESH_PRIMITIVE_TOO_FEW_TEXCOORDS`
+  at the mapping's `material`, else that set used (`lib/src/ext/KHR_materials_variants/KHR_materials_variants.dart:186-240`).
+  The loader held the primitive's own material alone, so it missed the Error and named `UNUSED_OBJECT` at a set only a
+  variant's material reads. No peer validates it: glTFast reads variants, three.js r187 leaves them to a third-party
+  plugin (`GLTFLoader.js:110`), and Bevy marks them unsupported (`lib.rs:115`). **Decided:** as the validator, each
+  mapping in its order before the primitive's other issues, its sets counted as read, where the file lists the
+  extension and gives it. **Rejected:** waiting for the step that draws variants, the Error missed and a wrong note named
+  until then.
+- **2026-12-21, the owner: `INCOMPLETE_EXTENSION_SUPPORT` is named now** ("Name it now (Recommended)", the same list's
+  item 3). glTF-Validator adds it, a note, at each channel target's `KHR_animation_pointer` it loads
+  (`lib/src/ext/KHR_animation_pointer/khr_animation_pointer.dart:46`: "Validation support for this extension is
+  incomplete; the asset may have undetected issues"), linked as an animation's extension (`animation.dart:343`), so after
+  every animation and before what it finds once the file is linked (`gltf.dart:224-242`). It describes the checker, and
+  the loader checks nothing of the extension yet, neither its pointer nor its target's node and path, which the validator
+  names `KHR_ANIMATION_POINTER_ANIMATION_CHANNEL_TARGET_NODE` and `_PATH`. Godot imports the extension, three.js r187
+  leaves it to a third-party plugin (`GLTFLoader.js:112`), Bevy marks it unsupported (`lib.rs:100`), and none validates
+  it. **Decided:** named at the validator's place, its words saying what the loader does not check, true of the loader
+  and listing alike with the validator on every file using the extension; the pointer's own rules come with the step
+  that animates through it. **Rejected:** naming it with those rules, a note fewer than the validator a channel until
+  then; and never, a standing departure.
+- **2026-12-21, built: the six rules that read an image, and the two found on the way** (kama-graphics `9bcd2e4`,
+  `161aa33`, `8cddb11` and `d3422d1`, GFX-2's second part), as the owner's entries above have them, each named as glTF-Validator's
+  source (`40a561d`) names it, in its order:
+  - **an image's bytes** (`9bcd2e4`), read where the validator keeps none of the image's extensions
+    (`resources_loader.dart:159-260`): a `uri`'s file through the `Resolver` at parse, as a buffer's, `IO_ERROR` where
+    it cannot be read; a data uri's data where it is what the uri declares; and a view's bytes from its buffer. With
+    them a data uri whose media type, its case aside and `text/plain` where it gives none, is not the type its data's
+    signature gives is `INVALID_URI` at it, its data dropped (`image.dart:83-90`);
+  - **the six rules**, after `BUFFER_GLB_CHUNK_TOO_BIG` and before the accessors' data, through `@kama/image`'s
+    `formatOf` and `readHeader`, which allocates no pixels and is held to no limit on what a decode would allocate:
+    bytes of no whole signature, or a KTX2 where the file does not list `KHR_texture_basisu`,
+    `IMAGE_UNRECOGNIZED_FORMAT`, a Warning; a header cut short, `IMAGE_UNEXPECTED_EOS`, or refused otherwise,
+    `IMAGE_DATA_INVALID`, each with the header read's words; then a WebP where the validator does not load
+    `EXT_texture_webp`, `IMAGE_NON_ENABLED_MIME_TYPE`; a `mimeType` other than the type its bytes give,
+    `IMAGE_MIME_TYPE_INVALID` at the `uri` or `bufferView` they were read by; a side not a power of two,
+    `IMAGE_NPOT_DIMENSIONS`, a note; and `IMAGE_FEATURES_UNSUPPORTED`, a Warning, from `ImageInfo`'s colour space,
+    pixels and frames, as the owner's entry above has it. A texture's source that declares no type is held to the type
+    its bytes give (`_source?.mimeType ?? _source?.info?.mimeType`), `TEXTURE_INVALID_IMAGE_MIME_TYPE`;
+  - **the two found on the way** (`161aa33`), as the owner's two entries above have them: each `KHR_materials_variants`
+    mapping's material held to its primitive's TEXCOORD sets before the primitive's own, where the file lists the
+    extension and its `extensions` gives it, and `INCOMPLETE_EXTENSION_SUPPORT`, a note, at each channel target's
+    `KHR_animation_pointer` the file lists, after every animation's issues.
+
+  `issues()` names 99 of the validator's codes. **The departures,** each in the SPEC, are where the two readers
+  differ: a KTX2 under `KHR_texture_basisu` is read (#177); a format is named by its whole signature, where the
+  validator names none in fewer than 14 bytes; a PNG chunk's CRC is held, which the validator skips; the features
+  are `ImageInfo`'s (#2663, #21), and among them a `cHRM` within 0.001 of sRGB's primaries is sRGB's, as `@kama/image`
+  reads it, where the validator holds it to their exact values (`8cddb11`); and a WebP is animated by more than one
+  frame, where the validator reads its flag. Each case was written first and seen red, 18 of 1,370 at `9bcd2e4` and 2
+  of 1,375 at `161aa33`, but those green on their first run, and every new document is listed alike by the npm build
+  but the departures. Natively on 0.9.1126 in debug, on the 4090: 1,383 cases at `d3422d1`, none failed (1,352
+  before); the debug web leg in headless Chrome for Testing, 1,453 cases and 23 goldens; over the 18 samples, 12
+  alike and 6 differing, InterpolationTest now alike and VirtualCity differing only in `IMAGE_FEATURES_UNSUPPORTED` at
+  its five JPEGs with an ICC profile, the owner's departure, the other five as before; the cube's web code 207,841 B,
+  as its record says.
+
+  **Proved by mutation,** each alone, at its commit and then on the cases sharpened after it, up to four worktrees
+  side by side, each file restored byte for byte, 112 in all: 111 caught and one shown equivalent.
+  - **`9bcd2e4`:** 86 of 87 caught. At first 76 were caught and ten missed, and one was refused as written: its
+    helper replaced the `Error` in `IoError` too, and built when written again. `8cddb11` sharpened the cases for the
+    ten, each document listed alike by the npm build: a PNG's `sRGB` chunk, a `cHRM` of BT.2020's primaries with no
+    `gAMA`, a 4 by 6 image, a 3 by 2 one of non-square pixels after it, a 16384 by 16384 header, a WebP not enabled
+    and declared a PNG, a data uri of no media type and no signature, and a .glb whose image follows its BIN chunk's
+    padding. Nine were then caught, and a side of 0 counted a power of two is equivalent: no format's header read
+    gives one.
+  - **`161aa33`:** all 25 caught, one by its trap. Two were missed until `d3422d1` gave each a document the npm build
+    lists alike: a primitive's mapping's issue before its `POSITION`'s, the order the validator links them in, and a
+    channel target's extension other than `KHR_animation_pointer`, which is no note.
+
+  **Found on the way,** each older than these rules and each a question for the owner: the validator names
+  `EMPTY_ENTITY` at every empty list it reads (`utils.dart`), `"accessors": []` among them, where the loader names it
+  at a few; a mapping where the file's `extensions` gives no `KHR_materials_variants` is `UNSATISFIED_DEPENDENCY` at
+  it, its material then counted unused, where the loader refuses a variant index the file has no variant for and, its
+  `variants` empty, names nothing; and a channel target's `path` of `pointer` where the validator does not load
+  `KHR_animation_pointer` is `VALUE_NOT_IN_LIST`, a Warning, which the loader does not name.
