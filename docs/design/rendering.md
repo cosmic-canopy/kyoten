@@ -5550,3 +5550,57 @@ the chat that day.
   and a texture's source held to the type its bytes give, read `ImageInfo`. **Rejected:** `ImageInfo` alone, a header
   type a format with no shared one, the facts as a decoded image's `PixelFormat`, and a PNG header reader beside its
   decode.
+- **2026-12-20, built: `@kama/image`'s header read, PNG's and JPEG's, and `ImageInfo`** (kama-image ed524f5, b7d9c16
+  and ecdfc53, IMG-14's first three parts, and 13ee528's cases), as the owner's entry above decides it:
+  - **PNG's** (ed524f5): `image::png::readHeader` and `PngHeader` read to the first IDAT. The decode now reads its header
+    through that same parse, so the two agree on every fact and every refusal before the image data. It also reads
+    `pHYs` and `acTL`, which the decode never read, each as libpng's chunk table takes it: 9 and 8 bytes, before IDAT,
+    once.
+  - **`ImageInfo` and `image::header::readHeader`** (b7d9c16): one value for every format. It gives the format, size,
+    channels with alpha counted, bits, alpha, colour space, pixel shape and frames. The read tells the format by the
+    signature's first byte, and its module imports no decoder.
+  - **JPEG's** (ecdfc53): `image::jpeg::readHeader` and `JpegHeader` read to the frame header (SOF). They refuse a file
+    as libjpeg-turbo refuses it up to there (read at source, `a09e1684e4`), and read a JFIF's density and whether an ICC
+    profile is present as libjpeg-turbo does.
+
+  **Settled at the step, for the owner to object to** (kama-image's decision 6, settled while building):
+  - a palette PNG with no PLTE is refused at its first IDAT, before that chunk's CRC, as `png_read_info` refuses it;
+  - channels are counted as glTF-Validator counts them: a `tRNS`'s alpha is a channel, a palette's entries are colour,
+    and a palette's bits are its index's;
+  - JPEG's read is stricter than libjpeg-turbo in three places: a byte before a marker that belongs to no marker, a
+    segment's length below 2 (the validator refuses both, its own `invalid_image_data.jpg` among them), and 2 or 5 to
+    10 components, as stb_image refuses them;
+  - a four-component JPEG (CMYK or YCCK) is 3 channels of colour, with `components()` 4;
+  - JFIF densities that differ make the pixels not square.
+
+  Where the validator reads a file otherwise, the loader's rules follow the validator from the format's own header type:
+  - it refuses a four-component JPEG as invalid data;
+  - it reads no JFIF density;
+  - it refuses a `pHYs` of the wrong length, which libpng drops.
+
+  Each case was written first and seen red; JPEG's builds its files marker by marker. The validator's `cyan.jpg`, read
+  to its frame header, gives the facts the validator reports. Every single-bit flip and every cut of a JPEG header is
+  read or refused with no trap, and the PNG sweep holds each flip's and each cut's header read to its decode. On 0.9.1165
+  (kyoten's pin) `tools/test.sh` is green: 1,933 cases natively and on wasm under node, debug and release (1,401 before),
+  and the sweep in debug and release. Natively on 0.9.1111, the package's own pin, 1,933 cases.
+
+  **Proved by mutation:** each mutation ran alone at ecdfc53, two worktrees side by side, each file restored byte for
+  byte, 141 in all: 137 caught and four shown equivalent.
+  - **PNG's header read and `ImageInfo`** (ed524f5 and b7d9c16): 47 of 50 caught, two of them by hanging, the decode
+    read past a cut and past `IEND`. Three are equivalent:
+    - a `pHYs` and an `acTL` taken after the image data: the header read stops at the first IDAT, and the decode gives
+      neither chunk's facts;
+    - an `acTL` of 8 bytes or more: its frames are read as 0 unless it is 8 bytes, so it is not taken either way.
+  - **JPEG's** (ecdfc53): 90 of 91 caught, 75 at first and 15 once 13ee528 added cases that hold:
+    - RST0 and RST7 passed over;
+    - SOF10 read as progressive and SOF11 as lossless, each as a frame;
+    - a horizontal sampling factor of 5 and a vertical one of 0 refused;
+    - no ICC profile where a marker numbered 0, or one past its count, stands beside a whole one;
+    - an `ICC_PROFILE` APP2 of 13 bytes as none of a profile's;
+    - an APP0 of 13 bytes, and JFIF in APP1, as no JFIF;
+    - a JFIF density of 1 by 0 as square;
+    - a 12-bit JPEG's info as 12 bits.
+    The one equivalent is `squarePixels()` without its `!hasJfif` test: the read writes a density only where it reads a
+    JFIF, so without one the density is 0 and the pixels square either way.
+
+  At 13ee528, with its cases, `tools/test.sh` on 0.9.1165 is green: 1,940 cases on every leg, the sweep and every leg's encoded bytes alike. Not pushed: WebP's and KTX2's header reads come next, then the loader's six image rules through `ImageInfo`.
