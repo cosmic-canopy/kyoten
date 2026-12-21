@@ -5,7 +5,7 @@
 import { core::println, Tally, timeTests, rateTests, clockTests, driverTests, worldTests, lookupTests, recordsTests,
          inputTests, binderTests, contentTests, platformTests, renderTests, drawTests, physicsTests, placeTests,
          transformReadTests, relativeTests, screenTests, sendTests, handleFieldTests, liftNameTests, collisionLayersTests,
-         assetTests, contentAssetTests, loaderTests };
+         assetTests, contentAssetTests, loaderTests, fetchTests };
 
 fn uint8 main() {
     Tally t = Tally.make();
@@ -28,6 +28,7 @@ fn uint8 main() {
     contentTests(t: t);
     contentAssetTests(t: t);
     loaderTests(t: t);
+    fetchTests(t: t);
     platformTests(t: t);
     renderTests(t: t);
     drawTests(t: t);

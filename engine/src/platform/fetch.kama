@@ -1,0 +1,141 @@
+// The platform's fetch loader (content-delivery-tool.md § Decided, 2026-12-20, questions 24 to 26): on the web, each
+// file asked for is fetched from the asset host at its hash's URL, `<host>/<sha256>`, its bytes taken into wasm memory
+// as they arrive, up to a limit each tick, and hashed with kama's own SHA-256 as they are taken, so the check is ready
+// with the last byte and no tick runs past the limit.
+//
+// - **The page's fetch is a `Fetches`, handed in:** the web's is `PageFetches`, through `engine/js/files.js`, and a test
+//   hands a fake, so the loader's logic runs natively too.
+// - **The check and its words are the native loader thread's:** a file of another size or another SHA-256 than its
+//   manifest lists is refused as the thread refuses it, and a fetch refused before its body was whole says why: a
+//   status, the host or the network, a transfer cut short.
+// - **The limit is shared, oldest ask first:** each tick takes up to `perTick` bytes in all, from the files in the order
+//   they were asked for, so the first asked arrives first.
+
+import { std::collections::DynamicArray, std::collections::FixedArray, std::memory::replace, std::digest::sha256::Sha256, std::encoding::hex::encode as hexEncode,
+         kyoten::frame::FileAsk, kyoten::frame::FileArrival };
+
+export { FetchState, Fetches, FetchLoader };
+
+// Where one fetch stands.
+type enum FetchState {
+    // Its body is arriving.
+    Streaming,
+    // Its body has ended, and every byte of it was taken.
+    Whole,
+    // It was refused before its body ended: a status, the host or the network, or a transfer cut short.
+    Refused;
+}
+
+// The page's fetch, as the loader uses it.
+type contract Fetches for resource {
+    // `url` fetched; its id.
+    fn int32 start(const ref string url);
+    // Where the fetch `id` stands.
+    fn FetchState state(int32 id);
+    // Up to `most` bytes of `id`'s body that arrived and were not taken yet, written at `into`'s start; how many.
+    // `most` is never more than `into`'s length.
+    fn isize take(int32 id, ref FixedArray<uint8> into, isize most);
+    // Why `id` was refused, in the fetch's words.
+    fn string why(int32 id);
+    // `id` done with: its fetch abandoned if it has not ended, and what it holds let go.
+    fn void forget(int32 id);
+}
+
+// One file being fetched: its ask, its fetch's id, the bytes taken so far and their hash.
+type resource Fetching {
+    FileAsk asked;
+    int32 fetchId = 0;
+    DynamicArray<uint8> bytes = DynamicArray.empty();
+    Sha256 hash = Sha256.make();
+
+    public ctor of(FileAsk ask, int32 id) {
+        this.asked = give ask;
+        this.fetchId = id;
+    }
+
+    public const fn int32 id() { return this.fetchId; }
+    public const fn const ref FileAsk ask() { return this.asked; }
+
+    // The first `count` bytes of `piece`, the next of its bytes, hashed and kept.
+    public unsafe fn void took(const ref FixedArray<uint8> piece, isize count) {
+        borrow piece.view() as all {
+            this.hash.update(bytes: all.slice(from: 0, count: count));
+            this.bytes.addAll(items: all.slice(from: 0, count: count));
+        }
+    }
+
+    // Its bytes, whole, checked as the native loader thread checks a file: its size first, then its SHA-256.
+    public unsafe fn FileArrival checked() {
+        int64 got = cast<int64>(this.bytes.length());
+        if (got != this.asked.size()) { return this.asked.wrongSize(got: got); }
+        InlineArray<uint8>#(32) digest = this.hash.finish();
+        string hex = hexEncode(bytes: digest.view());
+        if (hex != this.asked.sha256()) { return this.asked.wrongHash(got: hex); }
+        DynamicArray<uint8> none = DynamicArray.empty();
+        return this.asked.arrived(bytes: replace(place: this.bytes, with: give none));
+    }
+}
+
+// Each file asked for, fetched from `host` through `fetches`, taken and hashed up to `perTick` bytes a tick.
+type resource FetchLoader<F: Fetches> {
+    F fetches;
+    string hostText = "";
+    isize limit = 0;
+    DynamicArray<Fetching> pending = DynamicArray.empty();
+    // Each piece as it is taken, before it is hashed and kept: as long as the tick's limit, made once.
+    FixedArray<uint8> piece;
+
+    public ctor make(F fetches, string host, isize perTick) {
+        this.fetches = give fetches;
+        this.hostText = give host;
+        this.limit = perTick;
+        this.piece = FixedArray.make(size: perTick);
+    }
+
+    // The fetches it was handed.
+    public const fn const ref F fetcher() { return this.fetches; }
+
+    // `file` asked for: its fetch started at once; never waits.
+    public fn void ask(FileAsk file) {
+        string url = this.urlOf(ask: file);
+        int32 id = this.fetches.start(url: url);
+        this.pending.add(item: Fetching.of(ask: give file, id: id));
+    }
+
+    // Every file that came back since the last call, added to `into`; never waits. Each file in flight, oldest ask
+    // first, gives up to what is left of the tick's limit, hashed as it is taken; one whose fetch was refused, or whose
+    // body is whole, comes back, checked against its manifest.
+    public unsafe fn void arrivals(ref DynamicArray<FileArrival> into) {
+        isize left = this.limit;
+        isize i = 0;
+        while (i < this.pending.length()) {
+            int32 id = this.pending[i].id();
+            if (left > 0) {
+                isize n = this.fetches.take(id: id, into: this.piece, most: left);
+                if (n > 0) { this.pending[i].took(piece: this.piece, count: n); }
+                left = left - n;
+            }
+            FetchState s = this.fetches.state(id: id);
+            match (s) {
+                case Streaming: {
+                    i = i + 1;
+                    continue;
+                }
+                case Refused: {
+                    Fetching done = this.pending.remove(index: i);
+                    string why = this.fetches.why(id: id);
+                    this.fetches.forget(id: id);
+                    into.add(item: done.ask().unread(why: why + ", at " + this.urlOf(ask: done.ask())));
+                }
+                case Whole: {
+                    Fetching done = this.pending.remove(index: i);
+                    this.fetches.forget(id: id);
+                    into.add(item: done.checked());
+                }
+            };
+        }
+    }
+
+    // The URL of `ask`'s file: the asset host's, then its SHA-256.
+    const fn string urlOf(const ref FileAsk ask) { return this.hostText + "/" + ask.sha256(); }
+}
