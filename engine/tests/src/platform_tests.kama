@@ -64,6 +64,7 @@ type resource Log {
     int32 waitingFiles = 0;                               // how many files the world waits for
     string arrivedFiles = "";                             // each file the world was handed: `<slot>:<n>B`
     string kindRefusal = "";                              // when set, why the world's kind refuses each file
+    string presents = "";                                 // each present's list: `W` whole, `P` not
 
     public ctor make() { }
 
@@ -144,6 +145,13 @@ type resource Log {
         this.lists = "${was}D${lights} ";
     }
     public const fn string listsSeen() { return copy this.lists; }
+    // Each present's list, `W` when it was whole, else `P`.
+    public fn void presentedAs(bool whole) {
+        string was = copy this.presents;
+        string w = whole ? "W" : "P";
+        this.presents = "${was}${w} ";
+    }
+    public const fn string presentsSeen() { return copy this.presents; }
     public const fn float32 fraction() { return this.fractionSeen; }
     public fn void askWhole(bool on) { this.presentAnswer = on ? Presented::WholeNext : Presented::Kept; }
     public fn void refusePresent() { this.presentAnswer = Presented::Refused; }
@@ -236,6 +244,7 @@ type resource FakePlatform implements Platform {
     public fn FrameWrite frameWritten() { return this.log.derefMut().pollWrite(); }
     public fn Presented present(const ref RenderFrame list, ref DynamicArray<DrawnView> views) {
         this.log.derefMut().drew(lights: list.lightCount());
+        this.log.derefMut().presentedAs(whole: list.whole());
         if (this.log.deref().handsViews()) {
             views.add(item: viewAt(player: 1, view: 0, x: 7.0));
             views.add(item: viewAt(player: 1, view: 1, x: 8.0));
@@ -548,6 +557,9 @@ fn void waitCases(ref Tally t) {
     string waited = log.deref().listsSeen();
     t.verdict(name: "loop: each frame while it waits presents a list the world extracted nothing into",
               why: waited == "D0 D0 " ? "" : "lists `${waited}`");
+    string wholes = log.deref().presentsSeen();
+    t.verdict(name: "loop: and whole, so nothing drawn before the wait is shown during it",
+              why: wholes == "W W " ? "" : "presents `${wholes}`");
     p.tick();
     string came = log.deref().arrivedSeen();
     t.verdict(name: "loop: a file that came back is handed to the world between frames, with its slot and bytes",
@@ -559,6 +571,16 @@ fn void waitCases(ref Tally t) {
     expectCount(t: t, name: "loop: whose clock takes its baseline then, owing no step for the wait", got: p.stepsSettled(), want: 0);
     p.tick();
     expectCount(t: t, name: "loop: and a step later one is owed", got: p.stepsSettled(), want: 1);
+
+    Shared<Log> dark = new Log.make();
+    dark.derefMut().waitFor(files: 1);
+    dark.derefMut().refusePresent();
+    Play<Counter, FakePlatform, Taker> d = loopOn(log: copy dark, line: "");
+    hostStarts(p: d);
+    bool darkGoes = d.tick();
+    int64 darkCode = dark.deref().endedWith();
+    t.verdict(name: "loop: a present refused while the world waits ends the run that frame with 1, as a drawn frame's does",
+              why: !darkGoes && darkCode == 1 ? "" : "the tick went on, or ended with ${darkCode}");
 
     Shared<Log> pressed = new Log.make();
     pressed.derefMut().waitFor(files: 1);
