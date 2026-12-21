@@ -569,7 +569,8 @@ natively in debug. The second half raised both games' web code again, the hello 
 KAMA_GAPS: KY-92, KY-93 and KY-94 given their upstream ids (KR-598 and KR-599, KR-597, KR-602).
 
 **Next:**
-- **CI on the push,** read first: kyoten's run on the push of step 2's two halves (`388b1a8`, `6221f9f`), every leg.
+- **CI on the push,** read first: kyoten's run on `b1a70f6`, the push of step 2's two halves (`388b1a8`, `6221f9f`) and
+  `.siblings` naming fps' records (`9c32169`), every leg.
   Run 50596850205 on `1448b97`, the asset manifest's three halves, ended green on all seven jobs.
 - **Step 2's mutations,** on a worktree of the push (`git worktree` and `kama pkg install`), each on the fixture of the
   case it proves: the cases green on their first run (the ninety-second session, above), and a sample over each half,
