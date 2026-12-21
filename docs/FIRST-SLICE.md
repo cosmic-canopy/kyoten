@@ -2454,6 +2454,11 @@ kyoten pulled to `f05cb2a`; the package stays on kama 0.9.1136 for KAUD-22.
   voices and the ones fading out, 64 and 16 by default, and a play past them waits unheard until step 3's virtual
   voices. kyoten's binding sizes the context's parameters past the mixer's own: at the defaults the mixer's 80 voice
   nodes take 1,120 of the 1,280.
+- **Readied at the owner's word** ("get things ready for the next session"): kyoten's pin on the Mac rebuilt at
+  0.9.1232 (`94f35abb`) from its clean clone, and `kama check` on the engine OK on it; kama-graphics `6233d57`,
+  kama-image `2b7063a` and fps `b39db8f` fast-forwarded, every tree clean and pushed. kama's `dev` read to `4a140ca4`
+  (0.9.1256): KR-532 is still open, so `@kama/audio` stays on 0.9.1136. kama-audio's `f921f25` records it, and its
+  CI's newest run, on `06def42`, is green.
 - **Next for the Mac:** CI on its next push first (`06def42`, decision 122's, was green on all three jobs, macOS's leg
   taking 21 readings in each build); then AUD-53, a start and an end that cost what they change; AUD-52, the worklet's
   first frame, its report for Chromium drafted for the owner to file (`.scratch/chromium/` in kama-audio: a page of
