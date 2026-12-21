@@ -1,0 +1,435 @@
+// kyoten::frame::Loading — each level of the world's loading as it stands between frames, and which of a game's placed
+// trees appear now (content-delivery-tool.md § Decided, 2026-12-19, question 14, and 2026-12-21, questions 28 to 31).
+//
+// - **The levels that load:** each file; each entity a game places, a tree with its children, which this calls a tree
+//   and counts as one entity; the block, one layer in one zone; the layer, across every zone; the zone, across every
+//   layer; and the scene. Each reports `Waiting`, `Loaded`, or `Failed` with why, and its progress: the files and
+//   bytes arrived of those it needs, and its entities appeared and failed. A file two trees need counts once in a level.
+// - **Output alone reads it** (question 29), as `const ref Loading`: its numbers follow the network's and the disk's
+//   timing, so a step reading them would part from its replay. An entity's appearing reaches the simulation on a step
+//   it records, as its rows; what Output decides reaches it as recorded input.
+// - **The loader writes it, between frames.** It names each tree a game places with its zone, its layer and where it
+//   appears (`tree`), and the files each needs (`needs`), then hands in what was taken of a file (`took`), each file
+//   whole (`arrived`) and each refused (`refused`). `appearing` answers the trees to make now, each once, in the order
+//   they were placed: an `Entity` tree once its own files are in, a layer's block of `Layer` trees once every file it
+//   needs is in, and a zone's `Zone` trees once every file they need is in. A tree that needs no file appears at once.
+// - **The first step waits** while a `Zone` or `Layer` tree has neither appeared nor failed (`holdsFirstStep`).
+// - **A refused file fails every tree needing it,** and every tree that appears with one: a block or a zone appears
+//   whole or not at all. A tree whose gain hook refused it as it was made fails too (`hookRefused`). Before the first
+//   step the loop ends the run on either (question 31).
+// - **Kept as counts:** each level's tallies move as each event lands, so a read is a copy of its counts, and
+//   `appearing` walks the trees only after something arrived or was placed.
+
+import { std::collections::DynamicArray, std::collections::SortedMap, ZoneCoord, Appears };
+
+export { Loading, LevelLoad, LoadState };
+
+// A level's state: waiting for its files or its trees, loaded, or failed with why.
+type enum LoadState { Waiting, Loaded, Failed }
+
+// One level's report, as Output reads it.
+type resource LevelLoad {
+    LoadState stateField = LoadState::Loaded;
+    string whyField = "";
+    int64 filesIn = 0;
+    int64 filesAll = 0;
+    int64 bytesIn = 0;
+    int64 bytesAll = 0;
+    int64 entitiesAll = 0;
+    int64 appearedCount = 0;
+    int64 failedCount = 0;
+
+    friend Loading::levelReport[stateField, whyField, filesIn, filesAll, bytesIn, bytesAll, entitiesAll, appearedCount,
+                                failedCount];
+    friend Loading::asset[stateField, whyField, filesIn, filesAll, bytesIn, bytesAll];
+
+    public ctor make() { }
+
+    // Waiting, loaded, or failed: failed when anything it needs failed, else waiting while a file or a tree of it has
+    // not arrived or appeared, else loaded. A level holding nothing is loaded.
+    public const fn LoadState state() { return this.stateField; }
+    // Why it failed: the first refusal that failed something it needs, else "".
+    public const fn string why() { return copy this.whyField; }
+    public const fn int64 filesArrived() { return this.filesIn; }
+    public const fn int64 filesNeeded() { return this.filesAll; }
+    public const fn int64 bytesArrived() { return this.bytesIn; }
+    public const fn int64 bytesNeeded() { return this.bytesAll; }
+    // Its bytes arrived of those it needs, from 0 to 1: 1 when it needs none, as Addressables' `DownloadStatus.Percent`
+    // answers when its total is 0, so a loading bar never divides by nothing.
+    public const fn float32 progress() {
+        if (this.bytesAll == 0) { return 1.0; }
+        return cast<float32>(cast<float64>(this.bytesIn) / cast<float64>(this.bytesAll));
+    }
+    // The entities it holds, each a tree a game placed with its children; those appeared; those failed.
+    public const fn int64 entities() { return this.entitiesAll; }
+    public const fn int64 entitiesAppeared() { return this.appearedCount; }
+    public const fn int64 entitiesFailed() { return this.failedCount; }
+}
+
+// One file's counts: its size, the bytes taken of it, and its state.
+type value FileLoad {
+    public int64 size = 0;
+    public int64 taken = 0;
+    public LoadState state = LoadState::Waiting;
+
+    public default ctor make() { }
+}
+
+// One placed tree: the group it appears with, its files not yet arrived, its state, and its four levels: the scene,
+// its zone, its layer and its block.
+type value TreeLoad {
+    public isize group = 0;
+    public isize missing = 0;
+    public LoadState state = LoadState::Waiting;
+    public isize sceneLevel = 0;
+    public isize zoneLevel = 0;
+    public isize layerLevel = 0;
+    public isize blockLevel = 0;
+
+    public default ctor make() { }
+}
+
+// The trees that appear together: a zone's `Zone` trees, a block's `Layer` trees, or one `Entity` tree. `notReady`
+// counts its trees with a file still missing; `holds` says it holds the first step.
+type value GroupLoad {
+    public bool holds = false;
+    public LoadState state = LoadState::Waiting;
+    public isize notReady = 0;
+
+    public default ctor make() { }
+}
+
+// One level's counts, kept as events land.
+type value LevelCounts {
+    public int64 filesIn = 0;
+    public int64 bytesIn = 0;
+    public int64 bytesAll = 0;
+    public int64 entities = 0;
+    public int64 appeared = 0;
+    public int64 failed = 0;
+
+    public default ctor make() { }
+}
+
+fn string zoneKey(const ref ZoneCoord at) {
+    int32 x = at.x;
+    int32 y = at.y;
+    int32 z = at.z;
+    return "${x},${y},${z}";
+}
+
+fn bool isWaiting(LoadState s) { return match (s) { case Waiting: true; case _: false; }; }
+fn bool isFailed(LoadState s) { return match (s) { case Failed: true; case _: false; }; }
+
+type resource Loading {
+    DynamicArray<string> sceneLayers;
+    // Each file by its slot: its counts, why it was refused, the trees needing it, and the levels counting it.
+    SortedMap<uint32, FileLoad> files = SortedMap.empty();
+    SortedMap<uint32, string> fileWhy = SortedMap.empty();
+    SortedMap<uint32, DynamicArray<isize>> fileTrees = SortedMap.empty();
+    SortedMap<uint32, DynamicArray<isize>> fileLevels = SortedMap.empty();
+    // Each tree, numbered in the order placed, with the files it needs.
+    DynamicArray<TreeLoad> trees = DynamicArray.empty();
+    DynamicArray<DynamicArray<uint32>> treeSlots = DynamicArray.empty();
+    // Each group, with its trees; a zone's `Zone` group and a block's `Layer` group by their keys.
+    DynamicArray<GroupLoad> groups = DynamicArray.empty();
+    DynamicArray<DynamicArray<isize>> groupTrees = DynamicArray.empty();
+    SortedMap<string, isize> groupKeys = SortedMap.empty();
+    // Each level, with the files it needs, once each, and why it failed; by its key: `scene`, `zone <x,y,z>`,
+    // `layer <name>`, `block <x,y,z> <name>`.
+    DynamicArray<LevelCounts> levels = DynamicArray.empty();
+    DynamicArray<SortedMap<uint32, bool>> levelSlots = DynamicArray.empty();
+    DynamicArray<string> levelWhy = DynamicArray.empty();
+    SortedMap<string, isize> levelKeys = SortedMap.empty();
+    // The groups holding the first step that have neither appeared nor failed.
+    isize holding = 0;
+    // Whether something was placed or arrived since `appearing` last looked.
+    bool changed = false;
+
+    // The scene's layers, by name: a level read naming another traps, as a map's `getRef` does for a missing key.
+    public ctor make(DynamicArray<string> layers) { this.sceneLayers = give layers; }
+
+    // The level at `key`, made when first named.
+    fn isize levelAt(const ref string key) {
+        if (this.levelKeys.contains(key: key)) { return this.levelKeys.getRef(key: key); }
+        isize at = this.levels.length();
+        this.levels.add(item: LevelCounts.default());
+        this.levelSlots.add(item: SortedMap.empty());
+        this.levelWhy.add(item: "");
+        this.levelKeys.put(key: copy key, value: at);
+        return at;
+    }
+
+    // Tree `tree`'s four levels.
+    const fn DynamicArray<isize> levelsOf(isize tree) {
+        DynamicArray<isize> ls = DynamicArray.empty();
+        ls.add(item: this.trees[tree].sceneLevel);
+        ls.add(item: this.trees[tree].zoneLevel);
+        ls.add(item: this.trees[tree].layerLevel);
+        ls.add(item: this.trees[tree].blockLevel);
+        return ls;
+    }
+
+    const fn void layerKnown(const ref string layer) {
+        if (!this.sceneLayers.contains(item: layer)) {
+            string held = "";
+            foreach (const ref string l in this.sceneLayers.iterConst()) { held = held + (held.isEmpty() ? "`" : ", `") + l + "`"; }
+            panic(msg: "kyoten: Loading names layer `" + layer + "`, which the scene does not hold: it holds " + held);
+        }
+    }
+
+    // A tree a game places, in zone `zone` and layer `layer`, appearing as `appears` says: its number, counted from 0 in
+    // the order the trees are placed, which `appearing` hands back.
+    public fn isize tree(ZoneCoord zone, const ref string layer, Appears appears) {
+        this.layerKnown(layer: layer);
+        string zk = zoneKey(at: zone);
+        isize group = 0;
+        bool keyed = false;
+        string gk = "";
+        match (appears) {
+            case Zone: { gk = "zone " + zk; keyed = true; }
+            case Layer: { gk = "block " + zk + " " + layer; keyed = true; }
+            case Entity: { }
+        };
+        if (keyed && this.groupKeys.contains(key: gk)) {
+            group = this.groupKeys.getRef(key: gk);
+        } else {
+            group = this.groups.length();
+            GroupLoad made = GroupLoad.default();
+            made.holds = keyed;
+            this.groups.add(item: made);
+            this.groupTrees.add(item: DynamicArray.empty());
+            if (keyed) {
+                this.groupKeys.put(key: copy gk, value: group);
+                this.holding = this.holding + 1;
+            }
+        }
+        isize id = this.trees.length();
+        TreeLoad t = TreeLoad.default();
+        t.group = group;
+        t.sceneLevel = this.levelAt(key: "scene");
+        t.zoneLevel = this.levelAt(key: "zone " + zk);
+        t.layerLevel = this.levelAt(key: "layer " + layer);
+        t.blockLevel = this.levelAt(key: "block " + zk + " " + layer);
+        this.trees.add(item: t);
+        this.treeSlots.add(item: DynamicArray.empty());
+        this.groupTrees[group].add(item: id);
+        foreach (isize l in this.levelsOf(tree: id)) { this.levels[l].entities = this.levels[l].entities + 1; }
+        // A tree joining a group that failed fails, as a block or a zone appears whole or not at all.
+        if (isFailed(s: this.groups[group].state)) {
+            string why = this.groupWhy(group: group);
+            this.failTree(tree: id, why: why);
+        }
+        this.changed = true;
+        return id;
+    }
+
+    // Why a failed group failed: its first failed tree's block's reason.
+    const fn string groupWhy(isize group) {
+        foreach (isize t in this.groupTrees[group]) {
+            if (isFailed(s: this.trees[t].state)) { return copy this.levelWhy[this.trees[t].blockLevel]; }
+        }
+        return "";
+    }
+
+    // Tree `tree` needs the file at `slot`, `size` bytes as its manifest lists it; a second ask for one file is a no-op.
+    public fn void needs(isize tree, uint32 slot, int64 size) {
+        if (this.treeSlots[tree].contains(item: slot)) { return; }
+        if (!this.files.contains(key: slot)) {
+            FileLoad f = FileLoad.default();
+            f.size = size;
+            this.files.put(key: slot, value: f);
+            this.fileWhy.put(key: slot, value: "");
+            this.fileTrees.put(key: slot, value: DynamicArray.empty());
+            this.fileLevels.put(key: slot, value: DynamicArray.empty());
+        }
+        this.treeSlots[tree].add(item: slot);
+        this.fileTrees.getRefMut(key: slot).add(item: tree);
+        FileLoad f = this.files.getRef(key: slot);
+        bool arrived = match (f.state) { case Loaded: true; case _: false; };
+        DynamicArray<isize> counting = DynamicArray.empty();
+        foreach (isize l in this.levelsOf(tree: tree)) {
+            if (this.levelSlots[l].contains(key: slot)) { continue; }
+            this.levelSlots[l].put(key: slot, value: true);
+            this.levels[l].bytesAll = this.levels[l].bytesAll + f.size;
+            this.levels[l].bytesIn = this.levels[l].bytesIn + f.taken;
+            if (arrived) { this.levels[l].filesIn = this.levels[l].filesIn + 1; }
+            counting.add(item: l);
+        }
+        foreach (isize l in counting) { this.fileLevels.getRefMut(key: slot).add(item: l); }
+        match (f.state) {
+            case Loaded: { }
+            case Waiting: {
+                if (this.trees[tree].missing == 0) {
+                    isize g = this.trees[tree].group;
+                    this.groups[g].notReady = this.groups[g].notReady + 1;
+                }
+                this.trees[tree].missing = this.trees[tree].missing + 1;
+            }
+            case Failed: {
+                string why = copy this.fileWhy.getRef(key: slot);
+                this.failGroup(group: this.trees[tree].group, why: why);
+            }
+        };
+        this.changed = true;
+    }
+
+    // `bytes` more were taken of the file at `slot`, before it is whole: counted up to its size, and only while it
+    // waits.
+    public fn void took(uint32 slot, int64 bytes) {
+        if (!this.files.contains(key: slot)) { return; }
+        FileLoad f = this.files.getRef(key: slot);
+        if (!isWaiting(s: f.state)) { return; }
+        int64 room = f.size - f.taken;
+        int64 delta = bytes < room ? bytes : room;
+        if (delta <= 0) { return; }
+        this.files.getRefMut(key: slot).taken = f.taken + delta;
+        foreach (isize l in this.fileLevels.getRef(key: slot)) { this.levels[l].bytesIn = this.levels[l].bytesIn + delta; }
+    }
+
+    // The file at `slot` arrived whole and was read: each tree needing it is a file nearer appearing.
+    public fn void arrived(uint32 slot) {
+        if (!this.files.contains(key: slot)) { return; }
+        FileLoad f = this.files.getRef(key: slot);
+        if (!isWaiting(s: f.state)) { return; }
+        int64 delta = f.size - f.taken;
+        this.files.getRefMut(key: slot).taken = f.size;
+        this.files.getRefMut(key: slot).state = LoadState::Loaded;
+        foreach (isize l in this.fileLevels.getRef(key: slot)) {
+            this.levels[l].bytesIn = this.levels[l].bytesIn + delta;
+            this.levels[l].filesIn = this.levels[l].filesIn + 1;
+        }
+        foreach (isize t in this.fileTrees.getRef(key: slot)) {
+            this.trees[t].missing = this.trees[t].missing - 1;
+            if (this.trees[t].missing == 0) {
+                isize g = this.trees[t].group;
+                this.groups[g].notReady = this.groups[g].notReady - 1;
+            }
+        }
+        this.changed = true;
+    }
+
+    // The file at `slot` was refused, for `why`: it fails, and so does every tree needing it, with each tree that
+    // appears with one.
+    public fn void refused(uint32 slot, const ref string why) {
+        if (!this.files.contains(key: slot)) { return; }
+        if (!isWaiting(s: this.files.getRef(key: slot).state)) { return; }
+        this.files.getRefMut(key: slot).state = LoadState::Failed;
+        this.fileWhy.put(key: slot, value: copy why);
+        DynamicArray<isize> ts = copy this.fileTrees.getRef(key: slot);
+        foreach (isize t in ts) { this.failGroup(group: this.trees[t].group, why: why); }
+    }
+
+    // Tree `tree` was made, and a gain hook refused it, for `why`: it fails.
+    public fn void hookRefused(isize tree, const ref string why) { this.failTree(tree: tree, why: why); }
+
+    // Every tree of `group` that has not failed fails, and the group with them.
+    fn void failGroup(isize group, const ref string why) {
+        LoadState was = this.groups[group].state;
+        if (isFailed(s: was)) { return; }
+        this.groups[group].state = LoadState::Failed;
+        if (isWaiting(s: was) && this.groups[group].holds) { this.holding = this.holding - 1; }
+        DynamicArray<isize> ts = copy this.groupTrees[group];
+        foreach (isize t in ts) { this.failTree(tree: t, why: why); }
+    }
+
+    // Tree `tree` fails, for `why`, whether it waited or had appeared; its levels count it failed.
+    fn void failTree(isize tree, const ref string why) {
+        LoadState was = this.trees[tree].state;
+        if (isFailed(s: was)) { return; }
+        bool appeared = match (was) { case Loaded: true; case _: false; };
+        this.trees[tree].state = LoadState::Failed;
+        foreach (isize l in this.levelsOf(tree: tree)) {
+            if (appeared) { this.levels[l].appeared = this.levels[l].appeared - 1; }
+            this.levels[l].failed = this.levels[l].failed + 1;
+            if (this.levelWhy[l].isEmpty()) { this.levelWhy[l] = copy why; }
+        }
+    }
+
+    // The trees to make now, each once, in the order they were placed: every waiting tree of each group whose files are
+    // all in. Each counts as appeared from here.
+    public fn DynamicArray<isize> appearing() {
+        DynamicArray<isize> now = DynamicArray.empty();
+        if (!this.changed) { return now; }
+        this.changed = false;
+        DynamicArray<bool> ready = DynamicArray.empty();
+        isize g = 0;
+        while (g < this.groups.length()) {
+            bool go = isWaiting(s: this.groups[g].state) && this.groups[g].notReady == 0;
+            ready.add(item: go);
+            if (go) {
+                this.groups[g].state = LoadState::Loaded;
+                if (this.groups[g].holds) { this.holding = this.holding - 1; }
+            }
+            g = g + 1;
+        }
+        isize t = 0;
+        while (t < this.trees.length()) {
+            if (isWaiting(s: this.trees[t].state) && ready[this.trees[t].group]) {
+                this.trees[t].state = LoadState::Loaded;
+                foreach (isize l in this.levelsOf(tree: t)) { this.levels[l].appeared = this.levels[l].appeared + 1; }
+                now.add(item: t);
+            }
+            t = t + 1;
+        }
+        return now;
+    }
+
+    // Whether a `Zone` or `Layer` tree has neither appeared nor failed, which holds the first step.
+    public const fn bool holdsFirstStep() { return this.holding > 0; }
+
+    // The level at `at`'s report.
+    const fn LevelLoad levelReport(isize at) {
+        LevelCounts c = this.levels[at];
+        int64 needed = cast<int64>(this.levelSlots[at].length());
+        LevelLoad r = LevelLoad.make();
+        r.filesIn = c.filesIn;
+        r.filesAll = needed;
+        r.bytesIn = c.bytesIn;
+        r.bytesAll = c.bytesAll;
+        r.entitiesAll = c.entities;
+        r.appearedCount = c.appeared;
+        r.failedCount = c.failed;
+        if (c.failed > 0) {
+            r.stateField = LoadState::Failed;
+            r.whyField = copy this.levelWhy[at];
+        } else if (c.appeared < c.entities || c.filesIn < needed) {
+            r.stateField = LoadState::Waiting;
+        }
+        return r;
+    }
+
+    const fn LevelLoad levelOr(const ref string key) {
+        if (!this.levelKeys.contains(key: key)) { return LevelLoad.make(); }
+        return this.levelReport(at: this.levelKeys.getRef(key: key));
+    }
+
+    // The scene: every tree a game placed.
+    public const fn LevelLoad scene() { return this.levelOr(key: "scene"); }
+    // One zone, across every layer.
+    public const fn LevelLoad zone(ZoneCoord at) { return this.levelOr(key: "zone " + zoneKey(at: at)); }
+    // One layer, across every zone. A layer the scene does not hold traps, naming those it holds.
+    public const fn LevelLoad layer(const ref string name) {
+        this.layerKnown(layer: name);
+        return this.levelOr(key: "layer " + name);
+    }
+    // One layer in one zone. A layer the scene does not hold traps, naming those it holds.
+    public const fn LevelLoad block(ZoneCoord zone, const ref string layer) {
+        this.layerKnown(layer: layer);
+        return this.levelOr(key: "block " + zoneKey(at: zone) + " " + layer);
+    }
+    // One asset, a file, by its handle's slot (`clip.slot()`): loaded, needing nothing, when no tree needs it, as a
+    // handle naming no file.
+    public const fn LevelLoad asset(uint32 slot) {
+        LevelLoad r = LevelLoad.make();
+        if (!this.files.contains(key: slot)) { return r; }
+        FileLoad f = this.files.getRef(key: slot);
+        r.stateField = f.state;
+        r.whyField = copy this.fileWhy.getRef(key: slot);
+        r.filesAll = 1;
+        r.filesIn = match (f.state) { case Loaded: 1; case _: 0; };
+        r.bytesAll = f.size;
+        r.bytesIn = f.taken;
+        return r;
+    }
+}

@@ -1,0 +1,15 @@
+// kyoten::frame::Appears — where an entity appears as its files arrive (content-delivery-tool.md § Decided, 2026-12-19,
+// question 14, and 2026-12-21, questions 28 to 31; components.md § Decided, 2026-12-19). A layer's record says it for
+// its entities, and a prefab or a placement may override it.
+//
+// - `Zone`: its block appears on one step with every block of its zone that says `Zone`.
+// - `Layer`, the default: its block appears whole once its own files are in, the layer being the unit of loading.
+// - `Entity`: each entity appears with all its parts once its own files are in.
+//
+// The first step waits for what appears whole, `Zone` or `Layer`, in the zones a game starts in; what says `Entity`
+// appears after. The frame tier's, so the records, the world and the loader's bookkeeping (`Loading`) name one type.
+
+export { Appears };
+
+@generate(Serializable, Deserializable)
+type enum Appears { Zone, Layer, Entity }

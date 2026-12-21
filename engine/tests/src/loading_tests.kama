@@ -1,0 +1,304 @@
+// Each level of the world's loading, as `Loading` keeps it between frames (content-delivery-tool.md § Decided,
+// 2026-12-19, question 14, and 2026-12-21, questions 28 to 31). The loader names each tree a game places, where it
+// appears and the files it needs, then hands in what arrives, what is refused and what is taken of a file; `appearing`
+// answers the trees to make now, in the order they were placed, and the first step waits while a `Zone` or `Layer`
+// tree has not appeared. Output reads each level's state and progress.
+
+import { Tally, kyoten::frame::Loading, kyoten::frame::LevelLoad, kyoten::frame::LoadState, kyoten::frame::Appears,
+         kyoten::frame::ZoneCoord, std::collections::DynamicArray };
+
+export { loadingTests };
+
+fn DynamicArray<string> sceneLayers() {
+    DynamicArray<string> ls = DynamicArray.empty();
+    ls.add(item: "main");
+    ls.add(item: "props");
+    return ls;
+}
+
+fn ZoneCoord east() { return ZoneCoord.of(x: 1, y: 0, z: 0); }
+
+// The trees `appearing` handed back, as "0,2", or "none".
+fn string listed(const ref DynamicArray<isize> got) {
+    if (got.length() == 0) { return "none"; }
+    string s = "";
+    foreach (isize n in got) { s = s + (s.isEmpty() ? "" : ",") + "${n}"; }
+    return s;
+}
+
+fn string stateOf(const ref LevelLoad r) {
+    return match (r.state()) { case Waiting: "Waiting"; case Loaded: "Loaded"; case Failed: "Failed"; };
+}
+
+// A level's report in one line: its state, files, bytes and entities, appeared of all, and those failed.
+fn string summary(const ref LevelLoad r) {
+    string st = stateOf(r: r);
+    int64 fi = r.filesArrived();
+    int64 fn_ = r.filesNeeded();
+    int64 bi = r.bytesArrived();
+    int64 bn = r.bytesNeeded();
+    int64 ea = r.entitiesAppeared();
+    int64 en = r.entities();
+    int64 ef = r.entitiesFailed();
+    return "${st} files ${fi}/${fn_} bytes ${bi}/${bn} entities ${ea}/${en} failed ${ef}";
+}
+
+fn string expect(const ref string got, const ref string want) {
+    if (got == want) { return ""; }
+    return "got `" + got + "`, wanted `" + want + "`";
+}
+
+fn void noFiles(ref Tally t) {
+    Loading l = Loading.make(layers: sceneLayers());
+    isize a = l.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Layer);
+    isize b = l.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Entity);
+    isize c = l.tree(zone: ZoneCoord.origin(), layer: "props", appears: Appears::Zone);
+    t.verdict(name: "Loading: the trees a game places are numbered in the order it places them",
+              why: a == 0 && b == 1 && c == 2 ? "" : "they are numbered otherwise");
+    DynamicArray<isize> first = l.appearing();
+    t.verdict(name: "Loading: trees that need no file appear at once, in the order they were placed",
+              why: expect(got: listed(got: first), want: "0,1,2"));
+    DynamicArray<isize> again = l.appearing();
+    t.verdict(name: "Loading: each tree is handed to be made once", why: expect(got: listed(got: again), want: "none"));
+    t.verdict(name: "Loading: once every tree has appeared, nothing holds the first step",
+              why: l.holdsFirstStep() ? "the first step is held" : "");
+    LevelLoad s = l.scene();
+    t.verdict(name: "Loading: a scene whose trees need no file is loaded, every entity appeared",
+              why: expect(got: summary(r: s), want: "Loaded files 0/0 bytes 0/0 entities 3/3 failed 0"));
+}
+
+fn void layerWaits(ref Tally t) {
+    Loading l = Loading.make(layers: sceneLayers());
+    isize a = l.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Layer);
+    l.needs(tree: a, slot: 3, size: 100);
+    DynamicArray<isize> before = l.appearing();
+    t.verdict(name: "Loading: a tree whose file has not arrived does not appear",
+              why: expect(got: listed(got: before), want: "none"));
+    t.verdict(name: "Loading: a `Layer` tree holds the first step until it appears",
+              why: l.holdsFirstStep() ? "" : "the first step is not held");
+    l.arrived(slot: 3);
+    DynamicArray<isize> after = l.appearing();
+    t.verdict(name: "Loading: a `Layer` tree appears once its file arrives",
+              why: expect(got: listed(got: after), want: "0"));
+    t.verdict(name: "Loading: once it appears, it no longer holds the first step",
+              why: l.holdsFirstStep() ? "the first step is still held" : "");
+}
+
+fn void layerWhole(ref Tally t) {
+    Loading l = Loading.make(layers: sceneLayers());
+    isize a = l.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Layer);
+    isize b = l.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Layer);
+    l.needs(tree: a, slot: 3, size: 100);
+    l.needs(tree: b, slot: 4, size: 50);
+    l.arrived(slot: 3);
+    DynamicArray<isize> half = l.appearing();
+    t.verdict(name: "Loading: a layer's block waits for every file its `Layer` trees need",
+              why: expect(got: listed(got: half), want: "none"));
+    l.arrived(slot: 4);
+    DynamicArray<isize> whole = l.appearing();
+    t.verdict(name: "Loading: a layer's block appears whole, on one step",
+              why: expect(got: listed(got: whole), want: "0,1"));
+}
+
+fn void entityAlone(ref Tally t) {
+    Loading l = Loading.make(layers: sceneLayers());
+    isize a = l.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Layer);
+    isize e = l.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Entity);
+    l.needs(tree: a, slot: 3, size: 100);
+    l.needs(tree: e, slot: 4, size: 50);
+    l.arrived(slot: 4);
+    DynamicArray<isize> first = l.appearing();
+    t.verdict(name: "Loading: an `Entity` tree appears alone once its own files are in",
+              why: expect(got: listed(got: first), want: "1"));
+    t.verdict(name: "Loading: a `Layer` tree still waiting holds the first step though an `Entity` one appeared",
+              why: l.holdsFirstStep() ? "" : "the first step is not held");
+    l.arrived(slot: 3);
+    DynamicArray<isize> second = l.appearing();
+    t.verdict(name: "Loading: the `Layer` tree then appears", why: expect(got: listed(got: second), want: "0"));
+
+    Loading only = Loading.make(layers: sceneLayers());
+    isize lone = only.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Entity);
+    only.needs(tree: lone, slot: 7, size: 10);
+    DynamicArray<isize> none = only.appearing();
+    t.verdict(name: "Loading: an `Entity` tree waiting for its file never holds the first step",
+              why: only.holdsFirstStep() ? "the first step is held" : expect(got: listed(got: none), want: "none"));
+}
+
+fn void zoneTogether(ref Tally t) {
+    Loading l = Loading.make(layers: sceneLayers());
+    isize z1 = l.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Zone);
+    isize z2 = l.tree(zone: ZoneCoord.origin(), layer: "props", appears: Appears::Zone);
+    isize lay = l.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Layer);
+    isize far = l.tree(zone: east(), layer: "main", appears: Appears::Zone);
+    l.needs(tree: z1, slot: 3, size: 10);
+    l.needs(tree: z2, slot: 4, size: 10);
+    l.needs(tree: lay, slot: 5, size: 10);
+    l.needs(tree: far, slot: 6, size: 10);
+    l.arrived(slot: 3);
+    DynamicArray<isize> one = l.appearing();
+    t.verdict(name: "Loading: a `Zone` tree waits for every `Zone` tree of its zone, whatever its layer",
+              why: expect(got: listed(got: one), want: "none"));
+    l.arrived(slot: 5);
+    DynamicArray<isize> two = l.appearing();
+    t.verdict(name: "Loading: a `Layer` tree in that zone appears with its own block, apart from the zone's `Zone` trees",
+              why: expect(got: listed(got: two), want: "2"));
+    l.arrived(slot: 6);
+    DynamicArray<isize> three = l.appearing();
+    t.verdict(name: "Loading: another zone's `Zone` trees appear with their own zone",
+              why: expect(got: listed(got: three), want: "3"));
+    l.arrived(slot: 4);
+    DynamicArray<isize> four = l.appearing();
+    t.verdict(name: "Loading: a zone's `Zone` trees appear on one step, in the order they were placed",
+              why: expect(got: listed(got: four), want: "0,1"));
+}
+
+fn void progress(ref Tally t) {
+    Loading l = Loading.make(layers: sceneLayers());
+    isize a = l.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Layer);
+    isize b = l.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Layer);
+    l.needs(tree: a, slot: 3, size: 100);
+    l.needs(tree: a, slot: 4, size: 50);
+    l.needs(tree: b, slot: 3, size: 100);
+    l.needs(tree: b, slot: 3, size: 100);
+    LevelLoad start = l.block(zone: ZoneCoord.origin(), layer: "main");
+    t.verdict(name: "Loading: a file two trees need counts once in a level's files and bytes",
+              why: expect(got: summary(r: start), want: "Waiting files 0/2 bytes 0/150 entities 0/2 failed 0"));
+    l.took(slot: 3, bytes: 60);
+    LevelLoad part = l.block(zone: ZoneCoord.origin(), layer: "main");
+    t.verdict(name: "Loading: bytes taken of a file count before it is whole",
+              why: expect(got: summary(r: part), want: "Waiting files 0/2 bytes 60/150 entities 0/2 failed 0"));
+    LevelLoad partFile = l.asset(slot: 3);
+    t.verdict(name: "Loading: an asset's own level counts its bytes taken",
+              why: expect(got: summary(r: partFile), want: "Waiting files 0/1 bytes 60/100 entities 0/0 failed 0"));
+    l.took(slot: 3, bytes: 70);
+    LevelLoad capped = l.asset(slot: 3);
+    t.verdict(name: "Loading: bytes taken never pass a file's size",
+              why: expect(got: summary(r: capped), want: "Waiting files 0/1 bytes 100/100 entities 0/0 failed 0"));
+    l.arrived(slot: 3);
+    l.took(slot: 3, bytes: 10);
+    l.arrived(slot: 4);
+    DynamicArray<isize> made = l.appearing();
+    LevelLoad done = l.block(zone: ZoneCoord.origin(), layer: "main");
+    t.verdict(name: "Loading: a block whose files are in and whose trees appeared is loaded",
+              why: expect(got: listed(got: made) + " " + summary(r: done),
+                          want: "0,1 Loaded files 2/2 bytes 150/150 entities 2/2 failed 0"));
+    float32 whole = done.progress();
+    t.verdict(name: "Loading: a level's progress is its bytes arrived of those it needs",
+              why: whole == 1.0 && part.progress() == 0.4 ? "" : "its progress is not bytes arrived over bytes needed");
+    Loading empty = Loading.make(layers: sceneLayers());
+    LevelLoad nothing = empty.scene();
+    t.verdict(name: "Loading: a level that needs nothing has all its progress, as Addressables answers 1 for no bytes",
+              why: nothing.progress() == 1.0 ? "" : "its progress is not 1");
+}
+
+fn void refusedBefore(ref Tally t) {
+    Loading l = Loading.make(layers: sceneLayers());
+    isize a = l.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Layer);
+    isize b = l.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Layer);
+    isize e = l.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Entity);
+    l.needs(tree: a, slot: 3, size: 100);
+    l.needs(tree: b, slot: 4, size: 50);
+    l.needs(tree: e, slot: 5, size: 10);
+    l.refused(slot: 3, why: "content/a.bin: is 9 B, and the asset manifest says 100 B: run `kyoten generate`");
+    LevelLoad f = l.asset(slot: 3);
+    t.verdict(name: "Loading: a refused file is failed, with why",
+              why: expect(got: stateOf(r: f) + ": " + f.why(),
+                          want: "Failed: content/a.bin: is 9 B, and the asset manifest says 100 B: run `kyoten generate`"));
+    LevelLoad blk = l.block(zone: ZoneCoord.origin(), layer: "main");
+    t.verdict(name: "Loading: a block whose file is refused fails whole, each of its `Layer` trees with it",
+              why: expect(got: summary(r: blk), want: "Failed files 0/3 bytes 0/160 entities 0/3 failed 2"));
+    t.verdict(name: "Loading: a failed level says why, the refusal that failed it",
+              why: expect(got: blk.why(), want: "content/a.bin: is 9 B, and the asset manifest says 100 B: run `kyoten generate`"));
+    t.verdict(name: "Loading: a failed block no longer holds the first step",
+              why: l.holdsFirstStep() ? "the first step is still held" : "");
+    l.arrived(slot: 4);
+    l.arrived(slot: 5);
+    DynamicArray<isize> made = l.appearing();
+    t.verdict(name: "Loading: a tree of a failed block never appears, and an `Entity` tree beside it does",
+              why: expect(got: listed(got: made), want: "2"));
+}
+
+fn void refusedAfter(ref Tally t) {
+    Loading l = Loading.make(layers: sceneLayers());
+    isize e1 = l.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Entity);
+    isize e2 = l.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Entity);
+    l.needs(tree: e1, slot: 3, size: 10);
+    l.needs(tree: e2, slot: 4, size: 10);
+    l.refused(slot: 3, why: "content/b.bin: the host answered 404");
+    l.arrived(slot: 4);
+    DynamicArray<isize> made = l.appearing();
+    LevelLoad s = l.scene();
+    t.verdict(name: "Loading: an `Entity` tree whose file is refused fails alone, and the other appears",
+              why: expect(got: listed(got: made) + " " + summary(r: s),
+                          want: "1 Failed files 1/2 bytes 10/20 entities 1/2 failed 1"));
+    isize late = l.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Entity);
+    l.needs(tree: late, slot: 3, size: 10);
+    DynamicArray<isize> none = l.appearing();
+    LevelLoad after = l.scene();
+    t.verdict(name: "Loading: a tree placed needing a file already refused fails at once",
+              why: expect(got: listed(got: none) + " " + summary(r: after),
+                          want: "none Failed files 1/2 bytes 10/20 entities 1/3 failed 2"));
+    isize again = l.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Entity);
+    l.needs(tree: again, slot: 4, size: 10);
+    DynamicArray<isize> made2 = l.appearing();
+    t.verdict(name: "Loading: a tree placed needing a file already arrived appears at once",
+              why: expect(got: listed(got: made2), want: "3"));
+}
+
+fn void hookRefusal(ref Tally t) {
+    Loading l = Loading.make(layers: sceneLayers());
+    isize a = l.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Entity);
+    DynamicArray<isize> made = l.appearing();
+    l.hookRefused(tree: a, why: "the table of `crate`'s family is full");
+    LevelLoad s = l.scene();
+    t.verdict(name: "Loading: a tree made whose gain hook refused it is failed, with why",
+              why: expect(got: listed(got: made) + " " + summary(r: s) + ": " + s.why(),
+                          want: "0 Failed files 0/0 bytes 0/0 entities 0/1 failed 1: the table of `crate`'s family is full"));
+}
+
+fn void levels(ref Tally t) {
+    Loading l = Loading.make(layers: sceneLayers());
+    isize a = l.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Layer);
+    isize b = l.tree(zone: ZoneCoord.origin(), layer: "props", appears: Appears::Layer);
+    isize c = l.tree(zone: east(), layer: "main", appears: Appears::Layer);
+    l.needs(tree: a, slot: 3, size: 10);
+    l.needs(tree: b, slot: 4, size: 20);
+    l.needs(tree: c, slot: 5, size: 40);
+    l.arrived(slot: 4);
+    DynamicArray<isize> made = l.appearing();
+    LevelLoad blk = l.block(zone: ZoneCoord.origin(), layer: "props");
+    LevelLoad lay = l.layer(name: "main");
+    LevelLoad zo = l.zone(at: ZoneCoord.origin());
+    LevelLoad ze = l.zone(at: east());
+    LevelLoad sc = l.scene();
+    LevelLoad emptyBlock = l.block(zone: east(), layer: "props");
+    LevelLoad none = l.asset(slot: 99);
+    t.verdict(name: "Loading: a block is one layer in one zone",
+              why: expect(got: listed(got: made) + " " + summary(r: blk),
+                          want: "1 Loaded files 1/1 bytes 20/20 entities 1/1 failed 0"));
+    t.verdict(name: "Loading: a layer spans every zone",
+              why: expect(got: summary(r: lay), want: "Waiting files 0/2 bytes 0/50 entities 0/2 failed 0"));
+    t.verdict(name: "Loading: a zone holds every layer's block in it",
+              why: expect(got: summary(r: zo), want: "Waiting files 1/2 bytes 20/30 entities 1/2 failed 0"));
+    t.verdict(name: "Loading: another zone counts its own trees alone",
+              why: expect(got: summary(r: ze), want: "Waiting files 0/1 bytes 0/40 entities 0/1 failed 0"));
+    t.verdict(name: "Loading: the scene holds every zone",
+              why: expect(got: summary(r: sc), want: "Waiting files 1/3 bytes 20/70 entities 1/3 failed 0"));
+    t.verdict(name: "Loading: a block holding nothing is loaded, needing nothing",
+              why: expect(got: summary(r: emptyBlock), want: "Loaded files 0/0 bytes 0/0 entities 0/0 failed 0"));
+    t.verdict(name: "Loading: an asset no tree needs is loaded, needing nothing, as a handle naming no file",
+              why: expect(got: summary(r: none), want: "Loaded files 0/0 bytes 0/0 entities 0/0 failed 0"));
+}
+
+fn void loadingTests(ref Tally t) {
+    noFiles(t: t);
+    layerWaits(t: t);
+    layerWhole(t: t);
+    entityAlone(t: t);
+    zoneTogether(t: t);
+    progress(t: t);
+    refusedBefore(t: t);
+    refusedAfter(t: t);
+    hookRefusal(t: t);
+    levels(t: t);
+}
