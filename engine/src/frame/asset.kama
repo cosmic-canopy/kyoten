@@ -22,8 +22,7 @@ export { Asset };
 
 @generate(Serializable, Deserializable)
 type value Asset<K: AssetKind<K>> implements Equatable<This>, Comparable<This> {
-    // The last slot, `noneSlot`, written as its literal: a generic type's field cannot take its own constant (KY-93).
-    @field(name: "slot") uint32 slotIndex = 4294967295;
+    @field(name: "slot") uint32 slotIndex = Asset::<K>::noneSlot;
 
     // The slot of the handle that names no file, which no manifest issues.
     public comptime uint32 noneSlot = 4294967295;

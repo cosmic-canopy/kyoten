@@ -386,16 +386,14 @@ unsafe fn void manifestFiles(ref Tally t) {
     string at = root + "/hello.json";
     Result<isize, IoError> w = writeText(path: at, text: "{\"format\":1,\"source\":\"hello\",\"files\":{\"sounds/a.ogg\":{\"sha256\":\"ab\",\"size\":3}}}\n");
     LoadRefusals no = LoadRefusals.make();
-    Optional<string> named = Optional::Some(value: copy at);
-    Optional<AssetManifest> read = readManifest(at: named, source: "hello", no: no);
+    Optional<AssetManifest> read = readManifest(at: Optional::Some(value: copy at), source: "hello", no: no);
     string got = match (give read) { case Some(value: m): manifestShown(m: m); case None: "none"; };
     t.verdict(name: "readManifest: the file the platform names is read as its source's manifest",
               why: got == "hello 1" && !no.any() ? "" : got + ", " + lines(no: no));
 
     string lost = root + "/gone.json";
     LoadRefusals lostNo = LoadRefusals.make();
-    Optional<string> lostAt = Optional::Some(value: copy lost);
-    Optional<AssetManifest> none = readManifest(at: lostAt, source: "hello", no: lostNo);
+    Optional<AssetManifest> none = readManifest(at: Optional::Some(value: copy lost), source: "hello", no: lostNo);
     string line = lostNo.count() == 1 ? copy lostNo.lines()[0] : lines(no: lostNo);
     t.verdict(name: "readManifest: a file that cannot be read is refused, naming `kyoten generate`",
               why: none.isNone() && line.startsWith(prefix: lost + ": cannot be read: ") && line.endsWith(suffix: ": run `kyoten generate`")
@@ -410,8 +408,7 @@ unsafe fn void manifestFiles(ref Tally t) {
     string other = root + "/kyoten.json";
     Result<isize, IoError> w2 = writeText(path: other, text: "{\"format\":1,\"source\":\"kyoten\",\"files\":{}}\n");
     LoadRefusals otherNo = LoadRefusals.make();
-    Optional<string> otherAt = Optional::Some(value: copy other);
-    Optional<AssetManifest> theirs = readManifest(at: otherAt, source: "hello", no: otherNo);
+    Optional<AssetManifest> theirs = readManifest(at: Optional::Some(value: copy other), source: "hello", no: otherNo);
     t.verdict(name: "readManifest: another source's manifest is refused, naming `kyoten generate`",
               why: theirs.isNone() ? said(no: otherNo, line: other + ": is the asset manifest of `kyoten`, where `hello`'s was looked for: run `kyoten generate`")
                    : "read it");
