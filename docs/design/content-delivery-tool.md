@@ -369,6 +369,29 @@ manifest holds its hash; the id's scheme is still open.
       filters leave files out.
     - Or records and asset files in separate folders.
     - Or the tool copying the records into a folder of their own, which a game preloads instead.
+28. **Where an entity is before it appears** *(Decided 2026-12-21, below: not in the world until it appears.)* (the
+    ninety-fifth session, laying out step 4 from the code). An entity whose layer, prefab or placement says `Entity`
+    appears once its own files are in, so a file it names may arrive while steps run. Today every start entity is made
+    at load and its gain hooks run then, and a processor reading a file not yet in traps.
+    - Not in the world: its records laid and checked at load and its files asked for, its tree made between frames
+      once its last file arrives, its gain hooks then.
+    - Or made at load and held out of every processor and the render list until it appears.
+29. **Who reads the loading states** *(Decided 2026-12-21, below: Output alone.)* A level's progress depends on the
+    network's and the disk's timing, so two runs of one replay see different numbers at the same step.
+    - Output's processors alone, as Output's own state is.
+    - Or every phase, a game taking care not to branch its simulation on it.
+30. **What runs while the first step waits** *(Decided 2026-12-21, below: Output, over what has appeared.)* An entity
+    that says `Entity` and names no file appears before the first step, while the start's other files load.
+    - What has appeared drawn each frame, and Output's processors run.
+    - Or nothing until the first step, as question 23 built it.
+    - Or a loading screen of the engine's own.
+31. **What a refused file does** *(Decided 2026-12-21, below: before the first step it ends the run; after it, the file
+    and its levels fail and the run goes on; on the web a fetch that may pass is tried again.)* Question 23 built every
+    refusal ending the run with 1.
+    - Before the first step the run ends with 1. After it the file and every level needing it fail, with why, and the
+      run goes on. On the web a fetch that may pass is tried again.
+    - Or every refusal ends the run, as built.
+    - Or none does, even before the first step.
 
 ## Decided
 
@@ -1000,3 +1023,142 @@ manifest holds its hash; the id's scheme is still open.
          still to take passed: its `loud.bin` is now 1,500,000 B, fetched over three ticks (`db81c4d`);
        - each page run of filed passed its options after a `--` of the test's, so the tool's own `--` before the host
          went untested: a page run given no game options now reaches the game (`3dd60db`).
+
+- **2026-12-21, the owner: questions 28 to 31, each the recommendation, the states and `appears`** (the ninety-fifth
+  session, laying out step 4 from the code, asked in full in the chat, 30 twice). The owner: 28 "A: not in world"; 29
+  the read, asking "if it should be "input" phase or "output" phase? I don't think it matters too much technically
+  though. output can then feed the input basically", then, the phases explained, "Output"; 30 first "I'm not sure I
+  understand the question... can you give a better example and context?", then, with fps' level as the example, "A:
+  draw it, Output runs"; 31 "A: split + web retry".
+  1. **Question 28: an entity is not in the world until it appears.**
+     - **At load,** its records are laid and checked, so every record refusal is still the load's, and its files are
+       asked for, its children's with them.
+     - **Between frames, once its last file is in,** its tree is made, its rows and its children's, and its gain hooks
+       run then, before the next step. A tree that waits for nothing is made at load, so a game naming no file starts
+       as it did.
+     - **Why:** a processor never sees an entity with a file missing, and a gain hook always sees its files, which
+       KYR-10's part 3 needs: a collider's shape is "made from the model's mesh at load" (physics.md § Decided,
+       2026-12-19, item 3), in its gain hook.
+     - **What it costs:** each waiting tree's laid values, kept until it appears, and nothing a step. (B) would cost a
+       flag a row, read by every processor every step, or a move between tables.
+     - **What moves:** a start tree's gain hook now runs at the end of the first step's wait, after the window opens,
+       so its refusal ends the run with 1 there, not before the window.
+     - **The peers** (their key lines checked at source this session):
+
+       | Peer | Before its data has loaded | What makes it live | Read at |
+       |---|---|---|---|
+       | Unity Entities 1.5.0 | not in the game's world: loaded into one of its own, `new World("LoadingWorld" + index, WorldFlags.Streaming)` | `EntityManager.MoveEntitiesFrom`, on the main thread, one section a frame by default | `Unity.Scenes/SceneSectionStreamingSystem.cs:227, 343, 71` (the needle-mirror copy) |
+       | Bevy v0.16.0 | a scene's entities not spawned: the spawn queued again each frame until the asset exists | `spawn_queued_scenes`, then `SceneInstanceReady` | `crates/bevy_scene/src/scene_spawner.rs:369` |
+       | Godot 4.8-stable | nodes exist only after `instantiate()`, outside the tree | `add_child`, on the main thread alone, then ready, registering with rendering and physics | `scene/main/node.cpp:1712` |
+       | Roblox | absent on the client: `FindFirstChild()` returns "nil if the child has not streamed in"; `Atomic` streams a model in whole | streamed in | creator-docs, docs only |
+       | Defold 1.14.2 | made at load, its objects and its physics world, neither updated nor drawn | "enable": update and render run only `if (proxy->m_Enabled)` | `engine/gamesys/src/gamesys/components/comp_collection_proxy.cpp:429` |
+       | Unreal 5.9 | actors loaded from their package, outside the world, not ticking | `UWorld::AddToWorld`, over several frames, then `BeginPlay` registers their ticks | the API docs; its source is not public |
+
+       Bevy's lone `Mesh3d` entity exists and is skipped in drawing until its mesh is in (`bevy_pbr/src/material.rs`,
+       read by the research pass and not checked again).
+     - **Rejected:** (B) made at load and held out of every processor and the render list until it appears.
+  2. **Question 29: the states are one read, `const ref Loading`, which Output's processors alone take,** refused in
+     any other phase and in a hook, naming why, as Output's own state is ("it changes with the frame rate, so only
+     Output reads or writes it").
+     - **Why Output and not Input** (the owner's question): Input, Update and Constraints are the simulation, run once a
+       fixed step, and a replay runs them again from each step's recorded input, expecting the same world. Output runs
+       once a display frame, after the steps, and a replay never needs it to match. Read in Input, a step could see 40%
+       on one run and 60% on its replay, and the two would part there.
+     - **How loading reaches the simulation,** as the owner put it ("output can then feed the input"): an entity's
+       appearing on a step the simulation records, which it sees as its rows; and what Output decides, through recorded
+       input, as text entry's ask does: Output shows "press to start", and the press comes back through Input.
+     - **What it holds:** each level's state, waiting, loaded, or failed and why, and its progress, the files and bytes
+       arrived of those it needs. The levels are what is built: the scene, the zone at the origin, the layer `main` and
+       its block there, and each file by its `Asset<K>` handle. The entity level is counts per block until a run-time
+       spawn hands back a handle before its files are in.
+     - **The peers:**
+
+       | Peer | How game code reads it | Progress | Read at |
+       |---|---|---|---|
+       | Bevy v0.20.1 | `AssetServer::load_state`, `get_recursive_dependency_load_state`, from any system; `Failed(Arc<AssetLoadError>)` | none | `crates/bevy_asset/src/server/mod.rs:2127` |
+       | Godot 4.8-stable | `load_threaded_get_status(path, progress)`, "during different frames (e.g., in Node._process…)" | one 0 to 1 fraction | `doc/classes/ResourceLoader.xml:133` |
+       | Unity Entities 1.5.0 | `GetSceneStreamingState`, `GetSectionStreamingState`, from systems | none | `Unity.Scenes/SceneSystem.cs` |
+       | Unity Addressables 2.x | `Status`, `PercentComplete` | `GetDownloadStatus()`, in bytes | its docs |
+       | Unreal 5.9 | `FStreamableHandle::GetProgress`, `GetLevelStreamingState` | ChunkDownloader's `FStats`, files and bytes | the API docs |
+       | Defold 1.14.2 | collection proxy messages, `proxy_loading` | 0 to 1, sent only at 1.0 in this tag | `collectionproxy_ddf.proto:57` |
+
+       Each lets any game code read it, and none states a rule against reading it in a simulation's code; none records
+       a replay as slice B will.
+     - **Rejected:** (B) every phase reading it, a game taking care not to branch its simulation on it.
+  3. **Question 30: while the first step waits, what has appeared is drawn each frame, and Output's processors run,**
+     reading `Loading`. The simulation's phases wait for the start's `Zone` and `Layer` blocks, as question 14
+     decided, so a replay's start is the same on every machine.
+     - **The example asked:** fps' level, a 30 MB `levels/yard.glb` once part 4 places it, takes about 10 s at
+       25 Mbit/s, and until now the canvas showed the clear color throughout. fps may place a `splash`, a camera and a
+       logo naming no file, with `"appears": "Entity"`: it waits for nothing, so it appears at the first frame and is
+       drawn while the level loads.
+     - **Still, until UI:** Output changes on screen only Output's own state, and nothing drawn is that yet, so a
+       moving bar comes with UI (KYR-16, "values out through Output"), and taking a splash away with a layer turned off
+       (KYR-61) or UI. A game placing nothing that appears early sees the clear color, as before.
+     - `--quit-after`, `--fixed-fps` and `--input` still count from the first step's frame (question 23).
+     - **The peers:**
+
+       | Peer | While the first content loads | Read at |
+       |---|---|---|
+       | Unity Entities 1.5.0 | the main world updates every frame; "a loading screen that remains visible until all the scheduled streaming is complete", on `IsSceneLoaded` | `Documentation~/streaming-status.md:11` |
+       | Bevy v0.20.1 | the app runs and draws; its loading screen a UI overlay a resource toggles | `examples/showcase/loading_screen.rs` |
+       | Defold 1.14.2 | the bootstrap collection runs and draws a loader while other proxies load | its manual, `collection-proxy.md` |
+       | Roblox | a ReplicatedFirst script draws while the rest replicates, waiting on `game.Loaded` | creator-docs, docs only |
+       | Godot 4.8-stable | a boot splash through a blocking load of the main scene, then a loading scene that polls | `main/main.cpp:4807-4813` |
+       | Unreal 5.9 | the game thread blocked, a MoviePlayer screen, the engine ticked only with `bAllowEngineTick` | the API docs |
+
+     - **Rejected:** (B) nothing until the first step, so a splash appears only with the level; (C) a loading screen
+       of the engine's own, the game choosing none.
+  4. **Question 31: a refusal before the first step ends the run; after it, the file and its levels fail and the run
+     goes on; and the web tries a fetch that may pass again.**
+     - **Before the first step,** a file the start waits for refused, or a start tree's gain hook refusing, ends the run
+       with 1, as question 23 built: the game cannot start.
+     - **After it,** the file fails, with why, and so does every level needing it. Nothing needing it appears, the
+       refusal is printed once, and the run goes on; the game reads why in Output (question 29). A gain hook refusing
+       a tree that appears after the first step fails that entity the same way.
+     - **On the web,** a fetch the network refuses, a transfer cut short, or one answered 408, 429 or 5xx is tried
+       again: 4 tries 1 s apart by default, Godot's page's, an app record setting beside `assetHost`. A 404, another
+       4xx, a wrong size or a wrong hash is never tried again, each saying the host's content is not the manifest's.
+       Natively nothing is: a read that failed fails again.
+     - **The peers:**
+
+       | Peer | A failed file reaches game code as | Does it end the run? | Tried again | Read at |
+       |---|---|---|---|---|
+       | Bevy v0.20.1 | `Failed(Arc<AssetLoadError>)` and an event; its dependents fail, and a queued scene never spawns | no | not built in; on the web a 403 or 404 is `NotFound` | `server/mod.rs:2127`, `io/wasm.rs:115` |
+       | Godot 4.8-stable | `THREAD_LOAD_FAILED`, its reason only logged | a main scene that fails ends it: `ERR_FAIL_NULL_V_MSG(scene, EXIT_FAILURE, "Failed loading scene: "…)` | its page: `DOWNLOAD_ATTEMPTS_MAX = 4`, 1 s apart, then a notice | `main/main.cpp:4813`, `platform/web/js/engine/preloader.js:61` |
+       | Unity Addressables 2.9.1 | `Status` Failed and `OperationException`; its dependents fail | no | per group, `int m_RetryCount = 0;` by default; a lasting error never | `Editor/Settings/GroupSchemas/BundledAssetGroupSchema.cs:542` |
+       | Unity Entities 1.5.0 | `FailedLoadingSceneHeader`, `FailedToLoad`, the reason only logged | no | never: "If load fails, don't try to load the requestScene again." | `Unity.Scenes/SceneSectionStreamingSystem.cs:677` |
+       | Unreal 5.9 | the level left `FailedToLoad`, a failed asset null | travel falls back to the default map | ChunkDownloader "retry until successful" | the API docs |
+       | Defold 1.14.2 | `proxy_error`, a code and no reason | its page stops starting | its web loader, `retry_count` a project setting, and two more downloads after a wrong hash | `com.dynamo.cr/com.dynamo.cr.bob/src/com/dynamo/bob/bundle/resources/web/dmloader.js:26, 866` |
+
+       What a game starts with failing stops it (Godot, both web pages); a later load is reported and the game goes on
+       (each of them); and only the web's fetches are tried again.
+     - **Rejected:** (B) every refusal ending the run, a file that only pops in later among them; (C) none ending it,
+       so a start that cannot load shows a blank window for ever in a game with no loading screen.
+  5. **Every way a game loads stays a game's choice** (the owner: "different games handle "loading" differently. Some
+     games have loading screens. Some games ( like minecraft ) load in new zones as you move and you even see an empty
+     void until it load in ( you can be blocked by invisible walls ). Some games load different elements streaming in
+     or bulk. I assume we still support all of these variants?"):
+
+     | How a game loads | What it writes | Built in |
+     |---|---|---|
+     | a loading screen, then its level whole | the level appearing with its layer, `Layer` by default, holding the first step; the screen what appears early (question 30) | step 4 |
+     | pieces popping in one by one | `"appears": "Entity"`, on a layer, a prefab or a placement | step 4 |
+     | Minecraft's zones loading as the player moves, empty until they do | `"appears": "Zone"`, zones loaded in rings around a streaming source | KYR-61 |
+     | Minecraft's player stopped at the edge of what has loaded, the rest running | a streaming source's hold: the whole simulation paused while its zone loads (question 14), or the source alone stopped at the edge | KYR-61, the second written into its row as a game's choice (2026-12-21) |
+     | a menu or a lobby running while its level loads behind it | the level a layer switched to `Loaded` while the menu's runs, then `Active` (question 13) | KYR-61 |
+
+  6. **Settled with them, unobjected:**
+     - `appears` is written on the layer in `scene.records.json` (`"layers": { "main": { "appears": "Entity" } }`), and
+       as an entity's own key, beside `layer`, on a prefab and on a placement. A child's is refused, since a tree
+       appears whole.
+     - What appears is made between frames, before the frame's first owed step, in the start's order: the start list,
+       then the placements by name. Slice B's log records the step.
+     - A file's bytes are counted as they are taken: on the web each tick's piece, natively each file whole once read,
+       until a pack's streaming read (KYR-21).
+     - With one zone and one layer, a `Zone` group and a `Layer` group both hold the first step; they part once a zone
+       holds several layers (KYR-61), and today when a placement overrides its layer.
+  7. **The peers** were read by two research passes at source where it is public: Bevy v0.16.0 and v0.20.1, Godot
+     4.8-stable, Defold 1.14.2, Unity Entities 1.5.0 and Addressables 2.9.1 through the needle-mirror copies of their
+     packages; Unreal 5.9 and Roblox from their docs, neither's source being public. Each table's key lines were
+     fetched again and checked.

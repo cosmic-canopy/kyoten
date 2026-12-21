@@ -4016,3 +4016,8 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
   - **The first step waits** for what appears whole in the zones a game starts in, **a streaming source may hold the
     simulation** while its own zone loads (off by default), and **a simulated block or entity appears on a recorded
     step**, a drawn-only layer's on each machine as it arrives.
+  - **Since 2026-12-21** ([content-delivery-tool.md](content-delivery-tool.md) § Decided, 2026-12-21, questions 28 to
+    31): an entity is out of the world until it appears, its tree made with its gain hooks once its files are in; only
+    Output reads the states, as `const ref Loading`; what has appeared is drawn, and Output runs, while the first step
+    waits; and a refusal after the first step fails its levels and the run goes on. A streaming source's hold may also
+    stop the source alone at the edge of what has loaded, as Minecraft's player is.
