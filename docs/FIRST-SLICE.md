@@ -2417,19 +2417,28 @@ kyoten pulled to `f05cb2a`; the package stays on kama 0.9.1136 for KAUD-22.
   package's decision 87), a second time and with no code of the device's changed. The check holds the longest of 21
   latency readings to the open's 4.75 ms within 0.5 ms, which needs one of the 21 callbacks to have started on time; on
   GitHub's hosted Mac none did, the longest 557,458 ns under, as on `2db960f` on 2026-12-16 (525,833 ns under), about 2
-  of the 50 macOS jobs that ran to their end since 2026-12-12. The first's record left the choice to the owner if it
-  recurred, and it is asked at this session's end. How near the bound a hosted Mac's best reading is on a run that
-  passes had never been read, so the leg's line is now a notice (`c419144`). On `c51f43a` Linux and Windows were green,
-  and sfx's instruction record is lowered from Linux's notice (`b46b7c7`): 22,858,707 a second of audio. The run on
-  `6188cb9`, the session's record, runs after the push.
+  of the 50 macOS jobs that ran to their end since 2026-12-12. The leg's line is now a CI notice (`c419144`), so a run
+  that passes says its readings too: on `6188cb9`, green on all three jobs, the hosted Mac's callbacks started about
+  0.85 ms late at the median, as on the failed runs, and its longest readings were 61 and 23 µs under. On `c51f43a`
+  Linux and Windows were green, and sfx's instruction record is lowered from Linux's notice (`b46b7c7`): 22,858,707 a
+  second of audio.
+- **The owner's answer, built test-first** (kama-audio's decision 122, `cef5cb0` to `5559dca`): "Read on until on time".
+  Where the longest is held, on CoreAudio, the leg reads on past its 21 readings, 10 ms apart, until a callback is on
+  time, 221 in all at most, 2 s more; the bound holds on both sides on every runner, so CI still catches a lost latency
+  term, and a green run takes no reading more. The rule is held on every native leg on crafted readings fed through the
+  leg's own reader on a scripted device, red first on decision 87's rule; 29 mutations, 26 caught, two after the case
+  was sharpened to call the leg's own reader, and one not, readings 9 ms apart, which sleep's overrun hides. 786 cases
+  natively in debug.
 - **This reaches kyoten's audio (KYR-15):** a game's play makes no node and changes no graph. A game declares its real
   voices and the ones fading out, 64 and 16 by default, and a play past them waits unheard until step 3's virtual
   voices. kyoten's binding sizes the context's parameters past the mixer's own: at the defaults the mixer's 80 voice
   nodes take 1,120 of the 1,280.
-- **Next for the Mac:** CI on `6188cb9` first, its macOS job's notices the real-output leg's readings; the latency check
-  as the owner answers; then AUD-53, a start and an end that cost what they change; AUD-52, the worklet's first frame,
-  with the report for Chromium; step 3, virtual voices; and the loop's times on a quiet machine (kama-audio's
-  AGENTS.audio.md, its **Next**).
+- **Next for the Mac:** CI on `06def42` first, its macOS job's notices saying how many readings the leg took; then
+  AUD-53, a start and an end that cost what they change; AUD-52, the worklet's first frame, its report for Chromium
+  drafted for the owner to file (`.scratch/chromium/` in kama-audio: a page of plain JS on which 1,581 of 3,720 quanta
+  read a `currentFrame` behind while the page connects and disconnects two nodes, none idle and none in Firefox); step
+  3, virtual voices; and the loop's times and sfx's on a quiet machine, tried once at a load of 3 to 5 and not written,
+  a leg's five runs 5 to 25 % apart (kama-audio's AGENTS.audio.md, its **Next**).
 
 **The Mac's session of 2026-12-20** (`@kama/audio`'s AUD-30, its second part's step 2 laid out and decided, then
 its first two parts built). Every repository was clean, kyoten fast-forwarded to `57436cf` as the other machines
