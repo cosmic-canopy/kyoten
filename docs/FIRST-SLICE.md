@@ -718,9 +718,18 @@ Settled at the step, for the owner to object to (content-delivery-tool.md item 8
   network's timing.
 - Progress is a `FileArrival` case, which only the web's fetch loader sends.
 
+Readied at the owner's word ("I assume you will need to get things ready for next session"), after the box froze and
+Windows restarted; every tree was found clean and whole. kyoten's eight commits were replayed onto origin's five from
+the Linux box and the Mac, docs alone, each hash a later commit or doc names renamed with it. fps' record went first
+(`5a3fe03`), then `.siblings` naming it (`8d0fc3e`), then kyoten's nine commits; CI's run 51113572438 on `8d0fc3e`
+was queued at the push. Every tree is clean and pushed, and each sibling checkout is at `.siblings`' commit. kama's
+`dev` is at `914288d8`, as the Linux box read it, so the pin stays 0.9.1232. kama-graphics' origin is 49 commits past
+`.siblings`' `123ebe8`, GFX-2's first part from the Linux box, `load(path:)` and `AssetFiles` among them, which part 2
+may build on: moving it is a commit of kyoten's, the smoke run first.
+
 **Next:**
-- **CI read first:** the run on this push, every leg. macOS's first part, the only job with browser legs, last ran on
-  `b283186`; filed's page legs ran here on this code instead, in Chrome for Testing and Firefox.
+- **CI read first:** run 51113572438 on `8d0fc3e`, every leg. macOS's first part, the only job with browser legs, last
+  ran on `b283186`; filed's page legs ran here on this code instead, in Chrome for Testing and Firefox.
 - **The take-back's and the loop's mutations, after the push,** on worktrees, each on the fixture of the case it
   proves. The take-back's tool half: its lose hooks' order, `takeBack`'s order, a refused row's own undo, and the 4
   tool cases green on their first run. The loop's engine half: the wait's Output and dt, the refusal split, `appear()`,
