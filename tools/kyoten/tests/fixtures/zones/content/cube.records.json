@@ -1,1 +1,3 @@
-{ "prefabs": { "cube": { "Spin": {} } } }
+{ "prefabs": {
+    "cube":  { "Spin": {} },
+    "crate": { "Spin": {}, "appears": "Entity", "note": "nothing refused" } } }

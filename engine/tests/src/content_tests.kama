@@ -7,7 +7,7 @@ import { Tally, kyoten::content::ContentSource, kyoten::content::FolderSource, k
          kyoten::content::Content, kyoten::content::Placement, kyoten::content::Subtree,
          kyoten::content::LoadRefusals, kyoten::content::CameraClaims, kyoten::content::readContent, kyoten::content::readScene, kyoten::content::layOver,
          kyoten::content::readWhole, kyoten::content::mergeTree, kyoten::content::readTree,
-         kyoten::world::WorldTransform, kyoten::frame::Camera, kyoten::frame::Light, kyoten::frame::Environment,
+         kyoten::world::WorldTransform, kyoten::frame::Camera, kyoten::frame::Light, kyoten::frame::Environment, kyoten::frame::Appears,
          std::math::F32Vec3, kyoten::records::BindingRecord, kyoten::records::ControlEntry,
          kyoten::records::FilterRecord, kyoten::records::GestureTimes, kyoten::frame::FileReader,
          core::env::programPath, std::memory::Owned, std::io::IoError, std::io::IoErrorKind,
@@ -1000,6 +1000,91 @@ fn void sceneZoneSize(ref Tally t) {
                    && words.contains(substring: "`zoneSize`") ? "" : "refused: " + words);
 }
 
+fn string appearsName(Appears a) { return match (a) { case Zone: "Zone"; case Layer: "Layer"; case Entity: "Entity"; }; }
+
+// How each entity appears as its files arrive (content-delivery-tool.md § Decided, 2026-12-21, questions 28 to 31,
+// item 6): the scene's layer `main` says it for its entities, `Layer` when no record does; a prefab and a placement may
+// say their own, an entity's own key beside `layer`; a variant starts from its base's, and a higher content layer lays
+// its own over a lower one's. A child's is refused, since a tree appears whole, and so is a value naming none of the
+// three.
+fn void appearsRecords(ref Tally t) {
+    MemorySource plain = MemorySource.make(label: "content");
+    plain.put(path: "cube.records.json", text: "{ \"prefabs\": { \"cube\": { \"Spin\": {} } } }");
+    plain.put(path: "scenes/hello/zone.0.0.records.json", text: "{ \"place\": { \"a\": { \"prefab\": \"cube\" } } }");
+    LoadRefusals a = LoadRefusals.make();
+    Content ca = readContent(stack: stackOf(low: give plain, high: Optional::None), no: a);
+    string plainLayer = appearsName(a: ca.layerAppears());
+    string plainCube = appearsName(a: ca.appearsOf(prefab: "cube"));
+    string plainPlaced = ca.placements().length() == 1 ? appearsName(a: ca.placedAppears(placement: ca.placements()[0])) : "unplaced";
+    t.verdict(name: "appears: with no record saying, an entity appears with its layer's block, `Layer`",
+              why: plainLayer == "Layer" && plainCube == "Layer" && plainPlaced == "Layer" && !a.any() ? ""
+                   : "layer ${plainLayer}, prefab ${plainCube}, placement ${plainPlaced}: " + all(no: a));
+
+    MemorySource low = MemorySource.make(label: "content");
+    low.put(path: "cube.records.json", text: "{ \"prefabs\": { \"cube\": { \"Spin\": {} }, \"crate\": { \"Spin\": {}, \"appears\": \"Zone\" }, \"box\": { \"from\": \"crate\" }, \"lid\": { \"from\": \"crate\", \"appears\": \"Entity\" }, \"door\": { \"Spin\": {}, \"appears\": \"Entity\" }, \"gate\": { \"Spin\": {} } } }");
+    low.put(path: "scenes/hello/scene.records.json", text: "{ \"layers\": { \"main\": { \"appears\": \"Entity\" } } }");
+    low.put(path: "scenes/hello/zone.0.0.records.json", text: "{ \"place\": { \"p1\": { \"prefab\": \"cube\", \"appears\": \"Zone\" }, \"p2\": { \"prefab\": \"crate\" }, \"p3\": { \"prefab\": \"cube\" } } }");
+    MemorySource high = MemorySource.make(label: "patch");
+    high.put(path: "door.records.json", text: "{ \"prefabs\": { \"door\": { \"appears\": \"Zone\" }, \"gate\": { \"appears\": \"Zone\" } } }");
+    LoadRefusals b = LoadRefusals.make();
+    Content cb = readContent(stack: stackOf(low: give low, high: Optional::Some(value: give high)), no: b);
+    string layer = appearsName(a: cb.layerAppears());
+    t.verdict(name: "appears: the scene's record says how its layer `main`'s entities appear",
+              why: layer == "Entity" ? "" : "the layer says ${layer}");
+    string cube = appearsName(a: cb.appearsOf(prefab: "cube"));
+    t.verdict(name: "appears: a prefab saying nothing appears as its layer says",
+              why: cube == "Entity" ? "" : "`cube` appears as ${cube}");
+    string crate = appearsName(a: cb.appearsOf(prefab: "crate"));
+    t.verdict(name: "appears: a prefab's own lays over its layer's",
+              why: crate == "Zone" ? "" : "`crate` appears as ${crate}");
+    string box = appearsName(a: cb.appearsOf(prefab: "box"));
+    t.verdict(name: "appears: a variant saying nothing starts from its base's",
+              why: box == "Zone" ? "" : "`box` appears as ${box}");
+    string lid = appearsName(a: cb.appearsOf(prefab: "lid"));
+    t.verdict(name: "appears: a variant's own lays over its base's",
+              why: lid == "Entity" ? "" : "`lid` appears as ${lid}");
+    string door = appearsName(a: cb.appearsOf(prefab: "door"));
+    string gate = appearsName(a: cb.appearsOf(prefab: "gate"));
+    t.verdict(name: "appears: a higher content layer's lays over a lower one's, and over the layer's when the lower says nothing",
+              why: door == "Zone" && gate == "Zone" ? "" : "`door` appears as ${door}, `gate` as ${gate}");
+    string placed = "";
+    foreach (const ref Placement p in cb.placements().iterConst()) {
+        placed = placed + p.placed() + " " + appearsName(a: cb.placedAppears(placement: p)) + "; ";
+    }
+    t.verdict(name: "appears: a placement's own lays over its prefab's, and one saying nothing appears as its prefab does",
+              why: placed == "p1 Zone; p2 Zone; p3 Entity; " ? "" : "placed `${placed}`");
+    LoadRefusals own = LoadRefusals.make();
+    foreach (const ref string p in cb.prefabNames().iterConst()) {
+        cb.checkPrefab(prefab: p, spellings: spellings(a: "Spin", b: "hello::cube::Spin"), no: own);
+    }
+    t.verdict(name: "appears: an entity's own key, never a component, and nothing here is refused",
+              why: !b.any() && !own.any() ? "" : all(no: b) + "; " + all(no: own));
+
+    MemorySource wrong = MemorySource.make(label: "content");
+    wrong.put(path: "cube.records.json", text: "{ \"prefabs\": { \"blink\": { \"Spin\": {}, \"appears\": \"Soon\" }, \"counted\": { \"Spin\": {}, \"appears\": 3 }, \"chest\": { \"Spin\": {}, \"children\": { \"lid\": { \"Spin\": {}, \"appears\": \"Entity\" } } } } }");
+    wrong.put(path: "scenes/hello/scene.records.json", text: "{ \"layers\": { \"main\": { \"appears\": \"Never\" } } }");
+    wrong.put(path: "scenes/hello/zone.0.0.records.json", text: "{ \"place\": { \"q\": { \"prefab\": \"blink\", \"appears\": \"Later\" } } }");
+    LoadRefusals c = LoadRefusals.make();
+    Content cc = readContent(stack: stackOf(low: give wrong, high: Optional::None), no: c);
+    DynamicArray<string> spin = spellings(a: "Spin", b: "hello::cube::Spin");
+    cc.checkPrefab(prefab: "blink", spellings: spin, no: c);
+    cc.checkPrefab(prefab: "counted", spellings: spin, no: c);
+    cc.checkPrefab(prefab: "chest/lid", spellings: spin, no: c);
+    t.verdict(name: "appears: a value naming none of `Zone`, `Layer` and `Entity` is refused, naming the three",
+              why: said(no: c, line: "content/cube.records.json: prefab `blink` says it appears `Soon`, and an entity appears as `Zone`, `Layer` or `Entity`"));
+    t.verdict(name: "appears: a value that is no name is refused the same way",
+              why: said(no: c, line: "content/cube.records.json: prefab `counted` says it appears `3`, and an entity appears as `Zone`, `Layer` or `Entity`"));
+    t.verdict(name: "appears: a child's is refused, since a tree appears whole, as its root says",
+              why: said(no: c, line: "content/cube.records.json: child `chest/lid` says how it appears, and a tree appears whole, as its root says: write `appears` on `chest`"));
+    t.verdict(name: "appears: a placement's naming none of the three is refused by the reader, naming its file and placement",
+              why: said(no: c, line: "content/scenes/hello/zone.0.0.records.json: placement `q`: `Later` is not a `Appears` (at `appears`): expected `Zone`, `Layer` or `Entity`"));
+    t.verdict(name: "appears: a layer's naming none of the three is refused by the reader, naming the scene's record",
+              why: said(no: c, line: "content/scenes/hello/scene.records.json: `Never` is not a `Appears` (at `layers.main.appears`): expected `Zone`, `Layer` or `Entity`"));
+    string words = all(no: c);
+    isize count = c.count();
+    t.verdict(name: "appears: each is refused once, and nothing else", why: count == 5 ? "" : "refused ${count}: " + words);
+}
+
 // A Spin laid from an entity's subtrees, as "rate R, limit L", for a case's expected text.
 fn string spinOf(const ref Content c, const ref string entity, ref LoadRefusals no) {
     Spin s = Spin.default();
@@ -1217,6 +1302,7 @@ unsafe fn void contentTests(ref Tally t) {
     scenes(t: t);
     sceneRefusals(t: t);
     sceneZoneSize(t: t);
+    appearsRecords(t: t);
     subtrees(t: t);
     appWindow(t: t);
     appAssetHost(t: t);

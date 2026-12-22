@@ -8,7 +8,7 @@
 
 import { kyoten::records::ModuleRecord, kyoten::records::ActionRecord, kyoten::records::ActionKind,
          kyoten::records::CollisionMatrixRow, kyoten::physics::CollisionMatrix,
-         kyoten::content::ContentFile, kyoten::content::notMainLayer, kyoten::content::Content,
+         kyoten::content::ContentFile, kyoten::content::notMainLayer, kyoten::content::appearsProblem, kyoten::content::Content,
          kyoten::content::LoadRefusals, kyoten::content::Subtree, kyoten::content::addPrefab, kyoten::content::subjectOf,
          kyoten::content::parentOf, kyoten::content::FolderSource, std::collections::DynamicArray,
          std::collections::SortedMap, std::io::IoError, std::memory::Owned, std::fs::readText,
@@ -365,8 +365,9 @@ type resource Records {
     }
 }
 
-// An entity's record, a prefab's or a child's by its path, read by its keys: `from`, `layer`, `note` and `children` are
-// its own fields, and every other key names a component, whose value is an object, or `null` to drop it from a variant.
+// An entity's record, a prefab's or a child's by its path, read by its keys: `from`, `layer`, `appears`, `note` and
+// `children` are its own fields, and every other key names a component, whose value is an object, or `null` to drop it
+// from a variant.
 // Its children are the loader's reader's to read (`Records.expand`).
 unsafe fn PrefabDecl declare(const ref string name, const ref JsonValue value, const ref string file, ref Refusals no) {
     string subject = subjectOf(path: name);
@@ -381,6 +382,12 @@ unsafe fn PrefabDecl declare(const ref string name, const ref JsonValue value, c
                     // Only `main` is built yet (KYR-61), refused in the loader's words.
                     string named = match (m.getRef(key: k)) { case String(value: s): copy s; case _: "?"; };
                     if (named != "main") { no.add(where: file, what: notMainLayer(subject: subject, layer: named)); }
+                    continue;
+                }
+                if (k == "appears") {
+                    // A prefab's, one of the three; a child's is refused, since a tree appears whole: in the loader's words.
+                    string wrong = appearsProblem(path: name, value: m.getRef(key: k));
+                    if (!wrong.isEmpty()) { no.add(where: file, what: wrong); }
                     continue;
                 }
                 match (m.getRef(key: k)) {

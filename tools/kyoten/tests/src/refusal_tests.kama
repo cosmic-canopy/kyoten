@@ -112,6 +112,12 @@ unsafe fn void namesFixture(ref Tally t, ref Setup s) {
          words: allOf(a: "loopA -> loopB -> loopA", b: "", c: ""));
     says(t: t, name: "names: a prefab's layer other than `main` is refused in the loader's words, as not built yet", r: n,
          words: allOf(a: "content/things.records.json: prefab `high` names layer `sky`, and only `main` is built yet: more layers come with their row (KYR-61)", b: "", c: ""));
+    // How an entity appears as its files arrive (content-delivery-tool.md § Decided, 2026-12-21, questions 28 to 31).
+    says(t: t, name: "names: a prefab's `appears` naming none of the three is refused in the loader's words", r: n,
+         words: allOf(a: "content/things.records.json: prefab `blink` says it appears `Soon`, and an entity appears as `Zone`, `Layer` or `Entity`", b: "", c: ""));
+    says(t: t, name: "names: a child's `appears` is refused in the loader's words, since a tree appears whole", r: n,
+         words: allOf(a: "content/things.records.json: child `chest/lid` says how it appears, and a tree appears whole, as its root says: write `appears` on `chest`", b: "", c: ""));
+    check(t: t, name: "names: a prefab's `appears` naming one of the three is not refused", ok: !n.says(what: "prefab `chest`"), why: n.said());
     // The strict reader refuses a key its object already gave (kama KR-359, 0.9.895, closing KY-43), so a prefab or an
     // action written twice in one file is named rather than the first silently lost.
     says(t: t, name: "names: a key written twice in a module's records file is refused, naming it and its file", r: n,
@@ -422,8 +428,14 @@ unsafe fn void zonesFixture(ref Tally t, ref Setup s) {
          words: allOf(a: zone + "placement `e`: missing field `prefab`", b: "", c: ""));
     says(t: t, name: "zones: a zone other than the origin is refused, as not built yet", r: z,
          words: allOf(a: "content/scenes/hello/far/zone.1.0.records.json: only the zone at the origin, `zone.0.0`, is built yet: more zones come with KYR-61", b: "", c: ""));
-    bool quiet = !z.says(what: "placement `ok`") && !z.says(what: "scenes/other");
-    check(t: t, name: "zones: a placement nothing is wrong with, and a scene that is not the first, are not refused",
+    // How an entity appears as its files arrive (content-delivery-tool.md § Decided, 2026-12-21, questions 28 to 31): a
+    // placement's and a layer's naming none of the three, refused by the reader; a prefab's, `names`.
+    says(t: t, name: "zones: a placement's `appears` naming none of the three is refused by the reader", r: z,
+         words: allOf(a: zone + "placement `h`: `Later` is not a `Appears` (at `appears`): expected `Zone`, `Layer` or `Entity`", b: "", c: ""));
+    says(t: t, name: "zones: a layer's `appears` naming none of the three is refused by the reader", r: z,
+         words: allOf(a: "content/scenes/hello/scene.records.json: `Never` is not a `Appears` (at `layers.main.appears`): expected `Zone`, `Layer` or `Entity`", b: "", c: ""));
+    bool quiet = !z.says(what: "placement `ok`") && !z.says(what: "scenes/other") && !z.says(what: "`crate`");
+    check(t: t, name: "zones: a placement and a prefab nothing is wrong with, and a scene that is not the first, are not refused",
           ok: quiet, why: z.said());
     // A content file or folder whose name starts with `.` is read by neither the loader nor the build, so the build
     // knows no prefab the loader cannot find, and a draft kept beside the content breaks nothing.

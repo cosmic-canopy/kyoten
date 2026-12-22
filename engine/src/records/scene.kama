@@ -6,7 +6,8 @@
 // `bounds` and `worldGenerator` arrive with more than one zone (KYR-61); until then a scene that names them is refused
 // as naming an unknown field.
 
-import { std::collections::SortedMap, std::collections::DynamicArray, ZoneShape, LayerStart, WhenFull, LimitScope };
+import { std::collections::SortedMap, std::collections::DynamicArray, ZoneShape, LayerStart, WhenFull, LimitScope,
+         kyoten::frame::Appears };
 
 export { SceneRecord, LayerRecord, LayerGroupRecord, BudgetRecord, LimitRecord, RingRange };
 
@@ -55,6 +56,7 @@ type resource LayerRecord {
     @field(name: "simulated", default) bool simulatedField = true;
     @field(name: "rings") Optional<RingRange> ringsField = Optional::None;
     @field(name: "start", default) LayerStart startField = LayerStart::Active;
+    @field(name: "appears", default) Appears appearsField = Appears::Layer;
     @field(name: "groups", default) SortedMap<string, LayerGroupRecord> groupsField = SortedMap.empty();
     @field(name: "budgets", default) SortedMap<string, BudgetRecord> budgetsField = SortedMap.empty();
     @field(name: "readOnly", default) bool readOnlyField = false;
@@ -68,6 +70,8 @@ type resource LayerRecord {
     // None: every loaded ring.
     public const fn Optional<RingRange> rings() { return this.ringsField; }
     public const fn LayerStart start() { return this.startField; }
+    // How its entities appear as their files arrive, when a prefab or a placement says nothing.
+    public const fn Appears appears() { return this.appearsField; }
     public const fn const ref SortedMap<string, LayerGroupRecord> groups() { return this.groupsField; }
     // By prefab.
     public const fn const ref SortedMap<string, BudgetRecord> budgets() { return this.budgetsField; }

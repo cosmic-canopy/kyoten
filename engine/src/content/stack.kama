@@ -29,11 +29,11 @@
 
 import { std::collections::DynamicArray, std::collections::SortedMap, std::io::IoError, std::memory::Owned,
          std::serialization::text::json::JsonValue, kyoten::records::BindingRecord, kyoten::records::InputRecord,
-         kyoten::records::SceneRecord, kyoten::frame::FileReader, ContentSource, ContentFile, ZoneFile,
-         PlacementRecord, subtreeText, mergeText, readTree };
+         kyoten::records::SceneRecord, kyoten::frame::FileReader, kyoten::frame::Appears, ContentSource, ContentFile,
+         ZoneFile, PlacementRecord, subtreeText, mergeText, readTree };
 
 export { LoadRefusals, LayerStack, Subtree, Placement, Content, readContent, readScene, addPrefab, notMainLayer,
-         componentList, listed, subjectOf, parentOf, rootOf };
+         appearsProblem, componentList, listed, subjectOf, parentOf, rootOf };
 
 // What a read refused, each as `<file>: <what>`. A line already there is not added again, so a refusal met once per
 // component is named once. It is an `Error`, so a load returns it in a `Result`; its message is every line.
@@ -103,9 +103,10 @@ type resource Placement {
     string fileName = "";
     string placedName = "";
     string prefabName = "";
+    Optional<Appears> appearsSet = Optional::None;
     SortedMap<string, DynamicArray<Subtree>> valueTrees = SortedMap.empty();
 
-    friend fillScene[fileName, prefabName, valueTrees];
+    friend fillScene[fileName, prefabName, appearsSet, valueTrees];
 
     public ctor of(string file, string placed, string prefab) {
         this.fileName = give file;
@@ -116,6 +117,8 @@ type resource Placement {
     public const fn const ref string file() { return this.fileName; }
     public const fn const ref string placed() { return this.placedName; }
     public const fn const ref string prefab() { return this.prefabName; }
+    // How it says it appears as its files arrive, the highest layer's that says, or None, its prefab's then.
+    public const fn Optional<Appears> appears() { return this.appearsSet; }
 
     // The values it sets for one component, by any of its spellings, in layer order.
     public const fn DynamicArray<Subtree> subtreesOf(const ref DynamicArray<string> spellings) {
@@ -164,6 +167,7 @@ type resource Content {
     SortedMap<string, BindingRecord> bindingsSet = SortedMap.empty();
     InputRecord inputSet = InputRecord.make();
     int32 zoneSizeSet = 64;
+    Appears layerAppearsSet = Appears::Layer;
     DynamicArray<string> startSet = DynamicArray.empty();
     string startFileSet = "";
     // The world record, every layer's keys and their values in reading order, lowest layer first.
@@ -172,7 +176,7 @@ type resource Content {
 
     friend readContent[titleSet, widthSet, heightSet, assetHostSet, assetTriesSet, assetApartSet, bindingsSet, inputSet, startSet, startFileSet, worldKeys, worldValues];
     friend addPrefab[prefabTrees, addChildren];
-    friend fillScene[sceneName, placementList, zoneSizeSet];
+    friend fillScene[sceneName, placementList, zoneSizeSet, layerAppearsSet];
 
     public ctor make() { }
 
@@ -254,6 +258,35 @@ type resource Content {
     // The first scene's zones' size in whole metres, from its own record, `scene.records.json`, every layer's laid over
     // the ones below it: 64 when none writes one (components § Decided, question 9).
     public const fn int32 zoneSize() { return this.zoneSizeSet; }
+    // How the first scene's layer `main` says its entities appear as their files arrive, from the scene's own record,
+    // every layer's laid over the ones below it: `Layer` when none says (content-delivery-tool.md § Decided, 2026-12-21,
+    // questions 28 to 31).
+    public const fn Appears layerAppears() { return this.layerAppearsSet; }
+    // How a prefab's tree appears: the last `appears` its chain writes, its base first and each prefab's layers lowest
+    // first, else its layer's. A child says none, since a tree appears whole, as its root says (`checkPrefab`).
+    public const fn Appears appearsOf(const ref string prefab) {
+        LoadRefusals named = LoadRefusals.make();
+        DynamicArray<string> chain = this.chainOf(prefab: prefab, no: named);
+        Appears made = this.layerAppearsSet;
+        foreach (const ref string p in chain.iterConst()) {
+            foreach (const ref Subtree layer in this.treesOf(entity: p).iterConst()) {
+                Optional<JsonValue> v = layer.tree().get(key: "appears");
+                match (give v) {
+                    case Some(value: j): {
+                        Optional<Appears> said = appearsNamed(value: j);
+                        match (said) { case Some(value: a): { made = a; } case None: { } };
+                    }
+                    case None: { }
+                };
+            }
+        }
+        return made;
+    }
+    // How a placement's tree appears: its own `appears`, else its prefab's.
+    public const fn Appears placedAppears(const ref Placement placement) {
+        Optional<Appears> own = placement.appears();
+        return match (own) { case Some(value: a): a; case None: this.appearsOf(prefab: placement.prefab()); };
+    }
 
     // The trees that write an entity, lowest layer first: a prefab's, or a child's by its path, where a variant's `null`
     // dropping the child is one; none when no layer writes it, as for a child its parent has from its base.
@@ -529,8 +562,9 @@ type resource Content {
     }
 
     // Refuse what an entity's keys say that its family cannot hold: a key naming none of its components (whose
-    // spellings the generated half hands in), a layer other than `main`, and a `null` on a component it has. `from`,
-    // `layer`, `note` and `children` are an entity's own keys. A `null` in the layer that declares the entity, its
+    // spellings the generated half hands in), a layer other than `main`, an `appears` on a child or naming none of the
+    // three (`appearsProblem`), and a `null` on a component it has. `from`, `layer`, `appears`, `note` and `children`
+    // are an entity's own keys. A `null` in the layer that declares the entity, its
     // lowest, on a component its family does not hold is a variant's drop, which the build resolved and built the family
     // without; a higher layer's `null` is refused, as the generator refuses one in a game's own layers. A higher layer's
     // `null` for a child is refused as it is read (`addChildren`).
@@ -556,6 +590,11 @@ type resource Content {
                             if (named != "main") {
                                 no.add(where: layer.file(), what: notMainLayer(subject: subject, layer: named));
                             }
+                            continue;
+                        }
+                        if (k == "appears") {
+                            string wrong = appearsProblem(path: prefab, value: value);
+                            if (!wrong.isEmpty()) { no.add(where: layer.file(), what: wrong); }
                             continue;
                         }
                         bool isNull = match (value) { case Null: true; case _: false; };
@@ -659,6 +698,29 @@ fn string fileNameOf(const ref string path) {
         if (path[i] == 47ui8) { return path.substring(start: i + 1, end: path.length()); }
     }
     return copy path;
+}
+
+// The `Appears` a record's value names, or None for a value naming none of the three.
+fn Optional<Appears> appearsNamed(const ref JsonValue value) {
+    string named = match (value) { case String(value: s): copy s; case _: ""; };
+    if (named == "Zone") { return Optional::Some(value: Appears::Zone); }
+    if (named == "Layer") { return Optional::Some(value: Appears::Layer); }
+    if (named == "Entity") { return Optional::Some(value: Appears::Entity); }
+    return Optional::None;
+}
+
+// What a refusal says of an entity's `appears`, a prefab's or a child's by its path, "" for a prefab's naming one of the
+// three: the loader and the tool say it alike. A child's is refused whatever it says, since a tree appears whole, as its
+// root says.
+fn string appearsProblem(const ref string path, const ref JsonValue value) {
+    if (!parentOf(path: path).isEmpty()) {
+        string root = rootOf(path: path);
+        return "child `" + path + "` says how it appears, and a tree appears whole, as its root says: write `appears` on `" + root + "`";
+    }
+    Optional<Appears> named = appearsNamed(value: value);
+    if (named.isSome()) { return ""; }
+    string shown = match (value) { case String(value: s): copy s; case _: subtreeText(of: value); };
+    return "prefab `" + path + "` says it appears `" + shown + "`, and an entity appears as `Zone`, `Layer` or `Entity`";
 }
 
 // What a refusal says of a layer other than `main`, for a prefab or a placement: the loader and the tool say it alike.
@@ -932,6 +994,8 @@ fn void fillScene(const ref LayerStack stack, ref Content c, const ref DynamicAr
                 Placement p = match (give lower) { case Some(value: was): give was; case None: Placement.of(file: copy file, placed: copy k, prefab: copy prefab); };
                 p.fileName = copy file;
                 p.prefabName = copy prefab;
+                Optional<Appears> own = rec.appears();
+                if (own.isSome()) { p.appearsSet = own; }
                 foreach (string comp in rec.values()) {
                     if (!p.valueTrees.contains(key: comp)) { p.valueTrees.put(key: copy comp, value: DynamicArray.empty()); }
                     p.valueTrees.getRefMut(key: comp).add(item: Subtree.of(file: copy file, subject: "placement `" + k + "`",
@@ -945,6 +1009,7 @@ fn void fillScene(const ref LayerStack stack, ref Content c, const ref DynamicAr
     int32 size = sceneRecord.zoneSize();
     if (size < 1) { no.add(where: sceneFile, what: "`zoneSize` is ${size}: a zone is at least 1 metre across"); }
     else { c.zoneSizeSet = size; }
+    if (sceneRecord.layers().contains(key: "main")) { c.layerAppearsSet = sceneRecord.layers().getRef(key: "main").appears(); }
     DynamicArray<string> order = DynamicArray.empty();
     foreach (string k in placed) { order.add(item: give k); }
     foreach (const ref string k in order.iterConst()) {
