@@ -392,6 +392,14 @@ manifest holds its hash; the id's scheme is still open.
       run goes on. On the web a fetch that may pass is tried again.
     - Or every refusal ends the run, as built.
     - Or none does, even before the first step.
+32. **What a gain hook refusing a tree after the first step leaves** *(Decided 2026-12-21, below: nothing; the tree is
+    taken back out.)* (the ninety-sixth session, laying out step 4's loop from the code). When a hook refuses, the
+    tree's rows made before it are in their tables and the hooks that took them have run, and the generated world
+    cannot take a row back out: `Destroy` is not built, and no `onRemove` hook runs.
+    - Taken back out now: each `onRemove` run for each row whose `onAdd` took it, in reverse, each row off the end of
+      its table, its handles gone for good.
+    - Or the run ended with 1 until `Destroy` is built.
+    - Or the tree kept, without what the refusing hook would have done.
 
 ## Decided
 
@@ -1115,7 +1123,8 @@ manifest holds its hash; the id's scheme is still open.
        with 1, as question 23 built: the game cannot start.
      - **After it,** the file fails, with why, and so does every level needing it. Nothing needing it appears, the
        refusal is printed once, and the run goes on; the game reads why in Output (question 29). A gain hook refusing
-       a tree that appears after the first step fails that entity the same way.
+       a tree that appears after the first step fails that entity the same way, the tree taken back out first, as
+       question 32 decided (2026-12-21, the ninety-sixth session).
      - **On the web,** a fetch the network refuses, a transfer cut short, or one answered 408, 429 or 5xx is tried
        again: 4 tries 1 s apart by default, Godot's page's, an app record setting beside `assetHost`. A 404, another
        4xx, a wrong size or a wrong hash is never tried again, each saying the host's content is not the manifest's.
@@ -1166,3 +1175,42 @@ manifest holds its hash; the id's scheme is still open.
      4.8-stable, Defold 1.14.2, Unity Entities 1.5.0 and Addressables 2.9.1 through the needle-mirror copies of their
      packages; Unreal 5.9 and Roblox from their docs, neither's source being public. Each table's key lines were
      fetched again and checked.
+
+- **2026-12-21, the owner: question 32, (A), a gain hook refusing a tree after the first step takes the tree back
+  out** (the ninety-sixth session, laying out step 4's loop from the code; asked in full in the chat, the owner: "A
+  (Recommended)").
+  - **What it meets:** a gain hook runs as each row of a tree is made, and the engine's three, `addCollider`,
+    `addBody` and `addCharacter`, may refuse (physics.md § Decided, 2026-12-06, question 14): Jolt past its bodies, a
+    shape it cannot hold, and from KYR-10's part 3 a collider made from a model's broken mesh. When one refuses, the
+    rows made before it are in their tables, and the hooks that took them have run, a body perhaps already in the
+    physics world. Question 31 decided that after the first step such a tree fails and the run goes on, but the
+    generated world could not take a row back out: `Destroy` is not built (the queues, components.md), and no
+    `onRemove` hook ran, though the engine's three physics remove hooks exist. Without more, a half-made entity would
+    stay, stepped and drawn, as question 28 decided no entity is.
+  - **The example asked:** fps places 20 crates with `"appears": "Entity"`, each a model whose collider is made from
+    its mesh. Crate 7's mesh is broken and its collider's hook refuses. Left in, crate 7 is drawn with no body, and the
+    player walks through it.
+  - **When it meets it:** in step 4, only a tree that says `Entity` and needs a file appears after the first step,
+    since `Zone` and `Layer` trees hold the first step and a tree needing no file is made at load. KYR-61's zones
+    streaming in, and `Create<P>`, meet the same later.
+  - **The answer:**
+    - The tree is taken back out, which is the narrow half of `Destroy` it needs. A tree is made whole between frames,
+      before anything else moves, so each of its rows is the last of its table.
+    - On a refusal, each component's `onRemove` runs for each row whose `onAdd` took it, in reverse of the order made,
+      and each row comes off the end of its table.
+    - Its handles answer gone for good, as a reserved handle whose row is refused already does until `Destroy` frees
+      slots (components.md § Decided, 2026-12-13).
+    - Then `Loading` fails the tree, the refusal is printed once, and play goes on.
+    - `Destroy` later runs the same lose hooks and adds swap-and-pop and slot reuse.
+    - Before the first step a refusal still ends the run with 1, the tree taken out first all the same.
+  - **Why:** no part of a refused tree is ever stepped or drawn, which is question 28's rule, and one bad file streamed
+    in does not stop a game, which is question 31's.
+  - **The peers** (physics.md question 14's table, read at source in the sixty-fifth session):
+    - none lets an add hook refuse: Bevy's hooks and flecs' observers return nothing;
+    - Godot's Jolt module prints an error once and keeps the object without its body;
+    - Rapier and PhysX grow with no limit to meet.
+
+    None takes an entity back out, since none has the refusal.
+  - **Rejected:** (B), the run ended with 1 until `Destroy` is built, so one bad streamed crate stops the game; (C),
+    the tree kept without what its refusing hook would have done, as Godot does, which question 28 rejected for loading
+    and physics question 14 for load.
