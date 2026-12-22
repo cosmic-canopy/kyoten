@@ -107,10 +107,40 @@ fn void reserved(ref Tally t) {
     t.verdict(name: "Lookup: reserving then placing, in any order, gives the handles issuing does", why: same ? "" : "they differ");
 }
 
+// A handle gone for good, as a tree taken back out leaves its rows (content-delivery-tool.md § Decided, 2026-12-21,
+// question 32): it and every copy of it answer gone, a reserved one never placed too, and its slot is never issued again
+// until `Destroy` frees slots; a handle already gone, or naming no slot issued, is left as it is.
+fn void retired(ref Tally t) {
+    Lookup l = Lookup.make();
+    Handle a = l.issue(at: Place.of(table: 0, chunk: 0, row: 0));
+    Handle b = l.issue(at: Place.of(table: 1, chunk: 0, row: 0));
+    Handle copied = a;
+    l.retire(who: a);
+    t.verdict(name: "Lookup: a retired handle, and every copy of it, answers gone",
+              why: gone(l: l, who: a) && gone(l: l, who: copied) ? "" : "it was found");
+    t.verdict(name: "Lookup: retiring one handle leaves the others where they are",
+              why: at(l: l, who: b, table: 1, chunk: 0, row: 0) ? "" : "the other moved or went");
+    Handle c = l.issue(at: Place.of(table: 0, chunk: 0, row: 0));
+    t.verdict(name: "Lookup: a retired slot is never issued again: the next handle takes the next slot",
+              why: c.slot() == 2 && c.generation() == 0 && at(l: l, who: c, table: 0, chunk: 0, row: 0) ? "" : "the slot was issued again");
+    Handle again = Handle.of(slot: 0, generation: 1);
+    t.verdict(name: "Lookup: a retired slot's place is cleared, so no later generation of it answers there",
+              why: gone(l: l, who: again) ? "" : "its next generation was found at its old row");
+    l.retire(who: a);
+    l.retire(who: Handle.of(slot: 9, generation: 0));
+    t.verdict(name: "Lookup: retiring a handle already gone, or one naming no slot issued, changes nothing",
+              why: gone(l: l, who: again) && at(l: l, who: b, table: 1, chunk: 0, row: 0) && l.count() == 3 ? "" : "something changed");
+    Handle held = l.reserve();
+    l.retire(who: held);
+    t.verdict(name: "Lookup: a reserved handle retired before it is placed stays gone",
+              why: gone(l: l, who: held) && l.count() == 4 ? "" : "it was found, or a slot was dropped");
+}
+
 fn void lookupTests(ref Tally t) {
     issued(t: t);
     unknown(t: t);
     sameHistory(t: t);
     namesNone(t: t);
     reserved(t: t);
+    retired(t: t);
 }

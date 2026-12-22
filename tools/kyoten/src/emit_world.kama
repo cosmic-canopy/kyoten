@@ -289,8 +289,10 @@ fn string tablesKama(const ref string game, const ref DynamicArray<Family> famil
     imports.add(path: inRoot(game: game, name: requestsPass()));
     imports.add(path: inRoot(game: game, name: extractPass()));
     bool gains = anyAdd(families: families, s: s);
+    bool removing = anyRemove(families: families, s: s);
     bool placing = anyRelative(families: families);
     if (gains) { imports.add(path: inRoot(game: game, name: addedPass())); }
+    if (removing) { imports.add(path: inRoot(game: game, name: removedPass())); }
     if (placing) {
         imports.add(path: inRoot(game: game, name: placePass()));
         imports.add(path: inRoot(game: game, name: placeAbove()));
@@ -366,6 +368,7 @@ fn string tablesKama(const ref string game, const ref DynamicArray<Family> famil
         t = t + "    friend " + requestsPass() + "[chunks];\n";
         t = t + "    friend " + extractPass() + "[chunks];\n";
         if (gains) { t = t + "    friend " + addedPass() + "[chunks];\n"; }
+        if (removing) { t = t + "    friend " + removedPass() + "[chunks];\n"; }
         if (placing) {
             t = t + "    friend " + placePass() + "[chunks];\n";
             t = t + "    friend " + placeAbove() + "[chunks];\n";
@@ -422,6 +425,30 @@ fn string tablesKama(const ref string game, const ref DynamicArray<Family> famil
             t = t + "        return Optional::None;\n";
             t = t + "    }\n";
         }
+        // A tree taken back out takes its rows newest first, each its chunk's last (content-delivery-tool.md § Decided,
+        // 2026-12-21, question 32).
+        t = t + "\n    // The row at `row` of chunk `chunk` taken off, the chunk's last: a tree taken back out takes its rows newest first,\n";
+        t = t + "    // between frames, before a render list held them (content-delivery-tool.md § Decided, 2026-12-21, question 32).\n";
+        t = t + "    public fn void takeLast(int32 chunk, int32 row) {\n";
+        t = t + "        isize k = cast<isize>(chunk);\n";
+        t = t + "        assert(cond: cast<isize>(row) == this.chunks[k]." + handleColumn() + ".length() - 1, msg: \"a row taken back is its chunk's last\");\n";
+        t = t + "        assert(cond: this.chunks[k]." + listedRows() + " <= row, msg: \"a row taken back was in no render list\");\n";
+        isize gone = 0;
+        foreach (const ref Component c in f.components().iterConst()) {
+            string ty = imports.nameOf(path: c.path());
+            t = t + "        Optional<" + ty + "> gone${gone} = this.chunks[k]." + c.field() + ".pop();\n";
+            if (s.blends(path: c.path())) {
+                t = t + "        Optional<" + ty + "> before${gone} = this.chunks[k]." + previousColumn(field: c.field()) + ".pop();\n";
+            }
+            gone = gone + 1;
+        }
+        if (relative) {
+            string placeType = imports.nameOf(path: "kyoten::frame::WorldPlace");
+            t = t + "        Optional<" + placeType + "> shownAt = this.chunks[k]." + shownPlace() + ".pop();\n";
+            t = t + "        Optional<uint32> shownCut = this.chunks[k]." + shownCuts() + ".pop();\n";
+        }
+        t = t + "        Optional<" + handle + "> goneHandle = this.chunks[k]." + handleColumn() + ".pop();\n";
+        t = t + "    }\n";
         t = t + "}\n";
     }
     return t;
@@ -433,6 +460,29 @@ fn string runName(const ref string path) { return "run_" + flat(path: path); }
 // The function that runs a made row's add hooks, which the world's `added` calls (physics.md § Decided, 2026-12-06,
 // question 13).
 fn string addedPass() { return "pass_added"; }
+
+// The function that runs a row's remove hooks as it is taken out, which the world's `takeBack` calls
+// (content-delivery-tool.md § Decided, 2026-12-21, question 32).
+fn string removedPass() { return "pass_removed"; }
+
+// The remove hooks of a family's components, by their index in the schedule's hooks, in the order of the components'
+// full paths: the order their add hooks run in, which a row taken out runs them in reverse of.
+fn DynamicArray<isize> removeHooksIn(const ref Family f, const ref Schedule s) {
+    SortedMap<string, isize> byPath = SortedMap.empty();
+    foreach (const ref Component c in f.components().iterConst()) {
+        isize at = s.removeHookAt(path: c.path());
+        if (at >= 0) { byPath.put(key: copy c.path(), value: at); }
+    }
+    DynamicArray<isize> found = DynamicArray.empty();
+    foreach (string path in byPath) { found.add(item: byPath.getRef(key: path)); }
+    return found;
+}
+
+// Whether any family's component has a remove hook, so a row taken out runs them.
+fn bool anyRemove(const ref DynamicArray<Family> families, const ref Schedule s) {
+    foreach (const ref Family f in families.iterConst()) { if (removeHooksIn(f: f, s: s).length() > 0) { return true; } }
+    return false;
+}
 
 // The add hooks of a family's components, by their index in the schedule's hooks, in the order of the components'
 // full paths.
@@ -1048,6 +1098,7 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
     imports.declare(name: requestsPass());
     imports.declare(name: extractPass());
     bool gains = anyAdd(families: families, s: s);
+    bool removing = anyRemove(families: families, s: s);
     if (gains) {
         imports.declare(name: addedPass());
         imports.add(path: "kyoten::frame::Handle");
@@ -1058,6 +1109,17 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
             foreach (isize h in hooks) {
                 imports.addAs(path: s.hooks()[h].processor().path(), alias: runName(path: s.hooks()[h].processor().path()));
                 if (!s.hooks()[h].error().isEmpty()) { imports.addType(written: s.hooks()[h].error()); }
+            }
+        }
+    }
+    if (removing) {
+        imports.declare(name: removedPass());
+        imports.add(path: "kyoten::frame::Handle");
+        imports.add(path: "kyoten::world::Place");
+        foreach (const ref Family f in families.iterConst()) {
+            DynamicArray<isize> hooks = removeHooksIn(f: f, s: s);
+            foreach (isize h in hooks) {
+                imports.addAs(path: s.hooks()[h].processor().path(), alias: runName(path: s.hooks()[h].processor().path()));
             }
         }
     }
@@ -1163,7 +1225,8 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
     string readers = "";
     foreach (const ref string f in liveFunctions(s: s).iterConst()) { readers = readers + ", " + f; }
     t = t + "export { pass_input, pass_update, pass_constraints, pass_output, " + requestsPass() + ", " + extractPass()
-        + (gains ? ", " + addedPass() : "") + (placing ? ", " + placePass() + ", " + placeAbove() + ", " + shownAbove() : "") + readers + " };\n";
+        + (gains ? ", " + addedPass() : "") + (removing ? ", " + removedPass() : "")
+        + (placing ? ", " + placePass() + ", " + placeAbove() + ", " + shownAbove() : "") + readers + " };\n";
     int32 counter = 0;
     foreach (Phase phase in phases()) {
         if (phase == Phase::Input) {
@@ -1289,7 +1352,8 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
     if (gains) {
         t = t + "\n// The add hooks of the row `who` names, as it is made (physics.md § Decided, 2026-12-06, questions 13 and 14):\n";
         t = t + "// each of its components' `onAdd`, in the order of their full paths, and what each that refuses the row says,\n";
-        t = t + "// into `refused`.\n";
+        t = t + "// into `refused`. A row refused has what its own hooks did undone, newest first (content-delivery-tool.md\n";
+        t = t + "// § Decided, 2026-12-21, question 32): each remove hook but those of a component whose add hook refused it.\n";
         t = t + "fn void " + addedPass() + "(ref " + world + " w, " + imports.nameOf(path: "kyoten::frame::Handle")
             + " who, ref " + imports.nameOf(path: "std::collections::DynamicArray") + "<string> refused) {\n";
         t = t + "    Optional<" + imports.nameOf(path: "kyoten::world::Place") + "> found = w.lookup.locate(who: who);\n";
@@ -1299,14 +1363,21 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
         foreach (const ref Family f in families.iterConst()) {
             DynamicArray<isize> hooks = addHooksIn(f: f, s: s);
             if (hooks.length() > 0) {
+                DynamicArray<isize> undoing = removeHooksIn(f: f, s: s);
+                bool fallible = false;
+                foreach (isize h in hooks) { if (!s.hooks()[h].error().isEmpty()) { fallible = true; } }
+                if (!fallible) { undoing = DynamicArray.empty(); }
                 t = t + "            if (at.table == ${n}) {\n";
                 bool rows = false;
                 foreach (isize h in hooks) { if (s.hooks()[h].processor().tableComponents().length() > 0) { rows = true; } }
+                foreach (isize h in undoing) { if (s.hooks()[h].processor().tableComponents().length() > 0) { rows = true; } }
                 if (rows) {
                     t = t + "                isize k = cast<isize>(at.chunk);\n";
                     t = t + "                isize i = cast<isize>(at.row);\n";
                 }
                 isize r = 0;
+                // The flag of each component whose add hook may refuse, by its path.
+                SortedMap<string, isize> tookFlag = SortedMap.empty();
                 foreach (isize h in hooks) {
                     string call = hookCallOf(p: s.hooks()[h].processor(), f: f, worldNames: worldNames);
                     if (s.hooks()[h].error().isEmpty()) {
@@ -1316,12 +1387,31 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
                     string error = imports.nameOfType(written: s.hooks()[h].error());
                     string said = "`" + lastOf(path: s.hooks()[h].component()) + "`'s add hook `"
                         + s.hooks()[h].processor().path() + "` refused it: ";
+                    if (undoing.length() > 0) { t = t + "                bool took${r} = true;\n"; }
                     t = t + "                Result<Unit, " + error + "> hooked${r} = " + call + ";\n";
                     t = t + "                match (hooked${r}) {\n";
                     t = t + "                    case Ok(value: done): { }\n";
-                    t = t + "                    case Err(error: e): { refused.add(item: \"" + said + "\" + e.message()); }\n";
+                    string unflag = undoing.length() > 0 ? "took${r} = false; " : "";
+                    t = t + "                    case Err(error: e): { " + unflag + "refused.add(item: \"" + said + "\" + e.message()); }\n";
                     t = t + "                };\n";
+                    tookFlag.put(key: copy s.hooks()[h].component(), value: r);
                     r = r + 1;
+                }
+                if (undoing.length() > 0) {
+                    t = t + "                if (refused.length() > 0) {\n";
+                    isize u = undoing.length();
+                    while (u > 0) {
+                        u = u - 1;
+                        string call = hookCallOf(p: s.hooks()[undoing[u]].processor(), f: f, worldNames: worldNames);
+                        string component = copy s.hooks()[undoing[u]].component();
+                        if (tookFlag.contains(key: component)) {
+                            isize flag = tookFlag.getRef(key: component);
+                            t = t + "                    if (took${flag}) { " + call + "; }\n";
+                        } else {
+                            t = t + "                    " + call + ";\n";
+                        }
+                    }
+                    t = t + "                }\n";
                 }
                 t = t + "            }\n";
             }
@@ -1329,6 +1419,40 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
         }
         t = t + "        }\n";
         t = t + "        // A handle the world has just issued always has its place.\n";
+        t = t + "        case None: { }\n";
+        t = t + "    };\n";
+        t = t + "}\n";
+    }
+    if (removing) {
+        t = t + "\n// The remove hooks of the row `who` names, as it is taken out (physics.md § Decided, 2026-12-06, question 13;\n";
+        t = t + "// content-delivery-tool.md § Decided, 2026-12-21, question 32): each of its components' `onRemove`, in the reverse of\n";
+        t = t + "// the order of their full paths, the order its add hooks ran in.\n";
+        t = t + "fn void " + removedPass() + "(ref " + world + " w, " + imports.nameOf(path: "kyoten::frame::Handle") + " who) {\n";
+        t = t + "    Optional<" + imports.nameOf(path: "kyoten::world::Place") + "> found = w.lookup.locate(who: who);\n";
+        t = t + "    match (found) {\n";
+        t = t + "        case Some(value: at): {\n";
+        isize table = 0;
+        foreach (const ref Family f in families.iterConst()) {
+            DynamicArray<isize> hooks = removeHooksIn(f: f, s: s);
+            if (hooks.length() > 0) {
+                t = t + "            if (at.table == ${table}) {\n";
+                bool rows = false;
+                foreach (isize h in hooks) { if (s.hooks()[h].processor().tableComponents().length() > 0) { rows = true; } }
+                if (rows) {
+                    t = t + "                isize k = cast<isize>(at.chunk);\n";
+                    t = t + "                isize i = cast<isize>(at.row);\n";
+                }
+                isize u = hooks.length();
+                while (u > 0) {
+                    u = u - 1;
+                    t = t + "                " + hookCallOf(p: s.hooks()[hooks[u]].processor(), f: f, worldNames: worldNames) + ";\n";
+                }
+                t = t + "            }\n";
+            }
+            table = table + 1;
+        }
+        t = t + "        }\n";
+        t = t + "        // A handle reserved and never placed has no row.\n";
         t = t + "        case None: { }\n";
         t = t + "    };\n";
         t = t + "}\n";
@@ -2050,6 +2174,8 @@ fn ImportSet worldImports(const ref string game, const ref DynamicArray<Family> 
     // The loader's `startWorld` lays the world record over each world component (rendering.md § Decided, 2026-12-04).
     if (s.worldComponents().length() > 0) { imports.add(path: inRoot(game: game, name: "startWorld")); }
     if (anyAdd(families: families, s: s)) { imports.add(path: inRoot(game: game, name: addedPass())); }
+    if (anyRemove(families: families, s: s)) { imports.add(path: inRoot(game: game, name: removedPass())); }
+    imports.add(path: "kyoten::world::Place");
     if (anyRelative(families: families)) {
         imports.add(path: inRoot(game: game, name: placePass()));
         imports.add(path: inRoot(game: game, name: placeAbove()));
@@ -2184,7 +2310,9 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
     t = t + "    friend " + requestsPass() + "[" + fields + "];\n";
     t = t + "    friend " + extractPass() + "[" + fields + "];\n";
     bool gains = anyAdd(families: families, s: s);
+    bool removing = anyRemove(families: families, s: s);
     if (gains) { t = t + "    friend " + addedPass() + "[" + fields + ", lookup];\n"; }
+    if (removing) { t = t + "    friend " + removedPass() + "[" + fields + ", lookup];\n"; }
     if (anyRelative(families: families)) {
         t = t + "    friend " + placePass() + "[" + fields + "];\n";
         t = t + "    friend " + placeAbove() + "[" + fields + ", lookup];\n";
@@ -2295,6 +2423,36 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
         t = t + "        return refused;\n";
         t = t + "    }\n";
     }
+    string placeType = imports.nameOf(path: "kyoten::world::Place");
+    string handles = imports.nameOf(path: "std::collections::DynamicArray");
+    t = t + "\n    // The row `who` names taken off the end of its table, where a tree's rows are made, newest last, and its handle\n";
+    t = t + "    // answering gone for good, its slot never issued again until `Destroy` (content-delivery-tool.md § Decided,\n";
+    t = t + "    // 2026-12-21, question 32)" + (reserving.length() > 0 ? "; a handle reserved and never placed, gone the same way" : "")
+        + ".\n";
+    t = t + "    public fn void unmake(" + handle + " who) {\n";
+    t = t + "        Optional<" + placeType + "> found = this.lookup.locate(who: who);\n";
+    t = t + "        match (found) {\n";
+    t = t + "            case Some(value: at): {\n";
+    isize table = 0;
+    foreach (const ref Family f in families.iterConst()) {
+        t = t + "                if (at.table == ${table}) { this." + tableField(f: f) + ".takeLast(chunk: at.chunk, row: at.row); }\n";
+        table = table + 1;
+    }
+    t = t + "            }\n";
+    t = t + "            case None: { }\n";
+    t = t + "        };\n";
+    t = t + "        this.lookup.retire(who: who);\n";
+    t = t + "    }\n";
+    t = t + "\n    // A tree that could not be made whole taken back out (question 32): each row in `made`, newest first, its remove\n";
+    t = t + "    // hooks run, then taken off the end of its table, its handle gone for good.\n";
+    t = t + "    public fn void takeBack(const ref " + handles + "<" + handle + "> made) {\n";
+    t = t + "        isize i = made.length();\n";
+    t = t + "        while (i > 0) {\n";
+    t = t + "            i = i - 1;\n";
+    if (removing) { t = t + "            " + removedPass() + "(w: this, who: made[i]);\n"; }
+    t = t + "            this.unmake(who: made[i]);\n";
+    t = t + "        }\n";
+    t = t + "    }\n";
     t = t + "}\n";
     return t;
 }

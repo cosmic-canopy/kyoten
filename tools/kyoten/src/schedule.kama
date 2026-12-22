@@ -227,6 +227,8 @@ type resource Schedule {
     public const fn const ref DynamicArray<Hook> hooks() { return this.hookList; }
     // The index of the add hook of the component at `path` in `hooks()`, or -1 when it has none.
     public const fn isize addHookAt(const ref string path) { return this.hookAt(path: path, on: HookOn::Added); }
+    // The index of the remove hook of the component at `path` in `hooks()`, or -1 when it has none.
+    public const fn isize removeHookAt(const ref string path) { return this.hookAt(path: path, on: HookOn::Removed); }
     // The index of the value hook of the component at `path` in `hooks()`, or -1 when it has none.
     public const fn isize valueHookAt(const ref string path) { return this.hookAt(path: path, on: HookOn::ValueReceived); }
     const fn isize hookAt(const ref string path, HookOn on) {

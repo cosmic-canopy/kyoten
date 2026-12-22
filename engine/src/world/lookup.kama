@@ -10,6 +10,8 @@
 // - **Reserved before its row** (components § Decided, 2026-12-13, question 2): a handle may be issued before its row is
 //   made and placed once it is, so a tree's rows are made whole, each holding the handles of the others. A reserved
 //   handle answers gone until it is placed, and reserving then placing issues the handles issuing would.
+// - **Retired for good** (content-delivery-tool.md § Decided, 2026-12-21, question 32): a tree taken back out retires
+//   its handles, each slot's generation bumped and its place cleared, the slot never issued again.
 // - **Left to their rows:** freeing a slot, which bumps its generation and lets the lowest free slot be issued again,
 //   and moving a row (swap-and-pop, a zone or layer change) come with `Destroy` and the queues; an unloaded answer, and
 //   the lookup's own ceiling, with KYR-61. The places are fixed widths, since a save will hold the slots of unloaded
@@ -78,6 +80,18 @@ type resource Lookup {
         if (this.generations[slot] != who.generation()) { return Optional::None; }
         if (this.places[slot].table < 0) { return Optional::None; }
         return Optional::Some(value: this.places[slot]);
+    }
+
+    // `who` gone for good, as a tree taken back out leaves its handles (content-delivery-tool.md § Decided, 2026-12-21,
+    // question 32): its slot's generation bumped and its place cleared, the slot never issued again until `Destroy`
+    // frees slots. A handle reserved and never placed goes the same way, and one already gone, or never issued, changes
+    // nothing.
+    public fn void retire(Handle who) {
+        if (who.slot() >= cast<uint32>(this.places.length())) { return; }
+        isize slot = cast<isize>(who.slot());
+        if (this.generations[slot] != who.generation()) { return; }
+        this.generations[slot] = this.generations[slot] + 1;
+        this.places[slot] = unplaced();
     }
 
     // How many slots have been issued.

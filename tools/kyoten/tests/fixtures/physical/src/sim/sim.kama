@@ -169,6 +169,8 @@ type resource Fake implements PhysicsBackend<This> {
     }
 
     public fn void removeBody(BodyId body) {
+        uint64 id = body.raw();
+        println(s: "remove body: ${id}");
         this.held = this.held - 1;
         Optional<Kept> gone = this.bodies.remove(key: body.raw());
     }

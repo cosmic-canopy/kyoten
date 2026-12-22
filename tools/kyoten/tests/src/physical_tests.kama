@@ -129,6 +129,25 @@ fn string cartScene() {
             + "    \"cart\": { \"prefab\": \"cart\", \"values\": { \"WorldTransform\": { \"position\": { \"x\": 3, \"y\": 2 } } } },\n");
 }
 
+// The content record a run writes over `physical`'s to hold trees a gain hook refuses (content-delivery-tool.md § Decided,
+// 2026-12-21, question 32): a cart, a dynamic body, whose `bed` is a shape of it and whose `wheel`, of density 0, the
+// fake refuses as a shape; and a crate whose own body goes in and whose own collider, of density 0, is refused.
+fn string refusedRecord() {
+    return physicalRecord().replace(old: "\"player\": { \"Character\": {} }",
+        with: "\"player\": { \"Character\": {} },\n"
+            + "               \"cart\": { \"Body\": {}, \"children\": {\n"
+            + "                   \"bed\": { \"RelativeTransform\": { \"position\": { \"y\": 0.5 } }, \"Collider\": {} },\n"
+            + "                   \"wheel\": { \"RelativeTransform\": { \"position\": { \"x\": 1 } }, \"Collider\": { \"density\": 0 } } } },\n"
+            + "               \"crate\": { \"Body\": {}, \"Collider\": { \"density\": 0 } }");
+}
+
+// The scene a run writes over `physical`'s to place the cart and the crate alone.
+fn string refusedScene() {
+    return "{ \"place\": {\n"
+        + "    \"cart\": { \"prefab\": \"cart\", \"values\": { \"WorldTransform\": { \"position\": { \"x\": 3, \"y\": 2 } } } },\n"
+        + "    \"crate\": { \"prefab\": \"crate\", \"values\": { \"WorldTransform\": { \"position\": { \"y\": 5 } } } } } }\n";
+}
+
 // The scene `physical` holds, which a test writes over for one run, then puts back.
 fn string sceneRecord() {
     return "{ \"place\": {\n"
@@ -352,6 +371,45 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
     string scene = s.fixture(at: "physical/content/scenes/hello/zone.0.0.records.json");
     check(t: t, name: "physical: its scene is the one the tests put back", ok: read(path: scene) == sceneRecord(),
           why: scene + " was changed: restore it from git");
+
+    // A tree a gain hook refuses, taken back out (content-delivery-tool.md § Decided, 2026-12-21, question 32): the
+    // cart's wheel refused, its bed's shape and the cart's body are removed, newest first; the crate's own collider
+    // refused, its own body is removed; then the load is refused, as any refusal before the first step is.
+    write(path: record, text: refusedRecord());
+    write(path: scene, text: refusedScene());
+    DynamicArray<string> refusing = DynamicArray.empty();
+    Ran takenBack = s.kyoten(command: "run", game: "physical", more: toTheGame(flags: give refusing, options: physicalOptions()));
+    write(path: scene, text: sceneRecord());
+    write(path: record, text: physicalRecord());
+    ranAs(t: t, name: "physical: a child's collider refused refuses the load, naming the placement, the child, the hook and why",
+          r: takenBack, want: 1,
+          says: "kyoten: refused at load: content/scenes/hello/zone.0.0.records.json: placement `cart`, child `cart/wheel`: `Collider`'s add hook `kyoten::physics::addCollider` refused it: ");
+    says(t: t, name: "physical: a row's own collider refused after its own body went in refuses the load the same way", r: takenBack,
+         words: allOf(a: "placement `crate`: `Collider`'s add hook `kyoten::physics::addCollider` refused it: ", b: "", c: ""));
+    DynamicArray<string> bodyLines = DynamicArray.empty();
+    foreach (string line in takenBack.said().split(separator: "\n")) {
+        string l = line.trimEnd();
+        if (l.startsWith(prefix: "dynamic: ") || l.startsWith(prefix: "shape: ") || l.startsWith(prefix: "remove shape: ")
+            || l.startsWith(prefix: "remove body: ")) { bodyLines.add(item: copy l); }
+    }
+    string seen = "";
+    foreach (const ref string l in bodyLines.iterConst()) { seen = seen + l + "; "; }
+    bool sixLines = bodyLines.length() == 6;
+    string cartShape = sixLines ? copy bodyLines[1] : "";
+    string cartBody = "";
+    if (cartShape.startsWith(prefix: "shape: of body ")) {
+        string rest = cartShape.substring(start: 15, end: cartShape.length());
+        Optional<isize> space = rest.find(substring: " ");
+        cartBody = match (space) { case Some(value: at): rest.substring(start: 0, end: at); case None: ""; };
+    }
+    check(t: t, name: "physical: a tree whose child's collider is refused is taken back out: the bed's shape removed, then the cart's body, newest first",
+          ok: sixLines && bodyLines[0] == "dynamic: at 300 200 0" && !cartBody.isEmpty()
+              && bodyLines[2] == "remove shape: of body " + cartBody && bodyLines[3] == "remove body: " + cartBody,
+          why: "the bodies' lines: " + seen);
+    check(t: t, name: "physical: a row whose own collider is refused has its own body removed, and nothing of the refused collider's",
+          ok: sixLines && bodyLines[4] == "dynamic: at 0 500 0" && bodyLines[5].startsWith(prefix: "remove body: ")
+              && bodyLines[5] != bodyLines[3],
+          why: "the bodies' lines: " + seen);
     write(path: record, text: bodiesRecord());
     write(path: scene, text: bodiesScene());
     DynamicArray<string> bodied = DynamicArray.empty();

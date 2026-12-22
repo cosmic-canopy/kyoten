@@ -702,7 +702,9 @@ fn string loaderMakeAndPlace(const ref ImportSet names, const ref string game, c
             ? "DynamicArray<string> refused = world.added(who: h); foreach (const ref string r in refused.iterConst()) { no.add(where: file, what: what + \": \" + r); } "
             : "";
         string claim = camera.isEmpty() ? "" : "cameras.claim(player: player, view: view, what: what, file: file, no: no); ";
-        string took = hooked ? "if (refused.length() > 0) { return Optional::None; } return Optional::Some(value: h);"
+        // A row a hook refused, its own hooks' work undone (`added`), comes off its table at once
+        // (content-delivery-tool.md § Decided, 2026-12-21, question 32).
+        string took = hooked ? "if (refused.length() > 0) { world.unmake(who: h); return Optional::None; } return Optional::Some(value: h);"
                              : "return Optional::Some(value: h);";
         t = t + "    match (made) {\n";
         t = t + "        case Some(value: h): { " + added + claim + took + " }\n";
@@ -811,6 +813,9 @@ fn string loaderTrees(const ref ImportSet names, const ref string game, const re
         if (child && above) { params = params + "const ref " + names.nameOf(path: "kyoten::frame::WorldPlace") + " under, "; }
         if (child && reserved) { params = params + "const ref " + names.nameOf(path: "std::collections::DynamicArray") + "<" + handle + "> tree, "; }
         if (bodied) { params = params + handle + " bodyUp, "; }
+        // The rows its tree made so far, which a child adds its own to, for the root to take back out if one is refused.
+        string rowList = names.nameOf(path: "std::collections::DynamicArray") + "<" + handle + ">";
+        if (child) { params = params + "ref " + rowList + " madeRows, "; }
         t = t + "// `" + e + "`" + (child ? ", `" + parentOf(path: e) + "`'s child," : "") + " and its children.\n";
         t = t + "fn isize " + treeFn(entity: e) + "(ref GameWorld world, const ref Prefabs prefabs, " + params
             + "const ref string what, const ref string file, ref CameraClaims cameras, ref LoadRefusals no) {\n";
@@ -854,15 +859,30 @@ fn string loaderTrees(const ref ImportSet names, const ref string game, const re
         string made = child
             ? makeFn(f: families[at]) + "(world: world, row: row, " + who + "parent: up, what: what + \", child `" + e + "`\", file: file, cameras: cameras, no: no)"
             : makeFn(f: families[at]) + "(world: world, row: row, " + who + "what: what, file: file, cameras: cameras, no: no)";
-        if (kids.length() == 0) {
+        if (kids.length() == 0 && !child) {
+            // A tree of one entity: its row, which `make_` takes back out itself when a hook refuses it.
             t = t + "    Optional<" + handle + "> made = " + made + ";\n";
             t = t + "    return match (made) { case Some(value: h): 1; case None: 0; };\n";
             t = t + "}\n\n";
             continue;
         }
+        if (kids.length() == 0) {
+            t = t + "    Optional<" + handle + "> made = " + made + ";\n";
+            t = t + "    match (made) {\n";
+            t = t + "        case Some(value: h): {\n";
+            t = t + "            madeRows.add(item: h);\n";
+            t = t + "            return 1;\n";
+            t = t + "        }\n";
+            t = t + "        case None: { return 0; }\n";
+            t = t + "    };\n";
+            t = t + "}\n\n";
+            continue;
+        }
+        if (!child) { t = t + "    " + rowList + " madeRows = " + names.nameOf(path: "std::collections::DynamicArray") + ".empty();\n"; }
         t = t + "    Optional<" + handle + "> made = " + made + ";\n";
         t = t + "    match (made) {\n";
         t = t + "        case Some(value: h): {\n";
+        t = t + "            madeRows.add(item: h);\n";
         t = t + "            isize n = 1;\n";
         foreach (const ref string k in kids.iterConst()) {
             string under = placedAbove(families: families, entity: k) ? copy kidPlace : "";
@@ -871,12 +891,34 @@ fn string loaderTrees(const ref ImportSet names, const ref string game, const re
             string kidBody = "";
             if (!bodyAbove(families: families, entity: k).isEmpty()) { kidBody = ownBody ? "bodyUp: h, " : "bodyUp: bodyUp, "; }
             t = t + "            n = n + " + treeFn(entity: k) + "(world: world, prefabs: prefabs, up: h, " + under + kidTree + kidBody
-                + "what: what, file: file, cameras: cameras, no: no);\n";
+                + "madeRows: madeRows, what: what, file: file, cameras: cameras, no: no);\n";
         }
-        t = t + "            return n;\n";
+        if (child) {
+            t = t + "            return n;\n";
+            t = t + "        }\n";
+            t = t + "        case None: { return 0; }\n";
+            t = t + "    };\n";
+            t = t + "}\n\n";
+            continue;
+        }
+        isize count = order.length();
         t = t + "        }\n";
-        t = t + "        case None: { return 0; }\n";
+        t = t + "        case None: { }\n";
         t = t + "    };\n";
+        t = t + "    // A tree is made whole, or taken back out: a row refused, by a hook or a full table, leaves none of it\n";
+        t = t + "    // (content-delivery-tool.md § Decided, 2026-12-21, question 32).\n";
+        t = t + "    if (madeRows.length() < ${count}) {\n";
+        t = t + "        world.takeBack(made: madeRows);\n";
+        if (reserved) {
+            t = t + "        isize given = 0;\n";
+            t = t + "        while (given < tree.length()) {\n";
+            t = t + "            world.unmake(who: tree[given]);\n";
+            t = t + "            given = given + 1;\n";
+            t = t + "        }\n";
+        }
+        t = t + "        return 0;\n";
+        t = t + "    }\n";
+        t = t + "    return ${count};\n";
         t = t + "}\n\n";
     }
     return t;

@@ -1,3 +1,3 @@
 { "components": { "Log": { "store": "World" }, "Mark": { "onAdd": "marked" }, "Aim": { "onAdd": "aimed" },
-                  "Quiet": { "onRemove": "hushed" } },
+                  "Quiet": { "onRemove": "hushed" }, "Ward": { "onAdd": "warded", "onRemove": "unwarded" } },
   "processors": { "report": { "phase": "Output" } } }

@@ -145,10 +145,13 @@ unsafe fn void stagedRuns(ref Tally t, ref Setup s) {
     check(t: t, name: "staged: a dependency's processors are scheduled from records files holding no component, its group's and its rate's in files of their own",
           ok: passes.contains(substring: "run_solver_extra_touch(") && passes.contains(substring: "run_solver_idle("),
           why: "no call of `solver::extra::touch` or `solver::idle` in: " + passes);
-    check(t: t, name: "staged: a remove hook is checked and called nowhere until `Destroy` and `Remove<C>` are built",
-          ok: passes.contains(substring: "run_solver_track(") && !passes.contains(substring: "untrack")
-              && !passes.contains(substring: "hushed"),
-          why: "a call of `solver::track`, and none of `solver::untrack` or `staged::sim::hushed`, wanted in: " + passes);
+    // A remove hook runs only as a row is taken back out (content-delivery-tool.md § Decided, 2026-12-21, question 32),
+    // until `Destroy` and `Remove<C>` are built: a load that refuses nothing hears none (`reported`).
+    check(t: t, name: "staged: a remove hook is called where a row is taken back out, and a load that refuses nothing runs none",
+          ok: passes.contains(substring: "run_solver_track(") && passes.contains(substring: "fn void pass_removed(")
+              && passes.contains(substring: "run_solver_untrack(") && passes.contains(substring: "run_staged_sim_hushed(")
+              && !native.says(what: "hushed: "),
+          why: "a call of `solver::track`, and `pass_removed` calling `solver::untrack` and `staged::sim::hushed`, wanted in: " + passes);
     check(t: t, name: "staged: the generated passes import no backend, a generic processor called with the world component alone",
           ok: !passes.contains(substring: "staged::sim::Quick"),
           why: "`staged::sim::Quick`, the backend the game names, is imported in: " + passes);
@@ -202,6 +205,26 @@ unsafe fn void stagedRuns(ref Tally t, ref Setup s) {
           ok: full.says(what: "kyoten: refused at load: ") && !full.says(what: "placement `left`")
               && !full.says(what: "placement `middle`") && !full.says(what: "report: "),
           why: full.said());
+    // A row a gain hook refuses has what its own hooks did undone, newest first (content-delivery-tool.md § Decided,
+    // 2026-12-21, question 32): `Quiet`'s remove hook, with no add hook before it, runs, and `Ward`'s, whose add hook
+    // refused the row, never does; a row whose hooks all took is left as it is, and the load is refused.
+    string scene = s.fixture(at: "staged/content/scenes/hello/zone.0.0.records.json");
+    string sceneWas = read(path: scene);
+    write(path: record, text: heldRecord().replace(old: "\"Quiet\": {} } },",
+        with: "\"Quiet\": {} }, \"gate\": { \"Quiet\": {}, \"Ward\": { \"refuse\": true } }, \"post\": { \"Quiet\": {}, \"Ward\": {} } },"));
+    write(path: scene, text: "{ \"place\": { \"g\": { \"prefab\": \"gate\" }, \"w\": { \"prefab\": \"post\" } } }\n");
+    DynamicArray<string> wards = DynamicArray.empty();
+    Ran warded = s.kyoten(command: "run", game: "staged", more: toTheGame(flags: give wards, options: stagedOptions()));
+    write(path: scene, text: sceneWas);
+    write(path: record, text: heldRecord());
+    ranAs(t: t, name: "staged: a row its own add hook refuses refuses the load, naming the placement, the hook and why",
+          r: warded, want: 1,
+          says: "kyoten: refused at load: content/scenes/hello/zone.0.0.records.json: placement `g`: `Ward`'s add hook `staged::sim::warded` refused it: its ward refuses it, as its record asks");
+    check(t: t, name: "staged: a row refused runs the remove hooks of what its own hooks did, and never the refusing hook's",
+          ok: warded.says(what: "hushed: 2") && !warded.says(what: "unwarded: "),
+          why: warded.said());
+    check(t: t, name: "staged: a row whose hooks all took is not taken out with one refused beside it",
+          ok: !warded.says(what: "hushed: 3"), why: warded.said());
     // No world record: each world component's settings' defaults, the stage's limit of 10, which `Quick` refuses, naming
     // the game's root records file, where its backend is named.
     write(path: record, text: "{ \"prefabs\": { \"crate\": { \"solver::Body\": {} }, \"barrel\": { \"solver::Body\": {}, \"Mark\": {}, \"Aim\": {}, \"Quiet\": {} } } }\n");

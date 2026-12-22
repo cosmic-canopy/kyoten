@@ -5,7 +5,8 @@
 import { core::println, kyoten::frame::Handle, kyoten::world::ZoneGrid, solver::Solver, solver::Stage, solver::Journal,
          solver::StageSettings, solver::StageRefused, solver::Body };
 
-export { Quick, LogSettings, LogRefused, Log, Mark, marked, Aim, aimed, Quiet, hushed, report };
+export { Quick, LogSettings, LogRefused, Log, Mark, marked, Aim, aimed, Quiet, hushed, Ward, WardRefused, warded, unwarded,
+         report };
 
 // A backend that counts what it solves, and refuses a limit above 8, so the settings' own 10 is refused when no world
 // record lowers it.
@@ -64,11 +65,36 @@ fn void aimed(ref Stage<Quick> stage, const ref ZoneGrid grid, Handle me) {
     stage.hearZones(size: grid.size());
 }
 
-// A component with a remove hook alone, which no row runs at load.
+// A component with a remove hook alone, which a row taken back out runs, saying so as it does
+// (content-delivery-tool.md § Decided, 2026-12-21, question 32).
 @generate(Serializable, Deserializable)
 type value Quiet { @field public int32 n = 0; public default ctor make() { } }
 
-fn void hushed(ref Stage<Quick> stage, Handle me) { stage.hear(what: "hushed", slot: me.slot()); }
+fn void hushed(ref Stage<Quick> stage, Handle me) {
+    stage.hear(what: "hushed", slot: me.slot());
+    uint32 slot = me.slot();
+    println(s: "hushed: ${slot}");
+}
+
+// A ward, whose add hook refuses its row when its record says so, and whose remove hook says so as it runs: so a load
+// shows which remove hooks a row refused at load ran (content-delivery-tool.md § Decided, 2026-12-21, question 32).
+@generate(Serializable, Deserializable)
+type value Ward { @field public bool refuse = false; public default ctor make() { } }
+
+type enum WardRefused implements Error {
+    Asked;
+    public const fn string message() { match (this) { case Asked: { return "its ward refuses it, as its record asks"; } }; }
+}
+
+fn Result<Unit, WardRefused> warded(Handle me, const ref Ward ward) {
+    if (ward.refuse) { return Result::Err(error: WardRefused::Asked); }
+    return Result::Ok(value: Unit::Unit);
+}
+
+fn void unwarded(Handle me) {
+    uint32 slot = me.slot();
+    println(s: "unwarded: ${slot}");
+}
 
 // Once a frame: how many bodies the stage solved, how often it steadied and gathered, what the journal noted, the limit
 // the world record set, and the log's lines; and the zone size the scene's grid holds, and the one `aimed` read.
