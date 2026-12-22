@@ -1,0 +1,117 @@
+// kyoten::frame::Model — a model file read: each of its meshes by the file's name for it, each with its primitives'
+// vertices, indices and materials, as plain data the simulation holds (content-delivery-tool.md § Decided, 2026-12-22,
+// question 33). The second kind of asset, `Asset<Model>`, after `Bytes`.
+//
+// - **Read once, outside the simulation's fence:** a glTF or GLB is parsed by `kyoten::content`'s reader through
+//   `@kama/graphics`' glTF loader, which needs JSON and the file's bytes the fence keeps out, and copied into this, so a
+//   processor reads it from `Assets<Model>`, the platform builds its GPU geometry from it once per mesh, and physics its
+//   colliders (part 3). The frame tier names no library, so a game's processors never see `@kama/graphics`.
+// - **A primitive keeps every attribute the file gives it,** each value a `float32`, and its indices, so nothing the
+//   file says is dropped on the way in; what is drawn of them is the platform's. Each is named as three.js and
+//   `@kama/graphics` name glTF's (`position`, `normal`, `uv`, `color`, `tangent`, `skinIndex`, `skinWeight`, and any
+//   other lowercased), the names the drawing reads.
+// - **Its material is the file's,** a `Material`, its colours in sRGB as a record writes one. A primitive the file
+//   gives no material holds glTF's own default, which the spec defines (question 34's settled items).
+// - **A mesh is found by its name:** `meshAt` answers -1 for a name the file does not hold. The build refuses a record
+//   naming one, or one the file holds twice (question 35).
+
+import { AssetKind, Material, std::collections::DynamicArray };
+
+export { Model, ModelMesh, ModelPrimitive, ModelAttribute, ModelTopology };
+
+// How a primitive's vertices are joined, as glTF's `mode` says.
+type enum ModelTopology { Points, Lines, LineLoop, LineStrip, Triangles, TriangleStrip, TriangleFan }
+
+// One attribute of a primitive's vertices: its name (`position`), how many values a vertex has (3 for a position), and
+// the values, a vertex after another.
+type resource ModelAttribute implements Sendable {
+    string attributeName = "";
+    int32 width = 0;
+    DynamicArray<float32> valueList = DynamicArray.empty();
+
+    public ctor of(string name, int32 itemSize, DynamicArray<float32> values) {
+        this.attributeName = give name;
+        this.width = itemSize;
+        this.valueList = give values;
+    }
+
+    public const fn const ref string name() { return this.attributeName; }
+    public const fn int32 itemSize() { return this.width; }
+    public const fn const ref DynamicArray<float32> values() { return this.valueList; }
+    // How many vertices it gives values for.
+    public const fn isize count() { return this.width > 0 ? this.valueList.length() / cast<isize>(this.width) : 0; }
+}
+
+// One primitive of a mesh: its attributes, its indices (none when its vertices are drawn in order), how they are
+// joined, and its material.
+type resource ModelPrimitive implements Sendable {
+    DynamicArray<ModelAttribute> attributeList = DynamicArray.empty();
+    DynamicArray<uint32> indexList = DynamicArray.empty();
+    ModelTopology joined = ModelTopology::Triangles;
+    Material look;
+
+    public ctor of(DynamicArray<ModelAttribute> attributes, DynamicArray<uint32> indices, ModelTopology topology,
+                   Material material) {
+        this.attributeList = give attributes;
+        this.indexList = give indices;
+        this.joined = topology;
+        this.look = material;
+    }
+
+    public const fn const ref DynamicArray<ModelAttribute> attributes() { return this.attributeList; }
+    public const fn const ref DynamicArray<uint32> indices() { return this.indexList; }
+    public const fn ModelTopology topology() { return this.joined; }
+    public const fn Material material() { return this.look; }
+
+    // Where the attribute of this name is in `attributes()`, or -1 when the primitive has none.
+    public const fn isize attributeAt(const ref string name) {
+        isize i = 0;
+        while (i < this.attributeList.length()) {
+            if (this.attributeList[i].name() == name) { return i; }
+            i = i + 1;
+        }
+        return -1;
+    }
+
+    // How many vertices it has: its `position`'s count, which glTF requires.
+    public const fn isize vertexCount() {
+        isize at = this.attributeAt(name: "position");
+        return at < 0 ? 0 : this.attributeList[at].count();
+    }
+}
+
+// One mesh of a model: the file's name for it, and its primitives in the file's order.
+type resource ModelMesh implements Sendable {
+    string meshName = "";
+    DynamicArray<ModelPrimitive> primitiveList = DynamicArray.empty();
+
+    public ctor of(string name, DynamicArray<ModelPrimitive> primitives) {
+        this.meshName = give name;
+        this.primitiveList = give primitives;
+    }
+
+    public const fn const ref string name() { return this.meshName; }
+    public const fn const ref DynamicArray<ModelPrimitive> primitives() { return this.primitiveList; }
+}
+
+type resource Model implements AssetKind<This>, Sendable {
+    DynamicArray<ModelMesh> meshList = DynamicArray.empty();
+
+    // The files it reads: a GLB, or a glTF with its other files beside it.
+    public comptime string extensions = "glb gltf";
+
+    public ctor of(DynamicArray<ModelMesh> meshes) { this.meshList = give meshes; }
+
+    // Its meshes, in the file's order.
+    public const fn const ref DynamicArray<ModelMesh> meshes() { return this.meshList; }
+
+    // Where the mesh of this name is in `meshes()`, the first of it, or -1 when the file holds none of it.
+    public const fn isize meshAt(const ref string name) {
+        isize i = 0;
+        while (i < this.meshList.length()) {
+            if (this.meshList[i].name() == name) { return i; }
+            i = i + 1;
+        }
+        return -1;
+    }
+}

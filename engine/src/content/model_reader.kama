@@ -1,0 +1,129 @@
+// kyoten::content::ModelReader — a glTF or GLB file's bytes read into a `Model`, outside the simulation's fence
+// (content-delivery-tool.md § Decided, 2026-12-22, question 33): parsed by `@kama/graphics`' glTF loader, which takes
+// the bytes and a `Resolver` and needs no device, then each mesh copied into the frame tier's plain data, so neither the
+// simulation nor a game's processors see the library.
+//
+// - **It is `Model`'s reader,** `kyoten::frame::AssetReader<Model>`: `Model` is in the frame tier, which names no module
+//   above it, so the reader names the kind it reads, and the build finds it so.
+// - **Every attribute is kept,** each value a `float32`, a normalized integer as the number it stands for, by the name
+//   `@kama/graphics` gives it, three.js's (`position`, `normal`, `uv`, `color`…).
+// - **Each material is the file's,** its colours turned from glTF's linear factors into sRGB as a record writes them,
+//   by three.js's `LinearToSRGB`, which `@kama/graphics` turns back as it draws. Its alpha is not held until `Material`
+//   has one (its row).
+// - **A file glTF refuses is refused** with the loader's reason; an issue it reads past is printed by the loader's own
+//   notices, and the file read.
+// - A GLB's buffers are its own; a `.gltf`'s other files are question 37's, which hands them in with the model.
+
+import { kyoten::frame::AssetReader, kyoten::frame::Model, kyoten::frame::ModelMesh, kyoten::frame::ModelPrimitive,
+         kyoten::frame::ModelAttribute, kyoten::frame::ModelTopology, kyoten::frame::Material, kyoten::frame::Color,
+         std::collections::DynamicArray, std::memory::Owned, std::memory::Shared, std::math::pow,
+         graphics::BufferGeometry, graphics::BufferAttribute, graphics::AttributeArray, graphics::MeshStandardMaterial,
+         graphics::loaders::GLTFLoader, graphics::loaders::GLTF, graphics::loaders::GLTFError,
+         graphics::loaders::GLTFMesh, graphics::loaders::GLTFPrimitive, graphics::loaders::GLTFMode,
+         graphics::loaders::NoFiles };
+
+export { ModelReader };
+
+type resource ModelReader implements AssetReader<Model>, Sendable {
+    public ctor make() { }
+
+    public fn Result<Model, Owned<Error>> read(DynamicArray<uint8> bytes) { return modelOf(bytes: bytes); }
+}
+
+// The file's bytes parsed and each mesh copied out.
+unsafe fn Result<Model, Owned<Error>> modelOf(const ref DynamicArray<uint8> bytes) {
+    GLTFLoader loader = GLTFLoader.make();
+    NoFiles none = NoFiles.make();
+    Result<GLTF, GLTFError> parsed = loader.parse(bytes: bytes.view(), resolver: none);
+    match (give parsed) {
+        case Ok(value: gltf): {
+            DynamicArray<ModelMesh> meshes = DynamicArray.empty();
+            foreach (const ref GLTFMesh mesh in gltf.meshes().iterConst()) {
+                DynamicArray<ModelPrimitive> prims = DynamicArray.empty();
+                foreach (const ref GLTFPrimitive p in mesh.primitives().iterConst()) { prims.add(item: primitiveOf(p: p)); }
+                meshes.add(item: ModelMesh.of(name: mesh.name(), primitives: give prims));
+            }
+            return Result::Ok(value: Model.of(meshes: give meshes));
+        }
+        case Err(error: e): {
+            Owned<Error> why = give e;
+            return Result::Err(error: give why);
+        }
+    };
+}
+
+unsafe fn ModelPrimitive primitiveOf(const ref GLTFPrimitive p) {
+    const Shared<BufferGeometry> g = p.geometry();
+    const Shared<MeshStandardMaterial> m = p.material();
+    DynamicArray<ModelAttribute> attributes = DynamicArray.empty();
+    foreach (const ref string name in g.deref().attributeNames().iterConst()) {
+        attributes.add(item: attributeOf(name: name, a: g.deref().getAttribute(name: name)));
+    }
+    DynamicArray<uint32> indices = g.deref().hasIndex() ? indicesOf(a: g.deref().getIndex()) : DynamicArray.empty();
+    return ModelPrimitive.of(attributes: give attributes, indices: give indices, topology: topologyOf(mode: p.mode()),
+                             material: materialOf(m: m.deref()));
+}
+
+fn ModelAttribute attributeOf(const ref string name, const ref BufferAttribute a) {
+    return ModelAttribute.of(name: copy name, itemSize: cast<int32>(a.itemSize()), values: floatsOf(a: a));
+}
+
+// An attribute's values as `float32`s: a normalized integer as the number from 0 to 1, or -1 to 1, it stands for, as
+// glTF's accessors define it, and any other as its own value.
+fn DynamicArray<float32> floatsOf(const ref BufferAttribute a) {
+    bool norm = a.normalized();
+    DynamicArray<float32> out = DynamicArray.empty();
+    match (a.array()) {
+        case Float32(values: v): { out = copy v; }
+        case Uint8(values: v): { foreach (uint8 x in v) { out.add(item: norm ? cast<float32>(x) / 255.0 : cast<float32>(x)); } }
+        case Uint16(values: v): { foreach (uint16 x in v) { out.add(item: norm ? cast<float32>(x) / 65535.0 : cast<float32>(x)); } }
+        case Uint32(values: v): { foreach (uint32 x in v) { out.add(item: cast<float32>(x)); } }
+        case Int8(values: v): { foreach (int8 x in v) { out.add(item: norm ? atLeastMinusOne(f: cast<float32>(x) / 127.0) : cast<float32>(x)); } }
+        case Int16(values: v): { foreach (int16 x in v) { out.add(item: norm ? atLeastMinusOne(f: cast<float32>(x) / 32767.0) : cast<float32>(x)); } }
+    };
+    return out;
+}
+
+fn float32 atLeastMinusOne(float32 f) { return f < -1.0 ? -1.0 : f; }
+
+fn DynamicArray<uint32> indicesOf(const ref BufferAttribute a) {
+    DynamicArray<uint32> out = DynamicArray.empty();
+    match (a.array()) {
+        case Uint32(values: v): { out = copy v; }
+        case Uint16(values: v): { foreach (uint16 x in v) { out.add(item: cast<uint32>(x)); } }
+        case Uint8(values: v): { foreach (uint8 x in v) { out.add(item: cast<uint32>(x)); } }
+        case _: { }
+    };
+    return out;
+}
+
+fn ModelTopology topologyOf(GLTFMode mode) {
+    return match (mode) {
+        case Points: ModelTopology::Points;
+        case Lines: ModelTopology::Lines;
+        case LineLoop: ModelTopology::LineLoop;
+        case LineStrip: ModelTopology::LineStrip;
+        case Triangles: ModelTopology::Triangles;
+        case TriangleStrip: ModelTopology::TriangleStrip;
+        case TriangleFan: ModelTopology::TriangleFan;
+    };
+}
+
+// A linear channel in sRGB, as three.js's `LinearToSRGB`.
+fn float32 srgbOf(float32 c) {
+    float64 x = cast<float64>(c);
+    if (x < 0.0031308) { return cast<float32>(x * 12.92); }
+    return cast<float32>(1.055 * pow(x: x, y: 0.41666) - 0.055);
+}
+
+fn Material materialOf(const ref MeshStandardMaterial m) {
+    Material out = Material.make();
+    out.color = Color.of(red: srgbOf(c: m.color().linearR()), green: srgbOf(c: m.color().linearG()),
+                         blue: srgbOf(c: m.color().linearB()));
+    out.metallic = m.metalness();
+    out.roughness = m.roughness();
+    out.emissive = Color.of(red: srgbOf(c: m.emissive().linearR()), green: srgbOf(c: m.emissive().linearG()),
+                            blue: srgbOf(c: m.emissive().linearB()));
+    out.emissiveIntensity = m.emissiveIntensity();
+    return out;
+}

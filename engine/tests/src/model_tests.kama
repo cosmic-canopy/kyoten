@@ -1,0 +1,186 @@
+// A model, the second kind of asset, read once outside the simulation's fence into plain data (content-delivery-tool.md
+// § Decided, 2026-12-22, question 33): kyoten::content's reader parses a GLB through `@kama/graphics`' glTF loader and
+// copies each mesh into the frame tier's `Model`, each by the file's name, with its primitives' attributes, indices,
+// topology and material. The GLB is built here, from its JSON and its buffer, as `@kama/graphics`' own tests build theirs.
+
+import { Tally, kyoten::frame::Asset, kyoten::frame::Assets, kyoten::frame::Model, kyoten::frame::ModelMesh,
+         kyoten::frame::ModelPrimitive, kyoten::frame::ModelAttribute, kyoten::frame::ModelTopology,
+         kyoten::frame::Material, kyoten::content::ModelReader, std::collections::DynamicArray, std::memory::Owned };
+
+export { modelTests };
+
+fn void putU16(ref DynamicArray<uint8> into, uint16 v) {
+    into.add(item: truncate<uint8>(v));
+    into.add(item: truncate<uint8>(v >> 8));
+}
+
+fn void putU32(ref DynamicArray<uint8> into, uint32 v) {
+    into.add(item: truncate<uint8>(v));
+    into.add(item: truncate<uint8>(v >> 8));
+    into.add(item: truncate<uint8>(v >> 16));
+    into.add(item: truncate<uint8>(v >> 24));
+}
+
+fn void putF32(ref DynamicArray<uint8> into, float32 v) { putU32(into: ref into, v: bitcast<uint32>(v)); }
+
+// A chunk of a GLB: its length, its type, and `data` padded to 4 bytes with `pad`.
+fn void putChunk(ref DynamicArray<uint8> into, uint32 kind, const ref DynamicArray<uint8> data, uint8 pad) {
+    isize padded = (data.length() + 3) / 4 * 4;
+    putU32(into: ref into, v: cast<uint32>(padded));
+    putU32(into: ref into, v: kind);
+    for (isize i = 0; i < padded; i = i + 1) { into.add(item: i < data.length() ? data[i] : pad); }
+}
+
+// A GLB of `json` and its one buffer, `bin`.
+fn DynamicArray<uint8> glbOf(const ref string json, const ref DynamicArray<uint8> bin) {
+    DynamicArray<uint8> text = DynamicArray.empty();
+    foreach (uint8 b in json) { text.add(item: b); }
+    DynamicArray<uint8> chunks = DynamicArray.empty();
+    putChunk(into: ref chunks, kind: 0x4E4F534Aui32, data: text, pad: 0x20ui8);
+    putChunk(into: ref chunks, kind: 0x004E4942ui32, data: bin, pad: 0ui8);
+    DynamicArray<uint8> file = DynamicArray.empty();
+    putU32(into: ref file, v: 0x46546C67ui32);
+    putU32(into: ref file, v: 2ui32);
+    putU32(into: ref file, v: cast<uint32>(12 + chunks.length()));
+    foreach (uint8 b in chunks) { file.add(item: b); }
+    return file;
+}
+
+// A kit of two meshes: `crate`, a triangle with normals, 16-bit indices and the file's material `wood`; and `barrel`,
+// the same positions drawn in order with `wood`, then as a strip with colours in normalized bytes and no material.
+fn DynamicArray<uint8> kit() {
+    DynamicArray<uint8> bin = DynamicArray.empty();
+    putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 0.0);
+    putF32(into: ref bin, v: 1.0); putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 0.0);
+    putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 1.0); putF32(into: ref bin, v: 0.0);
+    for (isize i = 0; i < 3; i = i + 1) { putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 1.0); }
+    putU16(into: ref bin, v: 0ui16); putU16(into: ref bin, v: 1ui16); putU16(into: ref bin, v: 2ui16);
+    putU16(into: ref bin, v: 0ui16);
+    bin.add(item: 255ui8); bin.add(item: 0ui8); bin.add(item: 0ui8); bin.add(item: 255ui8);
+    bin.add(item: 0ui8); bin.add(item: 51ui8); bin.add(item: 0ui8); bin.add(item: 255ui8);
+    bin.add(item: 0ui8); bin.add(item: 0ui8); bin.add(item: 102ui8); bin.add(item: 255ui8);
+    string json = "{\"asset\":{\"version\":\"2.0\"},\"scene\":0,\"scenes\":[{\"nodes\":[0,1]}],"
+        + "\"nodes\":[{\"mesh\":0},{\"mesh\":1}],"
+        + "\"buffers\":[{\"byteLength\":92}],"
+        + "\"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":36},{\"buffer\":0,\"byteOffset\":36,\"byteLength\":36},"
+        + "{\"buffer\":0,\"byteOffset\":72,\"byteLength\":6},{\"buffer\":0,\"byteOffset\":80,\"byteLength\":12}],"
+        + "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\",\"min\":[0,0,0],\"max\":[1,1,0]},"
+        + "{\"bufferView\":1,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},"
+        + "{\"bufferView\":2,\"componentType\":5123,\"count\":3,\"type\":\"SCALAR\"},"
+        + "{\"bufferView\":3,\"componentType\":5121,\"normalized\":true,\"count\":3,\"type\":\"VEC4\"}],"
+        + "\"materials\":[{\"name\":\"wood\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.5,0.25,0.125,1],"
+        + "\"metallicFactor\":0.25,\"roughnessFactor\":0.75},\"emissiveFactor\":[0.25,0,0]}],"
+        + "\"meshes\":[{\"name\":\"crate\",\"primitives\":[{\"attributes\":{\"POSITION\":0,\"NORMAL\":1},\"indices\":2,\"material\":0}]},"
+        + "{\"name\":\"barrel\",\"primitives\":[{\"attributes\":{\"POSITION\":0},\"material\":0},"
+        + "{\"attributes\":{\"POSITION\":0,\"COLOR_0\":3},\"mode\":5}]}]}";
+    return glbOf(json: json, bin: bin);
+}
+
+fn bool near(float32 a, float32 b) {
+    float32 d = a - b;
+    return d < 0.001 && d > -0.001;
+}
+
+// The values of the attribute `name` of `p`, or none when it has none.
+fn DynamicArray<float32> valuesOf(const ref ModelPrimitive p, const ref string name) {
+    isize at = p.attributeAt(name: name);
+    if (at < 0) { return DynamicArray.empty(); }
+    return copy p.attributes()[at].values();
+}
+
+fn bool sameFloats(const ref DynamicArray<float32> got, const ref DynamicArray<float32> want) {
+    if (got.length() != want.length()) { return false; }
+    for (isize i = 0; i < got.length(); i = i + 1) { if (!near(a: got[i], b: want[i])) { return false; } }
+    return true;
+}
+
+fn DynamicArray<float32> floats3(float32 a, float32 b, float32 c, float32 d, float32 e, float32 f, float32 g, float32 h,
+                                 float32 i) {
+    DynamicArray<float32> v = DynamicArray.empty();
+    v.add(item: a); v.add(item: b); v.add(item: c); v.add(item: d); v.add(item: e); v.add(item: f); v.add(item: g);
+    v.add(item: h); v.add(item: i);
+    return v;
+}
+
+// The crate's one primitive: its positions, normals, indices and material.
+fn void crateCases(ref Tally t, const ref ModelPrimitive crate) {
+    DynamicArray<float32> at = valuesOf(p: crate, name: "position");
+    bool placed = sameFloats(got: at, want: floats3(a: 0.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0, g: 0.0, h: 1.0, i: 0.0));
+    isize width = crate.attributeAt(name: "position") < 0 ? 0 : cast<isize>(crate.attributes()[crate.attributeAt(name: "position")].itemSize());
+    t.verdict(name: "ModelReader: a primitive keeps its positions, three a vertex, by the name `@kama/graphics` gives them",
+              why: placed && width == 3 && crate.vertexCount() == 3 ? "" : "its positions are otherwise");
+    DynamicArray<float32> up = valuesOf(p: crate, name: "normal");
+    t.verdict(name: "ModelReader: and its normals",
+              why: sameFloats(got: up, want: floats3(a: 0.0, b: 0.0, c: 1.0, d: 0.0, e: 0.0, f: 1.0, g: 0.0, h: 0.0, i: 1.0)) ? "" : "its normals are otherwise");
+    bool indexed = crate.indices().length() == 3 && crate.indices()[0] == 0 && crate.indices()[1] == 1 && crate.indices()[2] == 2;
+    t.verdict(name: "ModelReader: indices written in 16 bits are held as uint32s", why: indexed ? "" : "its indices are otherwise");
+
+    Material wood = crate.material();
+    // glTF's factors are linear: 0.5, 0.25 and 0.125 are 0.7354, 0.5371 and 0.3886 in sRGB, and the emissive's 0.25 is
+    // 0.5371, as three.js's `LinearToSRGB` gives them.
+    bool tinted = near(a: wood.color.r, b: 0.7354) && near(a: wood.color.g, b: 0.5371) && near(a: wood.color.b, b: 0.3886);
+    bool factors = near(a: wood.metallic, b: 0.25) && near(a: wood.roughness, b: 0.75);
+    bool glows = near(a: wood.emissive.r, b: 0.5371) && near(a: wood.emissive.g, b: 0.0) && near(a: wood.emissiveIntensity, b: 1.0);
+    t.verdict(name: "ModelReader: a primitive's material is the file's, its colours turned from glTF's linear into sRGB",
+              why: tinted && factors && glows ? "" : "its material is otherwise");
+
+}
+
+// The barrel's two primitives: drawn in order with the file's material, then as a strip with no material.
+fn void barrelCases(ref Tally t, const ref ModelPrimitive drawn, const ref ModelPrimitive strip) {
+    t.verdict(name: "ModelReader: a primitive with no indices holds none, its vertices drawn in order",
+              why: drawn.indices().length() == 0 && drawn.vertexCount() == 3 ? "" : "it holds indices");
+    bool joined = drawn.topology() == ModelTopology::Triangles && strip.topology() == ModelTopology::TriangleStrip;
+    t.verdict(name: "ModelReader: a primitive's topology is glTF's mode, triangles by default", why: joined ? "" : "it joins them otherwise");
+    Material plain = strip.material();
+    bool fallback = near(a: plain.color.r, b: 1.0) && near(a: plain.color.g, b: 1.0) && near(a: plain.color.b, b: 1.0)
+        && near(a: plain.metallic, b: 1.0) && near(a: plain.roughness, b: 1.0);
+    t.verdict(name: "ModelReader: a primitive the file gives no material holds glTF's default: white, metallic and rough",
+              why: fallback ? "" : "it holds another");
+    DynamicArray<float32> colours = valuesOf(p: strip, name: "color");
+    DynamicArray<float32> want = DynamicArray.empty();
+    want.add(item: 1.0); want.add(item: 0.0); want.add(item: 0.0); want.add(item: 1.0);
+    want.add(item: 0.0); want.add(item: 0.2); want.add(item: 0.0); want.add(item: 1.0);
+    want.add(item: 0.0); want.add(item: 0.0); want.add(item: 0.4); want.add(item: 1.0);
+    t.verdict(name: "ModelReader: a normalized attribute is held as the number it stands for", why: sameFloats(got: colours, want: want) ? "" : "it holds the bytes");
+
+}
+
+fn void modelTests(ref Tally t) {
+    t.verdict(name: "Model: reads a GLB or a glTF", why: Model::extensions == "glb gltf" ? "" : "it reads " + Model::extensions);
+
+    ModelReader reader = ModelReader.make();
+    Result<Model, Owned<Error>> read = reader.read(bytes: kit());
+    Model m = match (give read) {
+        case Ok(value: x): give x;
+        case Err(error: e): {
+            string why = e.message();
+            t.verdict(name: "ModelReader: reads a GLB", why: "it refused it: " + why);
+            return;
+        }
+    };
+    isize meshes = m.meshes().length();
+    bool shaped = meshes == 2 && m.meshes()[0].primitives().length() == 1 && m.meshes()[1].primitives().length() == 2;
+    bool named = meshes == 2 && m.meshes()[0].name() == "crate" && m.meshes()[1].name() == "barrel";
+    t.verdict(name: "ModelReader: reads each mesh of a GLB by the file's name, in its order, with its primitives",
+              why: named && shaped ? "" : "it read ${meshes} meshes, named otherwise or shaped otherwise");
+    t.verdict(name: "Model: finds a mesh by its name, and answers -1 for one the file does not hold",
+              why: m.meshAt(name: "barrel") == 1 && m.meshAt(name: "crate") == 0 && m.meshAt(name: "plank") == -1 ? "" : "it found another");
+    if (!shaped) { return; }
+
+    crateCases(t: t, crate: m.meshes()[0].primitives()[0]);
+    barrelCases(t: t, drawn: m.meshes()[1].primitives()[0], strip: m.meshes()[1].primitives()[1]);
+
+    DynamicArray<uint8> junk = DynamicArray.empty();
+    foreach (uint8 b in "no model") { junk.add(item: b); }
+    Result<Model, Owned<Error>> no = reader.read(bytes: give junk);
+    string why = match (no) { case Ok(value: _): ""; case Err(error: e): e.message(); };
+    t.verdict(name: "ModelReader: a file glTF refuses is refused with the loader's reason",
+              why: !why.isEmpty() ? "" : "it read it");
+
+    Assets<Model> store = Assets.empty();
+    Asset<Model> one = Asset::<Model>.at(slot: 4);
+    Result<Unit, Owned<Error>> held = store.hold(asset: one, read: reader.read(bytes: kit()));
+    t.verdict(name: "Assets: a model's store holds what its reader read",
+              why: held.isOk() && store.has(asset: one) && store.getRef(asset: one).meshes().length() == 2 ? "" : "it holds none");
+}

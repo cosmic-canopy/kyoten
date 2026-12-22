@@ -5,8 +5,8 @@
 // - **A processor takes it read-only,** `const ref Assets<K>`, as it takes a world component, and the generated code
 //   hands it over. Each store is a field of the generated world beside its world components, never in a table or a
 //   world component, so a snapshot or a rollback copies the handles only (2026-12-20, question 23's settled items).
-// - **Only the loader writes it, between frames,** reading each file that arrived through its kind's reader, so a store
-//   orders no processor.
+// - **Only the loader writes it, between frames,** each file that arrived read by its kind's reader, its own `read` or
+//   its `AssetReader`, and held, so a store orders no processor.
 // - **It knows the files the world waits for** (2026-12-20, question 23): each handle the start's entities name is
 //   wanted, and the loop runs no step while a file wanted has not arrived.
 // - **Its reads are kama's maps':** `has` says whether a file is held, and `getRef` hands it over read-only and traps
@@ -54,10 +54,10 @@ type resource Assets<K: AssetKind<K>> {
     // Whether a file wanted has not arrived yet.
     public const fn bool waiting() { return this.missing > 0; }
 
-    // The loader's: a file's bytes, their hash already checked, read through the kind's reader and held at the
-    // handle's slot, replacing what it held. A refusal is handed back with the kind's reason, and nothing is held.
-    public fn Result<Unit, Owned<Error>> readInto(Asset<K> asset, DynamicArray<uint8> bytes) {
-        Result<K, Owned<Error>> r = K.read(bytes: give bytes);
+    // The loader's: a file its kind's reader read, from bytes whose hash was already checked, held at the handle's slot,
+    // replacing what it held. A refusal is handed back with the reader's reason, and nothing is held.
+    public fn Result<Unit, Owned<Error>> hold(Asset<K> asset, Result<K, Owned<Error>> read) {
+        Result<K, Owned<Error>> r = give read;
         match (give r) {
             case Ok(value: k): {
                 bool arrives = !this.held.contains(key: asset.slot()) && this.wantedSlots.contains(key: asset.slot());

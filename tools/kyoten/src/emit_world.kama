@@ -129,7 +129,7 @@ fn string storeMethods(const ref Schedule s, const ref ImportSet imports) {
         string handed = i + 1 == s.stores().length() ? "give bytes" : "copy bytes";
         t = t + "        if (" + store + ".wants(slot: slot)) {\n";
         t = t + "            " + assetType + "<" + kind + "> file_" + kind + " = " + assetType + ".at(slot: slot);\n";
-        t = t + "            match (" + store + ".readInto(asset: file_" + kind + ", bytes: " + handed + ")) {\n";
+        t = t + "            match (" + store + ".hold(asset: file_" + kind + ", read: " + kind + ".read(bytes: " + handed + "))) {\n";
         t = t + "                case Ok(value: _): { }\n";
         t = t + "                case Err(error: e): { return Optional::Some(value: \"cannot be read as `" + kind + "`: \" + e.message()); }\n";
         t = t + "            };\n";

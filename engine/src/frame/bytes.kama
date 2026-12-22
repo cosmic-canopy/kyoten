@@ -7,11 +7,11 @@
 // - Unity's `TextAsset` is the precedent: "if you create a file with the .bytes extension, you can load it as a text
 //   asset and access it through the bytes property" (Unity 6.7's manual).
 
-import { AssetKind, std::collections::DynamicArray, std::memory::Owned };
+import { ReadFromBytes, std::collections::DynamicArray, std::memory::Owned };
 
 export { Bytes };
 
-type resource Bytes implements AssetKind<This> {
+type resource Bytes implements ReadFromBytes<This> {
     DynamicArray<uint8> held;
 
     // The file's bytes are kept as they arrived, with no copy.

@@ -11,7 +11,7 @@
 export { Color };
 
 @generate(Serializable, Deserializable)
-type value Color {
+type value Color implements Sendable {
     @field public float32 r = 1.0;
     @field public float32 g = 1.0;
     @field public float32 b = 1.0;

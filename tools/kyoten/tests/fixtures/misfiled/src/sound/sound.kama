@@ -7,7 +7,7 @@
 // tree is loading is Output's alone to read (content-delivery-tool.md § Decided, 2026-12-21, question 29): a processor
 // takes it to write it, another by value, and one in Update reads it.
 
-import { kyoten::frame::Asset, kyoten::frame::Assets, kyoten::frame::AssetKind, kyoten::frame::Bytes,
+import { kyoten::frame::Asset, kyoten::frame::Assets, kyoten::frame::ReadFromBytes, kyoten::frame::Bytes,
          kyoten::frame::Loading, std::collections::DynamicArray, std::memory::Owned };
 
 export { Clip, Hidden, Text, Paged, Plain, Noted, rewrite, copied, reloads, loadCopy, stepLoading };
@@ -26,7 +26,7 @@ type value Hidden {
 }
 
 // A kind of the game's own: a text file's bytes.
-type resource Text implements AssetKind<This> {
+type resource Text implements ReadFromBytes<This> {
     DynamicArray<uint8> held;
 
     public ctor Result<Text, Owned<Error>> read(DynamicArray<uint8> bytes) {

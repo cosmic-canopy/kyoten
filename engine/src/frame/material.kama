@@ -15,7 +15,7 @@ import { Color };
 export { Material };
 
 @generate(Serializable, Deserializable)
-type value Material {
+type value Material implements Sendable {
     // The base colour, in sRGB.
     @field public Color color = Color.white();
     // From 0, a dielectric, to 1, a metal.
