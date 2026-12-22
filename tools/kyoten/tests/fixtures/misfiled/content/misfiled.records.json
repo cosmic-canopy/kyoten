@@ -8,5 +8,8 @@
     "foldered": { "WorldTransform": {}, "Clip": { "clip": "sounds" }, "note": "names a folder" },
     "recorded": { "WorldTransform": {}, "Clip": { "clip": "misfiled.records.json" }, "note": "names a records file" },
     "hidden": { "WorldTransform": {}, "Hidden": {}, "note": "a private field" },
-    "paged": { "WorldTransform": {}, "Paged": { "page": "notes/a.txt" }, "note": "a kind of the game's own" },
+    "paged": { "WorldTransform": {}, "Paged": { "page": "notes/a.md" }, "note": "a file its kind does not read" },
+    "lettered": { "WorldTransform": {}, "Paged": { "page": "notes/a.txt" }, "note": "a file its kind reads" },
+    "shouted": { "WorldTransform": {}, "Paged": { "page": "notes/B.TXT" }, "note": "a file its kind reads, its extension in capitals" },
+    "noted": { "WorldTransform": {}, "Noted": { "note": "notes/a.txt" }, "note": "a field of a type that is no kind" },
     "echoed": { "from": "lost", "note": "a variant laid from `lost`: its base's path is refused once" } } }

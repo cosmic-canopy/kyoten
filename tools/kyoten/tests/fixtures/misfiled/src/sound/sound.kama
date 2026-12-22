@@ -1,6 +1,8 @@
 // The `Asset<K>` fields `kyoten generate` refuses (content-delivery-tool.md § Decided, 2026-12-19, questions 17, 20 and
 // 21): a clip whose records name files no content folder holds as written, a private field its serialization reads,
-// and a field of a kind of the game's own, whose extensions the build cannot read yet (KY-92). A processor takes a
+// and a file its kind does not read, of a kind of the game's own (content-delivery-tool.md § Decided, 2026-12-22,
+// item 6), named by a prefab and by a placement, beside two it reads, one in capitals, and a field of a type that is
+// no kind, which states no `extensions`. A processor takes a
 // kind's store to write it, and another by value (content-delivery-tool.md § Decided, 2026-12-20, question 23). How each
 // tree is loading is Output's alone to read (content-delivery-tool.md § Decided, 2026-12-21, question 29): a processor
 // takes it to write it, another by value, and one in Update reads it.
@@ -8,7 +10,7 @@
 import { kyoten::frame::Asset, kyoten::frame::Assets, kyoten::frame::AssetKind, kyoten::frame::Bytes,
          kyoten::frame::Loading, std::collections::DynamicArray, std::memory::Owned };
 
-export { Clip, Hidden, Text, Paged, rewrite, copied, reloads, loadCopy, stepLoading };
+export { Clip, Hidden, Text, Paged, Plain, Noted, rewrite, copied, reloads, loadCopy, stepLoading };
 
 @generate(Serializable, Deserializable)
 type value Clip {
@@ -33,13 +35,24 @@ type resource Text implements AssetKind<This> {
 
     ctor keep(DynamicArray<uint8> held) { this.held = give held; }
 
-    public static fn string extensions() { return "txt"; }
+    public comptime string extensions = "txt";
 }
 
 @generate(Serializable, Deserializable)
 type value Paged {
     @field public Asset<Text> page;
     public default ctor make() { this.page = Asset::<Text>.none(); }
+}
+
+// A type that is no kind, which states no `extensions`: kama's check refuses it, and the build says so first.
+type value Plain {
+    public default ctor make() { }
+}
+
+@generate(Serializable, Deserializable)
+type value Noted {
+    @field public Asset<Plain> note;
+    public default ctor make() { this.note = Asset::<Plain>.none(); }
 }
 
 fn void rewrite(ref Assets<Bytes> files) { }

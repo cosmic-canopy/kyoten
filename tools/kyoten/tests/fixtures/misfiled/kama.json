@@ -4,7 +4,7 @@
   "license": "MIT OR Apache-2.0",
   "kind": "executable",
   "kama": ">=0.9.1232",
-  "description": "a fixture for the Asset fields kyoten generate refuses: a path no content folder holds, one miscased or of the wrong form, a private field, and a kind the build cannot check yet",
+  "description": "a fixture for the Asset fields kyoten generate refuses: a path no content folder holds, one miscased or of the wrong form, a private field, a file its kind does not read, and a type that is no kind",
   "entry": "src/app.kama",
   "preloadFiles": ["content@/misfiled/content", "out/kyoten/assets@/kyoten/assets"],
   "dependencies": {

@@ -9,8 +9,10 @@
 // - a path no source holds as a file, or one spelled otherwise than its file, which a case-sensitive file system would
 //   not find;
 // - an `Asset<K>` field its serialization reads that is not public, which the loader could not set;
-// - and a kind other than the engine's `Bytes`, whose extensions the build cannot read until kama's query gives a
-//   type's constant (KY-92), so no file passes a check nothing made.
+// - a file its kind does not read: one whose name ends in none of the extensions its kind's `extensions` constant
+//   lists, its letters' case aside, which kama's query answers (question 17; content-delivery-tool.md § Decided,
+//   2026-12-22, item 6);
+// - and a field of a kind that states no `extensions`, so no file passes a check nothing made.
 //
 // Then each source's manifest: the files of its own a record names, each with its SHA-256 and size, written to the
 // game's `out/kyoten/assets/<source>.json`. A file's hash is kept in `out/kyoten/hashes.json` between runs, by its size,
@@ -29,9 +31,6 @@ import { core::println, std::collections::DynamicArray, std::collections::Sorted
 
 export { BuildSource, AssetSources, NamedFiles, Manifests, assetSources, checkAssets, checkPlacedAssets, makeManifests, writeManifests,
          manifestFile };
-
-// The kind the build reads every file of: the engine's raw bytes, which reads any file.
-fn string bytesKind() { return "kyoten::frame::Bytes"; }
 
 // One source of the stack at build: its name, which its manifest is named by (its package's), and its folder.
 type resource BuildSource {
@@ -99,10 +98,23 @@ type resource NamedFiles {
     public const fn const ref SortedMap<string, isize> files() { return this.held; }
 }
 
+// Whether a kind whose `extensions` are these reads the file at `path`: any file, for `*`; else one whose name ends in
+// a dot and one of them, its letters' case aside (`notes/B.TXT` is a `txt`). A name that is all extension, `.txt`, is
+// hidden, which no source holds.
+fn bool readsFile(const ref string extensions, const ref string path) {
+    if (extensions == "*") { return true; }
+    string lower = path.toLower();
+    foreach (string e in extensions.split(separator: " ")) {
+        if (!e.isEmpty() && lower.endsWith(suffix: "." + e.toLower())) { return true; }
+    }
+    return false;
+}
+
 // The file `lifted` names, found through `sources`, highest first, into `named`; refused into `found` where no source
-// holds it as a file, or holds it spelled otherwise.
-unsafe fn void findFile(const ref LiftedName lifted, const ref AssetSources sources, ref NamedFiles named,
-                        ref LoadRefusals found) {
+// holds it as a file, holds it spelled otherwise, or holds a file its kind, `kind`, whose `extensions` are these, does
+// not read.
+unsafe fn void findFile(const ref LiftedName lifted, const ref AssetSources sources, const ref string kind,
+                        const ref string extensions, ref NamedFiles named, ref LoadRefusals found) {
     if (lifted.isNone()) { return; }
     string path = copy lifted.name();
     isize i = sources.length() - 1;
@@ -112,6 +124,8 @@ unsafe fn void findFile(const ref LiftedName lifted, const ref AssetSources sour
             case Some(value: spelled): {
                 if (spelled != path) {
                     found.add(where: lifted.file(), what: lifted.said() + " names `" + path + "`, which is spelled `" + spelled + "`: write it so, as a case-sensitive file system finds it");
+                } else if (!readsFile(extensions: extensions, path: path)) {
+                    found.add(where: lifted.file(), what: lifted.said() + " names `" + path + "`, which its kind `" + kind + "` does not read: it reads `" + extensions + "`");
                 } else {
                     named.put(path: path, source: i);
                 }
@@ -124,14 +138,26 @@ unsafe fn void findFile(const ref LiftedName lifted, const ref AssetSources sour
     found.add(where: lifted.file(), what: lifted.said() + " names `" + path + "`, which no content folder holds as a file");
 }
 
-// Whether `a` is a field the build reads: public, and of a kind it reads. One that is not is refused once, naming its
-// file.
-fn bool readable(const ref AssetField a, const ref string shown, ref SortedMap<string, bool> said, ref Refusals no) {
+// The `extensions` of the kind at this full path, as kama's query answers its constant; None where it states none.
+fn Optional<string> extensionsOf(const ref Index idx, const ref string kind) {
+    return idx.constantAt(path: kind, name: "extensions");
+}
+
+// The same, "" where it states none, which `readable` has refused.
+fn string extensionsOr(const ref Index idx, const ref string kind) {
+    Optional<string> stated = extensionsOf(idx: idx, kind: kind);
+    return match (give stated) { case Some(value: e): give e; case None: ""; };
+}
+
+// Whether `a` is a field the build reads: public, and of a kind that states its `extensions`. One that is not is
+// refused once, naming its file.
+fn bool readable(const ref AssetField a, const ref Index idx, const ref string shown, ref SortedMap<string, bool> said,
+                 ref Refusals no) {
     string line = "";
     if (!a.isPublic()) {
         line = a.file() + ": `" + shown + "`'s `" + a.name() + "` is an `Asset` its serialization reads, which a record writes as a file's path and the loader sets: make it `public`, or `@skip` it to keep it out of records";
-    } else if (a.kind() != bytesKind()) {
-        line = a.file() + ": `" + shown + "`'s `" + a.name() + "` is an `Asset` of `" + a.kind() + "`, whose extensions the build cannot read yet, since kama's query gives no constant's value (KY-92): hold an `Asset<Bytes>` until it can";
+    } else if (extensionsOf(idx: idx, kind: a.kind()).isNone()) {
+        line = a.file() + ": `" + shown + "`'s `" + a.name() + "` is an `Asset` of `" + a.kind() + "`, which states no `extensions`: a kind implements `kyoten::frame::AssetKind`, whose `comptime string extensions` names the files it reads";
     }
     if (line.isEmpty()) { return true; }
     if (!said.contains(key: line)) {
@@ -152,13 +178,15 @@ unsafe fn void checkAssets(const ref Records r, const ref Index idx, const ref D
             bool whole = !idx.defaultAt(path: c.path());
             DynamicArray<string> spellings = spellingsOf(c: c, idx: idx);
             foreach (const ref AssetField a in idx.assetsAt(path: c.path()).iterConst()) {
-                if (!readable(a: a, shown: shown, said: said, no: no)) { continue; }
+                if (!readable(a: a, idx: idx, shown: shown, said: said, no: no)) { continue; }
+                string extensions = extensionsOr(idx: idx, kind: a.kind());
                 foreach (const ref string e in f.members().iterConst()) {
                     LoadRefusals quiet = LoadRefusals.make();
                     DynamicArray<Subtree> trees = r.content().subtreesOf(prefab: e, spellings: spellings, no: quiet);
                     LoadRefusals found = LoadRefusals.make();
                     LiftedName lifted = liftAsset(trees: trees, key: a.key(), component: shown, whole: whole, no: found);
-                    findFile(lifted: lifted, sources: sources, named: named, found: found);
+                    findFile(lifted: lifted, sources: sources, kind: a.kind(), extensions: extensions, named: named,
+                             found: found);
                     addOnce(found: found, said: said, no: no);
                 }
             }
@@ -173,10 +201,11 @@ unsafe fn void checkPlacedAssets(const ref Placement p, const ref Family f, cons
         string shown = shownName(c: c, idx: idx);
         DynamicArray<string> spellings = spellingsOf(c: c, idx: idx);
         foreach (const ref AssetField a in idx.assetsAt(path: c.path()).iterConst()) {
-            if (!a.isPublic() || a.kind() != bytesKind()) { continue; }
+            if (!a.isPublic() || extensionsOf(idx: idx, kind: a.kind()).isNone()) { continue; }
+            string extensions = extensionsOr(idx: idx, kind: a.kind());
             DynamicArray<Subtree> trees = p.subtreesOf(spellings: spellings);
             LiftedName lifted = liftAsset(trees: trees, key: a.key(), component: shown, whole: false, no: found);
-            findFile(lifted: lifted, sources: sources, named: named, found: found);
+            findFile(lifted: lifted, sources: sources, kind: a.kind(), extensions: extensions, named: named, found: found);
         }
     }
 }

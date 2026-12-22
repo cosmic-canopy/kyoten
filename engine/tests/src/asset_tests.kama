@@ -32,7 +32,7 @@ type value FirstByte implements AssetKind<This> {
         return Result::Ok(value: FirstByte.of(first: bytes[0]));
     }
     ctor of(uint8 first) { this.first = first; }
-    public static fn string extensions() { return "first"; }
+    public comptime string extensions = "first";
     public const fn uint8 value() { return this.first; }
 }
 
@@ -91,9 +91,15 @@ fn void wireForm(ref Tally t) {
     t.verdict(name: "Asset: kama's reader refuses a path for one, which only the loader reads", why: refused ? "" : "it read one");
 }
 
+// A kind's extensions, read through its contract, as the engine's own code would.
+fn string extensionsOf<K: AssetKind<K>>() { return K::extensions; }
+
 fn void rawBytes(ref Tally t) {
-    string any = Bytes::extensions();
+    string any = Bytes::extensions;
     t.verdict(name: "Bytes: reads a file of any extension", why: any == "*" ? "" : "it reads only " + any);
+    string own = extensionsOf::<FirstByte>();
+    t.verdict(name: "AssetKind: a kind's extensions are a constant its contract requires, read through it",
+              why: own == "first" ? "" : "it read " + own);
     Result<Bytes, Owned<Error>> r = Bytes.read(bytes: fileOf(a: 7, b: 9));
     string kept = match (r) {
         case Ok(value: b): b.bytes().length() == 2 && b.bytes()[0] == 7 && b.bytes()[1] == 9 ? "" : "it kept other bytes";

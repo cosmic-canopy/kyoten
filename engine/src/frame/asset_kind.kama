@@ -7,9 +7,10 @@
 //   into wasm memory, after their SHA-256 has matched the manifest (question 18). A kind that keeps the bytes keeps
 //   them without a copy, and one that parses them drops them. A file it cannot read is refused with the reason, which
 //   the loader reports naming the file.
-// - **`extensions` names the files it reads,** space-separated and without the dot, `"glb gltf"`, or `"*"` for any
-//   file. The build refuses a record naming a file its kind does not read (question 17), reading this through
-//   `kama query` once kama's KY-92 closes; until then a kind's extensions are read only here.
+// - **`extensions` names the files it reads,** a constant, space-separated and without the dot, `"glb gltf"`, or `"*"`
+//   for any file. A file is read when its name ends in a dot and one of them, its letters' case aside (`B.TXT` is a
+//   `txt`). The build reads it through `kama query`, which answers a constant's value, and refuses a record naming a
+//   file its kind does not read (question 17; content-delivery-tool.md § Decided, 2026-12-22, item 6).
 
 import { std::collections::DynamicArray, std::memory::Owned };
 
@@ -17,5 +18,5 @@ export { AssetKind };
 
 type contract AssetKind<T is This> for value, resource {
     ctor Result<T, Owned<Error>> read(DynamicArray<uint8> bytes);
-    static fn string extensions();
+    comptime string extensions;
 }

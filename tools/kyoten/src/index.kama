@@ -151,7 +151,7 @@ type resource FieldEntry {
 
 // A type kama says a package declares: its name, its full path (`kyoten::world::Transform`), its kind (`value`,
 // `resource`, `enum`, `view` or `contract`), whether its module exports it, whether it elects a `default ctor`, its
-// type parameters, and the contracts it implements.
+// type parameters, the contracts it implements, and its `comptime` strings, which a kind's extensions are.
 @generate(Serializable, Deserializable)
 type resource TypeEntry {
     @field(name: "name") string typeName = "";
@@ -164,6 +164,7 @@ type resource TypeEntry {
     @field(name: "handles", default) DynamicArray<HandleField> handleList = DynamicArray.empty();
     @field(name: "assets", default) DynamicArray<AssetField> assetList = DynamicArray.empty();
     @field(name: "fields", default) DynamicArray<FieldEntry> fieldList = DynamicArray.empty();
+    @field(name: "constants", default) SortedMap<string, string> constantMap = SortedMap.empty();
 
     public default ctor empty() { }
     public ctor make(string name, string path, string kind, bool exported) {
@@ -200,6 +201,10 @@ type resource TypeEntry {
     // Every field it declares, in declaration order.
     public const fn const ref DynamicArray<FieldEntry> fields() { return this.fieldList; }
     public fn void holdFields(DynamicArray<FieldEntry> held) { this.fieldList = give held; }
+    // Its `comptime` constants of type `string`, by name, each with its value as kama's query answers it: an asset
+    // kind's `extensions` (content-delivery-tool.md § Decided, 2026-12-22, item 6).
+    public const fn const ref SortedMap<string, string> constants() { return this.constantMap; }
+    public fn void holdConstants(SortedMap<string, string> held) { this.constantMap = give held; }
 }
 
 // One parameter as kama gives it: its name, its mode (`ref`, `const ref`, `value`, or `const` by value and const), its type as written
@@ -310,8 +315,9 @@ type resource StaticEntry {
 // type parameters and the contracts it implements, and a parameter's `const` as kama marks it (schema 2 and 3, closing
 // KY-75 and KY-78); 6 a type's `Handle` fields (KR-520, closing KY-83); 7 every field of a type, with its type, whether it
 // is public and whether it is `@skip`ped (components § Decided, 2026-12-14); 8 a type's `Asset<K>` fields
-// (content-delivery-tool.md § Decided, 2026-12-19); before 1, none was written.
-fn int32 cacheFormat() { return 8; }
+// (content-delivery-tool.md § Decided, 2026-12-19); 9 a type's `comptime` strings, which a kind's extensions are
+// (content-delivery-tool.md § Decided, 2026-12-22, item 6); before 1, none was written.
+fn int32 cacheFormat() { return 9; }
 
 // A dependency's answer, as cached.
 @generate(Serializable, Deserializable)
@@ -442,6 +448,16 @@ type resource Index {
     public const fn const ref DynamicArray<AssetField> assetsAt(const ref string path) {
         foreach (const ref TypeEntry e in this.entries.iterConst()) { if (e.path() == path) { return e.assets(); } }
         return this.noAssets;
+    }
+
+    // The value of the `comptime` string `name` of the type at this full path; None when it declares none so.
+    public const fn Optional<string> constantAt(const ref string path, const ref string name) {
+        foreach (const ref TypeEntry e in this.entries.iterConst()) {
+            if (e.path() == path && e.constants().contains(key: name)) {
+                return Optional::Some(value: copy e.constants().getRef(key: name));
+            }
+        }
+        return Optional::None;
     }
 
     // Every field of the type at this full path, in declaration order; none when none is there.
@@ -604,6 +620,7 @@ unsafe fn Optional<DynamicArray<TypeEntry>> ask(ref Kama kama, const ref Manifes
     SortedMap<string, DynamicArray<HandleField>> handles = SortedMap.empty();
     SortedMap<string, DynamicArray<AssetField>> assets = SortedMap.empty();
     SortedMap<string, DynamicArray<FieldEntry>> fields = SortedMap.empty();
+    SortedMap<string, SortedMap<string, string>> constants = SortedMap.empty();
     Optional<JsonValue> results = doc.get(key: "results");
     match (results) {
         case Some(value: rs): {
@@ -615,7 +632,8 @@ unsafe fn Optional<DynamicArray<TypeEntry>> ask(ref Kama kama, const ref Manifes
                         bool isStatic = kind == "static";
                         bool isCtor = kind == "ctor";
                         bool isField = kind == "field";
-                        if (!isTypeKind(k: kind) && !isFunction && !isStatic && !isCtor && !isField) { continue; }
+                        bool isConstant = kind == "constant";
+                        if (!isTypeKind(k: kind) && !isFunction && !isStatic && !isCtor && !isField && !isConstant) { continue; }
                         string file = canonical(path: textAt(doc: x, key: "uri"));
                         if (!file.startsWithIgnoringAsciiCase(prefix: src)) { continue; }
                         string rel = file.substring(start: src.length(), end: file.length());
@@ -626,6 +644,17 @@ unsafe fn Optional<DynamicArray<TypeEntry>> ask(ref Kama kama, const ref Manifes
                             continue;
                         }
                         string module = m.moduleOf(folder: dirOf(path: rel));
+                        if (isConstant) {
+                            // A type's own, named `Type::name`, and a string; a module's own constant is not read.
+                            string container = textAt(doc: x, key: "container");
+                            if (container.isEmpty() || textAt(doc: x, key: "type") != "string") { continue; }
+                            string bare = name.startsWith(prefix: container + "::")
+                                ? name.substring(start: container.length() + 2, end: name.length()) : copy name;
+                            string owner = module + "::" + container;
+                            if (!constants.contains(key: owner)) { constants.put(key: copy owner, value: SortedMap.empty()); }
+                            constants.getRefMut(key: owner).put(key: give bare, value: textAt(doc: x, key: "value"));
+                            continue;
+                        }
                         if (isField) {
                             string held = module + "::" + textAt(doc: x, key: "container");
                             if (!fields.contains(key: held)) { fields.put(key: copy held, value: DynamicArray.empty()); }
@@ -697,6 +726,8 @@ unsafe fn Optional<DynamicArray<TypeEntry>> ask(ref Kama kama, const ref Manifes
         match (give named) { case Some(value: xs): { e.holdAssets(held: give xs); } case None: { } };
         Optional<DynamicArray<FieldEntry>> own = fields.remove(key: e.path());
         match (give own) { case Some(value: fs): { e.holdFields(held: give fs); } case None: { } };
+        Optional<SortedMap<string, string>> stated = constants.remove(key: e.path());
+        match (give stated) { case Some(value: cs): { e.holdConstants(held: give cs); } case None: { } };
     }
     return Optional::Some(value: give found);
 }

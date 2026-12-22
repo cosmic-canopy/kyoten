@@ -21,7 +21,7 @@ type resource Bytes implements AssetKind<This> {
 
     ctor keep(DynamicArray<uint8> held) { this.held = give held; }
 
-    public static fn string extensions() { return "*"; }
+    public comptime string extensions = "*";
 
     // The file's bytes, read-only, as a store hands every asset to a processor.
     public const fn const ref DynamicArray<uint8> bytes() { return this.held; }
