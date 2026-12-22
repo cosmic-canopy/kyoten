@@ -35,7 +35,8 @@ type resource Text implements AssetKind<This> {
 
     ctor keep(DynamicArray<uint8> held) { this.held = give held; }
 
-    public comptime string extensions = "txt";
+    // In capitals: a kind's extensions are matched whatever their case, as a file's are.
+    public comptime string extensions = "TXT";
 }
 
 @generate(Serializable, Deserializable)

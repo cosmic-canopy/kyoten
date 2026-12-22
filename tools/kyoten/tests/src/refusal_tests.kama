@@ -496,13 +496,15 @@ unsafe fn void misfiledFixture(ref Tally t, ref Setup s) {
     // A kind's extensions, a constant the build reads through kama's query (content-delivery-tool.md § Decided,
     // 2026-12-22, item 6, and 2026-12-19, question 17).
     says(t: t, name: "misfiled: a file its kind does not read is refused, naming the kind and the extensions it reads", r: m,
-         words: allOf(a: content + "prefab `paged`, `Paged`: `page` names `notes/a.md`, which its kind `misfiled::sound::Text` does not read: it reads `txt`", b: "", c: ""));
+         words: allOf(a: content + "prefab `paged`, `Paged`: `page` names `notes/a.md`, which its kind `misfiled::sound::Text` does not read: it reads `TXT`", b: "", c: ""));
     says(t: t, name: "misfiled: a placement's file its kind does not read is refused at build", r: m,
-         words: allOf(a: "content/scenes/yard/zone.0.0.records.json: placement `marked`, `Paged`: `page` names `notes/a.md`, which its kind `misfiled::sound::Text` does not read: it reads `txt`", b: "", c: ""));
+         words: allOf(a: "content/scenes/yard/zone.0.0.records.json: placement `marked`, `Paged`: `page` names `notes/a.md`, which its kind `misfiled::sound::Text` does not read: it reads `TXT`", b: "", c: ""));
     says(t: t, name: "misfiled: a field of a type stating no `extensions` is refused once, naming the contract", r: m,
          words: allOf(a: "src/sound/sound.kama: `Noted`'s `note` is an `Asset` of `misfiled::sound::Plain`, which states no `extensions`: a kind implements `kyoten::frame::AssetKind`, whose `comptime string extensions` names the files it reads", b: "", c: ""));
-    t.verdict(name: "misfiled: a file its kind reads passes, its extension matched whatever its case",
+    t.verdict(name: "misfiled: a file its kind reads passes, its extension and the kind's matched whatever their case",
               why: m.said().contains(substring: "notes/a.txt") || m.said().contains(substring: "notes/B.TXT") ? m.said() : "");
+    t.verdict(name: "misfiled: a placement setting a field of a type stating no `extensions` is not refused again",
+              why: m.said().contains(substring: "placement `renoted`") ? m.said() : "");
     says(t: t, name: "misfiled: a placement's path no content folder holds is refused at build", r: m,
          words: allOf(a: "content/scenes/yard/zone.0.0.records.json: placement `far`, `Clip`: `clip` names `sounds/none.ogg`, which no content folder holds as a file", b: "", c: ""));
     // A kind's store, written by the loader alone (content-delivery-tool.md § Decided, 2026-12-20, question 23).

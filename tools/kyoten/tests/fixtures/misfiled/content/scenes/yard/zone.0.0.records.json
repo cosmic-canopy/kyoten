@@ -2,4 +2,6 @@
     "far": { "prefab": "fine", "values": { "Clip": { "clip": "sounds/none.ogg" } },
              "note": "a placement naming a file no content folder holds" },
     "marked": { "prefab": "lettered", "values": { "Paged": { "page": "notes/a.md" } },
-                "note": "a placement naming a file its kind does not read" } } }
+                "note": "a placement naming a file its kind does not read" },
+    "renoted": { "prefab": "noted", "values": { "Noted": { "note": "notes/B.TXT" } },
+                 "note": "a placement setting a field whose type states no extensions, refused once at its type" } } }
