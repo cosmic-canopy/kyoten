@@ -668,9 +668,13 @@ Found on the way: the loop's half of step 4 cannot land before the tool's start 
 row at load today, so Output drawing during the wait would show entities whose files have not arrived, and a refusal
 after the first step would leave a row that should never have appeared. The two are built together next.
 
+Readied at the owner's word ("push and get ready for the next session"). fps' record went first (`f27943d`), then
+`.siblings` naming it (`f25c407`), then kyoten's five commits; CI's run 50947178387 on `f25c407` started with them, its
+seven jobs running or queued. Every tree is clean and pushed, and each sibling checkout is at `.siblings`' commit.
+
 **Next:**
-- **CI read first:** the run on the ninety-fifth session's push, every leg; macOS's first part, the only job with
-  browser legs, last ran on `b283186`.
+- **CI read first:** run 50947178387 on `f25c407`, every leg; macOS's first part, the only job with browser legs,
+  last ran on `b283186`, and it holds filed's page legs, now with the retries.
 - **Step 4's mutations so far, after the push,** on worktrees, each on the fixture of the case it proves: `Loading`'s
   and the retries', the 15 cases green on stubs among them (`Loading`'s 10 "nothing happens" cases, and the retries'
   five: none before the pause, none on another 4xx or a status outside them, none on a wrong size or SHA-256, one fetch
