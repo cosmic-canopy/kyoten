@@ -9,7 +9,10 @@ ninetieth session by laying out the manifest and by the probe, are decided (2026
 with a typed asset handle, and the web checks each file's hash in the engine. Question 19, how an asset's kind is
 declared, is decided (2026-12-19): one type implementing one contract, in code. Questions 20 and 21, raised in the
 ninety-first session by laying out the manifest, are decided (2026-12-19): in development each file is read where it
-sits, through the source holding it, and a path names the highest source's file.
+sits, through the source holding it, and a path names the highest source's file. Questions 22 to 32, raised by building
+the load, are decided (2026-12-20 and 21), and so are questions 33 to 37, raised by laying out part 2, a model's mesh
+(2026-12-22): a model read once outside the simulation's fence into plain data, the file's materials, a missing or
+repeated mesh name refused at build, natively read on the loader thread, and a `.gltf`'s files its own.
 
 ## What the vision asks
 
@@ -257,7 +260,8 @@ manifest holds its hash; the id's scheme is still open.
       - **What it amends:** the browser's check, which 2026-11-16's item 9 and 2026-12-19's item 2 decided.
     - Or the refusal reported as it is, with no reason: the browser's console says why, but the game cannot.
 19. **How an asset's kind is declared** *(Decided 2026-12-19, below: one type implementing one contract, in code, its
-    extensions read through `kama query` once KY-92 closes.)* (the ninetieth session, laying out question 17's
+    extensions read through `kama query` once KY-92 closes; amended 2026-12-22 by question 33, a model's reader beside
+    its kind.)* (the ninetieth session, laying out question 17's
     `Asset<K>`, which left "a
     kind's contract (its extensions and its reader)" to its layout). Question 17 refuses at build a file its kind does
     not read, so the build must know each kind's extensions. The tool reads a game's declarations through `kama query`
@@ -400,6 +404,43 @@ manifest holds its hash; the id's scheme is still open.
       its table, its handles gone for good.
     - Or the run ended with 1 until `Destroy` is built.
     - Or the tree kept, without what the refusing hook would have done.
+33. **Where a model's data lives once it is read** *(Decided 2026-12-22, below: read once outside the fence, into plain
+    data the simulation holds.)* (the ninety-seventh session, laying out part 2 from the code). The frame tier, where
+    `Mesh`, `Asset<K>` and the kinds live, is fenced, std's pure modules alone, so it names no JSON, no file and no GPU.
+    `@kama/graphics`' glTF loader ([rendering.md](rendering.md) § Decided, 2026-12-19, item 2) needs std's JSON reader,
+    built on io's streams, and makes GPU-ready objects. So no fenced kind can call it, and question 19's reader, the
+    kind's own `read`, cannot be a model's. The drawing, physics' colliders (part 3), the node tree (part 4) and a game's
+    own processors each need a model.
+    - Read once, outside the fence, into plain data the simulation holds: `Model` in the frame tier, its reader the
+      loader's, through `@kama/graphics`' `parse`, named by a contract in the frame tier.
+    - Or the file's bytes alone in the simulation, each user outside the fence parsing them.
+    - Or the fence widened for the loader.
+34. **The material a model's mesh draws with** *(Decided 2026-12-22, below: the file's own, a record's `Material` over
+    them all; a `Mesh` with none draws the missing magenta.)* `Mesh` requires `Material`, white by default. A glTF mesh
+    is one or more primitives, each with the file's own material.
+    - The file's own, each primitive its own, a `Material` the record writes replacing them all, and `Mesh` no longer
+      requiring `Material`.
+    - Or that, with an override per material now.
+    - Or the record's `Material` alone.
+35. **A mesh the file does not hold, or holds twice** *(Decided 2026-12-22, below: both refused at build.)* glTF mesh
+    names are optional and may repeat, `@kama/graphics` says nothing of a repeat, and an artist's re-export may rename a
+    mesh.
+    - Both refused at build, naming the record, the file and the meshes it holds, the names listed in the manifest so
+      the loader refuses in the same words.
+    - Or a repeat taking the first match.
+    - Or a mesh named by its index too.
+36. **Where a model is read** *(Decided 2026-12-22, below: natively on the loader thread.)* A kind's reader runs on the
+    main thread between frames (question 23's item 4), which costs `Bytes` nothing. A model's parse copies each vertex
+    array and checks the file against glTF-Validator's rules, and nothing has measured it.
+    - Natively on the loader thread, on a threaded web build on its worker, and on a single-threaded web build on the
+      page between frames.
+    - Or on the main thread everywhere.
+37. **A `.gltf`'s other files** *(Decided 2026-12-22, below: they are the model's files.)* A `.glb` is one file. A
+    `.gltf` names its buffers and images beside it, which `@kama/graphics` asks for through a `Resolver` during the
+    parse.
+    - The model's files: found at `generate` by parsing the model, listed and hashed, and asked for with it, the model
+      read once all are in.
+    - Or `.glb` alone until a later row.
 
 ## Decided
 
@@ -694,7 +735,9 @@ manifest holds its hash; the id's scheme is still open.
   recommendation."
   1. **An asset's kind is one type implementing one contract, in code:** its reader from a file's bytes to the kind,
      and the extensions it reads (`static fn string extensions()`, probed on the pin). A kind missing either does not
-     compile, and a game declares its own kinds the same way.
+     compile, and a game declares its own kinds the same way. *(Amended 2026-12-22, question 33, below: a kind whose
+     reading needs code outside the simulation's fence, a model through `@kama/graphics`, names a reader beside it; and
+     its extensions are a constant the build reads, since kama's fix for KY-92 answers a constant's value.)*
      - **The build reads a kind's extensions through `kama query`** once KY-92 closes, kama's gap filed the same day:
        the query gives a constant no type and no value, and a type has no compile-time form for text.
      - **Why, by kama's goals:**
@@ -1304,3 +1347,137 @@ manifest holds its hash; the id's scheme is still open.
       - the generation not bumped: equivalent through the lookup's API. The slot is unplaced all the same, so every
         handle of it answers gone; the bump is seen only by `place`'s assert, which no case can hold without trapping.
     - **After the push:** the tool's mutations of the take-back, and its cases green on their first run.
+- **2026-12-22, the owner: questions 33 to 37, each the recommendation, a model's mesh placed by a record** (the
+  ninety-seventh session, laying out KYR-10's part 2 from the code, asked in full in the chat, 33 and 35 asked twice).
+  The owner: to 34, "white should not be the default... The file material would be chosen unless you override that";
+  to 36, "I like the idea of loader thread(s)"; to 37, "A sounds good". Asked again, 33 and 35: "A (Recommended)".
+  - **What the code holds,** read for the questions:
+    - the drawing ignores `Mesh`: every drawn entity is one shared box (`engine/src/platform/draw.kama`), and
+      `DrawnMesh.mesh` is never read;
+    - only the generated world reads a store, and the platform sees the `RenderFrame` alone;
+    - `@kama/graphics` at `123ebe8`:
+      - `GLTFLoader.parse(bytes:, resolver:)` runs on the CPU and takes no device;
+      - a `Resolver` hands a `.gltf` its other files;
+      - meshes are given by index, each with the file's name;
+      - materials are `MeshStandardMaterial`s from their factors, and no texture is drawn yet (GFX-2's second part).
+  1. **Question 33: a model is read once, outside the fence, into plain data the simulation holds.**
+     - `Model`, in the frame tier, holds each mesh by name, with its primitives' vertices, indices and materials, and
+       later the node tree.
+     - Its reader is the loader's, `kyoten::content`, through `@kama/graphics`' `parse`. A contract in the frame tier
+       names it, as one names a source's `FileReader`.
+     - Processors read it from `Assets<Model>`. The platform builds its GPU geometry from it once per mesh, and physics
+       its colliders (part 3).
+     - **The owner's question back:** "none of kama packages or kyoten should depend on 'files'. To me files are just
+       one particular storage type for data and streams should be the more general... Are streams the most general and
+       optimal for memory data and/or streaming data? ... we should not think of 'json files' as a limitation, but as a
+       requirement that we probably need to add a more general purpose interface as well. That sounds like a kama
+       graphics addition? Does that impact your rec at all?"
+     - **The answer:**
+       - **kama's general byte interface is already the stream:** `std::io`'s `Reader` and `Writer`
+         (`lib/std/io/streams.kama`), which fs, net, compress and serialization build on, moving unbounded data
+         through a fixed buffer. A buffer in memory is one more `Reader`.
+       - **kyoten opens no file by its path:** a source hands a file's bytes (question 20), and on the web the body
+         streams into wasm memory, hashed as it arrives (questions 18 and 26).
+       - **`@kama/graphics`' `parse` takes bytes, and a `Resolver` kyoten implements over its sources.** Only its
+         `load(path:)`, for a one-shot program, names a file.
+       - **A stream suits a format read front to back:** audio, video, a compressed pack, a streamed level.
+       - **glTF is not one:**
+         - its JSON is read whole before a buffer means anything;
+         - an accessor reaches any offset of a buffer;
+         - Bevy's loader is handed a stream and reads it to the end first (`reader.read_to_end(&mut bytes)`,
+           `crates/bevy_gltf/src/loader/mod.rs:1190`, v0.20.1).
+       - **kyoten checks a file's SHA-256 before any of it is used** (question 18), so a whole file is in memory before
+         a parse. Streaming one into a parser checked as it goes needs a hash per chunk, as BLAKE3's verified streaming
+         has *(general knowledge, not checked)*. Streamed audio and KYR-61's levels would want that, not glTF.
+       - **So `@kama/graphics` needs nothing new here, and (A) stands:**
+         - std's serialization is outside the fence because it is built on io's streams (ai-first-api.md § Decided,
+           2026-11-09), so it is the stream's generality that keeps parsing out of the simulation;
+         - another reader changes where the bytes come from, not who parses them;
+         - moving `load(path:)` into a module of its own, so the parser's module names no file, is a tidy for the Linux
+           box, which changes nothing here.
+     - **What it amends:** question 19's "a kind is one type implementing one contract: its reader and its
+       extensions". A kind still states its extensions in code. A kind whose reading needs code outside the fence
+       names a reader beside it, behind a contract in the frame tier, as Jolt's adapter implements `PhysicsBackend`
+       (physics.md § Decided, question 6).
+     - **The peers** each parse a model file once, into one engine-wide mesh type that the renderer and physics both
+       read:
+       - Bevy's `Mesh`, in `bevy_mesh`, a crate with no GPU, which its glTF loader makes (read at source);
+       - Godot's `ArrayMesh`, Unity's `Mesh` sub-asset and Unreal's `UStaticMesh` *(general knowledge, not checked)*.
+
+       Bevy keeps the CPU copy beside the GPU's by default *(general knowledge, not checked)*.
+     - **Rejected:**
+       - (B) the file's bytes alone in the simulation, each user parsing them: a model parsed up to three times,
+         Jolt's adapter naming a graphics library, and no processor able to read a mesh;
+       - (C) the fence widened for the loader, which reads files and holds the GPU.
+  2. **Question 34: a model's mesh draws with the file's own materials, each primitive its own.**
+     - A `Material` the record writes replaces them all, as Godot's `material_override` does.
+     - `Mesh` no longer requires `Material`, and **a `Mesh` with no `Material` draws the missing magenta** (the owner:
+       "white should not be the default. I would think the industry standard 'missing pink' material would probably be
+       the best and most obvious visual queue that something wasn't set").
+     - An override per material, by the file's material name, is a roadmap row after.
+     - **The peers,** read at source by a research pass, Godot's and Bevy's lines re-checked:
+
+       | Engine | By default | Override |
+       |---|---|---|
+       | Godot 4.8 | the file's, one a surface | `material_override`, then each surface's, then the mesh's own (`scene/3d/mesh_instance_3d.cpp:393-409`) |
+       | Unity | the file's, imported as sub-assets (manual) | the renderer's `sharedMaterials`, by slot |
+       | Unreal | the file's, as material slots (docs) | `OverrideMaterials`, by slot |
+       | Bevy 0.20 | the file's when its scene is spawned; a primitive placed by hand draws nothing ("Requires a [`MeshMaterial3d`] to be rendered", `crates/bevy_mesh/src/components.rs:68`) | another `MeshMaterial3d` on a primitive's entity |
+
+     - **Settled with it, for the owner to object to:**
+       - the magenta is (1, 0, 1), Unity's error colour *(general knowledge, not checked)*. Bevy's default material is
+         `Color::srgb(1.0, 0.0, 0.5)` (`crates/bevy_pbr/src/lib.rs:260-266`, v0.20.1);
+       - a glTF primitive the file gives no material draws glTF's own default material, which the spec defines, as
+         Bevy (`GltfAssetLabel::DefaultMaterial`) and three.js do. The file said something, so it is not missing;
+       - the hello cube and fps' blocks, which write no `Material`, gain `"Material": {}`, so their frames hold.
+     - **Rejected:** (B) an override per material now; (C) the record's alone, which loses the artist's materials.
+  3. **Question 35: a mesh name the file does not hold, or holds twice, is refused at build.**
+     - The refusal names the record, the file and the meshes the file holds. A mesh with no name cannot be placed.
+     - `kyoten generate` reads the names and lists them in the model's manifest entry, so the loader turns a name into
+       its place in the file and refuses in the same words.
+     - **The owner's question back:** "do we currently care about names? I'm curious why you are saying option A?"
+     - **The answer:**
+       - the address is decided as the file's name for the mesh ([rendering.md](rendering.md) § Decided, 2026-12-19,
+         item 1), the name an artist gave it;
+       - part 4 lays a placed model's parts over by name ([components.md](components.md) § Decided, 2026-12-19,
+         item 3), and an index shifts when the file is reordered;
+       - unrefused, a re-export renaming `crate` draws nothing without a word, and a repeat picked silently lets a
+         re-export that reorders the meshes change what is drawn;
+       - the file the build reads is the one a player gets, its hash pinned in the manifest, so the check costs nothing
+         at run time.
+     - **The peers:** none refuses a repeat:
+       - Bevy keeps the last (`named_meshes.insert`, `crates/bevy_gltf/src/loader/mod.rs:908`, v0.20.1);
+       - Godot and three.js rename (`_gen_unique_name_static`, `createUniqueName`);
+       - Unity's Addressables takes the first match (`BundledAssetProvider.cs`).
+
+       A missing one is refused at load by Bevy's labels ("does not contain the labeled asset") and by Addressables.
+     - **Rejected:** (B) a repeat taking the first; (C) an index beside the name, two ways to say one thing.
+  4. **Question 36: natively a model is read on the loader thread,** after its file's read and check, and the plain
+     `Model` crosses to the world.
+     - On a threaded web build it is read on its worker too, with KYR-8's threaded build.
+     - On a single-threaded web build, most of them, it is read on the page between frames (the owner: "I like the idea
+       of loader thread(s) and that also is something on web when the web is using multiple threads... but when the
+       web is single thread (which may be most cases) then yes it would be on the main").
+     - Probed before it is built.
+     - **The peers:**
+       - Bevy parses on its `IoTaskPool` (`crates/bevy_asset/src/server/mod.rs:427`), decoding textures in a parallel
+         scope off the web;
+       - Godot, Unity and Unreal convert at import, in the editor, and load their own form asynchronously;
+       - Godot's run-time glTF loader runs on the calling thread.
+     - **Rejected:** (B) the main thread everywhere.
+  5. **Question 37: the files a `.gltf` names are the model's files.**
+     - `kyoten generate` finds them by parsing the model, each resolved beside it, checks each is held, and lists it
+       with its hash.
+     - The loader asks for them with the model, which is read once all have arrived, their bytes handed to the parse
+       through its `Resolver`.
+     - An image is fetched before textures are drawn (step 14), since the loader checks it.
+     - **The peers:**
+       - Bevy loads a model's buffers and images as its dependencies, loaded "with dependencies" once all are
+         (`crates/bevy_asset/src/server/mod.rs:1161`);
+       - glTFast reimports a model when its `.bin` or an image changes (`DependsOnSourceAsset`, `GltfImporter.cs`);
+       - Godot's run-time loader tracks none (a TODO since 2021, `modules/gltf/gltf_document.cpp`).
+     - **Rejected:** (B) `.glb` alone until a later row.
+  6. **Settled with them, for the owner to object to:**
+     - a kind states its extensions as a constant the build reads through `kama query`, since kama's fix for KY-92
+       answers a constant's value and not what a function returns. It is probed first;
+     - `Mesh` holds either a built-in shape or a model's mesh, and a record writing both is refused.

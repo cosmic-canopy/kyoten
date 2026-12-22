@@ -5160,7 +5160,10 @@ the chat that day.
   1. **`Mesh` names a model's mesh beside its built-in shapes** (question 1's (C)): `"Mesh": { "model":
      "models/kit.glb", "mesh": "crate" }`, the mesh as the file names it, so a kit of parts in one file places one part
      at a time, which is Unreal's everyday case, a `StaticMeshComponent` naming one mesh. Its own questions come when its
-     part is laid out: the material it draws with, and a mesh name the file does not hold.
+     part is laid out: the material it draws with, and a mesh name the file does not hold. *(Decided 2026-12-22,
+     [content-delivery-tool.md](content-delivery-tool.md) § Decided, questions 33 to 37: the file's own materials, a
+     record's `Material` over them all, and a `Mesh` with none the missing magenta; a mesh name the file does not hold,
+     or holds twice, refused at build; the model read once, outside the simulation's fence, into plain data.)*
   2. **The glTF loader, its node tree and its checks are `@kama/graphics`'** (GFX-2, the Linux box's claim), and
      kyoten builds its prefabs, zones and layers on them. The owner: "ya the gltf file load and tree is basic building
      block belonging to kama graphics. Kyoten builds on that with prefabs and the zone and layer system and such."
