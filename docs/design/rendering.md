@@ -6065,3 +6065,38 @@ the chat that day.
   material also has an extension it does not load, such as `KHR_materials_diffuse_transmission`
   (`KHR_materials_volume.dart:86`). The loader reads each material's extension names already. **Decided:** named now,
   as the validator names it. **Rejected:** waiting for the volume and transmission materials to be drawn.
+- **2026-12-22, the owner: the material extensions' factors are read for their rules now, and the rules that compare
+  them named** ("All 28 now (Recommended)", asked after rule (d) was built, with the peers read first). glTF-Validator
+  (`40a561d`) holds 22 factors in 12 material extensions to their ranges, `VALUE_NOT_IN_RANGE` at one outside it, and
+  each of the five it reads as lists to its length, `ARRAY_LENGTH_NOT_IN_LIST`: `KHR_materials_anisotropy`'s
+  `anisotropyStrength`, `KHR_materials_clearcoat`'s two, `KHR_materials_dispersion`'s,
+  `KHR_materials_emissive_strength`'s, `KHR_materials_ior`'s `ior` (at least 1, or 0), `KHR_materials_iridescence`'
+  four, `KHR_materials_pbrSpecularGlossiness`' three, `KHR_materials_retroreflection`'s, `KHR_materials_sheen`'s two,
+  `KHR_materials_specular`'s two, `KHR_materials_transmission`'s and `KHR_materials_volume`'s three
+  (`attenuationDistance` above 0). It names six rules that compare them with the material:
+  `KHR_MATERIALS_VOLUME_DOUBLE_SIDED` at a volume with a `thicknessFactor` above 0 on a double-sided material, as the
+  extension's spec has it ("If the value is 0 the material is thin-walled. Otherwise the material is a volume boundary.
+  The `doubleSided` property has no effect on volume boundaries."), `KHR_MATERIALS_DISPERSION_NO_VOLUME`,
+  `KHR_MATERIALS_EMISSIVE_STRENGTH_ZERO_FACTOR`, `KHR_MATERIALS_ANISOTROPY_ANISOTROPY_TEXTURE_TEXCOORD`, and
+  iridescence's `THICKNESS_TEXTURE_UNUSED` and `THICKNESS_RANGE_WITHOUT_TEXTURE`. The loader read the five lists for
+  being empty alone and the rest not at all, until what each changes is drawn (2026-12-21, `55bde83`). No loader names
+  any of them: three.js r187 reads each as given (`GLTFLoader.js:1279`, `thickness = extension.thicknessFactor`, and
+  `doubleSided` made `DoubleSide` whatever the volume), as Bevy's gltf-rs (`volume.thickness_factor()`) and glTFast
+  (`clearcoatFactor > 0`, `Extensions.cs:450`) do; cgltf's `cgltf_validate` reads no material; Godot at `49759c5e`
+  imports neither the volume nor the clearcoat. The validator names them all, and glTF-Transform's `validate` runs it.
+  **Decided:** each factor read for its rules now, as the weights were, and every one of the rules named as the
+  validator names it, in its order. A factor that is not a number is refused at it, as the five lists' are since
+  `55bde83`. **Rejected:** naming only the volume's double-sided rule now; and waiting for each extension to be drawn,
+  while `issues()` gives a shorter list than the validator's for a file with such a factor.
+- **2026-12-22, the owner: `KHR_MATERIALS_CLEARCOAT_CLEARCOAT_NORMAL_TEXTURE_TEXCOORD` is named with them** ("Name it
+  with them (Recommended)", found while the entry above was written). The validator names it, a Warning, where a
+  material's clearcoat normal map reads another TEXCOORD set than its normal map (`khr_materials_clearcoat.dart:108`),
+  the anisotropy rule's twin, and the loader reads both maps' sets already. **Decided:** named with the rules above,
+  29 in all. **Rejected:** waiting for the clearcoat to be drawn.
+- **2026-12-22, the owner: a `KHR_texture_transform`'s `offset` and `scale` are read for their length now** ("Name it
+  now (Recommended)", found with the one above). The validator reads each as a list of two numbers and names
+  `ARRAY_LENGTH_NOT_IN_LIST`, an Error, at one of another length (`KHR_texture_transform/*.dart:49`, `:52`); the loader
+  read each for being empty alone, as it read the five list factors. three.js r187 reads each as given
+  (`GLTFLoader.js:2113`, `texture.offset.fromArray( transform.offset )`, a one-number offset leaving its `y`
+  undefined) and warns of nothing. **Decided:** each read for its length now, the rule named at it as the validator
+  names it; what the transform changes is read with the step that draws it. **Rejected:** waiting for that step.
