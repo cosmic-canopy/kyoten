@@ -6623,20 +6623,42 @@ commit:
     `f25c407` was green on six jobs, macOS's first part dropped for want of a runner. kama's `dev` is at `914288d8`, 2
     commits past `20fb0df8`, roadmap rows alone (KR-660, KR-646), neither cited by kyoten's gaps, so the pin stays
     0.9.1232. The mutation worktrees `../kg-mut` to `../kg-mut4` are at `45d19e3`.
+- **Its session of 2026-12-22, the seventh: the four rules answered at step 1e, and the material extensions' 29 with
+  the transform's lengths, built and proved; the tool for the other 92 written and run** (rendering.md § Decided,
+  2026-12-22's last four entries).
+  - **The owner's answers,** each as recommended, asked after rule (d) was built, the peers and the validator's source
+    read first: the 22 factors glTF-Validator holds to their ranges in 12 material extensions and the six rules that
+    compare them with the material, `KHR_MATERIALS_VOLUME_DOUBLE_SIDED` among them ("All 28 now (Recommended)");
+    `KHR_MATERIALS_CLEARCOAT_CLEARCOAT_NORMAL_TEXTURE_TEXCOORD`, found as the first was written ("Name it with them
+    (Recommended)"); and a `KHR_texture_transform`'s offset and scale read for their length ("Name it now
+    (Recommended)").
+  - **kama-graphics** (`a22e390` to `7f7b478`, twelve commits, unpushed at the session's end): the four rules, the 22
+    factors, iridescence's two notes, the five link rules and the transform's lengths, each case seen red first but for
+    three and every new document listed alike by the npm build but for retroreflection's factor, the source's departure;
+    1,502 cases natively in debug, none failed (1,480 before); the debug web leg 1,572 and 23 goldens; the 18 samples as
+    before, no record in `tests/assets/gltf/` changed; the cube's web code 207,179 B, as its record says. Their 226
+    mutations 225 caught, 6 of them only once the cases were sharpened, 2 once written to build and 1 written with a
+    sharpening, and 1 shown equivalent, run in `../kg-mut` to `../kg-mut4` side by side, a list's tail dealt to a second
+    worktree at the same commit as one came free.
+  - **The other 92 sample models** (Next here's item 4): `.scratch/kg-tools/corpus/`, `fetch92.sh` a sparse clone of
+    glTF-Sample-Assets at `6927e3f`, 92 models in 1.1 GB, and `run92.mjs`, each `.gltf` and `.glb` of every form read
+    by the loader and by the npm build and compared as `tools/update-corpus.mjs` compares the 25: of 192 files, 132
+    alike and 60 departing only as settled before, none otherwise (rendering.md, the built entry;
+    `results/2026-12-22/run92.txt`). It reads each through `parse`, each file read beside it, as `kg-probe` does,
+    settled at the step for the owner to object to.
+  - **At the session's end, for the owner's word:** kama-graphics `45d19e3..7f7b478` and kyoten's two docs commits,
+    rebased onto origin's eleven from the Windows box, are unpushed; fps is fast-forwarded to `5a3fe03`, which
+    `.siblings` names since the Windows box's `8d0fc3e`. CI's runs on the last push are green on all three legs:
+    51109446115 on kama-graphics' `45d19e3`, macOS with a runner this time, and 51109491085 on kama-image's `4ce11cf`.
+    kama's `dev` is at `e5a219d2`, 2 commits past `914288d8`, 0.9.1258's Windows fiber fix and roadmap claims, none
+    naming a KR that kyoten's gaps cite, so the pin stays 0.9.1232. The mutation worktrees are `../kg-mut` at
+    `49d6d9a`, `../kg-mut2` at `7f7b478`, and `../kg-mut3` and `../kg-mut4` at `4efd93a`.
 - **Next here,** each the owner's first where it is a decision:
-  1. **CI on the push,** read as the work goes: run 51109446115 on kama-graphics' `45d19e3`, macOS's leg among them,
-     which GitHub dropped for want of a runner on `97f6166`, and 51109491085 on kama-image's `4ce11cf`;
-  2. **the four answered on 2026-12-22,** built test-first in the validator's order, each document listed by the npm
-     build first: `UNDEFINED_PROPERTY` at a left-out `lights`, `variants` or `mappings`, read as empty; a node's
-     `weights` without a mesh, `NODE_WEIGHTS_INVALID`, `MESH_INVALID_WEIGHTS_COUNT` and `UNUSED_MESH_WEIGHTS`; an
-     animation sampler's `interpolation` read, `VALUE_NOT_IN_LIST` outside its list; and
-     `KHR_MATERIALS_VOLUME_NO_TRANSMISSION`. Each record in `tests/assets/gltf/` that changes is rewritten by
-     `tools/update-corpus.sh`;
-  3. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
+  1. **CI on the push,** read as the work goes: kama-graphics' run on `7f7b478`;
+  2. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
      each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then;
-  4. **the other 92 sample models by hand** at the next readying, a tool written for it first: each fetched at
-     `6927e3f` and read through `load(path:)` against the npm build, as `tools/update-corpus.mjs` holds the 25
-     (`.scratch/kg-tools/corpus/`).
+  3. **the other 92 at the readying,** `node .scratch/kg-tools/corpus/run92.mjs` once `kg-probe` is rebuilt on the
+     tree, its tally held to this session's or each change answered.
 
   Then GFX-2's second part, textures and images: the decode, its questions first (`ROADMAP_DETAIL.md` § GFX-2: the
   native decoder and its license, and an image's bytes kept for it or read again), asked with `@kama/image`'s IMG-4's

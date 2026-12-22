@@ -6100,3 +6100,85 @@ the chat that day.
   (`GLTFLoader.js:2113`, `texture.offset.fromArray( transform.offset )`, a one-number offset leaving its `y`
   undefined) and warns of nothing. **Decided:** each read for its length now, the rule named at it as the validator
   names it; what the transform changes is read with the step that draws it. **Rejected:** waiting for that step.
+- **2026-12-22, built: the four rules answered at step 1e, and the material extensions' 29 with the transform's
+  lengths** (kama-graphics `a22e390` to `7f7b478`, twelve commits), as the owner's entries above have them, each named
+  as glTF-Validator's source (`40a561d`) names it, in its order:
+  - **`UNDEFINED_PROPERTY` at a required list left out** (`a22e390`): a `KHR_lights_punctual` with no `lights`, a
+    `KHR_materials_variants` with no `variants` and a primitive's with no `mappings`, an Error at the extension, each
+    list read as empty, before its `EMPTY_ENTITY` where given empty;
+  - **the four weights rules** (`7c58066`, sharpened in `3082eb3`): `UNSATISFIED_DEPENDENCY` at a node's `weights`
+    without a mesh, after its skin's; `MESH_INVALID_WEIGHTS_COUNT` after a mesh's primitives' issues and before its own
+    extensions'; `NODE_WEIGHTS_INVALID` as the nodes are linked, against the mesh's first primitive's targets, a list
+    holding an empty target counting none; and `UNUSED_MESH_WEIGHTS`, a note, after every `UNUSED_OBJECT`, at a used
+    mesh's weights that every node using it overrides or that no node can read, the mesh having no primitives;
+  - **an animation sampler's `interpolation`** (`b1c4ce4`), LINEAR by default, `VALUE_NOT_IN_LIST`, a Warning, at one
+    outside LINEAR, STEP and CUBICSPLINE, and one not a string refused as `Json` at it;
+  - **`KHR_MATERIALS_VOLUME_NO_TRANSMISSION`** (`1155b1c`), a Warning, as the materials' extensions are linked, after
+    the images' link issues and before the meshes', none beside an extension the validator does not load;
+  - **the 22 factors' ranges** (`58cbfbc`, sharpened in `49d6d9a`): each read in its extension's `fromMap` order between
+    the maps, `VALUE_NOT_IN_RANGE` at a number outside its range, each number of a list's, and
+    `ARRAY_LENGTH_NOT_IN_LIST` at a list of another length, its numbers then unread; `KHR_materials_dispersion`,
+    `KHR_materials_emissive_strength` and `KHR_materials_ior` given records of their own, their factor read before their
+    extensions' names; a factor not a number refused at it. The factors' table grows from the five lists to the 22, each
+    with its extension, length and range;
+  - **iridescence's two notes** (`4b4b522`, sharpened in `3b5bb9b`), after its thickness texture's own issues and
+    before its extensions, where notes are checked: `KHR_MATERIALS_IRIDESCENCE_THICKNESS_TEXTURE_UNUSED` where the
+    thickness minimum and maximum are equal, each its default where left out, and
+    `KHR_MATERIALS_IRIDESCENCE_THICKNESS_RANGE_WITHOUT_TEXTURE` at a minimum without the texture, neither where a
+    thickness is outside its range, which the validator reads as NaN;
+  - **the five link rules** (`4efd93a`), each a Warning, the materials in the file's order and each one's extensions in
+    the order it gives them: the anisotropy's and the clearcoat normal map's `TEXCOORD` set against the normal map's,
+    each below 0 read as -1, as the validator's `getUint` reads it; `KHR_MATERIALS_DISPERSION_NO_VOLUME`, none where
+    the material gives a volume the file does not list, which the validator keeps under its name;
+    `KHR_MATERIALS_EMISSIVE_STRENGTH_ZERO_FACTOR`; and `KHR_MATERIALS_VOLUME_DOUBLE_SIDED` after the volume's
+    `NO_TRANSMISSION`; none where a factor it reads is outside its range;
+  - **a `KHR_texture_transform`'s `offset` and `scale` held to two numbers** (`d452660`), `ARRAY_LENGTH_NOT_IN_LIST`,
+    after `EMPTY_ENTITY` at one given empty, the offset's before the scale's, before the transform's `texCoord`.
+
+  Each case was written first and seen red, but for three, each a rule naming nothing where it must not, green on its
+  first run and proved by mutation; every new document is listed alike by the npm build, but for
+  `KHR_materials_retroreflection`'s factor, which the source reads and that build does not, the departure settled on
+  2026-12-19. No record in `tests/assets/gltf/` changed. Natively on 0.9.1126 in debug: 1,502 cases at `7f7b478`, none
+  failed (1,480 before); the debug web leg in Chrome for Testing 1,572 cases and its 23 goldens on SwiftShader, none
+  failed; the 18 samples as before; the cube's web code 207,179 B, as its record says.
+
+  **Proved by mutation,** each alone, at its commit and then on the cases sharpened after it, four worktrees side by
+  side, a list's tail dealt to a second worktree at the same commit as one came free, each file restored byte for
+  byte: 226, 225 caught and 1 shown equivalent.
+  - `a22e390`'s 23, all caught;
+  - `7c58066`'s 44, one, the mesh's count read after its extensions', caught only once `3082eb3` gave the case's first
+    mesh an extension `extensionsUsed` does not list;
+  - `b1c4ce4`'s 13, one written again to build, at `1155b1c`, where its code is the same; `1155b1c`'s own 15;
+  - `58cbfbc`'s 55, three caught only once `49d6d9a` sharpened the case (an ior's own extension after its factor,
+    sheen's two maps given, two thicknesses unequal), and one shown equivalent: a factor before a map read without
+    asking whether the validator loads its extension, since that loop runs only for an extension the file lists, and
+    each one with a factor in the table is one the validator reads;
+  - `4b4b522`'s 25, one, the thickness maximum read as the minimum, caught only once `3b5bb9b` gave the case a
+    thickness texture of an unequal range;
+  - `4efd93a`'s 38, the emissive factor's red left unread caught only once `7f7b478` gave the case factors whose red
+    alone and whose green alone is not zero, the green's mutation written with them, and one written again to build;
+  - `d452660`'s 13, all caught.
+
+  **Found on the way:** kama's "has no method" at a call on a parameter whose type is not imported, which 0.9.1126 gave
+  at `7c58066`'s first build, follows the error that names the fix ("type `Thing` is not imported — it lives in
+  `imp::a`; add `import { imp::a::Thing };`"), on 0.9.1126 and on kyoten's pin 0.9.1232 alike, so it is a cascade and
+  no gap.
+  The debug web leg, 1,572 cases, takes 192 s of the 300 s `bounded` gives a browser run, KY-53's guard against a
+  browser that never asks for the page, on the Linux box with nothing else running; run beside two mutation runs, a
+  load of 19, it was stopped there at 1,521 cases, and run again alone it passed.
+
+  **The other 92 sample models** (the owner's "25 in the suite, the rest by hand" of 2026-12-21): a tool for the
+  readying, on the Linux box at `.scratch/kg-tools/corpus/`, fetches them at glTF-Sample-Assets `6927e3f`, 1.1 GB,
+  and reads each `.gltf` and `.glb` of every form with the loader, notes checked, and with the npm build, compared as
+  `tools/update-corpus.mjs` compares the 25: pointer, code and severity, in order, `UNSUPPORTED_EXTENSION` left out of
+  both. Its run on `7f7b478`'s loader: 192 files, 132 alike and 60 departing only as settled before: 46 refused at a
+  required extension the loader does not draw; 6 naming `IMAGE_FEATURES_UNSUPPORTED` from `ImageInfo`'s facts
+  (2026-12-21); 3 a skinned mesh's parent transforms and its non-root note; 2 a texture only
+  `KHR_materials_retroreflection` uses, which the source reads and the npm build does not (2026-12-19); and 3 a
+  texture only `KHR_materials_diffuse_transmission` uses, which glTF-Transform reads and the validator does not, so
+  the npm build calls it unused and the loader does not (2026-12-18, "Option 1, both lists"). None differs otherwise
+  and none is refused otherwise.
+  - **Settled at the step, for the owner to object to:** the tool reads each model through `parse`, each file it names
+    read beside it, not `load(path:)`, which is the same read through `std::asset`, since a program's assets are
+    copied beside it at every build, here 1.1 GB. The two differ only in `AssetFiles`' RFC 3986 join, and none of the
+    192 names a file by a dot segment, a `%` or a scheme; the 25 hold `load(path:)` in every form.
