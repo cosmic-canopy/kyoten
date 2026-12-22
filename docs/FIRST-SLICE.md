@@ -6555,16 +6555,22 @@ commit:
     and 23 goldens, the cube's web code 207,179 B; their 43 mutations all caught, seven once `45d19e3` held the
     corpus case's own code. GFX-2's first part is built but for the
     four answered on 2026-12-22 and the members KY-90 waits on.
-  - **Readied for the next session:** every tree clean. kyoten's docs, rebased onto origin's five commits from the
-    Windows box, and kama-graphics `45d19e3`, 12 commits past `97f6166`, wait for the owner's word to push. kama-image
-    `b45f2c6`, kama-gpu `3699981`, kama-window `1b1608a`, kama-jolt `f94cd8e` and vr `d876083` are as they were, and
-    fps is fast-forwarded to `.siblings`' `f27943d`; kama-graphics, kama-gpu and kama-window are past `.siblings`'
-    commits as before. kyoten's run 50947178387 on `f25c407` was green on six jobs, macOS's first part dropped for want
-    of a runner. kama's `dev` is at `914288d8`, 2 commits past `20fb0df8`, roadmap rows alone (KR-660, KR-646), neither
-    cited by kyoten's gaps, so the pin stays 0.9.1232. The mutation worktrees `../kg-mut` to `../kg-mut4` are at
-    `45d19e3`.
+  - **Readied at the owner's word** ("yes push them both. be sure to make any claims you need for next session and get
+    next session ready. we can watch CI next session as we work", 2026-12-22): IMG-4 and IMG-5, JPEG and KTX2's
+    Basis Universal transcoding, claimed in `@kama/image` (`4ce11cf`), since GFX-2's second part, already the Linux
+    box's (kama-graphics `5577b6c`), needs both and its first questions are theirs. kama-graphics `97f6166..45d19e3`
+    and kyoten's docs were pushed, kyoten's rebased onto origin's five commits from the Windows box, no origin holding
+    anything newer. CI's runs 51109446115 on kama-graphics' `45d19e3` and 51109491085 on kama-image's `4ce11cf` were
+    queued at the push, for the next session to read; kyoten's commits are docs alone and run nothing. Every tree is
+    clean and pushed: kyoten, kama-graphics `45d19e3`, kama-image `4ce11cf`, kama-gpu `3699981`, kama-window
+    `1b1608a`, kama-jolt `f94cd8e`, fps `f27943d` (fast-forwarded here to `.siblings`') and vr `d876083`;
+    kama-graphics, kama-gpu and kama-window are past `.siblings`' commits as before. kyoten's run 50947178387 on
+    `f25c407` was green on six jobs, macOS's first part dropped for want of a runner. kama's `dev` is at `914288d8`, 2
+    commits past `20fb0df8`, roadmap rows alone (KR-660, KR-646), neither cited by kyoten's gaps, so the pin stays
+    0.9.1232. The mutation worktrees `../kg-mut` to `../kg-mut4` are at `45d19e3`.
 - **Next here,** each the owner's first where it is a decision:
-  1. **CI on the push,** macOS's leg among them, which GitHub dropped for want of a runner on `97f6166`;
+  1. **CI on the push,** read as the work goes: run 51109446115 on kama-graphics' `45d19e3`, macOS's leg among them,
+     which GitHub dropped for want of a runner on `97f6166`, and 51109491085 on kama-image's `4ce11cf`;
   2. **the four answered on 2026-12-22,** built test-first in the validator's order, each document listed by the npm
      build first: `UNDEFINED_PROPERTY` at a left-out `lights`, `variants` or `mappings`, read as empty; a node's
      `weights` without a mesh, `NODE_WEIGHTS_INVALID`, `MESH_INVALID_WEIGHTS_COUNT` and `UNUSED_MESH_WEIGHTS`; an
@@ -6578,7 +6584,9 @@ commit:
      (`.scratch/kg-tools/corpus/`).
 
   Then GFX-2's second part, textures and images: the decode, its questions first (`ROADMAP_DETAIL.md` § GFX-2: the
-  native decoder and its license, and an image's bytes kept for it or read again). kama-graphics' own pin stays at
+  native decoder and its license, and an image's bytes kept for it or read again), asked with `@kama/image`'s IMG-4's
+  and IMG-5's, claimed here (kama-image `4ce11cf`): JPEG natively, kama's or a vendored decoder, and Basis Universal's
+  transcoder as vendored C and its license. kama-graphics' own pin stays at
   0.9.1126 until `@kama/gpu` 0.1.1 is published (§ Where it stands), since 0.9.1156 and later refuse the 0.1.0 its
   tests install; on that bump `GLTF.scenes()`, `materials()` and `meshes()` give writable handles as `cameras()` does
   (probed 2026-12-16; the built entry of step 1d's third part). A question that comes up on the way is asked plainly,
