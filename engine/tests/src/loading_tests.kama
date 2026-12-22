@@ -290,6 +290,104 @@ fn void levels(ref Tally t) {
               why: expect(got: summary(r: none), want: "Loaded files 0/0 bytes 0/0 entities 0/0 failed 0"));
 }
 
+// Events in an order the cases above never met, which step 4's mutations found they did not hold (the ninety-sixth
+// session): a block that appeared never appears again, so one placed after it still holds the first step; a layer's
+// blocks in two zones are two; a tree placed in a block that already failed fails at once; a file already in counts in a
+// level that needs it later; bytes taken of a refused file count no more; a file arriving twice counts once; a file
+// refused after it arrived stays in; a level keeps the first refusal's why; and a level waits for a file a tree that
+// appeared needs later.
+fn void eventsOutOfOrder(ref Tally t) {
+    Loading l = Loading.make(layers: sceneLayers());
+    isize a = l.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Layer);
+    DynamicArray<isize> first = l.appearing();
+    isize b = l.tree(zone: east(), layer: "main", appears: Appears::Layer);
+    l.needs(tree: b, slot: 3, size: 10);
+    DynamicArray<isize> second = l.appearing();
+    t.verdict(name: "Loading: a block that appeared never appears again, and one placed after it holds the first step",
+              why: l.holdsFirstStep() ? expect(got: listed(got: first) + " " + listed(got: second), want: "0 none")
+                   : "the first step is not held");
+
+    Loading z = Loading.make(layers: sceneLayers());
+    isize here = z.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Layer);
+    isize there = z.tree(zone: east(), layer: "main", appears: Appears::Layer);
+    z.needs(tree: there, slot: 4, size: 10);
+    DynamicArray<isize> ready = z.appearing();
+    t.verdict(name: "Loading: a layer's blocks in two zones appear apart, each once its own files are in",
+              why: expect(got: listed(got: ready), want: "0"));
+
+    Loading f = Loading.make(layers: sceneLayers());
+    isize doomed = f.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Layer);
+    f.needs(tree: doomed, slot: 5, size: 10);
+    f.refused(slot: 5, why: "content/c.bin: the host answered 404");
+    isize joined = f.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Layer);
+    LevelLoad blk = f.block(zone: ZoneCoord.origin(), layer: "main");
+    t.verdict(name: "Loading: a tree placed in a block that already failed fails at once, as a block appears whole or not at all",
+              why: expect(got: summary(r: blk) + ": " + blk.why(),
+                          want: "Failed files 0/1 bytes 0/10 entities 0/2 failed 2: content/c.bin: the host answered 404"));
+
+    Loading g = Loading.make(layers: sceneLayers());
+    isize early = g.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Entity);
+    g.needs(tree: early, slot: 6, size: 10);
+    g.arrived(slot: 6);
+    isize later = g.tree(zone: ZoneCoord.origin(), layer: "props", appears: Appears::Entity);
+    g.needs(tree: later, slot: 6, size: 10);
+    DynamicArray<isize> both = g.appearing();
+    LevelLoad props = g.block(zone: ZoneCoord.origin(), layer: "props");
+    t.verdict(name: "Loading: a file already in counts as in for a level that needs it later",
+              why: expect(got: listed(got: both) + " " + summary(r: props), want: "0,1 Loaded files 1/1 bytes 10/10 entities 1/1 failed 0"));
+
+    Loading r = Loading.make(layers: sceneLayers());
+    isize cut = r.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Entity);
+    r.needs(tree: cut, slot: 7, size: 100);
+    r.took(slot: 7, bytes: 60);
+    r.refused(slot: 7, why: "content/d.bin: the transfer was cut short");
+    r.took(slot: 7, bytes: 10);
+    LevelLoad cutFile = r.asset(slot: 7);
+    t.verdict(name: "Loading: bytes taken of a file refused count no more",
+              why: expect(got: summary(r: cutFile), want: "Failed files 0/1 bytes 60/100 entities 0/0 failed 0"));
+
+    Loading d = Loading.make(layers: sceneLayers());
+    isize one = d.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Layer);
+    isize two = d.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Layer);
+    d.needs(tree: one, slot: 8, size: 10);
+    d.needs(tree: two, slot: 9, size: 10);
+    d.arrived(slot: 8);
+    d.arrived(slot: 8);
+    DynamicArray<isize> soFar = d.appearing();
+    LevelLoad twice = d.block(zone: ZoneCoord.origin(), layer: "main");
+    t.verdict(name: "Loading: a file arriving twice counts once, and brings no tree nearer appearing twice",
+              why: expect(got: listed(got: soFar) + " " + summary(r: twice), want: "none Waiting files 1/2 bytes 10/20 entities 0/2 failed 0"));
+
+    Loading k = Loading.make(layers: sceneLayers());
+    isize kept = k.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Layer);
+    k.needs(tree: kept, slot: 10, size: 10);
+    k.arrived(slot: 10);
+    DynamicArray<isize> shown = k.appearing();
+    k.refused(slot: 10, why: "content/e.bin: cannot be read as `Clip`");
+    LevelLoad stays = k.scene();
+    t.verdict(name: "Loading: a file refused after it arrived stays in, and its tree stays appeared",
+              why: expect(got: listed(got: shown) + " " + summary(r: stays) + " " + stateOf(r: k.asset(slot: 10)),
+                          want: "0 Loaded files 1/1 bytes 10/10 entities 1/1 failed 0 Loaded"));
+
+    Loading w = Loading.make(layers: sceneLayers());
+    isize refusedFirst = w.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Entity);
+    isize refusedSecond = w.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Entity);
+    w.needs(tree: refusedFirst, slot: 11, size: 10);
+    w.needs(tree: refusedSecond, slot: 12, size: 10);
+    w.refused(slot: 11, why: "content/f.bin: the host answered 404");
+    w.refused(slot: 12, why: "content/g.bin: the host answered 410");
+    t.verdict(name: "Loading: a level failed twice says why it failed first",
+              why: expect(got: w.scene().why(), want: "content/f.bin: the host answered 404"));
+
+    Loading n = Loading.make(layers: sceneLayers());
+    isize bare = n.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Entity);
+    DynamicArray<isize> madeNow = n.appearing();
+    n.needs(tree: bare, slot: 13, size: 10);
+    LevelLoad more = n.scene();
+    t.verdict(name: "Loading: a level whose trees appeared waits for a file one of them needs later",
+              why: expect(got: listed(got: madeNow) + " " + summary(r: more), want: "0 Waiting files 0/1 bytes 0/10 entities 1/1 failed 0"));
+}
+
 fn void loadingTests(ref Tally t) {
     noFiles(t: t);
     layerWaits(t: t);
@@ -301,4 +399,5 @@ fn void loadingTests(ref Tally t) {
     refusedAfter(t: t);
     hookRefusal(t: t);
     levels(t: t);
+    eventsOutOfOrder(t: t);
 }

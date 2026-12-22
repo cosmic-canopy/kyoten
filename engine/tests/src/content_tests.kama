@@ -555,6 +555,15 @@ fn void appAssetRetry(ref Tally t) {
     t.verdict(name: "readContent: a pause of part of a second is kept to the nanosecond",
               why: quarter == 250000000 && !fine.any() ? "" : "${quarter} ns, " + all(no: fine));
 
+    // 0.7 ns: cut, it would be no pause at all.
+    MemorySource tiny = MemorySource.make(label: "content");
+    tiny.put(path: "app.records.json", text: "{ \"app\": { \"assetRetry\": { \"apart\": 0.0000000007 } } }");
+    LoadRefusals near = LoadRefusals.make();
+    Content n = readContent(stack: stackOf(low: give tiny, high: Optional::None), no: near);
+    int64 rounded = n.assetTriesApart();
+    t.verdict(name: "readContent: a pause is rounded to the nearest nanosecond, never cut",
+              why: rounded == 1 && !near.any() ? "" : "${rounded} ns, " + all(no: near));
+
     MemorySource bare = MemorySource.make(label: "content");
     bare.put(path: "cube.records.json", text: "{ \"prefabs\": { } }");
     LoadRefusals nothing = LoadRefusals.make();
