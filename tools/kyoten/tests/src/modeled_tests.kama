@@ -1,0 +1,42 @@
+// The modeled fixture: a model, the second kind of asset (content-delivery-tool.md § Decided, 2026-12-22, question 33).
+// A prop names a GLB of our own, `make_kit.py`'s kit: `crate`, `barrel` of two primitives and `plank`, each a box of 24
+// vertices and 36 indices. `kyoten generate` lists it in the game's asset manifest, `Model`'s extensions read through
+// kama's query, and `kyoten::content`'s reader, the one `AssetReader<Model>`, is the generated world's. Run natively, the
+// generated `run` reads the file, the reader parses it through `@kama/graphics` into the frame tier's `Model` before the
+// first step, and a processor reads each mesh from the kind's store.
+
+import { Tally, Setup, Ran, read, erase, eraseDir, ranAs, none, install, toTheGame, std::collections::DynamicArray };
+
+export { modeledTests };
+
+fn string printed(const ref Ran ran, const ref string line) { return ran.says(what: line) ? "" : copy ran.said(); }
+
+unsafe fn void modeledTests(ref Tally t, ref Setup s) {
+    install(t: t, s: s, game: "modeled");
+    eraseDir(path: s.fixture(at: "modeled/src/generated"));
+    eraseDir(path: s.fixture(at: "modeled/out/kyoten/assets"));
+    erase(path: s.fixture(at: "modeled/out/kyoten/hashes.json"));
+    Ran made = s.kyoten(command: "generate", game: "modeled", more: none());
+    ranAs(t: t, name: "modeled: `kyoten generate`, a component holding an `Asset<Model>`, the model's file named and hashed",
+          r: made, want: 0, says: "kyoten: 1 asset files named, 1 hashed");
+    string manifest = read(path: s.fixture(at: "modeled/out/kyoten/assets/modeled.json"));
+    t.verdict(name: "modeled: the game's manifest lists the model's file",
+              why: manifest.contains(substring: "\"models/kit.glb\":") ? "" : "wrote " + manifest);
+    string world = read(path: s.fixture(at: "modeled/src/modeled.world.generated.kama"));
+    t.verdict(name: "modeled: the generated world reads a model through its reader, kyoten::content's",
+              why: world.contains(substring: "ModelReader reader_Model = ModelReader.make();") ? "" : "it reads it otherwise");
+
+    DynamicArray<string> played = DynamicArray.empty();
+    played.add(item: "--no-window");
+    played.add(item: "--no-draw");
+    played.add(item: "--quit-after");
+    played.add(item: "2");
+    Ran run = s.kyoten(command: "run", game: "modeled", more: toTheGame(flags: none(), options: played));
+    ranAs(t: t, name: "modeled: natively, the model's file read by its reader before the first step, a processor reads each mesh by the file's name",
+          r: run, want: 0, says: "model: mesh crate, 24 vertices 36 indices");
+    t.verdict(name: "modeled: and each of its primitives, in the file's order",
+              why: printed(ran: run, line: "model: mesh barrel, 24 vertices 36 indices, 24 vertices 36 indices")
+                   + printed(ran: run, line: "model: mesh plank, 24 vertices 36 indices"));
+    t.verdict(name: "modeled: and the prop never appears before its model is held",
+              why: run.says(what: "model: none") ? run.said() : "");
+}

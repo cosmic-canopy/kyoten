@@ -1,0 +1,4 @@
+{ "app": { "start": ["kit"], "firstScene": "yard" },
+  "prefabs": {
+    "kit": { "WorldTransform": {}, "Prop": { "model": "models/kit.glb" },
+             "note": "names a model, read by the engine's reader before the first step" } } }

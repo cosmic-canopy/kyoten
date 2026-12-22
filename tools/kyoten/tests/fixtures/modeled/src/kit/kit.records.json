@@ -1,0 +1,3 @@
+{ "processors": {
+    "showModel": { "phase": "Output", "note": "each mesh of the model a prop names, read from its kind's store" } },
+  "components": { "Prop": { "note": "a model, written in records as its path inside the content folder" } } }

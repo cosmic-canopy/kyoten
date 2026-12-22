@@ -1,0 +1,39 @@
+{
+  "name": "modeled",
+  "version": "0.1.0",
+  "license": "MIT OR Apache-2.0",
+  "kind": "executable",
+  "kama": ">=0.9.1232",
+  "description": "a fixture for a model, the second kind of asset: an Asset<Model> a record names, read by the engine's reader through @kama/graphics into plain data a processor reads",
+  "entry": "src/app.kama",
+  "preloadFiles": [
+    "content@/modeled/content",
+    "out/kyoten/assets@/kyoten/assets"
+  ],
+  "dependencies": {
+    "kyoten": {
+      "path": "../../../../../engine"
+    }
+  },
+  "modules": {
+    ".": {
+      "visibility": "internal"
+    },
+    "kit": {
+      "visibility": "internal",
+      "importsOnly": [
+        "core",
+        "kyoten::frame"
+      ]
+    },
+    "generated": {
+      "visibility": "internal",
+      "importsOnly": [
+        "kyoten::world",
+        "kyoten::frame",
+        "std::collections",
+        "kit"
+      ]
+    }
+  }
+}

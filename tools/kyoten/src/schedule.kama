@@ -210,9 +210,12 @@ type resource Schedule {
     SortedMap<string, DynamicArray<string>> sumFieldList = SortedMap.empty();
     // Each kind of file the world keeps a store of, by full path, sorted (content-delivery-tool.md § Decided, 2026-12-20).
     DynamicArray<string> storeList = DynamicArray.empty();
+    // Each kind read by a type of its own, by full path, to that type's (content-delivery-tool.md § Decided, 2026-12-22,
+    // question 33).
+    SortedMap<string, string> readerList = SortedMap.empty();
 
     friend buildSchedule[baseRate, worldList, blendList, orders, backendList, settingsList, errorList, combineList,
-                         storeList];
+                         storeList, readerList];
     friend checkSums[combineList, ownSumList, sumFieldList];
     friend ratesAndGroups[groupList];
     friend processorsOf[processorList];
@@ -244,6 +247,11 @@ type resource Schedule {
     // Each kind of file the world keeps a store of, by full path, sorted: each kind a component's public `Asset<K>` field
     // names, whose files the loader asks for, and each a processor reads.
     public const fn const ref DynamicArray<string> stores() { return this.storeList; }
+    // The type that reads the files of the kind at `kind`, by full path, which the world makes as it is made; "" for a
+    // kind that reads itself from its bytes, a `kyoten::frame::ReadFromBytes`.
+    public const fn string readerOf(const ref string kind) {
+        return this.readerList.contains(key: kind) ? copy this.readerList.getRef(key: kind) : "";
+    }
     // Whether the component at `path` blends, so its table keeps its previous sample.
     // The transform's interface blends as its kinds do: a writer of `Transform t` keeps the previous sample, as one of
     // `ref WorldTransform` does.
@@ -1816,22 +1824,66 @@ unsafe fn Schedule buildSchedule(const ref Records r, const ref Index idx, const
     if (shared > 2147483647) { shared = 2147483647; }
     s.baseRate = cast<int32>(shared);
 
-    // The stores (content-delivery-tool.md § Decided, 2026-12-20).
-    SortedMap<string, bool> kinds = SortedMap.empty();
+    // The stores (content-delivery-tool.md § Decided, 2026-12-20), each kind with the first file naming it, and each
+    // kind's reader (2026-12-22, question 33).
+    SortedMap<string, string> kinds = SortedMap.empty();
     foreach (const ref Family fam in families.iterConst()) {
         foreach (const ref Component c in fam.components().iterConst()) {
             foreach (const ref AssetField a in idx.assetsAt(path: c.path()).iterConst()) {
-                if (a.isPublic()) { kinds.put(key: copy a.kind(), value: true); }
+                if (a.isPublic() && !kinds.contains(key: a.kind())) { kinds.put(key: copy a.kind(), value: copy a.file()); }
             }
         }
     }
     foreach (const ref Processor p in s.processors().iterConst()) {
         foreach (const ref Param a in p.params().iterConst()) {
-            if (a.access() == Access::AssetStore) { kinds.put(key: copy a.path(), value: true); }
+            if (a.access() == Access::AssetStore && !kinds.contains(key: a.path())) {
+                kinds.put(key: copy a.path(), value: copy p.codeFileOf());
+            }
         }
     }
-    foreach (string k in kinds) { s.storeList.add(item: give k); }
+    foreach (string k in kinds) {
+        string reader = readerOfKind(kind: k, file: kinds.getRef(key: k), idx: idx, no: no);
+        if (!reader.isEmpty()) { s.readerList.put(key: copy k, value: copy reader); }
+        s.storeList.add(item: give k);
+    }
     return s;
+}
+
+// The type that reads the files of the kind at `kind` (content-delivery-tool.md § Decided, 2026-12-22, question 33): ""
+// for a kind that reads itself from its bytes, a `kyoten::frame::ReadFromBytes`, else the one type the game or a
+// dependency declares implementing `kyoten::frame::AssetReader` of it, which the generated world imports and makes by
+// `make()` as it is made. Each other is refused, at `file`, the first naming the kind. A kind stating no `extensions` is
+// refused by its fields' check, and asked nothing here.
+fn string readerOfKind(const ref string kind, const ref string file, const ref Index idx, ref Refusals no) {
+    if (idx.constantAt(path: kind, name: "extensions").isNone()) { return ""; }
+    if (idx.implementsAt(type: kind, contract: "kyoten::frame::ReadFromBytes<" + kind + ">")) { return ""; }
+    string bare = lastOf(path: kind);
+    DynamicArray<string> found = idx.implementersOf(contract: "kyoten::frame::AssetReader<" + kind + ">");
+    if (found.length() == 0) {
+        no.add(where: file, what: "`${kind}`'s files are read by a type implementing `kyoten::frame::AssetReader<${bare}>`, and the game and its dependencies declare none: declare one, or have `${bare}` read itself, as a `kyoten::frame::ReadFromBytes`");
+        return "";
+    }
+    if (found.length() > 1) {
+        string all = listed(items: found, plain: false);
+        no.add(where: file, what: "`${kind}`'s files are read by the one type implementing `kyoten::frame::AssetReader<${bare}>`, and ${all} each do: keep one");
+        return "";
+    }
+    string reader = copy found[0];
+    // A type its file does not export is refused first: kama's query answers none of its constructors as public.
+    if (!idx.exportedAt(path: reader)) {
+        no.add(where: file, what: "`${reader}` reads `${kind}`'s files, and the generated world imports it: export it from its file");
+        return "";
+    }
+    bool made = false;
+    isize at = idx.ctorAt(type: reader, name: "make");
+    if (at >= 0) {
+        borrow idx.ctors()[at] as c { made = c.isPublic() && c.params().length() == 0; }
+    }
+    if (!made) {
+        no.add(where: file, what: "`${reader}` reads `${kind}`'s files, and the generated world makes it as it is made, by `make()`: declare `public ctor make()`");
+        return "";
+    }
+    return reader;
 }
 
 // The warning for a base clock above 1,000 Hz: the rates that make it, and for each rate the others' base does not hold,

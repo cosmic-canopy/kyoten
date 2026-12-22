@@ -1,0 +1,140 @@
+"""Writes a GLB of our own (no third-party file): a kit of named meshes.
+
+    python -I make_kit.py <out.glb> [--grid N] [--gltf]
+
+- "crate": a unit box, one primitive, material "wood";
+- "barrel": two primitives, a box body (material "metal") and a thin lid (material "rim");
+- "plank": a flat box, one primitive with no material (glTF's default);
+- with --grid N, a "ground" mesh: an N x N grid of quads, (N+1)^2 vertices, for timing a parse.
+- with --gltf, writes <out>.gltf and <out>.bin beside it instead of one GLB.
+
+Positions and normals are float32, indices uint32. Each mesh has a node of its own name in scene 0.
+"""
+import json
+import struct
+import sys
+
+
+def box(sx, sy, sz, oy=0.0):
+    # 24 vertices (4 a face), 36 indices.
+    faces = [
+        ((1, 0, 0), [(1, -1, -1), (1, 1, -1), (1, 1, 1), (1, -1, 1)]),
+        ((-1, 0, 0), [(-1, -1, 1), (-1, 1, 1), (-1, 1, -1), (-1, -1, -1)]),
+        ((0, 1, 0), [(-1, 1, -1), (-1, 1, 1), (1, 1, 1), (1, 1, -1)]),
+        ((0, -1, 0), [(-1, -1, 1), (-1, -1, -1), (1, -1, -1), (1, -1, 1)]),
+        ((0, 0, 1), [(1, -1, 1), (1, 1, 1), (-1, 1, 1), (-1, -1, 1)]),
+        ((0, 0, -1), [(-1, -1, -1), (-1, 1, -1), (1, 1, -1), (1, -1, -1)]),
+    ]
+    pos, nor, idx = [], [], []
+    for n, quad in faces:
+        base = len(pos)
+        for (x, y, z) in quad:
+            pos.append((x * sx / 2, y * sy / 2 + oy, z * sz / 2))
+            nor.append(n)
+        idx += [base, base + 1, base + 2, base, base + 2, base + 3]
+    return pos, nor, idx
+
+
+def grid(n):
+    pos, nor, idx = [], [], []
+    for j in range(n + 1):
+        for i in range(n + 1):
+            pos.append((i / n - 0.5, 0.0, j / n - 0.5))
+            nor.append((0.0, 1.0, 0.0))
+    for j in range(n):
+        for i in range(n):
+            a = j * (n + 1) + i
+            b, c, d = a + 1, a + n + 1, a + n + 2
+            idx += [a, c, b, b, c, d]
+    return pos, nor, idx
+
+
+class Builder:
+    def __init__(self):
+        self.bin = bytearray()
+        self.views, self.accessors = [], []
+
+    def _view(self, data, target):
+        while len(self.bin) % 4:
+            self.bin.append(0)
+        off = len(self.bin)
+        self.bin += data
+        self.views.append({"buffer": 0, "byteOffset": off, "byteLength": len(data), "target": target})
+        return len(self.views) - 1
+
+    def vec3(self, items):
+        data = b"".join(struct.pack("<3f", *v) for v in items)
+        view = self._view(data, 34962)
+        mins = [min(v[k] for v in items) for k in range(3)]
+        maxs = [max(v[k] for v in items) for k in range(3)]
+        self.accessors.append({"bufferView": view, "componentType": 5126, "count": len(items), "type": "VEC3",
+                               "min": mins, "max": maxs})
+        return len(self.accessors) - 1
+
+    def indices(self, items):
+        data = struct.pack("<%dI" % len(items), *items)
+        view = self._view(data, 34963)
+        self.accessors.append({"bufferView": view, "componentType": 5125, "count": len(items), "type": "SCALAR"})
+        return len(self.accessors) - 1
+
+    def primitive(self, shape, material):
+        pos, nor, idx = shape
+        p = {"attributes": {"POSITION": self.vec3(pos), "NORMAL": self.vec3(nor)}, "indices": self.indices(idx)}
+        if material is not None:
+            p["material"] = material
+        return p
+
+
+def main():
+    args = sys.argv[1:]
+    out = args[0]
+    n = int(args[args.index("--grid") + 1]) if "--grid" in args else 0
+    as_gltf = "--gltf" in args
+    b = Builder()
+    materials = [
+        {"name": "wood", "pbrMetallicRoughness": {"baseColorFactor": [0.6, 0.4, 0.2, 1.0], "metallicFactor": 0.0,
+                                                  "roughnessFactor": 0.8}},
+        {"name": "metal", "pbrMetallicRoughness": {"baseColorFactor": [0.5, 0.5, 0.55, 1.0], "metallicFactor": 1.0,
+                                                   "roughnessFactor": 0.3}},
+        {"name": "rim", "pbrMetallicRoughness": {"baseColorFactor": [0.8, 0.1, 0.1, 1.0], "metallicFactor": 0.5,
+                                                 "roughnessFactor": 0.5}},
+    ]
+    meshes = [
+        {"name": "crate", "primitives": [b.primitive(box(1, 1, 1), 0)]},
+        {"name": "barrel", "primitives": [b.primitive(box(0.8, 1.2, 0.8), 1), b.primitive(box(0.9, 0.1, 0.9, 0.65), 2)]},
+        {"name": "plank", "primitives": [b.primitive(box(2, 0.1, 0.3), None)]},
+    ]
+    if n:
+        meshes.append({"name": "ground", "primitives": [b.primitive(grid(n), 0)]})
+    while len(b.bin) % 4:
+        b.bin.append(0)
+    nodes = [{"name": m["name"], "mesh": i, "translation": [i * 2.0, 0.0, 0.0]} for i, m in enumerate(meshes)]
+    doc = {
+        "asset": {"version": "2.0", "generator": "kyoten .scratch/s97/glb/make_kit.py"},
+        "scene": 0,
+        "scenes": [{"nodes": list(range(len(nodes)))}],
+        "nodes": nodes,
+        "meshes": meshes,
+        "materials": materials,
+        "accessors": b.accessors,
+        "bufferViews": b.views,
+        "buffers": [{"byteLength": len(b.bin)}],
+    }
+    if as_gltf:
+        stem = out[:-5] if out.endswith(".gltf") else out
+        name = stem.replace("\\", "/").split("/")[-1] + ".bin"
+        doc["buffers"][0]["uri"] = name
+        open(stem + ".gltf", "wb").write(json.dumps(doc, indent=1).encode() + b"\n")
+        open(stem + ".bin", "wb").write(bytes(b.bin))
+        return
+    js = json.dumps(doc, separators=(",", ":")).encode()
+    while len(js) % 4:
+        js += b" "
+    total = 12 + 8 + len(js) + 8 + len(b.bin)
+    glb = struct.pack("<4sII", b"glTF", 2, total) + struct.pack("<I4s", len(js), b"JSON") + js
+    glb += struct.pack("<I4s", len(b.bin), b"BIN\x00") + bytes(b.bin)
+    open(out, "wb").write(glb)
+
+
+if __name__ == "__main__":
+    main()

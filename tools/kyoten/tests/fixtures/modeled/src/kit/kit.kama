@@ -1,0 +1,31 @@
+// A model, the second kind of asset (content-delivery-tool.md § Decided, 2026-12-22, question 33): a prop names a GLB,
+// which the engine's reader parses through `@kama/graphics` into the frame tier's plain `Model` before the first step,
+// and a processor reads it from its kind's store: each mesh by the file's name, its primitives and their vertices.
+
+import { core::println, kyoten::frame::Asset, kyoten::frame::Assets, kyoten::frame::Model, kyoten::frame::ModelMesh,
+         kyoten::frame::ModelPrimitive };
+
+export { Prop, showModel };
+
+@generate(Serializable, Deserializable)
+type value Prop {
+    @field public Asset<Model> model;
+    public default ctor make() { this.model = Asset::<Model>.none(); }
+}
+
+// Each mesh of the prop's model: its name, its primitives and each one's vertices and indices.
+fn void showModel(const ref Prop p, const ref Assets<Model> models) {
+    if (!models.has(asset: p.model)) {
+        println(s: "model: none");
+        return;
+    }
+    foreach (const ref ModelMesh m in models.getRef(asset: p.model).meshes().iterConst()) {
+        string line = "model: mesh " + m.name();
+        foreach (const ref ModelPrimitive x in m.primitives().iterConst()) {
+            isize vertices = x.vertexCount();
+            isize indices = x.indices().length();
+            line = line + ", ${vertices} vertices ${indices} indices";
+        }
+        println(s: give line);
+    }
+}

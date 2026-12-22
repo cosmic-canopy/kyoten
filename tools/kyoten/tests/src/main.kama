@@ -19,11 +19,12 @@
 // (pick.kama); the gate runs each group so, as its own process and its own step, so CI's step times say what each group
 // costs. The bare fixture, a world with nothing placed, writes its frame natively, and on the page in each browser
 // beside spin (bare_tests.kama). The staged fixtures name a backend for a world component that takes one, or fail to
-// (staged_tests.kama), and mishooked names hooks the tool refuses (hooked_tests.kama).
+// (staged_tests.kama), and mishooked names hooks the tool refuses (hooked_tests.kama). The modeled fixture names a
+// model, which the engine's reader parses before the first step (modeled_tests.kama).
 
 import { core::println, core::eprintln, core::env::args, std::collections::DynamicArray, Tally, Setup, Pick, spinTests,
          browserTests, scheduleTests, requiresTests, childrenTests, liveTests, refusalTests, fenceTests, drawnTests, templateTests,
-         exampleTests, bareTests, stagedTests, hookedTests, physicalTests, aimedTests, filedTests };
+         exampleTests, bareTests, stagedTests, hookedTests, physicalTests, aimedTests, filedTests, modeledTests };
 
 fn void usage() {
     eprintln(s: "usage: kyotenclitests <kyoten> <kama> <fixtures> [--wasm [--browsers <browsers.mjs>]] [--templates <dir>] [--examples <dir>] [--only <group>[:<fixture>]]");
@@ -43,6 +44,7 @@ unsafe fn void groups(ref Tally t, ref Setup s, ref Pick p) {
         if (p.fixture(name: "live")) { liveTests(t: t, s: s); }
         if (p.fixture(name: "aimed")) { aimedTests(t: t, s: s); }
         if (p.fixture(name: "filed")) { filedTests(t: t, s: s); }
+        if (p.fixture(name: "modeled")) { modeledTests(t: t, s: s); }
     }
     if (p.group(name: "drawn") && p.fixture(name: "drawn")) { drawnTests(t: t, s: s); }
     if (p.group(name: "refusal")) { refusalTests(t: t, s: s, p: p); }

@@ -519,8 +519,17 @@ unsafe fn void misfiledFixture(ref Tally t, ref Setup s) {
          words: allOf(a: "src/sound/sound.kama: processor `misfiled::sound::loadCopy` takes `Loading`: how each tree is loading is handed in by reference: write `const ref Loading`", b: "", c: ""));
     says(t: t, name: "misfiled: a step's processor reading how each tree is loading is refused: it would part from its replay", r: m,
          words: allOf(a: "src/sound/sound.kama: processor `misfiled::sound::stepLoading` is in Update and takes `const ref Loading`: how each tree is loading follows the network's and the disk's timing, so a step reading it would part from its replay: only Output reads it", b: "", c: ""));
+    string sound = "src/sound/sound.kama: ";
+    says(t: t, name: "misfiled: a kind read by a type of its own, and no type reads it, is refused, naming the contract", r: m,
+         words: allOf(a: sound + "`misfiled::sound::Unread`'s files are read by a type implementing `kyoten::frame::AssetReader<Unread>`, and the game and its dependencies declare none: declare one, or have `Unread` read itself, as a `kyoten::frame::ReadFromBytes`", b: "", c: ""));
+    says(t: t, name: "misfiled: a kind two types read is refused, naming both", r: m,
+         words: allOf(a: sound + "`misfiled::sound::Twice`'s files are read by the one type implementing `kyoten::frame::AssetReader<Twice>`, and `misfiled::sound::TwiceAgain` and `misfiled::sound::TwiceOnce` each do: keep one", b: "", c: ""));
+    says(t: t, name: "misfiled: a reader the world cannot make by `make()` is refused", r: m,
+         words: allOf(a: sound + "`misfiled::sound::TunedReader` reads `misfiled::sound::Tuned`'s files, and the generated world makes it as it is made, by `make()`: declare `public ctor make()`", b: "", c: ""));
+    says(t: t, name: "misfiled: a reader its file does not export is refused", r: m,
+         words: allOf(a: sound + "`misfiled::sound::KeptReader` reads `misfiled::sound::Kept`'s files, and the generated world imports it: export it from its file", b: "", c: ""));
     t.verdict(name: "misfiled: each is refused once, and nothing else",
-              why: m.said().contains(substring: "kyoten: 16 refused") ? "" : m.said());
+              why: m.said().contains(substring: "kyoten: 20 refused") ? "" : m.said());
     t.verdict(name: "misfiled: a refusal writes no manifest",
               why: has(path: s.fixture(at: "misfiled/out/kyoten/assets")) ? "it wrote the manifests" : "");
 }

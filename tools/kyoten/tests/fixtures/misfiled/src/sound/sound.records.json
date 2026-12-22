@@ -5,4 +5,8 @@
                   "copied": { "phase": "Update", "note": "takes a kind's store by value" },
                   "reloads": { "phase": "Output", "note": "takes how each tree is loading to write it" },
                   "loadCopy": { "phase": "Output", "note": "takes how each tree is loading by value" },
-                  "stepLoading": { "phase": "Update", "note": "reads how each tree is loading in a step" } } }
+                  "stepLoading": { "phase": "Update", "note": "reads how each tree is loading in a step" },
+                  "readsUnread": { "phase": "Output", "note": "reads a kind no type reads" },
+                  "readsTwice": { "phase": "Output", "note": "reads a kind two types read" },
+                  "readsTuned": { "phase": "Output", "note": "reads a kind whose reader takes an argument" },
+                  "readsKept": { "phase": "Output", "note": "reads a kind whose reader its file does not export" } } }

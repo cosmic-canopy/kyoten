@@ -5,12 +5,16 @@
 // no kind, which states no `extensions`. A processor takes a
 // kind's store to write it, and another by value (content-delivery-tool.md § Decided, 2026-12-20, question 23). How each
 // tree is loading is Output's alone to read (content-delivery-tool.md § Decided, 2026-12-21, question 29): a processor
-// takes it to write it, another by value, and one in Update reads it.
+// takes it to write it, another by value, and one in Update reads it. A kind read by a type of its own is read by the
+// one its game and dependencies declare, which the world makes (content-delivery-tool.md § Decided, 2026-12-22, question
+// 33): four kinds, each read through a processor's store alone, find none, two, one taking an argument, and one unexported.
 
 import { kyoten::frame::Asset, kyoten::frame::Assets, kyoten::frame::ReadFromBytes, kyoten::frame::Bytes,
+         kyoten::frame::AssetKind, kyoten::frame::AssetReader,
          kyoten::frame::Loading, std::collections::DynamicArray, std::memory::Owned };
 
-export { Clip, Hidden, Text, Paged, Plain, Noted, rewrite, copied, reloads, loadCopy, stepLoading };
+export { Clip, Hidden, Text, Paged, Plain, Noted, rewrite, copied, reloads, loadCopy, stepLoading, Unread, Twice,
+         TwiceOnce, TwiceAgain, Tuned, TunedReader, Kept, readsUnread, readsTwice, readsTuned, readsKept };
 
 @generate(Serializable, Deserializable)
 type value Clip {
@@ -61,3 +65,52 @@ fn void copied(Assets<Bytes> files) { }
 fn void reloads(ref Loading loading) { }
 fn void loadCopy(Loading loading) { }
 fn void stepLoading(const ref Loading loading) { }
+
+// Kinds the build finds no reader it can make for (content-delivery-tool.md § Decided, 2026-12-22, question 33), each
+// read through a processor's store alone: one no type reads, one two types read, one whose reader takes an argument,
+// and one whose reader its file does not export.
+type resource Unread implements AssetKind<This> {
+    public comptime string extensions = "ogg";
+    public ctor made() { }
+}
+
+type resource Twice implements AssetKind<This> {
+    public comptime string extensions = "ogg";
+    public ctor made() { }
+}
+
+type resource TwiceOnce implements AssetReader<Twice>, Sendable {
+    public ctor make() { }
+    public fn Result<Twice, Owned<Error>> read(DynamicArray<uint8> bytes) { return Result::Ok(value: Twice.made()); }
+}
+
+type resource TwiceAgain implements AssetReader<Twice>, Sendable {
+    public ctor make() { }
+    public fn Result<Twice, Owned<Error>> read(DynamicArray<uint8> bytes) { return Result::Ok(value: Twice.made()); }
+}
+
+type resource Tuned implements AssetKind<This> {
+    public comptime string extensions = "ogg";
+    public ctor made() { }
+}
+
+type resource TunedReader implements AssetReader<Tuned>, Sendable {
+    int32 pitch = 0;
+    public ctor make(int32 pitch) { this.pitch = pitch; }
+    public fn Result<Tuned, Owned<Error>> read(DynamicArray<uint8> bytes) { return Result::Ok(value: Tuned.made()); }
+}
+
+type resource Kept implements AssetKind<This> {
+    public comptime string extensions = "ogg";
+    public ctor made() { }
+}
+
+type resource KeptReader implements AssetReader<Kept>, Sendable {
+    public ctor make() { }
+    public fn Result<Kept, Owned<Error>> read(DynamicArray<uint8> bytes) { return Result::Ok(value: Kept.made()); }
+}
+
+fn void readsUnread(const ref Assets<Unread> files) { }
+fn void readsTwice(const ref Assets<Twice> files) { }
+fn void readsTuned(const ref Assets<Tuned> files) { }
+fn void readsKept(const ref Assets<Kept> files) { }
