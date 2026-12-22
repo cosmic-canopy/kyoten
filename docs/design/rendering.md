@@ -5849,3 +5849,42 @@ the chat that day.
   `VP8 `, measured by function against 0.1.0 and 0.1.1 on the same kama. `6233d57..97f6166` was pushed. CI's run
   50921159538 was green on Linux and Windows; GitHub dropped macOS for want of a runner ("not acquired by Runner of
   type hosted even after multiple attempts"), so that leg waits for a re-run or the next push.
+- **2026-12-21, the owner: `EMPTY_ENTITY` is named at every empty list or object glTF-Validator names it at**
+  ("Everywhere (Recommended)", the first of the three found on the way, asked at the Linux box's sixth session's start).
+  glTF's schema gives a `minItems` of 1 to every root array, `extensionsUsed` and `extensionsRequired` among them, to a
+  mesh's `primitives` and `weights`, a node's `children` and `weights`, a scene's `nodes`, a skin's `joints` and a
+  primitive's `targets`, and a `minProperties` of 1 to a primitive's `attributes` (`specification/2.0/schema/` on
+  Khronos' `main`, read 2026-12-21). The validator names each empty one `EMPTY_ENTITY`, an Error, through the readers
+  every object goes through (`40a561d`, `lib/src/utils.dart`: `getIndicesList` `:233`, `getIndicesMap` `:272`,
+  `getIndicesMapsList` `:305` and `:315`, `getFloatList` `:368`, `getStringList` `:464`, `getMapList` `:501`, and the
+  root arrays in `lib/src/base/gltf.dart:127`), at about fifty places. The loader named it at four: an accessor's `min`
+  or `max`, a skin's `joints`, a primitive's `targets` and a shape's numbers. No runtime loader names one: three.js
+  r187, cgltf and gltf-rs read an empty list as one with nothing in it. **Decided:** named at each place the validator
+  names it, in its order, each a member of `issues()` that refuses no file. **Rejected:** the four, a standing departure
+  from the validator.
+- **2026-12-21, the owner: a `KHR_materials_variants` mapping in a file whose `extensions` gives no variants follows
+  glTF-Validator** ("Follow validator (Recommended)", the second). The validator links a primitive's mapping only where
+  the file's own `extensions` holds `KHR_materials_variants`; where it does not, it names `UNSATISFIED_DEPENDENCY` at
+  the mapping, pointing at `/extensions/KHR_materials_variants`, and links nothing of it, so neither its variants nor
+  its material are counted used (`lib/src/ext/KHR_materials_variants/KHR_materials_variants.dart`, the mapping's
+  `link`, its `else`). The loader refused the file, its variant index out of range of no variants, and named nothing
+  where the mapping's `variants` was empty. Among the peers, cgltf refuses it (`cgltf.h:1726`, a mapping's variant past
+  `variants_count`, `cgltf_result_invalid_gltf`); glTFast loads it, a variant counted only when one is applied
+  (`Schema/Root.cs:659`, `MaterialsVariantsCount` 0 where the root gives none); gltf-rs loads it, a mapping's
+  `variants` plain `u32`s it never checks (`gltf-json/src/extensions/mesh.rs:42`); and three.js r187 and Bevy read no
+  variants (`GLTFLoader.js:110`, `lib.rs:115`). **Decided:** as the validator, no refusal: `UNSATISFIED_DEPENDENCY`
+  at each such mapping, nothing of it linked, its material then `UNUSED_OBJECT` where nothing else uses it. Each
+  primitive draws with its own material, as the file means it. A variant index past a variant list the file does give
+  stays refused, as every reference out of range is (2026-12-18). **Rejected:** refusing the file, as cgltf does.
+- **2026-12-21, the owner: a channel target's `path` is read now** ("Read path now (Recommended)", the third). glTF's
+  schema gives `path` four names and any other string, "Custom Path" (`animation.channel.target.schema.json`), so
+  the validator names a path outside translation, rotation, scale and weights `VALUE_NOT_IN_LIST`, a Warning, and adds
+  `pointer` to that list only where it loads `KHR_animation_pointer` (`lib/src/base/members.dart:113`,
+  `lib/src/base/animation.dart:348`, `lib/src/ext/KHR_animation_pointer/khr_animation_pointer.dart:75`); it is
+  required, so one left out is `UNDEFINED_PROPERTY`. The loader read no path, leaving it to the step that plays clips.
+  Among the peers, gltf-rs takes `pointer` always and refuses any other name (`gltf-json/src/animation.rs:283`, an
+  `Invalid` that its `validate` reports as an error); three.js r187 builds a track of a path it does not know by its
+  output's width (`GLTFLoader.js:4698`, the `default` case); and cgltf leaves it `cgltf_animation_path_type_invalid`
+  and loads the file (`cgltf.h:6111-6129`). **Decided:** read now, each path outside the list named `VALUE_NOT_IN_LIST` at
+  the target's `path`, as the validator names it, with skins' and morph targets' "All readable now" (2026-12-19).
+  **Rejected:** waiting for the step that plays clips, a Warning fewer than the validator until then.
