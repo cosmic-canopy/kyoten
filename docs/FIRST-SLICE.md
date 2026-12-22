@@ -2523,6 +2523,10 @@ kama's `e5a219d2`.
   points left to the build: a sound loops first, a voice fades both ways, a 3 dB margin keeps one from flipping, and
   `virtualCapacity` counts every voice kept, each as recommended. **Step 3a, a sound's loop, built** (`8101451`): five
   cases red against a stub, 14 mutations all caught. Next there: step 3b, the virtual voices.
+- **Readied for the next session:** CI on step 3a (`fdac9e7`) red on Linux on sfx's instruction record alone, 190
+  instructions a second of audio over it, the plays' loop settings, raised from CI's count (`a37133c`), its push
+  starting all three jobs again. kama's `dev` read to `47a22576`, KR-532 still open, so the package stays on 0.9.1136.
+  kama-graphics fast-forwarded to `7f7b478`; every tree clean and pushed.
 
 **The Mac's session of 2026-12-20, continued to 2026-12-21** (`@kama/audio`'s AUD-30, its second part's step 2
 finished: the work that follows what changed, then the mixer's voice nodes made once). Every repository was clean and
