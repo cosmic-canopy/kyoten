@@ -679,12 +679,13 @@ seven jobs running or queued. Every tree is clean and pushed, and each sibling c
   and the retries', the 15 cases green on stubs among them (`Loading`'s 10 "nothing happens" cases, and the retries'
   five: none before the pause, none on another 4xx or a status outside them, none on a wrong size or SHA-256, one fetch
   when no layer says).
-- **`@kama/jolt` 0.1.1 published,** at the owner's word (2026-12-16), from the Mac with the first kama release at 0.9.1165
-  or later (kama-jolt's JOLT-16): the registry's index does not carry a package's floor yet, so a `^0.1.0` resolved on
-  a released compiler would pick 0.1.1 and be refused at install. Until then the override stands in, and no lock names
-  it; physics_jolt names `^0.1.1` since `cb2804e`, the first of its code to need it. 0.1.1 carries JOLT-3's compound
-  (kama-jolt `3dc7cb6`), which physics_jolt needs since `c668409`, its convex hull and triangle mesh (`8722f78`), and
-  its shape's sub type read (`ee67bdb`), which physics_jolt's tests need since `d70aae1`.
+- **`@kama/jolt` 0.1.1 is published** (2026-12-22, kama-registry `8665871`, from the Mac), at the owner's word
+  (2026-12-16), kama 0.9.1230 being the first release at its floor of 0.9.1165 (kama-jolt's JOLT-16, retired in
+  `26c9335`): the registry lists it at tag `v0.1.1`'s `4fb9e8f`, and its tarball's 608 files are the tag's byte for
+  byte. physics_jolt names `^0.1.1` since `cb2804e`; the override still stands in for it here, as for every package
+  checked out beside kyoten. 0.1.1 carries JOLT-3's compound (kama-jolt `3dc7cb6`), which physics_jolt needs since
+  `c668409`, its convex hull and triangle mesh (`8722f78`), and its shape's sub type read (`ee67bdb`), which
+  physics_jolt's tests need since `d70aae1`.
 - **The Mac,** after pulling, runs `tools/siblings.sh overrides` once and reinstalls
   (`tools/kama pkg install kama_workspace.json`); until then its gate fails naming that command. The Linux box's are
   done, and its `.kama-pin` is rebuilt at 0.9.1165 (2026-12-16), as the Mac's is (2026-12-14).
