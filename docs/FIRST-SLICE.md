@@ -2507,6 +2507,19 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   a case needing only the generator's verdict asks `kyoten check`; and a mutation runs on the fixture of the case it
   proves, after the push. KYR-13's row has the order.
 
+**The Mac's session of 2026-12-22** (`@kama/audio`'s AUD-52, the worklet's first frame, measured, decided and built).
+kyoten pulled to `2e9a36f` and fps to `5a3fe03`; the package stays on kama 0.9.1136 for KAUD-22, KR-532 still open at
+kama's `e5a219d2`.
+- **Measured** (kama-audio's RESEARCH.md § 18.6): in Chrome for Testing 157 a context's first worklet callback read
+  `currentFrame` 256 frames behind in 36 of 60 starts with the page idle, so the web device's output timestamp was 5.3 ms
+  ahead for the context's life in most of Chrome's starts; Firefox 160 none in 120. A read costs 62 ns at the most.
+- **The owner's decision 125** (`75f5437`), asked first for the production answer and what the peers do: every quantum
+  read and the greatest kept, the timestamp known at once and corrected, as a clock filter does for an error on one
+  side.
+- **Built and retired** (`4132cb7`): both routes, two cases red first on a scripted `currentFrame`, 13 mutations all
+  caught, the package's gate green. Its Chromium report has the start's numbers, the owner's to file. Next there:
+  AUD-30's virtual voices, laid out and asked first.
+
 **The Mac's session of 2026-12-20, continued to 2026-12-21** (`@kama/audio`'s AUD-30, its second part's step 2
 finished: the work that follows what changed, then the mixer's voice nodes made once). Every repository was clean and
 kyoten pulled to `f05cb2a`; the package stays on kama 0.9.1136 for KAUD-22.
