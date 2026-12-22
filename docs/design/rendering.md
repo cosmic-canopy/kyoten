@@ -5923,3 +5923,145 @@ the chat that day.
     (`LoaderUtils.resolveURL` joins a relative URL to its path and leaves the rest to the browser), dot segments
     removed and one above the root left at it; a URI with a scheme or an authority is refused `Unsupported`, as
     cgltf refuses one holding `://` (`cgltf.h:1534`).
+- **2026-12-21, built: the three rules the owner answered at the session's start** (kama-graphics `873a280`,
+  `0f3da2c`, `ca3982f`, `0863605` and `55bde83`, the cases sharpened in `3175d5e`), as the owner's three entries above
+  have them, each named as glTF-Validator's source (`40a561d`) names it, in its order:
+  - **a `KHR_materials_variants` mapping in a file whose `extensions` gives no variants** (`873a280`):
+    `UNSATISFIED_DEPENDENCY` at each mapping where the validator loads the extension, and nothing of it linked, its
+    variants and material refused out of range only where the file gives the extension, its material counted used only
+    where it is linked. Three refusal cases that used a mapping in such a file now give the file a variant list, each
+    still holding what it was written for;
+  - **a channel target's `path`** (`0f3da2c`), read now and required, as every member glTF requires of an animation
+    is, so one left out or not a string is refused as `Json` at it, and `VALUE_NOT_IN_LIST`, a Warning, at one outside
+    translation, rotation, scale and weights, `pointer` among them where the validator loads `KHR_animation_pointer`,
+    after the target's extensions and before its channel's;
+  - **`EMPTY_ENTITY` at every empty list or object the validator names it at:** the 13 root lists, each first among
+    its kind's, `cameras` not where `loadCameras()` is off (`ca3982f`); a scene's `nodes`, a node's `children` and
+    `weights`, a mesh's `weights` and `primitives`, a primitive's `attributes` in place of
+    `MESH_PRIMITIVE_NO_POSITION`, and an animation's `channels` and `samplers` (`0863605`), a mesh with no primitives
+    naming neither node link rule and an animation with no channels or no samplers no unused sampler, as the
+    validator links neither (`node.dart:193`, `animation.dart:70`); and inside the extensions, `KHR_lights_punctual`'s
+    `lights`, `KHR_materials_variants`' `variants`, a primitive's `mappings` and each mapping's `variants`, a
+    `KHR_texture_transform`'s `offset` and `scale`, and the five material factors the validator reads as lists,
+    `KHR_materials_pbrSpecularGlossiness`' `diffuseFactor` and `specularFactor`, `KHR_materials_sheen`'s
+    `sheenColorFactor`, `KHR_materials_specular`'s `specularColorFactor` and `KHR_materials_volume`'s
+    `attenuationColor` (`55bde83`). A list the file may give is a `GltfListJson`, which reads whether it is given,
+    where `@field(default)` read a list given empty as one left out; the weights, the transform's two and the five
+    factors are read for this alone until what they change is drawn, so a value of the wrong type there is refused.
+
+  No code is new: each names one `issues()` named before, at more places. Every `EMPTY_ENTITY` reader at `40a561d`
+  (`utils.dart` 233, 272, 305, 315, 368, 464 and 501, and `gltf.dart:127`) is covered, or refused as settled below; an
+  empty `extensions` object names nothing, as the validator names nothing there. Each case was written first and seen
+  red, and every new document is listed alike by the npm build. Natively on 0.9.1126 in debug: 1,419 cases at
+  `3175d5e`, none failed (1,383 before); the debug web leg in headless Chrome for Testing, 1,471 cases at `55bde83` and
+  23 goldens; the 18 samples as before; the cube's web code 207,179 B, as its record says.
+
+  **Proved by mutation,** each alone, at its commit and then on the cases sharpened after it, four worktrees side by
+  side, each file restored byte for byte, 112 in all: 107 caught and 5 shown equivalent.
+  - **`873a280`:** all 8 caught.
+  - **`0f3da2c`:** 15 of 16 caught, rotation and weights in the list once `3175d5e` named each. The path list taking
+    `pointer` where the file lists `KHR_animation_pointer`, not where the validator loads it, is equivalent: the
+    validator reads that extension, so the two agree for it.
+  - **`ca3982f`:** 25 of 26 caught, `cameras` with `loadCameras()` off once `3175d5e` named it. A root list of another
+    type read on as given empty, its reader failed, is equivalent: the struct reading it turns a reader that failed
+    into the same error at the same member (`kama.cemit.cpp:46005`, "a sticky failure ... naming the field the reader
+    stopped in"), so the file is refused at the same pointer as before.
+  - **`0863605`:** 27 of 29 caught, a mesh's weights with numbers and an empty member's words once `3175d5e` named
+    each. Two are equivalent: an animation's samplers named before its channels, since an empty list's loop names
+    nothing; and a sampler linked by its channels alone, since a channel whose samplers are empty is refused, "there
+    is no sampler 0".
+  - **`55bde83`:** 32 of 33 caught, ten once `3175d5e` named them: variants, mappings and lights left out, the
+    transform's offset alone, read as its scale and lost in a copy, the factors' words of three and of four numbers,
+    and `specularFactor` alone. A factor named where the validator does not load its extension is equivalent: each
+    factor's extension, pbrSpecularGlossiness, sheen, specular or volume, is one the validator reads, so where the file
+    lists it the validator loads it.
+
+  **Refusals that stay, settled for the owner to object to,** where the validator names `EMPTY_ENTITY` and reads on
+  but the loader cannot draw the file as it means: the seven empty number lists that give a value, a node's `matrix`,
+  `translation`, `rotation` and `scale`, a material's `baseColorFactor` and `emissiveFactor`, and a light's `color`,
+  each refused for its count of numbers as before ("its translation has 0 numbers: glTF gives it 3"); an animation
+  whose `samplers` is empty and whose channel names sampler 0, refused as an unresolved reference; and a primitive
+  whose `attributes` is empty and which has indices, refused as an index out of bounds.
+- **2026-12-21, built: step 1e, `GLTFLoader.load(path:)` and 25 of Khronos' sample models** (kama-graphics
+  `e54b6f3`, `576429b`, `5942ae2`, `b99093e` and `45d19e3`, GFX-2's first part), as the owner's entry above has them:
+  - **the goldens moved into `tests/assets/goldens/`** (`e54b6f3`), the tests' one assets directory, which the models
+    join; `update-goldens.sh`, the gate's count of goldens and `check-features.sh` look there, and the publish leaves
+    `tests/assets/` out. Red first on the debug web leg, 23 goldens declared and none matched, then 23 matched;
+  - **`load(path:)`** (`576429b`): the model read through `std::asset`, which reads a file packed with the program the
+    same way on every host, natively beside the program and on the web preloaded with the page, and handed to `parse`
+    with `AssetFiles`, which reads each file a uri names beside the model as `resolveBeside` names it: the uri resolved
+    against the model's asset name by RFC 3986 § 5.2, a uri with a scheme or an authority `Unsupported`.
+    `resolveBeside` is exported for a program's own resolver, as three.js exports `LoaderUtils.resolveURL`. Ten
+    cases, red first, the tests not compiling without the three names: RFC 3986 § 5.4's normal and abnormal examples,
+    the uris that name no asset, and `load` on three models of the tests' own. `b99093e` drops § 5.2.4's A and D,
+    which its input, starting with `/` at every step, never meets;
+  - **the corpus** (`5942ae2`): the 25 models in every form, 57 files, 1.76 MB, each Khronos' blob at `6927e3f`, in
+    `tests/assets/gltf/<model>/<form>/`, each model's `LICENSE.md` and `metadata.json` beside it and the CC-BY credits
+    in its `README.md`; `.gitattributes` names `*.bin`, `*.glb` and `*.jpg` binary, so no new model's bytes are taken
+    for text. Each file is read through `load(path:)` with its notes checked and held to its record,
+    `<model>/<form>.txt`: the counts the validator gives it, computed from the loaded `GLTF`, then the loader's
+    issues, pointer, code and severity, or its refusal alone. A file that differs, or has no record, fails and is
+    printed as a `corpus-record` line; `tools/update-corpus.sh`, run on purpose, holds those lines to the npm build and
+    writes each record, refusing one that differs but for four departures it names: `UNSUPPORTED_EXTENSION`; a refusal
+    at a required extension the loader does not read; `NODE_SKINNED_MESH_PARENT_TRANSFORMS` and
+    `NODE_SKINNED_MESH_NON_ROOT`'s severity, which the npm build predates (the validator's `2be17ea`); and the
+    `UNUSED_OBJECT` it names at `EXT_mesh_gpu_instancing`'s accessors, which the source reads. The gate holds every
+    model file to being a passing case on each leg, and every record to a form's folder;
+  - **the comparison's own cases** (`45d19e3`): Box's and UnlitTest's records written otherwise, a count of 13
+    triangles, an issue the loader does not give and another refusal, each failing in its words; a count of digits, of
+    letters and none; the TEXCOORD sets and influences counted on attributes written for them; and a `.glb`'s framing
+    issue recorded at its byte.
+
+  Red first: 57 cases failed, each with no record. The tool then wrote 52 records alike with the validator and 5
+  refused at a required extension, Draco's three and `KHR_materials_unlit`'s two. **The animations' count is recorded
+  and not yet held:** the owner's entry holds each file to the validator's counts, animations among them, and the
+  loaded `GLTF` holds no animations until the clips are built (FEATURES: clips), so that line waits for them. Natively
+  on 0.9.1126 in debug: 1,480 cases at `45d19e3`, none failed (1,419 before); the debug web leg in headless Chrome for
+  Testing, 1,550 cases at `45d19e3` and 23 goldens, the names with ❤♻ packed and read; the cube's web code
+  207,179 B, as its record says. The gate's hold is red on a case missing from the log, one failed, a model file no
+  case reads and a stale record.
+
+  **Proved by mutation,** each alone, four worktrees side by side: 43 at `b99093e`, 36 caught and 7 missed, each in the
+  corpus case's own code where no vendored model reaches or no matching record shows; `45d19e3` holds them with the
+  cases above, and on it the seven were caught, with the influences mutation that moved into `influencesOf`: 43
+  of 43 caught.
+
+  **Found on the way,** each asked and answered the next day (the four entries below): `UNDEFINED_PROPERTY` at a
+  required list left out inside `KHR_lights_punctual` or `KHR_materials_variants`; the four rules that read the
+  weights `0863605` reads; an animation sampler's `interpolation`; and `KHR_MATERIALS_VOLUME_NO_TRANSMISSION`.
+- **2026-12-22, the owner: a required list left out inside `KHR_lights_punctual` or `KHR_materials_variants` is
+  `UNDEFINED_PROPERTY`, read as empty** ("Name it, read empty (Recommended)", the first of four found on the way at
+  step 1e, each asked with glTF-Validator's source, `40a561d`, read first). A file can list either extension and leave
+  out the list glTF requires inside it: the root's `lights` or `variants`, or a primitive's `mappings`. The validator
+  names `UNDEFINED_PROPERTY`, an Error, at the extension and reads on as if the list were empty; three.js r187 reads
+  it as empty and says nothing (`GLTFLoader.js:718`, `extensions.lights || []`), as cgltf does, which parses each
+  list only where it appears (`cgltf.h:6532`, `:6560`, `:3269`); gltf-rs refuses the file, each list a bare `Vec` with
+  no `#[serde(default)]`, so serde fails on the missing field (`gltf-json/src/extensions/root.rs`, `mesh.rs`). The
+  loader read each as empty and named nothing, where it refuses other required members left out, a mapping's
+  material or a light's type. **Decided:** `UNDEFINED_PROPERTY` at the extension, as the validator names it, and the
+  file read as three.js reads it; nothing drawable is lost, since a node naming light 0 or a mapping naming variant 0
+  is still refused out of range. **Rejected:** refusing the file, as gltf-rs does, which refuses what three.js and
+  cgltf load.
+- **2026-12-22, the owner: the four rules that read a node's and a mesh's `weights` are named now** ("Name them now
+  (Recommended)", the second). The 2026-12-19 entry put `MESH_INVALID_WEIGHTS_COUNT`, `NODE_WEIGHTS_INVALID` and
+  `UNUSED_MESH_WEIGHTS` with the step that reads the weights, and kama-graphics `0863605` reads them, for
+  `EMPTY_ENTITY` alone. With them, a node's `weights` without a `mesh` is `UNSATISFIED_DEPENDENCY` at it
+  (`node.dart:116`); a node's weights not as many as its mesh's first primitive's targets, `NODE_WEIGHTS_INVALID`
+  (`node.dart:194`); a mesh's not as many as its targets, `MESH_INVALID_WEIGHTS_COUNT` (`mesh.dart:69`); and a mesh's
+  weights that every node using it overrides, `UNUSED_MESH_WEIGHTS`, a note (`gltf.dart:390`). The loader already
+  counts each primitive's targets. **Decided:** the four named now, each as the validator names it, in its order.
+  **Rejected:** waiting for the morph targets to be drawn, while `issues()` gives a shorter list than the validator's
+  for a file with weights.
+- **2026-12-22, the owner: an animation sampler's `interpolation` is read now** ("Read it now (Recommended)", the
+  third). The validator reads it as LINEAR, STEP or CUBICSPLINE, LINEAR by default, and names `VALUE_NOT_IN_LIST`, a
+  Warning, at a value outside the list (`animation.dart:387`); the loader did not read it, leaving it to the step that
+  plays clips, as it left a channel target's `path` until the owner had it read (2026-12-21). **Decided:** read as
+  `path` is, `VALUE_NOT_IN_LIST` at a value outside the list, and one not a string refused as `Json` at it. The rules
+  that read CUBICSPLINE's counts come with the animations', as the 2026-12-19 entry has them. **Rejected:** waiting
+  for the clips, the loader naming nothing at a bad interpolation until then.
+- **2026-12-22, the owner: `KHR_MATERIALS_VOLUME_NO_TRANSMISSION` is named now** ("Name it now (Recommended)", the
+  fourth). The validator names it, a Warning, at a material's `KHR_materials_volume` where the material has no
+  `KHR_materials_transmission`, since a volume needs a surface that lets light through, and names nothing where the
+  material also has an extension it does not load, such as `KHR_materials_diffuse_transmission`
+  (`KHR_materials_volume.dart:86`). The loader reads each material's extension names already. **Decided:** named now,
+  as the validator names it. **Rejected:** waiting for the volume and transmission materials to be drawn.

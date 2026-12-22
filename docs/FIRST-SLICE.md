@@ -6537,25 +6537,53 @@ commit:
     past `ee429dee` (0.9.1255 to 0.9.1257), none naming a KR that kyoten's gaps cite; KR-579 still awaits its new
     ruling, the Mac having claimed eight KRs with it, so the pin stays 0.9.1232. The mutation worktrees `../ki-mut` to
     `../ki-mut4` are at kama-image `b45f2c6`.
+- **Its session of 2026-12-21, the sixth, into 2026-12-22: the three found on the way and step 1e built and proved**
+  (rendering.md § Decided, 2026-12-21's last four entries, its two built entries, and 2026-12-22's four).
+  - **The owner's answers:** the three found on the way, each as recommended ("Everywhere (Recommended)", "Follow
+    validator (Recommended)", "Read path now (Recommended)"); step 1e's sample models, asked after the owner's own
+    questions of them (what they are for, why so many, whether they belong in the suite or by hand, and that they reach
+    nothing that uses `@kama/graphics`): 25 in the suite and the other 92 by hand at a readying ("25 in the suite, the
+    rest by hand (Recommended)"), every form, held to issues and counts, in `tests/assets/`; and four more found on
+    the way, each as recommended on 2026-12-22 (`UNDEFINED_PROPERTY` at a left-out list, the four weights rules,
+    `interpolation` read, `KHR_MATERIALS_VOLUME_NO_TRANSMISSION`).
+  - **kama-graphics, the three rules** (`873a280`, `0f3da2c`, `ca3982f`, `0863605`, `55bde83`; sharpened in
+    `3175d5e`; `5ecfa30`, a comment): 1,419 cases natively in debug, the debug web leg 1,471 and 23 goldens; their 112
+    mutations 107 caught and 5 shown equivalent.
+  - **kama-graphics, step 1e** (`e54b6f3`, `576429b`, `5942ae2`, `b99093e`, `45d19e3`): the goldens moved into
+    `tests/assets/`, `load(path:)` with `AssetFiles` and `resolveBeside`, and the 25 models, 57 files, each held to
+    its record by `tools/update-corpus.sh` and the gate; 1,480 cases natively in debug, the debug web leg 1,550
+    and 23 goldens, the cube's web code 207,179 B; their 43 mutations all caught, seven once `45d19e3` held the
+    corpus case's own code. GFX-2's first part is built but for the
+    four answered on 2026-12-22 and the members KY-90 waits on.
+  - **Readied for the next session:** every tree clean. kyoten's docs, rebased onto origin's five commits from the
+    Windows box, and kama-graphics `45d19e3`, 12 commits past `97f6166`, wait for the owner's word to push. kama-image
+    `b45f2c6`, kama-gpu `3699981`, kama-window `1b1608a`, kama-jolt `f94cd8e` and vr `d876083` are as they were, and
+    fps is fast-forwarded to `.siblings`' `f27943d`; kama-graphics, kama-gpu and kama-window are past `.siblings`'
+    commits as before. kyoten's run 50947178387 on `f25c407` was green on six jobs, macOS's first part dropped for want
+    of a runner. kama's `dev` is at `914288d8`, 2 commits past `20fb0df8`, roadmap rows alone (KR-660, KR-646), neither
+    cited by kyoten's gaps, so the pin stays 0.9.1232. The mutation worktrees `../kg-mut` to `../kg-mut4` are at
+    `45d19e3`.
 - **Next here,** each the owner's first where it is a decision:
-  1. **macOS's leg of `97f6166`,** which GitHub dropped for want of a runner: the owner re-runs it from the Actions
-     page (there is no `gh` here), else the next push's run holds it;
-  2. **the three found on the way,** asked, each older than the image rules (rendering.md, the built entry's paragraph
-     *Found on the way*): `EMPTY_ENTITY` at every empty list the validator reads; a variants mapping where the file's
-     `extensions` gives no `KHR_materials_variants`, `UNSATISFIED_DEPENDENCY`, which the loader refuses or passes; and
-     a target's `path` of `pointer` where the extension is not loaded, `VALUE_NOT_IN_LIST`;
+  1. **CI on the push,** macOS's leg among them, which GitHub dropped for want of a runner on `97f6166`;
+  2. **the four answered on 2026-12-22,** built test-first in the validator's order, each document listed by the npm
+     build first: `UNDEFINED_PROPERTY` at a left-out `lights`, `variants` or `mappings`, read as empty; a node's
+     `weights` without a mesh, `NODE_WEIGHTS_INVALID`, `MESH_INVALID_WEIGHTS_COUNT` and `UNUSED_MESH_WEIGHTS`; an
+     animation sampler's `interpolation` read, `VALUE_NOT_IN_LIST` outside its list; and
+     `KHR_MATERIALS_VOLUME_NO_TRANSMISSION`. Each record in `tests/assets/gltf/` that changes is rewritten by
+     `tools/update-corpus.sh`;
   3. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
-     each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then.
+     each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then;
+  4. **the other 92 sample models by hand** at the next readying, a tool written for it first: each fetched at
+     `6927e3f` and read through `load(path:)` against the npm build, as `tools/update-corpus.mjs` holds the 25
+     (`.scratch/kg-tools/corpus/`).
 
-  Then `load(path:)` with the vendored corpus (1e). kama-graphics' own pin stays at 0.9.1126 until `@kama/gpu` 0.1.1 is
-  published (§ Where it stands), since 0.9.1156 and later refuse the 0.1.0 its tests install. The new code passes on
-  0.9.1165 already, and on that bump the package's older test files hold a `Shared` read from a `const` place through a
-  `const` handle, as 0.9.1165 asks, and `GLTF.scenes()`, `materials()` and `meshes()` give writable handles as
-  `cameras()` does, by value: on 0.9.1165 a handle read through their `const ref` lists, a primitive's `material()`
-  among them, is read-only, so a loaded material cannot be recoloured (probed 2026-12-16; the built entry of step 1d's
-  third part). A question that comes up on the way is asked plainly, the problem and the trade-offs first, with the
-  peers surveyed. The goldens come with step 2, and before the first, the owner is asked how Windows' WARP goldens get
-  written.
+  Then GFX-2's second part, textures and images: the decode, its questions first (`ROADMAP_DETAIL.md` § GFX-2: the
+  native decoder and its license, and an image's bytes kept for it or read again). kama-graphics' own pin stays at
+  0.9.1126 until `@kama/gpu` 0.1.1 is published (§ Where it stands), since 0.9.1156 and later refuse the 0.1.0 its
+  tests install; on that bump `GLTF.scenes()`, `materials()` and `meshes()` give writable handles as `cameras()` does
+  (probed 2026-12-16; the built entry of step 1d's third part). A question that comes up on the way is asked plainly,
+  the problem and the trade-offs first, with the peers surveyed. The goldens come with step 2, and before the first,
+  the owner is asked how Windows' WARP goldens get written.
 
 ## A1, the hello cube: what "done" means
 
