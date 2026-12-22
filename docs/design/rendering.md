@@ -5888,3 +5888,38 @@ the chat that day.
   and loads the file (`cgltf.h:6111-6129`). **Decided:** read now, each path outside the list named `VALUE_NOT_IN_LIST` at
   the target's `path`, as the validator names it, with skins' and morph targets' "All readable now" (2026-12-19).
   **Rejected:** waiting for the step that plays clips, a Warning fewer than the validator until then.
+- **2026-12-21, the owner: 25 of Khronos' sample models in `@kama/graphics`' tests, and the rest run by hand** ("25 in
+  the suite, the rest by hand (Recommended)", asked at step 1e, after the owner asked of the first question: "what is
+  this for? does this test every feature or something? why so many? Should we even vendor this? Should this be treated
+  like mutations or do we need these in our test suite for kama graphics? it should probably only impact kama graphics
+  if we do and NOT what consumes kama graphics"). The 2026-12-13 entry vendors the models under CC0-1.0 or CC-BY-4.0
+  alone in the tests: 117 at glTF-Sample-Assets `6927e3f` (each model's `metadata.json`, read 2026-12-21), 504 MB as
+  `glTF` with its files. A test build copies its assets beside the program, the mutation trees' each, and each web leg
+  preloads them into the page. Of the 60 at most 1 MB, 8.1 MB, 54 load giving the issues glTF-Validator's source
+  gives, the three that differ from its npm build the departures settled before, and 6 are refused at
+  `extensionsRequired`, naming an extension not read yet (`KHR_materials_unlit`, `KHR_texture_transform` twice,
+  `KHR_node_visibility` twice, `KHR_mesh_quantization`). gltf-rs runs every model, checked out by its CI, held to
+  loading and to its buffers' and images' counts (`.github/workflows/test.yml`, `tests/import_sample_models.rs`); cgltf
+  fetches them at its test, held to parsing and to its conversions (`test/test_all.py`).
+  - **Decided:** one model per feature the loader reads, 25: Triangle, TriangleWithoutIndices, SimpleMeshes, Box,
+    BoxInterleaved, BoxVertexColors, MeshPrimitiveModes, SimpleSparseAccessor, Cameras, MultipleScenes, OrientationTest,
+    NegativeScaleTest, MetalRoughSpheresNoTextures, TwoSidedPlane, PointLightIntensityTest, AnimatedTriangle,
+    InterpolationTest, SimpleMorph, MorphPrimitivesTest, SimpleSkin, RiggedFigure, SimpleInstancing, SimpleTexture,
+    UnlitTest and Unicode❤♻Test, 1.7 MB in every form each comes in, `.gltf` with its files, `.glb`, embedded and
+    Draco ("Every form given (Recommended)"). Each is held to the issues glTF-Validator's source gives it, pointer, code
+    and severity, recorded beside it by a tool from the npm build with the departures settled before written in, and to
+    the validator's counts, draw calls, vertices, triangles, UV sets, influences, attributes, animations and materials,
+    computed from the loader's result; a model refused, to its refusal's words ("Issues and counts (Recommended)").
+    They live in `tests/assets/`, the tests' one assets directory, the goldens moved into `tests/assets/goldens/` and
+    the models in `tests/assets/gltf/<model>/<form>/`, each model's source commit and license listed and each CC-BY
+    model credited in the tests' notices ("tests/assets/, goldens moved in (Recommended)"). The package's publish
+    leaves them out as it leaves out the goldens, and nothing reaches a program that uses `@kama/graphics`: the tests
+    are a program of their own, and kama refuses a dependency's assets in a build. The other 92 run by hand at a
+    readying, as the mutations do, fetched at a pinned commit. **Rejected:** by hand alone, where CI never sees a real
+    file regress, reversing the 2026-12-13 entry; every model at most 1 MB, 60 of them and 14.4 MB in every form,
+    chosen by size rather than by feature; and the larger cuts, 79 MB at 5 MB each and 504 MB for all 117.
+  - **Settled at the step, for the owner to object to:** `load(path:)` reads the model through `std::asset` and each
+    file it names against the model's own name by RFC 3986 § 5.2, as a browser resolves three.js r187's
+    (`LoaderUtils.resolveURL` joins a relative URL to its path and leaves the rest to the browser), dot segments
+    removed and one above the root left at it; a URI with a scheme or an authority is refused `Unsupported`, as
+    cgltf refuses one holding `://` (`cgltf.h:1534`).
