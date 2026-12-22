@@ -2517,8 +2517,12 @@ kama's `e5a219d2`.
   read and the greatest kept, the timestamp known at once and corrected, as a clock filter does for an error on one
   side.
 - **Built and retired** (`4132cb7`): both routes, two cases red first on a scripted `currentFrame`, 13 mutations all
-  caught, the package's gate green. Its Chromium report has the start's numbers, the owner's to file. Next there:
-  AUD-30's virtual voices, laid out and asked first.
+  caught, the package's gate green, and CI green on all three jobs (`655cbfa`, run 51173336240). Its Chromium report
+  has the start's numbers, the owner's to file.
+- **AUD-30's virtual voices laid out** (the package's decision 126, `655cbfa`), the peers read for decision 116's
+  points left to the build: a sound loops first, a voice fades both ways, a 3 dB margin keeps one from flipping, and
+  `virtualCapacity` counts every voice kept, each as recommended. **Step 3a, a sound's loop, built** (`8101451`): five
+  cases red against a stub, 14 mutations all caught. Next there: step 3b, the virtual voices.
 
 **The Mac's session of 2026-12-20, continued to 2026-12-21** (`@kama/audio`'s AUD-30, its second part's step 2
 finished: the work that follows what changed, then the mixer's voice nodes made once). Every repository was clean and
