@@ -6282,3 +6282,54 @@ the chat that day.
   (IMG-5) each plug in behind it and are drawn end to end as each lands. The texture path's own questions are asked
   as it reaches them, and before its first golden, how Windows' WARP goldens get written. **Rejected:** JPEG's decoder
   first, which draws nothing until the texture path is built.
+- **2026-12-22, the owner: the texture path's first four questions** (asked as GFX-2's second part reached its texture
+  path, after the entry above, the peers read at source: Bevy `640b444`, Godot `1d0a6fe`, Filament `3cd45c5`, glTFast
+  `fdb5805`, Unity's scripting reference, three.js r187). Each as recommended.
+  - **A texture's sampler settings are on the texture** ("On the texture (Recommended)"), three.js' `Texture`: its
+    image, `wrapS` and `wrapT`, `magFilter`, `minFilter`, `anisotropy`, `colorSpace`, `flipY`, `generateMipmaps` and
+    `channel`, under three.js' names and with its defaults (`Texture.js:48`: `ClampToEdgeWrapping`, `LinearFilter`,
+    `LinearMipmapLinearFilter`, an anisotropy of 1, `NoColorSpace`; `flipY` and `generateMipmaps` true). Textures may
+    share one image, the renderer keeping one GPU texture an image and one sampler for each distinct setting, as
+    three.js' `_samplerCache` keys one by its settings (`WebGPUTextureUtils.js:162-201`), so an image under two samplers
+    costs no copy. The peers: Bevy's image holds its sampler (`image.rs:675`, `pub sampler: ImageSampler`), its plugin's
+    default linear and clamped (`:184`), and so does Unity's `Texture2D` (`wrapMode`, `filterMode`, `anisoLevel`), where
+    one image under two samplers is cloned (glTFast `GltfImport.cs:1763-1769`); Filament binds a sampler with each map
+    (`FilamentAsset.cpp:154`, `setParameter(name, texture, sampler)`); Godot holds one for the material, taken from its
+    base colour's alone (`gltf_document.cpp:3080-3083`). **Rejected:** the sampler on the material's binding, and
+    Godot's one a material, which cannot draw a glTF whose maps sample differently.
+  - **A texture's decoded pixels are kept after its upload by default, and a switch on it lets them go once uploaded**
+    ("Kept, switch to let go (Recommended)"), built now, so a program that reads a texture back, changes it or uploads
+    it again after a lost device has its pixels, and one that does not halves its memory. three.js keeps them; Bevy
+    keeps them by default (`render_asset.rs:49-50`, `MAIN_WORLD | RENDER_WORLD`), `RENDER_WORLD` alone taking them
+    (`gpu_image.rs:46`, `source.data.take()`); Unity keeps a script's texture until `Apply(makeNoLongerReadable)`;
+    glTFast lets them go by default (`ImportSettings.cs:93`, `texturesReadable` false); Filament always does
+    (`StbProvider.cpp:187-189`). **Rejected:** let go by default, a switch keeping them.
+  - **A PNG's or JPEG's mipmaps are made on the GPU** ("On the GPU (Recommended)"): after its upload, a render pass a
+    level, each drawn from the one above with a linear sample, through the texture's sRGB format where it has one, so
+    it is filtered in linear light, by default where its `minFilter` reads mipmaps, as three.js r187's
+    (`texture.generateMipmaps = ! texture.isCompressedTexture && texture.minFilter !== NearestFilter && texture.minFilter
+    !== LinearFilter`, `GLTFLoader.js:3383`; `WebGPUTexturePassUtils.generateMipmaps`). Filament makes them on the GPU
+    always (`StbProvider.cpp:192-194`), its WebGPU backend by a render pass as three.js' (`WebGPUDriver.cpp:1561-1580`);
+    Bevy makes none at runtime (`image.rs:1193`, `mip_level_count: 1`; its issue #18037 open), its new compute
+    generator opt-in and refusing sRGB formats (`mip_generation/mod.rs:192-221`, `:243-244`); Godot's runtime glTF makes
+    none (`gltf_document.cpp:2304`; its issue #100481 open), though its default filter reads them; glTFast makes none
+    by default (`ImportSettings.cs:89`, "Creating mipmaps from Jpeg/PNG textures is very slow"). **Rejected:** made on
+    the CPU in `@kama/image`, slow and, as Godot's (`image.cpp:4805-4806`), averaged in gamma; and none until a KTX2.
+  - **A 16-bit image is uploaded as `rgba16float` on every leg** ("rgba16float everywhere (Recommended)"), through
+    `@kama/image`'s `convert(to:)`, its sRGB decoded in the shader, since a float format has no sRGB form, as three.js'
+    `TextureNode` decodes a colour space the format does not (`TextureNode.js:759-761`, `colorSpaceToWorking`); about 11
+    bits near white where 8 bits keep 8, at twice an 8-bit texture's memory. WebGPU's `rgba16unorm` needs
+    `texture-formats-tier1` and is `unfilterable-float` even with it (gpuweb `865201d`, `index.bs:17979-17982`), so
+    `rgba16float` is core WebGPU's one filterable 16-bit format. Godot cuts a 16-bit PNG to 8 bits
+    (`png_driver_common.cpp:76-77`), as Filament (`StbProvider.cpp:137`), Unity ("PNG files are loaded into
+    TextureFormat.ARGB32 format") and the browsers under three.js do; Bevy keeps `Rgba16Unorm`, a wgpu feature "native
+    only" (`features.rs:321-333`), dropping its sRGB (`image_texture_conversion.rs:107-110`). **Rejected:** 8 bits,
+    which loses what `@kama/image` keeps (its decision 1); and `rgba16unorm` natively, different pixels a leg.
+  - **Settled with them, as three.js r187 has them, and reported:** `flipY` true by default, the glTF loader setting it
+    false (`GLTFLoader.js:3366`), since `BoxGeometry`'s `uv`s are three.js'; glTF's `uv` read with no flip, as Bevy,
+    Godot and Filament read it; an 8-bit sRGB image uploaded as `rgba8unorm-srgb`, an 8-bit linear one as `rgba8unorm`
+    (`WebGPUTextureUtils.js`, `getFormat`); a texture uploaded the first time a renderer uses it, on its device, as a
+    target's textures are; glTF's sampler read as three.js reads it, a filter or a wrap it does not name `LinearFilter`,
+    `LinearMipmapLinearFilter` and `RepeatWrapping` (`GLTFLoader.js:3379-3382`); and the first piece `map` on
+    `MeshBasicMaterial` and `MeshStandardMaterial`, sampled at the set its `channel` names, from a program's own `Image`
+    and then from glTF's `baseColorTexture` in sRGB, the other maps following one at a time under three.js' names.
