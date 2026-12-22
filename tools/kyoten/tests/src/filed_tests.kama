@@ -269,20 +269,32 @@ unsafe fn void filedTests(ref Tally t, ref Setup s) {
     string manifest = s.fixture(at: "filed/out/kyoten/assets/filed.json");
     string listed = read(path: manifest);
     // The file of `tardy`, which appears alone, refused (content-delivery-tool.md § Decided, 2026-12-21, question 31):
-    // the tree fails alone, holding no step, so the run goes on, printing the refusal once.
+    // the tree fails alone, holding no step, so the run goes on, printing the refusal once. `tardy` goes first in
+    // `app.start` and the yard places none, so its file is asked for first and refused before the first step, whatever
+    // the disk's timing: placed in the yard, it is asked for last, and a run of two frames could end before it is read.
+    string lateRecords = s.fixture(at: "filed/content/filed.records.json");
+    string lateYard = s.fixture(at: "filed/content/scenes/yard/zone.0.0.records.json");
+    string lateRecordsWere = read(path: lateRecords);
+    string lateYardWas = read(path: lateYard);
+    write(path: lateRecords, text: lateRecordsWere.replace(old: "\"start\": [\"stepper\",", with: "\"start\": [\"tardy\", \"stepper\",")
+                                                  .replace(old: "\"tardy\": { \"WorldTransform\": {},",
+                                                           with: "\"tardy\": { \"appears\": \"Entity\", \"WorldTransform\": {},"));
+    write(path: lateYard, text: "{ \"place\": {\n    \"loud\": { \"prefab\": \"stepper\", \"values\": { \"Clip\": { \"clip\": \"data/loud.bin\" } } },\n    \"splash\": { \"prefab\": \"splash\" } } }\n");
     string lateSha = shaOf(s: s, path: "voices/late.ogg");
     write(path: manifest, text: listed.replace(old: entryOf(s: s, path: "voices/late.ogg"),
                                                with: entryAs(path: "voices/late.ogg", sha256: lateSha, size: 10)));
     Ran lateRefused = s.runProgram(program: program, argv: played);
+    write(path: lateYard, text: lateYardWas);
+    write(path: lateRecords, text: lateRecordsWere);
     string lateLine = "kyoten: refused at load: content/voices/late.ogg: is 9 B, and the asset manifest says 10 B: run `kyoten generate`";
     ranAs(t: t, name: "filed: a refused file of a tree that appears alone fails that tree alone, and the run goes on",
           r: lateRefused, want: 0, says: lateLine);
     isize lateTimes = timesSaid(ran: lateRefused, line: lateLine);
     t.verdict(name: "filed: and the refusal is printed once", why: lateTimes == 1 ? "" : "${lateTimes} times");
     t.verdict(name: "filed: and the tree is never made",
-              why: lateRefused.says(what: "heard: slot 9 ") ? clipped(text: lateRefused.said(), most: 2000) : "");
+              why: lateRefused.says(what: "heard: slot 0 ") ? clipped(text: lateRefused.said(), most: 2000) : "");
     t.verdict(name: "filed: and every other tree is, the splash showing the one failed",
-              why: printed(ran: lateRefused, line: "heard: slot 6 clip 1500000 B backing 11 B")
+              why: printed(ran: lateRefused, line: "heard: slot 7 clip 1500000 B backing 11 B")
                    + printed(ran: lateRefused, line: ": 6 of 7 trees appeared, 1 failed, 5 of 6 files in"));
     string stepSha = shaOf(s: s, path: "sounds/step.ogg");
     string echoSha = shaOf(s: s, path: "sounds/Echo.wav");
