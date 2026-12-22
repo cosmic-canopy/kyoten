@@ -7,7 +7,7 @@ import {
     Tally, digitalOf,
     std::collections::DynamicArray,
     kyoten::frame::World, kyoten::frame::Time, kyoten::frame::Clock, kyoten::frame::Owed, kyoten::frame::TimeScale,
-    kyoten::frame::step, kyoten::frame::frame, kyoten::frame::InputSource, kyoten::frame::Handoff, kyoten::frame::Sample,
+    kyoten::frame::step, kyoten::frame::frame, kyoten::frame::waitingFrame, kyoten::frame::InputSource, kyoten::frame::Handoff, kyoten::frame::Sample,
     kyoten::frame::ActionList,
     kyoten::frame::Requests, kyoten::frame::DrawnView, kyoten::frame::CursorMode, kyoten::frame::RenderFrame,
     kyoten::frame::FrameTime,
@@ -68,9 +68,13 @@ type resource Recorder implements World {
     // It asks nothing of its devices.
     public fn void requests(ref Requests into) { into.reset(players: 1); }
     public fn void extract(ref RenderFrame into, const ref FrameTime at) { }
-    // It names no file.
+    // It names no file, and makes no tree.
     public fn Optional<string> arrived(uint32 slot, DynamicArray<uint8> bytes) { return Optional::None; }
+    public fn void took(uint32 slot, int64 bytes) { }
+    public fn void refused(uint32 slot, const ref string why) { }
+    public fn DynamicArray<string> appear() { return DynamicArray.empty(); }
     public const fn bool waiting() { return false; }
+    public const fn bool cannotStart() { return false; }
 
     public const fn string calls() { return copy this.log; }
     public const fn string pressedSteps() { return copy this.pressedLog; }
@@ -249,7 +253,23 @@ fn void frameTimeToOutput(ref Tally t) {
               why: at.step == 2 && f == owedF && f > 0.49 && f < 0.51 ? "" : "step ${at.step}, fraction ${f}, owed ${owedF}");
 }
 
+// A frame while the first step waits (content-delivery-tool.md § Decided, 2026-12-21, question 30): Output alone, at
+// step -1, over the frame's real seconds, the clock not yet started.
+fn void waitingOutput(ref Tally t) {
+    Recorder w = Recorder.make();
+    Clock c = Clock.make(hz: 60, maxSteps: 5);
+    Script s = Script.make(pressOn: -1);
+    waitingFrame(world: w, source: s, seconds: 0.25);
+    expectCalls(t: t, name: "driver: a frame while the first step waits runs Output alone, at step -1", w: w, want: "O-1 ");
+    FrameTime at = w.lastOutputAt();
+    float32 dt = w.lastOutputDt();
+    t.verdict(name: "driver: over the frame's real seconds, its frame time step -1 and fraction 0",
+              why: dt == 0.25 && at.step == -1 && at.fraction == 0.0 ? "" : "dt ${dt}, step ${at.step}, fraction ${at.fraction}");
+    t.verdict(name: "driver: and the clock is not started by it", why: c.settled() == 0 ? "" : "the clock settled a step");
+}
+
 fn void driverTests(ref Tally t) {
+    waitingOutput(t: t);
     frameTimeToOutput(t: t);
     newestToOutput(t: t);
     oneStep(t: t);

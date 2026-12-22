@@ -8,14 +8,15 @@
 // question 33): `N`'s on a component no record lets a processor send, `O`'s returns a value, `P`'s takes the step's
 // time, `Q`'s is sound, and `R`, a world component, names one; the processor `bends` writes `Q` in place, which only a
 // send may change, and `sendsQ` sends it, reading it `const ref`. `S`'s hook reads a kind's store, which a row's
-// files are not sure to have arrived in (content-delivery-tool.md § Decided, 2026-12-20, question 23).
+// files are not sure to have arrived in (content-delivery-tool.md § Decided, 2026-12-20, question 23), and `T`'s reads
+// how each tree is loading, Output's processors' alone (content-delivery-tool.md § Decided, 2026-12-21, question 29).
 
-import { kyoten::frame::Time, kyoten::frame::Handle, kyoten::frame::Assets, kyoten::frame::Bytes,
+import { kyoten::frame::Time, kyoten::frame::Handle, kyoten::frame::Assets, kyoten::frame::Bytes, kyoten::frame::Loading,
          kyoten::world::ZoneGrid, kyoten::world::CurrentValue, kyoten::world::SendValue };
 
-export { A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, W, Nope, writeRow, timed, twice, needsF, valued,
+export { A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, W, Nope, writeRow, timed, twice, needsF, valued,
          counted, unbound, regrid, gridded, worldly, peeks, rings, untold, answers, clocked, heard, worldlyHeard, bends,
-         sendsQ, filedHook };
+         sendsQ, filedHook, loadingHook };
 
 @generate(Serializable, Deserializable)
 type value A { @field public int32 n = 0; public default ctor make() { } }
@@ -56,6 +57,8 @@ type value R { @field public int32 n = 0; public default ctor make() { } }
 @generate(Serializable, Deserializable)
 type value S { @field public int32 n = 0; public default ctor make() { } }
 @generate(Serializable, Deserializable)
+type value T { @field public int32 n = 0; public default ctor make() { } }
+@generate(Serializable, Deserializable)
 type value W { @field public int32 n = 0; public default ctor make() { } }
 
 type enum Nope implements Error {
@@ -83,3 +86,4 @@ fn void worldlyHeard(ref R r) { }
 fn void bends(ref Q q) { q.n = q.n + 1; }
 fn void sendsQ(const ref Q q, Handle me, ref SendValue<Q> qs) { qs.add(to: me, value: q); }
 fn void filedHook(const ref S s, const ref Assets<Bytes> files) { }
+fn void loadingHook(const ref T t, const ref Loading loading) { }

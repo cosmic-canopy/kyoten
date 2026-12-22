@@ -65,6 +65,8 @@ type resource Fetching {
     int32 started = 1;
     bool resting = false;
     int64 restsUntil = 0;
+    // The most of its bytes reported taken, across its tries.
+    int64 shownBytes = 0;
 
     public ctor of(FileAsk ask, int32 id) {
         this.asked = give ask;
@@ -90,6 +92,16 @@ type resource Fetching {
         this.fetchId = id;
         this.resting = false;
         this.started = this.started + 1;
+    }
+
+    // How many of its bytes were taken past the most reported so far, now reported: a try's bytes, taken again after a
+    // refusal, never count twice.
+    public fn int64 report() {
+        int64 have = cast<int64>(this.bytes.length());
+        if (have <= this.shownBytes) { return 0; }
+        int64 fresh = have - this.shownBytes;
+        this.shownBytes = have;
+        return fresh;
     }
 
     // The first `count` bytes of `piece`, the next of its bytes, hashed and kept.
@@ -144,7 +156,8 @@ type resource FetchLoader<F: Fetches> {
     }
 
     // Every file that came back since the last call, added to `into`; never waits. `now` is the time, in nanoseconds.
-    // Each file in flight, oldest ask first, gives up to what is left of the tick's limit, hashed as it is taken; one
+    // Each file in flight, oldest ask first, gives up to what is left of the tick's limit, hashed as it is taken and
+    // reported taken, past what its earlier tries reported (content-delivery-tool.md § Decided, 2026-12-21, question 29); one
     // whose body is whole comes back, checked against its manifest, and one whose fetch was refused comes back refused,
     // or, where the refusal is the network's and it has tries left, waits and is fetched again.
     public unsafe fn void arrivals(ref DynamicArray<FileArrival> into, int64 now) {
@@ -163,7 +176,11 @@ type resource FetchLoader<F: Fetches> {
             int32 id = this.pending[i].id();
             if (left > 0) {
                 isize n = this.fetches.take(id: id, into: this.piece, most: left);
-                if (n > 0) { this.pending[i].took(piece: this.piece, count: n); }
+                if (n > 0) {
+                    this.pending[i].took(piece: this.piece, count: n);
+                    int64 fresh = this.pending[i].report();
+                    if (fresh > 0) { into.add(item: this.pending[i].ask().took(bytes: fresh)); }
+                }
                 left = left - n;
             }
             FetchState s = this.fetches.state(id: id);

@@ -38,13 +38,13 @@ fn bool heldHandles(const ref Family f, const ref Index idx) {
     return false;
 }
 
-// The prefabs whose trees reserve every handle before they make a row, so each row is made whole (components § Decided,
-// 2026-12-13, question 2): each whose tree holds an entity of a family holding a `Handle` field. Every other tree is
-// made as before, each handle issued as its row is made, in the same order.
+// The prefabs whose trees reserve every handle before they make a row: every one. A tree's handles are reserved as it
+// is laid, at load and in the start's order, so a handle never depends on when a file arrives or which tree appears
+// first (content-delivery-tool.md § Decided, 2026-12-21, question 28), and each row is made whole, its `Handle` fields
+// set (components § Decided, 2026-12-13, question 2). They are the handles issuing them as each row is made would give.
 fn SortedMap<string, bool> handleTrees(const ref DynamicArray<Family> families, const ref Index idx) {
     SortedMap<string, bool> roots = SortedMap.empty();
     foreach (const ref Family f in families.iterConst()) {
-        if (!heldHandles(f: f, idx: idx)) { continue; }
         foreach (const ref string m in f.members().iterConst()) { roots.put(key: rootOf(path: m), value: true); }
     }
     return roots;

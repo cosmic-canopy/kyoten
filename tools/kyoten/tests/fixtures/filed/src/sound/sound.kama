@@ -2,11 +2,14 @@
 // § Decided, 2026-12-19, questions 17, 20 and 21). A clip names a file and, under the key `backing`, a second; an echo,
 // which elects no `default ctor`, is read whole. Each shows the slot of the file each field names, and a field the
 // records leave out names no file. A clip's files are read from their kind's store, which holds each before the
-// first step (content-delivery-tool.md § Decided, 2026-12-20, questions 22 and 23).
+// first step (content-delivery-tool.md § Decided, 2026-12-20, questions 22 and 23). A splash shows how the scene is
+// loading, each time it moves, reading `Loading` in Output, drawn from before the first step, as it appears alone at
+// load (2026-12-21, questions 28 and 29).
 
-import { core::println, kyoten::frame::Asset, kyoten::frame::Assets, kyoten::frame::Bytes, kyoten::frame::Handle };
+import { core::println, kyoten::frame::Asset, kyoten::frame::Assets, kyoten::frame::Bytes, kyoten::frame::Handle,
+         kyoten::frame::Loading, kyoten::frame::LevelLoad, kyoten::frame::Time };
 
-export { Clip, Echo, showClip, showEcho, hearClip };
+export { Clip, Echo, Splash, showClip, showEcho, hearClip, showSplash };
 
 // Two files a component names, with defaults, laid over its default.
 @generate(Serializable, Deserializable)
@@ -52,6 +55,32 @@ fn void hearClip(const ref Clip c, const ref Assets<Bytes> files, Handle me) {
     isize clip = heldLength(files: files, file: c.clip);
     isize under = heldLength(files: files, file: c.under);
     println(s: "heard: slot ${slot} clip ${clip} B backing ${under} B");
+}
+
+// Output's own state: the counts the splash last showed, none at first.
+@generate(Serializable, Deserializable)
+type value Splash {
+    @skip public int64 appeared = -1;
+    @skip public int64 failed = -1;
+    @skip public int64 filesIn = -1;
+    public default ctor make() { }
+}
+
+// How the scene's trees and files are loading, shown each time it moves, at the step Output draws: -1 before the first.
+fn void showSplash(ref Splash s, const ref Loading loading, const ref Time time, Handle me) {
+    LevelLoad scene = loading.scene();
+    int64 appeared = scene.entitiesAppeared();
+    int64 failed = scene.entitiesFailed();
+    int64 filesIn = scene.filesArrived();
+    if (appeared == s.appeared && failed == s.failed && filesIn == s.filesIn) { return; }
+    s.appeared = appeared;
+    s.failed = failed;
+    s.filesIn = filesIn;
+    uint32 slot = me.slot();
+    int64 step = time.step;
+    int64 trees = scene.entities();
+    int64 files = scene.filesNeeded();
+    println(s: "splash: slot ${slot} at step ${step}: ${appeared} of ${trees} trees appeared, ${failed} failed, ${filesIn} of ${files} files in");
 }
 
 fn isize heldLength(const ref Assets<Bytes> files, Asset<Bytes> file) {

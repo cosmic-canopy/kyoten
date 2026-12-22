@@ -30,6 +30,7 @@ fn string said(const ref FileArrival a) {
             isize n = b.length();
             return "slot ${s}: arrived, " + w + ", ${n} B";
         }
+        case Took(slot: s, bytes: n): { return "slot ${s}: took ${n} B"; }
         case Refused(slot: s, where: w, what: x): { return "slot ${s}: refused: " + w + ": " + x; }
     };
 }
@@ -38,6 +39,7 @@ fn string said(const ref FileArrival a) {
 fn string arrival(const ref FileArrival a, uint32 slot, const ref string where, const ref string text) {
     bool ok = match (a) {
         case Arrived(slot: s, where: w, bytes: b): s == slot && w == where && b == bytesOf(text: text);
+        case Took(slot: _, bytes: _): false;
         case Refused(slot: s, where: w, what: x): false;
     };
     return ok ? "" : said(a: a);
@@ -47,6 +49,7 @@ fn string arrival(const ref FileArrival a, uint32 slot, const ref string where, 
 fn string refusal(const ref FileArrival a, uint32 slot, const ref string where, const ref string what) {
     bool ok = match (a) {
         case Arrived(slot: s, where: w, bytes: b): false;
+        case Took(slot: _, bytes: _): false;
         case Refused(slot: s, where: w, what: x): s == slot && w == where && x == what;
     };
     return ok ? "" : said(a: a);

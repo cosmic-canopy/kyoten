@@ -7,4 +7,8 @@
                "note": "a variant re-points its clip, its backing laid from its base" },
     "silent": { "WorldTransform": {}, "Clip": { "gain": 0.25 }, "note": "names no file: each field none" },
     "hush": { "WorldTransform": {}, "Echo": { "times": 1 },
-              "note": "an echo read whole whose record leaves its file out: it names none" } } }
+              "note": "an echo read whole whose record leaves its file out: it names none" },
+    "splash": { "appears": "Entity", "WorldTransform": {}, "Splash": {},
+                "note": "names no file and appears alone, at load, drawn while the rest wait for theirs" },
+    "tardy": { "WorldTransform": {}, "Clip": { "clip": "voices/late.ogg" },
+               "note": "a clip whose placement appears alone, once its own file is in" } } }

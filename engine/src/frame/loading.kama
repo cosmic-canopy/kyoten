@@ -16,7 +16,8 @@
 // - **The first step waits** while a `Zone` or `Layer` tree has neither appeared nor failed (`holdsFirstStep`).
 // - **A refused file fails every tree needing it,** and every tree that appears with one: a block or a zone appears
 //   whole or not at all. A tree whose gain hook refused it as it was made fails too (`hookRefused`). Before the first
-//   step the loop ends the run on either (question 31).
+//   step the loop ends the run when a `Zone` or `Layer` tree failed (`holdingFailed`), since the first step can then
+//   never run; an `Entity` tree failing fails alone, before the first step or after it (question 31).
 // - **Kept as counts:** each level's tallies move as each event lands, so a read is a copy of its counts, and
 //   `appearing` walks the trees only after something arrived or was placed.
 
@@ -141,8 +142,9 @@ type resource Loading {
     DynamicArray<SortedMap<uint32, bool>> levelSlots = DynamicArray.empty();
     DynamicArray<string> levelWhy = DynamicArray.empty();
     SortedMap<string, isize> levelKeys = SortedMap.empty();
-    // The groups holding the first step that have neither appeared nor failed.
+    // The groups holding the first step that have neither appeared nor failed, and whether a tree of one failed.
     isize holding = 0;
+    bool holdFailed = false;
     // Whether something was placed or arrived since `appearing` last looked.
     bool changed = false;
 
@@ -339,6 +341,7 @@ type resource Loading {
         if (isFailed(s: was)) { return; }
         bool appeared = match (was) { case Loaded: true; case _: false; };
         this.trees[tree].state = LoadState::Failed;
+        if (this.groups[this.trees[tree].group].holds) { this.holdFailed = true; }
         foreach (isize l in this.levelsOf(tree: tree)) {
             if (appeared) { this.levels[l].appeared = this.levels[l].appeared - 1; }
             this.levels[l].failed = this.levels[l].failed + 1;
@@ -377,6 +380,9 @@ type resource Loading {
 
     // Whether a `Zone` or `Layer` tree has neither appeared nor failed, which holds the first step.
     public const fn bool holdsFirstStep() { return this.holding > 0; }
+    // Whether a `Zone` or `Layer` tree failed, its file refused or its gain hook refusing it: before the first step the
+    // game cannot start (question 31).
+    public const fn bool holdingFailed() { return this.holdFailed; }
 
     // The level at `at`'s report.
     const fn LevelLoad levelReport(isize at) {

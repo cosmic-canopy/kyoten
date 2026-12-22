@@ -93,7 +93,7 @@ fn void load() {
             SunPrefab sun = prefabs.sun(id: SunPrefabId.sun());
             println(s: "loaded: camera z ${eye.worldTransform.position.z} far ${eye.camera.far} player ${eye.camera.player} glow ${eye.glow.strength}, sun intensity ${sun.light.intensity}");
             GameWorld world = GameWorld.make(zoneSize: 64);
-            Result<isize, LoadRefusals> placed = startWorld(world: world, prefabs: prefabs, content: content);
+            Result<isize, LoadRefusals> placed = startWorld(world: world, prefabs: give prefabs, content: content);
             match (give placed) {
                 case Ok(value: n): { println(s: "spin: started world, ${n} made"); }
                 case Err(error: e): { refused(no: e); }
@@ -149,7 +149,7 @@ fn void loadTwoCameras() {
     match (give loaded) {
         case Ok(value: prefabs): {
             GameWorld world = GameWorld.make(zoneSize: content.zoneSize());
-            Result<isize, LoadRefusals> started = startWorld(world: world, prefabs: prefabs, content: content);
+            Result<isize, LoadRefusals> started = startWorld(world: world, prefabs: give prefabs, content: content);
             match (give started) {
                 case Ok(value: n): { println(s: "spin: two cameras started, ${n} made"); }
                 case Err(error: e): { refused(no: e); }

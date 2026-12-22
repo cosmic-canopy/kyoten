@@ -49,7 +49,7 @@ export { Access, Param, Processor, HookOn, Hook, Group, Schedule, buildSchedule,
 // What a parameter is handed. `LiveRead` is another entity's component read live, `const ref CurrentValue<C>`, and
 // `SendTo` a queue of sends of a component to other entities, `ref SendValue<C>`, each with its path C's; `AssetStore` a
 // kind's store, `const ref Assets<K>`, with its path K's (content-delivery-tool.md § Decided, 2026-12-20).
-type enum Access { TableComponent, WorldComponent, EntityHandle, StepTime, Grid, LiveRead, SendTo, AssetStore }
+type enum Access { TableComponent, WorldComponent, EntityHandle, StepTime, Grid, LiveRead, SendTo, AssetStore, LoadingState }
 
 type resource Param {
     string paramName = "";
@@ -422,6 +422,14 @@ unsafe fn Optional<Param> classify(const ref ParamEntry p, const ref string game
         }
         if (mode == "ref") { no.add(where: file, what: "processor `${label}` takes `ref ${written}`: a kind's store is written by the loader alone, as its files arrive between frames: write `const ref ${written}`"); }
         else { no.add(where: file, what: "processor `${label}` takes `${shown}`: a kind's store is handed in by reference: write `const ref ${written}`"); }
+        return Optional::None;
+    }
+    // How each tree is loading (content-delivery-tool.md § Decided, 2026-12-21, question 29): a field of the world the
+    // loader writes between frames, handed to Output's processors alone to read, as `signature` and `hookOf` hold.
+    if (path == "kyoten::frame::Loading") {
+        if (mode == "const ref") { return Optional::Some(value: Param.make(name: copy p.name(), kind: Access::LoadingState, writes: false, path: "")); }
+        if (mode == "ref") { no.add(where: file, what: "processor `${label}` takes `ref ${written}`: how each tree is loading is written by the loader alone, between frames: write `const ref ${written}`"); }
+        else { no.add(where: file, what: "processor `${label}` takes `${shown}`: how each tree is loading is handed in by reference: write `const ref ${written}`"); }
         return Optional::None;
     }
     if (path == game + "::generated::Prefabs") {
@@ -908,7 +916,18 @@ unsafe fn bool signature(const ref FunctionEntry found, const ref Manifest game,
                                         unbacked: unbacked, rootFile: rootFile, combines: combines, phase: phase,
                                         label: found.path(), file: found.file(), live: live, no: no);
         match (give made) {
-            case Some(value: m): { params.add(item: give m); }
+            case Some(value: m): {
+                // How each tree is loading follows the network's and the disk's timing, so a step reading it would part
+                // from its replay: Output alone reads it (content-delivery-tool.md § Decided, 2026-12-21, question 29).
+                if (!hook && m.access() == Access::LoadingState && phase != Phase::Output) {
+                    string label = copy found.path();
+                    string ph = phaseName(phase: phase);
+                    string shownLoading = "const ref " + p.type();
+                    no.add(where: found.file(), what: "processor `${label}` is in ${ph} and takes `${shownLoading}`: how each tree is loading follows the network's and the disk's timing, so a step reading it would part from its replay: only Output reads it");
+                    ok = false;
+                }
+                params.add(item: give m);
+            }
             case None: { ok = false; }
         };
     }
@@ -1298,6 +1317,11 @@ unsafe fn void hookOf(const ref string module, const ref string c, HookOn on, co
         // § Decided, 2026-12-20, question 23).
         if (params[i].access() == Access::AssetStore) {
             no.add(where: code, what: "hook `${path}`, `${c}`'s `${event}`, takes `const ref ${written}`: " + runs + ", where the files a row names are not sure to have arrived: read a kind's store in a processor");
+            ok = false;
+        }
+        // How each tree is loading is Output's alone (content-delivery-tool.md § Decided, 2026-12-21, question 29).
+        if (params[i].access() == Access::LoadingState) {
+            no.add(where: code, what: "hook `${path}`, `${c}`'s `${event}`, takes `const ref ${written}`: how each tree is loading follows the network's and the disk's timing, so only Output's processors read it");
             ok = false;
         }
         i = i + 1;

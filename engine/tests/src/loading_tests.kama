@@ -388,6 +388,54 @@ fn void eventsOutOfOrder(ref Tally t) {
               why: expect(got: listed(got: madeNow) + " " + summary(r: more), want: "0 Waiting files 0/1 bytes 0/10 entities 1/1 failed 0"));
 }
 
+// Whether the game can start (question 31): before the first step a `Zone` or `Layer` tree failing means it never
+// can, and an `Entity` tree failing fails alone.
+fn void holdingFails(ref Tally t) {
+    Loading none = Loading.make(layers: sceneLayers());
+    isize calm = none.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Layer);
+    none.needs(tree: calm, slot: 1, size: 10);
+    none.arrived(slot: 1);
+    DynamicArray<isize> calmMade = none.appearing();
+    t.verdict(name: "Loading: a game whose trees all appeared can start",
+              why: !none.holdingFailed() && calmMade.length() == 1 ? "" : "it says it cannot");
+
+    Loading layer = Loading.make(layers: sceneLayers());
+    isize held = layer.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Layer);
+    layer.needs(tree: held, slot: 2, size: 10);
+    layer.refused(slot: 2, why: "content/a.bin: the host answered 404");
+    t.verdict(name: "Loading: a `Layer` tree whose file is refused means the game cannot start",
+              why: layer.holdingFailed() ? "" : "it says it can");
+
+    Loading zone = Loading.make(layers: sceneLayers());
+    isize zoned = zone.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Zone);
+    zone.needs(tree: zoned, slot: 3, size: 10);
+    zone.refused(slot: 3, why: "content/b.bin: the host answered 404");
+    t.verdict(name: "Loading: and so does a `Zone` tree's", why: zone.holdingFailed() ? "" : "it says it can");
+
+    Loading entity = Loading.make(layers: sceneLayers());
+    isize alone = entity.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Entity);
+    isize beside = entity.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Layer);
+    entity.needs(tree: alone, slot: 4, size: 10);
+    entity.needs(tree: beside, slot: 5, size: 10);
+    entity.refused(slot: 4, why: "content/c.bin: the host answered 404");
+    t.verdict(name: "Loading: an `Entity` tree whose file is refused fails alone, and the game can still start",
+              why: !entity.holdingFailed() && entity.holdsFirstStep() ? "" : "it says it cannot, or no longer waits");
+
+    Loading hooked = Loading.make(layers: sceneLayers());
+    isize made = hooked.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Layer);
+    DynamicArray<isize> madeNow = hooked.appearing();
+    hooked.hookRefused(tree: made, why: "`Collider`'s add hook `kyoten::physics::addCollider` refused it: its shape is empty");
+    t.verdict(name: "Loading: a `Layer` tree a gain hook refused as it appeared means the game cannot start",
+              why: hooked.holdingFailed() && madeNow.length() == 1 ? "" : "it says it can");
+
+    Loading entityHooked = Loading.make(layers: sceneLayers());
+    isize lone = entityHooked.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Entity);
+    DynamicArray<isize> loneNow = entityHooked.appearing();
+    entityHooked.hookRefused(tree: lone, why: "`Collider`'s add hook `kyoten::physics::addCollider` refused it: its shape is empty");
+    t.verdict(name: "Loading: an `Entity` tree a gain hook refused fails alone",
+              why: !entityHooked.holdingFailed() && loneNow.length() == 1 ? "" : "it says the game cannot start");
+}
+
 fn void loadingTests(ref Tally t) {
     noFiles(t: t);
     layerWaits(t: t);
@@ -400,4 +448,5 @@ fn void loadingTests(ref Tally t) {
     hookRefusal(t: t);
     levels(t: t);
     eventsOutOfOrder(t: t);
+    holdingFails(t: t);
 }

@@ -2,4 +2,7 @@
                   "Hidden": { "note": "a file in a private field" },
                   "Paged": { "note": "a file of a kind of the game's own" } },
   "processors": { "rewrite": { "phase": "Update", "note": "takes a kind's store to write it" },
-                  "copied": { "phase": "Update", "note": "takes a kind's store by value" } } }
+                  "copied": { "phase": "Update", "note": "takes a kind's store by value" },
+                  "reloads": { "phase": "Output", "note": "takes how each tree is loading to write it" },
+                  "loadCopy": { "phase": "Output", "note": "takes how each tree is loading by value" },
+                  "stepLoading": { "phase": "Update", "note": "reads how each tree is loading in a step" } } }

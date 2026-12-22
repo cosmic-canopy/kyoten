@@ -65,6 +65,14 @@ type resource Log {
     string arrivedFiles = "";                             // each file the world was handed: `<slot>:<n>B`
     string kindRefusal = "";                              // when set, why the world's kind refuses each file
     string presents = "";                                 // each present's list: `W` whole, `P` not
+    string events = "";                                   // what the world was handed, in order: `T<slot>:<n>` bytes
+                                                          // taken, `F<slot>` a file, `R<slot>:<why>` a refusal, `A`
+                                                          // appear asked, `O<step>` Output
+    DynamicArray<float32> outputDts = DynamicArray.empty(); // each Output's dt
+    bool refusalStops = false;                            // whether a refusal means the world cannot start
+    bool stopped = false;                                 // and whether one did
+    DynamicArray<string> appearSays = DynamicArray.empty(); // what the next `appear` answers
+    bool appearStops = false;                             // and whether it means the world cannot start
 
     public ctor make() { }
 
@@ -113,6 +121,35 @@ type resource Log {
         this.endCode = cast<int32>(code);
     }
     public fn void output() { this.outputCount = this.outputCount + 1; }
+    public fn void saw(const ref string what) {
+        string was = copy this.events;
+        this.events = was + what + " ";
+    }
+    public const fn string eventsSeen() { return copy this.events; }
+    public fn void outputAt(int64 step, float32 dt) {
+        this.outputCount = this.outputCount + 1;
+        this.saw(what: "O${step}");
+        this.outputDts.add(item: dt);
+    }
+    public const fn float32 outputDt(isize at) { return this.outputDts[at]; }
+    public const fn isize outputDtCount() { return this.outputDts.length(); }
+    public fn void stopOnRefusal() { this.refusalStops = true; }
+    public fn void refusedIn(uint32 slot, const ref string why) {
+        this.saw(what: "R${slot}:" + why);
+        if (this.refusalStops) { this.stopped = true; }
+    }
+    public fn void appearWillSay(const ref string line, bool stops) {
+        this.appearSays.add(item: copy line);
+        this.appearStops = stops;
+    }
+    public fn DynamicArray<string> appeared() {
+        this.saw(what: "A");
+        DynamicArray<string> none = DynamicArray.empty();
+        DynamicArray<string> said = replace(place: this.appearSays, with: give none);
+        if (said.length() > 0 && this.appearStops) { this.stopped = true; }
+        return said;
+    }
+    public const fn bool cannotStart() { return this.stopped; }
     public fn void askTyping(bool on) { this.asking = on; }
     public const fn bool asksTyping() { return this.asking; }
     public fn void drawView(float32 x, bool second) {
@@ -193,6 +230,7 @@ type resource Log {
         isize n = bytes.length();
         string was = copy this.arrivedFiles;
         this.arrivedFiles = was + "${slot}:${n}B ";
+        this.saw(what: "F${slot}");
         if (!this.kindRefusal.isEmpty()) { return Optional::Some(value: copy this.kindRefusal); }
         this.waitingFiles = this.waitingFiles - 1;
         return Optional::None;
@@ -274,11 +312,17 @@ type resource Counter implements World {
     public fn void input(const ref Time time, const ref Handoff handoff) { }
     public fn void update(const ref Time time) { }
     public fn void constraints(const ref Time time) { }
-    public fn void output(const ref Time time, const ref Handoff newest, const ref FrameTime at) { this.log.derefMut().output(); }
+    public fn void output(const ref Time time, const ref Handoff newest, const ref FrameTime at) {
+        this.log.derefMut().outputAt(step: time.step, dt: time.dt);
+    }
     public fn Optional<string> arrived(uint32 slot, DynamicArray<uint8> bytes) {
         return this.log.derefMut().arrivedIn(slot: slot, bytes: bytes);
     }
+    public fn void took(uint32 slot, int64 bytes) { this.log.derefMut().saw(what: "T${slot}:${bytes}"); }
+    public fn void refused(uint32 slot, const ref string why) { this.log.derefMut().refusedIn(slot: slot, why: why); }
+    public fn DynamicArray<string> appear() { return this.log.derefMut().appeared(); }
     public const fn bool waiting() { return this.log.deref().waits(); }
+    public const fn bool cannotStart() { return this.log.deref().cannotStart(); }
     // Player 1 typing while the log says the world asks it, and each of two players' cursor as the log asks it.
     public fn void requests(ref Requests into) {
         into.reset(players: 2);
@@ -353,9 +397,13 @@ type resource Recorder implements World {
     public fn void update(const ref Time time) { }
     public fn void constraints(const ref Time time) { }
     public fn void output(const ref Time time, const ref Handoff newest, const ref FrameTime at) { }
-    // It names no file.
+    // It names no file, and makes no tree.
     public fn Optional<string> arrived(uint32 slot, DynamicArray<uint8> bytes) { return Optional::None; }
+    public fn void took(uint32 slot, int64 bytes) { }
+    public fn void refused(uint32 slot, const ref string why) { }
+    public fn DynamicArray<string> appear() { return DynamicArray.empty(); }
     public const fn bool waiting() { return false; }
+    public const fn bool cannotStart() { return false; }
     public fn void requests(ref Requests into) {
         into.reset(players: 1);
         into.askCursor(player: 1, mode: this.log.deref().cursorOf(player: 1));
@@ -578,22 +626,27 @@ fn void waitCases(ref Tally t) {
     bool going = p.tick() && p.tick();
     t.verdict(name: "loop: a frame goes on while the world waits for the start's files", why: going ? "" : "a tick ended the run");
     expectCount(t: t, name: "loop: no step runs while the world waits for the start's files", got: p.stepsSettled(), want: 0);
-    expectCount(t: t, name: "loop: nor its Output", got: log.deref().outputs(), want: 0);
+    string waitedFor = log.deref().eventsSeen();
+    t.verdict(name: "loop: but Output runs each frame it waits, at step -1, as before any step, after the world was asked what appears (content-delivery-tool.md § Decided, 2026-12-21, question 30)",
+              why: waitedFor == "A O-1 A O-1 " ? "" : "the world saw `${waitedFor}`");
     expectCount(t: t, name: "loop: and no frame is counted", got: p.framesRun(), want: 0);
     string waited = log.deref().listsSeen();
-    t.verdict(name: "loop: each frame while it waits presents a list the world extracted nothing into",
-              why: waited == "D0 D0 " ? "" : "lists `${waited}`");
+    t.verdict(name: "loop: each frame while it waits draws what the world extracts at step -1",
+              why: waited == "E-1W D1 E-1 D1 " ? "" : "lists `${waited}`");
     string wholes = log.deref().presentsSeen();
-    t.verdict(name: "loop: and whole, so nothing drawn before the wait is shown during it",
-              why: wholes == "W W " ? "" : "presents `${wholes}`");
+    t.verdict(name: "loop: the first of them whole, as a run's first list is, and the next not, as the platform asked for none",
+              why: wholes == "W P " ? "" : "presents `${wholes}`");
     p.tick();
     string came = log.deref().arrivedSeen();
     t.verdict(name: "loop: a file that came back is handed to the world between frames, with its slot and bytes",
               why: came == "7:3B " ? "" : "handed `${came}`");
     expectCount(t: t, name: "loop: once the start's files have arrived, the first step's frame runs", got: p.framesRun(), want: 1);
     string first = log.deref().listsSeen();
-    t.verdict(name: "loop: the first step's frame draws a whole list",
-              why: first == "D0 D0 E-1W D1 " ? "" : "lists `${first}`");
+    t.verdict(name: "loop: the first step's frame draws on from the wait's lists, at step -1 as none has settled",
+              why: first == "E-1W D1 E-1 D1 E-1 D1 " ? "" : "lists `${first}`");
+    string firstFrame = log.deref().eventsSeen();
+    t.verdict(name: "loop: its file handed to the world before it is asked what appears, and both before the frame",
+              why: firstFrame == "A O-1 A O-1 F7 A O-1 " ? "" : "the world saw `${firstFrame}`");
     expectCount(t: t, name: "loop: whose clock takes its baseline then, owing no step for the wait", got: p.stepsSettled(), want: 0);
     p.tick();
     expectCount(t: t, name: "loop: and a step later one is owed", got: p.stepsSettled(), want: 1);
@@ -632,25 +685,114 @@ fn void waitCases(ref Tally t) {
 
     Shared<Log> refused = new Log.make();
     refused.derefMut().waitFor(files: 1);
+    refused.derefMut().stopOnRefusal();
     refused.derefMut().arriveAt(pump: 1, a: FileArrival::Refused(slot: 2, where: "content/a.bin",
                                                                   what: "is 2 B, and the asset manifest says 3 B: run `kyoten generate`"));
     Play<Counter, FakePlatform, Taker> r = loopOn(log: copy refused, line: "");
     hostStarts(p: r);
     bool refusedGoes = r.tick();
     int64 refusedCode = refused.deref().endedWith();
-    t.verdict(name: "loop: a file the loader refused ends the run with 1, as a refusal at load does",
-              why: !refusedGoes && refusedCode == 1 ? "" : "ended with ${refusedCode}");
+    string refusedSeen = refused.deref().eventsSeen();
+    t.verdict(name: "loop: before the first step, a file the loader refused is handed to the world, named, and the run ends with 1 once the world cannot start (question 31)",
+              why: !refusedGoes && refusedCode == 1
+                   && refusedSeen == "R2:content/a.bin: is 2 B, and the asset manifest says 3 B: run `kyoten generate` A "
+                   ? "" : "ended with ${refusedCode}, the world saw `${refusedSeen}`");
+
+    Shared<Log> early = new Log.make();
+    early.derefMut().waitFor(files: 1);
+    early.derefMut().arriveAt(pump: 1, a: FileArrival::Refused(slot: 2, where: "content/a.bin",
+                                                                what: "cannot be read: the asset host answered 404 Not Found"));
+    Play<Counter, FakePlatform, Taker> e = loopOn(log: copy early, line: "");
+    hostStarts(p: e);
+    bool earlyGoes = e.tick();
+    string earlySeen = early.deref().eventsSeen();
+    t.verdict(name: "loop: and goes on while the world can still start, as when the file was an `Entity` tree's alone",
+              why: earlyGoes && early.deref().endings() == 0
+                   && earlySeen == "R2:content/a.bin: cannot be read: the asset host answered 404 Not Found A O-1 "
+                   ? "" : "the world saw `${earlySeen}`");
 
     Shared<Log> kind = new Log.make();
     kind.derefMut().waitFor(files: 1);
+    kind.derefMut().stopOnRefusal();
     kind.derefMut().refuseKind(why: "cannot be read as `Clip`: no clip");
     kind.derefMut().arriveAt(pump: 1, a: FileArrival::Arrived(slot: 7, where: "content/a.bin", bytes: threeBytes()));
     Play<Counter, FakePlatform, Taker> k = loopOn(log: copy kind, line: "");
     hostStarts(p: k);
     bool kindGoes = k.tick();
     int64 kindCode = kind.deref().endedWith();
-    t.verdict(name: "loop: a file its kind's reader refused ends the run with 1, as a refusal at load does",
-              why: !kindGoes && kindCode == 1 ? "" : "ended with ${kindCode}");
+    string kindSeen = kind.deref().eventsSeen();
+    t.verdict(name: "loop: a file its kind's reader refused is handed back to the world as refused, named, the same way",
+              why: !kindGoes && kindCode == 1 && kindSeen == "F7 R7:content/a.bin: cannot be read as `Clip`: no clip A "
+                   ? "" : "ended with ${kindCode}, the world saw `${kindSeen}`");
+}
+
+// What loads while the game runs (content-delivery-tool.md § Decided, 2026-12-21, questions 28 to 32): bytes taken
+// handed to the world, the trees that appear asked for each tick, and Output's own time and requests while it waits.
+fn void loadingLoopCases(ref Tally t) {
+    Shared<Log> taking = new Log.make();
+    taking.derefMut().waitFor(files: 1);
+    taking.derefMut().arriveAt(pump: 1, a: FileArrival::Took(slot: 7, bytes: 2));
+    Play<Counter, FakePlatform, Taker> k = loopOn(log: copy taking, line: "");
+    hostStarts(p: k);
+    bool goes = k.tick();
+    string took = taking.deref().eventsSeen();
+    t.verdict(name: "loop: bytes taken of a file are handed to the world between frames, its slot and how many",
+              why: goes && took == "T7:2 A O-1 " ? "" : "the world saw `${took}`");
+
+    Shared<Log> timed = new Log.make();
+    timed.derefMut().takeTimes(times: stepTimes(n: 5));
+    timed.derefMut().waitFor(files: 1);
+    Play<Counter, FakePlatform, Taker> d = loopOn(log: copy timed, line: "");
+    hostStarts(p: d);
+    d.tick();
+    d.tick();
+    bool two = timed.deref().outputDtCount() == 2;
+    float32 firstDt = two ? timed.deref().outputDt(at: 0) : -1.0;
+    float32 nextDt = two ? timed.deref().outputDt(at: 1) : -1.0;
+    t.verdict(name: "loop: Output's dt while it waits is the frame's real seconds since the last, none at the first",
+              why: firstDt == 0.0 && nextDt > 0.01666 && nextDt < 0.01667 ? "" : "dts ${firstDt} and ${nextDt}");
+
+    Shared<Log> typing = new Log.make();
+    typing.derefMut().takeTimes(times: stepTimes(n: 5));
+    typing.derefMut().waitFor(files: 1);
+    typing.derefMut().askTyping(on: true);
+    Play<Counter, FakePlatform, Taker> y = loopOn(log: copy typing, line: "");
+    hostStarts(p: y);
+    y.tick();
+    string asked = typing.deref().entriesSeen();
+    t.verdict(name: "loop: what Output asks of the devices while it waits is handed on, as after any frame",
+              why: asked == "S1+@5000000000 P1+ " ? "" : "handed on `${asked}`");
+
+    Shared<Log> stops = new Log.make();
+    stops.derefMut().appearWillSay(line: "content/scenes/hello/zone.0.0.records.json: placement `a`: `Collider`'s add hook `kyoten::physics::addCollider` refused it: its shape is empty", stops: true);
+    Play<Counter, FakePlatform, Taker> s = loopOn(log: copy stops, line: "");
+    hostStarts(p: s);
+    bool stopsGoes = s.tick();
+    int64 stopsCode = stops.deref().endedWith();
+    t.verdict(name: "loop: before the first step, a tree that could not be made whole, when the world then cannot start, ends the run with 1",
+              why: !stopsGoes && stopsCode == 1 && s.stepsSettled() == 0 ? "" : "ended with ${stopsCode}");
+
+    Shared<Log> alone = new Log.make();
+    alone.derefMut().appearWillSay(line: "content/scenes/hello/zone.0.0.records.json: placement `a`: `Collider`'s add hook `kyoten::physics::addCollider` refused it: its shape is empty", stops: false);
+    Play<Counter, FakePlatform, Taker> a = loopOn(log: copy alone, line: "");
+    hostStarts(p: a);
+    bool aloneGoes = a.tick();
+    t.verdict(name: "loop: and goes on when it can still start",
+              why: aloneGoes && a.framesRun() == 1 ? "" : "the tick ended the run, or ran no frame");
+
+    Shared<Log> later = new Log.make();
+    later.derefMut().takeTimes(times: stepTimes(n: 5));
+    later.derefMut().stopOnRefusal();
+    later.derefMut().arriveAt(pump: 3, a: FileArrival::Refused(slot: 4, where: "content/b.bin",
+                                                                what: "cannot be read: the asset host answered 404 Not Found"));
+    Play<Counter, FakePlatform, Taker> l = loopOn(log: copy later, line: "");
+    hostStarts(p: l);
+    bool ran = l.tick() && l.tick() && l.tick();
+    string laterSeen = later.deref().eventsSeen();
+    int64 laterFrames = l.framesRun();
+    t.verdict(name: "loop: after the first step, a refused file is handed to the world and the run goes on, though the world would not start now",
+              why: ran && laterFrames == 3 && laterSeen.contains(substring: "R4:content/b.bin: cannot be read: the asset host answered 404 Not Found A O")
+                   ? "" : "frames ${laterFrames}, the world saw `${laterSeen}`");
 }
 
 fn void phaseCases(ref Tally t) {
@@ -1521,6 +1663,7 @@ fn void platformTests(ref Tally t) {
     timestampCases(t: t);
     windowCases(t: t);
     waitCases(t: t);
+    loadingLoopCases(t: t);
     phaseCases(t: t);
     lifecycleCases(t: t);
     endCases(t: t);

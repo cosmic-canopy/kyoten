@@ -200,8 +200,10 @@ unsafe fn void childrenTests(ref Tally t, ref Setup s) {
           ok: tables.contains(substring: "public InlineDynamicArray<RelativeTransform>#(rows_rig_arm) previous_relativeTransform = InlineDynamicArray.empty();")
               && !tables.contains(substring: "previous_childOf"),
           why: "children.tables.generated.kama: " + tables);
-    // A tree holding a `Handle` field reserves its handles first (components § Decided, 2026-12-13, question 2); one
-    // holding none makes each row as it always did, so a game holding none generates the code it did before them.
+    // Every tree's handles are reserved at load, in the start's order, whether it is made then or once its files are
+    // in, so a handle never depends on when a file arrives (content-delivery-tool.md § Decided, 2026-12-21, question
+    // 28; before it, a tree holding a `Handle` field alone reserved, components § Decided, 2026-12-13, question 2). A
+    // game holding no `Handle` field still lifts no path.
     string world = read(path: s.fixture(at: "children/src/children.world.generated.kama"));
     string loader = read(path: s.fixture(at: "children/src/children.generated.kama"));
     bool worldReserves = world.contains(substring: "reserve");
@@ -209,7 +211,7 @@ unsafe fn void childrenTests(ref Tally t, ref Setup s) {
     bool loaderReserves = loader.contains(substring: "reserve");
     bool loaderLifts = loader.contains(substring: "liftPath") || loader.contains(substring: "targetOf")
                        || loader.contains(substring: "content::Subtree");
-    check(t: t, name: "children: a game holding no `Handle` field reserves no handle, makes no row at one and lifts no path",
-          ok: !worldReserves && !tablesAddAs && !loaderReserves && !loaderLifts,
+    check(t: t, name: "children: a game holding no `Handle` field reserves each tree's handles at load and makes each row at one, and lifts no path",
+          ok: worldReserves && tablesAddAs && loaderReserves && !loaderLifts,
           why: "the world reserves ${worldReserves}, a table adds at a handle ${tablesAddAs}, the loader reserves ${loaderReserves}, the loader lifts ${loaderLifts}");
 }

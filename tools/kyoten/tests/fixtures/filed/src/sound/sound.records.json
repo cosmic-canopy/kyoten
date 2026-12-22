@@ -1,6 +1,8 @@
 { "processors": {
     "showClip": { "phase": "Output", "note": "the slot of each file a clip names" },
     "showEcho": { "phase": "Output", "note": "the slot of the file an echo names" },
-    "hearClip": { "phase": "Output", "note": "the length of each file a clip names, read from its kind's store" } },
+    "hearClip": { "phase": "Output", "note": "the length of each file a clip names, read from its kind's store" },
+    "showSplash": { "phase": "Output", "note": "how the scene's trees and files are loading, each time it moves" } },
   "components": { "Clip": { "note": "two files, each written in records as its path inside the content folder" },
-                  "Echo": { "note": "a file in a component with no default ctor, read whole" } } }
+                  "Echo": { "note": "a file in a component with no default ctor, read whole" },
+                  "Splash": { "output": true, "note": "Output's own state: what the splash last showed" } } }

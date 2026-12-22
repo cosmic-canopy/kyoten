@@ -502,8 +502,15 @@ unsafe fn void misfiledFixture(ref Tally t, ref Setup s) {
          words: allOf(a: "src/sound/sound.kama: processor `misfiled::sound::rewrite` takes `ref Assets<Bytes>`: a kind's store is written by the loader alone, as its files arrive between frames: write `const ref Assets<Bytes>`", b: "", c: ""));
     says(t: t, name: "misfiled: a processor taking a kind's store by value is refused, naming `const ref`", r: m,
          words: allOf(a: "src/sound/sound.kama: processor `misfiled::sound::copied` takes `Assets<Bytes>`: a kind's store is handed in by reference: write `const ref Assets<Bytes>`", b: "", c: ""));
+    // How each tree is loading, Output's alone to read (content-delivery-tool.md § Decided, 2026-12-21, question 29).
+    says(t: t, name: "misfiled: a processor taking how each tree is loading by `ref` is refused: the loader alone writes it", r: m,
+         words: allOf(a: "src/sound/sound.kama: processor `misfiled::sound::reloads` takes `ref Loading`: how each tree is loading is written by the loader alone, between frames: write `const ref Loading`", b: "", c: ""));
+    says(t: t, name: "misfiled: a processor taking how each tree is loading by value is refused, naming `const ref`", r: m,
+         words: allOf(a: "src/sound/sound.kama: processor `misfiled::sound::loadCopy` takes `Loading`: how each tree is loading is handed in by reference: write `const ref Loading`", b: "", c: ""));
+    says(t: t, name: "misfiled: a step's processor reading how each tree is loading is refused: it would part from its replay", r: m,
+         words: allOf(a: "src/sound/sound.kama: processor `misfiled::sound::stepLoading` is in Update and takes `const ref Loading`: how each tree is loading follows the network's and the disk's timing, so a step reading it would part from its replay: only Output reads it", b: "", c: ""));
     t.verdict(name: "misfiled: each is refused once, and nothing else",
-              why: m.said().contains(substring: "kyoten: 11 refused") ? "" : m.said());
+              why: m.said().contains(substring: "kyoten: 14 refused") ? "" : m.said());
     t.verdict(name: "misfiled: a refusal writes no manifest",
               why: has(path: s.fixture(at: "misfiled/out/kyoten/assets")) ? "it wrote the manifests" : "");
 }

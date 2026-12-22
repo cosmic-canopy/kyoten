@@ -60,7 +60,7 @@ unsafe fn void filedBrowserLeg(ref Tally t, ref Setup s, const ref string browse
     if (!release) {
         Ran bare = s.kyotenIn(browser: browser, command: "run", game: "filed", more: pageFlags(flags: flags, release: false));
         t.verdict(name: "filed: ${leg}: given no game options, the tool hands the host after a `--` of its own, and the page runs the game",
-                  why: printed(ran: bare, line: servedAt()) + printed(ran: bare, line: "filed: made 8"));
+                  why: printed(ran: bare, line: servedAt()) + printed(ran: bare, line: "filed: made 1"));
     }
 }
 
@@ -120,6 +120,13 @@ unsafe fn string entryOf(const ref Setup s, const ref string path) {
 // "" when `ran` printed `line`, else what it printed.
 fn string printed(const ref Ran ran, const ref string line) { return ran.says(what: line) ? "" : copy ran.said(); }
 
+// How many times the run printed `line`.
+fn isize timesSaid(const ref Ran ran, const ref string line) {
+    string all = copy ran.said();
+    isize without = all.replace(old: line, with: "").length();
+    return (all.length() - without) / line.length();
+}
+
 // "" when `ran` printed `first` before `later`, else what it printed.
 fn string inOrder(const ref Ran ran, const ref string first, const ref string later) {
     string out = copy ran.said();
@@ -143,11 +150,12 @@ unsafe fn void filedTests(ref Tally t, ref Setup s) {
 
     Ran first = generated(s: s);
     ranAs(t: t, name: "filed: `kyoten generate`, components holding `Asset` fields written as paths, generated, each file named hashed",
-          r: first, want: 0, says: "kyoten: 5 asset files named, 5 hashed");
+          r: first, want: 0, says: "kyoten: 6 asset files named, 6 hashed");
     string game = read(path: s.fixture(at: "filed/out/kyoten/assets/filed.json"));
     string want = "{\"format\":1,\"source\":\"filed\",\"files\":{" + entryOf(s: s, path: "data/loud.bin") + ","
         + entryOf(s: s, path: "data/under.bin") + "," + entryOf(s: s, path: "sounds/Echo.wav") + ","
-        + entryOf(s: s, path: "sounds/quiet.ogg") + "," + entryOf(s: s, path: "sounds/step.ogg") + "}}\n";
+        + entryOf(s: s, path: "sounds/quiet.ogg") + "," + entryOf(s: s, path: "sounds/step.ogg") + ","
+        + entryOf(s: s, path: "voices/late.ogg") + "}}\n";
     t.verdict(name: "filed: the game's manifest lists each file a record names, by its path, sorted bytewise, with its SHA-256 and size: a prefab's, a key's, a child's read whole, a variant's and a placement's, and no other",
               why: game == want ? "" : "wrote " + game + " where " + want);
     string engine = read(path: s.fixture(at: "filed/out/kyoten/assets/kyoten.json"));
@@ -160,7 +168,7 @@ unsafe fn void filedTests(ref Tally t, ref Setup s) {
 
     Ran second = generated(s: s);
     ranAs(t: t, name: "filed: a second run keeps each file's hash, hashing none", r: second, want: 0,
-          says: "kyoten: 5 asset files named, 0 hashed");
+          says: "kyoten: 6 asset files named, 0 hashed");
 
     // The same bytes written again: the file's times move, so its kept hash is not trusted.
     string quiet = s.fixture(at: "filed/content/sounds/quiet.ogg");
@@ -168,7 +176,7 @@ unsafe fn void filedTests(ref Tally t, ref Setup s) {
     Result<isize, IoError> rewrote = writeFile(path: quiet, bytes: bytes);
     Ran third = generated(s: s);
     ranAs(t: t, name: "filed: a file written since the last run is hashed again, and no other", r: third, want: 0,
-          says: "kyoten: 5 asset files named, 1 hashed");
+          says: "kyoten: 6 asset files named, 1 hashed");
     string again = read(path: s.fixture(at: "filed/out/kyoten/assets/filed.json"));
     t.verdict(name: "filed: a file hashed again with the same bytes leaves its manifest as it was",
               why: again == want ? "" : "wrote " + again);
@@ -176,8 +184,9 @@ unsafe fn void filedTests(ref Tally t, ref Setup s) {
     // At load (content-delivery-tool.md § Decided, 2026-12-19, questions 20 and 21): each source's manifest read from
     // the file its platform names, and each `Asset` field set to its file's slot, its place among every path the
     // stack's manifests list, sorted: data/loud.bin 0, data/under.bin 1, sounds/Echo.wav 2, sounds/quiet.ogg 3,
-    // sounds/step.ogg 4. The entities are made in `app.start`'s order, each child right after its parent, then the
-    // placement: `stepper` 0 and its echo 1, `quiet` 2 and its echo 3, `silent` 4, `hush` 5, then `loud` 6 and its echo 7.
+    // sounds/step.ogg 4, voices/late.ogg 5. Each entity's handle is reserved at load in `app.start`'s order, each child
+    // right after its parent, then the placements by name, whenever it is made: `stepper` 0 and its echo 1, `quiet` 2
+    // and its echo 3, `silent` 4, `hush` 5, then `loud` 6 and its echo 7, `splash` 8 and `tardy` 9.
     string program = s.fixture(at: "filed/out/played/filed");
     DynamicArray<string> more = DynamicArray.empty();
     more.add(item: "-o");
@@ -186,7 +195,8 @@ unsafe fn void filedTests(ref Tally t, ref Setup s) {
     ranAs(t: t, name: "filed: `kyoten build` builds it, its loader reading each source's asset manifest", r: built, want: 0, says: "");
     DynamicArray<string> nothing = DynamicArray.empty();
     Ran ran = s.runProgram(program: program, argv: nothing);
-    ranAs(t: t, name: "filed: its run makes every entity", r: ran, want: 0, says: "filed: made 8");
+    ranAs(t: t, name: "filed: its run makes at load only the tree that needs no file and appears alone, as the rest wait for their files (content-delivery-tool.md § Decided, 2026-12-21, question 28)",
+          r: ran, want: 0, says: "filed: made 1");
     t.verdict(name: "filed: a prefab's field names its file's slot, and a field under another key its own",
               why: printed(ran: ran, line: "clip: slot 0 clip 4 backing 1 gain 0.5"));
     t.verdict(name: "filed: a variant re-points its field, and the field it leaves out keeps its base's file",
@@ -204,7 +214,7 @@ unsafe fn void filedTests(ref Tally t, ref Setup s) {
     // The start's files (content-delivery-tool.md § Decided, 2026-12-20, questions 22 and 23): each file a row names
     // asked for once, step.ogg, under.bin, Echo.wav, quiet.ogg and loud.bin, read off the main thread, checked against
     // the manifest and read into its kind's store before the first step, where `hearClip` reads each clip's two.
-    t.verdict(name: "filed: its run asks for each file its rows name, once each", why: printed(ran: ran, line: "filed: asked 5"));
+    t.verdict(name: "filed: its run asks for each file its rows name, once each", why: printed(ran: ran, line: "filed: asked 6"));
     t.verdict(name: "filed: every file asked for arrives before the first step",
               why: inOrder(ran: ran, first: "filed: every file arrived", later: "filed: frame 1, at step 1"));
     t.verdict(name: "filed: a processor reads each file a clip names from its kind's store, a prefab's, a variant's and a placement's",
@@ -212,6 +222,17 @@ unsafe fn void filedTests(ref Tally t, ref Setup s) {
                    + printed(ran: ran, line: "heard: slot 6 clip 1500000 B backing 11 B"));
     t.verdict(name: "filed: a field naming no file finds none in its kind's store",
               why: printed(ran: ran, line: "heard: slot 4 clip -1 B backing -1 B"));
+    // While the files load (content-delivery-tool.md § Decided, 2026-12-21, questions 28 and 29): `splash`, placed
+    // eighth, names no file and appears alone, so it is made at load and drawn at step -1, before any file is in, its
+    // Output processor reading `Loading`; `tardy`, placed ninth and alone, appears once its own file is in.
+    t.verdict(name: "filed: Output draws at step -1 what appeared at load, before any file is in, reading how the scene is loading",
+              why: inOrder(ran: ran, first: "filed: waiting, at step -1", later: "splash: slot 8 at step -1: 1 of 7 trees appeared, 0 failed, 0 of 6 files in"));
+    t.verdict(name: "filed: and nothing waiting for its files is drawn then",
+              why: inOrder(ran: ran, first: "filed: every file arrived", later: "clip: slot 0 "));
+    t.verdict(name: "filed: and the splash shows the scene loaded once every tree appeared",
+              why: printed(ran: ran, line: "splash: slot 8 at step 1: 7 of 7 trees appeared, 0 failed, 6 of 6 files in"));
+    t.verdict(name: "filed: a tree that appears alone, once its own file is in, is made and drawn",
+              why: printed(ran: ran, line: "heard: slot 9 clip 9 B backing -1 B"));
     // The same through the game's generated `run`, as a game's main calls it: the platform handed each source's
     // reader, the start's files asked for and waited for in the loop, and the first step reading each.
     DynamicArray<string> played = DynamicArray.empty();
@@ -245,6 +266,22 @@ unsafe fn void filedTests(ref Tally t, ref Setup s) {
     // A file changed since `kyoten generate` wrote its manifest, its size or its bytes, refused before the first step.
     string manifest = s.fixture(at: "filed/out/kyoten/assets/filed.json");
     string listed = read(path: manifest);
+    // The file of `tardy`, which appears alone, refused (content-delivery-tool.md § Decided, 2026-12-21, question 31):
+    // the tree fails alone, holding no step, so the run goes on, printing the refusal once.
+    string lateSha = shaOf(s: s, path: "voices/late.ogg");
+    write(path: manifest, text: listed.replace(old: entryOf(s: s, path: "voices/late.ogg"),
+                                               with: entryAs(path: "voices/late.ogg", sha256: lateSha, size: 10)));
+    Ran lateRefused = s.runProgram(program: program, argv: played);
+    string lateLine = "kyoten: refused at load: content/voices/late.ogg: is 9 B, and the asset manifest says 10 B: run `kyoten generate`";
+    ranAs(t: t, name: "filed: a refused file of a tree that appears alone fails that tree alone, and the run goes on",
+          r: lateRefused, want: 0, says: lateLine);
+    isize lateTimes = timesSaid(ran: lateRefused, line: lateLine);
+    t.verdict(name: "filed: and the refusal is printed once", why: lateTimes == 1 ? "" : "${lateTimes} times");
+    t.verdict(name: "filed: and the tree is never made",
+              why: lateRefused.says(what: "heard: slot 9 ") ? clipped(text: lateRefused.said(), most: 2000) : "");
+    t.verdict(name: "filed: and every other tree is, the splash showing the one failed",
+              why: printed(ran: lateRefused, line: "heard: slot 6 clip 1500000 B backing 11 B")
+                   + printed(ran: lateRefused, line: ": 6 of 7 trees appeared, 1 failed, 5 of 6 files in"));
     string stepSha = shaOf(s: s, path: "sounds/step.ogg");
     string echoSha = shaOf(s: s, path: "sounds/Echo.wav");
     write(path: manifest, text: listed.replace(old: entryOf(s: s, path: "sounds/Echo.wav"),

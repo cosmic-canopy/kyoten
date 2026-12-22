@@ -31,7 +31,7 @@
 import { std::collections::DynamicArray, Time, Clock, Owed, Handoff, Sample, Requests, DrawnView, CursorMode,
          RenderFrame, FrameTime };
 
-export { World, InputSource, step, frame };
+export { World, InputSource, step, frame, waitingFrame };
 
 // What the driver runs: one call per phase, each handed its `Time`, Input its step's hand-off and Output the newest.
 // Output reads the simulation and never writes it; the generated world holds that by handing Output's processors their
@@ -51,10 +51,22 @@ type contract World for value, resource {
     fn void extract(ref RenderFrame into, const ref FrameTime at);
     // A file the loader read and checked, at `slot`, handed in between frames (content-delivery-tool.md § Decided,
     // 2026-12-20, question 23): read into each kind's store that wants its slot, and None, or why its kind's reader
-    // refused it, which ends the run as a refusal at load does.
+    // refused it, which the loop hands back through `refused`.
     fn Optional<string> arrived(uint32 slot, DynamicArray<uint8> bytes);
-    // Whether a file the world's entities name has not arrived yet: the loop runs no step while one has not.
+    // `bytes` more of the file at `slot` taken, before it is whole, handed in between frames: what each level's progress
+    // counts (2026-12-21, question 29).
+    fn void took(uint32 slot, int64 bytes);
+    // The file at `slot` refused, by the loader or by its kind's reader, for `why`, which names it, handed in between
+    // frames (question 31): it fails, and every tree needing it with it.
+    fn void refused(uint32 slot, const ref string why);
+    // Each tree whose files are all in made now, between frames, before the frame's steps (question 28): what each one
+    // that could not be made whole says, a line each, its tree taken back out (question 32).
+    fn DynamicArray<string> appear();
+    // Whether a `Zone` or `Layer` tree has neither appeared nor failed: the loop runs no step while one has not.
     const fn bool waiting();
+    // Whether a `Zone` or `Layer` tree failed, so the first step can never run: before it, the loop ends the run with 1
+    // (question 31). After it, a tree failing fails alone and the run goes on.
+    const fn bool cannotStart();
 }
 
 // What makes each owed step's hand-off: the engine's binder (`kyoten::input`), a replay's log, or a test's script.
@@ -84,6 +96,15 @@ type contract InputSource for resource {
     // a lock the window lets go of while it asks `Locked` was taken away by something other than the game, which a
     // binding's `"Unlocked"` presses on (design/input.md § Decided, 2026-11-26, the sixth part's question 4).
     fn void cursor(int32 player, CursorMode mode, int64 at);
+}
+
+// A display frame while the first step waits (content-delivery-tool.md § Decided, 2026-12-21, question 30): no step
+// runs, and Output runs once at step -1, as before any step, the clock not yet started, `seconds` the frame's real
+// seconds, so Output's processors draw what has appeared and read `Loading` while the start's files load.
+fn void waitingFrame<W: World, S: InputSource>(ref W world, ref S source, float32 seconds) {
+    Time shown = Time.of(dt: seconds, step: -1);
+    FrameTime at = FrameTime.of(step: -1, fraction: 0.0);
+    world.output(time: shown, newest: source.newest(seconds: seconds), at: at);
 }
 
 // One simulation step: Input, Update and Constraints, with the `Time` and the hand-off the caller hands in.

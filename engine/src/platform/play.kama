@@ -33,16 +33,21 @@
 //   to the platform. The first list is whole, and a later one whole when the platform asked. Each camera's view the
 //   platform drew joins the world's own views before they go to the input source, what was drawn winning where both
 //   name one player's view.
-// - **The files the world asks for** (content-delivery-tool.md § Decided, 2026-12-20, question 23): each tick, before
-//   the frame, every file that came back is handed to the world, which reads it into its stores. Until each file the
-//   start's entities name has arrived, no step runs and no frame is counted: the tick draws nothing of the layer and
-//   takes the samples, and `--quit-after`, `--fixed-fps` and `--input` count from the first step's frame, whose clock
-//   sets its baseline then, so the wait is owed as no steps. A file refused, by the loader or by its kind's reader,
-//   ends the run with 1, printed as a refusal at load is.
+// - **The files the world asks for** (content-delivery-tool.md § Decided, 2026-12-20, question 23, and 2026-12-21,
+//   questions 28 to 32): each tick, before the frame, what came back is handed to the world: the bytes taken of each
+//   file, which its levels' progress counts, each file whole, which it reads into its stores, and each refused, by the
+//   loader or by its kind's reader, printed as a refusal at load is. Then the world makes each tree whose files are all
+//   in (`appear`), and each that could not be made whole is printed the same way.
+// - **While the first step waits** for the start's `Zone` and `Layer` trees, no step runs and no frame is counted:
+//   Output runs at step -1, over the frame's real seconds, what has appeared is drawn, and what Output asks of the
+//   devices is handed on, the samples taken. `--quit-after`, `--fixed-fps` and `--input` count from the first step's
+//   frame, whose clock sets its baseline then, so the wait is owed as no steps. A tree the first step waits for that
+//   fails, its file refused or a gain hook refusing it, ends the run with 1, as the game cannot start; after the first
+//   step, a refusal fails what needs it, and the run goes on.
 
 import { core::println, std::app::App, std::app::Lifecycle, std::app::Pace, std::app::run, std::memory::Owned,
          std::memory::Shared, std::collections::DynamicArray, kyoten::frame::World, kyoten::frame::Clock,
-         kyoten::frame::Owed, kyoten::frame::frame, kyoten::frame::InputSource, kyoten::frame::Sample,
+         kyoten::frame::Owed, kyoten::frame::frame, kyoten::frame::waitingFrame, kyoten::frame::InputSource, kyoten::frame::Sample,
          kyoten::frame::Requests, kyoten::frame::DrawnView, kyoten::frame::CursorMode, kyoten::frame::RenderFrame,
          kyoten::frame::FrameTime, kyoten::frame::FileArrival, Platform, Presented, FrameWrite,
          RunOptions, RunOptionError };
@@ -104,8 +109,10 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
     bool asked = false;
     bool refused = false;
     bool away = false;
-    // Whether the first step has run: until the start's files have arrived, none does (question 23).
+    // Whether the first step has run: until the start's files have arrived, none does (question 23); and the timestamp of
+    // the last frame it waited through, -1 before the first.
     bool started = false;
+    int64 waitedAt = -1;
     // Whether the frame `--write-frame` asked for is awaited: the frames are run, and the loop asks each tick.
     bool writing = false;
     int64 writeAsked = 0;
@@ -152,7 +159,8 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
         this.samples.clear();
         if (!this.platform.pumped(into: this.samples)) { return this.end(code: 0); }
         if (this.writing) { return this.awaitFrame(); }
-        if (!this.takeArrivals()) { return this.end(code: 1); }
+        this.takeArrivals();
+        this.appearNow();
         int64 now = 0;
         if (this.options.fixedFps() > 0) {
             now = fixedTimestamp(index: this.frames, fps: this.options.fixedFps());
@@ -163,9 +171,10 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
             }
         } else { now = this.platform.now(); }
         if (!this.started) {
+            if (this.world.cannotStart()) { return this.end(code: 1); }
             if (this.world.waiting()) {
                 this.input.take(samples: this.samples);
-                return this.drawWaiting();
+                return this.drawWaiting(now: now);
             }
             this.started = true;
         }
@@ -190,41 +199,53 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
         return true;
     }
 
-    // Each file that came back since the last tick (content-delivery-tool.md § Decided, 2026-12-20, question 23), handed
-    // to the world, which reads it into each store that wants it; false once one is refused, by the loader or by its
-    // kind's reader, which is printed as a refusal at load is.
-    fn bool takeArrivals() {
+    // What came back since the last tick (content-delivery-tool.md § Decided, 2026-12-20, question 23, and 2026-12-21,
+    // questions 29 and 31), handed to the world in the order it came: the bytes taken of a file, a file whole, which it
+    // reads into each store that wants it, and a file refused, by the loader or by its kind's reader.
+    fn void takeArrivals() {
         DynamicArray<FileArrival> came = DynamicArray.empty();
         this.platform.arrivals(into: came);
         foreach (FileArrival a in came) {
             match (give a) {
-                case Refused(slot: s, where: w, what: x): {
-                    println(s: "kyoten: refused at load: " + w + ": " + x);
-                    return false;
-                }
+                case Took(slot: s, bytes: n): { this.world.took(slot: s, bytes: n); }
+                case Refused(slot: s, where: w, what: x): { this.refuse(slot: s, why: w + ": " + x); }
                 case Arrived(slot: s, where: w, bytes: b): {
                     Optional<string> no = this.world.arrived(slot: s, bytes: give b);
                     match (give no) {
-                        case Some(value: x): {
-                            println(s: "kyoten: refused at load: " + w + ": " + x);
-                            return false;
-                        }
+                        case Some(value: x): { this.refuse(slot: s, why: w + ": " + x); }
                         case None: { }
                     };
                 }
             };
         }
-        return true;
     }
 
-    // A frame while the start's files load: no step run and no frame counted, the samples taken, and an empty list
-    // presented whole, so nothing of the layer is shown. It comes before the first list, which is whole.
-    fn bool drawWaiting() {
-        this.rendered.begin(whole: true);
-        this.drawnViews.clear();
-        Presented answered = this.platform.present(list: this.rendered, views: this.drawnViews);
+    // The file at `slot` refused, for `why`, which names it: printed once, as a refusal at load is, and handed to the
+    // world, which fails it and what needs it.
+    fn void refuse(uint32 slot, const ref string why) {
+        println(s: "kyoten: refused at load: " + why);
+        this.world.refused(slot: slot, why: why);
+    }
+
+    // The trees whose files are all in, made between frames (question 28), each that could not be made whole printed
+    // once, as a refusal at load is (question 32).
+    fn void appearNow() {
+        DynamicArray<string> said = this.world.appear();
+        foreach (const ref string l in said.iterConst()) { println(s: "kyoten: refused at load: " + l); }
+    }
+
+    // A frame while the first step waits (question 30): no step run and no frame counted, Output run at step -1 over
+    // the frame's real seconds since the last it waited through, what has appeared drawn, and what Output asks of the
+    // devices handed on at `now`.
+    fn bool drawWaiting(int64 now) {
+        float32 seconds = 0.0;
+        if (this.waitedAt >= 0) { seconds = cast<float32>(cast<float64>(now - this.waitedAt) / 1000000000.0); }
+        this.waitedAt = now;
+        waitingFrame(world: this.world, source: this.input, seconds: seconds);
+        Presented answered = this.draw(at: FrameTime.of(step: -1, fraction: 0.0));
         bool noGpu = match (answered) { case Refused: true; case _: false; };
         if (noGpu) { return this.end(code: 1); }
+        this.handOn(now: now);
         return true;
     }
 

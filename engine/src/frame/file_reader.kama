@@ -46,6 +46,8 @@ type resource FileAsk implements Sendable {
     // The size in bytes its file must have.
     public const fn int64 size() { return this.byteCount; }
 
+    // `bytes` more of its file taken, before it is whole.
+    public const fn FileArrival took(int64 bytes) { return FileArrival::Took(slot: this.slotIndex, bytes: bytes); }
     // Its file's bytes, read and checked.
     public const fn FileArrival arrived(DynamicArray<uint8> bytes) {
         return FileArrival::Arrived(slot: this.slotIndex, where: copy this.whereText, bytes: give bytes);
@@ -68,13 +70,21 @@ type resource FileAsk implements Sendable {
     }
 }
 
-// What came back for one ask, naming its file as a refusal at load does: its bytes, or why it was refused.
+// What came back for one ask, naming its file as a refusal at load does: its bytes, or why it was refused; and, before
+// either, how many more of its bytes were taken (content-delivery-tool.md § Decided, 2026-12-21, questions 29 and 31):
+// on the web each tick's piece, which `Loading` counts as each level's progress, and natively none, a file read counting
+// whole once it arrives.
 type enum FileArrival implements Sendable {
     Arrived(uint32 slot, string where, DynamicArray<uint8> bytes),
+    Took(uint32 slot, int64 bytes),
     Refused(uint32 slot, string where, string what);
 
     // The slot of the file it answers.
     public const fn uint32 slot() {
-        return match (this) { case Arrived(slot: s, where: _, bytes: _): s; case Refused(slot: s, where: _, what: _): s; };
+        return match (this) {
+            case Arrived(slot: s, where: _, bytes: _): s;
+            case Took(slot: s, bytes: _): s;
+            case Refused(slot: s, where: _, what: _): s;
+        };
     }
 }

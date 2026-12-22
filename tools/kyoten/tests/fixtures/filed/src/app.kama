@@ -1,13 +1,16 @@
 // The filed fixture's main: the content read, each source's asset manifest read into the table of every file they
 // list, the prefabs loaded and the world started as `run` starts it, `stepper` with its echo, `quiet` with its echo,
-// `silent` and `hush`, then the first scene's placement `loud` with its echo. Then each file the world names asked
-// for and waited for, as `run` waits before its first step, then one step, and Output after it, marked by a line.
+// `silent` and `hush`, then the first scene's placements, `loud` with its echo, `splash` and `tardy`. Every start tree
+// and `loud` are in one `Layer` block, so none is made at load; `splash` needs no file and appears alone, so it is.
+// Then each file the world names asked for, and Output drawn at step -1, before any arrives, as `run` draws while it
+// waits: the splash alone. Then each file waited for, each tree made as its files are in, the block whole and `tardy`
+// alone, then one step, and Output after it, marked by a line.
 // Given `--run`, the game's generated `run` instead, with the rest of the run's options.
 
 import { core::println, kyoten::frame::Rate, kyoten::frame::FrameTime, kyoten::frame::Handoff,
          filed::generated::Prefabs, kyoten::content::LayerStack, kyoten::content::Content,
          kyoten::content::LoadRefusals, kyoten::content::readContent, kyoten::content::AssetTable,
-         kyoten::frame::FileArrival, kyoten::platform::OpenPlatform, std::time::sleep, std::time::Duration,
+         kyoten::frame::FileArrival, kyoten::frame::Time, kyoten::platform::OpenPlatform, std::time::sleep, std::time::Duration,
          std::collections::DynamicArray, core::env::args, GameWorld, openContent, openAssets, loadPrefabs, startWorld, run };
 
 fn void refused(const ref LoadRefusals no) {
@@ -28,7 +31,7 @@ fn uint8 main() {
     Result<Prefabs, LoadRefusals> loaded = loadPrefabs(content: content, assets: assets);
     Prefabs prefabs = match (give loaded) { case Ok(value: p): give p; case Err(error: e): { refused(no: e); return 1; } };
     GameWorld world = GameWorld.make(zoneSize: content.zoneSize());
-    Result<isize, LoadRefusals> started = startWorld(world: world, prefabs: prefabs, content: content, assets: assets);
+    Result<isize, LoadRefusals> started = startWorld(world: world, prefabs: give prefabs, content: content, assets: assets);
     match (give started) {
         case Ok(value: n): { println(s: "filed: made ${n}"); }
         case Err(error: e): { refused(no: e); return 1; }
@@ -42,8 +45,14 @@ fn uint8 main() {
     isize asked = asks.length();
     foreach (uint32 slot in asks) { platform.ask(file: assets.askFor(slot: slot, stack: stack)); }
     println(s: "filed: asked ${asked}");
+    int32 baseHz = GameWorld::baseHz;
+    Handoff none = Handoff.make(players: GameWorld::players, actions: GameWorld::actions());
+    println(s: "filed: waiting, at step -1");
+    world.output(time: Time.of(dt: 0.0, step: -1), newest: none, at: FrameTime.of(step: -1, fraction: 0.0));
+    // Until the first step may run and every file asked for is in, `tardy`'s too, which holds no step.
     isize polls = 0;
-    while (world.waiting()) {
+    isize inSoFar = 0;
+    while (world.waiting() || inSoFar < asked) {
         if (polls == 10000) { println(s: "filed: a file asked for did not arrive in 10 s"); return 1; }
         DynamicArray<FileArrival> came = DynamicArray.empty();
         platform.arrivals(into: came);
@@ -52,17 +61,19 @@ fn uint8 main() {
                 case Arrived(slot: slot, where: where, bytes: bytes): {
                     Optional<string> refusal = world.arrived(slot: slot, bytes: give bytes);
                     match (refusal) { case Some(value: what): { println(s: "filed refused: " + where + ": " + what); return 1; } case None: { } };
+                    inSoFar = inSoFar + 1;
                 }
+                case Took(slot: slot, bytes: n): { world.took(slot: slot, bytes: n); }
                 case Refused(slot: slot, where: where, what: what): { println(s: "filed refused: " + where + ": " + what); return 1; }
             };
         }
+        DynamicArray<string> unmade = world.appear();
+        if (unmade.length() > 0) { println(s: "filed refused: " + unmade[0]); return 1; }
         sleep(d: Duration.fromMillis(ms: 1));
         polls = polls + 1;
     }
     println(s: "filed: every file arrived");
-    int32 baseHz = GameWorld::baseHz;
     Rate clock = Rate.of(hz: baseHz, over: baseHz);
-    Handoff none = Handoff.make(players: GameWorld::players, actions: GameWorld::actions());
     world.input(time: clock.at(step: 1), handoff: none);
     world.update(time: clock.at(step: 1));
     world.constraints(time: clock.at(step: 1));

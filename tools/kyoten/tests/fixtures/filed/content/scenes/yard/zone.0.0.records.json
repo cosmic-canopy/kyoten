@@ -1,3 +1,5 @@
 { "place": {
     "loud": { "prefab": "stepper", "values": { "Clip": { "clip": "data/loud.bin" } },
-              "note": "a placement re-points its clip, its backing laid from its prefab" } } }
+              "note": "a placement re-points its clip, its backing laid from its prefab" },
+    "splash": { "prefab": "splash", "note": "appears alone, as its prefab says" },
+    "tardy": { "prefab": "tardy", "appears": "Entity", "note": "the placement itself says it appears alone" } } }
