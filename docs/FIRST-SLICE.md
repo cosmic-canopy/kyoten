@@ -6647,18 +6647,18 @@ commit:
     `results/2026-12-22/run92.txt`). It reads each through `parse`, each file read beside it, as `kg-probe` does,
     settled at the step for the owner to object to.
   - **Readied at the owner's word** ("yes push them both and get next session ready", 2026-12-22): kama-graphics
-    `45d19e3..7f7b478` and kyoten's two docs commits were pushed, kyoten's rebased onto origin's eleven from the
-    Windows box, no origin holding anything newer, and fps fast-forwarded to `5a3fe03`, which `.siblings` names since
-    the Windows box's `8d0fc3e`. CI's run 51170897460 on kama-graphics' `7f7b478` was queued at the push, for the next
+    `45d19e3..7f7b478` and kyoten's two docs commits were pushed, kyoten's rebased onto origin's eleven from the Windows
+    box, no origin holding anything newer, and fps fast-forwarded to `5a3fe03`, which `.siblings` names since the
+    Windows box's `8d0fc3e`. CI's run 51170897460 on kama-graphics' `7f7b478` was queued at the push, for the next
     session to read; kyoten's commits are docs alone and run nothing. The runs on the last push were green on all three
     legs: 51109446115 on kama-graphics' `45d19e3`, macOS with a runner this time, and 51109491085 on kama-image's
     `4ce11cf`. Every tree is clean and pushed: kyoten, kama-graphics `7f7b478`, kama-image `4ce11cf`, kama-gpu
-    `3699981`, kama-window `1b1608a`, kama-jolt `4fb9e8f`, fps `5a3fe03` and vr `d876083`; kama-graphics, kama-gpu and
-    kama-window are past `.siblings`' commits as before, and kama-jolt by `4fb9e8f`, the Mac's 0.1.1 changelog,
-    fast-forwarded here at the session's start; `tools/siblings.sh overridden` passes. kama's `dev` is at
-    `e5a219d2`, 2 commits past `914288d8`, 0.9.1258's Windows fiber fix and roadmap claims, none naming a KR that
-    kyoten's gaps cite, KY-90's KR-595 among them, so the pin stays 0.9.1232. The mutation worktrees `../kg-mut` to
-    `../kg-mut4` are at `7f7b478`.
+    `3699981`, kama-window `1b1608a`, kama-jolt `2326030`, fps `5a3fe03` and vr `d876083`; kama-graphics, kama-gpu and
+    kama-window are past `.siblings`' commits as before, and kama-jolt by the Mac's three docs commits, its 0.1.1
+    changelog and its publishing (`4fb9e8f` to `2326030`), each fast-forwarded here; `tools/siblings.sh overridden`
+    passes. kama's `dev` is at `e5a219d2`, 2 commits past `914288d8`, 0.9.1258's Windows fiber fix and roadmap claims,
+    none naming a KR that kyoten's gaps cite, KY-90's KR-595 among them, so the pin stays 0.9.1232. The mutation
+    worktrees `../kg-mut` to `../kg-mut4` are at `7f7b478`.
 - **Next here,** each the owner's first where it is a decision:
   1. **CI on the push,** read as the work goes: run 51170897460 on kama-graphics' `7f7b478`;
   2. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
