@@ -6185,3 +6185,100 @@ the chat that day.
     read beside it, not `load(path:)`, which is the same read through `std::asset`, since a program's assets are
     copied beside it at every build, here 1.1 GB. The two differ only in `AssetFiles`' RFC 3986 join, and none of the
     192 names a file by a dot segment, a `%` or a scheme; the 25 hold `load(path:)` in every form.
+- **2026-12-22, the owner: JPEG is decoded natively by a decoder written in kama, its pixels libjpeg-turbo's at the
+  browsers' settings** ("Written in kama (Recommended)", asked as GFX-2's second part reached its decode, the peers
+  read at source first; `@kama/image`'s IMG-4, its decision 7). glTF's core images are PNG and JPEG; on the web the
+  browser decodes a JPEG (`@kama/image`'s decision 5), and natively something in `@kama/image` must, reading files
+  from anywhere, so a bad one may neither end the program nor reach past a buffer, and the native leg's pixels should
+  be the web's. What decodes JPEG natively:
+  - **Godot** (`1d0a6fe`): libjpeg-turbo 3.1.3, its C alone, no SIMD built (`thirdparty/README.md:564-567`), through
+    `tj3Decompress8` at its defaults (`modules/jpg/image_loader_libjpeg_turbo.cpp:81`);
+  - **Bevy** (`640b444`): the `image` crate 0.25 (`crates/bevy_image/Cargo.toml:28`, `:75`), whose JPEG is zune-jpeg
+    0.5.15 (`image` `e70e9fe`, `Cargo.toml:69`, `:94`), safe Rust, which says "Bit identical results with
+    libjpeg/libjpeg-turbo will never be an aim of this library";
+  - **Filament** (`3cd45c5`): stb_image v2.20 in gltfio (`TextureProvider.h:171`), whose header says "If security is
+    a priority, consider using Wuffs instead";
+  - **Chromium** (`f560ab7`): libjpeg-turbo 3.1.0, `dct_method = JDCT_ISLOW`, `do_fancy_upsampling = true` and
+    `do_block_smoothing = true` (`jpeg_image_decoder.cc:552-555`), beside a path that decodes to YUV and converts
+    elsewhere (`:539-543`); **Firefox** (`a7e2219`): libjpeg-turbo 3.1.4.1 (`media/libjpeg/moz.yaml`), the same
+    settings (`nsJPEGDecoder.cpp:474-478`);
+  - **Unreal** and **Unity**: not read, the one behind a login and the other closed.
+
+  The three ways: **libjpeg-turbo vendored**, complete (baseline, progressive, arithmetic coding, 12-bit, lossless)
+  and what Godot and both browsers ship, but hand-written C with five CVEs in its decoding path since 2020 by NVD's
+  keyword search, two rated high (CVE-2021-29390, an over-read in `decompress_smooth_data`, 7.1; CVE-2021-37972, 8.8),
+  its x86 SIMD built only by NASM or Yasm (`BUILDING.md:13-14`), which kama's build runs neither of, and its IJG
+  licence asking a binary's documentation to credit the Independent JPEG Group (`README.ijg:143-145`); **Wuffs'
+  `std/jpeg`** (`38daabf`), Apache-2.0 OR MIT, its bounds and overflow checks proved at compile time, "the same
+  algorithm as libjpeg-turbo's jidctint.c" (`decode_idct_default.wuffs:14`) and "the same triangle filter that
+  libjpeg-turbo also uses by default" (`decode_quirks.wuffs`), byte-equal to libjpeg-turbo on valid files
+  (`test/c/std/jpeg.c:882-890`), refusing arithmetic coding, 12-bit, lossless and hierarchical files
+  (`decode_jpeg.wuffs:24-34`), but only in v0.4's alpha, one 3.8 MB C file, the stable v0.3 holding no JPEG, and its
+  JPEG shipped by no one found (Chromium's Wuffs is GIF's alone); and **a decoder written in kama**, memory-safe as
+  the PNG codec, held byte for byte to libjpeg-turbo as the PNG decoder is held to libpng, costing the work and its
+  speed: scalar kama against libjpeg-turbo's SIMD, a few times its time by estimate, as std's inflate takes 1.4 to 1.7
+  times zlib's natively (`@kama/image`'s RESEARCH § 1.4). **Decided:** a decoder written in kama, natively, held byte
+  for byte to libjpeg-turbo's RGB output at the settings both browsers set (`JDCT_ISLOW`, fancy upsampling, block
+  smoothing), so the native leg draws a JPEG as Chrome and Firefox do; Wuffs' source, MIT, a reference to read beside
+  libjpeg-turbo's. The web keeps the browser's decoder. What it refuses that libjpeg-turbo reads (arithmetic coding,
+  12-bit, lossless) is asked when IMG-4 reaches it. Bevy chose a memory-safe native decoder too and gave up equal
+  pixels; this one keeps them. Its speed falls mostly on a glTF imported raw, since a level ships KTX2.
+  **Rejected:** libjpeg-turbo vendored, its decoding path's CVEs reaching every native program; Wuffs vendored, an
+  alpha nobody ships; and stb_image, by its own words.
+- **2026-12-22, the owner: an image's bytes are kept on the `GLTF` until its decode reads them** ("Keep them
+  (Recommended)", asked again after the owner's "I assume option 1 is what the others do?"). `parse` reads each
+  `uri` image, a file through the `Resolver` or a data uri, for the six rules that read an image (2026-12-21, the
+  built entry) and drops its bytes; a `bufferView` image's are in its buffer, which the `GLTF` keeps already
+  (`GLTFParser`, `src/loaders/gltf.kama`). The decode runs after `parse`, since on the web it is the browser's
+  request, which a parse cannot wait for (`@kama/image`'s decision 5). Each peer reads an image once and holds its
+  bytes until its decode takes them: three.js r187 loads each source once, cached by its index, the browser
+  decoding it (`GLTFLoader.js:3401-3507`, `sourceCache`), its result keeping `parser` (`:2789`), whose cache holds
+  every buffer (`:3080`); Godot decodes each at parse (`gltf_document.cpp` at `797b08e`, `_parse_images`,
+  `:2330-2445`), its `GLTFState` keeping `glb_data` and the buffers; Bevy decodes a view's or a data uri's in the load
+  and hands a file to the image's own asset load (`loader.rs` at `f9a0441`, `load_image`, `:1252-1316`); glTFast at
+  load (`ImageImport.cs:115`). None reads one twice. **Decided:** each image's bytes kept on the `GLTF`, as its
+  buffers are, each file read once, the decode reading them from there. **Rejected:** reading each again through the
+  resolver at the decode, which no peer does.
+- **2026-12-22, the owner: KTX2's Basis Universal payloads are transcoded by Basis Universal's own transcoder,
+  vendored, on every leg** ("if option 1 is the production best answer yes"; it is, what three.js, Godot and Filament
+  ship; `@kama/image`'s IMG-5, its decision 8). A `KHR_texture_basisu` image is ETC1S with BasisLZ or UASTC with
+  Zstandard or none (`KHR_texture_basisu/README.md:142`, `:165`, `:173`), turned at load into a format the device
+  has. No browser transcodes Basis, and none decodes Zstandard (Compression Streams' formats are brotli, deflate,
+  deflate-raw and gzip), so unlike JPEG the web build carries it too. What the peers do:
+  - **three.js** r187 (`examples/jsm/loaders/KTX2Loader.js` at `050286d`): Basis Universal v1.50's own transcoder as
+    wasm, in workers, 527,333 B, 245,386 B gzip, the target ranked for UASTC ASTC 4x4, BC7, ETC2, ETC1, BC1 or BC3,
+    then PVRTC, and for ETC1S ETC2, ETC1, BC7, BC1 or BC3, then PVRTC, RGBA32 last, a KTX2 of another format read on
+    the main thread (`:486-507`), zstd through `zstddec` (`:1133-1146`);
+  - **Godot** (`1c20993`): Basis Universal's transcoder (`modules/basis_universal`) beneath 19 files of libktx 4.4.2
+    (`modules/ktx`), with zstd 1.5.7, the same C++ in its web export;
+  - **Filament**: Basis Universal's `ktx2_transcoder` directly (`libs/ktxreader/src/Ktx2Reader.cpp:29`, `:221`),
+    BC7, ATC, PVRTC and FXT1 off;
+  - **Unity**'s KtxUnity: libktx's `ktxTexture2_TranscodeBasis` through a native plugin, as wasm on WebGL;
+  - **Bevy** (`crates/bevy_image/src/ktx2.rs` at `addd6a4`): the `basis-universal` crate over Basis Universal's C++,
+    UASTC alone, ETC1S "TODO: Implement transcoding" (`:227`), and broken on wasm (its issue #17657, open).
+
+  The three ways: **Basis Universal's transcoder vendored** (`c9891ef`, tag `v2_50_final_snapshot`, "final snapshot of
+  v2.5 before v3.0"): Apache-2.0, its NOTICE carried; C++17 with no exceptions, RTTI or threads, so kama builds it
+  natively and for wasm as `@kama/jolt` builds Jolt; about 75,100 lines with its other transcoder files; its own
+  zstd decoder, `zstddeclib.c` (zstd 1.5.7, BSD-3 or GPLv2 at our option); `BASISD_SUPPORT_*` switches dropping a
+  target; an `extern "C"` API (`encoder/basisu_wasm_transcoder_api.h`); its full web build 452,343 B gzip; a failed
+  allocation ending the program (`containers_impl.h:38`, `std::terminate()`); and only a Basis or ASTC KTX2 taken
+  (`basisu_transcoder.cpp:19899-19904`). **libktx vendored**: any format, DFD and zstd, but its reader links Basis
+  Universal's encoder and astcenc, a Basis Universal v2.1 fork and threads, and with its ETC unpack on an Ericsson
+  file under `LicenseRef-ETCSLA`, not an open licence; Godot takes 19 of its files rather than it. **A transcoder
+  written in kama**: about 17,000 to 20,000 lines of bit-exact C++ to port for ETC1S and UASTC to BC, ASTC 4x4, ETC
+  and RGBA32, and a zstd decoder, as v3.0 moves it again. **Decided:** Basis Universal's own transcoder vendored in
+  `@kama/image` with its `zstddeclib.c`, under BSD-3, built natively and for wasm, pinned at `v2_50_final_snapshot`
+  and moved to v3.0 as a decision of its own once it ships; the targets WebGPU has no feature for (PVRTC, ATC,
+  FXT1) compiled out; the container read by IMG-14's `Ktx2Header`, a KTX2 of a plain format read by `@kama/image`
+  itself; every size the transcoder would allocate for held to `DecodeLimits` from the header first, so no file
+  reaches its `std::terminate`; and its web size measured when built. A program that imports no KTX2 pays nothing
+  for it (`@kama/image`'s decision 3). **Rejected:** libktx, for what its reader drags in; and a port in kama, for its
+  size and the format's churn.
+- **2026-12-22, the owner: GFX-2's second part builds the texture path first, on PNG** ("Texture path on PNG
+  (Recommended)"). Every format needs `@kama/graphics`' texture path, which it does not have yet: a `Texture`, its
+  sampler, its upload, mipmaps, colour space and a material's maps. PNG is decoded by kama on every leg already
+  (`@kama/image`'s IMG-1), so the corpus' PNG-textured models draw first, and JPEG's decoder (IMG-4) and then KTX2
+  (IMG-5) each plug in behind it and are drawn end to end as each lands. The texture path's own questions are asked
+  as it reaches them, and before its first golden, how Windows' WARP goldens get written. **Rejected:** JPEG's decoder
+  first, which draws nothing until the texture path is built.
