@@ -17,6 +17,9 @@ int32_t kyoten_fetch_take(int32_t id, uint8_t *into, int32_t room);
 // Why `id` was refused: its length in UTF-8 bytes; and those bytes, then a NUL, written at `into` within `room`.
 int32_t kyoten_fetch_why_length(int32_t id);
 void kyoten_fetch_why(int32_t id, uint8_t *into, int32_t room);
+// The HTTP status `id` was refused with when the host answered one that is not a success, else 0: the host or the
+// network refused it, or its transfer was cut short.
+int32_t kyoten_fetch_status(int32_t id);
 // `id` done with: its fetch abandoned if its body has not ended, and what it holds let go.
 void kyoten_fetch_forget(int32_t id);
 

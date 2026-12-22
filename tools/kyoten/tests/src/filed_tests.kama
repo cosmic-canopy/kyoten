@@ -21,7 +21,9 @@ fn string servedAt() { return "kyoten: the game's files served at http://127.0.0
 // release: `kyoten run --target WASM` serves the game's files at an asset host of its own and hands the game its URL,
 // the page fetches each file at its SHA-256's URL, the engine takes and hashes it, and the run's first step reads each.
 // Given `--asset-host`, the tool serves nothing, and the page fetches from that host: one that refuses ends the run
-// with 1, naming the file and why. Port 9 is one each browser refuses to fetch from.
+// with 1, naming the file and why. Port 9 is one each browser refuses to fetch from, a refusal of the network's, so each
+// file is tried the engine's 4 times, 1 s apart, before it is refused; a 404 is the host's answer, refused at once
+// (2026-12-21, question 31).
 unsafe fn void filedBrowserLeg(ref Tally t, ref Setup s, const ref string browser, const ref string kind,
                                const ref DynamicArray<string> flags, bool release) {
     string mode = release ? "release" : "debug";
@@ -41,6 +43,8 @@ unsafe fn void filedBrowserLeg(ref Tally t, ref Setup s, const ref string browse
     t.verdict(name: "filed: ${leg}: the refusal says the host or the network refused the file, naming its URL",
               why: refused.says(what: ": cannot be read: the asset host or the network refused it")
                    && refused.says(what: "http://127.0.0.1:9/") ? "" : clipped(text: refused.said(), most: 2000));
+    t.verdict(name: "filed: ${leg}: and the network's refusal was tried 4 times, the page answering it with no status",
+              why: refused.says(what: ", tried 4 times") ? "" : clipped(text: refused.said(), most: 2000));
     t.verdict(name: "filed: ${leg}: and the tool serves nothing", why: refused.says(what: servedAt()) ? refused.said() : "");
     // A host relative to the page, as the records' own `assets` is: `missing/<sha256>` asked of kama's page server, which
     // holds no such path and answers 404.
@@ -48,6 +52,8 @@ unsafe fn void filedBrowserLeg(ref Tally t, ref Setup s, const ref string browse
                             more: toTheGame(flags: pageFlags(flags: flags, release: release), options: pageOptions(host: "missing")));
     ranAs(t: t, name: "filed: ${leg}: a host relative to the page is fetched beside it, and one answering 404 ends the run with 1 at load",
           r: absent, want: 1, says: ": cannot be read: the asset host answered 404");
+    t.verdict(name: "filed: ${leg}: and a 404, the page handing its status, is never tried again",
+              why: absent.says(what: ", tried ") ? clipped(text: absent.said(), most: 2000) : "");
     // Given no game options, the tool hands the host after a `--` of its own, so kama takes no option of the game's and
     // runs the page. Once a browser, since it is the tool's command line: filed's own main, run without `--run`, then
     // waits for its files without yielding to the page and ends 1, so only its start is held.

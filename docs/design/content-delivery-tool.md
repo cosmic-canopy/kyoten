@@ -1119,7 +1119,11 @@ manifest holds its hash; the id's scheme is still open.
      - **On the web,** a fetch the network refuses, a transfer cut short, or one answered 408, 429 or 5xx is tried
        again: 4 tries 1 s apart by default, Godot's page's, an app record setting beside `assetHost`. A 404, another
        4xx, a wrong size or a wrong hash is never tried again, each saying the host's content is not the manifest's.
-       Natively nothing is: a read that failed fails again.
+       Natively nothing is: a read that failed fails again. The setting is `app.assetRetry`, built in the ninety-fifth
+       session: `{ "tries": 4, "apart": 1 }` in the engine's content, `tries` the most fetches of one file, 1 meaning
+       none again, and `apart` the pause in seconds after the tick that saw the refusal, as the input records' times
+       are. A game's record lays each field over the engine's, as `app.window`'s are. A file tried again keeps its
+       place among the asks, and its refusal after the last try says how many it had (`, tried 4 times`).
      - **The peers:**
 
        | Peer | A failed file reaches game code as | Does it end the run? | Tried again | Read at |

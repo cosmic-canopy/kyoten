@@ -23,9 +23,9 @@ type resource FileLoader {
 
     public default ctor empty() { }
     // The readers are a native build's: the web fetches each file from `assetHost`.
-    public ctor of(DynamicArray<Owned<FileReader>> readers, const ref string assetHost) {
+    public ctor of(DynamicArray<Owned<FileReader>> readers, const ref string assetHost, int32 tries, int64 apart) {
         this.fetching = Optional::Some(value: FetchLoader.make(fetches: PageFetches.make(), host: copy assetHost,
-                                                               perTick: FetchPerTick));
+                                                               perTick: FetchPerTick, tries: tries, apart: apart));
     }
 
     public unsafe fn void ask(FileAsk file) {
@@ -33,13 +33,14 @@ type resource FileLoader {
         this.refused.pushBack(item: file.unread(why: "the platform was asked for it before it was handed the asset host"));
     }
 
-    public unsafe fn void arrivals(ref DynamicArray<FileArrival> into) {
+    // `now` is the platform's time, in nanoseconds, which a refused fetch's pause is counted on.
+    public unsafe fn void arrivals(ref DynamicArray<FileArrival> into, int64 now) {
         while (true) {
             Optional<FileArrival> next = this.refused.popFront();
             match (give next) { case Some(value: a): { into.add(item: give a); } case None: { break; } };
         }
         match (this.fetching) {
-            case Some(value: f): { f.arrivals(into: into); }
+            case Some(value: f): { f.arrivals(into: into, now: now); }
             case None: { }
         };
     }

@@ -333,6 +333,15 @@
       "js": 22046,
       "code": 373390,
       "why": "KYR-10 part 1's step 3, the web's fetch (the ninety-fourth session): 368,916 B to 373,390 B, 4,285 B more in the wasm and 189 B more in the JS. The asset host wired, an app record's assetHost and the run's options read before the load (2888f67), 1,366 B at its commit; then the template preloading the folder kyoten generate writes the manifests to (c002f0b), 203 B of JS, and the web's loader on the page's fetch (0059c5a), 2,905 B of wasm: the web's FileLoader holds a FetchLoader whose arrivals every game ticks, so kama's SHA-256 links into a game that names no file, as this one names none"
+    },
+    {
+      "date": "2026-12-21",
+      "kama": "0.9.1232+g94f35abb",
+      "emcc": "7.0.4",
+      "wasm": 352265,
+      "js": 22274,
+      "code": 374539,
+      "why": "KYR-10 part 1's step 4, the web's retries (the ninety-fifth session): 373,390 B to 374,539 B, 921 B more in the wasm and 228 B more in the JS. A fetch the network refused, cut short, or answered 408, 429 or 5xx is tried again, 4 tries 1 s apart by the engine's app.assetRetry, read before the load, and the page hands each refusal's status (files.js' kyoten_fetch_status); the web's FetchLoader, whose arrivals every game ticks, links the retries into a game that names no file, as this one names none. The frame tier's Loading, committed before them in the same session, adds nothing, measured at its commit to the byte: no game uses it yet, so none links it"
     }
   ]
 }

@@ -11,7 +11,7 @@
 // A game ships a release build, whose JS kama runs through Closure (kama 0.9.966, KR-289): every name here the browser
 // reads is a DOM name Closure keeps, or quoted, which tools/closure-names.mjs holds in the gate, and the names nothing
 // outside the program reads are listed as the library's own.
-// closure-own: next live state pieces why controller
+// closure-own: next live state pieces why status controller
 mergeInto(LibraryManager.library, {
   $kyotenFetches: { next: 1, live: {} },
 
@@ -19,14 +19,14 @@ mergeInto(LibraryManager.library, {
   kyoten_fetch_start: function (urlPtr) {
     var id = kyotenFetches.next++;
     var controller = new AbortController();
-    var f = { state: 0, pieces: [], why: '', controller: controller };
+    var f = { state: 0, pieces: [], why: '', status: 0, controller: controller };
     kyotenFetches.live[id] = f;
     var url = UTF8ToString(urlPtr);
     var get = Module['kyotenFetch'] || fetch;
-    function refuse(why) { if (f.state === 0) { f.state = 2; f.why = why; } }
+    function refuse(why, status) { if (f.state === 0) { f.state = 2; f.why = why; f.status = status; } }
     function failed(e) { return e && e.message ? e.message : String(e); }
     get(url, { 'signal': controller.signal }).then(function (r) {
-      if (!r.ok) { refuse('the asset host answered ' + r.status + (r.statusText ? ' ' + r.statusText : '')); return; }
+      if (!r.ok) { refuse('the asset host answered ' + r.status + (r.statusText ? ' ' + r.statusText : ''), r.status); return; }
       if (!r.body) { if (f.state === 0) f.state = 1; return; }
       var reader = r.body.getReader();
       function next() {
@@ -34,11 +34,11 @@ mergeInto(LibraryManager.library, {
           if (step.done) { if (f.state === 0) f.state = 1; return; }
           if (f.state === 0) f.pieces.push(step.value);
           return next();
-        }, function (e) { refuse('its transfer was cut short: ' + failed(e)); });
+        }, function (e) { refuse('its transfer was cut short: ' + failed(e), 0); });
       }
       return next();
     }, function (e) {
-      refuse('the asset host or the network refused it: ' + failed(e));
+      refuse('the asset host or the network refused it: ' + failed(e), 0);
     });
     return id;
   },
@@ -70,6 +70,11 @@ mergeInto(LibraryManager.library, {
   kyoten_fetch_why_length: function (id) { return lengthBytesUTF8(kyotenFetches.live[id].why); },
   kyoten_fetch_why__deps: ['$kyotenFetches', '$stringToUTF8'],
   kyoten_fetch_why: function (id, into, room) { stringToUTF8(kyotenFetches.live[id].why, into, room); },
+
+  // The HTTP status `id` was refused with when the host answered one that is not a success, else 0: the host or the
+  // network refused it, or its transfer was cut short.
+  kyoten_fetch_status__deps: ['$kyotenFetches'],
+  kyoten_fetch_status: function (id) { return kyotenFetches.live[id].status; },
 
   // `id` done with: its fetch abandoned if its body has not ended, and its pieces let go.
   kyoten_fetch_forget__deps: ['$kyotenFetches'],

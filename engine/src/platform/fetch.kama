@@ -10,6 +10,11 @@
 //   status, the host or the network, a transfer cut short.
 // - **The limit is shared, oldest ask first:** each tick takes up to `perTick` bytes in all, from the files in the order
 //   they were asked for, so the first asked arrives first.
+// - **A fetch the network failed is tried again** (2026-12-21, question 31): one the host or the network refused, one
+//   cut short, and one answered 408, 429 or 5xx is let go, its bytes dropped, and fetched again `apart` nanoseconds
+//   after the tick that saw it refused, keeping its place among the asks, up to `tries` fetches of the file in all. Any
+//   other status, and a file of another size or SHA-256 than its manifest's, is what the host holds, so it is refused
+//   at once. The time is handed in each tick, so a test runs the pauses on a fake clock.
 
 import { std::collections::DynamicArray, std::collections::FixedArray, std::memory::replace, std::digest::sha256::Sha256, std::encoding::hex::encode as hexEncode,
          kyoten::frame::FileAsk, kyoten::frame::FileArrival };
@@ -37,16 +42,29 @@ type contract Fetches for resource {
     fn isize take(int32 id, ref FixedArray<uint8> into, isize most);
     // Why `id` was refused, in the fetch's words.
     fn string why(int32 id);
+    // The HTTP status `id` was refused with when the host answered one that is not a success, else 0: the host or the
+    // network refused it, or its transfer was cut short.
+    fn int32 status(int32 id);
     // `id` done with: its fetch abandoned if it has not ended, and what it holds let go.
     fn void forget(int32 id);
 }
 
-// One file being fetched: its ask, its fetch's id, the bytes taken so far and their hash.
+// Whether a fetch refused with `status` is tried again: one the host or the network refused or cut short, answering
+// none (0), 408 Request Timeout, 429 Too Many Requests, and every 5xx; never another, answered with what the host holds.
+fn bool triedAgain(int32 status) {
+    return status == 0 || status == 408 || status == 429 || (status >= 500 && status <= 599);
+}
+
+// One file being fetched: its ask, its fetch's id, the bytes taken so far and their hash, how many fetches of it were
+// started, and, while it waits to be tried again, the time it waits for.
 type resource Fetching {
     FileAsk asked;
     int32 fetchId = 0;
     DynamicArray<uint8> bytes = DynamicArray.empty();
     Sha256 hash = Sha256.make();
+    int32 started = 1;
+    bool resting = false;
+    int64 restsUntil = 0;
 
     public ctor of(FileAsk ask, int32 id) {
         this.asked = give ask;
@@ -55,6 +73,24 @@ type resource Fetching {
 
     public const fn int32 id() { return this.fetchId; }
     public const fn const ref FileAsk ask() { return this.asked; }
+    public const fn int32 tries() { return this.started; }
+    // Whether it waits to be tried again, and the time it waits for.
+    public const fn bool waiting() { return this.resting; }
+    public const fn int64 until() { return this.restsUntil; }
+
+    // Its fetch refused, to be tried again at `until`: the bytes taken so far dropped, and their hash.
+    public fn void rests(int64 until) {
+        this.bytes = DynamicArray.empty();
+        this.hash = Sha256.make();
+        this.resting = true;
+        this.restsUntil = until;
+    }
+    // Fetched again, as `id`.
+    public fn void again(int32 id) {
+        this.fetchId = id;
+        this.resting = false;
+        this.started = this.started + 1;
+    }
 
     // The first `count` bytes of `piece`, the next of its bytes, hashed and kept.
     public unsafe fn void took(const ref FixedArray<uint8> piece, isize count) {
@@ -81,14 +117,19 @@ type resource FetchLoader<F: Fetches> {
     F fetches;
     string hostText = "";
     isize limit = 0;
+    int32 most = 1;
+    int64 pause = 0;
     DynamicArray<Fetching> pending = DynamicArray.empty();
     // Each piece as it is taken, before it is hashed and kept: as long as the tick's limit, made once.
     FixedArray<uint8> piece;
 
-    public ctor make(F fetches, string host, isize perTick) {
+    // Each file fetched up to `tries` times, `apart` nanoseconds after each refusal the network made.
+    public ctor make(F fetches, string host, isize perTick, int32 tries, int64 apart) {
         this.fetches = give fetches;
         this.hostText = give host;
         this.limit = perTick;
+        this.most = tries;
+        this.pause = apart;
         this.piece = FixedArray.make(size: perTick);
     }
 
@@ -102,13 +143,23 @@ type resource FetchLoader<F: Fetches> {
         this.pending.add(item: Fetching.of(ask: give file, id: id));
     }
 
-    // Every file that came back since the last call, added to `into`; never waits. Each file in flight, oldest ask
-    // first, gives up to what is left of the tick's limit, hashed as it is taken; one whose fetch was refused, or whose
-    // body is whole, comes back, checked against its manifest.
-    public unsafe fn void arrivals(ref DynamicArray<FileArrival> into) {
+    // Every file that came back since the last call, added to `into`; never waits. `now` is the time, in nanoseconds.
+    // Each file in flight, oldest ask first, gives up to what is left of the tick's limit, hashed as it is taken; one
+    // whose body is whole comes back, checked against its manifest, and one whose fetch was refused comes back refused,
+    // or, where the refusal is the network's and it has tries left, waits and is fetched again.
+    public unsafe fn void arrivals(ref DynamicArray<FileArrival> into, int64 now) {
         isize left = this.limit;
         isize i = 0;
         while (i < this.pending.length()) {
+            if (this.pending[i].waiting()) {
+                if (now < this.pending[i].until()) {
+                    i = i + 1;
+                    continue;
+                }
+                string url = this.urlOf(ask: this.pending[i].ask());
+                int32 fresh = this.fetches.start(url: url);
+                this.pending[i].again(id: fresh);
+            }
             int32 id = this.pending[i].id();
             if (left > 0) {
                 isize n = this.fetches.take(id: id, into: this.piece, most: left);
@@ -122,10 +173,18 @@ type resource FetchLoader<F: Fetches> {
                     continue;
                 }
                 case Refused: {
-                    Fetching done = this.pending.remove(index: i);
                     string why = this.fetches.why(id: id);
+                    int32 status = this.fetches.status(id: id);
                     this.fetches.forget(id: id);
-                    into.add(item: done.ask().unread(why: why + ", at " + this.urlOf(ask: done.ask())));
+                    if (triedAgain(status: status) && this.pending[i].tries() < this.most) {
+                        this.pending[i].rests(until: now + this.pause);
+                        i = i + 1;
+                        continue;
+                    }
+                    Fetching done = this.pending.remove(index: i);
+                    int32 made = done.tries();
+                    string tail = made > 1 ? ", tried ${made} times" : "";
+                    into.add(item: done.ask().unread(why: why + ", at " + this.urlOf(ask: done.ask()) + tail));
                 }
                 case Whole: {
                     Fetching done = this.pending.remove(index: i);

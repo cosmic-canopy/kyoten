@@ -142,6 +142,10 @@ type resource Placement {
     }
 }
 
+// The longest pause `app.assetRetry.apart` may be, in seconds: about 285 years, which the clock's nanoseconds still count,
+// as a gesture's longest time is.
+comptime float64 MOST_PAUSE = 9000000000.0;
+
 // What the stack holds once read.
 type resource Content {
     SortedMap<string, DynamicArray<Subtree>> prefabTrees = SortedMap.empty();
@@ -155,6 +159,8 @@ type resource Content {
     int32 widthSet = 0;
     int32 heightSet = 0;
     string assetHostSet = "";
+    int32 assetTriesSet = 1;
+    int64 assetApartSet = 0;
     SortedMap<string, BindingRecord> bindingsSet = SortedMap.empty();
     InputRecord inputSet = InputRecord.make();
     int32 zoneSizeSet = 64;
@@ -164,7 +170,7 @@ type resource Content {
     DynamicArray<string> worldKeys = DynamicArray.empty();
     DynamicArray<Subtree> worldValues = DynamicArray.empty();
 
-    friend readContent[titleSet, widthSet, heightSet, assetHostSet, bindingsSet, inputSet, startSet, startFileSet, worldKeys, worldValues];
+    friend readContent[titleSet, widthSet, heightSet, assetHostSet, assetTriesSet, assetApartSet, bindingsSet, inputSet, startSet, startFileSet, worldKeys, worldValues];
     friend addPrefab[prefabTrees, addChildren];
     friend fillScene[sceneName, placementList, zoneSizeSet];
 
@@ -198,6 +204,11 @@ type resource Content {
     // Where a web build fetches its files from, the highest layer's `app.assetHost` (content-delivery-tool.md § Decided,
     // 2026-12-20, question 25): `assets` beside the page by the engine's own content; "" when no layer names one.
     public const fn string assetHost() { return copy this.assetHostSet; }
+    // How a web build tries a file again, the highest layer's of each of `app.assetRetry`'s fields (content-delivery-tool.md
+    // § Decided, 2026-12-21, question 31): the most fetches of one file, 4 by the engine's own content, and the pause
+    // after a refused one in nanoseconds, 1 s by it; one fetch and no pause when no layer says.
+    public const fn int32 assetTries() { return this.assetTriesSet; }
+    public const fn int64 assetTriesApart() { return this.assetApartSet; }
 
     // The start list: the prefabs every world starts with, the highest layer's `app.start`, replaced whole; none when no
     // layer writes one. And the file of the layer that wrote it, which a refusal names, "" for none.
@@ -700,6 +711,31 @@ fn Content readContent(const ref LayerStack stack, ref LoadRefusals no) {
                             if (h.isEmpty()) {
                                 no.add(where: file, what: "`app.assetHost` is empty: the asset host's URL, absolute or relative to the page, `assets` beside it by default");
                             } else { c.assetHostSet = copy h; }
+                        }
+                        case None: { }
+                    };
+                    match (a.assetRetry()) {
+                        case Some(value: r): {
+                            match (r.tries()) {
+                                case Some(value: n): {
+                                    if (n < 1) { no.add(where: file, what: "`app.assetRetry.tries` is ${n}: a file is fetched at least once"); }
+                                    else { c.assetTriesSet = n; }
+                                }
+                                case None: { }
+                            };
+                            match (r.apart()) {
+                                case Some(value: v): {
+                                    if (v < 0.0) {
+                                        no.add(where: file, what: "`app.assetRetry.apart` is below 0: a pause is 0 seconds or more");
+                                    } else if (v > MOST_PAUSE) {
+                                        no.add(where: file, what: "`app.assetRetry.apart` is more than 9000000000 seconds, the most a pause may be");
+                                    } else {
+                                        // To the nearest nanosecond: a cast drops the fraction of a value 0 or more.
+                                        c.assetApartSet = cast<int64>(v * 1000000000.0 + 0.5);
+                                    }
+                                }
+                                case None: { }
+                            };
                         }
                         case None: { }
                     };

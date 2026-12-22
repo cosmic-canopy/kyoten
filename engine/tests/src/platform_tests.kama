@@ -235,7 +235,8 @@ type resource FakePlatform implements Platform {
     public fn void ended(uint8 code) { this.log.derefMut().end(code: code); }
     // The files the world asks for: the readers and the asks are the generated `run`'s to hand, so dropped here, and
     // what the log says comes back.
-    public fn void readThrough(DynamicArray<Owned<FileReader>> readers, const ref string assetHost) { }
+    public fn void readThrough(DynamicArray<Owned<FileReader>> readers, const ref string assetHost, int32 tries,
+                               int64 apart) { }
     public fn void ask(FileAsk file) { }
     public unsafe fn void arrivals(ref DynamicArray<FileArrival> into) { this.log.derefMut().arrive(into: into); }
     // Counts the lights it is handed, and hands back its cameras' views when the log says so: player 1's views 0 and 1,

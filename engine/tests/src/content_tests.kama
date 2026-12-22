@@ -530,6 +530,57 @@ fn void appAssetHost(ref Tally t) {
               why: said(no: refused, line: "content/app.records.json: `app.assetHost` is empty: the asset host's URL, absolute or relative to the page, `assets` beside it by default"));
 }
 
+// The app record's retries (content-delivery-tool.md § Decided, 2026-12-21, question 31): each of `app.assetRetry`'s
+// fields the highest layer's that sets it, the engine's content holding 4 tries 1 s apart; one fetch and no pause when
+// no layer says; each out of range refused, naming its file.
+fn void appAssetRetry(ref Tally t) {
+    MemorySource low = MemorySource.make(label: "kyoten/content");
+    low.put(path: "app.records.json", text: "{ \"app\": { \"assetRetry\": { \"tries\": 4, \"apart\": 1 } } }");
+    MemorySource high = MemorySource.make(label: "content");
+    high.put(path: "app.records.json", text: "{ \"app\": { \"assetRetry\": { \"tries\": 6 } } }");
+    LoadRefusals no = LoadRefusals.make();
+    Content c = readContent(stack: stackOf(low: give low, high: Optional::Some(value: give high)), no: no);
+    int32 tries = c.assetTries();
+    int64 apart = c.assetTriesApart();
+    t.verdict(name: "readContent: the app's tries are the highest layer's that sets them",
+              why: tries == 6 && !no.any() ? "" : "${tries} tries, " + all(no: no));
+    t.verdict(name: "readContent: and the pause the highest's that sets it, in nanoseconds",
+              why: apart == 1000000000 ? "" : "${apart} ns");
+
+    MemorySource quick = MemorySource.make(label: "content");
+    quick.put(path: "app.records.json", text: "{ \"app\": { \"assetRetry\": { \"tries\": 2, \"apart\": 0.25 } } }");
+    LoadRefusals fine = LoadRefusals.make();
+    Content q = readContent(stack: stackOf(low: give quick, high: Optional::None), no: fine);
+    int64 quarter = q.assetTriesApart();
+    t.verdict(name: "readContent: a pause of part of a second is kept to the nanosecond",
+              why: quarter == 250000000 && !fine.any() ? "" : "${quarter} ns, " + all(no: fine));
+
+    MemorySource bare = MemorySource.make(label: "content");
+    bare.put(path: "cube.records.json", text: "{ \"prefabs\": { } }");
+    LoadRefusals nothing = LoadRefusals.make();
+    Content b = readContent(stack: stackOf(low: give bare, high: Optional::None), no: nothing);
+    int32 once = b.assetTries();
+    int64 noPause = b.assetTriesApart();
+    t.verdict(name: "readContent: with no layer saying how a file is tried again, it is fetched once",
+              why: once == 1 && noPause == 0 ? "" : "${once} tries, ${noPause} ns apart");
+
+    MemorySource wrong = MemorySource.make(label: "content");
+    wrong.put(path: "app.records.json", text: "{ \"app\": { \"assetRetry\": { \"tries\": 0, \"apart\": -1 } } }");
+    LoadRefusals refused = LoadRefusals.make();
+    Content w = readContent(stack: stackOf(low: give wrong, high: Optional::None), no: refused);
+    t.verdict(name: "readContent: tries below 1 are refused, naming the file",
+              why: said(no: refused, line: "content/app.records.json: `app.assetRetry.tries` is 0: a file is fetched at least once"));
+    t.verdict(name: "readContent: a pause below 0 is refused, naming the file",
+              why: said(no: refused, line: "content/app.records.json: `app.assetRetry.apart` is below 0: a pause is 0 seconds or more"));
+
+    MemorySource slow = MemorySource.make(label: "content");
+    slow.put(path: "app.records.json", text: "{ \"app\": { \"assetRetry\": { \"apart\": 1e10 } } }");
+    LoadRefusals tooLong = LoadRefusals.make();
+    Content l = readContent(stack: stackOf(low: give slow, high: Optional::None), no: tooLong);
+    t.verdict(name: "readContent: a pause longer than the clock's nanoseconds count is refused, naming the file",
+              why: said(no: tooLong, line: "content/app.records.json: `app.assetRetry.apart` is more than 9000000000 seconds, the most a pause may be"));
+}
+
 // A list of names as text, comma-separated, "" for none.
 fn string namesText(const ref DynamicArray<string> names) {
     string t = "";
@@ -894,6 +945,10 @@ unsafe fn void engineDefaults(ref Tally t) {
             string host = c.assetHost();
             t.verdict(name: "the engine's app record: a web build fetches its files from `assets` beside the page",
                       why: host == "assets" ? "" : "`${host}`");
+            int32 tries = c.assetTries();
+            int64 apart = c.assetTriesApart();
+            t.verdict(name: "the engine's app record: a web build tries a file 4 times, 1 s apart",
+                      why: tries == 4 && apart == 1000000000 ? "" : "${tries} tries, ${apart} ns apart");
         }
         case Err(error: e): {
             string m = e.message();
@@ -1165,5 +1220,6 @@ unsafe fn void contentTests(ref Tally t) {
     subtrees(t: t);
     appWindow(t: t);
     appAssetHost(t: t);
+    appAssetRetry(t: t);
     bindingLayers(t: t);
 }

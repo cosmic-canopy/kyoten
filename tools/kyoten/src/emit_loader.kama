@@ -1009,9 +1009,11 @@ fn string loaderRun(const ref ImportSet names, const ref string game, const ref 
     t = t + "    match (give placed) { case Ok(value: n): { } case Err(error: e): { refusedAtLoad(no: e); return 1; } };\n";
     if (holdsAssets) {
         t = t + "    // The start's files asked for, each read through the source holding it, off the main thread, or on the web\n";
-        t = t + "    // fetched from the asset host, the run's `--asset-host` else the records'; the loop runs no step until each has\n";
-        t = t + "    // arrived (content-delivery-tool.md § Decided, 2026-12-20, questions 22, 23 and 25).\n";
-        t = t + "    platform.readThrough(readers: stack.readers(), assetHost: options.assetHostOr(records: content.assetHost()));\n";
+        t = t + "    // fetched from the asset host, the run's `--asset-host` else the records', and tried again as the records'\n";
+        t = t + "    // `app.assetRetry` says; the loop runs no step until each has arrived (content-delivery-tool.md § Decided,\n";
+        t = t + "    // 2026-12-20, questions 22, 23 and 25, and 2026-12-21, question 31).\n";
+        t = t + "    platform.readThrough(readers: stack.readers(), assetHost: options.assetHostOr(records: content.assetHost()),\n";
+        t = t + "                         tries: content.assetTries(), apart: content.assetTriesApart());\n";
         t = t + "    DynamicArray<uint32> asks = world.takeAsks();\n";
         t = t + "    foreach (uint32 slot in asks) { platform.ask(file: assets.askFor(slot: slot, stack: stack)); }\n";
     }

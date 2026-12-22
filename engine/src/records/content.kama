@@ -5,7 +5,7 @@
 
 import { std::collections::DynamicArray, std::collections::SortedMap, std::memory::Owned, std::memory::replace };
 
-export { AppRecord, WindowRecord, BindingRecord, ControlEntry, FilterRecord, FilterKind, DeadZoneShape, InputRecord, ZoneRecord,
+export { AppRecord, WindowRecord, AssetRetryRecord, BindingRecord, ControlEntry, FilterRecord, FilterKind, DeadZoneShape, InputRecord, ZoneRecord,
          GestureRecord, GestureKind, GestureTimes, GestureName,
          PressRecord };
 
@@ -22,6 +22,21 @@ type value WindowRecord {
     public const fn Optional<int32> height() { return this.heightField; }
 }
 
+// How a web build tries a file again (content-delivery-tool.md § Decided, 2026-12-21, question 31): a fetch the network
+// refused, cut short, or answered 408, 429 or 5xx is fetched again `apart` seconds after it was refused, up to `tries`
+// fetches of the file in all, 1 meaning it is never tried again. The engine's content sets 4 tries, 1 s apart, and a
+// game's app record lays its own over them, field by field.
+@generate(Serializable, Deserializable)
+type value AssetRetryRecord {
+    @field(name: "tries") Optional<int32> triesField = Optional::None;
+    @field(name: "apart") Optional<float64> apartField = Optional::None;
+
+    public default ctor make() { }
+
+    public const fn Optional<int32> tries() { return this.triesField; }
+    public const fn Optional<float64> apart() { return this.apartField; }
+}
+
 @generate(Serializable, Deserializable)
 type resource AppRecord {
     @field(name: "firstScene") Optional<string> firstSceneField = Optional::None;
@@ -29,6 +44,7 @@ type resource AppRecord {
     @field(name: "window") Optional<WindowRecord> windowField = Optional::None;
     @field(name: "start") Optional<DynamicArray<string>> startField = Optional::None;
     @field(name: "assetHost") Optional<string> assetHostField = Optional::None;
+    @field(name: "assetRetry") Optional<AssetRetryRecord> assetRetryField = Optional::None;
     @field(name: "note", default) string noteField = "";
 
     public default ctor make() { }
@@ -44,6 +60,9 @@ type resource AppRecord {
     // Where a web build fetches its files from (content-delivery-tool.md § Decided, 2026-12-20, question 25): a URL,
     // absolute or relative to the page; None when this record names none, so a lower layer's stands.
     public const fn const ref Optional<string> assetHost() { return this.assetHostField; }
+    // How a web build tries a file again (question 31); None when this record says nothing of it, so a lower layer's
+    // stands.
+    public const fn Optional<AssetRetryRecord> assetRetry() { return this.assetRetryField; }
     public const fn const ref string note() { return this.noteField; }
 }
 

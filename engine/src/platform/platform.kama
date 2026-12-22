@@ -43,9 +43,11 @@ type contract Platform for resource {
     // Each source's reader, lowest first as the stack holds them, which the files the game asks for are read through
     // (content-delivery-tool.md § Decided, 2026-12-20, question 22): natively on the platform's loader thread, which the
     // first ask starts; on the web, where each file is fetched from `assetHost`, none. `assetHost` is the run's
-    // `--asset-host`, else the records' `app.assetHost` (question 25), which a native build takes unused. Handed once,
-    // before the first ask.
-    fn void readThrough(DynamicArray<Owned<FileReader>> readers, const ref string assetHost);
+    // `--asset-host`, else the records' `app.assetHost` (question 25), which a native build takes unused. On the web a
+    // fetch the network refused, cut short, or answered 408, 429 or 5xx is tried again `apart` nanoseconds later, as
+    // `now` counts them, up to `tries` fetches of a file in all, the records' `app.assetRetry` (2026-12-21,
+    // question 31), which a native build takes unused. Handed once, before the first ask.
+    fn void readThrough(DynamicArray<Owned<FileReader>> readers, const ref string assetHost, int32 tries, int64 apart);
     // A file asked for, to be read and checked against what its asset manifest lists, off the main thread; never waits.
     fn void ask(FileAsk file);
     // Every file that came back since the last call, added to `into` in the order they were answered; never waits.

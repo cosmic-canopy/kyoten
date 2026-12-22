@@ -366,17 +366,17 @@ unsafe fn void threaded(ref Tally t) {
 // An ask before the platform was handed the host is refused, naming why.
 @compileFor(ARCH_WASM32)
 unsafe fn void webLoader(ref Tally t) {
-    FileLoader loader = FileLoader.of(readers: twoReaders(), assetHost: "http://127.0.0.1:9/kyoten-tests");
+    FileLoader loader = FileLoader.of(readers: twoReaders(), assetHost: "http://127.0.0.1:9/kyoten-tests", tries: 1, apart: 0);
     loader.ask(file: FileAsk.of(slot: 4, source: 0, path: "a.bin", where: "content/a.bin", sha256: shaAbc(), size: 3));
     DynamicArray<FileArrival> got = DynamicArray.empty();
-    loader.arrivals(into: got);
+    loader.arrivals(into: got, now: 0);
     t.verdict(name: "FileLoader: on the web a file asked for is fetched from the asset host, nothing coming back before its body has",
               why: counted(got: got, count: 0));
 
     FileLoader early = FileLoader.empty();
     early.ask(file: FileAsk.of(slot: 5, source: 0, path: "b.bin", where: "content/b.bin", sha256: shaAbc(), size: 3));
     DynamicArray<FileArrival> refused = DynamicArray.empty();
-    early.arrivals(into: refused);
+    early.arrivals(into: refused, now: 0);
     t.verdict(name: "FileLoader: on the web an ask before the platform was handed the asset host is refused",
               why: counted(got: refused, count: 1));
     if (refused.length() == 1) {

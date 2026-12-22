@@ -91,11 +91,12 @@ type resource OpenPlatform implements Platform {
     }
     public const fn DynamicArray<string> arguments() { return commandLine(); }
     // Each file is fetched from `assetHost`; the readers are a native build's.
-    public fn void readThrough(DynamicArray<Owned<FileReader>> readers, const ref string assetHost) {
-        this.files = FileLoader.of(readers: give readers, assetHost: assetHost);
+    public fn void readThrough(DynamicArray<Owned<FileReader>> readers, const ref string assetHost, int32 tries, int64 apart) {
+        this.files = FileLoader.of(readers: give readers, assetHost: assetHost, tries: tries, apart: apart);
     }
     public unsafe fn void ask(FileAsk file) { this.files.ask(file: give file); }
-    public unsafe fn void arrivals(ref DynamicArray<FileArrival> into) { this.files.arrivals(into: into); }
+    // A refused fetch's pause is counted on the platform's own clock.
+    public unsafe fn void arrivals(ref DynamicArray<FileArrival> into) { this.files.arrivals(into: into, now: this.now()); }
     public unsafe fn bool openWindow(const ref string title, int32 width, int32 height, bool noWindow, bool noDraw,
                                      bool focused) {
         if (!openOn(slot: this.window, title: title, width: width, height: height, noWindow: noWindow, focused: focused)) {
@@ -148,8 +149,9 @@ type resource OpenPlatform implements Platform {
         return Optional::Some(value: copy native);
     }
     public const fn DynamicArray<string> arguments() { return commandLine(); }
-    // Each file is read through the source holding it, on the loader thread; the asset host is a web build's.
-    public fn void readThrough(DynamicArray<Owned<FileReader>> readers, const ref string assetHost) {
+    // Each file is read through the source holding it, on the loader thread; the asset host and its tries are a web
+    // build's.
+    public fn void readThrough(DynamicArray<Owned<FileReader>> readers, const ref string assetHost, int32 tries, int64 apart) {
         this.files = FileLoader.of(readers: give readers);
     }
     public unsafe fn void ask(FileAsk file) { this.files.ask(file: give file); }

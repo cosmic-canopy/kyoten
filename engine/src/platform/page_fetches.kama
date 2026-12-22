@@ -17,6 +17,7 @@ extern fn int32 kyoten_fetch_state(int32 id);
 extern fn int32 kyoten_fetch_take(int32 id, UnsafePtr<uint8> into, int32 room);
 extern fn int32 kyoten_fetch_why_length(int32 id);
 extern fn void kyoten_fetch_why(int32 id, UnsafePtr<uint8> into, int32 room);
+extern fn int32 kyoten_fetch_status(int32 id);
 extern fn void kyoten_fetch_forget(int32 id);
 
 // The page's fetch, through js/files.js.
@@ -46,6 +47,8 @@ type resource PageFetches implements Fetches {
         borrow bytes.view() as all { said = decodeLossy(bytes: all.slice(from: 0, count: cast<isize>(n))); }
         return said;
     }
+
+    public unsafe fn int32 status(int32 id) { return kyoten_fetch_status(id: id); }
 
     public unsafe fn void forget(int32 id) { kyoten_fetch_forget(id: id); }
 }
