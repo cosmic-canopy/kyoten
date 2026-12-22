@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-21, the ninety-fifth session's end)
+## Where it stands (2026-12-22, the ninety-sixth session's end)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -672,13 +672,60 @@ Readied at the owner's word ("push and get ready for the next session"). fps' re
 `.siblings` naming it (`f25c407`), then kyoten's five commits; CI's run 50947178387 on `f25c407` started with them, its
 seven jobs running or queued. Every tree is clean and pushed, and each sibling checkout is at `.siblings`' commit.
 
+**The ninety-sixth session** read CI's run 50947178387 on `f25c407`: green on six of its seven jobs, Windows' third part
+the last at 4 h 11 min. GitHub dropped macOS's first part, the only job with browser legs, for want of a runner, so
+filed's page legs on that code ran here: 20 cases in Chrome for Testing, debug and release, none failed. The owner
+decided question 32 in plan mode, (A) as recommended: a gain hook refusing a tree that appears after the first step
+takes the tree back out (`8e5c617`). Step 4's 47 mutations so far ran on worktrees (content-delivery-tool.md § Decided,
+2026-12-21, item 8, names each):
+
+| Verdict | Count |
+|---|---|
+| Caught as the cases stood: two by a trap, and one first written so that it took the file's bytes, caught for the right reason once rewritten | 34 |
+| Caught once their cases were sharpened (`6cc53c6`) | 10 |
+| Equivalent | 3 |
+
+Then built, test-first, in three commits, the loop's half and the tool's start split landing together, as the last
+session found they must:
+- **`appears` read from records** (`6c3dd88`): on the layer, a prefab and a placement, a child's and a misspelt value
+  refused by the engine's reader and the tool's alike. 15 engine cases, 9 red on stubs, and 5 tool refusal cases.
+- **The take-back** (`9e55376`): the generated world runs `onRemove` for the first time. A tree a gain hook refuses is
+  taken back out: its rows' lose hooks run in reverse, each row comes off the end of its table, and its handles answer
+  gone for good. 6 engine cases, 1 red on a stub, and 8 tool cases, 4 red on the tool before it. `retire`'s four
+  mutations: two caught, one once a case was sharpened (`73fe8a9`), one equivalent through the lookup's API.
+- **The loop and the tool's start split** (`38a4670`):
+  - While the first step waits, Output runs at step -1 and draws what has appeared.
+  - Each tree is laid at load, its handles reserved in the start's order, and made once its files are in, its gain
+    hooks then.
+  - A refusal prints once. Before the first step it ends the run only when a `Zone` or `Layer` tree failed; an
+    `Entity` tree fails alone.
+  - `const ref Loading` is Output's alone.
+  - filed draws a splash before any file is in, and a tree whose file is refused fails alone while the run goes on.
+  - 21 engine cases and the wait's rewritten, 22 red on stubs; 12 tool cases and children's rewritten one, red on the
+    tool before it. filed's page legs pass in Chrome for Testing and Firefox, debug and release.
+
+The hello cube's web code rose from 374,539 B to 381,087 B (`ed4f64e`) and fps' from 653,172 B to 668,426 B (fps
+`5a3fe03`), each with its reason. The take-back adds 8,605 B to fps, whose physics remove hooks it runs, and nothing
+to the hello cube. The loop and the split add 7,160 B and 6,649 B, as every game now links `Loading`, its laid trees
+and Output's wait.
+
+Settled at the step, for the owner to object to (content-delivery-tool.md item 8 lists them all):
+- Output's `Time` during the wait is step -1, its dt the frame's real seconds.
+- Every tree's handles are reserved at load, in the start's order, so `children`'s case that a game holding no
+  `Handle` field reserves none now holds the opposite.
+- Every tree is in the origin zone and the layer `main` until KYR-61.
+- An `Entity` tree's refusal never ends the run, before the first step or after it, since when its file arrives is the
+  network's timing.
+- Progress is a `FileArrival` case, which only the web's fetch loader sends.
+
 **Next:**
-- **CI read first:** run 50947178387 on `f25c407`, every leg; macOS's first part, the only job with browser legs,
-  last ran on `b283186`, and it holds filed's page legs, now with the retries.
-- **Step 4's mutations so far, after the push,** on worktrees, each on the fixture of the case it proves: `Loading`'s
-  and the retries', the 15 cases green on stubs among them (`Loading`'s 10 "nothing happens" cases, and the retries'
-  five: none before the pause, none on another 4xx or a status outside them, none on a wrong size or SHA-256, one fetch
-  when no layer says).
+- **CI read first:** the run on this push, every leg. macOS's first part, the only job with browser legs, last ran on
+  `b283186`; filed's page legs ran here on this code instead, in Chrome for Testing and Firefox.
+- **The take-back's and the loop's mutations, after the push,** on worktrees, each on the fixture of the case it
+  proves. The take-back's tool half: its lose hooks' order, `takeBack`'s order, a refused row's own undo, and the 4
+  tool cases green on their first run. The loop's engine half: the wait's Output and dt, the refusal split, `appear()`,
+  `Took`'s report across tries, and `holdingFailed`. Its tool half: `makeAppearing`, the trees' reservation and
+  `Loading`'s needs, and the four refusals of `const ref Loading`.
 - **`@kama/jolt` 0.1.1 is published** (2026-12-22, kama-registry `8665871`, from the Mac), at the owner's word
   (2026-12-16), kama 0.9.1230 being the first release at its floor of 0.9.1165 (kama-jolt's JOLT-16, retired in
   `26c9335`): the registry lists it at tag `v0.1.1`'s `4fb9e8f`, and its tarball's 608 files are the tag's byte for
@@ -741,15 +788,13 @@ seven jobs running or queued. Every tree is clean and pushed, and each sibling c
     `filed` on the page in each browser~~ **built** (the ninety-fourth session, above: `2888f67`, `c002f0b`,
     `0059c5a`), its limit a tick 512 KiB;
   - ~~the states~~: `Loading` and the web's retries **built** (the ninety-fifth session, above: `7f8dc42`,
-    `db10112`); **next, the Windows box's,** `appears` on the one zone and the layer `main`, the loop and the tool's
-    start split together: the `World` contract's refused hand-off and `appear()`; `play.kama`'s refusal split by
-    `started`, `appear()` each tick before the frame, and Output with `extract` during the wait; `appears` in records
-    (on the layer, a prefab and a placement, a child's refused); the generated start split, each pending tree made by
-    `appear()` in the start's order with its gain hooks then, and `Loading` fed; `const ref Loading` classified
-    Output-only; filed extended, and new fixtures for the refusals;
+    `db10112`); ~~`appears` on the one zone and the layer `main`, the loop and the tool's start split together~~
+    **built** (the ninety-sixth session, above: `6c3dd88`, `9e55376`, `38a4670`), with question 32's take-back;
   - the rest of the first step's wait, step 5's: a streaming source holding the simulation, with KYR-61.
 
-  Then parts 2 to 4, then steps 14 and 15.
+  **Next, the Windows box's: part 2,** one mesh of a model placed by a record (`"Mesh": { "model": …, "mesh": … }`),
+  laid out from the code first. It brings the first kind beside `Bytes`, `Model`, whose extensions the build reads
+  through `kama query` now that KY-92 is fixed (`0.9.1232`). Then parts 3 and 4, then steps 14 and 15.
 - **KYR-62's second part, as decided** (components.md § Decided, 2026-12-12), red first, in this order:
   1. ~~the engine's `Found<C>`, the `Current<C>` contract and the `Send<C>` queue in `kyoten::world`, and a `Handle`
      that names no entity, for a field a record leaves out~~ **built** (the seventy-fifth session; components.md

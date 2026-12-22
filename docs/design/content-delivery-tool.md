@@ -1175,6 +1175,77 @@ manifest holds its hash; the id's scheme is still open.
      4.8-stable, Defold 1.14.2, Unity Entities 1.5.0 and Addressables 2.9.1 through the needle-mirror copies of their
      packages; Unreal 5.9 and Roblox from their docs, neither's source being public. Each table's key lines were
      fetched again and checked.
+  8. **Built:**
+     - **`Loading` and the web's retries** (the ninety-fifth session): `Loading` and `Appears` in the frame tier
+       (`7f8dc42`), 42 cases, 32 red on stubs; and the web's retries (`db10112`), 22 cases, 17 red on stubs, filed's
+       page legs holding them in Chrome for Testing, debug and release.
+     - **Their 47 mutations** (the ninety-sixth session), on a worktree of `2302c52`, each on the fixture of the case
+       it proves: the engine's tests natively for `Loading`'s 24 and the retries' 20, and filed's page legs in the
+       pinned Chrome for Testing, debug and release, for `files.js`' 3.
+       - **34 were caught by the cases as they stood.** Two of them make the run trap: a level never named answering
+         the scene's report reads past the levels, and a pause past the most accepted overflows the cast to
+         nanoseconds. One, a wrong size or SHA-256 tried again, first read the file whole to decide, which took its
+         bytes, so it failed every fetch; rewritten to keep what it read, it was caught by the two cases it targets.
+       - **10 survived until their cases were sharpened** (`6cc53c6`), each then caught on a worktree of `6c3dd88`:
+         - a group that appeared handed again;
+         - a block keyed by its layer alone, across zones;
+         - a tree joining a failed group not failing;
+         - a file already arrived left out of a level's count;
+         - bytes counted after a file is whole or refused;
+         - a second arrival of one file counted again;
+         - a file refused after it arrived failing it;
+         - a later refusal overwriting a level's why;
+         - a level with files still to come called loaded;
+         - the retries' pause cut to whole nanoseconds instead of rounded.
+       - **3 are equivalent:**
+         - `appearing` not checking a tree's own state: a waiting group holds only waiting trees;
+         - walking the trees when nothing changed: the flag only saves the walk;
+         - a second ask for one file counted missing twice: its entries balance.
+     - **`appears` read** (the ninety-sixth session, `6c3dd88`): on the layer in `scene.records.json`, and as an
+       entity's own key beside `layer`, on a prefab and on a placement, `Layer` when nothing says. A child's is
+       refused, and so is a misspelt value, by the engine's reader and the tool's in the same words. `Content` answers
+       each start entry's and placement's. 15 engine cases, 9 red on stubs, and 5 tool refusal cases.
+     - **The loop and the tool's start split** (the ninety-sixth session, `38a4670`). They are built together because
+       Output drawing during the wait would otherwise show trees made at load whose files had not arrived.
+       - **The loop:** each tick hands the world what came back, the bytes taken of a file (`FileArrival`'s `Took`,
+         sent by the web's fetch loader), each file whole and each refused. Then `appear()` makes the trees whose
+         files are all in.
+       - **While the first step waits,** Output runs at step -1 over the frame's real seconds and what has appeared
+         is drawn.
+       - **A refusal prints once.** Before the first step it ends the run with 1 only when a `Zone` or `Layer` tree
+         failed. An `Entity` tree fails alone, before the first step or after it.
+       - **The generated start:** at load it lays every tree, reserves every tree's handles in the start's order, and
+         places each in `Loading` with its files' sizes. It keeps each in `LaidTrees` until `Loading` hands it to
+         `makeAppearing`.
+       - **`const ref Loading`** is a parameter Output's processors alone take.
+       - **filed** draws a splash at step -1 before any file is in. A tree that appears alone does so once its file
+         is in, and its file refused fails it alone while the run goes on.
+       - **`children`'s case is rewritten to the new rule.** A game holding no `Handle` field now reserves every
+         tree's handles at load as well, where before it reserved none, and still lifts no path.
+       - **A bug found on the way:** a field naming no file was counted among its tree's files, which failed filed's
+         load. The emitter now leaves it out, as the store's `want` does.
+       - **Counts:** engine cases 21 new and the wait's rewritten, 22 red on stubs. Tool cases 12 new and children's
+         rewritten one, each red on the tool of `9e55376`.
+       - **Checks:** filed's page legs in Chrome for Testing and Firefox, debug and release, 20 cases each, none
+         failed. Over the take-back's commit, the hello cube's web code rises 7,160 B and fps' 6,649 B, each record
+         raised with its reason (`ed4f64e`; fps `5a3fe03`). The take-back adds 8,605 B to fps, whose physics remove
+         hooks it runs, and nothing to the hello cube.
+     - **Settled at the step, unobjected:**
+       - Output's `Time` and `FrameTime` during the wait are step -1, `Time`'s dt the frame's real seconds since the
+         last frame waited through, 0 at the first.
+       - What Output asks of the devices is handed on during the wait.
+       - The first list during the wait is whole. Later ones are whole only when the platform asks, so the first
+         step's list is no longer always whole.
+       - Every tree's handles are reserved at load in the start's order, whether it appears then or later, so a
+         handle never depends on when a file arrives.
+       - Every tree is in the origin zone and the layer `main` until KYR-61.
+       - Progress is a `FileArrival` case, which the web's fetch loader sends, never counting bytes again across
+         tries. Natively a file counts whole as it arrives, until a pack's streaming read (KYR-21).
+       - An `Entity` tree's refusal never ends the run, before the first step or after it. When its file arrives is
+         the network's timing, so whether the run ended would depend on that timing.
+       - Every refusal prints as `kyoten: refused at load: <why>`, before the first step or after it.
+       - A camera claims its view, and a full table refuses its row, when the tree is made, refused between frames as
+         a gain hook's refusal is.
 
 - **2026-12-21, the owner: question 32, (A), a gain hook refusing a tree after the first step takes the tree back
   out** (the ninety-sixth session, laying out step 4's loop from the code; asked in full in the chat, the owner: "A
@@ -1214,3 +1285,22 @@ manifest holds its hash; the id's scheme is still open.
   - **Rejected:** (B), the run ended with 1 until `Destroy` is built, so one bad streamed crate stops the game; (C),
     the tree kept without what its refusing hook would have done, as Godot does, which question 28 rejected for loading
     and physics question 14 for load.
+  - **Built** (the ninety-sixth session, `9e55376`):
+    - **The generated world runs `onRemove` for the first time.** `pass_added` notes which of a row's gain hooks took
+      it. A row refused has those hooks undone in the reverse of the order they ran, never the refusing hook's.
+    - **`takeBack` takes a tree out,** each row newest first, its lose hooks run, then off the end of its table
+      (`unmake`).
+    - **`Lookup.retire` makes a handle answer gone:** it bumps the handle's generation and unplaces its slot, which is
+      not issued again until `Destroy`.
+    - **The loader takes a tree back out** when a row of it is refused: the rows made so far, and the handles reserved
+      for the rest.
+    - **Cases, red first:** 6 engine cases, 1 red on a `retire` that did nothing; `staged` and `physical` 4 each, 2 of
+      each red on the tool before it.
+    - **`retire`'s four mutations,** on a worktree of `9e55376`, the engine's tests natively:
+      - a slot past the lookup's end not refused: caught, the run trapping;
+      - the slot left placed: caught by 2 cases;
+      - a stale handle not refused: caught once a case retired a handle naming a generation its live slot does not
+        hold (`73fe8a9`), as one read from a save or the network may;
+      - the generation not bumped: equivalent through the lookup's API. The slot is unplaced all the same, so every
+        handle of it answers gone; the bump is seen only by `place`'s assert, which no case can hold without trapping.
+    - **After the push:** the tool's mutations of the take-back, and its cases green on their first run.
