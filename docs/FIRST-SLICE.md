@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-21, the ninety-fourth session's end)
+## Where it stands (2026-12-21, the ninety-fifth session's end)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -631,9 +631,50 @@ Testing 157, Firefox 160 and Edge, none failed. Every tree is clean and pushed, 
 `.siblings`' commit; kama-window's, kama-gpu's and kama-graphics' origins are past it (`1b1608a`, `3699981`,
 `6233d57`), moved by their own sessions.
 
+**The ninety-fifth session** found CI's run 50857490363 on `2f4fb5b` green on six of its seven jobs, Windows' third part
+the last at 3 h 34 min; GitHub dropped macOS's first part for want of a runner. Step 4 was laid out from the code and
+the peers read at source: Unity Entities 1.5.0's scene streaming, Bevy's scene spawner, Godot's loader and page,
+Defold's collection proxy, and Addressables' groups. The owner decided questions 28 to 31, each the recommendation, 30
+asked twice (content-delivery-tool.md § Decided, 2026-12-21; `3528794`):
+- an entity is not in the world until it appears: its records are laid and checked at load and its files asked for,
+  and its tree is made between frames once its last file arrives, its gain hooks then;
+- one read, `const ref Loading`, taken by Output's processors alone: each level's state, why and progress;
+- while the first step waits, what has appeared is drawn and Output runs, and the simulation starts with the start's
+  `Zone` and `Layer` blocks;
+- a refusal before the first step ends the run with 1; after it, the file and its levels fail and the run goes on. The
+  web tries a fetch the network failed again.
+
+The owner's loading variants, a loading screen, pop-in, bulk, and Minecraft's void and edge, each map onto these. The
+edge, the player held where the world has not loaded while the rest runs, joined KYR-61's hold as a game's choice.
+
+Then built, test-first:
+- `Loading` and `Appears` in the frame tier (`7f8dc42`): each level, the scene, a zone, a layer, a block and a file,
+  waiting, loaded or failed with why, its files and bytes arrived of those needed, its entities appeared and failed;
+  `appearing()` hands back the trees of the groups ready, in placed order, each once. 42 cases, 32 red on stubs.
+- the web's retries (`db10112`): a fetch the network refused, cut short, or answered 408, 429 or 5xx is let go and
+  fetched again after the pause, keeping its place among the asks, the page handing each refusal's status; any other
+  status, a wrong size and a wrong hash are refused at once. 22 cases, 17 red on stubs; filed's page legs hold it in
+  Chrome for Testing, debug and release: the network's refusal tried 4 times, a 404 never again.
+
+The hello cube's web code rose from 373,390 B to 374,539 B and fps' from 651,622 B to 653,172 B (fps `f27943d`), each
+with its reason, since every web game ticks the page's loader. `Loading` adds nothing: measured at its commit, both
+games' code is the records' to the byte, as no game uses it yet.
+
+Settled at the step, for the owner to object to: the setting is `app.assetRetry: { "tries": 4, "apart": 1 }`, the
+pause in seconds as the input records' times are, each field laid over as `app.window`'s; the pause is counted from the
+tick that saw the refusal, never retried on that tick; and a refusal after more than one try ends `, tried <n> times`.
+
+Found on the way: the loop's half of step 4 cannot land before the tool's start split. The generated world makes every
+row at load today, so Output drawing during the wait would show entities whose files have not arrived, and a refusal
+after the first step would leave a row that should never have appeared. The two are built together next.
+
 **Next:**
-- **CI read first:** Windows' third part on run 50857490363, if it has not ended, and the next push's run, every leg;
-  macOS's first part, the only job with browser legs, last ran on `b283186`.
+- **CI read first:** the run on the ninety-fifth session's push, every leg; macOS's first part, the only job with
+  browser legs, last ran on `b283186`.
+- **Step 4's mutations so far, after the push,** on worktrees, each on the fixture of the case it proves: `Loading`'s
+  and the retries', the 15 cases green on stubs among them (`Loading`'s 10 "nothing happens" cases, and the retries'
+  five: none before the pause, none on another 4xx or a status outside them, none on a wrong size or SHA-256, one fetch
+  when no layer says).
 - **`@kama/jolt` 0.1.1 published,** at the owner's word (2026-12-16), from the Mac with the first kama release at 0.9.1165
   or later (kama-jolt's JOLT-16): the registry's index does not carry a package's floor yet, so a `^0.1.0` resolved on
   a released compiler would pick 0.1.1 and be refused at install. Until then the override stands in, and no lock names
@@ -694,7 +735,13 @@ Testing 157, Firefox 160 and Edge, none failed. Every tree is clean and pushed, 
     measured; the manifests packed; the asset host wired; the tool's host inside `kyoten run --target WASM`, and
     `filed` on the page in each browser~~ **built** (the ninety-fourth session, above: `2888f67`, `c002f0b`,
     `0059c5a`), its limit a tick 512 KiB;
-  - **next, the Windows box's,** the states and `appears` on the one zone and the layer `main` built;
+  - ~~the states~~: `Loading` and the web's retries **built** (the ninety-fifth session, above: `7f8dc42`,
+    `db10112`); **next, the Windows box's,** `appears` on the one zone and the layer `main`, the loop and the tool's
+    start split together: the `World` contract's refused hand-off and `appear()`; `play.kama`'s refusal split by
+    `started`, `appear()` each tick before the frame, and Output with `extract` during the wait; `appears` in records
+    (on the layer, a prefab and a placement, a child's refused); the generated start split, each pending tree made by
+    `appear()` in the start's order with its gain hooks then, and `Loading` fed; `const ref Loading` classified
+    Output-only; filed extended, and new fixtures for the refusals;
   - the rest of the first step's wait, step 5's: a streaming source holding the simulation, with KYR-61.
 
   Then parts 2 to 4, then steps 14 and 15.
