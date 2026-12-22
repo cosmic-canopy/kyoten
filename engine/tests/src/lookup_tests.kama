@@ -130,6 +130,11 @@ fn void retired(ref Tally t) {
     l.retire(who: Handle.of(slot: 9, generation: 0));
     t.verdict(name: "Lookup: retiring a handle already gone, or one naming no slot issued, changes nothing",
               why: gone(l: l, who: again) && at(l: l, who: b, table: 1, chunk: 0, row: 0) && l.count() == 3 ? "" : "something changed");
+    // A handle read from a save or the network may name a generation its slot does not hold.
+    Handle future = Handle.of(slot: b.slot(), generation: b.generation() + 1);
+    l.retire(who: future);
+    t.verdict(name: "Lookup: retiring a handle of a generation its slot does not hold leaves the slot's entity where it is",
+              why: at(l: l, who: b, table: 1, chunk: 0, row: 0) ? "" : "the slot's entity went");
     Handle held = l.reserve();
     l.retire(who: held);
     t.verdict(name: "Lookup: a reserved handle retired before it is placed stays gone",
