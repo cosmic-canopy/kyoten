@@ -5,4 +5,6 @@
     "showSplash": { "phase": "Output", "note": "how the scene's trees and files are loading, each time it moves" } },
   "components": { "Clip": { "note": "two files, each written in records as its path inside the content folder" },
                   "Echo": { "note": "a file in a component with no default ctor, read whole" },
-                  "Splash": { "output": true, "note": "Output's own state: what the splash last showed" } } }
+                  "Splash": { "output": true, "note": "Output's own state: what the splash last showed" },
+                  "Seal": { "onAdd": "sealed", "onRemove": "unsealed",
+                            "note": "refuses its row when its record says so, and says so as it is taken back out" } } }

@@ -231,6 +231,8 @@ unsafe fn void filedTests(ref Tally t, ref Setup s) {
               why: inOrder(ran: ran, first: "filed: every file arrived", later: "clip: slot 0 "));
     t.verdict(name: "filed: and the splash shows the scene loaded once every tree appeared",
               why: printed(ran: ran, line: "splash: slot 8 at step 1: 7 of 7 trees appeared, 0 failed, 6 of 6 files in"));
+    t.verdict(name: "filed: and counts the bytes of each file its trees need at its manifest's size, every one in",
+              why: printed(ran: ran, line: "6 of 6 files in, 1500056 of 1500056 B"));
     t.verdict(name: "filed: a tree that appears alone, once its own file is in, is made and drawn",
               why: printed(ran: ran, line: "heard: slot 9 clip 9 B backing -1 B"));
     // The same through the game's generated `run`, as a game's main calls it: the platform handed each source's
@@ -310,4 +312,33 @@ unsafe fn void filedTests(ref Tally t, ref Setup s) {
           want: 1, says: "filed.json: cannot be read: ");
     t.verdict(name: "filed: the refusal of a manifest that cannot be read names `kyoten generate`",
               why: lost.says(what: ": run `kyoten generate`") && !lost.says(what: "filed: made") ? "" : lost.said());
+
+    // A tree that appears alone refused by a gain hook between frames (content-delivery-tool.md § Decided, 2026-12-21,
+    // question 32): `tardy`, first in `app.start`, so its file is asked for first and is in before the first step,
+    // and made during the wait, its `lid` refused: taken back out, its own remove hook run and its row never drawn; it
+    // fails alone, the splash showing it, and the run goes on, printing the refusal once. The yard places no `tardy`.
+    string records = s.fixture(at: "filed/content/filed.records.json");
+    string yard = s.fixture(at: "filed/content/scenes/yard/zone.0.0.records.json");
+    string recordsWere = read(path: records);
+    string yardWas = read(path: yard);
+    write(path: records, text: recordsWere.replace(old: "\"start\": [\"stepper\",", with: "\"start\": [\"tardy\", \"stepper\",")
+                                          .replace(old: "\"tardy\": { \"WorldTransform\": {}, \"Clip\": { \"clip\": \"voices/late.ogg\" },",
+                                                   with: "\"tardy\": { \"appears\": \"Entity\", \"WorldTransform\": {}, \"Clip\": { \"clip\": \"voices/late.ogg\" }, \"Seal\": {}, \"children\": { \"lid\": { \"RelativeTransform\": {}, \"Seal\": { \"refuse\": true } } },"));
+    write(path: yard, text: "{ \"place\": {\n    \"loud\": { \"prefab\": \"stepper\", \"values\": { \"Clip\": { \"clip\": \"data/loud.bin\" } } },\n    \"splash\": { \"prefab\": \"splash\" } } }\n");
+    Ran sealedRun = s.kyoten(command: "run", game: "filed", more: toTheGame(flags: none(), options: played));
+    write(path: yard, text: yardWas);
+    write(path: records, text: recordsWere);
+    Ran regenerated = generated(s: s);
+    string sealLine = "kyoten: refused at load: content/filed.records.json: `tardy` in `app.start`, child `tardy/lid`: `Seal`'s add hook `filed::sound::sealed` refused it: its seal refuses it, as its record asks";
+    ranAs(t: t, name: "filed: a tree that appears alone, refused by a gain hook between frames, fails alone, and the run goes on",
+          r: sealedRun, want: 0, says: sealLine);
+    isize sealTimes = timesSaid(ran: sealedRun, line: sealLine);
+    t.verdict(name: "filed: and the gain hook's refusal is printed once", why: sealTimes == 1 ? "" : "${sealTimes} times");
+    t.verdict(name: "filed: and the tree is taken back out, its root's remove hook run",
+              why: printed(ran: sealedRun, line: "unsealed: 0"));
+    t.verdict(name: "filed: and its row is never drawn",
+              why: sealedRun.says(what: "heard: slot 0 ") ? clipped(text: sealedRun.said(), most: 2000) : "");
+    t.verdict(name: "filed: and the splash shows it failed, every file in",
+              why: printed(ran: sealedRun, line: ": 6 of 7 trees appeared, 1 failed, 6 of 6 files in"));
+    ranAs(t: t, name: "filed: and the records put back generate as before", r: regenerated, want: 0, says: "");
 }
