@@ -6363,3 +6363,18 @@ the chat that day.
   may be null, its size kept; and a renderer that would upload it again, laid out another way or on another device,
   draws nothing with it and says so once, as a 32-bit float image is refused, until it is given a new image. Bevy's
   image is gone from its assets after extraction, so it has nothing to upload again either.
+- **2026-12-22, the owner: a PNG a base color map draws whose data does not decode is `IMAGE_DATA_INVALID` at its image,
+  an Error, and the load goes on** ("An issue at the image"; kama-graphics `1ec1c73`). Its header reads, so the image
+  phase of `issues()` names nothing, and its data is corrupt or would pass `@kama/image`'s decode limit, 512 MiB in all
+  (its decision 2). Until then its map was listed in `notDrawn()` as read but not drawn yet, with no reason. What the
+  peers do: three.js r187 prints "Couldn't load texture" with the image's uri (`GLTFLoader.js:3499-3504`), and its
+  `loadTextureImage` gives no texture and goes on (`:3389-3393`); Godot (`797b08e`, `gltf_document.cpp`'s
+  `_parse_image_bytes_into_image`) prints "glTF: Couldn't load image index '%d' with its given mimetype" and puts an
+  empty image in its place; Bevy (`f9a0441`, `loader.rs:1273-1280`, `:699`) fails the whole load for an image in a view
+  or a data URI, through `Image::from_buffer(…)?`, and loads a file's image as an asset of its own. **Decided:** the
+  issue at the image, once however many maps name it, in the decoder's words, printed with the rest; the load goes on
+  and the map stays listed, as three.js and Godot go on and say so. A broken image is a fault in the file, and
+  `issues()` is where an author reads the file's faults. glTF-Validator decodes no image's data, so it names none of
+  these, a departure named as `IMAGE_FEATURES_UNSUPPORTED`'s is. **Rejected:** the reason in the map's `notDrawn()`
+  line, which would still read "not drawn yet", a feature to come rather than a broken file; refusing the file, as Bevy
+  does, which loses a model to one bad texture; and leaving it unsaid.
