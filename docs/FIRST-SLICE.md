@@ -840,7 +840,11 @@ fields out in overrides but it does seem a bit messy and I don't want to have ug
 to the recommendation, "one source written whole, as recommended".
 
 **Next:**
-- **CI read first,** on `1c867b6`, every leg, and a red one fixed first.
+- **CI read,** run 51317538996 on `e09bd0e`, which holds `1c867b6`: Windows' and Linux's five jobs green, and both
+  macOS jobs dropped by GitHub before they started ("not acquired by Runner of type hosted"), no failure of kyoten's.
+  macOS part 1 alone runs the browser legs, so the commit's, spin's, ran here on 2026-12-23: `browser:spin` 37 cases
+  green, debug and release in Edge, Firefox 160 and Chrome for Testing, and spin's group with its wasm legs 180. The
+  next push's run holds macOS again; a red one is fixed first.
 - **Part 2's c3,** `Mesh`'s model form in records (`"Mesh": { "model": …, "mesh": … }`), its source written whole
   as question 41 decided, a probe first of how the generated laying holds it as one value: a mesh name lifted at
   load to its place in the file through the manifest's mesh list, which `generate` reads from the file and caches
