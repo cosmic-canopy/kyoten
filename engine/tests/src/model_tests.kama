@@ -76,6 +76,19 @@ fn DynamicArray<uint8> kit() {
     return glbOf(json: json, bin: bin);
 }
 
+// A GLB of one mesh, `dust`, whose one primitive is POINTS, which `@kama/graphics` reads but does not draw yet, and
+// whose POSITION's accessor has no min and max, a rule of glTF's the file breaks and the loader reads past
+// (content-delivery-tool.md § Decided, 2026-12-22, questions 39 and 40).
+fn DynamicArray<uint8> dust() {
+    DynamicArray<uint8> bin = DynamicArray.empty();
+    putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 0.0);
+    putF32(into: ref bin, v: 1.0); putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 0.0);
+    putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 1.0); putF32(into: ref bin, v: 0.0);
+    string json = "{\"asset\":{\"version\":\"2.0\"},\"scene\":0,\"scenes\":[{\"nodes\":[0]}],\"nodes\":[{\"mesh\":0}],\"buffers\":[{\"byteLength\":36"
+        + "}],\"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":36}],\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"}],\"meshes\":[{\"name\":\"dust\",\"primitives\":[{\"attributes\":{\"POSITION\":0},\"mode\":0}]}]}";
+    return glbOf(json: json, bin: bin);
+}
+
 fn bool near(float32 a, float32 b) {
     float32 d = a - b;
     return d < 0.001 && d > -0.001;
@@ -147,10 +160,11 @@ fn void barrelCases(ref Tally t, const ref ModelPrimitive drawn, const ref Model
 }
 
 fn void modelTests(ref Tally t) {
+    DynamicArray<string> heard = DynamicArray.empty();
     t.verdict(name: "Model: reads a GLB or a glTF", why: Model::extensions == "glb gltf" ? "" : "it reads " + Model::extensions);
 
     ModelReader reader = ModelReader.make();
-    Result<Model, Owned<Error>> read = reader.read(bytes: kit());
+    Result<Model, Owned<Error>> read = reader.read(bytes: kit(), notices: ref heard);
     Model m = match (give read) {
         case Ok(value: x): give x;
         case Err(error: e): {
@@ -166,6 +180,8 @@ fn void modelTests(ref Tally t) {
               why: named && shaped ? "" : "it read ${meshes} meshes, named otherwise or shaped otherwise");
     t.verdict(name: "Model: finds a mesh by its name, and answers -1 for one the file does not hold",
               why: m.meshAt(name: "barrel") == 1 && m.meshAt(name: "crate") == 0 && m.meshAt(name: "plank") == -1 ? "" : "it found another");
+    t.verdict(name: "ModelReader: a file it reads whole hands back no notice",
+              why: heard.length() == 0 ? "" : "it handed back " + heard[0]);
     if (!shaped) { return; }
 
     crateCases(t: t, crate: m.meshes()[0].primitives()[0]);
@@ -173,14 +189,33 @@ fn void modelTests(ref Tally t) {
 
     DynamicArray<uint8> junk = DynamicArray.empty();
     foreach (uint8 b in "no model") { junk.add(item: b); }
-    Result<Model, Owned<Error>> no = reader.read(bytes: give junk);
+    Result<Model, Owned<Error>> no = reader.read(bytes: give junk, notices: ref heard);
     string why = match (no) { case Ok(value: _): ""; case Err(error: e): e.message(); };
     t.verdict(name: "ModelReader: a file glTF refuses is refused with the loader's reason",
               why: !why.isEmpty() ? "" : "it read it");
 
+    // What it reads past is handed back, a line each, in the loader's order: what it does not draw yet, then the glTF
+    // rules the file breaks; the loader's own printing off, so the loop says each with the file's path.
+    DynamicArray<string> said = DynamicArray.empty();
+    Result<Model, Owned<Error>> dusty = reader.read(bytes: dust(), notices: ref said);
+    bool points = match (dusty) {
+        case Ok(value: d): d.meshes().length() == 1 && d.meshes()[0].primitives().length() == 1
+            && d.meshes()[0].primitives()[0].topology() == ModelTopology::Points;
+        case Err(error: _): false;
+    };
+    t.verdict(name: "ModelReader: a POINTS primitive is read, its topology glTF's mode", why: points ? "" : "it read it otherwise");
+    bool undrawn = said.length() == 2 && said[0].contains(substring: "/meshes/0/primitives/0, a POINTS primitive")
+        && said[0].contains(substring: "is read but not drawn yet");
+    bool broken = said.length() == 2 && said[1].contains(substring: "/meshes/0/primitives/0/attributes/POSITION")
+        && said[1].contains(substring: "MESH_PRIMITIVE_POSITION_ACCESSOR_WITHOUT_BOUNDS");
+    isize lineCount = said.length();
+    string first = lineCount > 0 ? copy said[0] : "none";
+    t.verdict(name: "ModelReader: hands back what the file holds that it does not draw yet, then the rules the file breaks, a line each",
+              why: undrawn && broken ? "" : "${lineCount} lines, the first: " + first);
+
     Assets<Model> store = Assets.empty();
     Asset<Model> one = Asset::<Model>.at(slot: 4);
-    Result<Unit, Owned<Error>> held = store.hold(asset: one, read: reader.read(bytes: kit()));
+    Result<Unit, Owned<Error>> held = store.hold(asset: one, read: reader.read(bytes: kit(), notices: ref heard));
     t.verdict(name: "Assets: a model's store holds what its reader read",
               why: held.isOk() && store.has(asset: one) && store.getRef(asset: one).meshes().length() == 2 ? "" : "it holds none");
 }

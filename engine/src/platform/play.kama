@@ -201,7 +201,9 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
 
     // What came back since the last tick (content-delivery-tool.md § Decided, 2026-12-20, question 23, and 2026-12-21,
     // questions 29 and 31), handed to the world in the order it came: the bytes taken of a file, a file whole, which it
-    // reads into each store that wants it, and a file refused, by the loader or by its kind's reader.
+    // reads into each store that wants it, and a file refused, by the loader or by its kind's reader. What a file's
+    // readers read past is said with its path, a line each (content-delivery-tool.md § Decided, 2026-12-22, questions 39
+    // and 40).
     fn void takeArrivals() {
         DynamicArray<FileArrival> came = DynamicArray.empty();
         this.platform.arrivals(into: came);
@@ -210,7 +212,9 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
                 case Took(slot: s, bytes: n): { this.world.took(slot: s, bytes: n); }
                 case Refused(slot: s, where: w, what: x): { this.refuse(slot: s, why: w + ": " + x); }
                 case Arrived(slot: s, where: w, bytes: b): {
-                    Optional<string> no = this.world.arrived(slot: s, bytes: give b);
+                    DynamicArray<string> notices = DynamicArray.empty();
+                    Optional<string> no = this.world.arrived(slot: s, bytes: give b, notices: ref notices);
+                    foreach (const ref string notice in notices.iterConst()) { println(s: "kyoten: " + w + ": " + notice); }
                     match (give no) {
                         case Some(value: x): { this.refuse(slot: s, why: w + ": " + x); }
                         case None: { }

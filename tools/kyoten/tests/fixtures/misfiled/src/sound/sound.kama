@@ -33,7 +33,7 @@ type value Hidden {
 type resource Text implements ReadFromBytes<This> {
     DynamicArray<uint8> held;
 
-    public ctor Result<Text, Owned<Error>> read(DynamicArray<uint8> bytes) {
+    public ctor Result<Text, Owned<Error>> read(DynamicArray<uint8> bytes, ref DynamicArray<string> notices) {
         return Result::Ok(value: Text.keep(held: give bytes));
     }
 
@@ -81,12 +81,12 @@ type resource Twice implements AssetKind<This> {
 
 type resource TwiceOnce implements AssetReader<Twice>, Sendable {
     public ctor make() { }
-    public fn Result<Twice, Owned<Error>> read(DynamicArray<uint8> bytes) { return Result::Ok(value: Twice.made()); }
+    public fn Result<Twice, Owned<Error>> read(DynamicArray<uint8> bytes, ref DynamicArray<string> notices) { return Result::Ok(value: Twice.made()); }
 }
 
 type resource TwiceAgain implements AssetReader<Twice>, Sendable {
     public ctor make() { }
-    public fn Result<Twice, Owned<Error>> read(DynamicArray<uint8> bytes) { return Result::Ok(value: Twice.made()); }
+    public fn Result<Twice, Owned<Error>> read(DynamicArray<uint8> bytes, ref DynamicArray<string> notices) { return Result::Ok(value: Twice.made()); }
 }
 
 type resource Tuned implements AssetKind<This> {
@@ -97,7 +97,7 @@ type resource Tuned implements AssetKind<This> {
 type resource TunedReader implements AssetReader<Tuned>, Sendable {
     int32 pitch = 0;
     public ctor make(int32 pitch) { this.pitch = pitch; }
-    public fn Result<Tuned, Owned<Error>> read(DynamicArray<uint8> bytes) { return Result::Ok(value: Tuned.made()); }
+    public fn Result<Tuned, Owned<Error>> read(DynamicArray<uint8> bytes, ref DynamicArray<string> notices) { return Result::Ok(value: Tuned.made()); }
 }
 
 type resource Kept implements AssetKind<This> {
@@ -107,7 +107,7 @@ type resource Kept implements AssetKind<This> {
 
 type resource KeptReader implements AssetReader<Kept>, Sendable {
     public ctor make() { }
-    public fn Result<Kept, Owned<Error>> read(DynamicArray<uint8> bytes) { return Result::Ok(value: Kept.made()); }
+    public fn Result<Kept, Owned<Error>> read(DynamicArray<uint8> bytes, ref DynamicArray<string> notices) { return Result::Ok(value: Kept.made()); }
 }
 
 fn void readsUnread(const ref Assets<Unread> files) { }

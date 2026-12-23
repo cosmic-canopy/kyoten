@@ -69,7 +69,9 @@ type resource Recorder implements World {
     public fn void requests(ref Requests into) { into.reset(players: 1); }
     public fn void extract(ref RenderFrame into, const ref FrameTime at) { }
     // It names no file, and makes no tree.
-    public fn Optional<string> arrived(uint32 slot, DynamicArray<uint8> bytes) { return Optional::None; }
+    public fn Optional<string> arrived(uint32 slot, DynamicArray<uint8> bytes, ref DynamicArray<string> notices) {
+        return Optional::None;
+    }
     public fn void took(uint32 slot, int64 bytes) { }
     public fn void refused(uint32 slot, const ref string why) { }
     public fn DynamicArray<string> appear() { return DynamicArray.empty(); }

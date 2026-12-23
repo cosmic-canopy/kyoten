@@ -5,6 +5,8 @@
 - "crate": a unit box, one primitive, material "wood";
 - "barrel": two primitives, a box body (material "metal") and a thin lid (material "rim");
 - "plank": a flat box, one primitive with no material (glTF's default);
+- "dust": three points, one POINTS primitive with no indices, which `@kama/graphics` reads and does not draw yet, so
+  kyoten says its notice with the file's path (kyoten's content-delivery-tool.md § Decided, 2026-12-22, question 39);
 - with --grid N, a "ground" mesh: an N x N grid of quads, (N+1)^2 vertices, for timing a parse.
 - with --gltf, writes <out>.gltf and <out>.bin beside it instead of one GLB.
 
@@ -77,6 +79,9 @@ class Builder:
         self.accessors.append({"bufferView": view, "componentType": 5125, "count": len(items), "type": "SCALAR"})
         return len(self.accessors) - 1
 
+    def points(self, pos):
+        return {"attributes": {"POSITION": self.vec3(pos)}, "mode": 0}
+
     def primitive(self, shape, material):
         pos, nor, idx = shape
         p = {"attributes": {"POSITION": self.vec3(pos), "NORMAL": self.vec3(nor)}, "indices": self.indices(idx)}
@@ -103,6 +108,7 @@ def main():
         {"name": "crate", "primitives": [b.primitive(box(1, 1, 1), 0)]},
         {"name": "barrel", "primitives": [b.primitive(box(0.8, 1.2, 0.8), 1), b.primitive(box(0.9, 0.1, 0.9, 0.65), 2)]},
         {"name": "plank", "primitives": [b.primitive(box(2, 0.1, 0.3), None)]},
+        {"name": "dust", "primitives": [b.points([(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)])]},
     ]
     if n:
         meshes.append({"name": "ground", "primitives": [b.primitive(grid(n), 0)]})

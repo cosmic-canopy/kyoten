@@ -1674,3 +1674,20 @@ manifest holds its hash; the id's scheme is still open.
      - **Rejected:** (B), `read` returning the asset and its notices together (`Result<Read<K>, …>`), which every reader
        wraps when it has nothing to say and whose refusal carries none; (C), the list on `AssetReader` alone, so a kind
        that reads itself could never say one, two ways and a gap.
+  2. **Built, questions 39 and 40** (the ninety-eighth session):
+     - **The two contracts take the list:** `AssetReader<K>.read(bytes:, notices:)` and `ReadFromBytes`' `ctor
+       read(bytes:, notices:)`, `ref DynamicArray<string> notices`. `Bytes` says nothing. The frame tier's `World`
+       takes it on `arrived(slot:, bytes:, notices:)`, and the generated world hands it to each store's read of the file.
+     - **The loop says each** in `takeArrivals`, a list of its own for each file that arrives, as
+       `kyoten: <path>: <notice>`, the path the arrival's, `content/models/kit.glb`, as a refused file is named.
+     - **`ModelReader` turns the loader's printing off** (`printNoticesMut() = false`) and adds each `GLTF.notDrawn()`
+       item's `message()`, then each `GLTF.issues()` item's, the order the loader printed them in.
+     - **Cases, red first:** the engine's 3 on `dust()`, a GLB built in code whose one POINTS primitive's POSITION has no
+       min or max: the reader hands back the not-drawn line, then the broken rule's, red with the loader printing them
+       itself; a POINTS primitive read with its topology, and a file read whole handing back nothing, each green on its
+       first run, so mutations prove them. modeled's 2, its kit's fourth mesh `dust` written by `make_kit.py`: the run
+       says `kyoten: content/models/kit.glb: glTF: /meshes/3/primitives/0, a POINTS primitive, is read but not drawn
+       yet` and no line of `@kama/graphics`' own, red before it, and the mesh read, green on its first run.
+     - **Web code:** every game links the loop's list and its lines, though neither game names a file: the hello cube
+       381,758 B to 381,553 B, 205 B less in the wasm, and fps 668,690 B to 669,046 B, 356 B more, each measured at the
+       commit before it to the byte and its record written with its reason.

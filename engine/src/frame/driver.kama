@@ -52,7 +52,7 @@ type contract World for value, resource {
     // A file the loader read and checked, at `slot`, handed in between frames (content-delivery-tool.md § Decided,
     // 2026-12-20, question 23): read into each kind's store that wants its slot, and None, or why its kind's reader
     // refused it, which the loop hands back through `refused`.
-    fn Optional<string> arrived(uint32 slot, DynamicArray<uint8> bytes);
+    fn Optional<string> arrived(uint32 slot, DynamicArray<uint8> bytes, ref DynamicArray<string> notices);
     // `bytes` more of the file at `slot` taken, before it is whole, handed in between frames: what each level's progress
     // counts (2026-12-21, question 29).
     fn void took(uint32 slot, int64 bytes);

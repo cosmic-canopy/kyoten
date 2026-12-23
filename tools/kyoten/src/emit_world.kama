@@ -126,8 +126,9 @@ fn string loadingMethods(const ref ImportSet imports) {
 fn string storeMethods(const ref Schedule s, const ref ImportSet imports) {
     string arrayType = imports.nameOf(path: "std::collections::DynamicArray");
     string t = "\n    // A file the loader read, into each kind's store that wants its slot, between frames: none when each took it, else\n";
-    t = t + "    // what the kind refused, which ends the run as a refusal at load does.\n";
-    t = t + "    public fn Optional<string> arrived(uint32 slot, " + arrayType + "<uint8> bytes) {\n";
+    t = t + "    // what the kind refused, which ends the run as a refusal at load does. What each reader reads past goes into\n";
+    t = t + "    // `notices` (content-delivery-tool.md § Decided, 2026-12-22, questions 39 and 40).\n";
+    t = t + "    public fn Optional<string> arrived(uint32 slot, " + arrayType + "<uint8> bytes, ref " + arrayType + "<string> notices) {\n";
     if (s.stores().length() == 0) {
         t = t + "        // It names no file.\n";
         t = t + "        return Optional::None;\n";
@@ -144,7 +145,7 @@ fn string storeMethods(const ref Schedule s, const ref ImportSet imports) {
         string readBy = s.readerOf(kind: k).isEmpty() ? copy kind : "this." + readerField(names: imports, kind: k);
         t = t + "        if (" + store + ".wants(slot: slot)) {\n";
         t = t + "            " + assetType + "<" + kind + "> file_" + kind + " = " + assetType + ".at(slot: slot);\n";
-        t = t + "            match (" + store + ".hold(asset: file_" + kind + ", read: " + readBy + ".read(bytes: " + handed + "))) {\n";
+        t = t + "            match (" + store + ".hold(asset: file_" + kind + ", read: " + readBy + ".read(bytes: " + handed + ", notices: ref notices))) {\n";
         t = t + "                case Ok(value: _): { }\n";
         t = t + "                case Err(error: e): { return Optional::Some(value: \"cannot be read as `" + kind + "`: \" + e.message()); }\n";
         t = t + "            };\n";

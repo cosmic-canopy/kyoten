@@ -59,7 +59,8 @@ fn uint8 main() {
         foreach (FileArrival a in came) {
             match (give a) {
                 case Arrived(slot: slot, where: where, bytes: bytes): {
-                    Optional<string> refusal = world.arrived(slot: slot, bytes: give bytes);
+                    DynamicArray<string> notices = DynamicArray.empty();
+                    Optional<string> refusal = world.arrived(slot: slot, bytes: give bytes, notices: ref notices);
                     match (refusal) { case Some(value: what): { println(s: "filed refused: " + where + ": " + what); return 1; } case None: { } };
                     inSoFar = inSoFar + 1;
                 }

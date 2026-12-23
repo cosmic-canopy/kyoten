@@ -2,7 +2,7 @@
 // itself, such as a tool's baked output or a game's own binary format (content-delivery-tool.md § Decided, 2026-12-19,
 // question 17). Every kind's reader starts from a file's bytes, and this is the kind with no reader of its own.
 //
-// - It reads any file, and an empty file is a file: its read never refuses.
+// - It reads any file, and an empty file is a file: its read never refuses, and says nothing.
 // - Data a game writes as JSON stays in records, which are checked, layered and merged: one way to write data.
 // - Unity's `TextAsset` is the precedent: "if you create a file with the .bytes extension, you can load it as a text
 //   asset and access it through the bytes property" (Unity 6.7's manual).
@@ -15,7 +15,7 @@ type resource Bytes implements ReadFromBytes<This> {
     DynamicArray<uint8> held;
 
     // The file's bytes are kept as they arrived, with no copy.
-    public ctor Result<Bytes, Owned<Error>> read(DynamicArray<uint8> bytes) {
+    public ctor Result<Bytes, Owned<Error>> read(DynamicArray<uint8> bytes, ref DynamicArray<string> notices) {
         return Result::Ok(value: Bytes.keep(held: give bytes));
     }
 

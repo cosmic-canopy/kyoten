@@ -315,7 +315,7 @@ type resource Counter implements World {
     public fn void output(const ref Time time, const ref Handoff newest, const ref FrameTime at) {
         this.log.derefMut().outputAt(step: time.step, dt: time.dt);
     }
-    public fn Optional<string> arrived(uint32 slot, DynamicArray<uint8> bytes) {
+    public fn Optional<string> arrived(uint32 slot, DynamicArray<uint8> bytes, ref DynamicArray<string> notices) {
         return this.log.derefMut().arrivedIn(slot: slot, bytes: bytes);
     }
     public fn void took(uint32 slot, int64 bytes) { this.log.derefMut().saw(what: "T${slot}:${bytes}"); }
@@ -398,7 +398,7 @@ type resource Recorder implements World {
     public fn void constraints(const ref Time time) { }
     public fn void output(const ref Time time, const ref Handoff newest, const ref FrameTime at) { }
     // It names no file, and makes no tree.
-    public fn Optional<string> arrived(uint32 slot, DynamicArray<uint8> bytes) { return Optional::None; }
+    public fn Optional<string> arrived(uint32 slot, DynamicArray<uint8> bytes, ref DynamicArray<string> notices) { return Optional::None; }
     public fn void took(uint32 slot, int64 bytes) { }
     public fn void refused(uint32 slot, const ref string why) { }
     public fn DynamicArray<string> appear() { return DynamicArray.empty(); }

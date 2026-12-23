@@ -11,6 +11,10 @@
 //   as the loader thread reads them natively and the web copies them into wasm memory, after their SHA-256 has matched
 //   the manifest (question 18). A kind that keeps the bytes keeps them without a copy, and one that parses them drops
 //   them. A file it cannot read is refused with the reason, which the loader reports naming the file.
+// - **What a read reads past is said, not refused** (content-delivery-tool.md § Decided, 2026-12-22, questions 39 and
+//   40): each read is handed a list, `notices`, to add a line to for each thing the file holds that it reads past, such
+//   as a model's primitive the renderer does not draw yet. The loop says each with the file's path, as Unity's
+//   importer is handed `AssetImportContext.LogImportWarning`; a reader with nothing to say leaves it alone.
 // - **A kind whose reading needs code outside the simulation's fence is read by an `AssetReader`** in a module above
 //   it, as `Model` is by `kyoten::content`'s reader through `@kama/graphics` (question 33). The kind is in the frame
 //   tier, which names no module above it, so the reader names the kind it reads, and the build finds the one reader of
@@ -26,11 +30,11 @@ type contract AssetKind<T is This> for value, resource {
 
 // A kind read in the simulation, from its file's bytes.
 type contract ReadFromBytes<T is This> for value, resource implements AssetKind<T> {
-    ctor Result<T, Owned<Error>> read(DynamicArray<uint8> bytes);
+    ctor Result<T, Owned<Error>> read(DynamicArray<uint8> bytes, ref DynamicArray<string> notices);
 }
 
 // What reads a kind `K` from its file's bytes outside the simulation. It moves to the loader's thread where there is one,
 // so it is `Sendable`.
 type contract AssetReader<K> for resource implements Sendable {
-    fn Result<K, Owned<Error>> read(DynamicArray<uint8> bytes);
+    fn Result<K, Owned<Error>> read(DynamicArray<uint8> bytes, ref DynamicArray<string> notices);
 }

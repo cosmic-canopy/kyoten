@@ -27,7 +27,7 @@ type value Quiet {
 // A kind of the tests' own: a file's first byte, refusing an empty file, so a case sees a kind's refusal and its reason.
 type value FirstByte implements ReadFromBytes<This> {
     uint8 first;
-    public ctor Result<FirstByte, Owned<Error>> read(DynamicArray<uint8> bytes) {
+    public ctor Result<FirstByte, Owned<Error>> read(DynamicArray<uint8> bytes, ref DynamicArray<string> notices) {
         if (bytes.length() == 0) { return Result::Err(error: EmptyFile.make()); }
         return Result::Ok(value: FirstByte.of(first: bytes[0]));
     }
@@ -95,18 +95,19 @@ fn void wireForm(ref Tally t) {
 fn string extensionsOf<K: AssetKind<K>>() { return K::extensions; }
 
 fn void rawBytes(ref Tally t) {
+    DynamicArray<string> heard = DynamicArray.empty();
     string any = Bytes::extensions;
     t.verdict(name: "Bytes: reads a file of any extension", why: any == "*" ? "" : "it reads only " + any);
     string own = extensionsOf::<FirstByte>();
     t.verdict(name: "AssetKind: a kind's extensions are a constant its contract requires, read through it",
               why: own == "first" ? "" : "it read " + own);
-    Result<Bytes, Owned<Error>> r = Bytes.read(bytes: fileOf(a: 7, b: 9));
+    Result<Bytes, Owned<Error>> r = Bytes.read(bytes: fileOf(a: 7, b: 9), notices: ref heard);
     string kept = match (r) {
         case Ok(value: b): b.bytes().length() == 2 && b.bytes()[0] == 7 && b.bytes()[1] == 9 ? "" : "it kept other bytes";
         case Err(error: e): "it refused the file: " + e.message();
     };
     t.verdict(name: "Bytes: keeps a file's bytes as they are", why: kept);
-    Result<Bytes, Owned<Error>> empty = Bytes.read(bytes: DynamicArray.empty());
+    Result<Bytes, Owned<Error>> empty = Bytes.read(bytes: DynamicArray.empty(), notices: ref heard);
     string read = match (empty) {
         case Ok(value: b): b.bytes().length() == 0 ? "" : "it holds bytes";
         case Err(error: e): "it refused the file: " + e.message();
@@ -115,29 +116,30 @@ fn void rawBytes(ref Tally t) {
 }
 
 fn void store(ref Tally t) {
+    DynamicArray<string> heard = DynamicArray.empty();
     Assets<Bytes> s = Assets.empty();
     Asset<Bytes> three = Asset::<Bytes>.at(slot: 3);
     bool none = !s.has(asset: three) && !s.has(asset: Asset::<Bytes>.none()) && s.length() == 0;
     t.verdict(name: "Assets: an empty store holds no file", why: none ? "" : "it holds one");
 
-    Result<Unit, Owned<Error>> r = s.hold(asset: three, read: Bytes.read(bytes: fileOf(a: 7, b: 9)));
+    Result<Unit, Owned<Error>> r = s.hold(asset: three, read: Bytes.read(bytes: fileOf(a: 7, b: 9), notices: ref heard));
     string read = match (r) { case Ok(value: _): ""; case Err(error: e): "it refused: " + e.message(); };
     bool held = s.has(asset: three) && s.length() == 1 && s.getRef(asset: three).bytes()[1] == 9;
     bool alone = !s.has(asset: Asset::<Bytes>.at(slot: 4)) && !s.has(asset: Asset::<Bytes>.none());
     t.verdict(name: "Assets: hold keeps a file its kind read at its handle's slot alone",
               why: !read.isEmpty() ? read : held && alone ? "" : "it holds it elsewhere, or not at all");
 
-    Result<Unit, Owned<Error>> again = s.hold(asset: three, read: Bytes.read(bytes: fileOf(a: 1, b: 2)));
+    Result<Unit, Owned<Error>> again = s.hold(asset: three, read: Bytes.read(bytes: fileOf(a: 1, b: 2), notices: ref heard));
     bool replaced = again.isOk() && s.length() == 1 && s.getRef(asset: three).bytes()[1] == 2;
     t.verdict(name: "Assets: reading a slot again replaces what it held", why: replaced ? "" : "it kept the first file");
 
     Assets<FirstByte> firsts = Assets.empty();
     Asset<FirstByte> one = Asset::<FirstByte>.at(slot: 1);
-    Result<Unit, Owned<Error>> no = firsts.hold(asset: one, read: FirstByte.read(bytes: DynamicArray.empty()));
+    Result<Unit, Owned<Error>> no = firsts.hold(asset: one, read: FirstByte.read(bytes: DynamicArray.empty(), notices: ref heard));
     string why = match (no) { case Ok(value: _): "it read an empty file"; case Err(error: e): e.message(); };
     t.verdict(name: "Assets: a kind's refusal is handed back with its reason, and nothing is held",
               why: why == "the file is empty" && !firsts.has(asset: one) && firsts.length() == 0 ? "" : why);
-    Result<Unit, Owned<Error>> yes = firsts.hold(asset: one, read: FirstByte.read(bytes: fileOf(a: 5, b: 6)));
+    Result<Unit, Owned<Error>> yes = firsts.hold(asset: one, read: FirstByte.read(bytes: fileOf(a: 5, b: 6), notices: ref heard));
     t.verdict(name: "Assets: a store holds what its own kind's reader read",
               why: yes.isOk() && firsts.getRef(asset: one).value() == 5 ? "" : "it read another way");
 }
@@ -145,6 +147,7 @@ fn void store(ref Tally t) {
 // The files a store waits for (content-delivery-tool.md § Decided, 2026-12-20, question 23): each handle the start's
 // entities name is wanted once, and the world waits until each has arrived.
 fn void wanted(ref Tally t) {
+    DynamicArray<string> heard = DynamicArray.empty();
     Assets<Bytes> s = Assets.empty();
     t.verdict(name: "Assets: a store wanting nothing waits for nothing", why: s.waiting() ? "it waits" : "");
     bool first = s.want(asset: Asset::<Bytes>.at(slot: 3));
@@ -159,28 +162,28 @@ fn void wanted(ref Tally t) {
               why: marks ? "" : "it wants another slot, or not its own");
     t.verdict(name: "Assets: a store waits while a file it wants has not arrived", why: s.waiting() ? "" : "it does not wait");
     bool second = s.want(asset: Asset::<Bytes>.at(slot: 5));
-    Result<Unit, Owned<Error>> r = s.hold(asset: Asset::<Bytes>.at(slot: 3), read: Bytes.read(bytes: fileOf(a: 1, b: 2)));
+    Result<Unit, Owned<Error>> r = s.hold(asset: Asset::<Bytes>.at(slot: 3), read: Bytes.read(bytes: fileOf(a: 1, b: 2), notices: ref heard));
     t.verdict(name: "Assets: and while one of two has not", why: second && s.waiting() ? "" : "it stopped waiting");
-    Result<Unit, Owned<Error>> twice = s.hold(asset: Asset::<Bytes>.at(slot: 3), read: Bytes.read(bytes: fileOf(a: 1, b: 2)));
+    Result<Unit, Owned<Error>> twice = s.hold(asset: Asset::<Bytes>.at(slot: 3), read: Bytes.read(bytes: fileOf(a: 1, b: 2), notices: ref heard));
     t.verdict(name: "Assets: a file read again is not counted as arriving twice",
               why: s.waiting() ? "" : "it stopped waiting with one file still to come");
-    Result<Unit, Owned<Error>> last = s.hold(asset: Asset::<Bytes>.at(slot: 5), read: Bytes.read(bytes: fileOf(a: 3, b: 4)));
+    Result<Unit, Owned<Error>> last = s.hold(asset: Asset::<Bytes>.at(slot: 5), read: Bytes.read(bytes: fileOf(a: 3, b: 4), notices: ref heard));
     t.verdict(name: "Assets: and stops once each has arrived", why: s.waiting() ? "it still waits" : "");
 
     Assets<Bytes> held = Assets.empty();
-    Result<Unit, Owned<Error>> early = held.hold(asset: Asset::<Bytes>.at(slot: 8), read: Bytes.read(bytes: fileOf(a: 1, b: 2)));
+    Result<Unit, Owned<Error>> early = held.hold(asset: Asset::<Bytes>.at(slot: 8), read: Bytes.read(bytes: fileOf(a: 1, b: 2), notices: ref heard));
     bool late = held.want(asset: Asset::<Bytes>.at(slot: 8));
     t.verdict(name: "Assets: a file held before its handle is wanted is not waited for",
               why: late && !held.waiting() ? "" : "it waits for a file it holds");
     Assets<Bytes> unasked = Assets.empty();
     bool asked = unasked.want(asset: Asset::<Bytes>.at(slot: 3));
-    Result<Unit, Owned<Error>> stray = unasked.hold(asset: Asset::<Bytes>.at(slot: 8), read: Bytes.read(bytes: fileOf(a: 1, b: 2)));
+    Result<Unit, Owned<Error>> stray = unasked.hold(asset: Asset::<Bytes>.at(slot: 8), read: Bytes.read(bytes: fileOf(a: 1, b: 2), notices: ref heard));
     t.verdict(name: "Assets: a file not wanted arriving does not end the wait for one that is",
               why: asked && unasked.waiting() ? "" : "it stopped waiting with its own file still to come");
 
     Assets<FirstByte> firsts = Assets.empty();
     bool wants = firsts.want(asset: Asset::<FirstByte>.at(slot: 1));
-    Result<Unit, Owned<Error>> no = firsts.hold(asset: Asset::<FirstByte>.at(slot: 1), read: FirstByte.read(bytes: DynamicArray.empty()));
+    Result<Unit, Owned<Error>> no = firsts.hold(asset: Asset::<FirstByte>.at(slot: 1), read: FirstByte.read(bytes: DynamicArray.empty(), notices: ref heard));
     t.verdict(name: "Assets: a file its kind refused has not arrived", why: wants && firsts.waiting() ? "" : "it stopped waiting");
 }
 

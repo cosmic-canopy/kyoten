@@ -1,6 +1,6 @@
 // The modeled fixture: a model, the second kind of asset (content-delivery-tool.md § Decided, 2026-12-22, question 33).
 // A prop names a GLB of our own, `make_kit.py`'s kit: `crate`, `barrel` of two primitives and `plank`, each a box of 24
-// vertices and 36 indices. `kyoten generate` lists it in the game's asset manifest, `Model`'s extensions read through
+// vertices and 36 indices, and `dust`, three points, which `@kama/graphics` reads and does not draw yet. `kyoten generate` lists it in the game's asset manifest, `Model`'s extensions read through
 // kama's query, and `kyoten::content`'s reader, the one `AssetReader<Model>`, is the generated world's. Run natively, the
 // generated `run` reads the file, the reader parses it through `@kama/graphics` into the frame tier's `Model` before the
 // first step, and a processor reads each mesh from the kind's store.
@@ -37,6 +37,13 @@ unsafe fn void modeledTests(ref Tally t, ref Setup s) {
     t.verdict(name: "modeled: and each of its primitives, in the file's order",
               why: printed(ran: run, line: "model: mesh barrel, 24 vertices 36 indices, 24 vertices 36 indices")
                    + printed(ran: run, line: "model: mesh plank, 24 vertices 36 indices"));
+    t.verdict(name: "modeled: and a POINTS mesh, its vertices drawn in order",
+              why: printed(ran: run, line: "model: mesh dust, 3 vertices 0 indices"));
+    // What the reader reads past, said with the file's path, the loader's own printing off (content-delivery-tool.md
+    // § Decided, 2026-12-22, questions 39 and 40).
+    t.verdict(name: "modeled: what the model's reader reads past is said with the file's path, and the library prints none itself",
+              why: run.says(what: "kyoten: content/models/kit.glb: glTF: /meshes/3/primitives/0, a POINTS primitive, is read but not drawn yet")
+                   && !run.says(what: "@kama/graphics: glTF:") ? "" : run.said());
     t.verdict(name: "modeled: and the prop never appears before its model is held",
               why: run.says(what: "model: none") ? run.said() : "");
 }

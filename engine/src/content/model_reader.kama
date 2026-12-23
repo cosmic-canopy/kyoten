@@ -10,8 +10,10 @@
 // - **Each material is the file's,** its colours turned from glTF's linear factors into sRGB as a record writes them,
 //   by three.js's `LinearToSRGB`, which `@kama/graphics` turns back as it draws. Its alpha is not held until `Material`
 //   has one (its row).
-// - **A file glTF refuses is refused** with the loader's reason; an issue it reads past is printed by the loader's own
-//   notices, and the file read.
+// - **A file glTF refuses is refused** with the loader's reason. What it reads past, a primitive or a material the
+//   library does not draw yet and a glTF rule the file breaks, each at its JSON pointer, is handed back a line each in
+//   `notices`, the loader's own printing off, and the loop says each with the file's path (content-delivery-tool.md
+//   § Decided, 2026-12-22, questions 39 and 40).
 // - A GLB's buffers are its own; a `.gltf`'s other files are question 37's, which hands them in with the model.
 
 import { kyoten::frame::AssetReader, kyoten::frame::Model, kyoten::frame::ModelMesh, kyoten::frame::ModelPrimitive,
@@ -20,6 +22,7 @@ import { kyoten::frame::AssetReader, kyoten::frame::Model, kyoten::frame::ModelM
          graphics::BufferGeometry, graphics::BufferAttribute, graphics::AttributeArray, graphics::MeshStandardMaterial,
          graphics::loaders::GLTFLoader, graphics::loaders::GLTF, graphics::loaders::GLTFError,
          graphics::loaders::GLTFMesh, graphics::loaders::GLTFPrimitive, graphics::loaders::GLTFMode,
+         graphics::loaders::GLTFNotDrawn, graphics::loaders::GLTFIssue,
          graphics::loaders::NoFiles };
 
 export { ModelReader };
@@ -27,16 +30,21 @@ export { ModelReader };
 type resource ModelReader implements AssetReader<Model>, Sendable {
     public ctor make() { }
 
-    public fn Result<Model, Owned<Error>> read(DynamicArray<uint8> bytes) { return modelOf(bytes: bytes); }
+    public fn Result<Model, Owned<Error>> read(DynamicArray<uint8> bytes, ref DynamicArray<string> notices) {
+        return modelOf(bytes: bytes, notices: ref notices);
+    }
 }
 
-// The file's bytes parsed and each mesh copied out.
-unsafe fn Result<Model, Owned<Error>> modelOf(const ref DynamicArray<uint8> bytes) {
+// The file's bytes parsed and each mesh copied out, what the loader read past into `notices`.
+unsafe fn Result<Model, Owned<Error>> modelOf(const ref DynamicArray<uint8> bytes, ref DynamicArray<string> notices) {
     GLTFLoader loader = GLTFLoader.make();
+    loader.printNoticesMut() = false;
     NoFiles none = NoFiles.make();
     Result<GLTF, GLTFError> parsed = loader.parse(bytes: bytes.view(), resolver: none);
     match (give parsed) {
         case Ok(value: gltf): {
+            foreach (const ref GLTFNotDrawn undrawn in gltf.notDrawn().iterConst()) { notices.add(item: undrawn.message()); }
+            foreach (const ref GLTFIssue issue in gltf.issues().iterConst()) { notices.add(item: issue.message()); }
             DynamicArray<ModelMesh> meshes = DynamicArray.empty();
             foreach (const ref GLTFMesh mesh in gltf.meshes().iterConst()) {
                 DynamicArray<ModelPrimitive> prims = DynamicArray.empty();
