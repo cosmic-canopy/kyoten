@@ -774,19 +774,32 @@ Settled at the step, for the owner to object to (content-delivery-tool.md § Dec
 - one reader a kind. Bevy lets several loaders make one type, each by its own extensions (Godot too, not checked),
   so a second reader of `Model` (an FBX one) would then state its own. That form waits for a roadmap row.
 
-Not yet pushed: kyoten is eleven commits ahead of origin's `50227ce`, replayed onto origin's seven, docs alone from the
-Mac and the Linux box, each hash a later commit or doc names renamed with it. It waits for the owner's word.
+Pushed at the owner's word (2026-12-22): kyoten's commits onto origin's `50227ce`, replayed onto origin's seven, docs
+alone from the Mac and the Linux box, each hash a later commit or doc names renamed with it.
+
+**Questions 38 and 39 decided** (the owner: "38 A, 39 A"; content-delivery-tool.md § Decided, 2026-12-22):
+- **38:** an `Entity` tree's refusal never ends the run, a tree made at load included. `startWorld` fails one alone,
+  printed once and failed in `Loading`, the splash showing it, as the loop fails one between frames; only a `Zone` or
+  `Layer` tree's refusal at load ends the run. This amends question 31's line for an `Entity` tree.
+- **39:** a model's notices reach the game with its file's path. Reading the loader after the answer found the package
+  already hands them back (`GLTF.notDrawn()`, `GLTF.issues()`, the printing off by `GLTFLoader.printNoticesMut()`), so
+  no package row: `ModelReader` turns the printing off and hands them back beside the `Model`, and the loop prints each
+  as `kyoten: <path>: <notice>`.
 
 **Next:**
-- **The push, at the owner's word, then CI read first** on its run, every leg.
-- **Questions 38 and 39, asked in the chat:** an `Entity` tree's gain hook refusing it at load ends the run, where the
-  step's settled rule says an `Entity` tree's refusal never does (`startWorld` adds it to the load's refusals); and
-  `@kama/graphics`' glTF notices name no file, so a game reading many models cannot tell which one a notice is about.
-- **c2's mutations, after the push,** on a worktree, each on the fixture of the case it proves. The engine's 14 model
+- **CI read first** on the push's run, every leg, and a red one fixed first.
+- **c2's mutations, in the background,** on a worktree, each on the fixture of the case it proves. The engine's 14 model
   cases, green on their first run: the sRGB turn, a normalized attribute's scale, the indices, the topology, the
   material's factors, a refused file, `meshAt`, the store's `hold` and the extensions. A signed or 16-bit normalized
   attribute has no case yet, the kit's colours being 8-bit unsigned, so expect those to survive until one is added.
   The tool's reader: `implementersOf`, the four refusals, `ReadFromBytes`' skip, and the world's reader field.
+- **Question 38's fix, test-first:** a case in which an `Entity` tree with no file, refused by its gain hook at load
+  (a collider of density 0, physical's shape), fails alone and the run goes on, red on today's `startWorld`; and one
+  in which a `Layer` tree's refusal at load still ends it with 1. The generated `startWorld` is the tool's
+  (`emit_loader.kama`), so the cases are the tool's, on staged or physical.
+- **Question 39's, test-first:** a model file whose primitive the library does not draw yet (POINTS, written by
+  modeled's `make_kit.py`) printing `kyoten: <path>: ` before the notice's own words, and no line from
+  `@kama/graphics` itself; the reader's notices handed back through `AssetReader`, which today returns the asset alone.
 - **Then part 2's c3,** `Mesh`'s model form in records (`"Mesh": { "model": …, "mesh": … }`): a mesh name lifted to
   its place in the file through the manifest's mesh list, which `generate` writes; a name missing or repeated refused
   at build and at load in the same words; `Mesh` no longer requiring `Material`, one with none drawn the missing

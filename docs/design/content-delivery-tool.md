@@ -1163,7 +1163,8 @@ manifest holds its hash; the id's scheme is still open.
   4. **Question 31: a refusal before the first step ends the run; after it, the file and its levels fail and the run
      goes on; and the web tries a fetch that may pass again.**
      - **Before the first step,** a file the start waits for refused, or a start tree's gain hook refusing, ends the run
-       with 1, as question 23 built: the game cannot start.
+       with 1, as question 23 built: the game cannot start. An `Entity` tree's refusal never does, at load included
+       (question 38, 2026-12-22).
      - **After it,** the file fails, with why, and so does every level needing it. Nothing needing it appears, the
        refusal is printed once, and the run goes on; the game reads why in Output (question 29). A gain hook refusing
        a tree that appears after the first step fails that entity the same way, the tree taken back out first, as
@@ -1299,7 +1300,8 @@ manifest holds its hash; the id's scheme is still open.
        - Progress is a `FileArrival` case, which the web's fetch loader sends, never counting bytes again across
          tries. Natively a file counts whole as it arrives, until a pack's streaming read (KYR-21).
        - An `Entity` tree's refusal never ends the run, before the first step or after it. When its file arrives is
-         the network's timing, so whether the run ended would depend on that timing.
+         the network's timing, so whether the run ended would depend on that timing. A tree made at load still ended
+         it until question 38 (2026-12-22).
        - Every refusal prints as `kyoten: refused at load: <why>`, before the first step or after it.
        - A camera claims its view, and a full table refuses its row, when the tree is made, refused between frames as
          a gain hook's refusal is.
@@ -1597,3 +1599,38 @@ manifest holds its hash; the id's scheme is still open.
        count, 5 of its 25, and modeled's 3 of its 7 ("type `Model` has no constructor `read`").
      - **After the push:** the mutations of the engine's 14 model cases, green on their first run, and of the tool's
        reader.
+- **2026-12-22, the owner: questions 38 and 39, each (A)** (the ninety-seventh session, found as part 2's c2 was built
+  and step 4's mutations ran; asked in full in the chat, the owner: "38 A, 39 A").
+  1. **Question 38: an `Entity` tree's refusal never ends the run, a tree made at load included.**
+     - **What it meets:** at load, `startWorld` makes each tree that waits for no file, its rows' gain hooks run as
+       each is made, and every refusal joins the load's: the run ends with 1 before the window opens. A tree waiting
+       for a file is made later, and an `Entity` one refused then fails alone while the run goes on. Question 31's
+       "a start tree's gain hook refusing ends the run with 1" and step 4's settled "an `Entity` tree's refusal never
+       ends the run, before the first step or after it" disagreed for a tree made at load, so a pickup's refused
+       collider ended the game when it named no file and failed the pickup alone when it named one.
+     - **Decided:** `startWorld` fails an `Entity` tree refused at load alone, the refusal printed once and the tree
+       failed in `Loading` and the splash showing it, as the loop fails one between frames. Only a `Zone` or `Layer`
+       tree's refusal at load ends the run, so whether a refusal ends it follows the tree's `appears` alone, never
+       whether it waits for a file. This amends question 31's "a start tree's gain hook refusing ends the run with
+       1" for an `Entity` tree.
+     - **The peers,** from question 31's read: a failed asset never ends Bevy's run (v0.20.1) or Unity Addressables'
+       (2.9.1), and Godot's only when the main scene fails (4.8-stable), the part a `Layer` tree plays here.
+     - **Rejected:** (B), every refusal at load ending the run and the settled line amended instead.
+  2. **Question 39: what `@kama/graphics`' glTF loader says of a file reaches the game with the file's path.**
+     - **What it meets:** `parse` is handed bytes, so its notices, printed to stderr as
+       `@kama/graphics: glTF: <pointer>, <what>`, name no file, and a game reading many models cannot tell which one a
+       notice is about.
+     - **Decided:** the loader's notices come back as data, and kyoten prints each with its file's path, as it prints a
+       refusal.
+     - **Found after the answer, reading the loader:** `@kama/graphics` already hands them back, at kyoten's pinned
+       `123ebe8` as on its origin's `7f7b478`. `GLTF.notDrawn()` lists what it reads and does not draw yet, and
+       `GLTF.issues()` the glTF rules a file breaks, each typed, at its JSON pointer, with glTF-Validator's code.
+       `parse` prints each one's `message()` and nothing else, and only while `GLTFLoader.printNotices()` is on, "off
+       for a program that reads the list itself" (rendering.md § Decided, 2026-12-14). So the package needs no row,
+       and the work is kyoten's, in KYR-10's part 2: `ModelReader`, which leaves the printing on today, turns it off
+       and hands each notice back beside the `Model`, and the loop prints each as `kyoten: <path>: <notice>`, the path
+       the arrival's own, as `takeArrivals` names a refused file.
+     - **The peers** *(general knowledge, not checked)*: three.js's `GLTFLoader` warns through `console.warn`, naming
+       no file, and Bevy's load errors carry the asset's path.
+     - **Rejected:** (B), `parse` taking a name to prefix its own printing, which a game or a test could not route;
+       (C), as it was.
