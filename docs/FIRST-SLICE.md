@@ -830,7 +830,11 @@ a model's mesh, whichever a layer writes replacing the one below whole, a record
 three fields, a named model drawing its mesh, else the shape; (C) two components. The owner (2026-12-22): "you can
 null fields out in overrides but it does seem a bit messy and I don't want to have ugly CSS style cascading issues",
 and "I think typically people would derive from assets in clean and organized ways and hopefully not super deep.
-prefabs are more composites". The peers' read, asked for at the same time, is in the chat; it is asked again with it.
+prefabs are more composites". The peers' read at source, asked for then, is asked with it in the chat (its files
+in `.scratch/s98/peers41/`, machine-local): Godot, Bevy, Unity and three.js hold one mesh reference, a shape a mesh
+like any other, an override replacing it whole, and Bevy's scene patches write a struct's fields alone but an enum
+whole; PlayCanvas holds a discriminator, `type` `'asset'` or `'box'`, beside `asset`, each overridden alone; A-Frame
+and Roblox use two components or classes.
 
 **Next:**
 - **CI read first,** run 51262761331 on `c27f5f9`, every leg, and a red one fixed first.
