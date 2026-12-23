@@ -14,7 +14,8 @@
 //   32): each is laid at load, every refusal of its records the load's, its handles reserved in the start's order, so a
 //   handle never depends on when a file arrives, and its files asked for; `LaidTrees` keeps it until the world's
 //   `Loading` says it appears (`makeAppearing`), at load for one that waits for no file and between frames for the
-//   rest, its gain hooks run then, a refusal taking it back out.
+//   rest, its gain hooks run then, a refusal taking it back out. A `Zone` or `Layer` tree refused at load ends the run,
+//   and an `Entity` one fails alone, said once by the loop as one refused between frames is (2026-12-22, question 38).
 // - **A world component that owns something is made before the world** (physics.md § Decided, 2026-12-06, question
 //   11): a `type resource`, or one that takes a backend, filled by the one the game's root records name. Its settings
 //   start from their `default ctor`, the world record is laid over them, and its `make(settings:)` makes it, a refusal
@@ -1070,12 +1071,14 @@ fn string loaderStartWorld(const ref ImportSet names, const ref string game, con
         t = t + "// component made from its default, then each tree laid, its handles reserved and its files asked for: the start\n";
         t = t + "// list's in its order, then the first scene's placements in placed-name order. Each that waits for no file is made\n";
         t = t + "// now, each camera claiming its player's view, and the rest kept for `appear` as their files come in\n";
-        t = t + "// (content-delivery-tool.md § Decided, 2026-12-21, question 28): how many entities were made, or every refusal.\n";
+        t = t + "// (content-delivery-tool.md § Decided, 2026-12-21, question 28): how many entities were made, or every refusal\n";
+        t = t + "// but an `Entity` tree's, which fails alone (2026-12-22, question 38).\n";
     } else {
         t = t + "// component, then each tree laid, its handles reserved and its files asked for: the start list's in its order,\n";
         t = t + "// then the first scene's placements in placed-name order. Each that waits for no file is made now, each camera\n";
         t = t + "// claiming its player's view, and the rest kept for `appear` as their files come in (content-delivery-tool.md\n";
-        t = t + "// § Decided, 2026-12-21, question 28): how many entities were made, or every refusal.\n";
+        t = t + "// § Decided, 2026-12-21, question 28): how many entities were made, or every refusal but an `Entity` tree's,\n";
+        t = t + "// which fails alone (2026-12-22, question 38).\n";
     }
     t = t + "fn Result<isize, LoadRefusals> startWorld(ref GameWorld world, Prefabs prefabs, const ref Content content"
         + (holdsAssets ? ", const ref AssetTable assets" : "") + ") {\n";
@@ -1137,9 +1140,15 @@ fn string loaderStartWorld(const ref ImportSet names, const ref string game, con
     if (chain == "        ") { t = t + "        " + notBuilt; } else { t = t + "        else " + notBuilt; }
     t = t + "    }\n";
     t = t + "    // Each tree that waits for no file made now, before the window, as every tree was before\n";
-    t = t + "    // (content-delivery-tool.md § Decided, 2026-12-21, question 28); each other kept until its files are in.\n";
-    t = t + "    isize made = makeAppearing(world: world, laid: laid, no: no);\n";
+    t = t + "    // (content-delivery-tool.md § Decided, 2026-12-21, question 28); each other kept until its files are in. An\n";
+    t = t + "    // `Entity` tree refused fails alone, said once by the loop as one refused between frames is; a `Zone` or `Layer`\n";
+    t = t + "    // tree refused ends the run, since the first step could never run, and so does any other refusal (2026-12-22,\n";
+    t = t + "    // question 38).\n";
+    t = t + "    LoadRefusals refusedTrees = LoadRefusals.make();\n";
+    t = t + "    isize made = makeAppearing(world: world, laid: laid, no: refusedTrees);\n";
     t = t + "    world.keep(laid: give laid);\n";
+    t = t + "    if (no.any() || world.cannotStart()) { no.addAll(refusals: refusedTrees); }\n";
+    t = t + "    else { world.sayLater(lines: refusedTrees.lines()); }\n";
     t = t + "    if (no.any()) { return Result::Err(error: give no); }\n";
     t = t + "    return Result::Ok(value: made);\n";
     t = t + "}\n\n";
@@ -1155,8 +1164,9 @@ fn string loaderRun(const ref ImportSet names, const ref string game, const ref 
     t = t + "}\n\n";
     t = t + "// The game's run, which its `main` calls (target-platforms § Decided, questions 1 and 2, and 2026-11-20): the build's\n";
     t = t + "// open platform, the content read at its folders, the prefabs loaded and the first scene placed, then kyoten's loop\n";
-    t = t + "// until the window closes or the run's options end it. A refusal at load is printed, and the run ends with 1; a\n";
-    t = t + "// malformed option is printed before the content is read, and the run ends with 2.\n";
+    t = t + "// until the window closes or the run's options end it. A refusal at load is printed, and the run ends with 1, but\n";
+    t = t + "// an `Entity` tree's, which fails alone, said once by the loop (content-delivery-tool.md § Decided, 2026-12-22,\n";
+    t = t + "// question 38); a malformed option is printed before the content is read, and the run ends with 2.\n";
     t = t + "fn uint8 run() {\n";
     t = t + "    OpenPlatform platform = OpenPlatform.make();\n";
     t = t + "    Optional<RunOptions> optionsRead = runOptions(platform: platform);\n";

@@ -293,6 +293,19 @@ fn void refusals(ref Tally t) {
     int32 wrongPlayer = match (wrong) { case Some(value: s): s.player; case None: -1; };
     t.verdict(name: "readWhole: a refused later subtree is named, and the value keeps what came before it",
               why: wrongPlayer == 2 ? said(no: no, line: "content/cube.records.json: prefab `wrong`, `Seat`: unknown field `plyer`") : "player ${wrongPlayer}");
+
+    // Another's refusals joined, as the generated `startWorld` joins a `Layer` tree's to the load's
+    // (content-delivery-tool.md § Decided, 2026-12-22, question 38).
+    LoadRefusals trees = LoadRefusals.make();
+    trees.add(where: "content/scenes/yard/zone.0.0.records.json", what: "placement `crate`: refused");
+    trees.add(where: "content/cube.records.json", what: "prefab `short`, `Seat`: missing field `player`");
+    trees.add(where: "content/scenes/yard/zone.0.0.records.json", what: "placement `cart`: refused");
+    isize before = no.count();
+    no.addAll(refusals: trees);
+    bool joined = no.count() == before + 2 && no.lines()[before] == "content/scenes/yard/zone.0.0.records.json: placement `crate`: refused"
+        && no.lines()[before + 1] == "content/scenes/yard/zone.0.0.records.json: placement `cart`: refused";
+    t.verdict(name: "LoadRefusals: addAll joins another's refusals after its own, in its order, a line already there not again",
+              why: joined ? "" : all(no: no));
 }
 
 // Within one layer a prefab is written once; a higher layer merges over it by key.

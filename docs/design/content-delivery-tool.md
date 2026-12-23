@@ -1616,6 +1616,22 @@ manifest holds its hash; the id's scheme is still open.
      - **The peers,** from question 31's read: a failed asset never ends Bevy's run (v0.20.1) or Unity Addressables'
        (2.9.1), and Godot's only when the main scene fails (4.8-stable), the part a `Layer` tree plays here.
      - **Rejected:** (B), every refusal at load ending the run and the settled line amended instead.
+     - **Built** (the ninety-eighth session):
+       - **`startWorld` keeps the trees' refusals apart** from the load's: `makeAppearing` is handed a `LoadRefusals`
+         of its own. When the world `cannotStart()`, a `Zone` or `Layer` tree having failed, or when anything else at
+         load was refused, they join the load's (`LoadRefusals.addAll`, each line once, in its order) and the run ends
+         with 1, as before.
+       - **Otherwise the world keeps what they said** (`sayLater`), each `Entity` tree already failed in `Loading` by
+         `treeRefused`, and `appear()` hands it back once, first, so the loop's `appearNow` says each line as it says a
+         tree refused between frames. `startWorld` itself prints nothing.
+       - **Cases, red first:** the engine's `addAll`, 1 case, red on a stub; physical's 3, on `refusedRecord()` with the
+         cart and the crate each written `"appears": "Entity"`: the run goes on and ends 0, each refusal said once, and
+         the walls and the player run on with both trees taken back out. Two were red on the tool before it, the run
+         ending 1; the third, each said once, was green there too, as the run ending 1 also said each once, so a
+         mutation proves it. physical's case of `Layer` trees still ends 1.
+       - **Web code:** every game links the world's kept lines and `addAll`, though neither game refuses a tree: the
+         hello cube 381,087 B to 381,758 B and fps 668,426 B to 668,690 B, all of it in the wasm, each measured at the
+         commit before it to the byte and its record raised with its reason.
   2. **Question 39: what `@kama/graphics`' glTF loader says of a file reaches the game with the file's path.**
      - **What it meets:** `parse` is handed bytes, so its notices, printed to stderr as
        `@kama/graphics: glTF: <pointer>, <what>`, name no file, and a game reading many models cannot tell which one a

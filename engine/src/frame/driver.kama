@@ -60,7 +60,8 @@ type contract World for value, resource {
     // frames (question 31): it fails, and every tree needing it with it.
     fn void refused(uint32 slot, const ref string why);
     // Each tree whose files are all in made now, between frames, before the frame's steps (question 28): what each one
-    // that could not be made whole says, a line each, its tree taken back out (question 32).
+    // that could not be made whole says, a line each, its tree taken back out (question 32), after what each `Entity`
+    // tree refused at load said, once, since it failed alone (2026-12-22, question 38).
     fn DynamicArray<string> appear();
     // Whether a `Zone` or `Layer` tree has neither appeared nor failed: the loop runs no step while one has not.
     const fn bool waiting();

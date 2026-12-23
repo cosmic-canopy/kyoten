@@ -87,8 +87,16 @@ fn string loadingMethods(const ref ImportSet imports) {
     t = t + "    public fn void treeRefused(isize tree, const ref string why) { this.loading.hookRefused(tree: tree, why: why); }\n";
     t = t + "    // The trees laid at load, kept until they appear.\n";
     t = t + "    public fn void keep(" + laidName() + " laid) { this.laid = Optional::Some(value: give laid); }\n";
-    t = t + "    // Each tree whose files are all in made now, between frames: what each that could not be made whole says.\n";
+    t = t + "    // What the `Entity` trees refused at load said, kept for `appear` to hand back once, first, so the loop says it as\n";
+    t = t + "    // it says a tree refused between frames (content-delivery-tool.md § Decided, 2026-12-22, question 38).\n";
+    t = t + "    public fn void sayLater(const ref " + arrayType + "<string> lines) {\n";
+    t = t + "        foreach (const ref string line in lines.iterConst()) { this.unsaid.add(item: copy line); }\n";
+    t = t + "    }\n";
+    t = t + "    // Each tree whose files are all in made now, between frames: what each that could not be made whole says, after\n";
+    t = t + "    // what the trees refused alone at load said, once.\n";
     t = t + "    public fn " + arrayType + "<string> appear() {\n";
+    t = t + "        " + arrayType + "<string> none = " + arrayType + ".empty();\n";
+    t = t + "        " + arrayType + "<string> said = " + imports.nameOf(path: "std::memory::replace") + "(place: this.unsaid, with: none);\n";
     t = t + "        " + imports.nameOf(path: "kyoten::content::LoadRefusals") + " no = " + imports.nameOf(path: "kyoten::content::LoadRefusals") + ".make();\n";
     t = t + "        Optional<" + laidName() + "> held = " + imports.nameOf(path: "std::memory::replace") + "(place: this.laid, with: Optional::None);\n";
     t = t + "        match (give held) {\n";
@@ -98,7 +106,8 @@ fn string loadingMethods(const ref ImportSet imports) {
     t = t + "            }\n";
     t = t + "            case None: { }\n";
     t = t + "        };\n";
-    t = t + "        return copy no.lines();\n";
+    t = t + "        foreach (const ref string line in no.lines().iterConst()) { said.add(item: copy line); }\n";
+    t = t + "        return said;\n";
     t = t + "    }\n";
     t = t + "    // `bytes` more of the file at `slot` taken, which its trees' levels count.\n";
     t = t + "    public fn void took(uint32 slot, int64 bytes) { this.loading.took(slot: slot, bytes: bytes); }\n";
@@ -2385,6 +2394,9 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
     t = t + "    // the trees laid at load that have not appeared (content-delivery-tool.md § Decided, 2026-12-21, questions 28 to 31).\n";
     t = t + "    " + loadingType + " loading = " + loadingType + ".make(layers: GameWorld::sceneLayers());\n";
     t = t + "    Optional<" + laidName() + "> laid = Optional::None;\n";
+    t = t + "    // What the trees refused alone at load said, not yet said: `appear` hands it back first (question 38).\n";
+    t = t + "    " + imports.nameOf(path: "std::collections::DynamicArray") + "<string> unsaid = "
+        + imports.nameOf(path: "std::collections::DynamicArray") + ".empty();\n";
     t = t + "\n";
     // Output's pass alone reads how each tree is loading (content-delivery-tool.md § Decided, 2026-12-21, question 29).
     foreach (Phase p in phases()) {

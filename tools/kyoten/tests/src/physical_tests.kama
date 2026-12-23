@@ -149,6 +149,15 @@ fn string refusedScene() {
         + "    \"crate\": { \"prefab\": \"crate\", \"values\": { \"WorldTransform\": { \"position\": { \"y\": 5 } } } } } }\n";
 }
 
+// The scene a run writes over `physical`'s to place the cart and the crate beside the walls and the player, each
+// appearing alone, an `Entity` tree (content-delivery-tool.md § Decided, 2026-12-22, question 38).
+fn string aloneScene() {
+    return sceneRecord().replace(old: "{ \"place\": {\n",
+        with: "{ \"place\": {\n"
+            + "    \"cart\": { \"prefab\": \"cart\", \"appears\": \"Entity\", \"values\": { \"WorldTransform\": { \"position\": { \"x\": 3, \"y\": 2 } } } },\n"
+            + "    \"crate\": { \"prefab\": \"crate\", \"appears\": \"Entity\", \"values\": { \"WorldTransform\": { \"position\": { \"y\": 5 } } } },\n");
+}
+
 // The scene `physical` holds, which a test writes over for one run, then puts back.
 fn string sceneRecord() {
     return "{ \"place\": {\n"
@@ -376,7 +385,8 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
     // A tree a gain hook refuses, taken back out (content-delivery-tool.md § Decided, 2026-12-21, question 32): the
     // cart's wheel refused, its bed's shape, the cart's own shape and the cart's body are removed, newest first, a
     // row's remove hooks in the reverse of its add hooks' order; the crate's own collider refused, its own body is
-    // removed; then the load is refused, as any refusal before the first step is.
+    // removed; then the load is refused, since each is a `Layer` tree, as the scene's layer `main` makes every tree it
+    // does not say otherwise of, and the first step could never run (question 38).
     write(path: record, text: refusedRecord());
     write(path: scene, text: refusedScene());
     DynamicArray<string> refusing = DynamicArray.empty();
@@ -414,6 +424,34 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
           ok: eightLines && bodyLines[6] == "dynamic: at 0 500 0" && bodyLines[7].startsWith(prefix: "remove body: ")
               && bodyLines[7] != bodyLines[5],
           why: "the bodies' lines: " + seen);
+
+    // The same trees placed to appear alone, `Entity` trees, beside the walls and the player (question 38): each refused
+    // at load fails alone, taken back out as before, its refusal said once, and the run goes on with the rest. Room for
+    // every body made, the cart's and the crate's too.
+    write(path: record, text: refusedRecord().replace(old: "\"bodies\": 4", with: "\"bodies\": 6"));
+    write(path: scene, text: aloneScene());
+    DynamicArray<string> aloneFlags = DynamicArray.empty();
+    Ran alone = s.kyoten(command: "run", game: "physical", more: toTheGame(flags: give aloneFlags, options: physicalOptions()));
+    write(path: scene, text: sceneRecord());
+    write(path: record, text: physicalRecord());
+    ranAs(t: t, name: "physical: an `Entity` tree refused at load fails alone, and the run goes on, its refusal named as before",
+          r: alone, want: 0,
+          says: "kyoten: refused at load: content/scenes/hello/zone.0.0.records.json: placement `cart`, child `cart/wheel`: `Collider`'s add hook `kyoten::physics::addCollider` refused it: ");
+    isize cartSaid = 0;
+    isize crateSaid = 0;
+    foreach (string line in alone.said().split(separator: "\n")) {
+        if (line.contains(substring: "placement `cart`, child `cart/wheel`: `Collider`'s add hook")) { cartSaid = cartSaid + 1; }
+        if (line.contains(substring: "placement `crate`: `Collider`'s add hook")) { crateSaid = crateSaid + 1; }
+    }
+    check(t: t, name: "physical: each `Entity` tree refused at load is said once, as one refused between frames is",
+          ok: cartSaid == 1 && crateSaid == 1, why: "the cart's said ${cartSaid} times, the crate's ${crateSaid}, in: " + alone.said());
+    DynamicArray<string> aloneCounts = linesAfter(text: alone.said(), prefix: "physics: bodies ");
+    isize framesCounted = aloneCounts.length();
+    string aloneCount = framesCounted > 0 ? copy aloneCounts[0] : "";
+    check(t: t, name: "physical: the trees refused alone are taken back out, and the walls and the player run on",
+          ok: framesCounted > 0 && aloneCount.startsWith(prefix: "3 characters 1 statics 3 ")
+              && alone.says(what: "player: x 0 y ") && alone.says(what: "remove body: "),
+          why: "${framesCounted} frames counted, the first `${aloneCount}`, in: " + alone.said());
     write(path: record, text: bodiesRecord());
     write(path: scene, text: bodiesScene());
     DynamicArray<string> bodied = DynamicArray.empty();

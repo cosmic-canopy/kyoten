@@ -351,6 +351,15 @@
       "js": 22314,
       "code": 381087,
       "why": "KYR-10 part 1's step 4, the loop and the tool's start split (the ninety-sixth session): 374,539 B to 381,087 B, 6,508 B more in the wasm and 40 B more in the JS. Every game now links the world's Loading, fed as each file's bytes arrive, the trees laid at load and kept until their files are in, and Output run while the first step waits: 7,160 B over the take-back's commit before it, measured at that commit to the byte. The take-back, a tree a gain hook refuses taken back out, adds nothing to a game holding no remove hook, and the session's commits before it came to 612 B less"
+    },
+    {
+      "date": "2026-12-22",
+      "kama": "0.9.1232+g94f35abb",
+      "emcc": "7.0.4",
+      "wasm": 359444,
+      "js": 22314,
+      "code": 381758,
+      "why": "KYR-10 part 2, question 38 (the ninety-eighth session): 381,087 B to 381,758 B, 671 B more in the wasm and the JS unchanged. An Entity tree refused at load fails alone and the run goes on: startWorld keeps the trees' refusals apart from the load's, and the world keeps what those it failed alone said, handed back first from appear(), so the loop says each once as it says one refused between frames. Every game links the world's unsaid lines and LoadRefusals.addAll, though this one refuses nothing; measured at the commit before it to the byte"
     }
   ]
 }

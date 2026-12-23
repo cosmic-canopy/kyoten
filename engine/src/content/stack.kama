@@ -47,6 +47,13 @@ type resource LoadRefusals implements Error {
         if (!this.lineList.contains(item: line)) { this.lineList.add(item: copy line); }
     }
 
+    // Each of `refusals`' lines after these, in its order, one already here not added again.
+    public fn void addAll(const ref LoadRefusals refusals) {
+        foreach (const ref string line in refusals.lines().iterConst()) {
+            if (!this.lineList.contains(item: line)) { this.lineList.add(item: copy line); }
+        }
+    }
+
     public const fn bool any() { return this.lineList.length() > 0; }
     public const fn isize count() { return this.lineList.length(); }
     public const fn const ref DynamicArray<string> lines() { return this.lineList; }
