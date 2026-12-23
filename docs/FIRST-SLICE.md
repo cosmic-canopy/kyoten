@@ -6875,22 +6875,16 @@ commit:
 - **Next here,** each the owner's first where it is a decision:
   1. **CI on the push,** read as the work goes: run 51271055450 on kama-graphics' `113285d` failed on Linux and Windows
      at `tools/check-features.sh` alone, three FEATURES.md rows measured with the cube still at 219.4 KB after `d65afca`
-     raised its record, mended in `08a0719` (run 51378033536), so a commit that moves a web-size record runs
+     raised its record, mended in `08a0719`, whose run 51378033536 is green on Linux and Windows, macOS in its gate at
+     the readying, the first macOS run since `45d19e3` a runner took, so a commit that moves a web-size record runs
      `tools/check-features.sh` before its push; then the four mutations left open at the texture path, each the owner's
      where it is a question (rendering.md, the built entry): the filter between mip levels and the sampler cache's key
      on it, held by a checkerboard whose levels differ, such as one of two-texel squares drawn between its first and
-     second levels; a source's upload on two devices, by a case that asks for a second; and **the anisotropy, a question
-     for the owner:** WebGPU leaves its filtering to the adapter ("The precise filtering behavior is
-     implementation-dependent"), and its conformance suite fails no implementation on it (gpuweb/cts `4bb3570`,
-     `src/webgpu/api/operation/sampling/anisotropy.spec.ts`: "anisotropic filtering is never guaranteed to occur… If
-     there are no guarantees we can issue warnings instead of failures", a maxAnisotropy of 1 against 16 a `t.warn`, and
-     16 against 1024 alone an `expect`). Recommended to the owner on 2026-12-23: a case on every leg, since a gate runs
-     only the adapters it pins and never any conformant one: a floor seen at a grazing angle, its stripes running into
-     the distance, all three filters linear and mipmapped, keeping the stripes at 16 that it draws grey at 1, after a
-     probe on each adapter the gates run shows it does so; an adapter that ignores anisotropy comes back to the owner,
-     its leg's case skipped by name with a guard. Rejected: a case on a real GPU alone, which CI never runs, so a
-     dropped anisotropy would land green; and none, which leaves unheld a regression a player sees on every floor at a
-     grazing angle;
+     second levels; a source's upload on two devices, by a case that asks for a second; and **the anisotropy, decided**
+     (the owner, 2026-12-23; rendering.md § Decided): a case on every leg, a floor at a grazing angle whose stripes,
+     running into the distance, are kept at an anisotropy of 16 and drawn grey at 1, all three filters linear and
+     mipmapped, after a probe on each adapter the gates run, natively and on the page, shows each does so; one that
+     ignores anisotropy goes to the owner before its leg's case is skipped;
   2. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
      each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then;
   3. **the other 92 at the readying,** `node .scratch/kg-tools/corpus/run92.mjs` once `kg-probe` is rebuilt on the

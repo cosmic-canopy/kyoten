@@ -6454,3 +6454,26 @@ the chat that day.
   - **the refusal of a texture declared after one named as its sampler** (`917632c`) read "the texture `a` takes a name
     another texture's sampler takes", which it does not; it now reads "the texture `a`'s sampler, `a_sampler`, takes
     another texture's name".
+- **2026-12-23, the owner: a texture's anisotropy is held by a case on every leg, what it draws at 16 against at 1**
+  ("if that's the production answer, yes, go with it"; asked as the built entry above left its mutation open). WebGPU
+  leaves the filtering to the adapter: "Anisotropic filtering is enabled when maxAnisotropy is > 1 and the
+  implementation supports it… The precise filtering behavior is implementation-dependent" (gpuweb `865201d`,
+  `index.bs:5861-5873`). Its conformance suite fails no implementation on it (gpuweb/cts `4bb3570`,
+  `src/webgpu/api/operation/sampling/anisotropy.spec.ts`): "Note that anisotropic filtering is never guaranteed to
+  occur, but we might be able to test some things. If there are no guarantees we can issue warnings instead of
+  failures"; its `anisotropic_filter_checkerboard` gives a `t.warn` where a maxAnisotropy of 1 and of 16 draw alike, and
+  fails only where 16 and 1024 draw apart; and `anisotropic_filter_mipmap_color` takes its maxAnisotropy of 4 as
+  `_generateWarningOnly`. A suite that must pass every conformant adapter can do no more, but a gate runs only the
+  adapters it pins.
+  - **Decided:** a case on every leg, a floor seen at a grazing angle, its stripes running into the distance, all three
+    filters linear and mipmapped, whose far rows keep the stripes at an anisotropy of 16 that they draw grey at 1.
+    Anisotropic filtering reads a finer mip level and averages along the floor's depth, which the stripes do not vary
+    along, so it keeps them where the level the depth alone chooses greys them. The case holds what anisotropy is for,
+    not an adapter's pixels, so it needs no golden. First, a probe on each adapter the gates run, natively and on the
+    page, shows each does so; one that ignores anisotropy comes back to the owner, its leg's case then skipped by name
+    with a guard that fails a run skipping any other, as `@kama/window`'s trusted-input cases are under `kama run`. This
+    is the production answer: it is what a player sees on every leg CI runs, held the same on every run since each leg's
+    adapter is pinned.
+  - **Rejected:** a case on a real GPU alone, which CI never runs, so a dropped anisotropy would land green; none, which
+    leaves unheld a regression a player sees on every floor at a grazing angle; and a golden of the floor, which holds
+    one adapter's pixels where the case holds the effect, and waits on how Windows' WARP goldens get written.
