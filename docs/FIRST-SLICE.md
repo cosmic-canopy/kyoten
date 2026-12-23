@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-22, the ninety-seventh session's end)
+## Where it stands (2026-12-22, the ninety-eighth session's end)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -790,27 +790,62 @@ for want of a runner.
   no package row: `ModelReader` turns the printing off and hands them back beside the `Model`, and the loop prints each
   as `kyoten: <path>: <notice>`.
 
+**The ninety-eighth session** read CI's run 51214899611 on `94ff5d5`: two of its seven jobs green, macOS part 1 with
+the browser legs and Windows part 3, and five red, every one on two cases still holding the tool's cache format 8
+after c1 raised it to 9: spin's of an answer of another format and wrongstage's of the keys cached for `solver`. Both
+hold 9 since `7016a4a`. The owner decided question 40, (A) (`feaebc8`; content-delivery-tool.md § Decided,
+2026-12-22): each read is handed a list for what it reads past. Then built, test-first:
+- **Question 38** (`e07d06e`): an `Entity` tree refused at load fails alone and the run goes on. `startWorld` keeps
+  the trees' refusals apart, and the world keeps what each said for the loop's `appear` to say once, as it says one
+  refused between frames; a `Zone` or `Layer` tree's, or any other refusal at load, still ends the run with 1.
+  physical's 3 cases on `Entity` trees, 2 red on the tool before it.
+- **Questions 39 and 40** (`aa8db18`): `AssetReader<K>.read` and `ReadFromBytes`' `ctor read` take
+  `ref DynamicArray<string> notices`, the world's `arrived` hands it to each read, and the loop says each line as
+  `kyoten: content/models/kit.glb: glTF: …`. `ModelReader` turns `@kama/graphics`' printing off and hands back
+  `notDrawn()`'s items, then `issues()`'. The engine's case on a POINTS GLB and modeled's on its kit's new `dust` mesh
+  were red before it.
+- **c2's mutations** (55, on a worktree of `da2f24a`): 39 caught, the emissive's intensity equivalent, and 15
+  survived, each a form the cases held none of. `ad69645` adds them: the engine's `kinds()`, a GLB of every topology,
+  index width and normalized scale; misfiled's reader with a private `make()`; modeled's reader that counts its reads
+  (content-delivery-tool.md § Decided, 2026-12-22, item 8).
+
+The web code, each record written with its reason and measured at the commit before it to the byte: the hello cube
+381,087 B to 381,758 B for 38, then 381,553 B for 39; fps 668,426 B to 668,690 B, then 669,046 B (fps `0cf58d1`,
+`55cf5ab`). Every game links 38's kept lines and 39's notices list, though neither names a file.
+
+Pushed at the owner's word (2026-12-22): fps to `55cf5ab`, then kyoten to `c27f5f9`, rebased onto five docs commits
+from the Linux box. The `.siblings` commit's message names `ac6a8ff` and `bcf84b0`, the pre-rebase hashes of
+`e07d06e` and `aa8db18`. CI's run is 51262761331.
+
+**Still running at the session's end:** the second mutation run, on the worktree `../kyoten-s98m` at `8a7752b`, the
+code of `ad69645` before the rebase: 4 baselines, then c2's 15 survivors on their sharpened cases, question 38's 9 on
+physical and the engine, and question 39's 9 on the engine and modeled (`.scratch/s98/m3/mutate.py`, its log
+`mut-m3.log`, machine-local). Expected to survive: 38's A3, another refusal at load beside an `Entity` tree's, which
+no fixture holds. 38's said-once case, green on the old tool too, is proved by A6 and A8.
+
+**Question 41 is open,** raised laying out c3: how one `Mesh` holds a built-in shape or one mesh of a model. Records
+are laid over a component's defaults field by field, in layers, so a `Mesh` holding `shape`, `model` and `mesh` side
+by side keeps a base's `model` under a variant that writes `"shape": "Box"`. (A), recommended: one source, a shape or
+a model's mesh, whichever a layer writes replacing the one below whole, a record writing both refused at build; (B)
+three fields, a named model drawing its mesh, else the shape; (C) two components. The owner (2026-12-22): "you can
+null fields out in overrides but it does seem a bit messy and I don't want to have ugly CSS style cascading issues",
+and "I think typically people would derive from assets in clean and organized ways and hopefully not super deep.
+prefabs are more composites". The peers' read, asked for at the same time, is in the chat; it is asked again with it.
+
 **Next:**
-- **CI read first,** run 51214899611 on `94ff5d5`, every leg, and a red one fixed first.
-- **c2's mutations, in the background,** on a worktree, each on the fixture of the case it proves. The engine's 14 model
-  cases, green on their first run: the sRGB turn, a normalized attribute's scale, the indices, the topology, the
-  material's factors, a refused file, `meshAt`, the store's `hold` and the extensions. A signed or 16-bit normalized
-  attribute has no case yet, the kit's colours being 8-bit unsigned, so expect those to survive until one is added.
-  The tool's reader: `implementersOf`, the four refusals, `ReadFromBytes`' skip, and the world's reader field.
-- **Question 38's fix, test-first:** a case in which an `Entity` tree with no file, refused by its gain hook at load
-  (a collider of density 0, physical's shape), fails alone and the run goes on, red on today's `startWorld`; and one
-  in which a `Layer` tree's refusal at load still ends it with 1. The generated `startWorld` is the tool's
-  (`emit_loader.kama`), so the cases are the tool's, on staged or physical.
-- **Question 39's, test-first:** a model file whose primitive the library does not draw yet (POINTS, written by
-  modeled's `make_kit.py`) printing `kyoten: <path>: ` before the notice's own words, and no line from
-  `@kama/graphics` itself; the reader's notices handed back through a list each read is handed, on `AssetReader` and
-  `ReadFromBytes` alike (question 40, decided (A) at the ninety-eighth session's start; content-delivery-tool.md
-  § Decided, 2026-12-22).
-- **Then part 2's c3,** `Mesh`'s model form in records (`"Mesh": { "model": …, "mesh": … }`): a mesh name lifted to
-  its place in the file through the manifest's mesh list, which `generate` writes; a name missing or repeated refused
-  at build and at load in the same words; `Mesh` no longer requiring `Material`, one with none drawn the missing
-  magenta; and the hello cube's and fps' blocks writing `"Material": {}`, each game's lines record written with its
-  reason. Then c4, the platform drawing a model's mesh; c5, a `.gltf`'s other files; and c6, the loader thread.
+- **CI read first,** run 51262761331 on `c27f5f9`, every leg, and a red one fixed first.
+- **The second mutation run read:** its verdicts into content-delivery-tool.md, item 8's built entry for c2's and the
+  built entries of questions 38 and 39 for theirs, and a survivor sharpened red first. If the run was cut short, run
+  the rest from the index reached, in a UCRT64 login shell: `python -I .scratch/s98/m3/mutate.py
+  C:/Users/Matt/Documents/kyoten-s98m <index>...`. Then remove the worktree, its `.kama/deps` junctions unlinked
+  first, with fps' worktree inside it (`git -C examples/games/fps worktree remove`).
+- **Question 41's answer, then part 2's c3,** `Mesh`'s model form in records (`"Mesh": { "model": …, "mesh": … }`): a
+  mesh name lifted at load to its place in the file through the manifest's mesh list, which `generate` reads from the
+  file and caches with its hash, as an `Asset`'s path is lifted to its slot, so no component holds a string; a name
+  missing or repeated refused at build and at load in the same words; `Mesh` no longer requiring `Material`, one with
+  none drawn the missing magenta; and the hello cube's and fps' blocks writing `"Material": {}`, each game's lines
+  record written with its reason. Then c4, the platform drawing a model's mesh; c5, a `.gltf`'s other files; and c6,
+  the loader thread.
 - **`@kama/jolt` 0.1.1 is published** (2026-12-22, kama-registry `8665871`, from the Mac), at the owner's word
   (2026-12-16), kama 0.9.1230 being the first release at its floor of 0.9.1165 (kama-jolt's JOLT-16, retired in
   `26c9335`): the registry lists it at tag `v0.1.1`'s `4fb9e8f`, and its tarball's 608 files are the tag's byte for
@@ -880,7 +915,8 @@ for want of a runner.
   **Part 2, the Windows box's, is under way,** one mesh of a model placed by a record (`"Mesh": { "model": …, "mesh":
   … }`), its questions 33 to 37 decided (`e33e0ae`): ~~c1, a kind's extensions read by the build~~ **built**
   (`9cd4b59`); ~~c2, `Model` and its reader~~ **built** (`0a3d6d1`, `a8508aa`), both in the ninety-seventh session,
-  above. Next c3 to c6, as the list above says, then parts 3 and 4, then steps 14 and 15.
+  above, and the questions they raised, 38 to 40, built in the ninety-eighth (`e07d06e`, `aa8db18`). Next c3 to c6,
+  as the list above says, question 41 first, then parts 3 and 4, then steps 14 and 15.
 - **KYR-62's second part, as decided** (components.md § Decided, 2026-12-12), red first, in this order:
   1. ~~the engine's `Found<C>`, the `Current<C>` contract and the `Send<C>` queue in `kyoten::world`, and a `Handle`
      that names no entity, for a field a record leaves out~~ **built** (the seventy-fifth session; components.md

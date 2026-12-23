@@ -12,7 +12,9 @@ ninety-first session by laying out the manifest, are decided (2026-12-19): in de
 sits, through the source holding it, and a path names the highest source's file. Questions 22 to 32, raised by building
 the load, are decided (2026-12-20 and 21), and so are questions 33 to 37, raised by laying out part 2, a model's mesh
 (2026-12-22): a model read once outside the simulation's fence into plain data, the file's materials, a missing or
-repeated mesh name refused at build, natively read on the loader thread, and a `.gltf`'s files its own.
+repeated mesh name refused at build, natively read on the loader thread, and a `.gltf`'s files its own. Questions 38
+to 40, raised by building it, are decided and built (2026-12-22). Question 41, how one `Mesh` holds a built-in shape
+or a model's mesh, raised by laying out part 2's c3, is open (FIRST-SLICE.md § Where it stands).
 
 ## What the vision asks
 
@@ -1553,6 +1555,10 @@ manifest holds its hash; the id's scheme is still open.
        - the kind's extension not lowered, and the placement check not skipping a type that states none: both
          survived, since every kind stated lower case and no placement set such a field. misfiled's `Text` now states
          `"TXT"` and a placement sets `Noted` (`f96c466`), and both are caught, by 2 cases and by 3.
+     - **Found by CI** (run 51214899611, the ninety-eighth session): c1 raised the tool's `cacheFormat()` to 9, a type's
+       string constants cached, and two cases still held 8, spin's of an answer of another format and wrongstage's of
+       the keys cached for `solver`, red on five of seven jobs. Both hold 9 since `7016a4a`, wrongstage's entry ending
+       `"constants":{}`.
   8. **Built, the model** (the ninety-seventh session, `0a3d6d1` and `a8508aa`):
      - **A kind and how it is read are two contracts.**
        - `AssetKind` states the extensions alone.
@@ -1599,6 +1605,22 @@ manifest holds its hash; the id's scheme is still open.
        count, 5 of its 25, and modeled's 3 of its 7 ("type `Model` has no constructor `read`").
      - **After the push:** the mutations of the engine's 14 model cases, green on their first run, and of the tool's
        reader.
+     - **Its mutations** (the ninety-eighth session, on a worktree of `da2f24a`, each on the cases it proves): 55, 39
+       caught at once. One is equivalent: the emissive's intensity left unread, since no `@kama/graphics` loader sets
+       `emissiveIntensity`, so it is always the material's 1.0, which is `Material`'s too. 15 survived, each on a form
+       the cases held none of: question 39's POINTS primitive (`aa8db18`) holds the points topology, and `ad69645`
+       adds the rest:
+       - the engine's `kinds()`, a second GLB built in code: lines on 32-bit indices, a line loop on 8-bit, a line strip
+         whose texture coordinates are normalized 16-bit, and a fan with a normalized signed byte, a normalized signed
+         16-bit held exactly, since its scale's mistake is below the cases' tolerance, and a uint32 attribute, which glTF
+         allows for none and the loader reads all the same, beside a colour in sRGB's linear segment: the sRGB turn's
+         linear segment, the normalized uint16, int8 and int16 scales, `atLeastMinusOne`, a uint32 attribute, 32- and
+         8-bit indices, and the line, loop, strip and fan topologies, 12 in all;
+       - misfiled's `Hushed`, whose reader's `make()` is private: the public check;
+       - modeled's `Tag`, whose reader counts what it reads, two files of it, so a reader made for each file in place
+         of the world's one shows.
+       Their second run, with question 38's and 39's, is FIRST-SLICE's.
+
 - **2026-12-22, the owner: questions 38 and 39, each (A)** (the ninety-seventh session, found as part 2's c2 was built
   and step 4's mutations ran; asked in full in the chat, the owner: "38 A, 39 A").
   1. **Question 38: an `Entity` tree's refusal never ends the run, a tree made at load included.**
@@ -1616,7 +1638,7 @@ manifest holds its hash; the id's scheme is still open.
      - **The peers,** from question 31's read: a failed asset never ends Bevy's run (v0.20.1) or Unity Addressables'
        (2.9.1), and Godot's only when the main scene fails (4.8-stable), the part a `Layer` tree plays here.
      - **Rejected:** (B), every refusal at load ending the run and the settled line amended instead.
-     - **Built** (the ninety-eighth session):
+     - **Built** (the ninety-eighth session, `e07d06e`):
        - **`startWorld` keeps the trees' refusals apart** from the load's: `makeAppearing` is handed a `LoadRefusals`
          of its own. When the world `cannotStart()`, a `Zone` or `Layer` tree having failed, or when anything else at
          load was refused, they join the load's (`LoadRefusals.addAll`, each line once, in its order) and the run ends
@@ -1674,7 +1696,7 @@ manifest holds its hash; the id's scheme is still open.
      - **Rejected:** (B), `read` returning the asset and its notices together (`Result<Read<K>, …>`), which every reader
        wraps when it has nothing to say and whose refusal carries none; (C), the list on `AssetReader` alone, so a kind
        that reads itself could never say one, two ways and a gap.
-  2. **Built, questions 39 and 40** (the ninety-eighth session):
+  2. **Built, questions 39 and 40** (the ninety-eighth session, `aa8db18`):
      - **The two contracts take the list:** `AssetReader<K>.read(bytes:, notices:)` and `ReadFromBytes`' `ctor
        read(bytes:, notices:)`, `ref DynamicArray<string> notices`. `Bytes` says nothing. The frame tier's `World`
        takes it on `arrived(slot:, bytes:, notices:)`, and the generated world hands it to each store's read of the file.
