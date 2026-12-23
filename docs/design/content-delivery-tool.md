@@ -14,7 +14,7 @@ the load, are decided (2026-12-20 and 21), and so are questions 33 to 37, raised
 (2026-12-22): a model read once outside the simulation's fence into plain data, the file's materials, a missing or
 repeated mesh name refused at build, natively read on the loader thread, and a `.gltf`'s files its own. Questions 38
 to 40, raised by building it, are decided and built (2026-12-22). Question 41, how one `Mesh` holds a built-in shape
-or a model's mesh, raised by laying out part 2's c3, is open (FIRST-SLICE.md § Where it stands).
+or a model's mesh, raised by laying out part 2's c3, is decided (2026-12-23): one source, written whole.
 
 ## What the vision asks
 
@@ -1731,3 +1731,47 @@ manifest holds its hash; the id's scheme is still open.
        own printing left on, what it does not draw or the rules a file breaks not handed back, the two in the other
        order, a notice handed back for every file, a POINTS primitive dropped, a notice said without its file's path
        or never said, and each read handed the loop's list in place of one of its own.
+
+- **2026-12-23, the owner: question 41, (A), one source written whole** (the ninety-eighth session, raised laying out
+  part 2's c3 from the code; asked in full in the chat with the peers' read at source, the owner: "one source written
+  whole, as recommended"). Asking, the owner: "you can null fields out in overrides but it does seem a bit messy and I
+  don't want to have ugly CSS style cascading issues", and "I think typically people would derive from assets in clean
+  and organized ways and hopefully not super deep. prefabs are more composites".
+  1. **Question 41: one `Mesh` holds a built-in shape or one mesh of a model, and a record writes it whole.**
+     - **What it meets:** records are laid over a component's `default ctor` field by field, in layers (the engine's
+       content, the game's, a base prefab, a variant, a placement's `values`), a field a layer leaves out keeping the
+       one below. `Mesh` holds `shape` alone, and c3 adds the model form decided with question 33,
+       `"Mesh": { "model": "models/kit.glb", "mesh": "crate" }`. As three fields side by side, a placement writing
+       `"Mesh": { "shape": "Box" }` over a prefab drawing the kit's crate would keep the prefab's `model` and `mesh`,
+       and draw the crate, unless it wrote each of them `null`.
+     - **Decided:** what `Mesh` draws is one value, its source: a built-in shape, or a model and one of its meshes.
+       A record writes it in either form, as decided: `"Mesh": { "shape": "Box" }` or
+       `"Mesh": { "model": "models/kit.glb", "mesh": "crate" }`. A layer that writes any of `shape`, `model` and
+       `mesh` writes the source whole and replaces the one below it, whichever form that was, so a variant or a
+       placement switches between them with no `null`. A layer that writes none of them keeps the source below. A
+       field of `Mesh` beside the source, such as GFX-4's `castShadows`, is laid field by field as every field is.
+       `"Mesh": null` still drops the component.
+     - **Refused, at build and at load in the same words:** a record writing both forms, `model` without `mesh`, and
+       `mesh` without `model`. A variant changing only the mesh writes the model too.
+     - **How the generated laying holds the source as one value** is laid out with c3 from the code, a probe first.
+     - **The peers,** read at source (2026-12-22, the files kept in `.scratch/s98/peers41/`, machine-local):
+
+       | Peer | What holds the mesh | A built-in shape and a file's mesh | An override |
+       |---|---|---|---|
+       | Godot 4.8 | `MeshInstance3D.mesh`, a `Ref<Mesh>` | one property: its hint lists `BoxMesh` with `ArrayMesh` and `Mesh` (`mesh_instance_3d.cpp` 938), `BoxMesh` a `PrimitiveMesh`, a `Mesh` (`primitive_meshes.h` 45, 161) | an instance saves what has changed (`packed_scene.cpp` 920), a resource by its reference, so `mesh` whole |
+       | Bevy 0.20.1 | `Mesh3d(Handle<Mesh>)` | one handle: a `Cuboid` is made into a `Mesh` asset (`bevy_mesh`'s `primitives/dim3/cuboid.rs`) | a scene's patch "sets only the `width` field" of a struct, but "Enums require specifying every field" (`crates/bevy_scene/src/lib.rs` 242, 285) |
+       | Unity 6000.0 | `MeshFilter.sharedMesh`, a `Mesh` | one reference: a built-in cube is a mesh among the built-in resources | an override per property, a reference one value; "If your project has many instance overrides, it can be hard to track which changes take effect, so consider using prefab variants" (the Manual's Prefab instance overrides) |
+       | three.js r188 | `Mesh.geometry` | one object: `BoxGeometry extends BufferGeometry` | no prefabs |
+       | PlayCanvas (engine `25f61f0`) | the render component's `type` beside its `asset` | a discriminator, `'asset'\|'box'\|…`, `asset` read only when `type` is `'asset'` (the render component's `component.js` 67, 298–307) | an override per field |
+       | A-Frame 1.8.0 | the `geometry` or the `gltf-model` component | two components, each setting the entity's one `'mesh'` object, the later replacing the earlier | a mixin's properties merged one by one |
+       | Roblox | `Part.Shape` or `MeshPart.MeshId` | two classes | not checked |
+
+       None documents a limit on how deep variants go.
+     - **Rejected:**
+       - (B) three fields side by side, a named model drawn over the shape: a base's `model` lingers under a layer
+         writing a shape until it is written `null`, the cascade the owner ruled out, and no peer holds a shape and a
+         file's mesh as separate fields that both stay live;
+       - (C) two components, a shape's and a model's, as A-Frame and Roblox have: two ways to draw one thing, a layer
+         switching by dropping one and adding the other, and the decided `"Mesh": { "model": … }` form changed;
+       - (D) a discriminator beside the fields, PlayCanvas's `type`: each field laid alone with no `null`, but the
+         decided form gains `"shape": "Model"`, and a model's fields lie inert in the records under any other shape.

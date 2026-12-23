@@ -829,24 +829,22 @@ worktree of `8a7752b`, the code of `ad69645` before the rebase, caught each of i
 
 Both worktrees are removed, fps' inside the first, their `.kama/deps` junctions unlinked first.
 
-**Question 41 is open,** raised laying out c3: how one `Mesh` holds a built-in shape or one mesh of a model. Records
-are laid over a component's defaults field by field, in layers, so a `Mesh` holding `shape`, `model` and `mesh` side
-by side keeps a base's `model` under a variant that writes `"shape": "Box"`. (A), recommended: one source, a shape or
-a model's mesh, whichever a layer writes replacing the one below whole, a record writing both refused at build; (B)
-three fields, a named model drawing its mesh, else the shape; (C) two components. The owner (2026-12-22): "you can
-null fields out in overrides but it does seem a bit messy and I don't want to have ugly CSS style cascading issues",
-and "I think typically people would derive from assets in clean and organized ways and hopefully not super deep.
-prefabs are more composites". The peers' read at source, asked for then, is asked with it in the chat (its files
-in `.scratch/s98/peers41/`, machine-local): Godot, Bevy, Unity and three.js hold one mesh reference, a shape a mesh
-like any other, an override replacing it whole, and Bevy's scene patches write a struct's fields alone but an enum
-whole; PlayCanvas holds a discriminator, `type` `'asset'` or `'box'`, beside `asset`, each overridden alone; A-Frame
-and Roblox use two components or classes.
+**Question 41 is decided,** (A) (2026-12-23; content-delivery-tool.md § Decided), raised laying out c3 and asked in
+the chat with the peers' read at source (its files in `.scratch/s98/peers41/`, machine-local). What `Mesh` draws is
+one value, its source, a built-in shape or a model and one of its meshes, in the decided forms `"Mesh": { "shape":
+"Box" }` and `"Mesh": { "model": …, "mesh": … }`. A layer writing any of the three writes the source whole and
+replaces the one below it, so a variant or a placement switches form with no `null`. A record writing both forms, or
+`model` or `mesh` alone, is refused at build and at load. Godot, Bevy and Unity hold one mesh reference, a shape a mesh
+like any other, and Bevy's scene patches write a struct's fields alone but an enum whole. The owner: "you can null
+fields out in overrides but it does seem a bit messy and I don't want to have ugly CSS style cascading issues", and
+to the recommendation, "one source written whole, as recommended".
 
 **Next:**
 - **CI read first,** on `1c867b6`, every leg, and a red one fixed first.
-- **Question 41's answer, then part 2's c3,** `Mesh`'s model form in records (`"Mesh": { "model": …, "mesh": … }`): a
-  mesh name lifted at load to its place in the file through the manifest's mesh list, which `generate` reads from the
-  file and caches with its hash, as an `Asset`'s path is lifted to its slot, so no component holds a string; a name
+- **Part 2's c3,** `Mesh`'s model form in records (`"Mesh": { "model": …, "mesh": … }`), its source written whole
+  as question 41 decided, a probe first of how the generated laying holds it as one value: a mesh name lifted at
+  load to its place in the file through the manifest's mesh list, which `generate` reads from the file and caches
+  with its hash, as an `Asset`'s path is lifted to its slot, so no component holds a string; a name
   missing or repeated refused at build and at load in the same words; `Mesh` no longer requiring `Material`, one with
   none drawn the missing magenta; and the hello cube's and fps' blocks writing `"Material": {}`, each game's lines
   record written with its reason. Then c4, the platform drawing a model's mesh; c5, a `.gltf`'s other files; and c6,
@@ -921,7 +919,7 @@ and Roblox use two components or classes.
   … }`), its questions 33 to 37 decided (`e33e0ae`): ~~c1, a kind's extensions read by the build~~ **built**
   (`9cd4b59`); ~~c2, `Model` and its reader~~ **built** (`0a3d6d1`, `a8508aa`), both in the ninety-seventh session,
   above, and the questions they raised, 38 to 40, built in the ninety-eighth (`e07d06e`, `aa8db18`). Next c3 to c6,
-  as the list above says, question 41 first, then parts 3 and 4, then steps 14 and 15.
+  as the list above says, c3 on question 41's (A), then parts 3 and 4, then steps 14 and 15.
 - **KYR-62's second part, as decided** (components.md § Decided, 2026-12-12), red first, in this order:
   1. ~~the engine's `Found<C>`, the `Current<C>` contract and the `Send<C>` queue in `kyoten::world`, and a `Handle`
      that names no entity, for a field a record leaves out~~ **built** (the seventy-fifth session; components.md
