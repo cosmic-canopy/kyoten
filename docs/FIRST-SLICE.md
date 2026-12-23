@@ -2624,6 +2624,34 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   a case needing only the generator's verdict asks `kyoten check`; and a mutation runs on the fixture of the case it
   proves, after the push. KYR-13's row has the order.
 
+**The Mac's session of 2026-12-22, its second, run on into 2026-12-23** (`@kama/audio`'s AUD-30, its second part's
+step 3b: the virtual voices, each sound's return and sfx's bed). kyoten pulled to `3608569` and fps to `55cf5ab`; the
+package stays on kama 0.9.1136 for KAUD-22, KR-532 still open at kama's `03b4c4e4`.
+- **The owner's names** (the package's decision 126): `SoundOptions.virtualReturn`, a `VirtualReturn` of `Elapsed`,
+  the default, `FromStart`, `Resume` and `Kill`, and `Mixer.isVirtual(voice:)`, Unity's name.
+- **The virtual voices built** (`945282a`): a mixer keeps `virtualCapacity` voices, 512 by default, and renders the
+  `voiceCapacity` most important, weighed each update in a heap, a real voice 3 dB louder and real only at −57 dB or
+  more. A voice going virtual fades out and keeps a clock; one coming back starts where its clock says, faded in; a
+  paused voice keeps its node until its pause is heard. 19 cases, 10 red first; 42 mutations, 41 caught and one shown
+  equivalent. It retires AUD-49.
+- **Each sound's return built** (`28e87be`): `FromStart` from its buffer's start, `Resume` from where it went virtual,
+  `Kill` ended, a paused voice keeping its place whatever its rule. 9 cases, 6 red first; 17 mutations, all caught.
+  A kama bug filed as the package's KAUD-28: a `match` whose arms are a `match` of literals alone is typed `int32`,
+  not by its destination.
+- **A voice goes virtual only once an update has read its playhead** (`d0290a8`). In a live run a play lands after its
+  update's playhead, and a voice outranked before an update had read its start counted its clock from the frame it was
+  started at: sfx's bed, in its replay of a run hitched by 610 ms, read 29,440 frames ahead. One case red first.
+- **sfx's bed built** (`9e6f084`): a loop at an emitter of its own, sent 2 km off so it goes virtual and brought back
+  where its clock says, held at every update of every render, replay and live run. The gate's web runs hitched by
+  1000 ms found that a frame a second late can make two of its cues before one update, which the rule now follows,
+  three crafted landings holding it offline.
+- **What it costs:** sfx's mixer 407,696 B natively where it was 57,472, each voice kept 760 B; with 64 voices, all
+  real, an update 1.0 % more instructions, and each virtual voice about a nineteenth of a real one. CI's count of
+  sfx's render rose 0.54 % for the virtual voices and 56.7 % for the bed, one voice more, each record raised from
+  that count (`28e87be`, `e74cddd`).
+- **Next there:** CI on `e74cddd`, the bed's first whole run, then the loop's and sfx's times on a quiet machine, then
+  AUD-30's step 4, cooldown and sound definitions as data, a `Sound`'s record asked first.
+
 **The Mac's session of 2026-12-22** (`@kama/audio`'s AUD-52, the worklet's first frame, measured, decided and built).
 kyoten pulled to `2e9a36f` and fps to `5a3fe03`; the package stays on kama 0.9.1136 for KAUD-22, KR-532 still open at
 kama's `e5a219d2`.
