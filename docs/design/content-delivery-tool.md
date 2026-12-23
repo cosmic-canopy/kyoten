@@ -1619,7 +1619,8 @@ manifest holds its hash; the id's scheme is still open.
        - misfiled's `Hushed`, whose reader's `make()` is private: the public check;
        - modeled's `Tag`, whose reader counts what it reads, two files of it, so a reader made for each file in place
          of the world's one shows.
-       Their second run, with question 38's and 39's, is FIRST-SLICE's.
+       Their second run (the same session, on a worktree of `8a7752b`, the code of `ad69645` before its rebase): each
+       of the 15 caught by the case written for it.
 
 - **2026-12-22, the owner: questions 38 and 39, each (A)** (the ninety-seventh session, found as part 2's c2 was built
   and step 4's mutations ran; asked in full in the chat, the owner: "38 A, 39 A").
@@ -1651,6 +1652,19 @@ manifest holds its hash; the id's scheme is still open.
          the walls and the player run on with both trees taken back out. Two were red on the tool before it, the run
          ending 1; the third, each said once, was green there too, as the run ending 1 also said each once, so a
          mutation proves it. physical's case of `Layer` trees still ends 1.
+       - **Its 9 mutations** (on a worktree of `8a7752b`, the engine's tests and physical's): 7 caught, `addAll` adding
+         a line twice or none, the trees' refusals never kept, kept twice or joined to the load's, and `appear` keeping
+         what it said to say again or never handing it back. 2 survived, each half of `startWorld`'s
+         `no.any() || world.cannotStart()`, since spin's mod made both true at once and no other case refused at load
+         with only one:
+         - without `no.any()`, an `Entity` tree's refusal beside another at load is kept for a loop that never runs,
+           and never said;
+         - without `cannotStart()`, a `Layer` tree's refusal alone is kept for the loop, which says it on its first
+           tick and ends with 1 as before, but only after the window and the platform are open.
+
+         spin's 2 cases in `1c867b6`, each green on its first run, catch them on a worktree of it: a second camera
+         placed alone, a `Layer` tree, refuses the start, and one placed `"appears": "Entity"` beside the refused
+         `Weather` world record is named among its refusals.
        - **Web code:** every game links the world's kept lines and `addAll`, though neither game refuses a tree: the
          hello cube 381,087 B to 381,758 B and fps 668,426 B to 668,690 B, all of it in the wasm, each measured at the
          commit before it to the byte and its record raised with its reason.
@@ -1713,3 +1727,7 @@ manifest holds its hash; the id's scheme is still open.
      - **Web code:** every game links the loop's list and its lines, though neither game names a file: the hello cube
        381,758 B to 381,553 B, 205 B less in the wasm, and fps 668,690 B to 669,046 B, 356 B more, each measured at the
        commit before it to the byte and its record written with its reason.
+     - **Its 9 mutations** (on a worktree of `8a7752b`, the engine's tests and modeled's), each caught: the loader's
+       own printing left on, what it does not draw or the rules a file breaks not handed back, the two in the other
+       order, a notice handed back for every file, a POINTS primitive dropped, a notice said without its file's path
+       or never said, and each read handed the loop's list in place of one of its own.

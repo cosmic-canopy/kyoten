@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-22, the ninety-eighth session's end)
+## Where it stands (2026-12-23, the ninety-eighth session's end)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -817,11 +817,17 @@ Pushed at the owner's word (2026-12-22): fps to `55cf5ab`, then kyoten to `c27f5
 from the Linux box. The `.siblings` commit's message names `ac6a8ff` and `bcf84b0`, the pre-rebase hashes of
 `e07d06e` and `aa8db18`. CI's run is 51262761331.
 
-**Still running at the session's end:** the second mutation run, on the worktree `../kyoten-s98m` at `8a7752b`, the
-code of `ad69645` before the rebase: 4 baselines, then c2's 15 survivors on their sharpened cases, question 38's 9 on
-physical and the engine, and question 39's 9 on the engine and modeled (`.scratch/s98/m3/mutate.py`, its log
-`mut-m3.log`, machine-local). Expected to survive: 38's A3, another refusal at load beside an `Entity` tree's, which
-no fixture holds. 38's said-once case, green on the old tool too, is proved by A6 and A8.
+**After the push,** CI's run 51262761331 on `c27f5f9` was green on all seven jobs, and the second mutation run, on a
+worktree of `8a7752b`, the code of `ad69645` before the rebase, caught each of its 33 but two
+(content-delivery-tool.md § Decided, 2026-12-22, item 8 and questions 38 and 39's built entries):
+- **c2's 15 survivors,** each caught by the case written for it;
+- **question 38's 9,** 7 caught, and 2 survived, each half of `startWorld`'s `no.any() || world.cannotStart()`, since
+  spin's mod refused at load with both and no case with one alone. spin's 2 cases in `1c867b6`, a second camera
+  placed alone, a `Layer` tree, and one placed `"appears": "Entity"` beside the refused `Weather` world record, each
+  green on its first run, catch both on a worktree of it, 112 of spin's cases natively;
+- **questions 39 and 40's 9,** each caught.
+
+Both worktrees are removed, fps' inside the first, their `.kama/deps` junctions unlinked first.
 
 **Question 41 is open,** raised laying out c3: how one `Mesh` holds a built-in shape or one mesh of a model. Records
 are laid over a component's defaults field by field, in layers, so a `Mesh` holding `shape`, `model` and `mesh` side
@@ -837,12 +843,7 @@ whole; PlayCanvas holds a discriminator, `type` `'asset'` or `'box'`, beside `as
 and Roblox use two components or classes.
 
 **Next:**
-- **CI read first,** run 51262761331 on `c27f5f9`, every leg, and a red one fixed first.
-- **The second mutation run read:** its verdicts into content-delivery-tool.md, item 8's built entry for c2's and the
-  built entries of questions 38 and 39 for theirs, and a survivor sharpened red first. If the run was cut short, run
-  the rest from the index reached, in a UCRT64 login shell: `python -I .scratch/s98/m3/mutate.py
-  C:/Users/Matt/Documents/kyoten-s98m <index>...`. Then remove the worktree, its `.kama/deps` junctions unlinked
-  first, with fps' worktree inside it (`git -C examples/games/fps worktree remove`).
+- **CI read first,** on `1c867b6`, every leg, and a red one fixed first.
 - **Question 41's answer, then part 2's c3,** `Mesh`'s model form in records (`"Mesh": { "model": …, "mesh": … }`): a
   mesh name lifted at load to its place in the file through the manifest's mesh list, which `generate` reads from the
   file and caches with its hash, as an `Asset`'s path is lifted to its slot, so no component holds a string; a name
