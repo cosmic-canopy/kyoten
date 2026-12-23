@@ -803,7 +803,9 @@ for want of a runner.
   (`emit_loader.kama`), so the cases are the tool's, on staged or physical.
 - **Question 39's, test-first:** a model file whose primitive the library does not draw yet (POINTS, written by
   modeled's `make_kit.py`) printing `kyoten: <path>: ` before the notice's own words, and no line from
-  `@kama/graphics` itself; the reader's notices handed back through `AssetReader`, which today returns the asset alone.
+  `@kama/graphics` itself; the reader's notices handed back through a list each read is handed, on `AssetReader` and
+  `ReadFromBytes` alike (question 40, decided (A) at the ninety-eighth session's start; content-delivery-tool.md
+  § Decided, 2026-12-22).
 - **Then part 2's c3,** `Mesh`'s model form in records (`"Mesh": { "model": …, "mesh": … }`): a mesh name lifted to
   its place in the file through the manifest's mesh list, which `generate` writes; a name missing or repeated refused
   at build and at load in the same words; `Mesh` no longer requiring `Material`, one with none drawn the missing

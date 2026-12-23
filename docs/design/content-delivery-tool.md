@@ -1628,9 +1628,33 @@ manifest holds its hash; the id's scheme is still open.
        `parse` prints each one's `message()` and nothing else, and only while `GLTFLoader.printNotices()` is on, "off
        for a program that reads the list itself" (rendering.md § Decided, 2026-12-14). So the package needs no row,
        and the work is kyoten's, in KYR-10's part 2: `ModelReader`, which leaves the printing on today, turns it off
-       and hands each notice back beside the `Model`, and the loop prints each as `kyoten: <path>: <notice>`, the path
-       the arrival's own, as `takeArrivals` names a refused file.
+       and hands each notice back beside the `Model` (how: question 40, below), and the loop prints each as
+       `kyoten: <path>: <notice>`, the path the arrival's own, as `takeArrivals` names a refused file.
      - **The peers** *(general knowledge, not checked)*: three.js's `GLTFLoader` warns through `console.warn`, naming
        no file, and Bevy's load errors carry the asset's path.
      - **Rejected:** (B), `parse` taking a name to prefix its own printing, which a game or a test could not route;
        (C), as it was.
+- **2026-12-22, the owner: question 40, (A)** (the ninety-eighth session, found in plan mode as question 39's fix was
+  laid out from the code; asked in full in the chat, the owner: "A (Recommended)").
+  1. **Question 40: a reader hands back what it reads past through a list each read is handed.**
+     - **What it meets:** question 39 has a model's notices come back to kyoten as data, printed with the file's path,
+       but a reader is handed the file's bytes alone and returns the asset or a refusal. `AssetReader<K>.read(bytes:)`
+       had nowhere to put a notice, so `ModelReader` could only leave `@kama/graphics`' own printing on, which names no
+       file.
+     - **Decided:** each read is handed a list to add its notices to, `ref DynamicArray<string> notices`, on both ways a
+       kind is read: `AssetReader<K>.read(bytes:, notices:)` and `ReadFromBytes`' `ctor read(bytes:, notices:)`. A
+       reader with nothing to say leaves it alone. The world hands each read a list of its own and prints each notice
+       as `kyoten: <path>: <notice>`, the path the arrival's. The list travels with the read, so it crosses back from
+       the loader thread with the model (c6).
+     - **The peers:**
+
+       | Peer | How a loader reports what it reads past | Read |
+       |---|---|---|
+       | Unity's `ScriptedImporter` | it is handed an `AssetImportContext`, whose `LogImportWarning(string, Object)` logs one | the script reference's page, Unity 6000.7 (its title); the importer handed the context *(general knowledge, not checked)* |
+       | Bevy 0.20.1 | `AssetLoader::load` is handed a `&mut LoadContext`, which has `path()` and no warning method, and returns `Result<Asset, Error>` | `crates/bevy_asset/src/loader.rs` |
+       | Godot | the resource and an error code; a warning goes to the log through `WARN_PRINT` | *(general knowledge, not checked)* |
+       | `@kama/graphics` | its GLB reader is handed a list it adds to, `readGlb(bytes:, found: ref framing)` | `src/loaders/gltf.kama`, `123ebe8` |
+
+     - **Rejected:** (B), `read` returning the asset and its notices together (`Result<Read<K>, …>`), which every reader
+       wraps when it has nothing to say and whose refusal carries none; (C), the list on `AssetReader` alone, so a kind
+       that reads itself could never say one, two ways and a gap.
