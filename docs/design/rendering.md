@@ -6477,3 +6477,58 @@ the chat that day.
   - **Rejected:** a case on a real GPU alone, which CI never runs, so a dropped anisotropy would land green; none, which
     leaves unheld a regression a player sees on every floor at a grazing angle; and a golden of the floor, which holds
     one adapter's pixels where the case holds the effect, and waits on how Windows' WARP goldens get written.
+- **2026-12-23, the owner: CI's adapters that the Linux box cannot reach are probed by CI's own run on `main`** ("what is
+  wrong with just pushing on CI main?", asked as the entry above's probe reached WARP on Windows' runner, the macOS
+  runner's Metal, and Chrome for Testing and Firefox there). Nothing much: a leg whose adapter ignores anisotropy, or
+  draws past a threshold set here, is red until one push, and kyoten's gate runs none of `@kama/graphics`' cases.
+  **Decided:** the case lands once every adapter the Linux box has shows it, and the run on `main` is the probe for the
+  rest. That amends the entry above's "first, a probe … shows each does so" for those adapters. A case that fails prints
+  each far row's spread, so a red leg's annotation, readable with no token, says what its adapter drew. A leg red for
+  want of anisotropy still comes to the owner before its case is skipped by name. **Rejected:** a probe branch run by
+  the owner's dispatch, which keeps `main` green at the cost of a branch and a click; and the Windows box and the Mac
+  probing in their own sessions, whose real GPUs are not CI's adapters.
+- **2026-12-23, built: the texture path's four open mutations held** (kama-graphics `e585130`), the built entry of
+  2026-12-22 having left them open, each case probed first on every adapter the Linux box has. All four are named
+  `samplers: …`:
+  - **the filter between mip levels, and the sampler cache's key on it:** a checkerboard of a texel each, 32 × 32,
+    whose level 1, made on the GPU, is grey, drawn at a level of about 0.65 (its 32 texels across 0.84 of a quad 17
+    pixels wide). `LinearMipmapLinear` blends the two levels, so it is uneven, held past 16 from the grey.
+    `LinearMipmapNearest`, set after a render, reads level 1 alone at the next render, even within 2, by a sampler of
+    its own;
+  - **a source's upload on two devices:** a second device opened on the leg's adapter through the tests' `GpuOpen`,
+    which `TexturesRun` now asks with the leg's `gpu`, and one texture drawn red by a renderer on each, nothing
+    reported;
+  - **the anisotropy, as the owner's entry above decided it:** a floor 10 wide and 20 long, seen from 1 above it looking
+    level, into a 64 × 64 target. Its stripes are 4 texels wide and run into the distance, about a texel a pixel across
+    at z = 5 and five times as dense along it, and all three filters are linear. Its far rows, 44 to 52, are held to a
+    spread across the floor of at least 128 at an anisotropy of 16 and at most 16 at 1, set after a render by the same
+    renderer, so the cache's key on it is held too.
+
+  **The probe,** each case drawn on every adapter the Linux box has, debug, each row's spread across the floor its
+  brightest texel's red less its darkest's:
+
+  | adapter | far rows at 16 / 1 | the levels, blended / nearest | two devices |
+  |---|---|---|---|
+  | the 4090, natively (Vulkan) | 255 / 0 | 32 / 1 | red on both |
+  | the 4090, in Chrome for Testing and in Firefox | 255 / 0 | 32 / 1 | red on both |
+  | lavapipe, natively (CI's Linux leg) | 255 / 0 | 36 / 0 | red on both |
+  | SwiftShader, in Chrome for Testing (CI's macOS page leg) | 255 / 0 | 35 / 0 | red on both |
+
+  Nearer than row 44 the depth alone reads a level where the stripes still show; past row 52 the floor nears its end,
+  at row 35. The two levels' case at a uv scale of 0.76 reads level 1 alone on the 4090, and at 0.7 level 0, so 0.84
+  stands clear of the halfway level on each adapter. WARP on Windows' runner, the macOS runner's Metal, and Chrome for
+  Testing and Firefox there are probed by CI's run on `main`, as the owner's entry above has it.
+
+  **Settled building it, and reported:** the four named `samplers: …`, so FEATURES.md's Samplers row is built (a
+  sampler made from a texture's settings, its wrapping, its filters and the filter between its mip levels, and its
+  anisotropy where all three filters are linear, shared by every texture of the same settings), its budget the cube's
+  219.7 KB, unmoved since the cases are tests alone. Natively in debug 1,611 cases at `e585130`, none failed (1,605
+  before), on the 4090 and on lavapipe; the debug web leg 1,681 cases and its 23 goldens on SwiftShader, and 1,656 in
+  Firefox on the 4090. The six cases were written for the mutations and green on their first run.
+
+  **Proved by mutation,** each alone in a worktree at `e585130` on the 4090, its baseline of 1,611 cases green first:
+  the four the built entry of 2026-12-22 left open, and the cache's key on the anisotropy, five, each caught. The
+  filter between levels made always Nearest is caught by the two levels' case and the floor's; its key dropped, by
+  the nearest level's; the anisotropy never given, by the floor at 16; its key dropped, by the floor made 1 after a
+  render. The upload found whatever the device aborts the run as the second device draws, wgpu-native panicking
+  ("TextureView[Id(10,41)] does not exist") as the first device's view reaches the second's bind group.

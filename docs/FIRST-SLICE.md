@@ -6876,19 +6876,37 @@ commit:
     0.9.1272, its type checks and roadmap claims, none naming a KR that kyoten's gaps cite but a roadmap line on
     KR-532, which KY-18 waits on, still open; KY-90's KR-595 is unmoved, so the pin stays 0.9.1232. The mutation
     worktrees `../kg-mut` to `../kg-mut4` are at `113285d`.
+- **Its session of 2026-12-23: the texture path's four open mutations held** (rendering.md § Decided, 2026-12-23, its
+  last two entries).
+  - **CI:** kama-graphics' run 51378033536 on `08a0719` was green on all three legs, macOS finishing at 17:17 UTC.
+    kyoten's 51317538996 on `e09bd0e` was green on its five Linux and Windows jobs, and both macOS jobs were dropped for
+    want of a runner ("not acquired by Runner"), not the gate.
+  - **The owner's answer:** CI's adapters that this box cannot reach are probed by CI's own run on `main` ("what is
+    wrong with just pushing on CI main?"), amending the anisotropy entry's "first, a probe" for those adapters.
+  - **kama-graphics `e585130`:** six cases, all named `samplers: …`: the filter between mip levels and the cache's key
+    on it, a source's upload on two devices, and the anisotropy's floor. Each was probed first on every adapter here:
+    the 4090 natively and in Chrome for Testing and Firefox, lavapipe, and SwiftShader. FEATURES.md's Samplers row is
+    built. Natively in debug 1,611 cases, none failed, on the 4090 and on lavapipe; the debug web leg 1,681 and its 23
+    goldens on SwiftShader, and 1,656 in Firefox. Proved by mutation: the four left open and the cache's key on the
+    anisotropy, five, each caught, the device's by wgpu-native aborting as the second device binds the first's view.
+  - **Next here's items 2 and 3, at the readying:** kama's `dev` is at `1c348964`, 11 commits past `5a8efb0f`
+    (0.9.1273 to 0.9.1277), none naming a KR that kyoten's gaps cite, KY-90's KR-595 unmoved, so item 2 still waits
+    and the pin stays 0.9.1232. The other 92, `run92.mjs` on `kg-probe` rebuilt at `e585130`: 192 files, 132 alike and
+    60 departing only as settled, each line as on 2026-12-22.
+  - **Readied at the owner's word** ("yes push both and get things ready for next session"): kama-graphics
+    `08a0719..e585130` and kyoten's docs were pushed, kyoten's on origin's `f1c1d13`, no origin holding anything newer.
+    CI's run 51408105687 on kama-graphics' `e585130` was queued at the push, for the next session to read as the
+    anisotropy's probe of CI's adapters; kyoten's commit is docs alone and runs nothing. No claim was needed, GFX-2's
+    second part still the Linux box's (kama-graphics `5577b6c`). Every tree is clean and pushed: kyoten,
+    kama-graphics `e585130`, kama-image `1653f6c`, kama-gpu `3699981`, kama-window `1b1608a`, kama-jolt `2326030`, fps
+    `55cf5ab` and vr `d876083`; kama-graphics, kama-gpu, kama-window and kama-jolt are past `.siblings`' commits as
+    before, and `tools/siblings.sh overridden` passes. The mutation worktrees: `../kg-mut` at `e585130`, `../kg-mut2`
+    to `../kg-mut4` at `113285d`.
 - **Next here,** each the owner's first where it is a decision:
-  1. **CI on the push,** read as the work goes: run 51271055450 on kama-graphics' `113285d` failed on Linux and Windows
-     at `tools/check-features.sh` alone, three FEATURES.md rows measured with the cube still at 219.4 KB after `d65afca`
-     raised its record, mended in `08a0719`, whose run 51378033536 is green on Linux and Windows, macOS in its gate at
-     the readying, the first macOS run since `45d19e3` a runner took, so a commit that moves a web-size record runs
-     `tools/check-features.sh` before its push; then the four mutations left open at the texture path, each the owner's
-     where it is a question (rendering.md, the built entry): the filter between mip levels and the sampler cache's key
-     on it, held by a checkerboard whose levels differ, such as one of two-texel squares drawn between its first and
-     second levels; a source's upload on two devices, by a case that asks for a second; and **the anisotropy, decided**
-     (the owner, 2026-12-23; rendering.md § Decided): a case on every leg, a floor at a grazing angle whose stripes,
-     running into the distance, are kept at an anisotropy of 16 and drawn grey at 1, all three filters linear and
-     mipmapped, after a probe on each adapter the gates run, natively and on the page, shows each does so; one that
-     ignores anisotropy goes to the owner before its leg's case is skipped;
+  1. **CI on the push,** read as the work goes: kama-graphics' run on `e585130` is the anisotropy's probe of WARP on
+     Windows' runner, the macOS runner's Metal, and Chrome for Testing and Firefox there (rendering.md § Decided,
+     2026-12-23). A leg red for want of anisotropy goes to the owner before its case is skipped by name with a guard;
+     one red on a threshold alone is fixed by a push, each far row's spread read from its annotation;
   2. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
      each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then;
   3. **the other 92 at the readying,** `node .scratch/kg-tools/corpus/run92.mjs` once `kg-probe` is rebuilt on the
