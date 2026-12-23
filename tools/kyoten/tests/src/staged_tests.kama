@@ -206,12 +206,13 @@ unsafe fn void stagedRuns(ref Tally t, ref Setup s) {
               && !full.says(what: "placement `middle`") && !full.says(what: "report: "),
           why: full.said());
     // A row a gain hook refuses has what its own hooks did undone, newest first (content-delivery-tool.md § Decided,
-    // 2026-12-21, question 32): `Quiet`'s remove hook, with no add hook before it, runs, and `Ward`'s, whose add hook
-    // refused the row, never does; a row whose hooks all took is left as it is, and the load is refused.
+    // 2026-12-21, question 32): `Quiet`'s remove hook and then `Calm`'s, each with no add hook before it, run, the
+    // reverse of their paths, and `Ward`'s, whose add hook refused the row, never does; a row whose hooks all took is
+    // left as it is, and the load is refused.
     string scene = s.fixture(at: "staged/content/scenes/hello/zone.0.0.records.json");
     string sceneWas = read(path: scene);
     write(path: record, text: heldRecord().replace(old: "\"Quiet\": {} } },",
-        with: "\"Quiet\": {} }, \"gate\": { \"Quiet\": {}, \"Ward\": { \"refuse\": true } }, \"post\": { \"Quiet\": {}, \"Ward\": {} } },"));
+        with: "\"Quiet\": {} }, \"gate\": { \"Quiet\": {}, \"Calm\": {}, \"Ward\": { \"refuse\": true } }, \"post\": { \"Quiet\": {}, \"Ward\": {} } },"));
     write(path: scene, text: "{ \"place\": { \"g\": { \"prefab\": \"gate\" }, \"w\": { \"prefab\": \"post\" } } }\n");
     DynamicArray<string> wards = DynamicArray.empty();
     Ran warded = s.kyoten(command: "run", game: "staged", more: toTheGame(flags: give wards, options: stagedOptions()));
@@ -223,6 +224,13 @@ unsafe fn void stagedRuns(ref Tally t, ref Setup s) {
     check(t: t, name: "staged: a row refused runs the remove hooks of what its own hooks did, and never the refusing hook's",
           ok: warded.says(what: "hushed: 2") && !warded.says(what: "unwarded: "),
           why: warded.said());
+    string undone = copy warded.said();
+    Optional<isize> hushedAt = undone.find(substring: "hushed: 2");
+    Optional<isize> calmedAt = undone.find(substring: "calmed: 2");
+    isize hushedFrom = match (hushedAt) { case Some(value: at): at; case None: -1; };
+    isize calmedFrom = match (calmedAt) { case Some(value: at): at; case None: -1; };
+    check(t: t, name: "staged: a row refused undoes its own hooks newest first, the reverse of their components' paths",
+          ok: hushedFrom >= 0 && calmedFrom > hushedFrom, why: warded.said());
     check(t: t, name: "staged: a row whose hooks all took is not taken out with one refused beside it",
           ok: !warded.says(what: "hushed: 3"), why: warded.said());
     // No world record: each world component's settings' defaults, the stage's limit of 10, which `Quick` refuses, naming

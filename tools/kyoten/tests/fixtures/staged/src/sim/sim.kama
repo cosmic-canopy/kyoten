@@ -5,8 +5,8 @@
 import { core::println, kyoten::frame::Handle, kyoten::world::ZoneGrid, solver::Solver, solver::Stage, solver::Journal,
          solver::StageSettings, solver::StageRefused, solver::Body };
 
-export { Quick, LogSettings, LogRefused, Log, Mark, marked, Aim, aimed, Quiet, hushed, Ward, WardRefused, warded, unwarded,
-         report };
+export { Quick, LogSettings, LogRefused, Log, Mark, marked, Aim, aimed, Quiet, hushed, Calm, calmed, Ward, WardRefused,
+         warded, unwarded, report };
 
 // A backend that counts what it solves, and refuses a limit above 8, so the settings' own 10 is refused when no world
 // record lowers it.
@@ -74,6 +74,16 @@ fn void hushed(ref Stage<Quick> stage, Handle me) {
     stage.hear(what: "hushed", slot: me.slot());
     uint32 slot = me.slot();
     println(s: "hushed: ${slot}");
+}
+
+// A second component with a remove hook alone, before `Quiet` by its path, so a row refused shows the order its own
+// undo runs in, newest first (content-delivery-tool.md § Decided, 2026-12-21, question 32).
+@generate(Serializable, Deserializable)
+type value Calm { @field public int32 n = 0; public default ctor make() { } }
+
+fn void calmed(Handle me) {
+    uint32 slot = me.slot();
+    println(s: "calmed: ${slot}");
 }
 
 // A ward, whose add hook refuses its row when its record says so, and whose remove hook says so as it runs: so a load
