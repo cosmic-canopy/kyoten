@@ -14,7 +14,8 @@ the load, are decided (2026-12-20 and 21), and so are questions 33 to 37, raised
 (2026-12-22): a model read once outside the simulation's fence into plain data, the file's materials, a missing or
 repeated mesh name refused at build, natively read on the loader thread, and a `.gltf`'s files its own. Questions 38
 to 40, raised by building it, are decided and built (2026-12-22). Question 41, how one `Mesh` holds a built-in shape
-or a model's mesh, raised by laying out part 2's c3, is decided (2026-12-23): one source, written whole.
+or a model's mesh, raised by laying out part 2's c3, is decided (2026-12-23): one source, written whole. So is question
+42, raised by laying out c3 (2026-12-23): the missing magenta is drawn unlit.
 
 ## What the vision asks
 
@@ -1775,3 +1776,47 @@ manifest holds its hash; the id's scheme is still open.
          switching by dropping one and adding the other, and the decided `"Mesh": { "model": … }` form changed;
        - (D) a discriminator beside the fields, PlayCanvas's `type`: each field laid alone with no `null`, but the
          decided form gains `"shape": "Model"`, and a model's fields lie inert in the records under any other shape.
+  2. **Laid out with c3, the probe first** (the ninety-ninth session, `.scratch/s99/mesh-source/`, on the pin,
+     0.9.1232):
+     - **The source is a kama enum with payloads:** `type enum MeshSource { Shape(MeshShape shape), Model(Asset<Model>
+       model, uint32 mesh) }`, a `Mesh`'s field `source`, its default `Shape(Box)`. It compiles under
+       `@generate(Serializable, Deserializable)`, is held in a `type value` and copied with it into `DrawnMesh`, and
+       crosses as `Sendable` once each type it holds declares it.
+     - **Its wire form,** for a save, a replay and the network, is kama's adjacently tagged one,
+       `{"tag":"Model","value":{"model":{"slot":3},"mesh":2}}`, and kama's `mergeFrom` writes an enum whole: a case laid
+       with one of its fields is refused, "missing field `source.Model.model`", as Bevy's scene patches require every
+       field of an enum (question 41's table). So the type itself holds question 41's rule.
+     - **The record form is lifted,** since the strict reader refuses `shape`, `model` and `mesh` once the field is
+       `source`: the loader and the build lift the three out of each tree, as a collision layer's name is lifted, and
+       set the source once the component is laid, the model's path to its slot and the mesh's name to its place in the
+       file.
+     - **Settled with it, for the owner to object to:**
+       - the manifest lists the mesh names of each file a `Mesh` names, in the file's order, a mesh with no name as
+         `""`, since only a `Mesh`'s source turns a name into a place in the file; `generate` reads them through
+         `ModelReader` and keeps them in its hash cache beside the file's hash, so a file is parsed again only when it is
+         hashed again;
+       - a record writing `source`, the wire form, which names a slot, is refused, as one writing an `Asset`'s slot is;
+       - a `.gltf` whose buffers are other files is refused at build with the loader's reason until c5 hands it them.
+- **2026-12-23, the owner: question 42, (A), the missing magenta drawn unlit** (the ninety-ninth session, raised laying
+  out c3 from the code; asked in full in the chat with the peers' read at source, the owner: "Unlit as recommended").
+  1. **Question 42: a `Mesh` with no `Material` is drawn in an unlit (1, 0, 1).**
+     - **What it meets:** question 34 has a `Mesh` with no `Material` draw the missing magenta, and settled its colour as
+       Unity's error colour, but not how it is drawn. The platform makes each `Material` a `@kama/graphics`
+       `MeshStandardMaterial`, which the sun and the ambient light shade; the library's `MeshBasicMaterial` is unlit, one
+       flat colour (its FEATURES.md, "Unlit material", built).
+     - **Decided:** the platform draws a shape with no `Material` in one `MeshBasicMaterial` of (1, 0, 1), shared by
+       every such mesh. Each face is the same flat magenta in light and in shadow, which no material a record writes
+       draws until `Material` gains an unlit flag (glTF's `KHR_materials_unlit`), so it is never mistaken for a chosen
+       one. A model's mesh with no `Material` still draws the file's own materials (question 34).
+     - **The peers,** read at source (2026-12-23):
+
+       | Peer | A mesh with no material, or a broken one | Lit | Read at |
+       |---|---|---|---|
+       | Unity's URP | its error shader, `return float4(1,0,1,1);`, the vertex only transformed | no | `Packages/com.unity.render-pipelines.universal/Shaders/Utils/FallbackError.shader`, Graphics `master` |
+       | Bevy 0.20.1 | the default handle's `StandardMaterial`, `base_color: Color::srgb(1.0, 0.0, 0.5)`; a `Mesh3d` alone "Requires a [`MeshMaterial3d`] to be rendered" | yes, `unlit` not set | `crates/bevy_pbr/src/lib.rs`, `PbrPlugin::build`; `crates/bevy_mesh/src/components.rs` |
+       | Godot (master) | the default material, `ALBEDO = vec3(0.6); ROUGHNESS = 0.8; METALLIC = 0.2;`, no magenta | yes, no `unshaded` mode | `servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp` |
+       | three.js r170 | `material = new MeshBasicMaterial()`, white | no, by its class *(its shader not read)* | `src/objects/Mesh.js` |
+       | Unreal | not read | | |
+
+     - **Rejected:** (B) a lit standard material of (1, 0, 1), as Bevy's default handle is, which adds no code to a
+       game but reads as a dark purple, or not at all, in shadow and at night.
