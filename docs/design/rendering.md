@@ -6356,3 +6356,10 @@ the chat that day.
   - **Rejected:** decoded in the shader, as the entry above had it, which filters and averages the encoded values,
     darkening edges and minified detail against an 8-bit texture of the same image, and makes each material's shader
     hang on its textures' colour spaces; and read as linear, as r187 and Bevy, whose colours are wrong.
+- **2026-12-22, settled building it, and reported: the switch that lets a texture's pixels go is its source's**
+  (kama-graphics `TextureSource.keepsImage()`/`keepsImageMut()`, true by default), as Bevy's `asset_usage` is its
+  `Image`'s (`RenderAssetUsages`), since textures share a source and two of them disagreeing could honour neither. Its
+  image goes once a renderer has it uploaded; `image()` is then None, an `Optional<Image>` as three.js' `source.data`
+  may be null, its size kept; and a renderer that would upload it again, laid out another way or on another device,
+  draws nothing with it and says so once, as a 32-bit float image is refused, until it is given a new image. Bevy's
+  image is gone from its assets after extraction, so it has nothing to upload again either.
