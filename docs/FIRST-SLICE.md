@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-22, the ninety-sixth session's end)
+## Where it stands (2026-12-22, the ninety-seventh session's end)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -727,14 +727,71 @@ was queued at the push. Every tree is clean and pushed, and each sibling checkou
 `.siblings`' `123ebe8`, GFX-2's first part from the Linux box, `load(path:)` and `AssetFiles` among them, which part 2
 may build on: moving it is a commit of kyoten's, the smoke run first.
 
+**The ninety-seventh session** read CI's run 51113572438 on `8d0fc3e`: every job that ran was green, and the run reads
+"failure" only because GitHub cancelled macOS's second part for want of a runner. macOS's first part, with the
+browser legs, passed. The owner decided part 2's questions 33 to 37, each as recommended (`e33e0ae`):
+- a model is read once, outside the fence, into plain data the simulation holds;
+- it draws with the file's own materials, and a `Mesh` with no `Material` draws the missing magenta;
+- a mesh name missing or repeated is refused at build;
+- natively a model is read on the loader thread;
+- a `.gltf`'s other files are the model's.
+
+Three probes on the pin first, none overturning an answer (content-delivery-tool.md § Decided, 2026-12-22, items 4
+and 6):
+- a contract may require a `comptime string`, which the tool's query already answers;
+- `@kama/graphics`' `parse` runs on a native isolate, its plain data crossing back;
+- a 23.6 MB model parses in 58 to 63 ms natively in release and 130 to 270 ms on wasm.
+
+Then built, test-first:
+- **c1, the extensions** (`9cd4b59`, sharpened in `f96c466`): a kind states `comptime string extensions`, the build
+  reads it through `kama query`, and a file its kind does not read is refused at build. KY-92's stopgap is gone.
+- **physics_jolt's locks** (`63331c4`) name `@kama/jolt` 0.1.1 from the registry.
+- **c2a, the model** (`0a3d6d1`): `AssetKind` is parted from how a kind is read. A kind reads itself as a
+  `ReadFromBytes`, or is read by a type implementing `AssetReader<K>`. `Model` is plain data in the frame tier, and
+  `kyoten::content::ModelReader` parses through `@kama/graphics`. The engine's 14 model cases are on a GLB built in
+  code.
+- **c2b, the reader found** (`a8508aa`): the build finds each kind's one reader, refusing none, two, or one the world
+  cannot make or import, and the world makes it. The fixture `modeled` has a prop's GLB parsed before the first step
+  natively, a processor reading each mesh. misfiled's 4 refusals and modeled's 3 cases were red on the tool before it.
+
+Step 4's remaining 49 mutations ran in a background fork, on worktrees of `2e9a36f` (content-delivery-tool.md
+§ Decided, 2026-12-21, item 8, and question 32's built entry):
+
+| Verdict | Count |
+|---|---|
+| Caught as the cases stood, one also hanging the run to its cap | 42 |
+| Caught once their cases were sharpened (`5e38569`, `0e8eb53`, `830863e`) | 5 |
+| Equivalent: `takeBack`'s own `unmake`, each row the last of its family's table; a failed tree's handles left reserved | 2 |
+
+The runs also found filed's three cases of `tardy`'s refused file flaky. The file was asked for last, and was missed
+once in 12 runs on an idle machine. They now put `tardy` first in `app.start` (`942b111`).
+
+The hello cube's and fps' web code are as their records say, 381,087 B and 668,426 B on emcc 7.0.4: a game naming
+no model links none of the model's code.
+
+Settled at the step, for the owner to object to (content-delivery-tool.md § Decided, 2026-12-22, items 7 and 8):
+- a kind's extensions are matched whatever their case, as Godot matches them;
+- one reader a kind. Bevy lets several loaders make one type, each by its own extensions (Godot too, not checked),
+  so a second reader of `Model` (an FBX one) would then state its own. That form waits for a roadmap row.
+
+Not yet pushed: kyoten is eleven commits ahead of origin's `50227ce`, replayed onto origin's seven, docs alone from the
+Mac and the Linux box, each hash a later commit or doc names renamed with it. It waits for the owner's word.
+
 **Next:**
-- **CI read first:** run 51113572438 on `8d0fc3e`, every leg. macOS's first part, the only job with browser legs, last
-  ran on `b283186`; filed's page legs ran here on this code instead, in Chrome for Testing and Firefox.
-- **The take-back's and the loop's mutations, after the push,** on worktrees, each on the fixture of the case it
-  proves. The take-back's tool half: its lose hooks' order, `takeBack`'s order, a refused row's own undo, and the 4
-  tool cases green on their first run. The loop's engine half: the wait's Output and dt, the refusal split, `appear()`,
-  `Took`'s report across tries, and `holdingFailed`. Its tool half: `makeAppearing`, the trees' reservation and
-  `Loading`'s needs, and the four refusals of `const ref Loading`.
+- **The push, at the owner's word, then CI read first** on its run, every leg.
+- **Questions 38 and 39, asked in the chat:** an `Entity` tree's gain hook refusing it at load ends the run, where the
+  step's settled rule says an `Entity` tree's refusal never does (`startWorld` adds it to the load's refusals); and
+  `@kama/graphics`' glTF notices name no file, so a game reading many models cannot tell which one a notice is about.
+- **c2's mutations, after the push,** on a worktree, each on the fixture of the case it proves. The engine's 14 model
+  cases, green on their first run: the sRGB turn, a normalized attribute's scale, the indices, the topology, the
+  material's factors, a refused file, `meshAt`, the store's `hold` and the extensions. A signed or 16-bit normalized
+  attribute has no case yet, the kit's colours being 8-bit unsigned, so expect those to survive until one is added.
+  The tool's reader: `implementersOf`, the four refusals, `ReadFromBytes`' skip, and the world's reader field.
+- **Then part 2's c3,** `Mesh`'s model form in records (`"Mesh": { "model": …, "mesh": … }`): a mesh name lifted to
+  its place in the file through the manifest's mesh list, which `generate` writes; a name missing or repeated refused
+  at build and at load in the same words; `Mesh` no longer requiring `Material`, one with none drawn the missing
+  magenta; and the hello cube's and fps' blocks writing `"Material": {}`, each game's lines record written with its
+  reason. Then c4, the platform drawing a model's mesh; c5, a `.gltf`'s other files; and c6, the loader thread.
 - **`@kama/jolt` 0.1.1 is published** (2026-12-22, kama-registry `8665871`, from the Mac), at the owner's word
   (2026-12-16), kama 0.9.1230 being the first release at its floor of 0.9.1165 (kama-jolt's JOLT-16, retired in
   `26c9335`): the registry lists it at tag `v0.1.1`'s `4fb9e8f`, and its tarball's 608 files are the tag's byte for
@@ -801,9 +858,10 @@ may build on: moving it is a commit of kyoten's, the smoke run first.
     **built** (the ninety-sixth session, above: `6c3dd88`, `9e55376`, `38a4670`), with question 32's take-back;
   - the rest of the first step's wait, step 5's: a streaming source holding the simulation, with KYR-61.
 
-  **Next, the Windows box's: part 2,** one mesh of a model placed by a record (`"Mesh": { "model": …, "mesh": … }`),
-  laid out from the code first. It brings the first kind beside `Bytes`, `Model`, whose extensions the build reads
-  through `kama query` now that KY-92 is fixed (`0.9.1232`). Then parts 3 and 4, then steps 14 and 15.
+  **Part 2, the Windows box's, is under way,** one mesh of a model placed by a record (`"Mesh": { "model": …, "mesh":
+  … }`), its questions 33 to 37 decided (`e33e0ae`): ~~c1, a kind's extensions read by the build~~ **built**
+  (`9cd4b59`); ~~c2, `Model` and its reader~~ **built** (`0a3d6d1`, `a8508aa`), both in the ninety-seventh session,
+  above. Next c3 to c6, as the list above says, then parts 3 and 4, then steps 14 and 15.
 - **KYR-62's second part, as decided** (components.md § Decided, 2026-12-12), red first, in this order:
   1. ~~the engine's `Found<C>`, the `Current<C>` contract and the `Send<C>` queue in `kyoten::world`, and a `Handle`
      that names no entity, for a field a record leaves out~~ **built** (the seventy-fifth session; components.md

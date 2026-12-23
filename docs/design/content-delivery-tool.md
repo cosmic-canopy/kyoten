@@ -1273,6 +1273,20 @@ manifest holds its hash; the id's scheme is still open.
          failed. Over the take-back's commit, the hello cube's web code rises 7,160 B and fps' 6,649 B, each record
          raised with its reason (`ed4f64e`; fps `5a3fe03`). The take-back adds 8,605 B to fps, whose physics remove
          hooks it runs, and nothing to the hello cube.
+       - **Its 38 mutations** (the ninety-seventh session), on worktrees of `2e9a36f`, each on the fixture of the
+         case it proves: the engine's tests natively for the wait, the refusal split, `appear()` and `Took`'s report
+         (26), and filed, misfiled and mishooked for the tool's start (12).
+         - **35 were caught by the cases as they stood.** One, nothing made between frames, also hung the run to its
+           cap.
+         - **3 survived until their cases were sharpened** (`830863e`), each then caught:
+           - a tree that could not be made whole not printed, and one never failing, both caught once filed's `tardy`,
+             first in `app.start`, has a child whose gain hook refuses it between frames;
+           - each file wanted at size 0, caught once filed's splash prints the bytes in of the bytes its trees need.
+       - **filed's three cases of `tardy`'s refused file were flaky.** The mutation runs found it: the file was missed
+         once in 12 runs on an idle machine, and every time under five runs' load. Placed in the yard, its file was
+         asked for last, and a run of two frames could end before it was read. They now put `tardy` first in
+         `app.start` (`942b111`), as the sharpened gain-hook case does, so its file is asked for first and refused
+         before the first step, whatever the disk's timing.
      - **Settled at the step, unobjected:**
        - Output's `Time` and `FrameTime` during the wait are step -1, `Time`'s dt the frame's real seconds since the
          last frame waited through, 0 at the first.
@@ -1346,7 +1360,21 @@ manifest holds its hash; the id's scheme is still open.
         hold (`73fe8a9`), as one read from a save or the network may;
       - the generation not bumped: equivalent through the lookup's API. The slot is unplaced all the same, so every
         handle of it answers gone; the bump is seen only by `place`'s assert, which no case can hold without trapping.
-    - **After the push:** the tool's mutations of the take-back, and its cases green on their first run.
+    - **The take-back's 11 mutations** (the ninety-seventh session), on worktrees of `2e9a36f`, physical's and
+      staged's:
+      - **7 were caught by the cases as they stood:** `takeBack` oldest first, its lose hooks not run, the loader never
+        taking a tree back, the refusing hook's own remove hook run in the undo, a refused row's undo never run, the
+        undo run on every row, and a refusal not noted against its hook. Each of the 4 tool cases green on their first
+        run turned red.
+      - **2 survived until their cases were sharpened,** each then caught: a row's remove hooks run in the order its
+        add hooks ran, caught once physical's cart has a shape of its own beside its bed's (`5e38569`); and the undo
+        run oldest first, caught once staged's refused gate holds a second component with a remove hook alone, `Calm`
+        (`0e8eb53`).
+      - **2 are equivalent:**
+        - `takeBack`'s own `unmake` removed: each prefab entity's path is a family of its own, so each row of a tree
+          is the last of its table, and the loader unmakes each row after `takeBack` all the same;
+        - a tree's handles reserved for rows never made left reserved: nothing places them again, and a failed tree
+          is never handed out again, as `retire`'s generation above.
 - **2026-12-22, the owner: questions 33 to 37, each the recommendation, a model's mesh placed by a record** (the
   ninety-seventh session, laying out KYR-10's part 2 from the code, asked in full in the chat, 33 and 35 asked twice).
   The owner: to 34, "white should not be the default... The file material would be chosen unless you override that";
@@ -1458,7 +1486,20 @@ manifest holds its hash; the id's scheme is still open.
      - On a single-threaded web build, most of them, it is read on the page between frames (the owner: "I like the idea
        of loader thread(s) and that also is something on web when the web is using multiple threads... but when the
        web is single thread (which may be most cases) then yes it would be on the main").
-     - Probed before it is built.
+     - **Probed before it is built** (the ninety-seventh session, on the pin, 0.9.1232, `@kama/graphics` at `123ebe8`):
+       a program parses a GLB with `GLTFLoader.parse` and copies each primitive's positions, normals, indices and
+       material factors into plain arrays, once on the main thread and once on a spawned isolate, the plain model sent
+       back over a channel. Both answer the same, so the plain `Model` crosses between isolates as question 33 wants.
+       Two files of our own, made by a script (`make_kit.py`), each timed warm, three runs each:
+
+       | The file | Native, debug | Native, release | wasm under node, debug | wasm, release |
+       |---|---|---|---|---|
+       | a kit, 5,832 B: 3 meshes, 4 primitives, 96 vertices | 0.5 ms | 0.1–0.2 ms | 1.9 ms | 0.6–1.6 ms |
+       | the kit and a ground grid, 23.6 MB: 491,497 vertices, 2,940,144 indices | 430–490 ms | 58–63 ms | 1.13–1.22 s | 130–270 ms |
+
+       The first run of each wasm program was slower still, 32 ms and 76 ms for the kit, as node compiles it. So on a
+       single-threaded web build a model of that size holds the page's thread for several frames while it loads,
+       which a threaded build (KYR-8) moves off it.
      - **The peers:**
        - Bevy parses on its `IoTaskPool` (`crates/bevy_asset/src/server/mod.rs:427`), decoding textures in a parallel
          scope off the web;
@@ -1479,5 +1520,80 @@ manifest holds its hash; the id's scheme is still open.
      - **Rejected:** (B) `.glb` alone until a later row.
   6. **Settled with them, for the owner to object to:**
      - a kind states its extensions as a constant the build reads through `kama query`, since kama's fix for KY-92
-       answers a constant's value and not what a function returns. It is probed first;
+       answers a constant's value and not what a function returns. It is probed first. **Probed** (the ninety-seventh
+       session, on the pin): a contract may require `comptime string extensions;`, and kama refuses a kind missing it
+       ("requires the constant `extensions` — declare `public comptime string extensions = …;`") or declaring it of
+       another type; `K::extensions` reads it generically; and the query the tool already runs, `--search "" --json`,
+       answers each type's constant with its `container` and its `value`;
      - `Mesh` holds either a built-in shape or a model's mesh, and a record writing both is refused.
+  7. **Built, the extensions** (the ninety-seventh session, `9cd4b59`, its fixture sharpened in `f96c466`):
+     - **`AssetKind` requires `comptime string extensions;`** in place of `static fn string extensions()`, and `Bytes`
+       states `"*"`.
+     - **The tool reads each type's `comptime` strings** from the query it already runs, held on its index entry, the
+       cache's format raised to 9.
+     - **A file is read by its kind** when its name ends in a dot and one of the kind's extensions, the letters' case
+       of both aside; `"*"` reads any. Settled with it, for the owner to object to: the case aside, as Godot matches
+       (`p_path.right(ext.length()).nocasecmp_to(ext) == 0`, `core/io/resource_loader.cpp:77`, `1d0a6fe`), where
+       Bevy keys its loaders by the extension as written (`extension_to_loaders`,
+       `crates/bevy_asset/src/server/loaders.rs`, `640b444`), so a `B.GLB` exported on Windows is read.
+     - **Refused at build,** in a record and in a placement:
+       - a file its kind does not read, naming the kind and the extensions it reads;
+       - a field of a type that states no `extensions`, once at its type, which kama's check refuses too, the build
+         saying it first.
+
+       KY-92's stopgap refusal of every kind but `Bytes` is gone.
+     - **Cases, red first:** misfiled's two refusals of a file its kind does not read, and its count; then 21 cases
+       green, filed's 39 and the engine's 1,635.
+     - **Mutations,** on a worktree of `9cd4b59`, misfiled:
+       - the file's name not lowered: caught, by 2 cases;
+       - `"*"` not read as any: caught, by the count;
+       - a type stating none not refused: caught, by 2;
+       - the kind's extension not lowered, and the placement check not skipping a type that states none: both
+         survived, since every kind stated lower case and no placement set such a field. misfiled's `Text` now states
+         `"TXT"` and a placement sets `Noted` (`f96c466`), and both are caught, by 2 cases and by 3.
+  8. **Built, the model** (the ninety-seventh session, `0a3d6d1` and `a8508aa`):
+     - **A kind and how it is read are two contracts.**
+       - `AssetKind` states the extensions alone.
+       - A kind that reads itself from its bytes implements `ReadFromBytes`, whose `ctor read(bytes:)` the world calls.
+         `Bytes` and a game's own are such kinds.
+       - Any other kind is read by a type implementing `AssetReader<K>`, `Sendable`, whose `read(bytes:)` returns the
+         kind. The world holds one and makes it by `make()` as the world is made.
+       - The store's `readInto` became `hold(asset:, read:)`, which takes what was read, so a store names no way of
+         reading.
+       - Why: the frame tier names no module above it, so a reader outside the fence names the kind it reads, as
+         Jolt's adapter names `PhysicsBackend`, and the build finds it. Bevy's `AssetLoader` is a type of its own,
+         `Send + Sync`, its `type Asset` the kind it makes and the extensions its own
+         (`crates/bevy_asset/src/loader.rs:32`, v0.20.1), and Godot's `ResourceFormatLoader` is one beside the
+         resource it loads *(general knowledge, not checked)*.
+     - **`Model`, in the frame tier, is plain data.**
+       - Each mesh is held by the file's name, in the file's order. Each of its primitives holds every attribute
+         `@kama/graphics` names, three.js's names (`position`, `normal`, `uv`, `color`…), each value a `float32`. A
+         normalized integer is held as the number it stands for.
+       - Each primitive also holds its indices as `uint32`s, glTF's mode as its topology, and its material as a
+         `Material`: the file's colours turned from linear into sRGB by three.js's `LinearToSRGB`, as a record writes
+         them, with metalness, roughness and emissive. A primitive the file gives no material holds glTF's default.
+       - It states `"glb gltf"`.
+     - **`kyoten::content::ModelReader`** parses through `@kama/graphics`' `GLTFLoader.parse` with no other files.
+       Those are part 2's c5. A file glTF refuses is refused with the loader's reason. The content module's fence gains
+       `std::math`, `graphics` and `graphics::loaders`, and `kyoten check` holds the engine to it. `Material` and
+       `Color` declare `Sendable`, which a `Model` crossing to the loader thread (c6) needs.
+     - **The build finds each kind's reader** through the `implements` kama's query answers.
+       - A kind that is a `ReadFromBytes` needs none.
+       - Each other kind is read by the one type the game or a dependency declares implementing `AssetReader` of it,
+         exported and made by a public `make()` taking nothing. The generated world imports it and holds it beside the
+         kind's store.
+       - Refused at build, at the first file naming the kind: a kind no type reads, one two types read (naming both),
+         and a reader the world cannot make or import.
+       - Settled with it, for the owner to object to: one reader a kind. Bevy lets several loaders make one type, each
+         by its own extensions, as above, and so does Godot *(general knowledge, not checked)*. A second reader of
+         `Model`, an FBX one say, would then state its own extensions. That form is a roadmap row when it is wanted.
+     - **The fixture `modeled`:** a prop names `models/kit.glb`, written by `make_kit.py` (no third-party file). The
+       tool lists it in the game's manifest, and the generated world reads it with `ModelReader`. Natively, its
+       generated `run` has the model parsed before the first step, and a processor reads each mesh and its primitives
+       from `Assets<Model>`.
+     - **Cases:** the engine's 14 model cases, on a GLB built in code (`model_tests.kama`): its attributes, 16-bit
+       indices, a normalized colour, a strip, the file's material and glTF's default, a refused file, and the store
+       holding it, 1,648 cases in all. The tool's, red on the tool of `0a3d6d1`: misfiled's four reader refusals and its
+       count, 5 of its 25, and modeled's 3 of its 7 ("type `Model` has no constructor `read`").
+     - **After the push:** the mutations of the engine's 14 model cases, green on their first run, and of the tool's
+       reader.
