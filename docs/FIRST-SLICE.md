@@ -774,8 +774,12 @@ Settled at the step, for the owner to object to (content-delivery-tool.md § Dec
 - one reader a kind. Bevy lets several loaders make one type, each by its own extensions (Godot too, not checked),
   so a second reader of `Model` (an FBX one) would then state its own. That form waits for a roadmap row.
 
-Pushed at the owner's word (2026-12-22): kyoten's commits onto origin's `50227ce`, replayed onto origin's seven, docs
-alone from the Mac and the Linux box, each hash a later commit or doc names renamed with it.
+Pushed at the owner's word (2026-12-22): kyoten's thirteen commits onto origin's `50227ce`, to `94ff5d5`, replayed
+onto origin's seven, docs alone from the Mac and the Linux box, each hash a later commit or doc names renamed with it.
+The last two are the questions' record (`ed83c38`) and `.siblings` (`94ff5d5`), fps at `ed69075`, whose `kama.lock`
+locks `@kama/jolt` at the registry's 0.1.1 as the workspace install writes it now that 0.1.1 is published. CI's run
+is 51214899611; the one before it, 51113572438 on `8d0fc3e`, passed every job that ran, GitHub dropping macOS part 2
+for want of a runner.
 
 **Questions 38 and 39 decided** (the owner: "38 A, 39 A"; content-delivery-tool.md § Decided, 2026-12-22):
 - **38:** an `Entity` tree's refusal never ends the run, a tree made at load included. `startWorld` fails one alone,
@@ -787,7 +791,7 @@ alone from the Mac and the Linux box, each hash a later commit or doc names rena
   as `kyoten: <path>: <notice>`.
 
 **Next:**
-- **CI read first** on the push's run, every leg, and a red one fixed first.
+- **CI read first,** run 51214899611 on `94ff5d5`, every leg, and a red one fixed first.
 - **c2's mutations, in the background,** on a worktree, each on the fixture of the case it proves. The engine's 14 model
   cases, green on their first run: the sRGB turn, a normalized attribute's scale, the indices, the topology, the
   material's factors, a refused file, `meshAt`, the store's `hold` and the extensions. A signed or 16-bit normalized
