@@ -130,12 +130,13 @@ fn string cartScene() {
 }
 
 // The content record a run writes over `physical`'s to hold trees a gain hook refuses (content-delivery-tool.md § Decided,
-// 2026-12-21, question 32): a cart, a dynamic body, whose `bed` is a shape of it and whose `wheel`, of density 0, the
-// fake refuses as a shape; and a crate whose own body goes in and whose own collider, of density 0, is refused.
+// 2026-12-21, question 32): a cart, a dynamic body with a shape of its own, whose `bed` is a shape of it and whose
+// `wheel`, of density 0, the fake refuses as a shape; and a crate whose own body goes in and whose own collider, of
+// density 0, is refused.
 fn string refusedRecord() {
     return physicalRecord().replace(old: "\"player\": { \"Character\": {} }",
         with: "\"player\": { \"Character\": {} },\n"
-            + "               \"cart\": { \"Body\": {}, \"children\": {\n"
+            + "               \"cart\": { \"Body\": {}, \"Collider\": {}, \"children\": {\n"
             + "                   \"bed\": { \"RelativeTransform\": { \"position\": { \"y\": 0.5 } }, \"Collider\": {} },\n"
             + "                   \"wheel\": { \"RelativeTransform\": { \"position\": { \"x\": 1 } }, \"Collider\": { \"density\": 0 } } } },\n"
             + "               \"crate\": { \"Body\": {}, \"Collider\": { \"density\": 0 } }");
@@ -373,8 +374,9 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
           why: scene + " was changed: restore it from git");
 
     // A tree a gain hook refuses, taken back out (content-delivery-tool.md § Decided, 2026-12-21, question 32): the
-    // cart's wheel refused, its bed's shape and the cart's body are removed, newest first; the crate's own collider
-    // refused, its own body is removed; then the load is refused, as any refusal before the first step is.
+    // cart's wheel refused, its bed's shape, the cart's own shape and the cart's body are removed, newest first, a
+    // row's remove hooks in the reverse of its add hooks' order; the crate's own collider refused, its own body is
+    // removed; then the load is refused, as any refusal before the first step is.
     write(path: record, text: refusedRecord());
     write(path: scene, text: refusedScene());
     DynamicArray<string> refusing = DynamicArray.empty();
@@ -394,21 +396,23 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
     }
     string seen = "";
     foreach (const ref string l in bodyLines.iterConst()) { seen = seen + l + "; "; }
-    bool sixLines = bodyLines.length() == 6;
-    string cartShape = sixLines ? copy bodyLines[1] : "";
+    bool eightLines = bodyLines.length() == 8;
+    string cartShape = eightLines ? copy bodyLines[1] : "";
     string cartBody = "";
     if (cartShape.startsWith(prefix: "shape: of body ")) {
         string rest = cartShape.substring(start: 15, end: cartShape.length());
         Optional<isize> space = rest.find(substring: " ");
         cartBody = match (space) { case Some(value: at): rest.substring(start: 0, end: at); case None: ""; };
     }
-    check(t: t, name: "physical: a tree whose child's collider is refused is taken back out: the bed's shape removed, then the cart's body, newest first",
-          ok: sixLines && bodyLines[0] == "dynamic: at 300 200 0" && !cartBody.isEmpty()
-              && bodyLines[2] == "remove shape: of body " + cartBody && bodyLines[3] == "remove body: " + cartBody,
+    check(t: t, name: "physical: a tree whose child's collider is refused is taken back out: the bed's shape removed, then the cart's own shape, then its body, newest first",
+          ok: eightLines && bodyLines[0] == "dynamic: at 300 200 0" && !cartBody.isEmpty()
+              && bodyLines[2].startsWith(prefix: "shape: of body " + cartBody + " ")
+              && bodyLines[3] == "remove shape: of body " + cartBody && bodyLines[4] == "remove shape: of body " + cartBody
+              && bodyLines[5] == "remove body: " + cartBody,
           why: "the bodies' lines: " + seen);
     check(t: t, name: "physical: a row whose own collider is refused has its own body removed, and nothing of the refused collider's",
-          ok: sixLines && bodyLines[4] == "dynamic: at 0 500 0" && bodyLines[5].startsWith(prefix: "remove body: ")
-              && bodyLines[5] != bodyLines[3],
+          ok: eightLines && bodyLines[6] == "dynamic: at 0 500 0" && bodyLines[7].startsWith(prefix: "remove body: ")
+              && bodyLines[7] != bodyLines[5],
           why: "the bodies' lines: " + seen);
     write(path: record, text: bodiesRecord());
     write(path: scene, text: bodiesScene());
