@@ -124,6 +124,16 @@ fn void loaded(ref Tally t, const ref string leg, const ref Ran r) {
           ok: r.says(what: "refused at load: mod/scenes/hello/zone.0.0.records.json: two cameras draw player 1's view -1: `camera` in `app.start` (kyoten/content/app.records.json) and placement `twin`: one camera draws a player's view, so give one of them another `player` or `view`")
               && !r.says(what: "spin: two cameras started"),
           why: said);
+    // Question 38 (content-delivery-tool.md § Decided, 2026-12-22): a `Layer` tree refused at load refuses the start
+    // though nothing else is refused, and an `Entity` tree's refusal, beside another, is named with it.
+    check(t: t, name: "spin: ${leg}: a second camera alone, a `Layer` tree, refuses the start, though nothing else is refused",
+          ok: r.says(what: "refused at load: mod/scenes/hello/zone.0.0.records.json: two cameras draw player 1's view -1: `camera` in `app.start` (kyoten/content/app.records.json) and placement `alone`: one camera draws a player's view, so give one of them another `player` or `view`")
+              && !r.says(what: "spin: a second camera alone started"),
+          why: said);
+    check(t: t, name: "spin: ${leg}: a second camera that appears as an `Entity` is named among the start's refusals when another refuses it",
+          ok: r.says(what: "refused at load: mod/scenes/hello/zone.0.0.records.json: two cameras draw player 1's view -1: `camera` in `app.start` (kyoten/content/app.records.json) and placement `passing`: one camera draws a player's view, so give one of them another `player` or `view`")
+              && !r.says(what: "spin: a passing camera started"),
+          why: said);
     // Settled item 4: the same mod's world record setting what is no world component of the game is refused at load.
     check(t: t, name: "spin: ${leg}: a world record setting what is no world component of the game is refused at load, naming its file",
           ok: r.says(what: "refused at load: mod/world.records.json: the world record sets `Weather`, which is no world component of this game"),

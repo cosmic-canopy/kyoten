@@ -132,14 +132,35 @@ fn void loadMod() {
 // setting a world component the game has none of: the start is refused at load, naming each (rendering.md § Decided,
 // 2026-12-04, settled items 4 and 5).
 fn void loadTwoCameras() {
+    startModded(scene: "{ \"place\": { \"twin\": { \"prefab\": \"camera\" } } }",
+                worldRecord: "{ \"world\": { \"Weather\": { \"rain\": 1 } } }", ok: "spin: two cameras started");
+}
+
+// A mod placing that second camera alone, a `Layer` tree as a scene's placements are by default: its refusal alone
+// still refuses the start, since the world's first step could never run (content-delivery-tool.md § Decided,
+// 2026-12-22, question 38).
+fn void loadCameraAlone() {
+    startModded(scene: "{ \"place\": { \"alone\": { \"prefab\": \"camera\" } } }", worldRecord: "",
+                ok: "spin: a second camera alone started");
+}
+
+// A mod placing it as an `Entity` tree, which fails alone, beside that world record: the start is refused, and its
+// refusals name the camera's too, since the run then ends before its loop could say it (question 38).
+fn void loadEntityCameraBeside() {
+    startModded(scene: "{ \"place\": { \"passing\": { \"prefab\": \"camera\", \"appears\": \"Entity\" } } }",
+                worldRecord: "{ \"world\": { \"Weather\": { \"rain\": 1 } } }", ok: "spin: a passing camera started");
+}
+
+// The game's content with a mod laid over it, its first scene's zone records `scene` and its world record
+// `worldRecord` unless that is empty, then the world started from it: `ok` and how many were made, or each refusal.
+fn void startModded(const ref string scene, const ref string worldRecord, const ref string ok) {
     OpenPlatform platform = OpenPlatform.make();
     Result<LayerStack, LoadRefusals> opened = openContent(platform: platform);
     LayerStack stack = LayerStack.make();
     match (give opened) { case Ok(value: s): { stack = give s; } case Err(error: no): { refused(no: no); return; } };
     MemorySource mod = MemorySource.make(label: "mod");
-    mod.put(path: "scenes/hello/zone.0.0.records.json", text: "{ \"place\": { \"twin\": { \"prefab\": \"camera\" } } }");
-    // And a world record setting what is no world component of the game, refused at load the same way.
-    mod.put(path: "world.records.json", text: "{ \"world\": { \"Weather\": { \"rain\": 1 } } }");
+    mod.put(path: "scenes/hello/zone.0.0.records.json", text: scene);
+    if (!worldRecord.isEmpty()) { mod.put(path: "world.records.json", text: worldRecord); }
     Owned<ContentSource> boxed = give mod;
     stack.push(source: give boxed);
     LoadRefusals no = LoadRefusals.make();
@@ -151,7 +172,7 @@ fn void loadTwoCameras() {
             GameWorld world = GameWorld.make(zoneSize: content.zoneSize());
             Result<isize, LoadRefusals> started = startWorld(world: world, prefabs: give prefabs, content: content);
             match (give started) {
-                case Ok(value: n): { println(s: "spin: two cameras started, ${n} made"); }
+                case Ok(value: n): { println(s: ok + ", ${n} made"); }
                 case Err(error: e): { refused(no: e); }
             };
         }
@@ -363,6 +384,8 @@ fn uint8 main() {
     load();
     loadMod();
     loadTwoCameras();
+    loadCameraAlone();
+    loadEntityCameraBeside();
     // The run's world starts with the engine's `camera` and `sun`, slots 0 and 1, then the scene's cubes.
     expectRun(slot: 2, rate: 2, dt: dt, steps: 29);
     expectRun(slot: 3, rate: 5, dt: dt, steps: 29);
