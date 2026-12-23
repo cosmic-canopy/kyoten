@@ -2627,6 +2627,30 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   a case needing only the generator's verdict asks `kyoten check`; and a mutation runs on the fixture of the case it
   proves, after the push. KYR-13's row has the order.
 
+**The Mac's session of 2026-12-23** (`@kama/audio`'s AUD-30, its second part's step 4: the cooldown, and a sound's
+definition as data). kyoten pulled to `2d2cbea`; the package stays on kama 0.9.1136 for KAUD-22, KR-532 still open at
+kama's `e1768c89`.
+- **The owner's choices and names** (the package's decision 127): a sound's cooldown per sound, from its last play
+  taken, FMOD Studio's rule; a sound's definition a record any std backend reads; and FMOD's names: `cooldown`,
+  `TooSoon`, `SoundRecord`, `VariationRecord`, `SoundAssets` with `bufferNamed(name:)` and `busNamed(name:)`,
+  `NotFound` and `Sound.fromRecord`.
+- **The cooldown built** (`bbf749a`): a play inside it is `TooSoon`, checked before anything is picked or drawn, so it
+  changes nothing. 6 cases, 4 red first; 13 mutations, all caught. sfx's bed is played twice with the first step, its
+  cooldown of 1 s refusing the second.
+- **Sound definitions as data built** (`918e297`): `SoundRecord` holds a sound's options under `SoundOptions`' names and
+  defaults, its bus by name and its variations, each a buffer's name and weight, and `@generate` reads and writes it
+  through any std backend, a layer of data merging into it. `Sound.fromRecord(mixer:, record:, assets:)` makes the sound
+  as `Sound.make` would, each name resolved by the program's `SoundAssets`. 7 cases, 6 red first; 23 mutations, all
+  caught. sfx's three sounds are now defined in its `assets/sounds.json`, its golden unchanged.
+- **What it costs:** each sound 24 B more of the mixer's memory, and a play one comparison more, 121 instructions a
+  second of sfx's audio on CI's Linux (0.00036 %). Reading its records puts std's JSON reader in sfx's web code,
+  11.8 KB more after brotli; `fromRecord` draws what `make` draws, to the byte.
+- **This reaches kyoten's audio (KYR-15):** a game's sound can be content, a `SoundRecord` inside kyoten's own records,
+  read by the records' backend and merged by their layers, with kyoten's asset store behind `SoundAssets`, the package
+  naming no format of its own; and a cooldown among a sound record's options.
+- **Next there:** CI on `918e297`, the times on a quiet machine, then AUD-30's step 5, the lower tier's effects in Web
+  Audio's names.
+
 **The Mac's session of 2026-12-22, its second, run on into 2026-12-23** (`@kama/audio`'s AUD-30, its second part's
 step 3b: the virtual voices, each sound's return and sfx's bed). kyoten pulled to `3608569` and fps to `55cf5ab`; the
 package stays on kama 0.9.1136 for KAUD-22, KR-532 still open at kama's `03b4c4e4`.
