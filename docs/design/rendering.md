@@ -6325,6 +6325,8 @@ the chat that day.
     TextureFormat.ARGB32 format") and the browsers under three.js do; Bevy keeps `Rgba16Unorm`, a wgpu feature "native
     only" (`features.rs:321-333`), dropping its sRGB (`image_texture_conversion.rs:107-110`). **Rejected:** 8 bits,
     which loses what `@kama/image` keeps (its decision 1); and `rgba16unorm` natively, different pixels a leg.
+    *(Corrected 2026-12-22, below: its sRGB is made linear as it is uploaded, not decoded in the shader, which r187's
+    WebGPU backend never does, so it is filtered and its levels made in linear light.)*
   - **Settled with them, as three.js r187 has them, and reported:** `flipY` true by default, the glTF loader setting it
     false (`GLTFLoader.js:3366`), since `BoxGeometry`'s `uv`s are three.js'; glTF's `uv` read with no flip, as Bevy,
     Godot and Filament read it; an 8-bit sRGB image uploaded as `rgba8unorm-srgb`, an 8-bit linear one as `rgba8unorm`
@@ -6333,3 +6335,24 @@ the chat that day.
     `LinearMipmapLinearFilter` and `RepeatWrapping` (`GLTFLoader.js:3379-3382`); and the first piece `map` on
     `MeshBasicMaterial` and `MeshStandardMaterial`, sampled at the set its `channel` names, from a program's own `Image`
     and then from glTF's `baseColorTexture` in sRGB, the other maps following one at a time under three.js' names.
+- **2026-12-22, the owner: a 16-bit image in sRGB is made linear as it is uploaded, not decoded in the shader**
+  (asked as the 16-bit upload came up, after mipmaps: "is option 1 the best production grade solution? if so yes.";
+  it is, as below). The entry above recorded its sRGB "decoded in the shader, … as three.js' `TextureNode` decodes a
+  colour space the format does not". Read at source, r187's WebGPU backend never does: `needsToWorkingColorSpace`
+  returns false in `NodeBuilder.js:1754-1758` and `WGSLNodeBuilder.js` does not override it, the WebGL fallback's
+  `GLSLNodeBuilder.js:224-226` decoding a video texture alone, and `WebGPUTextureUtils.js:1682-1684` uploads a half float
+  texture as `RGBA16Float` whatever its colour space, so r187 reads a half float sRGB texture as linear, washed out, as
+  Bevy `640b444` reads its `Rgba16Unorm` (`image_texture_conversion.rs:107-110`). Godot, Filament, Unity and the
+  browsers cut a 16-bit PNG to 8 bits (the entry above). No peer keeps such an image's colour at 16 bits.
+  - **Made linear as it is uploaded:** the upload, which turns a 16-bit unorm's samples into half floats in one pass
+    already, takes each colour sample through a table of its 65,536 values made linear by sRGB's curve, made once an
+    upload, its alpha through one of the plain values, and a half float image's colour through one of every half's
+    bits, not through `@kama/image`'s `convert(to:)` as the entry above had it, which changes no colour ("nothing here
+    converts colour"). The texture holds linear values, so it is filtered and its mip levels made in linear light, as an 8-bit sRGB
+    texture's are by its `-srgb` format, and a material's shader is the same for both, so a texture's `colorSpace`
+    changes its upload and recompiles nothing. Its precision is a half float's of the linear value, about 12 bits near
+    white, where the encoded value's half keeps about 11, and finer near black than either. This is the production
+    answer: it is what a GPU's own sRGB formats do, decoding before they filter.
+  - **Rejected:** decoded in the shader, as the entry above had it, which filters and averages the encoded values,
+    darkening edges and minified detail against an 8-bit texture of the same image, and makes each material's shader
+    hang on its textures' colour spaces; and read as linear, as r187 and Bevy, whose colours are wrong.
