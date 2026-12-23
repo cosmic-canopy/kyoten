@@ -9,4 +9,5 @@
                   "readsUnread": { "phase": "Output", "note": "reads a kind no type reads" },
                   "readsTwice": { "phase": "Output", "note": "reads a kind two types read" },
                   "readsTuned": { "phase": "Output", "note": "reads a kind whose reader takes an argument" },
+                  "readsHushed": { "phase": "Output", "note": "reads a kind whose reader's make() is private" },
                   "readsKept": { "phase": "Output", "note": "reads a kind whose reader its file does not export" } } }

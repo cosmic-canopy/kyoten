@@ -3,7 +3,8 @@
 // vertices and 36 indices, and `dust`, three points, which `@kama/graphics` reads and does not draw yet. `kyoten generate` lists it in the game's asset manifest, `Model`'s extensions read through
 // kama's query, and `kyoten::content`'s reader, the one `AssetReader<Model>`, is the generated world's. Run natively, the
 // generated `run` reads the file, the reader parses it through `@kama/graphics` into the frame tier's `Model` before the
-// first step, and a processor reads each mesh from the kind's store.
+// first step, and a processor reads each mesh from the kind's store. Two tags, a kind of the game's own, are read by
+// the world's one reader of it, made once, which counts what it reads.
 
 import { Tally, Setup, Ran, read, erase, eraseDir, ranAs, none, install, toTheGame, std::collections::DynamicArray };
 
@@ -18,7 +19,7 @@ unsafe fn void modeledTests(ref Tally t, ref Setup s) {
     erase(path: s.fixture(at: "modeled/out/kyoten/hashes.json"));
     Ran made = s.kyoten(command: "generate", game: "modeled", more: none());
     ranAs(t: t, name: "modeled: `kyoten generate`, a component holding an `Asset<Model>`, the model's file named and hashed",
-          r: made, want: 0, says: "kyoten: 1 asset files named, 1 hashed");
+          r: made, want: 0, says: "kyoten: 3 asset files named, 3 hashed");
     string manifest = read(path: s.fixture(at: "modeled/out/kyoten/assets/modeled.json"));
     t.verdict(name: "modeled: the game's manifest lists the model's file",
               why: manifest.contains(substring: "\"models/kit.glb\":") ? "" : "wrote " + manifest);
@@ -44,6 +45,8 @@ unsafe fn void modeledTests(ref Tally t, ref Setup s) {
     t.verdict(name: "modeled: what the model's reader reads past is said with the file's path, and the library prints none itself",
               why: run.says(what: "kyoten: content/models/kit.glb: glTF: /meshes/3/primitives/0, a POINTS primitive, is read but not drawn yet")
                    && !run.says(what: "@kama/graphics: glTF:") ? "" : run.said());
+    t.verdict(name: "modeled: a kind's one reader, the world's, reads each of its files, made once beside the kind's store",
+              why: printed(ran: run, line: "tag: read as number 1") + printed(ran: run, line: "tag: read as number 2"));
     t.verdict(name: "modeled: and the prop never appears before its model is held",
               why: run.says(what: "model: none") ? run.said() : "");
 }

@@ -159,6 +159,103 @@ fn void barrelCases(ref Tally t, const ref ModelPrimitive drawn, const ref Model
 
 }
 
+// A GLB of one mesh, `every`, holding each way glTF writes what `ModelReader` keeps that `kit` does not: lines on 32-bit
+// indices with a material whose red and blue are in sRGB's linear segment, a line loop on 8-bit indices, a line
+// strip whose texture coordinates are normalized 16-bit, and a fan with a normalized signed byte, a normalized signed
+// 16-bit and a uint32 attribute of the program's own, which glTF allows for none and the loader reads all the same.
+fn DynamicArray<uint8> kinds() {
+    DynamicArray<uint8> bin = DynamicArray.empty();
+    putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 0.0);
+    putF32(into: ref bin, v: 1.0); putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 0.0);
+    putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 1.0); putF32(into: ref bin, v: 0.0);
+    putU32(into: ref bin, v: 0ui32); putU32(into: ref bin, v: 1ui32); putU32(into: ref bin, v: 1ui32); putU32(into: ref bin, v: 2ui32);
+    bin.add(item: 0ui8); bin.add(item: 1ui8); bin.add(item: 2ui8); bin.add(item: 0ui8);
+    putU16(into: ref bin, v: 65535ui16); putU16(into: ref bin, v: 0ui16); putU16(into: ref bin, v: 0ui16);
+    putU16(into: ref bin, v: 65535ui16); putU16(into: ref bin, v: 65535ui16); putU16(into: ref bin, v: 65535ui16);
+    for (isize i = 0; i < 3; i = i + 1) {
+        bin.add(item: 127ui8); bin.add(item: 128ui8); bin.add(item: 0ui8); bin.add(item: 0ui8);
+    }
+    for (isize i = 0; i < 3; i = i + 1) { putU16(into: ref bin, v: 32767ui16); putU16(into: ref bin, v: 32768ui16); }
+    putU32(into: ref bin, v: 7ui32); putU32(into: ref bin, v: 8ui32); putU32(into: ref bin, v: 9ui32);
+    string json = "{\"asset\":{\"version\":\"2.0\"},\"scene\":0,\"scenes\":[{\"nodes\":[0]}],\"nodes\":[{\"mesh\":0}],\"buffers\":[{\"byte"
+        + "Length\":104}],\"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":36},{\"buffer\":0,\"byteOffset\":36"
+        + ",\"byteLength\":16},{\"buffer\":0,\"byteOffset\":52,\"byteLength\":3},{\"buffer\":0,\"byteOffset\":56,\"byteLengt"
+        + "h\":12},{\"buffer\":0,\"byteOffset\":68,\"byteLength\":12},{\"buffer\":0,\"byteOffset\":80,\"byteLength\":12},{\"b"
+        + "uffer\":0,\"byteOffset\":92,\"byteLength\":12}],\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\""
+        + ":3,\"type\":\"VEC3\",\"min\":[0,0,0],\"max\":[1,1,0]},{\"bufferView\":1,\"componentType\":5125,\"count\":4,\"type\":"
+        + "\"SCALAR\"},{\"bufferView\":2,\"componentType\":5121,\"count\":3,\"type\":\"SCALAR\"},{\"bufferView\":3,\"component"
+        + "Type\":5123,\"normalized\":true,\"count\":3,\"type\":\"VEC2\"},{\"bufferView\":4,\"componentType\":5120,\"normaliz"
+        + "ed\":true,\"count\":3,\"type\":\"VEC4\"},{\"bufferView\":5,\"componentType\":5122,\"normalized\":true,\"count\":3,\""
+        + "type\":\"VEC2\"},{\"bufferView\":6,\"componentType\":5125,\"count\":3,\"type\":\"SCALAR\"}],\"materials\":[{\"name\":"
+        + "\"soot\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.002,0.5,0.002,1]}}],\"meshes\":[{\"name\":\"every\",\"p"
+        + "rimitives\":[{\"attributes\":{\"POSITION\":0},\"indices\":1,\"mode\":1,\"material\":0},{\"attributes\":{\"POSITION"
+        + "\":0},\"indices\":2,\"mode\":2},{\"attributes\":{\"POSITION\":0,\"TEXCOORD_0\":3},\"mode\":3},{\"attributes\":{\"POS"
+        + "ITION\":0,\"_SIGNED8\":4,\"_SIGNED16\":5,\"_ID\":6},\"mode\":6}]}]}";
+    return glbOf(json: json, bin: bin);
+}
+
+fn DynamicArray<float32> repeated(float32 a, float32 b, float32 c, float32 d, isize count) {
+    DynamicArray<float32> v = DynamicArray.empty();
+    for (isize i = 0; i < count; i = i + 1) { v.add(item: a); v.add(item: b); v.add(item: c); v.add(item: d); }
+    return v;
+}
+
+// Each value exactly `want`'s: a normalized 16-bit value's scale is off by less than the cases' tolerance.
+fn bool exactly(const ref DynamicArray<float32> got, const ref DynamicArray<float32> want) {
+    if (got.length() != want.length()) { return false; }
+    for (isize i = 0; i < got.length(); i = i + 1) { if (bitcast<uint32>(got[i]) != bitcast<uint32>(want[i])) { return false; } }
+    return true;
+}
+
+// `kinds`' four primitives: each topology, each index width, each normalized scale and a uint32 attribute.
+fn void kindsCases(ref Tally t) {
+    ModelReader reader = ModelReader.make();
+    DynamicArray<string> heard = DynamicArray.empty();
+    Result<Model, Owned<Error>> read = reader.read(bytes: kinds(), notices: ref heard);
+    Model m = match (give read) {
+        case Ok(value: x): give x;
+        case Err(error: e): {
+            string why = e.message();
+            t.verdict(name: "ModelReader: reads a GLB of each topology, index width and normalized scale", why: "it refused it: " + why);
+            return;
+        }
+    };
+    isize primitives = m.meshes().length() == 1 ? m.meshes()[0].primitives().length() : 0;
+    t.verdict(name: "ModelReader: reads a GLB of each topology, index width and normalized scale",
+              why: primitives == 4 ? "" : "it read ${primitives} primitives");
+    if (primitives != 4) { return; }
+    borrow m.meshes()[0].primitives() as p {
+        bool kept = p[0].topology() == ModelTopology::Lines && p[1].topology() == ModelTopology::LineLoop
+            && p[2].topology() == ModelTopology::LineStrip && p[3].topology() == ModelTopology::TriangleFan;
+        t.verdict(name: "ModelReader: lines, a line loop, a line strip and a fan each keep glTF's mode", why: kept ? "" : "it joins one otherwise");
+        bool wide = p[0].indices().length() == 4 && p[0].indices()[0] == 0 && p[0].indices()[1] == 1
+            && p[0].indices()[2] == 1 && p[0].indices()[3] == 2;
+        bool narrow = p[1].indices().length() == 3 && p[1].indices()[0] == 0 && p[1].indices()[1] == 1 && p[1].indices()[2] == 2;
+        t.verdict(name: "ModelReader: indices written in 32 bits and in 8 are held as uint32s",
+                  why: wide && narrow ? "" : "its indices are otherwise");
+        // 0.002 is in sRGB's linear segment, 0.002 * 12.92: 0.0258; 0.5 on its curve, 0.7354.
+        Material soot = p[0].material();
+        bool dark = near(a: soot.color.r, b: 0.02584) && near(a: soot.color.g, b: 0.7354) && near(a: soot.color.b, b: 0.02584);
+        t.verdict(name: "ModelReader: a colour below sRGB's curve is turned on its linear segment", why: dark ? "" : "it turns it otherwise");
+        DynamicArray<float32> uv = valuesOf(p: p[2], name: "uv");
+        DynamicArray<float32> wantUv = DynamicArray.empty();
+        wantUv.add(item: 1.0); wantUv.add(item: 0.0); wantUv.add(item: 0.0); wantUv.add(item: 1.0); wantUv.add(item: 1.0); wantUv.add(item: 1.0);
+        t.verdict(name: "ModelReader: a normalized 16-bit attribute is held over 65535", why: sameFloats(got: uv, want: wantUv) ? "" : "it holds it otherwise");
+        DynamicArray<float32> bytes = valuesOf(p: p[3], name: "_signed8");
+        t.verdict(name: "ModelReader: a normalized signed byte is held over 127, its -128 as -1",
+                  why: sameFloats(got: bytes, want: repeated(a: 1.0, b: -1.0, c: 0.0, d: 0.0, count: 3)) ? "" : "it holds it otherwise");
+        DynamicArray<float32> shorts = valuesOf(p: p[3], name: "_signed16");
+        DynamicArray<float32> wantShorts = DynamicArray.empty();
+        for (isize i = 0; i < 3; i = i + 1) { wantShorts.add(item: 1.0); wantShorts.add(item: -1.0); }
+        t.verdict(name: "ModelReader: a normalized signed 16-bit attribute is held over 32767, its -32768 as -1, exactly",
+                  why: exactly(got: shorts, want: wantShorts) ? "" : "it holds it otherwise");
+        DynamicArray<float32> ids = valuesOf(p: p[3], name: "_id");
+        bool counted = ids.length() == 3 && near(a: ids[0], b: 7.0) && near(a: ids[1], b: 8.0) && near(a: ids[2], b: 9.0);
+        t.verdict(name: "ModelReader: a uint32 attribute, which glTF allows for none, is held as the loader reads it",
+                  why: counted ? "" : "it holds it otherwise");
+    }
+}
+
 fn void modelTests(ref Tally t) {
     DynamicArray<string> heard = DynamicArray.empty();
     t.verdict(name: "Model: reads a GLB or a glTF", why: Model::extensions == "glb gltf" ? "" : "it reads " + Model::extensions);
@@ -186,6 +283,7 @@ fn void modelTests(ref Tally t) {
 
     crateCases(t: t, crate: m.meshes()[0].primitives()[0]);
     barrelCases(t: t, drawn: m.meshes()[1].primitives()[0], strip: m.meshes()[1].primitives()[1]);
+    kindsCases(t: t);
 
     DynamicArray<uint8> junk = DynamicArray.empty();
     foreach (uint8 b in "no model") { junk.add(item: b); }

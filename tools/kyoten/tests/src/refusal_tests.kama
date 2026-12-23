@@ -526,10 +526,12 @@ unsafe fn void misfiledFixture(ref Tally t, ref Setup s) {
          words: allOf(a: sound + "`misfiled::sound::Twice`'s files are read by the one type implementing `kyoten::frame::AssetReader<Twice>`, and `misfiled::sound::TwiceAgain` and `misfiled::sound::TwiceOnce` each do: keep one", b: "", c: ""));
     says(t: t, name: "misfiled: a reader the world cannot make by `make()` is refused", r: m,
          words: allOf(a: sound + "`misfiled::sound::TunedReader` reads `misfiled::sound::Tuned`'s files, and the generated world makes it as it is made, by `make()`: declare `public ctor make()`", b: "", c: ""));
+    says(t: t, name: "misfiled: a reader whose `make()` is private is refused, since the world could not make it", r: m,
+         words: allOf(a: sound + "`misfiled::sound::HushedReader` reads `misfiled::sound::Hushed`'s files, and the generated world makes it as it is made, by `make()`: declare `public ctor make()`", b: "", c: ""));
     says(t: t, name: "misfiled: a reader its file does not export is refused", r: m,
          words: allOf(a: sound + "`misfiled::sound::KeptReader` reads `misfiled::sound::Kept`'s files, and the generated world imports it: export it from its file", b: "", c: ""));
     t.verdict(name: "misfiled: each is refused once, and nothing else",
-              why: m.said().contains(substring: "kyoten: 20 refused") ? "" : m.said());
+              why: m.said().contains(substring: "kyoten: 21 refused") ? "" : m.said());
     t.verdict(name: "misfiled: a refusal writes no manifest",
               why: has(path: s.fixture(at: "misfiled/out/kyoten/assets")) ? "it wrote the manifests" : "");
 }

@@ -1,11 +1,15 @@
 // A model, the second kind of asset (content-delivery-tool.md § Decided, 2026-12-22, question 33): a prop names a GLB,
 // which the engine's reader parses through `@kama/graphics` into the frame tier's plain `Model` before the first step,
-// and a processor reads it from its kind's store: each mesh by the file's name, its primitives and their vertices.
+// and a processor reads it from its kind's store: each mesh by the file's name, its primitives and their vertices. A
+// tag, a kind of the game's own, is read by a reader that counts what it reads, the world's one for the kind, made once
+// beside its store, so the second file it reads is its second (content-delivery-tool.md § Decided, 2026-12-22,
+// question 33).
 
 import { core::println, kyoten::frame::Asset, kyoten::frame::Assets, kyoten::frame::Model, kyoten::frame::ModelMesh,
-         kyoten::frame::ModelPrimitive };
+         kyoten::frame::ModelPrimitive, kyoten::frame::AssetKind, kyoten::frame::AssetReader,
+         std::collections::DynamicArray, std::memory::Owned };
 
-export { Prop, showModel };
+export { Prop, showModel, Tag, TagReader, Tagged, showTag };
 
 @generate(Serializable, Deserializable)
 type value Prop {
@@ -28,4 +32,38 @@ fn void showModel(const ref Prop p, const ref Assets<Model> models) {
         }
         println(s: give line);
     }
+}
+
+// A tag: which of its reader's reads made it, the first 1.
+type resource Tag implements AssetKind<This> {
+    public comptime string extensions = "tag";
+    int32 number = 0;
+    public ctor made(int32 number) { this.number = number; }
+    public const fn int32 readAs() { return this.number; }
+}
+
+// Counts what it reads: a reader the world made again for each file would make each tag its first.
+type resource TagReader implements AssetReader<Tag>, Sendable {
+    int32 reads = 0;
+    public ctor make() { }
+    public fn Result<Tag, Owned<Error>> read(DynamicArray<uint8> bytes, ref DynamicArray<string> notices) {
+        this.reads = this.reads + 1;
+        return Result::Ok(value: Tag.made(number: this.reads));
+    }
+}
+
+@generate(Serializable, Deserializable)
+type value Tagged {
+    @field public Asset<Tag> tag;
+    public default ctor make() { this.tag = Asset::<Tag>.none(); }
+}
+
+// Which of its reader's reads made the tag.
+fn void showTag(const ref Tagged t, const ref Assets<Tag> tags) {
+    if (!tags.has(asset: t.tag)) {
+        println(s: "tag: none");
+        return;
+    }
+    int32 n = tags.getRef(asset: t.tag).readAs();
+    println(s: "tag: read as number ${n}");
 }

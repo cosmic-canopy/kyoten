@@ -1,4 +1,6 @@
-{ "app": { "start": ["kit"], "firstScene": "yard" },
+{ "app": { "start": ["kit", "first", "second"], "firstScene": "yard" },
   "prefabs": {
     "kit": { "WorldTransform": {}, "Prop": { "model": "models/kit.glb" },
-             "note": "names a model, read by the engine's reader before the first step" } } }
+             "note": "names a model, read by the engine's reader before the first step" },
+    "first": { "Tagged": { "tag": "tags/first.tag" }, "note": "a tag, read by the game's own reader" },
+    "second": { "Tagged": { "tag": "tags/second.tag" }, "note": "another, read by the same reader" } } }

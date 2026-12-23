@@ -23,7 +23,9 @@
       "visibility": "internal",
       "importsOnly": [
         "core",
-        "kyoten::frame"
+        "kyoten::frame",
+        "std::collections",
+        "std::memory"
       ]
     },
     "generated": {
