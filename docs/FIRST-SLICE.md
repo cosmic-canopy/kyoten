@@ -6797,22 +6797,80 @@ commit:
     passes. kama's `dev` is at `e5a219d2`, 2 commits past `914288d8`, 0.9.1258's Windows fiber fix and roadmap claims,
     none naming a KR that kyoten's gaps cite, KY-90's KR-595 among them, so the pin stays 0.9.1232. The mutation
     worktrees `../kg-mut` to `../kg-mut4` are at `7f7b478`.
+- **Its session of 2026-12-22, the eighth: GFX-2's second part's questions answered, its texture path built on PNG, and
+  glTF's base color maps of a PNG drawn** (rendering.md § Decided, 2026-12-22's entries from JPEG's on).
+  - **The owner's answers,** each as recommended, each asked with the peers read at source first: JPEG decoded natively
+    by a decoder written in kama, its pixels libjpeg-turbo's at the browsers' settings ("Written in kama
+    (Recommended)"); an image's bytes kept on the `GLTF` ("Keep them (Recommended)", once told each peer reads an image
+    once and holds its bytes until its decode takes them); Basis Universal's own transcoder and its Zstandard decoder
+    vendored on every leg ("if option 1 is the production best answer yes"); the texture path first, on PNG ("Texture
+    path on PNG (Recommended)"); a texture's sampler settings on the texture ("On the texture (Recommended)"); its
+    pixels kept, a switch letting them go ("Kept, switch to let go (Recommended)"); mipmaps made on the GPU ("On the GPU
+    (Recommended)"); a 16-bit image uploaded as `rgba16float` on every leg ("rgba16float everywhere (Recommended)"), its
+    sRGB made linear as it is uploaded ("is option 1 the best production grade solution? if so yes."), correcting the
+    entry before it, which had three.js decode it in the shader where r187's WebGPU backend never does; and a drawn PNG
+    that does not decode an issue at its image ("An issue at the image (Recommended)"). Settled building it, and
+    reported: the switch that lets an image go is its source's, as Bevy's is its `Image`'s.
+  - **kama-image** (`1653f6c`, docs alone): its decisions 7 and 8, IMG-4's and IMG-5's answers, and their rows.
+  - **kama-graphics** (`701300e` to `1ec1c73`, nine commits, then `917632c` to `113285d`, three found by their
+    mutations): `ROADMAP_DETAIL` § GFX-2's second part and its order;
+    `Texture` and `TextureSource`, three.js r187's, uploaded on first use and sampled through group 1; a material's
+    `map`, TSL's `uv()` and `texture()`; mip levels made on the GPU; 16-bit images as `rgba16float`; the switch that lets
+    an image go; the node compiler refusing a function named `max`, `select` or `textureSample`, found on the way;
+    glTF's sampler read for its rules; glTF's base color map of a PNG drawn as r187 draws it; and `IMAGE_DATA_INVALID`
+    at a drawn PNG that does not decode. Of the 87 cases those add, 45 were seen red first, and the other 42 were proved
+    by mutation after the push: 81, 76 caught, 9 of them only once a case was sharpened or written for it, 1 shown
+    equivalent and 4 open (rendering.md, the built entry). Two of the cases written for them found faults, each fixed
+    test-first: a source told to let its image go after its upload kept it until its material's group was made again
+    (`d65afca`), and the refusal of a texture declared after one named as its sampler said what it did not (`917632c`).
+    1,605 cases natively in debug, none failed (1,502 before), on the 4090 and on lavapipe, as CI's Linux leg draws; the
+    debug web leg 1,675 and its 23 goldens on SwiftShader; the cube's web code 219,696 B, its record raised five times
+    with its reasons.
+  - **The other 92** on `kg-probe` rebuilt at `1ec1c73`: 192 files, 132 alike and 60 departing only as settled, as
+    before. Every base color map they list that the loader does not draw is a JPEG, under a listed transform, of
+    `TEXCOORD_1` or of no source, and every PNG among them decodes.
+  - **Readied at the owner's word** ("yes push them once CI finishes", then "and get things ready for next session",
+    2026-12-22): kyoten's five docs commits were pushed once its run 51214899611 on `94ff5d5` finished, red on five of
+    its seven jobs, each on the tool's two cases still holding the component cache's format 8, raised to 9 in
+    `9cd4b59`, the Windows box's, which fixed them in `7016a4a` as this box read the run. Then kama-graphics
+    `1ec1c73..113285d`, once its run on `1ec1c73` finished, and this record, kyoten rebased onto origin's eight commits
+    from the Windows box, no origin holding anything newer, and fps fast-forwarded to `55cf5ab`, which `.siblings` names.
+    The runs on the session's first push were green on Linux and Windows, GitHub dropping macOS for want of a runner on
+    each: 51228617629 on kama-graphics' `1ec1c73` and 51228612365 on kama-image's `1653f6c`. kama-graphics' run
+    51271055450 on `113285d` was queued at the push, and kyoten's 51262761331 on `c27f5f9`, the Windows box's, was in
+    its gate; this record is docs alone and runs nothing. Every tree is clean and pushed: kyoten, kama-graphics
+    `113285d`, kama-image `1653f6c`, kama-gpu `3699981`, kama-window `1b1608a`, kama-jolt `2326030`, fps `55cf5ab` and
+    vr `d876083`; kama-graphics, kama-gpu, kama-window and kama-jolt are past `.siblings`' commits as before, and
+    `tools/siblings.sh overridden` passes. kama's `dev` is at `5a8efb0f`, 19 commits past `e5a219d2`, 0.9.1259 to
+    0.9.1272, its type checks and roadmap claims, none naming a KR that kyoten's gaps cite but a roadmap line on
+    KR-532, which KY-18 waits on, still open; KY-90's KR-595 is unmoved, so the pin stays 0.9.1232. The mutation
+    worktrees `../kg-mut` to `../kg-mut4` are at `113285d`.
 - **Next here,** each the owner's first where it is a decision:
-  1. **CI on the push,** read as the work goes: run 51170897460 on kama-graphics' `7f7b478`;
+  1. **CI on the push,** read as the work goes: run 51271055450 on kama-graphics' `113285d`, then the four mutations
+     left open at the texture path, each the owner's where it is a question (rendering.md, the built entry): the
+     filter between mip levels and the sampler cache's key on it, held by a checkerboard whose levels differ, such as
+     one of two-texel squares drawn between its first and second levels; a source's upload on two devices, by a
+     case that asks for a second; and **the anisotropy, a question for the owner:** WebGPU leaves its filtering to
+     the adapter, so no case holds its pixels on every leg, and a case on a real GPU alone, or none, is theirs to say;
   2. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
      each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then;
   3. **the other 92 at the readying,** `node .scratch/kg-tools/corpus/run92.mjs` once `kg-probe` is rebuilt on the
      tree, its tally held to this session's or each change answered.
 
-  Then GFX-2's second part, textures and images: the decode, its questions first (`ROADMAP_DETAIL.md` § GFX-2: the
-  native decoder and its license, and an image's bytes kept for it or read again), asked with `@kama/image`'s IMG-4's
-  and IMG-5's, claimed here (kama-image `4ce11cf`): JPEG natively, kama's or a vendored decoder, and Basis Universal's
-  transcoder as vendored C and its license. kama-graphics' own pin stays at
-  0.9.1126 until `@kama/gpu` 0.1.1 is published (§ Where it stands), since 0.9.1156 and later refuse the 0.1.0 its
-  tests install; on that bump `GLTF.scenes()`, `materials()` and `meshes()` give writable handles as `cameras()` does
-  (probed 2026-12-16; the built entry of step 1d's third part). A question that comes up on the way is asked plainly,
-  the problem and the trade-offs first, with the peers surveyed. The goldens come with step 2, and before the first,
-  the owner is asked how Windows' WARP goldens get written.
+  Then the texture path's rest, on PNG (rendering.md § Decided, 2026-12-22, the texture path's first four questions,
+  "Settled with them"): the other maps one at a time under three.js' names, each drawn from glTF as r187's
+  `assignTexture` assigns it, a map's `channel` for glTF's `TEXCOORD_1`, and `KHR_texture_transform`; then JPEG,
+  `@kama/image`'s IMG-4, its questions asked as it starts; then KTX2, IMG-5. Two flags to raise when they come up:
+  kyoten's `ModelReader` (`engine/src/content/model_reader.kama`) reads a model through `GLTFLoader.parse`, so once
+  `.siblings` moves kama-graphics past `123ebe8` it decodes each PNG in the file that a base color map names, and its
+  `materialOf` copies out no map, so the decode is thrown away: the cost is measured and the owner asked at that bump;
+  and `@kama/image`'s decode limit, 512 MiB in all, which a drawn PNG past it now meets as `IMAGE_DATA_INVALID`, read
+  against the largest images real models ship before any change is proposed.
+  kama-graphics' own pin stays at 0.9.1126 until `@kama/gpu` 0.1.1 is published (§ Where it stands), since 0.9.1156
+  and later refuse the 0.1.0 its tests install; on that bump `GLTF.scenes()`, `materials()` and `meshes()` give
+  writable handles as `cameras()` does (probed 2026-12-16; the built entry of step 1d's third part). A question that
+  comes up on the way is asked plainly, the problem and the trade-offs first, with the peers surveyed. Before the first
+  golden of a texture, the owner is asked how Windows' WARP goldens get written.
 
 ## A1, the hello cube: what "done" means
 

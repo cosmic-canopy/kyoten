@@ -6378,3 +6378,79 @@ the chat that day.
   these, a departure named as `IMAGE_FEATURES_UNSUPPORTED`'s is. **Rejected:** the reason in the map's `notDrawn()`
   line, which would still read "not drawn yet", a feature to come rather than a broken file; refusing the file, as Bevy
   does, which loses a model to one bad texture; and leaving it unsaid.
+- **2026-12-22, built: GFX-2's second part's texture path, on PNG, and glTF's base color maps of a PNG drawn**
+  (kama-graphics `3e75533` to `1ec1c73`, eight commits, then `917632c` to `113285d`, three found by their mutations), as
+  the entries above have it:
+  - **`Texture`, three.js r187's** (`3e75533`), of an `@kama/image` `Image` held by a `TextureSource` textures share, its
+    settings on it with three.js' defaults; uploaded the first time a renderer draws with it and again once its image
+    changes, an 8-bit image as `rgba8unorm-srgb` in sRGB and `rgba8unorm` otherwise, grey and grey with alpha laid out as
+    four in the same pass, its rows flipped where `flipY` holds; sampled by a sampler made from its settings and shared
+    by every texture of the same settings. A material's textures are written into its group 1 after its settings, each
+    at binding 1 + 2i and its sampler at 2 + 2i, group 1's layout made once for each count a material binds, and its
+    group made again when a texture or its image changes. `MeshBasicMaterial`'s and `MeshStandardMaterial`'s `map`, its
+    colour times theirs, a `colorNode` in place of both; a geometry's `uv` at location 3; TSL's `uv()` and
+    `texture(name:, at:)`;
+  - **the node compiler refuses a shader function named `max`, `select` or `textureSample`** (`2919e67`), found writing
+    a texture's name checks: each is a built-in it calls itself, and a function so named passed where no node called
+    the built-in, the device's compile then refusing the WGSL;
+  - **mip levels made on the GPU** (`5f1e565`), as r187's `WebGPUTexturePassUtils.generateMipmaps`, where
+    `generateMipmaps` holds and the `minFilter` reads them, down to 1 by 1, each a render pass from the level above
+    through the texture's own format, in an encoder of their own submitted before any render samples them, an internal
+    module (`src/mipmaps/`);
+  - **an image of 16 bits uploaded as `rgba16float` on every leg** (`a1e101f`), a unorm's or half floats, its colour
+    made linear as it is uploaded in sRGB through a table of 65,536 values, its alpha as it is; sRGB's curve and
+    `halfOf` moved into an internal `graphics::encoding`, `halfOf` now keeping a sign and making too large a value
+    infinite and a NaN 0, as IEEE 754 converts. Only an image of 32-bit floats is refused, once;
+  - **a source letting its image go once uploaded** (`d6ee43e`), `TextureSource.keepsImage()`, true by default;
+  - **glTF's sampler read for its rules** (`e0907e7`): a `magFilter`, `minFilter`, `wrapS` or `wrapT` outside the GL
+    enums glTF allows it is glTF-Validator's `VALUE_NOT_IN_LIST` at it, a Warning, read as none, before the sampler's
+    extensions, as its `sampler.dart` reads them;
+  - **glTF's base color map of a PNG drawn** (`70ee29e`), as r187's `loadTexture` and `assignTexture` make it: its image
+    decoded by `@kama/image` from the bytes its issues are read from, kept on the parser and read once, in sRGB, its rows
+    not flipped; filtered and wrapped as r187's `WEBGL_FILTERS` and `WEBGL_WRAPPINGS` read the sampler's codes
+    (`GLTFLoader.js:2305-2318`, `:3376-3383`), a `magFilter` of a mipmap filter's code as its WebGPU backend samples it
+    (`WebGPUTextureUtils.js:1281-1293`), its levels made where the `minFilter` reads them; named as r187 names it
+    (`:3368-3374`); one `Texture` an image and sampler and one `TextureSource` an image, as r187's `textureCache` and
+    `sourceCache` give them. A map of a JPEG, of a `TEXCOORD` other than 0 or under a `KHR_texture_transform` the file
+    lists stays in `notDrawn()`, as does every other map, and one under a transform the file does not list is drawn, as
+    r187 reads none; a texture's and an image's `name` are read, as strings;
+  - **`IMAGE_DATA_INVALID` at a drawn PNG that does not decode** (`1ec1c73`), the owner's entry above.
+
+  Natively on 0.9.1126 in debug: 1,605 cases at `113285d`, none failed (1,502 before), on the 4090 and on lavapipe, as
+  CI's Linux leg draws; the debug web leg in Chrome for Testing 1,675 cases and the 23 goldens on SwiftShader, none
+  failed. Of the 87 cases the eight commits add, 45 were seen red first; the 25 of `3e75533` with no GPU and 6 of its 26
+  drawn, `2919e67`'s `textureSample`, two of `5f1e565`'s six, none made with `generateMipmaps` off or with a `minFilter`
+  that reads none, and `d6ee43e`'s eight, which compiled only once the switch existed, were green on their first run.
+  The SimpleTexture sample's quad, from its file and its data URI, is drawn upright at glTF's `uv`s, byte for byte as
+  its twin built by hand with three.js' `uv`s and its rows flipped. No record in `tests/assets/gltf/` moved, and the
+  other 92 read on the rebuilt `kg-probe` as before, 132 of 192 files alike and 60 departing only as settled: across the
+  84 `.gltf` files that load, every base color map listed is a JPEG, under a listed transform, of `TEXCOORD_1` or of no
+  source, and every PNG decodes. The cube's web code grew from 207,179 B to 219,696 B, 12,517 B, its record raised at
+  each commit with its reason: `3e75533` 7,855 B, `5f1e565` 2,965 B, `a1e101f` 789 B, `d6ee43e` 606 B and `d65afca`
+  302 B.
+
+  **Proved by mutation,** each alone, four worktrees side by side, each file restored byte for byte: 81, 76 caught, 9
+  of them only once a case was sharpened or written for it, 1 shown equivalent and 4 open. At `1ec1c73`, two lists over
+  the code under the 42 cases green on their first run: 78, 65 caught. Of the 13 missed, 9 were caught at `d65afca` and
+  `113285d` on cases written for them: a checkerboard minified with a `minFilter` of Nearest, drawn a texel at a time;
+  `wrapS` and `wrapT` apart, then swapped in the same renderer, so the sampler cache keys them apart (two); a texture
+  declared after one named as its sampler; a let-go source given a new image, then a setting changed; an anisotropy
+  with a Nearest filter, drawn at 1; the texture count check, its report once a version written with it; and the
+  let-go at a view's cache hit, whose case found a bug (below). Their own code's 3 more were caught: `u` wrapped by
+  `wrapT`, the fix reverted, and the count's report made every render, caught once the case rendered again.
+  - **Shown equivalent:** a material's group stamped with 0 for each texture, which makes it again at every draw once
+    a texture changed, from the same views and samplers, so it only repeats work.
+  - **Open, for the next session:** the filter between mip levels made always Nearest, and the sampler cache's key
+    without it, which no case can see while every level of a one-texel checkerboard is the same grey; a source's
+    upload found whatever the device, which no case can see on one device; and the anisotropy never given to the
+    sampler, which no case can hold on every leg, since WebGPU leaves it to the adapter: "Anisotropic filtering is
+    enabled when maxAnisotropy is > 1 and the implementation supports it… The precise filtering behavior is
+    implementation-dependent" (gpuweb `865201d`, `index.bs:5861-5873`).
+
+  **Found on the way, each a commit of its own:**
+  - **a source told to let its image go after its upload kept it** (`d65afca`) until something else made its
+    material's group again, since a group found current asks no texture for its view; it now lets each texture's
+    source go there, as SPEC's "once a renderer has it uploaded" says, its case red on the code before;
+  - **the refusal of a texture declared after one named as its sampler** (`917632c`) read "the texture `a` takes a name
+    another texture's sampler takes", which it does not; it now reads "the texture `a`'s sampler, `a_sampler`, takes
+    another texture's name".
