@@ -861,6 +861,26 @@ its CI run 51632538525 is green on Linux and Windows. Until kyoten takes it, the
 manifest unchanged.
 
 **Next:**
+- **First, kama-graphics' debug web leg, red since `f2fb5b7`** (found on the Linux box, 2026-12-24; the owner: "That
+  session fixes it (Recommended)", before the bump below). The tests program's debug wasm overflows its 256 KiB stack
+  ("Stack overflow detected. You can try increasing -sSTACK_SIZE (currently set to 262144)", then "memory access out
+  of bounds") in `gltf_document.kama`'s `gltfExtensionsReadCases`, at `GLTFLoader.parse`, then `readFile`, then
+  `deserializeJsonBuffer::<GltfJson>`, down to `GltfMaterialExtensionsJson`. It fails at `f2fb5b7` and at `6c396ed`
+  alone, in the pinned Chrome for Testing on SwiftShader, and passed at `fc8f303` (1,716 cases and 23 goldens). CI
+  cannot see it: only its macOS job runs a web leg, and that job was dropped on the last four runs.
+  - **The frames on that path,** read from the debug wasm at `f2fb5b7` (`global.get $__stack_pointer`, then
+    `i32.const N`), about 207 KB before the runner's own frames:
+    - the test's own `gltfExtensionsReadCases`, 85,920 B;
+    - the new `readFile`, 33,968 B, and `parse`, 8,832 B;
+    - `GltfMaterialExtensionsJson.deserialize`, 27,776 B;
+    - `GltfMaterialJson.deserialize`, 24,784 B, and its list's, 16,992 B;
+    - `GltfJson.deserialize`, 5,136 B.
+
+    Natively the stack is 8 MB, so the native legs and CI's Linux and Windows jobs pass.
+  - **Fixed in the frames, then measured on the web leg, debug and release, before `.siblings` moves,** as the WGSL
+    compiler's were (rendering.md § Decided, 2026-12-16). kama-graphics' `main` is the Linux box's `notDrawn()` commit
+    on `6c396ed` (§ The Linux box), which does not touch that path, so the fix rebases onto it, and the bump below
+    takes the commit that fixes it.
 - **kyoten takes kama-graphics `6c396ed`,** whose CI run 51632538525 is green on Linux and Windows, its macOS job
   cancelled for want of a runner as on the two runs before it: `.siblings` past `123ebe8` to it
   (`tools/siblings.sh record`, the lock, the smoke, and each game's web size measured), the engine's content tier
@@ -7052,23 +7072,68 @@ commit:
     kama-window `1b1608a`, kama-jolt `2326030`, fps `55cf5ab` and vr `d876083`; kama-graphics, kama-gpu, kama-window
     and kama-jolt are past `.siblings`' commits as before, and `tools/siblings.sh overridden` passes. The mutation
     worktrees: `../kg-mut` to `../kg-mut3` at `fc8f303`, `../kg-mut4` at `113285d`.
+- **Its session of 2026-12-24: the material extensions named by `notDrawn()`** (rendering.md § Decided, 2026-12-24,
+  its last two entries).
+  - **CI:** kama-graphics' run 51623789437 on `fc8f303` was green on Linux and Windows. Its macOS job was dropped for
+    want of a runner ("The job was not acquired by Runner of type hosted even after multiple attempts") a third time,
+    and on the Windows box's run 51632538525 on `6c396ed` a fourth. The macOS runner's Metal and its browsers are still
+    unprobed, and so is every web leg of kama-graphics', which that job alone runs.
+  - **The owner's answers:**
+    - unlit is named with the other twelve now and drawn in a step of its own right after, before `aoMap` ("List now,
+      own step next (Recommended)"). That step asks r187's `MeshBasicMaterial` against Bevy's and Godot's flag on the
+      standard material as it starts;
+    - kama-graphics' debug web leg, red since the Windows box's `f2fb5b7`, is fixed by that session ("That session
+      fixes it (Recommended)"). It is recorded first in § Where it stands' Next, with its frames.
+  - **kama-graphics `aa7d316`,** rebased onto the Windows box's `6c396ed`: `GLTF.notDrawn()` names each material
+    extension the loader reads and does not draw. That is thirteen, glTF-Validator's but the emissive strength, and
+    glTF-Transform's diffuse transmission, each at `/materials/i/extensions/<name>`, after the material's texture maps,
+    under FEATURES' `material-physical`, `material-specgloss` (a row new and planned), `transmission` and
+    `material-unlit` (now partial).
+    - At `fc8f303`: natively in debug 1,646 cases, none failed (1,640 before), on the 4090 and on lavapipe; the debug
+      web leg 1,716 and its 23 goldens on SwiftShader.
+    - Rebased: natively 1,654, none failed, on both; the debug web leg overflows as at `6c396ed` alone.
+    - The cube's web code, 220,383 B, is as its record says.
+    - Proved by mutation: 51, each caught, before the rebase and again at the rebased commit.
+  - **Found on the way, in rendering.md's built entry:**
+    - Khronos' UnlitTest is refused for requiring `KHR_materials_unlit`, not drawn lit as the entry of 2026-12-23 said.
+      The unlit files drawn lit with no word were TrafficCone and PointLightIntensityTest;
+    - a file requiring `KHR_materials_emissive_strength`, drawn since `fc8f303`, is still refused, since the loader
+      accepts `KHR_lights_punctual` alone as required. No file in the corpus requires it.
+  - **The corpus:** of the 117 `.gltf` files, 41 of the 100 that load name 1,516 material extensions. The other 92 on
+    `kg-probe` at the tree: 192 files, 132 alike and 60 departing only as settled, `results92.txt` byte for byte as
+    before.
+  - **Next here's items 2 and 3:** kama's `dev` is at `b57009a6`, as at the last readying, so item 2 still waits and
+    the pin stays 0.9.1232. The other 92 on `kg-probe` rebuilt at `aa7d316`: as above.
+  - **Pushed at the owner's word** ("That session fixes it (Recommended)", which pushes this commit meanwhile):
+    - kama-graphics `6c396ed..aa7d316`, no origin holding anything newer; CI's run 51659863967 on it was queued at the
+      push. kyoten's docs went on origin's `9764331`, the Mac's session.
+    - No claim was needed: GFX-2's second part is still the Linux box's.
+    - Every tree is clean and pushed: kyoten, kama-graphics `aa7d316`, kama-image `1653f6c`, kama-gpu `3699981`,
+      kama-window `1b1608a`, kama-jolt `2326030`, fps `55cf5ab` and vr `d876083`. `tools/siblings.sh overridden`
+      passes.
+    - The mutation worktrees: `../kg-mut` to `../kg-mut3` at `93f8f8b`, the tree `aa7d316` holds, and `../kg-mut4` at
+      `f2fb5b7`.
 - **Next here,** each the owner's first where it is a decision:
-  1. **CI on the push,** read as the work goes: kama-graphics' run 51623789437 on `fc8f303`, whose macOS job is the
-     anisotropy's probe of the macOS runner's Metal and its Chrome for Testing and Firefox, the jobs on `e585130` and
-     `83ca53f` having been dropped (rendering.md § Decided, 2026-12-23). A leg red for want of anisotropy goes to the
-     owner before its case is skipped by name with a guard; one red on a threshold alone is fixed by a push, each far
-     row's spread read from its annotation; a job dropped again waits for the next push;
+  1. **CI on the push,** read as the work goes: kama-graphics' run 51659863967 on `aa7d316`. Its macOS job is the anisotropy's
+     probe of the macOS runner's Metal and its Chrome for Testing and Firefox, the jobs on `e585130`, `83ca53f`,
+     `fc8f303` and `6c396ed` having been dropped (rendering.md § Decided, 2026-12-23). That job also runs the web leg,
+     red until the Windows box's fix of `f2fb5b7`'s frames lands, so a red web leg there is that overflow until the fix
+     is in. A leg red for want of anisotropy goes to the owner before its case is skipped by name with a guard; one red
+     on a threshold alone is fixed by a push, each far row's spread read from its annotation; a job dropped again waits
+     for the next push;
   2. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
      each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then;
   3. **the other 92 at the readying,** `node .scratch/kg-tools/corpus/run92.mjs` once `kg-probe` is rebuilt on the
      tree, its tally held to this session's or each change answered.
 
-  Then **the material extensions the loader does not draw, named by `notDrawn()`** (the owner, 2026-12-23): each
-  `KHR_materials_*` a material uses that the loader does not draw, typed, with its pointer and its FEATURES row, as a
-  texture map is named. Its shape, which extensions it covers (the 13 material extensions the validator reads but the
-  emissive strength, now drawn, and glTF-Transform's `KHR_materials_diffuse_transmission`) and its place in the list are
-  settled as the step starts; a question it raises, such as an unlit material drawn as `MeshBasicMaterial`, is asked
-  then.
+  Then **glTF's `KHR_materials_unlit` drawn** (the owner, 2026-12-24), its question first, the peers surveyed and
+  Filament read too:
+  - r187's `MeshBasicMaterial`, a type of its own, changes the type that `materials()`, `defaultMaterial()`,
+    `GLTFPrimitive.material()` and kyoten's `ModelReader` hold;
+  - Bevy's `unlit` and Godot's unshaded mode are a flag on the one standard material.
+
+  Either way the loader takes `KHR_materials_unlit` as required too, so UnlitTest draws, and FEATURES' Unlit material
+  row is built again. Asked beside it: a file requiring `KHR_materials_emissive_strength`, drawn and still refused.
 
   Then the texture path's rest, on PNG (rendering.md § Decided, 2026-12-22, the texture path's first four questions,
   "Settled with them"): the other maps one at a time under three.js' names, each drawn from glTF as r187's

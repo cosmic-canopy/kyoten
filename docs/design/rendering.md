@@ -6740,3 +6740,109 @@ the chat that day.
      raised with that reason. Left for kama-graphics' own bump past 0.9.1156, which waits on `@kama/gpu` 0.1.1: the tests
      program's own 32 copies on 0.9.1232, 30 of them `GLTF.scenes()` and `materials()` read through `const`, which that
      bump gives by value as `cameras()` does (the entry of 2026-12-16), and `standin`'s and `views`' one each.
+- **2026-12-24, the owner: a glTF material's `KHR_materials_unlit` is named by `notDrawn()` with the other twelve
+  extensions the loader does not draw, and drawn in a step of its own right after, before `aoMap`** ("List now, own
+  step next (Recommended)"; asked as the material extensions' step began, the question the entry of 2026-12-23 kept
+  for it).
+  - **The problem.** Unlit is the one extension whose material is built: `MeshBasicMaterial`, FEATURES' Unlit material
+    row. Only the loader does not make it, every glTF material being a `MeshStandardMaterial`. Drawing it as r187 does
+    changes the type that `GLTF.materials()`, `defaultMaterial()` and `GLTFPrimitive.material()` hold, a
+    `MeshStandardMaterial` today. kyoten's `ModelReader` reads `p.material()` as one
+    (`engine/src/content/model_reader.kama:65`), so the engine would follow at the next `.siblings` bump.
+  - **What the peers do,** each read at source:
+    - **three.js r187:** a type of its own, `getMaterialType() { return MeshBasicMaterial; }`
+      (`examples/jsm/loaders/GLTFLoader.js:821-825`), given the colour and the map of `pbrMetallicRoughness` alone
+      (`:827-855`). No normal, occlusion or emissive map reaches it (`materialType !== MeshBasicMaterial`, `:3772`,
+      `:3788`, `:3800`, `:3807`);
+    - **Bevy** (`f9a0441`): a flag on its one `StandardMaterial`, `unlit: material.unlit(),` (`loader.rs:1529`);
+    - **Godot** (`797b08e`): a mode on its one `BaseMaterial3D`,
+      `material->set_shading_mode(BaseMaterial3D::SHADING_MODE_UNSHADED);` (`modules/gltf/gltf_document.cpp:2996-2997`);
+    - **glTFast:** drawn, `ExtensionName.MaterialsUnlit` among its `k_SupportedExtensions`
+      (`Runtime/Scripts/GltfImport.cs:173`).
+
+    Filament was not read.
+  - **Whether a loader names what it reads and does not draw:** only glTFast does. It gives a Warning for each used
+    extension it does not support, `CheckExtensionSupport(Root.extensionsUsed, false);` (`GltfImport.cs:1566`),
+    "glTF extension {0} is not supported" (`Logging/LogMessages.cs:307`). The others speak only of a required
+    extension. r187 warns only of a required one,
+    `if ( extensionsRequired.indexOf( extensionName ) >= 0 && plugins[ extensionName ] === undefined )`
+    (`GLTFLoader.js:545-549`); Godot fails a required one it does not support (`gltf_document.cpp:7412-7414`); and Bevy
+    warns only of a required meshopt (`loader.rs:310-318`).
+
+  **Decided:** unlit is named by `notDrawn()` now, and drawn in the next step, before `aoMap`. That step's question is
+  r187's type of its own against Bevy's and Godot's flag on the standard material. It is surveyed and asked as the step
+  starts. **Rejected:** drawing it as `MeshBasicMaterial` in this step, which would bring the API's change in with the
+  listing.
+- **2026-12-24, built: `GLTF.notDrawn()` names each material extension the loader reads and does not draw**
+  (kama-graphics `aa7d316`, on the Windows box's `6c396ed`). This is the step the owner's entry of 2026-12-23 made, with unlit named in it by the
+  entry above.
+
+  **Settled at the step, for the owner to object to,** each following a precedent of the loader's:
+  - **the shape:** `GLTFUndrawn::MaterialExtension(material:, extension:)`, a `GLTFMaterialExtension` naming which, in
+    the order of their names. Each is named alone, with none of its values, as a skin and a texture map are named
+    (2026-12-17: each named alone until the step that draws it reads it whole);
+  - **which:** thirteen. These are glTF-Validator's material extensions (`40a561d`, `lib/src/ext/`) but
+    `KHR_materials_emissive_strength`, drawn since 2026-12-23, and glTF-Transform's `KHR_materials_diffuse_transmission`:
+    anisotropy, clearcoat, diffuse transmission, dispersion, IOR, iridescence, the archived specular-glossiness,
+    retroreflection, sheen, specular, transmission, unlit and volume. An extension's own texture maps, seventeen in all,
+    are named with it, not each.
+    - `KHR_materials_variants` belongs to a primitive, and the file's default material is drawn as the file means it,
+      so it is not named.
+    - A material extension neither tool reads, such as `KHR_materials_diffuse_roughness` or `EXT_materials_bump`, both
+      of which r187 draws, stays `UNSUPPORTED_EXTENSION`'s note;
+  - **when:** whenever a material gives one, `{}` included, and whether or not `extensionsUsed` lists it, as the
+    material's reader reads its maps and its strength. One given twice is named once, at its first place. One
+    `extensionsRequired` lists still refuses the file at it, as every required extension but `KHR_lights_punctual`
+    does;
+  - **where:** at `/materials/i/extensions/<name>`, "a material's <name>", after the material's texture maps and
+    before the next material's own item, in the order the file first gives each, as glTF-Validator links them;
+  - **the rows:** `transmission` for the transmission, the volume and the diffuse transmission, the row whose Known as
+    names them; `material-unlit` for the unlit; `material-physical` for the other eight; and `material-specgloss` for
+    the specular-glossiness.
+    - Spec-gloss gets a row of its own, planned, because it is no lobe of the physical material: Godot converts it to
+      metal-roughness as it imports, `spec_gloss_to_rough_metal(spec_gloss, material);`
+      (`gltf_document.cpp:3069`), glTFast draws it (`GltfImport.cs:172`), and r187 no longer reads it.
+    - FEATURES.md's Physical material row names retroreflection among its methods, and its Transmission row's Known
+      as and methods gain the diffuse transmission. The Unlit material row reads partial, `MeshBasicMaterial` built and
+      glTF's `KHR_materials_unlit` not drawn, until the next step.
+
+  **Settled building it, and reported:**
+  - **The 2026-12-23 entry was wrong about UnlitTest.** Khronos' UnlitTest, which the tests vendor, does not draw lit.
+    It is refused at `/extensionsRequired/0` ("the file requires KHR_materials_unlit, which this loader does not
+    read"), which its corpus record holds. The unlit material drawn lit with no word is a file that uses the extension
+    without requiring it: in the corpus here, TrafficCone and PointLightIntensityTest. The next step's drawing of
+    unlit has to take it as required too.
+  - **A gap the emissive strength's step left:** `KHR_materials_emissive_strength` is drawn, but a file that requires it
+    is still refused, since `reads()` accepts `KHR_lights_punctual` alone. No file in the corpus requires it. It is
+    raised with the owner.
+  - **The counts at `fc8f303`:** natively in debug, 1,646 cases, none failed (1,640 before), on the 4090 and on
+    lavapipe; the debug web leg, 1,716 cases and its 23 goldens on SwiftShader. The cube's web code is 220,095 B, as its
+    record says: the cube links no loader.
+  - **Rebased onto `6c396ed`,** the Windows box's three commits pushed meanwhile: natively 1,654, none failed, on both.
+    The cube's web code is 220,383 B, as the record `6c396ed` raised says.
+  - **The debug web leg overflows its 256 KiB stack there, from `f2fb5b7`, before this commit,** at `fc8f303` green.
+    It fails in `gltf_document.kama`'s `gltfExtensionsReadCases`, through `parse`, `readFile` and the JSON's
+    deserializers, the test's own frame 85,920 B and `readFile`'s 33,968 B. Only CI's macOS job runs a web leg, and it
+    was dropped on the last four runs. The owner: "That session fixes it (Recommended)", the Windows box's, which owns
+    `f2fb5b7` and was about to mutate its files; this commit was pushed meanwhile, as it does not touch that path
+    (FIRST-SLICE § Where it stands, Next).
+  - **The corpus:** of the 117 `.gltf` files of the 25 models the tests vendor and the other 92, 100 load and 17 are
+    refused as before, seven of them for requiring a material extension. 41 of the 100 now name 1,516 material
+    extensions: 694 iridescence, 399 IOR, 150 transmission, 115 volume, 66 anisotropy, 46 specular, 26 dispersion,
+    11 clearcoat, 4 diffuse transmission, 2 sheen, 2 unlit and 1 retroreflection. The other 92 on `kg-probe` at the
+    tree: 192 files, 132 alike and 60 departing only as settled, `results92.txt` byte for byte as before, since
+    `run92.mjs` compares issues alone.
+
+  **Proved by mutation,** in three worktrees on the 4090, each baseline green first: 51, every one caught as written,
+  at `fc8f303` and again at the rebased commit.
+  - Each of the thirteen names was dropped, read as its neighbour and given another row.
+  - The call was dropped, and moved before the maps, after every material and after the lights. It was also run only
+    where `extensionsUsed` is given.
+  - The file's order was reversed.
+  - The emissive strength and an extension neither tool reads were named.
+  - The pointer, the words and the material's index were changed.
+  - A name given twice was kept twice.
+
+  The case of none named, green on its first run, is proved by the two mutations that name the strength and an unread
+  extension. The order case was sharpened before the run, the next material given a `MASK` of its own, and the
+  mutation that lists every material's extensions after all the materials is caught by it alone.
