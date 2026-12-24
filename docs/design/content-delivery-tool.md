@@ -1852,3 +1852,57 @@ manifest holds its hash; the id's scheme is still open.
        refusals in the loader's words). `examples/inspect` is built natively with no webgpu, debug and release: the
        C it compiles holds no GPU or window code, it is run on NegativeScaleTest and the Draco Box, and an unused GPU
        import in the document's file fails both legs. 1,688 cases are green natively in debug on 0.9.1126.
+- **2026-12-24, the owner: question 45, (A), each model carried in the render list as an event** (the hundredth
+  session, raised laying out c4 from the code; asked in full in the chat, then again after a second read of the peers
+  at the owner's word, "I would like to get a bit more info on how other peers do this and what is the production
+  grade kama/kyoten solution", the owner: "Go with the event list as recommended, plus the four rows").
+  1. **Question 45: how the platform gets a model's vertices, to draw a model's mesh (c4).**
+     - **What it meets:** the platform sees the render list alone, and the GPU work reads only what was extracted, so
+       drawing may later overlap the next steps (rendering.md § Decided, question 4, items 8 and 10). A model's
+       vertices are in the world's `Assets<Model>`, which only the generated world holds, and since c3 a `DrawnMesh`
+       names a model's slot and a mesh's place in it, which the platform draws as its one shared box.
+     - **Decided:** the render list carries each model as an event, as Bevy's extract reads `AssetEvent`s: arrived,
+       changed or left. A model's data is copied into the list once, when it arrives, and the world keeps its own,
+       which physics reads in part 3 (a collider from a mesh, as Unity's mesh collider needs a readable mesh) and a
+       game's code may. The platform builds a `@kama/graphics` geometry for each primitive from the copy, moving its
+       arrays into the library's attributes, so no third copy is made, and lets it go when the model leaves. A whole
+       list, which the platform asks for on its first frame and once its device is lost and made again
+       (`engine/src/frame/render_frame.kama`), carries every model held, as it carries every drawn entity: the world's
+       own copy is what lets it. c4 builds the arrival, the one event the store has: it is "unchanged while it runs"
+       (`engine/src/frame/assets.kama`), so a change comes with hot reload (KYR-23) and a leaving with streaming
+       (KYR-61).
+     - **Four rows take it to the production end:** KYR-93, a model's arrays let go once uploaded, on `@kama/graphics`'
+       GFX-23, so a model is held once on the CPU at steady state, the world's; KYR-94, a record's setting that moves a
+       model's arrays to the platform rather than copying them, so none is held, its default decided with part 3;
+       KYR-95, the bytes uploaded each frame limited, with the loader thread and streaming; and KYR-96, the copy
+       replaced by a `Shared<immutable Model>` once kama's KR-329 (KY-18) lets an `immutable` type hold an array.
+     - **The peers,** read at source in sparse clones, or in their official docs where so marked (2026-12-24):
+
+       | Peer | How a mesh reaches the renderer | Its CPU copy once uploaded |
+       |---|---|---|
+       | Bevy 0.20.1 | `extract_render_asset` reads `AssetEvent` Added and Modified, clones the asset into the render world (`asset.clone()`), or moves it with `take_gpu_data` when its usage is `RENDER_WORLD` alone; `Removed` is ignored and `Unused`, its last handle dropped, removes it; `prepare_asset` takes the clone by value; `RenderAssetBytesPerFrame` limits the bytes a frame | the main world's kept by default, `MAIN_WORLD \| RENDER_WORLD`; `RENDER_WORLD` alone leaves only metadata ("removed from the cpu-side asset once it's been extracted and prepared") |
+       | Godot 4.8 | `ArrayMesh::add_surface` hands the arrays to `RenderingServer::mesh_add_surface`; a call from another thread than the server's is queued | none: the resource keeps metadata, and reading its arrays reads the GPU's buffers back (`buffer_get_data`) |
+       | Unreal 5.9 (docs) | "The rendering thread can never touch the memory of UPrimitiveComponent directly"; a scene proxy made on the game thread, render resources through `BeginInitResource`, which "enqueues a rendering command" | not read: "Allow CPU Access" is on Epic's API pages, which render in the browser and could not be fetched |
+       | Unity 6000.7 (docs) | the importer uploads a mesh; `Mesh.UploadMeshData(markNoLongerReadable)` | dropped by default: with Read/Write off, its default, "Unity uploads the mesh data to GPU-addressable memory, and then removes it from CPU-addressable memory"; a Mesh Collider needs it on |
+       | Filament 1.82 | `VertexBuffer::setBufferAt` takes a moved `BufferDescriptor`, which frees its memory through its callback once uploaded | gltfio's `releaseSourceData()` frees the loader's copy after `loadResources()` |
+       | three.js r188 | a library on one thread with no world: the renderer reads the program's geometry itself, uploading it on first use | kept; `BufferAttribute.onUpload` frees it, "when attribute data are not needed anymore on the CPU side" |
+
+       Read at: Bevy `crates/bevy_render/src/render_asset.rs:293-366`, `:76-77`, `:509`,
+       `crates/bevy_asset/src/render_asset.rs:8-17`; Godot `scene/resources/mesh.cpp:1812-1842`,
+       `servers/rendering/rendering_server_default.h:117-119`, `servers/rendering/renderer_rd/storage_rd/mesh_storage.cpp:670-681`;
+       Unreal's "Threaded Rendering"; Unity's Model tab, `Mesh.UploadMeshData` and Mesh Collider pages; Filament
+       `filament/include/filament/VertexBuffer.h:263-278`, `filament/backend/include/backend/BufferDescriptor.h:38-66`,
+       `libs/gltfio/include/gltfio/FilamentAsset.h:236`; three.js `src/core/BufferAttribute.js:640-653`. No peer lets
+       its renderer read the game's store across threads: each copies or moves a mesh's data across, as events.
+     - **kama, measured on 0.9.1232:** a `Shared<Model>` held by the store and the list shares one model with no copy,
+       and the list's handle still reads it after the store lets go. But a `Shared<T>` is `Sendable` only `when [T:
+       Immutable]` (`lib/std/memory/shared.kama:56`), and a `type immutable resource Model` holding a
+       `DynamicArray<float32>` is refused (KR-329, KY-18), so a shared model would tie the list to the world's thread,
+       which item 10's overlap and c6's loader thread cannot take, and a write through the world's handle would move
+       what the platform draws. One copy of 12 MB of vertices costs 1.38 ms in debug and 1.11 ms in release, best of
+       nine, once on arrival. `@kama/graphics` already lets a texture's image go once uploaded (`keepsImageMut()`), and a
+       geometry keeps its arrays.
+     - **Rejected:** (B) the platform handed the world's `const ref Assets<Model>`, which breaks item 8, cannot be read
+       from a render thread while the next steps write the store, and puts a store in the `Platform` contract that a
+       game naming no model does not have; (C) the platform parsing the file again, which question 33 rejected and
+       which a model made in code would have no file for.
