@@ -867,7 +867,8 @@ manifest unchanged.
   of bounds") in `gltf_document.kama`'s `gltfExtensionsReadCases`, at `GLTFLoader.parse`, then `readFile`, then
   `deserializeJsonBuffer::<GltfJson>`, down to `GltfMaterialExtensionsJson`. It fails at `f2fb5b7` and at `6c396ed`
   alone, in the pinned Chrome for Testing on SwiftShader, and passed at `fc8f303` (1,716 cases and 23 goldens). CI
-  cannot see it: only its macOS job runs a web leg, and that job was dropped on the last four runs.
+  cannot see it: only its macOS job runs a web leg, and that job was dropped on the last five runs, the fifth on
+  `aa7d316` (run 51659863967, green on Linux and Windows).
   - **The frames on that path,** read from the debug wasm at `f2fb5b7` (`global.get $__stack_pointer`, then
     `i32.const N`), about 207 KB before the runner's own frames:
     - the test's own `gltfExtensionsReadCases`, 85,920 B;
@@ -7120,10 +7121,19 @@ commit:
       passes.
     - The mutation worktrees: `../kg-mut` to `../kg-mut3` at `93f8f8b`, the tree `aa7d316` holds, and `../kg-mut4` at
       `f2fb5b7`.
+  - **Readied at the owner's word** ("get things ready for next session"), after the push:
+    - CI's run 51659863967 on `aa7d316` was green on Linux and Windows. Its macOS job was dropped for want of a runner a
+      fifth time ("The job was not acquired by Runner of type hosted even after multiple attempts"), so the macOS probe
+      and kama-graphics' web leg on CI wait for its next push.
+    - kama's `dev` is at `ec23abcf`, 5 commits past `b57009a6`: the Windows box's KR-665, KR-666 and KR-683 built,
+      KR-711 and KR-712 filed and claimed, and two guards' teardowns. None of them is a gap of kyoten's, and KR-595
+      is still scheduled, design first, so item 2 still waits and the pin stays 0.9.1232.
+    - kyoten was fast-forwarded to the Mac's `1e7ca31`, docs alone, and this record pushed on it. Every other tree is
+      clean and as pushed, and `tools/siblings.sh overridden` passes.
 - **Next here,** each the owner's first where it is a decision:
-  1. **CI on the push,** read as the work goes: kama-graphics' run 51659863967 on `aa7d316`. Its macOS job is the anisotropy's
-     probe of the macOS runner's Metal and its Chrome for Testing and Firefox, the jobs on `e585130`, `83ca53f`,
-     `fc8f303` and `6c396ed` having been dropped (rendering.md § Decided, 2026-12-23). That job also runs the web leg,
+  1. **CI on kama-graphics' next push,** read as the work goes. Its macOS job is the anisotropy's probe of the macOS
+     runner's Metal and its Chrome for Testing and Firefox, the jobs on `e585130`, `83ca53f`, `fc8f303`, `6c396ed` and
+     `aa7d316` having been dropped (rendering.md § Decided, 2026-12-23). That job also runs the web leg,
      red until the Windows box's fix of `f2fb5b7`'s frames lands, so a red web leg there is that overflow until the fix
      is in. A leg red for want of anisotropy goes to the owner before its case is skipped by name with a guard; one red
      on a threshold alone is fixed by a push, each far row's spread read from its annotation; a job dropped again waits
