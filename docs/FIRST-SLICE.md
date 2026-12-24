@@ -2666,6 +2666,28 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   a case needing only the generator's verdict asks `kyoten check`; and a mutation runs on the fixture of the case it
   proves, after the push. KYR-13's row has the order.
 
+**The Mac's session of 2026-12-23, its second, run on into 2026-12-24** (`@kama/audio`'s AUD-30, its second part's
+step 5: the lower tier's effects decided, and the stereo panner). kyoten pulled to `71340ea`; the package stays on
+kama 0.9.1136 for KAUD-22, KR-532 still open at kama's `b57009a6`.
+- **CI's red on `918e297` explained** (`e44b5ae`): sfx's render 254 instructions a second of audio over its record on
+  CI's Linux (0.00076 %), with no work added. Counted in a Linux container with symbols kept, clang inlined kama's
+  access check into the engine's `Samples.writeRuns` and compiled three other functions otherwise. CI's count is the
+  record now, with that reason.
+- **The owner's choices for the effects** (the package's decision 128): a bus carries an effect chain of lower-tier
+  nodes, between its level and its parent, as FMOD's and Godot's buses do; a stateful node's state is drawn from the
+  program's memory at its make, as a buffer's samples are, and handed back once it is freed (the owner asked whether a
+  pool per kind was the production answer and what peers do: miniaudio, both browsers, FMOD, Wwise, Godot and JUCE all
+  draw a node's state at its creation); and a filter's tail runs until its state is silent, Firefox's rule.
+- **The stereo panner built** (`6842cad`): Web Audio's `StereoPannerNode`, `pan` a-rate in [−1, 1], its input at most two
+  channels and its output stereo, by the spec's equal-power law in float64, now written once for the panner, the voice
+  and it. 10 cases, 7 red first, and its golden, within −148.7 dB of a float64 reference of the spec's formulas; 31
+  mutations, 30 caught and one equivalent. The engine carries its render whatever a game makes: 570 B more after brotli
+  on the loop's isolated web build, 1.2 KB on a page build, which holds the engine twice.
+- **This reaches kyoten's audio (KYR-15):** a game's mix can pan a bus or a voice left and right without placing it in
+  space, Web Audio's own node, and, once 5c lands, put the stereo panner and the filters on a bus as an effect chain.
+- **Next there:** CI on `6842cad`; the makes' options not finite refused as `Range`, as Web Audio's IDL refuses them; the
+  times on a quiet machine; then step 5b, a node's state and `BiquadFilterNode` with its tail.
+
 **The Mac's session of 2026-12-23** (`@kama/audio`'s AUD-30, its second part's step 4: the cooldown, and a sound's
 definition as data). kyoten pulled to `2d2cbea`; the package stays on kama 0.9.1136 for KAUD-22, KR-532 still open at
 kama's `e1768c89`.
