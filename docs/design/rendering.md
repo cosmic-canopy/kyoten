@@ -6617,3 +6617,50 @@ the chat that day.
   extensions read no further than the first, caught by a metallic-roughness map whose transform is its second. The map
   never sampled, which kama refused to build as written, was caught rewritten. The cube's record, first written before
   an unused branch left the shader's channel read, was measured again at the tree.
+- **2026-12-23, the owner: glTF's `KHR_materials_emissive_strength` is read as the material's `emissiveIntensity`, in
+  the emissive map's step** ("Read it now (Recommended)"; asked as the emissive map's piece began).
+  - **The problem.** glTF holds an `emissiveFactor` to 1 a channel, so a bright emissive, a lamp, a screen or a neon,
+    takes the extension's `emissiveStrength` past 1. The loader read the extension for glTF-Validator's rules alone
+    (`emissiveStrengthIssue`), never its value, and `notDrawn()` did not name it, so such a file drew at a strength of
+    1, too dim, with no word.
+  - **What the peers do,** each read at source, each one factor on the emissive:
+    - **three.js r187:** `materialParams.emissiveIntensity = extension.emissiveStrength;`
+      (`examples/jsm/loaders/GLTFLoader.js:883-885`), on the `MeshStandardMaterial` it makes, no physical material
+      needed;
+    - **Bevy** (`f9a0441`): `let emissive = base_emissive * material.emissive_strength().unwrap_or(1.0);`
+      (`loader.rs:1487`), after "be willing to exceed 1.0 in our channels" (`:1484`);
+    - **Godot** (`797b08e`): `material->set_emission_energy_multiplier(emissive_strength["emissiveStrength"]);`
+      (`modules/gltf/gltf_document.cpp:3000-3003`);
+    - **Filament** (`3cd45c5`): `emissiveFactor *= inputMat->emissive_strength.emissive_strength;`
+      (`libs/gltfio/src/AssetLoader.cpp:1810-1811`).
+  - **Asked first whether this was a step toward the production answer with something else still waited on,** the
+    owner was told it is the extension's whole answer, as glTF defines it:
+    - the scene is drawn into an `rgba16float` target before AgX tone maps it (`@kama/graphics`' `renderer.kama`,
+      `output.kama`), so a value above 1 is not clipped;
+    - kyoten's `ModelReader` already copies `emissiveIntensity` (`engine/src/content/model_reader.kama:135`), so the
+      engine takes it at the next `.siblings` bump with no change.
+
+    Only bloom, for the glow around a strong emissive that Unreal, Unity and Godot draw, is separate, and it is a row of
+    its own in `@kama/graphics`' FEATURES.md, planned. Without bloom the surface draws brighter, with no halo.
+
+  **Decided:** the loader reads `emissiveStrength` into `emissiveIntensity`, beside the emissive map. FEATURES.md moves
+  it from the Physical material row to the standard material's. **Rejected:** a step of its own after the maps, with
+  `notDrawn()` naming it meanwhile; and leaving it to the Physical material row, unread and unnamed.
+- **2026-12-23, the owner: the material extensions the glTF loader does not draw are named by `notDrawn()`, a step of
+  their own right after the emissive map's, before `aoMap`** ("Listed, own step next (Recommended)"; found while asking
+  the entry above).
+  - **The problem.** The loader makes every glTF material a `MeshStandardMaterial` (`@kama/graphics`'
+    `src/loaders/gltf/meshes.kama`, `materialOf`), and reads the 13 material extensions glTF-Validator reads for its
+    rules alone. So a material's clearcoat, sheen, transmission, specular, IOR, volume, iridescence, anisotropy or
+    dispersion is drawn as if absent, as was its emissive strength, and so is `KHR_materials_unlit`: Khronos' UnlitTest,
+    which the tests vendor, draws lit, though `MeshBasicMaterial` is built. `notDrawn()` names none of them.
+  - **The rule it falls under.** The owner's entry of 2026-12-14 is that what the loader cannot draw yet is kept and
+    printed, so nothing is dropped silently. Its list named texture maps and alpha modes, and no material extension.
+    three.js r187 draws each of these (`GLTFLoader.js:80-106` lists its extensions), so it has no such list to follow.
+
+  **Decided:** a step of its own, after the emissive map's and before `aoMap`: `notDrawn()` names each material
+  extension a material uses that the loader does not draw, typed, with its pointer and its FEATURES row, as it names a
+  texture map. Its shape, which extensions it covers and where it stands in the list are settled as the step starts.
+  Any question it raises, such as an unlit material drawn as `MeshBasicMaterial`, is asked then. **Rejected:** the
+  listing in the emissive map's step; an unlit material drawn as `MeshBasicMaterial` in the same step; and no listing
+  until each is drawn.
