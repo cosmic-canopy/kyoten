@@ -6846,3 +6846,137 @@ the chat that day.
   The case of none named, green on its first run, is proved by the two mutations that name the strength and an unread
   extension. The order case was sharpened before the run, the next material given a `MASK` of its own, and the
   mutation that lists every material's extensions after all the materials is caught by it alone.
+- **2026-12-24, the owner: glTF's `KHR_materials_unlit` is held as a type in `@kama/graphics` and as a flag in kyoten,
+  and the loader takes it and `KHR_materials_emissive_strength` as required** ("Type in library, flag in kyoten
+  (Recommended)", after "what is the production answer for kama/kyoten? what do others do?"; and "Yes, in this step
+  (Recommended)"). Asked as the unlit step began, the question the entry above kept for it.
+  - **The problem.** A glTF material can be marked unlit: drawn in its colour, whatever lights it. The spec's colour is
+    "the product of `baseColorFactor`, `baseColorTexture`, and vertex color (if any)", and "Alpha coverage and
+    doubleSided still apply to unlit materials". Every other property of the PBR model is "meant only as fallbacks"
+    (KhronosGroup/glTF, `extensions/2.0/Khronos/KHR_materials_unlit/README.md`). The library already has an unlit
+    material, `MeshBasicMaterial`. Whatever shape is chosen, the same pixels are drawn. The choice is whether the
+    loader hands back that type, or the standard material with its lighting turned off.
+  - **What the peers do,** each read at source but Unreal:
+
+    | Peer | An unlit glTF material | Read at |
+    |---|---|---|
+    | three.js r187 | a type of its own, `getMaterialType() { return MeshBasicMaterial; }`, given the colour and the map alone; unlit takes the place of every other material extension | `examples/jsm/loaders/GLTFLoader.js:821-855`, `:3690-3700` |
+    | Unity, glTFast | one `Material` class, an unlit shader graph of its own, `material = GetUnlitMaterial(gltfMaterial); materialType = MaterialType.Unlit;` | `Runtime/Scripts/Material/ShaderGraphMaterialGenerator.cs:221-227` (`fdb5805`) |
+    | Bevy | a flag on its one `StandardMaterial`, `pub unlit: bool`, "Normals, occlusion textures, roughness, metallic, reflectance, emissive, shadows, alpha mode and ambient light are ignored"; `out.color = pbr_input.material.base_color;` | `crates/bevy_pbr/src/pbr_material.rs:689-693`, `src/render/pbr.wesl:83-87` (`0d12e9b`) |
+    | Godot | a mode on its one `BaseMaterial3D`, `SHADING_MODE_UNSHADED`, drawn as `frag_color = vec4(albedo, alpha);` | `modules/gltf/gltf_document.cpp:2996-2997` (`797b08e`), `servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered.glsl:3180-3181` (`1d0a6fe`) |
+    | Filament | a key on its one generated material, `.unlit = !!inputMat->unlit`, drawn `Shading::UNLIT`, its emissive set only `if (!config.unlit)`, and its extensions' lobes only where it is not unlit | `libs/gltfio/src/AssetLoader.cpp:1610-1619`, `:1650`; `JitShaderProvider.cpp:190`, `:806-807` (`e617d5e`) |
+    | Unreal | a material's Shading Model: "The **Unlit** Shading Model only outputs Emissive for color". How its glTF importer makes one is not in its docs | dev.epicgames.com, "Shading Models in Unreal Engine" (5.9) |
+
+    All six draw the same thing: the colour times its map times the vertex colours. Each keeps the alpha and the sides,
+    and drops the emissive, the normals and the lights. They split by how their materials are built. A library of
+    typed presets (three.js), or of a shader for each look (Unity), gives unlit a type or a shader of its own. An
+    engine with one material and a shading mode (Bevy, Godot, Filament, Unreal) gives it a flag.
+  - **The production answer for each, each tier built as its peers are:**
+    - **`@kama/graphics` is three.js-shaped**, typed presets over one node system (area 3, item 2: "The presets keep
+      Three.js's names"). So its loader hands back the type, held in a typed `GLTFMaterial`, `Standard` or `Basic`, as
+      `AttributeArray` holds a typed array (the owner's entries of 2026-12-13). In kama this is more than following
+      three.js:
+      - **No reader can miss unlit.** kama has no downcast, and a `match` takes every case, so a reader that does not
+        handle unlit does not compile. With a flag, a reader that never asks draws an unlit file lit with no word, and
+        kyoten's `ModelReader` would do so as it stands, copying the colour, the metalness and the roughness. That is
+        the silent drop the owner's entry of 2026-12-14 rules out.
+      - **The library keeps one way to draw unlit**, and the standard material gains no mode in which most of its
+        settings do nothing. Its WGSL is the same either way.
+      - **It costs no version.** About 46 reads in three test files become a `match`, and kyoten's `ModelReader` at
+        its bump. 0.2.0 is unreleased and already changes `Material`.
+    - **kyoten's `Material` is record-written data,** as Unity's, Unreal's, Godot's and Bevy's material assets are, so
+      it gains a flag, `unlit`, as question 42 already expects ("until `Material` gains an unlit flag (glTF's
+      `KHR_materials_unlit`)", content-delivery-tool.md § Decided, 2026-12-23). The platform draws an unlit `Material`
+      as a `MeshBasicMaterial`, as c3 draws the missing magenta, and `ModelReader`'s `match` sets the flag. It is built
+      at the `.siblings` bump that takes the unlit commit.
+  - **The emissive strength as required.** It has been drawn since `fc8f303`, yet a file requiring it was still
+    refused, since `reads()` took `KHR_lights_punctual` alone. r187 warns only of a required extension with no plugin
+    (`GLTFLoader.js:545-549`), and the strength has one (`:209`). Godot lists it among those it supports
+    (`get_supported_gltf_extensions_hashset`, `gltf_document.cpp:7016`).
+
+  **Decided:**
+  - The glTF loader makes an unlit material a `MeshBasicMaterial`, held as `GLTFMaterial::Basic(material:)`, and every
+    other material a `MeshStandardMaterial`, held as `GLTFMaterial::Standard(material:)`. Each of `GLTF.materials()`,
+    `defaultMaterial()` and `GLTFPrimitive.material()` gives that type.
+  - `reads()` takes `KHR_materials_unlit` and `KHR_materials_emissive_strength` as required, beside
+    `KHR_lights_punctual`, in the same step.
+  - kyoten's `Material` gains `unlit` at the bump that takes the commit.
+
+  **Rejected:** a flag in both, `MeshStandardMaterial.unlit()` in the library, which leaves a reader that never asks
+  drawing unlit files lit, and gives the library two ways to draw unlit.
+- **2026-12-24, built: glTF's `KHR_materials_unlit` drawn, `GLTFMaterial::Basic`, a `MeshBasicMaterial`, and the
+  loader taking it and `KHR_materials_emissive_strength` as required** (kama-graphics `8f311f8`, on `aa7d316`). This is
+  the step the entry above decides.
+  - **The type:** `GLTFMaterial`, `Standard(material:)` a `MeshStandardMaterial` or `Basic(material:)` a
+    `MeshBasicMaterial`, its `material()` the `Shared<Material>` it draws with, as a `Mesh` holds it.
+    `GLTF.materials()`, `defaultMaterial()` and `GLTFPrimitive.material()` give it, and the default material is always
+    `Standard`.
+  - **An unlit material** is a `MeshBasicMaterial` with:
+    - its `baseColorFactor`;
+    - its base color texture as its `map`, in sRGB;
+    - `Side::Double` where it is `doubleSided`;
+    - `vertexColors` on where its primitive gives `COLOR_0`.
+
+    This is how r187's `GLTFMaterialsUnlitExtension` makes it (`GLTFLoader.js:821-855`). Every factor's refusal
+    stands, unlit or not, since those are the file's rules whatever is drawn.
+  - **`reads()`** takes `KHR_materials_unlit` and `KHR_materials_emissive_strength` beside `KHR_lights_punctual`, so a
+    file requiring either loads.
+
+  **Settled at the step, for the owner to object to,** each following the spec, r187 or Filament, or a precedent of the
+  loader's:
+  - **unlit is drawn whether or not `extensionsUsed` lists it,** as the emissive strength and `notDrawn()`'s listing
+    read a material's extensions. r187 would throw on such a file: its `extensions[KHR_MATERIALS_UNLIT]` is set only
+    from `extensionsUsed` (`:529-530`), then read at `:3692`;
+  - **an unlit material's other properties are neither drawn nor named.** Its metallic-roughness and emissive textures
+    are not decoded. `notDrawn()` names none of its metallic-roughness, normal, occlusion or emissive maps, nor its
+    other material extensions. This follows:
+    - the spec's "ignoring all properties of the default PBR model related to lighting or color";
+    - r187's `materialType !== MeshBasicMaterial` (`:3772`, `:3788`, `:3800`, `:3807`), and its unlit branch, which
+      skips every other extension (`:3690-3700`);
+    - Filament's `!inputMat->unlit` (`AssetLoader.cpp:1610-1619`).
+
+    `notDrawn()` still names two things: its alpha mode, `MASK` or `BLEND`, since the spec keeps alpha for unlit and
+    the library does not draw it yet; and its base color map where that is not drawn;
+  - **`GLTFMaterialExtension` loses `Unlit`,** so `notDrawn()` names twelve.
+
+  **Settled building it, and reported:**
+  - **The tests' reads** of a material's standard settings go through one helper. It gives a `Basic` as a standard
+    material no case could pass with.
+  - **UnlitTest loads.** Its two records are rewritten by `tools/update-corpus.sh`: 2 draw calls and 2 materials, and
+    the three `BUFFER_VIEW_TARGET_MISSING` hints glTF-Validator names, the two lists alike. The corpus case that held a
+    required extension's refusal with UnlitTest now holds it with Box's Draco form.
+  - **The drawn case:** an unlit glTF quad under a strong sun, its emissive white, drew white before the change
+    (255 255 255 at its middle). After it, it draws the bytes of its `MeshBasicMaterial` twin.
+  - **The counts:**
+    - natively in debug, 1,660 cases, none failed (1,654 before), on the 4090 and on lavapipe;
+    - the release web leg, 1,730 cases and its 23 goldens on SwiftShader;
+    - the debug web leg overflows as at `f2fb5b7`, until the Windows box's fix;
+    - the cube's web code is 220,383 B, as its record says, since the cube links no loader.
+  - **The corpus:** of the 117 models' `.gltf` forms, 102 load and 15 are refused, five of them for requiring a
+    material extension. Before, it was 100 and 17, seven of them for a material extension: UnlitTest and
+    AnimationPointerUVs now load. The other 92 on `kg-probe` at the tree: 192 files, 132 alike and 60 departing only
+    as settled.
+    - Before this step, AnimationPointerUVs' two forms were refused at the required unlit.
+    - Now their only departure is the diffuse transmission's of 2026-12-18. glTF-Validator alone names
+      `UNUSED_OBJECT` at the 8 textures only `KHR_materials_diffuse_transmission` names. It also names it at the
+      `TEXCOORD_0` of the 6 primitives whose materials' only maps are that extension's, maps the owner's 17 of that
+      day read as a texture map's place.
+    - `run92.mjs` held the textures already. It now holds the attribute too, which no file had shown before.
+  - **Proved by mutation,** in three worktrees on the 4090, each baseline green first: 21, every one caught.
+    - Unlit was read as standard, and every file's material 0 as unlit.
+    - Each of the two required names was dropped.
+    - The colour, the side and the map were dropped, and the vertex colours, an unlit one's and a standard one's.
+    - The base colour was named where drawn, and not named where not.
+    - The metallic-roughness and the emissive textures were decoded.
+    - The metallic-roughness map was named, then the other maps and extensions, and `notDrawn()` read no material as
+      unlit.
+    - Unlit was read only where `extensionsUsed` lists it.
+    - The default material was made `Basic`.
+    - The standard map, metalness map and emissive map were dropped, in the code the change moved.
+
+    Every new case was red first. One mutation, unlit read only where listed, was first written moving the material on
+    one path alone, which kama refuses. Written again to compile, it was caught.
+  - **kyoten's half waits for the bump.** Against the tree, the engine checks with one error,
+    `model_reader.kama:65`'s `p.material()`, which gives a `GLTFMaterial` where it holds a
+    `Shared<MeshStandardMaterial>`. `ModelReader`'s `match`, `Material`'s `unlit`, and the platform drawing it as a
+    `MeshBasicMaterial` are built at the `.siblings` bump that takes this commit.

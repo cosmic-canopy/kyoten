@@ -879,9 +879,10 @@ manifest unchanged.
 
     Natively the stack is 8 MB, so the native legs and CI's Linux and Windows jobs pass.
   - **Fixed in the frames, then measured on the web leg, debug and release, before `.siblings` moves,** as the WGSL
-    compiler's were (rendering.md § Decided, 2026-12-16). kama-graphics' `main` is the Linux box's `notDrawn()` commit
-    on `6c396ed` (§ The Linux box), which does not touch that path, so the fix rebases onto it, and the bump below
-    takes the commit that fixes it.
+    compiler's were (rendering.md § Decided, 2026-12-16). kama-graphics' `main` is the Linux box's unlit commit
+    `8f311f8`, on its `notDrawn()` commit `aa7d316` on `6c396ed` (§ The Linux box), neither touching that path, so
+    the fix rebases onto it, and the bump below takes the commit that fixes it, with kyoten's half of unlit (the
+    owner: "Push now (Recommended)", 2026-12-24).
 - **kyoten takes kama-graphics `6c396ed`,** whose CI run 51632538525 is green on Linux and Windows, its macOS job
   cancelled for want of a runner as on the two runs before it: `.siblings` past `123ebe8` to it
   (`tools/siblings.sh record`, the lock, the smoke, and each game's web size measured), the engine's content tier
@@ -892,7 +893,12 @@ manifest unchanged.
   kama-graphics' `settings` stopgap with the bump, the cube's 288 B (rendering.md § Decided, 2026-12-24, item 3), so
   the bump's records say so. kyoten's pin stays 0.9.1232 until KR-532's arc ends, then moves once past all of it: on
   kama's `dev` at 0.9.1323 the engine has 43 errors from rules after the pin (33 of `nodes.kama`'s operators, 9 of
-  `loading.kama`'s loops, 1 of `scene.kama`). **For the Linux box, relayed by the owner:** `Material.settings` is a third program waiting on KR-532's
+  `loading.kama`'s loops, 1 of `scene.kama`). **A bump past kama-graphics `8f311f8`** (the Linux box's unlit,
+  2026-12-24) also carries kyoten's half of unlit (rendering.md § Decided, 2026-12-24, the owner's entry on unlit, and
+  its built entry): `Material`'s `unlit`, `ModelReader`'s `match` on `GLTFMaterial` setting it, and the platform
+  drawing an unlit `Material` as a `MeshBasicMaterial`. Until then the engine checks against it with one error,
+  `model_reader.kama:65`.
+  **For the Linux box, relayed by the owner:** `Material.settings` is a third program waiting on KR-532's
   step 2, a `const fn` declaring kept handles into an out-parameter, though it needs the renderer to keep a texture's
   state on the device too (rendering.md § Decided, 2026-12-24, item 2).
   The web-size records are written with the push, each with its reason. c3 measured here at `--release` on emcc
@@ -7148,6 +7154,41 @@ commit:
       is still scheduled, design first, so item 2 still waits and the pin stays 0.9.1232.
     - kyoten was fast-forwarded to the Mac's `1e7ca31`, docs alone, and this record pushed on it. Every other tree is
       clean and as pushed, and `tools/siblings.sh overridden` passes.
+- **Its session of 2026-12-24, its second: glTF's `KHR_materials_unlit` drawn** (rendering.md § Decided, 2026-12-24,
+  its last two entries).
+  - **At its start:** kama-graphics' origin was at `aa7d316`, with no CI run newer than 51659863967. kama's `dev` was
+    at `9ede1d60`, 6 commits past `ec23abcf`: KR-704, KR-706, KR-709 and KR-710, and KR-636 claimed by the Mac. None
+    is KR-595, so item 2 still waits and the pin stays 0.9.1232.
+  - **The owner's answers:**
+    - unlit is held as a type in `@kama/graphics` and as a flag in kyoten ("Type in library, flag in kyoten
+      (Recommended)", after "what is the production answer for kama/kyoten? what do others do?"). Six peers were
+      read: r187, glTFast, Bevy, Godot and Filament at source, and Unreal's docs;
+    - the emissive strength is taken as required in the same step ("Yes, in this step (Recommended)").
+  - **kama-graphics `8f311f8`,** on `aa7d316`: `GLTFMaterial`, `Standard` or `Basic`, from `materials()`,
+    `defaultMaterial()` and `GLTFPrimitive.material()`.
+    - An unlit material is a `MeshBasicMaterial` of its base colour, its map, its sides and its vertex colours.
+    - Its other textures are not decoded, and `notDrawn()` names none of them, nor its other extensions.
+    - A file requiring unlit or the emissive strength loads.
+    - FEATURES' Unlit material row is built.
+  - **The counts:**
+    - natively in debug, 1,660 cases, none failed, on the 4090 and on lavapipe;
+    - the release web leg, 1,730 and its 23 goldens on SwiftShader;
+    - the debug web leg overflows as at `f2fb5b7`;
+    - the cube's web code is 220,383 B, as its record says;
+    - proved by mutation: 21, each caught, every new case red first.
+  - **The corpus:** of the 117 `.gltf` forms, 102 load and 15 are refused (100 and 17 before): UnlitTest and
+    AnimationPointerUVs now load. The other 92 on `kg-probe` at the tree: 192 files, 132 alike and 60 departing only as
+    settled. AnimationPointerUVs departs only at what only the diffuse transmission uses, a `TEXCOORD_0` among them,
+    which `run92.mjs` now holds.
+  - **kyoten's half,** `Material`'s `unlit` and `ModelReader`'s `match`, is built at the `.siblings` bump past it
+    (§ Where it stands' Next). Against the tree, the engine checks with that one error.
+  - **Pushed at the owner's word** ("Push now (Recommended)", over holding it until the Windows box's fix lands, so
+    the bump that takes the fix builds kyoten's half of unlit, as the decision has it):
+    - kama-graphics `aa7d316..8f311f8`, with no origin holding anything newer; kyoten's docs went on origin's
+      `1b3263c`, the Mac's session.
+    - No claim was needed: GFX-2's second part is still the Linux box's.
+    - Every tree is clean and pushed, and `tools/siblings.sh overridden` passes. The mutation worktrees: `../kg-mut`
+      to `../kg-mut3` at `8f311f8`, and `../kg-mut4` at `f2fb5b7`.
 - **Next here,** each the owner's first where it is a decision:
   1. **CI on kama-graphics' next push,** read as the work goes. Its macOS job is the anisotropy's probe of the macOS
      runner's Metal and its Chrome for Testing and Firefox, the jobs on `e585130`, `83ca53f`, `fc8f303`, `6c396ed` and
@@ -7160,15 +7201,6 @@ commit:
      each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then;
   3. **the other 92 at the readying,** `node .scratch/kg-tools/corpus/run92.mjs` once `kg-probe` is rebuilt on the
      tree, its tally held to this session's or each change answered.
-
-  Then **glTF's `KHR_materials_unlit` drawn** (the owner, 2026-12-24), its question first, the peers surveyed and
-  Filament read too:
-  - r187's `MeshBasicMaterial`, a type of its own, changes the type that `materials()`, `defaultMaterial()`,
-    `GLTFPrimitive.material()` and kyoten's `ModelReader` hold;
-  - Bevy's `unlit` and Godot's unshaded mode are a flag on the one standard material.
-
-  Either way the loader takes `KHR_materials_unlit` as required too, so UnlitTest draws, and FEATURES' Unlit material
-  row is built again. Asked beside it: a file requiring `KHR_materials_emissive_strength`, drawn and still refused.
 
   Then the texture path's rest, on PNG (rendering.md § Decided, 2026-12-22, the texture path's first four questions,
   "Settled with them"): the other maps one at a time under three.js' names, each drawn from glTF as r187's
