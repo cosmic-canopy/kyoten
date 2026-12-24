@@ -369,6 +369,15 @@
       "js": 22314,
       "code": 381553,
       "why": "KYR-10 part 2, questions 39 and 40 (the ninety-eighth session): 381,758 B to 381,553 B, 205 B less in the wasm and the JS unchanged. Each read is handed a list for what it reads past, and the loop's takeArrivals hands each file that arrives a list of its own and says each line with the file's path; every game links that, though this one names no file, and its wasm came out smaller all the same, measured at the commit before it to the byte"
+    },
+    {
+      "date": "2026-12-24",
+      "kama": "0.9.1232+g94f35abb",
+      "emcc": "7.0.4",
+      "wasm": 372104,
+      "js": 22280,
+      "code": 394384,
+      "why": "The bump to @kama/graphics 6c396ed from 123ebe8 (the hundredth session): kama-graphics' GFX-2 second part, its texture path, a MeshStandardMaterial's map with its mip levels made on the GPU, 16-bit images and a source letting its image go once uploaded, then its roughness, metalness and emissive maps, and Material's settings a plain fn until kama's KR-532 (rendering.md § Decided, 2026-12-24, item 3). Every game draws through MeshStandardMaterial, so it links the texture path though it draws no texture: 12,865 B more in the wasm and 34 B less in the JS, measured at kyoten's commit before it on 123ebe8 to the byte. @kama/graphics' own cube grew 12,542 B over the same commits."
     }
   ]
 }
