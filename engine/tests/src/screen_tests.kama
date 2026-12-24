@@ -29,7 +29,7 @@ unsafe fn string besideProgram() {
 unsafe fn isize presentedEmpty(ref Screen s, ref RenderFrame list, ref bool refused) {
     DynamicArray<DrawnView> views = DynamicArray.empty();
     list.begin(whole: false);
-    Presented answered = s.present(list: list, views: views);
+    Presented answered = s.present(list: ref list, views: views);
     bool no = match (answered) { case Refused: true; case _: false; };
     if (no) { refused = true; }
     return views.length();
@@ -52,7 +52,7 @@ unsafe fn void screenTests(ref Tally t) {
     list.addMesh(entry: DrawnMesh.of(entity: Handle.of(slot: 0, generation: 0), place: centre, cuts: 0, mesh: Mesh.default(),
                                      material: Optional::Some(value: Material.default()), entered: true));
     DynamicArray<DrawnView> views = DynamicArray.empty();
-    Presented first = s.present(list: list, views: views);
+    Presented first = s.present(list: ref list, views: views);
     bool refused = match (first) { case Refused: true; case _: false; };
     isize firstViews = views.length();
     int64 firstRenders = s.renders();

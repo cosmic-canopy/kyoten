@@ -6,7 +6,7 @@
 import { std::collections::DynamicArray, std::fs::readFile, std::io::IoError,
          image::Image, image::ImageError, image::PixelFormat, image::DecodeOptions, image::png::decode as pngDecode };
 
-export { FrameSeen, frameAt, framesApart, Tint, tintAt };
+export { FrameSeen, frameAt, framesApart, Tint, tintAt, Silhouette, silhouetteAt };
 
 type value FrameSeen {
     public bool read = false;
@@ -126,6 +126,13 @@ type value Tint {
     public int64 height = 0;
     public int64 blue = 0;
     public int64 green = 0;
+    // A model's own colours (content-delivery-tool.md § Decided, 2026-12-24, question 45): wood, its green at least half
+    // its red and its blue at least three tenths of its green, as a wooden crate's panels and frame are lit and shaded,
+    // and neither a red drum nor a yellow band; a red drum's red, three times its green and its blue; and the missing
+    // magenta a mesh of no `Material` was drawn as before the platform drew a model's meshes (`missingMagenta`).
+    public int64 wood = 0;
+    public int64 red = 0;
+    public int64 magenta = 0;
     // The blue pixels' middle, its column from the left and its row from the top; 0 where the frame has none.
     public int64 blueX = 0;
     public int64 blueY = 0;
@@ -141,6 +148,84 @@ type value Tint {
         if (this.width * this.height == 0) { return 0; }
         return this.green * 10000 / (this.width * this.height);
     }
+    // The share of the frame that is wood, and red, in hundredths of a percent.
+    public const fn int64 woodBasisPoints() {
+        if (this.width * this.height == 0) { return 0; }
+        return this.wood * 10000 / (this.width * this.height);
+    }
+    public const fn int64 redBasisPoints() {
+        if (this.width * this.height == 0) { return 0; }
+        return this.red * 10000 / (this.width * this.height);
+    }
+}
+
+// What a frame shows against its background, the colour of its top-left pixel: how many pixels differ from it by more
+// than 24 in a channel, the box they fill, and how many are the missing magenta (content-delivery-tool.md § Decided,
+// 2026-12-24, question 45; `missingMagenta`).
+type value Silhouette {
+    public bool read = false;
+    public int64 shown = 0;
+    public int64 left = 0;
+    public int64 right = -1;
+    public int64 top = 0;
+    public int64 bottom = -1;
+    public int64 magenta = 0;
+
+    public ctor none() { }
+
+    // How many columns and rows the box the pixels shown fill spans; 0 where none is shown.
+    public const fn int64 across() { return this.shown == 0 ? 0 : this.right - this.left + 1; }
+    public const fn int64 tall() { return this.shown == 0 ? 0 : this.bottom - this.top + 1; }
+}
+
+// The PNG at `path` read back and outlined; `read` false when it is missing or not a PNG.
+fn Silhouette silhouetteAt(const ref string path) {
+    Silhouette seen = Silhouette.none();
+    Optional<Image> img = rgbaAt(path: path);
+    match (give img) {
+        case Some(value: eight): { outlined(img: eight, seen: seen); }
+        case None: { }
+    };
+    return seen;
+}
+
+fn int64 gap(int64 a, int64 b) { return a > b ? a - b : b - a; }
+
+// The missing magenta, an unlit (1, 0, 1) that the view's tone mapping draws as about (201, 117, 202), a mesh of no
+// `Material` drawn so (question 42): red and blue alike, each well above green.
+fn bool missingMagenta(int64 r, int64 g, int64 b) { return r >= g + 50 && b >= g + 50 && gap(a: r, b: b) <= 40; }
+
+fn void outlined(const ref Image img, ref Silhouette seen) {
+    seen.read = true;
+    int64 width = cast<int64>(img.width());
+    if (width == 0) { return; }
+    seen.left = width;
+    seen.top = cast<int64>(img.height());
+    borrow img.samples8() as px {
+        if (px.length() < 4) { return; }
+        int64 r0 = cast<int64>(px[0]);
+        int64 g0 = cast<int64>(px[1]);
+        int64 b0 = cast<int64>(px[2]);
+        isize i = 0;
+        int64 at = 0;
+        while (i + 3 < px.length()) {
+            int64 r = cast<int64>(px[i]);
+            int64 g = cast<int64>(px[i + 1]);
+            int64 b = cast<int64>(px[i + 2]);
+            if (missingMagenta(r: r, g: g, b: b)) { seen.magenta = seen.magenta + 1; }
+            if (gap(a: r, b: r0) > 24 || gap(a: g, b: g0) > 24 || gap(a: b, b: b0) > 24) {
+                seen.shown = seen.shown + 1;
+                int64 x = at % width;
+                int64 y = at / width;
+                if (x < seen.left) { seen.left = x; }
+                if (x > seen.right) { seen.right = x; }
+                if (y < seen.top) { seen.top = y; }
+                if (y > seen.bottom) { seen.bottom = y; }
+            }
+            i = i + 4;
+            at = at + 1;
+        }
+    };
 }
 
 // The PNG at `path` read back and its blue and green measured; `read` false when it is missing or not a PNG.
@@ -174,6 +259,9 @@ fn void tinted(const ref Image img, ref Tint seen) {
                 rows = rows + at / seen.width;
             }
             if (g >= r + 40 && g >= b + 40) { seen.green = seen.green + 1; }
+            if (r >= g + 15 && g >= b + 15 && g * 2 >= r && b * 10 >= g * 3) { seen.wood = seen.wood + 1; }
+            if (r >= 60 && r >= g * 3 && r >= b * 3) { seen.red = seen.red + 1; }
+            if (missingMagenta(r: r, g: g, b: b)) { seen.magenta = seen.magenta + 1; }
             i = i + 4;
             at = at + 1;
         }

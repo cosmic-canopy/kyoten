@@ -329,6 +329,27 @@ fn void meshNamesCases(ref Tally t) {
               why: !names.isEmpty() && names == loader ? "" : "it said '" + names + "', the loader '" + loader + "'");
 }
 
+// A model's copy (content-delivery-tool.md § Decided, 2026-12-24, question 45): what the render list carries when a
+// model arrives, every mesh, primitive and value the model holds, and its own, so the platform may take its arrays while
+// the world keeps the model.
+fn void copyCases(ref Tally t, ref Model m) {
+    Model c = copy m;
+    bool same = c.meshes().length() == 2 && c.meshes()[0].name() == "crate" && c.meshes()[1].name() == "barrel"
+        && c.meshes()[1].primitives().length() == 2
+        && sameFloats(got: valuesOf(p: c.meshes()[0].primitives()[0], name: "position"),
+                      want: valuesOf(p: m.meshes()[0].primitives()[0], name: "position"))
+        && sameFloats(got: valuesOf(p: c.meshes()[1].primitives()[1], name: "color"),
+                      want: valuesOf(p: m.meshes()[1].primitives()[1], name: "color"))
+        && c.meshes()[0].primitives()[0].indices().length() == 3 && c.meshes()[0].primitives()[0].indices()[2] == 2
+        && c.meshes()[1].primitives()[1].topology() == m.meshes()[1].primitives()[1].topology()
+        && near(a: c.meshes()[0].primitives()[0].material().roughness, b: 0.75);
+    t.verdict(name: "Model: a copy holds every mesh, primitive, value and material the model holds", why: same ? "" : "it holds otherwise");
+    { Model gone = give c; }
+    bool kept = m.meshes().length() == 2 && m.meshes()[0].primitives()[0].vertexCount() == 3
+        && m.meshes()[1].primitives()[1].attributeAt(name: "color") >= 0;
+    t.verdict(name: "Model: a copy is its own, the model whole once the copy is gone", why: kept ? "" : "the model went with it");
+}
+
 fn void modelTests(ref Tally t) {
     DynamicArray<string> heard = DynamicArray.empty();
     t.verdict(name: "Model: reads a GLB or a glTF", why: Model::extensions == "glb gltf" ? "" : "it reads " + Model::extensions);
@@ -357,6 +378,7 @@ fn void modelTests(ref Tally t) {
     crateCases(t: t, crate: m.meshes()[0].primitives()[0]);
     barrelCases(t: t, drawn: m.meshes()[1].primitives()[0], strip: m.meshes()[1].primitives()[1]);
     kindsCases(t: t);
+    copyCases(t: t, m: m);
 
     DynamicArray<uint8> junk = DynamicArray.empty();
     foreach (uint8 b in "no model") { junk.add(item: b); }

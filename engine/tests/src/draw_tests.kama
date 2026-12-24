@@ -7,14 +7,15 @@ import { std::collections::DynamicArray, std::memory::Shared, std::math::F32Vec2
          std::math::abs,
          kyoten::frame::RenderFrame, kyoten::frame::DrawnMesh, kyoten::frame::DrawnCamera, kyoten::frame::DrawnLight,
          kyoten::frame::Handle, kyoten::frame::Pose, kyoten::frame::WorldPlace, kyoten::frame::RelativePlace,
-         kyoten::frame::ZoneCoord, kyoten::frame::Mesh,
+         kyoten::frame::ZoneCoord, kyoten::frame::Mesh, kyoten::frame::MeshSource, kyoten::frame::Asset, kyoten::frame::Model,
+         kyoten::frame::ModelMesh, kyoten::frame::ModelPrimitive, kyoten::frame::ModelAttribute, kyoten::frame::ModelTopology,
          kyoten::frame::Material, kyoten::frame::Camera, kyoten::frame::Light, kyoten::frame::Environment,
          kyoten::frame::Color, kyoten::frame::DrawnView, kyoten::frame::ToneMapping as FrameToneMapping,
          kyoten::platform::Drawing, kyoten::platform::drawnViewOf, kyoten::platform::poseMatrix,
          kyoten::platform::libraryColor,
          graphics::FlatRenderScene, graphics::View, graphics::ViewDrawn, graphics::ViewRect, graphics::Cell, graphics::Background,
          graphics::RenderTarget, graphics::ToneMapping, graphics::Color as LibraryColor,
-         graphics::Material as LibraryMaterial, graphics::MaterialSettings,
+         graphics::Material as LibraryMaterial, graphics::MaterialSettings, graphics::BufferGeometry,
          Tally };
 
 export { drawTests };
@@ -108,7 +109,7 @@ unsafe fn void meshCases(ref Tally t) {
     RenderFrame first = listOf(whole: true, zone: 16);
     Pose at = poseAt(zx: 3, x: 1.0, y: 2.0, z: 3.0);
     first.addMesh(entry: meshOf(e: entity(slot: 2, generation: 0), pose: at, cuts: 0, material: Material.default(), entered: true));
-    bool asksWhole = d.apply(list: first);
+    bool asksWhole = d.apply(list: ref first);
     float32 edge = cellsOf(d: d);
     isize instances = instancesIn(d: d);
     t.verdict(name: "Drawing: a whole list's mesh is an instance in a flat scene of the list's zone size, asking no whole list",
@@ -136,7 +137,7 @@ unsafe fn void meshCases(ref Tally t) {
     RenderFrame moved = listOf(whole: false, zone: 16);
     Pose there = poseAt(zx: 4, x: -1.0, y: 0.0, z: 0.0);
     moved.addMesh(entry: meshOf(e: entity(slot: 2, generation: 0), pose: there, cuts: 0, material: Material.default(), entered: false));
-    d.apply(list: moved);
+    d.apply(list: ref moved);
     WorldPlace wantThere = placeOf(pose: there);
     bool movedOn = match (d.worldOf(entity: entity(slot: 2, generation: 0))) { case Some(value: w): laidAs(m: w, place: wantThere); case None: false; };
     bool crossed = match (d.placedCell(entity: entity(slot: 2, generation: 0))) { case Some(value: c): c.x == 4; case None: false; };
@@ -146,9 +147,9 @@ unsafe fn void meshCases(ref Tally t) {
 
     RenderFrame cut = listOf(whole: false, zone: 16);
     cut.addMesh(entry: meshOf(e: entity(slot: 2, generation: 0), pose: at, cuts: 1, material: Material.default(), entered: false));
-    d.apply(list: cut);
+    d.apply(list: ref cut);
     int64 cuts = d.cutsDrawn();
-    d.apply(list: cut);
+    d.apply(list: ref cut);
     int64 again = d.cutsDrawn();
     t.verdict(name: "Drawing: a cut count unlike the one last drawn is drawn as a teleport, once",
               why: cuts == 1 && again == 1 ? "" : "${cuts}, then ${again}");
@@ -170,7 +171,7 @@ unsafe fn void skewCases(ref Tally t) {
     RenderFrame list = listOf(whole: true, zone: 16);
     list.addMesh(entry: DrawnMesh.of(entity: entity(slot: 1, generation: 0), place: place, cuts: 0, mesh: Mesh.default(),
                                      material: Optional::Some(value: Material.default()), entered: true));
-    d.apply(list: list);
+    d.apply(list: ref list);
     F32Vec3 corner = F32Vec3.of(x: 1.0, y: 1.0, z: 0.0);
     F32Vec3 want = place.point(local: corner);
     F32Vec3 drawn = match (d.worldOf(entity: entity(slot: 1, generation: 0))) {
@@ -198,7 +199,7 @@ unsafe fn void materialCases(ref Tally t) {
     list.addMesh(entry: meshOf(e: entity(slot: 0, generation: 0), pose: at, cuts: 0, material: Material.default(), entered: true));
     list.addMesh(entry: meshOf(e: entity(slot: 1, generation: 0), pose: at, cuts: 0, material: Material.default(), entered: true));
     list.addMesh(entry: meshOf(e: entity(slot: 5, generation: 0), pose: at, cuts: 0, material: redMaterial(), entered: true));
-    d.apply(list: list);
+    d.apply(list: ref list);
     isize a = d.materialOf(entity: entity(slot: 0, generation: 0));
     isize b = d.materialOf(entity: entity(slot: 1, generation: 0));
     isize c = d.materialOf(entity: entity(slot: 5, generation: 0));
@@ -207,14 +208,14 @@ unsafe fn void materialCases(ref Tally t) {
 
     RenderFrame recolour = listOf(whole: false, zone: 16);
     recolour.addMesh(entry: meshOf(e: entity(slot: 5, generation: 0), pose: at, cuts: 0, material: Material.default(), entered: false));
-    d.apply(list: recolour);
+    d.apply(list: ref recolour);
     isize after = d.materialOf(entity: entity(slot: 5, generation: 0));
     t.verdict(name: "Drawing: a recoloured box draws with the material its numbers name, and the red one, unused, is dropped",
               why: after == a && d.materialCount() == 1 ? "" : "entry ${after} (" + counts(d: d) + ")");
 
     RenderFrame red = listOf(whole: false, zone: 16);
     red.addMesh(entry: meshOf(e: entity(slot: 1, generation: 0), pose: at, cuts: 0, material: redMaterial(), entered: false));
-    d.apply(list: red);
+    d.apply(list: ref red);
     isize white = d.materialOf(entity: entity(slot: 0, generation: 0));
     isize reddened = d.materialOf(entity: entity(slot: 1, generation: 0));
     t.verdict(name: "Drawing: a material still drawn by another stays when one entity leaves it",
@@ -230,7 +231,7 @@ unsafe fn void missingCases(ref Tally t) {
     Pose at = poseAt(zx: 0, x: 0.0, y: 0.0, z: 0.0);
     list.addMesh(entry: bareOf(e: entity(slot: 0, generation: 0), pose: at, entered: true));
     list.addMesh(entry: bareOf(e: entity(slot: 3, generation: 0), pose: at, entered: true));
-    d.apply(list: list);
+    d.apply(list: ref list);
     isize a = d.materialOf(entity: entity(slot: 0, generation: 0));
     isize b = d.materialOf(entity: entity(slot: 3, generation: 0));
     t.verdict(name: "Drawing: two meshes with no Material share the missing magenta, which is in no table",
@@ -250,14 +251,14 @@ unsafe fn void missingCases(ref Tally t) {
 
     RenderFrame dressed = listOf(whole: false, zone: 16);
     dressed.addMesh(entry: meshOf(e: entity(slot: 3, generation: 0), pose: at, cuts: 0, material: Material.default(), entered: false));
-    d.apply(list: dressed);
+    d.apply(list: ref dressed);
     isize given = d.materialOf(entity: entity(slot: 3, generation: 0));
     t.verdict(name: "Drawing: a mesh given a Material draws with the table's, the other keeping the missing magenta",
               why: given >= 0 && d.materialOf(entity: entity(slot: 0, generation: 0)) == Drawing::missing && d.materialCount() == 1
                    ? "" : "entry ${given} (" + counts(d: d) + ")");
     RenderFrame bared = listOf(whole: false, zone: 16);
     bared.addMesh(entry: bareOf(e: entity(slot: 3, generation: 0), pose: at, entered: false));
-    d.apply(list: bared);
+    d.apply(list: ref bared);
     isize back = d.materialOf(entity: entity(slot: 3, generation: 0));
     t.verdict(name: "Drawing: a mesh whose Material is taken away draws the missing magenta, and the unused one is dropped",
               why: back == Drawing::missing && d.materialCount() == 0 ? "" : "entry ${back} (" + counts(d: d) + ")");
@@ -273,36 +274,36 @@ unsafe fn void leavingCases(ref Tally t) {
     list.addMesh(entry: meshOf(e: entity(slot: 2, generation: 0), pose: at, cuts: 0, material: Material.default(), entered: true));
     list.addLight(entry: DrawnLight.of(entity: entity(slot: 3, generation: 0), pose: at, light: Light.default(), entered: true));
     list.addCamera(entry: DrawnCamera.of(entity: entity(slot: 4, generation: 0), pose: at, cuts: 0, camera: Camera.default(), entered: true));
-    d.apply(list: list);
+    d.apply(list: ref list);
 
     RenderFrame left = listOf(whole: false, zone: 16);
     left.addLeft(entity: entity(slot: 1, generation: 0));
     left.addLeft(entity: entity(slot: 3, generation: 0));
     left.addLeft(entity: entity(slot: 4, generation: 0));
-    d.apply(list: left);
+    d.apply(list: ref left);
     t.verdict(name: "Drawing: what left is dropped, mesh, light and camera, and a material none draws with",
               why: d.meshCount() == 2 && instancesIn(d: d) == 2 && d.lightCount() == 0 && d.cameraCount() == 0
                    && d.materialCount() == 1 && !d.keepsMesh(entity: entity(slot: 1, generation: 0))
                   ? "" : counts(d: d));
     RenderFrame stale = listOf(whole: false, zone: 16);
     stale.addLeft(entity: entity(slot: 2, generation: 7));
-    d.apply(list: stale);
+    d.apply(list: ref stale);
     t.verdict(name: "Drawing: a handle that left in another generation drops nothing", why: d.meshCount() == 2 ? "" : counts(d: d));
 
     RenderFrame again = listOf(whole: true, zone: 16);
     again.addMesh(entry: meshOf(e: entity(slot: 2, generation: 0), pose: at, cuts: 0, material: Material.default(), entered: true));
     again.addLight(entry: DrawnLight.of(entity: entity(slot: 6, generation: 0), pose: at, light: Light.default(), entered: true));
-    d.apply(list: again);
+    d.apply(list: ref again);
     RenderFrame swept = listOf(whole: true, zone: 16);
     swept.addMesh(entry: meshOf(e: entity(slot: 2, generation: 0), pose: at, cuts: 0, material: Material.default(), entered: true));
-    d.apply(list: swept);
+    d.apply(list: ref swept);
     t.verdict(name: "Drawing: a whole list drops what it does not name, and keeps what it does",
               why: d.meshCount() == 1 && d.keepsMesh(entity: entity(slot: 2, generation: 0)) && d.lightCount() == 0
                    && instancesIn(d: d) == 1 ? "" : counts(d: d));
 
     RenderFrame reborn = listOf(whole: false, zone: 16);
     reborn.addMesh(entry: meshOf(e: entity(slot: 2, generation: 1), pose: at, cuts: 0, material: redMaterial(), entered: true));
-    d.apply(list: reborn);
+    d.apply(list: ref reborn);
     t.verdict(name: "Drawing: another generation in a slot is another entity, which replaces the one before",
               why: d.meshCount() == 1 && d.keepsMesh(entity: entity(slot: 2, generation: 1))
                    && !d.keepsMesh(entity: entity(slot: 2, generation: 0)) && instancesIn(d: d) == 1
@@ -324,7 +325,7 @@ unsafe fn void lightCases(ref Tally t) {
     dusk.ambientIntensity = 0.25;
     dusk.background = Color.of(red: 0.1, green: 0.2, blue: 0.3);
     list.setEnvironment(environment: dusk);
-    d.apply(list: list);
+    d.apply(list: ref list);
     uint32 shone = match (d.lightColorOf(entity: entity(slot: 1, generation: 0))) { case Some(value: c): c.hex(); case None: 0; };
     float32 strength = match (d.lightIntensityOf(entity: entity(slot: 1, generation: 0))) { case Some(value: i): i; case None: -1.0; };
     uint32 wantHex = LibraryColor.make(r: 1.0, g: 0.5, b: 0.25).hex();
@@ -335,7 +336,7 @@ unsafe fn void lightCases(ref Tally t) {
     warm.intensity = 0.5;
     dimmer.addLight(entry: DrawnLight.of(entity: entity(slot: 1, generation: 0), pose: poseAt(zx: 0, x: 0.0, y: 0.0, z: 0.0),
                                          light: warm, entered: false));
-    d.apply(list: dimmer);
+    d.apply(list: ref dimmer);
     float32 dimmed = match (d.lightIntensityOf(entity: entity(slot: 1, generation: 0))) { case Some(value: i): i; case None: -1.0; };
     t.verdict(name: "Drawing: a light listed again takes its new intensity", why: dimmed == 0.5 ? "" : "intensity ${dimmed}");
 
@@ -360,7 +361,7 @@ unsafe fn void cameraCases(ref Tally t) {
     wide.toneMapping = FrameToneMapping::AgX;
     Pose eye = poseAt(zx: 2, x: 0.0, y: 1.5, z: 4.0);
     list.addCamera(entry: DrawnCamera.of(entity: entity(slot: 7, generation: 0), pose: eye, cuts: 0, camera: wide, entered: true));
-    d.apply(list: list);
+    d.apply(list: ref list);
     DynamicArray<Shared<View>> views = DynamicArray.empty();
     d.viewsInto(into: views);
     bool shaped = match (d.viewOf(entity: entity(slot: 7, generation: 0))) {
@@ -375,7 +376,7 @@ unsafe fn void cameraCases(ref Tally t) {
     RenderFrame closer = listOf(whole: false, zone: 16);
     wide.fov = 45.0;
     closer.addCamera(entry: DrawnCamera.of(entity: entity(slot: 7, generation: 0), pose: eye, cuts: 0, camera: wide, entered: false));
-    d.apply(list: closer);
+    d.apply(list: ref closer);
     float32 fov = match (d.viewOf(entity: entity(slot: 7, generation: 0))) { case Some(value: v): v.deref().fovRad(); case None: -1.0; };
     t.verdict(name: "Drawing: a camera listed again keeps its view and takes its new field of view",
               why: fov == radians(deg: 45.0) && d.cameraCount() == 1 ? "" : "field of view ${fov}");
@@ -400,7 +401,7 @@ unsafe fn void cameraCases(ref Tally t) {
     Drawing narrow = Drawing.make(target: Optional::Some(value: give small));
     RenderFrame sliver = listOf(whole: true, zone: 16);
     sliver.addCamera(entry: DrawnCamera.of(entity: entity(slot: 3, generation: 0), pose: eye, cuts: 0, camera: wide, entered: true));
-    narrow.apply(list: sliver);
+    narrow.apply(list: ref sliver);
     match (narrow.viewOf(entity: entity(slot: 3, generation: 0))) {
         case Some(value: v): { v.derefMut().rectangleMut() = ViewRect.of(at: F32Vec2.of(x: 0.0, y: 0.0), span: F32Vec2.of(x: 0.001, y: 1.0)); }
         case None: { }
@@ -412,7 +413,7 @@ unsafe fn void cameraCases(ref Tally t) {
               why: sliverCount == 0 && narrow.cameraCount() == 1 ? "" : "${sliverCount} handed back (" + counts(d: narrow) + ")");
 
     Drawing window = Drawing.make(target: Optional::None);
-    window.apply(list: list);
+    window.apply(list: ref list);
     bool toWindow = match (window.viewOf(entity: entity(slot: 7, generation: 0))) { case Some(value: v): v.deref().target().isNone(); case None: false; };
     t.verdict(name: "Drawing: with no target given, a view draws into the window", why: toWindow ? "" : "it names a target");
     DynamicArray<DrawnView> windowLaid = DynamicArray.empty();
@@ -431,16 +432,16 @@ unsafe fn void zoneCases(ref Tally t) {
     Environment lit = Environment.default();
     lit.ambientIntensity = 0.75;
     list.setEnvironment(environment: lit);
-    d.apply(list: list);
+    d.apply(list: ref list);
     RenderFrame bigger = listOf(whole: false, zone: 32);
-    bool asked = d.apply(list: bigger);
+    bool asked = d.apply(list: ref bigger);
     t.verdict(name: "Drawing: a partial list of another zone size remakes the flat scene empty and asks for a whole list",
               why: asked && d.meshCount() == 0 && d.materialCount() == 0 && cellsOf(d: d) == 32.0 && d.zoneSize() == 32 ? "" : "asked ${asked} (" + counts(d: d) + ")");
     float32 kept = ambientOf(d: d);
     t.verdict(name: "Drawing: a remade flat scene keeps the world's environment", why: kept == 0.75 ? "" : "ambient ${kept}");
     RenderFrame whole = listOf(whole: true, zone: 64);
     whole.addMesh(entry: meshOf(e: entity(slot: 0, generation: 0), pose: at, cuts: 0, material: Material.default(), entered: true));
-    bool wholeAsked = d.apply(list: whole);
+    bool wholeAsked = d.apply(list: ref whole);
     t.verdict(name: "Drawing: a whole list of another zone size fills the new flat scene and asks nothing more",
               why: !wholeAsked && d.meshCount() == 1 && cellsOf(d: d) == 64.0 ? "" : "asked ${wholeAsked} (" + counts(d: d) + ")");
 }
@@ -463,11 +464,168 @@ fn void drawnViewCases(ref Tally t) {
               why: fields && inverse ? "" : "fields ${fields}, inverse ${inverse}");
 }
 
+fn bool nearly(float32 a, float32 b) {
+    float32 d = a - b;
+    return d < 0.001 && d > -0.001;
+}
+
+// Each of `vertices` vertices' colour, an orange.
+fn DynamicArray<float32> tintOf(isize vertices) {
+    DynamicArray<float32> tint = DynamicArray.empty();
+    for (isize i = 0; i < vertices; i = i + 1) { tint.add(item: 1.0); tint.add(item: 0.5); tint.add(item: 0.25); tint.add(item: 1.0); }
+    return tint;
+}
+
+// One primitive of `vertices` points along x, triangles joined by `topology`, `indices` 0, 1, 2 repeated, with normals,
+// colours as `coloured` says, and the file's `material`.
+fn ModelPrimitive primitiveOf(isize vertices, ModelTopology topology, bool coloured, Material material) {
+    DynamicArray<float32> at = DynamicArray.empty();
+    DynamicArray<float32> up = DynamicArray.empty();
+    for (isize i = 0; i < vertices; i = i + 1) {
+        at.add(item: cast<float32>(i)); at.add(item: cast<float32>(i % 2)); at.add(item: 0.0);
+        up.add(item: 0.0); up.add(item: 0.0); up.add(item: 1.0);
+    }
+    DynamicArray<ModelAttribute> attributes = DynamicArray.empty();
+    attributes.add(item: ModelAttribute.of(name: "position", itemSize: 3, values: give at));
+    attributes.add(item: ModelAttribute.of(name: "normal", itemSize: 3, values: give up));
+    if (coloured) { attributes.add(item: ModelAttribute.of(name: "color", itemSize: 4, values: tintOf(vertices: vertices))); }
+    DynamicArray<uint32> indices = DynamicArray.empty();
+    for (isize i = 0; i + 2 < vertices; i = i + 1) { indices.add(item: 0); indices.add(item: 1); indices.add(item: 2); }
+    return ModelPrimitive.of(attributes: give attributes, indices: give indices, topology: topology, material: material);
+}
+
+fn Material woodMaterial() {
+    Material m = Material.default();
+    m.color = Color.of(red: 0.5, green: 0.25, blue: 0.125);
+    m.roughness = 0.75;
+    return m;
+}
+
+// A kit as `kyoten::content`'s reader leaves it: `crate`, a triangle of the file's wood and a coloured quad of glTF's
+// default white; `wire`, lines and points, which `@kama/graphics` does not draw yet; and `fan`, a fan of four vertices,
+// its indices the triangle list the reader made of it. `crateTriangles` vertices in the crate's first primitive.
+fn Model kitOf(isize crateTriangles) {
+    DynamicArray<ModelPrimitive> crate = DynamicArray.empty();
+    crate.add(item: primitiveOf(vertices: crateTriangles + 2, topology: ModelTopology::Triangles, coloured: false, material: woodMaterial()));
+    crate.add(item: primitiveOf(vertices: 4, topology: ModelTopology::Triangles, coloured: true, material: Material.default()));
+    DynamicArray<ModelPrimitive> wire = DynamicArray.empty();
+    wire.add(item: primitiveOf(vertices: 4, topology: ModelTopology::Lines, coloured: false, material: Material.default()));
+    wire.add(item: primitiveOf(vertices: 4, topology: ModelTopology::Points, coloured: false, material: Material.default()));
+    DynamicArray<ModelPrimitive> fan = DynamicArray.empty();
+    fan.add(item: primitiveOf(vertices: 4, topology: ModelTopology::TriangleFan, coloured: false, material: woodMaterial()));
+    DynamicArray<ModelMesh> meshes = DynamicArray.empty();
+    meshes.add(item: ModelMesh.of(name: "crate", primitives: give crate));
+    meshes.add(item: ModelMesh.of(name: "wire", primitives: give wire));
+    meshes.add(item: ModelMesh.of(name: "fan", primitives: give fan));
+    return Model.of(meshes: give meshes);
+}
+
+// A drawn mesh of the model at `slot`'s mesh `mesh`, in `material` when the entity holds one.
+fn DrawnMesh modelMeshOf(Handle e, uint32 slot, uint32 mesh, Optional<Material> material, bool entered) {
+    Mesh drawn = Mesh.default();
+    drawn.source = MeshSource::Model(model: Asset::<Model>.at(slot: slot), mesh: mesh);
+    return DrawnMesh.of(entity: e, place: placeOf(pose: poseAt(zx: 0, x: 0.0, y: 0.0, z: 0.0)), cuts: 0, mesh: drawn,
+                        material: material, entered: entered);
+}
+
+// How many vertices the geometry `drawn`'s part `part` draws with holds, -1 when there is none.
+unsafe fn isize verticesOf(const ref Drawing d, Handle drawn, isize part) {
+    const Optional<Shared<BufferGeometry>> found = d.geometryOfPart(entity: drawn, part: part);
+    match (found) {
+        case Some(value: g): { return g.deref().getAttribute(name: "position").count(); }
+        case None: { return -1; }
+    };
+}
+
+// A model's mesh drawn (content-delivery-tool.md § Decided, 2026-12-24, question 45): the model taken from the list as it
+// arrives, one geometry a primitive built from its arrays, and an entity drawing one of its meshes drawn as an instance a
+// primitive it draws, in the file's materials, or in its own `Material` over all of them.
+unsafe fn void modelCases(ref Tally t) {
+    Drawing d = Drawing.make(target: Optional::None);
+    RenderFrame list = listOf(whole: true, zone: 16);
+    list.addModel(slot: 6, model: kitOf(crateTriangles: 1));
+    Handle crate = entity(slot: 0, generation: 0);
+    Handle red = entity(slot: 1, generation: 0);
+    Handle wire = entity(slot: 2, generation: 0);
+    Handle fan = entity(slot: 3, generation: 0);
+    list.addMesh(entry: modelMeshOf(e: crate, slot: 6, mesh: 0, material: Optional::None, entered: true));
+    list.addMesh(entry: modelMeshOf(e: red, slot: 6, mesh: 0, material: Optional::Some(value: redMaterial()), entered: true));
+    list.addMesh(entry: modelMeshOf(e: wire, slot: 6, mesh: 1, material: Optional::None, entered: true));
+    list.addMesh(entry: modelMeshOf(e: fan, slot: 6, mesh: 2, material: Optional::None, entered: true));
+    d.apply(list: ref list);
+
+    bool taken = d.modelCount() == 1 && list.modelCount() == 1 && list.modelAt(index: 0).meshes().length() == 0;
+    t.verdict(name: "Drawing: a model arrived is taken from the list, nothing of it left there", why: taken ? "" : "it is held otherwise (" + counts(d: d) + ")");
+
+    isize parts = d.partsOf(entity: crate);
+    isize first = verticesOf(d: d, drawn: crate, part: 0);
+    isize second = verticesOf(d: d, drawn: crate, part: 1);
+    t.verdict(name: "Drawing: a model's mesh is drawn as one instance a primitive, each of its own geometry",
+              why: parts == 2 && first == 3 && second == 4 ? "" : "${parts} parts, of ${first} and ${second} vertices");
+
+    isize wood = d.materialOfPart(entity: crate, part: 0);
+    isize white = d.materialOfPart(entity: crate, part: 1);
+    bool woodDrawn = match (d.standardAt(index: wood)) {
+        case Some(value: m): nearly(a: m.deref().roughness(), b: 0.75) && !m.deref().vertexColors();
+        case None: false;
+    };
+    bool whiteTinted = match (d.standardAt(index: white)) { case Some(value: m): m.deref().vertexColors(); case None: false; };
+    t.verdict(name: "Drawing: a model's mesh with no Material draws each primitive in the file's own material",
+              why: wood >= 0 && white >= 0 && wood != white && woodDrawn ? "" : "entries ${wood} and ${white}");
+    t.verdict(name: "Drawing: a primitive with colours draws them, its material multiplied by them",
+              why: whiteTinted ? "" : "it draws them not");
+
+    isize redFirst = d.materialOfPart(entity: red, part: 0);
+    isize redSecond = d.materialOfPart(entity: red, part: 1);
+    bool allRed = match (d.standardAt(index: redFirst)) { case Some(value: m): m.deref().color().hex() == 16711680; case None: false; };
+    t.verdict(name: "Drawing: an entity's own Material is drawn over every primitive of its model's mesh",
+              why: d.partsOf(entity: red) == 2 && redFirst == redSecond && allRed ? "" : "entries ${redFirst} and ${redSecond}");
+
+    isize geometries = d.geometryCount();
+    t.verdict(name: "Drawing: one geometry is built a primitive drawn, which every entity drawing its mesh shares",
+              why: geometries == 3 ? "" : "${geometries} geometries for the crate's two primitives and the fan's");
+
+    isize wires = d.partsOf(entity: wire);
+    isize fans = d.partsOf(entity: fan);
+    isize fanned = verticesOf(d: d, drawn: fan, part: 0);
+    t.verdict(name: "Drawing: lines and points are not drawn yet, and a fan is drawn as the triangles the reader made of it",
+              why: wires == 0 && d.keepsMesh(entity: wire) && fans == 1 && fanned == 4 ? "" : "${wires} parts of lines and points, ${fans} of a fan");
+
+    // A mesh whose model has not arrived draws nothing, and is drawn once it does.
+    Drawing early = Drawing.make(target: Optional::None);
+    RenderFrame before = listOf(whole: true, zone: 16);
+    before.addMesh(entry: modelMeshOf(e: crate, slot: 6, mesh: 0, material: Optional::None, entered: true));
+    early.apply(list: ref before);
+    isize waiting = early.partsOf(entity: crate);
+    RenderFrame arrives = listOf(whole: false, zone: 16);
+    arrives.addModel(slot: 6, model: kitOf(crateTriangles: 1));
+    early.apply(list: ref arrives);
+    t.verdict(name: "Drawing: a mesh whose model has not arrived draws nothing, and is drawn once it arrives",
+              why: waiting == 0 && early.keepsMesh(entity: crate) && early.partsOf(entity: crate) == 2
+                   ? "" : "${waiting} parts before");
+
+    // A model read again is drawn anew by each mesh drawing it.
+    RenderFrame again = listOf(whole: false, zone: 16);
+    again.addModel(slot: 6, model: kitOf(crateTriangles: 5));
+    d.apply(list: ref again);
+    isize grown = verticesOf(d: d, drawn: crate, part: 0);
+    isize grownRed = verticesOf(d: d, drawn: red, part: 0);
+    t.verdict(name: "Drawing: a model read again is drawn anew by every mesh drawing it",
+              why: grown == 7 && grownRed == 7 && d.modelCount() == 1 ? "" : "of ${grown} and ${grownRed} vertices");
+
+    // A whole list that carries a model no more lets it go, with what drew it.
+    RenderFrame gone = listOf(whole: true, zone: 16);
+    d.apply(list: ref gone);
+    t.verdict(name: "Drawing: a whole list that carries a model no more lets it go",
+              why: d.modelCount() == 0 && d.meshCount() == 0 ? "" : counts(d: d));
+}
+
 unsafe fn void drawTests(ref Tally t) {
     meshCases(t: t);
     skewCases(t: t);
     materialCases(t: t);
     missingCases(t: t);
+    modelCases(t: t);
     leavingCases(t: t);
     lightCases(t: t);
     cameraCases(t: t);

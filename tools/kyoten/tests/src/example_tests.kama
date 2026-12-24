@@ -2,7 +2,10 @@
 // example game is its own repository, cloned under examples/games/ or skipped, said so. `fps` is the FPS demo: a
 // player on kyoten's physics, Jolt behind it, walking a yard of boxes. It is built through the tool as a developer
 // builds it and played by script, `--input` (KYR-84), with no window: each case is what the player's own camera sees
-// at a frame of the run, read by colour, the yard's crate blue and its floor green.
+// at a frame of the run, read by colour, the yard's crate blue and its floor green. Around them the yard's kit, modelled
+// in Blender by the game's own script and drawn from its one glTF file by name (content-delivery-tool.md § Decided,
+// 2026-12-24, question 45): walls along its edges, pillars at its corners, wooden crates stacked to the left and red
+// drums to the right, each in the file's own materials, none of them blue or green.
 //
 // - Natively, debug and release, the game is built once and its program run for each case: the player lands on the
 //   floor, walks into the crate and stops there, walks past it when it sidesteps first, jumps and comes down, turns
@@ -89,6 +92,12 @@ unsafe fn void fpsNative(ref Tally t, ref Setup s, const ref string game, const 
     int64 h = rest.height;
     check(t: t, name: "fps: ${leg}: the frame written is a PNG of the app's window size, 1280 x 720",
           ok: rest.read && w == 1280 && h == 720, why: "read ${rest.read}, ${w} x ${h}");
+    int64 restWood = rest.woodBasisPoints();
+    int64 restRed = rest.redBasisPoints();
+    int64 restMagenta = rest.magenta;
+    check(t: t, name: "fps: ${leg}: at rest the yard's kit is drawn from its model in the file's own materials: the wooden crates to the left and the red drums to the right in sight, none of it the missing magenta",
+          ok: restWood >= 100 && restRed >= 20 && restMagenta == 0,
+          why: "wood covers ${restWood} hundredths of a percent and red ${restRed}, and ${restMagenta} pixels are magenta");
     int64 airGreen = air.greenBasisPoints();
     int64 airY = air.blueY;
     check(t: t, name: "fps: ${leg}: at its second frame the player is in the air, its eye 2.6 m up, above the crate: its camera sees the floor below and the crate low in the frame, its middle from 70% to 90% of the way down",
@@ -278,6 +287,12 @@ unsafe fn void fpsPage(ref Tally t, ref Setup s, const ref string game, const re
     check(t: t, name: "fps: ${leg}: the mouse moved up tilts its head up, the crate lower in a frame of the window's size: its middle from 70% to 75% of the way down",
           ok: up.read && uw == width && uh == height && up.blue > 0 && upRow * 100 >= uh * 70 && upRow * 100 <= uh * 75,
           why: "read ${up.read}, ${uw} x ${uh}, and the crate's middle is at row ${upRow}");
+    int64 upWood = up.woodBasisPoints();
+    int64 upRed = up.redBasisPoints();
+    int64 upMagenta = up.magenta;
+    check(t: t, name: "fps: ${leg}: the yard's kit is fetched and drawn from its model as natively, its wooden crates and red drums in sight, none of it the missing magenta",
+          ok: upWood >= 100 && upRed >= 20 && upMagenta == 0,
+          why: "wood covers ${upWood} hundredths of a percent and red ${upRed}, and ${upMagenta} pixels are magenta");
 }
 
 // One run on the page's canvas through `kyoten run`, `--fixed-fps 60 --quit-after <frames>`, played by `script`, its

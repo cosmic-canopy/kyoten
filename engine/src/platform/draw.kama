@@ -20,6 +20,15 @@
 //   by every such mesh and kept outside the table, flat in light and in shadow, as Unity's error shader draws it
 //   (content-delivery-tool.md § Decided, 2026-12-22, question 34, and 2026-12-23, question 42).
 // - **A whole list** drops whatever is kept that it does not name; what left is dropped by handle.
+// - **A model's meshes** (content-delivery-tool.md § Decided, 2026-12-24, question 45): each model the list carries is
+//   taken out of it as it arrives, and each primitive's geometry built once from its arrays, moved into the library's
+//   with no copy, kept by the model's slot until a whole list carries it no more. An entity drawing one of its meshes
+//   is drawn as one instance a primitive, all at its place, in the file's materials, or in its own `Material` over all
+//   of them (question 34). A primitive with colours draws them, its material multiplied by them, as three.js's glTF
+//   loader turns on `vertexColors` for one with `COLOR_0`; one with no normals is shaded flat, as the library shades
+//   it. Triangles, a strip and a fan are drawn as the triangle list the reader made of them; lines and points are not
+//   drawn yet, which the loader says at load. A mesh whose model has not arrived draws nothing until it does, and a
+//   model read again is drawn anew by every mesh drawing it.
 // - **Each camera's view** comes back as its `DrawnView` once a render has drawn it: where it sits, its drawn size, its
 //   camera's pose, and the inverse of the projection it drew with. Into a target, the same answer is laid out with
 //   nothing drawn (`laidOutViews`, rendering.md § Decided, 2026-12-12), as the library's `Renderer::layout` says it.
@@ -33,47 +42,153 @@ import { std::collections::DynamicArray, std::memory::Shared, std::math::F32Vec2
          kyoten::frame::Color as FrameColor, kyoten::frame::ToneMapping as FrameToneMapping,
          graphics::FlatRenderScene, graphics::Instance, graphics::LightInstance, graphics::LightKind, graphics::Cell,
          graphics::View, graphics::ViewDrawn, graphics::ViewRect, graphics::BoxGeometry, graphics::Geometry,
+         graphics::BufferGeometry, graphics::BufferAttribute, graphics::GeometryError,
+         kyoten::frame::Model, kyoten::frame::ModelMesh, kyoten::frame::ModelPrimitive, kyoten::frame::ModelAttribute,
+         kyoten::frame::ModelTopology, kyoten::frame::MeshSource, kyoten::frame::Mesh,
          graphics::Material as LibraryMaterial, graphics::MeshStandardMaterial, graphics::MeshBasicMaterial, graphics::Color,
          graphics::Background,
          graphics::ToneMapping, graphics::RenderTarget, graphics::Renderer };
 
 export { Drawing, drawnViewOf, poseMatrix, placeMatrix, cellOf, libraryColor };
 
-// A drawn mesh as kept: the library's instance, the material table's entry it draws with (`Drawing::missing` for the
-// missing magenta), and the cuts last drawn.
+// A drawn mesh as kept: what it draws and in what, as its entry listed it; where, and its cuts last drawn; and the
+// library's instances, one a part, a shape's one and a model's mesh's one a primitive drawn, each with the geometry it
+// draws and the material table's entry it draws with (`Drawing::missing` for the missing magenta). A model's mesh also
+// keeps the arrival of its model it was drawn from, so a model read again is drawn anew.
 type resource KeptMesh {
     Handle entity;
-    Instance instance;
-    isize material = -1;
+    MeshSource source;
+    Optional<Material> wanted = Optional::None;
+    F32Mat4 world;
+    Cell cell;
     uint32 cuts = 0;
     int64 seen = 0;
+    uint32 arrival = 0;
+    DynamicArray<Instance> instances = DynamicArray.empty();
+    DynamicArray<Optional<Shared<BufferGeometry>>> shapes = DynamicArray.empty();
+    DynamicArray<isize> materials = DynamicArray.empty();
 
-    public unsafe ctor make(Handle entity, Instance instance, isize material, uint32 cuts, int64 seen) {
-        this.entity = entity;
-        this.instance = give instance;
-        this.material = material;
-        this.cuts = cuts;
+    public unsafe ctor make(const ref DrawnMesh m, F32Mat4 world, Cell cell, int64 seen, uint32 arrival) {
+        this.entity = m.entity;
+        this.source = m.mesh.source;
+        this.wanted = m.material;
+        this.world = world;
+        this.cell = cell;
+        this.cuts = m.cuts;
         this.seen = seen;
+        this.arrival = arrival;
+    }
+
+    // One part more: an instance of `geometry` in `material`, the table's entry `index`, placed where the mesh is;
+    // `buffers` is a model's primitive's geometry, none for a shape's.
+    public unsafe fn void add(Shared<FlatRenderScene> scene, Shared<Geometry> geometry, Optional<Shared<BufferGeometry>> buffers,
+                              Shared<LibraryMaterial> material, isize index) {
+        Instance made = Instance.make(scene: give scene, geometry: give geometry, material: give material);
+        made.place(world: this.world, cell: this.cell);
+        this.instances.add(item: give made);
+        this.shapes.add(item: give buffers);
+        this.materials.add(item: index);
     }
 
     public const fn Handle entityOf() { return this.entity; }
-    public const fn isize materialIndex() { return this.material; }
+    public const fn MeshSource sourceOf() { return this.source; }
+    public const fn Optional<Material> wantedMaterial() { return this.wanted; }
+    public const fn F32Mat4 worldMatrix() { return this.world; }
+    public const fn Cell placedIn() { return this.cell; }
     public const fn uint32 cutsDrawn() { return this.cuts; }
     public const fn int64 seenAt() { return this.seen; }
-    public const fn const ref Instance drawn() { return this.instance; }
+    public const fn uint32 arrivalDrawn() { return this.arrival; }
+    public const fn isize partCount() { return this.instances.length(); }
+    // The first part's entry, -1 when it draws none.
+    public const fn isize materialIndex() { return this.materials.length() > 0 ? this.materials[0] : -1; }
+    public const fn isize materialOfPart(isize part) { return this.materials[part]; }
+    public const fn Optional<Shared<BufferGeometry>> geometryOfPart(isize part) {
+        match (this.shapes[part]) {
+            case Some(value: g): { return Optional::Some(value: copy g); }
+            case None: { return Optional::None; }
+        };
+    }
+    public const fn const ref Instance drawn(isize part) { return this.instances[part]; }
 
     // Placed again, as of list `seen`; a cut count unlike the one last drawn drawn as a teleport. True when it was one.
     public unsafe fn bool moved(F32Mat4 world, Cell cell, uint32 cuts, int64 seen) {
-        this.instance.place(world: world, cell: cell);
+        this.world = world;
+        this.cell = cell;
+        for (isize i = 0; i < this.instances.length(); i = i + 1) { this.instances[i].place(world: world, cell: cell); }
         this.seen = seen;
         if (cuts == this.cuts) { return false; }
-        this.instance.teleport();
+        for (isize i = 0; i < this.instances.length(); i = i + 1) { this.instances[i].teleport(); }
         this.cuts = cuts;
         return true;
     }
-    public unsafe fn void drawWith(Shared<LibraryMaterial> material, isize index) {
-        this.instance.setMaterial(material: give material);
-        this.material = index;
+    // A shape's one part drawn in another material, the table's entry `index`, as `wanted` asks.
+    public unsafe fn void drawWith(Shared<LibraryMaterial> material, isize index, Optional<Material> wanted) {
+        this.instances[0].setMaterial(material: give material);
+        this.materials[0] = index;
+        this.wanted = wanted;
+    }
+}
+
+// A primitive of a model as kept: its geometry, built once from its arrays, none for one the library does not draw yet,
+// the file's material, and whether it has colours.
+type resource KeptPrimitive {
+    Optional<Shared<BufferGeometry>> shape = Optional::None;
+    Material look;
+    bool colours = false;
+
+    public ctor make(Optional<Shared<BufferGeometry>> shape, Material look, bool colours) {
+        this.shape = give shape;
+        this.look = look;
+        this.colours = colours;
+    }
+
+    public const fn bool drawn() { return this.shape.isSome(); }
+    public const fn Optional<Shared<BufferGeometry>> geometry() {
+        match (this.shape) {
+            case Some(value: g): { return Optional::Some(value: copy g); }
+            case None: { return Optional::None; }
+        };
+    }
+    public const fn Material material() { return this.look; }
+    public const fn bool coloured() { return this.colours; }
+}
+
+// A mesh of a model as kept: its primitives, in the file's order.
+type resource KeptModelMesh {
+    DynamicArray<KeptPrimitive> parts = DynamicArray.empty();
+
+    public ctor make(DynamicArray<KeptPrimitive> parts) { this.parts = give parts; }
+
+    public const fn isize partCount() { return this.parts.length(); }
+    public const fn const ref KeptPrimitive partAt(isize index) { return this.parts[index]; }
+    public fn ref KeptPrimitive partAtMut(isize index) { return this.parts[index]; }
+}
+
+// A model as kept, at its file's slot: its meshes, which arrival of the drawing's it is, and the list it was last seen in.
+type resource KeptModel {
+    DynamicArray<KeptModelMesh> meshList = DynamicArray.empty();
+    uint32 arrival = 0;
+    int64 seen = 0;
+
+    public ctor make(DynamicArray<KeptModelMesh> meshes, uint32 arrival, int64 seen) {
+        this.meshList = give meshes;
+        this.arrival = arrival;
+        this.seen = seen;
+    }
+
+    public const fn isize meshCount() { return this.meshList.length(); }
+    public const fn const ref KeptModelMesh meshAt(isize index) { return this.meshList[index]; }
+    public fn ref KeptModelMesh meshAtMut(isize index) { return this.meshList[index]; }
+    public const fn uint32 arrivalOf() { return this.arrival; }
+    public const fn int64 seenAt() { return this.seen; }
+    public fn void seenIn(int64 list) { this.seen = list; }
+    // How many geometries it holds, one a primitive drawn.
+    public const fn isize geometryCount() {
+        isize n = 0;
+        foreach (const ref KeptModelMesh m in this.meshList.iterConst()) {
+            for (isize i = 0; i < m.partCount(); i = i + 1) { if (m.partAt(index: i).drawn()) { n = n + 1; } }
+        }
+        return n;
     }
 }
 
@@ -145,19 +260,28 @@ type resource KeptCamera {
     }
 }
 
-// One library material, shared by every entity whose `Material` holds the same numbers.
+// One library material, shared by every entity whose `Material` holds the same numbers, multiplied by a primitive's
+// colours or not.
 type resource KeptMaterial {
     Material value;
+    bool colours = false;
     Shared<LibraryMaterial> made;
+    Shared<MeshStandardMaterial> typed;
     int32 users = 1;
 
-    public ctor make(Material value, Shared<LibraryMaterial> made) {
+    public ctor make(Material value, bool colours, Shared<MeshStandardMaterial> made) {
         this.value = value;
-        this.made = give made;
+        this.colours = colours;
+        this.typed = copy made;
+        Shared<LibraryMaterial> shared = give made;
+        this.made = give shared;
     }
 
-    public const fn bool holds(const ref Material other) { return sameMaterialAs(a: this.value, b: other); }
+    public const fn bool holds(const ref Material other, bool colours) {
+        return this.colours == colours && sameMaterialAs(a: this.value, b: other);
+    }
     public const fn Shared<LibraryMaterial> material() { return copy this.made; }
+    public const fn Shared<MeshStandardMaterial> standard() { return copy this.typed; }
     public const fn int32 userCount() { return this.users; }
     public fn void joined() { this.users = this.users + 1; }
     public fn void left() { this.users = this.users - 1; }
@@ -191,6 +315,8 @@ type resource Drawing {
     DynamicArray<Optional<KeptLight>> lights = DynamicArray.empty();
     DynamicArray<Optional<KeptCamera>> cameras = DynamicArray.empty();
     DynamicArray<Optional<KeptMaterial>> materials = DynamicArray.empty();
+    DynamicArray<Optional<KeptModel>> models = DynamicArray.empty();
+    uint32 arrivals = 0;
     Optional<MissingMaterial> missingMade = Optional::None;
     int64 lists = 0;
     int64 cutCount = 0;
@@ -207,10 +333,11 @@ type resource Drawing {
         this.target = give target;
     }
 
-    // `list` applied: what entered or changed placed, what left dropped, and, when it is whole, whatever it does not name
-    // dropped too. True when the next list must be whole: its zone size differed from the flat scene's, which was made
-    // again with nothing in it, and it was not whole itself.
-    public unsafe fn bool apply(const ref RenderFrame list) {
+    // `list` applied: each model it carries taken out of it and kept, and each mesh drawing a model read again drawn
+    // anew; what entered or changed placed, what left dropped, and, when it is whole, whatever it does not name dropped
+    // too. True when the next list must be whole: its zone size differed from the flat scene's, which was made again with
+    // nothing in it, and it was not whole itself.
+    public unsafe fn bool apply(ref RenderFrame list) {
         this.lists = this.lists + 1;
         bool remade = false;
         int32 z = list.zoneSize();
@@ -219,6 +346,12 @@ type resource Drawing {
             remade = true;
         }
         isize i = 0;
+        while (i < list.modelCount()) {
+            this.keepModel(slot: list.modelSlotAt(index: i), model: list.takeModel(index: i));
+            i = i + 1;
+        }
+        if (list.modelCount() > 0) { this.redrawModels(); }
+        i = 0;
         while (i < list.meshCount()) {
             this.keepMesh(m: list.meshAt(index: i));
             i = i + 1;
@@ -300,17 +433,65 @@ type resource Drawing {
     public const fn isize materialCount() { return liveIn(table: this.materials); }
     // The cuts drawn so far, each a `teleport()`.
     public const fn int64 cutsDrawn() { return this.cutCount; }
+    // The models kept, and the geometries they hold, one a primitive drawn.
+    public const fn isize modelCount() { return liveIn(table: this.models); }
+    public const fn isize geometryCount() {
+        isize n = 0;
+        foreach (const ref Optional<KeptModel> k in this.models.iterConst()) {
+            match (k) { case Some(value: m): { n = n + m.geometryCount(); } case None: { } };
+        }
+        return n;
+    }
+    // How many instances `entity` is drawn as, -1 when it is not kept; and each one's geometry and material entry.
+    public const fn isize partsOf(Handle entity) {
+        if (!this.keepsMesh(entity: entity)) { return -1; }
+        return match (this.meshes[cast<isize>(entity.slot())]) { case Some(value: k): k.partCount(); case None: -1; };
+    }
+    public const fn Optional<Shared<BufferGeometry>> geometryOfPart(Handle entity, isize part) {
+        if (!this.keepsMesh(entity: entity)) { return Optional::None; }
+        match (this.meshes[cast<isize>(entity.slot())]) {
+            case Some(value: k): {
+                if (part < 0 || part >= k.partCount()) { return Optional::None; }
+                return k.geometryOfPart(part: part);
+            }
+            case None: { return Optional::None; }
+        };
+    }
+    public const fn isize materialOfPart(Handle entity, isize part) {
+        if (!this.keepsMesh(entity: entity)) { return -1; }
+        match (this.meshes[cast<isize>(entity.slot())]) {
+            case Some(value: k): {
+                if (part < 0 || part >= k.partCount()) { return -1; }
+                return k.materialOfPart(part: part);
+            }
+            case None: { return -1; }
+        };
+    }
+    // The material table's entry `index` as the library's standard material, for the platform's tests.
+    public const fn Optional<Shared<MeshStandardMaterial>> standardAt(isize index) {
+        if (index < 0 || index >= this.materials.length()) { return Optional::None; }
+        match (this.materials[index]) {
+            case Some(value: m): { return Optional::Some(value: m.standard()); }
+            case None: { return Optional::None; }
+        };
+    }
     // What is kept for `entity`, if anything; an entity whose slot holds another is not kept.
     public const fn Optional<F32Mat4> worldOf(Handle entity) {
         Optional<F32Mat4> found = Optional::None;
         if (!this.keepsMesh(entity: entity)) { return found; }
-        match (this.meshes[cast<isize>(entity.slot())]) { case Some(value: k): { found = Optional::Some(value: k.drawn().world()); } case None: { } };
+        match (this.meshes[cast<isize>(entity.slot())]) {
+            case Some(value: k): { if (k.partCount() > 0) { found = Optional::Some(value: k.drawn(part: 0).world()); } }
+            case None: { }
+        };
         return found;
     }
     public const fn Optional<Cell> placedCell(Handle entity) {
         Optional<Cell> found = Optional::None;
         if (!this.keepsMesh(entity: entity)) { return found; }
-        match (this.meshes[cast<isize>(entity.slot())]) { case Some(value: k): { found = Optional::Some(value: k.drawn().cell()); } case None: { } };
+        match (this.meshes[cast<isize>(entity.slot())]) {
+            case Some(value: k): { if (k.partCount() > 0) { found = Optional::Some(value: k.drawn(part: 0).cell()); } }
+            case None: { }
+        };
         return found;
     }
     // The material table's entry `entity` draws with, `missing` for the missing magenta, -1 when it is not drawn.
@@ -392,40 +573,172 @@ type resource Drawing {
         grow(table: this.meshes, to: slot);
         F32Mat4 world = placeMatrix(place: m.place);
         Cell cell = cellOf(zone: m.place.zone());
-        if (!this.keepsMesh(entity: m.entity)) {
+        bool same = this.keepsMesh(entity: m.entity) && match (this.meshes[slot]) {
+            case Some(value: k): sameSource(a: k.sourceOf(), b: m.mesh.source);
+            case None: false;
+        };
+        bool shape = match (m.mesh.source) { case Shape(shape: _): true; case _: false; };
+        // A model's mesh drawn in another `Material` is made again, since each of its parts may change.
+        if (same && !shape) {
+            Optional<Material> was = match (this.meshes[slot]) { case Some(value: k): k.wantedMaterial(); case None: Optional::None; };
+            same = sameWanted(a: was, b: m.material);
+        }
+        if (!same) {
             this.dropMeshAt(slot: slot);
-            isize mat = this.materialFor(material: m.material);
-            match (this.materialAt(index: mat)) {
-                case Some(value: drawnWith): {
-                    Instance made = Instance.make(scene: copy this.flat, geometry: copy this.box, material: copy drawnWith);
-                    made.place(world: world, cell: cell);
-                    KeptMesh k = KeptMesh.make(entity: m.entity, instance: give made, material: mat, cuts: m.cuts, seen: this.lists);
-                    Optional<KeptMesh> kept = Optional::Some(value: give k);
-                    this.meshes[slot] = give kept;
-                }
-                case None: { }
-            };
+            this.makeMesh(m: m, world: world, cell: cell);
             return;
         }
-        isize was = match (this.meshes[slot]) { case Some(value: k): k.materialIndex(); case None: -1; };
-        bool sameMaterial = this.drawsAs(index: was, material: m.material);
-        isize mat = was;
-        if (!sameMaterial) {
-            mat = this.materialFor(material: m.material);
-            this.release(index: was);
-        }
-        Optional<Shared<LibraryMaterial>> drawnWith = this.materialAt(index: mat);
         bool cut = false;
-        match (this.meshes[slot]) {
-            case Some(value: k): {
-                cut = k.moved(world: world, cell: cell, cuts: m.cuts, seen: this.lists);
-                if (!sameMaterial) {
-                    match (drawnWith) { case Some(value: s): { k.drawWith(material: copy s, index: mat); } case None: { } };
-                }
+        if (shape) {
+            isize was = match (this.meshes[slot]) { case Some(value: k): k.materialIndex(); case None: -1; };
+            bool sameMaterial = this.drawsAs(index: was, material: m.material);
+            if (!sameMaterial) {
+                isize mat = this.materialFor(material: m.material);
+                this.release(index: was);
+                Optional<Shared<LibraryMaterial>> drawnWith = this.materialAt(index: mat);
+                match (this.meshes[slot]) {
+                    case Some(value: k): {
+                        match (drawnWith) { case Some(value: s): { k.drawWith(material: copy s, index: mat, wanted: m.material); } case None: { } };
+                    }
+                    case None: { }
+                };
             }
+        }
+        match (this.meshes[slot]) {
+            case Some(value: k): { cut = k.moved(world: world, cell: cell, cuts: m.cuts, seen: this.lists); }
             case None: { }
         };
         if (cut) { this.cutCount = this.cutCount + 1; }
+    }
+
+    // A new kept mesh for `m`: a shape's one instance of the unit box, in its `Material` or the missing magenta; a
+    // model's mesh's one instance a primitive drawn, in its `Material` or each primitive's own, none while its model has
+    // not arrived.
+    unsafe fn void makeMesh(const ref DrawnMesh m, F32Mat4 world, Cell cell) {
+        isize slot = cast<isize>(m.entity.slot());
+        match (m.mesh.source) {
+            case Model(model: asset, mesh: index): {
+                isize at = cast<isize>(asset.slot());
+                uint32 arrival = this.arrivalAt(slot: at);
+                KeptMesh k = KeptMesh.make(m: m, world: world, cell: cell, seen: this.lists, arrival: arrival);
+                if (arrival > 0) { this.drawParts(into: k, slot: at, mesh: cast<isize>(index), wanted: m.material); }
+                Optional<KeptMesh> kept = Optional::Some(value: give k);
+                this.meshes[slot] = give kept;
+            }
+            case Shape(shape: _): {
+                KeptMesh k = KeptMesh.make(m: m, world: world, cell: cell, seen: this.lists, arrival: 0);
+                isize mat = this.materialFor(material: m.material);
+                match (this.materialAt(index: mat)) {
+                    case Some(value: drawnWith): {
+                        k.add(scene: copy this.flat, geometry: copy this.box, buffers: Optional::None, material: copy drawnWith, index: mat);
+                    }
+                    case None: { }
+                };
+                Optional<KeptMesh> kept = Optional::Some(value: give k);
+                this.meshes[slot] = give kept;
+            }
+        };
+    }
+
+    // The model at table slot `slot`'s mesh `mesh` added to `into`, a part a primitive drawn, in `wanted` or each
+    // primitive's own material; nothing for a mesh the model does not hold.
+    unsafe fn void drawParts(ref KeptMesh into, isize slot, isize mesh, const ref Optional<Material> wanted) {
+        DynamicArray<Shared<BufferGeometry>> shapes = DynamicArray.empty();
+        DynamicArray<Material> looks = DynamicArray.empty();
+        DynamicArray<bool> tinted = DynamicArray.empty();
+        match (this.models[slot]) {
+            case Some(value: model): {
+                if (mesh < 0 || mesh >= model.meshCount()) { return; }
+                for (isize i = 0; i < model.meshAt(index: mesh).partCount(); i = i + 1) {
+                    match (model.meshAtMut(index: mesh).partAtMut(index: i).geometry()) {
+                        case Some(value: g): {
+                            shapes.add(item: copy g);
+                            looks.add(item: model.meshAt(index: mesh).partAt(index: i).material());
+                            tinted.add(item: model.meshAt(index: mesh).partAt(index: i).coloured());
+                        }
+                        case None: { }
+                    };
+                }
+            }
+            case None: { return; }
+        };
+        for (isize i = 0; i < shapes.length(); i = i + 1) {
+            isize mat = match (wanted) {
+                case Some(value: v): this.sharedFor(value: v, colours: false);
+                case None: this.sharedFor(value: looks[i], colours: tinted[i]);
+            };
+            match (this.materialAt(index: mat)) {
+                case Some(value: drawnWith): {
+                    Shared<BufferGeometry> buffers = copy shapes[i];
+                    Shared<Geometry> shape = copy buffers;
+                    into.add(scene: copy this.flat, geometry: give shape, buffers: Optional::Some(value: give buffers),
+                             material: copy drawnWith, index: mat);
+                }
+                case None: { }
+            };
+        }
+    }
+
+    // Which arrival the model at table slot `slot` is, 0 when none is kept there.
+    const fn uint32 arrivalAt(isize slot) {
+        if (slot < 0 || slot >= this.models.length()) { return 0; }
+        return match (this.models[slot]) { case Some(value: k): k.arrivalOf(); case None: 0; };
+    }
+
+    // `model`, arrived at `slot`, kept: each primitive's geometry built from its arrays, which move into the library's.
+    unsafe fn void keepModel(uint32 slot, Model model) {
+        isize at = cast<isize>(slot);
+        grow(table: this.models, to: at);
+        DynamicArray<ModelMesh> taken = model.takeMeshes();
+        DynamicArray<KeptModelMesh> kept = DynamicArray.empty();
+        for (isize i = 0; i < taken.length(); i = i + 1) {
+            DynamicArray<ModelPrimitive> prims = taken[i].takePrimitives();
+            DynamicArray<KeptPrimitive> parts = DynamicArray.empty();
+            for (isize j = 0; j < prims.length(); j = j + 1) {
+                Material look = prims[j].material();
+                bool colours = prims[j].attributeAt(name: "color") >= 0;
+                parts.add(item: KeptPrimitive.make(shape: geometryOf(p: prims[j]), look: look, colours: colours));
+            }
+            kept.add(item: KeptModelMesh.make(parts: give parts));
+        }
+        this.arrivals = this.arrivals + 1;
+        KeptModel k = KeptModel.make(meshes: give kept, arrival: this.arrivals, seen: this.lists);
+        Optional<KeptModel> entry = Optional::Some(value: give k);
+        this.models[at] = give entry;
+    }
+
+    // Each kept mesh drawing a model whose arrival it was not drawn from, made again from what it last listed.
+    unsafe fn void redrawModels() {
+        for (isize i = 0; i < this.meshes.length(); i = i + 1) {
+            bool stale = false;
+            DrawnMesh again = DrawnMesh.of(entity: Handle.of(slot: 0, generation: 0), place: WorldPlace.identity(), cuts: 0,
+                                           mesh: Mesh.default(), material: Optional::None, entered: false);
+            F32Mat4 world = F32Mat4.identity();
+            Cell cell = Cell.of(x: 0, y: 0, z: 0);
+            match (this.meshes[i]) {
+                case Some(value: k): {
+                    match (k.sourceOf()) {
+                        case Model(model: asset, mesh: _): {
+                            if (this.arrivalAt(slot: cast<isize>(asset.slot())) != k.arrivalDrawn()) {
+                                stale = true;
+                                again.entity = k.entityOf();
+                                again.mesh.source = k.sourceOf();
+                                again.material = k.wantedMaterial();
+                                again.cuts = k.cutsDrawn();
+                                world = k.worldMatrix();
+                                cell = k.placedIn();
+                            }
+                        }
+                        case _: { }
+                    };
+                }
+                case None: { }
+            };
+            if (stale) {
+                this.dropMeshAt(slot: i);
+                this.makeMesh(m: again, world: world, cell: cell);
+            }
+        }
     }
 
     unsafe fn void keepLight(const ref DrawnLight l) {
@@ -486,17 +799,27 @@ type resource Drawing {
         }
     }
 
-    // The mesh in table slot `slot` dropped, and its material's user with it.
+    // The mesh in table slot `slot` dropped, and each of its parts' material's user with it.
     unsafe fn void dropMeshAt(isize slot) {
-        isize mat = match (this.meshes[slot]) { case Some(value: k): k.materialIndex(); case None: -1; };
+        DynamicArray<isize> used = DynamicArray.empty();
+        match (this.meshes[slot]) {
+            case Some(value: k): { for (isize i = 0; i < k.partCount(); i = i + 1) { used.add(item: k.materialOfPart(part: i)); } }
+            case None: { }
+        };
         Optional<KeptMesh> gone = Optional::None;
         this.meshes[slot] = give gone;
-        this.release(index: mat);
+        foreach (isize mat in used) { this.release(index: mat); }
     }
 
-    // Whatever this list did not name, dropped: what a whole list does.
+    // Whatever this list did not name, dropped: what a whole list does, a model it does not carry among them.
     unsafe fn void sweep() {
         isize i = 0;
+        while (i < this.models.length()) {
+            bool stale = match (this.models[i]) { case Some(value: k): k.seenAt() != this.lists; case None: false; };
+            if (stale) { Optional<KeptModel> gone = Optional::None; this.models[i] = give gone; }
+            i = i + 1;
+        }
+        i = 0;
         while (i < this.meshes.length()) {
             bool stale = match (this.meshes[i]) { case Some(value: k): k.seenAt() != this.lists; case None: false; };
             if (stale) { this.dropMeshAt(slot: i); }
@@ -523,7 +846,7 @@ type resource Drawing {
         if (index < 0 || index >= this.materials.length()) { return false; }
         match (this.materials[index]) {
             case Some(value: e): {
-                return match (material) { case Some(value: v): e.holds(other: v); case None: false; };
+                return match (material) { case Some(value: v): e.holds(other: v, colours: false); case None: false; };
             }
             case None: { return false; }
         };
@@ -532,23 +855,23 @@ type resource Drawing {
     // The entry a mesh draws `material` with: the missing magenta for none, made the first time, else the table's.
     unsafe fn isize materialFor(const ref Optional<Material> material) {
         match (material) {
-            case Some(value: v): { return this.sharedFor(value: v); }
+            case Some(value: v): { return this.sharedFor(value: v, colours: false); }
             case None: { }
         };
         if (this.missingMade.isNone()) { this.missingMade = Optional::Some(value: MissingMaterial.make()); }
         return Drawing::missing;
     }
 
-    // The material table's entry for `value`, one more user counted: the entry holding the same numbers, else a free
-    // entry, else a new one.
-    unsafe fn isize sharedFor(const ref Material value) {
+    // The material table's entry for `value`, multiplied by a primitive's colours when `colours` says so, one more user
+    // counted: the entry holding the same numbers, else a free entry, else a new one.
+    unsafe fn isize sharedFor(const ref Material value, bool colours) {
         isize free = -1;
         isize i = 0;
         while (i < this.materials.length()) {
             bool found = false;
             match (this.materials[i]) {
                 case Some(value: e): {
-                    if (e.holds(other: value)) {
+                    if (e.holds(other: value, colours: colours)) {
                         e.joined();
                         found = true;
                     }
@@ -569,8 +892,8 @@ type resource Drawing {
         made.derefMut().roughnessMut() = value.roughness;
         made.derefMut().emissiveMut() = libraryColor(c: value.emissive);
         made.derefMut().emissiveIntensityMut() = value.emissiveIntensity;
-        Shared<LibraryMaterial> shared = give made;
-        KeptMaterial kept = KeptMaterial.make(value: value, made: give shared);
+        made.derefMut().vertexColorsMut() = colours;
+        KeptMaterial kept = KeptMaterial.make(value: value, colours: colours, made: give made);
         Optional<KeptMaterial> entry = Optional::Some(value: give kept);
         this.materials[free] = give entry;
         return free;
@@ -603,6 +926,61 @@ fn isize liveIn<T>(const ref DynamicArray<Optional<T>> table) {
     isize n = 0;
     foreach (const ref Optional<T> k in table.iterConst()) { if (k.isSome()) { n = n + 1; } }
     return n;
+}
+
+// A primitive's geometry, its attributes and its indices moved into the library's: none for one the library does not draw
+// yet, lines and points, or whose arrays the library refuses. A strip's and a fan's indices are the triangle list the
+// reader made of them, so each is drawn as triangles.
+unsafe fn Optional<Shared<BufferGeometry>> geometryOf(ref ModelPrimitive p) {
+    bool triangles = match (p.topology()) {
+        case Triangles: true;
+        case TriangleStrip: true;
+        case TriangleFan: true;
+        case _: false;
+    };
+    if (!triangles) { return Optional::None; }
+    Shared<BufferGeometry> g = new BufferGeometry.make();
+    DynamicArray<ModelAttribute> attributes = p.takeAttributes();
+    for (isize i = 0; i < attributes.length(); i = i + 1) {
+        string name = copy attributes[i].name();
+        isize size = cast<isize>(attributes[i].itemSize());
+        Result<BufferAttribute, GeometryError> made = BufferAttribute.ofFloat32(array: attributes[i].takeValues(), itemSize: size);
+        match (give made) {
+            case Ok(value: a): { g.derefMut().setAttribute(name: give name, attribute: give a); }
+            case Err(error: e): { return Optional::None; }
+        };
+    }
+    DynamicArray<uint32> indices = p.takeIndices();
+    bool indexed = indices.length() > 0;
+    Result<BufferAttribute, GeometryError> index = BufferAttribute.ofUint32(array: give indices, itemSize: 1);
+    match (give index) {
+        case Ok(value: a): {
+            if (indexed) {
+                Result<Unit, GeometryError> set = g.derefMut().setIndex(index: give a);
+                if (set.isErr()) { return Optional::None; }
+            } else {
+                BufferAttribute none = give a;
+            }
+        }
+        case Err(error: e): { if (indexed) { return Optional::None; } }
+    };
+    return Optional::Some(value: give g);
+}
+
+// Whether two sources draw the same: one shape, or one model's same mesh.
+fn bool sameSource(const ref MeshSource a, const ref MeshSource b) {
+    return match (a) {
+        case Shape(shape: x): match (b) { case Shape(shape: y): x == y; case _: false; };
+        case Model(model: m, mesh: i): match (b) { case Model(model: n, mesh: j): m.slot() == n.slot() && i == j; case _: false; };
+    };
+}
+
+// Whether two entities' `Material`s are the same: both none, or the same numbers.
+fn bool sameWanted(const ref Optional<Material> a, const ref Optional<Material> b) {
+    return match (a) {
+        case Some(value: x): match (b) { case Some(value: y): sameMaterialAs(a: x, b: y); case None: false; };
+        case None: b.isNone();
+    };
 }
 
 // Whether two materials hold the same numbers, bit for bit.

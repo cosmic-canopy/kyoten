@@ -1206,6 +1206,11 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
     imports.add(path: "kyoten::frame::Pose");
     imports.add(path: "kyoten::frame::blended");
     imports.add(path: worldTransform());
+    if (s.drawsModels()) {
+        imports.add(path: "kyoten::frame::Asset");
+        imports.add(path: "kyoten::frame::Model");
+        imports.add(path: "std::collections::DynamicArray");
+    }
     foreach (const ref Processor p in s.processors().iterConst()) {
         if (!p.perEntity()) { continue; }
         DynamicArray<isize> on = familiesFor(p: p, families: families);
@@ -2123,7 +2128,8 @@ fn string drawnRows(const ref string kind, const ref string entry, const ref str
 // sample, which it reaches one of its writer's periods behind; else only the rows that entered since. Each is placed
 // as blended at the frame's time, a relative child's chain blended level by level and composed (`shownRows`), and the
 // world's `Environment` is listed when it changed. The list carries the world's zone size, which the platform's cells
-// are.
+// are, and, in a world that draws models, a copy of each model held since the last list, or of every one when the list
+// is whole, which the platform takes (content-delivery-tool.md § Decided, 2026-12-24, question 45).
 fn string extractKama(const ref DynamicArray<Family> families, const ref Schedule s, const ref ImportSet imports,
                       const ref ImportSet worldNames, const ref string world) {
     string listType = imports.nameOf(path: "kyoten::frame::RenderFrame");
@@ -2138,6 +2144,18 @@ fn string extractKama(const ref DynamicArray<Family> families, const ref Schedul
     t = t + "fn void " + extractPass() + "(ref " + world + " w, ref " + listType + " into, const ref " + timeType + " at) {\n";
     t = t + "    bool whole = into.whole();\n";
     t = t + "    into.setZoneSize(metres: w.grid.size());\n";
+    if (s.drawsModels()) {
+        string store = "w." + storeField(names: worldNames, kind: "kyoten::frame::Model");
+        string asset = imports.nameOf(path: "kyoten::frame::Asset");
+        string model = imports.nameOf(path: "kyoten::frame::Model");
+        t = t + "    // Each model held since the last list, or every one when it is whole: a copy, the world keeping its own, which\n";
+        t = t + "    // the platform takes (content-delivery-tool.md § Decided, 2026-12-24, question 45).\n";
+        t = t + "    " + imports.nameOf(path: "std::collections::DynamicArray") + "<uint32> models_listed = " + store + ".takeArrived();\n";
+        t = t + "    if (whole) { models_listed = " + store + ".slots(); }\n";
+        t = t + "    foreach (uint32 slot in models_listed) {\n";
+        t = t + "        into.addModel(slot: slot, model: copy " + store + ".getRef(asset: " + asset + "::<" + model + ">.at(slot: slot)));\n";
+        t = t + "    }\n";
+    }
     t = t + "    int64 last = w." + listedAt() + ".step;\n";
     foreach (const ref Family f in families.iterConst()) {
         string mesh = columnOf(f: f, path: "kyoten::frame::Mesh");

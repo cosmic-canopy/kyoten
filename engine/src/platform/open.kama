@@ -119,8 +119,8 @@ type resource OpenPlatform implements Platform {
     // The cursor's mode the game asks for player 1, and this platform's rule for asking again.
     public const fn CursorAsk askedCursor() { return this.cursorAsk; }
     // The frame drawn through its screen, which the window opened with (step 9's drawing part).
-    public unsafe fn Presented present(const ref RenderFrame list, ref DynamicArray<DrawnView> views) {
-        return presentOn(screen: this.screen, list: list, views: views);
+    public unsafe fn Presented present(ref RenderFrame list, ref DynamicArray<DrawnView> views) {
+        return presentOn(screen: this.screen, list: ref list, views: views);
     }
     public fn void writeFrame(const ref string path) { writeOn(screen: this.screen, path: path); }
     public unsafe fn FrameWrite frameWritten() { return writtenOn(screen: this.screen); }
@@ -178,8 +178,8 @@ type resource OpenPlatform implements Platform {
     // The cursor's mode the game asks for player 1, and this platform's rule for asking again.
     public const fn CursorAsk askedCursor() { return this.cursorAsk; }
     // The frame drawn through its screen, which the window opened with (step 9's drawing part).
-    public unsafe fn Presented present(const ref RenderFrame list, ref DynamicArray<DrawnView> views) {
-        return presentOn(screen: this.screen, list: list, views: views);
+    public unsafe fn Presented present(ref RenderFrame list, ref DynamicArray<DrawnView> views) {
+        return presentOn(screen: this.screen, list: ref list, views: views);
     }
     public fn void writeFrame(const ref string path) { writeOn(screen: this.screen, path: path); }
     public unsafe fn FrameWrite frameWritten() { return writtenOn(screen: this.screen); }
@@ -206,8 +206,8 @@ unsafe fn void screenFor(ref Optional<Screen> screen, const ref Optional<Window>
 }
 
 // The frame's list drawn on the screen, when there is one; with none, under `--no-draw`, nothing kept.
-unsafe fn Presented presentOn(ref Optional<Screen> screen, const ref RenderFrame list, ref DynamicArray<DrawnView> views) {
-    return match (screen) { case Some(value: s): s.present(list: list, views: views); case None: Presented::Kept; };
+unsafe fn Presented presentOn(ref Optional<Screen> screen, ref RenderFrame list, ref DynamicArray<DrawnView> views) {
+    return match (screen) { case Some(value: s): s.present(list: ref list, views: views); case None: Presented::Kept; };
 }
 
 fn void writeOn(ref Optional<Screen> screen, const ref string path) {

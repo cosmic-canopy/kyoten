@@ -144,6 +144,39 @@ fn void store(ref Tally t) {
               why: yes.isOk() && firsts.getRef(asset: one).value() == 5 ? "" : "it read another way");
 }
 
+fn string slotsSaid(const ref DynamicArray<uint32> slots) {
+    string said = "";
+    foreach (uint32 s in slots) { said = said + "${s} "; }
+    return said;
+}
+
+// What a store hands the render list (content-delivery-tool.md § Decided, 2026-12-24, question 45): each file held
+// since it was last asked, once, in the order held, a file read again among them, and every file it holds, for a whole
+// list. A refusal holds nothing, so it lists nothing.
+fn void arrivals(ref Tally t) {
+    DynamicArray<string> heard = DynamicArray.empty();
+    Assets<Bytes> s = Assets.empty();
+    string none = slotsSaid(slots: s.takeArrived());
+    Result<Unit, Owned<Error>> a = s.hold(asset: Asset::<Bytes>.at(slot: 4), read: Bytes.read(bytes: fileOf(a: 1, b: 2), notices: ref heard));
+    Result<Unit, Owned<Error>> b = s.hold(asset: Asset::<Bytes>.at(slot: 2), read: Bytes.read(bytes: fileOf(a: 3, b: 4), notices: ref heard));
+    string first = slotsSaid(slots: s.takeArrived());
+    string again = slotsSaid(slots: s.takeArrived());
+    t.verdict(name: "Assets: each file held since the store was last asked is listed once, in the order held",
+              why: none == "" && first == "4 2 " && again == "" ? "" : "it listed '${none}', then '${first}', then '${again}'");
+
+    Result<Unit, Owned<Error>> c = s.hold(asset: Asset::<Bytes>.at(slot: 4), read: Bytes.read(bytes: fileOf(a: 5, b: 6), notices: ref heard));
+    string replaced = slotsSaid(slots: s.takeArrived());
+    t.verdict(name: "Assets: a file read again is listed again", why: replaced == "4 " ? "" : "it listed '${replaced}'");
+
+    Assets<FirstByte> firsts = Assets.empty();
+    Result<Unit, Owned<Error>> no = firsts.hold(asset: Asset::<FirstByte>.at(slot: 1), read: FirstByte.read(bytes: DynamicArray.empty(), notices: ref heard));
+    string refused = slotsSaid(slots: firsts.takeArrived());
+    t.verdict(name: "Assets: a file its kind refused is not listed", why: refused == "" ? "" : "it listed '${refused}'");
+
+    string held = slotsSaid(slots: s.slots());
+    t.verdict(name: "Assets: every file held is listed by its slot, in slot order", why: held == "2 4 " ? "" : "it listed '${held}'");
+}
+
 // The files a store waits for (content-delivery-tool.md § Decided, 2026-12-20, question 23): each handle the start's
 // entities name is wanted once, and the world waits until each has arrived.
 fn void wanted(ref Tally t) {
@@ -192,5 +225,6 @@ fn void assetTests(ref Tally t) {
     wireForm(t: t);
     rawBytes(t: t);
     store(t: t);
+    arrivals(t: t);
     wanted(t: t);
 }

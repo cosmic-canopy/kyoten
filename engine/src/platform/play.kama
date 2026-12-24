@@ -262,7 +262,7 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
         }
         this.rendered.begin(whole: false);
         this.drawnViews.clear();
-        Presented answered = this.platform.present(list: this.rendered, views: this.drawnViews);
+        Presented answered = this.platform.present(list: ref this.rendered, views: this.drawnViews);
         bool noGpu = match (answered) { case Refused: true; case _: false; };
         if (noGpu) { return this.end(code: 1); }
         return this.frameAnswer();
@@ -293,7 +293,7 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
         this.rendered.begin(whole: this.wholeNext);
         this.world.extract(into: this.rendered, at: at);
         this.drawnViews.clear();
-        Presented answered = this.platform.present(list: this.rendered, views: this.drawnViews);
+        Presented answered = this.platform.present(list: ref this.rendered, views: this.drawnViews);
         bool whole = match (answered) { case WholeNext: true; case _: false; };
         this.wholeNext = whole;
         return answered;

@@ -76,8 +76,10 @@ type contract Platform for resource {
     fn void cursor(int32 player, CursorMode mode);
     // This frame's render list drawn (rendering.md § Decided, 2026-11-27 and 2026-12-03, step 9): each drawn entity,
     // camera and light the world listed, kept by handle from list to list, and each camera's view, as drawn, added to
-    // `views` for the input source. A run under `--no-draw`, a server's, draws nothing and answers `Kept`.
-    fn Presented present(const ref RenderFrame list, ref DynamicArray<DrawnView> views);
+    // `views` for the input source. Each model the list carries is taken out of it, its arrays moved into the
+    // platform's geometry (content-delivery-tool.md § Decided, 2026-12-24, question 45), so the list is handed over
+    // writable. A run under `--no-draw`, a server's, draws nothing and answers `Kept`.
+    fn Presented present(ref RenderFrame list, ref DynamicArray<DrawnView> views);
     // The next frame drawn read back and written to `path` as a PNG (`--write-frame`): natively to the file, on the web
     // as one printed line, `kyoten: frame <path> <base64 PNG>`, since a page writes no file.
     fn void writeFrame(const ref string path);

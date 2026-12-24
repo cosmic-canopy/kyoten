@@ -8,7 +8,8 @@
 // kit's meshes by the name its file gives it, prefabs, variants and placements each writing its source whole
 // (content-delivery-tool.md § Decided, 2026-12-23, question 41), and the meshed fixture's `Mesh` is its game's one model.
 
-import { Tally, Setup, Ran, read, erase, eraseDir, ranAs, none, install, toTheGame, std::collections::DynamicArray };
+import { Tally, Setup, Ran, read, erase, eraseDir, ranAs, none, install, toTheGame, Silhouette, silhouetteAt,
+         std::collections::DynamicArray };
 
 export { modeledTests, meshedTests };
 
@@ -113,7 +114,44 @@ unsafe fn void meshedTests(ref Tally t, ref Setup s) {
     t.verdict(name: "meshed: the world keeps a store of models for the `Mesh` alone, read by kyoten::content's reader",
               why: world.contains(substring: "ModelReader reader_Model = ModelReader.make();")
                    && world.contains(substring: "store_Model") ? "" : "it keeps none");
+    string passes = read(path: s.fixture(at: "meshed/src/meshed.passes.generated.kama"));
+    t.verdict(name: "meshed: the extract lists a copy of each model held since the last list, or of every one when the list is whole",
+              why: passes.contains(substring: "models_listed = w.store_Model.takeArrived();")
+                   && passes.contains(substring: "if (whole) { models_listed = w.store_Model.slots(); }")
+                   && passes.contains(substring: "into.addModel(slot: slot, model: copy w.store_Model.getRef(asset: Asset::<Model>.at(slot: slot)));")
+                   ? "" : "it lists none");
     Ran run = s.kyoten(command: "run", game: "meshed", more: toTheGame(flags: none(), options: quietTwoSteps()));
     ranAs(t: t, name: "meshed: natively, the entity appears once its model is held, drawing the mesh at the name's place in the file",
           r: run, want: 0, says: "meshed: mesh 1 of a model");
+    meshedFrame(t: t, s: s, release: false);
+    meshedFrame(t: t, s: s, release: true);
+}
+
+// The barrel drawn with no window (content-delivery-tool.md § Decided, 2026-12-24, question 45): the model's mesh, the
+// file's metal body and red rim, 0.9 m across and 1.3 m tall, seen 4 m off by the engine's camera; not the unit box in
+// the missing magenta a mesh of no `Material` was drawn as before the platform drew a model's meshes.
+unsafe fn void meshedFrame(ref Tally t, ref Setup s, bool release) {
+    string mode = release ? "release" : "debug";
+    string frame = s.fixture(at: "meshed/out/frames/native-" + mode + ".png");
+    erase(path: frame);
+    DynamicArray<string> flags = DynamicArray.empty();
+    if (release) { flags.add(item: "--release"); }
+    DynamicArray<string> o = DynamicArray.empty();
+    o.add(item: "--no-window");
+    o.add(item: "--fixed-fps");
+    o.add(item: "60");
+    o.add(item: "--quit-after");
+    o.add(item: "3");
+    o.add(item: "--write-frame");
+    o.add(item: copy frame);
+    Ran r = s.kyoten(command: "run", game: "meshed", more: toTheGame(flags: give flags, options: o));
+    ranAs(t: t, name: "meshed: natively, ${mode}: `--no-window --write-frame` ends with 0 once its frame is written", r: r, want: 0, says: "");
+    Silhouette seen = silhouetteAt(path: frame);
+    int64 shown = seen.shown;
+    int64 across = seen.across();
+    int64 tall = seen.tall();
+    int64 magenta = seen.magenta;
+    t.verdict(name: "meshed: natively, ${mode}: the model's mesh is drawn, taller than it is wide as the barrel is, none of it the missing magenta",
+              why: seen.read && shown > 1000 && tall * 4 > across * 5 && magenta == 0
+                   ? "" : "${shown} pixels shown, ${across} across and ${tall} tall, ${magenta} magenta");
 }

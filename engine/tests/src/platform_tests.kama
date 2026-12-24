@@ -281,7 +281,7 @@ type resource FakePlatform implements Platform {
     // and three that name no view of the world's (player 0, player 3 of 2, view -1), which the loop drops.
     public fn void writeFrame(const ref string path) { this.log.derefMut().writeAsked(path: path); }
     public fn FrameWrite frameWritten() { return this.log.derefMut().pollWrite(); }
-    public fn Presented present(const ref RenderFrame list, ref DynamicArray<DrawnView> views) {
+    public fn Presented present(ref RenderFrame list, ref DynamicArray<DrawnView> views) {
         this.log.derefMut().drew(lights: list.lightCount());
         this.log.derefMut().presentedAs(whole: list.whole());
         if (this.log.deref().handsViews()) {
@@ -1261,7 +1261,7 @@ fn void drawnViewLoopCases(ref Tally t) {
     OpenPlatform open = OpenPlatform.make();
     RenderFrame list = RenderFrame.make();
     DynamicArray<DrawnView> views = DynamicArray.empty();
-    Presented answer = open.present(list: list, views: views);
+    Presented answer = open.present(list: ref list, views: views);
     bool kept = match (answer) { case Kept: true; case _: false; };
     t.verdict(name: "OpenPlatform: with no window opened it has no screen, so it draws nothing, asks no whole list and hands back no view",
               why: kept && views.length() == 0 ? "" : "kept ${kept}, views handed");

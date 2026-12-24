@@ -1963,3 +1963,50 @@ manifest holds its hash; the id's scheme is still open.
        from a render thread while the next steps write the store, and puts a store in the `Platform` contract that a
        game naming no model does not have; (C) the platform parsing the file again, which question 33 rejected and
        which a model made in code would have no file for.
+  2. **Built, c4** (the hundredth session, on kama-graphics `6c396ed`): the platform draws a model's meshes.
+     - **The frame tier.** `Model`, `ModelMesh`, `ModelPrimitive` and `ModelAttribute` are `Copyable`, a copy spelled
+       (`copy model`) and deep, while a bare hand-off still moves; the platform takes a copy's arrays out of it
+       (`takeMeshes`, `takePrimitives`, `takeAttributes`, `takeValues`, `takeIndices`), leaving it empty. `Assets<K>`
+       lists each file held since it was last asked, once, in the order held (`takeArrived()`), a file read again
+       listed again and one its kind refused not, and every file held by its slot (`slots()`). `RenderFrame` carries
+       `ArrivedModel`s, a model's slot and its copy, cleared at `begin`: `addModel`, `modelCount`, `modelSlotAt`,
+       `modelAt`, and `takeModel`, which leaves an empty model at its slot. So the `Platform` contract's `present` is
+       handed the list by `ref`, and `Screen` and `Play` hand it so.
+     - **The extract,** generated for a game whose records draw a model (`drawsModels`): each model held since the
+       last list, or every one when the list is whole, copied into it, `into.addModel(slot:, model: copy …)`, after the
+       zone size and before the entities.
+     - **The platform's `Drawing`** takes each model out of the list first, then the meshes, the lights and the rest.
+       - A primitive's arrays are moved into a `@kama/graphics` `BufferGeometry`'s attributes, `ofFloat32` each and
+         `ofUint32` its indices, so no third copy is made. One geometry is built a primitive, shared by every entity
+         drawing its mesh.
+       - A model's mesh is drawn as one instance a primitive, each in the file's material, or in the entity's own
+         `Material` over all of them (question 34). A primitive holding `COLOR_0` draws its colours, multiplying the
+         file's material, in a material of its own, as three.js' loader clones one; the record's `Material` draws
+         none.
+       - Triangles, strips and fans are drawn as the triangle list the reader made of them; lines and points are not
+         drawn yet, as `@kama/graphics` draws neither from a file.
+       - A mesh whose model has not arrived draws nothing, and is drawn once it arrives; a model read again is drawn
+         anew by every mesh drawing it, each entity's mesh made again; a whole list that carries a model no more lets
+         it go, and its geometries with it.
+       - A mesh whose source changes, a shape to a model or one mesh to another, is made again, as one whose model's
+         `Material` is added or taken away.
+     - **What building it found:**
+       - `ModelReader` keeps a primitive's glTF mode, a strip or a fan, while its indices are already the triangle list
+         `@kama/graphics` made of them (its `toTrianglesDrawMode`), so a reader taking the mode at its word reads them
+         wrong. The platform draws them as the list. Whether `Model` should say `Triangles` for them is question 46,
+         the owner's; part 3's colliders read the same indices.
+       - `@kama/graphics`' glTF loader turns `vertexColors` on in the material a primitive with `COLOR_0` names, which
+         every primitive naming that material shares (`src/loaders/gltf.kama:3283`), where three.js' clones it. The
+         platform builds its own materials, so it is not hit; it is the package's to fix.
+     - **Held by:**
+       - the engine's 19 cases, `Assets`' four, `Model`'s copy two, `RenderFrame`'s three and `Drawing`'s ten, each red
+         first, since none compiled without what it holds; 1,723 green natively in debug;
+       - the tool's `meshed` fixture, given the engine's camera and sun and a background of its own, 5 new cases: its
+         extract lists the copy, and its barrel is drawn from the file with no window, debug and release, 0.9 m across
+         and 1.3 m tall, the metal body under its red rim, none of it the missing magenta. The extract's case and the
+         two frames' were red first, the frames empty without the extract's lines;
+       - fps's kit case, at rest natively, debug and release, and on the page: its crates' wood and its drums' red in
+         sight, and no magenta. On c3's engine every piece was the missing magenta box. The frame readers read the
+         missing magenta as the view's tone mapping draws it, about (201, 117, 202);
+       - the tool's thirteen groups green on it natively in debug, and fps's page legs in Chrome for Testing, debug and
+         release.

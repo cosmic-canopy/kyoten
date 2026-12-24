@@ -13,14 +13,18 @@
 //   for one that is not, as `SortedMap.getRef` does. An entity naming a file appears once the file has arrived
 //   (question 14), so a processor reading its own entity's handle always finds it; `none()` and a handle copied from
 //   elsewhere are what `has` answers.
+// - **It lists what the render list carries** (2026-12-24, question 45): each file held since it was last asked, once,
+//   in the order held, a file read again among them (`takeArrived`), and every file it holds, for a whole list
+//   (`slots`), which the generated world's extract copies into the list for the platform.
 
-import { Asset, AssetKind, std::collections::DynamicArray, std::collections::SortedMap, std::memory::Owned };
+import { Asset, AssetKind, std::collections::DynamicArray, std::collections::SortedMap, std::memory::Owned, std::memory::replace };
 
 export { Assets };
 
 type resource Assets<K: AssetKind<K>> {
     SortedMap<uint32, K> held;
     SortedMap<uint32, bool> wantedSlots;
+    DynamicArray<uint32> arrivedSlots = DynamicArray.empty();
     // How many files wanted have not arrived.
     isize missing = 0;
 
@@ -37,6 +41,20 @@ type resource Assets<K: AssetKind<K>> {
 
     // How many files the store holds.
     public const fn isize length() { return this.held.length(); }
+
+    // The slot of every file it holds, in slot order.
+    public const fn DynamicArray<uint32> slots() {
+        DynamicArray<uint32> all = DynamicArray.empty();
+        foreach (uint32 slot in this.held) { all.add(item: slot); }
+        return all;
+    }
+
+    // The extract's: the slot of each file held since it was last asked, once each, in the order held, the list then
+    // emptied.
+    public fn DynamicArray<uint32> takeArrived() {
+        DynamicArray<uint32> none = DynamicArray.empty();
+        return replace(place: ref this.arrivedSlots, with: give none);
+    }
 
     // The loader's: the file a handle names is wanted, so the world waits for it until it arrives. True when it was not
     // wanted before, so the loader asks for it once; the handle that names no file is never wanted.
@@ -62,6 +80,7 @@ type resource Assets<K: AssetKind<K>> {
             case Ok(value: k): {
                 bool arrives = !this.held.contains(key: asset.slot()) && this.wantedSlots.contains(key: asset.slot());
                 this.held.put(key: asset.slot(), value: give k);
+                if (!this.arrivedSlots.contains(item: asset.slot())) { this.arrivedSlots.add(item: asset.slot()); }
                 if (arrives) { this.missing = this.missing - 1; }
             }
             case Err(error: e): { return Result::Err(error: give e); }

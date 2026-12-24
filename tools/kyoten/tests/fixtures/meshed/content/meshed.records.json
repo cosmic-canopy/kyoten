@@ -1,4 +1,6 @@
-{ "app": { "start": ["barrel"] },
+{ "app": { "start": ["camera", "sun", "barrel"] },
   "prefabs": {
     "barrel": { "WorldTransform": {}, "Mesh": { "model": "models/kit.glb", "mesh": "barrel" },
-                "note": "one of a model's meshes, the game's one model: no `Asset<Model>` names it and no processor reads models" } } }
+                "note": "one of a model's meshes, the game's one model: no `Asset<Model>` names it and no processor reads models; no `Material`, so it is drawn in the file's own, a metal body and a red rim, 0.9 m across and 1.3 m tall, the engine's camera 4 m off" } },
+  "world": { "Environment": { "background": { "r": 0.1, "g": 0.3, "b": 0.7 } },
+             "note": "a background of the world's own, so the frame's outline is what differs from it" } }

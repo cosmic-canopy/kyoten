@@ -12,10 +12,14 @@
 //   other lowercased), the names the drawing reads.
 // - **Its material is the file's,** a `Material`, its colours in sRGB as a record writes one. A primitive the file
 //   gives no material holds glTF's own default, which the spec defines (question 34's settled items).
+// - **A copy is spelled, `copy model`,** a deep one, which the render list carries when a model arrives, the world
+//   keeping its own (2026-12-24, question 45); a bare hand-off moves it, as a `DynamicArray`'s does. The platform takes
+//   a copy's arrays out (`take...`), each leaving an empty one, so they move into the library's with no copy; a
+//   processor, handed the store read-only, cannot.
 // - **A mesh is found by its name:** `meshAt` answers -1 for a name the file does not hold. The build refuses a record
 //   naming one, or one the file holds twice (question 35).
 
-import { AssetKind, Material, std::collections::DynamicArray };
+import { AssetKind, Material, std::collections::DynamicArray, std::memory::replace };
 
 export { Model, ModelMesh, ModelPrimitive, ModelAttribute, ModelTopology };
 
@@ -24,7 +28,7 @@ type enum ModelTopology { Points, Lines, LineLoop, LineStrip, Triangles, Triangl
 
 // One attribute of a primitive's vertices: its name (`position`), how many values a vertex has (3 for a position), and
 // the values, a vertex after another.
-type resource ModelAttribute implements Sendable {
+type resource ModelAttribute implements Sendable, Copyable<This>(bare: give) {
     string attributeName = "";
     int32 width = 0;
     DynamicArray<float32> valueList = DynamicArray.empty();
@@ -34,17 +38,27 @@ type resource ModelAttribute implements Sendable {
         this.width = itemSize;
         this.valueList = give values;
     }
+    public ctor copy(ref This source) {
+        this.attributeName = copy source.attributeName;
+        this.width = source.width;
+        this.valueList = copy source.valueList;
+    }
 
     public const fn const ref string name() { return this.attributeName; }
     public const fn int32 itemSize() { return this.width; }
     public const fn const ref DynamicArray<float32> values() { return this.valueList; }
+    // Its values taken out, none left.
+    public fn DynamicArray<float32> takeValues() {
+        DynamicArray<float32> none = DynamicArray.empty();
+        return replace(place: ref this.valueList, with: give none);
+    }
     // How many vertices it gives values for.
     public const fn isize count() { return this.width > 0 ? this.valueList.length() / cast<isize>(this.width) : 0; }
 }
 
 // One primitive of a mesh: its attributes, its indices (none when its vertices are drawn in order), how they are
 // joined, and its material.
-type resource ModelPrimitive implements Sendable {
+type resource ModelPrimitive implements Sendable, Copyable<This>(bare: give) {
     DynamicArray<ModelAttribute> attributeList = DynamicArray.empty();
     DynamicArray<uint32> indexList = DynamicArray.empty();
     ModelTopology joined = ModelTopology::Triangles;
@@ -57,9 +71,24 @@ type resource ModelPrimitive implements Sendable {
         this.joined = topology;
         this.look = material;
     }
+    public ctor copy(ref This source) {
+        this.attributeList = copy source.attributeList;
+        this.indexList = copy source.indexList;
+        this.joined = source.joined;
+        this.look = source.look;
+    }
 
     public const fn const ref DynamicArray<ModelAttribute> attributes() { return this.attributeList; }
     public const fn const ref DynamicArray<uint32> indices() { return this.indexList; }
+    // Its attributes and its indices taken out, none left.
+    public fn DynamicArray<ModelAttribute> takeAttributes() {
+        DynamicArray<ModelAttribute> none = DynamicArray.empty();
+        return replace(place: ref this.attributeList, with: give none);
+    }
+    public fn DynamicArray<uint32> takeIndices() {
+        DynamicArray<uint32> none = DynamicArray.empty();
+        return replace(place: ref this.indexList, with: give none);
+    }
     public const fn ModelTopology topology() { return this.joined; }
     public const fn Material material() { return this.look; }
 
@@ -81,7 +110,7 @@ type resource ModelPrimitive implements Sendable {
 }
 
 // One mesh of a model: the file's name for it, and its primitives in the file's order.
-type resource ModelMesh implements Sendable {
+type resource ModelMesh implements Sendable, Copyable<This>(bare: give) {
     string meshName = "";
     DynamicArray<ModelPrimitive> primitiveList = DynamicArray.empty();
 
@@ -89,21 +118,36 @@ type resource ModelMesh implements Sendable {
         this.meshName = give name;
         this.primitiveList = give primitives;
     }
+    public ctor copy(ref This source) {
+        this.meshName = copy source.meshName;
+        this.primitiveList = copy source.primitiveList;
+    }
 
     public const fn const ref string name() { return this.meshName; }
     public const fn const ref DynamicArray<ModelPrimitive> primitives() { return this.primitiveList; }
+    // Its primitives taken out, none left.
+    public fn DynamicArray<ModelPrimitive> takePrimitives() {
+        DynamicArray<ModelPrimitive> none = DynamicArray.empty();
+        return replace(place: ref this.primitiveList, with: give none);
+    }
 }
 
-type resource Model implements AssetKind<This>, Sendable {
+type resource Model implements AssetKind<This>, Sendable, Copyable<This>(bare: give) {
     DynamicArray<ModelMesh> meshList = DynamicArray.empty();
 
     // The files it reads: a GLB, or a glTF with its other files beside it.
     public comptime string extensions = "glb gltf";
 
     public ctor of(DynamicArray<ModelMesh> meshes) { this.meshList = give meshes; }
+    public ctor copy(ref This source) { this.meshList = copy source.meshList; }
 
     // Its meshes, in the file's order.
     public const fn const ref DynamicArray<ModelMesh> meshes() { return this.meshList; }
+    // Its meshes taken out, none left.
+    public fn DynamicArray<ModelMesh> takeMeshes() {
+        DynamicArray<ModelMesh> none = DynamicArray.empty();
+        return replace(place: ref this.meshList, with: give none);
+    }
 
     // Where the mesh of this name is in `meshes()`, the first of it, or -1 when the file holds none of it.
     public const fn isize meshAt(const ref string name) {

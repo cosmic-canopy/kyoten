@@ -76,8 +76,8 @@ type resource Screen {
     }
 
     // This frame's list drawn, each camera's view as drawn added to `views`.
-    public unsafe fn Presented present(const ref RenderFrame list, ref DynamicArray<DrawnView> views) {
-        bool whole = this.drawing.apply(list: list);
+    public unsafe fn Presented present(ref RenderFrame list, ref DynamicArray<DrawnView> views) {
+        bool whole = this.drawing.apply(list: ref list);
         if (this.renderer.isNone() && !this.refused) { this.awaitGpu(); }
         if (this.refused) { return Presented::Refused; }
         bool ended = false;
