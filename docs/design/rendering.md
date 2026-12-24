@@ -6664,3 +6664,51 @@ the chat that day.
   Any question it raises, such as an unlit material drawn as `MeshBasicMaterial`, is asked then. **Rejected:** the
   listing in the emissive map's step; an unlit material drawn as `MeshBasicMaterial` in the same step; and no listing
   until each is drawn.
+- **2026-12-23, built: `MeshStandardMaterial`'s emissive map, glTF's emissive textures of PNG drawn as it, and
+  `KHR_materials_emissive_strength` read as `emissiveIntensity`** (kama-graphics `fc8f303`), the next of the maps the
+  texture path's first four questions settled ("the other maps following one at a time under three.js' names"), and
+  the owner's first entry above. Each was read in three.js r187 at source:
+  - **the map:** `emissiveMap()`, `None` by default, a change moving `version()` and `graphVersion()` as `map`'s does.
+    The emissive is its colour times its intensity times the map's colour,
+    `const emissiveNode = this.getColor( scope ).mul( emissiveIntensityNode );` then
+    `node = emissiveNode.mul( this.getTexture( scope ) );` (`src/nodes/accessors/MaterialNode.js:239-244`), added after
+    the lights, `emissive.assign( vec3( emissiveNode ? emissiveNode : materialEmissive ) );`
+    (`src/materials/nodes/NodeMaterial.js:1133`), so an `emissiveNode` takes the place of the colour, the intensity and
+    the map, the map then not bound;
+  - **the binding:** after the metalness map, at 7 and 8 where a material has all four, the order r187's
+    `NodeMaterial.setup` builds them in: `setupDiffuseColor`, then `setupVariants`, the roughness and the metalness,
+    then `setupLighting`, the emissive (`:527-531`). Settled building it, and reported: each existing binding is where
+    it was;
+  - **the loader:** an emissive texture is the material's `emissiveMap`, in sRGB,
+    `parser.assignTexture( materialParams, 'emissiveMap', materialDef.emissiveTexture, SRGBColorSpace )`
+    (`examples/jsm/loaders/GLTFLoader.js:3807-3809`), on the base color map's rules, a PNG at `TEXCOORD` 0 under no
+    `KHR_texture_transform` the file lists, any other still listed by `notDrawn()`. A base color map and an emissive map
+    of one image and sampler are one `Texture`, both sRGB, as r187's `textureCache` gives one; an emissive map beside a
+    metallic-roughness map of one image is a `Texture` of its own, as the owner's entry of 2026-12-23 keys them. A PNG
+    only it names that does not decode is `IMAGE_DATA_INVALID`;
+  - **the strength:** `emissiveStrength` is the material's `emissiveIntensity`, 1 where the file gives none, read
+    whether or not `extensionsUsed` lists it, as r187's `getMaterialExtension` reads a material's extension
+    (`GLTFLoader.js:627-639`) and as the loader builds a node's light. It is read as written, as the loader reads glTF's
+    own factors: one below 0, which glTF-Validator names, is drawn so. One past float32's range refuses the file at it,
+    as the other factors do. `factorNumbered` moved into the schema beside the paths it numbers, so the material's
+    reader and the issues share it.
+
+  **The drawn case:** an unlit black `MeshStandardMaterial`, its emissive `0xffc080` at an intensity of 0.8 and its
+  emissive map one texel of 230, 180 and 140 in sRGB, held within a step to its twin with no map whose emissive is the
+  product, linear. Drawn, 208, 121 and 60; with the map ignored, as before the change, 231, 174 and 115.
+
+  **Settled building it, and reported:** FEATURES.md's Texture maps row holds the emissive map and glTF's emissive
+  texture built, and its Standard material row the strength, moved from the Physical material row. Natively in debug,
+  1,640 cases, none failed (1,626 before), on the 4090 and on lavapipe; the debug web leg, 1,710 cases and its 23
+  goldens on SwiftShader. The cube's web code is 220,095 B, 283 B more: the cube links no loader, so the material's code
+  is all that grew. Its record and FEATURES.md's budget cells were raised with that reason. In the corpus here, the 117
+  `.gltf` files of the 25 models the tests vendor and the other 92, 23 emissive maps of PNG at `TEXCOORD` 0 with no
+  listed transform are drawn now, in 14 files, and 10 in 6 files stay listed. Six strengths, in three files, now draw:
+  EmissiveStrengthTest's 4, 2, 8 and 16, AnisotropyBarnLamp's 25 and ScatterPlant's 2. The other 92 on `kg-probe` at the
+  tree: 192 files, 132 alike and 60 departing only as settled, each line as on 2026-12-22, since `run92.mjs` compares
+  issues alone and every PNG among them decodes.
+
+  **Proved by mutation,** in worktrees on the 4090, each baseline green first: 45, each caught. 43 were caught as
+  written. The emissive map never sampled, which kama refused to build as written, was caught rewritten. And the drawn
+  case's first half, "is drawn", which passed on its first run, was proved by the emissive dropped altogether: both
+  twins then draw black and match, and it was among the ten cases that turned red.
