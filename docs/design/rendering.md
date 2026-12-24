@@ -6712,3 +6712,31 @@ the chat that day.
   written. The emissive map never sampled, which kama refused to build as written, was caught rewritten. And the drawn
   case's first half, "is drawn", which passed on its first run, was proved by the emissive dropped altogether: both
   twins then draw black and match, and it was among the ten cases that turned red.
+
+- **2026-12-24, the owner: question 44, how `@kama/graphics` reaches kyoten's pin: the five copies KR-531 refuses are
+  fixed on the Windows box now, (A)** ("Fix the five errors as recommended, then push both"). kyoten takes kama-graphics
+  past `123ebe8` for the glTF document read (content-delivery-tool.md § Decided, question 43) and the texture path, and
+  on 0.9.1232, kyoten's pin, its engine refused five copies in GFX-2's texture path: kama's KR-531 (0.9.1156) keeps a
+  handle copied out of a `const` place read-only. kama's KR-532, the Linux box's `const` arc, gives such a handle a type,
+  `Shared<const T>`, its step 2 giving the programs waiting on it their `const` back, and is about 4 to 6 sessions from
+  its end (the owner), then a kama release and kyoten's bump; on kama's `dev` at 0.9.1323 the engine has 48 errors, 43
+  of them from rules after the pin (33 of `nodes.kama`'s operators, 9 of `loading.kama`'s loops, 1 of `scene.kama`), for
+  that bump. Rejected: (B) waiting for KR-532, which holds kyoten on `123ebe8`, c4 untextured and c3's tool on
+  `--webgpu` past the arc's end; (C) the Linux box porting it, between its KR-532 sessions.
+  1. **Three fixed for good** (kama-graphics `e8ffdca`): the loader's `textureMaps` and `textureFor`, which set each
+     material's maps, are no `const fn`, and reach the materials through `BuiltMeshes.materialListMut()`. The place they
+     write through is writable, so the fix holds under KR-532 too. No API changes.
+  2. **Two as a named stopgap** (`6c396ed`): `Material`'s `settings(into:)` is a plain `fn`, with its 34
+     implementations, and `declared` and `MaterialGpu.hold` take what they copy from by `ref`. The renderer keeps the
+     textures a material declares, uploads each and lets its image go, so it writes the texture, and KR-532 alone does
+     not give `settings` its `const` back. **What replaces it:** KR-532's step 2 and the renderer keeping a texture's
+     state on the device itself, GFX-2's to settle, its peers read then. 0.2.0 is unreleased and already changes
+     `Material` (`state()`), so the stopgap costs no version. Said in the source, SPEC's contract and CHANGELOG.
+  3. **Measured:** kyoten's engine checks OK against `6c396ed` on 0.9.1232 (188 units), where it had five errors;
+     natively in debug on 0.9.1126, 1,717 cases, none failed, with WARP's 23 goldens; `examples/inspect` built with no
+     GPU on both compilers. The cube's web code is 220,383 B, 288 B more, all wasm: kama compiles a method that may write
+     `this` as a checked body and a local one behind a dispatch on its access check, which a `const fn` needs neither of,
+     and the two materials' `settings` are the four functions its C gains. Its record and FEATURES.md's four cells were
+     raised with that reason. Left for kama-graphics' own bump past 0.9.1156, which waits on `@kama/gpu` 0.1.1: the tests
+     program's own 32 copies on 0.9.1232, 30 of them `GLTF.scenes()` and `materials()` read through `const`, which that
+     bump gives by value as `cameras()` does (the entry of 2026-12-16), and `standin`'s and `views`' one each.

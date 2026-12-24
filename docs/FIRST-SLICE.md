@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-23, the ninety-eighth session's end)
+## Where it stands (2026-12-24, the ninety-ninth session's end)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -839,20 +839,55 @@ like any other, and Bevy's scene patches write a struct's fields alone but an en
 fields out in overrides but it does seem a bit messy and I don't want to have ugly CSS style cascading issues", and
 to the recommendation, "one source written whole, as recommended".
 
+**The ninety-ninth session** probed how `Mesh` holds its source as one value (`.scratch/s99/mesh-source/`,
+machine-local): a kama enum with payloads, which kama's `mergeFrom` writes whole, so the type itself holds question
+41's rule (content-delivery-tool.md § Decided, question 41's item 2). It asked question 42, how the missing magenta is
+drawn: (A), unlit, as Unity's error shader is (the owner: "Unlit as recommended"). **c3 is built, one
+commit on the Windows box's `main`, not pushed**: the engine's 1,700 cases green natively in debug, and the tool's
+groups that c3 touches, on 2026-12-23; and on 2026-12-24 the engine checks OK on 0.9.1232 against kama-graphics
+`6c396ed`. Its built entry (content-delivery-tool.md § Decided, question 42's item 2) and REFERENCE.md's lines on a
+mesh's material are in that commit, so `main` says nothing is built before it is. Building the tool's half found a cost the settled item did not see: `ModelReader` reaches
+`@kama/graphics`' GPU types, so the tool linked to it needs `"webgpu": true` and wgpu-native's library to start. That
+was question 43, decided (A) (the owner: "Add the GPU-free document read to kama-graphics, as recommended"), and
+**`GLTFDocument.read` is built and pushed in kama-graphics `f2fb5b7`** (content-delivery-tool.md § Decided, question
+43's item 2): kama reaches a dependency's files by what each imports, so the read lives in two files importing no GPU
+type, and `examples/inspect` holds it to that on 0.9.1126 and 0.9.1232. kyoten took it no further this session, since
+kama-graphics past `123ebe8` did not compile on kyoten's pin: question 44, decided (A) (the owner: "Fix the five errors
+as recommended, then push both"; rendering.md § Decided, 2026-12-24). The five copies KR-531 refuses in GFX-2's
+texture path are fixed, three for good (`e8ffdca`) and two as a named stopgap until kama's KR-532, `Material`'s
+`settings` a plain `fn` (`6c396ed`), the cube's web code 288 B more with its reason; kyoten's engine checks OK against
+it on 0.9.1232. kama-graphics `fc8f303..6c396ed` was pushed, rebased on the Linux box's `emissiveMap` (`fc8f303`), and
+its CI run 51632538525 is green on Linux and Windows. Until kyoten takes it, the tool is built here with `--webgpu` on its command line, its
+manifest unchanged.
+
 **Next:**
+- **kyoten takes kama-graphics `6c396ed`,** whose CI run 51632538525 is green on Linux and Windows, its macOS job
+  cancelled for want of a runner as on the two runs before it: `.siblings` past `123ebe8` to it
+  (`tools/siblings.sh record`, the lock, the smoke, and each game's web size measured), the engine's content tier
+  offering `GLTFDocument.read` in a file importing no GPU type, the tool reading the names through it and built with no
+  `--webgpu`, and c3 pushed with c4, the platform drawing a model's mesh, so `main` never draws a model's mesh as the
+  box. c3 is rebased onto `origin/main` first, as one commit ahead of it, and amended with the tool's half; before the
+  push, `tools/kama pkg install kama_workspace.json`, since c3 adds the `meshed` fixture. Each game's web code takes
+  kama-graphics' `settings` stopgap with the bump, the cube's 288 B (rendering.md § Decided, 2026-12-24, item 3), so
+  the bump's records say so. kyoten's pin stays 0.9.1232 until KR-532's arc ends, then moves once past all of it: on
+  kama's `dev` at 0.9.1323 the engine has 43 errors from rules after the pin (33 of `nodes.kama`'s operators, 9 of
+  `loading.kama`'s loops, 1 of `scene.kama`). **For the Linux box, relayed by the owner:** `Material.settings` is a third program waiting on KR-532's
+  step 2, a `const fn` declaring kept handles into an out-parameter, though it needs the renderer to keep a texture's
+  state on the device too (rendering.md § Decided, 2026-12-24, item 2).
+  The web-size records are written with the push, each with its reason. c3 measured here at `--release` on emcc
+  7.0.4 (2026-12-23):
+  - the hello cube went from 381,553 B to 388,063 B, 6,523 B more in the wasm and 13 B less in the JS;
+  - fps went from 669,046 B to 674,194 B, 5,145 B more in the wasm and 3 B more in the JS;
+  - the unlit missing material itself is 97 B of the hello cube's growth, against a lit one measured in its place;
+  - the rest is the source's lift and the optional material, which every game links;
+  - the lines are unchanged: each `"Material": {}` is on a line the game already had.
 - **CI read,** run 51317538996 on `e09bd0e`, which holds `1c867b6`: Windows' and Linux's five jobs green, and both
   macOS jobs dropped by GitHub before they started ("not acquired by Runner of type hosted"), no failure of kyoten's.
   macOS part 1 alone runs the browser legs, so the commit's, spin's, ran here on 2026-12-23: `browser:spin` 37 cases
   green, debug and release in Edge, Firefox 160 and Chrome for Testing, and spin's group with its wasm legs 180. The
   next push's run holds macOS again; a red one is fixed first.
-- **Part 2's c3,** `Mesh`'s model form in records (`"Mesh": { "model": …, "mesh": … }`), its source written whole
-  as question 41 decided, a probe first of how the generated laying holds it as one value: a mesh name lifted at
-  load to its place in the file through the manifest's mesh list, which `generate` reads from the file and caches
-  with its hash, as an `Asset`'s path is lifted to its slot, so no component holds a string; a name
-  missing or repeated refused at build and at load in the same words; `Mesh` no longer requiring `Material`, one with
-  none drawn the missing magenta; and the hello cube's and fps' blocks writing `"Material": {}`, each game's lines
-  record written with its reason. Then c4, the platform drawing a model's mesh; c5, a `.gltf`'s other files; and c6,
-  the loader thread.
+- **Then c4,** the platform drawing a model's mesh in the file's materials, or in its own `Material` when it writes
+  one; c5, a `.gltf`'s other files; and c6, the loader thread.
 - **`@kama/jolt` 0.1.1 is published** (2026-12-22, kama-registry `8665871`, from the Mac), at the owner's word
   (2026-12-16), kama 0.9.1230 being the first release at its floor of 0.9.1165 (kama-jolt's JOLT-16, retired in
   `26c9335`): the registry lists it at tag `v0.1.1`'s `4fb9e8f`, and its tarball's 608 files are the tag's byte for

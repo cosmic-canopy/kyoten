@@ -15,7 +15,8 @@ the load, are decided (2026-12-20 and 21), and so are questions 33 to 37, raised
 repeated mesh name refused at build, natively read on the loader thread, and a `.gltf`'s files its own. Questions 38
 to 40, raised by building it, are decided and built (2026-12-22). Question 41, how one `Mesh` holds a built-in shape
 or a model's mesh, raised by laying out part 2's c3, is decided (2026-12-23): one source, written whole. So is question
-42, raised by laying out c3 (2026-12-23): the missing magenta is drawn unlit.
+42, raised by laying out c3 (2026-12-23): the missing magenta is drawn unlit. So is question 43, raised by building
+c3's tool half (2026-12-23): the build reads a model's mesh names through `@kama/graphics`' document read, with no GPU.
 
 ## What the vision asks
 
@@ -1820,3 +1821,34 @@ manifest holds its hash; the id's scheme is still open.
 
      - **Rejected:** (B) a lit standard material of (1, 0, 1), as Bevy's default handle is, which adds no code to a
        game but reads as a dark purple, or not at all, in shadow and at night.
+- **2026-12-23, the owner: question 43, (A), a document read with no GPU in `@kama/graphics`** (the ninety-ninth
+  session, raised building c3's tool half; asked in full in the chat, the owner: "Add the GPU-free document read to
+  kama-graphics, as recommended").
+  1. **Question 43: how the build reads a model's mesh names.**
+     - **What it meets:** `ModelReader` builds the model through `GLTFLoader.parse`, which reaches `@kama/graphics`' GPU
+       types, so a tool linked to it needs `"webgpu": true` and wgpu-native's library to start.
+     - **Decided:** `@kama/graphics` reads a file as a document alone, with no GPU, `GLTFDocument.read(bytes:,
+       resolver:)`, which `parse` reads first, so the build refuses a file in the loader's words. The engine's content
+       tier offers it beside `ModelReader`, and the tool reads each model's mesh names through it.
+     - **Rejected:** (B) the tool linked to the GPU, which every machine building a game would then need wgpu-native
+       for; (C) kyoten reading a `.glb`'s and a `.gltf`'s JSON for the names itself, a second glTF reader refusing in
+       words of its own.
+  2. **Built in `@kama/graphics`** (kama-graphics `f2fb5b7`, on `fc8f303`, the ninety-ninth session):
+     - **What building it found:** kama reaches a dependency's files by what each imports, transitively, KR-437's rule
+       ("an import of any name") holding file by file: a program reaching a file that imports any name of
+       `@kama/gpu`'s, used or not, compiles that package's C and includes `<webgpu/webgpu.h>`, and a `friend` grant
+       reaches its function's file too. A probe of two files, one importing `gpu::Device` and using none of it, fails so
+       on 0.9.1126 and on 0.9.1232. So the read could be neither a method of the loader's nor a type in `gltf.kama`,
+       which imports the scene's types.
+     - **The read lives in two files that import no GPU type:** `src/loaders/gltf_document.kama`, the public
+       `GLTFDocument`, `GLTFError`, `GLTFErrorKind` and `GLTFAsset`; and `src/loaders/gltf/file.kama`, internal,
+       `readFile` and `GltfFile`, the JSON and the buffers with every bufferView and accessor held to what it points
+       into, which `GLTFParser` now holds. glTF's materials moved from `gltf/meshes.kama` to `gltf/materials.kama`, so
+       the meshes' rules import none.
+     - **It reads no image.** An image the resolver cannot give is an issue of the file's, never a refusal, so the
+       document stops after its buffers and their bounds, and `parse` reads the images after it. A build checking
+       mesh names decodes no PNG.
+     - **Held by** eight cases, and the corpus's 57 files read as documents alike with `load` (322 meshes, and its 5
+       refusals in the loader's words). `examples/inspect` is built natively with no webgpu, debug and release: the
+       C it compiles holds no GPU or window code, it is run on NegativeScaleTest and the Draco Box, and an unused GPU
+       import in the document's file fails both legs. 1,688 cases are green natively in debug on 0.9.1126.
