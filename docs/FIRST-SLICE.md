@@ -881,6 +881,10 @@ manifest unchanged.
   - the unlit missing material itself is 97 B of the hello cube's growth, against a lit one measured in its place;
   - the rest is the source's lift and the optional material, which every game links;
   - the lines are unchanged: each `"Material": {}` is on a line the game already had.
+- **The mutations owed by kama-graphics `f2fb5b7`,** whose eight document cases and corpus case were green on their
+  first run: each mutation of `gltf_document.kama` and `gltf/file.kama` run alone in a worktree of kama-graphics on
+  its pin (`git worktree` and `kama pkg install`, never a copy), the code restored byte for byte, the count recorded
+  in content-delivery-tool.md § Decided, question 43's item 2. c3's own run after its push, on each case's fixture.
 - **CI read,** run 51317538996 on `e09bd0e`, which holds `1c867b6`: Windows' and Linux's five jobs green, and both
   macOS jobs dropped by GitHub before they started ("not acquired by Runner of type hosted"), no failure of kyoten's.
   macOS part 1 alone runs the browser legs, so the commit's, spin's, ran here on 2026-12-23: `browser:spin` 37 cases
