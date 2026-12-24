@@ -1,0 +1,340 @@
+// A `Mesh`'s source (content-delivery-tool.md § Decided, 2026-12-23, question 41): one value, a built-in shape or one
+// mesh of a model, which a record writes as `"Mesh": { "shape": "Box" }` or `"Mesh": { "model": "models/kit.glb",
+// "mesh": "crate" }`, a layer writing any of the three writing it whole. kama's reader knows only `source`, so the loader
+// and the build lift the three out of each tree (`liftMeshSource`), and set the source once the rest is laid
+// (`meshSourceOf`): the model's path to its file's slot, and the mesh's name to its place in the file through the
+// manifest's mesh names (`meshNamed`, question 35), the build and the loader refusing in the same words.
+
+import { Tally, kyoten::content::Subtree, kyoten::content::LoadRefusals, kyoten::content::layOver,
+         kyoten::content::liftMeshSource, kyoten::content::LiftedSource, kyoten::content::LiftedName,
+         kyoten::content::meshNamed, kyoten::content::meshSourceOf, kyoten::content::meshShapeOf,
+         kyoten::content::AssetTable, kyoten::content::AssetManifest, kyoten::content::ManifestEntry,
+         kyoten::frame::Mesh, kyoten::frame::MeshSource, kyoten::frame::MeshShape, kyoten::frame::Asset, kyoten::frame::Model,
+         std::collections::DynamicArray, std::collections::SortedMap, std::memory::Owned,
+         std::serialization::text::json::JsonValue, std::serialization::text::json::JsonDeserializer,
+         std::serialization::text::json::deserializeJsonBuffer, std::serialization::text::json::serializeJsonBuffer };
+
+export { meshSourceTests };
+
+fn JsonValue parsed(const ref string text) {
+    Result<JsonValue, Owned<Error>> r = deserializeJsonBuffer::<JsonValue>(src: copy text, strict: true);
+    return match (give r) { case Ok(value: v): give v; case Err(error: e): JsonValue::Null; };
+}
+
+fn Subtree treeOf(string file, string subject, const ref string text) {
+    return Subtree.of(file: give file, subject: give subject, tree: parsed(text: text));
+}
+
+fn string lines(const ref LoadRefusals no) {
+    string all = "";
+    foreach (const ref string l in no.lines().iterConst()) { all = all + (all.isEmpty() ? "" : " | ") + l; }
+    return all;
+}
+
+// "" when `no` holds `line` alone, else what it holds.
+fn string saidOnly(const ref LoadRefusals no, const ref string line) {
+    if (no.count() == 1 && no.lines()[0] == line) { return ""; }
+    return "said: " + lines(no: no) + " | wanted: " + line;
+}
+
+// The prefab `crate`'s record, of `content/crate.records.json`, as its one tree.
+fn DynamicArray<Subtree> crateTree(const ref string text) {
+    DynamicArray<Subtree> trees = DynamicArray.empty();
+    trees.add(item: treeOf(file: "content/crate.records.json", subject: "prefab `crate`", text: text));
+    return trees;
+}
+
+// What was lifted: "none", a shape's name, or "<path> <mesh> from <subject> in <file>", each name's field checked against
+// the one a refusal names it by.
+fn string shown(const ref LiftedSource s) {
+    if (s.isNone()) { return "none"; }
+    if (!s.isModel()) { return match (s.shape()) { case Box: "Box"; }; }
+    string field = s.model().said() == s.model().subject() + ", `Mesh`: `model`"
+                   && s.mesh().said() == s.mesh().subject() + ", `Mesh`: `mesh`" ? "" : " said as " + s.model().said();
+    return s.model().name() + " " + s.mesh().name() + " from " + s.model().subject() + " in " + s.model().file() + field;
+}
+
+// What a `Mesh` draws: "Box", or "model <slot> mesh <place>".
+fn string drawn(const ref Mesh m) {
+    uint32 slot = m.model().slot();
+    return match (m.source) {
+        case Shape(shape: s): match (s) { case Box: "Box"; };
+        case Model(model: a, mesh: i): "model ${slot} mesh ${i}";
+    };
+}
+
+// The trees lifted, then laid over a `Mesh` as the loader lays one: "" when the strict reader merged what was left.
+fn string laidRest(ref DynamicArray<Subtree> trees) {
+    Mesh m = Mesh.make();
+    LoadRefusals no = LoadRefusals.make();
+    layOver::<Mesh>(into: m, trees: trees, component: "Mesh", no: no);
+    return lines(no: no);
+}
+
+unsafe fn void forms(ref Tally t) {
+    DynamicArray<Subtree> shaped = crateTree(text: "{ \"shape\": \"Box\" }");
+    LoadRefusals no = LoadRefusals.make();
+    LiftedSource s = liftMeshSource(trees: shaped, component: "Mesh", no: no);
+    string got = shown(s: s);
+    t.verdict(name: "liftMeshSource: a record writing `shape` lifts the shape it names",
+              why: got == "Box" && !no.any() ? "" : got + ", " + lines(no: no));
+    string rest = laidRest(trees: shaped);
+    t.verdict(name: "liftMeshSource: a tree it lifts from is laid without `shape`, so the strict reader merges the rest",
+              why: rest.isEmpty() ? "" : rest);
+
+    DynamicArray<Subtree> modeled = crateTree(text: "{ \"model\": \"models/kit.glb\", \"mesh\": \"crate\" }");
+    LoadRefusals modelNo = LoadRefusals.make();
+    LiftedSource m = liftMeshSource(trees: modeled, component: "Mesh", no: modelNo);
+    string gotModel = shown(s: m);
+    string want = "models/kit.glb crate from prefab `crate` in content/crate.records.json";
+    t.verdict(name: "liftMeshSource: a record writing `model` and `mesh` lifts both, with the tree that wrote them",
+              why: gotModel == want && !modelNo.any() ? "" : gotModel + ", " + lines(no: modelNo));
+    string modelRest = laidRest(trees: modeled);
+    t.verdict(name: "liftMeshSource: a tree it lifts a model from is laid without `model` and `mesh`",
+              why: modelRest.isEmpty() ? "" : modelRest);
+
+    DynamicArray<Subtree> empty = crateTree(text: "{ }");
+    LoadRefusals emptyNo = LoadRefusals.make();
+    LiftedSource none = liftMeshSource(trees: empty, component: "Mesh", no: emptyNo);
+    t.verdict(name: "liftMeshSource: a record writing none of the three lifts nothing",
+              why: none.isNone() && !emptyNo.any() ? "" : shown(s: none));
+}
+
+// A layer writing any of the three writes the source whole, replacing the one below whichever form it was; one writing
+// none keeps the one below.
+unsafe fn void whole(ref Tally t) {
+    DynamicArray<Subtree> toShape = DynamicArray.empty();
+    toShape.add(item: treeOf(file: "content/crate.records.json", subject: "prefab `crate`",
+                             text: "{ \"model\": \"models/kit.glb\", \"mesh\": \"crate\" }"));
+    toShape.add(item: treeOf(file: "content/crate.records.json", subject: "prefab `plain`", text: "{ \"shape\": \"Box\" }"));
+    LoadRefusals no = LoadRefusals.make();
+    LiftedSource s = liftMeshSource(trees: toShape, component: "Mesh", no: no);
+    string got = shown(s: s);
+    t.verdict(name: "liftMeshSource: a shape laid over a model's mesh replaces it whole, with no `null`",
+              why: got == "Box" && !no.any() ? "" : got + ", " + lines(no: no));
+
+    DynamicArray<Subtree> toModel = DynamicArray.empty();
+    toModel.add(item: treeOf(file: "content/crate.records.json", subject: "prefab `crate`", text: "{ \"shape\": \"Box\" }"));
+    toModel.add(item: treeOf(file: "content/scenes/hello/zone.0.0.records.json", subject: "placement `boss`",
+                             text: "{ \"model\": \"models/kit.glb\", \"mesh\": \"barrel\" }"));
+    LoadRefusals modelNo = LoadRefusals.make();
+    LiftedSource m = liftMeshSource(trees: toModel, component: "Mesh", no: modelNo);
+    string gotModel = shown(s: m);
+    t.verdict(name: "liftMeshSource: a model's mesh laid over a shape replaces it whole, with the tree that wrote it",
+              why: gotModel == "models/kit.glb barrel from placement `boss` in content/scenes/hello/zone.0.0.records.json"
+                   && !modelNo.any() ? "" : gotModel + ", " + lines(no: modelNo));
+
+    DynamicArray<Subtree> kept = DynamicArray.empty();
+    kept.add(item: treeOf(file: "content/crate.records.json", subject: "prefab `crate`",
+                          text: "{ \"model\": \"models/kit.glb\", \"mesh\": \"crate\" }"));
+    kept.add(item: treeOf(file: "content/crate.records.json", subject: "prefab `heavy`", text: "{ }"));
+    LoadRefusals keptNo = LoadRefusals.make();
+    LiftedSource k = liftMeshSource(trees: kept, component: "Mesh", no: keptNo);
+    string gotKept = shown(s: k);
+    t.verdict(name: "liftMeshSource: a layer writing none of the three keeps the source below it",
+              why: gotKept == "models/kit.glb crate from prefab `crate` in content/crate.records.json" && !keptNo.any()
+                   ? "" : gotKept);
+}
+
+// Each refusal names the tree's file and subject, lifts the keys all the same so the strict reader does not refuse
+// them again, and keeps the source below it.
+unsafe fn void refusedAs(ref Tally t, const ref string name, const ref string text, const ref string line) {
+    DynamicArray<Subtree> trees = DynamicArray.empty();
+    trees.add(item: treeOf(file: "content/crate.records.json", subject: "prefab `crate`",
+                           text: "{ \"model\": \"models/kit.glb\", \"mesh\": \"crate\" }"));
+    trees.add(item: treeOf(file: "content/odd.records.json", subject: "prefab `odd`", text: text));
+    LoadRefusals no = LoadRefusals.make();
+    LiftedSource s = liftMeshSource(trees: trees, component: "Mesh", no: no);
+    string why = saidOnly(no: no, line: line);
+    string kept = shown(s: s);
+    if (why.isEmpty() && kept != "models/kit.glb crate from prefab `crate` in content/crate.records.json") {
+        why = "the source below was not kept: " + kept;
+    }
+    string rest = laidRest(trees: trees);
+    if (why.isEmpty() && !rest.isEmpty()) { why = "the strict reader refused it again: " + rest; }
+    t.verdict(name: name, why: why);
+}
+
+unsafe fn void refusals(ref Tally t) {
+    refusedAs(t: t, name: "liftMeshSource: a record writing both forms is refused",
+              text: "{ \"shape\": \"Box\", \"model\": \"models/kit.glb\", \"mesh\": \"crate\" }",
+              line: "content/odd.records.json: prefab `odd`, `Mesh` writes `shape` beside `model` and `mesh`, and draws one or the other: write `shape` alone, or `model` and `mesh`");
+    refusedAs(t: t, name: "liftMeshSource: `shape` beside `mesh` alone is refused as both forms",
+              text: "{ \"shape\": \"Box\", \"mesh\": \"crate\" }",
+              line: "content/odd.records.json: prefab `odd`, `Mesh` writes `shape` beside `model` and `mesh`, and draws one or the other: write `shape` alone, or `model` and `mesh`");
+    refusedAs(t: t, name: "liftMeshSource: `model` without `mesh` is refused",
+              text: "{ \"model\": \"models/kit.glb\" }",
+              line: "content/odd.records.json: prefab `odd`, `Mesh`: `model` names a file without `mesh`, the one of its meshes drawn: write both, as `\"model\": \"models/kit.glb\", \"mesh\": \"crate\"`");
+    refusedAs(t: t, name: "liftMeshSource: `mesh` without `model` is refused, so a layer changing the mesh writes its model",
+              text: "{ \"mesh\": \"barrel\" }",
+              line: "content/odd.records.json: prefab `odd`, `Mesh`: `mesh` names one of a model's meshes without `model`, its file: write both, as a layer changing the mesh writes its model too");
+    refusedAs(t: t, name: "liftMeshSource: an empty model path is refused",
+              text: "{ \"model\": \"\", \"mesh\": \"crate\" }",
+              line: "content/odd.records.json: prefab `odd`, `Mesh`: `model` is an empty path, which names no file: write the path of a model inside the content folder (\"models/kit.glb\")");
+    refusedAs(t: t, name: "liftMeshSource: a model path of the wrong form is refused in the asset path's words",
+              text: "{ \"model\": \"/models/kit.glb\", \"mesh\": \"crate\" }",
+              line: "content/odd.records.json: prefab `odd`, `Mesh`: `model` names `/models/kit.glb`, which starts with `/`: write it from inside the content folder, as `sounds/step.ogg`");
+    refusedAs(t: t, name: "liftMeshSource: a model that is not a path is refused",
+              text: "{ \"model\": { \"slot\": 3 }, \"mesh\": \"crate\" }",
+              line: "content/odd.records.json: prefab `odd`, `Mesh`: `model` holds a file, written as its path inside the content folder (\"models/kit.glb\"), and it is {\"slot\":3}");
+    refusedAs(t: t, name: "liftMeshSource: an empty mesh name is refused",
+              text: "{ \"model\": \"models/kit.glb\", \"mesh\": \"\" }",
+              line: "content/odd.records.json: prefab `odd`, `Mesh`: `mesh` is an empty name, which names no mesh: write the name the model's file gives one of its meshes");
+    refusedAs(t: t, name: "liftMeshSource: a mesh that is not a name is refused",
+              text: "{ \"model\": \"models/kit.glb\", \"mesh\": 2 }",
+              line: "content/odd.records.json: prefab `odd`, `Mesh`: `mesh` holds the name of one of the model's meshes, written as a string, and it is 2");
+    refusedAs(t: t, name: "liftMeshSource: a record writing `source`, the wire form naming a slot, is refused",
+              text: "{ \"source\": { \"tag\": \"Shape\", \"value\": { \"shape\": \"Box\" } } }",
+              line: "content/odd.records.json: prefab `odd`, `Mesh`: `source` is how a save holds what it draws, by its file's slot: a record writes `shape`, as `\"shape\": \"Box\"`, or `model` and `mesh`, as `\"model\": \"models/kit.glb\", \"mesh\": \"crate\"`");
+
+    // A shape no `MeshShape` has is refused in kama's reader's words, which name the shapes there are.
+    DynamicArray<Subtree> sphere = DynamicArray.empty();
+    sphere.add(item: treeOf(file: "content/crate.records.json", subject: "prefab `crate`", text: "{ \"shape\": \"Box\" }"));
+    sphere.add(item: treeOf(file: "content/odd.records.json", subject: "prefab `odd`", text: "{ \"shape\": \"Sphere\" }"));
+    LoadRefusals no = LoadRefusals.make();
+    LiftedSource s = liftMeshSource(trees: sphere, component: "Mesh", no: no);
+    string line = no.count() == 1 ? copy no.lines()[0] : lines(no: no);
+    t.verdict(name: "liftMeshSource: a shape no MeshShape has is refused, naming it and the shapes there are, the one below kept",
+              why: line.startsWith(prefix: "content/odd.records.json: prefab `odd`, `Mesh`: `shape` \"Sphere\": ")
+                   && line.contains(substring: "Box") && shown(s: s) == "Box" ? "" : line);
+}
+
+fn LiftedName named(const ref string name, const ref string field) {
+    return LiftedName.of(name: copy name, file: "content/crate.records.json", subject: "prefab `crate`",
+                         said: "prefab `crate`, `Mesh`: `" + field + "`");
+}
+
+fn DynamicArray<string> meshList(const ref string a, const ref string b, const ref string c) {
+    DynamicArray<string> xs = DynamicArray.empty();
+    xs.add(item: copy a);
+    xs.add(item: copy b);
+    xs.add(item: copy c);
+    return xs;
+}
+
+fn string placeShown(const ref Optional<uint32> p) {
+    return match (p) { case Some(value: i): "${i}"; case None: "none"; };
+}
+
+fn void names(ref Tally t) {
+    LiftedName kit = named(name: "models/kit.glb", field: "model");
+    LoadRefusals no = LoadRefusals.make();
+    Optional<uint32> barrel = meshNamed(meshes: meshList(a: "crate", b: "barrel", c: "dust"), model: kit,
+                                        mesh: named(name: "barrel", field: "mesh"), no: no);
+    string got = placeShown(p: barrel);
+    t.verdict(name: "meshNamed: a name the file holds once is its place in the file's meshes",
+              why: got == "1" && !no.any() ? "" : got + ", " + lines(no: no));
+
+    LoadRefusals lostNo = LoadRefusals.make();
+    Optional<uint32> lost = meshNamed(meshes: meshList(a: "crate", b: "", c: "dust"), model: kit,
+                                      mesh: named(name: "lid", field: "mesh"), no: lostNo);
+    t.verdict(name: "meshNamed: a name the file lacks is refused, naming the meshes it holds and leaving out one with no name",
+              why: lost.isNone() ? saidOnly(no: lostNo, line: "content/crate.records.json: prefab `crate`, `Mesh`: `mesh` names `lid`, which `models/kit.glb` does not hold: its meshes are `crate` and `dust`")
+                   : "found " + placeShown(p: lost));
+
+    LoadRefusals oneNo = LoadRefusals.make();
+    Optional<uint32> one = meshNamed(meshes: meshList(a: "", b: "crate", c: ""), model: kit,
+                                     mesh: named(name: "lid", field: "mesh"), no: oneNo);
+    t.verdict(name: "meshNamed: a file holding one named mesh says so",
+              why: saidOnly(no: oneNo, line: "content/crate.records.json: prefab `crate`, `Mesh`: `mesh` names `lid`, which `models/kit.glb` does not hold: its mesh is `crate`"));
+
+    LoadRefusals bareNo = LoadRefusals.make();
+    Optional<uint32> bare = meshNamed(meshes: meshList(a: "", b: "", c: ""), model: kit,
+                                      mesh: named(name: "crate", field: "mesh"), no: bareNo);
+    t.verdict(name: "meshNamed: a file whose meshes have no name says none can be placed",
+              why: saidOnly(no: bareNo, line: "content/crate.records.json: prefab `crate`, `Mesh`: `mesh` names `crate`, which `models/kit.glb` does not hold: it holds no mesh with a name, and a mesh with none cannot be placed"));
+
+    LoadRefusals twiceNo = LoadRefusals.make();
+    Optional<uint32> twice = meshNamed(meshes: meshList(a: "crate", b: "barrel", c: "crate"), model: kit,
+                                       mesh: named(name: "crate", field: "mesh"), no: twiceNo);
+    t.verdict(name: "meshNamed: a name the file holds more than once is refused, naming each place",
+              why: twice.isNone() ? saidOnly(no: twiceNo, line: "content/crate.records.json: prefab `crate`, `Mesh`: `mesh` names `crate`, which `models/kit.glb` holds more than once, as its meshes 0 and 2: name each once in the file, so which is drawn never rests on their order")
+                   : "found " + placeShown(p: twice));
+}
+
+// A table of one source, `hello`, listing `models/kit.glb` with its meshes and `sounds/a.ogg` with none.
+fn AssetTable kitTable(DynamicArray<string> meshes) {
+    SortedMap<string, ManifestEntry> files = SortedMap.empty();
+    files.put(key: "models/kit.glb", value: ManifestEntry.of(sha256: "k", size: 5832, meshes: give meshes));
+    files.put(key: "sounds/a.ogg", value: ManifestEntry.of(sha256: "a", size: 3, meshes: DynamicArray.empty()));
+    DynamicArray<AssetManifest> ms = DynamicArray.empty();
+    ms.add(item: AssetManifest.of(source: "hello", files: give files));
+    return AssetTable.of(manifests: ms);
+}
+
+// The lifted source of a model's mesh, written by the prefab `crate`.
+fn LiftedSource kitMesh(const ref string path, const ref string mesh) {
+    return LiftedSource.ofModel(model: named(name: path, field: "model"), mesh: named(name: mesh, field: "mesh"));
+}
+
+unsafe fn void sources(ref Tally t) {
+    AssetTable tab = kitTable(meshes: meshList(a: "crate", b: "barrel", c: "dust"));
+    DynamicArray<string> listed = copy tab.meshesAt(slot: 0);
+    isize none = tab.meshesAt(slot: 1).length();
+    t.verdict(name: "AssetTable: a slot gives back its file's mesh names, in the file's order, and none for a file with none",
+              why: listed.length() == 3 && listed[1] == "barrel" && none == 0 ? "" : "read back wrong");
+
+    LoadRefusals no = LoadRefusals.make();
+    Mesh boxed = Mesh.make();
+    Mesh m = meshSourceOf(lifted: kitMesh(path: "models/kit.glb", mesh: "dust"), table: tab, laid: boxed, no: no);
+    string got = drawn(m: m);
+    t.verdict(name: "meshSourceOf: a model's mesh is set as its file's slot and the mesh's place in the file",
+              why: got == "model 0 mesh 2" && !no.any() ? "" : got + ", " + lines(no: no));
+
+    Mesh shaped = meshSourceOf(lifted: LiftedSource.ofShape(shape: MeshShape::Box), table: tab, laid: m, no: no);
+    t.verdict(name: "meshSourceOf: a shape is set, replacing a model's mesh", why: drawn(m: shaped) == "Box" ? "" : drawn(m: shaped));
+
+    Mesh kept = meshSourceOf(lifted: LiftedSource.none(), table: tab, laid: m, no: no);
+    t.verdict(name: "meshSourceOf: nothing lifted keeps the source laid", why: drawn(m: kept) == "model 0 mesh 2" ? "" : drawn(m: kept));
+
+    LoadRefusals lostNo = LoadRefusals.make();
+    Mesh lost = meshSourceOf(lifted: kitMesh(path: "models/gone.glb", mesh: "crate"), table: tab, laid: m, no: lostNo);
+    t.verdict(name: "meshSourceOf: a model the table lacks is refused naming `kyoten generate`, and the source kept",
+              why: drawn(m: lost) == "model 0 mesh 2" ? saidOnly(no: lostNo, line: "content/crate.records.json: prefab `crate`, `Mesh`: `model` names `models/gone.glb`, which the asset manifest does not list: run `kyoten generate`")
+                   : drawn(m: lost));
+
+    LoadRefusals missNo = LoadRefusals.make();
+    Mesh miss = meshSourceOf(lifted: kitMesh(path: "models/kit.glb", mesh: "lid"), table: tab, laid: boxed, no: missNo);
+    t.verdict(name: "meshSourceOf: a mesh the file does not hold is refused in meshNamed's words, and the source kept",
+              why: drawn(m: miss) == "Box" ? saidOnly(no: missNo, line: "content/crate.records.json: prefab `crate`, `Mesh`: `mesh` names `lid`, which `models/kit.glb` does not hold: its meshes are `crate`, `barrel` and `dust`")
+                   : drawn(m: miss));
+
+    LoadRefusals shapeNo = LoadRefusals.make();
+    Mesh onlyShapes = meshShapeOf(lifted: LiftedSource.ofShape(shape: MeshShape::Box), laid: m, no: shapeNo);
+    t.verdict(name: "meshShapeOf: a game reading no model sets a shape",
+              why: drawn(m: onlyShapes) == "Box" && !shapeNo.any() ? "" : drawn(m: onlyShapes));
+    LoadRefusals modNo = LoadRefusals.make();
+    Mesh modded = meshShapeOf(lifted: kitMesh(path: "models/kit.glb", mesh: "crate"), laid: boxed, no: modNo);
+    t.verdict(name: "meshShapeOf: a model's mesh, as a mod may write one, is refused by a game that reads no model",
+              why: drawn(m: modded) == "Box" ? saidOnly(no: modNo, line: "content/crate.records.json: prefab `crate`, `Mesh`: `model` names `models/kit.glb`, a model, and this game reads none, since none of its own records named one as it was built: name a model in its records, and build it again")
+                   : drawn(m: modded));
+}
+
+// `Mesh`'s wire form, a save's, a replay's and the network's: kama's own, its source tagged and laid whole.
+fn void wire(ref Tally t) {
+    Mesh m = Mesh.make();
+    m.source = MeshSource::Model(model: Asset::<Model>.at(slot: 3), mesh: 2);
+    Result<string, Owned<Error>> written = serializeJsonBuffer(v: m);
+    string text = match (give written) { case Ok(value: s): give s; case Err(error: e): e.message(); };
+    t.verdict(name: "Mesh: its wire form is its source, tagged, naming the model's slot and the mesh's place",
+              why: text == "{\"source\":{\"tag\":\"Model\",\"value\":{\"model\":{\"slot\":3},\"mesh\":2}}}" ? "" : text);
+    JsonDeserializer r = JsonDeserializer.make(src: "{\"source\":{\"tag\":\"Model\",\"value\":{\"mesh\":5}}}", strict: true);
+    Result<Unit, Owned<Error>> merged = m.mergeFrom(r: r);
+    bool refused = match (merged) { case Ok(value: u): false; case Err(error: e): true; };
+    t.verdict(name: "Mesh: kama lays its source whole, refusing one case's field alone",
+              why: refused && drawn(m: m) == "model 3 mesh 2" ? "" : drawn(m: m));
+    uint32 slot = m.model().slot();
+    Mesh boxed = Mesh.make();
+    uint32 noFile = boxed.model().slot();
+    t.verdict(name: "Mesh: model() is the model a mesh is drawn from, and names no file for a shape",
+              why: slot == 3 && noFile == Asset::<Model>::noneSlot ? "" : "${slot} ${noFile}");
+}
+
+unsafe fn void meshSourceTests(ref Tally t) {
+    forms(t: t);
+    whole(t: t);
+    refusals(t: t);
+    names(t: t);
+    sources(t: t);
+    wire(t: t);
+}

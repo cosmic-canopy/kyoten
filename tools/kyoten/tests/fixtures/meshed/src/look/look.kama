@@ -1,0 +1,16 @@
+// A `Mesh` drawing one of a model's meshes in a game whose records name no `Asset<Model>` and whose processors read no
+// models (content-delivery-tool.md § Decided, 2026-12-23, question 41): the world keeps a store of models for the
+// `Mesh` alone, and the entity appears once its model is held. A processor says what it draws.
+
+import { core::println, kyoten::frame::Mesh, kyoten::frame::MeshSource };
+
+export { showSource };
+
+// What a `Mesh` draws: a shape, or the mesh at a place in a model's file.
+fn void showSource(const ref Mesh m) {
+    string line = match (m.source) {
+        case Shape(shape: s): "meshed: a shape";
+        case Model(model: a, mesh: i): "meshed: mesh ${i} of a model";
+    };
+    println(s: give line);
+}

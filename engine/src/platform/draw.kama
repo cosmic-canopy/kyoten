@@ -16,6 +16,9 @@
 // - **Materials are shared by value:** entities whose `Material` holds the same numbers draw with one library material,
 //   as an asset's handle is shared in Bevy and Unity, so a thousand white boxes are one material; one is dropped once no
 //   entity draws with it.
+// - **A shape with no `Material` is drawn in the missing magenta,** one unlit `MeshBasicMaterial` of (1, 0, 1) shared
+//   by every such mesh and kept outside the table, flat in light and in shadow, as Unity's error shader draws it
+//   (content-delivery-tool.md § Decided, 2026-12-22, question 34, and 2026-12-23, question 42).
 // - **A whole list** drops whatever is kept that it does not name; what left is dropped by handle.
 // - **Each camera's view** comes back as its `DrawnView` once a render has drawn it: where it sits, its drawn size, its
 //   camera's pose, and the inverse of the projection it drew with. Into a target, the same answer is laid out with
@@ -30,12 +33,14 @@ import { std::collections::DynamicArray, std::memory::Shared, std::math::F32Vec2
          kyoten::frame::Color as FrameColor, kyoten::frame::ToneMapping as FrameToneMapping,
          graphics::FlatRenderScene, graphics::Instance, graphics::LightInstance, graphics::LightKind, graphics::Cell,
          graphics::View, graphics::ViewDrawn, graphics::ViewRect, graphics::BoxGeometry, graphics::Geometry,
-         graphics::Material as LibraryMaterial, graphics::MeshStandardMaterial, graphics::Color, graphics::Background,
+         graphics::Material as LibraryMaterial, graphics::MeshStandardMaterial, graphics::MeshBasicMaterial, graphics::Color,
+         graphics::Background,
          graphics::ToneMapping, graphics::RenderTarget, graphics::Renderer };
 
 export { Drawing, drawnViewOf, poseMatrix, placeMatrix, cellOf, libraryColor };
 
-// A drawn mesh as kept: the library's instance, the material table's entry it draws with, and the cuts last drawn.
+// A drawn mesh as kept: the library's instance, the material table's entry it draws with (`Drawing::missing` for the
+// missing magenta), and the cuts last drawn.
 type resource KeptMesh {
     Handle entity;
     Instance instance;
@@ -158,6 +163,24 @@ type resource KeptMaterial {
     public fn void left() { this.users = this.users - 1; }
 }
 
+// The missing magenta as kept: one unlit library material of (1, 0, 1), which every mesh with no `Material` draws with.
+type resource MissingMaterial {
+    Shared<LibraryMaterial> made;
+    Shared<MeshBasicMaterial> typed;
+
+    public unsafe ctor make() {
+        Shared<MeshBasicMaterial> m = new MeshBasicMaterial.make();
+        m.derefMut().colorMut() = Color.make(r: 1.0, g: 0.0, b: 1.0);
+        this.typed = copy m;
+        Shared<LibraryMaterial> shared = give m;
+        this.made = give shared;
+    }
+
+    // The one material, as an instance draws with it, and as its own type.
+    public const fn Shared<LibraryMaterial> material() { return copy this.made; }
+    public const fn Shared<MeshBasicMaterial> unlit() { return copy this.typed; }
+}
+
 type resource Drawing {
     Shared<FlatRenderScene> flat;
     int32 zone = 0;
@@ -168,8 +191,12 @@ type resource Drawing {
     DynamicArray<Optional<KeptLight>> lights = DynamicArray.empty();
     DynamicArray<Optional<KeptCamera>> cameras = DynamicArray.empty();
     DynamicArray<Optional<KeptMaterial>> materials = DynamicArray.empty();
+    Optional<MissingMaterial> missingMade = Optional::None;
     int64 lists = 0;
     int64 cutCount = 0;
+
+    // The entry a mesh with no `Material` draws with, the missing magenta, which is in no table.
+    public comptime isize missing = -2;
 
     // Nothing kept yet; each camera's view drawn into `target`, or into the window when it names none.
     public unsafe ctor make(Optional<Shared<RenderTarget>> target) {
@@ -286,15 +313,28 @@ type resource Drawing {
         match (this.meshes[cast<isize>(entity.slot())]) { case Some(value: k): { found = Optional::Some(value: k.drawn().cell()); } case None: { } };
         return found;
     }
-    // The material table's entry `entity` draws with, -1 when it is not drawn.
+    // The material table's entry `entity` draws with, `missing` for the missing magenta, -1 when it is not drawn.
     public const fn isize materialOf(Handle entity) {
         if (!this.keepsMesh(entity: entity)) { return -1; }
         return match (this.meshes[cast<isize>(entity.slot())]) { case Some(value: k): k.materialIndex(); case None: -1; };
     }
     public const fn Optional<Shared<LibraryMaterial>> materialAt(isize index) {
+        if (index == Drawing::missing) {
+            match (this.missingMade) {
+                case Some(value: m): { return Optional::Some(value: m.material()); }
+                case None: { return Optional::None; }
+            };
+        }
         if (index < 0 || index >= this.materials.length()) { return Optional::None; }
         match (this.materials[index]) {
             case Some(value: m): { return Optional::Some(value: m.material()); }
+            case None: { return Optional::None; }
+        };
+    }
+    // The missing magenta, once a mesh with no `Material` has been drawn: for the platform's tests.
+    public const fn Optional<Shared<MeshBasicMaterial>> missingMaterial() {
+        match (this.missingMade) {
+            case Some(value: m): { return Optional::Some(value: m.unlit()); }
             case None: { return Optional::None; }
         };
     }
@@ -354,7 +394,7 @@ type resource Drawing {
         Cell cell = cellOf(zone: m.place.zone());
         if (!this.keepsMesh(entity: m.entity)) {
             this.dropMeshAt(slot: slot);
-            isize mat = this.materialFor(value: m.material);
+            isize mat = this.materialFor(material: m.material);
             match (this.materialAt(index: mat)) {
                 case Some(value: drawnWith): {
                     Instance made = Instance.make(scene: copy this.flat, geometry: copy this.box, material: copy drawnWith);
@@ -368,10 +408,10 @@ type resource Drawing {
             return;
         }
         isize was = match (this.meshes[slot]) { case Some(value: k): k.materialIndex(); case None: -1; };
-        bool sameMaterial = match (this.materials[was]) { case Some(value: e): e.holds(other: m.material); case None: false; };
+        bool sameMaterial = this.drawsAs(index: was, material: m.material);
         isize mat = was;
         if (!sameMaterial) {
-            mat = this.materialFor(value: m.material);
+            mat = this.materialFor(material: m.material);
             this.release(index: was);
         }
         Optional<Shared<LibraryMaterial>> drawnWith = this.materialAt(index: mat);
@@ -476,9 +516,32 @@ type resource Drawing {
         }
     }
 
+    // Whether the entry `index` draws `material`: the missing magenta a mesh with none, a table's entry one holding the
+    // same numbers.
+    const fn bool drawsAs(isize index, const ref Optional<Material> material) {
+        if (index == Drawing::missing) { return material.isNone(); }
+        if (index < 0 || index >= this.materials.length()) { return false; }
+        match (this.materials[index]) {
+            case Some(value: e): {
+                return match (material) { case Some(value: v): e.holds(other: v); case None: false; };
+            }
+            case None: { return false; }
+        };
+    }
+
+    // The entry a mesh draws `material` with: the missing magenta for none, made the first time, else the table's.
+    unsafe fn isize materialFor(const ref Optional<Material> material) {
+        match (material) {
+            case Some(value: v): { return this.sharedFor(value: v); }
+            case None: { }
+        };
+        if (this.missingMade.isNone()) { this.missingMade = Optional::Some(value: MissingMaterial.make()); }
+        return Drawing::missing;
+    }
+
     // The material table's entry for `value`, one more user counted: the entry holding the same numbers, else a free
     // entry, else a new one.
-    unsafe fn isize materialFor(const ref Material value) {
+    unsafe fn isize sharedFor(const ref Material value) {
         isize free = -1;
         isize i = 0;
         while (i < this.materials.length()) {

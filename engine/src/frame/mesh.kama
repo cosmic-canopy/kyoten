@@ -1,25 +1,45 @@
 // kyoten::frame::Mesh — what an entity draws (the first slice's step 9, KYR-9; rendering.md § Decided, 2026-11-07,
-// question 2's first cut, and 2026-11-27, step 9's kyoten half). Its records require a `WorldTransform`, where it is drawn,
-// and a `Material`, how its surface looks, so a prefab that lists only a mesh is drawn: `"Mesh": { "shape": "Box" }`.
+// question 2's first cut, and 2026-11-27, step 9's kyoten half): its source, a built-in shape or one mesh of a model
+// (content-delivery-tool.md § Decided, 2026-12-22, question 33, and 2026-12-23, question 41). Its records require a
+// `WorldTransform`, where it is drawn. How its surface looks is a `Material` beside it: a shape with none is drawn in the
+// missing magenta, unlit (questions 34 and 42), and a model's mesh with none in the file's own materials.
 //
-// It offers only what `@kama/graphics` draws, so a record cannot ask for a mesh nothing draws: the `Box` shape. The
-// first cut's other shapes (`Sphere`, `Plane`, `Cylinder`), a glTF mesh from the assets (KYR-66, GFX-2) and
-// `castShadows` (GFX-4) each join with the library row that draws them.
+// - **Its source is one value,** `MeshSource`. A record writes it as `"Mesh": { "shape": "Box" }` or as
+//   `"Mesh": { "model": "models/kit.glb", "mesh": "crate" }`, and a layer writing any of the three writes it whole, so a
+//   variant or a placement switches between the forms with no `null`. kama's reader knows only `source`, so the loader
+//   and the build lift the three out of each record, and set the model's path to its file's slot and the mesh's name to
+//   its place in the file (kyoten::content's `liftMeshSource` and `meshSourceOf`): no component holds a string.
+// - **Its wire form,** a save's, a replay's and the network's, is kama's own, the source tagged,
+//   `{"source":{"tag":"Model","value":{"model":{"slot":3},"mesh":2}}}`, and kama lays an enum whole.
+// - It offers only what `@kama/graphics` draws: the `Box` shape, and a model's mesh. The first cut's other shapes
+//   (`Sphere`, `Plane`, `Cylinder`) and `castShadows` (GFX-4) each join with the library row that draws them.
 //
 // The frame tier's, beside `DrawnView`, since the frame-tier render list carries it as it is (step 9's kyoten half,
 // question 1).
 
-export { Mesh, MeshShape };
+import { Asset, Model };
+
+export { Mesh, MeshShape, MeshSource };
 
 // A built-in shape, read and written by its case name. `Box` is a unit cube about the entity's origin, 1 m on each side
 // as three.js's default `BoxGeometry`, which the entity's `WorldTransform` scales.
 @generate(Serializable, Deserializable)
 type enum MeshShape { Box }
 
+// What a `Mesh` draws: a built-in shape, or one mesh of a model, the file's slot and the mesh's place in the file's
+// meshes, in its order.
+@generate(Serializable, Deserializable)
+type enum MeshSource { Shape(MeshShape shape), Model(Asset<Model> model, uint32 mesh) }
+
 @generate(Serializable, Deserializable)
 type value Mesh {
-    @field public MeshShape shape = MeshShape::Box;
+    @field public MeshSource source = MeshSource::Shape(shape: MeshShape::Box);
 
     // A unit box.
     public default ctor make() { }
+
+    // The model it draws a mesh of, or the handle that names no file for a shape.
+    public const fn Asset<Model> model() {
+        return match (this.source) { case Model(model: m, mesh: i): m; case _: Asset::<Model>.none(); };
+    }
 }

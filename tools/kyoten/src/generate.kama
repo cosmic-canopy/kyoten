@@ -20,7 +20,8 @@ import { core::println, core::eprintln, std::collections::DynamicArray, std::io:
          buildIndex, resolveFamilies, checkHandles, checkCollisionLayers, handleTrees, reservingFamilies, buildSchedule, checkSums, refuseMovingColliders, refuseShapelessBodies, refuseDynamicChildren, actionsKama, prefabsStub, prefabsKama, tablesKama, passesKama,
          worldKama, tablesFile, passesFile, worldFile, generatedFiles, checkHeaders, checkFence, checkFlags, checkBehindBackends, writeIfChanged, removeFile, checkZones, loaderKama, loaderFile,
          actionListLines, viewNameLines, worldFieldsOf, moduleOfPath, Component, std::collections::SortedMap, childOf,
-         collisionListing, AssetSources, NamedFiles, Manifests, assetSources, checkAssets, makeManifests, writeManifests,
+         collisionListing, AssetSources, NamedFiles, Manifests, ModelFiles, assetSources, checkAssets, makeManifests, writeManifests,
+         checkMeshSources, drawModels,
          kyoten::content::subjectOf };
 
 export { generate, clean };
@@ -75,6 +76,8 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game, bool list) {
         checkHandles(r: records, idx: idx, families: families, no: no);
         sources = assetSources(game: game, no: no);
         checkAssets(r: records, idx: idx, families: families, sources: sources, named: named, no: no);
+        ModelFiles models = ModelFiles.open(game: game);
+        checkMeshSources(r: records, idx: idx, families: families, sources: sources, models: models, named: named, no: no);
         checkCollisionLayers(r: records, idx: idx, families: families, no: no);
         checkGeneratedImports(game: game, r: records, families: families, no: no);
         schedule = buildSchedule(r: records, idx: idx, game: game, families: families, warnings: warnings, no: no);
@@ -82,7 +85,11 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game, bool list) {
         refuseMovingColliders(r: records, families: families, s: schedule, no: no);
         refuseShapelessBodies(r: records, families: families, no: no);
         refuseDynamicChildren(r: records, families: families, idx: idx, no: no);
-        checkZones(game: game, r: records, families: families, idx: idx, sources: sources, named: named, no: no);
+        checkZones(game: game, r: records, families: families, idx: idx, sources: sources, models: models, named: named,
+                   no: no);
+        // A `Mesh` drawing a model's mesh has the world keep a store of models (content-delivery-tool.md § Decided,
+        // 2026-12-23, question 41); a game drawing shapes alone reads none.
+        if (named.drawsModels()) { drawModels(s: schedule, idx: idx, file: named.firstModelFile(), no: no); }
         // A web build reads each source's asset manifest where `preloadFiles` packed it with the records
         // (content-delivery-tool.md § Decided, 2026-12-20, question 24), so a game naming a file preloads the folder this
         // generator writes them to.

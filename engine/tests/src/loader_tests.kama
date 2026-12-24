@@ -146,10 +146,10 @@ unsafe fn void readers(ref Tally t) {
               why: lowX == "111,110,101," && highX == "116,119,111," ? "" : lowX + " | " + highX);
 
     SortedMap<string, ManifestEntry> lowFiles = SortedMap.empty();
-    lowFiles.put(key: "models/a.bin", value: ManifestEntry.of(sha256: shaAbc(), size: 3));
-    lowFiles.put(key: "x.bin", value: ManifestEntry.of(sha256: shaOne(), size: 3));
+    lowFiles.put(key: "models/a.bin", value: ManifestEntry.of(sha256: shaAbc(), size: 3, meshes: DynamicArray.empty()));
+    lowFiles.put(key: "x.bin", value: ManifestEntry.of(sha256: shaOne(), size: 3, meshes: DynamicArray.empty()));
     SortedMap<string, ManifestEntry> highFiles = SortedMap.empty();
-    highFiles.put(key: "x.bin", value: ManifestEntry.of(sha256: shaTwo(), size: 3));
+    highFiles.put(key: "x.bin", value: ManifestEntry.of(sha256: shaTwo(), size: 3, meshes: DynamicArray.empty()));
     DynamicArray<AssetManifest> manifests = DynamicArray.empty();
     manifests.add(item: AssetManifest.of(source: "kyoten", files: give lowFiles));
     manifests.add(item: AssetManifest.of(source: "hello", files: give highFiles));

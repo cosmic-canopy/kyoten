@@ -5,7 +5,8 @@
 
 import { Tally, kyoten::frame::Asset, kyoten::frame::Assets, kyoten::frame::Model, kyoten::frame::ModelMesh,
          kyoten::frame::ModelPrimitive, kyoten::frame::ModelAttribute, kyoten::frame::ModelTopology,
-         kyoten::frame::Material, kyoten::content::ModelReader, std::collections::DynamicArray, std::memory::Owned };
+         kyoten::frame::Material, kyoten::content::ModelReader, kyoten::content::meshNamesOf,
+         std::collections::DynamicArray, std::memory::Owned };
 
 export { modelTests };
 
@@ -256,6 +257,78 @@ fn void kindsCases(ref Tally t) {
     }
 }
 
+// A GLB of three meshes over one buffer of points: `crate`, one the file names not, and `crate` again.
+fn DynamicArray<uint8> namedTwice() {
+    DynamicArray<uint8> bin = DynamicArray.empty();
+    putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 0.0);
+    putF32(into: ref bin, v: 1.0); putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 0.0);
+    putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 1.0); putF32(into: ref bin, v: 0.0);
+    string prim = "{\"attributes\":{\"POSITION\":0},\"mode\":0}";
+    string json = "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":36}],"
+        + "\"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":36}],"
+        + "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\",\"min\":[0,0,0],\"max\":[1,1,0]}],"
+        + "\"meshes\":[{\"name\":\"crate\",\"primitives\":[" + prim + "]},{\"primitives\":[" + prim + "]},"
+        + "{\"name\":\"crate\",\"primitives\":[" + prim + "]}]}";
+    return glbOf(json: json, bin: bin);
+}
+
+// A `.gltf` whose one buffer is another file, `kit.bin`.
+fn DynamicArray<uint8> splitGltf() {
+    string json = "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"uri\":\"kit.bin\",\"byteLength\":36}],"
+        + "\"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":36}],"
+        + "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\",\"min\":[0,0,0],\"max\":[1,1,0]}],"
+        + "\"meshes\":[{\"name\":\"crate\",\"primitives\":[{\"attributes\":{\"POSITION\":0}}]}]}";
+    DynamicArray<uint8> text = DynamicArray.empty();
+    foreach (uint8 b in json) { text.add(item: b); }
+    return text;
+}
+
+fn string namesSaid(const ref DynamicArray<string> names) {
+    string said = "";
+    foreach (const ref string n in names.iterConst()) { said = said + "'" + n + "' "; }
+    return said;
+}
+
+// What the names read refuses `bytes` with, "" where it reads them.
+fn string namesRefusal(const ref DynamicArray<uint8> bytes) {
+    Result<DynamicArray<string>, Owned<Error>> read = meshNamesOf(bytes: bytes);
+    return match (read) { case Ok(value: _): ""; case Err(error: e): e.message(); };
+}
+
+// What the loader's reader refuses `bytes` with, "" where it reads them.
+fn string readerRefusal(const ref DynamicArray<uint8> bytes) {
+    ModelReader reader = ModelReader.make();
+    DynamicArray<string> heard = DynamicArray.empty();
+    Result<Model, Owned<Error>> read = reader.read(bytes: copy bytes, notices: ref heard);
+    return match (read) { case Ok(value: _): ""; case Err(error: e): e.message(); };
+}
+
+// The build's read of a model's mesh names, with no GPU (content-delivery-tool.md § Decided, 2026-12-23, question 43):
+// the names the loader's reader gives its meshes, and its refusals in the loader's words.
+fn void meshNamesCases(ref Tally t) {
+    Result<DynamicArray<string>, Owned<Error>> kitNames = meshNamesOf(bytes: kit());
+    string got = match (kitNames) { case Ok(value: ns): namesSaid(names: ns); case Err(error: e): "refused: " + e.message(); };
+    t.verdict(name: "meshNamesOf: each mesh's name, in the file's order, as the loader's reader names them",
+              why: got == "'crate' 'barrel' " ? "" : "it read " + got);
+
+    Result<DynamicArray<string>, Owned<Error>> twice = meshNamesOf(bytes: namedTwice());
+    got = match (twice) { case Ok(value: ns): namesSaid(names: ns); case Err(error: e): "refused: " + e.message(); };
+    t.verdict(name: "meshNamesOf: a mesh the file names not is \"\", and a name two meshes give is kept at each",
+              why: got == "'crate' '' 'crate' " ? "" : "it read " + got);
+
+    DynamicArray<uint8> junk = DynamicArray.empty();
+    foreach (uint8 b in "no model") { junk.add(item: b); }
+    string names = namesRefusal(bytes: junk);
+    string loader = readerRefusal(bytes: junk);
+    t.verdict(name: "meshNamesOf: a file glTF refuses is refused in the loader's words",
+              why: !names.isEmpty() && names == loader ? "" : "it said '" + names + "', the loader '" + loader + "'");
+
+    names = namesRefusal(bytes: splitGltf());
+    loader = readerRefusal(bytes: splitGltf());
+    t.verdict(name: "meshNamesOf: a .gltf whose buffers are other files is refused, in the loader's words",
+              why: !names.isEmpty() && names == loader ? "" : "it said '" + names + "', the loader '" + loader + "'");
+}
+
 fn void modelTests(ref Tally t) {
     DynamicArray<string> heard = DynamicArray.empty();
     t.verdict(name: "Model: reads a GLB or a glTF", why: Model::extensions == "glb gltf" ? "" : "it reads " + Model::extensions);
@@ -316,4 +389,6 @@ fn void modelTests(ref Tally t) {
     Result<Unit, Owned<Error>> held = store.hold(asset: one, read: reader.read(bytes: kit(), notices: ref heard));
     t.verdict(name: "Assets: a model's store holds what its reader read",
               why: held.isOk() && store.has(asset: one) && store.getRef(asset: one).meshes().length() == 2 ? "" : "it holds none");
+
+    meshNamesCases(t: t);
 }

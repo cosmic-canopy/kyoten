@@ -50,7 +50,7 @@ unsafe fn void screenTests(ref Tally t) {
     WorldPlace centre = WorldPlace.make(zone: ZoneCoord.of(x: 0, y: 0, z: 0),
                                         own: RelativePlace.of(position: F32Vec3.zero(), rotation: ahead, scale: F32Vec3.one()));
     list.addMesh(entry: DrawnMesh.of(entity: Handle.of(slot: 0, generation: 0), place: centre, cuts: 0, mesh: Mesh.default(),
-                                     material: Material.default(), entered: true));
+                                     material: Optional::Some(value: Material.default()), entered: true));
     DynamicArray<DrawnView> views = DynamicArray.empty();
     Presented first = s.present(list: list, views: views);
     bool refused = match (first) { case Refused: true; case _: false; };

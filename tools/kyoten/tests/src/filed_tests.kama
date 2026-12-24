@@ -108,7 +108,7 @@ unsafe fn string shaOf(const ref Setup s, const ref string path) {
 
 // A manifest's entry for `path` as the tool writes one.
 fn string entryAs(const ref string path, const ref string sha256, int64 size) {
-    return "\"" + path + "\":{\"sha256\":\"" + sha256 + "\",\"size\":${size}}";
+    return "\"" + path + "\":{\"sha256\":\"" + sha256 + "\",\"size\":${size},\"meshes\":[]}";
 }
 
 // The entry the game's manifest holds for a file of its content folder, hashed here from the file itself.
@@ -152,7 +152,7 @@ unsafe fn void filedTests(ref Tally t, ref Setup s) {
     ranAs(t: t, name: "filed: `kyoten generate`, components holding `Asset` fields written as paths, generated, each file named hashed",
           r: first, want: 0, says: "kyoten: 6 asset files named, 6 hashed");
     string game = read(path: s.fixture(at: "filed/out/kyoten/assets/filed.json"));
-    string want = "{\"format\":1,\"source\":\"filed\",\"files\":{" + entryOf(s: s, path: "data/loud.bin") + ","
+    string want = "{\"format\":2,\"source\":\"filed\",\"files\":{" + entryOf(s: s, path: "data/loud.bin") + ","
         + entryOf(s: s, path: "data/under.bin") + "," + entryOf(s: s, path: "sounds/Echo.wav") + ","
         + entryOf(s: s, path: "sounds/quiet.ogg") + "," + entryOf(s: s, path: "sounds/step.ogg") + ","
         + entryOf(s: s, path: "voices/late.ogg") + "}}\n";
@@ -160,7 +160,7 @@ unsafe fn void filedTests(ref Tally t, ref Setup s) {
               why: game == want ? "" : "wrote " + game + " where " + want);
     string engine = read(path: s.fixture(at: "filed/out/kyoten/assets/kyoten.json"));
     t.verdict(name: "filed: the engine's content folder has a manifest of its own, listing no file, since no record names one of its",
-              why: engine == "{\"format\":1,\"source\":\"kyoten\",\"files\":{}}\n" ? "" : "wrote " + engine);
+              why: engine == "{\"format\":2,\"source\":\"kyoten\",\"files\":{}}\n" ? "" : "wrote " + engine);
     t.verdict(name: "filed: a manifest of a source the stack does not hold is removed",
               why: has(path: s.fixture(at: "filed/out/kyoten/assets/gone.json")) ? "kept gone.json" : "");
     t.verdict(name: "filed: each file's hash is kept in out/kyoten/hashes.json",
@@ -313,7 +313,7 @@ unsafe fn void filedTests(ref Tally t, ref Setup s) {
                                       + zeros + ": run `kyoten generate`");
 
     // A manifest that lacks a path a record names, as one written before the record was, refused at load.
-    write(path: manifest, text: "{\"format\":1,\"source\":\"filed\",\"files\":{}}\n");
+    write(path: manifest, text: "{\"format\":2,\"source\":\"filed\",\"files\":{}}\n");
     Ran stale = s.runProgram(program: program, argv: nothing);
     ranAs(t: t, name: "filed: a path its source's manifest does not list is refused at load, naming `kyoten generate`", r: stale,
           want: 1, says: "names `sounds/step.ogg`, which the asset manifest does not list: run `kyoten generate`");

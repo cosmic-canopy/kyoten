@@ -4,4 +4,8 @@
     "marked": { "prefab": "lettered", "values": { "Paged": { "page": "notes/a.md" } },
                 "note": "a placement naming a file its kind does not read" },
     "renoted": { "prefab": "noted", "values": { "Noted": { "note": "notes/B.TXT" } },
-                 "note": "a placement setting a field whose type states no extensions, refused once at its type" } } }
+                 "note": "a placement setting a field whose type states no extensions, refused once at its type" },
+    "remeshed": { "prefab": "boxy", "values": { "Mesh": { "model": "models/kit.glb", "mesh": "lid" } },
+                  "note": "a placement naming a mesh the file does not hold" },
+    "halved": { "prefab": "boxy", "values": { "Mesh": { "mesh": "crate" } },
+                "note": "a placement writing a mesh without its model, though its prefab draws a shape" } } }

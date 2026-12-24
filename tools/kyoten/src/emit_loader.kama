@@ -39,7 +39,7 @@ import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::co
          headerLine, typeCase, Family, Component, Index, HandleField, AssetField, ImportSet, Schedule, spellingsOf, worldSpellingsOf,
          shownName, worldTypeIn, addHooksIn, identOf, childOf, worldTransform, relativeTransform, heldHandles,
          handleTargets, treeOf, holdsCollisionLayer, collisionLayerPath, collisionLayerKey, physicsWorldPath, heldAs,
-         colliderPath, bodyPath, shapeOfPath, bodyAbove };
+         colliderPath, bodyPath, shapeOfPath, bodyAbove, meshPath, holdsMesh };
 
 export { loaderKama, loaderFile };
 
@@ -96,16 +96,36 @@ fn isize publicAssets(const ref Component c, const ref Index idx) {
     return n;
 }
 
-// Whether a family's components hold an `Asset` field the loader sets.
-fn bool heldAssets(const ref Family f, const ref Index idx) {
+// Whether a family's components hold an `Asset` field the loader sets, or a `Mesh` whose model it turns to its file,
+// when a record draws a model's mesh (content-delivery-tool.md § Decided, 2026-12-23, question 41).
+fn bool heldAssets(const ref Family f, const ref Index idx, const ref Schedule s) {
     foreach (const ref Component c in f.components().iterConst()) { if (publicAssets(c: c, idx: idx) > 0) { return true; } }
-    return false;
+    return s.drawsModels() && holdsMesh(f: f);
 }
 
 // Whether any family does, so the loader reads each source's asset manifest and hands its table down.
-fn bool anyAssets(const ref DynamicArray<Family> families, const ref Index idx) {
-    foreach (const ref Family f in families.iterConst()) { if (heldAssets(f: f, idx: idx)) { return true; } }
+fn bool anyAssets(const ref DynamicArray<Family> families, const ref Index idx, const ref Schedule s) {
+    foreach (const ref Family f in families.iterConst()) { if (heldAssets(f: f, idx: idx, s: s)) { return true; } }
     return false;
+}
+
+// The lines that lift a `Mesh`'s source out of its trees, `trees_<field>`, before the strict reader reads them: a
+// shape's name, or a model's path and one of its meshes' names, each layer writing one writing it whole.
+fn string sourceLift(const ref Component c, const ref string trees, const ref string shown) {
+    string t = "";
+    if (trees != "trees_" + c.field()) { t = t + "    DynamicArray<Subtree> trees_" + c.field() + " = " + trees + ";\n"; }
+    t = t + "    LiftedSource source_" + c.field() + " = liftMeshSource(trees: trees_" + c.field() + ", component: "
+        + literal(s: shown) + ", no: no);\n";
+    return t;
+}
+
+// The line that sets a `Mesh`'s source, lifted as `source_<field>`, into `into`, laid without it: a model turned to its
+// file's slot and its mesh's place in the file when a record draws one, else refused, the game reading no model.
+fn string sourceLine(const ref string field, const ref string into, const ref Schedule s) {
+    if (s.drawsModels()) {
+        return "    " + into + " = meshSourceOf(lifted: source_" + field + ", table: assets, laid: " + into + ", no: no);\n";
+    }
+    return "    " + into + " = meshShapeOf(lifted: source_" + field + ", laid: " + into + ", no: no);\n";
 }
 
 // The lines that lift each `Asset` field of `c` out of its trees, `trees_<field>`, before the strict reader reads them,
@@ -232,17 +252,18 @@ fn string loaderKama(const ref string game, const ref DynamicArray<Family> famil
     bool anyMade = loaderImports(names: names, game: game, families: families, entities: entities, idx: idx,
                                  contentDir: contentDir, engineDir: engineDir, worldFields: worldFields, s: s);
     matrixImports(names: names, families: families, worldFields: worldFields, s: s);
-    bool holdsAssets = anyAssets(families: families, idx: idx);
+    bool holdsAssets = anyAssets(families: families, idx: idx, s: s);
     string t = loaderHead(names: names, game: game, contentDir: contentDir, engineDir: engineDir, assetsDir: assetsDir,
                           holdsAssets: holdsAssets);
     t = t + loaderKeys(families: families, idx: idx, worldFields: worldFields);
     t = t + loaderMatrix(names: names, game: game, families: families, rows: rows, worldFields: worldFields, s: s);
     t = t + loaderWorldMakers(names: names, game: game, worldFields: worldFields, s: s);
-    t = t + loaderPrefabFns(names: names, game: game, families: families, idx: idx);
-    t = t + loaderLoadPrefabs(names: names, game: game, families: families, idx: idx, holdsAssets: holdsAssets);
+    t = t + loaderPrefabFns(names: names, game: game, families: families, idx: idx, s: s);
+    t = t + loaderLoadPrefabs(names: names, game: game, families: families, idx: idx, s: s, holdsAssets: holdsAssets);
     t = t + loaderMakeAndPlace(names: names, game: game, families: families, idx: idx, s: s, reserving: reserving);
     t = t + loaderTrees(names: names, game: game, families: families, entities: entities, idx: idx, trees: trees);
-    t = t + loaderLaid(names: names, game: game, families: families, entities: entities, idx: idx, holdsAssets: holdsAssets);
+    t = t + loaderLaid(names: names, game: game, families: families, entities: entities, idx: idx, s: s,
+                       holdsAssets: holdsAssets);
     t = t + loaderStartWorld(names: names, game: game, families: families, idx: idx, worldFields: worldFields, s: s,
                              anyMade: anyMade, holdsAssets: holdsAssets);
     t = t + loaderRun(names: names, game: game, worldFields: worldFields, s: s, anyMade: anyMade, holdsAssets: holdsAssets);
@@ -407,7 +428,7 @@ fn bool loaderImports(ref ImportSet names, const ref string game, const ref Dyna
     }
     // An `Asset` field's path, lifted from its records and resolved to its file's slot in the table of every file the
     // stack's manifests list (content-delivery-tool.md § Decided, 2026-12-19, questions 20 and 21).
-    if (anyAssets(families: families, idx: idx)) {
+    if (anyAssets(families: families, idx: idx, s: s)) {
         names.declare(name: "openAssets");
         names.add(path: "kyoten::content::Subtree");
         names.add(path: "kyoten::content::AssetTable");
@@ -423,6 +444,16 @@ fn bool loaderImports(ref ImportSet names, const ref string game, const ref Dyna
                 }
             }
         }
+    }
+    // A `Mesh`'s source, lifted from its records and set once it is laid (content-delivery-tool.md § Decided, 2026-12-23,
+    // question 41).
+    bool meshes = false;
+    foreach (const ref Family f in families.iterConst()) { if (holdsMesh(f: f)) { meshes = true; } }
+    if (meshes) {
+        names.add(path: "kyoten::content::Subtree");
+        names.add(path: "kyoten::content::liftMeshSource");
+        names.add(path: "kyoten::content::LiftedSource");
+        names.add(path: s.drawsModels() ? "kyoten::content::meshSourceOf" : "kyoten::content::meshShapeOf");
     }
     // A child's place is composed as it is made, under its nearest ancestor that has a transform.
     foreach (const ref string e in entities.iterConst()) {
@@ -556,7 +587,7 @@ fn string loaderWorldMakers(const ref ImportSet names, const ref string game,
 }
 
 fn string loaderPrefabFns(const ref ImportSet names, const ref string game, const ref DynamicArray<Family> families,
-                          const ref Index idx) {
+                          const ref Index idx, const ref Schedule s) {
     string t = "";
     // Each family's prefab, laid from the content.
     foreach (const ref Family f in families.iterConst()) {
@@ -564,7 +595,7 @@ fn string loaderPrefabFns(const ref ImportSet names, const ref string game, cons
         t = t + "// A prefab of `" + f.root() + "`'s family, each component laid in layer order.\n";
         string matrixParam = holdsCollisionLayer(f: f)
             ? "const ref " + names.nameOf(path: "kyoten::physics::CollisionMatrix") + " matrix, " : "";
-        string assetsParam = heldAssets(f: f, idx: idx) ? "const ref AssetTable assets, " : "";
+        string assetsParam = heldAssets(f: f, idx: idx, s: s) ? "const ref AssetTable assets, " : "";
         t = t + "fn Optional<" + ty + "> " + prefabFn(f: f) + "(const ref Content content, const ref string name, " + matrixParam
             + assetsParam + "ref LoadRefusals no) {\n";
         t = t + "    content.checkPrefab(prefab: name, spellings: " + familyKeysName(f: f) + "(), no: no);\n";
@@ -610,10 +641,16 @@ fn string loaderPrefabFns(const ref ImportSet names, const ref string game, cons
                     + literal(s: collisionLayerKey()) + ", component: " + literal(s: shown) + ", no: no);\n";
                 trees = "trees_" + c.field();
             }
+            // A `Mesh`'s source, lifted out of its trees before the strict reader reads them, and set once it has.
+            if (c.path() == meshPath()) {
+                t = t + sourceLift(c: c, trees: trees, shown: shown);
+                trees = "trees_" + c.field();
+            }
             if (idx.defaultAt(path: c.path())) {
                 t = t + "    " + cty + " " + local + " = " + cty + ".default();\n";
                 t = t + "    layOver::<" + cty + ">(into: " + local + ", trees: " + trees + ", component: " + literal(s: shown) + ", no: no);\n";
                 if (c.path() == collisionLayerPath()) { t = t + namedLine(field: c.field(), into: local); }
+                if (c.path() == meshPath()) { t = t + sourceLine(field: c.field(), into: local, s: s); }
                 t = t + assetSets(names: names, c: c, idx: idx, into: local, placed: false);
                 args = args + (args.isEmpty() ? "" : ", ") + c.field() + ": " + local;
             } else {
@@ -647,7 +684,7 @@ fn string namedLine(const ref string field, const ref string into) {
 }
 
 fn string loaderLoadPrefabs(const ref ImportSet names, const ref string game, const ref DynamicArray<Family> families,
-                           const ref Index idx, bool holdsAssets) {
+                           const ref Index idx, const ref Schedule s, bool holdsAssets) {
     string t = "";
     // Every family's prefabs, its children's included.
     t = t + "// Each family's prefabs, in its members' order, read from `content`: every refusal named, and none when one is. A\n";
@@ -677,7 +714,7 @@ fn string loaderLoadPrefabs(const ref ImportSet names, const ref string game, co
         string id = f.ident();
         t = t + "    DynamicArray<" + ty + "> of_" + id + " = DynamicArray.empty();\n";
         string matrixArg = holdsCollisionLayer(f: f) ? "matrix: matrix, " : "";
-        string assetsArg = heldAssets(f: f, idx: idx) ? "assets: assets, " : "";
+        string assetsArg = heldAssets(f: f, idx: idx, s: s) ? "assets: assets, " : "";
         isize i = 0;
         foreach (const ref string m in f.members().iterConst()) {
             string made = "made_" + id + "_${i}";
@@ -753,7 +790,7 @@ fn string loaderMakeAndPlace(const ref ImportSet names, const ref string game, c
         string content = targeted ? "const ref Content content, " : "";
         string matrixParam = holdsCollisionLayer(f: f)
             ? "const ref " + names.nameOf(path: "kyoten::physics::CollisionMatrix") + " matrix, " : "";
-        string assetsParam = heldAssets(f: f, idx: idx) ? "const ref AssetTable assets, " : "";
+        string assetsParam = heldAssets(f: f, idx: idx, s: s) ? "const ref AssetTable assets, " : "";
         t = t + "fn " + ty + " " + layFn(f: f) + "(" + ty + " start, const ref Placement p, " + content + matrixParam
             + assetsParam + "ref LoadRefusals no) {\n";
         t = t + "    p.checkValues(spellings: " + familyKeysName(f: f) + "(), no: no);\n";
@@ -794,8 +831,15 @@ fn string loaderMakeAndPlace(const ref ImportSet names, const ref string game, c
                     + literal(s: collisionLayerKey()) + ", component: " + literal(s: shown) + ", no: no);\n";
                 trees = "trees_" + c.field();
             }
+            // A source the placement writes switches what it draws, whole; one it leaves out keeps its prefab's.
+            bool sourced = c.path() == meshPath();
+            if (sourced) {
+                t = t + sourceLift(c: c, trees: trees, shown: shown);
+                trees = "trees_" + c.field();
+            }
             t = t + "    layOver::<" + cty + ">(into: row." + c.field() + ", trees: " + trees + ", component: " + literal(s: shown) + ", no: no);\n";
             if (named) { t = t + namedLine(field: c.field(), into: "row." + c.field()); }
+            if (sourced) { t = t + sourceLine(field: c.field(), into: "row." + c.field(), s: s); }
             t = t + assetSets(names: names, c: c, idx: idx, into: "row." + c.field(), placed: true);
         }
         t = t + "    return row;\n";
@@ -957,7 +1001,7 @@ fn string loaderTrees(const ref ImportSet names, const ref string game, const re
 // `Loading`, reserves its handles and wants its rows' files; `makeTree`, which makes one by its root's tree function;
 // and `makeAppearing`, which makes each tree `Loading` says is ready, at load and then between frames.
 fn string loaderLaid(const ref ImportSet names, const ref string game, const ref DynamicArray<Family> families,
-                     const ref DynamicArray<string> entities, const ref Index idx, bool holdsAssets) {
+                     const ref DynamicArray<string> entities, const ref Index idx, const ref Schedule s, bool holdsAssets) {
     string t = "";
     string handle = names.nameOf(path: "kyoten::frame::Handle");
     string arrayOf = names.nameOf(path: "std::collections::DynamicArray");
@@ -1009,7 +1053,7 @@ fn string loaderLaid(const ref ImportSet names, const ref string game, const ref
         t = t + "    while (handles.length() < ${count}) { handles.add(item: world.reserve()); }\n";
         foreach (const ref string m in order.iterConst()) {
             isize mAt = familyIndexOf(families: families, entity: m);
-            if (mAt < 0 || !heldAssets(f: families[mAt], idx: idx)) { continue; }
+            if (mAt < 0 || !heldAssets(f: families[mAt], idx: idx, s: s)) { continue; }
             if (m == e) {
                 t = t + "    world.need_" + families[at].ident() + "(tree: tree, prefab: row, assets: assets);\n";
             } else {
@@ -1127,7 +1171,7 @@ fn string loaderStartWorld(const ref ImportSet names, const ref string game, con
             t = t + chain + "if (p.prefab() == " + literal(s: m) + ") {\n";
             string content = heldHandles(f: f, idx: idx) ? "content: content, " : "";
             string matrixArg = holdsCollisionLayer(f: f) ? "matrix: matrix, " : "";
-            string assetsArg = heldAssets(f: f, idx: idx) ? "assets: assets, " : "";
+            string assetsArg = heldAssets(f: f, idx: idx, s: s) ? "assets: assets, " : "";
             t = t + "            " + ty + " row = " + layFn(f: f) + "(start: laid.prefabs." + f.ident() + "(id: " + idTy + "." + identOf(path: m)
                 + "()), p: p, " + content + matrixArg + assetsArg + "no: no);\n";
             t = t + "            " + layTreeFn(entity: m) + "(world: world, laid: laid, row: row, appears: content.placedAppears(placement: p), what: what, file: p.file()"

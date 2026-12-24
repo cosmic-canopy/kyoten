@@ -22,16 +22,18 @@ import { std::collections::DynamicArray, Handle, Pose, WorldPlace, Mesh, Materia
 export { DrawnMesh, DrawnCamera, DrawnLight, RenderFrame };
 
 // A drawn entity with a `Mesh`: where it is drawn, its world place blended at the frame's time, its cuts, what it draws
-// and in what, and whether it entered the world since the last list.
+// and in what, and whether it entered the world since the last list. Its material is none for an entity that holds no
+// `Material`: a shape is then drawn in the missing magenta, unlit, and a model's mesh in the file's own materials
+// (content-delivery-tool.md § Decided, 2026-12-22, question 34, and 2026-12-23, question 42).
 type value DrawnMesh {
     public Handle entity;
     public WorldPlace place;
     public uint32 cuts;
     public Mesh mesh;
-    public Material material;
+    public Optional<Material> material;
     public bool entered;
 
-    public ctor of(Handle entity, WorldPlace place, uint32 cuts, Mesh mesh, Material material, bool entered) {
+    public ctor of(Handle entity, WorldPlace place, uint32 cuts, Mesh mesh, Optional<Material> material, bool entered) {
         this.entity = entity;
         this.place = place;
         this.cuts = cuts;

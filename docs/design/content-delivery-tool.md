@@ -1821,6 +1821,48 @@ manifest holds its hash; the id's scheme is still open.
 
      - **Rejected:** (B) a lit standard material of (1, 0, 1), as Bevy's default handle is, which adds no code to a
        game but reads as a dark purple, or not at all, in shadow and at night.
+  2. **Built, c3 with it** (the ninety-ninth session), engine and tool together, since the engine's half changes what
+     every generated game lays:
+     - **The frame tier.** `Mesh` holds `source`, a `MeshSource`, whose default is `Shape(Box)`, and answers its
+       model's `Asset<Model>` by `model()`, none for a shape. It is 12 bytes, where it was 4: the enum's 4-byte tag,
+       then a model's slot and its mesh's place. `Mesh` requires `kyoten::world::Transform` alone. `DrawnMesh`'s
+       material is an `Optional<Material>`, none for an entity holding no `Material`.
+     - **The content tier lifts and sets the source,** so the build and the loader refuse in the same words.
+       - `liftMeshSource` lifts `shape`, `model` and `mesh` out of each tree, lowest layer first, the highest
+         writing any of them taking the source whole.
+       - It refuses in each layer: both forms; `model` or `mesh` alone; a shape no `MeshShape` has, naming the ones
+         it has; a path or a name of the wrong form; and `source`, the wire form.
+       - Once the component is laid, `meshSourceOf` turns the model's path to its file's slot, as an `Asset` field's
+         is, and the mesh's name to its place in the file through `meshNamed`, which refuses a name the file does not
+         hold, naming its meshes, and one it holds more than once, naming both places.
+       - A game whose records name no model reads none: its loader calls `meshShapeOf` instead, which refuses a model
+         a later content layer writes, saying the game reads none. Settled with it, for the owner to object to, since it
+         keeps a game drawing only shapes from linking `Model`'s store and reader. A mod drawing a model in such a game
+         is a roadmap row of its own when it is wanted, with the mods themselves.
+       - `ManifestEntry` lists the file's mesh names, and the manifest is format 2.
+     - **The platform** draws a shape with no `Material` in the missing material: one `MeshBasicMaterial` of (1, 0, 1),
+       made the first time a mesh needs it and shared since. A model's mesh is still drawn as the box until c4.
+     - **The tool** (`tools/kyoten/src/mesh_sources.kama`) reads each `Mesh` of the prefabs, their variants, their
+       children and each placement as the loader will, through the same `liftMeshSource` and `meshNamed`.
+       - It finds the model through the sources, as an `Asset` field's file is found, and reads its mesh names
+         through the content tier's document read, `meshNamesOf` (question 43), keeping them in the hash cache beside
+         the file's hash. The cache is format 2, and a file is read again only when it is hashed again.
+       - The manifest lists the meshes of each model a `Mesh` names, and `[]` for every other file.
+       - A game whose only model is a `Mesh`'s gets a store of models and their reader in its world (`drawModels`).
+         The generated loader hands such a family the asset table, and the world wants a row's model, so its tree
+         appears once the file is held.
+       - The extract lists a family holding no `Material` with none. The records that relied on `Mesh` bringing a
+         `Material` now write `"Material": {}` on the line they had: the hello cube (still 15 lines), fps' `block`,
+         and the fixtures `children` and `drawn`.
+       - Its count line says "1 asset file" in the singular.
+     - **The cases.**
+       - The engine: `mesh_source_tests.kama`, the forms, each refusal, `meshNamed`, `meshSourceOf`, `meshShapeOf`
+         and the wire form, and `draw_tests.kama`'s missing material, 44 cases.
+       - The tool: `modeled` draws the kit's meshes by name, through a variant switching shape to model and back and
+         three placements, its manifest and cache holding the mesh names. The new fixture `meshed` is a game whose one
+         model is a `Mesh`'s. `misfiled` holds each refusal at build, 14 more, including a `.gltf` whose buffer is
+         another file, refused with the loader's reason until c5. `requires`' crate is drawn in the missing magenta.
+       - Each was green on its first run, so its mutations run after the push.
 - **2026-12-23, the owner: question 43, (A), a document read with no GPU in `@kama/graphics`** (the ninety-ninth
   session, raised building c3's tool half; asked in full in the chat, the owner: "Add the GPU-free document read to
   kama-graphics, as recommended").
@@ -1852,6 +1894,21 @@ manifest holds its hash; the id's scheme is still open.
        refusals in the loader's words). `examples/inspect` is built natively with no webgpu, debug and release: the
        C it compiles holds no GPU or window code, it is run on NegativeScaleTest and the Draco Box, and an unused GPU
        import in the document's file fails both legs. 1,688 cases are green natively in debug on 0.9.1126.
+  3. **Built in kyoten, with c3** (the hundredth session, on kama-graphics `6c396ed`):
+     - **The content tier's `meshNamesOf(bytes:)`** gives a model's mesh names from its bytes, through
+       `GLTFDocument.read` with `NoFiles`, refusing in the loader's words. It lives in
+       `engine/src/content/mesh_names.kama`, which imports no GPU type, so a program reaching it compiles no GPU code;
+       the loader still reads a model whole through `ModelReader`.
+     - **The tool reads each model's names through it,** and imports neither `ModelReader` nor `Model`. It is built
+       with no `--webgpu`, as the gate builds it, which at c3 as first written failed for want of `webgpu/webgpu.h`.
+     - **What building it found:** the document read holds a file's references and bounds, as `parse` reads first, but
+       a rule only building the meshes finds, such as a skin's joints or a primitive's influences, is `parse`'s alone.
+       So a file broken only so passes the build and is refused when the game loads it, with the loader's reason. The
+       corpus's 57 files refuse alike under both reads (question 43's item 2), so none is broken only so.
+     - **Held by** four engine cases, `meshNamesOf`'s: each name in the file's order, as the loader's reader names
+       them; "" for a mesh the file names not, and a name two meshes give kept at each; a file glTF refuses, refused in
+       the loader's words; and a `.gltf` whose buffers are other files, refused so until c5. The tool's `requires` (165
+       cases) and `refusal` (224) groups are green on it natively in debug.
 - **2026-12-24, the owner: question 45, (A), each model carried in the render list as an event** (the hundredth
   session, raised laying out c4 from the code; asked in full in the chat, then again after a second read of the peers
   at the owner's word, "I would like to get a bit more info on how other peers do this and what is the production

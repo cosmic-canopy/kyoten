@@ -4,11 +4,23 @@
 // kama's query, and `kyoten::content`'s reader, the one `AssetReader<Model>`, is the generated world's. Run natively, the
 // generated `run` reads the file, the reader parses it through `@kama/graphics` into the frame tier's `Model` before the
 // first step, and a processor reads each mesh from the kind's store. Two tags, a kind of the game's own, are read by
-// the world's one reader of it, made once, which counts what it reads.
+// the world's one reader of it, made once, which counts what it reads. A `Mesh` draws a built-in shape or one of the
+// kit's meshes by the name its file gives it, prefabs, variants and placements each writing its source whole
+// (content-delivery-tool.md § Decided, 2026-12-23, question 41), and the meshed fixture's `Mesh` is its game's one model.
 
 import { Tally, Setup, Ran, read, erase, eraseDir, ranAs, none, install, toTheGame, std::collections::DynamicArray };
 
-export { modeledTests };
+export { modeledTests, meshedTests };
+
+// The run's options of a native run with no window and no drawing, quitting after two steps.
+fn DynamicArray<string> quietTwoSteps() {
+    DynamicArray<string> played = DynamicArray.empty();
+    played.add(item: "--no-window");
+    played.add(item: "--no-draw");
+    played.add(item: "--quit-after");
+    played.add(item: "2");
+    return played;
+}
 
 fn string printed(const ref Ran ran, const ref string line) { return ran.says(what: line) ? "" : copy ran.said(); }
 
@@ -23,15 +35,33 @@ unsafe fn void modeledTests(ref Tally t, ref Setup s) {
     string manifest = read(path: s.fixture(at: "modeled/out/kyoten/assets/modeled.json"));
     t.verdict(name: "modeled: the game's manifest lists the model's file",
               why: manifest.contains(substring: "\"models/kit.glb\":") ? "" : "wrote " + manifest);
+    // The mesh names of a model a `Mesh` names, in the file's order, which the loader turns a name into its place by.
+    t.verdict(name: "modeled: and the names of its meshes, in the file's order, since a `Mesh` names one",
+              why: manifest.contains(substring: "\"meshes\":[\"crate\",\"barrel\",\"plank\",\"dust\"]") ? "" : "wrote " + manifest);
+    t.verdict(name: "modeled: a file no `Mesh` names lists no meshes",
+              why: manifest.contains(substring: "\"tags/first.tag\":") && manifest.contains(substring: "\"meshes\":[]") ? "" : "wrote " + manifest);
+    string cache = read(path: s.fixture(at: "modeled/out/kyoten/hashes.json"));
+    t.verdict(name: "modeled: the hash cache keeps a model's mesh names beside its hash, so it is read again only when it is hashed again",
+              why: cache.contains(substring: "\"modeled\":true,\"meshes\":[\"crate\",\"barrel\",\"plank\",\"dust\"]") ? "" : "wrote " + cache);
+    Ran again = s.kyoten(command: "generate", game: "modeled", more: none());
+    ranAs(t: t, name: "modeled: generated again, nothing is hashed again", r: again, want: 0, says: "kyoten: 3 asset files named, 0 hashed");
+    string kept = read(path: s.fixture(at: "modeled/out/kyoten/assets/modeled.json"));
+    t.verdict(name: "modeled: and the manifest lists the model's meshes from the cache",
+              why: kept == manifest ? "" : "wrote " + kept);
     string world = read(path: s.fixture(at: "modeled/src/modeled.world.generated.kama"));
     t.verdict(name: "modeled: the generated world reads a model through its reader, kyoten::content's",
               why: world.contains(substring: "ModelReader reader_Model = ModelReader.make();") ? "" : "it reads it otherwise");
+    string passes = read(path: s.fixture(at: "modeled/src/modeled.passes.generated.kama"));
+    t.verdict(name: "modeled: a family holding a `Mesh` and no `Material` is listed with none, drawn in its source's own",
+              why: passes.contains(substring: "material: Optional::None, ") ? "" : "it lists it otherwise");
+    t.verdict(name: "modeled: a row's `Mesh` wants its model from the store, so its tree waits for it",
+              why: world.contains(substring: "if (this.store_Model.want(asset: model_mesh))") ? "" : "it wants it otherwise");
+    string loader = read(path: s.fixture(at: "modeled/src/modeled.generated.kama"));
+    t.verdict(name: "modeled: the loader lifts a `Mesh`'s source and sets it once it is laid, its model to its file",
+              why: loader.contains(substring: "LiftedSource source_mesh = liftMeshSource(")
+                   && loader.contains(substring: "= meshSourceOf(lifted: source_mesh, table: assets, laid: ") ? "" : "it lays it otherwise");
 
-    DynamicArray<string> played = DynamicArray.empty();
-    played.add(item: "--no-window");
-    played.add(item: "--no-draw");
-    played.add(item: "--quit-after");
-    played.add(item: "2");
+    DynamicArray<string> played = quietTwoSteps();
     Ran run = s.kyoten(command: "run", game: "modeled", more: toTheGame(flags: none(), options: played));
     ranAs(t: t, name: "modeled: natively, the model's file read by its reader before the first step, a processor reads each mesh by the file's name",
           r: run, want: 0, says: "model: mesh crate, 24 vertices 36 indices");
@@ -49,4 +79,41 @@ unsafe fn void modeledTests(ref Tally t, ref Setup s) {
               why: printed(ran: run, line: "tag: read as number 1") + printed(ran: run, line: "tag: read as number 2"));
     t.verdict(name: "modeled: and the prop never appears before its model is held",
               why: run.says(what: "model: none") ? run.said() : "");
+    // What each labelled `Mesh` draws, its source written whole (content-delivery-tool.md § Decided, 2026-12-23,
+    // question 41).
+    t.verdict(name: "modeled: a prefab's `Mesh` draws one of a model's meshes, by the name its file gives it",
+              why: printed(ran: run, line: "mesh 1: model mesh crate"));
+    t.verdict(name: "modeled: a prefab's `Mesh` draws a built-in shape",
+              why: printed(ran: run, line: "mesh 2: shape Box"));
+    t.verdict(name: "modeled: a variant switches its base's shape to a model's mesh",
+              why: printed(ran: run, line: "mesh 3: model mesh barrel"));
+    t.verdict(name: "modeled: and a variant of it switches back to a shape, with no null",
+              why: printed(ran: run, line: "mesh 4: shape Box"));
+    t.verdict(name: "modeled: a placement switches its prefab's shape to a model's mesh",
+              why: printed(ran: run, line: "mesh 5: model mesh plank"));
+    t.verdict(name: "modeled: a placement switches its prefab's model to a shape",
+              why: printed(ran: run, line: "mesh 6: shape Box"));
+    t.verdict(name: "modeled: a placement writing no source keeps its prefab's",
+              why: printed(ran: run, line: "mesh 7: model mesh barrel"));
+    t.verdict(name: "modeled: a model's mesh never appears before its model is held",
+              why: run.says(what: "model not held") ? run.said() : "");
+}
+
+// A `Mesh` drawing one of a model's meshes in a game naming no `Asset<Model>` and no processor reading models: the
+// world keeps their store for it alone, with kyoten::content's reader, and the entity appears once its model is held.
+unsafe fn void meshedTests(ref Tally t, ref Setup s) {
+    install(t: t, s: s, game: "meshed");
+    eraseDir(path: s.fixture(at: "meshed/src/generated"));
+    eraseDir(path: s.fixture(at: "meshed/out/kyoten/assets"));
+    erase(path: s.fixture(at: "meshed/out/kyoten/hashes.json"));
+    Ran made = s.kyoten(command: "generate", game: "meshed", more: none());
+    ranAs(t: t, name: "meshed: `kyoten generate`, a `Mesh` naming a model, the game's one, which is named and hashed",
+          r: made, want: 0, says: "kyoten: 1 asset file named, 1 hashed");
+    string world = read(path: s.fixture(at: "meshed/src/meshed.world.generated.kama"));
+    t.verdict(name: "meshed: the world keeps a store of models for the `Mesh` alone, read by kyoten::content's reader",
+              why: world.contains(substring: "ModelReader reader_Model = ModelReader.make();")
+                   && world.contains(substring: "store_Model") ? "" : "it keeps none");
+    Ran run = s.kyoten(command: "run", game: "meshed", more: toTheGame(flags: none(), options: quietTwoSteps()));
+    ranAs(t: t, name: "meshed: natively, the entity appears once its model is held, drawing the mesh at the name's place in the file",
+          r: run, want: 0, says: "meshed: mesh 1 of a model");
 }

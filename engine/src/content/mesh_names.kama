@@ -1,0 +1,28 @@
+// kyoten::content::meshNamesOf — the names a model's file gives its meshes, read with no GPU
+// (content-delivery-tool.md § Decided, 2026-12-23, question 43): through `@kama/graphics`' `GLTFDocument.read`, which
+// `GLTFLoader.parse` reads first, so a file it refuses is refused in the loader's words. It is the build's read: the
+// `kyoten` tool checks the mesh a record names with it, and links no GPU code, since kama reaches a dependency's files
+// by what each imports and this file imports no GPU type. The loader reads a model whole through `ModelReader`.
+//
+// It reads a file's buffers and holds each reference and bound to what it points into, and reads no image, which the
+// loader reads past as a notice when it cannot. A rule only building the meshes finds is the loader's alone, said when
+// the game loads the file.
+
+import { std::collections::DynamicArray, std::memory::Owned, graphics::loaders::GLTFDocument,
+         graphics::loaders::GLTFError, graphics::loaders::NoFiles };
+
+export { meshNamesOf };
+
+// Each mesh's name in the file's order, "" for one the file names not, a name two meshes give kept at each; or why the
+// file is not a model glTF reads, a `.gltf` whose buffers are other files among them until part 2's c5 hands it them.
+fn Result<DynamicArray<string>, Owned<Error>> meshNamesOf(const ref DynamicArray<uint8> bytes) {
+    NoFiles none = NoFiles.make();
+    Result<GLTFDocument, GLTFError> read = GLTFDocument.read(bytes: bytes.view(), resolver: none);
+    match (give read) {
+        case Ok(value: document): { return Result::Ok(value: copy document.meshNames()); }
+        case Err(error: e): {
+            Owned<Error> why = give e;
+            return Result::Err(error: give why);
+        }
+    };
+}

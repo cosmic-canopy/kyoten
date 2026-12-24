@@ -3,13 +3,14 @@
 // and a processor reads it from its kind's store: each mesh by the file's name, its primitives and their vertices. A
 // tag, a kind of the game's own, is read by a reader that counts what it reads, the world's one for the kind, made once
 // beside its store, so the second file it reads is its second (content-delivery-tool.md § Decided, 2026-12-22,
-// question 33).
+// question 33). A `Mesh` draws a built-in shape or one of a model's meshes, by the name its file gives it, prefabs,
+// variants and placements each writing its source whole (2026-12-23, question 41): each labelled one says which.
 
 import { core::println, kyoten::frame::Asset, kyoten::frame::Assets, kyoten::frame::Model, kyoten::frame::ModelMesh,
-         kyoten::frame::ModelPrimitive, kyoten::frame::AssetKind, kyoten::frame::AssetReader,
-         std::collections::DynamicArray, std::memory::Owned };
+         kyoten::frame::ModelPrimitive, kyoten::frame::AssetKind, kyoten::frame::AssetReader, kyoten::frame::Mesh,
+         kyoten::frame::MeshSource, kyoten::frame::MeshShape, std::collections::DynamicArray, std::memory::Owned };
 
-export { Prop, showModel, Tag, TagReader, Tagged, showTag };
+export { Prop, showModel, Tag, TagReader, Tagged, showTag, Label, showMesh };
 
 @generate(Serializable, Deserializable)
 type value Prop {
@@ -56,6 +57,26 @@ type resource TagReader implements AssetReader<Tag>, Sendable {
 type value Tagged {
     @field public Asset<Tag> tag;
     public default ctor make() { this.tag = Asset::<Tag>.none(); }
+}
+
+// Which entity a line is about.
+@generate(Serializable, Deserializable)
+type value Label {
+    @field public int32 id = 0;
+    public default ctor make() { }
+}
+
+// What a labelled `Mesh` draws: its shape, or the mesh of a held model at the place its source names, by the name the
+// file gives it.
+fn void showMesh(const ref Mesh m, const ref Label l, const ref Assets<Model> models) {
+    int32 id = l.id;
+    string line = match (m.source) {
+        case Shape(shape: s): "mesh ${id}: shape Box";
+        case Model(model: a, mesh: i): models.has(asset: a)
+            ? "mesh ${id}: model mesh " + models.getRef(asset: a).meshes()[cast<isize>(i)].name()
+            : "mesh ${id}: model not held";
+    };
+    println(s: give line);
 }
 
 // Which of its reader's reads made the tag.

@@ -1,1 +1,6 @@
-{ "place": {} }
+{ "place": {
+    "plank": { "prefab": "box", "values": { "Mesh": { "model": "models/kit.glb", "mesh": "plank" }, "Label": { "id": 5 } },
+               "note": "a placement switching its prefab's shape to a model's mesh" },
+    "boxed": { "prefab": "crate", "values": { "Mesh": { "shape": "Box" }, "Label": { "id": 6 } },
+               "note": "a placement switching its prefab's model to a shape" },
+    "kept": { "prefab": "barrel", "values": { "Label": { "id": 7 } }, "note": "a placement writing no source keeps its prefab's" } } }

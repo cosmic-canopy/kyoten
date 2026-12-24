@@ -60,15 +60,15 @@ unsafe fn void requiresTests(ref Tally t, ref Setup s) {
           ok: pair.contains(substring: "// Required by `requires::parts::Left`.\n    public Right right;"),
           why: "prefabs.kama: " + prefabs);
     // The engine's render components (rendering.md § Decided, 2026-11-27, step 9's kyoten half): the frame tier's `Mesh`
-    // requires the world tier's `Transform` and the frame tier's `Material`, so a prefab listing only a mesh is drawn.
+    // requires the world tier's `Transform`, so a prefab listing only a mesh is drawn, and no `Material`, so it is drawn in
+    // the missing magenta (content-delivery-tool.md § Decided, 2026-12-22, question 34).
     string crate = typeText(text: prefabs, name: "CratePrefab");
-    check(t: t, name: "requires: the engine's Mesh, which requires the interface `Transform`, brings the world kind, `WorldTransform`, the world tier's, and a Material, the frame tier's, each saying so",
-          ok: crate.contains(substring: "// Required by `kyoten::frame::Mesh`.\n    public Material material;")
-              && crate.contains(substring: "// Required by `kyoten::frame::Mesh`.\n    public WorldTransform worldTransform;")
-              && crate.contains(substring: "\n    public Mesh mesh;"),
+    check(t: t, name: "requires: the engine's Mesh, which requires the interface `Transform`, brings the world kind, `WorldTransform`, the world tier's, saying so, and no Material",
+          ok: crate.contains(substring: "// Required by `kyoten::frame::Mesh`.\n    public WorldTransform worldTransform;")
+              && crate.contains(substring: "\n    public Mesh mesh;") && !crate.contains(substring: "Material"),
           why: "prefabs.kama: " + prefabs);
-    check(t: t, name: "requires: loaded, a prefab listing only a mesh is a unit box in the lit default material",
-          ok: ran.says(what: "requires loaded: crate's mesh a box true, its roughness 0.5, its scale 1"), why: ran.said());
+    check(t: t, name: "requires: loaded, a prefab listing only a mesh is a unit box",
+          ok: ran.says(what: "requires loaded: crate's mesh a box true, its scale 1"), why: ran.said());
     string lens = typeText(text: prefabs, name: "LensPrefab");
     string beam = typeText(text: prefabs, name: "BeamPrefab");
     check(t: t, name: "requires: the engine's Camera and Light each bring a WorldTransform for their `Transform` requirement, saying so",

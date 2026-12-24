@@ -530,8 +530,41 @@ unsafe fn void misfiledFixture(ref Tally t, ref Setup s) {
          words: allOf(a: sound + "`misfiled::sound::HushedReader` reads `misfiled::sound::Hushed`'s files, and the generated world makes it as it is made, by `make()`: declare `public ctor make()`", b: "", c: ""));
     says(t: t, name: "misfiled: a reader its file does not export is refused", r: m,
          words: allOf(a: sound + "`misfiled::sound::KeptReader` reads `misfiled::sound::Kept`'s files, and the generated world imports it: export it from its file", b: "", c: ""));
+    // What a `Mesh` draws, as records write it (content-delivery-tool.md § Decided, 2026-12-22, question 35, and
+    // 2026-12-23, question 41): each form refused at build in the loader's own words, its model read for its mesh names.
+    string meshed = content + "prefab `";
+    says(t: t, name: "misfiled: a `Mesh` writing both forms is refused, naming each", r: m,
+         words: allOf(a: meshed + "both`, `Mesh` writes `shape` beside `model` and `mesh`, and draws one or the other: write `shape` alone, or `model` and `mesh`", b: "", c: ""));
+    says(t: t, name: "misfiled: a `Mesh`'s model without its mesh is refused", r: m,
+         words: allOf(a: meshed + "unmeshed`, `Mesh`: `model` names a file without `mesh`, the one of its meshes drawn: write both, as `\"model\": \"models/kit.glb\", \"mesh\": \"crate\"`", b: "", c: ""));
+    says(t: t, name: "misfiled: a `Mesh`'s mesh without its model is refused", r: m,
+         words: allOf(a: meshed + "unmodeled`, `Mesh`: `mesh` names one of a model's meshes without `model`, its file: write both, as a layer changing the mesh writes its model too", b: "", c: ""));
+    says(t: t, name: "misfiled: a placement's mesh without its model is refused, though its prefab draws a shape", r: m,
+         words: allOf(a: "content/scenes/yard/zone.0.0.records.json: placement `halved`, `Mesh`: `mesh` names one of a model's meshes without `model`, its file", b: "", c: ""));
+    says(t: t, name: "misfiled: a shape the engine has not built is refused, naming the shapes it has", r: m,
+         words: allOf(a: meshed + "round`, `Mesh`: `shape` \"Sphere\": `Sphere` is not a `MeshShape`: expected `Box`", b: "", c: ""));
+    says(t: t, name: "misfiled: a `Mesh` writing `source`, the wire form, is refused, naming the record forms", r: m,
+         words: allOf(a: meshed + "sourced`, `Mesh`: `source` is how a save holds what it draws, by its file's slot: a record writes `shape`, as `\"shape\": \"Box\"`, or `model` and `mesh`", b: "", c: ""));
+    says(t: t, name: "misfiled: a mesh the model does not hold is refused, naming its meshes, once for its prefab and the variant laid from it", r: m,
+         words: allOf(a: meshed + "lidded`, `Mesh`: `mesh` names `lid`, which `models/kit.glb` does not hold: its meshes are `crate`, `barrel`, `plank` and `dust`", b: "", c: ""));
+    says(t: t, name: "misfiled: a placement's mesh the model does not hold is refused at build", r: m,
+         words: allOf(a: "content/scenes/yard/zone.0.0.records.json: placement `remeshed`, `Mesh`: `mesh` names `lid`, which `models/kit.glb` does not hold", b: "", c: ""));
+    says(t: t, name: "misfiled: a mesh the model holds twice is refused, naming both places", r: m,
+         words: allOf(a: meshed + "doubled`, `Mesh`: `mesh` names `crate`, which `models/twice.glb` holds more than once, as its meshes 0 and 2: name each once in the file, so which is drawn never rests on their order", b: "", c: ""));
+    says(t: t, name: "misfiled: a mesh written by its place rather than its name is refused", r: m,
+         words: allOf(a: meshed + "counted`, `Mesh`: `mesh` holds the name of one of the model's meshes, written as a string, and it is 2", b: "", c: ""));
+    says(t: t, name: "misfiled: a `Mesh`'s model no content folder holds is refused, as an `Asset` field's is", r: m,
+         words: allOf(a: meshed + "gone`, `Mesh`: `model` names `models/gone.glb`, which no content folder holds as a file", b: "", c: ""));
+    says(t: t, name: "misfiled: a `Mesh`'s model `Model` does not read is refused, naming what it reads", r: m,
+         words: allOf(a: meshed + "texted`, `Mesh`: `model` names `sounds/step.ogg`, which its kind `kyoten::frame::Model` does not read: it reads `glb gltf`", b: "", c: ""));
+    says(t: t, name: "misfiled: a file that cannot be read as a model is refused, with the reader's reason", r: m,
+         words: allOf(a: meshed + "broken`, `Mesh`: `model` names `models/broken.glb`, which cannot be read as a model: glTF:", b: "", c: ""));
+    says(t: t, name: "misfiled: a `.gltf` whose buffer is another file is refused, with the loader's reason, as the loader reads none yet", r: m,
+         words: allOf(a: meshed + "split`, `Mesh`: `model` names `models/split.gltf`, which cannot be read as a model: glTF, at /buffers/0/uri:", b: "split.bin", c: ""));
+    t.verdict(name: "misfiled: a `Mesh` drawing a built-in shape passes",
+              why: m.said().contains(substring: "prefab `boxy`") ? m.said() : "");
     t.verdict(name: "misfiled: each is refused once, and nothing else",
-              why: m.said().contains(substring: "kyoten: 21 refused") ? "" : m.said());
+              why: m.said().contains(substring: "kyoten: 35 refused") ? "" : m.said());
     t.verdict(name: "misfiled: a refusal writes no manifest",
               why: has(path: s.fixture(at: "misfiled/out/kyoten/assets")) ? "it wrote the manifests" : "");
 }

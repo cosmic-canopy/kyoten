@@ -1,6 +1,7 @@
 // A content layer's files, as the stack names them (content-delivery-tool.md § Decided, 2026-12-19, questions 16, 17,
 // 20 and 21). A record writes an `Asset<K>` field as a file's path inside the content folder; each source's asset
-// manifest lists the files of its own that a record names, with each one's SHA-256 and size; and the stack's table
+// manifest lists the files of its own that a record names, with each one's SHA-256 and size, and a model's mesh names
+// (2026-12-22, question 35); and the stack's table
 // resolves each path to the highest source listing it, so a developer's `local` source, a DLC's or a mod's replaces a
 // file whole without touching a record, as a higher layer replaces a record by key.
 //
@@ -10,13 +11,18 @@
 // - **The table's slots** are its paths' places, sorted bytewise, so one stack gives the same slots on every run, peer
 //   and replay. A handle holds its file's slot, `assetNamed`, and a path the table lacks is refused, naming
 //   `kyoten generate`, since a record edited after it names a file no manifest lists.
+// - **A `Mesh`'s source** is set from what its records wrote, `meshSourceOf`: a model's path to its file's slot, and a
+//   mesh's name to its place in the file through the manifest's mesh names, `meshNamed`, which the build refuses by too
+//   (2026-12-23, question 41).
 
 import { std::collections::DynamicArray, std::collections::SortedMap, std::memory::Owned,
          std::serialization::text::json::JsonValue, std::serialization::text::json::deserializeJsonBuffer,
          std::io::IoError, std::fs::readText, kyoten::frame::Asset, kyoten::frame::AssetKind, kyoten::frame::FileAsk,
-         LoadRefusals, LayerStack, LiftedName, readTree };
+         kyoten::frame::Mesh, kyoten::frame::MeshSource, kyoten::frame::Model, LoadRefusals, LayerStack, LiftedName,
+         LiftedSource, readTree, listed };
 
-export { assetPathRefusal, ManifestEntry, AssetManifest, manifestOf, readManifest, AssetTable, assetNamed };
+export { assetPathRefusal, ManifestEntry, AssetManifest, manifestOf, readManifest, AssetTable, assetNamed, meshNamed,
+         meshSourceOf, meshShapeOf };
 
 // Why `path` is no path of a file inside a content folder, as a clause a refusal ends with ("which starts with `/`:
 // …"), or "" when it is one. `path` is not empty: an empty one is refused before it is read.
@@ -41,24 +47,29 @@ fn string assetPathRefusal(const ref string path) {
     return "";
 }
 
-// One file of a manifest: its SHA-256, in lowercase hex, and its size in bytes.
+// One file of a manifest: its SHA-256, in lowercase hex, its size in bytes, and, for a model a `Mesh` names, the names its
+// file gives its meshes, in its order, a mesh with none as "" (content-delivery-tool.md § Decided, 2026-12-22, question
+// 35), else none.
 @generate(Serializable, Deserializable)
 type resource ManifestEntry {
     @field(name: "sha256") string shaHex = "";
     @field(name: "size") int64 byteCount = 0;
+    @field(name: "meshes") DynamicArray<string> meshList = DynamicArray.empty();
 
     public default ctor empty() { }
-    public ctor of(string sha256, int64 size) {
+    public ctor of(string sha256, int64 size, DynamicArray<string> meshes) {
         this.shaHex = give sha256;
         this.byteCount = size;
+        this.meshList = give meshes;
     }
 
     public const fn const ref string sha256() { return this.shaHex; }
     public const fn int64 size() { return this.byteCount; }
+    public const fn const ref DynamicArray<string> meshes() { return this.meshList; }
 }
 
-// The manifest's format, which a manifest of another is refused for.
-fn int64 manifestFormat() { return 1; }
+// The manifest's format, which a manifest of another is refused for: 2 since a file's entry holds its mesh names.
+fn int64 manifestFormat() { return 2; }
 
 // One source's asset manifest: its format, the source's name, and each file of its own a record names, by its path.
 @generate(Serializable, Deserializable)
@@ -170,6 +181,7 @@ type resource AssetTable {
     DynamicArray<isize> sourceList = DynamicArray.empty();
     DynamicArray<string> shaList = DynamicArray.empty();
     DynamicArray<int64> sizeList = DynamicArray.empty();
+    DynamicArray<DynamicArray<string>> meshLists = DynamicArray.empty();
 
     // The table of `manifests`, one a source, lowest first, as the stack holds its sources.
     public unsafe ctor of(const ref DynamicArray<AssetManifest> manifests) {
@@ -186,6 +198,7 @@ type resource AssetTable {
             this.sourceList.add(item: from);
             this.shaList.add(item: copy manifests[from].files().getRef(key: p).sha256());
             this.sizeList.add(item: manifests[from].files().getRef(key: p).size());
+            this.meshLists.add(item: copy manifests[from].files().getRef(key: p).meshes());
             this.pathList.add(item: give p);
             slot = slot + 1;
         }
@@ -206,6 +219,8 @@ type resource AssetTable {
     public const fn const ref string sha256At(uint32 slot) { return this.shaList[cast<isize>(slot)]; }
     // The size in bytes the file at a slot must have.
     public const fn int64 sizeAt(uint32 slot) { return this.sizeList[cast<isize>(slot)]; }
+    // The mesh names of the file at a slot, as its manifest lists them: none for a file no `Mesh` names.
+    public const fn const ref DynamicArray<string> meshesAt(uint32 slot) { return this.meshLists[cast<isize>(slot)]; }
     // The ask for the file at a slot, from `stack`, the stack whose manifests made the table: the source holding it,
     // its path there, the name a refusal gives it (its source's name and its path, as a records file's is), and the size
     // and SHA-256 its manifest lists.
@@ -229,4 +244,75 @@ fn Asset<K> assetNamed<K: AssetKind<K>>(const ref AssetTable table, const ref Li
     no.add(where: lifted.file(), what: lifted.said() + " names `" + lifted.name()
                                    + "`, which the asset manifest does not list: run `kyoten generate`");
     return Asset::<K>.none();
+}
+
+// The place in its file of the mesh `mesh` names, one of `meshes`, the names the file `model` names gives its meshes, in
+// its order (content-delivery-tool.md § Decided, 2026-12-22, question 35): None, refused where `mesh` was written, when
+// the file holds no mesh of that name, naming those it holds, or holds more than one, since which is drawn would then
+// rest on their order, which a re-export changes. A mesh with no name cannot be placed. The build and the loader each
+// resolve a name by it, so the two refuse in the same words.
+fn Optional<uint32> meshNamed(const ref DynamicArray<string> meshes, const ref LiftedName model, const ref LiftedName mesh,
+                              ref LoadRefusals no) {
+    DynamicArray<isize> places = DynamicArray.empty();
+    DynamicArray<string> named = DynamicArray.empty();
+    isize i = 0;
+    while (i < meshes.length()) {
+        if (meshes[i] == mesh.name()) { places.add(item: i); }
+        if (!meshes[i].isEmpty()) { named.add(item: copy meshes[i]); }
+        i = i + 1;
+    }
+    if (places.length() == 1) { return Optional::Some(value: cast<uint32>(places[0])); }
+    string said = mesh.said() + " names `" + mesh.name() + "`, which `" + model.name() + "`";
+    if (places.length() == 0) {
+        string these = named.length() == 0 ? "it holds no mesh with a name, and a mesh with none cannot be placed"
+            : named.length() == 1 ? "its mesh is " + listed(items: named)
+            : "its meshes are " + listed(items: named);
+        no.add(where: mesh.file(), what: said + " does not hold: " + these);
+        return Optional::None;
+    }
+    string at = "";
+    isize k = 0;
+    while (k < places.length()) {
+        if (k > 0) { at = at + (k == places.length() - 1 ? " and " : ", "); }
+        isize place = places[k];
+        at = at + "${place}";
+        k = k + 1;
+    }
+    no.add(where: mesh.file(), what: said + " holds more than once, as its meshes " + at + ": name each once in the file, so which is drawn never rests on their order");
+    return Optional::None;
+}
+
+// `laid`, a `Mesh` laid from its records, with its source set as `lifted` says (content-delivery-tool.md § Decided,
+// 2026-12-23, question 41): kept where no layer wrote one, a shape as written, and a model's mesh as its file's slot in
+// `table` and the mesh's place in the file. A file the table lacks, or a mesh the file does not hold once, is refused
+// where it was written, and the source is kept.
+fn Mesh meshSourceOf(const ref LiftedSource lifted, const ref AssetTable table, Mesh laid, ref LoadRefusals no) {
+    if (lifted.isNone()) { return laid; }
+    if (!lifted.isModel()) {
+        laid.source = MeshSource::Shape(shape: lifted.shape());
+        return laid;
+    }
+    Asset<Model> file = assetNamed::<Model>(table: table, lifted: lifted.model(), no: no);
+    if (file.slot() == Asset::<Model>::noneSlot) { return laid; }
+    Optional<uint32> place = meshNamed(meshes: table.meshesAt(slot: file.slot()), model: lifted.model(), mesh: lifted.mesh(),
+                                       no: no);
+    match (place) {
+        case Some(value: at): { laid.source = MeshSource::Model(model: file, mesh: at); }
+        case None: { }
+    };
+    return laid;
+}
+
+// The same, for a game whose build read no model, since none of its own records named one: a shape set, and a model's
+// mesh, which a mod's records may write, refused where it was written, since the game holds no store of models to draw
+// it from.
+fn Mesh meshShapeOf(const ref LiftedSource lifted, Mesh laid, ref LoadRefusals no) {
+    if (lifted.isNone()) { return laid; }
+    if (lifted.isModel()) {
+        no.add(where: lifted.model().file(), what: lifted.model().said() + " names `" + lifted.model().name()
+                                                   + "`, a model, and this game reads none, since none of its own records named one as it was built: name a model in its records, and build it again");
+        return laid;
+    }
+    laid.source = MeshSource::Shape(shape: lifted.shape());
+    return laid;
 }

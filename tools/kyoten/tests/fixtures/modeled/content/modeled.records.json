@@ -1,6 +1,13 @@
-{ "app": { "start": ["kit", "first", "second"], "firstScene": "yard" },
+{ "app": { "start": ["kit", "first", "second", "crate", "box", "barrel", "rebox"], "firstScene": "yard" },
   "prefabs": {
     "kit": { "WorldTransform": {}, "Prop": { "model": "models/kit.glb" },
              "note": "names a model, read by the engine's reader before the first step" },
     "first": { "Tagged": { "tag": "tags/first.tag" }, "note": "a tag, read by the game's own reader" },
-    "second": { "Tagged": { "tag": "tags/second.tag" }, "note": "another, read by the same reader" } } }
+    "second": { "Tagged": { "tag": "tags/second.tag" }, "note": "another, read by the same reader" },
+    "crate": { "WorldTransform": {}, "Mesh": { "model": "models/kit.glb", "mesh": "crate" }, "Label": { "id": 1 },
+               "note": "one of a model's meshes, by the name its file gives it, drawn in the file's own materials" },
+    "box": { "WorldTransform": {}, "Mesh": { "shape": "Box" }, "Label": { "id": 2 }, "note": "a built-in shape" },
+    "barrel": { "from": "box", "Mesh": { "model": "models/kit.glb", "mesh": "barrel" }, "Label": { "id": 3 },
+                "note": "a variant switching its base's shape to a model's mesh, its source written whole" },
+    "rebox": { "from": "barrel", "Mesh": { "shape": "Box" }, "Label": { "id": 4 },
+               "note": "a variant of that switching back to a shape, with no null" } } }

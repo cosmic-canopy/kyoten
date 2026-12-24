@@ -1,8 +1,11 @@
 // kyoten::frame::Material — how an entity's surface looks: the standard lit material, metallic and rough (the first
 // slice's step 9, KYR-9; rendering.md § Decided, 2026-11-07, question 2's first cut, and 2026-11-27, step 9's kyoten
-// half). A `Mesh` requires one, so its defaults are the lit default material every drawn entity has unless a record says
-// otherwise (rendering question 3): white, not metallic, half rough. A record holds only what differs:
-// `"Material": { "color": { "r": 0.9, "g": 0.2, "b": 0.1 }, "roughness": 0.3 }`.
+// half). Its defaults are the lit default material (rendering question 3): white, not metallic, half rough, which a record
+// writes as `"Material": {}`, and a record holds only what differs:
+// `"Material": { "color": { "r": 0.9, "g": 0.2, "b": 0.1 }, "roughness": 0.3 }`. A `Mesh` no longer requires one
+// (content-delivery-tool.md § Decided, 2026-12-22, question 34): a shape with none is drawn in the missing magenta,
+// unlit (2026-12-23, question 42), and a model's mesh with none in the file's own materials, which one written over it
+// replaces, as Godot's `material_override` does.
 //
 // It offers what `@kama/graphics`' standard material draws. The first cut's `texture`, `transparent` and `shader` (a
 // WGSL asset) each join with the row that draws them (KYR-10, KYR-66).

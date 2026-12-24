@@ -2,7 +2,7 @@
 // own. Every 1 Hz one runs at step 0 alone of the steps the fixture runs, and each writes one family's column, so a
 // list tells each column's change apart.
 
-import { core::println, kyoten::frame::Handle, kyoten::frame::Blendable, kyoten::world::WorldTransform, kyoten::frame::Mesh, kyoten::frame::MeshShape, kyoten::frame::Material,
+import { core::println, kyoten::frame::Handle, kyoten::frame::Blendable, kyoten::world::WorldTransform, kyoten::frame::Mesh, kyoten::frame::MeshShape, kyoten::frame::MeshSource, kyoten::frame::Material,
          kyoten::frame::Camera, kyoten::frame::Light, kyoten::frame::Environment, kyoten::frame::Time,
          kyoten::frame::ZoneCoord, std::math::F32Vec3 };
 
@@ -70,7 +70,7 @@ fn void seenAt(const ref WorldTransform t, const ref Slow s) {
 }
 
 fn void fade(ref Material m, const ref Still s) { m.roughness = 0.25; }
-fn void remesh(ref Mesh m, const ref Rock r) { m.shape = MeshShape::Box; }
+fn void remesh(ref Mesh m, const ref Rock r) { m.source = MeshSource::Shape(shape: MeshShape::Box); }
 fn void zoom(ref Camera c) { c.fov = c.fov - 10.0; }
 fn void brighten(ref Light l) { l.intensity = l.intensity + 1.0; }
 fn void dim(ref Environment e) { e.ambientIntensity = e.ambientIntensity + 0.25; }

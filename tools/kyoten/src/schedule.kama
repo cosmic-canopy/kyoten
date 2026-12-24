@@ -43,7 +43,7 @@ import { kyoten::records::Phase, kyoten::records::Store, kyoten::records::Blend,
          kyoten::content::parentOf, familiesFor, spellingsOf, kyoten::content::LoadRefusals, kyoten::content::Subtree,
          std::serialization::text::json::JsonValue };
 
-export { Access, Param, Processor, HookOn, Hook, Group, Schedule, buildSchedule, checkSums, phaseName,
+export { Access, Param, Processor, HookOn, Hook, Group, Schedule, buildSchedule, drawModels, checkSums, phaseName,
          refuseMovingColliders, refuseShapelessBodies, refuseDynamicChildren };
 
 // What a parameter is handed. `LiveRead` is another entity's component read live, `const ref CurrentValue<C>`, and
@@ -213,9 +213,13 @@ type resource Schedule {
     // Each kind read by a type of its own, by full path, to that type's (content-delivery-tool.md § Decided, 2026-12-22,
     // question 33).
     SortedMap<string, string> readerList = SortedMap.empty();
+    // Whether a `Mesh` of the records draws a model's mesh, so the world keeps a store of models and the loader turns each
+    // `Mesh`'s model to its file (content-delivery-tool.md § Decided, 2026-12-23, question 41).
+    bool modelsDrawn = false;
 
     friend buildSchedule[baseRate, worldList, blendList, orders, backendList, settingsList, errorList, combineList,
                          storeList, readerList];
+    friend drawModels[modelsDrawn, storeList, readerList];
     friend checkSums[combineList, ownSumList, sumFieldList];
     friend ratesAndGroups[groupList];
     friend processorsOf[processorList];
@@ -247,6 +251,8 @@ type resource Schedule {
     // Each kind of file the world keeps a store of, by full path, sorted: each kind a component's public `Asset<K>` field
     // names, whose files the loader asks for, and each a processor reads.
     public const fn const ref DynamicArray<string> stores() { return this.storeList; }
+    // Whether a `Mesh` of the records draws a model's mesh; when none does, the game reads no model.
+    public const fn bool drawsModels() { return this.modelsDrawn; }
     // The type that reads the files of the kind at `kind`, by full path, which the world makes as it is made; "" for a
     // kind that reads itself from its bytes, a `kyoten::frame::ReadFromBytes`.
     public const fn string readerOf(const ref string kind) {
@@ -1847,6 +1853,24 @@ unsafe fn Schedule buildSchedule(const ref Records r, const ref Index idx, const
         s.storeList.add(item: give k);
     }
     return s;
+}
+
+// A `Mesh` of the records draws a model's mesh, as the checks found at `file`, the first record naming one
+// (content-delivery-tool.md § Decided, 2026-12-23, question 41): the world keeps a store of models, in its place among
+// the kinds, sorted, with its reader, unless an `Asset<Model>` field or a processor already has it keep one.
+fn void drawModels(ref Schedule s, const ref Index idx, const ref string file, ref Refusals no) {
+    s.modelsDrawn = true;
+    string kind = "kyoten::frame::Model";
+    if (s.storeList.contains(item: kind)) { return; }
+    string reader = readerOfKind(kind: kind, file: file, idx: idx, no: no);
+    if (!reader.isEmpty()) { s.readerList.put(key: copy kind, value: copy reader); }
+    // Sorted as `buildSchedule` sorts the kinds, through a sorted map's order.
+    SortedMap<string, bool> kinds = SortedMap.empty();
+    foreach (const ref string k in s.storeList.iterConst()) { kinds.put(key: copy k, value: true); }
+    kinds.put(key: copy kind, value: true);
+    DynamicArray<string> sorted = DynamicArray.empty();
+    foreach (string k in kinds) { sorted.add(item: give k); }
+    s.storeList = give sorted;
 }
 
 // The type that reads the files of the kind at `kind` (content-delivery-tool.md § Decided, 2026-12-22, question 33): ""

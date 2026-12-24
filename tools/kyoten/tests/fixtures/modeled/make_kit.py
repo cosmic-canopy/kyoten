@@ -1,6 +1,6 @@
 """Writes a GLB of our own (no third-party file): a kit of named meshes.
 
-    python -I make_kit.py <out.glb> [--grid N] [--gltf]
+    python -I make_kit.py <out.glb> [--grid N] [--gltf] [--twice]
 
 - "crate": a unit box, one primitive, material "wood";
 - "barrel": two primitives, a box body (material "metal") and a thin lid (material "rim");
@@ -8,7 +8,8 @@
 - "dust": three points, one POINTS primitive with no indices, which `@kama/graphics` reads and does not draw yet, so
   kyoten says its notice with the file's path (kyoten's content-delivery-tool.md § Decided, 2026-12-22, question 39);
 - with --grid N, a "ground" mesh: an N x N grid of quads, (N+1)^2 vertices, for timing a parse.
-- with --gltf, writes <out>.gltf and <out>.bin beside it instead of one GLB.
+- with --gltf, writes <out>.gltf and <out>.bin beside it instead of one GLB;
+- with --twice, names the plank `crate` too, a mesh name the file holds twice, which a record cannot place.
 
 Positions and normals are float32, indices uint32. Each mesh has a node of its own name in scene 0.
 """
@@ -95,6 +96,7 @@ def main():
     out = args[0]
     n = int(args[args.index("--grid") + 1]) if "--grid" in args else 0
     as_gltf = "--gltf" in args
+    twice = "--twice" in args
     b = Builder()
     materials = [
         {"name": "wood", "pbrMetallicRoughness": {"baseColorFactor": [0.6, 0.4, 0.2, 1.0], "metallicFactor": 0.0,
@@ -110,6 +112,8 @@ def main():
         {"name": "plank", "primitives": [b.primitive(box(2, 0.1, 0.3), None)]},
         {"name": "dust", "primitives": [b.points([(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)])]},
     ]
+    if twice:
+        meshes[2]["name"] = "crate"
     if n:
         meshes.append({"name": "ground", "primitives": [b.primitive(grid(n), 0)]})
     while len(b.bin) % 4:

@@ -1,0 +1,5 @@
+// The meshed fixture's main: the game's generated `run`, with the run's options.
+
+import { run };
+
+fn uint8 main() { return run(); }

@@ -14,6 +14,7 @@ import { std::collections::DynamicArray, std::memory::Shared, std::math::F32Vec2
          kyoten::platform::libraryColor,
          graphics::FlatRenderScene, graphics::View, graphics::ViewDrawn, graphics::ViewRect, graphics::Cell, graphics::Background,
          graphics::RenderTarget, graphics::ToneMapping, graphics::Color as LibraryColor,
+         graphics::Material as LibraryMaterial, graphics::MaterialSettings,
          Tally };
 
 export { drawTests };
@@ -32,7 +33,13 @@ fn WorldPlace placeOf(Pose pose) {
 }
 
 fn DrawnMesh meshOf(Handle e, Pose pose, uint32 cuts, Material material, bool entered) {
-    return DrawnMesh.of(entity: e, place: placeOf(pose: pose), cuts: cuts, mesh: Mesh.default(), material: material,
+    return DrawnMesh.of(entity: e, place: placeOf(pose: pose), cuts: cuts, mesh: Mesh.default(),
+                        material: Optional::Some(value: material), entered: entered);
+}
+
+// A drawn mesh whose entity holds no `Material`.
+fn DrawnMesh bareOf(Handle e, Pose pose, bool entered) {
+    return DrawnMesh.of(entity: e, place: placeOf(pose: pose), cuts: 0, mesh: Mesh.default(), material: Optional::None,
                         entered: entered);
 }
 
@@ -162,7 +169,7 @@ unsafe fn void skewCases(ref Tally t) {
     Drawing d = Drawing.make(target: Optional::None);
     RenderFrame list = listOf(whole: true, zone: 16);
     list.addMesh(entry: DrawnMesh.of(entity: entity(slot: 1, generation: 0), place: place, cuts: 0, mesh: Mesh.default(),
-                                     material: Material.default(), entered: true));
+                                     material: Optional::Some(value: Material.default()), entered: true));
     d.apply(list: list);
     F32Vec3 corner = F32Vec3.of(x: 1.0, y: 1.0, z: 0.0);
     F32Vec3 want = place.point(local: corner);
@@ -212,6 +219,48 @@ unsafe fn void materialCases(ref Tally t) {
     isize reddened = d.materialOf(entity: entity(slot: 1, generation: 0));
     t.verdict(name: "Drawing: a material still drawn by another stays when one entity leaves it",
               why: white == a && reddened != a && d.materialCount() == 2 ? "" : "entries ${white} ${reddened} (" + counts(d: d) + ")");
+}
+
+// A shape whose entity holds no `Material` is drawn in the missing magenta, one unlit material of (1, 0, 1) every such mesh
+// shares, outside the table of materials by value (content-delivery-tool.md § Decided, 2026-12-22, question 34, and
+// 2026-12-23, question 42).
+unsafe fn void missingCases(ref Tally t) {
+    Drawing d = Drawing.make(target: Optional::None);
+    RenderFrame list = listOf(whole: true, zone: 16);
+    Pose at = poseAt(zx: 0, x: 0.0, y: 0.0, z: 0.0);
+    list.addMesh(entry: bareOf(e: entity(slot: 0, generation: 0), pose: at, entered: true));
+    list.addMesh(entry: bareOf(e: entity(slot: 3, generation: 0), pose: at, entered: true));
+    d.apply(list: list);
+    isize a = d.materialOf(entity: entity(slot: 0, generation: 0));
+    isize b = d.materialOf(entity: entity(slot: 3, generation: 0));
+    t.verdict(name: "Drawing: two meshes with no Material share the missing magenta, which is in no table",
+              why: a == Drawing::missing && b == Drawing::missing && d.materialCount() == 0 && d.meshCount() == 2
+                   ? "" : "entries ${a} ${b} (" + counts(d: d) + ")");
+    uint32 hex = match (d.missingMaterial()) { case Some(value: m): m.deref().color().hex(); case None: 0; };
+    t.verdict(name: "Drawing: the missing magenta is (1, 0, 1)", why: hex == 16711935 ? "" : "colour ${hex}");
+    MaterialSettings s = MaterialSettings.make();
+    bool drawnWith = false;
+    match (d.materialAt(index: a)) {
+        case Some(value: m): { m.deref().settings(into: s); drawnWith = true; }
+        case None: { }
+    };
+    isize n = s.count();
+    t.verdict(name: "Drawing: the missing magenta is unlit, its one setting its colour, as an instance draws with it",
+              why: drawnWith && n == 1 && s.nameAt(i: 0) == "color" ? "" : "${n} settings");
+
+    RenderFrame dressed = listOf(whole: false, zone: 16);
+    dressed.addMesh(entry: meshOf(e: entity(slot: 3, generation: 0), pose: at, cuts: 0, material: Material.default(), entered: false));
+    d.apply(list: dressed);
+    isize given = d.materialOf(entity: entity(slot: 3, generation: 0));
+    t.verdict(name: "Drawing: a mesh given a Material draws with the table's, the other keeping the missing magenta",
+              why: given >= 0 && d.materialOf(entity: entity(slot: 0, generation: 0)) == Drawing::missing && d.materialCount() == 1
+                   ? "" : "entry ${given} (" + counts(d: d) + ")");
+    RenderFrame bared = listOf(whole: false, zone: 16);
+    bared.addMesh(entry: bareOf(e: entity(slot: 3, generation: 0), pose: at, entered: false));
+    d.apply(list: bared);
+    isize back = d.materialOf(entity: entity(slot: 3, generation: 0));
+    t.verdict(name: "Drawing: a mesh whose Material is taken away draws the missing magenta, and the unused one is dropped",
+              why: back == Drawing::missing && d.materialCount() == 0 ? "" : "entry ${back} (" + counts(d: d) + ")");
 }
 
 // What left is dropped by handle; a whole list drops whatever it does not name; another generation in a slot replaces it.
@@ -418,6 +467,7 @@ unsafe fn void drawTests(ref Tally t) {
     meshCases(t: t);
     skewCases(t: t);
     materialCases(t: t);
+    missingCases(t: t);
     leavingCases(t: t);
     lightCases(t: t);
     cameraCases(t: t);

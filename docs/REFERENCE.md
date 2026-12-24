@@ -271,7 +271,7 @@ fn void turn(Transform t, ref Spin s, const ref Actions input, const ref Time ti
 `content/cube.records.json`, and the scene's one zone, `content/scenes/hello/zone.0.0.records.json`:
 
 ```json
-{ "prefabs":  { "cube": { "Mesh": { "shape": "Box" }, "Spin": { "rate": 2 }, "Actions": { "player": 1 } } },
+{ "prefabs":  { "cube": { "Mesh": { "shape": "Box" }, "Material": {}, "Spin": { "rate": 2 }, "Actions": { "player": 1 } } },
   "bindings": { "faster": { "keyboard": "ArrowUp", "gamepad": "RightShoulder" } } }
 ```
 ```json
@@ -283,7 +283,9 @@ fn void turn(Transform t, ref Spin s, const ref Actions input, const ref Time ti
   manifest's `modules` and their `importsOnly`.
 - **The engine supplies** the defaults as records: a window or canvas, a camera, lights, a lit material, one player
   bound to the local keyboard and first gamepad, and the scene's one zone and its layer, `main`. The app's first scene
-  is the only one unless its record names another. `mesh` requires a transform and a material (question 8).
+  is the only one unless its record names another. A mesh requires a transform (question 8), and draws a built-in
+  shape or one of a model's meshes; one with no material is drawn in an unlit magenta, as a missing material is, so the
+  cube writes the default one (content-delivery-tool.md § Decided, 2026-12-22, question 34, and 2026-12-23, question 42).
 - **The generator writes the rest:** the cube's table; an `Actions` component with one field per action, which the
   Input phase fills each step from the player the cube names; Update's call to `turn`; and the `run` that `main`
   calls, which passes the world and the build's platform to the engine (built at the first slice's step 7).

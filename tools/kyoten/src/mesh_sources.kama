@@ -1,0 +1,94 @@
+// What a `Mesh` draws as records write it (content-delivery-tool.md § Decided, 2026-12-23, question 41): a built-in shape,
+// `"Mesh": { "shape": "Box" }`, or one mesh of a model, `"Mesh": { "model": "models/kit.glb", "mesh": "crate" }`, a
+// layer writing any of the three writing it whole. The build reads each as the loader will, through kyoten::content's
+// own `liftMeshSource` and `meshNamed`, so the two refuse in the same words, variants, placements and content layers
+// applied:
+//
+// - each form's own refusals, both forms in one layer, `model` or `mesh` alone, and a shape no `MeshShape` has;
+// - a model no content folder holds, one spelled otherwise than its file, or a file `Model` does not read, as an
+//   `Asset<Model>` field's is (assets.kama's `findFile`);
+// - a file that cannot be read as a model, in the loader's words, read through kyoten::content's `meshNamesOf`, the
+//   document read the loader's reader reads first (question 43), so a `.gltf` whose buffers are other files is refused
+//   until part 2's c5 hands it them;
+// - and a mesh the file does not hold, or holds more than once (question 35).
+//
+// Each model a `Mesh` names joins the files the asset manifests list, with its mesh names, which the loader turns a
+// name into its place in the file by; and a game whose records name one reads models, its world keeping a store of
+// them (`drawModels`).
+
+import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::content::LoadRefusals,
+         kyoten::content::Subtree, kyoten::content::Placement, kyoten::content::liftMeshSource,
+         kyoten::content::LiftedSource, kyoten::content::meshNamed, Records, Index, Refusals, Family, Component,
+         spellingsOf, shownName, addOnce, AssetSources, NamedFiles, ModelFiles, findFile, extensionsOr };
+
+export { meshPath, modelPath, holdsMesh, checkMeshSources, checkPlacedMeshSources };
+
+// The component a record writes what an entity draws in, and the kind of file a model is.
+fn string meshPath() { return "kyoten::frame::Mesh"; }
+fn string modelPath() { return "kyoten::frame::Model"; }
+
+// Whether a family holds a `Mesh`, whose source its prefab and placement functions lift.
+fn bool holdsMesh(const ref Family f) {
+    foreach (const ref Component c in f.components().iterConst()) {
+        if (c.path() == meshPath()) { return true; }
+    }
+    return false;
+}
+
+// A `Mesh`'s lifted source checked as the loader resolves it: a model found through the stack's sources, highest first,
+// read for its mesh names, and its mesh named among them, each refusal into `found`.
+unsafe fn void checkSource(const ref LiftedSource lifted, const ref Index idx, const ref AssetSources sources,
+                           ref ModelFiles models, ref NamedFiles named, ref LoadRefusals found) {
+    if (!lifted.isModel()) { return; }
+    LoadRefusals here = LoadRefusals.make();
+    findFile(lifted: lifted.model(), sources: sources, kind: modelPath(), extensions: extensionsOr(idx: idx, kind: modelPath()),
+             named: named, found: here);
+    found.addAll(refusals: here);
+    if (here.any()) { return; }
+    string path = copy lifted.model().name();
+    isize source = named.files().getRef(key: path);
+    string full = sources.at(i: source).root() + "/" + path;
+    Optional<DynamicArray<string>> meshes = models.meshesOf(full: full, model: lifted.model(), found: found);
+    match (give meshes) {
+        case Some(value: ms): {
+            Optional<uint32> place = meshNamed(meshes: ms, model: lifted.model(), mesh: lifted.mesh(), no: found);
+            named.putMeshes(path: path, meshes: give ms, file: lifted.model().file());
+        }
+        case None: { }
+    };
+}
+
+// The `Mesh` of every entity the content makes, its prefabs, their variants and their children, as records write it,
+// each refusal said once: a variant's chain lays its base's trees again.
+unsafe fn void checkMeshSources(const ref Records r, const ref Index idx, const ref DynamicArray<Family> families,
+                                const ref AssetSources sources, ref ModelFiles models, ref NamedFiles named,
+                                ref Refusals no) {
+    SortedMap<string, bool> said = SortedMap.empty();
+    foreach (const ref Family f in families.iterConst()) {
+        foreach (const ref Component c in f.components().iterConst()) {
+            if (c.path() != meshPath()) { continue; }
+            string shown = shownName(c: c, idx: idx);
+            DynamicArray<string> spellings = spellingsOf(c: c, idx: idx);
+            foreach (const ref string e in f.members().iterConst()) {
+                LoadRefusals quiet = LoadRefusals.make();
+                DynamicArray<Subtree> trees = r.content().subtreesOf(prefab: e, spellings: spellings, no: quiet);
+                LoadRefusals found = LoadRefusals.make();
+                LiftedSource lifted = liftMeshSource(trees: trees, component: shown, no: found);
+                checkSource(lifted: lifted, idx: idx, sources: sources, models: models, named: named, found: found);
+                addOnce(found: found, said: said, no: no);
+            }
+        }
+    }
+}
+
+// The `Mesh` a placement's values write, read as the loader's `lay_` function reads it.
+unsafe fn void checkPlacedMeshSources(const ref Placement p, const ref Family f, const ref Index idx,
+                                      const ref AssetSources sources, ref ModelFiles models, ref NamedFiles named,
+                                      ref LoadRefusals found) {
+    foreach (const ref Component c in f.components().iterConst()) {
+        if (c.path() != meshPath()) { continue; }
+        DynamicArray<Subtree> trees = p.subtreesOf(spellings: spellingsOf(c: c, idx: idx));
+        LiftedSource lifted = liftMeshSource(trees: trees, component: shownName(c: c, idx: idx), no: found);
+        checkSource(lifted: lifted, idx: idx, sources: sources, models: models, named: named, found: found);
+    }
+}

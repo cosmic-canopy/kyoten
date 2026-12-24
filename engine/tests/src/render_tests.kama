@@ -4,6 +4,9 @@
 // each offers only what `@kama/graphics` draws.
 
 import { Tally, kyoten::frame::Mesh, kyoten::frame::MeshShape, kyoten::frame::Material, kyoten::frame::Camera,
+         kyoten::content::Subtree, kyoten::content::LoadRefusals, kyoten::content::layOver, kyoten::content::liftMeshSource,
+         kyoten::content::LiftedSource, kyoten::content::meshShapeOf, std::collections::DynamicArray,
+         std::serialization::text::json::JsonValue, std::serialization::text::json::deserializeJsonBuffer,
          kyoten::frame::ToneMapping, kyoten::frame::Light, kyoten::frame::Environment, kyoten::frame::Color,
          std::serialization::text::json::JsonDeserializer, std::memory::Owned, std::math::log2,
          kyoten::frame::RenderFrame, kyoten::frame::DrawnMesh, kyoten::frame::DrawnCamera, kyoten::frame::DrawnLight,
@@ -14,28 +17,41 @@ export { renderTests };
 
 fn bool sameColor(const ref Color c, float32 r, float32 g, float32 b) { return c.r == r && c.g == g && c.b == b; }
 
-// What a record's merge says: "" when it was taken, the reader's message when it was refused.
-fn string mergedMesh(ref Mesh into, const ref string src) {
-    JsonDeserializer r = JsonDeserializer.make(src: copy src, strict: true);
-    Result<Unit, Owned<Error>> m = into.mergeFrom(r: r);
-    return match (m) { case Ok(value: u): ""; case Err(error: e): e.message(); };
+// What a record says, laid over `into` as the loader lays a `Mesh` (content-delivery-tool.md § Decided, 2026-12-23,
+// question 41): its source lifted out, the rest merged, then the source set. "" when it was taken, else each refusal.
+unsafe fn string mergedMesh(ref Mesh into, const ref string src) {
+    Result<JsonValue, Owned<Error>> tree = deserializeJsonBuffer::<JsonValue>(src: copy src, strict: true);
+    DynamicArray<Subtree> trees = DynamicArray.empty();
+    trees.add(item: Subtree.of(file: "content/a.records.json", subject: "prefab `a`",
+                               tree: match (give tree) { case Ok(value: v): give v; case Err(error: e): JsonValue::Null; }));
+    LoadRefusals no = LoadRefusals.make();
+    LiftedSource lifted = liftMeshSource(trees: trees, component: "Mesh", no: no);
+    layOver::<Mesh>(into: into, trees: trees, component: "Mesh", no: no);
+    into = meshShapeOf(lifted: lifted, laid: into, no: no);
+    string all = "";
+    foreach (const ref string l in no.lines().iterConst()) { all = all + (all.isEmpty() ? "" : " | ") + l; }
+    return all;
+}
+
+// Whether a `Mesh` draws the `Box` shape.
+fn bool boxed(const ref Mesh m) {
+    return match (m.source) { case Shape(shape: s): match (s) { case Box: true; }; case _: false; };
 }
 
 fn void meshDefault(ref Tally t) {
     Mesh m = Mesh.make();
-    bool box = m.shape == MeshShape::Box;
-    t.verdict(name: "render: a Mesh is a unit box by default", why: box ? "" : "its shape is not Box");
+    t.verdict(name: "render: a Mesh is a unit box by default", why: boxed(m: m) ? "" : "its shape is not Box");
 }
 
-fn void meshRecord(ref Tally t) {
+unsafe fn void meshRecord(ref Tally t) {
     Mesh m = Mesh.make();
     string why = mergedMesh(into: m, src: "{\"shape\": \"Box\"}");
-    if (why.isEmpty() && m.shape != MeshShape::Box) { why = "the shape read is not Box"; }
+    if (why.isEmpty() && !boxed(m: m)) { why = "the shape read is not Box"; }
     t.verdict(name: "render: a Mesh record names its shape by its case name", why: why);
 }
 
 // A record cannot ask for a shape nothing draws: the reader refuses the name and lists the shapes there are.
-fn void meshUndrawn(ref Tally t) {
+unsafe fn void meshUndrawn(ref Tally t) {
     Mesh m = Mesh.make();
     string said = mergedMesh(into: m, src: "{\"shape\": \"Sphere\"}");
     string why = said.isEmpty() ? "a Sphere was taken"
@@ -131,15 +147,16 @@ fn void colorForms(ref Tally t) {
 }
 
 // The same bytes on every target, as `WorldTransform`'s: the native and wasm legs run this same case, and a chunk's rows
-// come from these sizes.
+// come from these sizes. `Mesh` is 12 since its source holds a model's mesh, its tag beside the file's slot and the mesh's
+// place, 4 bytes each (content-delivery-tool.md § Decided, 2026-12-23, question 41), where a shape alone was 4.
 fn void sizes(ref Tally t) {
     usize mesh = sizeof(Mesh);
     usize material = sizeof(Material);
     usize camera = sizeof(Camera);
     usize light = sizeof(Light);
     usize environment = sizeof(Environment);
-    bool ok = mesh == 4 && material == 36 && camera == 28 && light == 16 && environment == 28;
-    t.verdict(name: "render: Mesh is 4 bytes, Material 36, Camera 28, Light 16 and Environment 28, on every target",
+    bool ok = mesh == 12 && material == 36 && camera == 28 && light == 16 && environment == 28;
+    t.verdict(name: "render: Mesh is 12 bytes, Material 36, Camera 28, Light 16 and Environment 28, on every target",
               why: ok ? "" : "Mesh ${mesh}, Material ${material}, Camera ${camera}, Light ${light}, Environment ${environment}");
 }
 
@@ -158,7 +175,7 @@ fn void listCases(ref Tally t) {
     WorldPlace doubled = WorldPlace.make(zone: placed.zone, own: RelativePlace.of(position: placed.position, rotation: placed.orientation,
                                                                              scale: F32Vec3.of(x: 2.0, y: 2.0, z: 2.0)));
     list.addMesh(entry: DrawnMesh.of(entity: Handle.of(slot: 3, generation: 2), place: doubled, cuts: 1, mesh: Mesh.default(),
-                                     material: red, entered: true));
+                                     material: Optional::Some(value: red), entered: true));
     list.addCamera(entry: DrawnCamera.of(entity: Handle.of(slot: 4, generation: 0), pose: placed, cuts: 0,
                                          camera: Camera.default(), entered: false));
     list.addLight(entry: DrawnLight.of(entity: Handle.of(slot: 5, generation: 0), pose: Pose.identity(),
@@ -171,8 +188,9 @@ fn void listCases(ref Tally t) {
     DrawnCamera c = list.cameraAt(index: 0);
     DrawnLight l = list.lightAt(index: 0);
     Environment shown = match (list.environment()) { case Some(value: e): e; case None: Environment.default(); };
+    float32 redness = match (m.material) { case Some(value: x): x.color.r; case None: 0.0; };
     bool read = m.entity.slot() == 3 && m.entity.generation() == 2 && m.place.zone().x == 1 && m.place.zone().z == -2
-        && m.place.position().y == 1.0 && m.place.scale().x == 2.0 && m.cuts == 1 && m.material.color.r == 1.0 && m.entered
+        && m.place.position().y == 1.0 && m.place.scale().x == 2.0 && m.cuts == 1 && redness == 1.0 && m.entered
         && c.entity.slot() == 4 && !c.entered && l.entity.slot() == 5 && l.entered && shown.ambientIntensity == 0.25
         && list.leftAt(index: 0).slot() == 9;
     t.verdict(name: "RenderFrame: each entry, the environment and what left read back as listed", why: read ? "" : "read otherwise");

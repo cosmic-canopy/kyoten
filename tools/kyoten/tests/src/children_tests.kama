@@ -203,14 +203,16 @@ unsafe fn void childrenTests(ref Tally t, ref Setup s) {
     // Every tree's handles are reserved at load, in the start's order, whether it is made then or once its files are
     // in, so a handle never depends on when a file arrives (content-delivery-tool.md § Decided, 2026-12-21, question
     // 28; before it, a tree holding a `Handle` field alone reserved, components § Decided, 2026-12-13, question 2). A
-    // game holding no `Handle` field still lifts no path.
+    // game holding no `Handle` field still lifts no path: it names none of what a handle's path is lifted and turned to
+    // its target with, `liftPath`, `targetOf` and `pick`. A `Subtree` alone is no sign of one, since a `Mesh`'s source
+    // is lifted from its trees too (content-delivery-tool.md § Decided, 2026-12-23, question 41).
     string world = read(path: s.fixture(at: "children/src/children.world.generated.kama"));
     string loader = read(path: s.fixture(at: "children/src/children.generated.kama"));
     bool worldReserves = world.contains(substring: "reserve");
     bool tablesAddAs = tables.contains(substring: "addAs");
     bool loaderReserves = loader.contains(substring: "reserve");
     bool loaderLifts = loader.contains(substring: "liftPath") || loader.contains(substring: "targetOf")
-                       || loader.contains(substring: "content::Subtree");
+                       || loader.contains(substring: "content::pick");
     check(t: t, name: "children: a game holding no `Handle` field reserves each tree's handles at load and makes each row at one, and lifts no path",
           ok: worldReserves && tablesAddAs && loaderReserves && !loaderLifts,
           why: "the world reserves ${worldReserves}, a table adds at a handle ${tablesAddAs}, the loader reserves ${loaderReserves}, the loader lifts ${loaderLifts}");

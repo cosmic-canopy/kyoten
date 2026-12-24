@@ -1,0 +1,4 @@
+{ "app": { "start": ["barrel"] },
+  "prefabs": {
+    "barrel": { "WorldTransform": {}, "Mesh": { "model": "models/kit.glb", "mesh": "barrel" },
+                "note": "one of a model's meshes, the game's one model: no `Asset<Model>` names it and no processor reads models" } } }

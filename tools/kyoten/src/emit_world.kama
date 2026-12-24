@@ -38,10 +38,20 @@ fn string readerField(const ref ImportSet names, const ref string kind) { return
 
 // The lines that want each file a row of `f`'s family names from its kind's store, keeping the slot of each newly
 // wanted one for the loader to ask for, and answering each file's slot, a field naming none left out; "" when its
-// components name none.
-fn string wantLines(const ref Family f, const ref Index idx, const ref ImportSet names) {
+// components name none. A `Mesh`'s model is one, when a record draws a model's mesh (content-delivery-tool.md
+// § Decided, 2026-12-23, question 41).
+fn string wantLines(const ref Family f, const ref Index idx, const ref ImportSet names, const ref Schedule s) {
     string t = "";
     foreach (const ref Component c in f.components().iterConst()) {
+        if (s.drawsModels() && c.path() == "kyoten::frame::Mesh") {
+            string model = "model_" + c.field();
+            string kind = names.nameOf(path: "kyoten::frame::Model");
+            string asset = names.nameOf(path: "kyoten::frame::Asset");
+            t = t + "        " + asset + "<" + kind + "> " + model + " = prefab." + c.field() + ".model();\n";
+            t = t + "        if (this." + storeField(names: names, kind: "kyoten::frame::Model") + ".want(asset: " + model
+                + ")) { this.unasked.add(item: " + model + ".slot()); }\n";
+            t = t + "        if (" + model + ".slot() != " + asset + "::<" + kind + ">::noneSlot) { slots.add(item: " + model + ".slot()); }\n";
+        }
         foreach (const ref AssetField a in idx.assetsAt(path: c.path()).iterConst()) {
             if (!a.isPublic()) { continue; }
             string handle = "prefab." + c.field() + "." + a.name();
@@ -2035,7 +2045,8 @@ fn string shownRows(const ref DynamicArray<Family> families, const ref Schedule 
         if (!mesh.isEmpty()) {
             string changed = "whole || moving || c." + stampOf(field: mesh) + ".newest() > last";
             if (!material.isEmpty()) { changed = changed + " || c." + stampOf(field: material) + ".newest() > last"; }
-            string mat = material.isEmpty() ? "" : "material: c." + material + "[meshRow], ";
+            // None for a family holding no `Material`, drawn in the source's own (2026-12-23, question 42).
+            string mat = material.isEmpty() ? "material: Optional::None, " : "material: Optional::Some(value: c." + material + "[meshRow]), ";
             t = t + "        isize meshRow = " + changed + " ? 0 : entering;\n";
             t = t + "        while (meshRow < c." + handleColumn() + ".length()) {\n";
             t = t + "            into.addMesh(entry: " + imports.nameOf(path: "kyoten::frame::DrawnMesh") + ".of(entity: c." + handleColumn()
@@ -2145,7 +2156,8 @@ fn string extractKama(const ref DynamicArray<Family> families, const ref Schedul
         if (!mesh.isEmpty()) {
             string changed = "moving || c." + stampOf(field: mesh) + ".newest() > last";
             if (!material.isEmpty()) { changed = changed + " || c." + stampOf(field: material) + ".newest() > last"; }
-            string mat = material.isEmpty() ? "" : "material: c." + material + "[meshRow], ";
+            // None for a family holding no `Material`, drawn in the source's own (2026-12-23, question 42).
+            string mat = material.isEmpty() ? "material: Optional::None, " : "material: Optional::Some(value: c." + material + "[meshRow]), ";
             string what = "cuts: c." + transform + "[meshRow].cuts(), mesh: c." + mesh + "[meshRow], " + mat;
             t = t + drawnRows(kind: "mesh", entry: imports.nameOf(path: "kyoten::frame::DrawnMesh"), transform: transform,
                               pose: pose, transformType: transformType, what: what, blends: blends, changed: changed,
@@ -2489,7 +2501,7 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
         t = t + "    // loader (step 5.5) and `Create<" + prefabType(f: f) + ">` call.\n";
         string link = f.linked() ? ", " + imports.nameOf(path: childOf()) + " link" : "";
         string linked = f.linked() ? ", link: link" : "";
-        string wants = wantLines(f: f, idx: idx, names: imports);
+        string wants = wantLines(f: f, idx: idx, names: imports, s: s);
         t = t + "    public fn Optional<" + handle + "> create_" + f.ident() + "(" + prefab + " prefab" + link + ") {\n";
         t = t + madeAndWanted(f: f, wants: wants, add: "this." + tableField(f: f) + ".add(lookup: this.lookup, table: ${k}, row: prefab" + linked + ")",
                               handle: handle);

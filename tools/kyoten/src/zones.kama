@@ -9,12 +9,13 @@ import { std::collections::DynamicArray, std::io::IoError, std::memory::Owned, s
          kyoten::content::ContentSource, kyoten::content::FolderSource, kyoten::content::LayerStack,
          kyoten::content::Content, kyoten::content::Placement, kyoten::content::LoadRefusals,
          kyoten::content::readScene, Manifest, Records, Family, Component, Index, Refusals, spellingsOf, checkPlacedHandles,
-         checkPlacedCollisionLayers, checkPlacedAssets, AssetSources, NamedFiles };
+         checkPlacedCollisionLayers, checkPlacedAssets, checkPlacedMeshSources, AssetSources, NamedFiles, ModelFiles };
 
 export { checkZones };
 
 unsafe fn void checkZones(const ref Manifest game, const ref Records r, const ref DynamicArray<Family> families,
-                          const ref Index idx, const ref AssetSources sources, ref NamedFiles named, ref Refusals no) {
+                          const ref Index idx, const ref AssetSources sources, ref ModelFiles models, ref NamedFiles named,
+                          ref Refusals no) {
     string root = game.root() + "/content";
     if (!exists(path: root)) { return; }
     Result<FolderSource, IoError> opened = FolderSource.open(root: root, label: "content");
@@ -37,6 +38,7 @@ unsafe fn void checkZones(const ref Manifest game, const ref Records r, const re
             p.checkValues(spellings: keys, no: found);
             checkPlacedHandles(p: p, f: f, r: r, idx: idx, found: found);
             checkPlacedAssets(p: p, f: f, idx: idx, sources: sources, named: named, found: found);
+            checkPlacedMeshSources(p: p, f: f, idx: idx, sources: sources, models: models, named: named, found: found);
             checkPlacedCollisionLayers(p: p, f: f, r: r, idx: idx, found: found);
         }
     }

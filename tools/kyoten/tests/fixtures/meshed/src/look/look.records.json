@@ -1,0 +1,2 @@
+{ "processors": {
+    "showSource": { "phase": "Output", "note": "what a mesh draws, by its place in its model's file" } } }

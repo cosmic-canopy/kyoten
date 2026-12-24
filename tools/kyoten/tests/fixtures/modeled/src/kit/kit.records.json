@@ -1,5 +1,7 @@
 { "processors": {
     "showModel": { "phase": "Output", "note": "each mesh of the model a prop names, read from its kind's store" },
-    "showTag": { "phase": "Output", "note": "which of its reader's reads made a tag" } },
+    "showTag": { "phase": "Output", "note": "which of its reader's reads made a tag" },
+    "showMesh": { "phase": "Output", "note": "what a labelled mesh draws: its shape, or a model's mesh by its file's name" } },
   "components": { "Prop": { "note": "a model, written in records as its path inside the content folder" },
-                  "Tagged": { "note": "a tag, a kind of the game's own, read by a reader that counts its reads" } } }
+                  "Tagged": { "note": "a tag, a kind of the game's own, read by a reader that counts its reads" },
+                  "Label": { "note": "which entity a line is about" } } }

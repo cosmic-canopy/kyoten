@@ -1,0 +1,39 @@
+{
+  "name": "meshed",
+  "version": "0.1.0",
+  "license": "MIT OR Apache-2.0",
+  "kind": "executable",
+  "kama": ">=0.9.1232",
+  "description": "a fixture for a Mesh drawing one of a model's meshes in a game naming no Asset<Model> and no processor reading models, so the world keeps their store for the Mesh alone",
+  "entry": "src/app.kama",
+  "preloadFiles": [
+    "content@/meshed/content",
+    "out/kyoten/assets@/kyoten/assets"
+  ],
+  "dependencies": {
+    "kyoten": {
+      "path": "../../../../../engine"
+    }
+  },
+  "modules": {
+    ".": {
+      "visibility": "internal"
+    },
+    "look": {
+      "visibility": "internal",
+      "importsOnly": [
+        "core",
+        "kyoten::frame"
+      ]
+    },
+    "generated": {
+      "visibility": "internal",
+      "importsOnly": [
+        "kyoten::world",
+        "kyoten::frame",
+        "std::collections",
+        "look"
+      ]
+    }
+  }
+}
