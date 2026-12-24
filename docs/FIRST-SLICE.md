@@ -6981,14 +6981,22 @@ commit:
   - **Next here's items 2 and 3:** kama's `dev` is at `1157305f`, as at the session's start, so item 2 still waits and
     the pin stays 0.9.1232. The other 92, `run92.mjs` on `kg-probe` rebuilt at the tree: 192 files, 132 alike and 60
     departing only as settled, each line as on 2026-12-22.
-  - **Not yet pushed:** kama-graphics `fc8f303` and kyoten's two docs commits wait for the owner's word. The mutation
-    worktrees `../kg-mut` to `../kg-mut3` are at `fc8f303`, `../kg-mut4` at `113285d`.
+  - **Readied at the owner's word** ("yes push both and get things ready for next session"): kama-graphics
+    `83ca53f..fc8f303` and kyoten's `bdc77b7..aef4b0a` were pushed, no origin holding anything newer. CI's run
+    51623789437 on kama-graphics' `fc8f303` was queued at the push, for the next session to read, its macOS job the
+    anisotropy's probe of that runner's adapters; kyoten's commits are docs alone and run nothing. No claim was needed,
+    GFX-2's second part still the Linux box's. kama's `dev` moved one commit while the session ran, to `b57009a6`, the
+    Windows box's claim of KR-665, KR-666 and KR-683, none of them a gap of kyoten's, so KY-90's KR-595 is unmoved.
+    Every tree is clean and pushed: kyoten, kama-graphics `fc8f303`, kama-image `1653f6c`, kama-gpu `3699981`,
+    kama-window `1b1608a`, kama-jolt `2326030`, fps `55cf5ab` and vr `d876083`; kama-graphics, kama-gpu, kama-window
+    and kama-jolt are past `.siblings`' commits as before, and `tools/siblings.sh overridden` passes. The mutation
+    worktrees: `../kg-mut` to `../kg-mut3` at `fc8f303`, `../kg-mut4` at `113285d`.
 - **Next here,** each the owner's first where it is a decision:
-  1. **CI on the push,** read as the work goes: kama-graphics' run on `fc8f303`, whose macOS job is the anisotropy's
-     probe of the macOS runner's Metal and its Chrome for Testing and Firefox, the jobs on `e585130` and `83ca53f`
-     having been dropped (rendering.md § Decided, 2026-12-23). A leg red for want of anisotropy goes to the owner
-     before its case is skipped by name with a guard; one red on a threshold alone is fixed by a push, each far row's
-     spread read from its annotation; a job dropped again waits for the next push;
+  1. **CI on the push,** read as the work goes: kama-graphics' run 51623789437 on `fc8f303`, whose macOS job is the
+     anisotropy's probe of the macOS runner's Metal and its Chrome for Testing and Firefox, the jobs on `e585130` and
+     `83ca53f` having been dropped (rendering.md § Decided, 2026-12-23). A leg red for want of anisotropy goes to the
+     owner before its case is skipped by name with a guard; one red on a threshold alone is fixed by a push, each far
+     row's spread read from its annotation; a job dropped again waits for the next push;
   2. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
      each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then;
   3. **the other 92 at the readying,** `node .scratch/kg-tools/corpus/run92.mjs` once `kg-probe` is rebuilt on the
