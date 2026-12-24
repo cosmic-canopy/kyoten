@@ -6926,11 +6926,41 @@ commit:
     `55cf5ab` and vr `d876083`; kama-graphics, kama-gpu, kama-window and kama-jolt are past `.siblings`' commits as
     before, and `tools/siblings.sh overridden` passes. The mutation worktrees: `../kg-mut` at `e585130`, `../kg-mut2`
     to `../kg-mut4` at `113285d`.
+- **Its session of 2026-12-23, the second: `MeshStandardMaterial`'s roughness and metalness maps** (rendering.md §
+  Decided, 2026-12-23, its last two entries).
+  - **CI:** kama-graphics' run 51408105687 on `e585130` was green on Linux and Windows, so WARP on Windows' runner
+    keeps the anisotropy's floor as every adapter here does. Its macOS job was dropped for want of a runner ("The job
+    was not acquired by Runner of type hosted even after multiple attempts"), not the gate, so the macOS runner's Metal
+    and its Chrome for Testing and Firefox are still unprobed, the next run on `main` their probe.
+  - **The owner's answer:** an image and sampler glTF names as both a base color and a metallic-roughness map is a
+    texture for each colour space, sharing the decoded image ("A texture each (Recommended)"), as Filament and Godot
+    draw it, where r187, glTFast and Bevy each read one of the two wrongly.
+  - **kama-graphics `83ca53f`:** `roughnessMap` and `metalnessMap` on `MeshStandardMaterial`, r187's, the roughness
+    times the map's green and the metalness times its blue, and glTF's metallic-roughness texture of a PNG drawn as
+    both, a `Texture` keyed by its colour space. FEATURES.md's Texture maps row has them built. Natively in debug 1,626
+    cases, none failed (1,611 before), on the 4090 and on lavapipe; the debug web leg 1,696 and its 23 goldens on
+    SwiftShader. The cube's web code is 219,812 B, 116 B more, its record raised with that reason. Proved by mutation:
+    51, each caught, four once a case was sharpened for it and one rewritten so that kama builds it.
+  - **Next here's items 2 and 3:** kama's `dev` is at `1157305f`, 60 commits past `1c348964` (0.9.1278 to 0.9.1323,
+    its operators, views and contract locals). KR-531's const-copy rule now reaches an operator's operand (0.9.1284),
+    which KY-58's KR-395 step follows, and KR-532 is still claimed, so none closes a gap of kyoten's; KY-90's KR-595 is
+    unmoved, so item 2 still waits and the pin stays 0.9.1232. The other 92, `run92.mjs` on `kg-probe` rebuilt at the
+    tree: 192 files, 132 alike and 60 departing only as settled, each line as on 2026-12-22.
+  - **Readied at the owner's word** ("yes push both and get things ready for next session"): kama-graphics
+    `e585130..83ca53f` and kyoten's docs were pushed, kyoten's on origin's `02b82c4`, the Mac's session, no origin
+    holding anything newer. CI's run 51501245698 on kama-graphics' `83ca53f` was queued at the push, for the next
+    session to read, its macOS job the anisotropy's probe of that runner's adapters; kyoten's commit is docs alone and
+    runs nothing. No claim was needed, GFX-2's second part still the Linux box's. Every tree is clean and pushed:
+    kyoten, kama-graphics `83ca53f`, kama-image `1653f6c`, kama-gpu `3699981`, kama-window `1b1608a`, kama-jolt
+    `2326030`, fps `55cf5ab` and vr `d876083`; kama-graphics, kama-gpu, kama-window and kama-jolt are past
+    `.siblings`' commits as before, and `tools/siblings.sh overridden` passes. The mutation worktrees: `../kg-mut` and
+    `../kg-mut2` at `83ca53f`, `../kg-mut3` and `../kg-mut4` at `113285d`.
 - **Next here,** each the owner's first where it is a decision:
-  1. **CI on the push,** read as the work goes: kama-graphics' run on `e585130` is the anisotropy's probe of WARP on
-     Windows' runner, the macOS runner's Metal, and Chrome for Testing and Firefox there (rendering.md § Decided,
-     2026-12-23). A leg red for want of anisotropy goes to the owner before its case is skipped by name with a guard;
-     one red on a threshold alone is fixed by a push, each far row's spread read from its annotation;
+  1. **CI on the push,** read as the work goes: kama-graphics' run 51501245698 on `83ca53f`, whose macOS job is the
+     anisotropy's probe of the macOS runner's Metal and its Chrome for Testing and Firefox, the job on `e585130` having
+     been dropped (rendering.md § Decided, 2026-12-23). A leg red for want of anisotropy goes to the owner before its
+     case is skipped by name with a guard; one red on a threshold alone is fixed by a push, each far row's spread read
+     from its annotation; a job dropped again waits for the next push;
   2. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
      each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then;
   3. **the other 92 at the readying,** `node .scratch/kg-tools/corpus/run92.mjs` once `kg-probe` is rebuilt on the
@@ -6938,13 +6968,18 @@ commit:
 
   Then the texture path's rest, on PNG (rendering.md § Decided, 2026-12-22, the texture path's first four questions,
   "Settled with them"): the other maps one at a time under three.js' names, each drawn from glTF as r187's
-  `assignTexture` assigns it, a map's `channel` for glTF's `TEXCOORD_1`, and `KHR_texture_transform`; then JPEG,
-  `@kama/image`'s IMG-4, its questions asked as it starts; then KTX2, IMG-5. Two flags to raise when they come up:
-  kyoten's `ModelReader` (`engine/src/content/model_reader.kama`) reads a model through `GLTFLoader.parse`, so once
-  `.siblings` moves kama-graphics past `123ebe8` it decodes each PNG in the file that a base color map names, and its
-  `materialOf` copies out no map, so the decode is thrown away: the cost is measured and the owner asked at that bump;
-  and `@kama/image`'s decode limit, 512 MiB in all, which a drawn PNG past it now meets as `IMAGE_DATA_INVALID`, read
-  against the largest images real models ship before any change is proposed.
+  `assignTexture` assigns it. `emissiveMap` is next, in sRGB, the emissive times its intensity times the map,
+  `node = emissiveNode.mul( this.getTexture( scope ) );` (`src/nodes/accessors/MaterialNode.js:244`), then `aoMap`,
+  glTF's occlusion texture, its `strength` the `aoMapIntensity`: the map's red less 1, times the intensity, plus 1,
+  `this.getTexture( scope ).r.sub( 1.0 ).mul( this.getFloat( 'aoMapIntensity' ) ).add( 1.0 )` (`:424`), on the indirect
+  light, which brings back the red channel `scaled` dropped. Then a map's `channel` for glTF's `TEXCOORD_1`, and
+  `KHR_texture_transform`; then JPEG, `@kama/image`'s IMG-4, its questions asked as it starts; then KTX2, IMG-5. Two
+  flags to raise when they come up: kyoten's `ModelReader` (`engine/src/content/model_reader.kama`) reads a model
+  through `GLTFLoader.parse`, so once `.siblings` moves kama-graphics past `123ebe8` it decodes each PNG in the file
+  that a base color map names (and past `83ca53f` a metallic-roughness map), and its `materialOf` copies out no map, so
+  the decode is thrown away: the cost is measured and the owner asked at that bump; and `@kama/image`'s decode limit,
+  512 MiB in all, which a drawn PNG past it now meets as `IMAGE_DATA_INVALID`, read against the largest images real
+  models ship before any change is proposed.
   kama-graphics' own pin stays at 0.9.1126 until `@kama/gpu` 0.1.1 is published (§ Where it stands), since 0.9.1156
   and later refuse the 0.1.0 its tests install; on that bump `GLTF.scenes()`, `materials()` and `meshes()` give
   writable handles as `cameras()` does (probed 2026-12-16; the built entry of step 1d's third part). A question that

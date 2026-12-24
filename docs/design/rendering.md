@@ -6532,3 +6532,88 @@ the chat that day.
   the nearest level's; the anisotropy never given, by the floor at 16; its key dropped, by the floor made 1 after a
   render. The upload found whatever the device aborts the run as the second device draws, wgpu-native panicking
   ("TextureView[Id(10,41)] does not exist") as the first device's view reaches the second's bind group.
+- **2026-12-23, the owner: an image and sampler that glTF names as both a base color map and a metallic-roughness map
+  is a texture for each colour space, sharing the decoded image** ("A texture each (Recommended)"; asked as the
+  metallic-roughness map's piece reached `textureFor`, which keyed a `Texture` by its image and sampler alone). A base
+  color map reads its bytes as sRGB colour, and a metallic-roughness map as numbers, linear: a green of 128 is a
+  roughness of 0.502, and read as sRGB 0.216. One `Texture` for both reads one of them wrongly. In the corpus here, 104
+  `.gltf` files, one does it: Khronos' TextureTransformMultiTest draws texture 0 as material 2's base color and as
+  material 13's metallic-roughness map, each at `TEXCOORD` 0 with no transform. What the peers do, each read at source:
+  - **Filament** (`3cd45c5`) keys its texture caches by colour space: "We use two of each cache (indexed by
+    (uint64_t)flags & 1) to prevent color space collisions (sRGB vs Linear) when the same image source is bound to
+    multiple parameters" (`libs/gltfio/src/ResourceLoader.cpp:102-106`), and "A cgltf_texture can map to multiple asset
+    textures (Filament textures) if they have different color space flags (sRGB vs Linear)"
+    (`FFilamentAsset.h:331-332`). Both maps draw right.
+  - **Godot** (`797b08e`) puts the colour space on the material's sampler, not the texture: `uniform sampler2D
+    texture_albedo : source_color` (`scene/resources/material.cpp:948`) and `uniform sampler2D texture_metallic :
+    hint_default_white` (`:1003`), its roughness's under `hint_roughness_*` (`:1009-1021`), and its glTF importer gives
+    each slot the one texture of its image (`gltf_document.cpp`, `_get_texture`, `return p_state->images[image]`).
+    Both draw right.
+  - **three.js r187** keys a texture by its image and sampler,
+    `const cacheKey = ( sourceDef.uri || sourceDef.bufferView ) + ':' + textureDef.sampler;` (`GLTFLoader.js:3355`), and
+    `assignTexture` sets the colour space on the shared texture (`texture.colorSpace = colorSpace;`, `:3552`), which a
+    metallic-roughness map sets none for, so it reads sRGB. Reported as #35859 (2026-12-07, "Shared image makes
+    metallic-roughness texture use sRGB"), closed not planned: "This is an invalid use case. In practice, an image holds
+    either color or non-color data. So sharing one image between the base color and metallic-roughness slots isn't a
+    realistic setup"; its fix, #35860, closed unmerged. TextureTransformMultiTest is Khronos' own sample model doing it.
+  - **glTFast** (`fdb5805`) marks a texture sRGB where a base color or emissive map names it
+    (`GltfImport.cs:1668-1702`), each other `forceSampleLinear = textureGamma != null && !textureGamma[textureIndex]`
+    (`:1790`), so a shared one's metal-roughness reads sRGB, as r187's.
+  - **Bevy** (`f9a0441`) marks one linear where a data map names it
+    (`crates/bevy_gltf/src/loader/gltf_ext/mod.rs:46-60`, `get_linear_textures`; `loader.rs:1261`,
+    `let is_srgb = !linear_textures.contains(&gltf_texture.index());`), so a shared one's base color reads linear.
+  - Unity's and Unreal's own importers were not read.
+
+  **Decided:** `textureFor` keys a `Texture` by its image, its sampler and its colour space, so each map reads its bytes
+  as glTF means them, the two `Texture`s sharing the image's `TextureSource`, decoded once. The renderer already uploads
+  a source once for each way it is laid out, sRGB or not, so only the shared case costs anything, one more GPU
+  texture. This is the production answer: what the spec says each map holds, as Filament and Godot draw it.
+  **Rejected:** r187's one `Texture` in sRGB, and glTFast's alike, whose roughness and metalness are wrong; and Bevy's
+  one linear, whose colour is wrong.
+- **2026-12-23, built: `MeshStandardMaterial`'s roughness and metalness maps, and glTF's metallic-roughness textures of
+  PNG drawn as both** (kama-graphics `83ca53f`), the next of the maps the texture path's first four questions settled
+  ("the other maps following one at a time under three.js' names"), in FEATURES.md's Texture maps row's order, and the
+  owner's entry above on an image both kinds of map name. Each was read in three.js r187 at source:
+  - **the maps:** `roughnessMap()` and `metalnessMap()`, each `None` by default, a change moving `version()` and
+    `graphVersion()` as `map`'s does. The roughness is its setting times the map's green and the metalness its setting
+    times the map's blue, `node = roughnessNode.mul( this.getTexture( scope ).g );` and
+    `node = metalnessNode.mul( this.getTexture( scope ).b );` (`src/nodes/accessors/MaterialNode.js:201`, `:229`);
+  - **a slot's node in a map's place:** `const metalnessNode = this.metalnessNode ? float( this.metalnessNode ) :
+    materialMetalness;` (`src/materials/nodes/MeshStandardNodeMaterial.js:153`, the roughness's at `:159`), so a
+    `roughnessNode` takes the place of the roughness and its map, and a `metalnessNode` of the metalness and its, the
+    map then not bound;
+  - **the bindings:** each map after `map`, in three.js' order, and one texture named by both two bindings of one view
+    and one sampler, as r187's `getUniformFromNode` makes a uniform for each node it is handed
+    (`src/nodes/core/NodeBuilder.js:2368-2390`), each map a node of its own;
+  - **the loader:** a metallic-roughness texture is both maps, one `Texture`, as
+    `parser.assignTexture( materialParams, 'metalnessMap', metallicRoughness.metallicRoughnessTexture )` and its
+    `'roughnessMap'` twin assign it (`examples/jsm/loaders/GLTFLoader.js:3726-3727`), in no colour space, since neither
+    call names one. It is drawn on the base color map's rules, a PNG at `TEXCOORD` 0 under no `KHR_texture_transform`
+    the file lists, and any other is still listed by `notDrawn()`. A PNG named by either kind of map that does not
+    decode is `IMAGE_DATA_INVALID`. `textureFor` keys a `Texture` by its image, its sampler and its colour space, as the
+    owner's entry above decided.
+
+  **The drawn case, a probe first:** a lit quad whose two maps are one texel of red 255, green 230 and blue 64, under a
+  roughness of 0.8 and a metalness of 0.9, held within a step to its twin with no maps, whose roughness is 0.8 × 230/255
+  and metalness 0.9 × 64/255. On the 4090 a white material drew both maps dropped only 3 steps from its twin, too near
+  to hold. An orange one, `0xff8040`, drew each mistake probed at least 8 apart: the roughness read from the red, 8; the
+  settings dropped, 14; both maps dropped, 18; the metalness read from the red, 26. So the case is orange, and needs no
+  golden.
+
+  **Settled building it, and reported:** FEATURES.md's Texture maps row holds the two maps and glTF's
+  metallic-roughness texture built. Natively in debug, 1,626 cases, none failed (1,611 before), on the 4090 and on
+  lavapipe; the debug web leg, 1,696 cases and its 23 goldens on SwiftShader. The cube's web code is 219,812 B, 116 B
+  more: the cube links no loader, so the material's code is all that grew. Its record and FEATURES.md's budget cells
+  were raised with that reason. In the corpus here, 104 `.gltf` files, 13 PNG metallic-roughness maps at `TEXCOORD` 0
+  with no transform are drawn now, in 5 files: ClearCoatTest, TextureEncodingTest, TextureTransformMultiTest,
+  TransmissionRoughnessTest, and TwoSidedPlane, which the tests vendor and hold. The corpus' records hold no
+  `notDrawn()`, so none moved. The other 92 on `kg-probe` at the tree: 192 files, 132 alike and 60 departing only as
+  settled, each line as on 2026-12-22.
+
+  **Proved by mutation,** in worktrees on the 4090, each baseline green first: 51, each caught. 45 were caught as
+  written. Four were missed, each then caught by a case sharpened for it: the two getters crossed, which no case saw
+  since each had set both maps to one texture, caught by a roughness map set alone; the roughness map declared with the
+  metalness map's texture, caught by each map alone bound and sampled, as is its mirror, added; and a texture's
+  extensions read no further than the first, caught by a metallic-roughness map whose transform is its second. The map
+  never sampled, which kama refused to build as written, was caught rewritten. The cube's record, first written before
+  an unused branch left the shader's channel read, was measured again at the tree.
