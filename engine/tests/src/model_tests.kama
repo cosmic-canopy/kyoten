@@ -118,6 +118,93 @@ fn DynamicArray<uint8> sign() {
     return glbOf(json: json, bin: bin);
 }
 
+// The bytes a string of hex digits spells, two digits a byte, lower case.
+fn DynamicArray<uint8> bytesOfHex(const ref string hex) {
+    DynamicArray<uint8> out = DynamicArray.empty();
+    for (isize i = 0; i + 1 < hex.length(); i = i + 2) {
+        out.add(item: cast<uint8>(hexValue(c: hex[i]) * 16 + hexValue(c: hex[i + 1])));
+    }
+    return out;
+}
+
+fn uint32 hexValue(uint8 c) { return c <= 57ui8 ? cast<uint32>(c) - 48 : cast<uint32>(c) - 87; }
+
+// A 1 by 1 RGBA PNG, its one pixel (200, 120, 40), opaque.
+fn DynamicArray<uint8> pixelPng() {
+    return bytesOfHex(hex: "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da"
+                           + "633851a1f11f0005dc026857cc8ae10000000049454e44ae426082");
+}
+
+// A GLB of one mesh, `board`, three triangles on one buffer of positions and texture coordinates, its image a PNG in a
+// buffer view: in `painted`, a lit material whose base colour, metallic-roughness, emissive and occlusion maps are that
+// image; in `poster`, an unlit one whose map is it; and in `plain`, one naming none (content-delivery-tool.md
+// § Decided, 2026-12-25, question 47).
+fn DynamicArray<uint8> board() {
+    DynamicArray<uint8> bin = DynamicArray.empty();
+    putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 0.0);
+    putF32(into: ref bin, v: 1.0); putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 0.0);
+    putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 1.0); putF32(into: ref bin, v: 0.0);
+    putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 0.0);
+    putF32(into: ref bin, v: 1.0); putF32(into: ref bin, v: 0.0);
+    putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 1.0);
+    DynamicArray<uint8> png = pixelPng();
+    foreach (uint8 b in png) { bin.add(item: b); }
+    string json = "{\"asset\":{\"version\":\"2.0\"},\"extensionsUsed\":[\"KHR_materials_unlit\"],\"scene\":0,"
+        + "\"scenes\":[{\"nodes\":[0]}],\"nodes\":[{\"mesh\":0}],\"buffers\":[{\"byteLength\":130}],"
+        + "\"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":36},{\"buffer\":0,\"byteOffset\":36,\"byteLength\":24},"
+        + "{\"buffer\":0,\"byteOffset\":60,\"byteLength\":70}],"
+        + "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\",\"min\":[0,0,0],\"max\":[1,1,0]},"
+        + "{\"bufferView\":1,\"componentType\":5126,\"count\":3,\"type\":\"VEC2\"}],"
+        + "\"images\":[{\"bufferView\":2,\"mimeType\":\"image/png\"}],\"textures\":[{\"source\":0}],"
+        + "\"materials\":[{\"name\":\"painted\",\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0},"
+        + "\"metallicRoughnessTexture\":{\"index\":0}},\"emissiveTexture\":{\"index\":0},\"emissiveFactor\":[1,1,1],"
+        + "\"occlusionTexture\":{\"index\":0}},"
+        + "{\"name\":\"poster\",\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}},"
+        + "\"extensions\":{\"KHR_materials_unlit\":{}}},{\"name\":\"plain\"}],"
+        + "\"meshes\":[{\"name\":\"board\",\"primitives\":[{\"attributes\":{\"POSITION\":0,\"TEXCOORD_0\":1},\"material\":0},"
+        + "{\"attributes\":{\"POSITION\":0,\"TEXCOORD_0\":1},\"material\":1},{\"attributes\":{\"POSITION\":0},\"material\":2}]}]}";
+    return glbOf(json: json, bin: bin);
+}
+
+// How many of `heard` are `line`.
+fn isize timesHeard(const ref DynamicArray<string> heard, const ref string line) {
+    isize n = 0;
+    foreach (const ref string h in heard.iterConst()) { if (h == line) { n = n + 1; } }
+    return n;
+}
+
+fn string oneLine(const ref DynamicArray<string> lines) {
+    string out = "";
+    foreach (const ref string l in lines.iterConst()) { out = out + (out.isEmpty() ? "" : " | ") + l; }
+    return out;
+}
+
+// Each map a material holds, which the library draws and kyoten does not until step 14, textures, named as kyoten
+// drops it, at its JSON pointer, once (content-delivery-tool.md § Decided, 2026-12-25, question 47): the library names
+// none of them, since it draws them, so they would otherwise go unsaid.
+fn void mapCases(ref Tally t) {
+    ModelReader reader = ModelReader.make();
+    DynamicArray<string> heard = DynamicArray.empty();
+    Result<Model, Owned<Error>> read = reader.read(bytes: board(), notices: ref heard);
+    string refused = match (read) { case Ok(value: m): ""; case Err(error: e): e.message(); };
+    t.verdict(name: "ModelReader: reads a GLB whose materials hold maps, a PNG among them",
+              why: refused.isEmpty() ? "" : "it refused it: " + refused);
+    string tail = ", is read but not drawn yet (kyoten: KYR-10's textures)";
+    string painted = "glTF: /materials/0";
+    bool lit = timesHeard(heard: heard, line: painted + "/pbrMetallicRoughness/baseColorTexture, a base colour map" + tail) == 1
+        && timesHeard(heard: heard, line: painted + "/pbrMetallicRoughness/metallicRoughnessTexture, a metallic-roughness map" + tail) == 1
+        && timesHeard(heard: heard, line: painted + "/emissiveTexture, an emissive map" + tail) == 1
+        && timesHeard(heard: heard, line: painted + "/occlusionTexture, an occlusion map" + tail) == 1;
+    string all = oneLine(lines: heard);
+    t.verdict(name: "ModelReader: a lit material's maps are each named as kyoten drops them: base colour, metallic-roughness, emissive and occlusion",
+              why: lit ? "" : "it heard: " + all);
+    bool unlit = timesHeard(heard: heard, line: "glTF: /materials/1/pbrMetallicRoughness/baseColorTexture, a base colour map" + tail) == 1;
+    t.verdict(name: "ModelReader: an unlit material's map is named too", why: unlit ? "" : "it heard: " + all);
+    isize n = heard.length();
+    t.verdict(name: "ModelReader: nothing else is named, a material with no map naming nothing",
+              why: n == 5 ? "" : "${n} notices: " + all);
+}
+
 fn bool near(float32 a, float32 b) {
     float32 d = a - b;
     return d < 0.001 && d > -0.001;
@@ -508,6 +595,7 @@ fn void modelTests(ref Tally t) {
     kindsCases(t: t);
     stripAndFanCases(t: t);
     unlitCases(t: t);
+    mapCases(t: t);
     copyCases(t: t, m: m);
 
     DynamicArray<uint8> junk = DynamicArray.empty();

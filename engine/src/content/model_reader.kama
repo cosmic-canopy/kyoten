@@ -15,7 +15,8 @@
 // - **A file glTF refuses is refused** with the loader's reason. What it reads past, a primitive or a material the
 //   library does not draw yet and a glTF rule the file breaks, each at its JSON pointer, is handed back a line each in
 //   `notices`, the loader's own printing off, and the loop says each with the file's path (content-delivery-tool.md
-//   § Decided, 2026-12-22, questions 39 and 40).
+//   § Decided, 2026-12-22, questions 39 and 40). So is each map the library draws and `Material` holds no slot for, in
+//   the library's words, until step 14 draws maps (2026-12-25, question 47).
 // - A GLB's buffers are its own; a `.gltf`'s other files are question 37's, which hands them in with the model.
 
 import { kyoten::frame::AssetReader, kyoten::frame::Model, kyoten::frame::ModelMesh, kyoten::frame::ModelPrimitive,
@@ -47,6 +48,7 @@ unsafe fn Result<Model, Owned<Error>> modelOf(const ref DynamicArray<uint8> byte
     match (give parsed) {
         case Ok(value: gltf): {
             foreach (const ref GLTFNotDrawn undrawn in gltf.notDrawn().iterConst()) { notices.add(item: undrawn.message()); }
+            mapsDropped(gltf: gltf, notices: ref notices);
             foreach (const ref GLTFIssue issue in gltf.issues().iterConst()) { notices.add(item: issue.message()); }
             DynamicArray<ModelMesh> meshes = DynamicArray.empty();
             foreach (const ref GLTFMesh mesh in gltf.meshes().iterConst()) {
@@ -160,6 +162,48 @@ fn Material standardOf(const ref MeshStandardMaterial m) {
     out.emissiveIntensity = m.emissiveIntensity();
     out.side = sideOf(s: m.side());
     return out;
+}
+
+// Each map a material of the file's holds, which the library draws and kyoten does not until step 14, textures, a line
+// each in `notices` at its JSON pointer (content-delivery-tool.md § Decided, 2026-12-25, question 47): a lit material's
+// base colour, metallic-roughness, emissive and occlusion maps, an unlit one's map and occlusion map. A map the library
+// does not draw, a JPEG's until it does, the library names itself.
+unsafe fn void mapsDropped(const ref GLTF gltf, ref DynamicArray<string> notices) {
+    isize i = 0;
+    foreach (const ref GLTFMaterial m in gltf.materials().iterConst()) {
+        string at = "glTF: /materials/${i}";
+        match (m) {
+            case Standard(material: s): {
+                if (s.deref().map().isSome()) {
+                    notices.add(item: droppedMap(at: at, path: "/pbrMetallicRoughness/baseColorTexture", what: "a base colour map"));
+                }
+                if (s.deref().metalnessMap().isSome() || s.deref().roughnessMap().isSome()) {
+                    notices.add(item: droppedMap(at: at, path: "/pbrMetallicRoughness/metallicRoughnessTexture",
+                                                 what: "a metallic-roughness map"));
+                }
+                if (s.deref().emissiveMap().isSome()) {
+                    notices.add(item: droppedMap(at: at, path: "/emissiveTexture", what: "an emissive map"));
+                }
+                if (s.deref().aoMap().isSome()) {
+                    notices.add(item: droppedMap(at: at, path: "/occlusionTexture", what: "an occlusion map"));
+                }
+            }
+            case Basic(material: b): {
+                if (b.deref().map().isSome()) {
+                    notices.add(item: droppedMap(at: at, path: "/pbrMetallicRoughness/baseColorTexture", what: "a base colour map"));
+                }
+                if (b.deref().aoMap().isSome()) {
+                    notices.add(item: droppedMap(at: at, path: "/occlusionTexture", what: "an occlusion map"));
+                }
+            }
+        };
+        i = i + 1;
+    }
+}
+
+// A map kyoten drops, as the library says what it does not draw yet, naming kyoten's row where the library names its.
+fn string droppedMap(const ref string at, const ref string path, const ref string what) {
+    return at + path + ", " + what + ", is read but not drawn yet (kyoten: KYR-10's textures)";
 }
 
 // The faces a library material draws, as kyoten's `Material` says them.
