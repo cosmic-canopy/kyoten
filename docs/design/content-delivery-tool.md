@@ -2199,3 +2199,44 @@ manifest holds its hash; the id's scheme is still open.
      - **What it changes:** GFX-24 in kama-graphics' ROADMAP, claimed and pushed once its run on `c33355c` has ended,
        since a push cancels the run before it; then `files()`, red first, on kama-graphics' own pin; then kyoten's c5
        at the bump that takes it.
+- **2026-12-25, built: question 48, a material's side** (the entry above, "What it changes"; `490bb52`).
+  - **`kyoten::frame::Side`** is `Front`, `Back` and `Double`, read and written by its case name as `ToneMapping` is,
+    and `Material.side` is `Front` by default, so `"Material": { "side": "Double" }` draws both faces of its mesh.
+    `Material` is 44 B where it was 40.
+  - **`ModelReader`** copies the library material's `side()`, lit or unlit, so glTF's `doubleSided` reads as `Double`.
+  - **The platform** sets it on the library material it makes, `MeshStandardMaterial` or `MeshBasicMaterial`, and
+    `sameMaterialAs` compares it, so two materials differing in their side alone are two entries.
+  - **Tested:** the engine's cases went from 1,735 to 1,742, natively in debug on 0.9.1232 against kama-graphics
+    `c33355c`:
+    - **the record:** a `Material` draws its front faces alone by default, and a record naming `Double` or `Back`
+      draws those, its other fields keeping their defaults; and `Material`'s size;
+    - **the reader:** the sign's two materials, marked `doubleSided`, read as `Double`, lit and unlit alike, and the
+      crate's, not marked, as `Front`;
+    - **the drawing:** each side drawn as the library's, an unlit material's too, and two materials differing in
+      their side alone kept as two.
+
+    On the code before, the size case alone failed (Material 40). On a stub whose side no record read and nothing read
+    or drew, 5 failed: the record, the reader's `Double` and the three drawing cases. Its 11 mutations were each
+    caught, on a worktree of the change: both faces drawn by default; `sideOf` reading `Front` as `Double` and `Double`
+    as `Front`; the side not copied by `standardOf` or by `unlitOf`; `sameMaterialAs` not comparing it; `madeFor` not
+    setting it on a lit or on an unlit material; `librarySide` drawing `Back` or `Double` as `Front`; and the side read
+    by no record.
+- **2026-12-25, built: question 47's kyoten half, each map kyoten drops named** (the entry above, "What it changes";
+  `078eac9`).
+  - **`ModelReader`** walks `GLTF.materials()` after the library's own lines and names, once a material, a lit one's
+    base colour, metallic-roughness, emissive and occlusion maps, and an unlit one's map and occlusion map, each at
+    its texture info's pointer in the library's words: "glTF: /materials/0/pbrMetallicRoughness/baseColorTexture,
+    a base colour map, is read but not drawn yet (kyoten: KYR-10's textures)". A metallic and a roughness map are
+    one texture in glTF, so they are named once. A map the library does not draw, a JPEG's until it does, the library
+    names itself, and the reader passes its line on with the rest.
+  - **Tested:** the engine's cases went from 1,742 to 1,746, natively in debug, on a GLB of three materials over a 1
+    by 1 PNG in a buffer view: a lit one holding all four maps, an unlit one holding its map, and one holding none.
+    The file is read; each of the lit one's four maps is named; the unlit one's map is; and nothing else is, the
+    plain material naming nothing. On the code before, the library read it with no notice at all, so the three cases
+    of what is named failed, and the file's read was green. Its 8 mutations were each caught: each of the four
+    lit maps, and the unlit map, not named; no map named at all; every map named at the first material's pointer;
+    and a map named in other words. An unlit material's occlusion map is shown equivalent and dropped: the library
+    never sets one from a file, its `Basic` arm setting the colour map alone (kama-graphics `c33355c`,
+    `src/loaders/gltf.kama:3015-3018`), so no case can reach it.
+  - **What follows:** GFX-2's switch, under which the loader decodes no image, is the Linux box's (FIRST-SLICE's
+    Next); the reader sets it at the bump that takes it.

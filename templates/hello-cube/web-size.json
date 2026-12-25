@@ -423,6 +423,15 @@
       "js": 22363,
       "code": 405280,
       "why": "The bump to kama-graphics c33355c (the 101st session): the Linux box's aoMap on MeshStandardMaterial and MeshBasicMaterial, three.js r187's, LightingModel.indirect taking IndirectInputs, which every lit material builds, glTF's occlusion textures drawn as aoMap, and the metalness map bound before the roughness map (rendering.md § Decided, 2026-12-25). The hello cube names no model and no map, but its lit Material links the library's lighting, which reads the occlusion term. 769 B more in the wasm and 86 B more in the JS, measured on question 46's change and the fix at kama-graphics b8df3a7 to the byte."
+    },
+    {
+      "date": "2026-12-25",
+      "kama": "0.9.1232+g94f35abb",
+      "emcc": "7.0.4",
+      "wasm": 383669,
+      "js": 22291,
+      "code": 405960,
+      "why": "KYR-10's questions 48 and 47 (the 101st session), pushed together (content-delivery-tool.md § Decided, 2026-12-25): Material's side, Front, Back or Double, which the platform sets on the library material it makes and sameMaterialAs compares, and ModelReader naming each map a model's material holds as kyoten drops it. 752 B more in the wasm and 72 B less in the JS, measured at the bump to kama-graphics c33355c to the byte. Every game links the drawing's materials and the model reader, though the hello cube names no model."
     }
   ]
 }
