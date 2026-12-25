@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-24, the ninety-ninth session's end)
+## Where it stands (2026-12-24, the hundredth session's end)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -860,6 +860,58 @@ it on 0.9.1232. kama-graphics `fc8f303..6c396ed` was pushed, rebased on the Linu
 its CI run 51632538525 is green on Linux and Windows. Until kyoten takes it, the tool is built here with `--webgpu` on its command line, its
 manifest unchanged.
 
+**The hundredth session** took kama-graphics `6c396ed`, finished c3 and built c4 on the Windows box, and fps's yard
+gained its first modelled art:
+- **The bump.** `.siblings` moves to `6c396ed`, and every lock takes `@kama/image` 0.1.1, which `@kama/graphics` names.
+  The smoke was green natively in debug: the engine's 1,660 cases and the tool's thirteen groups. Each game's web code
+  takes kama-graphics' texture path, GFX-2's second part, which every game links through `MeshStandardMaterial`
+  though it draws no texture. Each base was measured on `123ebe8` and matched its record to the byte:
+  - the hello cube went from 381,553 B to 394,384 B, 12,865 B more in the wasm and 34 B less in the JS;
+  - fps went from 669,046 B to 681,925 B, 12,848 B more in the wasm and 31 B more in the JS;
+  - `@kama/graphics`' own cube grew 12,542 B over the same commits.
+- **c3's tool half** (content-delivery-tool.md § Decided, question 43's item 3). The content tier's `meshNamesOf`
+  reads a model's mesh names through `GLTFDocument.read`, and the tool builds with no `--webgpu`, both red first. A
+  file that only `parse`'s build refuses, such as one with broken skin links, is now refused at load rather than at
+  build.
+- **Question 45, decided (A)** (the owner: "Go with the event list as recommended, plus the four rows"). Each model is
+  carried in the render list as an event, copied once on arrival, the world keeping its own copy. Four rows take it to
+  the production end:
+  - KYR-93: a model's arrays let go once drawn, on kama-graphics' new GFX-23 (a local docs commit there);
+  - KYR-94: a model used only for drawing;
+  - KYR-95: a model's upload spread over frames;
+  - KYR-96: a model shared with the platform, once kama's KR-329 lets it (KY-18).
+- **c4 is built** (question 45's item 2): the platform draws a model's meshes, in the file's own materials or the
+  record's. It is held by:
+  - the engine's 19 cases, red first;
+  - the `meshed` fixture's barrel, drawn from its file with no window, debug and release;
+  - fps' kit case, natively and on the page.
+- **fps places the yard's kit** (fps's own commit). `art/scripts/yard_kit.py`, a Blender 5.2 headless script,
+  writes `content/models/yard_kit.glb`, and two runs are byte-identical. Its provenance row is in fps's
+  `art/PROVENANCE.md`: Original, no AI generation.
+  - The yard places 36 pieces: walls along its edges, a pillar at each corner, wooden crates, red drums and road
+    barriers.
+  - Each piece has a `solid` beside it, a box sized to the piece, until part 3 builds colliders from meshes.
+  - fps' 50 cases are green on c4 natively, debug and release, and its 20 page cases in Chrome for Testing. Its kit
+    case is red on c3's engine, which draws every piece as the missing magenta box.
+  - Its lines record goes from 71 to 149: a placement a line, the yard's size.
+  - The blue drum and the kit's floor wait for the cases to read the yard by something other than its blue crate and
+    green floor.
+- **The web code after c3 and c4,** each entry in its record written with its reason and measured at the step before it
+  to the byte:
+  - the hello cube goes from 394,384 B to 401,198 B for c3, then to 404,935 B for c4. Every game links both, though
+    it names no model;
+  - fps goes from 681,925 B to 687,653 B for c3 and 691,486 B for c4, the last measured with fps's c3 records;
+  - fps' kit takes it to 929,143 B, 237,579 B more in the wasm. A game naming a model links `ModelReader`, and through
+    it `@kama/graphics`' whole glTF loader: its document read and validation rules, its scene build, its texture path
+    and `@kama/image`'s PNG decoder. The hello cube names none and links none of it.
+  - The kit's file, 505,436 B, is fetched from the asset host. Until kama packs records alone (KY-96) it is also packed
+    in the `.data`, which the web-size record does not measure.
+- **Found building c4,** for the owner:
+  - Question 46, asked in the chat: `ModelReader` keeps a strip's or a fan's glTF mode, while its indices are already
+    the triangle list `@kama/graphics` made.
+  - `@kama/graphics`' glTF loader turns `vertexColors` on in a material that every primitive naming it shares, where
+    three.js clones it (content-delivery-tool.md § Decided, question 45's item 2).
+
 **Next:**
 - **First, kama-graphics' debug web leg, red since `f2fb5b7`** (found on the Linux box, 2026-12-24; the owner: "That
   session fixes it (Recommended)", before the bump below). The tests program's debug wasm overflows its 256 KiB stack
@@ -878,47 +930,41 @@ manifest unchanged.
     - `GltfJson.deserialize`, 5,136 B.
 
     Natively the stack is 8 MB, so the native legs and CI's Linux and Windows jobs pass.
-  - **Fixed in the frames, then measured on the web leg, debug and release, before `.siblings` moves,** as the WGSL
-    compiler's were (rendering.md § Decided, 2026-12-16). kama-graphics' `main` is the Linux box's unlit commit
-    `8f311f8`, on its `notDrawn()` commit `aa7d316` on `6c396ed` (§ The Linux box), neither touching that path, so
-    the fix rebases onto it, and the bump below takes the commit that fixes it, with kyoten's half of unlit (the
-    owner: "Push now (Recommended)", 2026-12-24).
-- **kyoten takes kama-graphics `6c396ed`,** whose CI run 51632538525 is green on Linux and Windows, its macOS job
-  cancelled for want of a runner as on the two runs before it: `.siblings` past `123ebe8` to it
-  (`tools/siblings.sh record`, the lock, the smoke, and each game's web size measured), the engine's content tier
-  offering `GLTFDocument.read` in a file importing no GPU type, the tool reading the names through it and built with no
-  `--webgpu`, and c3 pushed with c4, the platform drawing a model's mesh, so `main` never draws a model's mesh as the
-  box. c3 is rebased onto `origin/main` first, as one commit ahead of it, and amended with the tool's half; before the
-  push, `tools/kama pkg install kama_workspace.json`, since c3 adds the `meshed` fixture. Each game's web code takes
-  kama-graphics' `settings` stopgap with the bump, the cube's 288 B (rendering.md § Decided, 2026-12-24, item 3), so
-  the bump's records say so. kyoten's pin stays 0.9.1232 until KR-532's arc ends, then moves once past all of it: on
-  kama's `dev` at 0.9.1323 the engine has 43 errors from rules after the pin (33 of `nodes.kama`'s operators, 9 of
-  `loading.kama`'s loops, 1 of `scene.kama`). **A bump past kama-graphics `8f311f8`** (the Linux box's unlit,
-  2026-12-24) also carries kyoten's half of unlit (rendering.md § Decided, 2026-12-24, the owner's entry on unlit, and
-  its built entry): `Material`'s `unlit`, `ModelReader`'s `match` on `GLTFMaterial` setting it, and the platform
-  drawing an unlit `Material` as a `MeshBasicMaterial`. Until then the engine checks against it with one error,
-  `model_reader.kama:65`.
-  **For the Linux box, relayed by the owner:** `Material.settings` is a third program waiting on KR-532's
+  - **Fixed in the frames, then measured on the web leg, debug and release,** as the WGSL compiler's were (rendering.md
+    § Decided, 2026-12-16), on kama-graphics' `main`, the Linux box's unlit commit `8f311f8` on its `notDrawn()` commit
+    `aa7d316` on `6c396ed` (§ The Linux box), neither touching that path. **`.siblings` moved to `6c396ed` before it**
+    (the owner, the hundredth session: "Push now, then fix the overflow"), over the order that had it move only to the
+    fix: kyoten's own legs do not reach the overflow, the engine's 1,706 cases green on wasm in debug under node on
+    `6c396ed` with c3 and c4, and fps's page legs in debug loading its kit through the same read. A wasm is the same on
+    every machine, so the Windows box reproduces it in the pinned Chrome for Testing first; CI's macOS job is only where
+    CI runs the leg.
+- **Then the bump past kama-graphics `8f311f8`, to the commit that fixes it** (the Linux box's unlit, 2026-12-24), with
+  kyoten's half of unlit (rendering.md § Decided, 2026-12-24, the owner's entry on unlit, and its built entry):
+  `Material`'s `unlit`, `ModelReader`'s `match` on `GLTFMaterial` setting it, and the platform drawing an unlit
+  `Material` as a `MeshBasicMaterial`. Until then the engine checks against it with one error, `model_reader.kama:65`.
+  Each game's web code is measured at it, as at this session's bump.
+- **The mutations owed,** run while the fix is built, each alone on a worktree (`git worktree` and `kama pkg install`,
+  never a copy), the code restored byte for byte:
+  - kama-graphics `f2fb5b7`'s, whose eight document cases and corpus case were green on their first run: each mutation
+    of `gltf_document.kama` and `gltf/file.kama`, in a worktree of kama-graphics on its pin, the count recorded in
+    content-delivery-tool.md § Decided, question 43's item 2;
+  - c3's, its engine's `meshNamesOf` and the tool's mesh-name cases among them;
+  - c4's, on each case's fixture: the model's copy, `takeArrived`, the list's models, the drawing's model path, the
+    `meshed` fixture's extract and frames, and fps's kit case.
+  Their counts go in question 43's item 3 and question 45's item 2.
+- **Question 46's change** (content-delivery-tool.md § Decided, question 46), red first: `topologyOf` saying `Triangles`
+  for a strip and a fan, `ModelTopology` losing its two and `Drawing` its two arms of them, `ModelReader`'s two cases
+  holding `Triangles`, and `Drawing`'s fan case giving way to `ModelReader`'s case of a fan read as the list.
+- **`@kama/graphics`' shared vertex colours,** a bug of the package's, a case first: a primitive with `COLOR_0` turns
+  `vertexColors` on in a material every primitive naming it shares, where three.js' loader clones it
+  (content-delivery-tool.md § Decided, question 45's item 2).
+- **kyoten's pin stays 0.9.1232 until KR-532's arc ends,** then moves once past all of it: on kama's `dev` at 0.9.1323
+  the engine has 43 errors from rules after the pin (33 of `nodes.kama`'s operators, 9 of `loading.kama`'s loops, 1 of
+  `scene.kama`). **For the Linux box, relayed by the owner:** `Material.settings` is a third program waiting on KR-532's
   step 2, a `const fn` declaring kept handles into an out-parameter, though it needs the renderer to keep a texture's
   state on the device too (rendering.md § Decided, 2026-12-24, item 2).
-  The web-size records are written with the push, each with its reason. c3 measured here at `--release` on emcc
-  7.0.4 (2026-12-23):
-  - the hello cube went from 381,553 B to 388,063 B, 6,523 B more in the wasm and 13 B less in the JS;
-  - fps went from 669,046 B to 674,194 B, 5,145 B more in the wasm and 3 B more in the JS;
-  - the unlit missing material itself is 97 B of the hello cube's growth, against a lit one measured in its place;
-  - the rest is the source's lift and the optional material, which every game links;
-  - the lines are unchanged: each `"Material": {}` is on a line the game already had.
-- **The mutations owed by kama-graphics `f2fb5b7`,** whose eight document cases and corpus case were green on their
-  first run: each mutation of `gltf_document.kama` and `gltf/file.kama` run alone in a worktree of kama-graphics on
-  its pin (`git worktree` and `kama pkg install`, never a copy), the code restored byte for byte, the count recorded
-  in content-delivery-tool.md § Decided, question 43's item 2. c3's own run after its push, on each case's fixture.
-- **CI read,** run 51317538996 on `e09bd0e`, which holds `1c867b6`: Windows' and Linux's five jobs green, and both
-  macOS jobs dropped by GitHub before they started ("not acquired by Runner of type hosted"), no failure of kyoten's.
-  macOS part 1 alone runs the browser legs, so the commit's, spin's, ran here on 2026-12-23: `browser:spin` 37 cases
-  green, debug and release in Edge, Firefox 160 and Chrome for Testing, and spin's group with its wasm legs 180. The
-  next push's run holds macOS again; a red one is fixed first.
-- **Then c4,** the platform drawing a model's mesh in the file's materials, or in its own `Material` when it writes
-  one; c5, a `.gltf`'s other files; and c6, the loader thread.
+- **Then c5,** a `.gltf`'s other files, and **c6,** the loader thread; then part 3, colliders from meshes, when fps's
+  `solid`s go; then part 4, a model placed whole.
 - **`@kama/jolt` 0.1.1 is published** (2026-12-22, kama-registry `8665871`, from the Mac), at the owner's word
   (2026-12-16), kama 0.9.1230 being the first release at its floor of 0.9.1165 (kama-jolt's JOLT-16, retired in
   `26c9335`): the registry lists it at tag `v0.1.1`'s `4fb9e8f`, and its tarball's 608 files are the tag's byte for
