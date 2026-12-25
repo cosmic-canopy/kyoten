@@ -1997,7 +1997,9 @@ manifest holds its hash; the id's scheme is still open.
          the owner's; part 3's colliders read the same indices.
        - `@kama/graphics`' glTF loader turns `vertexColors` on in the material a primitive with `COLOR_0` names, which
          every primitive naming that material shares (`src/loaders/gltf.kama:3283`), where three.js' clones it. The
-         platform builds its own materials, so it is not hit; it is the package's to fix.
+         platform builds its own materials, so it is not hit. *(Corrected 2026-12-25: not a bug. It is the owner's
+         decision of 2026-12-16, kept on 2026-12-25, rendering.md § Decided: a glTF material is one material, since
+         there a geometry with no colour draws as with the flag off.)*
      - **Held by:**
        - the engine's 19 cases, `Assets`' four, `Model`'s copy two, `RenderFrame`'s three and `Drawing`'s ten, each red
          first, since none compiled without what it holds; 1,723 green natively in debug;

@@ -6980,3 +6980,19 @@ the chat that day.
     `model_reader.kama:65`'s `p.material()`, which gives a `GLTFMaterial` where it holds a
     `Shared<MeshStandardMaterial>`. `ModelReader`'s `match`, `Material`'s `unlit`, and the platform drawing it as a
     `MeshBasicMaterial` are built at the `.siblings` bump that takes this commit.
+- **2026-12-25, the owner: a glTF material stays one material, its `vertexColors` on where a primitive drawing it has
+  `COLOR_0`** ("Keep it, fix the records (Recommended)"). The Windows box's c4 found the loader turning `vertexColors`
+  on in a material every primitive naming it shares, where three.js r187 draws a copy, and recorded it as a bug of the
+  package's (content-delivery-tool.md § Decided, question 45's item 2). It is the entry of 2026-12-16 above, decided
+  with its reason: here a geometry with no colour draws as with the flag off. That reason still holds: `tinted` takes
+  the vertex colour only where the material's flag is on and the geometry has a `color` attribute (kama-graphics
+  `src/material.kama:308`, `if (!state.vertexColors || !builder.hasGeometryAttribute(name: "color"))`, as r187's
+  `NodeMaterial.setupDiffuseColor`, `this.vertexColors === true && geometry.hasAttribute( 'color' )`).
+  - What differs from r187 is what a program reads: `GLTF.materials()` gives such a material with `vertexColors()`
+    true, where r187's `parser.getDependency( 'material', i )` keeps its own false and draws a clone keyed
+    `'ClonedMaterial:' + material.uuid + ':vertex-colors:'` (`GLTFLoader.js:3627-3630`). Setting it off turns the
+    colours off on every primitive drawing it.
+  - kyoten is not hit, since its platform builds its own materials and reads each primitive's own `color` attribute
+    (`engine/src/platform/draw.kama:699`).
+
+  Nothing changes in the package. The two records calling it a bug are corrected to point here.

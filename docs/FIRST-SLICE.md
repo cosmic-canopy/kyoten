@@ -912,7 +912,8 @@ gained its first modelled art:
     indices are already the triangle list `@kama/graphics` made, so a primitive will say what its indices are:
     `Triangles`, and `ModelTopology` will hold no strip or fan.
   - `@kama/graphics`' glTF loader turns `vertexColors` on in a material that every primitive naming it shares, where
-    three.js clones it (content-delivery-tool.md § Decided, question 45's item 2).
+    three.js clones it (content-delivery-tool.md § Decided, question 45's item 2). Not a bug: it is the owner's
+    decision of 2026-12-16, kept on 2026-12-25 (rendering.md § Decided).
 - **Pushed at the owner's word** ("Push now, then fix the overflow"), over the Linux box's order, which had `.siblings`
   move only to the commit fixing kama-graphics' debug web leg (Next). kyoten's own legs do not reach that overflow: the
   engine's 1,706 cases were green on wasm in debug under node on `6c396ed`, with c3 and c4.
@@ -960,6 +961,13 @@ gained its first modelled art:
   `MeshBasicMaterial`, red first. Until then the engine checks against it with one error, `model_reader.kama:65`. The
   checkout moves to kama-graphics' `main` for it, the smoke runs, and each game's web code is measured at it, as at
   this session's bump; `tools/siblings.sh record` moves `.siblings` at the push.
+  - **The decode's cost is measured at it, and the owner asked** (the owner, 2026-12-25: "Windows box, at its next
+    bump (Recommended)"; a flag the Linux box had for the bump to `6c396ed`, not raised there). `ModelReader` reads a
+    model through `GLTFLoader.parse` (`model_reader.kama:43`), which decodes each PNG that a base colour,
+    metallic-roughness or emissive map names, and its `materialOf` copies out no map, so each decode is thrown away.
+    Its time and memory on a textured model are measured, with the options for the owner. The occlusion texture joins
+    them once `aoMap` lands, the Linux box's next step. The same bump hands the engine each file's emissive strength
+    through the `emissiveIntensity` that `materialOf` copies.
 - **The mutations owed,** each alone on a worktree (`git worktree` and `kama pkg install`,
   never a copy), the code restored byte for byte:
   - kama-graphics `f2fb5b7`'s, whose eight document cases and corpus case were green on their first run: each mutation
@@ -973,8 +981,6 @@ gained its first modelled art:
 - **Question 46's change** (content-delivery-tool.md § Decided, question 46), red first: `topologyOf` saying
   `Triangles` for a strip and a fan, `ModelTopology` losing its two and `Drawing` its two arms of them, `ModelReader`'s
   two cases holding `Triangles`, and `Drawing`'s fan case giving way to `ModelReader`'s case of a fan read as the list.
-- **`@kama/graphics`' shared vertex colours** is GFX-2's loader, the Linux box's claim, which asks the owner first
-  whether it is taken there (§ The Linux box, its Next's item 4).
 - **kyoten's pin stays 0.9.1232 until KR-532's arc ends,** then moves once past all of it: on kama's `dev` at 0.9.1323
   the engine has 43 errors from rules after the pin (33 of `nodes.kama`'s operators, 9 of `loading.kama`'s loops, 1 of
   `scene.kama`). **For the Linux box, relayed by the owner:** `Material.settings` is a third program waiting on KR-532's
@@ -7287,23 +7293,49 @@ commit:
     - kyoten, kama-graphics (`9958d97`), fps and vr were fast-forwarded and the workspace reinstalled, with no lock
       changed. Every tree is clean and as pushed, and `tools/siblings.sh overridden` passes. `check` warns that
       kama-graphics is at `9958d97` where `.siblings` records `6c396ed`, as expected until the bump.
+- **Its session of 2026-12-25: CI's macOS job read, the fix confirmed here, and item 4 decided.**
+  - **At its start:** kama-graphics' `main` was at `b8df3a7`, the Windows box's fix of the debug web leg's overflow, its
+    run 51730646623 running with a runner on each leg. kyoten's origin moved to the Windows box's readying (`86a1480`)
+    during the first reads, and was fast-forwarded. kama's `dev` was at `4ce4c3df`, 2 commits past `75af111f`, both
+    KR-463 E4's, the GDK. Neither is KR-595, so item 2 still waits and the pin stays 0.9.1232.
+  - **Item 1, run 51716850341 on `9958d97`,** green on Linux and Windows. Its macOS job ran to its end, the first since
+    `08a0719`'s, `8f311f8`'s having been cancelled by the push of `9958d97`:
+    - its native legs passed, the anisotropy's probe on the runner's Metal: the job's first FAIL line is a browser
+      leg's, and the native step runs before the browser legs;
+    - Chrome for Testing's release leg matched its 23 goldens on SwiftShader, and examples/cube its
+      `swiftshader-arm64` golden;
+    - Firefox's debug leg failed as the overflow: it ran no GPU case, printed no goldens line, and passed none of the
+      corpus' files;
+    - the gate's log ends at the header of "a leg whose device never opens fails cleanly", with no verdict after it.
+      The FAIL-lines annotation keeps 25 lines, so what came after Firefox's debug leg, its release leg and Chrome for
+      Testing's debug leg among it, cannot be read without the job's log, which needs the repository's admin rights.
+      Run 51730646623 on the fix answers it.
+  - **The fix, confirmed here,** at `b8df3a7` on kama-graphics' pin 0.9.1126:
+    - natively in debug, 1,660 cases, none failed, on the 4090 and on lavapipe;
+    - the debug web leg, red here since `f2fb5b7`, 1,730 cases and its 23 goldens on SwiftShader, none failed;
+    - the cube's web code, 220,383 B, as its record says.
+  - **Item 3, the other 92 at the fix:** `b8df3a7` restructured `readFile`, which every read goes through. On `kg-probe`
+    rebuilt at the tree, 192 files, 132 alike and 60 departing only as settled, `results92.txt` byte for byte as
+    before.
+  - **Item 4, decided** (the owner: "Keep it, fix the records (Recommended)"): not a bug. It is the owner's decision of
+    2026-12-16, whose reason holds at kama-graphics' `src/material.kama:308` (rendering.md § Decided, 2026-12-25). The
+    two records calling it a bug, § Where it stands' and content-delivery-tool.md's question 45's item 2, are
+    corrected, and nothing changes in the package.
+  - **The decode flag, given to the Windows box's bump** (the owner: "Windows box, at its next bump (Recommended)"). It
+    was due at the bump to `6c396ed` and was not raised there. § Where it stands' Next now carries it, on the bump to
+    `b8df3a7`.
 - **Next here,** each the owner's first where it is a decision:
-  1. **CI on kama-graphics, run 51716850341 on `9958d97` first,** then each push's, read as the work goes. Its macOS
-     job is the anisotropy's probe of the macOS runner's Metal and its Chrome for Testing and Firefox, the jobs on
-     `e585130`, `83ca53f`, `fc8f303`, `6c396ed` and `aa7d316` having been dropped and `8f311f8`'s cancelled by a newer
-     push (rendering.md § Decided, 2026-12-23). That job also runs the web leg,
-     red until the Windows box's fix of `f2fb5b7`'s frames lands, so a red web leg there is that overflow until the fix
-     is in. A leg red for want of anisotropy goes to the owner before its case is skipped by name with a guard; one red
-     on a threshold alone is fixed by a push, each far row's spread read from its annotation; a job dropped again waits
-     for the next push;
+  1. **CI on kama-graphics, run 51730646623 on `b8df3a7` first,** then each push's, read as the work goes. Its macOS
+     job is the anisotropy's probe of the macOS runner's Chrome for Testing and Firefox, its Metal passed on
+     `9958d97` (rendering.md § Decided, 2026-12-23), and its web leg should be green with the fix. If its log again
+     ends at "a leg whose device never opens" with no verdict, that is a fault of its own, laid out for the owner
+     before any change. A leg red for want of anisotropy goes to the owner before its case is skipped by name with a
+     guard; one red on a threshold alone is fixed by a push, each far row's spread read from its annotation; a job
+     dropped again waits for the next push;
   2. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
      each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then;
   3. **the other 92 at the readying,** `node .scratch/kg-tools/corpus/run92.mjs` once `kg-probe` is rebuilt on the
      tree, its tally held to this session's or each change answered;
-  4. **`@kama/graphics`' shared vertex colours** (§ Where it stands' Next, found by the Windows box's c4): the glTF
-     loader turns `vertexColors` on in a material every primitive naming it shares, where r187 clones it, and
-     `8f311f8`'s `Basic` shares it the same way. It is GFX-2's loader, this box's claim, so the owner is asked first
-     whether it is taken here, a case first.
 
   **A kyoten gate run here** checks kama-graphics out at `.siblings`' `6c396ed` first, detached, as the Windows box
   does: kyoten's code compiles only before `8f311f8`'s `GLTFMaterial` until the bump. kama-graphics' own work stays on
@@ -7316,14 +7348,10 @@ commit:
   `this.getTexture( scope ).r.sub( 1.0 ).mul( this.getFloat( 'aoMapIntensity' ) ).add( 1.0 )`
   (`src/nodes/accessors/MaterialNode.js:424`), on the indirect light, which brings back the red channel `scaled`
   dropped. Then a map's `channel` for glTF's `TEXCOORD_1`, and `KHR_texture_transform`; then JPEG, `@kama/image`'s
-  IMG-4, its questions asked as it starts; then KTX2, IMG-5. Two flags to raise when they come up: kyoten's
-  `ModelReader` (`engine/src/content/model_reader.kama`) reads a model through `GLTFLoader.parse`, so once `.siblings`
-  moves kama-graphics past `123ebe8` it decodes each PNG in the file that a base color map names (and past `83ca53f` a
-  metallic-roughness map, past `fc8f303` an emissive map), and its `materialOf` copies out no map, so the decode is
-  thrown away: the cost is measured and the owner asked at that bump, which also hands the engine each file's emissive
-  strength through the `emissiveIntensity` it copies; and `@kama/image`'s decode limit, 512 MiB in all, which a drawn
-  PNG past it now meets as `IMAGE_DATA_INVALID`, read against the largest images real models ship before any change is
-  proposed.
+  IMG-4, its questions asked as it starts; then KTX2, IMG-5. One flag to raise when it comes up: `@kama/image`'s
+  decode limit, 512 MiB in all, which a drawn PNG past it now meets as `IMAGE_DATA_INVALID`, read against the largest
+  images real models ship before any change is proposed. The other, kyoten's decode thrown away, is the Windows box's
+  bump's (§ Where it stands' Next).
   kama-graphics' own pin stays at 0.9.1126 until `@kama/gpu` 0.1.1 is published (§ Where it stands), since 0.9.1156
   and later refuse the 0.1.0 its tests install; on that bump `GLTF.scenes()`, `materials()` and `meshes()` give
   writable handles as `cameras()` does (probed 2026-12-16; the built entry of step 1d's third part). A question that
