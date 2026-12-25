@@ -396,6 +396,24 @@
       "js": 22328,
       "code": 404935,
       "why": "KYR-10 part 2's c4 (the hundredth session): the platform draws a model's meshes, each model carried in the render list once, on arrival (content-delivery-tool.md § Decided, question 45), which every game links though it names no model: the list's ArrivedModels, Model's copy and its take methods, and Drawing's model path, a geometry a primitive built from the copy's arrays. 3,653 B more in the wasm and 84 B more in the JS, measured at c3 before it to the byte."
+    },
+    {
+      "date": "2026-12-25",
+      "kama": "0.9.1232+g94f35abb",
+      "emcc": "7.0.4",
+      "wasm": 382243,
+      "js": 22277,
+      "code": 404520,
+      "why": "KYR-10's unlit (the 101st session): the bump to kama-graphics b8df3a7 with kyoten's half of glTF's unlit, one commit since the engine checks against b8df3a7 only with it (rendering.md § Decided, 2026-12-24 and 2026-12-25): Material's unlit flag, and the platform drawing an unlit Material as a MeshBasicMaterial, each kept material either. 364 B less in the wasm and 51 B less in the JS, measured on kyoten's 86a1480 at kama-graphics 6c396ed to the byte. The hello cube names no model, so it links none of the glTF loader the bump changes."
+    },
+    {
+      "date": "2026-12-25",
+      "kama": "0.9.1232+g94f35abb",
+      "emcc": "7.0.4",
+      "wasm": 382148,
+      "js": 22277,
+      "code": 404425,
+      "why": "KYR-10's question 46 and a fix to c4 (the 101st session), pushed together (content-delivery-tool.md § Decided, 2026-12-24, question 46, and question 45's item 2): ModelTopology holds no strip and no fan, so Drawing's geometry has two arms fewer, and a mesh drawn anew from a model's arrival keeps the list that last named it. 95 B less in the wasm, the JS the same, measured on the unlit commit to the byte. Every game links c4's drawing, though it names no model."
     }
   ]
 }

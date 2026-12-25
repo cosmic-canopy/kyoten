@@ -6980,7 +6980,8 @@ the chat that day.
   - **kyoten's half waits for the bump.** Against the tree, the engine checks with one error,
     `model_reader.kama:65`'s `p.material()`, which gives a `GLTFMaterial` where it holds a
     `Shared<MeshStandardMaterial>`. `ModelReader`'s `match`, `Material`'s `unlit`, and the platform drawing it as a
-    `MeshBasicMaterial` are built at the `.siblings` bump that takes this commit.
+    `MeshBasicMaterial` are built at the `.siblings` bump that takes this commit. They are, in its built entry of
+    2026-12-25 below.
 - **2026-12-25, the owner: a glTF material stays one material, its `vertexColors` on where a primitive drawing it has
   `COLOR_0`** ("Keep it, fix the records (Recommended)"). The Windows box's c4 found the loader turning `vertexColors`
   on in a material every primitive naming it shares, where three.js r187 draws a copy, and recorded it as a bug of the
@@ -7100,3 +7101,39 @@ the chat that day.
     cases, its 23 goldens matched on SwiftShader. The cube's web code is 220,714 B, 85 B less, its record lowered with
     the reason. The comment above the two branches was kept at four lines: at five, the trap sites' line numbers after
     it moved and the cube measured 220,884 B. Its cases were red first, so no mutation is owed.
+- **2026-12-25, built: kyoten's half of unlit, at the `.siblings` bump to kama-graphics `b8df3a7`** (the entry of
+  2026-12-24, "Type in library, flag in kyoten"). The bump takes `aa7d316`, `8f311f8`, `9958d97` and `b8df3a7`, which
+  change no manifest, so no lock moves; kyoten's fixture models use no material extension, so no notice held changes.
+  The code and the bump are one commit, since the engine checks at `b8df3a7` with the one error above.
+  - **`Material` gains `unlit`,** a `bool`, false by default: `"Material": { "unlit": true }` is drawn in its colour
+    alone, whatever lights it, its metallic, roughness and emissive not drawn. `Material` is 40 B where it was 36, the
+    flag padded to 4 after its nine `float32`s.
+  - **`ModelReader` reads a `GLTFMaterial`:** `Standard(material:)` as before, and `Basic(material:)`, glTF's
+    `KHR_materials_unlit`, as an unlit `Material` of its colour in sRGB, its other fields their defaults, so nothing of
+    the lit model is carried.
+  - **The platform draws an unlit `Material` as a `MeshBasicMaterial` of its colour,** with `vertexColors` on a
+    primitive with colours, as the lit one; a lit one is the `MeshStandardMaterial` as before. Each kept material holds
+    either, so `sameMaterialAs` compares `unlit` too: a lit and an unlit material of the same numbers are two entries,
+    two unlit ones one. A test reads an entry's basic material through `basicAt`, beside `standardAt`.
+  - **Tested:** the engine's cases went from 1,723 to 1,732, natively in debug:
+    - **reading:** a GLB with `KHR_materials_unlit`, one primitive in the unlit material and one in the lit; the unlit
+      one is read unlit in its colour in sRGB, holding nothing of the lit model, beside a lit one read lit, and the file
+      hands back no notice. The crate's material is read lit;
+    - **the record:** `{"unlit": true}` reads, the rest at their defaults;
+    - **the drawing:** an unlit `Material` is drawn in the library's basic material, its colour its one setting; lit
+      and unlit are two entries; a model's unlit part is drawn unlit with its vertex colours and its lit part lit; and
+      an own unlit `Material` covers every part.
+
+    On a stub that read `Basic` as a default `Material` and drew every material standard, 6 failed: the unlit read,
+    `Material`'s size and the four drawing cases. The other four were green at their first run; the commit's 8
+    mutations (on a worktree of `16f81d2`'s code) were each caught: an unlit material read with the lit model's
+    numbers, or its colour kept linear; a lit one read unlit; an unlit one named as a notice; the record's `unlit` not
+    read; a lit and an unlit material one entry; an unlit material's vertex colours not drawn; and its colour not set,
+    the library's white.
+  - **The smoke, natively in debug:** `kama check` on the engine, its tests and physics_jolt; the engine's 1,732 cases;
+    and the tool's thirteen groups, fps's 50 cases among them.
+  - **The web code,** each record written with its reason, measured on `86a1480` at kama-graphics `6c396ed` to the
+    byte: the hello cube goes from 404,935 B to 404,520 B, 364 B less in the wasm and 51 B less in the JS; fps from
+    929,143 B to 933,063 B, 3,896 B more in the wasm and 24 B more in the JS. fps links the glTF loader, which the bump
+    has reading `KHR_materials_unlit` as a `MeshBasicMaterial`, naming a material's extensions and reading a file in
+    stages; the hello cube names no model and links none of it.

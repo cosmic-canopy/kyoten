@@ -1862,7 +1862,11 @@ manifest holds its hash; the id's scheme is still open.
          three placements, its manifest and cache holding the mesh names. The new fixture `meshed` is a game whose one
          model is a `Mesh`'s. `misfiled` holds each refusal at build, 14 more, including a `.gltf` whose buffer is
          another file, refused with the loader's reason until c5. `requires`' crate is drawn in the missing magenta.
-       - Each was green on its first run, so its mutations run after the push.
+       - Each was green on its first run, so its mutations run after the push. **The engine's 18** (the 101st
+         session, on a worktree of `16f81d2`'s code, the engine's tests natively in debug) were each caught:
+         `liftMeshSource`'s four, `meshSourceOf`'s two, `meshShapeOf`'s, `meshNamed`'s four, the asset table's mesh
+         names, the manifest's format and its entry's names, the missing material's colour and the platform's choice
+         of it, and `meshNamesOf`'s two (question 43's item 3). The tool's 14 run after the push.
 - **2026-12-23, the owner: question 43, (A), a document read with no GPU in `@kama/graphics`** (the ninety-ninth
   session, raised building c3's tool half; asked in full in the chat, the owner: "Add the GPU-free document read to
   kama-graphics, as recommended").
@@ -1908,7 +1912,8 @@ manifest holds its hash; the id's scheme is still open.
      - **Held by** four engine cases, `meshNamesOf`'s: each name in the file's order, as the loader's reader names
        them; "" for a mesh the file names not, and a name two meshes give kept at each; a file glTF refuses, refused in
        the loader's words; and a `.gltf` whose buffers are other files, refused so until c5. The tool's `requires` (165
-       cases) and `refusal` (224) groups are green on it natively in debug.
+       cases) and `refusal` (224) groups are green on it natively in debug. Its two mutations, a read handing back no
+       names and a file glTF refuses read as one of no meshes, were each caught (question 42's item 2).
 - **2026-12-24, the owner: question 45, (A), each model carried in the render list as an event** (the hundredth
   session, raised laying out c4 from the code; asked in full in the chat, then again after a second read of the peers
   at the owner's word, "I would like to get a bit more info on how other peers do this and what is the production
@@ -2011,7 +2016,19 @@ manifest holds its hash; the id's scheme is still open.
          sight, and no magenta. On c3's engine every piece was the missing magenta box. The frame readers read the
          missing magenta as the view's tone mapping draws it, about (201, 117, 202);
        - the tool's thirteen groups green on it natively in debug, and fps's page legs in Chrome for Testing, debug and
-         release.
+         release;
+       - **its mutations** (the 101st session, on a worktree of `16f81d2`'s code, the engine's tests natively in
+         debug): the engine's 22, each caught, `Assets`' arrivals four, `Model`'s copy four, `RenderFrame`'s models
+         three, and `Drawing`'s eleven: the take, the drawing anew, the first arrival, lines and points, the entity's
+         `Material` and the file's, the colours, the mesh named and the sweep. The tool's five, `meshed`'s extract and
+         frames and fps's kit case, run after the push.
+     - **A fix, found by a review of its mutations** (the 101st session, `16f81d2`). `Drawing.redrawModels` made each
+       mesh drawing a model again as named by the list in hand, so a whole list, which carries every model held, kept a
+       mesh it named no more. A mesh made again now keeps the list that last named it. It was latent: a whole list
+       reaches a `Drawing` holding meshes only after the zone size changes, and only an entity that left between the two
+       lists was kept. Held by a case red first, 2 meshes kept on the code before: a whole list naming the crate and
+       red, both drawing one model, then a whole list carrying the model and naming the crate alone, the crate kept in
+       its two parts and red let go.
 - **2026-12-24, the owner: question 46, (A), a model's primitive saying what its indices are** (the hundredth session,
   found as c4 was built; asked in full in the chat, then again at the owner's word, "is option A the production
   answer?", after three more reads, the owner: "I'll take your rec").
@@ -2055,3 +2072,21 @@ manifest holds its hash; the id's scheme is still open.
        holding the file's mode (`engine/tests/src/model_tests.kama:147`, `:230`) hold `Triangles`; and `Drawing`'s fan
        case (`engine/tests/src/draw_tests.kama:505-591`), which can no longer be written, gives way to `ModelReader`'s
        case of a fan read as the list, its triangles in the reader's order.
+- **2026-12-25, built: question 46, a strip and a fan read as `Triangles`** (the entry above, "What it changes").
+  - **`topologyOf`** says `Triangles` for glTF's modes 5 and 6, whose indices `@kama/graphics`' reader has made the
+    triangle list, and keeps a line strip's and a line loop's own.
+  - **`ModelTopology` is `Points`, `Lines`, `LineLoop`, `LineStrip` and `Triangles`,** so no `Model` carries a strip or
+    a fan, and `Drawing.geometryOf` draws `Triangles` alone. The tool, its fixtures and the example games named
+    neither.
+  - **Tested:** the engine's cases went from 1,732 to 1,734, natively in debug:
+    - **a GLB of a strip and a fan,** each two triangles on four vertices, their indices out of order (3, 1, 0, 2 and
+      1, 3, 2, 0) so that a reader taking the file's indices is seen: each is `Triangles`, its indices the library's
+      list in the order it writes them, the strip (3, 1, 0) then (2, 0, 1), its second triangle wound the other way,
+      and the fan (1, 3, 2) then (1, 2, 0);
+    - **the barrel's strip and the kinds' fan** hold `Triangles`, where they held the file's mode;
+    - **`Drawing`'s fan case** can no longer be written and is gone, its lines and points case kept, and the kit's
+      geometries are the crate's two.
+
+    On the code before the change, the four cases of a strip or a fan failed. The order of the library's list was
+    green with them, and its mutation, 16-bit indices read in reverse, failed the strip's case and the fan's among four
+    (on a worktree of `16f81d2`'s code).

@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-24, the hundredth session's end)
+## Where it stands (2026-12-25, the 101st session's end)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -953,45 +953,88 @@ gained its first modelled art:
     `../kama-graphics-base`, the base the web code was measured on. Each worktree's `.kama/deps` holds junctions, so
     each is unlinked before its folder goes.
 
+**The 101st session** took kama-graphics `b8df3a7` with kyoten's half of unlit, built question 46's change, fixed what
+a review of c4's mutations found, and ran the engine's mutations owed:
+- **CI first.** kyoten's run 51716956651 on `8c093f2` was green on all seven jobs, and kama-graphics' run 51730646623
+  on `b8df3a7` on all three, its macOS job's debug web leg among them, so the overflow is fixed where CI sees it.
+- **The bump and unlit** (`d9cda43`; rendering.md § Decided, 2026-12-25, its built entry). `.siblings` takes
+  kama-graphics `aa7d316`, `8f311f8`, `9958d97` and `b8df3a7`, no manifest among them, so no lock moves. `Material`
+  gains `unlit`, `ModelReader` reads `GLTFMaterial`'s `Basic`, glTF's `KHR_materials_unlit`, as an unlit `Material` of
+  its colour in sRGB, and the platform draws an unlit `Material` as a `MeshBasicMaterial`, a lit and an unlit one of
+  the same numbers two entries. The engine's cases went from 1,723 to 1,732, 6 red on a stub.
+- **Question 46's change** (`c58b03c`; content-delivery-tool.md § Decided, 2026-12-25, its built entry): a strip and
+  a fan are read as `Triangles`, their indices the library's list, and `ModelTopology` holds neither. 1,734 cases, the
+  four of a strip or a fan red first.
+- **A fix to c4** (`16f81d2`; content-delivery-tool.md § Decided, question 45's item 2). A review of c4's mutations
+  found `Drawing.redrawModels` making a mesh drawing a model again as named by the list in hand, so a whole list kept a
+  mesh it named no more. Latent: a whole list reaches a `Drawing` holding meshes only after the zone size changes. A
+  case red first, 1,735 cases.
+- **The smoke, natively in debug:** `kama check` on the engine, its tests and physics_jolt; the engine's 1,735 cases;
+  and the tool's groups, at A and again at C, fps's 50 cases among them.
+- **The engine's mutations,** on a worktree of `16f81d2`'s code, 49, each caught: A's 8, B's 1, c3's 18 and c4's 22,
+  each set's baseline green and the worktree clean after (content-delivery-tool.md § Decided, question 42's item 2 and
+  question 45's item 2; rendering.md § Decided, 2026-12-25).
+- **The web code,** each entry in its record written with its reason and measured at the step before it to the byte:
+  the hello cube goes from 404,935 B to 404,520 B at the bump, 364 B less in the wasm and 51 B less in the JS, and to
+  404,425 B with question 46's change and the fix, 95 B less in the wasm; fps goes from 929,143 B to 933,063 B at the
+  bump, 3,896 B more in the wasm and 24 B more in the JS, the glTF loader's unlit, its extensions named and its file
+  read in stages, and to 932,414 B, 622 B less in the wasm and 27 B less in the JS (fps's `0c2c318`).
+- **Found, for the owner:**
+  - **Question 47,** a model's texture maps. `ModelReader` copies each material into kyoten's `Material`, which has
+    no map, so a base colour, metallic-roughness or emissive map is dropped with no notice, the library drawing it and
+    its `notDrawn()` naming none; and since `123ebe8` each PNG one names is decoded and thrown away. the-mallow-man's
+    `grass_a.glb`, a 512 by 512 RGBA PNG base colour map, reads in 52,632 µs natively in debug and 6,860 µs in release
+    with it, 273 µs and 208 µs without; 121,931 µs and 6,646 µs on wasm, 526 µs and 103 µs without. The corpus's 75
+    GLBs hold 37 such PNG maps in 20 files, 41,156,608 B decoded. Asked in full in the chat.
+  - **Question 48,** a model's double side: glTF's `doubleSided` is dropped the same way, where each of six peers
+    draws it. Asked in full in the chat.
+  - **Three small things, none drawn wrong:** `Assets.arrivedSlots` is emptied only by `takeArrived()`,
+    which only `Model`'s store is asked, so every other kind's store keeps each slot it has held, a linear `contains`
+    a hold (`engine/src/frame/assets.kama:83`); `KeptModel.seenIn` (`engine/src/platform/draw.kama:185`) is never
+    called; and `checkSource`'s `place` (`tools/kyoten/src/mesh_sources.kama:54`) is bound and never read.
+- **Not pushed yet:** fps `0c2c318`, then kyoten, `tools/siblings.sh record` moving kama-graphics to `b8df3a7` and fps
+  to its push, wait for the owner's word.
+- **Machine-local, kept for the work below:** `../kyoten-m2`, the tool's mutations' worktree, an fps worktree inside
+  it; `../kg-overflow`, kama-graphics' mutations'; and `../kyoten-q46` and `../kyoten-m1`, this session's, removed
+  with `../kyoten-c4`, `../kyoten-s100`, `../kyoten-base` and `../kama-graphics-base` once the mutations are done, each
+  worktree's `.kama/deps` junctions unlinked before its folder goes.
 **Next:**
-- **First, CI's two runs above,** a red one fixed first.
-- **Then the bump past kama-graphics `8f311f8`, to `b8df3a7`** (the Linux box's unlit, 2026-12-24), with kyoten's half
-  of unlit (rendering.md § Decided, 2026-12-24, the owner's entry on unlit, and its built entry): `Material`'s
-  `unlit`, `ModelReader`'s `match` on `GLTFMaterial` setting it, and the platform drawing an unlit `Material` as a
-  `MeshBasicMaterial`, red first. Until then the engine checks against it with one error, `model_reader.kama:65`. The
-  checkout moves to kama-graphics' `main` for it, the smoke runs, and each game's web code is measured at it, as at
-  this session's bump; `tools/siblings.sh record` moves `.siblings` at the push.
-  - **Or to `c33355c`, kama-graphics' `main` since 2026-12-25: the Linux box's `aoMap` (`9e8d5e8`), then the metalness
-    map bound before the roughness map** (rendering.md § Decided, 2026-12-25, their entries). It changes
-    `LightingModel.indirect` to take `IndirectInputs` and `lit` to take them. That asks nothing of kyoten's code, which
-    implements no `LightingModel`, calls no `lit` and names no binding. A model's occlusion texture becomes its `aoMap`.
-  - **The decode's cost is measured at it, and the owner asked** (the owner, 2026-12-25: "Windows box, at its next
-    bump (Recommended)"; a flag the Linux box had for the bump to `6c396ed`, not raised there). `ModelReader` reads a
-    model through `GLTFLoader.parse` (`model_reader.kama:43`), which decodes each PNG that a base colour,
-    metallic-roughness or emissive map names, and its `materialOf` copies out no map, so each decode is thrown away.
-    Its time and memory on a textured model are measured, with the options for the owner. The occlusion texture joins
-    them from `9e8d5e8`, the Linux box's `aoMap`. The same bump hands the engine each file's emissive strength
-    through the `emissiveIntensity` that `materialOf` copies.
-- **The mutations owed,** each alone on a worktree (`git worktree` and `kama pkg install`,
-  never a copy), the code restored byte for byte:
-  - kama-graphics `f2fb5b7`'s, whose eight document cases and corpus case were green on their first run: each mutation
-    of `gltf_document.kama` and `gltf/file.kama`, in `../kg-overflow` on kama-graphics' pin, 0.9.1126
-    (`.scratch/kama-pin-1126/kama.exe` here: its tests do not compile on kyoten's 0.9.1232, KR-531's copies), the
-    count recorded in content-delivery-tool.md § Decided, question 43's item 2;
-  - c3's, its engine's `meshNamesOf` and the tool's mesh-name cases among them;
-  - c4's, on each case's fixture: the model's copy, `takeArrived`, the list's models, the drawing's model path, the
-    `meshed` fixture's extract and frames, and fps's kit case.
-  Their counts go in question 43's item 3 and question 45's item 2.
-- **Question 46's change** (content-delivery-tool.md § Decided, question 46), red first: `topologyOf` saying
-  `Triangles` for a strip and a fan, `ModelTopology` losing its two and `Drawing` its two arms of them, `ModelReader`'s
-  two cases holding `Triangles`, and `Drawing`'s fan case giving way to `ModelReader`'s case of a fan read as the list.
+- **First, CI's run on the 101st session's push,** a red one fixed first.
+- **Questions 47 and 48, the owner's** (above): asked in full, each again in the chat until answered.
+- **The mutations still owed,** each alone on a worktree (`git worktree` and `kama pkg install`, never a copy), the
+  code restored byte for byte, the engine's 49 done (above):
+  - the tool's 19, c3's 14 and c4's 5, `meshed`'s extract and frames and fps's kit case among them, on
+    `../kyoten-m2`, a worktree of `16f81d2`'s code with an fps worktree at `a386bca` inside it, through
+    `.scratch/s101/drive.py` (`ONLY_RUN=tool`, `mut-c3c4.py`'s `M_C3` and `M_C4`), the counts going in question 42's
+    item 2 and question 45's item 2;
+  - kama-graphics `f2fb5b7`'s 32, of `gltf_document.kama` and `gltf/file.kama`, in `../kg-overflow` on kama-graphics'
+    pin, 0.9.1126 (`.scratch/kama-pin-1126/kama.exe` here: its tests do not compile on kyoten's 0.9.1232, KR-531's
+    copies), through `drive.py` and `mut-f2fb5b7.py`'s `M_DOC`, each read against the baseline's `ok` names, the count
+    going in content-delivery-tool.md § Decided, question 43's item 2.
+- **Then the bump to kama-graphics `c33355c`,** its `main` since 2026-12-25: the Linux box's `aoMap` (`9e8d5e8`), then
+  the metalness map bound before the roughness map (rendering.md § Decided, 2026-12-25, their entries). It changes
+  `LightingModel.indirect` to take `IndirectInputs` and `lit` to take them, which asks nothing of kyoten's code: it
+  implements no `LightingModel`, calls no `lit` and names no binding. A model's occlusion texture becomes its `aoMap`,
+  so the library names it no more where kyoten drops it, and question 47 takes it with the other maps. The same bump
+  hands the engine each file's emissive strength through the `emissiveIntensity` that `materialOf` copies. The
+  checkout moves to it, the smoke runs, and each game's web code is measured, as at this session's bump.
 - **kyoten's pin stays 0.9.1232 until KR-532's arc ends,** then moves once past all of it: on kama's `dev` at 0.9.1323
   the engine has 43 errors from rules after the pin (33 of `nodes.kama`'s operators, 9 of `loading.kama`'s loops, 1 of
   `scene.kama`). **For the Linux box, relayed by the owner:** `Material.settings` is a third program waiting on KR-532's
   step 2, a `const fn` declaring kept handles into an out-parameter, though it needs the renderer to keep a texture's
   state on the device too (rendering.md § Decided, 2026-12-24, item 2).
-- **Then c5,** a `.gltf`'s other files, and **c6,** the loader thread; then part 3, colliders from meshes, when fps's
-  `solid`s go; then part 4, a model placed whole.
+- **Then c5,** a `.gltf`'s other files (content-delivery-tool.md § Decided, question 37), laid out from the code:
+  - the build lists each file a model names, its buffers and its images, resolved beside it as `@kama/graphics`'
+    `resolveBeside` does, in the model's `ManifestEntry`, each an entry of its own with its hash, and refuses one that
+    is missing; the manifest's format is raised;
+  - the loader asks for a model's files with it and counts them, and `AssetReader.read` is handed them, `ModelReader`
+    reading through a resolver over them;
+  - the `modeled` fixture gains a `.gltf` and its `.bin`, and `misfiled`'s `split.gltf` becomes one that loads;
+  - a game's own kind naming other files is a later row of its own.
+  The document read asks its resolver for buffers alone and reads no image, so the build needs `GLTFDocument` to name
+  every file a model names, a kama-graphics change: which machine builds it is asked first, since GFX-2's loader is the
+  Linux box's claim and the document read was built here (`f2fb5b7`). Then **c6,** the loader thread; then part 3,
+  colliders from meshes, when fps's `solid`s go; then part 4, a model placed whole.
 - **`@kama/jolt` 0.1.1 is published** (2026-12-22, kama-registry `8665871`, from the Mac), at the owner's word
   (2026-12-16), kama 0.9.1230 being the first release at its floor of 0.9.1165 (kama-jolt's JOLT-16, retired in
   `26c9335`): the registry lists it at tag `v0.1.1`'s `4fb9e8f`, and its tarball's 608 files are the tag's byte for
