@@ -7412,8 +7412,57 @@ commit:
     fast-forwarded and the workspace reinstalled, with no lock changed. kyoten's engine and its tests check OK against
     `c33355c` on 0.9.1232, 189 units and 218, so that bump compiles as it stands. `check` now warns that kama-graphics
     is at `c33355c` where `.siblings` records `b8df3a7`.
+- **Its second session of 2026-12-25: run 51810253027 read, a texture's `channel` decided and built.**
+  - **At its start,** every tree was clean and level with its origin: kyoten `4b03a19`, kama-graphics `c33355c`. kama's
+    `dev` was at `5f4d51e9`, one commit past `d0b99c25`, KR-564's claim by the Windows box. It is not KR-595, so item
+    2 still waits and the pin stays 0.9.1232.
+  - **Item 1, run 51810253027 on `c33355c`:** green on all three legs, macOS ending at 16:49 UTC.
+  - **A texture's `channel`, decided** (the owner: "Any set, as three.js (Recommended)"; rendering.md § Decided,
+    2026-12-25, both entries). The question was which texture coordinate sets a map may read, set 0 alone being drawn.
+    The corpus reads sets 0 and 1 alone, and three.js' `uv( index )` reads any; Bevy, Filament, Godot and glTFast each
+    stop at two, all read at source. Following from it, shown with the plan and approved with it, the loader names every
+    `TEXCOORD_n` as `uv<n>`, a departure from r187's names. Found while building and recorded with the decision: r187
+    compares its cache key, which holds each texture's `channel`, only once the material's version moved, where here
+    the channel moving is enough.
+  - **Built** (kama-graphics `6546948`), test-first on its pin 0.9.1126 (rendering.md § Decided, 2026-12-25, the
+    built entry): `Texture.channel()`/`channelMut()`, each library map sampled at its own texture's channel,
+    `uv(index:)` where `uv()` was, `VertexLayout` holding any set, a vertex buffer for each set, the compile keyed on
+    the channels, and the loader drawing a map on any `texCoord`.
+    - The refactor of `VertexLayout` alone ran 1,688 cases, as before it. Ten cases were red first on a stub.
+    - 1,712 cases ran natively in debug, none failed, on the 4090 and on lavapipe. Chrome for Testing ran 1,782 in
+      debug and in release, its 23 goldens matched on SwiftShader, and Firefox 160 ran 1,757 in each.
+    - The 92 corpus models were as at `c33355c`, line for line. MorphStressTest's occlusion map and MultiUVTest's
+      emissive map, on set 1, left `notDrawn()`.
+    - The cube's web code is 223,539 B, 2,825 B more, its record raised with the reason, traced by function, and
+      measured alike again before the commit.
+    - 59 mutations were run: 58 caught, three of them once their cases were sharpened, and one shown equivalent, which
+      went unnoticed again on the final tests.
+    - kyoten's engine and its tests check OK against the tree, 190 units and 219, since kyoten's code calls none of
+      `uv()`, `VertexLayout` or `channel`.
+  - **The pushes, at the owner's word** ("yes push and get things ready for next session"). Meanwhile the Windows box
+    had pushed kama-graphics `dbfdff8`, its GFX-24 claim, ROADMAP.md and ROADMAP_DETAIL.md alone. Its run 51818249064
+    was green on Linux and Windows, and its macOS job was not taken by a runner. The channel's commit was rebased onto
+    it as `6546948`, which brought in those two files alone. Its run is 51843301662, Linux and Windows with a runner at
+    the readying, macOS queued. kyoten's docs went onto the Mac's `873e423`. A push of docs alone runs nothing here,
+    so it cancelled nothing: kyoten's run 51811299297 on `d0ee8d0` still had its Linux and Windows jobs running, and
+    its two macOS jobs were not taken by a runner.
+  - **The readying** (the owner: "get things ready for next session"): kama's `dev` is at `9de9525c`, three commits
+    past `5f4d51e9`: KR-564's claim widened, KR-722 and KR-723 filed, and a fix of KR-564's. None is KR-595, so item 2
+    still waits and the pin stays 0.9.1232.
+    - **`@kama/gpu` 0.1.1 is published:** kama-gpu `62e1259`, tag `v0.1.1`, from the Mac. `kama pkg search gpu` lists
+      0.1.1. It compiles on kama 0.9.1126, still its floor, and on 0.9.1331. kama-graphics' own pin, held at 0.9.1126
+      until it was published, can now move (the Next below).
+    - kama-gpu was fast-forwarded to `62e1259`, and the workspace was reinstalled, with no lock changed.
+    - The other 92 at `6546948`, on `kg-probe` rebuilt at the tree: 192 files, 60 DEPARTS and 132 SAME,
+      `results92.txt` byte for byte as at the channel's run. The probe's `--not-drawn` flag is kept, and a run without
+      it prints as before.
+    - The worktrees `../kg-mut`, `../kg-mut2` and `../kg-mut3` are detached at `6546948`, clean.
+    - kyoten's engine and its tests check OK against kama-graphics `6546948` and kama-gpu `62e1259` on 0.9.1232, 190
+      units and 219. Every tree is clean and as pushed, and `tools/siblings.sh overridden` passes. `check` warns that
+      kama-gpu is at `62e1259` and kama-graphics at `6546948`, where `.siblings` records `3699981` and `b8df3a7`, as
+      expected until the Windows box's bump.
 - **Next here,** each the owner's first where it is a decision:
-  1. **kama-graphics' run 51810253027 on `c33355c`,** read first, and each later push's as the work goes. No push
+  1. **kama-graphics' run 51843301662 on `6546948`,** read first, and each later push's as the work goes. No push
      lands while a run it would cancel is in progress. A leg red for want of anisotropy goes to the owner before its
      case is skipped by name with a guard. One red on a threshold alone is fixed by a push, each far row's spread read
      from its annotation. A job dropped again waits for the next push;
@@ -7422,13 +7471,14 @@ commit:
   3. **the other 92 at the readying,** `node .scratch/kg-tools/corpus/run92.mjs` once `kg-probe` is rebuilt on the
      tree, its tally held to this session's or each change answered;
 
-  **A kyoten gate run here** checks kama-graphics out at `.siblings`' `b8df3a7` first, detached, as CI does, until the
-  Windows box's bump to `c33355c`. kama-graphics' own work stays on its `main`.
+  **A kyoten gate run here** checks kama-graphics and kama-gpu out at `.siblings`' `b8df3a7` and `3699981` first,
+  detached, as CI does, until the Windows box's bump. kama-graphics' own work stays on its `main`.
 
   Then the texture path's rest, on PNG (rendering.md § Decided, 2026-12-22, the texture path's first four questions,
   "Settled with them"). Each glTF map is drawn as r187's `assignTexture` assigns it. With `aoMap` built, the maps glTF
   defines are drawn but the normal map, which FEATURES.md's Normal and bump maps row holds, its questions asked as it
-  starts. Next is a map's `channel` for glTF's `TEXCOORD_1`, and `KHR_texture_transform`; then JPEG, `@kama/image`'s
+  starts. A map's `channel` is built (rendering.md § Decided, 2026-12-25). Next is `KHR_texture_transform`, whose
+  `texCoord` sets the channel, as r187's `extendTexture` (`GLTFLoader.js:2093-2107`); then JPEG, `@kama/image`'s
   IMG-4, its questions asked as it starts; then KTX2, IMG-5. One flag to raise when it comes up: `@kama/image`'s
   decode limit, 512 MiB in all, which a drawn PNG past it now meets as `IMAGE_DATA_INVALID`, read against the largest
   images real models ship before any change is proposed. The other, kyoten's decode thrown away, is the Windows box's
@@ -7436,9 +7486,11 @@ commit:
   program waiting on KR-532's step 2, and takes its `const` back only once the renderer keeps a texture's state on the
   device itself, GFX-2's to settle (rendering.md § Decided, 2026-12-24, item 2), its peers read and its questions asked
   when it starts.
-  kama-graphics' own pin stays at 0.9.1126 until `@kama/gpu` 0.1.1 is published (§ Where it stands), since 0.9.1156
-  and later refuse the 0.1.0 its tests install; on that bump `GLTF.scenes()`, `materials()` and `meshes()` give
-  writable handles as `cameras()` does (probed 2026-12-16; the built entry of step 1d's third part). A question that
+  **kama-graphics' own pin** waited at 0.9.1126 for `@kama/gpu` 0.1.1 (§ Where it stands), since 0.9.1156 and later
+  refuse the 0.1.0 its tests installed. 0.1.1 is published (2026-12-25), so the pin can move. It moves as a commit of
+  its own: its tests install 0.1.1 from the registry, the loader's KY-85 workaround goes, and `GLTF.scenes()`,
+  `materials()` and `meshes()` give writable handles as `cameras()` does (probed 2026-12-16; the built entry of step
+  1d's third part). The version it moves to is the owner's, asked as it starts. A question that
   comes up on the way is asked plainly, the problem and the trade-offs first, with the peers surveyed. Before the first
   golden of a texture, the owner is asked how Windows' WARP goldens get written.
 

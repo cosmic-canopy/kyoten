@@ -7137,3 +7137,108 @@ the chat that day.
     929,143 B to 933,063 B, 3,896 B more in the wasm and 24 B more in the JS. fps links the glTF loader, which the bump
     has reading `KHR_materials_unlit` as a `MeshBasicMaterial`, naming a material's extensions and reading a file in
     stages; the hello cube names no model and links none of it.
+- **2026-12-25, the owner: a texture's `channel` reads any texture coordinate set, as three.js** ("Any set, as three.js
+  (Recommended)"; asked as GFX-2's second part reached a map's `channel`, the texture path's next after `aoMap`). Each
+  map sampled `uv()`, set 0, and the glTF loader left in `notDrawn()` every map whose `texCoord` is not 0. In Khronos'
+  157 sample models, every map reads set 0 or set 1. Eight files read set 1: six for occlusion alone, MultiUVTest for
+  its emissive map, and TextureTransformMultiTest for every map. MosquitoInAmber holds a `TEXCOORD_2` that no map
+  reads. glTF asks clients for two sets: "client implementations **SHOULD** support at least the following:
+  `TEXCOORD_0`, `TEXCOORD_1`, `COLOR_0`, and the pair `JOINTS_0` / `WEIGHTS_0`" (Specification.adoc:1700).
+  - **Decided:** `channel` n reads the geometry's `uv<n>`, `uv` at 0, as TSL's `uv( index )` does
+    (`src/nodes/accessors/UV.js`, `attribute( 'uv' + ( index > 0 ? index : '' ), 'vec2' )`). The library sets no limit
+    of its own. Each set is a vertex buffer of its own, bound only where a material reads it. The device's buffer limit
+    is the one bound, 8 by WebGPU's defaults, which the renderer asks for, a mesh binding at most 4 before this step.
+    A material's program is keyed on its textures' channels, as r187's `getMaterialCacheKey` keys it (`valueKey +=
+    value.channel;`, `src/renderers/common/RenderObject.js:850`), so a channel changed after a draw compiles it again.
+    r187 compares that key only once the material's version moved, `if ( renderObject.version !== material.version ||
+    … ) { if ( renderObject.initialCacheKey !== renderObject.getCacheKey() ) {`
+    (`src/renderers/common/RenderObjects.js:156-158`), so a program there sets `material.needsUpdate` after changing a
+    channel. Here the channel moving is enough, as a
+    texture's other settings are already noticed for its material's group. Found while building, after the owner's
+    answer, and reported.
+  - **Following from it:** the glTF loader names every `TEXCOORD_n` as `uv<n>`. r187's `ATTRIBUTES` names `TEXCOORD_0`
+    to `TEXCOORD_3` as `uv` to `uv3` and lowercases a later set, `texcoord_4`, a name its own `uv( 4 )` never reads,
+    so r187 draws a map of that set at zeros. This is a departure from r187's names, made so that any set is drawn.
+  - What the peers do, each read at source:
+    - three.js r187 keeps the channel on the texture, `this.channel = 0;`, documented as "0 for uv, 1 for uv1, 2 for uv2
+      and 3 for uv3" (`src/textures/Texture.js:114-118`). A texture node reads `uv( this.value.channel )` when it is
+      given no coordinate (`TextureNode.getDefaultUV`, `src/nodes/accessors/TextureNode.js:319`). The loader clones a
+      map's texture for a `texCoord` above 0 and sets it, with no clamp
+      (`examples/jsm/loaders/GLTFLoader.js:3529-3532`).
+    - Bevy `e715d2d` keeps one `UvChannel` per map on its material, `Uv0` or `Uv1`. A higher set warns and is drawn on
+      set 0: "Only 2 UV Channels are supported, but {material_name} ({material_index}) has the TEXCOORD attribute {}
+      on texture kind {texture_kind}, which will fallback to 0."
+      (`crates/bevy_gltf/src/loader/gltf_ext/material.rs:55-74`).
+    - Filament `e617d5e` keeps each map's set in its `MaterialKey`. It maps glTF sets 0 to 7 onto two shader sets,
+      `enum UvSet : uint8_t { UNUSED, UV0, UV1 };` and `constexpr int UvMapSize = 8;`
+      (`libs/gltfio/include/gltfio/MaterialProvider.h:137-139`). A map of a third distinct set in one material is
+      dropped, `MAX_INDEX = 2` (`libs/gltfio/src/MaterialProvider.cpp:36-57`), and a set of 8 or more is an error.
+    - Godot gives a material one primary set and lets its occlusion and emission alone read UV2 (`1d0a6fe`,
+      `doc/classes/BaseMaterial3D.xml:743-746`, `FLAG_AO_ON_UV2` and `FLAG_EMISSION_ON_UV2`). Its glTF importer warns
+      where the maps disagree: "Godot does not support this, it only supports up to two UV maps. Using occlusion
+      texture's UV map only and ignoring emission texture's UV map." (`a4be629`, `modules/gltf/gltf_document.cpp:3222`).
+    - glTFast `fdb5805` reads a map's set as 0 or 1 (`Runtime/Scripts/Material/MaterialGenerator.cs:450`, `texCoord <
+      2f`). A higher set logs "UV set index {0} is not supported in current render pipeline" and stays on UV0. Its
+      meshes import eight sets, "Only eight UV sets will get imported"
+      (`Runtime/Scripts/Logging/LogMessages.cs:347-348`).
+  - **Rejected:** sets 0 to 3, r187's documented range and its loader's four names, which refuses a set its own `uv(
+    index )` reads; and sets 0 and 1, as Bevy, Filament, Godot and glTFast, which draws every model in the corpus but
+    sets a limit no device needs.
+- **2026-12-25, built: a texture's `channel`, each map sampled at its own, any texture coordinate set, and glTF's maps
+  on any `texCoord` drawn** (kama-graphics `6546948`; the entry above). Each part was read in three.js r187 at
+  source:
+  - **the texture:** `channel()`/`channelMut()`, 0 by default, as r187's `Texture.channel`, a change moving its
+    `version()`. Each library map is sampled at its own texture's channel, r187's `TextureNode.getDefaultUV()`, `return
+    uv( this.value.channel );`. A program's own `texture(name:, at:)` samples where `at` says;
+  - **TSL's `uv(index:)`,** where `uv()` was: kama has no default parameter values, so the first set is written
+    `uv(index: 0)`. kyoten's code calls neither;
+  - **the layout:** `VertexLayout` holds a geometry's sets, `uv` and each `uv<n>` of two values a vertex, in the order
+    of their numbers. A `uv0`, or a number written with a leading zero, is no set, as TSL's `uv( 0 )` reads `uv`. It is
+    a resource holding its sets where it was three bools, compared with `sameAs`, and each renderer numbers the layouts
+    it meets for its kept draws. Each set is a vertex buffer of its own, bound only where a pipeline reads it, at the
+    next location from 3 in the order of their numbers, so a material reading `uv1` and `uv5` takes them at 3 and 4.
+    Settled building it, and reported;
+  - **the compile's key:** a material's compiled forms, and each record's kept entry, are keyed on a number beside its
+    graph that moves when one of its textures' channels does. Its textures are read again once its version moved, so a
+    map set since its last draw is compiled from at that draw, not again at the next. A texture added or taken away
+    moves the graph and not this number, so one added without moving it is still reported as the misuse it is. Where
+    r187 reads its key, the entry above says. Settled building it, and reported;
+  - **the bound:** none of the library's. A program's own material reading eight sets, nine vertex buffers with its
+    position, is refused by the device and reported, in `@kama/gpu`'s words on every leg, since wgpu-native leaves the
+    slots uncounted: "the render pipeline 'a mesh' has 9 vertex buffer slots, past the device's maxVertexBuffers of 8
+    (a device asks for more in DeviceOptions.limits, up to its adapter's): WebGPU refuses it". No library material
+    reaches it: its five maps on five sets, with its position, normal and colour, take eight;
+  - **the loader:** a map's `texCoord` is its texture's channel, as r187's `assignTexture` sets it
+    (`examples/jsm/loaders/GLTFLoader.js:3529-3532`). One image and sampler on two sets is two `Texture`s over one
+    `TextureSource`, uploaded once, as r187 clones one for a set past 0. A `texCoord` no `uint32` holds, below 0 or past
+    it, stays in `notDrawn()`. Each `TEXCOORD_n` is named `uv<n>`, as the entry above decides.
+
+  **The drawn cases:** a texture of a red texel and a blue, sampled nearest, over a quad whose `uv` reads the red and
+  whose `uv1` the blue. A map of channel 0 draws the red and one of channel 1 the blue, and that one set to channel 0
+  after a render draws the red at the next. A map of channel 6 over a quad with `uv6` alone draws the blue. A map
+  replaced after a render by one on a set the quad lacks draws the texel at zeros and is reported once, and not again
+  at the next render. A map on set 1 beside an occlusion map on set 0 binds both sets in one draw.
+
+  **Settled building it, and reported:** FEATURES.md's Texture maps row names the channel and glTF's `texCoord`. The
+  cube's web code is 223,539 B, 2,825 B more, its record raised with the reason. Traced by function against
+  `c33355c`, that is 8,647 B of code before brotli: the layout scanning each attribute's name for a set, a buffer for
+  each set, the channels' number each draw, and the renderer numbering its layouts. Of the eight sample models that
+  read set 1, MorphStressTest's occlusion map and MultiUVTest's emissive map now leave `notDrawn()`.
+  ChairDamaskPurplegold's maps stay listed as JPEGs, SheenChair, SheenWoodLeatherSofa and TextureTransformMultiTest are
+  refused, since they require `KHR_texture_transform`, and ChronographWatch and CarConcept are not fetched on this
+  machine.
+  - **The counts,** on kama-graphics' pin 0.9.1126:
+    - the refactor of `VertexLayout` alone, 1,688 cases natively, as before it;
+    - ten cases red first on a stub, `channel` on `Texture` and nothing reading it;
+    - 1,712 cases natively in debug, none failed (1,688 before), on the 4090 and on lavapipe;
+    - Chrome for Testing ran 1,782 cases in debug and in release, its 23 goldens matched on SwiftShader, and Firefox 160
+      ran 1,757 in each, none failed;
+    - the 92 corpus models gave 192 files, 60 DEPARTS and 132 SAME, line for line as at `c33355c`;
+    - kyoten's engine and its tests check OK against the tree, 190 units and 219.
+  - **Proved by mutation:** 59, 58 caught and one shown equivalent: a kept draw that does not keep its channels' number,
+    which costs a search a draw and finds the same form and the same entry by its WGSL, as the stand-in's entry not kept
+    through a render does. It went unnoticed again on the final tests. Three survived their first run, and each was
+    caught once its case was sharpened: the set's name taking a leading zero (`uv05`), and taking any second letter
+    (`uw2`), and the emissive map read at set 0 (the case put every map on a set of its own past 0). The replaced map's
+    case was red first without the textures read again at a version's move, which showed that read is needed to draw
+    right: a material's first draw holds no texture yet, so without it a channel moved later goes unseen.
