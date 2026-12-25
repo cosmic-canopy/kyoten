@@ -48,6 +48,7 @@ jobs:
           - { os: windows-2025, name: windows-x64, part: 1, shell: 'msys2 {0}', legs: '0' }
           - { os: windows-2025, name: windows-x64, part: 2, shell: 'msys2 {0}', legs: '0' }
           - { os: windows-2025, name: windows-x64, part: 3, shell: 'msys2 {0}', legs: '0' }
+          - { os: windows-2025, name: windows-x64, part: 4, shell: 'msys2 {0}', legs: '0' }
           - { os: macos-26, name: macos-arm64, part: 1, shell: bash, legs: '1' }
           - { os: macos-26, name: macos-arm64, part: 2, shell: bash, legs: '1' }
     runs-on: ${{ matrix.os }}

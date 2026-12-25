@@ -7,10 +7,14 @@
 # a part ci.yml's matrix does not run, so a new group never goes unrun.
 #
 # Shaped from each group's time on each leg (the step-times notices of CI's runs on ff266db and 15082f3), each job about
-# 80 to 105 minutes. A leg loses a job by merging two lines and dropping the matrix's entry for the second.
+# 80 to 105 minutes. A leg loses a job by merging two lines and dropping the matrix's entry for the second, and gains
+# one by splitting a line and adding one. windows-x64's third part was split in two on 2026-12-25, from its groups'
+# times on 8c093f2 (2 h 56 min in all), after its run on d0ee8d0 timed out at 330 minutes on a runner about twice
+# as slow, the tool itself built in 524 s where it took 188 s.
 windows-x64 1 example spin
 windows-x64 2 engine staged template
-windows-x64 3 requires schedule physical bare drawn refusal fence hooked browser
+windows-x64 3 requires schedule bare browser
+windows-x64 4 physical refusal drawn fence hooked
 linux-x64 1 engine requires example template
 linux-x64 2 spin staged schedule physical bare drawn refusal fence hooked browser
 macos-arm64 1 example browser template bare refusal fence hooked

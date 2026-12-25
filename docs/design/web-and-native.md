@@ -590,6 +590,20 @@ From [../research/kama-for-engines.md](../research/kama-for-engines.md) §§ 2�
     part `windows-x64/1` run here, the browser legs left out, ran spin's 172 cases and example's 48 alone, then fps's
     native frames and spin's release JS held, the engine's half and the steps after skipped naming the part, in 868 s;
     a part the list lacks, or written `windows-x64`, stopped the gate at its start, naming it.
+- **2026-12-25, shaped again: Windows' third part split in two** (the 101st session, as the entry of 2026-12-13
+  settles it: "a job that outgrows the others is shaped again by hand"). On `d0ee8d0`, run 51811299297, Windows'
+  third part timed out at the step's 330 minutes, still in `physical`, every case that ran passing. Its runner ran
+  about twice as slow as the last green run's, on `8c093f2`: the tool built in 524 s where it took 188 s, `requires`
+  took 8,178 s where it took 3,972 s, and `schedule` 1,698 s where 929. The code is not what slowed: here, at the
+  session's head, `requires` took 2,650 s and `physical` 2,183 s, against 2,929 to 3,125 s and 2,189 to 2,848 s in the
+  sessions before. On `8c093f2` the part took 2 h 56 min, more than half the limit, so a runner twice as slow passes
+  it. Its groups' times there, in seconds: `requires` 3,972, `physical` 2,914, `refusal` 954, `schedule` 929, `bare`
+  690, `drawn` 418, `fence` 324 and `hooked` 120. Part 3 keeps `requires`, `schedule`, `bare` and `browser`, about 93
+  minutes, and a fourth part takes `physical`, `refusal`, `drawn`, `fence` and `hooked`, about 79, each with the
+  tool's build, so each holds a runner about 3 times as slow. A push holds 8 jobs, one more. **Still to
+  watch:** Windows' second part took 3 h 22 min on `d0ee8d0`, Linux's second 4 h 14 min, and Linux's first 4 h 38 min
+  on `8c093f2`, each the next to shape, or to shorten by the entry of 2026-12-13's part (1), the groups several at a
+  time on one runner.
 - **2026-12-13, the owner: `@kama/graphics` moves to 0.2.0, and kyoten names `^0.2.0`** (asked once `DirectionalLight`'s
   aim was built, rendering.md § Decided, 2026-12-13, since its `target()` shipped in 0.1.0: "0.2.0 now (Recommended)").
   Replacing `target()`/`targetMut()` breaks code written against 0.1.0, and kama's caret range admits a break only in
