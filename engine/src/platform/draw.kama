@@ -611,7 +611,7 @@ type resource Drawing {
         }
         if (!same) {
             this.dropMeshAt(slot: slot);
-            this.makeMesh(m: m, world: world, cell: cell);
+            this.makeMesh(m: m, world: world, cell: cell, seen: this.lists);
             return;
         }
         bool cut = false;
@@ -637,22 +637,22 @@ type resource Drawing {
         if (cut) { this.cutCount = this.cutCount + 1; }
     }
 
-    // A new kept mesh for `m`: a shape's one instance of the unit box, in its `Material` or the missing magenta; a
-    // model's mesh's one instance a primitive drawn, in its `Material` or each primitive's own, none while its model has
-    // not arrived.
-    unsafe fn void makeMesh(const ref DrawnMesh m, F32Mat4 world, Cell cell) {
+    // A new kept mesh for `m`, last named by the list `seen`: a shape's one instance of the unit box, in its `Material` or
+    // the missing magenta; a model's mesh's one instance a primitive drawn, in its `Material` or each primitive's own,
+    // none while its model has not arrived.
+    unsafe fn void makeMesh(const ref DrawnMesh m, F32Mat4 world, Cell cell, int64 seen) {
         isize slot = cast<isize>(m.entity.slot());
         match (m.mesh.source) {
             case Model(model: asset, mesh: index): {
                 isize at = cast<isize>(asset.slot());
                 uint32 arrival = this.arrivalAt(slot: at);
-                KeptMesh k = KeptMesh.make(m: m, world: world, cell: cell, seen: this.lists, arrival: arrival);
+                KeptMesh k = KeptMesh.make(m: m, world: world, cell: cell, seen: seen, arrival: arrival);
                 if (arrival > 0) { this.drawParts(into: k, slot: at, mesh: cast<isize>(index), wanted: m.material); }
                 Optional<KeptMesh> kept = Optional::Some(value: give k);
                 this.meshes[slot] = give kept;
             }
             case Shape(shape: _): {
-                KeptMesh k = KeptMesh.make(m: m, world: world, cell: cell, seen: this.lists, arrival: 0);
+                KeptMesh k = KeptMesh.make(m: m, world: world, cell: cell, seen: seen, arrival: 0);
                 isize mat = this.materialFor(material: m.material);
                 match (this.materialAt(index: mat)) {
                     case Some(value: drawnWith): {
@@ -733,7 +733,9 @@ type resource Drawing {
         this.models[at] = give entry;
     }
 
-    // Each kept mesh drawing a model whose arrival it was not drawn from, made again from what it last listed.
+    // Each kept mesh drawing a model whose arrival it was not drawn from, made again from what it last listed, and as last
+    // named by the list that named it, so a whole list, which carries every model held, still lets go of one it does not
+    // name.
     unsafe fn void redrawModels() {
         for (isize i = 0; i < this.meshes.length(); i = i + 1) {
             bool stale = false;
@@ -741,6 +743,7 @@ type resource Drawing {
                                            mesh: Mesh.default(), material: Optional::None, entered: false);
             F32Mat4 world = F32Mat4.identity();
             Cell cell = Cell.of(x: 0, y: 0, z: 0);
+            int64 seen = 0;
             match (this.meshes[i]) {
                 case Some(value: k): {
                     match (k.sourceOf()) {
@@ -753,6 +756,7 @@ type resource Drawing {
                                 again.cuts = k.cutsDrawn();
                                 world = k.worldMatrix();
                                 cell = k.placedIn();
+                                seen = k.seenAt();
                             }
                         }
                         case _: { }
@@ -762,7 +766,7 @@ type resource Drawing {
             };
             if (stale) {
                 this.dropMeshAt(slot: i);
-                this.makeMesh(m: again, world: world, cell: cell);
+                this.makeMesh(m: again, world: world, cell: cell, seen: seen);
             }
         }
     }

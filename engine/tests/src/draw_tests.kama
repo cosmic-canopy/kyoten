@@ -611,6 +611,23 @@ unsafe fn void modelCases(ref Tally t) {
     d.apply(list: ref gone);
     t.verdict(name: "Drawing: a whole list that carries a model no more lets it go",
               why: d.modelCount() == 0 && d.meshCount() == 0 ? "" : counts(d: d));
+
+    // A whole list carries every model held, so each mesh drawing one is drawn anew from it; one the list names no more
+    // is let go all the same, as the sweep lets go of what a whole list does not name.
+    Drawing held = Drawing.make(target: Optional::None);
+    RenderFrame opening = listOf(whole: true, zone: 16);
+    opening.addModel(slot: 6, model: kitOf(crateTriangles: 1));
+    opening.addMesh(entry: modelMeshOf(e: crate, slot: 6, mesh: 0, material: Optional::None, entered: true));
+    opening.addMesh(entry: modelMeshOf(e: red, slot: 6, mesh: 0, material: Optional::Some(value: redMaterial()), entered: true));
+    held.apply(list: ref opening);
+    bool both = held.keepsMesh(entity: crate) && held.keepsMesh(entity: red);
+    RenderFrame later = listOf(whole: true, zone: 16);
+    later.addModel(slot: 6, model: kitOf(crateTriangles: 1));
+    later.addMesh(entry: modelMeshOf(e: crate, slot: 6, mesh: 0, material: Optional::None, entered: false));
+    held.apply(list: ref later);
+    t.verdict(name: "Drawing: a whole list carrying a model lets go of a mesh drawing it that the list names no more",
+              why: both && held.keepsMesh(entity: crate) && !held.keepsMesh(entity: red) && held.meshCount() == 1
+                   && held.partsOf(entity: crate) == 2 ? "" : counts(d: held));
 }
 
 // The red Material, unlit.
