@@ -7356,9 +7356,9 @@ commit:
     `4ce4c3df`, roadmap entries alone (KR-719 filed, KR-463 E4 closed). Neither is KR-595, so item 2 still waits and
     the pin stays 0.9.1232. The other 92 at `c33355c`, on `kg-probe` rebuilt at the tree: 192 files, 132 alike and 60
     departing only as settled, `results92.txt` byte for byte as at `b8df3a7`. The worktrees `../kg-mut`, `../kg-mut2`
-    and `../kg-mut3` are detached at `c33355c`, clean. Every tree is clean and as pushed, and `tools/siblings.sh overridden` passes;
-    `check` warns that kama-graphics is at `c33355c` where `.siblings` records `6c396ed`, as expected until the
-    Windows box's bump.
+    and `../kg-mut3` are detached at `c33355c`, clean. Every tree is clean and as pushed, and `tools/siblings.sh
+    overridden` passes; `check` warns that kama-graphics is at `c33355c` where `.siblings` records `6c396ed`, as
+    expected until the Windows box's bump.
 - **Next here,** each the owner's first where it is a decision:
   1. **kama-graphics' run 51810253027 on `c33355c`,** read first, and each later push's as the work goes. No push
      lands while a run it would cancel is in progress. A leg red for want of anisotropy goes to the owner before its
