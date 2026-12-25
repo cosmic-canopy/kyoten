@@ -923,52 +923,58 @@ gained its first modelled art:
     `8f311f8`'s `GLTFMaterial`; fps and vr move to their pushes; and kama-window, kama-gpu and kama-jolt move past
     commits of docs, CI and tools alone.
 
-**Next:**
-- **First, kama-graphics' debug web leg, red since `f2fb5b7`** (found on the Linux box, 2026-12-24; the owner: "That
-  session fixes it (Recommended)", before the bump below). The tests program's debug wasm overflows its 256 KiB stack
-  ("Stack overflow detected. You can try increasing -sSTACK_SIZE (currently set to 262144)", then "memory access out
-  of bounds") in `gltf_document.kama`'s `gltfExtensionsReadCases`, at `GLTFLoader.parse`, then `readFile`, then
-  `deserializeJsonBuffer::<GltfJson>`, down to `GltfMaterialExtensionsJson`. It fails at `f2fb5b7` and at `6c396ed`
-  alone, in the pinned Chrome for Testing on SwiftShader, and passed at `fc8f303` (1,716 cases and 23 goldens). CI
-  cannot see it: only its macOS job runs a web leg, and that job was dropped on the last five runs, the fifth on
-  `aa7d316` (run 51659863967, green on Linux and Windows).
-  - **The frames on that path,** read from the debug wasm at `f2fb5b7` (`global.get $__stack_pointer`, then
-    `i32.const N`), about 207 KB before the runner's own frames:
-    - the test's own `gltfExtensionsReadCases`, 85,920 B;
-    - the new `readFile`, 33,968 B, and `parse`, 8,832 B;
-    - `GltfMaterialExtensionsJson.deserialize`, 27,776 B;
-    - `GltfMaterialJson.deserialize`, 24,784 B, and its list's, 16,992 B;
-    - `GltfJson.deserialize`, 5,136 B.
+- **kama-graphics' debug web leg fixed in the frames** (`b8df3a7`, on `9958d97`; the owner: "Yes, push the fix and
+  the note"). Reproduced here first, in the pinned Chrome for Testing on kama-graphics' own pin, 0.9.1126, and measured
+  in the debug wasm through `wasm-dis`:
+  - `readFile` reads in stages, each a function of its own, in the order it did: `documentOf`, the UTF-8 and the JSON,
+    its words in `jsonError`; `versionError`; `buffersError`; and `referencesError`. Its frame is 14,000 B, from
+    33,968 B, and `documentOf`'s, under which the JSON's readers run, 5,376 B: every glTF read on a debug web build, a
+    game's too, holds 14,592 B less on that path;
+  - `gltfExtensionsReadCases` calls its six parts in order, each a function of its own, as `6fffaa0` split the
+    document cases: the largest 28,480 B, from the whole's 85,920 B;
+  - kama-graphics' gate on 0.9.1126, all passed: natively in debug and release 1,729 cases each and 23 goldens on WARP;
+    on the web in debug and release, Edge as installed 1,705 each, Firefox 160 1,730 each and its 23 goldens on WARP,
+    and Chrome for Testing 1,730 each and its 23 goldens on SwiftShader, none failed.
+- **Found fixing it, for the owner:**
+  - CI sees a debug web leg's overflow only in kama-graphics' macOS job, the one job that runs its web leg, and GitHub
+    dropped that job on five runs before `8f311f8`'s;
+  - the material JSON's readers still hold 69,552 B of a debug web build's stack on every read,
+    `GltfMaterialExtensionsJson`'s 27,776 B, `GltfMaterialJson`'s 24,784 B and their list's 16,992 B, older than
+    `f2fb5b7`. The deepest case's chain is now about 152 KB of the 256 KiB, before the runner's own frames.
+- **Readied at the owner's word** ("get things ready for next session"):
+  - kyoten's CI run 51716956651 on the push was running, its Windows part 1 green and its macOS jobs holding runners;
+    kama-graphics' run 51730646623 on `b8df3a7` was running. The next session reads both first.
+  - Every tree is clean and as pushed. kama-graphics' checkout here is detached at `.siblings`' `6c396ed`, its `main`
+    at `b8df3a7`, so a kyoten build here takes the commit CI takes until the bump.
+  - Machine-local, kept for the work below: `../kg-overflow`, a kama-graphics worktree at `b8df3a7` on branch
+    `s100-overflow`, installed on 0.9.1126, for `f2fb5b7`'s mutations; `../kyoten-c4` and `../kyoten-s100`, this
+    session's c4 and c3 worktrees, `kyoten-c4`'s fps frames the kit's first look; `../kyoten-base` and
+    `../kama-graphics-base`, the base the web code was measured on. Each worktree's `.kama/deps` holds junctions, so
+    each is unlinked before its folder goes.
 
-    Natively the stack is 8 MB, so the native legs and CI's Linux and Windows jobs pass.
-  - **Fixed in the frames, then measured on the web leg, debug and release,** as the WGSL compiler's were (rendering.md
-    § Decided, 2026-12-16), on kama-graphics' `main`, the Linux box's unlit commit `8f311f8` on its `notDrawn()` commit
-    `aa7d316` on `6c396ed` (§ The Linux box), neither touching that path. **`.siblings` moved to `6c396ed` before it**
-    (the owner, the hundredth session: "Push now, then fix the overflow"), over the order that had it move only to the
-    fix: kyoten's own legs do not reach the overflow, the engine's 1,706 cases green on wasm in debug under node on
-    `6c396ed` with c3 and c4, and fps's page legs in debug loading its kit through the same read. A wasm is the same on
-    every machine, so the Windows box reproduces it in the pinned Chrome for Testing first; CI's macOS job is only where
-    CI runs the leg.
-- **Then the bump past kama-graphics `8f311f8`, to the commit that fixes it** (the Linux box's unlit, 2026-12-24), with
-  kyoten's half of unlit (rendering.md § Decided, 2026-12-24, the owner's entry on unlit, and its built entry):
-  `Material`'s `unlit`, `ModelReader`'s `match` on `GLTFMaterial` setting it, and the platform drawing an unlit
-  `Material` as a `MeshBasicMaterial`. Until then the engine checks against it with one error, `model_reader.kama:65`.
-  Each game's web code is measured at it, as at this session's bump.
-- **The mutations owed,** run while the fix is built, each alone on a worktree (`git worktree` and `kama pkg install`,
+**Next:**
+- **First, CI's two runs above,** a red one fixed first.
+- **Then the bump past kama-graphics `8f311f8`, to `b8df3a7`** (the Linux box's unlit, 2026-12-24), with kyoten's half
+  of unlit (rendering.md § Decided, 2026-12-24, the owner's entry on unlit, and its built entry): `Material`'s
+  `unlit`, `ModelReader`'s `match` on `GLTFMaterial` setting it, and the platform drawing an unlit `Material` as a
+  `MeshBasicMaterial`, red first. Until then the engine checks against it with one error, `model_reader.kama:65`. The
+  checkout moves to kama-graphics' `main` for it, the smoke runs, and each game's web code is measured at it, as at
+  this session's bump; `tools/siblings.sh record` moves `.siblings` at the push.
+- **The mutations owed,** each alone on a worktree (`git worktree` and `kama pkg install`,
   never a copy), the code restored byte for byte:
   - kama-graphics `f2fb5b7`'s, whose eight document cases and corpus case were green on their first run: each mutation
-    of `gltf_document.kama` and `gltf/file.kama`, in a worktree of kama-graphics on its pin, the count recorded in
-    content-delivery-tool.md § Decided, question 43's item 2;
+    of `gltf_document.kama` and `gltf/file.kama`, in `../kg-overflow` on kama-graphics' pin, 0.9.1126
+    (`.scratch/kama-pin-1126/kama.exe` here: its tests do not compile on kyoten's 0.9.1232, KR-531's copies), the
+    count recorded in content-delivery-tool.md § Decided, question 43's item 2;
   - c3's, its engine's `meshNamesOf` and the tool's mesh-name cases among them;
   - c4's, on each case's fixture: the model's copy, `takeArrived`, the list's models, the drawing's model path, the
     `meshed` fixture's extract and frames, and fps's kit case.
   Their counts go in question 43's item 3 and question 45's item 2.
-- **Question 46's change** (content-delivery-tool.md § Decided, question 46), red first: `topologyOf` saying `Triangles`
-  for a strip and a fan, `ModelTopology` losing its two and `Drawing` its two arms of them, `ModelReader`'s two cases
-  holding `Triangles`, and `Drawing`'s fan case giving way to `ModelReader`'s case of a fan read as the list.
-- **`@kama/graphics`' shared vertex colours,** a bug of the package's, a case first: a primitive with `COLOR_0` turns
-  `vertexColors` on in a material every primitive naming it shares, where three.js' loader clones it
-  (content-delivery-tool.md § Decided, question 45's item 2).
+- **Question 46's change** (content-delivery-tool.md § Decided, question 46), red first: `topologyOf` saying
+  `Triangles` for a strip and a fan, `ModelTopology` losing its two and `Drawing` its two arms of them, `ModelReader`'s
+  two cases holding `Triangles`, and `Drawing`'s fan case giving way to `ModelReader`'s case of a fan read as the list.
+- **`@kama/graphics`' shared vertex colours** is GFX-2's loader, the Linux box's claim, which asks the owner first
+  whether it is taken there (§ The Linux box, its Next's item 4).
 - **kyoten's pin stays 0.9.1232 until KR-532's arc ends,** then moves once past all of it: on kama's `dev` at 0.9.1323
   the engine has 43 errors from rules after the pin (33 of `nodes.kama`'s operators, 9 of `loading.kama`'s loops, 1 of
   `scene.kama`). **For the Linux box, relayed by the owner:** `Material.settings` is a third program waiting on KR-532's
