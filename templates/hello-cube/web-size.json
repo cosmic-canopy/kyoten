@@ -414,6 +414,15 @@
       "js": 22277,
       "code": 404425,
       "why": "KYR-10's question 46 and a fix to c4 (the 101st session), pushed together (content-delivery-tool.md § Decided, 2026-12-24, question 46, and question 45's item 2): ModelTopology holds no strip and no fan, so Drawing's geometry has two arms fewer, and a mesh drawn anew from a model's arrival keeps the list that last named it. 95 B less in the wasm, the JS the same, measured on the unlit commit to the byte. Every game links c4's drawing, though it names no model."
+    },
+    {
+      "date": "2026-12-25",
+      "kama": "0.9.1232+g94f35abb",
+      "emcc": "7.0.4",
+      "wasm": 382917,
+      "js": 22363,
+      "code": 405280,
+      "why": "The bump to kama-graphics c33355c (the 101st session): the Linux box's aoMap on MeshStandardMaterial and MeshBasicMaterial, three.js r187's, LightingModel.indirect taking IndirectInputs, which every lit material builds, glTF's occlusion textures drawn as aoMap, and the metalness map bound before the roughness map (rendering.md § Decided, 2026-12-25). The hello cube names no model and no map, but its lit Material links the library's lighting, which reads the occlusion term. 769 B more in the wasm and 86 B more in the JS, measured on question 46's change and the fix at kama-graphics b8df3a7 to the byte."
     }
   ]
 }
