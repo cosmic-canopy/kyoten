@@ -2105,3 +2105,97 @@ manifest holds its hash; the id's scheme is still open.
     On the code before the change, the four cases of a strip or a fan failed. The order of the library's list was
     green with them, and its mutation, 16-bit indices read in reverse, failed the strip's case and the fan's among four
     (on a worktree of `16f81d2`'s code).
+- **2026-12-25, the owner: question 47, (B), each map kyoten drops named, and a read that decodes no image** (the
+  101st session, raised at the bump to kama-graphics `b8df3a7`, where the Linux box flagged the decode's cost for the
+  owner; asked in full in the chat, the owner: "take your recs on 47, 48 and c5").
+  1. **Question 47: what kyoten's reader does with a model's texture maps, and their decode.**
+     - **What it meets:** `ModelReader` parses a model as `@kama/graphics` draws it, so the library decodes each PNG a
+       base colour, metallic-roughness or emissive map names (kama-graphics `123ebe8`, `83ca53f` and `fc8f303`), and
+       from `9e8d5e8` an occlusion map's. `materialOf` copies each material into kyoten's `Material`, which has no map,
+       so each map is dropped. The library draws them, so its `notDrawn()` names none, and kyoten said nothing: the
+       silent drop the owner's entry of 2026-12-14 rules out for the library. the-mallow-man's `grass_a.glb` holds a
+       512 by 512 RGBA PNG base colour map, 309,196 B in the file and 1,048,576 B decoded, beside a JPEG
+       metallic-roughness map, normal and occlusion maps, alpha MASK and `doubleSided`. kyoten passed on four notices,
+       alpha, the metallic-roughness texture, normal and occlusion, and drew the grass in its flat colour. Read with
+       and without that one PNG, best of 7:
+
+       | Build | With the map | Without |
+       |---|---|---|
+       | native debug | 52,632 µs | 273 µs |
+       | native release | 6,860 µs | 208 µs |
+       | web debug | 121,931 µs | 526 µs |
+       | web release | 6,646 µs | 103 µs |
+
+       the-mallow-man's 75 GLBs hold 37 PNG base colour maps in 20 files, 41,156,608 B decoded and thrown away, and 96
+       JPEG maps, not decoded yet.
+     - **Decided:** kyoten's reader names each map it drops, a notice each, until step 14, textures, draws them; and
+       `@kama/graphics`' loader gains a switch under which it decodes no image and still names the maps, which kyoten's
+       reader sets until then. A server's read, or one for colliders alone, keeps it after, so it is the loader's
+       feature, not kyoten's stopgap.
+     - **Why:** two peers skip the decode by a switch, and the rest say what they drop (read at source, 2026-12-25):
+
+       | Peer | A switch that skips images or materials | What it says of what it drops |
+       |---|---|---|
+       | Babylon.js | `skipMaterials`: no materials and no textures (`glTFFileLoader.pure.ts:271-274`, `glTFLoader.pure.ts:1196`) | |
+       | Bevy 0.20.1 | `GltfLoaderSettings::load_materials`: no materials, but textures still decoded (`loader/mod.rs:678-679`) | warns of specific properties |
+       | Godot | `HANDLE_BINARY_IMAGE_MODE_DISCARD_TEXTURES`: decodes, then drops (`gltf_document.cpp:2198-2204`, `:2422-2426`) | errors on an unsupported required extension |
+       | glTFast | none | warns `ExtensionUnsupported` for a used extension it lacks (`GltfImport.cs:1625-1632`) |
+       | three.js r188 | none | warns only of an unknown required extension |
+       | Filament | none; with no `TextureProvider` it logs "Missing texture provider" and skips the decode | |
+     - **Rejected:** (A) the notices alone, which keep the decode's cost, up to 122 ms a map in a debug web build,
+       until step 14; (C) step 14 brought forward, ahead of c5, c6 and the FPS path, for a cost a switch removes.
+     - **What it changes:**
+       - **in kyoten, built next:** `ModelReader` names each map a material of the file's holds, once a material: its
+         base colour map, its metallic-roughness map, its emissive map and its occlusion map, an unlit one's map and
+         occlusion map alike, each at its JSON pointer in the library's words, "glTF: <pointer>, <what>, is read but not
+         drawn yet", naming step 14 where the library names its FEATURES row;
+       - **in `@kama/graphics`:** the switch is GFX-2's loader, the Linux box's claim, relayed there (FIRST-SLICE's
+         Next). How its maps are named under it, the loader's own notices or a texture with no image, is GFX-2's to
+         settle, and kyoten's reader sets it at the bump that takes it.
+- **2026-12-25, the owner: question 48, (A), a material's side: front, back or both** (the 101st session, found
+  measuring question 47; asked in full in the chat, the owner: "take your recs on 47, 48 and c5").
+  1. **Question 48: a model's double side.**
+     - **What it meets:** glTF's `doubleSided` is drawn by `@kama/graphics`, its loader setting the material's `side`
+       to `Double`, and by each of six peers. kyoten's `Material` has no side, so `materialOf` dropped it with no word,
+       and each face was drawn from its front alone, so a sheet one face thick, a leaf or a blade of grass, shows one
+       side. the-mallow-man holds 56 double-sided materials.
+     - **Decided:** `Material` gains `side`, `Front` by default, `Back` or `Double`, the library's `Side` and three.js'
+       `side`. A record writes `"Material": { "side": "Double" }`, `ModelReader` reads glTF's `doubleSided` as
+       `Double`, and the platform draws it, as unlit was.
+     - **Why:** every peer draws `doubleSided` (read at source, 2026-12-25), and three-way is what the engines offer:
+       Unity's `Cull Back`, `Front` and `Off`, Godot's `cull_mode` back, front and disabled.
+
+       | Peer | How it draws glTF's `doubleSided` |
+       |---|---|
+       | three.js r188 | `materialParams.side = DoubleSide` (`GLTFLoader.js:3745-3747`) |
+       | Bevy 0.20.1 | `double_sided`, and `cull_mode: None` (`loader/mod.rs:1444-1446`) |
+       | Godot | `set_cull_mode(CULL_DISABLED)` (`gltf_document.cpp:3207-3211`) |
+       | Babylon.js | `backFaceCulling = false`, `twoSidedLighting = true` (`glTFLoader.pure.ts:2513-2516`) |
+       | Filament | `.doubleSided` in its material key (`AssetLoader.cpp:1647`) |
+       | glTFast | `_CullMode` set to 0 (`BuiltInMaterialGenerator.cs:133-136`) |
+     - **Rejected:** (B) a `doubleSided` bool, glTF's and Bevy's name, which cannot say back faces alone, as a sky
+       dome's inside or an outline's hull is drawn; (C) a notice now and the side on a later row, a drop where drawing
+       it costs one field.
+     - **What it changes, built next:** `kyoten::frame::Side`, `Front`, `Back` and `Double`, and `Material.side`;
+       `ModelReader` copying the library material's `side()`; the platform setting it on the material it makes, and
+       `sameMaterialAs` comparing it; each case red first: the record, the reader on a double-sided GLB, the drawing,
+       and `Material`'s size.
+- **2026-12-25, the owner: question 49, (A), the files a glTF document names, built here in `@kama/graphics`** (the
+  101st session, raised laying out c5; asked in full in the chat as c5's question, the owner: "take your recs on 47,
+  48 and c5").
+  1. **Question 49: who builds the list of a model's files in `@kama/graphics`.**
+     - **What it meets:** c5, question 37's built half, lists each file a `.gltf` names, its buffers and its images, in
+       the model's manifest entry, each hashed, and hands them to its reader. `GLTFDocument.read` asks its resolver for
+       buffers alone and reads no image, and its API is `asset()` and `meshNames()`, so the build has no list of a
+       model's files. The document read is this box's (`f2fb5b7`); GFX-2's loader, with its textures and images, is the
+       Linux box's claim.
+     - **Decided:** this box builds `GLTFDocument.files()` in `@kama/graphics`: each buffer's and each image's uri, as
+       the file writes it and as resolved beside the model, leaving out a data URI, an image held in a buffer view and
+       a GLB's own binary chunk, in the two files with no GPU it wrote, `gltf_document.kama` and `gltf/file.kama`. It is
+       claimed as GFX-24 before the work starts.
+     - **Why:** the document read is the GPU-free half the build reads a model through (question 43), so the list of
+       a model's files is its, and it needs none of the texture code GFX-2's second part brings.
+     - **Rejected:** (B) the Linux box building it under GFX-2, c5 waiting for its textures part.
+     - **What it changes:** GFX-24 in kama-graphics' ROADMAP, claimed and pushed once its run on `c33355c` has ended,
+       since a push cancels the run before it; then `files()`, red first, on kama-graphics' own pin; then kyoten's c5
+       at the bump that takes it.

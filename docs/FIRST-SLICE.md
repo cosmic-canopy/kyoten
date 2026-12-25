@@ -989,9 +989,12 @@ a review of c4's mutations found, and ran the mutations owed:
     its `notDrawn()` naming none; and since `123ebe8` each PNG one names is decoded and thrown away. the-mallow-man's
     `grass_a.glb`, a 512 by 512 RGBA PNG base colour map, reads in 52,632 µs natively in debug and 6,860 µs in release
     with it, 273 µs and 208 µs without; 121,931 µs and 6,646 µs on wasm, 526 µs and 103 µs without. The corpus's 75
-    GLBs hold 37 such PNG maps in 20 files, 41,156,608 B decoded. Asked in full in the chat.
+    GLBs hold 37 such PNG maps in 20 files, 41,156,608 B decoded. (B), at the owner's word (content-delivery-tool.md
+    § Decided, 2026-12-25, question 47).
   - **Question 48,** a model's double side: glTF's `doubleSided` is dropped the same way, where each of six peers
-    draws it. Asked in full in the chat.
+    draws it. (A), at the owner's word (question 48).
+  - **Question 49,** c5's: `GLTFDocument` names no file but the buffers it asks for. (A), at the owner's word, built
+    here as GFX-24 (question 49).
   - **Three small things, none drawn wrong:** `Assets.arrivedSlots` is emptied only by `takeArrived()`,
     which only `Model`'s store is asked, so every other kind's store keeps each slot it has held, a linear `contains`
     a hold (`engine/src/frame/assets.kama:83`); `KeptModel.seenIn` (`engine/src/platform/draw.kama:185`) is never
@@ -1004,14 +1007,19 @@ a review of c4's mutations found, and ran the mutations owed:
   its repository's `main`, as it is or amended.
 **Next:**
 - **First, CI's run on the 101st session's push,** a red one fixed first.
-- **Questions 47 and 48, the owner's** (above): asked in full, each again in the chat until answered.
 - **Then the bump to kama-graphics `c33355c`,** its `main` since 2026-12-25: the Linux box's `aoMap` (`9e8d5e8`), then
   the metalness map bound before the roughness map (rendering.md § Decided, 2026-12-25, their entries). It changes
   `LightingModel.indirect` to take `IndirectInputs` and `lit` to take them, which asks nothing of kyoten's code: it
   implements no `LightingModel`, calls no `lit` and names no binding. A model's occlusion texture becomes its `aoMap`,
-  so the library names it no more where kyoten drops it, and question 47 takes it with the other maps. The same bump
-  hands the engine each file's emissive strength through the `emissiveIntensity` that `materialOf` copies. The
-  checkout moves to it, the smoke runs, and each game's web code is measured, as at this session's bump.
+  so the library names it no more where kyoten drops it, and question 47's notices name it with the other maps. The
+  same bump hands the engine each file's emissive strength through the `emissiveIntensity` that `materialOf` copies.
+  The checkout moves to it, the smoke runs, and each game's web code is measured, as at this session's bump.
+- **Then question 48's side** (content-delivery-tool.md § Decided, 2026-12-25, question 48, its "What it changes"),
+  red first.
+- **Then question 47's notices** (question 47, its "What it changes"), red first, the occlusion map among them from the
+  bump. **For the Linux box, relayed by the owner** (question 47, (B)): GFX-2's loader gains a switch under which it
+  decodes no image and still names the maps, how they are named under it GFX-2's to settle; kyoten's reader sets it at
+  the bump that takes it, until step 14 draws maps.
 - **kyoten's pin stays 0.9.1232 until KR-532's arc ends,** then moves once past all of it: on kama's `dev` at 0.9.1323
   the engine has 43 errors from rules after the pin (33 of `nodes.kama`'s operators, 9 of `loading.kama`'s loops, 1 of
   `scene.kama`). **For the Linux box, relayed by the owner:** `Material.settings` is a third program waiting on KR-532's
@@ -1026,8 +1034,9 @@ a review of c4's mutations found, and ran the mutations owed:
   - the `modeled` fixture gains a `.gltf` and its `.bin`, and `misfiled`'s `split.gltf` becomes one that loads;
   - a game's own kind naming other files is a later row of its own.
   The document read asks its resolver for buffers alone and reads no image, so the build needs `GLTFDocument` to name
-  every file a model names, a kama-graphics change: which machine builds it is asked first, since GFX-2's loader is the
-  Linux box's claim and the document read was built here (`f2fb5b7`). Then **c6,** the loader thread; then part 3,
+  every file a model names, a kama-graphics change, `GLTFDocument.files()`, this box's (question 49): GFX-24 is
+  claimed in kama-graphics' ROADMAP and pushed once its run on `c33355c` has ended, then built red first on its pin,
+  and kyoten's c5 comes at the bump that takes it. Then **c6,** the loader thread; then part 3,
   colliders from meshes, when fps's `solid`s go; then part 4, a model placed whole.
 - **`@kama/jolt` 0.1.1 is published** (2026-12-22, kama-registry `8665871`, from the Mac), at the owner's word
   (2026-12-16), kama 0.9.1230 being the first release at its floor of 0.9.1165 (kama-jolt's JOLT-16, retired in
