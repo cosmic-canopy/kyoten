@@ -2880,8 +2880,28 @@ kama 0.9.1136 for KAUD-22, KR-532 still open at kama's `b57009a6`.
   wording, a knee that bends a ratio of 1 by 0.4 dB, and WebKit's BSD notice in every game.
 - **This reaches kyoten's audio (KYR-15):** a game's mix can hold a bus at 1, or leave a level or a voice there, at no
   cost a sample, and its compressor, once built, sounds as Chrome's and Edge's do on every platform.
-- **Next there:** sfx's instruction record from CI's Linux count on `90e9b1d`, its two effects the reason, the times on
-  a quiet machine, then step 5d, the compressor, built on WebKit's kernel and laid out first.
+- **CI on `d07dafd`:** Linux red on the two instruction records alone, sfx's 12 % over, the steps' two effects, and the
+  loop's 1,500 over, the test of a gain held at 1; both recorded from CI's counts (`262aaba`), whose run Linux and
+  Windows passed.
+- **The owner's three choices of the compressor's layout** (the package's decision 131, `d07dafd`): it runs until its
+  whole state rests, 5 to 8 s into a silence; in the kernel's own float on musl's libm, the same on every platform; and
+  on every channel of its input, one gain for all set by the loudest.
+- **`DynamicsCompressorNode` built, test-first** (`3ec0dba`): WebKit's kernel as Chromium has it, its six k-rate
+  parameters, `makeupGain` automatic by default and `reduction` Chromium's meter; its state drawn at its make and its
+  tail until its state rests; a parameter its node sets refusing every change; and the package's first
+  `THIRD-PARTY-NOTICES.md`, WebKit's BSD notice. 20 cases, each render held bit for bit to a C port of Chromium's kernel,
+  the anchor to Chrome 157's own samples, and its golden one hash on every leg; 92 mutations, 89 caught and three
+  equivalent. Four of the seven first missed were real: one showed WebKit's cap on its detector matters at a ratio of 1,
+  where the curve's rounding attenuates past 1, and one that the knee's exponential must be taken in double, as
+  Chromium's is. Found: kama's KAUD-29, a large literal beside a `uint32` multiplied in `int64`, which traps. The engine
+  carries it whatever a game makes: 8 B a context, and about 3.8 KB after brotli in each copy of the engine a web build
+  holds. The package's gate green on the Mac in 41 min.
+- **Its cost in a game's mix,** measured in a Linux container: one on sfx's master took its scene's instructions up
+  71 %, about 20 million a second of audio, the kernel's five libm calls a frame. kama's port costs no more than the C.
+- **This reaches kyoten's audio (KYR-15):** a game can put Web Audio's compressor on any bus, as a master limiter or on
+  a bus of loud sounds, and hear what Chrome and Edge render on every platform; ducking, step 6, will drive this kernel
+  from a sidechain.
+- **Next there:** CI on `3ec0dba`, sfx's use of the compressor asked with that cost, then step 5e, meters.
 
 **The Mac's session of 2026-12-23** (`@kama/audio`'s AUD-30, its second part's step 4: the cooldown, and a sound's
 definition as data). kyoten pulled to `2d2cbea`; the package stays on kama 0.9.1136 for KAUD-22, KR-532 still open at
