@@ -7396,6 +7396,11 @@ commit:
     and `../kg-mut3` are detached at `c33355c`, clean. Every tree is clean and as pushed, and `tools/siblings.sh
     overridden` passes; `check` warns that kama-graphics is at `c33355c` where `.siblings` records `6c396ed`, as
     expected until the Windows box's bump.
+  - **Then the Windows box's 101st session was pushed** (`d0ee8d0`): `.siblings` at kama-graphics `b8df3a7` and fps
+    `0c2c318`, kyoten's half of unlit built on `b8df3a7`, its Next the bump to `c33355c`. kyoten and fps were
+    fast-forwarded and the workspace reinstalled, with no lock changed. kyoten's engine and its tests check OK against
+    `c33355c` on 0.9.1232, 189 units and 218, so that bump compiles as it stands. `check` now warns that kama-graphics
+    is at `c33355c` where `.siblings` records `b8df3a7`.
 - **Next here,** each the owner's first where it is a decision:
   1. **kama-graphics' run 51810253027 on `c33355c`,** read first, and each later push's as the work goes. No push
      lands while a run it would cancel is in progress. A leg red for want of anisotropy goes to the owner before its
@@ -7406,9 +7411,8 @@ commit:
   3. **the other 92 at the readying,** `node .scratch/kg-tools/corpus/run92.mjs` once `kg-probe` is rebuilt on the
      tree, its tally held to this session's or each change answered;
 
-  **A kyoten gate run here** checks kama-graphics out at `.siblings`' `6c396ed` first, detached, as the Windows box
-  does: kyoten's code compiles only before `8f311f8`'s `GLTFMaterial` until the bump. kama-graphics' own work stays on
-  its `main`.
+  **A kyoten gate run here** checks kama-graphics out at `.siblings`' `b8df3a7` first, detached, as CI does, until the
+  Windows box's bump to `c33355c`. kama-graphics' own work stays on its `main`.
 
   Then the texture path's rest, on PNG (rendering.md § Decided, 2026-12-22, the texture path's first four questions,
   "Settled with them"). Each glTF map is drawn as r187's `assignTexture` assigns it. With `aoMap` built, the maps glTF
@@ -7417,7 +7421,10 @@ commit:
   IMG-4, its questions asked as it starts; then KTX2, IMG-5. One flag to raise when it comes up: `@kama/image`'s
   decode limit, 512 MiB in all, which a drawn PNG past it now meets as `IMAGE_DATA_INVALID`, read against the largest
   images real models ship before any change is proposed. The other, kyoten's decode thrown away, is the Windows box's
-  bump's (§ Where it stands' Next).
+  bump's (§ Where it stands' Next). **Relayed by the owner** (§ Where it stands' Next): `Material.settings` is a third
+  program waiting on KR-532's step 2, and takes its `const` back only once the renderer keeps a texture's state on the
+  device itself, GFX-2's to settle (rendering.md § Decided, 2026-12-24, item 2), its peers read and its questions asked
+  when it starts.
   kama-graphics' own pin stays at 0.9.1126 until `@kama/gpu` 0.1.1 is published (§ Where it stands), since 0.9.1156
   and later refuse the 0.1.0 its tests install; on that bump `GLTF.scenes()`, `materials()` and `meshes()` give
   writable handles as `cameras()` does (probed 2026-12-16; the built entry of step 1d's third part). A question that
