@@ -2010,3 +2010,46 @@ manifest holds its hash; the id's scheme is still open.
          missing magenta as the view's tone mapping draws it, about (201, 117, 202);
        - the tool's thirteen groups green on it natively in debug, and fps's page legs in Chrome for Testing, debug and
          release.
+- **2026-12-24, the owner: question 46, (A), a model's primitive saying what its indices are** (the hundredth session,
+  found as c4 was built; asked in full in the chat, then again at the owner's word, "is option A the production
+  answer?", after three more reads, the owner: "I'll take your rec").
+  1. **Question 46: what `Model` says of a strip or a fan whose indices are already a triangle list.**
+     - **What it meets:** glTF writes a primitive's triangles as a list, three indices a triangle, a strip, each index
+       after the second making a triangle with the two before it, or a fan, each making one with the first and the one
+       before it. `@kama/graphics`' reader makes a strip and a fan the triangle list (`toTrianglesDrawMode`,
+       `src/loaders/gltf.kama:3208-3209`), as three.js' does, and keeps the file's mode beside it,
+       `GLTFPrimitive.mode()`, "the mode the file gave it". `ModelReader.topologyOf` copies that mode into `Model`, so a
+       strip of `[0, 1, 2, 3]`, two triangles, is held as the list `[0, 1, 2, 3, 2, 1]` and called a strip, and a
+       reader taking the topology at its word reads four triangles, each wrong. c4 draws them right only by not reading
+       it; part 3's colliders would be the first to read it.
+     - **Decided:** a primitive's topology says what its indices are. A strip or a fan is `Triangles`, and a line strip
+       or a line loop, whose indices the reader leaves as the file wrote them, keeps its own. `ModelTopology` holds no
+       `TriangleStrip` and no `TriangleFan`, so no `Model` can carry one: a strip made in code is made a list where it
+       is made, as three.js' `toTrianglesDrawMode` does. The platform, physics and later navigation read one topology
+       of triangles.
+     - **Why:** every peer's mesh says what its indices are; three.js held strips and fans on a `Mesh` and dropped
+       them in r112; indexed lists are what the GPU draws best; and everything after the reader takes lists. Read at
+       source or in their own documents (2026-12-24):
+
+       | Source | A strip | A fan | What the mesh says |
+       |---|---|---|---|
+       | three.js r188 | made a list | made a list | a list, the mode not kept (`examples/jsm/loaders/GLTFLoader.js:3919-3925`, `:3989-3991`); its migration guide, r111 to r112: "`Mesh.drawMode` and `Mesh.setDrawMode()` have been removed", and `WebGLRenderer` "does render meshes always with `THREE.TrianglesDrawMode` now" |
+       | Unity 7000.0.0b2 (its C# reference source) | no strip | no fan | `MeshTopology` is `Triangles`, `Quads`, `Lines`, `LineStrip` and `Points` (`Runtime/Export/Graphics/GraphicsEnums.cs:258-265`), so its importers make lists |
+       | Bevy 0.20.1 | kept a strip, its indices the file's | refused, unsupported | what its indices are (`crates/bevy_gltf/src/loader/gltf_ext/mesh.rs:20-30`) |
+       | Godot 4.8 | kept a strip | called a list, its indices not made one, a TODO, so a fan draws wrong | what it draws, but for the fan (`modules/gltf/gltf_document.cpp:1486-1504`) |
+       | meshoptimizer | | | "On most hardware, indexed triangle lists are the most efficient way to drive the GPU"; a strip holds about 50 to 60 % of a list's indices, at about 5 % worse vertex cache efficiency, and helps "on some older GPUs" or "on extremely memory constrained systems" (its `README.md`, "Triangle strip conversion") |
+       | `@kama/gpu` | | | `PrimitiveTopology` is WebGPU's five, a strip and no fan (`src/gpu.kama:2881`) |
+       | `@kama/jolt` | | | a mesh shape takes indexed triangles (`JPH_MeshShapeSettings_Create2`, `src/native/jolt.kama:261`) |
+
+       No peer keeps the file's mode beside indices made a list. A strip costs native no shape it draws, only index
+       memory on a file written as strips, which exporters rarely write.
+     - **Rejected:** (B) the file's mode and its own indices kept, as Bevy and Godot keep a strip: kyoten would read
+       the file's indices beside its own library, two readers of one file, every reader after it would take three
+       layouts of triangles, and a fan would still be made a list for WebGPU; (C) `Triangles` with the file's mode in a
+       field beside it: `GLTFPrimitive.mode()` already says what the file wrote, for a tool or a message to name, and no
+       peer's runtime mesh holds it.
+     - **What it changes, built next:** `topologyOf` (`engine/src/content/model_reader.kama:108-118`) says `Triangles`
+       for a strip and a fan; `ModelTopology` loses its two; `Drawing`'s two arms of them go; `ModelReader`'s two cases
+       holding the file's mode (`engine/tests/src/model_tests.kama:147`, `:230`) hold `Triangles`; and `Drawing`'s fan
+       case (`engine/tests/src/draw_tests.kama:505-591`), which can no longer be written, gives way to `ModelReader`'s
+       case of a fan read as the list, its triangles in the reader's order.
