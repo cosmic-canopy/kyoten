@@ -954,7 +954,7 @@ gained its first modelled art:
     each is unlinked before its folder goes.
 
 **The 101st session** took kama-graphics `b8df3a7` with kyoten's half of unlit, built question 46's change, fixed what
-a review of c4's mutations found, and ran the engine's mutations owed:
+a review of c4's mutations found, and ran the mutations owed:
 - **CI first.** kyoten's run 51716956651 on `8c093f2` was green on all seven jobs, and kama-graphics' run 51730646623
   on `b8df3a7` on all three, its macOS job's debug web leg among them, so the overflow is fixed where CI sees it.
 - **The bump and unlit** (`d9cda43`; rendering.md § Decided, 2026-12-25, its built entry). `.siblings` takes
@@ -971,9 +971,13 @@ a review of c4's mutations found, and ran the engine's mutations owed:
   case red first, 1,735 cases.
 - **The smoke, natively in debug:** `kama check` on the engine, its tests and physics_jolt; the engine's 1,735 cases;
   and the tool's groups, at A and again at C, fps's 50 cases among them.
-- **The engine's mutations,** on a worktree of `16f81d2`'s code, 49, each caught: A's 8, B's 1, c3's 18 and c4's 22,
-  each set's baseline green and the worktree clean after (content-delivery-tool.md § Decided, question 42's item 2 and
-  question 45's item 2; rendering.md § Decided, 2026-12-25).
+- **The mutations owed, 100, each caught,** each set's baseline green and its worktree clean after:
+  - the engine's 49, on a worktree of `16f81d2`'s code: A's 8, B's 1, c3's 18 and c4's 22 (content-delivery-tool.md
+    § Decided, question 42's item 2 and question 45's item 2; rendering.md § Decided, 2026-12-25);
+  - the tool's 19, on the same code with an fps worktree at `a386bca` inside it: c3's 14, one caught by a hang, and
+    c4's 5, `meshed`'s extract and frames and fps's kit case among them (the same items);
+  - kama-graphics `f2fb5b7`'s 32, the document read's, on a worktree at `b8df3a7` on its pin 0.9.1126, one caught by
+    a trap (question 43's item 2).
 - **The web code,** each entry in its record written with its reason and measured at the step before it to the byte:
   the hello cube goes from 404,935 B to 404,520 B at the bump, 364 B less in the wasm and 51 B less in the JS, and to
   404,425 B with question 46's change and the fix, 95 B less in the wasm; fps goes from 929,143 B to 933,063 B at the
@@ -994,23 +998,13 @@ a review of c4's mutations found, and ran the engine's mutations owed:
     called; and `checkSource`'s `place` (`tools/kyoten/src/mesh_sources.kama:54`) is bound and never read.
 - **Not pushed yet:** fps `0c2c318`, then kyoten, `tools/siblings.sh record` moving kama-graphics to `b8df3a7` and fps
   to its push, wait for the owner's word.
-- **Machine-local, kept for the work below:** `../kyoten-m2`, the tool's mutations' worktree, an fps worktree inside
-  it; `../kg-overflow`, kama-graphics' mutations'; and `../kyoten-q46` and `../kyoten-m1`, this session's, removed
-  with `../kyoten-c4`, `../kyoten-s100`, `../kyoten-base` and `../kama-graphics-base` once the mutations are done, each
-  worktree's `.kama/deps` junctions unlinked before its folder goes.
+- **The worktrees are removed,** each one's `.kama/deps` junctions unlinked first: this session's `../kyoten-q46`,
+  `../kyoten-m1`, `../kyoten-m2` and `../kg-overflow`, and the hundredth's `../kyoten-c4`, `../kyoten-s100`,
+  `../kyoten-base` and `../kama-graphics-base`. The branches they were on are kept, and each commit on them reached
+  its repository's `main`, as it is or amended.
 **Next:**
 - **First, CI's run on the 101st session's push,** a red one fixed first.
 - **Questions 47 and 48, the owner's** (above): asked in full, each again in the chat until answered.
-- **The mutations still owed,** each alone on a worktree (`git worktree` and `kama pkg install`, never a copy), the
-  code restored byte for byte, the engine's 49 done (above):
-  - the tool's 19, c3's 14 and c4's 5, `meshed`'s extract and frames and fps's kit case among them, on
-    `../kyoten-m2`, a worktree of `16f81d2`'s code with an fps worktree at `a386bca` inside it, through
-    `.scratch/s101/drive.py` (`ONLY_RUN=tool`, `mut-c3c4.py`'s `M_C3` and `M_C4`), the counts going in question 42's
-    item 2 and question 45's item 2;
-  - kama-graphics `f2fb5b7`'s 32, of `gltf_document.kama` and `gltf/file.kama`, in `../kg-overflow` on kama-graphics'
-    pin, 0.9.1126 (`.scratch/kama-pin-1126/kama.exe` here: its tests do not compile on kyoten's 0.9.1232, KR-531's
-    copies), through `drive.py` and `mut-f2fb5b7.py`'s `M_DOC`, each read against the baseline's `ok` names, the count
-    going in content-delivery-tool.md § Decided, question 43's item 2.
 - **Then the bump to kama-graphics `c33355c`,** its `main` since 2026-12-25: the Linux box's `aoMap` (`9e8d5e8`), then
   the metalness map bound before the roughness map (rendering.md § Decided, 2026-12-25, their entries). It changes
   `LightingModel.indirect` to take `IndirectInputs` and `lit` to take them, which asks nothing of kyoten's code: it

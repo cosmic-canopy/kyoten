@@ -1866,7 +1866,11 @@ manifest holds its hash; the id's scheme is still open.
          session, on a worktree of `16f81d2`'s code, the engine's tests natively in debug) were each caught:
          `liftMeshSource`'s four, `meshSourceOf`'s two, `meshShapeOf`'s, `meshNamed`'s four, the asset table's mesh
          names, the manifest's format and its entry's names, the missing material's colour and the platform's choice
-         of it, and `meshNamesOf`'s two (question 43's item 3). The tool's 14 run after the push.
+         of it, and `meshNamesOf`'s two (question 43's item 3). **The tool's 14** (on a worktree of the same code, the
+         tool's tests natively in debug, each on the group of the case it proves) were each caught, one by a hang:
+         `ModelFiles`' two, the cache's model mark, the manifest's mesh names and its count of files, the named files'
+         meshes, `checkMeshSources` and `checkZones`, `drawModels`' two, a `Mesh`'s model wanted and never asked for,
+         the hang, the loader's lifted source of a prefab and of a placement, and `Mesh` requiring a `Material` again.
 - **2026-12-23, the owner: question 43, (A), a document read with no GPU in `@kama/graphics`** (the ninety-ninth
   session, raised building c3's tool half; asked in full in the chat, the owner: "Add the GPU-free document read to
   kama-graphics, as recommended").
@@ -1898,6 +1902,14 @@ manifest holds its hash; the id's scheme is still open.
        refusals in the loader's words). `examples/inspect` is built natively with no webgpu, debug and release: the
        C it compiles holds no GPU or window code, it is run on NegativeScaleTest and the Draco Box, and an unused GPU
        import in the document's file fails both legs. 1,688 cases are green natively in debug on 0.9.1126.
+     - **Proved by mutation** (the 101st session, on a worktree of kama-graphics at `b8df3a7`, whose `readFile` reads
+       in stages, on its pin 0.9.1126, the whole program natively in debug on WARP's goldens, each run's `ok` names
+       read against the baseline's 1,729): 32, each caught. They cover the read kept or refused, the asset's three
+       strings and its minVersion, the error's words, a `.glb`'s framing and its chunks, the JSON's words, the version
+       and the extensions required, each buffer's rules and the resolver's percent-decoded uri, a camera's refusal, the
+       bufferViews' and accessors' bounds at their ends, the mesh names and their order, and how the file is held. One,
+       a `.glb`'s framing breaches dropped, was caught by a trap, a case of `tests/src/gltf_issues.kama:2431` indexing
+       past the issues it was handed.
   3. **Built in kyoten, with c3** (the hundredth session, on kama-graphics `6c396ed`):
      - **The content tier's `meshNamesOf(bytes:)`** gives a model's mesh names from its bytes, through
        `GLTFDocument.read` with `NoFiles`, refusing in the loader's words. It lives in
@@ -2020,8 +2032,11 @@ manifest holds its hash; the id's scheme is still open.
        - **its mutations** (the 101st session, on a worktree of `16f81d2`'s code, the engine's tests natively in
          debug): the engine's 22, each caught, `Assets`' arrivals four, `Model`'s copy four, `RenderFrame`'s models
          three, and `Drawing`'s eleven: the take, the drawing anew, the first arrival, lines and points, the entity's
-         `Material` and the file's, the colours, the mesh named and the sweep. The tool's five, `meshed`'s extract and
-         frames and fps's kit case, run after the push.
+         `Material` and the file's, the colours, the mesh named and the sweep; and the tool's five, each caught, on the
+         same worktree with an fps worktree at `a386bca` inside it, the tool's tests natively in debug: `meshed`'s
+         three, its model's mesh drawn as the missing magenta box, no model copied into the list and a whole list
+         holding only the models arrived since the last, and fps's two, its kit drawn as the missing magenta box and in
+         the default material.
      - **A fix, found by a review of its mutations** (the 101st session, `16f81d2`). `Drawing.redrawModels` made each
        mesh drawing a model again as named by the list in hand, so a whole list, which carries every model held, kept a
        mesh it named no more. A mesh made again now keeps the list that last named it. It was latent: a whole list
