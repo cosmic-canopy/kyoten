@@ -961,15 +961,16 @@ gained its first modelled art:
   `MeshBasicMaterial`, red first. Until then the engine checks against it with one error, `model_reader.kama:65`. The
   checkout moves to kama-graphics' `main` for it, the smoke runs, and each game's web code is measured at it, as at
   this session's bump; `tools/siblings.sh record` moves `.siblings` at the push.
-  - **Or to `9e8d5e8`, the Linux box's `aoMap`, once it is pushed** (rendering.md § Decided, 2026-12-25, its entries).
-    It changes `LightingModel.indirect` to take `IndirectInputs` and `lit` to take them. That asks nothing of kyoten's
-    code, which implements no `LightingModel` and calls no `lit`. A model's occlusion texture becomes its `aoMap`.
+  - **Or to `c33355c`, kama-graphics' `main` since 2026-12-25: the Linux box's `aoMap` (`9e8d5e8`), then the metalness
+    map bound before the roughness map** (rendering.md § Decided, 2026-12-25, their entries). It changes
+    `LightingModel.indirect` to take `IndirectInputs` and `lit` to take them. That asks nothing of kyoten's code, which
+    implements no `LightingModel`, calls no `lit` and names no binding. A model's occlusion texture becomes its `aoMap`.
   - **The decode's cost is measured at it, and the owner asked** (the owner, 2026-12-25: "Windows box, at its next
     bump (Recommended)"; a flag the Linux box had for the bump to `6c396ed`, not raised there). `ModelReader` reads a
     model through `GLTFLoader.parse` (`model_reader.kama:43`), which decodes each PNG that a base colour,
     metallic-roughness or emissive map names, and its `materialOf` copies out no map, so each decode is thrown away.
     Its time and memory on a textured model are measured, with the options for the owner. The occlusion texture joins
-    them at `9e8d5e8`, the Linux box's `aoMap`. The same bump hands the engine each file's emissive strength
+    them from `9e8d5e8`, the Linux box's `aoMap`. The same bump hands the engine each file's emissive strength
     through the `emissiveIntensity` that `materialOf` copies.
 - **The mutations owed,** each alone on a worktree (`git worktree` and `kama pkg install`,
   never a copy), the code restored byte for byte:
@@ -7296,7 +7297,8 @@ commit:
     - kyoten, kama-graphics (`9958d97`), fps and vr were fast-forwarded and the workspace reinstalled, with no lock
       changed. Every tree is clean and as pushed, and `tools/siblings.sh overridden` passes. `check` warns that
       kama-graphics is at `9958d97` where `.siblings` records `6c396ed`, as expected until the bump.
-- **Its session of 2026-12-25: CI's macOS job read, the fix confirmed here, item 4 decided, and `aoMap` built.**
+- **Its session of 2026-12-25: CI's macOS job read, the fix confirmed here, item 4 decided, `aoMap` built, the
+  metalness map's binding fixed, and both pushed.**
   - **At its start:** kama-graphics' `main` was at `b8df3a7`, the Windows box's fix of the debug web leg's overflow, its
     run 51730646623 running with a runner on each leg. kyoten's origin moved to the Windows box's readying (`86a1480`)
     during the first reads, and was fast-forwarded. kama's `dev` was at `4ce4c3df`, 2 commits past `75af111f`, both
@@ -7329,8 +7331,8 @@ commit:
     `b8df3a7`.
   - **Item 1, run 51730646623 on `b8df3a7`:** green on all three legs, its macOS job ending at 06:21 UTC. The gate
     passed "a leg whose device never opens", so the stop at its header on `9958d97` was the overflow's run alone.
-  - **`aoMap`, built** (kama-graphics `9e8d5e8`, committed here and not pushed; rendering.md § Decided, 2026-12-25,
-    both entries). Two questions went to the owner when the build reached them, each answered:
+  - **`aoMap`, built** (kama-graphics `9e8d5e8`; rendering.md § Decided, 2026-12-25, both entries). Two questions went
+    to the owner when the build reached them, each answered:
     - how the occlusion reaches a `LightingModel`, whose `indirect` took the irradiance alone. "is option 1 the
       production answer?" was answered: a bare parameter breaks every program's model again with each later input. Then
       "One typed input (Recommended)": `indirect(inputs: IndirectInputs)`;
@@ -7339,14 +7341,29 @@ commit:
     It ran 1,688 cases natively, none failed, on the 4090 and on lavapipe. Chrome for Testing ran 1,758 in debug and in
     release, its 23 goldens matched, and Firefox 160 ran 1,733 in each. The 92 corpus models were as at `b8df3a7` byte
     for byte. The cube's web code is 220,799 B, 416 B more, its record raised with the reason. 87 mutations were run,
-    every one caught, five once the basic material's cases were sharpened. The worktrees `../kg-mut`, `../kg-mut2` and
-    `../kg-mut3` are detached at `9e8d5e8`, clean.
+    every one caught, five once the basic material's cases were sharpened.
+  - **The metalness map bound before the roughness map** (kama-graphics `c33355c`; rendering.md § Decided, 2026-12-25,
+    its built entry; the owner: "if you need to fix the claim and reword you can do that as well"). The package said it
+    declared its maps in r187's order, the roughness map first, where r187's `setupVariants` builds the metalness first.
+    The code moved to r187's order, the three binding cases red first. 1,688 cases ran natively on the 4090 and on
+    lavapipe, and Chrome for Testing's debug leg ran 1,758 with its 23 goldens, none failed. The cube's web code is
+    220,714 B, 85 B less.
+  - **The pushes, at the owner's word** ("Yes, push all three", then "I would like the windows box to see your
+    fixes"). kyoten's two docs commits went onto the Mac's `45144de`, rebased as `4fb0c00` and `d40e879`.
+    kama-graphics went `b8df3a7..c33355c`, `9e8d5e8` and the binding's fix in one push, so no run was cancelled. Its
+    run 51810253027 had a runner on each leg at the readying.
+  - **The readying** (the owner: "get things ready for next session"): kama's `dev` is at `d0b99c25`, 2 commits past
+    `4ce4c3df`, roadmap entries alone (KR-719 filed, KR-463 E4 closed). Neither is KR-595, so item 2 still waits and
+    the pin stays 0.9.1232. The other 92 at `c33355c`, on `kg-probe` rebuilt at the tree: 192 files, 132 alike and 60
+    departing only as settled, `results92.txt` byte for byte as at `b8df3a7`. The worktrees `../kg-mut`, `../kg-mut2`
+    and `../kg-mut3` are detached at `c33355c`, clean. Every tree is clean and as pushed, and `tools/siblings.sh overridden` passes;
+    `check` warns that kama-graphics is at `c33355c` where `.siblings` records `6c396ed`, as expected until the
+    Windows box's bump.
 - **Next here,** each the owner's first where it is a decision:
-  1. **The push of `9e8d5e8`, at the owner's word,** onto kama-graphics' newest `main`, rebased if it moved and its
-     own cases and checks run again there. No push lands while a run it would cancel is in progress. Then its CI run,
-     and each later push's, read as the work goes. A leg red for want of anisotropy goes to the owner before its case
-     is skipped by name with a guard. One red on a threshold alone is fixed by a push, each far row's spread read from
-     its annotation. A job dropped again waits for the next push;
+  1. **kama-graphics' run 51810253027 on `c33355c`,** read first, and each later push's as the work goes. No push
+     lands while a run it would cancel is in progress. A leg red for want of anisotropy goes to the owner before its
+     case is skipped by name with a guard. One red on a threshold alone is fixed by a push, each far row's spread read
+     from its annotation. A job dropped again waits for the next push;
   2. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
      each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then;
   3. **the other 92 at the readying,** `node .scratch/kg-tools/corpus/run92.mjs` once `kg-probe` is rebuilt on the

@@ -6675,10 +6675,11 @@ the chat that day.
     the lights, `emissive.assign( vec3( emissiveNode ? emissiveNode : materialEmissive ) );`
     (`src/materials/nodes/NodeMaterial.js:1133`), so an `emissiveNode` takes the place of the colour, the intensity and
     the map, the map then not bound;
-  - **the binding:** after the metalness map, at 7 and 8 where a material has all four, the order r187's
-    `NodeMaterial.setup` builds them in: `setupDiffuseColor`, then `setupVariants`, the roughness and the metalness,
-    then `setupLighting`, the emissive (`:527-531`). Settled building it, and reported: each existing binding is where
-    it was;
+  - **the binding:** after the roughness and metalness maps, at 7 and 8 where a material has all four, the order
+    r187's `NodeMaterial.setup` builds them in: `setupDiffuseColor`, then `setupVariants`, the metalness and then the
+    roughness, then `setupLighting`, the emissive (`:527-531`). Settled building it, and reported: each existing binding
+    is where it was. This said "the roughness and the metalness" and the package bound them so, corrected on
+    2026-12-25 (the entry on the metalness map's binding, below);
   - **the loader:** an emissive texture is the material's `emissiveMap`, in sRGB,
     `parser.assignTexture( materialParams, 'emissiveMap', materialDef.emissiveTexture, SRGBColorSpace )`
     (`examples/jsm/loaders/GLTFLoader.js:3807-3809`), on the base color map's rules, a PNG at `TEXCOORD` 0 under no
@@ -7056,9 +7057,8 @@ the chat that day.
     `src/materials/nodes/NodeMaterial.js:1056-1078`). A change to the map moves both version numbers, to the intensity
     `version()` alone, and to the node `graphVersion()`. `aoMapIntensity` is a setting only where the map is drawn;
   - **the binding:** after the colour map. r187's `NodeMaterial.setup` runs `setupDiffuseColor`, then
-    `setupAmbientOcclusion`, then `setupVariants` (`:527-529`). A standard material with an `aoMap` has its roughness,
-    metalness and emissive maps at 5, 7 and 9, and one without has each where it was. Settled building it, and
-    reported;
+    `setupAmbientOcclusion`, then `setupVariants` (`:527-529`). A standard material with an `aoMap` has its other three
+    maps two bindings on, and one without has each where it was. Settled building it, and reported;
   - **the loader:** a lit material's occlusion texture is its `aoMap`, in no colour space,
     `parser.assignTexture( materialParams, 'aoMap', materialDef.occlusionTexture )`, its `strength` the
     `aoMapIntensity`, set beside it, and none for a `MeshBasicMaterial`
@@ -7085,3 +7085,18 @@ the chat that day.
     75 of the first 82 were caught as written, and two that kama refused were caught rewritten. Five survived, all on
     `MeshBasicMaterial`. They were caught once one case read the versions before the colour map was set and two cases
     were added, for its intensity and its node. Five more were written for those two cases and caught.
+- **2026-12-25, built: the metalness map bound before the roughness map, as three.js r187 builds them**
+  (kama-graphics `c33355c`; the owner, on the claim found at the session's end: "if you need to fix the claim and
+  reword you can do that as well"). `MeshStandardMaterial` declared its `roughnessMap` before its `metalnessMap`, and
+  its comments, SPEC and CHANGELOG called that r187's order, as this doc's entry on the emissive map did. r187 builds
+  the metalness first, `metalness.assign( metalnessNode );` before `roughness.assign( roughnessNode );` in
+  `MeshStandardNodeMaterial.setupVariants` (`src/materials/nodes/MeshStandardNodeMaterial.js:149-162`), and its loader
+  assigns `metalnessMap` before `roughnessMap` (`examples/jsm/loaders/GLTFLoader.js:3726-3727`). Rewording the claim
+  would have left a departure from r187 with no reason, so the code moved: the maps are declared `map`, `aoMap`,
+  `metalnessMap`, `roughnessMap` and `emissiveMap`, and with all five the metalness map is at 5 and the roughness map
+  at 7. One alone is where it was. Nothing draws otherwise, and kyoten's code names no binding.
+  - **The counts at `c33355c`,** on kama-graphics' pin 0.9.1126: the three binding cases red first, 3 failed, then
+    1,688 cases natively in debug, none failed, on the 4090 and on lavapipe, and Chrome for Testing's debug leg 1,758
+    cases, its 23 goldens matched on SwiftShader. The cube's web code is 220,714 B, 85 B less, its record lowered with
+    the reason. The comment above the two branches was kept at four lines: at five, the trap sites' line numbers after
+    it moved and the cube measured 220,884 B. Its cases were red first, so no mutation is owed.
