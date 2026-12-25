@@ -2756,8 +2756,8 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   a case needing only the generator's verdict asks `kyoten check`; and a mutation runs on the fixture of the case it
   proves, after the push. KYR-13's row has the order.
 
-**The Mac's session of 2026-12-23, its second, run on into 2026-12-24** (`@kama/audio`'s AUD-30, its second part's
-step 5: the lower tier's effects decided, and the stereo panner). kyoten pulled to `71340ea`; the package stays on
+**The Mac's session of 2026-12-23, its second, run on into 2026-12-25** (`@kama/audio`'s AUD-30, its second part's
+step 5: the lower tier's effects decided, the stereo panner, the biquad filter, and a bus's effects). kyoten pulled to `71340ea`; the package stays on
 kama 0.9.1136 for KAUD-22, KR-532 still open at kama's `b57009a6`.
 - **CI's red on `918e297` explained** (`e44b5ae`): sfx's render 254 instructions a second of audio over its record on
   CI's Linux (0.00076 %), with no work added. Counted in a Linux container with symbols kept, clang inlined kama's
@@ -2801,7 +2801,29 @@ kama 0.9.1136 for KAUD-22, KR-532 still open at kama's `b57009a6`.
   (0.00085 %), the loop's 375 under. The filter adds no work to a scene that makes none: in the container clang compiled
   unchanged code otherwise, kama's access check out of line again in the engine's `Samples.writeRuns`. Both records
   written from CI's counts with that reason (`8d1c9d9`).
-- **Next there:** CI on `8d1c9d9`, then step 5c, a bus's effect chain, its names asked first.
+- **CI on `8d1c9d9`** (run 51699718305) green on all three jobs, its macOS job given a runner at last, so the panner
+  and the filter ran on GitHub's hosted Macs for the first time.
+- **The owner's choices for a bus's effects** (the package's decision 129, `3f9f236`, amended twice in the build): a
+  bus's effects sit before its level, behind an input every bus is made with, so its fader moves after them, as
+  Godot's and Tone.js's buses have it (the owner first asked "what is the production answer and what do others do?");
+  named by node, Godot's word: `addEffect(node:)`, `insertEffect(node:, at:)`, `removeEffect(node:)` and
+  `effectCount()`; the chain the lower tier's public `audio::EffectChain`, so the upper tier stays on the lower tier's
+  public API; a bus's drop cutting its effects at once, the chain holding back the backlog's room for that cut; and a
+  voice stopped, stolen or gone virtual holding its bus until its fade's end is read (the owner asked "is option 1 the
+  production answer?", answered with FMOD Studio's bus kept while an instance routes into it and Godot's fallback to
+  Master, then said "yes, record option 1 and build it").
+- **A bus's effects built** (`be1534d`): every bus, the master too, is its input into its level, its effects between
+  them in order, each effect's place drawn from the context's memory at its add. A bus is one counted handle to its
+  state, so a voice's node holds its bus for a pointer, and sfx's mixer draws 23,264 B less natively than before the
+  chain. sfx's steps' bus carries a lowpass and the stereo panner, its golden recorded again. 15 `effects` cases and a
+  `pool` case, 12 of the first 13 red against a stub; 66 mutations, 65 caught and one equivalent. Every bus's chain is
+  1.7 KB of sfx's page build after brotli, and its two effects 1.7 KB more. The package's gate green on this Mac.
+- **This reaches kyoten's audio (KYR-15):** a game's mix can put Web Audio's own nodes on any bus, the master too, in
+  order before its fader, and add, insert and remove them while it plays; a fade through a bus the game dropped is
+  heard out through its effects, so a level unloading its buses never cuts a sound mid-fade, though an effect's own
+  tail past the fade's end still is.
+- **Next there:** CI on `be1534d`, sfx's instruction record written from CI's Linux count with its two effects as the
+  reason, the times on a quiet machine, then step 5d, the compressor, its kernel asked first.
 
 **The Mac's session of 2026-12-23** (`@kama/audio`'s AUD-30, its second part's step 4: the cooldown, and a sound's
 definition as data). kyoten pulled to `2d2cbea`; the package stays on kama 0.9.1136 for KAUD-22, KR-532 still open at
