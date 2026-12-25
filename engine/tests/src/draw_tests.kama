@@ -10,11 +10,11 @@ import { std::collections::DynamicArray, std::memory::Shared, std::math::F32Vec2
          kyoten::frame::ZoneCoord, kyoten::frame::Mesh, kyoten::frame::MeshSource, kyoten::frame::Asset, kyoten::frame::Model,
          kyoten::frame::ModelMesh, kyoten::frame::ModelPrimitive, kyoten::frame::ModelAttribute, kyoten::frame::ModelTopology,
          kyoten::frame::Material, kyoten::frame::Camera, kyoten::frame::Light, kyoten::frame::Environment,
-         kyoten::frame::Color, kyoten::frame::DrawnView, kyoten::frame::ToneMapping as FrameToneMapping,
+         kyoten::frame::Color, kyoten::frame::DrawnView, kyoten::frame::ToneMapping as FrameToneMapping, kyoten::frame::Side as FrameSide,
          kyoten::platform::Drawing, kyoten::platform::drawnViewOf, kyoten::platform::poseMatrix,
          kyoten::platform::libraryColor,
          graphics::FlatRenderScene, graphics::View, graphics::ViewDrawn, graphics::ViewRect, graphics::Cell, graphics::Background,
-         graphics::RenderTarget, graphics::ToneMapping, graphics::Color as LibraryColor,
+         graphics::RenderTarget, graphics::ToneMapping, graphics::Color as LibraryColor, graphics::Side,
          graphics::Material as LibraryMaterial, graphics::MaterialSettings, graphics::BufferGeometry,
          Tally };
 
@@ -700,12 +700,53 @@ unsafe fn void unlitCases(ref Tally t) {
                    ? "" : "entries ${ownFirst} and ${ownSecond}");
 }
 
+// The side the library draws entry `index` with, lit or unlit, `Front` where it has none.
+fn Side sideAt(const ref Drawing d, isize index) {
+    return match (d.standardAt(index: index)) {
+        case Some(value: m): m.deref().side();
+        case None: match (d.basicAt(index: index)) { case Some(value: b): b.deref().side(); case None: Side::Front; };
+    };
+}
+
+// A `Material`'s side (content-delivery-tool.md § Decided, 2026-12-25, question 48) is drawn as the library's `side`:
+// both faces for `Double`, lit or unlit, the back alone for `Back`, and the front alone by default. Shared by value
+// like any other setting, so two materials differing in their side alone are two.
+unsafe fn void sideCases(ref Tally t) {
+    Drawing d = Drawing.make(target: Optional::None);
+    RenderFrame list = listOf(whole: true, zone: 16);
+    Pose at = poseAt(zx: 0, x: 0.0, y: 0.0, z: 0.0);
+    Material both = redMaterial();
+    both.side = FrameSide::Double;
+    Material back = redMaterial();
+    back.side = FrameSide::Back;
+    Material flatBoth = unlitRed();
+    flatBoth.side = FrameSide::Double;
+    list.addMesh(entry: meshOf(e: entity(slot: 0, generation: 0), pose: at, cuts: 0, material: redMaterial(), entered: true));
+    list.addMesh(entry: meshOf(e: entity(slot: 1, generation: 0), pose: at, cuts: 0, material: both, entered: true));
+    list.addMesh(entry: meshOf(e: entity(slot: 2, generation: 0), pose: at, cuts: 0, material: back, entered: true));
+    list.addMesh(entry: meshOf(e: entity(slot: 3, generation: 0), pose: at, cuts: 0, material: flatBoth, entered: true));
+    d.apply(list: ref list);
+    isize front = d.materialOf(entity: entity(slot: 0, generation: 0));
+    isize twoSided = d.materialOf(entity: entity(slot: 1, generation: 0));
+    isize backOnly = d.materialOf(entity: entity(slot: 2, generation: 0));
+    isize flat = d.materialOf(entity: entity(slot: 3, generation: 0));
+    t.verdict(name: "Drawing: a Material's side is the library's: its front alone by default, both faces for Double, its back for Back",
+              why: sideAt(d: d, index: front) == Side::Front && sideAt(d: d, index: twoSided) == Side::Double
+                   && sideAt(d: d, index: backOnly) == Side::Back ? "" : "entries ${front}, ${twoSided} and ${backOnly}");
+    t.verdict(name: "Drawing: an unlit Material's side is drawn too",
+              why: d.basicAt(index: flat).isSome() && sideAt(d: d, index: flat) == Side::Double ? "" : "entry ${flat}");
+    t.verdict(name: "Drawing: two Materials differing in their side alone are two materials",
+              why: front >= 0 && twoSided >= 0 && backOnly >= 0 && front != twoSided && front != backOnly
+                   && twoSided != backOnly ? "" : "entries ${front}, ${twoSided} and ${backOnly}");
+}
+
 unsafe fn void drawTests(ref Tally t) {
     meshCases(t: t);
     skewCases(t: t);
     materialCases(t: t);
     missingCases(t: t);
     unlitCases(t: t);
+    sideCases(t: t);
     modelCases(t: t);
     leavingCases(t: t);
     lightCases(t: t);

@@ -9,7 +9,9 @@
 //   `@kama/graphics` gives it, three.js's (`position`, `normal`, `uv`, `color`…).
 // - **Each material is the file's,** its colours turned from glTF's linear factors into sRGB as a record writes them,
 //   by three.js's `LinearToSRGB`, which `@kama/graphics` turns back as it draws, and an unlit one (glTF's
-//   `KHR_materials_unlit`) `unlit`, its colour alone. Its alpha is not held until `Material` has one (its row).
+//   `KHR_materials_unlit`) `unlit`, its colour alone, and each its side, `Double` for glTF's `doubleSided`
+//   (content-delivery-tool.md § Decided, 2026-12-25, question 48). Its alpha is not held until `Material` has one (its
+//   row).
 // - **A file glTF refuses is refused** with the loader's reason. What it reads past, a primitive or a material the
 //   library does not draw yet and a glTF rule the file breaks, each at its JSON pointer, is handed back a line each in
 //   `notices`, the loader's own printing off, and the loop says each with the file's path (content-delivery-tool.md
@@ -18,6 +20,7 @@
 
 import { kyoten::frame::AssetReader, kyoten::frame::Model, kyoten::frame::ModelMesh, kyoten::frame::ModelPrimitive,
          kyoten::frame::ModelAttribute, kyoten::frame::ModelTopology, kyoten::frame::Material, kyoten::frame::Color,
+         kyoten::frame::Side as FrameSide, graphics::Side,
          std::collections::DynamicArray, std::memory::Owned, std::memory::Shared, std::math::pow,
          graphics::BufferGeometry, graphics::BufferAttribute, graphics::AttributeArray, graphics::MeshStandardMaterial,
          graphics::MeshBasicMaterial, graphics::loaders::GLTFLoader, graphics::loaders::GLTF, graphics::loaders::GLTFError,
@@ -142,6 +145,7 @@ fn Material unlitOf(const ref MeshBasicMaterial m) {
     out.color = Color.of(red: srgbOf(c: m.color().linearR()), green: srgbOf(c: m.color().linearG()),
                          blue: srgbOf(c: m.color().linearB()));
     out.unlit = true;
+    out.side = sideOf(s: m.side());
     return out;
 }
 
@@ -154,5 +158,11 @@ fn Material standardOf(const ref MeshStandardMaterial m) {
     out.emissive = Color.of(red: srgbOf(c: m.emissive().linearR()), green: srgbOf(c: m.emissive().linearG()),
                             blue: srgbOf(c: m.emissive().linearB()));
     out.emissiveIntensity = m.emissiveIntensity();
+    out.side = sideOf(s: m.side());
     return out;
+}
+
+// The faces a library material draws, as kyoten's `Material` says them.
+fn FrameSide sideOf(Side s) {
+    return match (s) { case Front: FrameSide::Front; case Back: FrameSide::Back; case Double: FrameSide::Double; };
 }

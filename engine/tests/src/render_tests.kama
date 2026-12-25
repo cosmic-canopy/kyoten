@@ -12,7 +12,7 @@ import { Tally, kyoten::frame::Mesh, kyoten::frame::MeshShape, kyoten::frame::Ma
          kyoten::frame::RenderFrame, kyoten::frame::DrawnMesh, kyoten::frame::DrawnCamera, kyoten::frame::DrawnLight,
          kyoten::frame::Handle, kyoten::frame::Pose, kyoten::frame::WorldPlace, kyoten::frame::RelativePlace,
          kyoten::frame::ZoneCoord, std::math::F32Vec3, std::math::F32Quat, kyoten::frame::Model, kyoten::frame::ModelMesh,
-         kyoten::frame::ModelPrimitive, kyoten::frame::ModelAttribute, kyoten::frame::ModelTopology };
+         kyoten::frame::ModelPrimitive, kyoten::frame::ModelAttribute, kyoten::frame::ModelTopology, kyoten::frame::Side };
 
 export { renderTests };
 
@@ -97,6 +97,30 @@ fn void materialUnlit(ref Tally t) {
     t.verdict(name: "render: a Material record may make it unlit, its other fields keeping their defaults", why: why);
 }
 
+// A Material's side (content-delivery-tool.md § Decided, 2026-12-25, question 48): its front faces alone by default, as
+// glTF's and every peer's, and a record writes `"side": "Double"` or `"Back"`, by its case name, keeping every other
+// field's default.
+fn void materialSide(ref Tally t) {
+    Material plain = Material.make();
+    t.verdict(name: "render: a Material draws its front faces alone by default",
+              why: plain.side == Side::Front ? "" : "it draws another side");
+    Material both = Material.make();
+    JsonDeserializer r = JsonDeserializer.make(src: "{\"side\": \"Double\"}", strict: true);
+    Result<Unit, Owned<Error>> merged = both.mergeFrom(r: r);
+    string why = match (merged) { case Ok(value: u): ""; case Err(error: e): e.message(); };
+    Material back = Material.make();
+    JsonDeserializer s = JsonDeserializer.make(src: "{\"side\": \"Back\"}", strict: true);
+    Result<Unit, Owned<Error>> mergedBack = back.mergeFrom(r: s);
+    if (why.isEmpty()) { why = match (mergedBack) { case Ok(value: u): ""; case Err(error: e): e.message(); }; }
+    if (why.isEmpty()) {
+        bool ok = both.side == Side::Double && back.side == Side::Back && !both.unlit
+            && sameColor(c: both.color, r: 1.0, g: 1.0, b: 1.0) && both.roughness == 0.5 && both.metallic == 0.0;
+        if (!ok) { why = "a side was not taken, or a field the record leaves out lost its default"; }
+    }
+    t.verdict(name: "render: a Material record names the faces it draws, Double or Back, its other fields keeping their defaults",
+              why: why);
+}
+
 // The default exposure is three.js's exposure of 1 in EV100, −log2(1.2), as `@kama/graphics` computes it: the same
 // float32, bit for bit, so a default camera matches the library's default.
 fn void cameraDefault(ref Tally t) {
@@ -164,16 +188,17 @@ fn void colorForms(ref Tally t) {
 // The same bytes on every target, as `WorldTransform`'s: the native and wasm legs run this same case, and a chunk's rows
 // come from these sizes. `Mesh` is 12 since its source holds a model's mesh, its tag beside the file's slot and the mesh's
 // place, 4 bytes each (content-delivery-tool.md § Decided, 2026-12-23, question 41), where a shape alone was 4.
-// `Material` is 40 since it says whether it is unlit, a bool padded to 4 after its nine float32s (rendering.md
-// § Decided, 2026-12-24, the owner's entry on unlit), where it was 36.
+// `Material` is 44 since it says which faces are drawn, an enum of 4 bytes after its unlit flag
+// (content-delivery-tool.md § Decided, 2026-12-25, question 48), where it was 40, and 36 before that flag, a bool
+// padded to 4 after its nine float32s (rendering.md § Decided, 2026-12-24, the owner's entry on unlit).
 fn void sizes(ref Tally t) {
     usize mesh = sizeof(Mesh);
     usize material = sizeof(Material);
     usize camera = sizeof(Camera);
     usize light = sizeof(Light);
     usize environment = sizeof(Environment);
-    bool ok = mesh == 12 && material == 40 && camera == 28 && light == 16 && environment == 28;
-    t.verdict(name: "render: Mesh is 12 bytes, Material 40, Camera 28, Light 16 and Environment 28, on every target",
+    bool ok = mesh == 12 && material == 44 && camera == 28 && light == 16 && environment == 28;
+    t.verdict(name: "render: Mesh is 12 bytes, Material 44, Camera 28, Light 16 and Environment 28, on every target",
               why: ok ? "" : "Mesh ${mesh}, Material ${material}, Camera ${camera}, Light ${light}, Environment ${environment}");
 }
 
@@ -272,6 +297,7 @@ fn void renderTests(ref Tally t) {
     materialDefault(t: t);
     materialRecord(t: t);
     materialUnlit(t: t);
+    materialSide(t: t);
     cameraDefault(t: t);
     cameraRecord(t: t);
     lightDefault(t: t);

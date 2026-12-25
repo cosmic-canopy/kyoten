@@ -16,7 +16,8 @@
 // - **Materials are shared by value:** entities whose `Material` holds the same numbers draw with one library material,
 //   as an asset's handle is shared in Bevy and Unity, so a thousand white boxes are one material; one is dropped once no
 //   entity draws with it. An unlit one is the library's `MeshBasicMaterial` of its colour, a lit one its
-//   `MeshStandardMaterial` (rendering.md § Decided, 2026-12-24, the owner's entry on unlit).
+//   `MeshStandardMaterial` (rendering.md § Decided, 2026-12-24, the owner's entry on unlit), each drawing the faces its
+//   `side` names (content-delivery-tool.md § Decided, 2026-12-25, question 48).
 // - **A shape with no `Material` is drawn in the missing magenta,** one unlit `MeshBasicMaterial` of (1, 0, 1) shared
 //   by every such mesh and kept outside the table, flat in light and in shadow, as Unity's error shader draws it
 //   (content-delivery-tool.md § Decided, 2026-12-22, question 34, and 2026-12-23, question 42).
@@ -41,6 +42,7 @@ import { std::collections::DynamicArray, std::memory::Shared, std::math::F32Vec2
          kyoten::frame::Handle, kyoten::frame::Pose, kyoten::frame::WorldPlace, kyoten::frame::ZoneCoord, kyoten::frame::Material,
          kyoten::frame::Camera, kyoten::frame::Environment, kyoten::frame::DrawnView,
          kyoten::frame::Color as FrameColor, kyoten::frame::ToneMapping as FrameToneMapping,
+         kyoten::frame::Side as FrameSide,
          graphics::FlatRenderScene, graphics::Instance, graphics::LightInstance, graphics::LightKind, graphics::Cell,
          graphics::View, graphics::ViewDrawn, graphics::ViewRect, graphics::BoxGeometry, graphics::Geometry,
          graphics::BufferGeometry, graphics::BufferAttribute, graphics::GeometryError,
@@ -48,7 +50,7 @@ import { std::collections::DynamicArray, std::memory::Shared, std::math::F32Vec2
          kyoten::frame::ModelTopology, kyoten::frame::MeshSource, kyoten::frame::Mesh,
          graphics::Material as LibraryMaterial, graphics::MeshStandardMaterial, graphics::MeshBasicMaterial, graphics::Color,
          graphics::Background,
-         graphics::ToneMapping, graphics::RenderTarget, graphics::Renderer };
+         graphics::ToneMapping, graphics::RenderTarget, graphics::Renderer, graphics::Side };
 
 export { Drawing, drawnViewOf, poseMatrix, placeMatrix, cellOf, libraryColor };
 
@@ -1003,20 +1005,22 @@ fn bool sameWanted(const ref Optional<Material> a, const ref Optional<Material> 
     };
 }
 
-// Whether two materials hold the same numbers, bit for bit, and are both lit or both unlit.
+// Whether two materials hold the same numbers, bit for bit, are both lit or both unlit, and draw the same faces.
 fn bool sameMaterialAs(const ref Material a, const ref Material b) {
     return sameColor(a: a.color, b: b.color) && bitcast<uint32>(a.metallic) == bitcast<uint32>(b.metallic)
         && bitcast<uint32>(a.roughness) == bitcast<uint32>(b.roughness) && sameColor(a: a.emissive, b: b.emissive)
-        && bitcast<uint32>(a.emissiveIntensity) == bitcast<uint32>(b.emissiveIntensity) && a.unlit == b.unlit;
+        && bitcast<uint32>(a.emissiveIntensity) == bitcast<uint32>(b.emissiveIntensity) && a.unlit == b.unlit
+        && a.side == b.side;
 }
 
 // The library material `value` is drawn with, multiplied by a primitive's colours when `colours` says so: unlit, its
-// colour alone; lit, every setting.
+// colour alone; lit, every setting; either, the faces its side names.
 unsafe fn MadeMaterial madeFor(const ref Material value, bool colours) {
     if (value.unlit) {
         Shared<MeshBasicMaterial> flat = new MeshBasicMaterial.make();
         flat.derefMut().colorMut() = libraryColor(c: value.color);
         flat.derefMut().vertexColorsMut() = colours;
+        flat.derefMut().sideMut() = librarySide(s: value.side);
         return MadeMaterial::Basic(material: give flat);
     }
     Shared<MeshStandardMaterial> made = new MeshStandardMaterial.make();
@@ -1026,7 +1030,13 @@ unsafe fn MadeMaterial madeFor(const ref Material value, bool colours) {
     made.derefMut().emissiveMut() = libraryColor(c: value.emissive);
     made.derefMut().emissiveIntensityMut() = value.emissiveIntensity;
     made.derefMut().vertexColorsMut() = colours;
+    made.derefMut().sideMut() = librarySide(s: value.side);
     return MadeMaterial::Standard(material: give made);
+}
+
+// The faces a `Material` draws, as the library's `Side`.
+fn Side librarySide(FrameSide s) {
+    return match (s) { case Front: Side::Front; case Back: Side::Back; case Double: Side::Double; };
 }
 
 fn bool sameColor(const ref FrameColor a, const ref FrameColor b) {

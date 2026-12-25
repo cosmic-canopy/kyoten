@@ -7,7 +7,8 @@
 // unlit (2026-12-23, question 42), and a model's mesh with none in the file's own materials, which one written over it
 // replaces, as Godot's `material_override` does.
 //
-// It offers what `@kama/graphics`' standard material draws, and unlit, what its basic one draws. The first cut's
+// It offers what `@kama/graphics`' standard material draws, unlit, what its basic one draws, and the faces drawn, its
+// `side`, which both draw (content-delivery-tool.md § Decided, 2026-12-25, question 48). The first cut's
 // `texture`, `transparent` and `shader` (a WGSL asset) each join with the row that draws them (KYR-10, KYR-66).
 //
 // The frame tier's, beside `DrawnView`, since the frame-tier render list carries it as it is (step 9's kyoten half,
@@ -15,7 +16,13 @@
 
 import { Color };
 
-export { Material };
+export { Material, Side };
+
+// Which of a surface's faces are drawn, read and written by its case name, as `@kama/graphics`' `Side` and three.js'
+// `side`: `Front`, those wound toward the view, `Back`, those wound away, or `Double`, both, glTF's `doubleSided`
+// (content-delivery-tool.md § Decided, 2026-12-25, question 48).
+@generate(Serializable, Deserializable)
+type enum Side implements Sendable { Front, Back, Double }
 
 @generate(Serializable, Deserializable)
 type value Material implements Sendable {
@@ -31,7 +38,9 @@ type value Material implements Sendable {
     // Drawn in its colour alone, whatever lights it: glTF's `KHR_materials_unlit`, and the library's
     // `MeshBasicMaterial`. Its metallic, roughness and emissive are then not drawn.
     @field public bool unlit = false;
+    // Which faces are drawn: the front alone by default, as glTF's and every peer's; `Double` for glTF's `doubleSided`.
+    @field public Side side = Side::Front;
 
-    // The lit default material: white, not metallic, roughness 0.5, giving off no light.
+    // The lit default material: white, not metallic, roughness 0.5, giving off no light, its front faces drawn.
     public default ctor make() { }
 }
