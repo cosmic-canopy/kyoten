@@ -2711,10 +2711,22 @@ kama 0.9.1136 for KAUD-22, KR-532 still open at kama's `b57009a6`.
   from both panning loops, which clang compiled out of line, 3 % more of sfx's render on CI's Linux. Each loop writes
   its frame again, the law still written once, and sfx counts a little under its record in the container. kama has no
   inline attribute, so a frame's work stays in its loop.
+- **CI on `9592a4c` recorded** (`e4b2044`): sfx's render 392 instructions a second of audio over its record on CI's
+  Linux (0.0012 %), its work less in the container, x86_64's clang compiling the panning loop otherwise. CI's count is
+  the record now, with that reason; CI on `e4b2044` is green on Linux and Windows, its macOS job never given a runner.
+- **A node's state, and the biquad filter, built** (`6f95ad0`): Web Audio's `BiquadFilterNode`, its eight types by the
+  spec's coefficients in float64 with both browsers' limits, its four parameters a-rate, `getFrequencyResponse`, and
+  its tail ringing until its state is silent, the lifetime walk keeping a released filter while it rings. A node with
+  state draws it from the program's memory at its make; on the web's page route the worklet's side draws its own, and a
+  make it has no room for is refused there with its row given back. 18 cases, 7 of the 13 first written red against a
+  stub, and its golden, within −152.3 dB of a float64 reference; 68 mutations, 66 caught and two equivalent. A context
+  costs 64 B more a node row natively; the engine carries the filter's render whatever a game makes, 2.9 KB more after
+  brotli on the loop's isolated web build and 5.9 KB on a page build, which holds the engine twice.
 - **This reaches kyoten's audio (KYR-15):** a game's mix can pan a bus or a voice left and right without placing it in
-  space, Web Audio's own node, and, once 5c lands, put the stereo panner and the filters on a bus as an effect chain.
-- **Next there:** CI on `9592a4c`; the times on a quiet machine; then step 5b, a node's state and `BiquadFilterNode`
-  with its tail.
+  space, and filter a bus or a sound by Web Audio's own filter, low-pass to all-pass, its tail ringing out after its
+  sound ends; once 5c lands, both go on a bus as an effect chain, and step 7's air absorption is a low-pass on it.
+- **Next there:** CI on `6f95ad0`; the times on a quiet machine; then step 5c, a bus's effect chain, its names asked
+  first.
 
 **The Mac's session of 2026-12-23** (`@kama/audio`'s AUD-30, its second part's step 4: the cooldown, and a sound's
 definition as data). kyoten pulled to `2d2cbea`; the package stays on kama 0.9.1136 for KAUD-22, KR-532 still open at
