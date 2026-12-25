@@ -2725,8 +2725,14 @@ kama 0.9.1136 for KAUD-22, KR-532 still open at kama's `b57009a6`.
 - **This reaches kyoten's audio (KYR-15):** a game's mix can pan a bus or a voice left and right without placing it in
   space, and filter a bus or a sound by Web Audio's own filter, low-pass to all-pass, its tail ringing out after its
   sound ends; once 5c lands, both go on a bus as an effect chain, and step 7's air absorption is a low-pass on it.
-- **Next there:** CI on `6f95ad0`; the times on a quiet machine; then step 5c, a bus's effect chain, its names asked
-  first.
+- **The times measured at last** (`ed039e9`), owed since 2026-12-16, at a load of about 1.6, this Mac at rest: the
+  loop's render 0.411 ms of one core a second of audio natively and 0.617 on wasm, sfx's 1.027 and 1.440, each well
+  under its last record, which ran at a load of 3 to 7.5.
+- **CI on `6f95ad0`:** Windows green, and Linux red by a hair on sfx's instruction record, 285 a second over it
+  (0.00085 %), the loop's 375 under. The filter adds no work to a scene that makes none: in the container clang compiled
+  unchanged code otherwise, kama's access check out of line again in the engine's `Samples.writeRuns`. Both records
+  written from CI's counts with that reason (`8d1c9d9`).
+- **Next there:** CI on `8d1c9d9`, then step 5c, a bus's effect chain, its names asked first.
 
 **The Mac's session of 2026-12-23** (`@kama/audio`'s AUD-30, its second part's step 4: the cooldown, and a sound's
 definition as data). kyoten pulled to `2d2cbea`; the package stays on kama 0.9.1136 for KAUD-22, KR-532 still open at
