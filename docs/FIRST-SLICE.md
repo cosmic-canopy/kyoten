@@ -907,10 +907,21 @@ gained its first modelled art:
   - The kit's file, 505,436 B, is fetched from the asset host. Until kama packs records alone (KY-96) it is also packed
     in the `.data`, which the web-size record does not measure.
 - **Found building c4,** for the owner:
-  - Question 46, asked in the chat: `ModelReader` keeps a strip's or a fan's glTF mode, while its indices are already
-    the triangle list `@kama/graphics` made.
+  - Question 46, decided (A) (the owner: "I'll take your rec", after "is option A the production answer?";
+    content-delivery-tool.md § Decided, question 46). `ModelReader` keeps a strip's or a fan's glTF mode while its
+    indices are already the triangle list `@kama/graphics` made, so a primitive will say what its indices are:
+    `Triangles`, and `ModelTopology` will hold no strip or fan.
   - `@kama/graphics`' glTF loader turns `vertexColors` on in a material that every primitive naming it shares, where
     three.js clones it (content-delivery-tool.md § Decided, question 45's item 2).
+- **Pushed at the owner's word** ("Push now, then fix the overflow"), over the Linux box's order, which had `.siblings`
+  move only to the commit fixing kama-graphics' debug web leg (Next). kyoten's own legs do not reach that overflow: the
+  engine's 1,706 cases were green on wasm in debug under node on `6c396ed`, with c3 and c4.
+  - fps `55cf5ab..a386bca` and vr `d876083..24e7abb`, then kama-graphics' GFX-23 (`9958d97`, rebased onto the Linux
+    box's `8f311f8`);
+  - kyoten, rebased onto the Mac's and the Linux box's docs (`f331660`), with `tools/siblings.sh record` last:
+    kama-graphics stays at `6c396ed`, its checkout here detached there, since kyoten's code compiles only before
+    `8f311f8`'s `GLTFMaterial`; fps and vr move to their pushes; and kama-window, kama-gpu and kama-jolt move past
+    commits of docs, CI and tools alone.
 
 **Next:**
 - **First, kama-graphics' debug web leg, red since `f2fb5b7`** (found on the Linux box, 2026-12-24; the owner: "That
