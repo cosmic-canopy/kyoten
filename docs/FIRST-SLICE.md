@@ -996,8 +996,8 @@ a review of c4's mutations found, and ran the mutations owed:
     which only `Model`'s store is asked, so every other kind's store keeps each slot it has held, a linear `contains`
     a hold (`engine/src/frame/assets.kama:83`); `KeptModel.seenIn` (`engine/src/platform/draw.kama:185`) is never
     called; and `checkSource`'s `place` (`tools/kyoten/src/mesh_sources.kama:54`) is bound and never read.
-- **Not pushed yet:** fps `0c2c318`, then kyoten, `tools/siblings.sh record` moving kama-graphics to `b8df3a7` and fps
-  to its push, wait for the owner's word.
+- **Pushed at the owner's word** ("yes push"): fps `0c2c318`, then kyoten, rebased onto the Linux box's four docs
+  commits to `314099a`, `tools/siblings.sh record` moving kama-graphics to `b8df3a7` and fps to `0c2c318`.
 - **The worktrees are removed,** each one's `.kama/deps` junctions unlinked first: this session's `../kyoten-q46`,
   `../kyoten-m1`, `../kyoten-m2` and `../kg-overflow`, and the hundredth's `../kyoten-c4`, `../kyoten-s100`,
   `../kyoten-base` and `../kama-graphics-base`. The branches they were on are kept, and each commit on them reached
