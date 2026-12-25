@@ -620,11 +620,82 @@ unsafe fn void modelCases(ref Tally t) {
               why: d.modelCount() == 0 && d.meshCount() == 0 ? "" : counts(d: d));
 }
 
+// The red Material, unlit.
+fn Material unlitRed() {
+    Material m = redMaterial();
+    m.unlit = true;
+    return m;
+}
+
+// A model of one mesh, `sign`: a coloured triangle in the file's unlit wood, then the same triangle in its lit wood.
+fn Model signOf() {
+    Material glow = woodMaterial();
+    glow.unlit = true;
+    DynamicArray<ModelPrimitive> sign = DynamicArray.empty();
+    sign.add(item: primitiveOf(vertices: 3, topology: ModelTopology::Triangles, coloured: true, material: glow));
+    sign.add(item: primitiveOf(vertices: 3, topology: ModelTopology::Triangles, coloured: false, material: woodMaterial()));
+    DynamicArray<ModelMesh> meshes = DynamicArray.empty();
+    meshes.add(item: ModelMesh.of(name: "sign", primitives: give sign));
+    return Model.of(meshes: give meshes);
+}
+
+// An unlit `Material` (rendering.md § Decided, 2026-12-24, the owner's entry on unlit) is drawn in the library's unlit
+// material, `MeshBasicMaterial`: its colour alone, multiplied by a primitive's colours, whatever lights it, as the
+// missing magenta is. Shared by value like any other, so a lit and an unlit material of the same numbers are two.
+unsafe fn void unlitCases(ref Tally t) {
+    Drawing d = Drawing.make(target: Optional::None);
+    RenderFrame list = listOf(whole: true, zone: 16);
+    Pose at = poseAt(zx: 0, x: 0.0, y: 0.0, z: 0.0);
+    list.addMesh(entry: meshOf(e: entity(slot: 0, generation: 0), pose: at, cuts: 0, material: redMaterial(), entered: true));
+    list.addMesh(entry: meshOf(e: entity(slot: 1, generation: 0), pose: at, cuts: 0, material: unlitRed(), entered: true));
+    list.addMesh(entry: meshOf(e: entity(slot: 2, generation: 0), pose: at, cuts: 0, material: unlitRed(), entered: true));
+    list.addModel(slot: 6, model: signOf());
+    Handle plainSign = entity(slot: 3, generation: 0);
+    Handle redSign = entity(slot: 4, generation: 0);
+    list.addMesh(entry: modelMeshOf(e: plainSign, slot: 6, mesh: 0, material: Optional::None, entered: true));
+    list.addMesh(entry: modelMeshOf(e: redSign, slot: 6, mesh: 0, material: Optional::Some(value: unlitRed()), entered: true));
+    d.apply(list: ref list);
+
+    isize litRed = d.materialOf(entity: entity(slot: 0, generation: 0));
+    isize flatRed = d.materialOf(entity: entity(slot: 1, generation: 0));
+    isize flatTwice = d.materialOf(entity: entity(slot: 2, generation: 0));
+    uint32 hex = match (d.basicAt(index: flatRed)) { case Some(value: m): m.deref().color().hex(); case None: 0; };
+    MaterialSettings s = MaterialSettings.make();
+    match (d.materialAt(index: flatRed)) {
+        case Some(value: m): { m.deref().settings(into: s); }
+        case None: { }
+    };
+    isize n = s.count();
+    bool colourAlone = n == 1 && s.nameAt(i: 0) == "color";
+    t.verdict(name: "Drawing: an unlit Material is drawn in the library's unlit material, its colour its one setting",
+              why: hex == 16711680 && colourAlone && d.standardAt(index: flatRed).isNone() ? "" : "colour ${hex}, ${n} settings");
+    t.verdict(name: "Drawing: a lit and an unlit Material of the same numbers are two materials, two unlit ones one",
+              why: litRed >= 0 && flatRed >= 0 && litRed != flatRed && flatTwice == flatRed && d.standardAt(index: litRed).isSome()
+                   ? "" : "entries ${litRed}, ${flatRed} and ${flatTwice}");
+
+    isize glowPart = d.materialOfPart(entity: plainSign, part: 0);
+    isize woodPart = d.materialOfPart(entity: plainSign, part: 1);
+    bool glowTinted = match (d.basicAt(index: glowPart)) { case Some(value: m): m.deref().vertexColors(); case None: false; };
+    bool woodLit = match (d.standardAt(index: woodPart)) {
+        case Some(value: m): !m.deref().vertexColors() && nearly(a: m.deref().roughness(), b: 0.75);
+        case None: false;
+    };
+    t.verdict(name: "Drawing: a model's unlit material is drawn unlit, multiplied by its primitive's colours, and its lit one lit",
+              why: glowTinted && woodLit && d.basicAt(index: woodPart).isNone() ? "" : "entries ${glowPart} and ${woodPart}");
+
+    isize ownFirst = d.materialOfPart(entity: redSign, part: 0);
+    isize ownSecond = d.materialOfPart(entity: redSign, part: 1);
+    t.verdict(name: "Drawing: an entity's own unlit Material is drawn over every primitive of its model's mesh, lit ones too",
+              why: d.partsOf(entity: redSign) == 2 && ownFirst == flatRed && ownSecond == flatRed && d.basicAt(index: ownFirst).isSome()
+                   ? "" : "entries ${ownFirst} and ${ownSecond}");
+}
+
 unsafe fn void drawTests(ref Tally t) {
     meshCases(t: t);
     skewCases(t: t);
     materialCases(t: t);
     missingCases(t: t);
+    unlitCases(t: t);
     modelCases(t: t);
     leavingCases(t: t);
     lightCases(t: t);

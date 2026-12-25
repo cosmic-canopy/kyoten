@@ -7,8 +7,8 @@
 // unlit (2026-12-23, question 42), and a model's mesh with none in the file's own materials, which one written over it
 // replaces, as Godot's `material_override` does.
 //
-// It offers what `@kama/graphics`' standard material draws. The first cut's `texture`, `transparent` and `shader` (a
-// WGSL asset) each join with the row that draws them (KYR-10, KYR-66).
+// It offers what `@kama/graphics`' standard material draws, and unlit, what its basic one draws. The first cut's
+// `texture`, `transparent` and `shader` (a WGSL asset) each join with the row that draws them (KYR-10, KYR-66).
 //
 // The frame tier's, beside `DrawnView`, since the frame-tier render list carries it as it is (step 9's kyoten half,
 // question 1).
@@ -28,6 +28,9 @@ type value Material implements Sendable {
     // The light it gives off, in sRGB, and its strength: black, none, by default.
     @field public Color emissive = Color.black();
     @field public float32 emissiveIntensity = 1.0;
+    // Drawn in its colour alone, whatever lights it: glTF's `KHR_materials_unlit`, and the library's
+    // `MeshBasicMaterial`. Its metallic, roughness and emissive are then not drawn.
+    @field public bool unlit = false;
 
     // The lit default material: white, not metallic, roughness 0.5, giving off no light.
     public default ctor make() { }

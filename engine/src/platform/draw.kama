@@ -15,7 +15,8 @@
 //   drawn with no motion vector (the kyoten half's question 3).
 // - **Materials are shared by value:** entities whose `Material` holds the same numbers draw with one library material,
 //   as an asset's handle is shared in Bevy and Unity, so a thousand white boxes are one material; one is dropped once no
-//   entity draws with it.
+//   entity draws with it. An unlit one is the library's `MeshBasicMaterial` of its colour, a lit one its
+//   `MeshStandardMaterial` (rendering.md § Decided, 2026-12-24, the owner's entry on unlit).
 // - **A shape with no `Material` is drawn in the missing magenta,** one unlit `MeshBasicMaterial` of (1, 0, 1) shared
 //   by every such mesh and kept outside the table, flat in light and in shadow, as Unity's error shader draws it
 //   (content-delivery-tool.md § Decided, 2026-12-22, question 34, and 2026-12-23, question 42).
@@ -260,28 +261,44 @@ type resource KeptCamera {
     }
 }
 
+// The library material a `Material` is drawn with, as its own type: the standard lit one, or for an unlit `Material`
+// the unlit one.
+type enum MadeMaterial {
+    Standard(Shared<MeshStandardMaterial> material),
+    Basic(Shared<MeshBasicMaterial> material);
+
+    // The material an instance draws with.
+    public unsafe const fn Shared<LibraryMaterial> material() {
+        return match (this) { case Standard(material: m): copy m; case Basic(material: m): copy m; };
+    }
+}
+
 // One library material, shared by every entity whose `Material` holds the same numbers, multiplied by a primitive's
 // colours or not.
 type resource KeptMaterial {
     Material value;
     bool colours = false;
     Shared<LibraryMaterial> made;
-    Shared<MeshStandardMaterial> typed;
+    MadeMaterial typed;
     int32 users = 1;
 
-    public ctor make(Material value, bool colours, Shared<MeshStandardMaterial> made) {
+    public unsafe ctor make(Material value, bool colours, MadeMaterial made) {
         this.value = value;
         this.colours = colours;
-        this.typed = copy made;
-        Shared<LibraryMaterial> shared = give made;
-        this.made = give shared;
+        this.made = made.material();
+        this.typed = give made;
     }
 
     public const fn bool holds(const ref Material other, bool colours) {
         return this.colours == colours && sameMaterialAs(a: this.value, b: other);
     }
     public const fn Shared<LibraryMaterial> material() { return copy this.made; }
-    public const fn Shared<MeshStandardMaterial> standard() { return copy this.typed; }
+    public const fn Optional<Shared<MeshStandardMaterial>> standard() {
+        return match (this.typed) { case Standard(material: m): Optional::Some(value: copy m); case Basic(material: _): Optional::None; };
+    }
+    public const fn Optional<Shared<MeshBasicMaterial>> basic() {
+        return match (this.typed) { case Basic(material: m): Optional::Some(value: copy m); case Standard(material: _): Optional::None; };
+    }
     public const fn int32 userCount() { return this.users; }
     public fn void joined() { this.users = this.users + 1; }
     public fn void left() { this.users = this.users - 1; }
@@ -467,11 +484,20 @@ type resource Drawing {
             case None: { return -1; }
         };
     }
-    // The material table's entry `index` as the library's standard material, for the platform's tests.
+    // The material table's entry `index` as the library's standard material, none where it is unlit: for the platform's
+    // tests.
     public const fn Optional<Shared<MeshStandardMaterial>> standardAt(isize index) {
         if (index < 0 || index >= this.materials.length()) { return Optional::None; }
         match (this.materials[index]) {
-            case Some(value: m): { return Optional::Some(value: m.standard()); }
+            case Some(value: m): { return m.standard(); }
+            case None: { return Optional::None; }
+        };
+    }
+    // The material table's entry `index` as the library's unlit material, none where it is lit: for the platform's tests.
+    public const fn Optional<Shared<MeshBasicMaterial>> basicAt(isize index) {
+        if (index < 0 || index >= this.materials.length()) { return Optional::None; }
+        match (this.materials[index]) {
+            case Some(value: m): { return m.basic(); }
             case None: { return Optional::None; }
         };
     }
@@ -886,14 +912,7 @@ type resource Drawing {
             this.materials.add(item: give none);
             free = this.materials.length() - 1;
         }
-        Shared<MeshStandardMaterial> made = new MeshStandardMaterial.make();
-        made.derefMut().colorMut() = libraryColor(c: value.color);
-        made.derefMut().metalnessMut() = value.metallic;
-        made.derefMut().roughnessMut() = value.roughness;
-        made.derefMut().emissiveMut() = libraryColor(c: value.emissive);
-        made.derefMut().emissiveIntensityMut() = value.emissiveIntensity;
-        made.derefMut().vertexColorsMut() = colours;
-        KeptMaterial kept = KeptMaterial.make(value: value, colours: colours, made: give made);
+        KeptMaterial kept = KeptMaterial.make(value: value, colours: colours, made: madeFor(value: value, colours: colours));
         Optional<KeptMaterial> entry = Optional::Some(value: give kept);
         this.materials[free] = give entry;
         return free;
@@ -983,11 +1002,30 @@ fn bool sameWanted(const ref Optional<Material> a, const ref Optional<Material> 
     };
 }
 
-// Whether two materials hold the same numbers, bit for bit.
+// Whether two materials hold the same numbers, bit for bit, and are both lit or both unlit.
 fn bool sameMaterialAs(const ref Material a, const ref Material b) {
     return sameColor(a: a.color, b: b.color) && bitcast<uint32>(a.metallic) == bitcast<uint32>(b.metallic)
         && bitcast<uint32>(a.roughness) == bitcast<uint32>(b.roughness) && sameColor(a: a.emissive, b: b.emissive)
-        && bitcast<uint32>(a.emissiveIntensity) == bitcast<uint32>(b.emissiveIntensity);
+        && bitcast<uint32>(a.emissiveIntensity) == bitcast<uint32>(b.emissiveIntensity) && a.unlit == b.unlit;
+}
+
+// The library material `value` is drawn with, multiplied by a primitive's colours when `colours` says so: unlit, its
+// colour alone; lit, every setting.
+unsafe fn MadeMaterial madeFor(const ref Material value, bool colours) {
+    if (value.unlit) {
+        Shared<MeshBasicMaterial> flat = new MeshBasicMaterial.make();
+        flat.derefMut().colorMut() = libraryColor(c: value.color);
+        flat.derefMut().vertexColorsMut() = colours;
+        return MadeMaterial::Basic(material: give flat);
+    }
+    Shared<MeshStandardMaterial> made = new MeshStandardMaterial.make();
+    made.derefMut().colorMut() = libraryColor(c: value.color);
+    made.derefMut().metalnessMut() = value.metallic;
+    made.derefMut().roughnessMut() = value.roughness;
+    made.derefMut().emissiveMut() = libraryColor(c: value.emissive);
+    made.derefMut().emissiveIntensityMut() = value.emissiveIntensity;
+    made.derefMut().vertexColorsMut() = colours;
+    return MadeMaterial::Standard(material: give made);
 }
 
 fn bool sameColor(const ref FrameColor a, const ref FrameColor b) {

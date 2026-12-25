@@ -4,7 +4,7 @@
                   "Cursor": { "output": true, "note": "the cursor's mode a player's game asks, Normal, Hidden or Locked: Output's own state, read by the platform after each frame" },
                   "PadLock": { "output": true, "note": "the game letting go of a player's pad lock, each time it turns on: Output's own state, read after each frame" },
                   "Mesh": { "requires": ["kyoten::world::Transform"], "note": "what an entity draws, a built-in shape or one mesh of a model, at its transform: a shape with no Material is drawn the missing magenta, unlit, and a model's mesh with none in the file's own materials" },
-                  "Material": { "note": "how a drawn entity's surface looks, the standard lit material: white, not metallic, half rough by default; written `{}` for that, and over a model's mesh it replaces the file's materials" },
+                  "Material": { "note": "how a drawn entity's surface looks, the standard lit material: white, not metallic, half rough by default; written `{}` for that, `\"unlit\": true` for its colour alone, whatever lights it, and over a model's mesh it replaces the file's materials" },
                   "Camera": { "requires": ["kyoten::world::Transform"], "note": "a view of the world drawn for a player, looking along its entity's -Z" },
                   "Light": { "requires": ["kyoten::world::Transform"], "note": "a directional light, shining along its entity's -Z" },
                   "Environment": { "store": "World", "note": "the world's ambient light and background" } } }

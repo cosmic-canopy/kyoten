@@ -8,8 +8,8 @@
 // - **Every attribute is kept,** each value a `float32`, a normalized integer as the number it stands for, by the name
 //   `@kama/graphics` gives it, three.js's (`position`, `normal`, `uv`, `color`…).
 // - **Each material is the file's,** its colours turned from glTF's linear factors into sRGB as a record writes them,
-//   by three.js's `LinearToSRGB`, which `@kama/graphics` turns back as it draws. Its alpha is not held until `Material`
-//   has one (its row).
+//   by three.js's `LinearToSRGB`, which `@kama/graphics` turns back as it draws, and an unlit one (glTF's
+//   `KHR_materials_unlit`) `unlit`, its colour alone. Its alpha is not held until `Material` has one (its row).
 // - **A file glTF refuses is refused** with the loader's reason. What it reads past, a primitive or a material the
 //   library does not draw yet and a glTF rule the file breaks, each at its JSON pointer, is handed back a line each in
 //   `notices`, the loader's own printing off, and the loop says each with the file's path (content-delivery-tool.md
@@ -20,9 +20,9 @@ import { kyoten::frame::AssetReader, kyoten::frame::Model, kyoten::frame::ModelM
          kyoten::frame::ModelAttribute, kyoten::frame::ModelTopology, kyoten::frame::Material, kyoten::frame::Color,
          std::collections::DynamicArray, std::memory::Owned, std::memory::Shared, std::math::pow,
          graphics::BufferGeometry, graphics::BufferAttribute, graphics::AttributeArray, graphics::MeshStandardMaterial,
-         graphics::loaders::GLTFLoader, graphics::loaders::GLTF, graphics::loaders::GLTFError,
+         graphics::MeshBasicMaterial, graphics::loaders::GLTFLoader, graphics::loaders::GLTF, graphics::loaders::GLTFError,
          graphics::loaders::GLTFMesh, graphics::loaders::GLTFPrimitive, graphics::loaders::GLTFMode,
-         graphics::loaders::GLTFNotDrawn, graphics::loaders::GLTFIssue,
+         graphics::loaders::GLTFMaterial, graphics::loaders::GLTFNotDrawn, graphics::loaders::GLTFIssue,
          graphics::loaders::NoFiles };
 
 export { ModelReader };
@@ -62,14 +62,14 @@ unsafe fn Result<Model, Owned<Error>> modelOf(const ref DynamicArray<uint8> byte
 
 unsafe fn ModelPrimitive primitiveOf(const ref GLTFPrimitive p) {
     const Shared<BufferGeometry> g = p.geometry();
-    const Shared<MeshStandardMaterial> m = p.material();
+    const GLTFMaterial look = p.material();
     DynamicArray<ModelAttribute> attributes = DynamicArray.empty();
     foreach (const ref string name in g.deref().attributeNames().iterConst()) {
         attributes.add(item: attributeOf(name: name, a: g.deref().getAttribute(name: name)));
     }
     DynamicArray<uint32> indices = g.deref().hasIndex() ? indicesOf(a: g.deref().getIndex()) : DynamicArray.empty();
     return ModelPrimitive.of(attributes: give attributes, indices: give indices, topology: topologyOf(mode: p.mode()),
-                             material: materialOf(m: m.deref()));
+                             material: materialOf(m: look));
 }
 
 fn ModelAttribute attributeOf(const ref string name, const ref BufferAttribute a) {
@@ -124,7 +124,26 @@ fn float32 srgbOf(float32 c) {
     return cast<float32>(1.055 * pow(x: x, y: 0.41666) - 0.055);
 }
 
-fn Material materialOf(const ref MeshStandardMaterial m) {
+// A file's material as kyoten's: a standard one's colours and factors, or an unlit one, glTF's `KHR_materials_unlit`,
+// which the library makes a `MeshBasicMaterial` (rendering.md § Decided, 2026-12-24, the owner's entry on unlit).
+unsafe fn Material materialOf(const ref GLTFMaterial m) {
+    return match (m) {
+        case Standard(material: s): standardOf(m: s.deref());
+        case Basic(material: b): unlitOf(m: b.deref());
+    };
+}
+
+// An unlit material: its colour alone, `unlit`, every other field its default, since the extension's spec makes the
+// rest of glTF's lit model a fallback for a reader that does not draw it unlit.
+fn Material unlitOf(const ref MeshBasicMaterial m) {
+    Material out = Material.make();
+    out.color = Color.of(red: srgbOf(c: m.color().linearR()), green: srgbOf(c: m.color().linearG()),
+                         blue: srgbOf(c: m.color().linearB()));
+    out.unlit = true;
+    return out;
+}
+
+fn Material standardOf(const ref MeshStandardMaterial m) {
     Material out = Material.make();
     out.color = Color.of(red: srgbOf(c: m.color().linearR()), green: srgbOf(c: m.color().linearG()),
                          blue: srgbOf(c: m.color().linearB()));
