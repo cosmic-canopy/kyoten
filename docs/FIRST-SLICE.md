@@ -2869,8 +2869,19 @@ kama 0.9.1136 for KAUD-22, KR-532 still open at kama's `b57009a6`.
   order before its fader, and add, insert and remove them while it plays; a fade through a bus the game dropped is
   heard out through its effects, so a level unloading its buses never cuts a sound mid-fade, though an effect's own
   tail past the fade's end still is.
-- **Next there:** CI on `be1534d`, sfx's instruction record written from CI's Linux count with its two effects as the
-  reason, the times on a quiet machine, then step 5d, the compressor, its kernel asked first.
+- **CI on `be1534d`:** Windows and macOS green, Linux red on sfx's instruction record, 28 % over it. In the container
+  every bus's input was 18 % of a pass, a multiply by 1 before its add into its level, and the two effects 12 %. A gain
+  held at exactly 1 through a quantum now leaves its block as it is, the same bits (`90e9b1d`), so the input costs 0.7 %:
+  a `param` case holds gains at 0, either side of 1 and at 1 to the bit, and 4 mutations were all caught.
+- **The owner's choice of the compressor's kernel** (the package's decision 130, `c3a51c1`): WebKit's, as Chromium has
+  it, which Firefox also runs inside its own emphasis filters. Ported to C, it held Chrome 157's own samples to −146 dB
+  and their timing to 0.01 ms. The textbook design, measured beside it, followed its curve exactly at about half the
+  cost but was 16 dB from either browser's node. Its costs are recorded: attack and release faster than the spec's
+  wording, a knee that bends a ratio of 1 by 0.4 dB, and WebKit's BSD notice in every game.
+- **This reaches kyoten's audio (KYR-15):** a game's mix can hold a bus at 1, or leave a level or a voice there, at no
+  cost a sample, and its compressor, once built, sounds as Chrome's and Edge's do on every platform.
+- **Next there:** sfx's instruction record from CI's Linux count on `90e9b1d`, its two effects the reason, the times on
+  a quiet machine, then step 5d, the compressor, built on WebKit's kernel and laid out first.
 
 **The Mac's session of 2026-12-23** (`@kama/audio`'s AUD-30, its second part's step 4: the cooldown, and a sound's
 definition as data). kyoten pulled to `2d2cbea`; the package stays on kama 0.9.1136 for KAUD-22, KR-532 still open at
