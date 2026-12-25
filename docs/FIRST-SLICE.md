@@ -961,12 +961,15 @@ gained its first modelled art:
   `MeshBasicMaterial`, red first. Until then the engine checks against it with one error, `model_reader.kama:65`. The
   checkout moves to kama-graphics' `main` for it, the smoke runs, and each game's web code is measured at it, as at
   this session's bump; `tools/siblings.sh record` moves `.siblings` at the push.
+  - **Or to `9e8d5e8`, the Linux box's `aoMap`, once it is pushed** (rendering.md § Decided, 2026-12-25, its entries).
+    It changes `LightingModel.indirect` to take `IndirectInputs` and `lit` to take them. That asks nothing of kyoten's
+    code, which implements no `LightingModel` and calls no `lit`. A model's occlusion texture becomes its `aoMap`.
   - **The decode's cost is measured at it, and the owner asked** (the owner, 2026-12-25: "Windows box, at its next
     bump (Recommended)"; a flag the Linux box had for the bump to `6c396ed`, not raised there). `ModelReader` reads a
     model through `GLTFLoader.parse` (`model_reader.kama:43`), which decodes each PNG that a base colour,
     metallic-roughness or emissive map names, and its `materialOf` copies out no map, so each decode is thrown away.
     Its time and memory on a textured model are measured, with the options for the owner. The occlusion texture joins
-    them once `aoMap` lands, the Linux box's next step. The same bump hands the engine each file's emissive strength
+    them at `9e8d5e8`, the Linux box's `aoMap`. The same bump hands the engine each file's emissive strength
     through the `emissiveIntensity` that `materialOf` copies.
 - **The mutations owed,** each alone on a worktree (`git worktree` and `kama pkg install`,
   never a copy), the code restored byte for byte:
@@ -7293,7 +7296,7 @@ commit:
     - kyoten, kama-graphics (`9958d97`), fps and vr were fast-forwarded and the workspace reinstalled, with no lock
       changed. Every tree is clean and as pushed, and `tools/siblings.sh overridden` passes. `check` warns that
       kama-graphics is at `9958d97` where `.siblings` records `6c396ed`, as expected until the bump.
-- **Its session of 2026-12-25: CI's macOS job read, the fix confirmed here, and item 4 decided.**
+- **Its session of 2026-12-25: CI's macOS job read, the fix confirmed here, item 4 decided, and `aoMap` built.**
   - **At its start:** kama-graphics' `main` was at `b8df3a7`, the Windows box's fix of the debug web leg's overflow, its
     run 51730646623 running with a runner on each leg. kyoten's origin moved to the Windows box's readying (`86a1480`)
     during the first reads, and was fast-forwarded. kama's `dev` was at `4ce4c3df`, 2 commits past `75af111f`, both
@@ -7324,14 +7327,26 @@ commit:
   - **The decode flag, given to the Windows box's bump** (the owner: "Windows box, at its next bump (Recommended)"). It
     was due at the bump to `6c396ed` and was not raised there. § Where it stands' Next now carries it, on the bump to
     `b8df3a7`.
+  - **Item 1, run 51730646623 on `b8df3a7`:** green on all three legs, its macOS job ending at 06:21 UTC. The gate
+    passed "a leg whose device never opens", so the stop at its header on `9958d97` was the overflow's run alone.
+  - **`aoMap`, built** (kama-graphics `9e8d5e8`, committed here and not pushed; rendering.md § Decided, 2026-12-25,
+    both entries). Two questions went to the owner when the build reached them, each answered:
+    - how the occlusion reaches a `LightingModel`, whose `indirect` took the irradiance alone. "is option 1 the
+      production answer?" was answered: a bare parameter breaks every program's model again with each later input. Then
+      "One typed input (Recommended)": `indirect(inputs: IndirectInputs)`;
+    - whether `MeshBasicMaterial` takes it, "Both, as three.js (Recommended)".
+
+    It ran 1,688 cases natively, none failed, on the 4090 and on lavapipe. Chrome for Testing ran 1,758 in debug and in
+    release, its 23 goldens matched, and Firefox 160 ran 1,733 in each. The 92 corpus models were as at `b8df3a7` byte
+    for byte. The cube's web code is 220,799 B, 416 B more, its record raised with the reason. 87 mutations were run,
+    every one caught, five once the basic material's cases were sharpened. The worktrees `../kg-mut`, `../kg-mut2` and
+    `../kg-mut3` are detached at `9e8d5e8`, clean.
 - **Next here,** each the owner's first where it is a decision:
-  1. **CI on kama-graphics, run 51730646623 on `b8df3a7` first,** then each push's, read as the work goes. Its macOS
-     job is the anisotropy's probe of the macOS runner's Chrome for Testing and Firefox, its Metal passed on
-     `9958d97` (rendering.md § Decided, 2026-12-23), and its web leg should be green with the fix. If its log again
-     ends at "a leg whose device never opens" with no verdict, that is a fault of its own, laid out for the owner
-     before any change. A leg red for want of anisotropy goes to the owner before its case is skipped by name with a
-     guard; one red on a threshold alone is fixed by a push, each far row's spread read from its annotation; a job
-     dropped again waits for the next push;
+  1. **The push of `9e8d5e8`, at the owner's word,** onto kama-graphics' newest `main`, rebased if it moved and its
+     own cases and checks run again there. No push lands while a run it would cancel is in progress. Then its CI run,
+     and each later push's, read as the work goes. A leg red for want of anisotropy goes to the owner before its case
+     is skipped by name with a guard. One red on a threshold alone is fixed by a push, each far row's spread read from
+     its annotation. A job dropped again waits for the next push;
   2. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
      each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then;
   3. **the other 92 at the readying,** `node .scratch/kg-tools/corpus/run92.mjs` once `kg-probe` is rebuilt on the
@@ -7342,12 +7357,9 @@ commit:
   its `main`.
 
   Then the texture path's rest, on PNG (rendering.md § Decided, 2026-12-22, the texture path's first four questions,
-  "Settled with them"): the other maps one at a time under three.js' names, each drawn from glTF as r187's
-  `assignTexture` assigns it. `aoMap` is next, glTF's occlusion texture, its `strength` the `aoMapIntensity`: the map's
-  red less 1, times the intensity, plus 1,
-  `this.getTexture( scope ).r.sub( 1.0 ).mul( this.getFloat( 'aoMapIntensity' ) ).add( 1.0 )`
-  (`src/nodes/accessors/MaterialNode.js:424`), on the indirect light, which brings back the red channel `scaled`
-  dropped. Then a map's `channel` for glTF's `TEXCOORD_1`, and `KHR_texture_transform`; then JPEG, `@kama/image`'s
+  "Settled with them"). Each glTF map is drawn as r187's `assignTexture` assigns it. With `aoMap` built, the maps glTF
+  defines are drawn but the normal map, which FEATURES.md's Normal and bump maps row holds, its questions asked as it
+  starts. Next is a map's `channel` for glTF's `TEXCOORD_1`, and `KHR_texture_transform`; then JPEG, `@kama/image`'s
   IMG-4, its questions asked as it starts; then KTX2, IMG-5. One flag to raise when it comes up: `@kama/image`'s
   decode limit, 512 MiB in all, which a drawn PNG past it now meets as `IMAGE_DATA_INVALID`, read against the largest
   images real models ship before any change is proposed. The other, kyoten's decode thrown away, is the Windows box's

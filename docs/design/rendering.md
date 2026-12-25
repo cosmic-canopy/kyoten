@@ -6996,3 +6996,92 @@ the chat that day.
     (`engine/src/platform/draw.kama:699`).
 
   Nothing changes in the package. The two records calling it a bug are corrected to point here.
+- **2026-12-25, the owner: `aoMap` reaches a lighting model as one typed input to its `indirect`, and
+  `MeshBasicMaterial` takes it too** (asked as GFX-2's second part reached its occlusion map, the next map under
+  three.js' names by the entry of 2026-12-22, the peers read at source: three.js r187, Bevy `e715d2d`, Filament
+  `e617d5e`, Godot `1d0a6fe`). The occlusion darkens the indirect light alone, never a directional light's, in every
+  peer by default. But `@kama/graphics`' `LightingModel` contract had `direct(lightDirection:, lightColor:)` and
+  `indirect(irradiance:)` alone, so the occlusion had no way in.
+  - **Decided** ("One typed input (Recommended)", after "is option 1 the production answer?", option 1 being the
+    occlusion as a parameter of `indirect`): **`indirect` takes one typed input, carrying `irradiance()` and
+    `occlusion()` now, 1 where the material has none.** Each model applies the occlusion as it knows how, and each
+    later indirect input joins the type as a member, so a program's own model breaks once, now, and not again:
+    environment maps' radiance, a light map's irradiance, screen-space occlusion and a bent normal. The type's name is
+    settled building it; Filament's `IndirectLight` is its environment object, so that name is not taken.
+    - `PhysicalLightingModel` multiplies its ambient diffuse by the occlusion. Its specular occlusion, r187's
+      `clamp(pow(NdotV + ao, exp2(-16r - 1)) - 1 + ao)`, is built with environment maps, since its indirect specular
+      is zero until then and no case could see it.
+    - `direct` keeps its two inputs, which r187's `direct` takes too, an area light being a method of its own
+      (`directRectArea`).
+  - **`MeshBasicMaterial` takes `aoMap`, `aoMapIntensity` and an `aoNode` in the same step** ("Both, as three.js
+    (Recommended)"). Its colour is multiplied by the occlusion, as r187's `BasicLightingModel.indirect` multiplies it.
+    Its `lightMap`, the other half of r187's basic indirect, is a step of its own. glTF's loader gives an unlit
+    material no occlusion texture, as r187's (`GLTFLoader.js:3788`, `materialType !== MeshBasicMaterial`).
+  - What the peers do, each read at source:
+    - three.js r187 hands each model one context object, `{ radiance, irradiance, iblIrradiance, ambientOcclusion:
+      float( 1 ), reflectedLight, … }` (`nodes/lighting/LightingContextNode.js`, `getContext`), which each model's
+      `indirect( builder )` reads. `BasicLightingModel.indirect` multiplies its indirect diffuse, its light map's or
+      1, by `ambientOcclusion`, then by `diffuseColor.rgb`; `PhongLightingModel.indirect` multiplies its by it; and
+      `PhysicalLightingModel.indirect` ends with its own `ambientOcclusion( builder )`, which multiplies the indirect
+      diffuse by it and the indirect specular by the specular occlusion above. `LightingModel.ambientOcclusion` is an
+      empty hook that `LightsNode` never calls. `MeshBasicNodeMaterial` sets `this.lights = true` and draws through
+      `BasicLightingModel`, so its `aoMap` darkens its colour.
+    - Bevy hands `apply_pbr_lighting( in: PbrInput )` one input holding `diffuse_occlusion: vec3<f32>` and
+      `specular_occlusion: f32` (`pbr_types.wesl`). The occlusion texture's red multiplies the diffuse occlusion
+      (`pbr_fragment.wesl:543-545`). The ambient light is `(diffuse_ambient + specular_ambient * specular_occlusion) *
+      lights.ambient_color.rgb * occlusion` (`pbr_ambient.wesl`); the environment's diffuse takes the diffuse
+      occlusion and its specular the specular occlusion, which stays 1 unless screen-space occlusion derives it from
+      the same formula (`pbr_fragment.wesl:555`).
+    - Filament's `evaluateIBL( const MaterialInputs material, … )` takes `diffuseAO = min( material.ambientOcclusion,
+      ssao )` and derives `specularAO( shading_NoV, diffuseAO, pixel.roughness, … )`, Lagarde's by default
+      (`surface_light_indirect.fs:814-817`, `surface_ambient_occlusion.fs:131`).
+    - Godot multiplies its ambient light by `ao` and its specular by a specular occlusion of its own; its
+      `ao_light_affect`, 0 by default, reaches the direct light too, which its docs say "typically looks unrealistic"
+      (`BaseMaterial3D.xml`).
+  - **Rejected:** the occlusion as a bare parameter of `indirect`, each later input another break for every
+    program's model; `lit` multiplying the indirect parts itself, the contract kept, where no model can treat the
+    occlusion differently and its specular occlusion cannot be built; and a third contract method, as r187's hook
+    names one, whose order against `indirect` would become part of the contract.
+- **2026-12-25, built: `aoMap` on `MeshStandardMaterial` and `MeshBasicMaterial`, `LightingModel.indirect` taking
+  `IndirectInputs`, and glTF's occlusion textures of PNG drawn as `aoMap`** (kama-graphics `9e8d5e8`), the entry
+  above and the next of the maps under three.js' names (2026-12-22). Each was read in three.js r187 at source:
+  - **the contract:** `indirect(inputs: IndirectInputs)` and `lit(model:, inputs:)`. `IndirectInputs.make()` holds
+    `irradiance()`, the scene's ambient lights' sum, and `occlusion()`, 1 unless the material sets `occlusionMut()`. The
+    type's name was settled building it. `PhysicalLightingModel` multiplies its indirect diffuse by it, as r187's
+    `ambientOcclusion` step multiplies `indirectDiffuse`. kyoten's code implements no `LightingModel` and calls no
+    `lit`, so the bump to it changes nothing of kyoten's for the contract;
+  - **the map:** the occlusion is the map's red less 1, times `aoMapIntensity`, plus 1,
+    `this.getTexture( scope ).r.sub( 1.0 ).mul( this.getFloat( 'aoMapIntensity' ) ).add( 1.0 )`
+    (`src/nodes/accessors/MaterialNode.js:424`), an `aoNode` in the place of both (`NodeMaterial.setupAmbientOcclusion`,
+    `src/materials/nodes/NodeMaterial.js:1056-1078`). A change to the map moves both version numbers, to the intensity
+    `version()` alone, and to the node `graphVersion()`. `aoMapIntensity` is a setting only where the map is drawn;
+  - **the binding:** after the colour map. r187's `NodeMaterial.setup` runs `setupDiffuseColor`, then
+    `setupAmbientOcclusion`, then `setupVariants` (`:527-529`). A standard material with an `aoMap` has its roughness,
+    metalness and emissive maps at 5, 7 and 9, and one without has each where it was. Settled building it, and
+    reported;
+  - **the loader:** a lit material's occlusion texture is its `aoMap`, in no colour space,
+    `parser.assignTexture( materialParams, 'aoMap', materialDef.occlusionTexture )`, its `strength` the
+    `aoMapIntensity`, set beside it, and none for a `MeshBasicMaterial`
+    (`examples/jsm/loaders/GLTFLoader.js:3788-3796`). It is drawn on the base color map's rules. Read in no colour
+    space, as the metallic-roughness map is, a packed occlusion-roughness-metallic image of one sampler is one `Texture`
+    for the three maps. The strength is set whether or not the map is drawn, as r187 sets it, read as written, refused
+    past float32's range, and named `VALUE_NOT_IN_RANGE` outside 0 to 1 after its `texCoord`, as glTF-Validator
+    `40a561d` reads it (`lib/src/base/material.dart:206-208`).
+
+  **The drawn cases:** a white material and an `aoMap` of one texel of red 64 at an intensity of 0.75, an occlusion of
+  (64/255 − 1) × 0.75 + 1. Under an ambient light of 2, it is held within a step of its twin with no map under 2 × the
+  occlusion. Under a sun alone, it is held within a step of its twin, unoccluded. A `MeshBasicMaterial` with it is held
+  within a step of its twin whose colour is the occlusion.
+
+  **Settled building it, and reported:** FEATURES.md's Texture maps row is built, every map it names drawn. The cube's
+  web code is 220,799 B, 416 B more. 68 B of that are the trap sites' line numbers in `material.kama`, moved by
+  rewrapping its comments; the rest is the materials' code and `lit`'s, since the cube links no loader.
+
+  - **The counts at `9e8d5e8`,** on kama-graphics' pin 0.9.1126: natively in debug, 1,688 cases, none failed (1,660
+    before), on the 4090 and on lavapipe. On the web, Chrome for Testing ran 1,758 cases in debug and in release, its
+    23 goldens matched on SwiftShader, and Firefox 160 ran 1,733 in each, none failed. The 92 corpus models gave 192
+    files, 60 DEPARTS and 132 SAME, `results92.txt` byte for byte as at `b8df3a7`.
+  - **Proved by mutation,** on the tree before its comments were rewrapped, which changed no code: 87, every one caught.
+    75 of the first 82 were caught as written, and two that kama refused were caught rewritten. Five survived, all on
+    `MeshBasicMaterial`. They were caught once one case read the versions before the colour map was set and two cases
+    were added, for its intensity and its node. Five more were written for those two cases and caught.
