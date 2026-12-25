@@ -16,6 +16,10 @@
 //   keeping its own (2026-12-24, question 45); a bare hand-off moves it, as a `DynamicArray`'s does. The platform takes
 //   a copy's arrays out (`take...`), each leaving an empty one, so they move into the library's with no copy; a
 //   processor, handed the store read-only, cannot.
+// - **A primitive's topology says what its indices are** (2026-12-24, question 46): a strip or a fan, which
+//   `@kama/graphics`' reader makes the triangle list, is `Triangles`, its indices that list, so the platform, physics
+//   and later navigation read one topology of triangles. A line strip or a line loop keeps its own, its indices the
+//   file's.
 // - **A mesh is found by its name:** `meshAt` answers -1 for a name the file does not hold. The build refuses a record
 //   naming one, or one the file holds twice (question 35).
 
@@ -23,8 +27,9 @@ import { AssetKind, Material, std::collections::DynamicArray, std::memory::repla
 
 export { Model, ModelMesh, ModelPrimitive, ModelAttribute, ModelTopology };
 
-// How a primitive's vertices are joined, as glTF's `mode` says.
-type enum ModelTopology { Points, Lines, LineLoop, LineStrip, Triangles, TriangleStrip, TriangleFan }
+// How a primitive's indices join its vertices: glTF's `mode`, but triangles for a strip and a fan, which the reader
+// makes the triangle list (question 46).
+type enum ModelTopology { Points, Lines, LineLoop, LineStrip, Triangles }
 
 // One attribute of a primitive's vertices: its name (`position`), how many values a vertex has (3 for a position), and
 // the values, a vertex after another.

@@ -105,6 +105,8 @@ fn DynamicArray<uint32> indicesOf(const ref BufferAttribute a) {
     return out;
 }
 
+// What a primitive's indices are (content-delivery-tool.md § Decided, 2026-12-24, question 46): the library makes a
+// strip and a fan the triangle list, so each is `Triangles`; a line strip and a line loop keep the file's indices.
 fn ModelTopology topologyOf(GLTFMode mode) {
     return match (mode) {
         case Points: ModelTopology::Points;
@@ -112,8 +114,8 @@ fn ModelTopology topologyOf(GLTFMode mode) {
         case LineLoop: ModelTopology::LineLoop;
         case LineStrip: ModelTopology::LineStrip;
         case Triangles: ModelTopology::Triangles;
-        case TriangleStrip: ModelTopology::TriangleStrip;
-        case TriangleFan: ModelTopology::TriangleFan;
+        case TriangleStrip: ModelTopology::Triangles;
+        case TriangleFan: ModelTopology::Triangles;
     };
 }
 

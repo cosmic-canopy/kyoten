@@ -207,8 +207,8 @@ fn void crateCases(ref Tally t, const ref ModelPrimitive crate) {
 fn void barrelCases(ref Tally t, const ref ModelPrimitive drawn, const ref ModelPrimitive strip) {
     t.verdict(name: "ModelReader: a primitive with no indices holds none, its vertices drawn in order",
               why: drawn.indices().length() == 0 && drawn.vertexCount() == 3 ? "" : "it holds indices");
-    bool joined = drawn.topology() == ModelTopology::Triangles && strip.topology() == ModelTopology::TriangleStrip;
-    t.verdict(name: "ModelReader: a primitive's topology is glTF's mode, triangles by default", why: joined ? "" : "it joins them otherwise");
+    bool joined = drawn.topology() == ModelTopology::Triangles && strip.topology() == ModelTopology::Triangles;
+    t.verdict(name: "ModelReader: a primitive is triangles by default, and a strip is read as triangles", why: joined ? "" : "it joins them otherwise");
     Material plain = strip.material();
     bool fallback = near(a: plain.color.r, b: 1.0) && near(a: plain.color.g, b: 1.0) && near(a: plain.color.b, b: 1.0)
         && near(a: plain.metallic, b: 1.0) && near(a: plain.roughness, b: 1.0);
@@ -258,6 +258,65 @@ fn DynamicArray<uint8> kinds() {
     return glbOf(json: json, bin: bin);
 }
 
+// A GLB of one mesh, `strips`, of four vertices: a strip on the indices 3, 1, 0, 2 and a fan on 1, 3, 2, 0, each of two
+// triangles, out of order so that a reader taking the file's indices, or reordering the library's, is seen.
+fn DynamicArray<uint8> stripAndFan() {
+    DynamicArray<uint8> bin = DynamicArray.empty();
+    putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 0.0);
+    putF32(into: ref bin, v: 1.0); putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 0.0);
+    putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 1.0); putF32(into: ref bin, v: 0.0);
+    putF32(into: ref bin, v: 1.0); putF32(into: ref bin, v: 1.0); putF32(into: ref bin, v: 0.0);
+    putU16(into: ref bin, v: 3ui16); putU16(into: ref bin, v: 1ui16); putU16(into: ref bin, v: 0ui16); putU16(into: ref bin, v: 2ui16);
+    putU16(into: ref bin, v: 1ui16); putU16(into: ref bin, v: 3ui16); putU16(into: ref bin, v: 2ui16); putU16(into: ref bin, v: 0ui16);
+    string json = "{\"asset\":{\"version\":\"2.0\"},\"scene\":0,\"scenes\":[{\"nodes\":[0]}],\"nodes\":[{\"mesh\":0}],"
+        + "\"buffers\":[{\"byteLength\":64}],"
+        + "\"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":48},{\"buffer\":0,\"byteOffset\":48,\"byteLength\":8},"
+        + "{\"buffer\":0,\"byteOffset\":56,\"byteLength\":8}],"
+        + "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":4,\"type\":\"VEC3\",\"min\":[0,0,0],\"max\":[1,1,0]},"
+        + "{\"bufferView\":1,\"componentType\":5123,\"count\":4,\"type\":\"SCALAR\"},"
+        + "{\"bufferView\":2,\"componentType\":5123,\"count\":4,\"type\":\"SCALAR\"}],"
+        + "\"meshes\":[{\"name\":\"strips\",\"primitives\":[{\"attributes\":{\"POSITION\":0},\"indices\":1,\"mode\":5},"
+        + "{\"attributes\":{\"POSITION\":0},\"indices\":2,\"mode\":6}]}]}";
+    return glbOf(json: json, bin: bin);
+}
+
+fn bool sameIndices(const ref DynamicArray<uint32> got, uint32 a, uint32 b, uint32 c, uint32 d, uint32 e, uint32 f) {
+    return got.length() == 6 && got[0] == a && got[1] == b && got[2] == c && got[3] == d && got[4] == e && got[5] == f;
+}
+
+// A strip and a fan (content-delivery-tool.md § Decided, 2026-12-24, question 46): `@kama/graphics` makes each the
+// triangle list, so `Model` says `Triangles` of each, its indices the library's list, triangles in the order it writes
+// them: a strip's second wound the other way, (3, 1, 0) then (2, 0, 1), and a fan's about its first, (1, 3, 2) then
+// (1, 2, 0).
+fn void stripAndFanCases(ref Tally t) {
+    ModelReader reader = ModelReader.make();
+    DynamicArray<string> heard = DynamicArray.empty();
+    Result<Model, Owned<Error>> read = reader.read(bytes: stripAndFan(), notices: ref heard);
+    Model m = match (give read) {
+        case Ok(value: x): give x;
+        case Err(error: e): {
+            string why = e.message();
+            t.verdict(name: "ModelReader: reads a GLB of a strip and a fan", why: "it refused it: " + why);
+            return;
+        }
+    };
+    isize primitives = m.meshes().length() == 1 ? m.meshes()[0].primitives().length() : 0;
+    if (primitives != 2) {
+        t.verdict(name: "ModelReader: reads a GLB of a strip and a fan", why: "it read ${primitives} primitives");
+        return;
+    }
+    borrow m.meshes()[0].primitives() as p {
+        bool strip = p[0].topology() == ModelTopology::Triangles
+            && sameIndices(got: p[0].indices(), a: 3, b: 1, c: 0, d: 2, e: 0, f: 1);
+        t.verdict(name: "ModelReader: a strip is read as the triangle list the library makes of it, its topology Triangles",
+                  why: strip ? "" : "it is read otherwise");
+        bool fan = p[1].topology() == ModelTopology::Triangles
+            && sameIndices(got: p[1].indices(), a: 1, b: 3, c: 2, d: 1, e: 2, f: 0);
+        t.verdict(name: "ModelReader: a fan is read as the triangle list the library makes of it, its topology Triangles",
+                  why: fan ? "" : "it is read otherwise");
+    }
+}
+
 fn DynamicArray<float32> repeated(float32 a, float32 b, float32 c, float32 d, isize count) {
     DynamicArray<float32> v = DynamicArray.empty();
     for (isize i = 0; i < count; i = i + 1) { v.add(item: a); v.add(item: b); v.add(item: c); v.add(item: d); }
@@ -290,8 +349,9 @@ fn void kindsCases(ref Tally t) {
     if (primitives != 4) { return; }
     borrow m.meshes()[0].primitives() as p {
         bool kept = p[0].topology() == ModelTopology::Lines && p[1].topology() == ModelTopology::LineLoop
-            && p[2].topology() == ModelTopology::LineStrip && p[3].topology() == ModelTopology::TriangleFan;
-        t.verdict(name: "ModelReader: lines, a line loop, a line strip and a fan each keep glTF's mode", why: kept ? "" : "it joins one otherwise");
+            && p[2].topology() == ModelTopology::LineStrip && p[3].topology() == ModelTopology::Triangles;
+        t.verdict(name: "ModelReader: lines, a line loop and a line strip each keep glTF's mode, and a fan is read as triangles",
+                  why: kept ? "" : "it joins one otherwise");
         bool wide = p[0].indices().length() == 4 && p[0].indices()[0] == 0 && p[0].indices()[1] == 1
             && p[0].indices()[2] == 1 && p[0].indices()[3] == 2;
         bool narrow = p[1].indices().length() == 3 && p[1].indices()[0] == 0 && p[1].indices()[1] == 1 && p[1].indices()[2] == 2;
@@ -441,6 +501,7 @@ fn void modelTests(ref Tally t) {
     crateCases(t: t, crate: m.meshes()[0].primitives()[0]);
     barrelCases(t: t, drawn: m.meshes()[1].primitives()[0], strip: m.meshes()[1].primitives()[1]);
     kindsCases(t: t);
+    stripAndFanCases(t: t);
     unlitCases(t: t);
     copyCases(t: t, m: m);
 

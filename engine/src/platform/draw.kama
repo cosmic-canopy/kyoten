@@ -27,7 +27,7 @@
 //   is drawn as one instance a primitive, all at its place, in the file's materials, or in its own `Material` over all
 //   of them (question 34). A primitive with colours draws them, its material multiplied by them, as three.js's glTF
 //   loader turns on `vertexColors` for one with `COLOR_0`; one with no normals is shaded flat, as the library shades
-//   it. Triangles, a strip and a fan are drawn as the triangle list the reader made of them; lines and points are not
+//   it. Triangles are drawn, a strip or a fan among them as the list the reader made of it; lines and points are not
 //   drawn yet, which the loader says at load. A mesh whose model has not arrived draws nothing until it does, and a
 //   model read again is drawn anew by every mesh drawing it.
 // - **Each camera's view** comes back as its `DrawnView` once a render has drawn it: where it sits, its drawn size, its
@@ -948,13 +948,10 @@ fn isize liveIn<T>(const ref DynamicArray<Optional<T>> table) {
 }
 
 // A primitive's geometry, its attributes and its indices moved into the library's: none for one the library does not draw
-// yet, lines and points, or whose arrays the library refuses. A strip's and a fan's indices are the triangle list the
-// reader made of them, so each is drawn as triangles.
+// yet, lines and points, or whose arrays the library refuses.
 unsafe fn Optional<Shared<BufferGeometry>> geometryOf(ref ModelPrimitive p) {
     bool triangles = match (p.topology()) {
         case Triangles: true;
-        case TriangleStrip: true;
-        case TriangleFan: true;
         case _: false;
     };
     if (!triangles) { return Optional::None; }

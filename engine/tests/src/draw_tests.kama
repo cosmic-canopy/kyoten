@@ -502,8 +502,8 @@ fn Material woodMaterial() {
 }
 
 // A kit as `kyoten::content`'s reader leaves it: `crate`, a triangle of the file's wood and a coloured quad of glTF's
-// default white; `wire`, lines and points, which `@kama/graphics` does not draw yet; and `fan`, a fan of four vertices,
-// its indices the triangle list the reader made of it. `crateTriangles` vertices in the crate's first primitive.
+// default white; and `wire`, lines and points, which `@kama/graphics` does not draw yet. `crateTriangles` vertices in
+// the crate's first primitive.
 fn Model kitOf(isize crateTriangles) {
     DynamicArray<ModelPrimitive> crate = DynamicArray.empty();
     crate.add(item: primitiveOf(vertices: crateTriangles + 2, topology: ModelTopology::Triangles, coloured: false, material: woodMaterial()));
@@ -511,12 +511,9 @@ fn Model kitOf(isize crateTriangles) {
     DynamicArray<ModelPrimitive> wire = DynamicArray.empty();
     wire.add(item: primitiveOf(vertices: 4, topology: ModelTopology::Lines, coloured: false, material: Material.default()));
     wire.add(item: primitiveOf(vertices: 4, topology: ModelTopology::Points, coloured: false, material: Material.default()));
-    DynamicArray<ModelPrimitive> fan = DynamicArray.empty();
-    fan.add(item: primitiveOf(vertices: 4, topology: ModelTopology::TriangleFan, coloured: false, material: woodMaterial()));
     DynamicArray<ModelMesh> meshes = DynamicArray.empty();
     meshes.add(item: ModelMesh.of(name: "crate", primitives: give crate));
     meshes.add(item: ModelMesh.of(name: "wire", primitives: give wire));
-    meshes.add(item: ModelMesh.of(name: "fan", primitives: give fan));
     return Model.of(meshes: give meshes);
 }
 
@@ -547,11 +544,9 @@ unsafe fn void modelCases(ref Tally t) {
     Handle crate = entity(slot: 0, generation: 0);
     Handle red = entity(slot: 1, generation: 0);
     Handle wire = entity(slot: 2, generation: 0);
-    Handle fan = entity(slot: 3, generation: 0);
     list.addMesh(entry: modelMeshOf(e: crate, slot: 6, mesh: 0, material: Optional::None, entered: true));
     list.addMesh(entry: modelMeshOf(e: red, slot: 6, mesh: 0, material: Optional::Some(value: redMaterial()), entered: true));
     list.addMesh(entry: modelMeshOf(e: wire, slot: 6, mesh: 1, material: Optional::None, entered: true));
-    list.addMesh(entry: modelMeshOf(e: fan, slot: 6, mesh: 2, material: Optional::None, entered: true));
     d.apply(list: ref list);
 
     bool taken = d.modelCount() == 1 && list.modelCount() == 1 && list.modelAt(index: 0).meshes().length() == 0;
@@ -583,13 +578,11 @@ unsafe fn void modelCases(ref Tally t) {
 
     isize geometries = d.geometryCount();
     t.verdict(name: "Drawing: one geometry is built a primitive drawn, which every entity drawing its mesh shares",
-              why: geometries == 3 ? "" : "${geometries} geometries for the crate's two primitives and the fan's");
+              why: geometries == 2 ? "" : "${geometries} geometries for the crate's two primitives");
 
     isize wires = d.partsOf(entity: wire);
-    isize fans = d.partsOf(entity: fan);
-    isize fanned = verticesOf(d: d, drawn: fan, part: 0);
-    t.verdict(name: "Drawing: lines and points are not drawn yet, and a fan is drawn as the triangles the reader made of it",
-              why: wires == 0 && d.keepsMesh(entity: wire) && fans == 1 && fanned == 4 ? "" : "${wires} parts of lines and points, ${fans} of a fan");
+    t.verdict(name: "Drawing: lines and points are not drawn yet",
+              why: wires == 0 && d.keepsMesh(entity: wire) ? "" : "${wires} parts of lines and points");
 
     // A mesh whose model has not arrived draws nothing, and is drawn once it does.
     Drawing early = Drawing.make(target: Optional::None);
