@@ -7246,10 +7246,24 @@ commit:
     - No claim was needed: GFX-2's second part is still the Linux box's.
     - Every tree is clean and pushed, and `tools/siblings.sh overridden` passes. The mutation worktrees: `../kg-mut`
       to `../kg-mut3` at `8f311f8`, and `../kg-mut4` at `f2fb5b7`.
+  - **Readied at the owner's word** ("get things ready for next session"), after the push:
+    - kama-graphics' run 51712505817 on `8f311f8` was green on Linux. Its Windows and macOS jobs were cancelled in the
+      gate by the Windows box's push of `9958d97`, GFX-23, docs alone. The macOS job had a runner, the first since
+      `e585130`. Run 51716850341 on `9958d97`, which holds `8f311f8`'s code, was running on Linux and Windows at the
+      readying, its macOS job queued.
+    - The Windows box's hundredth session was pushed meanwhile (the owner: "Push now, then fix the overflow"):
+      `.siblings` at kama-graphics `6c396ed`, fps `a386bca` and vr `24e7abb`, with c3 and c4. Its Next is the
+      overflow's fix first, then the bump past `8f311f8` with kyoten's half of unlit (§ Where it stands).
+    - kama's `dev` is at `75af111f`, 2 commits past `9ede1d60`: KR-711 and KR-712 built, and KR-463 E4's brief. Neither
+      is KR-595, so item 2 still waits and the pin stays 0.9.1232.
+    - kyoten, kama-graphics (`9958d97`), fps and vr were fast-forwarded and the workspace reinstalled, with no lock
+      changed. Every tree is clean and as pushed, and `tools/siblings.sh overridden` passes. `check` warns that
+      kama-graphics is at `9958d97` where `.siblings` records `6c396ed`, as expected until the bump.
 - **Next here,** each the owner's first where it is a decision:
-  1. **CI on kama-graphics' next push,** read as the work goes. Its macOS job is the anisotropy's probe of the macOS
-     runner's Metal and its Chrome for Testing and Firefox, the jobs on `e585130`, `83ca53f`, `fc8f303`, `6c396ed` and
-     `aa7d316` having been dropped (rendering.md § Decided, 2026-12-23). That job also runs the web leg,
+  1. **CI on kama-graphics, run 51716850341 on `9958d97` first,** then each push's, read as the work goes. Its macOS
+     job is the anisotropy's probe of the macOS runner's Metal and its Chrome for Testing and Firefox, the jobs on
+     `e585130`, `83ca53f`, `fc8f303`, `6c396ed` and `aa7d316` having been dropped and `8f311f8`'s cancelled by a newer
+     push (rendering.md § Decided, 2026-12-23). That job also runs the web leg,
      red until the Windows box's fix of `f2fb5b7`'s frames lands, so a red web leg there is that overflow until the fix
      is in. A leg red for want of anisotropy goes to the owner before its case is skipped by name with a guard; one red
      on a threshold alone is fixed by a push, each far row's spread read from its annotation; a job dropped again waits
@@ -7257,7 +7271,15 @@ commit:
   2. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
      each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then;
   3. **the other 92 at the readying,** `node .scratch/kg-tools/corpus/run92.mjs` once `kg-probe` is rebuilt on the
-     tree, its tally held to this session's or each change answered.
+     tree, its tally held to this session's or each change answered;
+  4. **`@kama/graphics`' shared vertex colours** (§ Where it stands' Next, found by the Windows box's c4): the glTF
+     loader turns `vertexColors` on in a material every primitive naming it shares, where r187 clones it, and
+     `8f311f8`'s `Basic` shares it the same way. It is GFX-2's loader, this box's claim, so the owner is asked first
+     whether it is taken here, a case first.
+
+  **A kyoten gate run here** checks kama-graphics out at `.siblings`' `6c396ed` first, detached, as the Windows box
+  does: kyoten's code compiles only before `8f311f8`'s `GLTFMaterial` until the bump. kama-graphics' own work stays on
+  its `main`.
 
   Then the texture path's rest, on PNG (rendering.md § Decided, 2026-12-22, the texture path's first four questions,
   "Settled with them"): the other maps one at a time under three.js' names, each drawn from glTF as r187's
