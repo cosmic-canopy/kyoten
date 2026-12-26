@@ -441,6 +441,15 @@
       "js": 22341,
       "code": 409031,
       "why": "The bump to kama-graphics bd164cd and @kama/gpu 0.1.1 (the 102nd session; rendering.md § Decided, 2026-12-25, and content-delivery-tool.md § Decided, 2026-12-25, question 49): each map sampled at its own texture coordinate set (6546948), the package on kama 0.9.1232 with @kama/gpu ^0.1.1 (443bb92), a material's settings grown after a render drawn at the next (86f922f), a texture's transform, three.js r187's, every library map drawn through it, with glTF's KHR_texture_transform read (b85c8b2), and GFX-24, the files a glTF document names (bd164cd). The hello cube names no model and no map, but links the library's materials. 3,021 B more in the wasm and 50 B more in the JS, against the entry before, measured at kama-graphics c33355c, kyoten's code unchanged since."
+    },
+    {
+      "date": "2026-12-26",
+      "kama": "0.9.1232+g94f35abb",
+      "emcc": "7.0.4",
+      "wasm": 386867,
+      "js": 22341,
+      "code": 409208,
+      "why": "KYR-10's c5a and c5b (the 103rd session; content-delivery-tool.md § Decided, 2026-12-26, both built entries): a .gltf's other files, each listed in its model's manifest entry (26cb913), then asked with it, gathered in the generated world and handed to the model's reader (31ce85a). The hello cube names no model, but links the manifest's entries, the asset table and the platform's loop, which names each line the world says by its own file. 165 B more in the wasm at c5a and 12 B more at c5b, the JS unchanged, against the entry before, measured at each commit."
     }
   ]
 }

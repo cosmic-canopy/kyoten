@@ -1091,10 +1091,41 @@ laid out c5:
   pushed. The backup branches of this session's rebases, `s102-gfx24-backup` and `s102-bump-backup`, are deleted.
   Every tree is clean and as pushed, and `tools/siblings.sh overridden` and `check` pass.
 
+**The 103rd session** built c5's first two parts, a `.gltf`'s other files, at build and at load:
+- **CI first.** kyoten's run 51899965738 on `9fa0d15` was green on all 8 jobs. Windows' four parts' gate steps took 58,
+  107, 102 and 117 minutes; Linux's two 147 and 171; macOS's two 253 and 258, up from 233 and 247, the nearest of any
+  to the 330-minute limit.
+- **c5a, the build** (`26cb913`; content-delivery-tool.md § Decided, 2026-12-26, its first entry): every file read as
+  `Model` is read at generate for its files, each listed in the model's manifest entry, an entry of its own, hashed,
+  and refused when no content folder holds it, when it is spelled otherwise or when it names a URL; the manifest's and
+  the hash cache's formats from 2 to 3. The engine's cases went from 1,746 to 1,759, 15 red on a stub; the tool's
+  `requires:filed` (46), `requires:modeled` (34) and `refusal:misfiled` (48), 40 red on the stub between them.
+- **c5b, the loader** (`31ce85a`; its second entry): each file a model names asked with it and counted by `Loading`,
+  gathered in the world's `arrived` by the frame tier's `FileGathering` and handed to `ModelReader` as `FilesNamed`
+  through a resolver; each line the world says tagged with the file it is about (`ReadSaid`), so a model read on its
+  last file's arrival is named by its own path; a manifest older than its model refused at load. The engine's cases
+  went from 1,759 to 1,781, 13 red on a stub; `requires:modeled` (42), 16 red on a stub.
+- **The smoke at `31ce85a`,** natively in debug on 0.9.1232: `kama check` on the engine (3 configurations, 191 units)
+  and its tests (219), physics_jolt (70) and its tests (73); the engine's 1,781 cases; the tool's thirteen groups, 867
+  cases, none failed, fps's 50 among them; `kama check` on vr and `kyoten check` on fps.
+- **The three details settled under questions 37 and 49** are written in content-delivery-tool.md § Decided with
+  c5a's entry, for the owner to object to, and c5b keeps the third, the gathering in the world's `arrived`.
+- **The web code,** measured at the base, at c5a and at c5b, the base measuring each record to the byte: the hello
+  cube's goes from 409,031 B to 409,208 B, 165 B more in the wasm at c5a and 12 B more at c5b, the JS unchanged; fps's
+  from 943,128 B to 951,502 B, 476 B more in the wasm and 67 B more in the JS at c5a, and 7,845 B more in the wasm and
+  14 B less in the JS at c5b, the gathering, the files handed to the reader and the loop's naming, which fps links since
+  its world holds models, though its kit is one `.glb` (fps `d3b8a01`). Each is written with its reason by
+  `tools/update-web-size.sh`.
+- **Question 50, c5c's page leg, is open** (Next).
+
 **Next:**
-- **First, CI's run on the 102nd session's push** (51899965738 on `9fa0d15`), a red one fixed first: its 8 jobs, each part's
-  step times read against the limit, Linux's two the next to shape (web-and-native.md § Decided, 2026-12-25, its "Still
-  to watch").
+- **First, CI's run on the 103rd session's push**, a red one fixed first: its 8 jobs, each part's step times read
+  against the limit, macOS's two the nearest (253 and 258 minutes on `9fa0d15`; web-and-native.md § Decided,
+  2026-12-25, its "Still to watch").
+- **c5a's and c5b's mutations,** after the push, on a worktree (`git worktree add` and `kama pkg install`), each on the
+  fixture of the case it proves: the engine's (the table's files and `unlisted`, the handed files, `FileGathering`'s
+  order, sharing and refusal, the loop's naming) and the tool's (`requires:modeled`, `requires:filed`,
+  `refusal:misfiled`), misfiled's `lostbin`, `casedbin` and `farbin` among them, whose cases passed on c5a's stub.
 - **GFX-2's switch is built and pushed by the Linux box** (question 47, (B); rendering.md § Decided, 2026-12-26, both
   entries; kama-graphics `90cba3f`, on `bd164cd`): `GLTFLoader.loadTextures()`, true by default. Off, no image is
   decoded and no material holds a map, and `notDrawn()` names each map the library would have drawn as `NotLoaded`,
@@ -1110,38 +1141,15 @@ laid out c5:
   `scene.kama`). **For the Linux box, relayed by the owner:** `Material.settings` is a third program waiting on KR-532's
   step 2, a `const fn` declaring kept handles into an out-parameter, though it needs the renderer to keep a texture's
   state on the device too (rendering.md § Decided, 2026-12-24, item 2).
-- **Then c5,** a `.gltf`'s other files (content-delivery-tool.md § Decided, 2026-12-22, question 37, and 2026-12-25,
-  question 49, `GLTFDocument.files()` since the bump), laid out from the code at it, each part test-first:
-  - **c5a, the build** (`tools/kyoten/src/assets.kama` and `mesh_sources.kama`, `engine/src/content/assets.kama`):
-    every file read as `Model` is read at generate for its files, a `Mesh`'s model and an `Asset<Model>` field's alike
-    (`modeled`'s `Prop`), where today only a `Mesh`'s is (`checkSource`); the document read gets a resolver over the
-    stack in place of `NoFiles` (`meshNamesOf`), each uri resolved beside the model by `@kama/graphics`'
-    `resolveBeside` and found through the sources highest first, so a `.gltf` whose buffers are other files reads at
-    build; each file `files()` names is checked as `findFile` checks a path and is an entry of its own, hashed, in its
-    source's manifest, refused when no source holds it, when it is spelled otherwise or when it names a URL;
-    `ManifestEntry` gains `files`, the model's, each name as the model writes it to its path in the stack, and
-    `manifestFormat` goes from 2 to 3; the hash cache keeps each model's files with its mesh names, its format raised,
-    a model read again when it or a file it names is hashed again.
-  - **c5b, the loader** (`engine/src/content/assets.kama`, `engine/src/frame/asset_kind.kama`, `model_reader.kama`,
-    `tools/kyoten/src/emit_world.kama`): `AssetTable.filesAt(slot)`, the files the model at a slot names, each name
-    to its slot; the generated world wants a model's files with it (`wantLines`), each asked once and needed by its
-    trees, so `Loading` counts them and a refused one fails the model's trees in the words every refusal shares;
-    `arrived` keeps a model's files aside until the model and each file it names are in, then reads the model with
-    them, a file two models name fetched once and kept until each is read; `AssetReader.read` gains a frame-tier
-    `FilesNamed`, each file the read file names by the name it writes, read-only, empty for a file naming none, and
-    `ModelReader` parses through a `Resolver` over it, copying each file's bytes out, as `Resolver.read` hands them
-    back owned. `ReadFromBytes` is unchanged: a game's own kind naming other files is a later row.
-  - **c5c, the fixtures:** `modeled` gains a `.gltf`, its `.bin` and a PNG it names, drawn natively and on the page;
-    `misfiled`'s `split.gltf` loads, and its refusal case becomes a missing `.bin`, one spelled otherwise and a URL.
-  - **Settled under the decision, for the owner to object to:** (1) a model's file is found through the stack by its
-    path, highest first, as every path is, so a content layer holding `models/kit.bin` replaces the lower layer's for
-    each model naming it: the table holds one slot a path. Bevy 0.17 reads a buffer beside its model in the model's
-    asset source (`load_context.path().parent().unwrap().join(uri)`, `crates/bevy_gltf/src/loader/mod.rs:1743-1744`;
-    a relative `AssetPath::resolve` keeps the base's source, `crates/bevy_asset/src/path.rs:369-379`), where a source
-    is a namespace of its own; kyoten's layers are one namespace merged by path, so beside the model is the stack's
-    path. (2) A model naming a URL is refused at build: its content is not held, so it cannot be hashed or checked.
-    (3) The files are gathered on the main thread in the world's `arrived`, as reads are now; c6 moves the gathering
-    with the read.
+- **Then c5c,** the fixtures drawn (content-delivery-tool.md § Decided, 2026-12-26, c5b's entry, "What follows"):
+  a `.gltf` naming other files drawn natively, as `meshed`'s frame is held, debug and release. **Question 50 is open,
+  its page leg:** (A) `browser:meshed`, `meshed` gaining a `.gltf` beside its `.glb` barrel, both drawn on the page in
+  each browser, debug and release, each frame held by colour (recommended: kyoten's own fixtures draw no model on the
+  page today, fps's kit, a `.glb`, alone doing so); (B) `filed` gaining the `.gltf`, its page legs holding the model
+  read with its files by a line, no new leg; or (C) no page leg, the page held by `filed`'s fetching and the engine's
+  wasm cases' gathering. (A) costs two web builds and their page runs on each job running the browser group, macOS's
+  part 1 among them. Of the peers read at source, three.js screenshots every example in headless Chrome
+  (`test/e2e/puppeteer.js`), and Bevy and Godot run nothing in a browser (`example-run.yml`, `web_builds.yml`).
 
   Then **c6,** the loader thread; then part 3, colliders from meshes, when fps's `solid`s go; then part 4, a model
   placed whole.

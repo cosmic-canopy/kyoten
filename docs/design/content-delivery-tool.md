@@ -2268,3 +2268,67 @@ manifest holds its hash; the id's scheme is still open.
   (§ Decided, 2026-12-26, both entries).
   - **What follows:** kyoten's reader sets it at the bump that takes it, and `mapsDropped` goes, its cases expecting
     the library's lines (FIRST-SLICE's Next).
+- **2026-12-26, built: c5a, a `.gltf`'s other files at build** (question 37's entry above, item 5, and question 49's;
+  `26cb913`).
+  - **Every file read as `Model` is read at generate for its files,** a `Mesh`'s model and an `Asset<Model>` field's
+    alike, where before only a `Mesh`'s was. `kyoten::content`'s `modelReadOf` reads it with `GLTFDocument.read`
+    through `StackFiles`, a `Resolver` over the stack's content folders, each uri resolved beside the model by
+    `@kama/graphics`' `resolveBeside` and found through the folders highest first, as every path is (item 1 below),
+    then finds each file `GLTFDocument.files()` names the same way. It lives in the engine's content tier, since the
+    tool's manifest names `kyoten` alone and cannot implement `@kama/graphics`' `Resolver`, and the tool alone imports
+    it, so no game links it.
+  - **Each file a model names is an entry of its own,** hashed, in the manifest of the source holding it, and the
+    model's entry lists them, each name as the model writes it to its path in the stack (`ManifestEntry.files`; the
+    manifest's format from 2 to 3).
+  - **Refused at build, naming the model and the file as it writes it,** in place of the loader's words: a file no
+    content folder holds; one spelled otherwise than the model writes it; a path a content folder leaves out; and a uri
+    naming a URL, whose content is not held, so it cannot be hashed or checked (item 2).
+  - **The hash cache** keeps each model's files with its mesh names, its format from 2 to 3, and a model is read again
+    when it, or a file it names, changes or moves.
+  - **Tested,** natively in debug: the engine's cases went from 1,746 to 1,759, and on a stub, the format at 2, `files`
+    skipped, the resolver refusing every file and no file listed, 15 failed. The tool's `requires:filed` (46 cases), its
+    manifests at format 3; `requires:modeled` (34), a `.gltf` with its `.bin` and a PNG, listed, hashed and cached, read
+    again when its buffer is cut short and when its image is gone; and `refusal:misfiled` (48), `split.gltf` passing, a
+    missing `.bin`, one spelled otherwise, a URL and a missing image refused, a `Mesh`'s, an `Asset<Model>` field's and
+    a placement's, its refusals from 35 to 40. On the stub filed had 11 red, modeled 25 and misfiled 4.
+  - **Settled with it, for the owner to object to** (the 102nd session's layout, at the bump to `bd164cd`):
+    1. **A model's file is found through the stack by its path, highest first, as every path is,** so a content layer
+       holding `models/kit.bin` replaces the lower layer's for each model naming it: the table holds one slot a path.
+       Bevy 0.17 reads a buffer beside its model in the model's asset source
+       (`load_context.path().parent().unwrap().join(uri)`, `crates/bevy_gltf/src/loader/mod.rs:1743-1744`; a relative
+       `AssetPath::resolve` keeps the base's source, `crates/bevy_asset/src/path.rs:369-379`), where a source is a
+       namespace of its own; kyoten's layers are one namespace merged by path, so beside the model is the stack's path.
+    2. **A model naming a URL is refused at build:** its content is not held, so it cannot be hashed or checked.
+    3. **The files are gathered on the main thread in the world's `arrived`,** as reads are now; c6 moves the gathering
+       with the read.
+- **2026-12-26, built: c5b, a model read with the files it names** (question 37's entry above, item 5; `31ce85a`).
+  - **`AssetReader.read` is handed `FilesNamed`,** the frame tier's: each file the read file names, by the name it
+    writes, its bytes read-only, and `none()` for a file naming none. Every reader takes it, `ModelReader` and a game's
+    own alike; `ReadFromBytes` is unchanged, a game's own kind naming other files being a later row.
+  - **`ModelReader` parses through `HandedFiles`,** a `Resolver` over them, copying each file's bytes out as
+    `Resolver.read` hands them back, owned. A name not held answers `NotFound`, so the library's own refusal names it:
+    "glTF, at /buffers/0/uri: the resolver could not read 'kit.bin': not found".
+  - **The asset table** gives the files the model at a slot names, each name to its slot (`AssetTable.filesAt`). A
+    path a model names that no manifest lists, which only a manifest older than its model can hold, is refused at load,
+    naming `kyoten generate` (`unlisted`), before any file is asked.
+  - **The generated world wants a model's files with it:** each is asked once, and needed by the model's trees, so
+    `Loading` counts it, and a refused one fails them in the words every refusal shares. The world tells its
+    `FileGathering` (`kyoten::frame`) what each model names as it is first wanted, keeps each file a waiting model names
+    and the model's own bytes until each is in, in whichever order they come, then reads the model with them: a file
+    two models name is fetched once, copied into each read but the last, which takes it. A file refused leaves each
+    model naming it unread, and drops what only those named. This is item 3 of c5a's entry, the gathering in the
+    world's `arrived`, kept.
+  - **The world tags each line with the file it is about** (`World.arrived`'s notices and refusals, each a `ReadSaid`):
+    a model whose last file arrives is read on that file's arrival, so the platform's loop keeps each file's path as it
+    arrives and says each line, and refuses each, by the path of its own file. `filed`'s own harness, which calls
+    `arrived` itself, takes the new hand-off.
+  - **Tested,** natively in debug: the engine's cases went from 1,759 to 1,781: the gathering's, the table's, the
+    reader handed a `.bin` and refused without it, a name percent-decoded, and the loop naming a late read by its own
+    file. On a stub, the table giving no file, every handed file `NotFound`, nothing ever ready and every line said
+    under one file's name, 13 failed. The tool's `requires:modeled` (42 cases): the `.gltf` read before the first step
+    and its mesh made, its base colour map named under its own path, a `.bin` whose hash differs refused at load with
+    the model never drawn, and a manifest that no longer lists it refused, naming `kyoten generate`; on a stub asking
+    for no model's files and checking no list, 16 failed. `requires:filed` (46) holds the new hand-off, and the tool's
+    thirteen groups ran 867 cases, none failed.
+  - **What follows:** c5c, the fixtures drawn, its page leg question 50 (FIRST-SLICE's Next), then c6, the loader
+    thread.
