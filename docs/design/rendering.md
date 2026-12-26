@@ -7629,3 +7629,149 @@ the chat that day.
     `:523`, `jdmarker.c:1142-1145`). Step 5 decided that the decoder refuses a whole byte left before a restart marker "where
     libjpeg-turbo warns", and the decoder still refuses it here, where libjpeg-turbo gives no warning. Whether it keeps
     refusing, and how the reference then finds the byte, is the owner's to decide when 7b reaches it.
+- **2026-12-26, the owner: what libjpeg-turbo warns of with the picture whole is read past** ("Read past
+  (Recommended)" and "Read as 0,63,0,0 (Recommended)"; asked as `@kama/image`'s IMG-4 step 7b started, the Linux box's,
+  the peers read at source and the junk measured on a real camera's photo). Decision 9 refuses what libjpeg-turbo
+  warns on and reads past. Step 7a found that libjpeg-turbo says nothing of some junk before a restart marker (its
+  entry above, "Found on the way"), and step 7b's list met a second warning of the same shape. Neither is damage: the
+  bytes carry nothing, and the picture is exactly the file's.
+  - **Decided:**
+    - bytes after a segment's coded data, before a restart marker or before the marker that ends a scan, are read
+      past, as libjpeg-turbo reads them past;
+    - a sequential scan's Ss, Se, Ah and Al are read as 0, 63, 0 and 0 whatever they hold, as libjpeg-turbo reads
+      them.
+
+    Junk between two of a file's segments is still refused, at its first byte, as is the rest of what decision 9
+    refuses.
+  - **Junk before a marker comes from real encoders.** The XNO P10, a children's camera, writes it on every photo
+    (zune-image #261, from GNOME glycin #140, "JPEG: XNO-P10 image decoded with sawtooth pattern"). Its
+    `PHO00007.JPG`, 1280 by 960 at 4:2:2 with a restart every 320 MCUs, measured with a probe on the reference's
+    libjpeg-turbo, read a byte at a time:
+    - 28 of its 29 restart segments end in 1 to 15 bytes of `0x55`, each restart marker at an offset ≡ 5 (mod 16), a
+      hardware encoder writing 16-byte words;
+    - libjpeg-turbo warns of 24 of them. It counts the other 4 (1, 4, 2 and 3 bytes) with no warning, and adds each
+      to the next warning: "9 extraneous bytes before marker 0xd1" is that segment's 8 and the 1 before it;
+    - a 2-byte run is warned of at one marker and silent at another.
+
+    GitHub's issues quote libjpeg-turbo's warning 25 to 31 times for each restart marker, most from camera hardware
+    (UVC webcams, RealSense, Azure Kinect, libuvc-rs #21: "the example still displays exactly as it should"), and 165
+    times before EOI (`0xd9`), from image datasets (TensorFlow Datasets, Turi Create).
+  - **libjpeg-turbo's warning cannot be the rule.** Its bit buffer reads up to `MIN_GET_BITS` ahead, `BIT_BUF_SIZE -
+    7`: 57 bits on a 64-bit host, 25 on a 32-bit one (`jdhuff.h:80-93`, `jdhuff.c:282`). `process_restart` adds the
+    whole bytes the buffer holds to `discarded_bytes` (`jdhuff.c:519`, `jdphuff.c:239`), but only `next_marker` warns,
+    and `read_restart_marker` calls it only where the bit reader has not read the marker yet (`jdmarker.c:1142-1145`),
+    so the count waits for the next warning (`jdmarker.c:925-927`). At a scan's end the bytes the buffer took are never
+    counted: on this step's fixtures, 20 bytes before EOI are warned of as 19, 9 before a DHT as 3, and 6 before EOI
+    not at all. Whether a file warns depends on where its bit buffer stood, and on the host's word size.
+  - **What each reader does with junk before a restart marker** (each read at source):
+
+    | Reader | Junk before a restart marker |
+    |---|---|
+    | libjpeg-turbo 3.2.2 (`1c00544`), and Chromium and Firefox through it | read past; a warning or none, as above |
+    | zune-jpeg (zune-image `e9776f1`) | read past, with a `warn!` of "Extraneous bytes before marker", "this matches libjpeg-turbo behaviour and allows us to decode images in [#261]" (`mcu_prog.rs:1343-1372`); never refused, strict mode or not |
+    | wuffs (`f2828ab`) | read past, any length, no word: `skip_past_the_next_restart_marker` skips every byte below 0xFF (`decode_jpeg.wuffs:1881-1890`) |
+    | stb_image 2.34 (`2186693`) | a short run read past; a long one ends the scan with the rest of the picture left blank, "if it's NOT a restart, then just bail, so we get corrupt data rather than no data" (`stb_image.h:3038-3042`), and the decode succeeds |
+    | `@kama/image` until now | refused as `Data`, at the marker's 0xFF |
+  - **A sequential scan's Ss, Se, Ah and Al.** libjpeg-turbo: "This ought to be an error condition, but we make it a
+    warning because there are some baseline files out there with all zeroes in these bytes" (`jdhuff.c:86-92`,
+    `JWRN_NOT_SEQUENTIAL`), a warning GitHub's issues quote 151 times. wuffs skips the three bytes, "libjpeg treats
+    otherwise as a warning (JWRN_NOT_SEQUENTIAL), not an error" (`decode_jpeg.wuffs:1530-1538`). stb_image refuses an
+    Ss, Ah or Al other than 0 and sets Se to 63 (`stb_image.h:3304-3307`), so the files of all zeroes load. zune-jpeg
+    checks each against its range alone (`headers.rs:525-547`). node-canvas refuses such a file
+    (Automattic/node-canvas #1235, "loadImage fails", open since 2018).
+  - **Where the line falls.** Decision 9 still refuses damage, which leaves the picture in doubt. A bogus progression,
+    which a real encoder writes too, is that: mozjpeg #211's files make "DC ... look glitchy". These two warnings are
+    about bytes the picture does not read.
+  - **Rejected:**
+    - refusing junk at its first byte, the standard's reading (libjpeg-turbo's `next_marker`: "it will not occur in a
+      valid file"), and the PNG decoder's own strictness ("The stream must end where the image does",
+      `src/png/decode.kama:241`). It refuses the XNO P10's every photo natively while every browser draws it, and the
+      reference could not find the bytes libjpeg-turbo's buffer took at a scan's end;
+    - refusing where libjpeg-turbo warns, which depends on its bit buffer and the host;
+    - keeping the SOS check, which refuses baseline files libjpeg-turbo itself says are out there.
+- **2026-12-26, built: IMG-4's step 7b, its first part: bytes after coded data, and a sequential scan's Ss, Se, Ah and
+  Al, read past** (kama-image `8b0116c`; the owner's entry above).
+  - **Fixtures.** `derive-jpeg.mjs` gains three edits: `pad@S.N:K`, K bytes of `0x55` after a segment's coded data
+    (N `end` for a scan's last), `pad-ff@S.N:K` with a stuffed `0xFF 0x00` in it, and `sos@S:A.B.C`. With them come
+    fifteen sound fixtures, held to libjpeg-turbo's samples byte for byte, `keepGrey` and without:
+    - pads of 1, 2, 7, 8 and 15 bytes before a restart marker, six in one scan, one holding `0xFF 0x00`, and one before
+      fill bytes;
+    - pads before EOI, of a sequential file and a progressive one, and between a progressive file's scans;
+    - pads in a progressive file's DC, AC and AC refinement scans;
+    - Ss, Se, Ah and Al all zeroes, other values, and a later scan's.
+
+    libjpeg-turbo is silent on some (1, 2, the stuffed pad, the one before fill bytes, and 6 before EOI) and warns on
+    the others.
+  - **The reference** reads past both warnings in every file. It takes `JWRN_NOT_SEQUENTIAL`, and
+    `JWRN_EXTRANEOUS_DATA` where its marker is one the file's walk reaches with nothing before it but fill bytes or
+    coded data. A count kept from a restart surfaced at an SOS after a DHT in one fixture, so a table or scan header
+    after a segment counts. Junk between segments stops the walk, and still fails a sound file (checked on a crafted
+    one).
+  - **The decoder:** `BitReader.restart` reads past whole bytes before the marker through `finish()`, as a scan's end
+    already did, and the sequential scan's SOS check goes.
+  - **Tested:** 48 cases red first, of the 12 fixtures a restart or the SOS check refused; the 3 before a scan's end
+    were green at once and were proved by mutation. 3,057 cases run natively in debug and release and on wasm under
+    node in debug and release, and the sweep's 197 files in both native builds, none failed.
+  - **Proved by mutation** (`.scratch/img-tools/muts-jpeg7b1.py`, results in `results/2026-12-26/`):
+    - 10 of the decoder, each caught: step 5's refusal back; a pad refused only in the look-ahead, or only past it; the
+      bits kept across a restart; a pad refused at a scan's end; the SOS check back for Ss, for Se, and for Ah and Al;
+      and one fill byte skipped;
+    - 4 of the reference, each caught by `jpeg.sh` failing.
+- **2026-12-26, built: IMG-4's step 7b, its second part: three refusals held to libjpeg-turbo at their bytes**
+  (kama-image `53a7258`). The decoder already refused an Adobe transform past 1, a bogus progression and a missing
+  Huffman table. Step 7b's list asked for each to be held to libjpeg-turbo, as step 7a held the faults in coded data.
+  - **Fixtures.** `derive-jpeg.mjs` gains the damage edits `adobe-2`, `drop-scan@S`, `bogus@S:A.B.C`, `no-dht` and
+    `no-table@S.I:V`, and the sound edits `tables@S.I:V` and `adobe@S:T`. There are eleven damaged fixtures:
+    - an Adobe transform of 2, and one before the first scan with a good one after it;
+    - an AC scan before its component's first DC scan, and a refinement's Ah other than the Al last sent;
+    - a progressive file with no DHT;
+    - a sequential scan's DC table and AC table undefined, a progressive AC scan's, and a first DC scan's third
+      component's;
+    - a selector past the four tables, sequential and progressive.
+
+    And three sound ones: a DC refinement's selectors naming no table ("DC refinement needs no table",
+    `jdphuff.c:165`), an Adobe transform of 2 after the first scan, and two Adobe markers before it, the last read.
+  - **The reference** names `JWRN_ADOBE_XFORM` at the transform's byte of the last Adobe APP14 before the first scan,
+    which `default_decompress_parms` reads once, at the first SOS. It names `JWRN_BOGUS_PROGRESSION` at the scan's Ss,
+    and `JERR_NO_HUFF_TABLE` at the selectors of the first component lacking a table its scan needs, as `start_pass`
+    makes each. `check-damage` holds all 19 damaged fixtures to their edits.
+  - **Tested:** 6 cases red first, the three warnings given no kind yet. 3,113 cases, none failed, natively in debug and
+    release and on wasm in both, and the sweep's 197 files.
+  - **Proved by mutation** (`.scratch/img-tools/muts-jpeg7b2.py` to `muts-jpeg7b5.py`, `runmuts-target.py` holding
+    each to its own fixture):
+    - 25 of the decoder, all caught. The sequential DC table's check was first missed, because its fixture's selectors
+      (0x22) also named an undefined AC table, which refused at the same byte; it is caught since the fixture names DC
+      2 alone (0x21). The four selector bounds trap in `has()` on the only fixtures with a selector past 3.
+    - 9 of the reference: 8 caught, and one shown equivalent. That one is a DC refinement's Ah in the missing-table
+      rule: `start_pass_phuff_decoder` makes no table for a DC refinement (`jdphuff.c:165-168`), so the error never
+      fires in one.
+  - **Found:** the reference's Adobe rule must read only the markers before the first scan. It had been dropped
+    because no fixture could tell, and the fixture with one marker before the first scan and one after it now holds
+    it.
+- **2026-12-26, built: IMG-4's step 7b, its last part: an end-of-band run past a restart marker, and a band's first AC
+  scan sent twice** (kama-image `73c98e2`). cjpeg writes neither, so `derive-jpeg.mjs` gains a writer of AC scans
+  (G.1.2.2, G.1.2.3).
+  - **The writer** codes each restart interval's coefficients, end-of-band runs and correction bits with a table of
+    the symbols they use. The table goes in AC slot 3, which cjpeg never uses, with its DHT before the scan. Each 0xFF
+    is stuffed, and each interval is padded and ended by its restart marker. It writes only over a first AC scan of
+    one component sent whole, so no refinement after it reads coefficients it changed. It refuses a file whose later
+    scans name slot 3.
+  - **Five fixtures**, on the first-AC scan script:
+    - that script with a restart every 3 blocks;
+    - on that, its luma AC01 scan written again (`eob-past@1:7`), each interval in turn one end-of-band run of 7
+      blocks or a 1 in every block;
+    - the band sent twice (`ac-again`), 1 in every block on the plain file and −3 with restarts;
+    - the band sent at Al 0, again at Al 1 and then refined (`twice-refined`).
+
+    libjpeg-turbo reads each with no warning. Its `jpeg_read_coefficients` gives each block's AC01 as written:
+    0 0 0 | 1 1 1 | 0 0 0 … where `process_restart` ended each run, the original's coefficients with 1 or −3 where it
+    held 0, and 1 1 2 1 in turn, the refinement finding the first send's odd coefficients' bit set and leaving them.
+  - **Tested:** each red first, unlisted as reached, then green: 3,133 cases, none failed, on the same four legs, and
+    the sweep.
+  - **Proved by mutation** (`muts-jpeg7b6.py`, `muts-jpeg7b7.py`): four mutations, each missed before these fixtures
+    and each caught by its own fixture now. They carry an end-of-band run past a restart, OR a first AC scan's
+    coefficient into the one before, clear a first AC scan's band first, and add a correction bit where the bit at Al
+    is already set.
+  - **Step 7b is done.** Step 7's rest, as FIRST-SLICE § The Linux box's Next lists it: 7c, `partial: true`; 7d,
+    `DecodeLimits` held from the frame header; and 7e, the flip-and-cut sweep over every fixture, which reaches a
+    JPEG's header alone now.
