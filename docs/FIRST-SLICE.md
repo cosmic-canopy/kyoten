@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-25, the 101st session's end)
+## Where it stands (2026-12-25, the 102nd session's end)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -1052,10 +1052,49 @@ kama-graphics `c33355c`, built questions 48 and 47, and claimed GFX-24:
   `../kg-files` is fast-forwarded on `s101-files` to kama-graphics' `b85c8b2`, its four manifests installed on
   0.9.1232, the package and its tests checking OK, 103 units and 163 in three configurations. The backup branches of this session's rebases
   are deleted, `s101-side` kept. Every tree is clean and as pushed, and `tools/siblings.sh overridden` and `check` pass.
+**The 102nd session** built GFX-24 in kama-graphics, took it into kyoten with `@kama/gpu` 0.1.1 in one bump, and
+laid out c5:
+- **CI first.** kama-graphics' run 51871335584 on `b85c8b2` was green on all three jobs. kyoten's run 51871900419 on
+  `a0beb23` was green on 7 of its 8 jobs. Windows' four parts' gate steps took 90, 182, 143 and 68 minutes, the two
+  split from the third (`841a95a`) each under half the 330-minute limit; Linux's part 2 took 227 and macOS's two 233
+  and 247. Linux's part 1 was cancelled by this session's push 262 minutes in, where it took 278 on `8c093f2`.
+- **GFX-24, `GLTFDocument.files()`** (kama-graphics `bd164cd`; content-delivery-tool.md § Decided, 2026-12-25,
+  question 49's built entry): each file a model names, as `parse` asks its resolver for it, with what tells a file's
+  uri from a data URI moved into the document's GPU-free read, so the list and the parse cannot part. kama-graphics'
+  tests went from 1,803 cases to 1,807 natively in debug on its pin, 0.9.1232, 4 red on a stub, and its 20 mutations
+  were each caught, on a worktree, `../kg-files-m`, removed after, its junctions unlinked first. The Linux box's
+  `88f1d50`, its tests sharpened, landed minutes before the push, so GFX-24 was rebased onto it, 1,811 cases green
+  there, and pushed at the owner's word ("yes push"), cancelling the Linux box's run on `88f1d50`; the run on `bd164cd`,
+  51886315996, which holds it, was green on all three jobs.
+- **The bump** (`9fa0d15`): kama-graphics `c33355c..bd164cd`, the Linux box's map channel (`6546948`), its pin at
+  0.9.1232 with `@kama/gpu ^0.1.1` (`443bb92`), a material's settings grown after a render (`86f922f`), a texture's
+  transform (`b85c8b2`), its tests sharpened (`88f1d50`) and GFX-24; and kama-gpu `3699981..62e1259`, 0.1.1. Each of
+  the 45 locks, and fps's and vr's, moves `@kama/gpu` from 0.1.0 to 0.1.1 and nothing else; the engine's `^0.1.0`
+  resolves to 0.1.1, so its range stays, and kyoten's code needs no change. The smoke at it, natively in debug:
+  `kama check` on the engine (3 configurations, 190 units), its tests (219), physics_jolt (70) and its tests (73); the
+  engine's 1,746 cases; the tool's thirteen groups, 844 cases, none failed, fps's 50 among them; `kama check` on vr and
+  `kyoten check` on fps. The hello cube's web code goes from 405,960 B to 409,031 B, 3,021 B more in the wasm and 50 B
+  more in the JS, and fps's from 934,743 B to 943,128 B, 8,401 B more in the wasm and 16 B less in the JS (fps
+  `344dc09`, its lock with it; vr `8456b36`, its lock), each written with its reason at `bd164cd` against the entry
+  before, measured at kama-graphics `c33355c`, kyoten's code unchanged since.
+- **c5 is laid out** from the code at the bump (Next). It raises no question: three details are settled under
+  questions 37 and 49, for the owner to object to.
+- **Pushed at the owner's word** ("yes push and get things ready for next session"): fps `344dc09` and vr `8456b36`,
+  then kyoten's bump, `tools/siblings.sh record` moving kama-graphics to `bd164cd`, kama-gpu to `62e1259`, fps and vr,
+  folded into it, rebased onto the Linux box's two docs commits and the Mac's one to `9fa0d15`. Its run is
+  51899965738. This readying is docs alone.
+- **For the Linux box:** GFX-24 moves kama-graphics' `src/` past `b85c8b2`, so its other 92 are due (its Next's item
+  3), and a kyoten gate run there checks kama-graphics and kama-gpu out at `.siblings`' `bd164cd` and `62e1259` (its
+  Next, its note moved with the bump).
+- **The readying:** kama's `dev` is at `4f159f99`, 0.9.1339, its two commits since the last readying KR-722's TSan leg
+  and none KR-532's, so the pin stays 0.9.1232. `../kg-files` stays on kama-graphics' `s101-files` at `bd164cd`, as
+  pushed. The backup branches of this session's rebases, `s102-gfx24-backup` and `s102-bump-backup`, are deleted.
+  Every tree is clean and as pushed, and `tools/siblings.sh overridden` and `check` pass.
+
 **Next:**
-- **First, CI's run on the 101st session's second push** (51871900419 on `a0beb23`), a red one fixed first: its 8 jobs, Windows' two parts split
-  from the third among them, each part's step times read against the limit, Linux's two the next to shape
-  (web-and-native.md § Decided, 2026-12-25, its "Still to watch").
+- **First, CI's run on the 102nd session's push** (51899965738 on `9fa0d15`), a red one fixed first: its 8 jobs, each part's
+  step times read against the limit, Linux's two the next to shape (web-and-native.md § Decided, 2026-12-25, its "Still
+  to watch").
 - **For the Linux box, relayed by the owner** (question 47, (B)): GFX-2's loader gains a switch under which it decodes
   no image and still names the maps, how they are named under it GFX-2's to settle; kyoten's reader sets it at the bump
   that takes it, until step 14 draws maps.
@@ -1064,33 +1103,41 @@ kama-graphics `c33355c`, built questions 48 and 47, and claimed GFX-24:
   `scene.kama`). **For the Linux box, relayed by the owner:** `Material.settings` is a third program waiting on KR-532's
   step 2, a `const fn` declaring kept handles into an out-parameter, though it needs the renderer to keep a texture's
   state on the device too (rendering.md § Decided, 2026-12-24, item 2).
-- **Then GFX-24,** `GLTFDocument.files()` in kama-graphics (question 49), from `../kg-files` on its branch `s101-files`,
-  fast-forwarded to kama-graphics' `b85c8b2` and installed, its pin 0.9.1232 since `443bb92`, kyoten's, so it runs on
-  `.kama-pin`, red first. Laid out from the code at `b85c8b2`: `parse` asks its resolver for each
-  buffer's file and for each image's file whose uri is a file's and that no kept extension covers (`imageBytesOf` and
-  `fileBytesOf`, `src/loaders/gltf.kama:4366` and `:4395`), percent-decoded by `pathOf` (`gltf/file.kama:760`). What
-  tells a file's uri from a data URI, `UriKind` and `uriIssues`, and `keepsExtension` live in `gltf.kama`, the half with
-  a GPU (`:1510`, `:1520` and `:1300`), so they move into the GPU-free files first; then `files()` lists what `parse`
-  asks for, a case holding it to `FakeFiles`' `askedFor()` after a `parse` of the same file
-  (`tests/src/gltf_read_document.kama` names `a.bin|i.png`).
-- **Then the bump that takes it,** one bump: kama-graphics `c33355c..b85c8b2`, the Linux box's map `channel`
-  (`6546948`), its pin at 0.9.1232 with `@kama/gpu ^0.1.1` (`443bb92`), a material's settings buffer made again where
-  its settings grow (`86f922f`) and a texture's transform (`b85c8b2`; rendering.md § Decided, 2026-12-25, their
-  entries), then GFX-24's commits; and kama-gpu `3699981..62e1259`, 0.1.1. The package's manifests moved, so the locks
-  are reinstalled and the engine's `@kama/gpu` range read against `^0.1.1`, and both games' web code measured. kyoten's
-  engine and its tests checked OK against `b85c8b2` on the Linux box, 190 units and 219.
-- **Then c5,** a `.gltf`'s other files (content-delivery-tool.md § Decided, question 37), laid out from the code:
-  - the build lists each file a model names, its buffers and its images, resolved beside it as `@kama/graphics`'
-    `resolveBeside` does, in the model's `ManifestEntry`, each an entry of its own with its hash, and refuses one that
-    is missing; the manifest's format is raised;
-  - the loader asks for a model's files with it and counts them, and `AssetReader.read` is handed them, `ModelReader`
-    reading through a resolver over them;
-  - the `modeled` fixture gains a `.gltf` and its `.bin`, and `misfiled`'s `split.gltf` becomes one that loads;
-  - a game's own kind naming other files is a later row of its own.
-  The document read asks its resolver for buffers alone and reads no image, so the build needs `GLTFDocument` to name
-  every file a model names, a kama-graphics change, `GLTFDocument.files()`, this box's (question 49): GFX-24, above,
-  and kyoten's c5 comes at the bump that takes it. Then **c6,** the loader thread; then part 3,
-  colliders from meshes, when fps's `solid`s go; then part 4, a model placed whole.
+- **Then c5,** a `.gltf`'s other files (content-delivery-tool.md § Decided, 2026-12-22, question 37, and 2026-12-25,
+  question 49, `GLTFDocument.files()` since the bump), laid out from the code at it, each part test-first:
+  - **c5a, the build** (`tools/kyoten/src/assets.kama` and `mesh_sources.kama`, `engine/src/content/assets.kama`):
+    every file read as `Model` is read at generate for its files, a `Mesh`'s model and an `Asset<Model>` field's alike
+    (`modeled`'s `Prop`), where today only a `Mesh`'s is (`checkSource`); the document read gets a resolver over the
+    stack in place of `NoFiles` (`meshNamesOf`), each uri resolved beside the model by `@kama/graphics`'
+    `resolveBeside` and found through the sources highest first, so a `.gltf` whose buffers are other files reads at
+    build; each file `files()` names is checked as `findFile` checks a path and is an entry of its own, hashed, in its
+    source's manifest, refused when no source holds it, when it is spelled otherwise or when it names a URL;
+    `ManifestEntry` gains `files`, the model's, each name as the model writes it to its path in the stack, and
+    `manifestFormat` goes from 2 to 3; the hash cache keeps each model's files with its mesh names, its format raised,
+    a model read again when it or a file it names is hashed again.
+  - **c5b, the loader** (`engine/src/content/assets.kama`, `engine/src/frame/asset_kind.kama`, `model_reader.kama`,
+    `tools/kyoten/src/emit_world.kama`): `AssetTable.filesAt(slot)`, the files the model at a slot names, each name
+    to its slot; the generated world wants a model's files with it (`wantLines`), each asked once and needed by its
+    trees, so `Loading` counts them and a refused one fails the model's trees in the words every refusal shares;
+    `arrived` keeps a model's files aside until the model and each file it names are in, then reads the model with
+    them, a file two models name fetched once and kept until each is read; `AssetReader.read` gains a frame-tier
+    `FilesNamed`, each file the read file names by the name it writes, read-only, empty for a file naming none, and
+    `ModelReader` parses through a `Resolver` over it, copying each file's bytes out, as `Resolver.read` hands them
+    back owned. `ReadFromBytes` is unchanged: a game's own kind naming other files is a later row.
+  - **c5c, the fixtures:** `modeled` gains a `.gltf`, its `.bin` and a PNG it names, drawn natively and on the page;
+    `misfiled`'s `split.gltf` loads, and its refusal case becomes a missing `.bin`, one spelled otherwise and a URL.
+  - **Settled under the decision, for the owner to object to:** (1) a model's file is found through the stack by its
+    path, highest first, as every path is, so a content layer holding `models/kit.bin` replaces the lower layer's for
+    each model naming it: the table holds one slot a path. Bevy 0.17 reads a buffer beside its model in the model's
+    asset source (`load_context.path().parent().unwrap().join(uri)`, `crates/bevy_gltf/src/loader/mod.rs:1743-1744`;
+    a relative `AssetPath::resolve` keeps the base's source, `crates/bevy_asset/src/path.rs:369-379`), where a source
+    is a namespace of its own; kyoten's layers are one namespace merged by path, so beside the model is the stack's
+    path. (2) A model naming a URL is refused at build: its content is not held, so it cannot be hashed or checked.
+    (3) The files are gathered on the main thread in the world's `arrived`, as reads are now; c6 moves the gathering
+    with the read.
+
+  Then **c6,** the loader thread; then part 3, colliders from meshes, when fps's `solid`s go; then part 4, a model
+  placed whole.
 - **`@kama/jolt` 0.1.1 is published** (2026-12-22, kama-registry `8665871`, from the Mac), at the owner's word
   (2026-12-16), kama 0.9.1230 being the first release at its floor of 0.9.1165 (kama-jolt's JOLT-16, retired in
   `26c9335`): the registry lists it at tag `v0.1.1`'s `4fb9e8f`, and its tarball's 608 files are the tag's byte for
@@ -1111,7 +1158,7 @@ kama-graphics `c33355c`, built questions 48 and 47, and claimed GFX-24:
   broke 0.1.0's API: web-and-native.md § Decided); the locks then name it, reinstalled.
 - **`@kama/gpu` 0.1.1 is published** (2026-12-25, kama-gpu `62e1259`, its tag `v0.1.1`), with `6f51118`'s
   `compilationInfo()`, and kama-graphics' pin moved to 0.9.1232 on it (`443bb92`, at the owner's word; rendering.md §
-  Decided, 2026-12-25), its glTF loader's KY-85 workaround gone. kyoten takes both at the bump above.
+  Decided, 2026-12-25), its glTF loader's KY-85 workaround gone. kyoten takes both since the 102nd session's bump.
 - **Step 13, the glTF level** (§ The order of work), KYR-82 done, its five questions decided (the owner, 2026-12-19;
   components, physics, content-delivery-tool and rendering § Decided, 2026-12-19): a model is a file a record places,
   never a prefab, its nodes that entity's children, laid over by name, and a record may place one mesh of it; records
@@ -7675,8 +7722,9 @@ commit:
   5. **`RenderInfo`'s memory counts,** whether it gains three.js r187's `info.memory` (its active uniform buffers and
      their bytes, `Info.js:113-114`), which would catch one of `86f922f`'s three mutations not caught: the owner's.
 
-  **A kyoten gate run here** checks kama-graphics and kama-gpu out at `.siblings`' `c33355c` and `3699981` first,
-  detached, as CI does, the Windows box having bumped kyoten to `c33355c`. kama-graphics' own work stays on its `main`.
+  **A kyoten gate run here** checks kama-graphics and kama-gpu out at `.siblings`' `bd164cd` and `62e1259` first,
+  detached, as CI does, the Windows box having bumped kyoten to them (its 102nd session). kama-graphics' own work stays
+  on its `main`.
 
   Then the texture path's rest, on PNG (rendering.md § Decided, 2026-12-22, the texture path's first four questions,
   "Settled with them"). Each glTF map is drawn as r187's `assignTexture` assigns it. With `aoMap` built, the maps glTF
