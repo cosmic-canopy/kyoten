@@ -7510,11 +7510,23 @@ commit:
     - The cube's web code is 226,474 B: 481 B more at the buffer's fix and 363 B more at the transform, each record
       raised with its reason, traced by function.
     - kyoten's engine and its tests check OK against the tree, 190 units and 219.
+  - **The pushes, at the owner's word** ("yes push and get things ready for the next session"). No kama-graphics run
+    was in progress, and neither origin had moved. kama-graphics went `6546948..b85c8b2`, its three commits in one
+    push, and kyoten's docs `a7c87ef..c31abde`. Its run is 51871335584, a runner on each leg at the readying.
+  - **The readying:** kama's `dev` is at `2fab453c`, nine commits past `9de9525c`, the emitter's KR-674, KR-675,
+    KR-677, KR-682 and KR-705 and roadmap entries. None is KR-595, so item 2 still waits and the pin stays 0.9.1232.
+    - `kg-probe` is built at `b85c8b2`, and the other 92 at it are this session's tally, 139 SAME and 53 DEPARTS.
+    - The worktrees `../kg-mut` to `../kg-mut4` are detached at `b85c8b2`, clean, their three manifests installed.
+    - `.scratch/kg-tools/README.md` names this session's tools and results, `wasmframes.py` among them, which reads
+      each function's stack frame from a debug web build.
+    - Every tree is clean and as pushed, and `tools/siblings.sh overridden` passes. `check` warns that kama-gpu is at
+      `62e1259` and kama-graphics at `b85c8b2`, where `.siblings` records `3699981` and `b8df3a7`, as expected until
+      the Windows box's bump.
 - **Next here,** each the owner's first where it is a decision:
-  1. **kama-graphics' run on `b85c8b2`,** once it is pushed at the owner's word, read first, and each later push's as
-     the work goes. No push lands while a run it would cancel is in progress. A leg red for want of anisotropy goes to
-     the owner before its case is skipped by name with a guard. One red on a threshold alone is fixed by a push, each
-     far row's spread read from its annotation. A job dropped again waits for the next push;
+  1. **kama-graphics' run 51871335584 on `b85c8b2`,** read first, and each later push's as the work goes. No push
+     lands while a run it would cancel is in progress. A leg red for want of anisotropy goes to the owner before its
+     case is skipped by name with a guard. One red on a threshold alone is fixed by a push, each far row's spread read
+     from its annotation. A job dropped again waits for the next push;
   2. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
      each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then;
   3. **the other 92 at the readying,** `node .scratch/kg-tools/corpus/run92.mjs` once `kg-probe` is rebuilt on the
