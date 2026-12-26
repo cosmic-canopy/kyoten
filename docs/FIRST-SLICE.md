@@ -1091,7 +1091,7 @@ laid out c5:
   pushed. The backup branches of this session's rebases, `s102-gfx24-backup` and `s102-bump-backup`, are deleted.
   Every tree is clean and as pushed, and `tools/siblings.sh overridden` and `check` pass.
 
-**The 103rd session** built c5's first two parts, a `.gltf`'s other files, at build and at load:
+**The 103rd session** built c5's first two parts, a `.gltf`'s other files, at build and at load, and c5c's native half:
 - **CI first.** kyoten's run 51899965738 on `9fa0d15` was green on all 8 jobs. Windows' four parts' gate steps took 58,
   107, 102 and 117 minutes; Linux's two 147 and 171; macOS's two 253 and 258, up from 233 and 247, the nearest of any
   to the 330-minute limit.
@@ -1116,6 +1116,12 @@ laid out c5:
   14 B less in the JS at c5b, the gathering, the files handed to the reader and the loop's naming, which fps links since
   its world holds models, though its kit is one `.glb` (fps `d3b8a01`). Each is written with its reason by
   `tools/update-web-size.sh`.
+- **c5c's native half** (`d08b698`): `meshed` draws a crate from `models/split.gltf`, which names its buffer and an
+  image, each another file, under its `.glb`'s barrel, so kyoten's own fixture draws both forms and the platform two
+  models. `requires:meshed` (12 cases): 4 files named and hashed, the crate's entity appearing, and each frame, debug
+  and release, holding the crate's wood, 367 basis points of the frame here, held at 100; 4 red on the fixture before.
+  The barrel's red rim reads 95 pixels by `Tint`'s rule, too near its edge to hold on other GPUs, so the barrel is held
+  by the silhouette alone.
 - **Question 50, c5c's page leg, is open** (Next).
 
 **Next:**
@@ -1141,11 +1147,11 @@ laid out c5:
   `scene.kama`). **For the Linux box, relayed by the owner:** `Material.settings` is a third program waiting on KR-532's
   step 2, a `const fn` declaring kept handles into an out-parameter, though it needs the renderer to keep a texture's
   state on the device too (rendering.md § Decided, 2026-12-24, item 2).
-- **Then c5c,** the fixtures drawn (content-delivery-tool.md § Decided, 2026-12-26, c5b's entry, "What follows"):
-  a `.gltf` naming other files drawn natively, as `meshed`'s frame is held, debug and release. **Question 50 is open,
-  its page leg:** (A) `browser:meshed`, `meshed` gaining a `.gltf` beside its `.glb` barrel, both drawn on the page in
-  each browser, debug and release, each frame held by colour (recommended: kyoten's own fixtures draw no model on the
-  page today, fps's kit, a `.glb`, alone doing so); (B) `filed` gaining the `.gltf`, its page legs holding the model
+- **Then c5c's page leg,** its native half built (`d08b698`, `meshed`'s crate from a `.gltf` under its `.glb`'s
+  barrel; content-delivery-tool.md § Decided, 2026-12-26, c5b's entry, "What follows"). **Question 50 is open, its
+  page leg:** (A) `browser:meshed`, `meshed`'s two models drawn on the page in each browser, debug and release, each
+  frame held as natively, by its silhouette and the crate's wood (recommended: kyoten's own fixtures draw no model on
+  the page today, fps's kit, a `.glb`, alone doing so); (B) `filed` gaining the `.gltf`, its page legs holding the model
   read with its files by a line, no new leg; or (C) no page leg, the page held by `filed`'s fetching and the engine's
   wasm cases' gathering. (A) costs two web builds and their page runs on each job running the browser group, macOS's
   part 1 among them. Of the peers read at source, three.js screenshots every example in headless Chrome
