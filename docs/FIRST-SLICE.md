@@ -2936,10 +2936,10 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   a case needing only the generator's verdict asks `kyoten check`; and a mutation runs on the fixture of the case it
   proves, after the push. KYR-13's row has the order.
 
-**The Mac's session of 2026-12-23, its second, run on into 2026-12-25** (`@kama/audio`'s AUD-30, its second part's
-step 5: the lower tier's effects decided, the stereo panner, the biquad filter, a bus's effects, the compressor and the
-meter). kyoten pulled to `71340ea`, and to `7a6026c` at its end; the package stays on kama 0.9.1136 for KAUD-22, KR-532
-still open at kama's `b57009a6`.
+**The Mac's session of 2026-12-23, its second, run on into 2026-12-26** (`@kama/audio`'s AUD-30, its second part's step
+5: the lower tier's effects decided, the stereo panner, the biquad filter, a bus's effects, the compressor and the
+meter; then step 6's first part, a bus's sends). kyoten pulled to `71340ea`, and to `573a5ef` at its end; the package
+stays on kama 0.9.1136 for KAUD-22, KR-532 still open at kama's `b57009a6`.
 - **CI's red on `918e297` explained** (`e44b5ae`): sfx's render 254 instructions a second of audio over its record on
   CI's Linux (0.00076 %), with no work added. Counted in a Linux container with symbols kept, clang inlined kama's
   access check into the engine's `Samples.writeRuns` and compiled three other functions otherwise. CI's count is the
@@ -3063,8 +3063,28 @@ still open at kama's `b57009a6`.
 - **This reaches kyoten's audio (KYR-15):** a game can meter any bus or the master, peak and RMS, per channel and the
   loudest, read once a frame while the ballistics run at the audio's own rate, so a mixer's meters, a loudness check
   in a game's own test, or gameplay that follows its music's level reads what was heard between its frames.
-- **Next there:** CI on the meter's commit, sfx's use of the meter asked with its cost measured, then step 6, the mix:
-  sends and returns, ducking, and game parameters.
+- **CI on `677f23e`:** Windows green, Linux red on sfx's instruction record alone, 134 a second of audio over it
+  (0.00023 %), no work added: counted in the container the same scene is fewer instructions, clang laying code out
+  otherwise. Recorded from CI's count with that reason (`10ee2dc`), whose run is green on all three jobs.
+- **Step 6, the mix, laid out at the owner's choices** (the package's decision 133, `e906cca`), once FMOD's, Unreal's,
+  Unity's and Godot's sends, ducking and parameters were read: a send goes anywhere in a bus's chain; a compressor takes
+  a key, another bus's mix its detector reads; a duck on an event is a snapshot, level changes faded in and out; and a
+  local game parameter belongs to an emitter or a voice. Six parts, 6a to 6f. sfx's use of the meter waits for the
+  last, a bus's level driving a game parameter.
+- **A bus's sends built, test-first** (step 6a, `ade738c`): `Bus.addSend(to:, options:)` sends a copy of a bus's mix
+  into another bus, its return, at a level of its own, after the bus's fader by default (the owner's "Post-fader
+  (Recommended)") or before it; `insertSend` from after one of the bus's effects; `removeSend` and `sendCount`. A send
+  that would close a loop is refused, where the graph would mute both buses with no error. Below it, the lower tier's
+  `EffectChain` takes taps, a node fed from a place in the chain without being in its path. 22 cases, each render held
+  to the bit to the same nodes wired by hand; 99 mutations, all caught.
+- **A voice is weighed through its bus's sends** (decision 103 amended, the owner's "Sum of the paths
+  (Recommended)"): a voice on a silent bus heard only through its reverb send was weighed 0, so it was never rendered.
+  A bus's weight is now the sum of every path from it to the output, as FMOD's audibility counts sends and returns.
+- **This reaches kyoten's audio (KYR-15):** one reverb or delay on a return bus serves every bus that sends into it,
+  each at its own amount, which is how a game shares a room's reverb among its sounds; the reverbs themselves are step
+  10.
+- **Next there:** 6b, the graph's input index and the compressor's key, so gunshots can lower footsteps by how loud they
+  are; then snapshots, game parameters, the built-in ones, and sfx's uses.
 
 **The Mac's session of 2026-12-23** (`@kama/audio`'s AUD-30, its second part's step 4: the cooldown, and a sound's
 definition as data). kyoten pulled to `2d2cbea`; the package stays on kama 0.9.1136 for KAUD-22, KR-532 still open at
