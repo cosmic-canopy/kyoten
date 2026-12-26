@@ -2865,8 +2865,9 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   proves, after the push. KYR-13's row has the order.
 
 **The Mac's session of 2026-12-23, its second, run on into 2026-12-25** (`@kama/audio`'s AUD-30, its second part's
-step 5: the lower tier's effects decided, the stereo panner, the biquad filter, and a bus's effects). kyoten pulled to `71340ea`; the package stays on
-kama 0.9.1136 for KAUD-22, KR-532 still open at kama's `b57009a6`.
+step 5: the lower tier's effects decided, the stereo panner, the biquad filter, a bus's effects, the compressor and the
+meter). kyoten pulled to `71340ea`, and to `7a6026c` at its end; the package stays on kama 0.9.1136 for KAUD-22, KR-532
+still open at kama's `b57009a6`.
 - **CI's red on `918e297` explained** (`e44b5ae`): sfx's render 254 instructions a second of audio over its record on
   CI's Linux (0.00076 %), with no work added. Counted in a Linux container with symbols kept, clang inlined kama's
   access check into the engine's `Samples.writeRuns` and compiled three other functions otherwise. CI's count is the
@@ -2962,7 +2963,36 @@ kama 0.9.1136 for KAUD-22, KR-532 still open at kama's `b57009a6`.
 - **This reaches kyoten's audio (KYR-15):** a game can put Web Audio's compressor on any bus, as a master limiter or on
   a bus of loud sounds, and hear what Chrome and Edge render on every platform; ducking, step 6, will drive this kernel
   from a sidechain.
-- **Next there:** CI on `3ec0dba`, sfx's use of the compressor asked with that cost, then step 5e, meters.
+- **CI on `3ec0dba`:** Linux red on the two instruction records alone, the loop's 375 a second of audio over and
+  sfx's 13,134, the compressors' count reset at each quantum's start and the dispatch's new arm, no compressor's work;
+  Windows and macOS green. Both recorded from CI's counts.
+- **sfx's master compressor** (`3ce89eb`), the owner's "On the master (Recommended)", asked with its cost: sfx's whole
+  mix through WebKit's kernel before the destination, where a game puts its master compressor. Its golden recorded
+  again; on CI's Linux its render counts 55 % more instructions, the kernel's own work, recorded with that reason
+  (`d430ab8`), whose run is green on all three jobs.
+- **The owner's choices for meters** (the package's decision 132), asked once FMOD's, Wwise's, Godot's, Unity's and
+  Unreal's meters and Web Audio's `AnalyserNode` were read: a meter is a node that passes its input through, its
+  ballistics run on the audio side a quantum at a time, since a game reading once a frame sees one quantum of six (the
+  owner asked for the problem to be explained first, then "I will take your rec"); a bus takes one after its level when
+  its options ask; a peak and an RMS a channel and the loudest; IEC 60268-18's release of 20 dB in 1.7 s and the VU
+  meter's 0.3 s to 99 %; `audio::MeterNode`, which a metered bus hands out.
+- **The meter built, test-first** (`677f23e`): `MeterNode` and `MeterOptions`, `BusOptions.meter`, `Bus.meter()`, and
+  `MixerOptions.master` for the master's level, glide and meter. 21 cases, each run held bit for bit at every quantum
+  to a float64 reference of the formulas and to the standards' own figures, 14 of the 17 first written red against a
+  stub; its golden, one hash on every leg; five bus cases, the bus's and the master's meter read as one wired by hand;
+  81 mutations, 79 caught and two equivalent, eight of them caught only once two cases were added and four extended.
+  Found in the build: a value the render sets, as the compressor's `reduction`, was compared with a snapshot a make left
+  stale, so a meter whose first reading matched what the memory under it last held read its make's 0; it compares with
+  the value held now. The engine carries the meter whatever a game makes: 1.1 to 1.5 KB after brotli in each copy of
+  the engine a web build holds, and 8 B a context. The package's gate green on the Mac in 44 min.
+- **Its cost in a game's mix,** measured in the Linux container: one on sfx's master took its scene's instructions up
+  6.8 %, about 3.3 million a second of audio: its ballistics a third, the extra mix of the master's level into it about
+  two fifths, and its readings crossing as parameters a fifth.
+- **This reaches kyoten's audio (KYR-15):** a game can meter any bus or the master, peak and RMS, per channel and the
+  loudest, read once a frame while the ballistics run at the audio's own rate, so a mixer's meters, a loudness check
+  in a game's own test, or gameplay that follows its music's level reads what was heard between its frames.
+- **Next there:** CI on the meter's commit, sfx's use of the meter asked with its cost measured, then step 6, the mix:
+  sends and returns, ducking, and game parameters.
 
 **The Mac's session of 2026-12-23** (`@kama/audio`'s AUD-30, its second part's step 4: the cooldown, and a sound's
 definition as data). kyoten pulled to `2d2cbea`; the package stays on kama 0.9.1136 for KAUD-22, KR-532 still open at
