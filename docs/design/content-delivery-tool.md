@@ -2240,3 +2240,24 @@ manifest holds its hash; the id's scheme is still open.
     `src/loaders/gltf.kama:3015-3018`), so no case can reach it.
   - **What follows:** GFX-2's switch, under which the loader decodes no image, is the Linux box's (FIRST-SLICE's
     Next); the reader sets it at the bump that takes it.
+- **2026-12-25, built: question 49, the files a glTF document names** (the entry above, "What it changes";
+  kama-graphics GFX-24, `bd164cd`).
+  - **`GLTFDocument.files()`** lists each file a model names as `parse` asks its `Resolver` for it, each buffer's and
+    then each image's, its percent-escapes decoded, each once where it is first named, as the model writes it,
+    relative to the model. A data URI, an image held in a buffer view and a GLB's BIN chunk name none, nor does an image
+    `parse` never reads from a file: one whose uri does not parse or decode, or one that keeps an extension
+    glTF-Validator keeps. An image the resolver cannot give is listed, since `parse` asks for it. The document read
+    still reads no image, so a missing image is the build's to refuse.
+  - **One list, so the two cannot part:** what tells a file's uri from a data URI, and which extensions glTF-Validator
+    keeps, move from the loader's half with a GPU into the document's GPU-free read, `src/loaders/gltf/file.kama`, two
+    new beside them, `uriKindOf` and `schemeColon`; `fileUriOf` names the uri of an image `parse` reads from a file, and
+    the loader reads one through it alone. The document read lists each path it hands its resolver for a buffer, then
+    each image's that `fileUriOf` names.
+  - **Tested:** kama-graphics' tests went from 1,803 cases to 1,807, natively in debug on its pin, 0.9.1232, each new
+    case holding `files()` to what a `parse` of the same file asked its resolver for: two buffers and two images, one
+    percent-encoded and one the resolver cannot give; a path named twice, listed once; a BIN chunk, data URIs and an
+    image in a buffer view naming none; and the images `parse` never reads from a file. The corpus case holds each of
+    its 58 files the same way, 47 files named. On a stub listing nothing the three cases naming a file and the corpus
+    case failed. Its 20 mutations were each caught. `examples/inspect` builds debug and release with no WebGPU, and the
+    library's cube's web code is 226,474 B, as its record holds, since it imports no loader.
+  - **What follows:** kyoten's c5 at the bump that takes it (FIRST-SLICE's Next).

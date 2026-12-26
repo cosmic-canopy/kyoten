@@ -432,6 +432,15 @@
       "js": 22291,
       "code": 405960,
       "why": "KYR-10's questions 48 and 47 (the 101st session), pushed together (content-delivery-tool.md § Decided, 2026-12-25): Material's side, Front, Back or Double, which the platform sets on the library material it makes and sameMaterialAs compares, and ModelReader naming each map a model's material holds as kyoten drops it. 752 B more in the wasm and 72 B less in the JS, measured at the bump to kama-graphics c33355c to the byte. Every game links the drawing's materials and the model reader, though the hello cube names no model."
+    },
+    {
+      "date": "2026-12-25",
+      "kama": "0.9.1232+g94f35abb",
+      "emcc": "7.0.4",
+      "wasm": 386690,
+      "js": 22341,
+      "code": 409031,
+      "why": "The bump to kama-graphics bd164cd and @kama/gpu 0.1.1 (the 102nd session; rendering.md § Decided, 2026-12-25, and content-delivery-tool.md § Decided, 2026-12-25, question 49): each map sampled at its own texture coordinate set (6546948), the package on kama 0.9.1232 with @kama/gpu ^0.1.1 (443bb92), a material's settings grown after a render drawn at the next (86f922f), a texture's transform, three.js r187's, every library map drawn through it, with glTF's KHR_texture_transform read (b85c8b2), and GFX-24, the files a glTF document names (bd164cd). The hello cube names no model and no map, but links the library's materials. 3,021 B more in the wasm and 50 B more in the JS, against the entry before, measured at kama-graphics c33355c, kyoten's code unchanged since."
     }
   ]
 }
