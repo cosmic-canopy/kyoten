@@ -7583,37 +7583,68 @@ commit:
     - Every tree is clean and as pushed, and `tools/siblings.sh overridden` passes. `check` warns that kama-gpu is at
       `62e1259` and kama-graphics at `b85c8b2`, where `.siblings` records `3699981` and `b8df3a7`, as expected until
       the Windows box's bump.
+- **Its fourth session of 2026-12-25: the mutations of `86f922f` and `b85c8b2`, and JPEG begun.**
+  - **At its start,** every tree was clean and level with its origin. kama's `dev` was at `2fab453c`, as at the
+    readying, so item 2 still waits and the pin stays 0.9.1232. `kg-probe` was current, so item 3 had nothing to do.
+  - **Item 1, run 51871335584 on `b85c8b2`:** green on Linux, Windows and macOS.
+  - **Item 4, the mutations** (rendering.md § Decided, 2026-12-25, both built entries): 158 run on the four
+    worktrees, each on the case it proves, 144 caught at once. The 11 misses that a test can notice were sharpened
+    (kama-graphics `88f1d50`, tests alone, 1,738 cases natively in debug, none failed), each then caught. Three of
+    `86f922f`'s are not caught, since each changes only the work a render does. three.js r187 counts active uniform
+    buffers and their bytes in `info.memory`, which `RenderInfo` does not: a point for the owner. The lists and
+    results are `.scratch/kg-tools/muts-sb.py`, `muts-xf-*.py` and `results/2026-12-25d` and `e`.
+  - **JPEG's three questions, decided** (the owner: "glTF's set now, rest later (Recommended)", "Refuse, as PNG
+    (Recommended)", "One request, every leg (Recommended)"; rendering.md § Decided, 2026-12-25; `@kama/image`'s
+    decision 9, with IMG-15 filed for CMYK, YCCK and lossless).
+  - **Built, IMG-4's steps 1 to 6** (kama-image `50ad99c` to `2f3b3ce`; rendering.md § Decided, 2026-12-25, the
+    built entry), each red first, each held byte for byte to libjpeg-turbo 3.2.2 built without SIMD:
+    - the reference, `tools/reference/jpeg.sh`, its answers committed, on 47 fixtures crafted by cjpeg, some on scan
+      scripts of their own, or derived from them by `derive-jpeg.mjs`;
+    - the decode request, `image::DecodeRequest`, polled as `@kama/gpu`'s requests are, the web refusing as
+      `Unsupported` until step 9 and the native decoder adding nothing to a web build;
+    - natively, grey; three components with the colour model as `default_decompress_parms` guesses it; chroma
+      subsampled at any whole factor, upsampled as `jinit_upsampler` chooses; restart intervals; and sequential files
+      of several scans and progressive files, with block smoothing;
+    - 2,956 cases natively in debug and release and on wasm under node in debug at step 6, none failed, and 2,964
+      natively in debug once its cases were sharpened;
+    - step 6's 58 mutations on `../ki-mut` to `../ki-mut4`, 54 caught, three of them once two fixtures were added, and
+      four not caught, each recorded: one equivalent, three differing only on files cjpeg never writes, which step 7
+      holds.
+  - **This session's commits were corrected before any push:** each carried another co-author line than the
+    repositories' history uses, and each was amended to `Claude Opus 5.5`, its tree unchanged; the hashes here are the
+    amended ones.
 - **Next here,** each the owner's first where it is a decision:
-  1. **kama-graphics' run 51871335584 on `b85c8b2`,** read first, and each later push's as the work goes. No push
-     lands while a run it would cancel is in progress. A leg red for want of anisotropy goes to the owner before its
-     case is skipped by name with a guard. One red on a threshold alone is fixed by a push, each far row's spread read
-     from its annotation. A job dropped again waits for the next push;
+  1. **the pushes' CI,** each read as the work goes: kama-graphics' `88f1d50`, tests alone, and kama-image's seven
+     commits, `1653f6c..2f3b3ce`. No push lands while a run it would cancel is in progress. A leg red for want of
+     anisotropy goes to the owner before its case is skipped by name with a guard. One red on a threshold alone is
+     fixed by a push, each far row's spread read from its annotation. A job dropped again waits for the next push;
   2. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
      each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then;
   3. **the other 92 at the readying,** `node .scratch/kg-tools/corpus/run92.mjs` once `kg-probe` is rebuilt on the
      tree, its tally held to this session's or each change answered;
-  4. **the mutations of `86f922f` and `b85c8b2`,** after their push, on the worktrees `../kg-mut` to `../kg-mut4`, each
-     on the fixture of the case it proves, the count in rendering.md's built entry: the renderer's re-read of a
-     material's settings, `settingsBuffer`, `uvTransform` and `drawnMatrix`, `addMat3`'s layout, the loader's
-     `transformDrawable`, `drawnSet`'s texCoord, `TextureKey` and `MapTransform`'s `sameAs`, and `gltfUvMatrix`'s
-     signs;
+  4. **IMG-4's step 7, refusals and limits** (`@kama/image`'s ROADMAP_DETAIL § IMG-4): the reference taught to record
+     libjpeg-turbo's refusal and its first warning, so a damaged fixture is held to its kind and byte; each refusal
+     `AGENTS.image.md` § Decided, 9 lists for it; and `partial: true`, libjpeg-turbo's picture of a file that ends
+     early, block smoothing's `prev_coef_bits_latch` with it. Then step 8, the request's shape, and step 9, the web's
+     decode through the browser, its options checked in the pinned browsers;
+  5. **`RenderInfo`'s memory counts,** whether it gains three.js r187's `info.memory` (its active uniform buffers and
+     their bytes, `Info.js:113-114`), which would catch one of `86f922f`'s three mutations not caught: the owner's.
 
-  **A kyoten gate run here** checks kama-graphics and kama-gpu out at `.siblings`' `b8df3a7` and `3699981` first,
-  detached, as CI does, until the Windows box's bump. kama-graphics' own work stays on its `main`.
+  **A kyoten gate run here** checks kama-graphics and kama-gpu out at `.siblings`' `c33355c` and `3699981` first,
+  detached, as CI does, the Windows box having bumped kyoten to `c33355c`. kama-graphics' own work stays on its `main`.
 
   Then the texture path's rest, on PNG (rendering.md § Decided, 2026-12-22, the texture path's first four questions,
   "Settled with them"). Each glTF map is drawn as r187's `assignTexture` assigns it. With `aoMap` built, the maps glTF
   defines are drawn but the normal map, which FEATURES.md's Normal and bump maps row holds, its questions asked as it
-  starts. A map's `channel` and its transform are built (rendering.md § Decided, 2026-12-25). Next is JPEG,
-  `@kama/image`'s IMG-4, its questions asked as it starts; then KTX2, IMG-5. One flag to raise when it comes up:
-  `@kama/image`'s decode limit, 512 MiB in all, which a drawn PNG past it now meets as `IMAGE_DATA_INVALID`, read
-  against the largest images real models ship before any change is proposed. The other, kyoten's decode thrown away, is
-  the Windows box's bump's (§ Where it stands' Next). **Relayed by the owner** (§ Where it stands' Next):
-  `Material.settings` is a third program waiting on KR-532's step 2, and takes its `const` back only once the renderer
-  keeps a texture's state on the device itself, GFX-2's to settle (rendering.md § Decided, 2026-12-24, item 2), its
-  peers read and its questions asked when it starts. A question that comes up on the way is asked plainly, the problem
-  and the trade-offs first, with the peers surveyed. Before the first golden of a texture, the owner is asked how
-  Windows' WARP goldens get written.
+  starts. A map's `channel` and its transform are built (rendering.md § Decided, 2026-12-25). JPEG, `@kama/image`'s
+  IMG-4, is decided and built to step 6 natively; then KTX2, IMG-5. The decode limit, 512 MiB in all, stays: the
+  largest JPEG of the sample models is 4096 by 4096 (rendering.md § Decided, 2026-12-25). The other flag, kyoten's
+  decode thrown away, is the Windows box's bump's (§ Where it stands' Next). **Relayed by the owner** (§ Where it
+  stands' Next): `Material.settings` is a third program waiting on KR-532's step 2, and takes its `const` back only
+  once the renderer keeps a texture's state on the device itself, GFX-2's to settle (rendering.md § Decided,
+  2026-12-24, item 2), its peers read and its questions asked when it starts. A question that comes up on the way is
+  asked plainly, the problem and the trade-offs first, with the peers surveyed. Before the first golden of a texture,
+  the owner is asked how Windows' WARP goldens get written.
 
 ## A1, the hello cube: what "done" means
 

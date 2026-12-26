@@ -7323,6 +7323,17 @@ the chat that day.
   natively in debug, none failed, on the 4090 and on lavapipe. The cube's web code is 226,111 B, 481 B more, its
   record raised with the reason: `settingsBuffer`, new, 230 B before brotli, and `Renderer.materialGroup` 52 B more,
   against `443bb92` function by function.
+
+  **Proved by mutation** (the Linux box's fourth session of 2026-12-25): 13 mutations of the settings' buffer made
+  again, each run on the case it proves, 8 caught at once. Two misses were sharpened (kama-graphics `88f1d50`, tests
+  alone): a program's own material that binds no texture, its settings grown from 16 bytes to 32 after a render, draws
+  both colours at the next, where every case before had a texture, whose change made the group again anyway; then
+  `remade` never set and the group not made again for its new buffer were each caught. Three are not caught, since
+  each changes only the work a render does, never what it draws or reports: a buffer made again at every render, one
+  made again only where the settings grew (a larger buffer left bound where they shrink), and the version not
+  recorded, which writes the same bytes again. three.js r187 counts the active uniform buffers and their bytes in
+  `info.memory` (`src/renderers/common/Info.js:113-114`, `:377-403`), which `RenderInfo` does not, and which would
+  catch the second; whether it gains them is the owner's.
 - **2026-12-25, built: a texture's transform, every library map drawn through it, and glTF's `KHR_texture_transform`
   read** (kama-graphics `b85c8b2`; the owner's entry above). Each part was read in three.js r187 at source:
   - **the texture:** `offset()`, `repeat()`, `center()` and `rotation()`, `matrixAutoUpdate()` and `matrix()`, each with
@@ -7382,8 +7393,97 @@ the chat that day.
     - Chrome for Testing ran 1,804 cases in debug and in release, its 23 goldens matched on SwiftShader, and Firefox 160
       ran 1,779 in each, none failed;
     - the 92 corpus models gave 192 files, 139 SAME and 53 DEPARTS, where they gave 132 and 60;
-    - kyoten's engine and its tests check OK against the tree, 190 units and 219.
+    - kyoten's engine and its tests check OK against the tree, 190 units and 219;
+    - CI on `b85c8b2` green on Linux, Windows and macOS (run 51871335584).
+  - **Proved by mutation** (the Linux box's fourth session of 2026-12-25): 145 mutations of the texture, the shader's
+    matrix setting, the renderer and the loader, each run on the case it proves, 136 caught at once. The nine misses
+    were sharpened (kama-graphics `88f1d50`, tests alone, 1,738 cases natively in debug, none failed): a matrix about a
+    centre of (0.25, 0.75), offset (0.5, 0.25), repeat (2, 3) and 30 degrees held to r187's `setUvTransform`, where
+    about (0.5, 0.5) the centre's x for its y, or s for c in one term, gave the same matrix (five); an unlisted
+    transform giving a `texCoord` of 1, drawn at the map's own set (one); a listed transform whose first offset number
+    is past float32's range (one); and two maps of one image whose transforms differ by scale alone, and an offset of
+    [-0, 0], each a `Texture` of its own (two). Each was then caught: 145 of 145.
   - **The cube's web code** is 226,474 B, 363 B more, its record raised with the reason. By function against
     `86f922f`: `MeshStandardMaterial.settings` 2,262 B more before brotli, writing each map's matrix with its cos and
     sin inlined, `declared` 1,193 B more, `mapUv` 903 B and `Vec3Node.xy` 407 B, new, and `scaled` 109 B more, where
     `uv` is inlined (314 B), `shade` is 274 B less and `materialGroup` 200 B less; the data section 176 B more.
+- **2026-12-25, the owner: JPEG's three questions, as `@kama/image`'s IMG-4 started** (its decision 9; the entry of
+  2026-12-22 on JPEG decided the decoder itself). Each peer was read at source: libjpeg-turbo `a09e168` and its tags
+  3.1.0 (`20ade4d`), 3.1.4.1 and 3.2.2 (`1c00544`); Chromium `2f30725` (`jpeg_image_decoder.cc`) and its
+  libjpeg_turbo `de14267`; Firefox `5915073` (`image/decoders/nsJPEGDecoder.cpp`, `media/libjpeg/`); Godot `1d0a6fe`
+  (`modules/jpg/`); Bevy `e715d2d` (`bevy_image`, `bevy_asset`); three.js r187's `GLTFLoader` and `ImageBitmapLoader`;
+  and glTF 2.0 at KhronosGroup/glTF `748284c`. The models' JPEGs were read too: the frame header of each of
+  glTF-Sample-Assets' 298 JPEG textures, and every marker of the 315 distinct JPEGs of the sample models on disk.
+  - **What the decoder reads: glTF's JPEGs now, the browsers' rest later** ("glTF's set now, rest later
+    (Recommended)"). glTF allows SOF0, SOF1 and SOF2 alone, 8 bits, one component or three in YCbCr, and no DNL
+    (`Specification.adoc`, § JPEG Support), and every one of the 298 is such a file: 158 baseline, 140 progressive, 277
+    of three components and 21 grey, sampled 4:4:4 or 4:2:0, the largest MosquitoInAmber0.jpg at 4096 by 4096. Both
+    browsers decode through libjpeg-turbo's 8-bit API, Chromium's 3.1.0 and Firefox's 3.1.4.1, each with arithmetic
+    decoding compiled out (`D_ARITH_CODING_SUPPORTED` undefined in each `jconfig.h`), and that API refuses a lossy file
+    of another precision than 8 (`jdapistd.c:344-345`), so neither draws an arithmetic or a 12-bit file. Both convert
+    CMYK and YCCK (Chromium's `jpeg_image_decoder.cc:402-406`, Firefox's `nsJPEGDecoder.cpp:304-307`), and both build
+    the lossless process (Chromium's `BUILD.gn` lists `src/jdlossls.c`, Firefox's `src/wrapper/moz.build` its
+    `jdlossls-8.c`), which the 8-bit API reads at 2 to 8 bits (`jdapistd.c:334-341`). **Decided:** this row reads
+    SOF0, SOF1 and SOF2 at 8 bits, of one component or three; CMYK, YCCK and lossless at 2 to 8 bits are
+    `@kama/image`'s IMG-15, so the native leg reaches what the web draws; arithmetic coding and 12 bits are refused on
+    every leg, as both browsers refuse them. Godot refuses a precision past 8 too (`image_loader_libjpeg_turbo.cpp:56`).
+  - **A damaged file is refused, as a PNG is** ("Refuse, as PNG (Recommended)"; `@kama/image`'s decision 2).
+    libjpeg-turbo warns on a bad Huffman code, a scan's data cut short and junk before a marker, and reads on
+    (`jdhuff.c:368`, `:466`, `jdmarker.c:926`). Chromium counts those "Corrupt JPEG" warnings only to stop showing a
+    progressive file's passes (`jpeg_image_decoder.cc:614-616`, `:787-803`), Firefox draws what libjpeg-turbo gives,
+    and Godot keeps the image of any error that is not fatal, printing a warning (`image_loader_libjpeg_turbo.cpp:81-88`).
+    None of the 315 draws a warning from libjpeg-turbo 3.1.4.1's `djpeg`. **Decided:** natively a damaged file is
+    refused, naming what failed and at which byte, as a PNG is; `partial: true` gives libjpeg-turbo's picture of a file
+    that ends early, byte for byte. The web draws a damaged scan, since the browser's decode cannot be told to refuse
+    it: the two legs differ on damaged files alone. **Rejected:** libjpeg-turbo's picture by default, which would port
+    its recovery exactly (its resync at a restart marker, its filling after a premature marker) and depart from
+    decision 2 for JPEG.
+  - **A decode is one request on every leg** ("One request, every leg (Recommended)"; `@kama/image`'s decision 5's
+    request, checked once a frame). A program asks for a decode and checks it once a frame; natively the request is
+    answered at its first check, and on the web by the browser a frame or more later. Bevy's asset loaders are
+    asynchronous on every platform (`AssetLoader::load` returns a `ConditionalSendFuture`, `bevy_asset/src/loader.rs:43-48`),
+    three.js r187 waits on `createImageBitmap`'s promise through `ImageBitmapLoader`, and Godot decodes synchronously
+    everywhere (`modules/jpg/config.py`'s `can_build` true on every platform, its web build included). The native
+    decoder is built first, behind the request; until the browser's path is, a JPEG map on the web stays undrawn, in
+    `@kama/graphics`' `notDrawn()` as now, and the glTF loader taking a map whose image arrives after the load is
+    GFX-2's, asked when it starts. **Rejected:** a decode that returns at once natively beside a request on the web, two
+    paths for every program on both legs; kama's decoder on the web too, which reverses decision 5 for JPEG.
+  - **Settled with them, as decided already:** an ICC profile and Exif data are kept as their bytes and never applied
+    (`@kama/image`'s decision 1), as glTF requires ("If present, they MUST be ignored", and Exif "SHOULD be ignored");
+    36 of the 315 carry a profile and 18 an Exif orientation, each 1, upright. three.js r187 departs here: its
+    `GLTFLoader` hands images to `ImageBitmapLoader` with `{ premultiplyAlpha: 'none' }` alone
+    (`ImageBitmapLoader.js:73`), so the browser's default `colorSpaceConversion` and `imageOrientation` apply; the web
+    path asks the browser for the bytes as they are, each option checked in the pinned browsers when it is built. The
+    tests are held to libjpeg-turbo 3.2.2 built without SIMD: 3.1.0, 3.1.4.1 and 3.2.2 gave the same bytes on each of
+    319 files (the 315 and libjpeg-turbo's own test images, `-dct int`), and libjpeg-turbo's own tests expect the
+    integer path's output alike with SIMD and without, only the floating-point DCT's differing (`CMakeLists.txt:1080-1083`).
+    `DecodeLimits`' 512 MiB in all is not raised: a 4096 by 4096 JPEG is 64 MiB of RGBA.
+- **2026-12-25, built: `@kama/image`'s JPEG decoder natively, IMG-4's steps 1 to 6** (kama-image `50ad99c`,
+  `542b6ce`, `7c977da`, `1fac869`, `17cb86f`, `acf6b54` and `2f3b3ce`; the owner's entry above). Each step was written test-first
+  and is held byte for byte to libjpeg-turbo 3.2.2 built without SIMD, its answers written by `tools/reference/jpeg.sh`
+  and committed:
+  - **the reference:** 47 fixtures, made by cjpeg from eight crafted images, some on scan scripts of their own
+    (`tools/reference/scans/`), or derived from them by `derive-jpeg.mjs`: the standard's tables, the colour model's
+    markers, fill bytes before restart markers, and a DQT between scans. libjpeg-turbo decodes each with no warning;
+  - **the request:** `image::DecodeRequest`, polled as `@kama/gpu`'s requests are, `Ready` once and `Failed` with a new
+    kind, `Taken`, after it. On the web it is refused as `Unsupported` until step 9, and the native decoder adds nothing
+    to a web build;
+  - **the decoder:** grey and three components, the colour model as `default_decompress_parms` guesses it, chroma at
+    any whole factor upsampled as `jinit_upsampler` chooses, restart intervals, and sequential files of several scans
+    and progressive files, with block smoothing. Each part ports a libjpeg-turbo function, named in the code;
+  - **settled building it** (`AGENTS.image.md` § Decided, 9): the IDCT's arithmetic is a 64-bit host's; the standard
+    Huffman tables are a sequential file's alone, as libjpeg-turbo installs none for a progressive one; within one
+    scan's setup a table libjpeg-turbo refuses is refused before a warning it reads past; and block smoothing's quirk
+    in an image's last iMCU row is kept. What libjpeg-turbo warns of and reads past is refused, as decided above, and
+    step 7 holds each refusal with a fixture;
+  - **the counts:** 2,956 cases natively in debug and release and on wasm under node in debug at step 6, none failed,
+    and 2,964 natively in debug once its cases were sharpened. Each step was red first, its fixtures refused before
+    it. Step 5's three mutations and step 6's two of the quantization latch were each caught, one once a fixture was
+    added.
+  - **Proved by mutation** (`.scratch/img-tools/muts-jpeg6.py`): 58 mutations of step 6's progressive passes, block
+    smoothing and scan loop, 51 caught at once. Two fixtures on scan scripts of their own caught three more
+    (`2f3b3ce`): luma's AC01 sent whole beside AC coefficients at Al 2, and a 64 by 48 file whose bands stay at Al 4
+    and 3. Four are not caught, each recorded. `smoothing_ok` taking the coefficients past the first 9 is equivalent,
+    since smoothing with all 9 known estimates nothing. The standard tables in a progressive file, an end-of-band run
+    kept past a restart, and a correction bit applied where it is already set each differ only on a file cjpeg never
+    writes, and step 7 holds them.
