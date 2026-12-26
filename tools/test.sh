@@ -17,7 +17,8 @@
 #   - the kyoten tool (tools/kyoten/, built as `kyoten`) and its tests, one program that runs it on the fixture games
 #     in tools/kyoten/tests/fixtures/, a group at a time, each its own process and step (toolGroups), natively, with the spin and schedule fixtures' web builds, debug and release,
 #     run under node, and the spin fixture's page drawn in each browser tools/browsers.mjs names, debug and release,
-#     its frame held, and the bare fixture's, a world with nothing placed, beside it (a run that skipped a browser
+#     its frame held, and the bare fixture's, a world with nothing placed, beside it, and the meshed fixture's, a .glb's
+#     barrel and a .gltf's crate, the .gltf's buffer and image each fetched on its own (a run that skipped a browser
 #     where there is one fails); then the engine's JS held to the spin
 #     fixture's release build by tools/closure-names.mjs. The same program builds templates/hello-cube through the
 #     tool and holds the hello cube's frame (template_tests.kama): natively with no window, debug and release,
@@ -366,7 +367,7 @@ toolProgramCases() {
         "spin bare browser schedule requires drawn refusal staged hooked physical fence template example" \
         "$("$prog" --groups | tr -d '\r' | tr '\n' ' ' | sed 's/ $//')"
     gateCase "the tool's tests name each group's fixtures, group:fixture, one a line, in the order they run" \
-        "spin:spin bare:bare browser:spin browser:bare browser:filed schedule:schedule requires:requires requires:children requires:live requires:aimed requires:filed requires:modeled requires:meshed drawn:drawn refusal:lostdep refusal:names refusal:components refusal:processors refusal:zones refusal:nogen refusal:nopreload refusal:nested refusal:kinship refusal:misaimed refusal:misfiled refusal:unpacked staged:staged staged:unstaged staged:miswired staged:misstaged staged:wrongstage staged:farstaged hooked:mishooked physical:physical fence:fence fence:flags fence:jolted fence:tiers fence:engine template:hello-cube example:fps" \
+        "spin:spin bare:bare browser:spin browser:bare browser:filed browser:meshed schedule:schedule requires:requires requires:children requires:live requires:aimed requires:filed requires:modeled requires:meshed drawn:drawn refusal:lostdep refusal:names refusal:components refusal:processors refusal:zones refusal:nogen refusal:nopreload refusal:nested refusal:kinship refusal:misaimed refusal:misfiled refusal:unpacked staged:staged staged:unstaged staged:miswired staged:misstaged staged:wrongstage staged:farstaged hooked:mishooked physical:physical fence:fence fence:flags fence:jolted fence:tiers fence:engine template:hello-cube example:fps" \
         "$("$prog" --fixtures | tr -d '\r' | tr '\n' ' ' | sed 's/ $//')"
     gateCase "the tool's tests refuse a lone argument that is neither --groups nor --fixtures" "exit 2" \
         "$("$prog" --group > /dev/null 2>&1; echo "exit $?")"
@@ -977,6 +978,15 @@ if [ "$tool_built" = 1 ]; then
             echo "ok   filed in a browser: $held runs fetched its files, debug and release in each browser named"
         else
             echo "FAIL filed in a browser: $held runs fetched its files, where $browsed named, debug and release, want $((browsed * 2))"
+            failed=1
+        fi
+        # meshed's two models drawn on the page, the .gltf's buffer and image each fetched on its own
+        # (content-delivery-tool.md § Decided, 2026-12-26, question 50).
+        held="$(grep -c "^ok   meshed: in .*: the frame written is a PNG" "$OUT/tool-tests.log" || true)"
+        if [ "$held" = "$((browsed * 2))" ]; then
+            echo "ok   meshed in a browser: $held frames held, debug and release in each browser named"
+        else
+            echo "FAIL meshed in a browser: $held frames held, where $browsed named, debug and release, want $((browsed * 2))"
             failed=1
         fi
     fi

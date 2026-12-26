@@ -4,22 +4,24 @@
 // the frame as one line, `kyoten: frame <path> <base64 PNG>`, encoded by the browser's own encoder; the case writes it
 // to the path it named and holds it as the native leg holds its file. A browser runs at the device scale the gate hands
 // it, so the frame is the app's window size in the page's pixels. The bare fixture's legs run beside spin's, a world with
-// nothing placed whose frame is its background alone (bare_tests.kama), and the filed fixture's, its files fetched from
-// the tool's asset host (filed_tests.kama).
+// nothing placed whose frame is its background alone (bare_tests.kama), the filed fixture's, its files fetched from
+// the tool's asset host (filed_tests.kama), and the meshed fixture's, a .glb's barrel and a .gltf's crate drawn, the
+// .gltf's buffer and image each fetched on its own (modeled_tests.kama).
 
 import { core::println, std::collections::DynamicArray, std::fs::writeFile, std::fs::createDirAll, std::io::IoError,
          std::path::parent, std::fmt::Parseable, std::fmt::ParseError, std::encoding::base64::decode as base64Decode,
          std::encoding::base64::DecodeError,
          Tally, Setup, Pick, Ran, erase, linesAfter, ranAs, check, toTheGame, heldFrame, FrameSeen, frameAt, bareBrowserLeg,
-         filedBrowserLeg };
+         filedBrowserLeg, meshedBrowserLeg };
 
 export { browserTests, askBrowsers, scaleIn, written, clipped };
 
-// Its fixtures: `spin`, and `bare` and `filed`, whose legs run beside spin's in each browser.
+// Its fixtures: `spin`, and `bare`, `filed` and `meshed`, whose legs run beside spin's in each browser.
 unsafe fn void browserTests(ref Tally t, ref Setup s, ref Pick p) {
     bool spin = p.fixture(name: "spin");
     bool bare = p.fixture(name: "bare");
     bool filed = p.fixture(name: "filed");
+    bool meshed = p.fixture(name: "meshed");
     if (!p.running()) { return; }
     if (!s.wasm()) { return; }
     if (s.browsers().isEmpty()) {
@@ -54,6 +56,10 @@ unsafe fn void browserTests(ref Tally t, ref Setup s, ref Pick p) {
         if (filed) {
             filedBrowserLeg(t: t, s: s, browser: browser, kind: kind, flags: given, release: false);
             filedBrowserLeg(t: t, s: s, browser: browser, kind: kind, flags: given, release: true);
+        }
+        if (meshed) {
+            meshedBrowserLeg(t: t, s: s, browser: browser, kind: kind, flags: given, release: false);
+            meshedBrowserLeg(t: t, s: s, browser: browser, kind: kind, flags: given, release: true);
         }
     }
 }
