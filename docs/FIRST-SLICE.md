@@ -7481,15 +7481,49 @@ commit:
       units and 219. Every tree is clean and as pushed, and `tools/siblings.sh overridden` passes. `check` warns that
       kama-gpu is at `62e1259` and kama-graphics at `6546948`, where `.siblings` records `3699981` and `b8df3a7`, as
       expected until the Windows box's bump.
+- **Its third session of 2026-12-25: kama-graphics' pin moved, and `KHR_texture_transform` decided and built.**
+  - **At its start,** kyoten was fast-forwarded to the Mac's `a7c87ef`, and every other tree was level with its
+    origin. kama's `dev` was at `9de9525c`, as at the readying, so item 2 still waits and kyoten's pin stays 0.9.1232.
+  - **Item 1, run 51843301662 on `6546948`:** green.
+  - **kama-graphics' pin, decided and built** (the owner: "0.9.1232, first (Recommended)"; rendering.md § Decided,
+    2026-12-25, both entries; kama-graphics `443bb92`): every manifest names kama `>=0.9.1232` and `@kama/gpu`
+    `^0.1.1`, `GLTF.scenes()` and `materials()` give their lists by value, and KY-85's workaround is gone. One refusal
+    of 0.9.1232's is fixed on kama's `dev` and not on the pin, filed as KAMA_GAPS KY-97 and worked around in the tests.
+  - **A material's settings buffer made again where its settings grow** (kama-graphics `86f922f`; rendering.md §
+    Decided, 2026-12-25, its built entry), found reaching the transform: an `aoMap` set after a render drew
+    unoccluded.
+  - **A texture's transform, decided** (the owner: "Always, as three.js (Recommended)"; rendering.md § Decided,
+    2026-12-25). The question was when a map's matrix is applied: always, as three.js and Bevy, or only in a material
+    that has one, as Filament and glTFast, each read at source.
+  - **Built** (kama-graphics `b85c8b2`; rendering.md § Decided, 2026-12-25, the built entry): the transform on
+    `Texture` under r187's names, each library map sampled through its texture's matrix, a material's settings
+    re-read whenever its group is not current, and the loader reading `KHR_texture_transform` where the file lists it,
+    and a file that requires it. Settled building it, and reported in the entry: `matrix()` is not written back by a
+    render, and a malformed listed transform leaves its map undrawn and the file read, where cgltf refuses the file.
+    - Chrome for Testing's debug leg overflowed the web's 256 KiB stack in the glTF readers, the numbers held in each
+      map taking their frames 21 KB past what they were. Each map now holds its transform behind one pointer, and the
+      readers' frames are 17.4 KB smaller than before the change.
+    - 1,734 cases natively in debug, none failed, on the 4090 and on lavapipe. Chrome for Testing ran 1,804 in debug and
+      in release, its 23 goldens matched, and Firefox 160 ran 1,779 in each.
+    - The 92 corpus models gave 139 SAME and 53 DEPARTS, where they gave 132 and 60, each changed line answered:
+      `results/2026-12-25c/run92-transform.out` in `.scratch/kg-tools/`.
+    - The cube's web code is 226,474 B: 481 B more at the buffer's fix and 363 B more at the transform, each record
+      raised with its reason, traced by function.
+    - kyoten's engine and its tests check OK against the tree, 190 units and 219.
 - **Next here,** each the owner's first where it is a decision:
-  1. **kama-graphics' run 51843301662 on `6546948`,** read first, and each later push's as the work goes. No push
-     lands while a run it would cancel is in progress. A leg red for want of anisotropy goes to the owner before its
-     case is skipped by name with a guard. One red on a threshold alone is fixed by a push, each far row's spread read
-     from its annotation. A job dropped again waits for the next push;
+  1. **kama-graphics' run on `b85c8b2`,** once it is pushed at the owner's word, read first, and each later push's as
+     the work goes. No push lands while a run it would cancel is in progress. A leg red for want of anisotropy goes to
+     the owner before its case is skipped by name with a guard. One red on a threshold alone is fixed by a push, each
+     far row's spread read from its annotation. A job dropped again waits for the next push;
   2. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
      each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then;
   3. **the other 92 at the readying,** `node .scratch/kg-tools/corpus/run92.mjs` once `kg-probe` is rebuilt on the
      tree, its tally held to this session's or each change answered;
+  4. **the mutations of `86f922f` and `b85c8b2`,** after their push, on the worktrees `../kg-mut` to `../kg-mut4`, each
+     on the fixture of the case it proves, the count in rendering.md's built entry: the renderer's re-read of a
+     material's settings, `settingsBuffer`, `uvTransform` and `drawnMatrix`, `addMat3`'s layout, the loader's
+     `transformDrawable`, `drawnSet`'s texCoord, `TextureKey` and `MapTransform`'s `sameAs`, and `gltfUvMatrix`'s
+     signs;
 
   **A kyoten gate run here** checks kama-graphics and kama-gpu out at `.siblings`' `b8df3a7` and `3699981` first,
   detached, as CI does, until the Windows box's bump. kama-graphics' own work stays on its `main`.
@@ -7497,22 +7531,16 @@ commit:
   Then the texture path's rest, on PNG (rendering.md § Decided, 2026-12-22, the texture path's first four questions,
   "Settled with them"). Each glTF map is drawn as r187's `assignTexture` assigns it. With `aoMap` built, the maps glTF
   defines are drawn but the normal map, which FEATURES.md's Normal and bump maps row holds, its questions asked as it
-  starts. A map's `channel` is built (rendering.md § Decided, 2026-12-25). Next is `KHR_texture_transform`, whose
-  `texCoord` sets the channel, as r187's `extendTexture` (`GLTFLoader.js:2093-2107`); then JPEG, `@kama/image`'s
-  IMG-4, its questions asked as it starts; then KTX2, IMG-5. One flag to raise when it comes up: `@kama/image`'s
-  decode limit, 512 MiB in all, which a drawn PNG past it now meets as `IMAGE_DATA_INVALID`, read against the largest
-  images real models ship before any change is proposed. The other, kyoten's decode thrown away, is the Windows box's
-  bump's (§ Where it stands' Next). **Relayed by the owner** (§ Where it stands' Next): `Material.settings` is a third
-  program waiting on KR-532's step 2, and takes its `const` back only once the renderer keeps a texture's state on the
-  device itself, GFX-2's to settle (rendering.md § Decided, 2026-12-24, item 2), its peers read and its questions asked
-  when it starts.
-  **kama-graphics' own pin** waited at 0.9.1126 for `@kama/gpu` 0.1.1 (§ Where it stands), since 0.9.1156 and later
-  refuse the 0.1.0 its tests installed. 0.1.1 is published (2026-12-25), so the pin can move. It moves as a commit of
-  its own: its tests install 0.1.1 from the registry, the loader's KY-85 workaround goes, and `GLTF.scenes()`,
-  `materials()` and `meshes()` give writable handles as `cameras()` does (probed 2026-12-16; the built entry of step
-  1d's third part). The version it moves to is the owner's, asked as it starts. A question that
-  comes up on the way is asked plainly, the problem and the trade-offs first, with the peers surveyed. Before the first
-  golden of a texture, the owner is asked how Windows' WARP goldens get written.
+  starts. A map's `channel` and its transform are built (rendering.md § Decided, 2026-12-25). Next is JPEG,
+  `@kama/image`'s IMG-4, its questions asked as it starts; then KTX2, IMG-5. One flag to raise when it comes up:
+  `@kama/image`'s decode limit, 512 MiB in all, which a drawn PNG past it now meets as `IMAGE_DATA_INVALID`, read
+  against the largest images real models ship before any change is proposed. The other, kyoten's decode thrown away, is
+  the Windows box's bump's (§ Where it stands' Next). **Relayed by the owner** (§ Where it stands' Next):
+  `Material.settings` is a third program waiting on KR-532's step 2, and takes its `const` back only once the renderer
+  keeps a texture's state on the device itself, GFX-2's to settle (rendering.md § Decided, 2026-12-24, item 2), its
+  peers read and its questions asked when it starts. A question that comes up on the way is asked plainly, the problem
+  and the trade-offs first, with the peers surveyed. Before the first golden of a texture, the owner is asked how
+  Windows' WARP goldens get written.
 
 ## A1, the hello cube: what "done" means
 

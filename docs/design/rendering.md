@@ -7242,3 +7242,148 @@ the chat that day.
     (`uw2`), and the emissive map read at set 0 (the case put every map on a set of its own past 0). The replaced map's
     case was red first without the textures read again at a version's move, which showed that read is needed to draw
     right: a material's first draw holds no texture yet, so without it a channel moved later goes unseen.
+- **2026-12-25, the owner: kama-graphics' own pin moves to 0.9.1232, kyoten's, first, as a commit of its own**
+  ("0.9.1232, first (Recommended)"; asked as the Linux box's session began, `@kama/gpu` 0.1.1 published that day). The
+  package's pin waited at 0.9.1126, since 0.9.1156 and later refuse the `@kama/gpu` 0.1.0 its tests installed (the
+  entry of 2026-12-24, question 44, item 3). A package's `"kama"` minimum above kyoten's pin would leave kyoten unable to
+  take it until kyoten's own bump, and kyoten's engine already checked clean against the package on 0.9.1232. Moved
+  first, so `KHR_texture_transform`'s cases are written on the compiler kyoten builds them with. **Rejected:** the move
+  after `KHR_texture_transform`, its cases written on a compiler about to be left; and 0.9.1332, kama's `dev` that day,
+  its minimum above kyoten's pin, and the KR-532 arc's rules past 0.9.1232 (33 of `nodes.kama`'s operators) before it.
+- **2026-12-25, the owner: a texture's transform is on the texture, as three.js, and every library map is drawn through
+  it always** ("Always, as three.js (Recommended)"; asked as GFX-2's second part reached `KHR_texture_transform`, the
+  texture path's next after a map's `channel`). glTF gives a transform for each map, `offset`, `rotation`, `scale` and
+  a `texCoord`, so where it lives follows from the texture path's first question (the entry of 2026-12-22: a texture's
+  settings are on the texture, under three.js' names): `offset`, `repeat`, `center`, `rotation`, `matrixAutoUpdate` and
+  `matrix`, r187's `Texture` (`src/textures/Texture.js:193-240`), its matrix r187's `Matrix3.setUvTransform`. The
+  question was when the matrix is applied: to every map, at the identity too, or only in a material that has a
+  transform, compiled in where it does.
+  - **Decided:** always, as r187: a library map's `TextureNode`, given no coordinate of the program's, multiplies its
+    `uv` by its texture's matrix (`src/nodes/accessors/TextureNode.js:190`, `this.setUpdateMatrix( uvNode === null );`,
+    and `:480-482`, `uvNode = this.getTransformedUV( uvNode );`). Each map costs a `mat3x3f` in its material's settings,
+    48 bytes, and a multiply a sample, and a transform that starts to move compiles nothing again: a scrolling texture,
+    or one `KHR_animation_pointer` animates. A multiply by the identity is exact, so every frame drawn before it is
+    drawn the same.
+  - What the peers do, each read at source:
+    - three.js r187 keeps the transform on each texture and applies it always, as above. Its uniform is one for the
+      texture (`_getMatrixUniform`, `TextureNode.js:368-384`), updated as each object is drawn, `if (
+      texture.matrixAutoUpdate === true ) texture.updateMatrix();`.
+    - Filament `e617d5e` keeps a matrix for each map, `baseColorUvMatrix` and the others, and multiplies it in only
+      where the material's key says some map has one: `bool hasTextureTransforms = sgConfig.diffuse_texture.has_transform
+      || …` (`libs/gltfio/src/AssetLoader.cpp:1621`), then `if (config.hasTextureTransforms) { shader += "baseColorUV =
+      (vec3(baseColorUV, 1.0) * materialParams.baseColorUvMatrix).xy;\n"; }`
+      (`libs/gltfio/src/JitShaderProvider.cpp:161-163`).
+    - glTFast `fdb5805` keeps a scale and translation for each map, `baseColorTexture_ST`, and a rotation beside it,
+      and compiles them in only behind a keyword, `if (hasTransform) { material.EnableKeyword(TextureTransformKeyword);`
+      (`Runtime/Scripts/Material/MaterialGenerator.cs:386-470`, `"_TEXTURE_TRANSFORM"`).
+    - Bevy `f9a0441` keeps one transform for a material, `pub uv_transform: Affine2` ("The transform applied to the UVs
+      corresponding to `ATTRIBUTE_UV_0` on the mesh before sampling", `crates/bevy_pbr/src/pbr_material.rs:805-806`),
+      applies it always, `var uv = (uv_transform * vec3(in.uv, 1.0)).xy;`
+      (`crates/bevy_pbr/src/render/pbr_fragment.wesl:131`), and takes it from the base color map alone: "Only texture
+      transforms on base color textures are supported, but {material_name} … has a texture transform on
+      {texture_name} …, which will be ignored." (`crates/bevy_gltf/src/loader/gltf_ext/material.rs:153-155`).
+    - Godot `1d0a6fe` keeps one scale and offset for a material's first set and applies it always, `UV = UV *
+      uv1_scale.xy + uv1_offset.xy;` (`scene/resources/material.cpp:1224`); its glTF importer takes the base color
+      map's offset and scale and no rotation (`modules/gltf/gltf_document.cpp`, `_set_texture_transform_uv1`).
+  - **Rejected:** a transform compiled in only where a material has one, as Filament and glTFast, which costs a
+    material nothing while it has none, and compiles each material sampling a texture again the first time its
+    transform leaves the identity, a hitch where an animation starts, two programs a material. One transform for a
+    material, as Bevy and Godot, cannot draw a file whose maps are transformed apart, as TextureTransformMultiTest's
+    are.
+- **2026-12-25, built: kama-graphics' pin at 0.9.1232, with `@kama/gpu` 0.1.1** (kama-graphics `443bb92`; the owner's
+  entry above). Every manifest's `"kama"` minimum is `>=0.9.1232` and names `@kama/gpu` `^0.1.1`, and each lock moved
+  that package alone.
+  - **What 0.9.1232 asked of it:**
+    - The library: `GLTF.scenes()` and `materials()` give their lists by value, as `cameras()` does, since a handle
+      copied out of a `const` place is read-only (KR-531, 0.9.1156), so the `const ref` lists they gave let a program
+      change nothing it reached (the built entry of step 1d's third part, probed 2026-12-16). `meshes()` keeps its
+      `const ref` list, a `GLTFMesh` being a resource that is not copied, whose primitives give writable handles. The
+      loader's `copied`, KY-85's workaround, is gone, 0.9.1157 having fixed it.
+    - The tests program's 20 refusals: the helpers handing back a loaded file's handles take `ref GLTF`, and a few
+      reads are `const` locals. One is kama's: 0.9.1232 refuses a named `Shared` of a contract stored with `give`
+      through a `ref` method's place, as a give out of a field. 0.9.1126 and kama's `dev` at 0.9.1332 store it, so it is
+      fixed upstream, not on the pin, filed as KAMA_GAPS KY-97 and worked around in the tests' `setStandIn`.
+  - **Measured on 0.9.1232:**
+    - natively in debug, 1,712 cases, none failed, on the 4090 and on lavapipe;
+    - Chrome for Testing ran 1,782 in debug and in release, its 23 goldens matched on SwiftShader, and Firefox 160 ran
+      1,757 in each, none failed;
+    - the other 92 sample models as at `6546948`, 192 files, 60 DEPARTS and 132 SAME, `results92.txt` byte for byte;
+    - kyoten's engine and its tests check OK against the tree, 190 units and 219.
+  - **The cube's web code** is 225,630 B, 2,091 B more, all wasm, the JS the same, its record raised with the reason.
+    `6546948`'s sources with gpu 0.1.1 measure 223,517 B on 0.9.1126 and 225,630 B on 0.9.1232, so the compiler is all
+    of it. By function: clang inlines kama's code differently, most into `Cube.render` (98,778 B to 106,113 B raw), and
+    0.9.1156's access checks of a `const` place add `kama_access_scan`'s 263 B and `kama_panic_own`.
+- **2026-12-25, built: a material whose settings grow after a render draws them at the next** (kama-graphics `86f922f`;
+  found reaching `KHR_texture_transform`, whose matrices grow a material's settings with each map). A material's
+  settings' buffer was made at their first size and written again in place, so a `MeshStandardMaterial` drawn with no
+  `aoMap` and given one after a render, its `aoMapIntensity` taking its settings from 48 bytes to 64, drew unoccluded
+  at the next. A buffer of their size is made in its place where they grew or shrank, and its group with it. The case
+  was red first: a white material under an ambient light of 2, its `aoMap` set after the render, draws at the next
+  what the same material draws under that light times its occlusion, and the renderer reports nothing. 1,715 cases ran
+  natively in debug, none failed, on the 4090 and on lavapipe. The cube's web code is 226,111 B, 481 B more, its
+  record raised with the reason: `settingsBuffer`, new, 230 B before brotli, and `Renderer.materialGroup` 52 B more,
+  against `443bb92` function by function.
+- **2026-12-25, built: a texture's transform, every library map drawn through it, and glTF's `KHR_texture_transform`
+  read** (kama-graphics `b85c8b2`; the owner's entry above). Each part was read in three.js r187 at source:
+  - **the texture:** `offset()`, `repeat()`, `center()` and `rotation()`, `matrixAutoUpdate()` and `matrix()`, each with
+    its `…Mut()`, under r187's names and defaults (`src/textures/Texture.js:193-240`), each change moving its
+    `version()`, and `updateMatrix()`, r187's `Matrix3.setUvTransform`;
+  - **the shader:** each library map is sampled at its channel's coordinates times its texture's matrix, as r187's
+    `getTransformedUV`, `return this._getMatrixUniform().mul( vec3( uvNode, 1 ) ).xy;` (`TextureNode.js:341-344`), a
+    `mat3x3f` named `<map>Transform` in the material's settings just before the map, 48 bytes, each column padded as
+    WGSL lays it out. `MaterialSettings.addMat3`, `NodeBuilder.uniformMat3` and `Vec3Node.xy()` are new. A program's
+    own `texture(name:, at:)` samples at `at` alone, as r187's `setUpdateMatrix( uvNode === null )` (`:190`);
+  - **the renderer:** a material's settings are read and written again whenever its group is not current, a texture
+    having changed too, not only when its version moved, so a transform moved after a render draws at the next;
+  - **the loader:** `KHR_texture_transform` is read where `extensionsUsed` lists it, as r187's `assignTexture` asks
+    (`examples/jsm/loaders/GLTFLoader.js:3521-3560`), and set on the map's texture as its `extendTexture`
+    (`:2091-2150`): `offset`, `scale` as `repeat`, `rotation`, and with a rotation glTF's T * R * S as the matrix,
+    `matrixAutoUpdate` off; its `texCoord` the channel in place of the map's. A file that requires it is read. Each
+    `Texture` the loader makes is one image, sampler, colour space, set and transform, so a transform that changes
+    nothing keeps the map's, as r187's #21819 return keeps it, and another transform of one image is a `Texture` over
+    its source, the departure already recorded where r187 clones a texture for each map. A transform the file does not
+    list is read for nothing, as r187 reads none.
+
+  **The drawn cases,** each compared with another draw, since a texture's first golden waits for the owner's answer on
+  WARP: an offset of (0.5, 0) on `Repeat` moves the quarters of a four-texel texture; a repeat of (2, 2) draws byte for
+  byte the quad whose UVs are scaled by 2; a rotation of 90 degrees about the centre on `ClampToEdge` turns the
+  quarters; a matrix set by hand with `matrixAutoUpdate` off draws as its offset; and the identity, its offset moved
+  after a render, draws moved at the next with nothing reported.
+
+  **Settled building it, and reported:**
+  - **`matrix()` is not written back by a render.** r187's renderer calls `texture.updateMatrix()` as each object is
+    drawn, so its `matrix` follows the four fields. Here a render computes the matrix it draws from them, and
+    `matrix()` holds what `updateMatrix()` or `matrixMut()` last wrote: `updateMatrix()` moves the texture's version,
+    as every change does, so a render writing it would make every textured material's group again every frame.
+  - **A malformed listed transform leaves its map undrawn,** an `offset` or `scale` not of two numbers, which
+    `issues()` names by the validator's rules as before (the entry of 2026-12-22, "Name it now"), or a number past
+    float32's range. The map stays in `notDrawn()` and the file is read. cgltf `85cd623` refuses such a file whole:
+    its transform's `offset` and `scale` go through `cgltf_parse_json_float_array(…, 2)`, which returns
+    `CGLTF_ERROR_JSON` where `tokens[i].size != size` (`cgltf.h:2844-2846`, `:3822`, `:3832`). r187 reads the array unchecked,
+    `texture.offset.fromArray( transform.offset );` (`GLTFLoader.js:2113`), whose `this.y = array[ offset + 1 ];`
+    (`src/math/Vector2.js:786`) is `undefined` for one number. A refusal here would break the three issue cases that
+    hold the 2026-12-22 decision.
+  - **The web's stack, found by Chrome for Testing's debug leg.** Each map held its transform's numbers inline, and the
+    debug web build's three material readers' frames grew 21 KB, overflowing the 256 KiB stack under the tests, where
+    natively the stack is 8 MiB. Each map now holds them behind one `Owned` pointer, and the readers' frames are 17.4 KB
+    smaller than before: `GltfMaterialExtensionsJson.deserialize` 27,776 B to 20,976 B, `GltfMaterialJson`'s 24,896 B
+    to 18,736 B and the list's 17,072 B to 12,672 B, read from each function's prologue. The new loader cases are a
+    function of their own, so their frame and the texture cases' are never on the stack together. KY-22 is why nothing
+    caught it sooner.
+  - **The corpus:** GlamVelvetSofa, SheenChair, SheenCloth and TextureTransformMultiTest are read where they were
+    refused. ClearCoatCarPaint and SheenWoodLeatherSofa are refused at their next required extension, and
+    ScatterStrengthThin-Walled is read, departing at `IMAGE_FEATURES_UNSUPPORTED` as the other Scatter models do (the
+    entry of 2026-12-21). What each of these leaves in `notDrawn()` is another row's: clearcoat, sheen, specular,
+    transmission, normal maps, and two JPEGs. TextureTransformTest's nine maps are drawn, and it is vendored in the
+    tests (CC0-1.0, by Microsoft).
+  - **The counts,** on 0.9.1232:
+    - 3, then 6, then 5 cases red first on stubs, the texture's API, the mat3 setting and the loader;
+    - 1,734 cases natively in debug, none failed (1,715 before), on the 4090 and on lavapipe;
+    - Chrome for Testing ran 1,804 cases in debug and in release, its 23 goldens matched on SwiftShader, and Firefox 160
+      ran 1,779 in each, none failed;
+    - the 92 corpus models gave 192 files, 139 SAME and 53 DEPARTS, where they gave 132 and 60;
+    - kyoten's engine and its tests check OK against the tree, 190 units and 219.
+  - **The cube's web code** is 226,474 B, 363 B more, its record raised with the reason. By function against
+    `86f922f`: `MeshStandardMaterial.settings` 2,262 B more before brotli, writing each map's matrix with its cos and
+    sin inlined, `declared` 1,193 B more, `mapUv` 903 B and `Vec3Node.xy` 407 B, new, and `scaled` 109 B more, where
+    `uv` is inlined (314 B), `shade` is 274 B less and `materialGroup` 200 B less; the data section 176 B more.
