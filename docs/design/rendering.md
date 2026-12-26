@@ -7775,3 +7775,80 @@ the chat that day.
   - **Step 7b is done.** Step 7's rest, as FIRST-SLICE § The Linux box's Next lists it: 7c, `partial: true`; 7d,
     `DecodeLimits` held from the frame header; and 7e, the flip-and-cut sweep over every fixture, which reaches a
     JPEG's header alone now.
+- **2026-12-26, the owner: a JPEG cut between two scans gives the scans before the cut, and `isPartial()` is true where
+  any of the picture is missing** ("Scans before the cut (Recommended)" and "True if anything is missing
+  (Recommended)"; asked as `@kama/image`'s IMG-4 step 7c started, the Linux box's, the peers read at source). Decision 9
+  has `partial: true` give "libjpeg-turbo's picture of a file that ends early, byte for byte". A cut inside a scan's
+  coded data follows that. Two things it does not answer came up as 7c was laid out.
+  - **Decided:**
+    - a file that ends inside a segment between two scans, a table, a scan's header or any other, gives the picture of
+      the scans before it. The unfinished segment is not read. It is held to libjpeg-turbo on the file ended at that
+      segment's 0xFF. A file that ends before its first scan's header is whole is refused, as a PNG is that ends
+      before any image data;
+    - `isPartial()` is true where a scan was cut short, where a component was never sent, or where a progressive
+      file's coefficients are not all known in full. It is false where the end marker alone is lost, as a PNG's is
+      where `IEND` alone is.
+  - **Why libjpeg-turbo's own answer is not the rule there.** Its stock sources put a fake EOI at the file's end
+    (`fill_input_buffer` and `fill_mem_input_buffer`, `jdatasrc.c`), and its marker reader takes those bytes, FF D9 FF
+    D9, as the unfinished segment's own. Read from its source, a DHT cut in its counts sums past 256
+    (`JERR_BAD_HUFF_TABLE`), a DRI or an SOS cut in its length has a wrong one (`JERR_BAD_LENGTH`), and a progressive
+    SOS cut in its last three bytes has an impossible progression (`JERR_BAD_PROGRESSION`). Each refuses a file whose
+    scans before the cut are whole. A DHT cut in its symbols is read with made-up ones and the picture given. So the
+    answer turns on which byte the cut lands on. Measured on the reference's libjpeg-turbo, it refuses 228 of the 365
+    cuts inside a segment between the ten scans of `ycc420-33x29-progressive.jpg` (152 for a Huffman table, 27 for a
+    length, 13 for a component, 36 for a progression), and 48 of the 232 of `ycc420-33x29-sequential-each.jpg`, where
+    it draws 4 more from a scan header made of its fake EOI. In a photo those segments are a few hundred bytes in all.
+  - **What each reader does with a cut between two scans** (each read at source):
+
+    | Reader | A file that ends between two scans |
+    |---|---|
+    | Chromium (`jpeg_image_decoder.cc:634-642`), Firefox (`nsJPEGDecoder.cpp`) | the source suspends, with no fake EOI, and they "force output of the last full scan", once every component's DC is seen. Chromium then marks the decode failed when all the data has come (`:1335-1339`); what its page then shows was not read |
+    | wuffs (`f2828ab`) | on any error it applies the IDCT to what it holds and gives the picture, with "#truncated input" (`decode_jpeg.wuffs:945-985`) |
+    | zune-jpeg (zune-image `e9776f1`), not strict | logs the error and finishes with the scans it has (`handle_progressive_inter_scan_error`, `mcu_prog.rs:794-816`); strict, refused |
+    | libjpeg-turbo 3.2.2 (`1c00544`), its stock sources | usually refused, as above |
+    | stb_image 2.34 (`2186693`) | refused (`stbi__decode_jpeg_image`, `stb_image.h:3486-3522`) |
+  - **Rejected:** refusing where libjpeg-turbo's stock source does, which takes from a viewer a picture that was there;
+    and `isPartial()` true wherever the end marker is lost, which would call a whole picture partial, where a PNG's
+    does not.
+- **2026-12-26, built: IMG-4's step 7c, a JPEG that ends early read with `partial: true`** (kama-image `a039504`).
+  Every cut of every sound fixture gives libjpeg-turbo's picture byte for byte, and `isPartial()` as the owner's entry
+  above has it.
+  - **What the decoder now does as `jdhuff.c`, `jdphuff.c` and `jdcoefct.c` do at the fake EOI:** the MCU the bits run
+    out in is read to its end from zeros, and each one after it left as it is (`insufficient_data`); an interval begun
+    at the file's end has its DC predictions and end-of-band run reset (`process_restart`); and block smoothing below
+    the last iMCU row reached reads the precision each component had before its own last scan
+    (`prev_coef_bits_latch`). A bad code read from the zeros past the end is no fault of the file's.
+  - **Held by a digest a fixture** over every cut from its first scan's first data byte, five bytes a cut, the
+    picture's CRC-32 and whether any is missing, which the reference reads from libjpeg-turbo's own state. `--cuts`
+    prints each cut's line on both sides. 71 of 3,557 cases were red first; 3,589 pass.
+  - **Proved by mutation:** 38, 37 caught. Four were missed at first, and two fixtures and seven cases of what may not
+    follow a scan, which nothing held, now catch them. The last is equivalent: a restart marker out of turn, read past
+    with `partial`, is refused by the next MCU at the same byte.
+- **2026-12-26, built: IMG-4's step 7d, a JPEG's limit** (kama-image `7cd3d1d`). What six kinds of file need was worked
+  out by hand; each decodes within it and is refused a byte under, at its frame header, and a frame header of 65,500 by
+  65,500, the most libjpeg-turbo reads, is refused within the default 512 MiB.
+  - The count is kept in 64 bits, which a frame that size passes 32 of. **Unproved by a run:** no leg is a 32-bit native
+    host.
+  - It was held to what a process allocates, by a malloc hook on a 1999 by 1501 file: within 26 KB of it, the decoder's
+    tables, the same for any file. PNG's leave out 43 KB. SPEC.md said "in all" and now says what is left out, and that
+    `maxChunkBytes` and `maxAncillaryChunks` bound a PNG alone. 12 mutations, all caught.
+- **2026-12-26, built: IMG-4's step 7e, the sweep, each flip held to libjpeg-turbo** (kama-image `e1cf2d7`), which
+  completes step 7.
+  - **The plan was a sweep that looks for a trap, and a run beside libjpeg-turbo outside the gate.** The first
+    mutations showed that not enough: 12 of 25, each a refusal of a header the decoder makes, passed the whole gate. So
+    libjpeg-turbo's answer to each of the 729,208 flips is in the committed table, a digest a fixture, and the gate's
+    sweep holds it, in debug and release. `tools/reference/flips.sh` shows which flip a digest differs by. 28
+    mutations, all caught, 15 of them by the sweep alone.
+  - **What the first run beside libjpeg-turbo found,** no picture different where both read a file:
+    - a marker that cuts a scan short was named at the first fill byte before it, now at its own 0xFF;
+    - the reference was built with arithmetic coding, which both browsers build libjpeg-turbo without. It is built as
+      theirs now, which passes a DAC segment over whatever it holds, as the decoder does. No row changed;
+    - a JFIF of another major version is warned of and read, as the decoder reads it.
+  - **One place the decoder is stricter, the owner not asked:** bytes after a restart marker past a scan's last MCU.
+    libjpeg-turbo warns and reads on; stb_image refuses them; the decoder refuses them as junk between two segments.
+    Two kinds of file have them. In one, the scan holds more restart intervals than its frame, and the picture is whole.
+    In the other, a table's marker was damaged into a restart marker, and reading on loses the table with no other
+    warning. The two cannot be told apart. 7b's answer names "the marker that ends a scan", which a restart marker is
+    not, so its rule on junk holds until the owner says otherwise.
+  - **The gate is faster:** the sweep runs in a part for each processor and the gate adds the parts up. 54 s here, where
+    it took 113 s with half the decodes.
