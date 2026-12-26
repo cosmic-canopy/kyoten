@@ -19,10 +19,15 @@
 //   it, as `Model` is by `kyoten::content`'s reader through `@kama/graphics` (question 33). The kind is in the frame
 //   tier, which names no module above it, so the reader names the kind it reads, and the build finds the one reader of
 //   each kind among the game and its dependencies.
+// - **An `AssetReader` is handed the files the file names** (content-delivery-tool.md § Decided, 2026-12-22, question
+//   37): `files`, each by the name the file writes, whole and checked as the file itself is, a `.gltf`'s buffers and
+//   images, which the build lists in the file's manifest entry and the world gathers before the read. A file naming
+//   none, every file but a model's, is handed none. `ReadFromBytes` is handed none: a game's own kind naming other files
+//   is a later row.
 
-import { std::collections::DynamicArray, std::memory::Owned };
+import { std::collections::DynamicArray, std::collections::SortedMap, std::memory::Owned };
 
-export { AssetKind, ReadFromBytes, AssetReader };
+export { AssetKind, ReadFromBytes, AssetReader, FilesNamed };
 
 type contract AssetKind<T is This> for value, resource {
     comptime string extensions;
@@ -36,5 +41,21 @@ type contract ReadFromBytes<T is This> for value, resource implements AssetKind<
 // What reads a kind `K` from its file's bytes outside the simulation. It moves to the loader's thread where there is one,
 // so it is `Sendable`.
 type contract AssetReader<K> for resource implements Sendable {
-    fn Result<K, Owned<Error>> read(DynamicArray<uint8> bytes, ref DynamicArray<string> notices);
+    fn Result<K, Owned<Error>> read(DynamicArray<uint8> bytes, FilesNamed files, ref DynamicArray<string> notices);
+}
+
+// The files a file names, each by the name it writes, as its reader is handed them: owned, so a reader keeping one keeps
+// it without a copy. None for a file naming none.
+type resource FilesNamed implements Sendable {
+    SortedMap<string, DynamicArray<uint8>> held = SortedMap.empty();
+
+    public ctor none() { }
+    public ctor of(SortedMap<string, DynamicArray<uint8>> files) { this.held = give files; }
+
+    // How many files it holds.
+    public const fn isize length() { return this.held.length(); }
+    // Whether it holds the file named `name`, as the file naming it writes it.
+    public const fn bool holds(const ref string name) { return this.held.contains(key: name); }
+    // The bytes of the file named `name`, which it holds: it traps for one it does not, as `SortedMap.getRef` does.
+    public const fn const ref DynamicArray<uint8> bytesOf(const ref string name) { return this.held.getRef(key: name); }
 }

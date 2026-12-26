@@ -48,21 +48,40 @@ fn string wantLines(const ref Family f, const ref Index idx, const ref ImportSet
             string kind = names.nameOf(path: "kyoten::frame::Model");
             string asset = names.nameOf(path: "kyoten::frame::Asset");
             t = t + "        " + asset + "<" + kind + "> " + model + " = prefab." + c.field() + ".model();\n";
-            t = t + "        if (this." + storeField(names: names, kind: "kyoten::frame::Model") + ".want(asset: " + model
-                + ")) { this.unasked.add(item: " + model + ".slot()); }\n";
-            t = t + "        if (" + model + ".slot() != " + asset + "::<" + kind + ">::noneSlot) { slots.add(item: " + model + ".slot()); }\n";
+            t = t + wantedAs(handle: model, kind: "kyoten::frame::Model", names: names);
         }
         foreach (const ref AssetField a in idx.assetsAt(path: c.path()).iterConst()) {
             if (!a.isPublic()) { continue; }
-            string handle = "prefab." + c.field() + "." + a.name();
-            t = t + "        if (this." + storeField(names: names, kind: a.kind()) + ".want(asset: " + handle + ")) { this.unasked.add(item: "
-                + handle + ".slot()); }\n";
-            string none = names.nameOf(path: "kyoten::frame::Asset") + "::<" + names.nameOf(path: a.kind()) + ">::noneSlot";
-            t = t + "        if (" + handle + ".slot() != " + none + ") { slots.add(item: " + handle + ".slot()); }\n";
+            t = t + wantedAs(handle: "prefab." + c.field() + "." + a.name(), kind: a.kind(), names: names);
         }
     }
     return t;
 }
+
+// The lines wanting the file `handle` names, of kind `kind`, from its store: kept for the loader to ask for when newly
+// wanted, and its slot one the row's tree needs. A model's files are wanted with it and needed with it, and the world's
+// gathering told, so it is read once each is in (content-delivery-tool.md § Decided, 2026-12-22, question 37).
+fn string wantedAs(const ref string handle, const ref string kind, const ref ImportSet names) {
+    string store = "this." + storeField(names: names, kind: kind);
+    string none = names.nameOf(path: "kyoten::frame::Asset") + "::<" + names.nameOf(path: kind) + ">::noneSlot";
+    if (kind != "kyoten::frame::Model") {
+        string t = "        if (" + store + ".want(asset: " + handle + ")) { this.unasked.add(item: " + handle + ".slot()); }\n";
+        return t + "        if (" + handle + ".slot() != " + none + ") { slots.add(item: " + handle + ".slot()); }\n";
+    }
+    string t = "        if (" + store + ".want(asset: " + handle + ")) {\n";
+    t = t + "            this.unasked.add(item: " + handle + ".slot());\n";
+    t = t + "            this.wantFiles(slot: " + handle + ".slot(), assets: assets);\n";
+    t = t + "        }\n";
+    t = t + "        if (" + handle + ".slot() != " + none + ") {\n";
+    t = t + "            slots.add(item: " + handle + ".slot());\n";
+    t = t + "            this.filesInto(slot: " + handle + ".slot(), assets: assets, slots: ref slots);\n";
+    t = t + "        }\n";
+    return t;
+}
+
+// Whether the world gathers a file with the files it names: where it holds a store of `Model`, the one kind whose files
+// the build reads for the files they name (content-delivery-tool.md § Decided, 2026-12-22, question 37).
+fn bool gathers(const ref Schedule s) { return s.stores().contains(item: "kyoten::frame::Model"); }
 
 // A `create_` or `place_`'s body: the row added by `add`. The files it names were wanted as its tree was laid
 // (content-delivery-tool.md § Decided, 2026-12-21, question 28).
@@ -77,7 +96,7 @@ fn string laidName() { return "LaidTrees"; }
 // tree laid at load placed in `loading`, the trees `loading` says are ready made between frames, and what the loop
 // hands in and asks of `World`, the bytes taken of a file, a refused file, whether the first step waits and whether the
 // game can start.
-fn string loadingMethods(const ref ImportSet imports) {
+fn string loadingMethods(const ref Schedule s, const ref ImportSet imports) {
     string arrayType = imports.nameOf(path: "std::collections::DynamicArray");
     string t = "\n    // The scene's layers, which `loading` knows a tree's layer among: `main` alone until a scene holds several (KYR-61).\n";
     t = t + "    static fn " + arrayType + "<string> sceneLayers() {\n";
@@ -122,7 +141,10 @@ fn string loadingMethods(const ref ImportSet imports) {
     t = t + "    // `bytes` more of the file at `slot` taken, which its trees' levels count.\n";
     t = t + "    public fn void took(uint32 slot, int64 bytes) { this.loading.took(slot: slot, bytes: bytes); }\n";
     t = t + "    // The file at `slot` refused, for `why`: it fails, and every tree needing it (question 31).\n";
-    t = t + "    public fn void refused(uint32 slot, const ref string why) { this.loading.refused(slot: slot, why: why); }\n";
+    t = t + "    public fn void refused(uint32 slot, const ref string why) {\n";
+    t = t + "        this.loading.refused(slot: slot, why: why);\n";
+    if (gathers(s: s)) { t = t + "        this.gathering.refused(slot: slot);\n"; }
+    t = t + "    }\n";
     t = t + "    // Whether a `Zone` or `Layer` tree has neither appeared nor failed, which holds the first step.\n";
     t = t + "    public const fn bool waiting() { return this.loading.holdsFirstStep(); }\n";
     t = t + "    // Whether a `Zone` or `Layer` tree failed, so the first step can never run (question 31).\n";
@@ -131,44 +153,119 @@ fn string loadingMethods(const ref ImportSet imports) {
 }
 
 // The world's half of the loader's hand-off (content-delivery-tool.md § Decided, 2026-12-20, questions 22 and 23):
-// each file arrived read into every store wanting its slot, whether the first step still waits, and the slots wanted
-// since the loader last asked. A game whose stores are none names no file, and waits for none.
+// each file arrived read into every store wanting its slot, or gathered first with the files it names (2026-12-22,
+// question 37), whether the first step still waits, and the slots wanted since the loader last asked. A game whose stores
+// are none names no file, and waits for none.
 fn string storeMethods(const ref Schedule s, const ref ImportSet imports) {
     string arrayType = imports.nameOf(path: "std::collections::DynamicArray");
-    string t = "\n    // A file the loader read, into each kind's store that wants its slot, between frames: none when each took it, else\n";
-    t = t + "    // what the kind refused, which ends the run as a refusal at load does. What each reader reads past goes into\n";
-    t = t + "    // `notices` (content-delivery-tool.md § Decided, 2026-12-22, questions 39 and 40).\n";
-    t = t + "    public fn Optional<string> arrived(uint32 slot, " + arrayType + "<uint8> bytes, ref " + arrayType + "<string> notices) {\n";
+    string said = imports.nameOf(path: "kyoten::frame::ReadSaid");
+    string t = "\n    // A file the loader read, between frames: read into each kind's store that wants its slot, or, where it names other\n";
+    t = t + "    // files or is named, gathered with them and read once each is in (content-delivery-tool.md § Decided, 2026-12-22,\n";
+    t = t + "    // question 37). What each read reads past goes into `notices` (questions 39 and 40), and what a kind refused into\n";
+    t = t + "    // `refusals`, which ends the run as a refusal at load does, each line with the slot of the file it is about.\n";
+    t = t + "    public fn void arrived(uint32 slot, " + arrayType + "<uint8> bytes, ref " + arrayType + "<" + said + "> notices,\n";
+    t = t + "                           ref " + arrayType + "<" + said + "> refusals) {\n";
     if (s.stores().length() == 0) {
         t = t + "        // It names no file.\n";
-        t = t + "        return Optional::None;\n";
         t = t + "    }\n";
         return t;
     }
+    string filesType = imports.nameOf(path: "kyoten::frame::FilesNamed");
+    if (!gathers(s: s)) {
+        t = t + "        this.readArrived(slot: slot, bytes: give bytes, files: " + filesType + ".none(), notices: ref notices, refusals: ref refusals);\n";
+        t = t + "    }\n";
+    } else {
+        string stored = "";
+        foreach (const ref string k in s.stores().iterConst()) {
+            stored = stored + (stored.isEmpty() ? "" : " || ") + "this." + storeField(names: imports, kind: k) + ".wants(slot: slot)";
+        }
+        t = t + "        bool stored = " + stored + ";\n";
+        t = t + "        if (this.gathering.namesFiles(slot: slot)) {\n";
+        t = t + "            // It names other files: read once each is in.\n";
+        t = t + "            this.gathering.keepNaming(slot: slot, bytes: give bytes);\n";
+        t = t + "        } else if (this.gathering.isNamed(slot: slot) && !stored) {\n";
+        t = t + "            // A file only files naming it read: kept for them, and in.\n";
+        t = t + "            this.gathering.keepNamed(slot: slot, bytes: give bytes);\n";
+        t = t + "            this.loading.arrived(slot: slot);\n";
+        t = t + "        } else {\n";
+        t = t + "            if (this.gathering.isNamed(slot: slot)) { this.gathering.keepNamed(slot: slot, bytes: copy bytes); }\n";
+        t = t + "            this.readArrived(slot: slot, bytes: give bytes, files: " + filesType + ".none(), notices: ref notices, refusals: ref refusals);\n";
+        t = t + "        }\n";
+        string gatheredType = imports.nameOf(path: "kyoten::frame::Gathered");
+        t = t + "        // Each file whose files are now each in, read with them.\n";
+        t = t + "        bool more = true;\n";
+        t = t + "        while (more) {\n";
+        t = t + "            Optional<" + gatheredType + "> next = this.gathering.takeReady();\n";
+        t = t + "            match (give next) {\n";
+        t = t + "                case Some(value: g): {\n";
+        t = t + "                    " + gatheredType + " whole = give g;\n";
+        t = t + "                    uint32 read = whole.slot();\n";
+        t = t + "                    this.readArrived(slot: read, bytes: whole.takeBytes(), files: whole.takeFiles(), notices: ref notices,\n";
+        t = t + "                                     refusals: ref refusals);\n";
+        t = t + "                }\n";
+        t = t + "                case None: { more = false; }\n";
+        t = t + "            };\n";
+        t = t + "        }\n";
+        t = t + "    }\n";
+        string tableShown = imports.nameOf(path: "kyoten::content::AssetTable");
+        string mapOf = imports.nameOf(path: "std::collections::SortedMap");
+        t = t + "    // The files the model at `slot` names, each asked for, and the gathering told, so the model is read once each is in.\n";
+        t = t + "    fn void wantFiles(uint32 slot, const ref " + tableShown + " assets) {\n";
+        t = t + "        " + mapOf + "<string, uint32> files = assets.filesAt(slot: slot);\n";
+        t = t + "        foreach (string name in files) { this.unasked.add(item: files.getRef(key: name)); }\n";
+        t = t + "        this.gathering.names(slot: slot, files: give files);\n";
+        t = t + "    }\n";
+        t = t + "    // The slots of the files the model at `slot` names, into `slots`, each a file its tree needs.\n";
+        t = t + "    fn void filesInto(uint32 slot, const ref " + tableShown + " assets, ref " + arrayType + "<uint32> slots) {\n";
+        t = t + "        " + mapOf + "<string, uint32> files = assets.filesAt(slot: slot);\n";
+        t = t + "        foreach (string name in files) { slots.add(item: files.getRef(key: name)); }\n";
+        t = t + "    }\n";
+    }
     string assetType = imports.nameOf(path: "kyoten::frame::Asset");
+    t = t + "    // The file at `slot`, with the files it names, read into each kind's store that wants it, and counted in; what a\n";
+    t = t + "    // kind refused into `refusals`, the file not counted in, since it failed.\n";
+    t = t + "    fn void readArrived(uint32 slot, " + arrayType + "<uint8> bytes, " + filesType + " files, ref " + arrayType + "<" + said
+        + "> notices,\n";
+    t = t + "                        ref " + arrayType + "<" + said + "> refusals) {\n";
+    t = t + "        " + arrayType + "<string> heard = " + arrayType + ".empty();\n";
     isize i = 0;
     foreach (const ref string k in s.stores().iterConst()) {
         string kind = imports.nameOf(path: k);
         string store = "this." + storeField(names: imports, kind: k);
-        string handed = i + 1 == s.stores().length() ? "give bytes" : "copy bytes";
-        // A kind read by a type of its own is read by the world's one, else it reads itself.
-        string readBy = s.readerOf(kind: k).isEmpty() ? copy kind : "this." + readerField(names: imports, kind: k);
+        bool last = i + 1 == s.stores().length();
+        string handed = last ? "give bytes" : "copy bytes";
+        bool modeled = k == "kyoten::frame::Model";
+        // A kind read by a type of its own is read by the world's one, handed the files the file names, a model's alone;
+        // else it reads itself.
+        string read = "";
+        if (s.readerOf(kind: k).isEmpty()) {
+            read = kind + ".read(bytes: " + handed + ", notices: ref heard)";
+        } else {
+            string files = modeled ? "give files" : filesType + ".none()";
+            read = "this." + readerField(names: imports, kind: k) + ".read(bytes: " + handed + ", files: " + files + ", notices: ref heard)";
+        }
         t = t + "        if (" + store + ".wants(slot: slot)) {\n";
         t = t + "            " + assetType + "<" + kind + "> file_" + kind + " = " + assetType + ".at(slot: slot);\n";
-        t = t + "            match (" + store + ".hold(asset: file_" + kind + ", read: " + readBy + ".read(bytes: " + handed + ", notices: ref notices))) {\n";
+        t = t + "            match (" + store + ".hold(asset: file_" + kind + ", read: " + read + ")) {\n";
         t = t + "                case Ok(value: _): { }\n";
-        t = t + "                case Err(error: e): { return Optional::Some(value: \"cannot be read as `" + kind + "`: \" + e.message()); }\n";
+        t = t + "                case Err(error: e): {\n";
+        t = t + "                    foreach (string n in heard) { notices.add(item: " + said + ".of(slot: slot, line: give n)); }\n";
+        t = t + "                    refusals.add(item: " + said + ".of(slot: slot, line: \"cannot be read as `" + kind + "`: \" + e.message()));\n";
+        t = t + "                    return;\n";
+        t = t + "                }\n";
         t = t + "            };\n";
-        if (i + 1 == s.stores().length()) {
-            // The bytes are moved on every path: given to the last store, or dropped when it does not want them.
+        // The bytes, and a model's files, are moved on every path: given to the store reading them, or dropped when it
+        // does not want them.
+        if (last || (modeled && !s.readerOf(kind: k).isEmpty())) {
             t = t + "        } else {\n";
-            t = t + "            " + arrayType + "<uint8> unread = give bytes;\n";
+            if (last) { t = t + "            " + arrayType + "<uint8> unread = give bytes;\n"; }
+            if (modeled && !s.readerOf(kind: k).isEmpty()) { t = t + "            " + filesType + " unreadFiles = give files;\n"; }
         }
         t = t + "        }\n";
         i = i + 1;
     }
+    t = t + "        foreach (string n in heard) { notices.add(item: " + said + ".of(slot: slot, line: give n)); }\n";
     t = t + "        this.loading.arrived(slot: slot);\n";
-    t = t + "        return Optional::None;\n";
     t = t + "    }\n";
     string mapType = imports.nameOf(path: "std::collections::SortedMap");
     t = t + "    // The slots wanted since the loader last asked, each once, which it asks the platform for.\n";
@@ -2278,7 +2375,16 @@ fn ImportSet worldImports(const ref string game, const ref DynamicArray<Family> 
     imports.add(path: "kyoten::frame::ZoneCoord");
     imports.add(path: "kyoten::content::LoadRefusals");
     imports.add(path: "std::memory::replace");
-    if (s.stores().length() > 0) { imports.add(path: "kyoten::content::AssetTable"); }
+    if (s.stores().length() > 0) {
+        imports.add(path: "kyoten::content::AssetTable");
+        imports.add(path: "kyoten::frame::FilesNamed");
+    }
+    imports.add(path: "kyoten::frame::ReadSaid");
+    if (gathers(s: s)) {
+        imports.add(path: "kyoten::frame::FileGathering");
+        imports.add(path: "kyoten::frame::Gathered");
+        imports.add(path: "std::collections::SortedMap");
+    }
     if (anyAdd(families: families, s: s)) { imports.add(path: inRoot(game: game, name: addedPass())); }
     if (anyRemove(families: families, s: s)) { imports.add(path: inRoot(game: game, name: removedPass())); }
     imports.add(path: "kyoten::world::Place");
@@ -2418,6 +2524,12 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
         t = t + "    // The slots of the files wanted since the loader last asked, which it asks for next.\n";
         t = t + "    " + storeArray + "<uint32> unasked = " + storeArray + ".empty();\n";
     }
+    if (gathers(s: s)) {
+        string gatheringType = imports.nameOf(path: "kyoten::frame::FileGathering");
+        t = t + "    // Each model's files gathered as they arrive, the model read once each is in (content-delivery-tool.md § Decided,\n";
+        t = t + "    // 2026-12-22, question 37).\n";
+        t = t + "    " + gatheringType + " gathering = " + gatheringType + ".make();\n";
+    }
     // Each tree's loading, and the trees laid at load that have not appeared (content-delivery-tool.md § Decided,
     // 2026-12-21, questions 28 to 31).
     string loadingType = imports.nameOf(path: "kyoten::frame::Loading");
@@ -2536,7 +2648,8 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
             string slotArray = imports.nameOf(path: "std::collections::DynamicArray");
             t = t + "\n    // The files a row of `" + f.root() + "`'s family names, wanted from their kinds' stores, each newly wanted one kept for\n";
             t = t + "    // the loader to ask for (content-delivery-tool.md § Decided, 2026-12-20, question 23): each one's slot.\n";
-            t = t + "    fn " + slotArray + "<uint32> want_" + f.ident() + "(const ref " + prefab + " prefab) {\n";
+            t = t + "    fn " + slotArray + "<uint32> want_" + f.ident() + "(const ref " + prefab + " prefab, const ref "
+                + imports.nameOf(path: "kyoten::content::AssetTable") + " assets) {\n";
             t = t + "        " + slotArray + "<uint32> slots = " + slotArray + ".empty();\n" + wants;
             t = t + "        return slots;\n";
             t = t + "    }\n";
@@ -2544,7 +2657,7 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
             t = t + "    // the size `assets` lists (content-delivery-tool.md § Decided, 2026-12-21, question 28).\n";
             t = t + "    public fn void need_" + f.ident() + "(isize tree, const ref " + prefab + " prefab, const ref "
                 + imports.nameOf(path: "kyoten::content::AssetTable") + " assets) {\n";
-            t = t + "        " + slotArray + "<uint32> slots = this.want_" + f.ident() + "(prefab: prefab);\n";
+            t = t + "        " + slotArray + "<uint32> slots = this.want_" + f.ident() + "(prefab: prefab, assets: assets);\n";
             t = t + "        foreach (uint32 s in slots) { this.loading.needs(tree: tree, slot: s, size: assets.sizeAt(slot: s)); }\n";
             t = t + "    }\n";
         }
@@ -2561,7 +2674,7 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
         t = t + "        return refused;\n";
         t = t + "    }\n";
     }
-    t = t + loadingMethods(imports: imports);
+    t = t + loadingMethods(s: s, imports: imports);
     string placeType = imports.nameOf(path: "kyoten::world::Place");
     string handles = imports.nameOf(path: "std::collections::DynamicArray");
     t = t + "\n    // The row `who` names taken off the end of its table, where a tree's rows are made, newest last, and its handle\n";

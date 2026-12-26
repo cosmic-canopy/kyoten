@@ -10,7 +10,7 @@
 import { core::println, kyoten::frame::Rate, kyoten::frame::FrameTime, kyoten::frame::Handoff,
          filed::generated::Prefabs, kyoten::content::LayerStack, kyoten::content::Content,
          kyoten::content::LoadRefusals, kyoten::content::readContent, kyoten::content::AssetTable,
-         kyoten::frame::FileArrival, kyoten::frame::Time, kyoten::platform::OpenPlatform, std::time::sleep, std::time::Duration,
+         kyoten::frame::FileArrival, kyoten::frame::ReadSaid, kyoten::frame::Time, kyoten::platform::OpenPlatform, std::time::sleep, std::time::Duration,
          std::collections::DynamicArray, core::env::args, GameWorld, openContent, openAssets, loadPrefabs, startWorld, run };
 
 fn void refused(const ref LoadRefusals no) {
@@ -59,9 +59,11 @@ fn uint8 main() {
         foreach (FileArrival a in came) {
             match (give a) {
                 case Arrived(slot: slot, where: where, bytes: bytes): {
-                    DynamicArray<string> notices = DynamicArray.empty();
-                    Optional<string> refusal = world.arrived(slot: slot, bytes: give bytes, notices: ref notices);
-                    match (refusal) { case Some(value: what): { println(s: "filed refused: " + where + ": " + what); return 1; } case None: { } };
+                    DynamicArray<ReadSaid> notices = DynamicArray.empty();
+                    DynamicArray<ReadSaid> refusals = DynamicArray.empty();
+                    world.arrived(slot: slot, bytes: give bytes, notices: ref notices, refusals: ref refusals);
+                    // filed names no model, so what its world says is about the file that arrived.
+                    if (refusals.length() > 0) { println(s: "filed refused: " + where + ": " + refusals[0].line()); return 1; }
                     inSoFar = inSoFar + 1;
                 }
                 case Took(slot: slot, bytes: n): { world.took(slot: slot, bytes: n); }

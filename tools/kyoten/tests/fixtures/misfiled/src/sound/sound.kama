@@ -12,7 +12,7 @@
 // (content-delivery-tool.md § Decided, 2026-12-22, question 37), as a `Mesh`'s is.
 
 import { kyoten::frame::Asset, kyoten::frame::Assets, kyoten::frame::ReadFromBytes, kyoten::frame::Bytes, kyoten::frame::Model,
-         kyoten::frame::AssetKind, kyoten::frame::AssetReader,
+         kyoten::frame::AssetKind, kyoten::frame::AssetReader, kyoten::frame::FilesNamed,
          kyoten::frame::Loading, std::collections::DynamicArray, std::memory::Owned };
 
 export { Clip, Hidden, Text, Paged, Plain, Noted, Shown, rewrite, copied, reloads, loadCopy, stepLoading, Unread, Twice,
@@ -91,12 +91,12 @@ type resource Twice implements AssetKind<This> {
 
 type resource TwiceOnce implements AssetReader<Twice>, Sendable {
     public ctor make() { }
-    public fn Result<Twice, Owned<Error>> read(DynamicArray<uint8> bytes, ref DynamicArray<string> notices) { return Result::Ok(value: Twice.made()); }
+    public fn Result<Twice, Owned<Error>> read(DynamicArray<uint8> bytes, FilesNamed files, ref DynamicArray<string> notices) { return Result::Ok(value: Twice.made()); }
 }
 
 type resource TwiceAgain implements AssetReader<Twice>, Sendable {
     public ctor make() { }
-    public fn Result<Twice, Owned<Error>> read(DynamicArray<uint8> bytes, ref DynamicArray<string> notices) { return Result::Ok(value: Twice.made()); }
+    public fn Result<Twice, Owned<Error>> read(DynamicArray<uint8> bytes, FilesNamed files, ref DynamicArray<string> notices) { return Result::Ok(value: Twice.made()); }
 }
 
 type resource Tuned implements AssetKind<This> {
@@ -107,7 +107,7 @@ type resource Tuned implements AssetKind<This> {
 type resource TunedReader implements AssetReader<Tuned>, Sendable {
     int32 pitch = 0;
     public ctor make(int32 pitch) { this.pitch = pitch; }
-    public fn Result<Tuned, Owned<Error>> read(DynamicArray<uint8> bytes, ref DynamicArray<string> notices) { return Result::Ok(value: Tuned.made()); }
+    public fn Result<Tuned, Owned<Error>> read(DynamicArray<uint8> bytes, FilesNamed files, ref DynamicArray<string> notices) { return Result::Ok(value: Tuned.made()); }
 }
 
 type resource Hushed implements AssetKind<This> {
@@ -117,7 +117,7 @@ type resource Hushed implements AssetKind<This> {
 
 type resource HushedReader implements AssetReader<Hushed>, Sendable {
     ctor make() { }
-    public fn Result<Hushed, Owned<Error>> read(DynamicArray<uint8> bytes, ref DynamicArray<string> notices) {
+    public fn Result<Hushed, Owned<Error>> read(DynamicArray<uint8> bytes, FilesNamed files, ref DynamicArray<string> notices) {
         return Result::Ok(value: Hushed.made());
     }
 }
@@ -129,7 +129,7 @@ type resource Kept implements AssetKind<This> {
 
 type resource KeptReader implements AssetReader<Kept>, Sendable {
     public ctor make() { }
-    public fn Result<Kept, Owned<Error>> read(DynamicArray<uint8> bytes, ref DynamicArray<string> notices) { return Result::Ok(value: Kept.made()); }
+    public fn Result<Kept, Owned<Error>> read(DynamicArray<uint8> bytes, FilesNamed files, ref DynamicArray<string> notices) { return Result::Ok(value: Kept.made()); }
 }
 
 fn void readsUnread(const ref Assets<Unread> files) { }

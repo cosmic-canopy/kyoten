@@ -1,0 +1,164 @@
+// kyoten::frame::FileGathering — each file read with the files it names (content-delivery-tool.md § Decided,
+// 2026-12-22, question 37, and 2026-12-25, question 49), as the generated world gathers them as they arrive, on the main
+// thread until the loader thread reads them (c6).
+//
+// - **The world tells it each file that names others as the file is first wanted** (`names`), from the asset table: a
+//   `.gltf`'s buffers and images, each by the name it writes, to the slot of the file the stack holds at its path. A
+//   file naming none is never told, and is read as it arrives.
+// - **A file that names others waits once it has arrived** (`keepNaming`) until each file it names has (`keepNamed`),
+//   in whichever order they come; `takeReady` then hands it over with them, `FilesNamed`, as its reader is handed them.
+// - **A file named is fetched once, however many files name it,** and kept while a file not yet read names it: copied
+//   into each read naming it but the last, which takes it.
+// - **A file refused** (`refused`) leaves each file naming it unread, and what only those named is dropped: its trees
+//   fail with the file refused, which each of them needs too.
+//
+// A file once read is forgotten: it is held in its kind's store, so a later want of it finds it there.
+
+import { FilesNamed, std::collections::DynamicArray, std::collections::SortedMap, std::memory::replace };
+
+export { FileGathering, Gathered };
+
+// A file whose files are each in: its slot, its bytes, and the files it names, as its reader is handed them.
+type resource Gathered {
+    uint32 slotOf = 0;
+    DynamicArray<uint8> bytesHeld = DynamicArray.empty();
+    FilesNamed filesHeld;
+
+    public ctor of(uint32 slot, DynamicArray<uint8> bytes, FilesNamed files) {
+        this.slotOf = slot;
+        this.bytesHeld = give bytes;
+        this.filesHeld = give files;
+    }
+
+    public const fn uint32 slot() { return this.slotOf; }
+    // Its bytes and its files, each taken once.
+    public fn DynamicArray<uint8> takeBytes() {
+        DynamicArray<uint8> none = DynamicArray.empty();
+        return replace(place: this.bytesHeld, with: none);
+    }
+    public fn FilesNamed takeFiles() {
+        FilesNamed none = FilesNamed.none();
+        return replace(place: this.filesHeld, with: none);
+    }
+}
+
+type resource FileGathering {
+    // Each file told that has not been read: the files it names, each name to its slot.
+    SortedMap<uint32, SortedMap<string, uint32>> naming = SortedMap.empty();
+    // Each file named: how many names, of files not yet read, name it.
+    SortedMap<uint32, isize> namers = SortedMap.empty();
+    // Each file named that has arrived, kept for the files naming it.
+    SortedMap<uint32, DynamicArray<uint8>> held = SortedMap.empty();
+    // Each file told that has arrived, waiting for the files it names.
+    SortedMap<uint32, DynamicArray<uint8>> waiting = SortedMap.empty();
+
+    public default ctor make() { }
+
+    // The file at `slot` names `files`, each by the name it writes, to its slot: it waits for each once it arrives. A file
+    // naming none, or one told already and not yet read, is left as it is.
+    public fn void names(uint32 slot, SortedMap<string, uint32> files) {
+        if (files.length() == 0 || this.naming.contains(key: slot)) { return; }
+        foreach (string name in files) {
+            uint32 named = files.getRef(key: name);
+            isize n = this.namers.contains(key: named) ? this.namers.getRef(key: named) : 0;
+            this.namers.put(key: named, value: n + 1);
+        }
+        this.naming.put(key: slot, value: give files);
+    }
+
+    // Whether the file at `slot` names others and has not been read.
+    public const fn bool namesFiles(uint32 slot) { return this.naming.contains(key: slot); }
+    // Whether a file not yet read names the file at `slot`.
+    public const fn bool isNamed(uint32 slot) { return this.namers.contains(key: slot); }
+
+    // The file at `slot`, which a file not yet read names, arrived: kept for each.
+    public fn void keepNamed(uint32 slot, DynamicArray<uint8> bytes) {
+        if (!this.namers.contains(key: slot)) { return; }
+        this.held.put(key: slot, value: give bytes);
+    }
+    // The file at `slot`, which names others, arrived: kept until each file it names has.
+    public fn void keepNaming(uint32 slot, DynamicArray<uint8> bytes) {
+        if (!this.naming.contains(key: slot)) { return; }
+        this.waiting.put(key: slot, value: give bytes);
+    }
+
+    // A file waiting whose files are each in, with them, taken, the one at the lowest slot; None when none is.
+    public fn Optional<Gathered> takeReady() {
+        uint32 s = 0;
+        bool found = false;
+        foreach (uint32 w in this.waiting) {
+            if (!found && this.allIn(files: this.naming.getRef(key: w))) {
+                s = w;
+                found = true;
+            }
+        }
+        if (!found) { return Optional::None; }
+        Optional<SortedMap<string, uint32>> told = this.naming.remove(key: s);
+        SortedMap<string, uint32> named = match (give told) { case Some(value: m): give m; case None: SortedMap.empty(); };
+        SortedMap<string, DynamicArray<uint8>> files = SortedMap.empty();
+        foreach (string name in named) {
+            uint32 f = named.getRef(key: name);
+            files.put(key: give name, value: this.handOut(slot: f));
+        }
+        Optional<DynamicArray<uint8>> came = this.waiting.remove(key: s);
+        DynamicArray<uint8> bytes = match (give came) { case Some(value: b): give b; case None: DynamicArray.empty(); };
+        return Optional::Some(value: Gathered.of(slot: s, bytes: give bytes, files: FilesNamed.of(files: give files)));
+    }
+
+    // The file at `slot` refused: each file naming it, and the file itself where it names others, never read, and each
+    // file only those named dropped.
+    public fn void refused(uint32 slot) {
+        DynamicArray<uint32> unread = DynamicArray.empty();
+        foreach (uint32 s in this.naming) {
+            if (s == slot || this.namesSlot(files: this.naming.getRef(key: s), slot: slot)) { unread.add(item: s); }
+        }
+        foreach (uint32 s in unread) {
+            Optional<SortedMap<string, uint32>> told = this.naming.remove(key: s);
+            SortedMap<string, uint32> named = match (give told) { case Some(value: m): give m; case None: SortedMap.empty(); };
+            foreach (string name in named) { this.release(slot: named.getRef(key: name)); }
+            Optional<DynamicArray<uint8>> dropped = this.waiting.remove(key: s);
+        }
+        if (!this.namers.contains(key: slot)) { Optional<DynamicArray<uint8>> gone = this.held.remove(key: slot); }
+    }
+
+    // Whether each slot in `files` has arrived.
+    const fn bool allIn(const ref SortedMap<string, uint32> files) {
+        foreach (string name in files) {
+            if (!this.held.contains(key: files.getRef(key: name))) { return false; }
+        }
+        return true;
+    }
+
+    // Whether `files` names the file at `slot`.
+    const fn bool namesSlot(const ref SortedMap<string, uint32> files, uint32 slot) {
+        foreach (string name in files) {
+            if (files.getRef(key: name) == slot) { return true; }
+        }
+        return false;
+    }
+
+    // The bytes of the file at `slot` for one name of a file being read: taken by the last name naming it, a copy for any
+    // other.
+    fn DynamicArray<uint8> handOut(uint32 slot) {
+        isize left = this.namers.getRef(key: slot) - 1;
+        if (left > 0) {
+            this.namers.put(key: slot, value: left);
+            return copy this.held.getRef(key: slot);
+        }
+        Optional<isize> counted = this.namers.remove(key: slot);
+        Optional<DynamicArray<uint8>> kept = this.held.remove(key: slot);
+        return match (give kept) { case Some(value: b): give b; case None: DynamicArray.empty(); };
+    }
+
+    // One name of a file never read let go of the file at `slot`: dropped when no other names it.
+    fn void release(uint32 slot) {
+        if (!this.namers.contains(key: slot)) { return; }
+        isize left = this.namers.getRef(key: slot) - 1;
+        if (left > 0) {
+            this.namers.put(key: slot, value: left);
+            return;
+        }
+        Optional<isize> counted = this.namers.remove(key: slot);
+        Optional<DynamicArray<uint8>> gone = this.held.remove(key: slot);
+    }
+}

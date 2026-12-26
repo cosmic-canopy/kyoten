@@ -8,7 +8,7 @@ import { Tally, kyoten::frame::Asset, kyoten::frame::Assets, kyoten::frame::Mode
          kyoten::frame::Material, kyoten::frame::Side, kyoten::content::ModelReader, kyoten::content::modelReadOf,
          kyoten::content::ModelRead, kyoten::content::ModelFile, core::env::programPath, std::path::parent, std::io::IoError,
          std::fs::writeFile, std::fs::createDirAll, std::fs::removeDirAll, std::collections::DynamicArray,
-         std::memory::Owned };
+         std::memory::Owned, std::collections::SortedMap, kyoten::frame::FilesNamed };
 
 export { modelTests };
 
@@ -187,7 +187,7 @@ fn string oneLine(const ref DynamicArray<string> lines) {
 fn void mapCases(ref Tally t) {
     ModelReader reader = ModelReader.make();
     DynamicArray<string> heard = DynamicArray.empty();
-    Result<Model, Owned<Error>> read = reader.read(bytes: board(), notices: ref heard);
+    Result<Model, Owned<Error>> read = reader.read(bytes: board(), files: FilesNamed.none(), notices: ref heard);
     string refused = match (read) { case Ok(value: m): ""; case Err(error: e): e.message(); };
     t.verdict(name: "ModelReader: reads a GLB whose materials hold maps, a PNG among them",
               why: refused.isEmpty() ? "" : "it refused it: " + refused);
@@ -218,7 +218,7 @@ fn bool near(float32 a, float32 b) {
 fn void unlitCases(ref Tally t) {
     ModelReader reader = ModelReader.make();
     DynamicArray<string> heard = DynamicArray.empty();
-    Result<Model, Owned<Error>> read = reader.read(bytes: sign(), notices: ref heard);
+    Result<Model, Owned<Error>> read = reader.read(bytes: sign(), files: FilesNamed.none(), notices: ref heard);
     Model m = match (give read) {
         case Ok(value: x): give x;
         case Err(error: e): {
@@ -385,7 +385,7 @@ fn bool sameIndices(const ref DynamicArray<uint32> got, uint32 a, uint32 b, uint
 fn void stripAndFanCases(ref Tally t) {
     ModelReader reader = ModelReader.make();
     DynamicArray<string> heard = DynamicArray.empty();
-    Result<Model, Owned<Error>> read = reader.read(bytes: stripAndFan(), notices: ref heard);
+    Result<Model, Owned<Error>> read = reader.read(bytes: stripAndFan(), files: FilesNamed.none(), notices: ref heard);
     Model m = match (give read) {
         case Ok(value: x): give x;
         case Err(error: e): {
@@ -428,7 +428,7 @@ fn bool exactly(const ref DynamicArray<float32> got, const ref DynamicArray<floa
 fn void kindsCases(ref Tally t) {
     ModelReader reader = ModelReader.make();
     DynamicArray<string> heard = DynamicArray.empty();
-    Result<Model, Owned<Error>> read = reader.read(bytes: kinds(), notices: ref heard);
+    Result<Model, Owned<Error>> read = reader.read(bytes: kinds(), files: FilesNamed.none(), notices: ref heard);
     Model m = match (give read) {
         case Ok(value: x): give x;
         case Err(error: e): {
@@ -514,6 +514,49 @@ fn DynamicArray<uint8> gltfNaming(const ref string buffer, const ref string imag
 // A `.gltf` whose one buffer is another file, `kit.bin`.
 fn DynamicArray<uint8> splitGltf() { return gltfNaming(buffer: "kit.bin", images: ""); }
 
+// The names of a read model's meshes and its first mesh's positions, or why it was refused.
+fn string modelSaid(const ref Result<Model, Owned<Error>> read) {
+    match (read) {
+        case Ok(value: m): {
+            string said = "";
+            foreach (const ref ModelMesh mesh in m.meshes().iterConst()) { said = said + mesh.name() + " "; }
+            if (m.meshes().length() > 0 && m.meshes()[0].primitives().length() > 0) {
+                foreach (const ref ModelAttribute a in m.meshes()[0].primitives()[0].attributes().iterConst()) {
+                    if (a.name() != "position") { continue; }
+                    foreach (float32 v in a.values()) { said = said + "${v} "; }
+                }
+            }
+            return said;
+        }
+        case Err(error: e): { return "refused: " + e.message(); }
+    };
+}
+
+// A `.gltf` whose buffer is another file, read with it handed in, as the world hands a model the files it names once
+// each is in (content-delivery-tool.md § Decided, 2026-12-22, question 37): by the name the model writes, its
+// percent-escapes decoded as `GLTFDocument.files()` lists it; and refused without it, in the loader's words.
+fn void handedCases(ref Tally t) {
+    ModelReader reader = ModelReader.make();
+    DynamicArray<string> heard = DynamicArray.empty();
+    SortedMap<string, DynamicArray<uint8>> one = SortedMap.empty();
+    one.put(key: "kit.bin", value: pointsBin());
+    Result<Model, Owned<Error>> read = reader.read(bytes: splitGltf(), files: FilesNamed.of(files: give one), notices: ref heard);
+    string said = modelSaid(read: read);
+    t.verdict(name: "ModelReader: a .gltf whose buffer is another file reads with it handed in, its meshes from the file's bytes",
+              why: said == "crate 0 0 0 1 0 0 0 1 0 " && heard.length() == 0 ? "" : "it read " + said);
+    SortedMap<string, DynamicArray<uint8>> spaced = SortedMap.empty();
+    spaced.put(key: "sub dir/kit.bin", value: pointsBin());
+    Result<Model, Owned<Error>> decoded = reader.read(bytes: gltfNaming(buffer: "sub%20dir/kit.bin", images: ""),
+                                                      files: FilesNamed.of(files: give spaced), notices: ref heard);
+    string spacedSaid = modelSaid(read: decoded);
+    t.verdict(name: "ModelReader: a file handed in is named as the model writes it, its percent-escapes decoded",
+              why: spacedSaid == "crate 0 0 0 1 0 0 0 1 0 " ? "" : "it read " + spacedSaid);
+    Result<Model, Owned<Error>> without = reader.read(bytes: splitGltf(), files: FilesNamed.none(), notices: ref heard);
+    string withoutSaid = modelSaid(read: without);
+    t.verdict(name: "ModelReader: a .gltf whose buffer is not handed in is refused, in the loader's words, naming it",
+              why: withoutSaid == "refused: glTF, at /buffers/0/uri: the resolver could not read 'kit.bin': not found" ? "" : "it read " + withoutSaid);
+}
+
 fn string namesSaid(const ref DynamicArray<string> names) {
     string said = "";
     foreach (const ref string n in names.iterConst()) { said = said + "'" + n + "' "; }
@@ -541,7 +584,7 @@ unsafe fn string buildRefusal(const ref DynamicArray<uint8> bytes) {
 fn string readerRefusal(const ref DynamicArray<uint8> bytes) {
     ModelReader reader = ModelReader.make();
     DynamicArray<string> heard = DynamicArray.empty();
-    Result<Model, Owned<Error>> read = reader.read(bytes: copy bytes, notices: ref heard);
+    Result<Model, Owned<Error>> read = reader.read(bytes: copy bytes, files: FilesNamed.none(), notices: ref heard);
     return match (read) { case Ok(value: _): ""; case Err(error: e): e.message(); };
 }
 
@@ -668,7 +711,7 @@ unsafe fn void modelTests(ref Tally t) {
     t.verdict(name: "Model: reads a GLB or a glTF", why: Model::extensions == "glb gltf" ? "" : "it reads " + Model::extensions);
 
     ModelReader reader = ModelReader.make();
-    Result<Model, Owned<Error>> read = reader.read(bytes: kit(), notices: ref heard);
+    Result<Model, Owned<Error>> read = reader.read(bytes: kit(), files: FilesNamed.none(), notices: ref heard);
     Model m = match (give read) {
         case Ok(value: x): give x;
         case Err(error: e): {
@@ -694,11 +737,12 @@ unsafe fn void modelTests(ref Tally t) {
     stripAndFanCases(t: t);
     unlitCases(t: t);
     mapCases(t: t);
+    handedCases(t: t);
     copyCases(t: t, m: m);
 
     DynamicArray<uint8> junk = DynamicArray.empty();
     foreach (uint8 b in "no model") { junk.add(item: b); }
-    Result<Model, Owned<Error>> no = reader.read(bytes: give junk, notices: ref heard);
+    Result<Model, Owned<Error>> no = reader.read(bytes: give junk, files: FilesNamed.none(), notices: ref heard);
     string why = match (no) { case Ok(value: _): ""; case Err(error: e): e.message(); };
     t.verdict(name: "ModelReader: a file glTF refuses is refused with the loader's reason",
               why: !why.isEmpty() ? "" : "it read it");
@@ -706,7 +750,7 @@ unsafe fn void modelTests(ref Tally t) {
     // What it reads past is handed back, a line each, in the loader's order: what it does not draw yet, then the glTF
     // rules the file breaks; the loader's own printing off, so the loop says each with the file's path.
     DynamicArray<string> said = DynamicArray.empty();
-    Result<Model, Owned<Error>> dusty = reader.read(bytes: dust(), notices: ref said);
+    Result<Model, Owned<Error>> dusty = reader.read(bytes: dust(), files: FilesNamed.none(), notices: ref said);
     bool points = match (dusty) {
         case Ok(value: d): d.meshes().length() == 1 && d.meshes()[0].primitives().length() == 1
             && d.meshes()[0].primitives()[0].topology() == ModelTopology::Points;
@@ -724,7 +768,7 @@ unsafe fn void modelTests(ref Tally t) {
 
     Assets<Model> store = Assets.empty();
     Asset<Model> one = Asset::<Model>.at(slot: 4);
-    Result<Unit, Owned<Error>> held = store.hold(asset: one, read: reader.read(bytes: kit(), notices: ref heard));
+    Result<Unit, Owned<Error>> held = store.hold(asset: one, read: reader.read(bytes: kit(), files: FilesNamed.none(), notices: ref heard));
     t.verdict(name: "Assets: a model's store holds what its reader read",
               why: held.isOk() && store.has(asset: one) && store.getRef(asset: one).meshes().length() == 2 ? "" : "it holds none");
 

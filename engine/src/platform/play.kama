@@ -46,7 +46,8 @@
 //   step, a refusal fails what needs it, and the run goes on.
 
 import { core::println, std::app::App, std::app::Lifecycle, std::app::Pace, std::app::run, std::memory::Owned,
-         std::memory::Shared, std::collections::DynamicArray, kyoten::frame::World, kyoten::frame::Clock,
+         std::memory::Shared, std::collections::DynamicArray, std::collections::SortedMap, kyoten::frame::World,
+         kyoten::frame::Clock, kyoten::frame::ReadSaid,
          kyoten::frame::Owed, kyoten::frame::frame, kyoten::frame::waitingFrame, kyoten::frame::InputSource, kyoten::frame::Sample,
          kyoten::frame::Requests, kyoten::frame::DrawnView, kyoten::frame::CursorMode, kyoten::frame::RenderFrame,
          kyoten::frame::FrameTime, kyoten::frame::FileArrival, Platform, Presented, FrameWrite,
@@ -116,6 +117,9 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
     // Whether the frame `--write-frame` asked for is awaited: the frames are run, and the loop asks each tick.
     bool writing = false;
     int64 writeAsked = 0;
+    // The name each file that arrived was handed in by, at its slot: what a read the world makes later, once the files
+    // a file names are in, is said with (content-delivery-tool.md § Decided, 2026-12-22, question 37).
+    SortedMap<uint32, string> arrivedAs = SortedMap.empty();
 
     // `hz` is the world's base rate (the generated world's `baseHz`); `title`, `width` and `height` the window's, from
     // the app record.
@@ -203,7 +207,8 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
     // questions 29 and 31), handed to the world in the order it came: the bytes taken of a file, a file whole, which it
     // reads into each store that wants it, and a file refused, by the loader or by its kind's reader. What a file's
     // readers read past is said with its path, a line each (content-delivery-tool.md § Decided, 2026-12-22, questions 39
-    // and 40).
+    // and 40), and what the world says of a file is said with the name that file arrived by, which for a file read with
+    // the files it names may be an earlier one's (question 37).
     fn void takeArrivals() {
         DynamicArray<FileArrival> came = DynamicArray.empty();
         this.platform.arrivals(into: came);
@@ -212,16 +217,24 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
                 case Took(slot: s, bytes: n): { this.world.took(slot: s, bytes: n); }
                 case Refused(slot: s, where: w, what: x): { this.refuse(slot: s, why: w + ": " + x); }
                 case Arrived(slot: s, where: w, bytes: b): {
-                    DynamicArray<string> notices = DynamicArray.empty();
-                    Optional<string> no = this.world.arrived(slot: s, bytes: give b, notices: ref notices);
-                    foreach (const ref string notice in notices.iterConst()) { println(s: "kyoten: " + w + ": " + notice); }
-                    match (give no) {
-                        case Some(value: x): { this.refuse(slot: s, why: w + ": " + x); }
-                        case None: { }
-                    };
+                    this.arrivedAs.put(key: s, value: give w);
+                    DynamicArray<ReadSaid> notices = DynamicArray.empty();
+                    DynamicArray<ReadSaid> refusals = DynamicArray.empty();
+                    this.world.arrived(slot: s, bytes: give b, notices: ref notices, refusals: ref refusals);
+                    foreach (const ref ReadSaid n in notices.iterConst()) {
+                        println(s: "kyoten: " + this.nameOf(slot: n.slot()) + ": " + n.line());
+                    }
+                    foreach (const ref ReadSaid r in refusals.iterConst()) {
+                        this.refuse(slot: r.slot(), why: this.nameOf(slot: r.slot()) + ": " + r.line());
+                    }
                 }
             };
         }
+    }
+
+    // The name the file at `slot` arrived by.
+    const fn string nameOf(uint32 slot) {
+        return this.arrivedAs.contains(key: slot) ? copy this.arrivedAs.getRef(key: slot) : "slot ${slot}";
     }
 
     // The file at `slot` refused, for `why`, which names it: printed once, as a refusal at load is, and handed to the

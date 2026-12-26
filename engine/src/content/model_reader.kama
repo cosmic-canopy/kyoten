@@ -17,7 +17,11 @@
 //   `notices`, the loader's own printing off, and the loop says each with the file's path (content-delivery-tool.md
 //   § Decided, 2026-12-22, questions 39 and 40). So is each map the library draws and `Material` holds no slot for, in
 //   the library's words, until step 14 draws maps (2026-12-25, question 47).
-// - A GLB's buffers are its own; a `.gltf`'s other files are question 37's, which hands them in with the model.
+// - **A `.gltf`'s other files are handed in with it** (content-delivery-tool.md § Decided, 2026-12-22, question 37):
+//   its buffers and images, each by the name the model writes, which the parse asks its `Resolver` for, each one's bytes
+//   copied out as `Resolver.read` hands them back, owned. A GLB's buffers are its own. A file the build listed is never
+//   missing at load, since the world reads a model only once each file it names is in; one that is would be refused by
+//   the library, `NotFound`, for a buffer, and said for an image.
 
 import { kyoten::frame::AssetReader, kyoten::frame::Model, kyoten::frame::ModelMesh, kyoten::frame::ModelPrimitive,
          kyoten::frame::ModelAttribute, kyoten::frame::ModelTopology, kyoten::frame::Material, kyoten::frame::Color,
@@ -27,24 +31,38 @@ import { kyoten::frame::AssetReader, kyoten::frame::Model, kyoten::frame::ModelM
          graphics::MeshBasicMaterial, graphics::loaders::GLTFLoader, graphics::loaders::GLTF, graphics::loaders::GLTFError,
          graphics::loaders::GLTFMesh, graphics::loaders::GLTFPrimitive, graphics::loaders::GLTFMode,
          graphics::loaders::GLTFMaterial, graphics::loaders::GLTFNotDrawn, graphics::loaders::GLTFIssue,
-         graphics::loaders::NoFiles };
+         graphics::loaders::Resolver, kyoten::frame::FilesNamed, std::io::IoError, std::io::IoErrorKind };
 
 export { ModelReader };
 
 type resource ModelReader implements AssetReader<Model>, Sendable {
     public ctor make() { }
 
-    public fn Result<Model, Owned<Error>> read(DynamicArray<uint8> bytes, ref DynamicArray<string> notices) {
-        return modelOf(bytes: bytes, notices: ref notices);
+    public fn Result<Model, Owned<Error>> read(DynamicArray<uint8> bytes, FilesNamed files, ref DynamicArray<string> notices) {
+        return modelOf(bytes: bytes, files: give files, notices: ref notices);
     }
 }
 
-// The file's bytes parsed and each mesh copied out, what the loader read past into `notices`.
-unsafe fn Result<Model, Owned<Error>> modelOf(const ref DynamicArray<uint8> bytes, ref DynamicArray<string> notices) {
+// The files handed in with a model, as its parse reads them: each by the name the model writes, its bytes copied out;
+// one not handed in `NotFound`.
+type resource HandedFiles implements Resolver {
+    FilesNamed files;
+
+    public ctor of(FilesNamed files) { this.files = give files; }
+
+    public fn Result<DynamicArray<uint8>, IoError> read(const ref string uri) {
+        if (!this.files.holds(name: uri)) { return Result::Err(error: IoError.make(kind: IoErrorKind::NotFound)); }
+        return Result::Ok(value: copy this.files.bytesOf(name: uri));
+    }
+}
+
+// The file's bytes parsed with the files it names and each mesh copied out, what the loader read past into `notices`.
+unsafe fn Result<Model, Owned<Error>> modelOf(const ref DynamicArray<uint8> bytes, FilesNamed files,
+                                              ref DynamicArray<string> notices) {
     GLTFLoader loader = GLTFLoader.make();
     loader.printNoticesMut() = false;
-    NoFiles none = NoFiles.make();
-    Result<GLTF, GLTFError> parsed = loader.parse(bytes: bytes.view(), resolver: none);
+    HandedFiles handed = HandedFiles.of(files: give files);
+    Result<GLTF, GLTFError> parsed = loader.parse(bytes: bytes.view(), resolver: handed);
     match (give parsed) {
         case Ok(value: gltf): {
             foreach (const ref GLTFNotDrawn undrawn in gltf.notDrawn().iterConst()) { notices.add(item: undrawn.message()); }

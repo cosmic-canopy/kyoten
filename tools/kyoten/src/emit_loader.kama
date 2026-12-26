@@ -1225,6 +1225,10 @@ fn string loaderRun(const ref ImportSet names, const ref string game, const ref 
     if (holdsAssets) {
         t = t + "    Result<AssetTable, LoadRefusals> tabled = openAssets(platform: platform);\n";
         t = t + "    AssetTable assets = match (give tabled) { case Ok(value: a): give a; case Err(error: e): { refusedAtLoad(no: e); return 1; } };\n";
+        // A file a model names that no manifest lists, which manifests of two builds leave (content-delivery-tool.md
+        // § Decided, 2026-12-22, question 37).
+        t = t + "    LoadRefusals unlistedFiles = assets.unlisted(stack: stack);\n";
+        t = t + "    if (unlistedFiles.any()) { refusedAtLoad(no: unlistedFiles); return 1; }\n";
         handedAssets = ", assets: assets";
     }
     t = t + "    Result<Prefabs, LoadRefusals> loaded = loadPrefabs(content: content" + handedAssets + ");\n";

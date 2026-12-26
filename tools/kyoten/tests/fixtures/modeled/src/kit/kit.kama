@@ -8,7 +8,8 @@
 
 import { core::println, kyoten::frame::Asset, kyoten::frame::Assets, kyoten::frame::Model, kyoten::frame::ModelMesh,
          kyoten::frame::ModelPrimitive, kyoten::frame::AssetKind, kyoten::frame::AssetReader, kyoten::frame::Mesh,
-         kyoten::frame::MeshSource, kyoten::frame::MeshShape, std::collections::DynamicArray, std::memory::Owned };
+         kyoten::frame::MeshSource, kyoten::frame::MeshShape, kyoten::frame::FilesNamed, std::collections::DynamicArray,
+         std::memory::Owned };
 
 export { Prop, showModel, Tag, TagReader, Tagged, showTag, Label, showMesh };
 
@@ -47,7 +48,7 @@ type resource Tag implements AssetKind<This> {
 type resource TagReader implements AssetReader<Tag>, Sendable {
     int32 reads = 0;
     public ctor make() { }
-    public fn Result<Tag, Owned<Error>> read(DynamicArray<uint8> bytes, ref DynamicArray<string> notices) {
+    public fn Result<Tag, Owned<Error>> read(DynamicArray<uint8> bytes, FilesNamed files, ref DynamicArray<string> notices) {
         this.reads = this.reads + 1;
         return Result::Ok(value: Tag.made(number: this.reads));
     }

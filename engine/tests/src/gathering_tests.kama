@@ -1,0 +1,136 @@
+// A file read with the files it names, as the world gathers them (content-delivery-tool.md § Decided, 2026-12-22,
+// question 37): a model waits for its buffer and image in whichever order they arrive, a file two models name is fetched
+// once and kept until both are read, and a file refused leaves each model naming it unread.
+
+import { Tally, kyoten::frame::FileGathering, kyoten::frame::Gathered, kyoten::frame::FilesNamed,
+         std::collections::DynamicArray, std::collections::SortedMap };
+
+export { gatheringTests };
+
+fn DynamicArray<uint8> bytesOf(uint8 first, isize n) {
+    DynamicArray<uint8> b = DynamicArray.empty();
+    for (isize i = 0; i < n; i = i + 1) { b.add(item: first); }
+    return b;
+}
+
+fn SortedMap<string, uint32> named(const ref string a, uint32 at, const ref string b, uint32 bt) {
+    SortedMap<string, uint32> m = SortedMap.empty();
+    m.put(key: copy a, value: at);
+    if (!b.isEmpty()) { m.put(key: copy b, value: bt); }
+    return m;
+}
+
+// Each read taken, `slot:bytes[name=bytes,…]` a read, a space after each, a file's bytes by its length and first byte.
+fn string wholeSaid(ref FileGathering g) {
+    string said = "";
+    bool more = true;
+    while (more) {
+        Optional<Gathered> next = g.takeReady();
+        if (next.isNone()) {
+            more = false;
+            continue;
+        }
+        Gathered w = match (give next) { case Some(value: x): give x; case None: Gathered.of(slot: 0, bytes: DynamicArray.empty(), files: FilesNamed.none()); };
+        uint32 s = w.slot();
+        DynamicArray<uint8> bytes = w.takeBytes();
+        FilesNamed files = w.takeFiles();
+        isize n = bytes.length();
+        isize held = files.length();
+        said = said + "${s}:${n}B[${held}";
+        foreach (string name in each(files: files)) {
+            isize size = files.bytesOf(name: name).length();
+            uint8 first = files.bytesOf(name: name)[0];
+            said = said + " " + name + "=${size}x${first}";
+        }
+        said = said + "] ";
+    }
+    return said;
+}
+
+// The names `files` holds, sorted. `FilesNamed` hands a reader one file by its name; a test lists them by trying each it
+// was told.
+fn DynamicArray<string> each(const ref FilesNamed files) {
+    DynamicArray<string> names = DynamicArray.empty();
+    foreach (string n in candidates()) { if (files.holds(name: n)) { names.add(item: copy n); } }
+    return names;
+}
+
+fn DynamicArray<string> candidates() {
+    DynamicArray<string> c = DynamicArray.empty();
+    c.add(item: "kit.bin");
+    c.add(item: "look.png");
+    c.add(item: "shared.bin");
+    return c;
+}
+
+fn void gatheringTests(ref Tally t) {
+    // A model, slot 5, naming a buffer at 1 and an image at 2; the buffer first, then the model, then the image.
+    FileGathering g = FileGathering.make();
+    g.names(slot: 5, files: named(a: "kit.bin", at: 1, b: "look.png", bt: 2));
+    t.verdict(name: "FileGathering: a file told it names others waits for them, and each it names is named",
+              why: g.namesFiles(slot: 5) && g.isNamed(slot: 1) && g.isNamed(slot: 2) && !g.isNamed(slot: 5) && !g.namesFiles(slot: 1)
+                   ? "" : "it answered otherwise");
+    g.keepNamed(slot: 1, bytes: bytesOf(first: 11, n: 36));
+    string early = wholeSaid(g: g);
+    t.verdict(name: "FileGathering: a named file in before its model reads nothing", why: early.isEmpty() ? "" : "it read " + early);
+    g.keepNaming(slot: 5, bytes: bytesOf(first: 55, n: 7));
+    string waiting = wholeSaid(g: g);
+    t.verdict(name: "FileGathering: the model in, a file it names still out, reads nothing", why: waiting.isEmpty() ? "" : "it read " + waiting);
+    g.keepNamed(slot: 2, bytes: bytesOf(first: 22, n: 4));
+    string read = wholeSaid(g: g);
+    t.verdict(name: "FileGathering: the last file in, the model is handed over with each file it names, by the name it writes",
+              why: read == "5:7B[2 kit.bin=36x11 look.png=4x22] " ? "" : "it read " + read);
+    t.verdict(name: "FileGathering: and is forgotten, as is each file only it named",
+              why: !g.namesFiles(slot: 5) && !g.isNamed(slot: 1) && !g.isNamed(slot: 2) && wholeSaid(g: g).isEmpty() ? "" : "it kept them");
+
+    // Two models, 6 and 7, naming one buffer at 3: fetched once, kept until both are read, copied into the first.
+    FileGathering two = FileGathering.make();
+    two.names(slot: 6, files: named(a: "shared.bin", at: 3, b: "", bt: 0));
+    two.names(slot: 7, files: named(a: "shared.bin", at: 3, b: "kit.bin", bt: 4));
+    two.keepNaming(slot: 6, bytes: bytesOf(first: 66, n: 2));
+    two.keepNaming(slot: 7, bytes: bytesOf(first: 77, n: 3));
+    two.keepNamed(slot: 3, bytes: bytesOf(first: 33, n: 9));
+    string first = wholeSaid(g: two);
+    t.verdict(name: "FileGathering: a file two models name, in once, reads the one whose files are each in",
+              why: first == "6:2B[1 shared.bin=9x33] " && two.isNamed(slot: 3) ? "" : "it read " + first);
+    two.keepNamed(slot: 4, bytes: bytesOf(first: 44, n: 5));
+    string second = wholeSaid(g: two);
+    t.verdict(name: "FileGathering: and is kept for the other, which takes it once its own files are in",
+              why: second == "7:3B[2 kit.bin=5x44 shared.bin=9x33] " && !two.isNamed(slot: 3) ? "" : "it read " + second);
+
+    // Told twice, a model is unchanged; a file naming none is never waited for.
+    FileGathering again = FileGathering.make();
+    again.names(slot: 8, files: named(a: "kit.bin", at: 1, b: "", bt: 0));
+    again.names(slot: 8, files: named(a: "kit.bin", at: 1, b: "", bt: 0));
+    again.names(slot: 9, files: SortedMap.empty());
+    again.keepNaming(slot: 8, bytes: bytesOf(first: 88, n: 1));
+    again.keepNamed(slot: 1, bytes: bytesOf(first: 11, n: 2));
+    string once = wholeSaid(g: again);
+    t.verdict(name: "FileGathering: a file told twice waits once, and its file is handed over, not kept",
+              why: once == "8:1B[1 kit.bin=2x11] " && !again.isNamed(slot: 1) ? "" : "it read " + once);
+    t.verdict(name: "FileGathering: a file naming none never waits", why: !again.namesFiles(slot: 9) ? "" : "it waits");
+
+    // A named file refused: the model naming it is never read, and the file only it named is dropped; another model's
+    // files are kept.
+    FileGathering lost = FileGathering.make();
+    lost.names(slot: 5, files: named(a: "kit.bin", at: 1, b: "look.png", bt: 2));
+    lost.names(slot: 6, files: named(a: "look.png", at: 2, b: "", bt: 0));
+    lost.keepNaming(slot: 5, bytes: bytesOf(first: 55, n: 7));
+    lost.keepNamed(slot: 2, bytes: bytesOf(first: 22, n: 4));
+    lost.refused(slot: 1);
+    t.verdict(name: "FileGathering: a file refused leaves the model naming it unread for good",
+              why: !lost.namesFiles(slot: 5) && !lost.isNamed(slot: 1) ? "" : "it still waits");
+    string kept = wholeSaid(g: lost);
+    t.verdict(name: "FileGathering: and keeps a file another model names, which reads",
+              why: kept == "" && lost.isNamed(slot: 2) ? "" : "it read " + kept);
+    lost.keepNaming(slot: 6, bytes: bytesOf(first: 66, n: 1));
+    string other = wholeSaid(g: lost);
+    t.verdict(name: "FileGathering: the other model in, it reads with the file kept for it",
+              why: other == "6:1B[1 look.png=4x22] " ? "" : "it read " + other);
+    FileGathering model = FileGathering.make();
+    model.names(slot: 5, files: named(a: "kit.bin", at: 1, b: "", bt: 0));
+    model.keepNamed(slot: 1, bytes: bytesOf(first: 11, n: 2));
+    model.refused(slot: 5);
+    t.verdict(name: "FileGathering: a model refused is never read, and the files only it named are dropped",
+              why: !model.namesFiles(slot: 5) && !model.isNamed(slot: 1) && wholeSaid(g: model).isEmpty() ? "" : "it kept them");
+}

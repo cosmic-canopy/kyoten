@@ -189,6 +189,7 @@ type resource AssetTable {
     DynamicArray<string> shaList = DynamicArray.empty();
     DynamicArray<int64> sizeList = DynamicArray.empty();
     DynamicArray<DynamicArray<string>> meshLists = DynamicArray.empty();
+    DynamicArray<SortedMap<string, string>> fileLists = DynamicArray.empty();
 
     // The table of `manifests`, one a source, lowest first, as the stack holds its sources.
     public unsafe ctor of(const ref DynamicArray<AssetManifest> manifests) {
@@ -206,6 +207,7 @@ type resource AssetTable {
             this.shaList.add(item: copy manifests[from].files().getRef(key: p).sha256());
             this.sizeList.add(item: manifests[from].files().getRef(key: p).size());
             this.meshLists.add(item: copy manifests[from].files().getRef(key: p).meshes());
+            this.fileLists.add(item: copy manifests[from].files().getRef(key: p).files());
             this.pathList.add(item: give p);
             slot = slot + 1;
         }
@@ -228,6 +230,42 @@ type resource AssetTable {
     public const fn int64 sizeAt(uint32 slot) { return this.sizeList[cast<isize>(slot)]; }
     // The mesh names of the file at a slot, as its manifest lists them: none for a file no `Mesh` names.
     public const fn const ref DynamicArray<string> meshesAt(uint32 slot) { return this.meshLists[cast<isize>(slot)]; }
+    // The files the model at a slot names, each by the name it writes, to the slot of the file the stack holds at its path
+    // (content-delivery-tool.md § Decided, 2026-12-22, question 37): none for a file naming none. One no manifest lists
+    // is left out, and `unlisted` refuses it.
+    public const fn SortedMap<string, uint32> filesAt(uint32 slot) {
+        SortedMap<string, uint32> out = SortedMap.empty();
+        borrow this.fileLists[cast<isize>(slot)] as named {
+            foreach (string name in named) {
+                Optional<uint32> at = this.slotOf(path: named.getRef(key: name));
+                match (at) {
+                    case Some(value: s): { out.put(key: copy name, value: s); }
+                    case None: { }
+                };
+            }
+        }
+        return out;
+    }
+    // Each file a model names that no manifest lists, refused on the model, named as the loader names a file of `stack`,
+    // the stack whose manifests made the table, and naming `kyoten generate`, which lists each: what manifests written by
+    // two builds leave.
+    public const fn LoadRefusals unlisted(const ref LayerStack stack) {
+        LoadRefusals no = LoadRefusals.make();
+        isize slot = 0;
+        while (slot < this.pathList.length()) {
+            borrow this.fileLists[slot] as named {
+                foreach (string name in named) {
+                    if (!this.slots.contains(key: named.getRef(key: name))) {
+                        string where = stack.layers()[this.sourceList[slot]].name() + "/" + this.pathList[slot];
+                        no.add(where: where, what: "its `" + name + "` is `" + named.getRef(key: name)
+                                                        + "`, which the asset manifest does not list: run `kyoten generate`");
+                    }
+                }
+            }
+            slot = slot + 1;
+        }
+        return no;
+    }
     // The ask for the file at a slot, from `stack`, the stack whose manifests made the table: the source holding it,
     // its path there, the name a refusal gives it (its source's name and its path, as a records file's is), and the size
     // and SHA-256 its manifest lists.

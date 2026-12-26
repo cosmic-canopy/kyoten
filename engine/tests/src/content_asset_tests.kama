@@ -12,7 +12,8 @@ import { Tally, kyoten::content::Subtree, kyoten::content::LoadRefusals, kyoten:
          kyoten::content::assetPathRefusal, kyoten::content::AssetManifest, kyoten::content::ManifestEntry,
          kyoten::content::AssetTable, kyoten::content::manifestOf, kyoten::content::assetNamed,
          kyoten::content::readManifest,
-         kyoten::content::FolderSource, kyoten::frame::Asset, kyoten::frame::Bytes,
+         kyoten::content::FolderSource, kyoten::content::LayerStack, kyoten::content::ContentSource,
+         kyoten::frame::Asset, kyoten::frame::Bytes,
          core::env::programPath, std::path::parent, std::io::IoError,
          std::collections::DynamicArray, std::collections::SortedMap, std::memory::Owned,
          std::fs::writeText, std::fs::createDirAll, std::fs::removeDirAll,
@@ -283,6 +284,75 @@ unsafe fn void namedAsset(ref Tally t) {
                    : "named a file");
 }
 
+// Each name of a model's file and the slot it maps to, `name=slot` and a space after each.
+fn string slotsShown(const ref SortedMap<string, uint32> files) {
+    string listing = "";
+    foreach (string name in files) {
+        uint32 s = files.getRef(key: name);
+        listing = listing + name + "=${s} ";
+    }
+    return listing;
+}
+
+// An entry of `size` bytes naming `files`.
+fn ManifestEntry entryNaming(const ref string sha, int64 size, SortedMap<string, string> files) {
+    return ManifestEntry.of(sha256: copy sha, size: size, meshes: DynamicArray.empty(), files: give files);
+}
+
+// The files a model names, as the table gives them (content-delivery-tool.md § Decided, 2026-12-22, question 37): each
+// name to the slot of the file at its path, whichever source's manifest lists it; and one no manifest lists refused at
+// load, on the model, naming `kyoten generate`.
+unsafe fn void tabledFiles(ref Tally t) {
+    SortedMap<string, string> names = SortedMap.empty();
+    names.put(key: "kit.bin", value: "models/kit.bin");
+    names.put(key: "../look.png", value: "look.png");
+    SortedMap<string, ManifestEntry> low = SortedMap.empty();
+    low.put(key: "look.png", value: entryNaming(sha: "l", size: 3, files: SortedMap.empty()));
+    SortedMap<string, ManifestEntry> high = SortedMap.empty();
+    high.put(key: "models/kit.gltf", value: entryNaming(sha: "g", size: 7, files: give names));
+    high.put(key: "models/kit.bin", value: entryNaming(sha: "b", size: 36, files: SortedMap.empty()));
+    DynamicArray<AssetManifest> both = DynamicArray.empty();
+    both.add(item: AssetManifest.of(source: "kyoten", files: give low));
+    both.add(item: AssetManifest.of(source: "hello", files: give high));
+    AssetTable tab = AssetTable.of(manifests: both);
+    string gave = slotsShown(files: tab.filesAt(slot: 2));
+    t.verdict(name: "AssetTable: a model's files, each by the name it writes, to the slot of the file at its path, whichever source lists it",
+              why: gave == "../look.png=0 kit.bin=1 " ? "" : "gave " + gave);
+    isize none = tab.filesAt(slot: 1).length();
+    t.verdict(name: "AssetTable: a file naming none gives none", why: none == 0 ? "" : "gave ${none}");
+
+    string root = assetScratch() + "-stack";
+    Result<Unit, IoError> gone = removeDirAll(path: root);
+    Result<Unit, IoError> madeLow = createDirAll(path: root + "/low");
+    Result<Unit, IoError> madeHigh = createDirAll(path: root + "/high");
+    LayerStack stack = LayerStack.make();
+    Result<FolderSource, IoError> lowFolder = FolderSource.open(root: root + "/low", label: "kyoten");
+    match (give lowFolder) { case Ok(value: f): { Owned<ContentSource> boxed = give f; stack.push(source: give boxed); } case Err(error: e): { } };
+    Result<FolderSource, IoError> highFolder = FolderSource.open(root: root + "/high", label: "content");
+    match (give highFolder) { case Ok(value: f): { Owned<ContentSource> boxed = give f; stack.push(source: give boxed); } case Err(error: e): { } };
+    LoadRefusals listed = tab.unlisted(stack: stack);
+    t.verdict(name: "AssetTable: a model whose every file a manifest lists refuses nothing", why: !listed.any() ? "" : lines(no: listed));
+
+    SortedMap<string, string> lost = SortedMap.empty();
+    lost.put(key: "kit.bin", value: "models/kit.bin");
+    lost.put(key: "gone.png", value: "models/gone.png");
+    SortedMap<string, ManifestEntry> partly = SortedMap.empty();
+    partly.put(key: "models/kit.gltf", value: entryNaming(sha: "g", size: 7, files: give lost));
+    partly.put(key: "models/kit.bin", value: entryNaming(sha: "b", size: 36, files: SortedMap.empty()));
+    DynamicArray<AssetManifest> stale = DynamicArray.empty();
+    stale.add(item: AssetManifest.of(source: "kyoten", files: SortedMap.empty()));
+    stale.add(item: AssetManifest.of(source: "hello", files: give partly));
+    AssetTable old = AssetTable.of(manifests: stale);
+    string kept = slotsShown(files: old.filesAt(slot: 1));
+    t.verdict(name: "AssetTable: a file a model names that no manifest lists is left out of its files",
+              why: kept == "kit.bin=0 " ? "" : "gave " + kept);
+    LoadRefusals no = old.unlisted(stack: stack);
+    t.verdict(name: "AssetTable: and refused at load on the model, named as the loader names it, naming `kyoten generate`",
+              why: no.count() == 1 ? said(no: no, line: "content/models/kit.gltf: its `gone.png` is `models/gone.png`, which the asset manifest does not list: run `kyoten generate`")
+                   : lines(no: no));
+    Result<Unit, IoError> cleaned = removeDirAll(path: root);
+}
+
 fn string manifestShown(const ref AssetManifest m) {
     isize n = m.files().length();
     return m.source() + " ${n}";
@@ -456,6 +526,7 @@ unsafe fn void contentAssetTests(ref Tally t) {
     refused(t: t);
     forms(t: t);
     tabled(t: t);
+    tabledFiles(t: t);
     namedAsset(t: t);
     manifests(t: t);
     folderHeld(t: t);
