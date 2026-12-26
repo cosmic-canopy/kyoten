@@ -1044,8 +1044,16 @@ kama-graphics `c33355c`, built questions 48 and 47, and claimed GFX-24:
 - **`../kyoten-s48`, where 48 and 47 were built and mutated, is removed,** its junctions unlinked first, its branch
   `s101-side` kept; its two commits reached `main` without two logs a scratch script wrote beside the tests.
   `../kg-files`, on kama-graphics' `s101-files`, stays for GFX-24.
+- **Pushed at the owner's word** ("yes push and get things ready for next session"): fps `ad9706b`, then kyoten,
+  rebased onto the Linux box's two docs commits to `ae6c2c1`, `a0beb23` its `.siblings` record moving fps to
+  `ad9706b`. No kyoten run was in progress. Its run is 51871900419, each of its 8 jobs on a runner at the readying,
+  macOS's two among them.
+- **The readying:** kama's `dev` is at `2fab453c`, as at the Linux box's readying, so the pin stays 0.9.1232.
+  `../kg-files` is fast-forwarded on `s101-files` to kama-graphics' `b85c8b2`, its four manifests installed on
+  0.9.1232, the package and its tests checking OK, 103 units and 163 in three configurations. The backup branches of this session's rebases
+  are deleted, `s101-side` kept. Every tree is clean and as pushed, and `tools/siblings.sh overridden` and `check` pass.
 **Next:**
-- **First, CI's run on the 101st session's second push,** a red one fixed first: its 8 jobs, Windows' two parts split
+- **First, CI's run on the 101st session's second push** (51871900419 on `a0beb23`), a red one fixed first: its 8 jobs, Windows' two parts split
   from the third among them, each part's step times read against the limit, Linux's two the next to shape
   (web-and-native.md § Decided, 2026-12-25, its "Still to watch").
 - **For the Linux box, relayed by the owner** (question 47, (B)): GFX-2's loader gains a switch under which it decodes
