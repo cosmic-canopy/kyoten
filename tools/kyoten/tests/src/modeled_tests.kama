@@ -9,7 +9,7 @@
 // (content-delivery-tool.md § Decided, 2026-12-23, question 41), and the meshed fixture's `Mesh` is its game's one model.
 
 import { Tally, Setup, Ran, read, erase, eraseDir, ranAs, none, install, toTheGame, Silhouette, silhouetteAt,
-         std::collections::DynamicArray };
+         std::collections::DynamicArray, std::io::IoError, std::fs::readFile, std::fs::writeFile };
 
 export { modeledTests, meshedTests };
 
@@ -32,7 +32,7 @@ unsafe fn void modeledTests(ref Tally t, ref Setup s) {
     erase(path: s.fixture(at: "modeled/out/kyoten/hashes.json"));
     Ran made = s.kyoten(command: "generate", game: "modeled", more: none());
     ranAs(t: t, name: "modeled: `kyoten generate`, a component holding an `Asset<Model>`, the model's file named and hashed",
-          r: made, want: 0, says: "kyoten: 3 asset files named, 3 hashed");
+          r: made, want: 0, says: "kyoten: 6 asset files named, 6 hashed");
     string manifest = read(path: s.fixture(at: "modeled/out/kyoten/assets/modeled.json"));
     t.verdict(name: "modeled: the game's manifest lists the model's file",
               why: manifest.contains(substring: "\"models/kit.glb\":") ? "" : "wrote " + manifest);
@@ -41,11 +41,22 @@ unsafe fn void modeledTests(ref Tally t, ref Setup s) {
               why: manifest.contains(substring: "\"meshes\":[\"crate\",\"barrel\",\"plank\",\"dust\"]") ? "" : "wrote " + manifest);
     t.verdict(name: "modeled: a file no `Mesh` names lists no meshes",
               why: manifest.contains(substring: "\"tags/first.tag\":") && manifest.contains(substring: "\"meshes\":[]") ? "" : "wrote " + manifest);
+    // The files a `.gltf` names, its buffer and its image (content-delivery-tool.md § Decided, 2026-12-22, question 37).
+    t.verdict(name: "modeled: a .gltf's entry lists the files it names, each by the name it writes to its path in the stack",
+              why: manifest.contains(substring: "\"meshes\":[\"crate\",\"barrel\",\"plank\",\"dust\"],\"files\":{\"look.png\":\"models/look.png\",\"split.bin\":\"models/split.bin\"}}")
+                   ? "" : "wrote " + manifest);
+    t.verdict(name: "modeled: and each of those files is an entry of its own, hashed, naming none",
+              why: manifest.contains(substring: "\"models/split.bin\":{\"sha256\":\"") && manifest.contains(substring: "\"models/look.png\":{\"sha256\":\"")
+                   && manifest.contains(substring: ",\"size\":2916,\"meshes\":[],\"files\":{}}") ? "" : "wrote " + manifest);
+    t.verdict(name: "modeled: a GLB names no file",
+              why: manifest.contains(substring: "\"meshes\":[\"crate\",\"barrel\",\"plank\",\"dust\"],\"files\":{}}") ? "" : "wrote " + manifest);
     string cache = read(path: s.fixture(at: "modeled/out/kyoten/hashes.json"));
     t.verdict(name: "modeled: the hash cache keeps a model's mesh names beside its hash, so it is read again only when it is hashed again",
               why: cache.contains(substring: "\"modeled\":true,\"meshes\":[\"crate\",\"barrel\",\"plank\",\"dust\"]") ? "" : "wrote " + cache);
+    t.verdict(name: "modeled: and a .gltf's files, so it is read again when one is",
+              why: cache.contains(substring: "\"files\":{\"look.png\":\"models/look.png\",\"split.bin\":\"models/split.bin\"}") ? "" : "wrote " + cache);
     Ran again = s.kyoten(command: "generate", game: "modeled", more: none());
-    ranAs(t: t, name: "modeled: generated again, nothing is hashed again", r: again, want: 0, says: "kyoten: 3 asset files named, 0 hashed");
+    ranAs(t: t, name: "modeled: generated again, nothing is hashed again", r: again, want: 0, says: "kyoten: 6 asset files named, 0 hashed");
     string kept = read(path: s.fixture(at: "modeled/out/kyoten/assets/modeled.json"));
     t.verdict(name: "modeled: and the manifest lists the model's meshes from the cache",
               why: kept == manifest ? "" : "wrote " + kept);
@@ -98,6 +109,38 @@ unsafe fn void modeledTests(ref Tally t, ref Setup s) {
               why: printed(ran: run, line: "mesh 7: model mesh barrel"));
     t.verdict(name: "modeled: a model's mesh never appears before its model is held",
               why: run.says(what: "model not held") ? run.said() : "");
+    readAgain(t: t, s: s);
+}
+
+// A model read again at build when a file it names changes or moves (content-delivery-tool.md § Decided, 2026-12-22,
+// question 37), its own file as it was: its buffer cut short is refused in the loader's words, which only a read finds,
+// and its image gone is refused naming it, which only finding it again does. Each restored and generated again.
+unsafe fn void readAgain(ref Tally t, ref Setup s) {
+    string bin = s.fixture(at: "modeled/content/models/split.bin");
+    string png = s.fixture(at: "modeled/content/models/look.png");
+    Result<DynamicArray<uint8>, IoError> binRead = readFile(path: bin);
+    DynamicArray<uint8> binBytes = match (give binRead) { case Ok(value: b): give b; case Err(error: e): DynamicArray.empty(); };
+    Result<DynamicArray<uint8>, IoError> pngRead = readFile(path: png);
+    DynamicArray<uint8> pngBytes = match (give pngRead) { case Ok(value: b): give b; case Err(error: e): DynamicArray.empty(); };
+    DynamicArray<uint8> cut = DynamicArray.empty();
+    for (isize i = 0; i < 100; i = i + 1) { cut.add(item: binBytes[i]); }
+    Result<isize, IoError> wroteCut = writeFile(path: bin, bytes: cut);
+    Ran shortBin = s.kyoten(command: "generate", game: "modeled", more: none());
+    ranAs(t: t, name: "modeled: a .gltf whose buffer is cut short since it was read is read again, and refused in the loader's words",
+          r: shortBin, want: 1, says: "content/modeled.records.json: prefab `split`, `Mesh`: `model` names `models/split.gltf`, which cannot be read as a model: glTF");
+    Result<isize, IoError> wroteBin = writeFile(path: bin, bytes: binBytes);
+    Ran binBack = s.kyoten(command: "generate", game: "modeled", more: none());
+    ranAs(t: t, name: "modeled: its buffer restored, it reads, the buffer hashed again", r: binBack, want: 0,
+          says: "kyoten: 6 asset files named, 1 hashed");
+
+    erase(path: png);
+    Ran noPng = s.kyoten(command: "generate", game: "modeled", more: none());
+    ranAs(t: t, name: "modeled: a .gltf whose image is gone since it was read is refused naming it, though the model is unchanged",
+          r: noPng, want: 1, says: "content/modeled.records.json: prefab `split`, `Mesh`: `model` names `models/split.gltf`, whose `look.png` is `models/look.png`, which no content folder holds as a file");
+    Result<isize, IoError> wrotePng = writeFile(path: png, bytes: pngBytes);
+    Ran pngBack = s.kyoten(command: "generate", game: "modeled", more: none());
+    ranAs(t: t, name: "modeled: its image restored, it reads, the image hashed again", r: pngBack, want: 0,
+          says: "kyoten: 6 asset files named, 1 hashed");
 }
 
 // A `Mesh` drawing one of a model's meshes in a game naming no `Asset<Model>` and no processor reading models: the

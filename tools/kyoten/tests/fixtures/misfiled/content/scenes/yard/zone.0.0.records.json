@@ -8,4 +8,6 @@
     "remeshed": { "prefab": "boxy", "values": { "Mesh": { "model": "models/kit.glb", "mesh": "lid" } },
                   "note": "a placement naming a mesh the file does not hold" },
     "halved": { "prefab": "boxy", "values": { "Mesh": { "mesh": "crate" } },
-                "note": "a placement writing a mesh without its model, though its prefab draws a shape" } } }
+                "note": "a placement writing a mesh without its model, though its prefab draws a shape" },
+    "reshown": { "prefab": "shown", "values": { "Shown": { "model": "models/lostbin.gltf" } },
+                 "note": "a placement's `Asset<Model>` field naming a model whose buffer no content folder holds" } } }

@@ -1,6 +1,6 @@
 """Writes a GLB of our own (no third-party file): a kit of named meshes.
 
-    python -I make_kit.py <out.glb> [--grid N] [--gltf] [--twice]
+    python -I make_kit.py <out.glb> [--grid N] [--gltf] [--image NAME] [--twice]
 
 - "crate": a unit box, one primitive, material "wood";
 - "barrel": two primitives, a box body (material "metal") and a thin lid (material "rim");
@@ -9,6 +9,9 @@
   kyoten says its notice with the file's path (kyoten's content-delivery-tool.md § Decided, 2026-12-22, question 39);
 - with --grid N, a "ground" mesh: an N x N grid of quads, (N+1)^2 vertices, for timing a parse.
 - with --gltf, writes <out>.gltf and <out>.bin beside it instead of one GLB;
+- with --image NAME, and --gltf, writes NAME beside it too, a 1 x 1 PNG, which "wood" reads as its base colour map,
+  so the .gltf names a buffer and an image, each another file (kyoten's content-delivery-tool.md § Decided, 2026-12-22,
+  question 37);
 - with --twice, names the plank `crate` too, a mesh name the file holds twice, which a record cannot place.
 
 Positions and normals are float32, indices uint32. Each mesh has a node of its own name in scene 0.
@@ -16,6 +19,16 @@ Positions and normals are float32, indices uint32. Each mesh has a node of its o
 import json
 import struct
 import sys
+import zlib
+
+
+def png1x1(rgb):
+    # A 1 x 1 8-bit RGB PNG of one colour: its signature, IHDR, one IDAT and IEND, each chunk with its CRC.
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    ihdr = struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0)
+    idat = zlib.compress(bytes([0]) + bytes(rgb))
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", idat) + chunk(b"IEND", b"")
 
 
 def box(sx, sy, sz, oy=0.0):
@@ -97,6 +110,7 @@ def main():
     n = int(args[args.index("--grid") + 1]) if "--grid" in args else 0
     as_gltf = "--gltf" in args
     twice = "--twice" in args
+    image = args[args.index("--image") + 1] if "--image" in args else ""
     b = Builder()
     materials = [
         {"name": "wood", "pbrMetallicRoughness": {"baseColorFactor": [0.6, 0.4, 0.2, 1.0], "metallicFactor": 0.0,
@@ -134,6 +148,12 @@ def main():
         stem = out[:-5] if out.endswith(".gltf") else out
         name = stem.replace("\\", "/").split("/")[-1] + ".bin"
         doc["buffers"][0]["uri"] = name
+        if image:
+            doc["images"] = [{"uri": image}]
+            doc["textures"] = [{"source": 0}]
+            materials[0]["pbrMetallicRoughness"]["baseColorTexture"] = {"index": 0}
+            folder = stem.replace("\\", "/").rsplit("/", 1)[0] if "/" in stem.replace("\\", "/") else "."
+            open(folder + "/" + image, "wb").write(png1x1((153, 102, 51)))
         open(stem + ".gltf", "wb").write(json.dumps(doc, indent=1).encode() + b"\n")
         open(stem + ".bin", "wb").write(bytes(b.bin))
         return

@@ -559,12 +559,29 @@ unsafe fn void misfiledFixture(ref Tally t, ref Setup s) {
          words: allOf(a: meshed + "texted`, `Mesh`: `model` names `sounds/step.ogg`, which its kind `kyoten::frame::Model` does not read: it reads `glb gltf`", b: "", c: ""));
     says(t: t, name: "misfiled: a file that cannot be read as a model is refused, with the reader's reason", r: m,
          words: allOf(a: meshed + "broken`, `Mesh`: `model` names `models/broken.glb`, which cannot be read as a model: glTF:", b: "", c: ""));
-    says(t: t, name: "misfiled: a `.gltf` whose buffer is another file is refused, with the loader's reason, as the loader reads none yet", r: m,
-         words: allOf(a: meshed + "split`, `Mesh`: `model` names `models/split.gltf`, which cannot be read as a model: glTF, at /buffers/0/uri:", b: "split.bin", c: ""));
+    // A model's other files, a `.gltf`'s buffers and images (content-delivery-tool.md § Decided, 2026-12-22, question
+    // 37): each found beside it through the stack, and one the stack does not hold refused, naming it, a `Mesh`'s model's
+    // and an `Asset<Model>` field's alike.
+    t.verdict(name: "misfiled: a `.gltf` whose buffer is another file the stack holds passes",
+              why: m.said().contains(substring: "prefab `split`") ? m.said() : "");
+    says(t: t, name: "misfiled: a `.gltf` whose buffer no content folder holds is refused, naming the buffer as the model writes it and its path",
+         r: m, words: allOf(a: meshed + "lostbin`, `Mesh`: `model` names `models/lostbin.gltf`, whose `lost.bin` is `models/lost.bin`, which no content folder holds as a file", b: "", c: ""));
+    t.verdict(name: "misfiled: and not refused again in the loader's words, which name the same file",
+              why: m.said().contains(substring: "names `models/lostbin.gltf`, which cannot be read") ? m.said() : "");
+    says(t: t, name: "misfiled: a `.gltf` whose buffer is spelled otherwise than its file is refused, naming the file's spelling",
+         r: m, words: allOf(a: meshed + "casedbin`, `Mesh`: `model` names `models/casedbin.gltf`, whose `Split.bin` is `models/Split.bin`, which is spelled `models/split.bin`: write it so in the model, as a case-sensitive file system finds it", b: "", c: ""));
+    says(t: t, name: "misfiled: a `.gltf` whose buffer a URL names is refused, since the build cannot hash or check it",
+         r: m, words: allOf(a: meshed + "farbin`, `Mesh`: `model` names `models/farbin.gltf`, whose `https://example.com/split.bin` names no file a content folder holds, as a URL does: write its path beside the model, so the build can hash and check it", b: "", c: ""));
+    says(t: t, name: "misfiled: a `.gltf` whose image no content folder holds is refused, though the model reads",
+         r: m, words: allOf(a: meshed + "lostimage`, `Mesh`: `model` names `models/lostimage.gltf`, whose `gone.png` is `models/gone.png`, which no content folder holds as a file", b: "", c: ""));
+    says(t: t, name: "misfiled: an `Asset<Model>` field's model is read for its files too, and one it names is refused",
+         r: m, words: allOf(a: meshed + "shown`, `Shown`: `model` names `models/lostimage.gltf`, whose `gone.png` is `models/gone.png`, which no content folder holds as a file", b: "", c: ""));
+    says(t: t, name: "misfiled: and a placement's, at build",
+         r: m, words: allOf(a: "content/scenes/yard/zone.0.0.records.json: placement `reshown`, `Shown`: `model` names `models/lostbin.gltf`, whose `lost.bin` is `models/lost.bin`, which no content folder holds as a file", b: "", c: ""));
     t.verdict(name: "misfiled: a `Mesh` drawing a built-in shape passes",
               why: m.said().contains(substring: "prefab `boxy`") ? m.said() : "");
     t.verdict(name: "misfiled: each is refused once, and nothing else",
-              why: m.said().contains(substring: "kyoten: 35 refused") ? "" : m.said());
+              why: m.said().contains(substring: "kyoten: 40 refused") ? "" : m.said());
     t.verdict(name: "misfiled: a refusal writes no manifest",
               why: has(path: s.fixture(at: "misfiled/out/kyoten/assets")) ? "it wrote the manifests" : "");
 }

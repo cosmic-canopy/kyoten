@@ -255,8 +255,8 @@ fn void names(ref Tally t) {
 // A table of one source, `hello`, listing `models/kit.glb` with its meshes and `sounds/a.ogg` with none.
 fn AssetTable kitTable(DynamicArray<string> meshes) {
     SortedMap<string, ManifestEntry> files = SortedMap.empty();
-    files.put(key: "models/kit.glb", value: ManifestEntry.of(sha256: "k", size: 5832, meshes: give meshes));
-    files.put(key: "sounds/a.ogg", value: ManifestEntry.of(sha256: "a", size: 3, meshes: DynamicArray.empty()));
+    files.put(key: "models/kit.glb", value: ManifestEntry.of(sha256: "k", size: 5832, meshes: give meshes, files: SortedMap.empty()));
+    files.put(key: "sounds/a.ogg", value: ManifestEntry.of(sha256: "a", size: 3, meshes: DynamicArray.empty(), files: SortedMap.empty()));
     DynamicArray<AssetManifest> ms = DynamicArray.empty();
     ms.add(item: AssetManifest.of(source: "hello", files: give files));
     return AssetTable.of(manifests: ms);

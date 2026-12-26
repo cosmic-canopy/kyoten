@@ -10,4 +10,6 @@
     "barrel": { "from": "box", "Mesh": { "model": "models/kit.glb", "mesh": "barrel" }, "Label": { "id": 3 },
                 "note": "a variant switching its base's shape to a model's mesh, its source written whole" },
     "rebox": { "from": "barrel", "Mesh": { "shape": "Box" }, "Label": { "id": 4 },
-               "note": "a variant of that switching back to a shape, with no null" } } }
+               "note": "a variant of that switching back to a shape, with no null" },
+    "split": { "WorldTransform": {}, "Mesh": { "model": "models/split.gltf", "mesh": "crate" }, "Label": { "id": 8 },
+               "note": "one of a .gltf's meshes, its buffer and its image other files, listed and hashed with it" } } }

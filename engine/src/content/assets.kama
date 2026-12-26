@@ -1,7 +1,7 @@
 // A content layer's files, as the stack names them (content-delivery-tool.md § Decided, 2026-12-19, questions 16, 17,
 // 20 and 21). A record writes an `Asset<K>` field as a file's path inside the content folder; each source's asset
-// manifest lists the files of its own that a record names, with each one's SHA-256 and size, and a model's mesh names
-// (2026-12-22, question 35); and the stack's table
+// manifest lists the files of its own that a record names, with each one's SHA-256 and size, a model's mesh names
+// (2026-12-22, question 35) and the files a model names (question 37); and the stack's table
 // resolves each path to the highest source listing it, so a developer's `local` source, a DLC's or a mod's replaces a
 // file whole without touching a record, as a higher layer replaces a record by key.
 //
@@ -47,29 +47,36 @@ fn string assetPathRefusal(const ref string path) {
     return "";
 }
 
-// One file of a manifest: its SHA-256, in lowercase hex, its size in bytes, and, for a model a `Mesh` names, the names its
+// One file of a manifest: its SHA-256, in lowercase hex, its size in bytes; for a model a `Mesh` names, the names its
 // file gives its meshes, in its order, a mesh with none as "" (content-delivery-tool.md § Decided, 2026-12-22, question
-// 35), else none.
+// 35), else none; and for a model, the files it names, a `.gltf`'s buffers and images, each by the name the model writes
+// it, its percent-escapes decoded, to its path in the stack, resolved beside the model (2026-12-22, question 37, and
+// 2026-12-25, question 49), else none. Each of those files is an entry of its own, in the manifest of the source holding
+// it.
 @generate(Serializable, Deserializable)
 type resource ManifestEntry {
     @field(name: "sha256") string shaHex = "";
     @field(name: "size") int64 byteCount = 0;
     @field(name: "meshes") DynamicArray<string> meshList = DynamicArray.empty();
+    @field(name: "files") SortedMap<string, string> fileNames = SortedMap.empty();
 
     public default ctor empty() { }
-    public ctor of(string sha256, int64 size, DynamicArray<string> meshes) {
+    public ctor of(string sha256, int64 size, DynamicArray<string> meshes, SortedMap<string, string> files) {
         this.shaHex = give sha256;
         this.byteCount = size;
         this.meshList = give meshes;
+        this.fileNames = give files;
     }
 
     public const fn const ref string sha256() { return this.shaHex; }
     public const fn int64 size() { return this.byteCount; }
     public const fn const ref DynamicArray<string> meshes() { return this.meshList; }
+    public const fn const ref SortedMap<string, string> files() { return this.fileNames; }
 }
 
-// The manifest's format, which a manifest of another is refused for: 2 since a file's entry holds its mesh names.
-fn int64 manifestFormat() { return 2; }
+// The manifest's format, which a manifest of another is refused for: 3 since a model's entry holds the files it names, 2
+// since a file's entry holds its mesh names.
+fn int64 manifestFormat() { return 3; }
 
 // One source's asset manifest: its format, the source's name, and each file of its own a record names, by its path.
 @generate(Serializable, Deserializable)

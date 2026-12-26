@@ -1,0 +1,49 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "kyoten: c5a's misfiled, by hand"
+ },
+ "buffers": [
+  {
+   "uri": "https://example.com/split.bin",
+   "byteLength": 2916
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 288
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 24,
+   "type": "VEC3",
+   "min": [
+    -0.5,
+    -0.5,
+    -0.5
+   ],
+   "max": [
+    0.5,
+    0.5,
+    0.5
+   ]
+  }
+ ],
+ "meshes": [
+  {
+   "name": "crate",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0
+     }
+    }
+   ]
+  }
+ ]
+}

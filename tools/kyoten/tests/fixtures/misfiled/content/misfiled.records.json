@@ -26,4 +26,9 @@
     "gone": { "WorldTransform": {}, "Mesh": { "model": "models/gone.glb", "mesh": "crate" }, "note": "a model no content folder holds" },
     "texted": { "WorldTransform": {}, "Mesh": { "model": "sounds/step.ogg", "mesh": "crate" }, "note": "a file `Model` does not read" },
     "broken": { "WorldTransform": {}, "Mesh": { "model": "models/broken.glb", "mesh": "crate" }, "note": "a file that is no model" },
-    "split": { "WorldTransform": {}, "Mesh": { "model": "models/split.gltf", "mesh": "crate" }, "note": "a model whose buffer is another file" } } }
+    "split": { "WorldTransform": {}, "Mesh": { "model": "models/split.gltf", "mesh": "crate" }, "note": "a model whose buffer is another file: nothing refused" },
+    "lostbin": { "WorldTransform": {}, "Mesh": { "model": "models/lostbin.gltf", "mesh": "crate" }, "note": "a model whose buffer no content folder holds" },
+    "casedbin": { "WorldTransform": {}, "Mesh": { "model": "models/casedbin.gltf", "mesh": "crate" }, "note": "a model whose buffer is spelled otherwise than its file" },
+    "farbin": { "WorldTransform": {}, "Mesh": { "model": "models/farbin.gltf", "mesh": "crate" }, "note": "a model whose buffer a URL names" },
+    "lostimage": { "WorldTransform": {}, "Mesh": { "model": "models/lostimage.gltf", "mesh": "crate" }, "note": "a model whose image no content folder holds" },
+    "shown": { "WorldTransform": {}, "Shown": { "model": "models/lostimage.gltf" }, "note": "an `Asset<Model>` field's model, whose image no content folder holds" } } }

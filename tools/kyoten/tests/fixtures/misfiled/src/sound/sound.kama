@@ -8,13 +8,14 @@
 // takes it to write it, another by value, and one in Update reads it. A kind read by a type of its own is read by the
 // one its game and dependencies declare, which the world makes (content-delivery-tool.md § Decided, 2026-12-22, question
 // 33): five kinds, each read through a processor's store alone, find none, two, one taking an argument, one private, and
-// one unexported.
+// one unexported. A model a field names is read at build for the files it names, a `.gltf`'s buffers and images
+// (content-delivery-tool.md § Decided, 2026-12-22, question 37), as a `Mesh`'s is.
 
-import { kyoten::frame::Asset, kyoten::frame::Assets, kyoten::frame::ReadFromBytes, kyoten::frame::Bytes,
+import { kyoten::frame::Asset, kyoten::frame::Assets, kyoten::frame::ReadFromBytes, kyoten::frame::Bytes, kyoten::frame::Model,
          kyoten::frame::AssetKind, kyoten::frame::AssetReader,
          kyoten::frame::Loading, std::collections::DynamicArray, std::memory::Owned };
 
-export { Clip, Hidden, Text, Paged, Plain, Noted, rewrite, copied, reloads, loadCopy, stepLoading, Unread, Twice,
+export { Clip, Hidden, Text, Paged, Plain, Noted, Shown, rewrite, copied, reloads, loadCopy, stepLoading, Unread, Twice,
          TwiceOnce, TwiceAgain, Tuned, TunedReader, Hushed, HushedReader, Kept, readsUnread, readsTwice, readsTuned,
          readsHushed, readsKept };
 
@@ -22,6 +23,13 @@ export { Clip, Hidden, Text, Paged, Plain, Noted, rewrite, copied, reloads, load
 type value Clip {
     @field public Asset<Bytes> clip;
     public default ctor make() { this.clip = Asset::<Bytes>.none(); }
+}
+
+// A model, which the build reads for the files it names.
+@generate(Serializable, Deserializable)
+type value Shown {
+    @field public Asset<Model> model;
+    public default ctor make() { this.model = Asset::<Model>.none(); }
 }
 
 // A file in a field the loader could not set.

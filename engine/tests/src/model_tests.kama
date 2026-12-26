@@ -5,8 +5,10 @@
 
 import { Tally, kyoten::frame::Asset, kyoten::frame::Assets, kyoten::frame::Model, kyoten::frame::ModelMesh,
          kyoten::frame::ModelPrimitive, kyoten::frame::ModelAttribute, kyoten::frame::ModelTopology,
-         kyoten::frame::Material, kyoten::frame::Side, kyoten::content::ModelReader, kyoten::content::meshNamesOf,
-         std::collections::DynamicArray, std::memory::Owned };
+         kyoten::frame::Material, kyoten::frame::Side, kyoten::content::ModelReader, kyoten::content::modelReadOf,
+         kyoten::content::ModelRead, kyoten::content::ModelFile, core::env::programPath, std::path::parent, std::io::IoError,
+         std::fs::writeFile, std::fs::createDirAll, std::fs::removeDirAll, std::collections::DynamicArray,
+         std::memory::Owned };
 
 export { modelTests };
 
@@ -487,16 +489,30 @@ fn DynamicArray<uint8> namedTwice() {
     return glbOf(json: json, bin: bin);
 }
 
-// A `.gltf` whose one buffer is another file, `kit.bin`.
-fn DynamicArray<uint8> splitGltf() {
-    string json = "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"uri\":\"kit.bin\",\"byteLength\":36}],"
+// Three points, as one buffer's 36 bytes: the origin, then one along X and one along Y.
+fn DynamicArray<uint8> pointsBin() {
+    DynamicArray<uint8> bin = DynamicArray.empty();
+    putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 0.0);
+    putF32(into: ref bin, v: 1.0); putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 0.0);
+    putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 1.0); putF32(into: ref bin, v: 0.0);
+    return bin;
+}
+
+// A `.gltf` of one mesh, `crate`, over one buffer of points, the file `buffer`, and the images whose uris are `images`,
+// each its JSON already, as `{"uri":"look.png"}`, joined by commas.
+fn DynamicArray<uint8> gltfNaming(const ref string buffer, const ref string images) {
+    string json = "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"uri\":\"" + buffer + "\",\"byteLength\":36}],"
         + "\"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":36}],"
         + "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\",\"min\":[0,0,0],\"max\":[1,1,0]}],"
-        + "\"meshes\":[{\"name\":\"crate\",\"primitives\":[{\"attributes\":{\"POSITION\":0}}]}]}";
+        + "\"meshes\":[{\"name\":\"crate\",\"primitives\":[{\"attributes\":{\"POSITION\":0}}]}]"
+        + (images.isEmpty() ? "" : ",\"images\":[" + images + "]") + "}";
     DynamicArray<uint8> text = DynamicArray.empty();
     foreach (uint8 b in json) { text.add(item: b); }
     return text;
 }
+
+// A `.gltf` whose one buffer is another file, `kit.bin`.
+fn DynamicArray<uint8> splitGltf() { return gltfNaming(buffer: "kit.bin", images: ""); }
 
 fn string namesSaid(const ref DynamicArray<string> names) {
     string said = "";
@@ -504,10 +520,21 @@ fn string namesSaid(const ref DynamicArray<string> names) {
     return said;
 }
 
-// What the names read refuses `bytes` with, "" where it reads them.
-fn string namesRefusal(const ref DynamicArray<uint8> bytes) {
-    Result<DynamicArray<string>, Owned<Error>> read = meshNamesOf(bytes: bytes);
-    return match (read) { case Ok(value: _): ""; case Err(error: e): e.message(); };
+// Each file a read names as `name|path|source|refusal`, `; ` after each.
+fn string filesSaid(const ref ModelRead r) {
+    string said = "";
+    foreach (const ref ModelFile f in r.files().iterConst()) {
+        isize source = f.source();
+        said = said + f.name() + "|" + f.path() + "|${source}|" + f.refusal() + "; ";
+    }
+    return said;
+}
+
+// What the build's read refuses `bytes` with, "" where it reads them, read as `models/kit.gltf` from no folder.
+unsafe fn string buildRefusal(const ref DynamicArray<uint8> bytes) {
+    DynamicArray<string> none = DynamicArray.empty();
+    ModelRead read = modelReadOf(bytes: bytes, model: "models/kit.gltf", roots: none);
+    return copy read.why();
 }
 
 // What the loader's reader refuses `bytes` with, "" where it reads them.
@@ -518,30 +545,101 @@ fn string readerRefusal(const ref DynamicArray<uint8> bytes) {
     return match (read) { case Ok(value: _): ""; case Err(error: e): e.message(); };
 }
 
-// The build's read of a model's mesh names, with no GPU (content-delivery-tool.md § Decided, 2026-12-23, question 43):
-// the names the loader's reader gives its meshes, and its refusals in the loader's words.
-fn void meshNamesCases(ref Tally t) {
-    Result<DynamicArray<string>, Owned<Error>> kitNames = meshNamesOf(bytes: kit());
-    string got = match (kitNames) { case Ok(value: ns): namesSaid(names: ns); case Err(error: e): "refused: " + e.message(); };
-    t.verdict(name: "meshNamesOf: each mesh's name, in the file's order, as the loader's reader names them",
-              why: got == "'crate' 'barrel' " ? "" : "it read " + got);
+// The folder the build's read finds a model's files in, which the test writes, as content_asset_tests' does.
+@compileFor(ARCH_WASM32)
+fn string modelScratch() { return "/tmp/kyotentests-models"; }
+@compileFor(!ARCH_WASM32)
+fn string modelScratch() {
+    Optional<string> exe = programPath();
+    string path = match (give exe) { case Some(value: p): give p; case None: "."; };
+    Optional<string> dir = parent(path: path);
+    string at = match (give dir) { case Some(value: d): give d; case None: "."; };
+    return at.replace(old: "\\", with: "/") + "/model-fixture";
+}
 
-    Result<DynamicArray<string>, Owned<Error>> twice = meshNamesOf(bytes: namedTwice());
-    got = match (twice) { case Ok(value: ns): namesSaid(names: ns); case Err(error: e): "refused: " + e.message(); };
-    t.verdict(name: "meshNamesOf: a mesh the file names not is \"\", and a name two meshes give is kept at each",
-              why: got == "'crate' '' 'crate' " ? "" : "it read " + got);
+unsafe fn void put(const ref string path, const ref DynamicArray<uint8> bytes) {
+    Result<isize, IoError> w = writeFile(path: path, bytes: bytes);
+}
+
+// The build's read of a model, with no GPU (content-delivery-tool.md § Decided, 2026-12-23, question 43): the names the
+// loader's reader gives its meshes, and its refusals in the loader's words; and each file a `.gltf` names, found through
+// the stack's folders, highest first, or refused, its buffers first, then its images (2026-12-22, question 37, and
+// 2026-12-25, question 49).
+unsafe fn void modelReadCases(ref Tally t) {
+    DynamicArray<string> none = DynamicArray.empty();
+    ModelRead kitRead = modelReadOf(bytes: kit(), model: "models/kit.glb", roots: none);
+    t.verdict(name: "modelReadOf: each mesh's name, in the file's order, as the loader's reader names them, and a GLB names no file",
+              why: namesSaid(names: kitRead.meshes()) == "'crate' 'barrel' " && kitRead.why().isEmpty() && kitRead.files().length() == 0
+                   ? "" : "it read " + namesSaid(names: kitRead.meshes()) + kitRead.why() + filesSaid(r: kitRead));
+
+    ModelRead twice = modelReadOf(bytes: namedTwice(), model: "models/twice.glb", roots: none);
+    t.verdict(name: "modelReadOf: a mesh the file names not is \"\", and a name two meshes give is kept at each",
+              why: namesSaid(names: twice.meshes()) == "'crate' '' 'crate' " ? "" : "it read " + namesSaid(names: twice.meshes()));
 
     DynamicArray<uint8> junk = DynamicArray.empty();
     foreach (uint8 b in "no model") { junk.add(item: b); }
-    string names = namesRefusal(bytes: junk);
+    string names = buildRefusal(bytes: junk);
     string loader = readerRefusal(bytes: junk);
-    t.verdict(name: "meshNamesOf: a file glTF refuses is refused in the loader's words",
+    t.verdict(name: "modelReadOf: a file glTF refuses is refused in the loader's words",
               why: !names.isEmpty() && names == loader ? "" : "it said '" + names + "', the loader '" + loader + "'");
 
-    names = namesRefusal(bytes: splitGltf());
-    loader = readerRefusal(bytes: splitGltf());
-    t.verdict(name: "meshNamesOf: a .gltf whose buffers are other files is refused, in the loader's words",
-              why: !names.isEmpty() && names == loader ? "" : "it said '" + names + "', the loader '" + loader + "'");
+    ModelRead lone = modelReadOf(bytes: splitGltf(), model: "models/kit.gltf", roots: none);
+    t.verdict(name: "modelReadOf: a .gltf whose buffer no folder holds is not read, its buffer named beside the model and refused",
+              why: !lone.why().isEmpty() && filesSaid(r: lone) == "kit.bin|models/kit.bin|-1|is `models/kit.bin`, which no content folder holds as a file; "
+                   ? "" : "it read " + lone.why() + " " + filesSaid(r: lone));
+
+    string root = modelScratch();
+    Result<Unit, IoError> gone = removeDirAll(path: root);
+    Result<Unit, IoError> low = createDirAll(path: root + "/low/models/sub dir");
+    Result<Unit, IoError> high = createDirAll(path: root + "/high/models");
+    put(path: root + "/low/models/kit.bin", bytes: pointsBin());
+    put(path: root + "/high/models/kit.bin", bytes: pointsBin());
+    put(path: root + "/low/models/look.png", bytes: pointsBin());
+    put(path: root + "/low/models/cased.png", bytes: pointsBin());
+    put(path: root + "/low/models/sub dir/a.png", bytes: pointsBin());
+    put(path: root + "/low/models/.hidden.png", bytes: pointsBin());
+    put(path: root + "/low/top.png", bytes: pointsBin());
+    DynamicArray<string> roots = DynamicArray.empty();
+    roots.add(item: root + "/low");
+    roots.add(item: root + "/high");
+
+    string images = "{\"uri\":\"look.png\"},{\"uri\":\"../top.png\"},{\"uri\":\"Cased.png\"},{\"uri\":\"gone.png\"},"
+        + "{\"uri\":\"https://example.com/far.png\"},{\"uri\":\"data:image/png;base64,iVBORw0KGgo=\"},{\"uri\":\"look.png\"},"
+        + "{\"uri\":\"sub%20dir/a.png\"},{\"uri\":\".hidden.png\"}";
+    ModelRead found = modelReadOf(bytes: gltfNaming(buffer: "kit.bin", images: images), model: "models/kit.gltf", roots: roots);
+    t.verdict(name: "modelReadOf: a .gltf whose buffer the stack holds is read with it, each mesh by its name",
+              why: found.why().isEmpty() && namesSaid(names: found.meshes()) == "'crate' " ? "" : "it read " + found.why());
+    string said = filesSaid(r: found);
+    t.verdict(name: "modelReadOf: each file it names, its buffer first, each once, then its images, a data URI naming none",
+              why: found.files().length() == 8 ? "" : "it named " + said);
+    t.verdict(name: "modelReadOf: its buffer found beside the model through the stack, highest first",
+              why: said.startsWith(prefix: "kit.bin|models/kit.bin|1|; ") ? "" : "it named " + said);
+    t.verdict(name: "modelReadOf: an image held beside the model, and one above its folder, resolved as a browser resolves it",
+              why: said.contains(substring: "; look.png|models/look.png|0|; ../top.png|top.png|0|; ") ? "" : "it named " + said);
+    t.verdict(name: "modelReadOf: an image spelled otherwise than its file is refused, naming its spelling",
+              why: said.contains(substring: "; Cased.png|models/Cased.png|-1|is `models/Cased.png`, which is spelled `models/cased.png`: write it so in the model, as a case-sensitive file system finds it; ")
+                   ? "" : "it named " + said);
+    t.verdict(name: "modelReadOf: an image no folder holds is refused",
+              why: said.contains(substring: "; gone.png|models/gone.png|-1|is `models/gone.png`, which no content folder holds as a file; ")
+                   ? "" : "it named " + said);
+    t.verdict(name: "modelReadOf: an image a URL names is refused, since the build cannot hash or check it",
+              why: said.contains(substring: "; https://example.com/far.png||-1|names no file a content folder holds, as a URL does: write its path beside the model, so the build can hash and check it; ")
+                   ? "" : "it named " + said);
+    t.verdict(name: "modelReadOf: a percent-escaped uri is found by its name decoded, as the loader asks for it",
+              why: said.contains(substring: "; sub dir/a.png|models/sub dir/a.png|0|; ") ? "" : "it named " + said);
+    t.verdict(name: "modelReadOf: a hidden name, which a content folder leaves out, is refused in a path's words",
+              why: said.endsWith(suffix: "; .hidden.png|models/.hidden.png|-1|is `models/.hidden.png`, whose `.hidden.png` starts with `.`, which a content folder leaves out; ")
+                   ? "" : "it named " + said);
+
+    ModelRead cased = modelReadOf(bytes: gltfNaming(buffer: "KIT.bin", images: ""), model: "models/kit.gltf", roots: roots);
+    t.verdict(name: "modelReadOf: a .gltf whose buffer is spelled otherwise is not read, its buffer refused naming its spelling",
+              why: !cased.why().isEmpty() && filesSaid(r: cased) == "KIT.bin|models/KIT.bin|-1|is `models/KIT.bin`, which is spelled `models/kit.bin`: write it so in the model, as a case-sensitive file system finds it; "
+                   ? "" : "it read " + cased.why() + " " + filesSaid(r: cased));
+    ModelRead far = modelReadOf(bytes: gltfNaming(buffer: "https://example.com/kit.bin", images: ""), model: "models/kit.gltf", roots: roots);
+    t.verdict(name: "modelReadOf: a .gltf whose buffer a URL names is not read, its buffer refused",
+              why: !far.why().isEmpty() && filesSaid(r: far) == "https://example.com/kit.bin||-1|names no file a content folder holds, as a URL does: write its path beside the model, so the build can hash and check it; "
+                   ? "" : "it read " + far.why() + " " + filesSaid(r: far));
+    Result<Unit, IoError> after = removeDirAll(path: root);
 }
 
 // A model's copy (content-delivery-tool.md § Decided, 2026-12-24, question 45): what the render list carries when a
@@ -565,7 +663,7 @@ fn void copyCases(ref Tally t, ref Model m) {
     t.verdict(name: "Model: a copy is its own, the model whole once the copy is gone", why: kept ? "" : "the model went with it");
 }
 
-fn void modelTests(ref Tally t) {
+unsafe fn void modelTests(ref Tally t) {
     DynamicArray<string> heard = DynamicArray.empty();
     t.verdict(name: "Model: reads a GLB or a glTF", why: Model::extensions == "glb gltf" ? "" : "it reads " + Model::extensions);
 
@@ -630,5 +728,5 @@ fn void modelTests(ref Tally t) {
     t.verdict(name: "Assets: a model's store holds what its reader read",
               why: held.isOk() && store.has(asset: one) && store.getRef(asset: one).meshes().length() == 2 ? "" : "it holds none");
 
-    meshNamesCases(t: t);
+    modelReadCases(t: t);
 }

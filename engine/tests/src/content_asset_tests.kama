@@ -217,7 +217,7 @@ fn AssetManifest manifestNamed(const ref string source, const ref DynamicArray<s
     SortedMap<string, ManifestEntry> files = SortedMap.empty();
     int64 size = 10;
     foreach (const ref string p in paths.iterConst()) {
-        files.put(key: copy p, value: ManifestEntry.of(sha256: mark + p, size: size, meshes: DynamicArray.empty()));
+        files.put(key: copy p, value: ManifestEntry.of(sha256: mark + p, size: size, meshes: DynamicArray.empty(), files: SortedMap.empty()));
         size = size + 1;
     }
     return AssetManifest.of(source: copy source, files: give files);
@@ -288,20 +288,56 @@ fn string manifestShown(const ref AssetManifest m) {
     return m.source() + " ${n}";
 }
 
+// Each name of a map and what it maps to, `name=value` and a space after each.
+fn string filesShown(const ref SortedMap<string, string> files) {
+    string listing = "";
+    foreach (string name in files) { listing = listing + name + "=" + files.getRef(key: name) + " "; }
+    return listing;
+}
+
+// A model's entry, listing the files it names (content-delivery-tool.md § Decided, 2026-12-22, question 37): each by the
+// name the model writes to its path in the stack, written and read back.
+fn void modelFiles(ref Tally t) {
+    SortedMap<string, string> names = SortedMap.empty();
+    names.put(key: "kit bin.bin", value: "models/kit bin.bin");
+    names.put(key: "../look.png", value: "look.png");
+    SortedMap<string, ManifestEntry> one = SortedMap.empty();
+    one.put(key: "models/kit.gltf", value: ManifestEntry.of(sha256: "g", size: 7, meshes: DynamicArray.empty(), files: give names));
+    AssetManifest model = AssetManifest.of(source: "hello", files: give one);
+    Result<string, Owned<Error>> written = serializeJsonBuffer(v: model);
+    string text = match (give written) { case Ok(value: s): give s; case Err(error: e): ""; };
+    string want = "{\"format\":3,\"source\":\"hello\",\"files\":{\"models/kit.gltf\":{\"sha256\":\"g\",\"size\":7,\"meshes\":[],"
+        + "\"files\":{\"../look.png\":\"look.png\",\"kit bin.bin\":\"models/kit bin.bin\"}}}}";
+    t.verdict(name: "AssetManifest: a model's entry lists the files it names, each by the name the model writes to its path in the stack, sorted",
+              why: text == want ? "" : "written " + text);
+    LoadRefusals no = LoadRefusals.make();
+    Optional<AssetManifest> read = manifestOf(text: text, file: "out/kyoten/assets/hello.json", no: no);
+    string back = "";
+    match (read) {
+        case Some(value: m): {
+            if (m.files().contains(key: "models/kit.gltf")) { back = filesShown(files: m.files().getRef(key: "models/kit.gltf").files()); }
+        }
+        case None: { back = "refused: " + lines(no: no); }
+    };
+    t.verdict(name: "manifestOf: reads a model's files back",
+              why: back == "../look.png=look.png kit bin.bin=models/kit bin.bin " ? "" : "read " + back);
+}
+
 fn void manifests(ref Tally t) {
     DynamicArray<string> ps = pathsOf(a: "sounds/a.ogg", b: "B.bin");
     AssetManifest made = manifestNamed(source: "hello", paths: ps, mark: "h:");
     Result<string, Owned<Error>> written = serializeJsonBuffer(v: made);
     string text = match (give written) { case Ok(value: s): give s; case Err(error: e): ""; };
-    string want = "{\"format\":2,\"source\":\"hello\",\"files\":{\"B.bin\":{\"sha256\":\"h:B.bin\",\"size\":11,\"meshes\":[]},\"sounds/a.ogg\":{\"sha256\":\"h:sounds/a.ogg\",\"size\":10,\"meshes\":[]}}}";
-    t.verdict(name: "AssetManifest: written as its format, 2, its source and its files by path, sorted, each with its mesh names",
+    string want = "{\"format\":3,\"source\":\"hello\",\"files\":{\"B.bin\":{\"sha256\":\"h:B.bin\",\"size\":11,\"meshes\":[],\"files\":{}},\"sounds/a.ogg\":{\"sha256\":\"h:sounds/a.ogg\",\"size\":10,\"meshes\":[],\"files\":{}}}}";
+    t.verdict(name: "AssetManifest: written as its format, 3, its source and its files by path, sorted, each with its mesh names and the files it names",
               why: text == want ? "" : "written " + text);
     LoadRefusals no = LoadRefusals.make();
     Optional<AssetManifest> read = manifestOf(text: text, file: "out/kyoten/assets/hello.json", no: no);
     string back = match (read) { case Some(value: m): manifestShown(m: m); case None: "refused"; };
     t.verdict(name: "manifestOf: reads a manifest back", why: back == "hello 2" && !no.any() ? "" : back + ", " + lines(no: no));
+    modelFiles(t: t);
     LoadRefusals stray = LoadRefusals.make();
-    Optional<AssetManifest> odd = manifestOf(text: "{\"format\":2,\"source\":\"hello\",\"files\":{},\"extra\":1}",
+    Optional<AssetManifest> odd = manifestOf(text: "{\"format\":3,\"source\":\"hello\",\"files\":{},\"extra\":1}",
                                              file: "out/kyoten/assets/hello.json", no: stray);
     bool refusedOdd = match (odd) { case Some(value: m): false; case None: true; };
     t.verdict(name: "manifestOf: reads strictly, refusing what it does not know and naming `kyoten generate`",
@@ -312,19 +348,19 @@ fn void manifests(ref Tally t) {
                                                file: "out/kyoten/assets/hello.json", no: old);
     bool refusedOther = match (other) { case Some(value: m): false; case None: true; };
     t.verdict(name: "manifestOf: a manifest of another format is refused, naming `kyoten generate`",
-              why: refusedOther ? said(no: old, line: "out/kyoten/assets/hello.json: is a manifest of format 1, and this engine reads format 2: run `kyoten generate`") : "read");
+              why: refusedOther ? said(no: old, line: "out/kyoten/assets/hello.json: is a manifest of format 1, and this engine reads format 3: run `kyoten generate`") : "read");
     LoadRefusals later = LoadRefusals.make();
-    Optional<AssetManifest> newer = manifestOf(text: "{\"format\":3,\"source\":\"hello\",\"files\":{},\"packs\":[]}",
+    Optional<AssetManifest> newer = manifestOf(text: "{\"format\":4,\"source\":\"hello\",\"files\":{},\"packs\":[]}",
                                                file: "out/kyoten/assets/hello.json", no: later);
     t.verdict(name: "manifestOf: its format is read first, so a later format's fields are not what it is refused for",
-              why: said(no: later, line: "out/kyoten/assets/hello.json: is a manifest of format 3, and this engine reads format 2: run `kyoten generate`"));
+              why: said(no: later, line: "out/kyoten/assets/hello.json: is a manifest of format 4, and this engine reads format 3: run `kyoten generate`"));
     LoadRefusals bare = LoadRefusals.make();
     Optional<AssetManifest> unstated = manifestOf(text: "{\"source\":\"hello\",\"files\":{}}", file: "out/kyoten/assets/hello.json", no: bare);
     bool refusedBare = match (unstated) { case Some(value: m): false; case None: true; };
     t.verdict(name: "manifestOf: a manifest that states no format is refused, naming `kyoten generate`",
               why: refusedBare ? said(no: bare, line: "out/kyoten/assets/hello.json: states no format, as an asset manifest does: run `kyoten generate`") : "read");
     LoadRefusals torn = LoadRefusals.make();
-    Optional<AssetManifest> cut = manifestOf(text: "{\"format\":2,", file: "out/kyoten/assets/hello.json", no: torn);
+    Optional<AssetManifest> cut = manifestOf(text: "{\"format\":3,", file: "out/kyoten/assets/hello.json", no: torn);
     bool refusedCut = match (cut) { case Some(value: m): false; case None: true; };
     t.verdict(name: "manifestOf: text that is no JSON is refused, naming `kyoten generate`",
               why: refusedCut && torn.count() == 1 && torn.lines()[0].startsWith(prefix: "out/kyoten/assets/hello.json: ")
@@ -384,7 +420,7 @@ unsafe fn void manifestFiles(ref Tally t) {
     Result<Unit, IoError> gone = removeDirAll(path: root);
     Result<Unit, IoError> made = createDirAll(path: root);
     string at = root + "/hello.json";
-    Result<isize, IoError> w = writeText(path: at, text: "{\"format\":2,\"source\":\"hello\",\"files\":{\"sounds/a.ogg\":{\"sha256\":\"ab\",\"size\":3,\"meshes\":[]}}}\n");
+    Result<isize, IoError> w = writeText(path: at, text: "{\"format\":3,\"source\":\"hello\",\"files\":{\"sounds/a.ogg\":{\"sha256\":\"ab\",\"size\":3,\"meshes\":[],\"files\":{}}}}\n");
     LoadRefusals no = LoadRefusals.make();
     Optional<AssetManifest> read = readManifest(at: Optional::Some(value: copy at), source: "hello", no: no);
     string got = match (give read) { case Some(value: m): manifestShown(m: m); case None: "none"; };
@@ -406,7 +442,7 @@ unsafe fn void manifestFiles(ref Tally t) {
                    : "read one");
 
     string other = root + "/kyoten.json";
-    Result<isize, IoError> w2 = writeText(path: other, text: "{\"format\":2,\"source\":\"kyoten\",\"files\":{}}\n");
+    Result<isize, IoError> w2 = writeText(path: other, text: "{\"format\":3,\"source\":\"kyoten\",\"files\":{}}\n");
     LoadRefusals otherNo = LoadRefusals.make();
     Optional<AssetManifest> theirs = readManifest(at: Optional::Some(value: copy other), source: "hello", no: otherNo);
     t.verdict(name: "readManifest: another source's manifest is refused, naming `kyoten generate`",

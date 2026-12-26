@@ -14,22 +14,31 @@
 //   2026-12-22, item 6);
 // - and a field of a kind that states no `extensions`, so no file passes a check nothing made.
 //
-// Then each source's manifest: the files of its own a record names, each with its SHA-256 and size, and a model a `Mesh`
-// names with its mesh names (2026-12-22, question 35; mesh_sources.kama), written to the game's
-// `out/kyoten/assets/<source>.json`. A file's hash, and a model's mesh names, are kept in `out/kyoten/hashes.json`
-// between runs, by its size, times and identity, and the file hashed and read again when one differs or when it is not
-// older than the cache's own writing, git's rule for a racily clean entry.
+// A file read as `Model`, a `Mesh`'s or an `Asset<Model>` field's, is read for the files it names, a `.gltf`'s buffers
+// and images (2026-12-22, question 37, and 2026-12-25, question 49): each resolved beside the model and found through
+// the stack's sources, highest first, as a record's path is, through kyoten::content's `modelReadOf`, and each an entry
+// of its own, hashed, in the manifest of the source holding it. One no source holds, one spelled otherwise than the
+// model writes it, a path a content folder leaves out and a uri naming a URL are each refused, naming the model and the
+// file as it writes it.
+//
+// Then each source's manifest: the files of its own a record or a model names, each with its SHA-256 and size, a model a
+// `Mesh` names with its mesh names (2026-12-22, question 35; mesh_sources.kama), and each model with the files it names,
+// by the name it writes to its path in the stack, written to the game's `out/kyoten/assets/<source>.json`. A file's
+// hash, and a model's mesh names and files, are kept in `out/kyoten/hashes.json` between runs, by its size, times and
+// identity, and the file hashed and read again when one differs or when it is not older than the cache's own writing,
+// git's rule for a racily clean entry; a model is read again when a file it names is, or when the stack no longer holds
+// one where it did.
 
 import { core::println, std::collections::DynamicArray, std::collections::SortedMap, std::io::IoError,
          std::memory::Owned, std::fs::exists, std::fs::canonicalPath, std::fs::stat, std::fs::Metadata, std::fs::File,
          std::fs::OpenMode, std::fs::readDir, std::fs::readText, std::fs::readFile, std::digest::sha256::Sha256,
-         std::encoding::hex::encode, kyoten::content::meshNamesOf,
+         std::encoding::hex::encode, kyoten::content::modelReadOf, kyoten::content::ModelRead, kyoten::content::ModelFile,
          std::serialization::text::json::serializeJsonBuffer, std::serialization::text::json::deserializeJsonBuffer,
          kyoten::content::LoadRefusals, kyoten::content::Subtree, kyoten::content::Placement,
          kyoten::content::LiftedName, kyoten::content::liftAsset, kyoten::content::FolderSource,
          kyoten::content::ContentSource, kyoten::content::AssetManifest, kyoten::content::ManifestEntry,
          kyoten::content::subjectOf, Manifest, Dependency, Records, Index, AssetField, Refusals, Family, Component,
-         spellingsOf, shownName, addOnce, writeIfChanged, removeFile };
+         spellingsOf, shownName, addOnce, writeIfChanged, removeFile, modelPath };
 
 export { BuildSource, AssetSources, NamedFiles, Manifests, ModelFiles, assetSources, checkAssets, checkPlacedAssets, findFile,
          extensionsOr, makeManifests, writeManifests, manifestFile };
@@ -90,11 +99,14 @@ unsafe fn AssetSources assetSources(const ref Manifest game, ref Refusals no) {
     return sources;
 }
 
-// Each file a record names, by its path, with the place in the stack of the source holding it; and each model a `Mesh`
-// names, with the names its file gives its meshes, in its order, and the first record file naming one.
+// Each file a record or a model names, by its path, with the place in the stack of the source holding it; each file
+// read as a model, with the names its file gives its meshes, in its order, and the files it names, by the name it writes
+// to its path in the stack; each model a `Mesh` names; and the first record file naming one.
 type resource NamedFiles {
     SortedMap<string, isize> held = SortedMap.empty();
-    SortedMap<string, DynamicArray<string>> meshLists = SortedMap.empty();
+    SortedMap<string, DynamicArray<string>> modelMeshes = SortedMap.empty();
+    SortedMap<string, SortedMap<string, string>> modelFiles = SortedMap.empty();
+    SortedMap<string, bool> meshUsers = SortedMap.empty();
     string firstModel = "";
 
     public ctor make() { }
@@ -102,19 +114,35 @@ type resource NamedFiles {
     public const fn isize length() { return this.held.length(); }
     public const fn const ref SortedMap<string, isize> files() { return this.held; }
 
-    // The model at `path`, held by a source at `files()`, drawn by a `Mesh` that `file` writes, with its mesh names.
-    public fn void putMeshes(const ref string path, DynamicArray<string> meshes, const ref string file) {
+    // The model at `path`, held by a source at `files()`, read: its mesh names and the files it names.
+    public fn void putModel(const ref string path, DynamicArray<string> meshes, SortedMap<string, string> files) {
+        this.modelMeshes.put(key: copy path, value: give meshes);
+        this.modelFiles.put(key: copy path, value: give files);
+    }
+    // The model at `path`, read by `putModel`, drawn by a `Mesh` that `file` writes.
+    public fn void putMeshes(const ref string path, const ref string file) {
         if (this.firstModel.isEmpty()) { this.firstModel = copy file; }
-        this.meshLists.put(key: copy path, value: give meshes);
+        this.meshUsers.put(key: copy path, value: true);
     }
     // Whether a `Mesh` draws a model's mesh, and the first record file naming one.
-    public const fn bool drawsModels() { return this.meshLists.length() > 0; }
+    public const fn bool drawsModels() { return this.meshUsers.length() > 0; }
     public const fn const ref string firstModelFile() { return this.firstModel; }
-    // Whether the file at `path` is a model a `Mesh` names, and its mesh names, none for any other.
-    public const fn bool holdsMeshes(const ref string path) { return this.meshLists.contains(key: path); }
+    // Whether the file at `path` was read as a model, its mesh names and the files it names, none for any other.
+    public const fn bool isModel(const ref string path) { return this.modelMeshes.contains(key: path); }
+    public const fn DynamicArray<string> modelMeshesOf(const ref string path) {
+        if (!this.modelMeshes.contains(key: path)) { return DynamicArray.empty(); }
+        return copy this.modelMeshes.getRef(key: path);
+    }
+    public const fn SortedMap<string, string> modelFilesOf(const ref string path) {
+        if (!this.modelFiles.contains(key: path)) { return SortedMap.empty(); }
+        return copy this.modelFiles.getRef(key: path);
+    }
+    // Whether the file at `path` is a model a `Mesh` names, and the mesh names its manifest entry lists, none for any
+    // other, which the loader reads no mesh of by name.
+    public const fn bool holdsMeshes(const ref string path) { return this.meshUsers.contains(key: path); }
     public const fn DynamicArray<string> meshesOf(const ref string path) {
-        if (!this.meshLists.contains(key: path)) { return DynamicArray.empty(); }
-        return copy this.meshLists.getRef(key: path);
+        if (!this.meshUsers.contains(key: path)) { return DynamicArray.empty(); }
+        return this.modelMeshesOf(path: path);
     }
 }
 
@@ -187,10 +215,23 @@ fn bool readable(const ref AssetField a, const ref Index idx, const ref string s
     return false;
 }
 
+// The file `lifted` names, found as `findFile` finds it, into `named`; and, for a field of `Model`, read for the files it
+// names, each found into `named` too (question 37).
+unsafe fn void findAsset(const ref LiftedName lifted, const ref AssetSources sources, const ref string kind,
+                         const ref string extensions, ref ModelFiles models, ref NamedFiles named, ref LoadRefusals found) {
+    LoadRefusals here = LoadRefusals.make();
+    findFile(lifted: lifted, sources: sources, kind: kind, extensions: extensions, named: named, found: here);
+    bool held = !lifted.isNone() && !here.any();
+    found.addAll(refusals: here);
+    if (!held || kind != modelPath()) { return; }
+    isize source = named.files().getRef(key: lifted.name());
+    _ = models.modelAt(path: lifted.name(), source: source, sources: sources, model: lifted, named: named, found: found);
+}
+
 // The `Asset<K>` fields of every entity the content makes, its prefabs and their children, as records write them,
-// each file found into `named`.
+// each file found into `named`, and each model read for the files it names.
 unsafe fn void checkAssets(const ref Records r, const ref Index idx, const ref DynamicArray<Family> families,
-                           const ref AssetSources sources, ref NamedFiles named, ref Refusals no) {
+                           const ref AssetSources sources, ref ModelFiles models, ref NamedFiles named, ref Refusals no) {
     SortedMap<string, bool> said = SortedMap.empty();
     foreach (const ref Family f in families.iterConst()) {
         foreach (const ref Component c in f.components().iterConst()) {
@@ -205,8 +246,8 @@ unsafe fn void checkAssets(const ref Records r, const ref Index idx, const ref D
                     DynamicArray<Subtree> trees = r.content().subtreesOf(prefab: e, spellings: spellings, no: quiet);
                     LoadRefusals found = LoadRefusals.make();
                     LiftedName lifted = liftAsset(trees: trees, key: a.key(), component: shown, whole: whole, no: found);
-                    findFile(lifted: lifted, sources: sources, kind: a.kind(), extensions: extensions, named: named,
-                             found: found);
+                    findAsset(lifted: lifted, sources: sources, kind: a.kind(), extensions: extensions, models: models,
+                              named: named, found: found);
                     addOnce(found: found, said: said, no: no);
                 }
             }
@@ -216,7 +257,8 @@ unsafe fn void checkAssets(const ref Records r, const ref Index idx, const ref D
 
 // The `Asset<K>` fields a placement's values set, read as the loader's `lay_` function reads them.
 unsafe fn void checkPlacedAssets(const ref Placement p, const ref Family f, const ref Index idx,
-                                 const ref AssetSources sources, ref NamedFiles named, ref LoadRefusals found) {
+                                 const ref AssetSources sources, ref ModelFiles models, ref NamedFiles named,
+                                 ref LoadRefusals found) {
     foreach (const ref Component c in f.components().iterConst()) {
         string shown = shownName(c: c, idx: idx);
         DynamicArray<string> spellings = spellingsOf(c: c, idx: idx);
@@ -225,13 +267,15 @@ unsafe fn void checkPlacedAssets(const ref Placement p, const ref Family f, cons
             string extensions = extensionsOr(idx: idx, kind: a.kind());
             DynamicArray<Subtree> trees = p.subtreesOf(spellings: spellings);
             LiftedName lifted = liftAsset(trees: trees, key: a.key(), component: shown, whole: false, no: found);
-            findFile(lifted: lifted, sources: sources, kind: a.kind(), extensions: extensions, named: named, found: found);
+            findAsset(lifted: lifted, sources: sources, kind: a.kind(), extensions: extensions, models: models, named: named,
+                      found: found);
         }
     }
 }
 
 // What the hash cache keeps of a file: its size, its times and its identity, which say it is unchanged, its SHA-256, and,
-// for a model a `Mesh` names, that it was read as one and the names its file gives its meshes.
+// for a file read as a model, that it was, the names its file gives its meshes and the files it names, by the name it
+// writes to its path in the stack.
 @generate(Serializable, Deserializable)
 type resource HashedFile {
     @field(name: "size") int64 byteCount = 0;
@@ -241,10 +285,11 @@ type resource HashedFile {
     @field(name: "sha256") string shaHex = "";
     @field(name: "modeled") bool readAsModel = false;
     @field(name: "meshes") DynamicArray<string> meshList = DynamicArray.empty();
+    @field(name: "files") SortedMap<string, string> fileNames = SortedMap.empty();
 
     public default ctor empty() { }
     public ctor of(int64 size, int64 modified, int64 changed, string id, string sha256, bool modeled,
-                   DynamicArray<string> meshes) {
+                   DynamicArray<string> meshes, SortedMap<string, string> files) {
         this.byteCount = size;
         this.modifiedNanos = modified;
         this.changedNanos = changed;
@@ -252,6 +297,7 @@ type resource HashedFile {
         this.shaHex = give sha256;
         this.readAsModel = modeled;
         this.meshList = give meshes;
+        this.fileNames = give files;
     }
 
     public const fn int64 size() { return this.byteCount; }
@@ -261,6 +307,7 @@ type resource HashedFile {
     public const fn const ref string sha256() { return this.shaHex; }
     public const fn bool modeled() { return this.readAsModel; }
     public const fn const ref DynamicArray<string> meshes() { return this.meshList; }
+    public const fn const ref SortedMap<string, string> files() { return this.fileNames; }
     // Whether it describes the same bytes as `other`, a file just stat'ed, its hash aside.
     public const fn bool sameAs(const ref HashedFile other) {
         return this.byteCount == other.byteCount && this.modifiedNanos == other.modifiedNanos
@@ -268,9 +315,9 @@ type resource HashedFile {
     }
 }
 
-// The cache's format, raised whenever what it keeps changes, so a cache of another is read as empty: 2 since it keeps a
-// model's mesh names.
-fn int32 hashCacheFormat() { return 2; }
+// The cache's format, raised whenever what it keeps changes, so a cache of another is read as empty: 3 since it keeps the
+// files a model names, and keeps a model's mesh names whatever names it; 2 since it keeps a `Mesh`'s model's mesh names.
+fn int32 hashCacheFormat() { return 3; }
 
 // `out/kyoten/hashes.json`: each file hashed, by its full path.
 @generate(Serializable, Deserializable)
@@ -305,7 +352,7 @@ fn HashedFile statOf(const ref string full) {
     return match (md) {
         case Ok(value: m): HashedFile.of(size: cast<int64>(m.size), modified: m.modified.asUnixNanos(),
                                          changed: m.changed.asUnixNanos(), id: "${m.id}", sha256: "", modeled: false,
-                                         meshes: DynamicArray.empty());
+                                         meshes: DynamicArray.empty(), files: SortedMap.empty());
         case Err(error: e): HashedFile.empty();
     };
 }
@@ -319,7 +366,7 @@ fn Optional<HashedFile> keptFor(const ref HashCache cache, int64 cacheWritten, c
     borrow cache.files().getRef(key: full) as kept {
         return Optional::Some(value: HashedFile.of(size: kept.size(), modified: kept.modified(), changed: kept.changed(),
                                                    id: copy kept.id(), sha256: copy kept.sha256(), modeled: kept.modeled(),
-                                                   meshes: copy kept.meshes()));
+                                                   meshes: copy kept.meshes(), files: copy kept.files()));
     }
 }
 
@@ -329,15 +376,86 @@ fn int64 writtenAt(const ref string path) {
     return match (md) { case Ok(value: m): m.modified.asUnixNanos(); case Err(error: e): 0; };
 }
 
-// The models a `Mesh` names, read for the names their files give their meshes (content-delivery-tool.md § Decided,
-// 2026-12-22, question 35): through kyoten::content's `meshNamesOf`, `@kama/graphics`' document read, which the
-// loader's reader reads first, so the build refuses a file in the loader's words and links no GPU code (2026-12-23,
-// question 43), or kept from the hash cache while it describes the file as it is, so a model is read again only when it
-// is hashed again. Each is read once a run.
+// A model as the build read it, or as the hash cache kept it: the names its file gives its meshes; each file it names
+// that the stack holds, by the name it writes to its path, and the source holding each path; each it names that the
+// stack does not hold, refused, as "whose `<name>` <why>"; and why it is not a model glTF reads, "" where it is one.
+type resource ModelLook {
+    DynamicArray<string> meshList = DynamicArray.empty();
+    SortedMap<string, string> fileNames = SortedMap.empty();
+    SortedMap<string, isize> holders = SortedMap.empty();
+    DynamicArray<string> refusedFiles = DynamicArray.empty();
+    string whyNot = "";
+
+    public ctor make() { }
+
+    // The look of a read: each file it names held, or refused.
+    public ctor from(const ref ModelRead read) {
+        this.meshList = copy read.meshes();
+        foreach (const ref ModelFile f in read.files().iterConst()) {
+            if (f.refusal().isEmpty()) {
+                this.fileNames.put(key: copy f.name(), value: copy f.path());
+                this.holders.put(key: copy f.path(), value: f.source());
+            } else {
+                this.refusedFiles.add(item: "whose `" + f.name() + "` " + f.refusal());
+            }
+        }
+        this.whyNot = copy read.why();
+    }
+
+    // The look the hash cache kept, each file it names held by `holders`.
+    public ctor kept(DynamicArray<string> meshes, SortedMap<string, string> files, SortedMap<string, isize> sourceOf) {
+        this.meshList = give meshes;
+        this.fileNames = give files;
+        this.holders = give sourceOf;
+    }
+
+    // The look of a model whose own file cannot be read, for `why`.
+    public ctor unread(const ref string why) { this.refusedFiles.add(item: "which cannot be read: " + why); }
+
+    public const fn const ref DynamicArray<string> meshes() { return this.meshList; }
+    public const fn const ref SortedMap<string, string> files() { return this.fileNames; }
+    public const fn const ref SortedMap<string, isize> sourcesOf() { return this.holders; }
+    public const fn const ref DynamicArray<string> refusals() { return this.refusedFiles; }
+    public const fn const ref string why() { return this.whyNot; }
+}
+
+// The path `path` found through `sources`, highest first, as written: the place of the source holding it, -1 where none
+// holds it so.
+unsafe fn isize heldThrough(const ref AssetSources sources, const ref string path) {
+    isize i = sources.length() - 1;
+    while (i >= 0) {
+        Optional<string> held = sources.at(i: i).heldAs(path: path);
+        match (give held) {
+            case Some(value: spelled): { return spelled == path ? i : -1; }
+            case None: { }
+        };
+        i = i - 1;
+    }
+    return -1;
+}
+
+// The roots of the stack's sources, lowest first.
+fn DynamicArray<string> rootsOf(const ref AssetSources sources) {
+    DynamicArray<string> roots = DynamicArray.empty();
+    isize i = 0;
+    while (i < sources.length()) {
+        roots.add(item: copy sources.at(i: i).root());
+        i = i + 1;
+    }
+    return roots;
+}
+
+// The files read as `Model`, a `Mesh`'s and an `Asset<Model>` field's, each read for the names its file gives its meshes
+// (content-delivery-tool.md § Decided, 2026-12-22, question 35) and the files it names (question 37): through
+// kyoten::content's `modelReadOf`, `@kama/graphics`' document read, which the loader's reader reads first, so the build
+// refuses a file in the loader's words and links no GPU code (2026-12-23, question 43), each file it names found through
+// the stack; or kept from the hash cache while it describes the model as it is, and each file it names is held where it
+// was and described as it is, so a model is read again only when it or a file it names is hashed again, or moves. Each
+// is read once a run.
 type resource ModelFiles {
     HashCache cache;
     int64 cacheWritten = 0;
-    SortedMap<string, DynamicArray<string>> read = SortedMap.empty();
+    SortedMap<string, ModelLook> looks = SortedMap.empty();
 
     // The game's hash cache opened, `out/kyoten/hashes.json`.
     public unsafe ctor open(const ref Manifest game) {
@@ -346,18 +464,60 @@ type resource ModelFiles {
         this.cacheWritten = writtenAt(path: at);
     }
 
-    // The names the model at `full` gives its meshes, in its order, a mesh with none as ""; none, refused where `model`
-    // was written, when it cannot be read as a model, with the reader's reason.
-    public unsafe fn Optional<DynamicArray<string>> meshesOf(const ref string full, const ref LiftedName model,
-                                                              ref LoadRefusals found) {
-        if (this.read.contains(key: full)) { return Optional::Some(value: copy this.read.getRef(key: full)); }
+    // The model at `path`, held by the source at `source`, which `model` names: the names its file gives its meshes, in
+    // its order, a mesh with none as "", each file it names put into `named` with the source holding it, and the model's
+    // mesh names and files into `named`; none, refused where `model` was written, when it cannot be read as a model, with
+    // the reader's reason, or names a file the stack does not hold, naming each.
+    public unsafe fn Optional<DynamicArray<string>> modelAt(const ref string path, isize source,
+                                                            const ref AssetSources sources, const ref LiftedName model,
+                                                            ref NamedFiles named, ref LoadRefusals found) {
+        string full = sources.at(i: source).root() + "/" + path;
+        if (!this.looks.contains(key: full)) {
+            ModelLook look = this.lookOf(full: full, path: path, sources: sources);
+            this.looks.put(key: copy full, value: give look);
+        }
+        borrow this.looks.getRef(key: full) as look {
+            string said = model.said() + " names `" + model.name() + "`";
+            foreach (const ref string line in look.refusals().iterConst()) {
+                found.add(where: model.file(), what: said + ", " + line);
+            }
+            if (look.refusals().length() > 0) { return Optional::None; }
+            if (!look.why().isEmpty()) {
+                found.add(where: model.file(), what: said + ", which cannot be read as a model: " + look.why());
+                return Optional::None;
+            }
+            foreach (string p in look.sourcesOf()) { named.put(path: p, source: look.sourcesOf().getRef(key: p)); }
+            named.putModel(path: path, meshes: copy look.meshes(), files: copy look.files());
+            return Optional::Some(value: copy look.meshes());
+        }
+    }
+
+    // The model at `full`, the stack's `path`, read, or kept from the hash cache while it and each file it names are as
+    // the cache describes them and each is held where it was; one whose own file cannot be read is refused so.
+    unsafe fn ModelLook lookOf(const ref string full, const ref string path, const ref AssetSources sources) {
         HashedFile now = statOf(full: full);
         Optional<HashedFile> kept = keptFor(cache: this.cache, cacheWritten: this.cacheWritten, full: full, now: now);
         match (give kept) {
             case Some(value: k): {
                 if (k.modeled()) {
-                    this.read.put(key: copy full, value: copy k.meshes());
-                    return Optional::Some(value: copy k.meshes());
+                    SortedMap<string, isize> holders = SortedMap.empty();
+                    bool whole = true;
+                    foreach (string name in k.files()) {
+                        string filePath = copy k.files().getRef(key: name);
+                        isize holder = heldThrough(sources: sources, path: filePath);
+                        if (holder < 0) {
+                            whole = false;
+                            break;
+                        }
+                        string fileFull = sources.at(i: holder).root() + "/" + filePath;
+                        HashedFile fileNow = statOf(full: fileFull);
+                        if (keptFor(cache: this.cache, cacheWritten: this.cacheWritten, full: fileFull, now: fileNow).isNone()) {
+                            whole = false;
+                            break;
+                        }
+                        holders.put(key: give filePath, value: holder);
+                    }
+                    if (whole) { return ModelLook.kept(meshes: copy k.meshes(), files: copy k.files(), sourceOf: give holders); }
                 }
             }
             case None: { }
@@ -367,23 +527,21 @@ type resource ModelFiles {
             case Ok(value: d): give d;
             case Err(error: e): {
                 string why = e.message();
-                found.add(where: model.file(), what: model.said() + " names `" + model.name() + "`, which cannot be read: ${why}");
-                return Optional::None;
+                return ModelLook.unread(why: why);
             }
         };
-        Result<DynamicArray<string>, Owned<Error>> parsed = meshNamesOf(bytes: data);
-        match (give parsed) {
-            case Ok(value: names): {
-                this.read.put(key: copy full, value: copy names);
-                return Optional::Some(value: give names);
-            }
-            case Err(error: e): {
-                string why = e.message();
-                found.add(where: model.file(), what: model.said() + " names `" + model.name() + "`, which cannot be read as a model: ${why}");
-                return Optional::None;
-            }
-        };
+        ModelRead read = modelReadOf(bytes: data, model: path, roots: rootsOf(sources: sources));
+        return ModelLook.from(read: read);
     }
+}
+
+// Whether two maps hold the same names, each to the same path.
+fn bool sameFiles(const ref SortedMap<string, string> a, const ref SortedMap<string, string> b) {
+    if (a.length() != b.length()) { return false; }
+    foreach (string name in a) {
+        if (!b.contains(key: name) || b.getRef(key: name) != a.getRef(key: name)) { return false; }
+    }
+    return true;
 }
 
 // Whether two lists of names hold the same names in the same order.
@@ -460,12 +618,14 @@ unsafe fn Manifests makeManifests(const ref Manifest game, const ref AssetSource
             string sha = "";
             // Kept only when it describes these bytes and was older than the cache's writing (racy-git).
             Optional<HashedFile> kept = keptFor(cache: cache, cacheWritten: cacheWritten, full: full, now: now);
-            DynamicArray<string> meshes = named.meshesOf(path: path);
+            DynamicArray<string> modelMeshes = named.modelMeshesOf(path: path);
+            SortedMap<string, string> modelFiles = named.modelFilesOf(path: path);
             match (give kept) {
                 case Some(value: k): {
                     sha = copy k.sha256();
-                    // A model now read for its meshes, or no longer, rewrites the cache, so it is not read again.
-                    if (k.modeled() != named.holdsMeshes(path: path) || !sameNames(a: k.meshes(), b: meshes)) { moved = true; }
+                    // A model now read, or no longer, or read otherwise, rewrites the cache, so it is not read again.
+                    if (k.modeled() != named.isModel(path: path) || !sameNames(a: k.meshes(), b: modelMeshes)
+                        || !sameFiles(a: k.files(), b: modelFiles)) { moved = true; }
                 }
                 case None: { }
             };
@@ -477,10 +637,12 @@ unsafe fn Manifests makeManifests(const ref Manifest game, const ref AssetSource
                 no.add(where: sources.at(i: s).name() + ": " + path, what: "cannot be read to hash it");
                 continue;
             }
-            files.put(key: copy path, value: ManifestEntry.of(sha256: copy sha, size: now.size(), meshes: copy meshes));
+            files.put(key: copy path, value: ManifestEntry.of(sha256: copy sha, size: now.size(),
+                                                              meshes: named.meshesOf(path: path), files: copy modelFiles));
             keptFiles.put(key: copy full, value: HashedFile.of(size: now.size(), modified: now.modified(),
                                                              changed: now.changed(), id: copy now.id(), sha256: give sha,
-                                                             modeled: named.holdsMeshes(path: path), meshes: give meshes));
+                                                             modeled: named.isModel(path: path), meshes: give modelMeshes,
+                                                             files: give modelFiles));
         }
         string file = manifestFile(source: sources.at(i: s).name());
         AssetManifest m = AssetManifest.of(source: copy sources.at(i: s).name(), files: give files);
@@ -501,7 +663,7 @@ unsafe fn Manifests makeManifests(const ref Manifest game, const ref AssetSource
 }
 
 // The manifests written to the game's `out/kyoten/assets/`, any there of a source the stack no longer holds removed,
-// and the hash cache when a file was hashed or a model's mesh names moved. Prints how many files the records name and
+// and the hash cache when a file was hashed or a model's mesh names or files moved. Prints how many files the records name and
 // how many were hashed, when they name any.
 unsafe fn void writeManifests(const ref Manifest game, const ref Manifests made) {
     foreach (string file in made.files()) {

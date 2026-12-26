@@ -18,7 +18,7 @@ import { std::collections::DynamicArray, std::collections::SortedMap, std::memor
          std::fs::readDir, std::fs::readText, std::fs::readFile, std::fs::stat, std::fs::Metadata,
          kyoten::frame::FileReader };
 
-export { ContentSource, FolderSource };
+export { ContentSource, FolderSource, heldUnder };
 
 // Where a content layer's records and files come from: one source of the stack.
 type contract ContentSource for resource {
@@ -94,7 +94,8 @@ type resource FolderReader implements FileReader, Sendable {
 }
 
 // The file under `root` at `path`, spelled as it is, each name matched as written, else with its letters' case aside;
-// None where there is no file. A hidden name is held as the folder's walk lists it: never.
+// None where there is no file. A hidden name is held as the folder's walk lists it: never. The build asks it of each
+// file a model names, through the stack's roots (mesh_names.kama), as it asks `heldAs` of a record's path.
 unsafe fn Optional<string> heldUnder(const ref string root, const ref string path) {
     string here = copy root;
     string spelled = "";

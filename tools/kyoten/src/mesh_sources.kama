@@ -7,14 +7,14 @@
 // - each form's own refusals, both forms in one layer, `model` or `mesh` alone, and a shape no `MeshShape` has;
 // - a model no content folder holds, one spelled otherwise than its file, or a file `Model` does not read, as an
 //   `Asset<Model>` field's is (assets.kama's `findFile`);
-// - a file that cannot be read as a model, in the loader's words, read through kyoten::content's `meshNamesOf`, the
-//   document read the loader's reader reads first (question 43), so a `.gltf` whose buffers are other files is refused
-//   until part 2's c5 hands it them;
+// - a file that cannot be read as a model, in the loader's words, read through kyoten::content's `modelReadOf`, the
+//   document read the loader's reader reads first (question 43), each file it names found through the stack, and one
+//   the stack does not hold refused, naming it (2026-12-22, question 37; assets.kama's `ModelFiles`);
 // - and a mesh the file does not hold, or holds more than once (question 35).
 //
 // Each model a `Mesh` names joins the files the asset manifests list, with its mesh names, which the loader turns a
-// name into its place in the file by; and a game whose records name one reads models, its world keeping a store of
-// them (`drawModels`).
+// name into its place in the file by, and the files it names; and a game whose records name one reads models, its world
+// keeping a store of them (`drawModels`).
 
 import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::content::LoadRefusals,
          kyoten::content::Subtree, kyoten::content::Placement, kyoten::content::liftMeshSource,
@@ -47,12 +47,12 @@ unsafe fn void checkSource(const ref LiftedSource lifted, const ref Index idx, c
     if (here.any()) { return; }
     string path = copy lifted.model().name();
     isize source = named.files().getRef(key: path);
-    string full = sources.at(i: source).root() + "/" + path;
-    Optional<DynamicArray<string>> meshes = models.meshesOf(full: full, model: lifted.model(), found: found);
+    Optional<DynamicArray<string>> meshes = models.modelAt(path: path, source: source, sources: sources,
+                                                           model: lifted.model(), named: named, found: found);
     match (give meshes) {
         case Some(value: ms): {
             Optional<uint32> place = meshNamed(meshes: ms, model: lifted.model(), mesh: lifted.mesh(), no: found);
-            named.putMeshes(path: path, meshes: give ms, file: lifted.model().file());
+            named.putMeshes(path: path, file: lifted.model().file());
         }
         case None: { }
     };

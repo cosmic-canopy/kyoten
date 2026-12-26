@@ -75,8 +75,8 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game, bool list) {
         families = resolveFamilies(r: records, idx: idx, no: no);
         checkHandles(r: records, idx: idx, families: families, no: no);
         sources = assetSources(game: game, no: no);
-        checkAssets(r: records, idx: idx, families: families, sources: sources, named: named, no: no);
         ModelFiles models = ModelFiles.open(game: game);
+        checkAssets(r: records, idx: idx, families: families, sources: sources, models: models, named: named, no: no);
         checkMeshSources(r: records, idx: idx, families: families, sources: sources, models: models, named: named, no: no);
         checkCollisionLayers(r: records, idx: idx, families: families, no: no);
         checkGeneratedImports(game: game, r: records, families: families, no: no);

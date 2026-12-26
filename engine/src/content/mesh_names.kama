@@ -1,28 +1,167 @@
-// kyoten::content::meshNamesOf — the names a model's file gives its meshes, read with no GPU
-// (content-delivery-tool.md § Decided, 2026-12-23, question 43): through `@kama/graphics`' `GLTFDocument.read`, which
-// `GLTFLoader.parse` reads first, so a file it refuses is refused in the loader's words. It is the build's read: the
-// `kyoten` tool checks the mesh a record names with it, and links no GPU code, since kama reaches a dependency's files
-// by what each imports and this file imports no GPU type. The loader reads a model whole through `ModelReader`.
+// kyoten::content::modelReadOf — a model's file read at build with no GPU: the names it gives its meshes and the files
+// it names (content-delivery-tool.md § Decided, 2026-12-23, question 43; 2026-12-22, question 37; 2026-12-25, question
+// 49): through `@kama/graphics`' `GLTFDocument.read`, which `GLTFLoader.parse` reads first, so a file it refuses is
+// refused in the loader's words. It is the build's read: the `kyoten` tool checks the mesh a record names with it and
+// lists the files a model names, and links no GPU code, since kama reaches a dependency's files by what each imports and
+// this file imports no GPU type. No game imports it. The loader reads a model whole through `ModelReader`.
 //
-// It reads a file's buffers and holds each reference and bound to what it points into, and reads no image, which the
-// loader reads past as a notice when it cannot. A rule only building the meshes finds is the loader's alone, said when
-// the game loads the file.
+// - **A model's files are found through the stack,** each uri resolved beside the model by `@kama/graphics`'
+//   `resolveBeside`, as a browser resolves three.js's, then found by its path through the stack's folders, highest
+//   first, as a record's path is (question 21): a layer holding `models/kit.bin` replaces it for each model naming it.
+//   The document read is handed each buffer's bytes so; and each file `GLTFDocument.files()` names, its images too,
+//   which the document read reads none of, is found the same way after it.
+// - **Each file is answered with where it was found, or why not:** a uri naming no file in a content folder, as a URL
+//   does; a path a content folder leaves out or names no file by, in `assetPathRefusal`'s words; a file no folder holds;
+//   or one spelled otherwise than the model writes it, which a case-sensitive file system would not find. The build
+//   refuses each.
+// - A rule only building the meshes finds is the loader's alone, said when the game loads the file.
 
-import { std::collections::DynamicArray, std::memory::Owned, graphics::loaders::GLTFDocument,
-         graphics::loaders::GLTFError, graphics::loaders::NoFiles };
+import { std::collections::DynamicArray, std::io::IoError, std::io::IoErrorKind, std::fs::readFile, std::memory::replace,
+         graphics::loaders::GLTFDocument, graphics::loaders::GLTFError, graphics::loaders::Resolver,
+         graphics::loaders::resolveBeside, heldUnder, assetPathRefusal };
 
-export { meshNamesOf };
+export { ModelFile, ModelRead, modelReadOf };
 
-// Each mesh's name in the file's order, "" for one the file names not, a name two meshes give kept at each; or why the
-// file is not a model glTF reads, a `.gltf` whose buffers are other files among them until part 2's c5 hands it them.
-fn Result<DynamicArray<string>, Owned<Error>> meshNamesOf(const ref DynamicArray<uint8> bytes) {
-    NoFiles none = NoFiles.make();
-    Result<GLTFDocument, GLTFError> read = GLTFDocument.read(bytes: bytes.view(), resolver: none);
+// One file a model names, found through the stack: the name the model writes, its percent-escapes decoded; its path in
+// the stack, resolved beside the model, "" for a uri naming no file in a content folder; the place in the stack of the
+// source holding it, lowest first, -1 where none holds it as written; and why the build refuses it, "" where one does.
+type resource ModelFile {
+    string written = "";
+    string resolved = "";
+    isize holder = -1;
+    string refused = "";
+
+    friend fileOf[of];
+
+    ctor of(string name, string path, isize source, string why) {
+        this.written = give name;
+        this.resolved = give path;
+        this.holder = source;
+        this.refused = give why;
+    }
+
+    public const fn const ref string name() { return this.written; }
+    public const fn const ref string path() { return this.resolved; }
+    public const fn isize source() { return this.holder; }
+    // "" where a source holds it as the model writes it; else the clause the build refuses it with, after its name:
+    // "is `models/a.bin`, which no content folder holds as a file".
+    public const fn const ref string refusal() { return this.refused; }
+}
+
+// A model's file read at build: each mesh's name in the file's order, "" for one the file names not; each file it
+// names, as `files()` lists them, or those its read asked for before it was refused; and why it is not a model glTF
+// reads, in the loader's words, "" where it is one.
+type resource ModelRead {
+    DynamicArray<string> meshList = DynamicArray.empty();
+    DynamicArray<ModelFile> fileList = DynamicArray.empty();
+    string whyNot = "";
+
+    friend modelReadOf[of];
+
+    ctor of(DynamicArray<string> meshes, DynamicArray<ModelFile> files, string why) {
+        this.meshList = give meshes;
+        this.fileList = give files;
+        this.whyNot = give why;
+    }
+
+    public const fn const ref DynamicArray<string> meshes() { return this.meshList; }
+    public const fn const ref DynamicArray<ModelFile> files() { return this.fileList; }
+    public const fn const ref string why() { return this.whyNot; }
+}
+
+// The file the uri `uri` names beside the model at `model`, found through the stack's folders at `roots`, lowest first,
+// highest first.
+unsafe fn ModelFile fileOf(const ref string model, const ref DynamicArray<string> roots, const ref string uri) {
+    Optional<string> beside = resolveBeside(model: model, uri: uri);
+    if (beside.isNone()) {
+        return ModelFile.of(name: copy uri, path: "", source: -1,
+                            why: "names no file a content folder holds, as a URL does: write its path beside the model, so the build can hash and check it");
+    }
+    string path = match (give beside) { case Some(value: p): give p; case None: ""; };
+    if (path.isEmpty()) {
+        return ModelFile.of(name: copy uri, path: "", source: -1, why: "names the content folder itself, which is no file");
+    }
+    string form = assetPathRefusal(path: path);
+    if (!form.isEmpty()) {
+        string why = "is `" + path + "`, " + form;
+        return ModelFile.of(name: copy uri, path: give path, source: -1, why: give why);
+    }
+    isize i = roots.length() - 1;
+    while (i >= 0) {
+        Optional<string> found = heldUnder(root: roots[i], path: path);
+        match (give found) {
+            case Some(value: spelled): {
+                if (spelled != path) {
+                    string why = "is `" + path + "`, which is spelled `" + spelled + "`: write it so in the model, as a case-sensitive file system finds it";
+                    return ModelFile.of(name: copy uri, path: give path, source: -1, why: give why);
+                }
+                return ModelFile.of(name: copy uri, path: give path, source: i, why: "");
+            }
+            case None: { }
+        };
+        i = i - 1;
+    }
+    string why = "is `" + path + "`, which no content folder holds as a file";
+    return ModelFile.of(name: copy uri, path: give path, source: -1, why: give why);
+}
+
+// What the document read reads a model's buffers through at build: each found through the stack, and each file it was
+// asked for kept, once, in the order first asked.
+type resource StackFiles implements Resolver {
+    string model = "";
+    DynamicArray<string> roots = DynamicArray.empty();
+    DynamicArray<ModelFile> asked = DynamicArray.empty();
+
+    public ctor beside(string model, DynamicArray<string> roots) {
+        this.model = give model;
+        this.roots = give roots;
+    }
+
+    public unsafe fn Result<DynamicArray<uint8>, IoError> read(const ref string uri) {
+        isize at = this.placeOf(uri: uri);
+        if (at < 0) {
+            ModelFile f = fileOf(model: this.model, roots: this.roots, uri: uri);
+            this.asked.add(item: give f);
+            at = this.asked.length() - 1;
+        }
+        if (!this.asked[at].refusal().isEmpty()) { return Result::Err(error: IoError.make(kind: IoErrorKind::NotFound)); }
+        isize source = this.asked[at].source();
+        return readFile(path: this.roots[source] + "/" + this.asked[at].path());
+    }
+
+    // Where the file `uri` names is among those asked for, -1 where it is not.
+    public const fn isize placeOf(const ref string uri) {
+        for (isize i = 0; i < this.asked.length(); i = i + 1) {
+            if (this.asked[i].name() == uri) { return i; }
+        }
+        return -1;
+    }
+
+    // Each file asked for, taken.
+    public fn DynamicArray<ModelFile> takeAsked() {
+        DynamicArray<ModelFile> none = DynamicArray.empty();
+        return replace(place: this.asked, with: none);
+    }
+}
+
+// The model in `bytes`, at the path `model` in the stack whose folders are at `roots`, lowest first: read as a document,
+// each buffer found through the stack, then each file it names found the same way. Where it is not read, the files its
+// read asked for, one of them not found being why.
+unsafe fn ModelRead modelReadOf(const ref DynamicArray<uint8> bytes, const ref string model,
+                                const ref DynamicArray<string> roots) {
+    StackFiles stack = StackFiles.beside(model: copy model, roots: copy roots);
+    Result<GLTFDocument, GLTFError> read = GLTFDocument.read(bytes: bytes.view(), resolver: stack);
     match (give read) {
-        case Ok(value: document): { return Result::Ok(value: copy document.meshNames()); }
+        case Ok(value: document): {
+            DynamicArray<ModelFile> files = DynamicArray.empty();
+            foreach (const ref string name in document.files().iterConst()) {
+                files.add(item: fileOf(model: model, roots: roots, uri: name));
+            }
+            return ModelRead.of(meshes: copy document.meshNames(), files: give files, why: "");
+        }
         case Err(error: e): {
-            Owned<Error> why = give e;
-            return Result::Err(error: give why);
+            string why = e.message();
+            return ModelRead.of(meshes: DynamicArray.empty(), files: stack.takeAsked(), why: give why);
         }
     };
 }
