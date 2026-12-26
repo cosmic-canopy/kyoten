@@ -2261,3 +2261,10 @@ manifest holds its hash; the id's scheme is still open.
     case failed. Its 20 mutations were each caught. `examples/inspect` builds debug and release with no WebGPU, and the
     library's cube's web code is 226,474 B, as its record holds, since it imports no loader.
   - **What follows:** kyoten's c5 at the bump that takes it (FIRST-SLICE's Next).
+- **2026-12-26, built: question 47's switch, in `@kama/graphics`** (question 47's entry above, (B); kama-graphics
+  `90cba3f`). `GLTFLoader.loadTextures()` is true by default. Off, no image is decoded and no material holds a map,
+  and `notDrawn()` names each map the library would have drawn, its `reason()` `NotLoaded` (the owner, 2026-12-26:
+  "No map, loader names it (Recommended)"). The decision, the peers read at source and the build are rendering.md's
+  (§ Decided, 2026-12-26, both entries).
+  - **What follows:** kyoten's reader sets it at the bump that takes it, and `mapsDropped` goes, its cases expecting
+    the library's lines (FIRST-SLICE's Next).

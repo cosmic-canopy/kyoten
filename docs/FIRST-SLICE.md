@@ -1095,9 +1095,16 @@ laid out c5:
 - **First, CI's run on the 102nd session's push** (51899965738 on `9fa0d15`), a red one fixed first: its 8 jobs, each part's
   step times read against the limit, Linux's two the next to shape (web-and-native.md § Decided, 2026-12-25, its "Still
   to watch").
-- **For the Linux box, relayed by the owner** (question 47, (B)): GFX-2's loader gains a switch under which it decodes
-  no image and still names the maps, how they are named under it GFX-2's to settle; kyoten's reader sets it at the bump
-  that takes it, until step 14 draws maps.
+- **GFX-2's switch is built and pushed by the Linux box** (question 47, (B); rendering.md § Decided, 2026-12-26, both
+  entries; kama-graphics `90cba3f`, on `bd164cd`): `GLTFLoader.loadTextures()`, true by default. Off, no image is
+  decoded and no material holds a map, and `notDrawn()` names each map the library would have drawn as `NotLoaded`,
+  "is read but not drawn, its image not decoded (GLTFLoader.loadTextures() is off)". It reached kama-graphics' `main`
+  after the bump to `bd164cd` (`9fa0d15`), so **kyoten's next bump takes it**, one of its own or c5's: `ModelReader`
+  sets `loader.loadTexturesMut() = false` until step 14 draws maps, and `mapsDropped`
+  (`engine/src/content/model_reader.kama:171-202`), which names each map a material holds, then names nothing, so it
+  goes, and its four cases expect the library's lines. How kyoten words them, the library's own or its `(kyoten:
+  KYR-10's textures)`, is the bump's to settle: `reason()` tells a `NotLoaded` line apart. It asks nothing else of
+  kyoten's code: kyoten's engine and its tests check OK against `90cba3f`'s tree, 190 units and 219.
 - **kyoten's pin stays 0.9.1232 until KR-532's arc ends,** then moves once past all of it: on kama's `dev` at 0.9.1323
   the engine has 43 errors from rules after the pin (33 of `nodes.kama`'s operators, 9 of `loading.kama`'s loops, 1 of
   `scene.kama`). **For the Linux box, relayed by the owner:** `Material.settings` is a third program waiting on KR-532's
@@ -7705,22 +7712,62 @@ commit:
       tests, 190 and 219. fps is fast-forwarded to `ad9706b`, which `.siblings` names.
     - Every tree is clean and as pushed, and `tools/siblings.sh overridden` passes. `check` warns that kama-gpu is at
       `62e1259` and kama-graphics at `88f1d50`, where `.siblings` records `3699981` and `c33355c`, as CI builds.
+- **Its first session of 2026-12-26: GFX-2's switch, decided, built and pushed, and IMG-4's step 7 decided.**
+  - **At its start,** every tree was clean and level with its origin. kama's `dev` was at `4f159f99`, two commits past
+    `2fab453c`: 0.9.1339, the TSan leg of KR-722, and a roadmap entry. Neither is KR-595, so item 2 still waits and the
+    pin stays 0.9.1232. kama-graphics' `src/` was as at `b85c8b2`, so item 3 had nothing to do until the switch moved
+    it.
+  - **Item 1:** kama-image's 51885194743 on `2f3b3ce`, green on Linux, Windows and macOS. kama-graphics' 51885190316
+    on `88f1d50` was cancelled by the Windows box's push of GFX-24 (`bd164cd`). Its run, 51886315996, carries
+    `88f1d50` and is green on all three legs.
+  - **The order and GFX-2's question, decided** (the owner: "Switch first (Recommended)", "No map, loader names it
+    (Recommended)"; rendering.md § Decided, 2026-12-26, the owner's entry): the switch first, to ride the Windows
+    box's bump. Under it a material holds no map, and the loader names each, as every peer read at source leaves the
+    slot empty.
+  - **Built** (kama-graphics `90cba3f`, on `bd164cd`; rendering.md § Decided, 2026-12-26, the built entry):
+    - `GLTFLoader.loadTextures()`, `GLTFNotDrawn.reason()` and `GLTFUndrawnReason`;
+    - 1,748 cases natively in debug, none failed, on the 4090 and on lavapipe, 4 of the 6 new ones red first on a
+      stub;
+    - the cube's web code 226,474 B, as its record says;
+    - the other 92 at 139 SAME and 53 DEPARTS, line for line as at `b85c8b2` (`results/2026-12-26/run92-switch.out`
+      in `.scratch/kg-tools/`).
+  - **Proved by mutation** (`.scratch/kg-tools/muts-lt.py`, results in `results/2026-12-26/`): 25 on the four
+    worktrees, 21 caught at once. The other four were caught once the fixture was sharpened: a texture with no
+    source, an image declared `image/webp`, and two materials that give each pair of the four slots a PNG and a JPEG.
+    Writing the list also found a branch of `loadableMaps` that no case could reach, an unlit material's maps, which
+    `notDrawnOf` never reads, and it was taken out before any push.
+  - **Pushed at the owner's word** ("Once bd164cd's run ends (Recommended)"): kama-graphics `bd164cd..90cba3f`. The
+    Windows box had bumped kyoten to `bd164cd` meanwhile (`9fa0d15`), so the switch waits for kyoten's next bump
+    (§ Where it stands' Next).
+  - **IMG-4's step 7a, decided** (the owner: "The segment holding it (Recommended)", asked again after "is option 1
+    the production answer?"; rendering.md § Decided, 2026-12-26, its entry; `AGENTS.image.md` § Decided, 9). A fault
+    inside a scan's coded data is named at the entropy-coded segment that holds it. A fault at a marker or at the
+    file's end is named at its own byte. The reference feeds libjpeg-turbo a byte at a time, so its slow path warns of
+    every bad code. The first answer offered, the byte of a bad code's first bit, went beyond every peer and could
+    not be held by the reference, and is rejected.
 - **Next here,** each the owner's first where it is a decision:
-  1. **the pushes' CI,** each read as the work goes: kama-graphics' 51885190316 on `88f1d50`, tests alone, and
-     kama-image's 51885194743 on its seven commits, `1653f6c..2f3b3ce`. No push lands while a run it would cancel is in progress. A leg red for want of
-     anisotropy goes to the owner before its case is skipped by name with a guard. One red on a threshold alone is
-     fixed by a push, each far row's spread read from its annotation. A job dropped again waits for the next push;
+  1. **the pushes' CI,** each read as the work goes: kama-graphics' run on `90cba3f`. No push lands while a run it
+     would cancel is in progress. A leg red for want of anisotropy goes to the owner before its case is skipped by
+     name with a guard. One red on a threshold alone is fixed by a push, each far row's spread read from its
+     annotation. A job dropped again waits for the next push;
   2. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
      each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then;
-  3. **the other 92, once kama-graphics' `src/` moves past `b85c8b2`,** `node .scratch/kg-tools/corpus/run92.mjs` once
+  3. **the other 92, once kama-graphics' `src/` moves past `90cba3f`,** `node .scratch/kg-tools/corpus/run92.mjs` once
      `kg-probe` is rebuilt on the tree, its tally held to 139 SAME and 53 DEPARTS or each change answered;
-  4. **IMG-4's step 7, refusals and limits** (`@kama/image`'s ROADMAP_DETAIL § IMG-4): the reference taught to record
-     libjpeg-turbo's refusal and its first warning, so a damaged fixture is held to its kind and byte; each refusal
-     `AGENTS.image.md` § Decided, 9 lists for it; and `partial: true`, libjpeg-turbo's picture of a file that ends
-     early, block smoothing's `prev_coef_bits_latch` with it. Then step 8, the request's shape, and step 9, the web's
-     decode through the browser, its options checked in the pinned browsers;
-  5. **`RenderInfo`'s memory counts,** whether it gains three.js r187's `info.memory` (its active uniform buffers and
-     their bytes, `Info.js:113-114`), which would catch one of `86f922f`'s three mutations not caught: the owner's.
+  4. **IMG-4's step 7, refusals and limits** (`@kama/image`'s ROADMAP_DETAIL § IMG-4), its byte decided:
+     - 7a, the reference: `expected-jpeg.c` reads through a source of its own that hands libjpeg-turbo a byte at a
+       time, and records each damaged fixture's first warning or refusal, its kind and its byte as decided, into
+       `tests/src/expected_jpeg.kama`;
+     - 7b, each refusal decision 9 lists, with its fixture from `derive-jpeg.mjs`, the decoder's bit reader naming a
+       fault's segment, not its read-ahead;
+     - 7c, `partial: true`, with block smoothing's `prev_coef_bits_latch`;
+     - 7d, `DecodeLimits` held from the frame header, before anything is allocated;
+     - 7e, the flip-and-cut sweep over every fixture, in debug and release.
+
+     Then step 8, the request's shape, and step 9, the web's decode through the browser;
+  5. **`RenderInfo`'s memory counts,** whether it gains three.js r187's `info.memory` (`Info.js:113-114`, every count
+     it keeps, its active uniform buffers among them), which would catch one of `86f922f`'s three mutations not
+     caught: the owner's, laid out with Godot's, Bevy's and Unity's read at source first.
 
   **A kyoten gate run here** checks kama-graphics and kama-gpu out at `.siblings`' `bd164cd` and `62e1259` first,
   detached, as CI does, the Windows box having bumped kyoten to them (its 102nd session). kama-graphics' own work stays

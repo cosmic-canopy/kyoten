@@ -7487,3 +7487,99 @@ the chat that day.
     since smoothing with all 9 known estimates nothing. The standard tables in a progressive file, an end-of-band run
     kept past a restart, and a correction bit applied where it is already set each differ only on a file cjpeg never
     writes, and step 7 holds them.
+- **2026-12-26, the owner: under GFX-2's switch, a material holds no map and the loader names each** ("No map, loader
+  names it (Recommended)"; asked as the switch started, the Linux box's, relayed from content-delivery-tool.md
+  § Decided, 2026-12-25, question 47, (B), which left to GFX-2 how its maps are named under it). The question was
+  what a material's map slot holds when the loader decodes no image: nothing, its maps named in the loader's own
+  notices, or a texture with no image.
+  - **Decided:** `GLTFLoader.loadTextures()`, true by default, beside `loadCameras()` and `loadLights()`. Off, no image
+    is decoded and no `Texture` made, so no material holds a map, and `notDrawn()` names each map the library would
+    have drawn at its pointer, saying its image was not decoded. The images' headers are still read and the file is
+    checked alike.
+  - **Why:** each peer read at source leaves the slot empty under its switch, and none keeps a texture with no image:
+
+    | Peer | What a material's map holds under its switch |
+    |---|---|
+    | Godot `49759c5` | `HANDLE_BINARY_IMAGE_MODE_DISCARD_TEXTURES` stores an empty texture in the image's place, `p_state->images.push_back(Ref<Texture2D>());` (`modules/gltf/gltf_document.cpp:2200-2201`), which `_get_texture` hands the material (`:3079`), after decoding it |
+    | Bevy `f9a0441` | `load_materials` empty makes no material: "If empty, the gltf materials will be skipped." (`crates/bevy_gltf/src/loader/mod.rs:249-252`, `:741-746`), its textures still decoded |
+    | Babylon.js | `skipMaterials` makes no material and no texture (`glTFLoader.pure.ts:1196`, question 47's survey) |
+    | three.js r187 | no switch; a texture that fails to load is logged, `console.error( 'THREE.GLTFLoader: Couldn\'t load texture', sourceURI )`, and its map is left unassigned, `if ( ! texture ) return null;` (`examples/jsm/loaders/GLTFLoader.js:3501`, `:3527`) |
+  - **Rejected:** (B) a texture with no image, the material keeping each map, its sampler, colour space, channel and
+    transform, its source holding no pixels. kyoten's reader would stay as it is, but the renderer would have to draw
+    a texture with no pixels, skipping it or standing one in, through upload and mipmaps, which no peer does.
+  - **What it changes:** in `@kama/graphics`, the switch, built next; in kyoten, at the bump that takes it,
+    `ModelReader` turns it off, and its `mapsDropped`, which names each map a material holds, then names nothing,
+    so it goes and its cases expect the library's lines.
+- **2026-12-26, built: GFX-2's switch, `GLTFLoader.loadTextures()`** (kama-graphics `90cba3f`, on GFX-24's `bd164cd`;
+  the owner's entry above).
+  - **The loader:** `loadTextures()` and `loadTexturesMut()`, true by default. Off, `textureMaps` is not run, so no
+    image is decoded and no `Texture` is made. The parser's new `loadableMaps` says, with no image decoded, which maps
+    `textureMaps` would have made: each map `drawable()` holds whose texture's image is a PNG, as `imageIssues` read
+    its type. `notDrawnOf` names those as before, at their pointers.
+  - **`GLTFNotDrawn.reason()`, a `GLTFUndrawnReason`, `NotYet` or `NotLoaded`.** A `NotLoaded` map's `message()` is
+    "glTF: <pointer>, <what>, is read but not drawn, its image not decoded (GLTFLoader.loadTextures() is off)", and
+    its `feature()` is still `texture-maps`.
+  - **Settled building it, and reported:** a map the library does not draw, a normal map, a JPEG's, one of no format,
+    one through a transform the renderer cannot draw and one of a texture with no source, stays `NotYet` with the
+    switch off, since turning it on would not draw it either. Only a map the loader would have made says its image
+    was not decoded. A PNG that does not decode is `NotLoaded` too, since no decode finds it.
+  - **The file is checked alike:** the images' headers are read, and every issue is the one the switch on gives, but
+    the decode's `IMAGE_DATA_INVALID`.
+  - **Tested:** 1,748 cases natively in debug on kama 0.9.1232, none failed, on the RTX 4090 and on lavapipe, six of
+    them new, on one GLB:
+    - its four images are a PNG, a JPEG, a PNG that does not decode and bytes of no format, beside one declared
+      `image/webp`;
+    - its materials are a lit one of every map, an unlit one, one for each other image, one through a one-number
+      transform offset, one of a texture with no source, and two that give each pair of the four slots a PNG and a
+      JPEG.
+
+    The cases: the default and `loadTexturesMut`; with it on, each map held and the rest `NotYet`; off, no material
+    holding a map; each map listed with its reason; a `NotLoaded` line and a `NotYet` line in words; and off, no
+    `IMAGE_DATA_INVALID` and every other issue as with it on, `IMAGE_UNRECOGNIZED_FORMAT` and
+    `TEXTURE_INVALID_IMAGE_MIME_TYPE` among them. On a stub whose switch and reason did nothing, 4 of the 6 failed.
+  - **Measured:** the cube's web code is 226,474 B, as its record says, since the cube reads no glTF. The other 92
+    sample models give 139 SAME and 53 DEPARTS, line for line as at `b85c8b2`. kyoten's engine and its tests check OK
+    against the tree, 190 units and 219.
+  - **Proved by mutation:** 25 were run, and 21 were caught at once. The other four were caught once the fixture was
+    sharpened:
+    - a texture with no source counted loadable, caught by the material of one;
+    - an emissive map named by the metal-roughness slot's flag, and an occlusion map by the base colour's, caught by
+      the two materials that give each pair of slots a PNG and a JPEG;
+    - the texture type issues dropped, caught by the image declared `image/webp`.
+
+    Writing the list found that `loadableMaps`' branch for an unlit material could not be reached, since `notDrawnOf`
+    reads only an unlit material's base colour. It was taken out before the push.
+  - **Reaches kyoten at its next bump.** It reached kama-graphics' `main` after the Windows box's bump to `bd164cd`
+    (kyoten `9fa0d15`), so the bump that takes a later commit of the package takes it.
+- **2026-12-26, the owner: a damaged JPEG's refusal names the entropy-coded segment that holds its fault** ("The
+  segment holding it (Recommended)"; asked as `@kama/image`'s IMG-4 step 7 started, the Linux box's, and asked again
+  after the owner's "is option 1 the production answer?", the peers read at source). Decision 9 refuses a damaged file
+  "naming what failed and at which byte", and step 7 holds each damaged fixture to libjpeg-turbo. Both decoders read
+  ahead. libjpeg-turbo's fast path buffers 512 bytes a block and reads a bad Huffman code as 0 with no warning
+  (`jdhuff.h:240-241`, `jdhuff.c:767` and `:783-785`), and `@kama/image`'s bit reader fills to 48 bits. So a byte
+  inside a scan's data says where a reader stood, not where the fault is.
+  - **Decided:**
+    - a fault inside a scan's coded data, a bad Huffman code among them, is named at the first byte of the
+      entropy-coded segment that holds it: the byte after the scan's header, or after the restart marker before it.
+      That is the unit a reader can resynchronise at, as the PNG decoder names the IDAT chunk;
+    - a fault at a marker or at the file's end is named at its own byte: the marker that cuts a scan short, the first
+      byte of junk before a marker, a restart marker out of turn, and the file's length.
+  - **How the reference holds it:** libjpeg-turbo is fed a byte at a time, so it never takes its fast path
+    (`bytes_in_buffer < BUFSIZE * blocks_in_MCU`, `jdhuff.c:783`) and warns of every bad code (`JWRN_HUFF_BAD_CODE`).
+    Its read position at each warning sits inside the segment, since its bit reader never reads past a marker
+    (`jdhuff.c:301`, "cannot advance past a marker"). A marker's byte comes from its `unread_marker`, junk's first
+    byte from `discarded_bytes`, and the file's end from its length. No Huffman walker of the reference's own is
+    needed, and the decoder's good path costs nothing.
+  - **Why:** no decoder read at source names a byte for a bad code, each giving its kind alone:
+
+    | Decoder | Its bad Huffman code |
+    |---|---|
+    | libjpeg-turbo 3.2.2 | `WARNMS(state->cinfo, JWRN_HUFF_BAD_CODE)` (`jdhuff.c:466`), no position, and on its fast path no warning at all |
+    | stb_image | `return stbi__err("bad huffman code","Corrupt JPEG");` (`stb_image.h:2317`) |
+    | zune-jpeg | `DecodeErrors::FormatStatic("Bad Huffman Code Corrupt JPEG")` (`zune-jpeg/src/bitstream.rs:92`) |
+    | wuffs | a status string, `"#jpeg: bad SOS marker"` among them (`wuffs-unsupported-snapshot.c:56418`), no position |
+    | `@kama/image`'s PNG | a bad zlib stream refused as `Data` at the IDAT chunk, `at: -1, chunk: IDAT` (`src/png/decode.kama:237-250`) |
+  - **Rejected:** (B) the fault's own byte, the byte holding a bad code's first bit, more precise than any peer gives:
+    mapping a bit back to the file across stuffed `0xFF 00` bytes takes code in the decoder, and the reference would
+    need a Huffman walker of its own to hold it. (C) The kind alone, as the peers report it, the byte the decoder's own
+    word with nothing holding it.
