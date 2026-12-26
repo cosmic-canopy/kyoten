@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-25, the 102nd session's end)
+## Where it stands (2026-12-26, the 103rd session's end)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -1091,7 +1091,7 @@ laid out c5:
   pushed. The backup branches of this session's rebases, `s102-gfx24-backup` and `s102-bump-backup`, are deleted.
   Every tree is clean and as pushed, and `tools/siblings.sh overridden` and `check` pass.
 
-**The 103rd session** built c5's first two parts, a `.gltf`'s other files, at build and at load, and c5c's native half:
+**The 103rd session** built c5, a `.gltf`'s other files, at build, at load and drawn, natively and on the page:
 - **CI first.** kyoten's run 51899965738 on `9fa0d15` was green on all 8 jobs. Windows' four parts' gate steps took 58,
   107, 102 and 117 minutes; Linux's two 147 and 171; macOS's two 253 and 258, up from 233 and 247, the nearest of any
   to the 330-minute limit.
@@ -1122,16 +1122,29 @@ laid out c5:
   and release, holding the crate's wood, 367 basis points of the frame here, held at 100; 4 red on the fixture before.
   The barrel's red rim reads 95 pixels by `Tint`'s rule, too near its edge to hold on other GPUs, so the barrel is held
   by the silhouette alone.
-- **Question 50, c5c's page leg, is open** (Next).
+- **Question 50, the owner: (A), `browser:meshed`** ("go with browser:meshed"; content-delivery-tool.md
+  § Decided, 2026-12-26): c5c's page leg (`69d5787`), `meshed` drawn on the page in each browser, debug and
+  release, its files fetched each on its own from the tool's asset host, each frame held as natively. 43 cases in
+  Edge, Firefox and Chrome for Testing here, none failed, in 27 minutes, about 9 a browser, each leg building its
+  page; the crate's wood 365 basis points of each Chromium frame and 367 of Firefox's. On CI it runs in Chrome for
+  Testing and Firefox, on each job running the browser group, macOS's part 1 among them.
+- **Pushed at the owner's word** ("go with browser:meshed, then push and get things ready for the next session"):
+  fps `d3b8a01`, its web-size record, then kyoten's commits from `26cb913`, `.siblings` recording fps at `d3b8a01`
+  (`abb6260`).
+- **kama's `dev`** moved from `4f159f99` to `4359d16e`, four commits of CI and its roadmap (KR-731's
+  ThreadSanitizer leg, KR-727 claimed by the Linux box), so the pin stays 0.9.1232.
 
 **Next:**
 - **First, CI's run on the 103rd session's push**, a red one fixed first: its 8 jobs, each part's step times read
   against the limit, macOS's two the nearest (253 and 258 minutes on `9fa0d15`; web-and-native.md § Decided,
-  2026-12-25, its "Still to watch").
-- **c5a's and c5b's mutations,** after the push, on a worktree (`git worktree add` and `kama pkg install`), each on the
-  fixture of the case it proves: the engine's (the table's files and `unlisted`, the handed files, `FileGathering`'s
-  order, sharing and refusal, the loop's naming) and the tool's (`requires:modeled`, `requires:filed`,
-  `refusal:misfiled`), misfiled's `lostbin`, `casedbin` and `farbin` among them, whose cases passed on c5a's stub.
+  2026-12-25, its "Still to watch"), part 1 now drawing `meshed` in two browsers, debug and release, too (question
+  50), about 9 minutes a browser here.
+- **c5a's, c5b's and c5c's mutations,** after the push, on a worktree (`git worktree add` and `kama pkg install`),
+  each on the fixture of the case it proves: the engine's (the table's files and `unlisted`, the handed files,
+  `FileGathering`'s order, sharing and refusal, the loop's naming) and the tool's (`requires:modeled`,
+  `requires:filed`, `refusal:misfiled`), misfiled's `lostbin`, `casedbin` and `farbin` among them, whose cases
+  passed on c5a's stub; and c5c's, `requires:meshed`'s wood and `browser:meshed` on c5b's stub of the generated
+  world, which asks for no model's files.
 - **GFX-2's switch is built and pushed by the Linux box** (question 47, (B); rendering.md § Decided, 2026-12-26, both
   entries; kama-graphics `90cba3f`, on `bd164cd`): `GLTFLoader.loadTextures()`, true by default. Off, no image is
   decoded and no material holds a map, and `notDrawn()` names each map the library would have drawn as `NotLoaded`,
@@ -1147,18 +1160,9 @@ laid out c5:
   `scene.kama`). **For the Linux box, relayed by the owner:** `Material.settings` is a third program waiting on KR-532's
   step 2, a `const fn` declaring kept handles into an out-parameter, though it needs the renderer to keep a texture's
   state on the device too (rendering.md § Decided, 2026-12-24, item 2).
-- **Then c5c's page leg,** its native half built (`d08b698`, `meshed`'s crate from a `.gltf` under its `.glb`'s
-  barrel; content-delivery-tool.md § Decided, 2026-12-26, c5b's entry, "What follows"). **Question 50 is open, its
-  page leg:** (A) `browser:meshed`, `meshed`'s two models drawn on the page in each browser, debug and release, each
-  frame held as natively, by its silhouette and the crate's wood (recommended: kyoten's own fixtures draw no model on
-  the page today, fps's kit, a `.glb`, alone doing so); (B) `filed` gaining the `.gltf`, its page legs holding the model
-  read with its files by a line, no new leg; or (C) no page leg, the page held by `filed`'s fetching and the engine's
-  wasm cases' gathering. (A) costs two web builds and their page runs on each job running the browser group, macOS's
-  part 1 among them. Of the peers read at source, three.js screenshots every example in headless Chrome
-  (`test/e2e/puppeteer.js`), and Bevy and Godot run nothing in a browser (`example-run.yml`, `web_builds.yml`).
-
-  Then **c6,** the loader thread; then part 3, colliders from meshes, when fps's `solid`s go; then part 4, a model
-  placed whole.
+- **Then c6,** the loader thread (content-delivery-tool.md § Decided, 2026-12-22, question 36): a model read
+  natively on the loader thread with the files it names, the gathering moving with the read; then part 3, colliders
+  from meshes, when fps's `solid`s go; then part 4, a model placed whole.
 - **`@kama/jolt` 0.1.1 is published** (2026-12-22, kama-registry `8665871`, from the Mac), at the owner's word
   (2026-12-16), kama 0.9.1230 being the first release at its floor of 0.9.1165 (kama-jolt's JOLT-16, retired in
   `26c9335`): the registry lists it at tag `v0.1.1`'s `4fb9e8f`, and its tarball's 608 files are the tag's byte for

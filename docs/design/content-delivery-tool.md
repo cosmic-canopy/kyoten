@@ -2332,3 +2332,43 @@ manifest holds its hash; the id's scheme is still open.
     thirteen groups ran 867 cases, none failed.
   - **What follows:** c5c, the fixtures drawn, its page leg question 50 (FIRST-SLICE's Next), then c6, the loader
     thread.
+- **2026-12-26, the owner: question 50, (A), meshed drawn on the page** (the 103rd session, raised laying out c5c;
+  asked in full in the chat, the owner: "go with browser:meshed").
+  1. **Question 50: whether c5c gets a page leg.**
+     - **What it meets:** on the page each file the world asks for is fetched on its own and handed to the world as it
+       finishes, in whatever order, so c5b's gathering runs there as natively, and the engine's gathering cases run on
+       wasm. No case loaded a model naming other files on the page and drew it: spin's and bare's frames draw no
+       model, none of `filed`'s fetched files is a model, and fps's kit, drawn on the page, is one `.glb`, in an
+       example's own repository.
+     - **Decided:** `browser:meshed`, `meshed`'s two models, the `.glb`'s barrel and the `.gltf`'s crate, drawn on the
+       page in each browser the gate names, debug and release, each frame held as the native one is, by the barrel's
+       silhouette and the crate's wood, at the page's scale.
+     - **Why:** the page is where a `.gltf`'s files arrive apart and in any order, and kyoten's own fixtures drew no
+       model there.
+     - **Peers read at source:** three.js screenshots every example in headless Chrome by Puppeteer, each compared with
+       a stored image (`test/e2e/puppeteer.js`), its glTF example preferring the `.glb`; Bevy runs its examples
+       natively for screenshots and type-checks its wasm alone (`example-run.yml`, `ci.yml`); Godot builds its web
+       templates and runs nothing in a browser (`web_builds.yml`).
+     - **Rejected:** (B) `filed` gaining the `.gltf`, its page legs holding the read by a line, drawing on the page
+       left to fps; (C) no page leg, the page held by `filed`'s fetching and the engine's wasm cases.
+     - **What it costs:** two web builds and their page runs a browser, on each job running the browser group:
+       Windows' part 3, Linux's part 2 and macOS's part 1, whose gate step took 253 minutes on `9fa0d15`, the limit
+       330.
+- **2026-12-26, built: c5c, the fixtures drawn** (question 37's entry above, item 5, and question 50's; `d08b698` and
+  `69d5787`).
+  - **Natively** (`d08b698`): `meshed` places a crate from `models/split.gltf`, which names its buffer and an image,
+    each another file, under its `.glb`'s barrel, so kyoten's own fixture draws both forms of a model, and the platform
+    two models. `requires:meshed` (12 cases): the 4 files named and hashed, the crate's entity appearing, and each
+    frame, debug and release, holding the crate's wood, 367 basis points of the frame here, held at 100; 4 failed on
+    the fixture before. The barrel's red rim reads 95 pixels by `Tint`'s rule, too near its edge to hold on other GPUs,
+    so the barrel is held by its silhouette alone.
+  - **On the page** (`69d5787`): `browser:meshed`, `meshed` run by `kyoten run --target WASM`, which serves the
+    game's files at its own asset host, the page fetching the `.glb`, the `.gltf`, its buffer and its image each on
+    its own. Each leg holds the run ending 0, each model's entity appearing, the frame printed once and written, the
+    frame the window's size in the page's pixels, and the frame as natively, by one check shared with the native
+    legs. The gate fails a run holding fewer than two frames for each browser named, as it does spin's and bare's.
+  - **Tested:** `browser:meshed`, 43 cases in Edge, Firefox and Chrome for Testing, debug and release, none failed, in
+    27 minutes here, about 9 a browser, each leg building its page. The crate's wood is 365 basis points of each
+    Chromium frame, drawn at a device scale of 1.5, and 367 of Firefox's, as natively. It passed on its first run,
+    so its mutations, with c5a's and c5b's, follow the push.
+  - **What follows:** c6, the loader thread (FIRST-SLICE's Next).
