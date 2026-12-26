@@ -7583,3 +7583,49 @@ the chat that day.
     mapping a bit back to the file across stuffed `0xFF 00` bytes takes code in the decoder, and the reference would
     need a Huffman walker of its own to hold it. (C) The kind alone, as the peers report it, the byte the decoder's own
     word with nothing holding it.
+- **2026-12-26, built: IMG-4's step 7, its first part: a damaged file held to libjpeg-turbo's first warning and its
+  byte** (kama-image `dcb5487`; the owner's entry above).
+  - **The reference** (`tools/reference/expected-jpeg.c`) reads every file through a source that hands libjpeg-turbo
+    one byte a call, so it never takes its fast path and warns of every bad code. The 47 sound fixtures' rows are byte
+    for byte as before. A fixture named `damaged-*` is recorded as its first warning or refusal, by message code, with
+    the byte found from where libjpeg-turbo stood:
+    - for a bad code, the segment holding the byte last read;
+    - for a marker cutting a scan short, or a restart marker out of turn, the marker's 0xFF;
+    - for the file's end, its length.
+
+    A warning with no rule yet fails the run, until its rule is written with its fixture.
+  - **Two readings of each fixture.** `derive-jpeg.mjs`' damage edits each print where they put the fault, and
+    `check-damage.mjs` holds the reference's byte to that, so the rule is checked against the edit that made the
+    damage. The edits:
+    - `ones@S.N`, 64 bits of 1 in a segment's middle;
+    - `ones-end@S.N`, 32 bits of 1 two bytes before a segment's end, where libjpeg-turbo has read the marker after it
+      when it warns;
+    - `cut-scan`;
+    - `eoi-in-scan`;
+    - `rst-swap`.
+  - **Eight damaged fixtures:**
+    - a bad code in a restart interval, in one after fill bytes, and in an interval's last bytes;
+    - a bad code in a whole 4:2:0 scan, and in a progressive file's AC scan;
+    - a file cut in its scan;
+    - a scan cut short by an EOI;
+    - two restart markers swapped.
+
+    Each is held natively to its kind and its byte, with `keepGrey` and without. On the web every JPEG is refused as
+    `Unsupported` until step 9.
+  - **The decoder:** `BitReader.segment()`, the first byte of the segment being read, set at the scan's start and after
+    each restart marker. A fault in coded data is now refused there, not at the reader's look-ahead. The other faults
+    were already named at their own bytes.
+  - **Tested:** the three bad-code fixtures were red first, refused at 484, 868 and 407 where libjpeg-turbo's are at
+    456, 623 and 387. 2,997 cases run natively in debug and release and on wasm under node in debug, none failed.
+  - **Proved by mutation** (`.scratch/img-tools/muts-jpeg7a.py`, results in `results/2026-12-26/`):
+    - 15 of the decoder, each caught. A restart's segment taken past its marker with fill bytes uncounted is caught by
+      the fill fixture alone.
+    - 8 of the reference, held by check-damage, 7 caught at once. The eighth, the segment holding the next byte read,
+      differs only where libjpeg-turbo has read the marker after the fault. It was caught once the `ones-end` fixture
+      put a bad code there; a build printing `unread_marker` at the warning chose that fixture's placement.
+  - **Found on the way, for 7b:** libjpeg-turbo passes silently over junk before a restart marker once its bit reader
+    has read the marker. `process_restart` adds the bit buffer's whole bytes to `discarded_bytes`, but
+    `read_restart_marker` calls `next_marker`, which warns, only when no marker is read yet (`jdhuff.c:519` and
+    `:523`, `jdmarker.c:1142-1145`). Step 5 decided that the decoder refuses a whole byte left before a restart marker "where
+    libjpeg-turbo warns", and the decoder still refuses it here, where libjpeg-turbo gives no warning. Whether it keeps
+    refusing, and how the reference then finds the byte, is the owner's to decide when 7b reaches it.

@@ -7745,21 +7745,55 @@ commit:
     file's end is named at its own byte. The reference feeds libjpeg-turbo a byte at a time, so its slow path warns of
     every bad code. The first answer offered, the byte of a bad code's first bit, went beyond every peer and could
     not be held by the reference, and is rejected.
+  - **Built: IMG-4's step 7, its first part** (kama-image `dcb5487`; rendering.md § Decided, 2026-12-26, its built
+    entry):
+    - the reference reads every file a byte at a time, its 47 sound rows byte for byte as before;
+    - eight damaged fixtures, each held to libjpeg-turbo's first warning and the byte the owner's rule names, that
+      byte read twice: from where libjpeg-turbo stood when it spoke, and from the edit that made the damage
+      (`check-damage.mjs`);
+    - the decoder naming a fault in coded data at its segment (`BitReader.segment()`).
+
+    The three bad-code fixtures were red first. 2,997 cases run natively in debug and release and on wasm under node,
+    none failed. Of 23 mutations, 22 were caught at once and the last once a fixture was added. Found for 7b:
+    libjpeg-turbo passes silently over junk before a restart marker once its bit reader has read the marker, where
+    the decoder refuses it.
+  - **The pushes, at the owner's word:**
+    - kama-graphics `bd164cd..90cba3f`, once `bd164cd`'s run had ended ("Once bd164cd's run ends (Recommended)"),
+      its run 51901450403;
+    - kyoten's docs `1c30654..9fe07b1`, docs alone, which start no run and left the Windows box's 51899965738 on
+      `9fa0d15` in progress;
+    - kama-image `2f3b3ce..dcb5487` ("yes push it and get things ready for the next session"), its run 51904248647,
+      no kama-image run in progress to cancel. It was green on all three legs at the readying, and kama-graphics'
+      51901450403 green on Linux and Windows, its macOS leg still running.
+  - **The readying:** kama's `dev` is at `4f159f99`, as at the session's start, so item 2 still waits and the pin
+    stays 0.9.1232.
+    - kama-graphics' `src/` is at `90cba3f`, and `kg-probe` and the other 92's tally, 139 SAME and 53 DEPARTS, were
+      run there (`results/2026-12-26/run92-switch.out`).
+    - The worktrees `../kg-mut` to `../kg-mut4` are detached at `90cba3f` and `../ki-mut` to `../ki-mut4` at
+      `dcb5487`, each clean. `.scratch/img-tools/` holds step 7a's list and results.
+    - kama-graphics and its tests check OK against kama-image `dcb5487`, 103 units and 163, and kyoten's engine and
+      its tests, 190 and 219. Each was checked with its `.kama/deps/@kama/image` link pointed at the checkout and put
+      back after; a link pointing nowhere fails the check, so the link is what the check reads. A `kama.local.json`
+      is not read, and a bad path in one still checks OK.
+    - fps and vr are fast-forwarded to `344dc09` and `8456b36`, which `.siblings` names.
+    - Every tree is clean and as pushed.
 - **Next here,** each the owner's first where it is a decision:
-  1. **the pushes' CI,** each read as the work goes: kama-graphics' run on `90cba3f`. No push lands while a run it
-     would cancel is in progress. A leg red for want of anisotropy goes to the owner before its case is skipped by
+  1. **the pushes' CI,** each read as the work goes: kama-graphics' 51901450403 on `90cba3f`, its macOS leg
+     (kama-image's 51904248647 on `dcb5487` is green). No push lands while a run it would cancel is in progress. A leg red for want of anisotropy goes to the owner before its case is skipped by
      name with a guard. One red on a threshold alone is fixed by a push, each far row's spread read from its
      annotation. A job dropped again waits for the next push;
   2. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
      each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then;
   3. **the other 92, once kama-graphics' `src/` moves past `90cba3f`,** `node .scratch/kg-tools/corpus/run92.mjs` once
      `kg-probe` is rebuilt on the tree, its tally held to 139 SAME and 53 DEPARTS or each change answered;
-  4. **IMG-4's step 7, refusals and limits** (`@kama/image`'s ROADMAP_DETAIL § IMG-4), its byte decided:
-     - 7a, the reference: `expected-jpeg.c` reads through a source of its own that hands libjpeg-turbo a byte at a
-       time, and records each damaged fixture's first warning or refusal, its kind and its byte as decided, into
-       `tests/src/expected_jpeg.kama`;
-     - 7b, each refusal decision 9 lists, with its fixture from `derive-jpeg.mjs`, the decoder's bit reader naming a
-       fault's segment, not its read-ahead;
+  4. **IMG-4's step 7's rest, refusals and limits** (`@kama/image`'s ROADMAP_DETAIL § IMG-4), 7a built (`dcb5487`):
+     - 7b, each refusal decision 9 lists, each with a damage edit in `derive-jpeg.mjs` that prints where it puts its
+       fault, and a byte rule in `expected-jpeg.c` written with its fixture. The owner's question first: junk before
+       a restart marker, which the decoder refuses and libjpeg-turbo passes over silently once its bit reader has
+       read the marker (rendering.md § Decided, 2026-12-26, step 7a's built entry, "Found on the way"). Then junk
+       before a scan's end marker, a sequential scan's Ss, Se, Ah and Al, an Adobe transform past 1, a bogus
+       progression, a progressive file with no Huffman table, an end-of-band run past a restart, and a band's first
+       AC scan sent twice;
      - 7c, `partial: true`, with block smoothing's `prev_coef_bits_latch`;
      - 7d, `DecodeLimits` held from the frame header, before anything is allocated;
      - 7e, the flip-and-cut sweep over every fixture, in debug and release.
@@ -7777,9 +7811,9 @@ commit:
   "Settled with them"). Each glTF map is drawn as r187's `assignTexture` assigns it. With `aoMap` built, the maps glTF
   defines are drawn but the normal map, which FEATURES.md's Normal and bump maps row holds, its questions asked as it
   starts. A map's `channel` and its transform are built (rendering.md § Decided, 2026-12-25). JPEG, `@kama/image`'s
-  IMG-4, is decided and built to step 6 natively; then KTX2, IMG-5. The decode limit, 512 MiB in all, stays: the
+  IMG-4, is decided and built natively to step 7's first part; then KTX2, IMG-5. The decode limit, 512 MiB in all, stays: the
   largest JPEG of the sample models is 4096 by 4096 (rendering.md § Decided, 2026-12-25). The other flag, kyoten's
-  decode thrown away, is the Windows box's bump's (§ Where it stands' Next). **Relayed by the owner** (§ Where it
+  decode thrown away, is built as GFX-2's switch and waits for kyoten's next bump (§ Where it stands' Next). **Relayed by the owner** (§ Where it
   stands' Next): `Material.settings` is a third program waiting on KR-532's step 2, and takes its `const` back only
   once the renderer keeps a texture's state on the device itself, GFX-2's to settle (rendering.md § Decided,
   2026-12-24, item 2), its peers read and its questions asked when it starts. A question that comes up on the way is
