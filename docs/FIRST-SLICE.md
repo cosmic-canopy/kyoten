@@ -7613,15 +7613,30 @@ commit:
   - **This session's commits were corrected before any push:** each carried another co-author line than the
     repositories' history uses, and each was amended to `Claude Opus 5.5`, its tree unchanged; the hashes here are the
     amended ones.
+  - **The pushes, at the owner's word** ("yes push and get things ready for next session"). No kama-graphics or
+    kama-image run was in progress, and no origin had moved since kyoten took the Windows box's eight commits, this
+    session's docs rebased onto them as `a238fe1`. kama-graphics went `b85c8b2..88f1d50`, kama-image `1653f6c..2f3b3ce`
+    and kyoten's docs `bf86974..a238fe1`, docs alone, which start no run and left kyoten's 51871900419 on `a0beb23`, the
+    Windows box's, in progress. The runs are kama-graphics' 51885190316 and kama-image's 51885194743, each queued at
+    the readying.
+  - **The readying:** kama's `dev` is at `2fab453c`, as at the session's start, so item 2 still waits and the pin stays
+    0.9.1232.
+    - kama-graphics' `src/` is as at `b85c8b2`, so `kg-probe` and the other 92's tally, 139 SAME and 53 DEPARTS, stand.
+    - The worktrees `../kg-mut` to `../kg-mut4` are detached at `88f1d50` and `../ki-mut` to `../ki-mut4` at
+      `2f3b3ce`, each clean. `.scratch/img-tools/` holds step 6's lists and results.
+    - kama-graphics and its tests check OK against kama-image `2f3b3ce`, 103 units and 163, and kyoten's engine and its
+      tests, 190 and 219. fps is fast-forwarded to `ad9706b`, which `.siblings` names.
+    - Every tree is clean and as pushed, and `tools/siblings.sh overridden` passes. `check` warns that kama-gpu is at
+      `62e1259` and kama-graphics at `88f1d50`, where `.siblings` records `3699981` and `c33355c`, as CI builds.
 - **Next here,** each the owner's first where it is a decision:
-  1. **the pushes' CI,** each read as the work goes: kama-graphics' `88f1d50`, tests alone, and kama-image's seven
-     commits, `1653f6c..2f3b3ce`. No push lands while a run it would cancel is in progress. A leg red for want of
+  1. **the pushes' CI,** each read as the work goes: kama-graphics' 51885190316 on `88f1d50`, tests alone, and
+     kama-image's 51885194743 on its seven commits, `1653f6c..2f3b3ce`. No push lands while a run it would cancel is in progress. A leg red for want of
      anisotropy goes to the owner before its case is skipped by name with a guard. One red on a threshold alone is
      fixed by a push, each far row's spread read from its annotation. A job dropped again waits for the next push;
   2. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
      each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then;
-  3. **the other 92 at the readying,** `node .scratch/kg-tools/corpus/run92.mjs` once `kg-probe` is rebuilt on the
-     tree, its tally held to this session's or each change answered;
+  3. **the other 92, once kama-graphics' `src/` moves past `b85c8b2`,** `node .scratch/kg-tools/corpus/run92.mjs` once
+     `kg-probe` is rebuilt on the tree, its tally held to 139 SAME and 53 DEPARTS or each change answered;
   4. **IMG-4's step 7, refusals and limits** (`@kama/image`'s ROADMAP_DETAIL § IMG-4): the reference taught to record
      libjpeg-turbo's refusal and its first warning, so a damaged fixture is held to its kind and byte; each refusal
      `AGENTS.image.md` § Decided, 9 lists for it; and `partial: true`, libjpeg-turbo's picture of a file that ends
