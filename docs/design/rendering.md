@@ -7956,3 +7956,49 @@ the chat that day.
     little. It takes a short block of the owner's time on the Mac.
   - **Left to GFX-2:** `@kama/graphics` drawing a glTF's JPEG maps, and the browser's picture copied straight to the
     GPU.
+- **2026-12-26, the owner: what a loaded glTF gives while its JPEG maps are decoded, and what a mesh draws until then**
+  (asked as GFX-2 started drawing them, the Linux box's). The problem is the web's: the browser decodes a JPEG and
+  answers a frame or more later, where `GLTFLoader.load()` and `parse()` give a finished model in one call, every PNG
+  decoded inside it.
+  - **The model at once, its JPEGs following** ("option 1 sounds good to me so far... did you check the peers or going
+    by memory?", then the plan holding it approved once the peers were answered from source). `load()` and `parse()`
+    keep their shape. The pixels arrive over the next frames, and the model says how many images are still on their way,
+    for a loading screen or for a program that adds a model to its scene only once whole.
+    - **Why:** a program polls once a frame already, and kama has no promises. A program that wants nothing before the
+      whole waits for the count to reach 0, where a request in `load()`'s place would give every program a loop, one
+      loading PNGs alone and one natively among them, and change every caller.
+    - **Rejected:** a request polled until the whole model is ready.
+  - **A mesh draws nothing until its maps are in** ("Nothing until its maps are in (Recommended)"), then appears whole,
+    counted in `RenderInfo`'s `skipped` and `misses` as one whose pipelines compile is, so a loading screen that waits
+    for no misses waits for both. It is kyoten's own rule for a layer or an entity that says so
+    (content-delivery-tool.md § Decided, 2026-12-19, question 14).
+    - **Rejected:** its material's colour alone until the texture arrives, which flashes white, a textured model's base
+      colour mostly being white, and which no peer read does.
+  - **The peers,** each read at source on 2026-12-26: Filament `e617d5e`, Bevy `58afec7`, Babylon.js `4da6161`,
+    PlayCanvas `c76b6ff`, three.js r187 and glTFast `fdb5805`.
+
+    | Peer | What the load gives | A mesh whose texture is not in |
+    |---|---|---|
+    | Filament | the asset at once: `asyncBeginLoad`, then `asyncUpdateLoad` "periodically" until `asyncGetLoadProgress` is 1 (`ResourceLoader.h`); `loadResources` blocks instead | its viewer adds each object as its textures are ready (`popRenderables`, `ViewerGui.cpp:443-449`; `DependencyGraph.h`) |
+    | Bevy | an image file beside a .gltf is a load of its own (`loader/mod.rs:1993-2005`), one in a .glb or a data uri decoded in the model's (`:1020-1055`) | skipped until its material is prepared: `RetryNextUpdate` (`as_bind_group.rs:587`), then `continue` (`material.rs:1091`, `:1280`) |
+    | Babylon.js | nothing until every texture is in: each texture's promise is its material's, its primitive's and the scene's (`glTFLoader.pure.ts:2310`, `:1204`, `:592`) | not drawn: `isReadyForSubMesh` false returns (`mesh.pure.ts:4134`) |
+    | three.js | nothing until every image is in, one that fails left out (`GLTFLoader.js:3349-3397`) | `TextureLoader` alone returns a texture before its image, drawn as an empty 1x1 one (`Textures.js:458`, `createDefaultTexture`) |
+    | PlayCanvas | nothing until every texture is in (`glb-parser.js:1310`) | none: its materials are made after |
+    | glTFast | nothing until every texture is in (`GltfImport.cs:2379`, `LoadingDone` set after `Prepare`) | none |
+
+    Four of the six wait, each on a promise or a `Task`; the two that hand the model over are the two that poll or
+    schedule by the frame.
+  - **Settled with them, and reported to the owner in the plan:**
+    - **The decode is held by the `TextureSource`,** which the renderer asks once a render before it draws with it. A
+      program that keeps the scene and drops the `GLTF` still gets its textures, where a request the `GLTF` held would
+      go with it, and a program makes a JPEG texture of its own the same way. Filament's caller must call
+      `asyncUpdateLoad` itself.
+    - **It is held through a contract, not as `@kama/image`'s `DecodeRequest`,** so a test hands in one that answers
+      when told, natively too, where a `DecodeRequest` always answers at once, and a page that loads no JPEG links none
+      of the browser's decode.
+    - **`parse` asks each request once,** so natively, and on the web for a file kama's own check refuses, a JPEG is
+      what a PNG is: a map, or `IMAGE_DATA_INVALID` at its image and no map.
+    - **A JPEG the browser refuses after that** draws as the material without that map would, a white texel in its
+      place, since every map the library draws multiplies, and is named once.
+    - **A mesh's pipelines are asked for while its images are on their way,** so the two waits overlap; whatever its
+      `whileCompiling()`, which is about pipelines alone, it is skipped until the images are in.
