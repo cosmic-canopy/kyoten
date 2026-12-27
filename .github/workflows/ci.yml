@@ -45,6 +45,7 @@ jobs:
         include:
           - { os: ubuntu-26.04, name: linux-x64, part: 1, shell: bash, legs: '0' }
           - { os: ubuntu-26.04, name: linux-x64, part: 2, shell: bash, legs: '0' }
+          - { os: ubuntu-26.04, name: linux-x64, part: 3, shell: bash, legs: '0' }
           - { os: windows-2025, name: windows-x64, part: 1, shell: 'msys2 {0}', legs: '0' }
           - { os: windows-2025, name: windows-x64, part: 2, shell: 'msys2 {0}', legs: '0' }
           - { os: windows-2025, name: windows-x64, part: 3, shell: 'msys2 {0}', legs: '0' }

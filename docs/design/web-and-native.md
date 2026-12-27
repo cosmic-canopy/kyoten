@@ -647,6 +647,17 @@ From [../research/kama-for-engines.md](../research/kama-for-engines.md) §§ 2�
     can run code on them, and kyoten is public. **Put to the owner,** with the recommendation to wait for the two fixes
     above and measure again; their rule that no machine of theirs is a runner (2026-12-08, question 15) stands until
     then.
+- **2026-12-27, shaped again: Linux's two jobs made three** (the Linux box's session, as the entry above did macOS's). On
+  `39f84a3`, run 52137024129, Linux's first part met the step's 330 minutes in its last steps, after every case it had
+  reached had passed. The other eight jobs were green.
+  - **Its runner was about twice as slow, in every step.** Against `82c934a`, whose Linux jobs were both green, in
+    seconds: `physics_jolt`'s native tests 263 for 96, the engine's 1,290 for 545, `requires` 9,964 for 4,778, `example`
+    2,257 for 1,182. The commits between are physics', and no step of theirs alone grew.
+  - **Three jobs,** about 112 minutes each from `82c934a`'s times, 19,400 s in all beside each job's own build of the
+    tool: (1) the engine's half with `template`, `example`, `bare` and `drawn`; (2) `requires`, `schedule`, `refusal` and
+    `hooked`; (3) `physical`, `staged`, `spin`, `fence` and `browser`. On a runner as slow as this one that is under 4
+    hours. Its second part had taken 4 h 36 min on `7fe5ddf`, so it was the next to meet the limit. A push holds 10
+    jobs, three of them Linux's. **A stopgap,** as macOS's three are, and replaced by the same.
 - **2026-12-13, the owner: `@kama/graphics` moves to 0.2.0, and kyoten names `^0.2.0`** (asked once `DirectionalLight`'s
   aim was built, rendering.md § Decided, 2026-12-13, since its `target()` shipped in 0.1.0: "0.2.0 now (Recommended)").
   Replacing `target()`/`targetMut()` breaks code written against 0.1.0, and kama's caret range admits a break only in
