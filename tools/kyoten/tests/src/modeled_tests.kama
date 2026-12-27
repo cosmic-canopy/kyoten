@@ -115,8 +115,9 @@ unsafe fn void modeledTests(ref Tally t, ref Setup s) {
     // 2026-12-22, question 37).
     t.verdict(name: "modeled: natively, a .gltf whose buffer is another file is read with it, and its mesh drawn by the file's name",
               why: printed(ran: run, line: "mesh 8: model mesh crate"));
-    t.verdict(name: "modeled: and its image is handed to the reader with it, which reads the map it makes and says it is not drawn yet",
-              why: run.says(what: "kyoten: content/models/split.gltf: glTF: /materials/0/pbrMetallicRoughness/baseColorTexture, a base colour map, is read but not drawn yet (kyoten: KYR-10's textures)")
+    // The reader decodes no image, but the library reads the image's header for its type, a PNG's map named as kyoten's.
+    t.verdict(name: "modeled: and its image is handed to the reader with it, whose map is named a PNG's, not drawn yet",
+              why: run.says(what: "kyoten: content/models/split.gltf: glTF: /materials/0/pbrMetallicRoughness/baseColorTexture, a material's base color texture, is read but not drawn yet (kyoten: KYR-10's textures)")
                    && !run.says(what: "could not read") ? "" : run.said());
     t.verdict(name: "modeled: the world asks for a model's files when it wants the model, and its trees need them",
               why: world.contains(substring: "this.wantFiles(slot: model_mesh.slot(), assets: assets);")
