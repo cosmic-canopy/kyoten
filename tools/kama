@@ -24,6 +24,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 resolve() {
     if [ -n "${KAMA:-}" ]; then
         [ -x "$KAMA" ] || { echo "tools/kama: \$KAMA is '$KAMA', which is not an executable" >&2; exit 1; }
+        # this script itself, as a package's suite might be handed: it would call itself without end (2026-12-27, 77,000
+        # processes on the Linux box before it was stopped)
+        [ "$KAMA" -ef "${BASH_SOURCE[0]}" ] && { echo "tools/kama: \$KAMA is this script; name the binary, $ROOT/.kama-pin/kama" >&2; exit 1; }
         printf '%s' "$KAMA"
         return
     fi
