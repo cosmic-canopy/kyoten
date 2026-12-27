@@ -1217,17 +1217,23 @@ laid out c5:
   natively, three of them on wasm too, and `bare` in both pinned browsers; one whole part of the gate as CI runs it,
   `windows-x64/4`, two units at a time, 620 cases and no failure in 27 minutes here; and physics_jolt's 69 cases on its
   new lock. The mutations of the pool, the lent answer and the objects are each caught.
-- **Pushed at the owner's word** ("push once the checks pass and CI finishes"): kyoten's commits from `630e9a8`, rebased
-  on the Linux box's two (`6552cfd`, `3d616ce`).
-- **The readying** ("get things ready for the next session once it's pushed"): kama's `dev` is at `f6e4237a`,
+- **Pushed at the owner's word** ("yes push now and get things ready for the next session"): kyoten's commits from
+  `630e9a8` to `ed45c42`, on top of the Linux box's two (`6552cfd`, `3d616ce`) and the Mac's docs. Its run is
+  52186062063. It cancelled the Linux box's 52177763008, 70 minutes in, as the owner was told first: GitHub had already
+  dropped two of that run's three macOS jobs for want of a runner, so it could not have been whole, and this run holds
+  its commits.
+- **The readying:** kama's `dev` is at `f6e4237a`,
   0.9.1364, with KR-740 (KY-99, `44e65bb7`) and KR-742, the use after free (`45dd81db`), both fixed there, and nothing of
   KR-532's step 2, so the pin stays 0.9.1232. The four packages are level with their origins at `.siblings`' commits,
   kama-jolt's docs alone past its own, and this session's worktrees are removed.
 
 **Next:**
-- **First, CI's run on the 105th session's second push**, its 10 jobs the first of the shortened gate, a red one fixed
-  first. It starts with no objects kept, so its times are the slowest the new gate should take, and the run after it
-  says what `tools/objects.sh` saves.
+- **First, CI's run on the 105th session's second push, 52186062063 on `ed45c42`**, its 10 jobs the first of the
+  shortened gate, a red one fixed first. It is also the first time the parallel run meets Linux and macOS, whose bash is
+  3.2, so read a failure of the gate's own scripts before one of a case. It starts with no objects kept, so its times
+  are the slowest the new gate should take, and the run after it says what `tools/objects.sh` saves. A macOS job GitHub
+  drops for want of a runner is no failure: its browser legs run here instead, in each pinned browser. On the Windows
+  box `python .scratch/steps.py <run> [<an earlier run>]` prints each job's step times, here against 52137024129's.
 - **Then the gate's new times,** each unit's own in the step-times notices: `tools/gate-parts.txt` dealt again from them,
   a job fewer a platform where they allow it, and `KYOTEN_GATE_JOBS` set for a runner that wants another number than
   its cores and memory give. **What is left is kama's:** its front end (KY-100), and a built page opened again without
