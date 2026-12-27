@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-26, the 104th session's end)
+## Where it stands (2026-12-27, the 105th session's end)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -1169,18 +1169,62 @@ laid out c5:
   `engine/src/platform/draw.kama`, copied or given in so many words; write `copy` or `give` there until it is fixed.
   The four packages are level with their origins at `.siblings`' commits, and this session's worktrees are removed.
 
+**The 105th session** built KYR-10's part 3, colliders made from meshes:
+- **CI first.** Run 52065272357 on `82c934a` had seven of its 8 jobs green, and macOS's part 2 was stopped by the
+  330-minute limit, in `physical`, its last group, every case that ran passing. macOS's part 1 took 317 minutes;
+  Windows' four 58, 162, 255 and 148; Linux's two 180 and 154. So macOS's jobs are three now, about 225 minutes each
+  (web-and-native.md § Decided, 2026-12-27), a stopgap.
+- **Physics questions 39 to 41, each (A)** (physics.md § Decided, 2026-12-26): a collider made from its entity's own
+  mesh, or from one it names; its shape made once a mesh, as the first entity using it appears, a stopgap until
+  KYR-99 makes it as the game is built; and `TriangleMesh` on static and `Kinematic` bodies, refused on `Dynamic`.
+  KYR-97 to KYR-99 are new.
+- **Built** (its built entry there): `@kama/jolt` 0.1.2's scaled shape (kama-jolt `a897e0c`); an `onAdd` hook reading a
+  kind's store (`d5e05a6`); the module and Jolt's adapter (`8db0440`); the records and the tool (`89fc993`); and fps's
+  kit colliding as its own meshes, its 36 boxes gone, 149 lines to 112 (fps `4b9ef4b`).
+- **Two defects found on the way, each fixed red first:** a dynamic body mirrored on Y or Z was turned a half turn from
+  its first step (`ced763d`); and a file splits a corner wherever its normal changes, so Jolt took a flat floor's inner
+  edges for outer ones, over which a crate slid 4.8 m where it slides 8.3 m on a box, so the vertices at one place are
+  joined (`496dbd9`).
+- **Checked:** natively in debug, `kama check` on the engine, physics_jolt, the tool and each one's tests, and on vr; the
+  engine's 1,842 cases, 1,821 before the session; physics_jolt's 69, 60 before; the tool's groups but `browser`,
+  whose cases are the page's, 901 cases, none failed, fps's 54 among them; and kama-jolt's 327 on kyoten's pin. Both test programs on wasm too, debug and
+  release, since a frame past 64 KiB is refused there and never on Windows. fps by script on the page, in Firefox 160
+  and Chrome for Testing, to the native frame's own pixel column.
+- **The mutations,** on worktrees: 60, each caught, 54 at once and 6 once a case held what they changed (`ebe508d`).
+- **The web code:** the hello cube's goes from 409,456 B to 409,385 B, and fps's from 960,679 B to 969,820 B, each
+  written with its reason.
+- **The owner asked why the Mac takes so long, and it was measured** (web-and-native.md § Decided, 2026-12-27): no queue
+  is in the time, macOS falls between Linux and Windows step for step, and it alone carries the browser legs. What grew
+  everywhere is, in large part, kama's front end, about 30 ms for each generic type on one core, 112 s to check the
+  hello cube. **Filed: KY-100.**
+- **Pushed at the owner's word** ("yes to the push. and get things ready for next session as well when we wrap this"):
+  kama-jolt `a897e0c`, fps `4b9ef4b`, then kyoten's commits from `f535b2e`, rebased on the Linux box's two docs commits,
+  `.siblings` recording both.
+- **The readying:** kama's `dev` is at `656d0ac1`, 0.9.1359, with KR-740 (KY-99, `44e65bb7`) and KR-742, the use after
+  free (`45dd81db`), both fixed there. KR-532's arc has not ended, so the pin stays 0.9.1232. The four packages are level
+  with their origins at `.siblings`' commits, and this session's worktrees are removed.
+
 **Next:**
-- **First, CI's run on the 104th session's push**, a red one fixed first: its 8 jobs, each part's step times read
-  against the 330-minute limit. On `7fe5ddf`, the 103rd's (run 51983415796), seven were green: Windows' four in 72, 118,
-  246 and 155 minutes, Linux's two in 200 and 277, and macOS's part 1 in 301, now drawing `meshed` in two browsers.
-  macOS's part 2, 258 minutes on `9fa0d15`, was cancelled by GitHub after 15, no runner acquired, so it has not run
-  since, and c6's cases run in it. A third macOS part is the owner's to say (web-and-native.md § Decided, 2026-12-13).
+- **First, CI's run on the 105th session's push**, a red one fixed first: its 9 jobs, macOS's three among them for the
+  first time, each part's step times read against the 330-minute limit.
+- **Two questions are the owner's, asked at the session's end and open:** what the game keeps of a model once it is
+  uploaded (KYR-94, ROADMAP's row, (A) recommended), and whether a new Mac becomes a runner (web-and-native.md
+  § Decided, 2026-12-27, waiting recommended).
+- **Then CI's time,** KYR-13's groups several at a time on one runner, recommended before part 4 since every push waits
+  on it: first the front end's share of a whole build measured on each runner, and how many run at once in macOS's
+  7 GB (one front end peaks at 749 MB on the hello cube); `browser` never beside `spin` or `bare`, nor beside any group
+  building a fixture it builds (`filed` and `meshed`, `requires`' too). Beside it, the browser legs tried on Linux's
+  runners, the plentiful ones: on the Linux box Chrome for Testing drew headless on SwiftShader, and Firefox
+  wanted a display and lost its device under Xvfb copying a 600 by 400 canvas (rendering.md § Decided, 2026-12-13).
+- **Then KYR-10's part 4,** a model placed whole: `"model": <path>`, its nodes that entity's children, laid over by
+  name, from `GLTF.scene()`, and records saying its collision (`collide`), laid out from the code first.
+- **`@kama/jolt` 0.1.2 is ready to publish from the Mac** (kama-jolt `a897e0c`, its JOLT-17), with `Shape.scaled`, which
+  physics_jolt names as `^0.1.2`; the override stands in for it until then.
 - **kyoten's pin stays 0.9.1232 until KR-532's arc ends,** then moves once past all of it: on kama's `dev` at 0.9.1323
   the engine has 43 errors from rules after the pin (33 of `nodes.kama`'s operators, 9 of `loading.kama`'s loops, 1 of
   `scene.kama`). **For the Linux box, relayed by the owner:** `Material.settings` is a third program waiting on KR-532's
   step 2, a `const fn` declaring kept handles into an out-parameter, though it needs the renderer to keep a texture's
   state on the device too (rendering.md § Decided, 2026-12-24, item 2).
-- **Then KYR-10's part 3,** colliders from meshes, when fps's `solid`s go; then part 4, a model placed whole.
 - **`@kama/jolt` 0.1.1 is published** (2026-12-22, kama-registry `8665871`, from the Mac), at the owner's word
   (2026-12-16), kama 0.9.1230 being the first release at its floor of 0.9.1165 (kama-jolt's JOLT-16, retired in
   `26c9335`): the registry lists it at tag `v0.1.1`'s `4fb9e8f`, and its tarball's 608 files are the tag's byte for
