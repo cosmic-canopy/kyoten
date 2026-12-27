@@ -2998,6 +2998,36 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   a case needing only the generator's verdict asks `kyoten check`; and a mutation runs on the fixture of the case it
   proves, after the push. KYR-13's row has the order.
 
+**The Mac's session of 2026-12-27** (`@kama/audio`'s AUD-30, its second part's step 6: its second part, a bus's
+compressor keyed by another bus; then AUD-55, the render's loops). kyoten pulled to `46fd33e`; the package stays on kama
+0.9.1136 for KAUD-22.
+- **The owner's choices for a key** (the package's decision 133): a bus feeds another bus's compressor through a send
+  ("A send into the compressor (Recommended)"), at a level of its own, before or after its fader; and a compressor takes
+  a key only when its make asks ("Its key, chosen when made (Recommended)"), so without one it stays Web Audio's.
+- **The compressor's key built, test-first** (step 6b's first half, `af5daf2`): Web Audio's input index on every node,
+  `connectAt` and `disconnectAt`, and `DynamicsCompressorOptions.key`, a second input the detector reads and nobody
+  hears, the gain falling on the first in the same quantum. 25 cases, each render held to the bit to WebKit's kernel
+  hearing the key; 96 mutations, all caught.
+- **`Bus.addKey` built, test-first** (its second half, `304aac1`): a bus's mix lowers another bus's as it sounds. 11
+  cases, each red against a stub and each render held to the bit to the same nodes wired by hand; 45 mutations, all
+  caught, a forty-sixth equivalent.
+- **This reaches kyoten's audio (KYR-15):** gunshots can lower footsteps, or a voice the music, sample by sample and by
+  how loud they are, with no game code run when a sound starts or ends.
+- **Two choices of the build wait for the owner to confirm or turn:** a voice is weighed at no less than what its bus's
+  keys lower, since a voice on a bus nobody hears would otherwise never be rendered and so never lower anything; and a
+  compressor a key feeds stays among its bus's effects until its last key is removed, `InvalidState` until then.
+- **The render's cost cut** (AUD-55, `af5daf2` and `cc3aa2f`): the mix, a buffer's frames, the gain's and the panners'
+  loops read plain pointers, so clang vectorizes them. Counted in a Linux container, over the second commit alone, the
+  package's loop example takes 85 % fewer instructions a second of audio and sfx 33 %. No golden moved, and four hundred
+  playbacks at random match Web Audio's algorithm to the bit; 42 mutations, all caught.
+- **A bug found and fixed on the way** (`582d524`): a sound turned round while paused at its very start could read the
+  memory before its samples.
+- **CI on `af5daf2` and `304aac1`:** Linux and Windows green, no macOS runner given either time; the package's gate is
+  green on this Mac on each, and on `cc3aa2f`, two of its debug Firefox runs only when run again alone, the machine
+  loaded by other builds.
+- **Next there:** 6c, snapshots, sets of level changes a game fades in and out, started by hand or while a bus sounds;
+  then game parameters, the built-in ones, and sfx's uses. The loop's and sfx's times wait for a quiet machine.
+
 **The Mac's session of 2026-12-23, its second, run on into 2026-12-26** (`@kama/audio`'s AUD-30, its second part's step
 5: the lower tier's effects decided, the stereo panner, the biquad filter, a bus's effects, the compressor and the
 meter; then step 6's first part, a bus's sends). kyoten pulled to `71340ea`, and to `573a5ef` at its end; the package
