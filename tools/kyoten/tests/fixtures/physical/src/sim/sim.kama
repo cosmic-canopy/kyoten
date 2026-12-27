@@ -21,7 +21,7 @@ import {
     kyoten::physics::CollisionLayerSet, kyoten::frame::Handle, kyoten::frame::WorldPlace,
 };
 
-export { Fake, Door, walk, slide, report, moving, movingChild, counted, looked, push, shove, boost, dropped };
+export { Fake, Door, Pushed, walk, slide, report, moving, movingChild, counted, looked, push, shove, boost, dropped };
 
 // `collisionLayer` as "in 1 meets 0,2", or "in 4 meets none".
 fn string numbersOf(const ref CollisionLayerSet collisionLayer) {
@@ -35,6 +35,12 @@ fn string numbersOf(const ref CollisionLayerSet collisionLayer) {
 // A door the game slides.
 @generate(Serializable, Deserializable)
 type value Door {
+    public default ctor make() { }
+}
+
+// A body a test pushes (`boost`).
+@generate(Serializable, Deserializable)
+type value Pushed {
     public default ctor make() { }
 }
 
@@ -380,10 +386,10 @@ fn void looked(const ref Collider collider, const ref WorldTransform transform) 
 fn void push(const ref Character character, ref SendValue<WorldTransform> moves) { }
 fn void shove(const ref Character character, ref SendValue<RelativeTransform> moves) { }
 
-// A test's pushes (physics.md § Decided, 2026-12-14, questions 24 and 25): at step 2 each body that moves sends itself
+// A test's pushes (physics.md § Decided, 2026-12-14, questions 24 and 25): at step 2 each `Pushed` body sends itself
 // two pushes, each an impulse of 1,000 N·s up and a force of 6,000 N along +X, which sum to one; at step 20, a velocity
 // of 3 m/s up, its spin left. A kinematic body's are dropped.
-fn void boost(const ref Body body, Handle me, const ref Time time, ref SendValue<Push> pushes, ref SendValue<SetVelocity> velocities) {
+fn void boost(const ref Pushed pushed, Handle me, const ref Time time, ref SendValue<Push> pushes, ref SendValue<SetVelocity> velocities) {
     if (time.step == 2) {
         Push p = Push.make();
         p.impulse = F32Vec3.of(x: 0.0, y: 1000.0, z: 0.0);

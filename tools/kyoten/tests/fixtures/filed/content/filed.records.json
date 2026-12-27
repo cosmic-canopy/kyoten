@@ -11,4 +11,7 @@
     "splash": { "appears": "Entity", "WorldTransform": {}, "Splash": {},
                 "note": "names no file and appears alone, at load, drawn while the rest wait for theirs" },
     "tardy": { "WorldTransform": {}, "Clip": { "clip": "voices/late.ogg" },
-               "note": "a clip whose placement appears alone, once its own file is in" } } }
+               "note": "a clip whose placement appears alone, once its own file is in" },
+    "sealedTardy": { "appears": "Entity", "WorldTransform": {}, "Clip": { "clip": "voices/late.ogg" }, "Seal": {},
+                     "note": "placed by a test alone: its child's seal refuses it once its file is in",
+                     "children": { "lid": { "RelativeTransform": {}, "Seal": { "refuse": true } } } } } }

@@ -1,4 +1,5 @@
-{ "components": { "Door": { "requires": ["kyoten::world::WorldTransform"], "note": "a door the game slides" } },
+{ "components": { "Door": { "requires": ["kyoten::world::WorldTransform"], "note": "a door the game slides" },
+                  "Pushed": { "requires": ["kyoten::physics::Body"], "note": "a body `boost` pushes, where a test's records schedule it" } },
   "processors": { "walk": { "phase": "Update" }, "slide": { "phase": "Update" }, "report": { "phase": "Output" },
                   "moving": { "phase": "Output" }, "movingChild": { "phase": "Output" }, "counted": { "phase": "Output" },
                   "looked": { "phase": "Output", "note": "reads each collider's transform, which moves nothing" } } }

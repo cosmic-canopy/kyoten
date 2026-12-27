@@ -1,0 +1,25 @@
+{
+  "name": "worlds",
+  "version": "0.1.0",
+  "license": "MIT OR Apache-2.0",
+  "kind": "executable",
+  "kama": ">=0.9.1232",
+  "description": "five worlds driven by hand in one game: required components, a prefab's children, handles written as paths, components read live and sent, and the render list",
+  "entry": "src/app.kama",
+  "preloadFiles": ["content@/worlds/content"],
+  "dependencies": {
+    "kyoten": { "path": "../../../../../engine" }
+  },
+  "modules": {
+    ".": { "visibility": "internal" },
+    "parts": { "visibility": "internal", "importsOnly": ["core", "kyoten::frame", "kyoten::world"] },
+    "kin": { "visibility": "internal", "importsOnly": ["core", "std::math", "kyoten::frame", "kyoten::world"] },
+    "aim": { "visibility": "internal", "importsOnly": ["core", "kyoten::frame", "kyoten::world"] },
+    "live": { "visibility": "internal", "importsOnly": ["core", "std::math", "kyoten::frame", "kyoten::world"] },
+    "show": { "visibility": "internal", "importsOnly": ["core", "std::math", "kyoten::frame", "kyoten::world"] },
+    "generated": {
+      "visibility": "internal",
+      "importsOnly": ["kyoten::world", "kyoten::frame", "std::collections", "parts", "kin", "aim", "live", "show"]
+    }
+  }
+}

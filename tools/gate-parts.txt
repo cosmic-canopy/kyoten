@@ -16,11 +16,11 @@
 # 39f84a3 on a runner about twice as slow: about 112 minutes each.
 windows-x64 1 example spin
 windows-x64 2 engine staged template
-windows-x64 3 requires schedule bare browser
-windows-x64 4 physical refusal drawn fence hooked
-linux-x64 1 engine template example bare drawn
-linux-x64 2 requires schedule refusal hooked
+windows-x64 3 content schedule bare browser
+windows-x64 4 physical refusal worlds fence hooked
+linux-x64 1 engine template example bare worlds
+linux-x64 2 content schedule refusal hooked
 linux-x64 3 physical staged spin fence browser
 macos-arm64 1 browser template bare refusal fence
-macos-arm64 2 example requires schedule drawn
+macos-arm64 2 example content schedule worlds
 macos-arm64 3 engine spin staged physical hooked

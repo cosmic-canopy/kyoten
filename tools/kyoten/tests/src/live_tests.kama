@@ -1,30 +1,30 @@
-// The live fixture: another entity's component read live, `CurrentValue<C>` (components § Decided, 2026-12-12, KYR-62's
+// The worlds fixture's `live` world: another entity's component read live, `CurrentValue<C>` (components § Decided, 2026-12-12, KYR-62's
 // second part, step 3). A child reads its parent's aim through its link: after this step's writer of aims, though no
 // record orders them and the reader's path sorts first; a parent holding no aim, and the handle that names no entity,
 // read as gone. In Output a child reads its parent's place live, blended at the frame's time as the parent's own read
 // is, never its newest sample.
 //
-// And sent, `SendValue<C>`: in Constraints `toll`, `bang`, `ring` and `listen` run in that order. Mast's bell is sent
+// And sent, `SendValue<C>`: in Constraints `toll`, `bang`, `ring` and `listen` run in that order. Tower's bell is sent
 // to by `bang`, which runs once, as no entity, then by `ring`, from `ark`, the highest handle, whose row runs first,
-// and from mast's eye, each twice; the sends are delivered at the phase's end by `First`, the eye's first send, so
+// and from tower's eye, each twice; the sends are delivered at the phase's end by `First`, the eye's first send, so
 // `listen` hears the bell as it was before. A send to the handle that names no entity is dropped as gone, and one to an
-// entity holding no bell as holding none. Post's eye sends itself its relative transform, lifted, which is placed at
+// entity holding no bell as holding none. Pier's eye sends itself its relative transform, lifted, which is placed at
 // the step's end and blended in Output from the sample before it. The run's first send to lose `First`, the eye's
-// second to mast's bell, prints once in a debug build, and a release build prints nothing (components § Decided,
+// second to tower's bell, prints once in a debug build, and a release build prints nothing (components § Decided,
 // 2026-12-14).
 //
 // And summed (components § Decided, 2026-12-13 and 2026-12-14): in Update `stoke`, once, as no entity, then `warm` from
-// ark, whose row runs first, and from mast's eye send mast heat, summed field by field, a float, a count and a vector,
-// and twice their load, summed by its own `+`, which counts its additions. Each step's sum is added onto mast's own.
+// ark, whose row runs first, and from tower's eye send tower heat, summed field by field, a float, a count and a vector,
+// and twice their load, summed by its own `+`, which counts its additions. Each step's sum is added onto tower's own.
 // Heat's `flow`, an `F32Vec3`, is summed by kama's answer that the type has a `+`, which the tool asks and keeps in
 // `out/kyoten/library.json` for the kama that answered: erased first, so each run asks it, and read when kept.
 //
-// And a value hook (physics.md § Decided, 2026-12-16, question 33): in Update mast and ark each send their own gong a
+// And a value hook (physics.md § Decided, 2026-12-16, question 33): in Update tower and ark each send their own gong a
 // stroke, and `Gong`'s `onValueReceived` runs where each is delivered, for that entity, by its own handle, reading the
-// stroke delivered and writing a world component, stamped as a processor's write is. Post's gong, which nothing
+// stroke delivered and writing a world component, stamped as a processor's write is. Pier's gong, which nothing
 // strikes, never runs it, and neither does a row as it is made.
 
-import { Tally, Setup, Ran, erase, eraseDir, read, write, ranAs, none, std::collections::DynamicArray };
+import { Tally, Setup, Ran, erase, read, write, ranAs, none, playWorld, std::collections::DynamicArray };
 
 export { liveTests };
 
@@ -71,20 +71,11 @@ fn DynamicArray<string> two(const ref string a, const ref string b) {
 }
 
 unsafe fn void liveTests(ref Tally t, ref Setup s) {
-    DynamicArray<string> install = DynamicArray.empty();
-    install.add(item: "pkg");
-    install.add(item: "install");
-    install.add(item: s.fixture(at: "live/kama.json"));
-    Ran installed = s.kamaRun(argv: install);
-    ranAs(t: t, name: "live: kama pkg install", r: installed, want: 0, says: "");
-
-    eraseDir(path: s.fixture(at: "live/src/generated"));
-    // A kept answer would give `flow`'s `+` without asking, so a run after the first would never ask.
-    string library = s.fixture(at: "live/out/kyoten/library.json");
-    erase(path: library);
-    Ran ran = s.kyoten(command: "run", game: "live", more: none());
-    // mast 0, mast/eye 1, post 2, post/eye 3, ark 4.
-    ranAs(t: t, name: "live: `kyoten run`, processors reading `CurrentValue<C>` and sending `SendValue<C>` generated and run, mast and post each made with its eye, then ark",
+    string library = s.fixture(at: "worlds/out/kyoten/library.json");
+    string app = "{ \"start\": [\"tower\", \"pier\", \"ark\"], \"firstScene\": \"empty\" }";
+    Ran ran = playWorld(s: s, world: "live", app: app, name: "debug");
+    // tower 0, tower/eye 1, pier 2, pier/eye 3, ark 4.
+    ranAs(t: t, name: "live: its world runs, processors reading `CurrentValue<C>` and sending `SendValue<C>` generated and run, tower and pier each made with its eye, then ark",
           r: ran, want: 0, says: "live: made 5");
     string said = copy ran.said();
     string first = between(said: said, from: "live: frame 1", to: "live: frame 2");
@@ -96,7 +87,7 @@ unsafe fn void liveTests(ref Tally t, ref Setup s) {
               why: lacking(text: first, part: "frame 1", lines: two(a: "seen: slot 3 pitch -1 ", b: "")));
     t.verdict(name: "live: the handle that names no entity reads as gone",
               why: lacking(text: first, part: "frame 1", lines: two(a: "seen: slot 1 pitch 2 nobody -1", b: "seen: slot 3 pitch -1 nobody -1")));
-    // Midway after step 2, mast is drawn between its samples at x 2 m and x 4 m.
+    // Midway after step 2, tower is drawn between its samples at x 2 m and x 4 m.
     t.verdict(name: "live: Output reads another entity's C live blended at the frame's time, as that entity's own read is",
               why: lacking(text: second, part: "frame 2",
                            lines: two(a: "above: slot 1 reads its parent at x 3000 z 0", b: "own: slot 0 at x 3000 z 0")));
@@ -113,52 +104,52 @@ unsafe fn void liveTests(ref Tally t, ref Setup s) {
     t.verdict(name: "live: a processor later in the sending phase reads the component as it was before the sends, and the next phase as they left it",
               why: lacking(text: first, part: "frame 1", lines: two(a: "bell: slot 0 rung 11 heard 0", b: ""))
                    + lacking(text: second, part: "frame 2", lines: two(a: "bell: slot 0 rung 12 heard 11", b: "")));
-    // Each step: four sends to mast lose to the eye's, one to the handle that names no entity is gone, and ark and the
+    // Each step: four sends to tower lose to the eye's, one to the handle that names no entity is gone, and ark and the
     // eye each send one to itself, which holds no bell.
     t.verdict(name: "live: each send that cannot be delivered is dropped and counted by reason, each step's counts from zero",
               why: lacking(text: said, part: "the run",
                            lines: two(a: "live: bell drops at step 1: lost 4 gone 1 unloaded 0 none 2",
                                       b: "live: bell drops at step 2: lost 4 gone 1 unloaded 0 none 2")));
-    // Post's eye, 1 m up at load, sends itself 1 m higher each step: its own Y 2 m at step 1 and 3 m at step 2, drawn
-    // midway at 2.5 m, and its world place under post, at Z 5 m, its own Y.
+    // Pier's eye, 1 m up at load, sends itself 1 m higher each step: its own Y 2 m at step 1 and 3 m at step 2, drawn
+    // midway at 2.5 m, and its world place under pier, at Z 5 m, its own Y.
     t.verdict(name: "live: a sent relative transform is delivered with its column's stamp, so its child is placed at the step's end, and Output blends its own value from the sample it replaced",
               why: lacking(text: first, part: "frame 1", lines: two(a: "eye: slot 3 own y 2000 at y 2000 z 5000", b: ""))
                    + lacking(text: second, part: "frame 2", lines: two(a: "eye: slot 3 own y 2500 at y 3000 z 5000", b: "")));
 
-    // The run's first send to lose `First`: of mast's bell's sends, sorted by sender, the eye's second loses to its first.
-    string lost = "kyoten: a send of `live::kin::Bell` to entity 0 from entity 1 lost to its own earlier one: of one sender's sends to one entity in one phase, its first is delivered (`First`), and each other is dropped. Printed once a run, in a debug build; the world counts every lost send by step";
+    // The run's first send to lose `First`: of tower's bell's sends, sorted by sender, the eye's second loses to its first.
+    string lost = "kyoten: a send of `worlds::live::Bell` to entity 0 from entity 1 lost to its own earlier one: of one sender's sends to one entity in one phase, its first is delivered (`First`), and each other is dropped. Printed once a run, in a debug build; the world counts every lost send by step";
     isize lines = timesIn(text: said, part: "kyoten: a send of ");
     t.verdict(name: "live: the run's first send to lose `First` prints once in a debug build, naming the component, the target and the sender, and the rule",
               why: lines == 1 && said.contains(substring: lost) ? "" : "${lines} lines of a lost send, wanted one, `${lost}`, in: ${said}");
-    // Mast's heat: 1 joule from the eye, slot 1, 1e8 from ark, slot 4, and -1e8 from `stoke`, as no entity, added in
+    // Tower's heat: 1 joule from the eye, slot 1, 1e8 from ark, slot 4, and -1e8 from `stoke`, as no entity, added in
     // that order to 0 in float32, where the order their rows ran in, `stoke`, ark, the eye, gives 1; three sources, and
-    // a flow from each, along X, Y and Z, each step's added onto mast's.
+    // a flow from each, along X, Y and Z, each step's added onto tower's.
     t.verdict(name: "live: a C that sums field by field delivers each target's sum added onto its C, each step's onto the last",
               why: lacking(text: first, part: "frame 1", lines: two(a: "heat: slot 0 joules 0 sources 3 flow 1000 2000 3000 ", b: ""))
                    + lacking(text: second, part: "frame 2", lines: two(a: "heat: slot 0 joules 0 sources 6 flow 2000 4000 6000 ", b: "")));
     t.verdict(name: "live: a sum of floats is added in the senders' order, not the rows', so it is the same on every run",
               why: first.contains(substring: "heat: slot 0 joules 0 ") && second.contains(substring: "heat: slot 0 joules 0 ")
-                   ? "" : "mast's heat was added in another order: " + first + second);
-    // Mast's load: 10 g twice from the eye and 40 g twice from ark, summed by its own `+` in three additions, then added
-    // onto mast's in a fourth: 100 g, 4 additions; then 200 g, 8.
+                   ? "" : "tower's heat was added in another order: " + first + second);
+    // Tower's load: 10 g twice from the eye and 40 g twice from ark, summed by its own `+` in three additions, then added
+    // onto tower's in a fourth: 100 g, 4 additions; then 200 g, 8.
     t.verdict(name: "live: a C with its own `+` is summed by it, not field by field",
               why: lacking(text: first, part: "frame 1", lines: two(a: "load 100 adds 4", b: ""))
                    + lacking(text: second, part: "frame 2", lines: two(a: "load 200 adds 8", b: "")));
 
-    // Mast's gong and ark's are struck in Update, 10 at step 1 and 20 at step 2, each step's printed before its frame and
-    // delivered in its targets' order, mast's, slot 0, then ark's, slot 4. Two a step, each run with its own handle.
+    // Tower's gong and ark's are struck in Update, 10 at step 1 and 20 at step 2, each step's printed before its frame and
+    // delivered in its targets' order, tower's, slot 0, then ark's, slot 4. Two a step, each run with its own handle.
     string stepOne = between(said: said, from: "live: made 5", to: "live: frame 1");
     t.verdict(name: "live: a value hook runs where a send is delivered, for the entity it reached, reading the value delivered and writing a world component",
               why: lacking(text: stepOne, part: "step 1", lines: two(a: "pealed: slot 0 stroke 10 peals 1", b: "pealed: slot 4 stroke 10 peals 2"))
                    + lacking(text: first, part: "step 2", lines: two(a: "pealed: slot 0 stroke 20 peals 3", b: "pealed: slot 4 stroke 20 peals 4")));
     isize peals = timesIn(text: said, part: "pealed: ");
     t.verdict(name: "live: a value hook runs once a step for each delivery, never for an entity no send reached, nor as a row is made",
-              why: peals == 4 && !said.contains(substring: "pealed: slot 2") ? "" : "${peals} peals, wanted 4, none for post's gong, in: ${said}");
+              why: peals == 4 && !said.contains(substring: "pealed: slot 2") ? "" : "${peals} peals, wanted 4, none for pier's gong, in: ${said}");
     // The world component it writes is stamped at the delivery's step before its call, as a processor's is, so the
-    // extract hears of a change it makes to one it reads, such as `Environment` (drawn_tests.kama). Mast's, post's and
+    // extract hears of a change it makes to one it reads, such as `Environment` (drawn_tests.kama). Tower's, pier's and
     // ark's tables each hold a gong, so the delivery calls it three times.
-    string passes = read(path: s.fixture(at: "live/src/live.passes.generated.kama"));
-    isize stamped = timesIn(text: passes, part: "w.stamp_world_Peals.handOut(step: step);\n                    run_live_kin_pealed(");
+    string passes = read(path: s.fixture(at: "worlds/src/worlds.passes.generated.kama"));
+    isize stamped = timesIn(text: passes, part: "w.stamp_world_Peals.handOut(step: step);\n                    run_worlds_live_pealed(");
     t.verdict(name: "live: a value hook's world components are stamped at the delivery's step before its call, as a processor's are",
               why: stamped == 3 ? "" : "`pealed` called ${stamped} times right after `Peals` is stamped, wanted 3, once for each table holding a gong");
 
@@ -169,10 +160,8 @@ unsafe fn void liveTests(ref Tally t, ref Setup s) {
                    ? "" : "out/kyoten/library.json holds: " + kept);
 
     // A release build prints no lost send, and delivers every send as the debug build does.
-    DynamicArray<string> release = DynamicArray.empty();
-    release.add(item: "--release");
-    Ran fast = s.kyoten(command: "run", game: "live", more: release);
-    ranAs(t: t, name: "live: `kyoten run --release`, the same game in a release build, runs", r: fast, want: 0, says: "live: made 5");
+    Ran fast = playWorld(s: s, world: "live", app: app, name: "release");
+    ranAs(t: t, name: "live: the same world in a release build runs", r: fast, want: 0, says: "live: made 5");
     string fastSaid = copy fast.said();
     t.verdict(name: "live: a release build prints no lost send, and delivers the sends as a debug build does",
               why: (fastSaid.contains(substring: "kyoten: a send of") ? "it printed a lost send: " + fastSaid : "")
@@ -183,10 +172,10 @@ unsafe fn void liveTests(ref Tally t, ref Setup s) {
     // A kept answer is read, not asked again: kept as having no `+`, for the same kama, `F32Vec3` refuses `flow`. Then
     // the answer is erased, asked again, and the game generated as it was.
     write(path: library, text: kept.replace(old: "\"additive\":[\"std::math::F32Vec3\"]", with: "\"additive\":[]"));
-    Ran stale = s.kyoten(command: "generate", game: "live", more: none());
+    Ran stale = s.kyoten(command: "generate", game: "worlds", more: none());
     ranAs(t: t, name: "live: a kept answer about kama's library is read, not asked again: kept as having no `+`, `F32Vec3` refuses Heat's `flow`",
           r: stale, want: 1, says: "its field `flow` is a `std::math::F32Vec3`, which has no `+`");
     erase(path: library);
-    Ran again = s.kyoten(command: "generate", game: "live", more: none());
+    Ran again = s.kyoten(command: "generate", game: "worlds", more: none());
     ranAs(t: t, name: "live: the kept answer erased, kama is asked again and Heat summed", r: again, want: 0, says: "");
 }

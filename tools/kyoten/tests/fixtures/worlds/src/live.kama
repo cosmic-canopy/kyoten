@@ -1,0 +1,44 @@
+// The worlds fixture's `live` world, started as `run` starts one: `tower` and `pier` each made with its eye, then
+// `ark`. Then two steps, each its three phases, the sends of bells it dropped by reason, and Output after each: at
+// step 1's own time, and midway between steps 2 and 3, where a moving place is drawn blended, each frame marked by a
+// line.
+
+import { core::println, kyoten::frame::Rate, kyoten::frame::FrameTime, kyoten::frame::Handoff,
+         kyoten::world::SendDrop, GameWorld, startedWorld };
+
+export { liveWorld };
+
+// One step, its three phases, at `step` of `clock`.
+fn void stepAt(ref GameWorld world, const ref Rate clock, int64 step, const ref Handoff none) {
+    world.input(time: clock.at(step: step), handoff: none);
+    world.update(time: clock.at(step: step));
+    world.constraints(time: clock.at(step: step));
+}
+
+// The step's sends of bells that could not be delivered, by reason.
+fn void drops(const ref GameWorld world, int64 step) {
+    int32 lost = world.drops_worlds_live_Bell(of: SendDrop::LostFirst);
+    int32 gone = world.drops_worlds_live_Bell(of: SendDrop::Gone);
+    int32 unloaded = world.drops_worlds_live_Bell(of: SendDrop::Unloaded);
+    int32 none = world.drops_worlds_live_Bell(of: SendDrop::NoComponent);
+    println(s: "live: bell drops at step ${step}: lost ${lost} gone ${gone} unloaded ${unloaded} none ${none}");
+}
+
+fn uint8 liveWorld() {
+    GameWorld world = match (startedWorld(name: "live")) { case Some(value: w): give w; case None: { return 1; } };
+    int32 baseHz = GameWorld::baseHz;
+    Rate clock = Rate.of(hz: baseHz, over: baseHz);
+    Handoff none = Handoff.make(players: GameWorld::players, actions: GameWorld::actions());
+    // Step 1: `raise` lifts tower's aim from 1 to 2, and `slide` moves tower from x 0 to 2; `peek` reads after `raise`.
+    stepAt(world: world, clock: clock, step: 1, none: none);
+    drops(world: world, step: 1);
+    println(s: "live: frame 1, at step 1");
+    world.output(time: clock.at(step: 1), newest: none, at: FrameTime.of(step: 1, fraction: 0.0));
+    // Step 2: tower's aim to 3, its place to x 4; then a frame midway, tower drawn between its two samples.
+    stepAt(world: world, clock: clock, step: 2, none: none);
+    drops(world: world, step: 2);
+    println(s: "live: frame 2, midway after step 2");
+    world.output(time: clock.at(step: 2), newest: none, at: FrameTime.of(step: 2, fraction: 0.5));
+    println(s: "live: done");
+    return 0;
+}

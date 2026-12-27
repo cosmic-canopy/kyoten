@@ -1,0 +1,75 @@
+// The worlds fixture's `requires` world. It builds each of its families' prefabs with every field named, so a field a
+// requirement should have added, and did not, fails the build; then it creates a cart and a mill, steps the world once
+// and runs Output, whose `show` prints each axle; then it loads the prefabs from the content (step 5.5).
+
+import { core::println, kyoten::world::WorldTransform, kyoten::frame::Handle, kyoten::frame::Rate, kyoten::frame::step,
+         kyoten::frame::FrameTime,
+         kyoten::frame::Handoff,
+         worlds::parts::Wheel, worlds::parts::Axle, worlds::parts::Hub, worlds::parts::Driver,
+         worlds::parts::Left, worlds::parts::Right, worlds::generated::Actions, worlds::generated::CartPrefab,
+         worlds::generated::CartPrefabId, worlds::generated::MillPrefab, worlds::generated::CarterPrefab,
+         worlds::generated::PairPrefab, GameWorld, worlds::generated::MillPrefabId,
+         worlds::generated::CarterPrefabId, worlds::generated::CratePrefab, worlds::generated::CratePrefabId,
+         worlds::generated::LensPrefab, worlds::generated::LensPrefabId, worlds::generated::BeamPrefab,
+         worlds::generated::BeamPrefabId, kyoten::frame::Mesh, kyoten::frame::MeshShape, kyoten::frame::MeshSource,
+         kyoten::frame::Camera, kyoten::frame::Light,
+         worlds::generated::Prefabs, kyoten::content::LayerStack, kyoten::content::Content,
+         kyoten::content::LoadRefusals, kyoten::content::readContent, kyoten::platform::OpenPlatform, openContent,
+         loadPrefabs };
+
+export { requiresWorld };
+
+// The prefabs as the loader reads them from the content (step 5.5): a listed required component keeps its values.
+fn void load() {
+    OpenPlatform platform = OpenPlatform.make();
+    Result<LayerStack, LoadRefusals> opened = openContent(platform: platform);
+    LayerStack stack = LayerStack.make();
+    match (give opened) { case Ok(value: s): { stack = give s; } case Err(error: e): { string m = e.message(); println(s: give m); return; } };
+    LoadRefusals no = LoadRefusals.make();
+    Content content = readContent(stack: stack, no: no);
+    Result<Prefabs, LoadRefusals> loaded = loadPrefabs(content: content);
+    match (give loaded) {
+        case Ok(value: p): {
+            MillPrefab mill = p.mill(id: MillPrefabId.mill());
+            CartPrefab oiled = p.cart(id: CartPrefabId.oiled());
+            CartPrefab cart = p.cart(id: CartPrefabId.cart());
+            CarterPrefab carter = p.carter(id: CarterPrefabId.carter());
+            println(s: "requires loaded: mill's axle turns ${mill.axle.turns}, oiled's ${oiled.axle.turns}, cart's ${cart.axle.turns}, mill's hub teeth ${mill.hub.teeth}, carter's player ${carter.actions.player}");
+            // The engine's Mesh brings its WorldTransform at its default, and no Material: it is drawn in the missing magenta.
+            CratePrefab crate = p.crate(id: CratePrefabId.crate());
+            bool box = match (crate.mesh.source) { case Shape(shape: s): s == MeshShape::Box; case _: false; };
+            println(s: "requires loaded: crate's mesh a box ${box}, its scale ${crate.worldTransform.scale.x}");
+            LensPrefab lens = p.lens(id: LensPrefabId.lens());
+            BeamPrefab beam = p.beam(id: BeamPrefabId.beam());
+            println(s: "requires loaded: lens's fov ${lens.camera.fov}, its scale ${lens.worldTransform.scale.y}; beam's intensity ${beam.light.intensity}, its scale ${beam.worldTransform.scale.z}");
+        }
+        case Err(error: e): { string m = e.message(); println(s: give m); }
+    };
+}
+
+fn uint8 requiresWorld() {
+    bool differ = CartPrefabId.oiled() != CartPrefabId.default();
+    CarterPrefab carter = CarterPrefab.of(actions: Actions.forPlayer(player: 1), driver: Driver.default());
+    int32 player = carter.actions.player;
+    PairPrefab pair = PairPrefab.of(left: Left.default(), right: Right.default());
+    int32 right = pair.right.n;
+    CratePrefab crate = CratePrefab.of(mesh: Mesh.default(), worldTransform: WorldTransform.default());
+    LensPrefab lens = LensPrefab.of(camera: Camera.default(), worldTransform: WorldTransform.default());
+    BeamPrefab beam = BeamPrefab.of(light: Light.default(), worldTransform: WorldTransform.default());
+    println(s: "requires: oiled is a cart ${differ}, carter's player ${player}, pair's right ${right}");
+
+    GameWorld world = GameWorld.make(zoneSize: 64);
+    Optional<Handle> cart = world.create_cart(prefab: CartPrefab.of(axle: Axle.default(), worldTransform: WorldTransform.default(),
+                                                                    wheel: Wheel.default()));
+    Axle nine = Axle.default();
+    nine.turns = 9;
+    Optional<Handle> mill = world.create_mill(prefab: MillPrefab.of(axle: nine, hub: Hub.default(),
+                                                                    worldTransform: WorldTransform.default()));
+    int32 baseHz = GameWorld::baseHz;
+    Rate clock = Rate.of(hz: baseHz, over: baseHz);
+    Handoff none = Handoff.make(players: GameWorld::players, actions: GameWorld::actions());
+    step(world: world, time: clock.at(step: 0), handoff: none);
+    world.output(time: clock.at(step: 0), newest: none, at: FrameTime.of(step: 0, fraction: 0.0));
+    load();
+    return 0;
+}

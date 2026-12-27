@@ -1,9 +1,10 @@
 // What every case is handed: the programs under test and where the fixtures are, and the helpers that run a program
 // and touch a fixture's files. Paths join with `/`, which every host takes.
 
-import { std::process::Command, std::process::Output, std::process::ExitStatus, std::io::IoError,
+import { core::println, std::process::Command, std::process::Output, std::process::ExitStatus, std::io::IoError,
          std::collections::DynamicArray, std::encoding::utf8::decodeLossy, std::fs::exists, std::fs::readText,
-         std::fs::writeText, std::fs::remove, std::fs::removeDirAll, std::fs::createDirAll, std::path::parent };
+         std::fs::writeText, std::fs::remove, std::fs::removeDirAll, std::fs::createDirAll, std::fs::rename,
+         std::path::parent };
 
 export { Setup, Ran, has, read, write, erase, eraseDir };
 
@@ -65,15 +66,31 @@ type resource Setup {
 
     // `kyoten <command> <manifest> --kama <kama> <more…>`, for a game outside the fixtures: an example.
     public fn Ran kyotenOn(const ref string command, const ref string manifest, const ref DynamicArray<string> more) {
-        return run(program: this.kyotenPath, argv: this.toolArgs(command: command, manifest: manifest, more: more),
-                   dir: "", envKey: "", envValue: "");
+        Ran r = run(program: this.kyotenPath, argv: this.toolArgs(command: command, manifest: manifest, more: more),
+                    dir: "", envKey: "", envValue: "");
+        this.keepAsked(r: r, manifest: manifest);
+        return r;
+    }
+
+    // What `r`, a run of the tool on `manifest`, asked of kama about a package every game shares: said, a line each
+    // (`asked: <package>, by <manifest>`), which the gate counts, so a lent answer no longer taken fails there and is
+    // not only slow; and kept, to be lent to the next game (`kamaRun`).
+    fn void keepAsked(const ref Ran r, const ref string manifest) {
+        foreach (const ref string name in lentAnswers().iterConst()) {
+            if (!r.says(what: "kyoten: components of " + name + ": asked")) { continue; }
+            println(s: "asked: " + name + ", by " + manifest);
+            string answer = read(path: folderOf(path: manifest) + "/out/kyoten/components/" + name + ".json");
+            write(path: this.fixturesDir + "/../out/answers/" + name + ".json", text: answer);
+        }
     }
 
     // The same in `browser`.
     public fn Ran kyotenOnIn(const ref string browser, const ref string command, const ref string manifest,
                              const ref DynamicArray<string> more) {
-        return run(program: this.kyotenPath, argv: this.toolArgs(command: command, manifest: manifest, more: more),
-                   dir: "", envKey: "KAMA_BROWSER", envValue: browser);
+        Ran r = run(program: this.kyotenPath, argv: this.toolArgs(command: command, manifest: manifest, more: more),
+                    dir: "", envKey: "KAMA_BROWSER", envValue: browser);
+        this.keepAsked(r: r, manifest: manifest);
+        return r;
     }
 
     const fn DynamicArray<string> toolArgs(const ref string command, const ref string manifest,
@@ -87,9 +104,55 @@ type resource Setup {
         return argv;
     }
 
-    // kama itself, for `pkg install`.
+    // kama itself, for `pkg install <manifest>`, and what kama last said of the engine lent to that game
+    // (`lentAnswers`), where the tool keeps its own answer. The tool takes an answer only under the hash of the kama and
+    // the sources it was asked of, so one lent after either changed is asked again.
     public fn Ran kamaRun(const ref DynamicArray<string> argv) {
-        return run(program: this.kamaPath, argv: argv, dir: "", envKey: "", envValue: "");
+        Ran r = run(program: this.kamaPath, argv: argv, dir: "", envKey: "", envValue: "");
+        string components = folderOf(path: argv[argv.length() - 1]) + "/out/kyoten/components/";
+        foreach (const ref string name in lentAnswers().iterConst()) {
+            string lent = read(path: this.fixturesDir + "/../out/answers/" + name + ".json");
+            string own = components + name + ".json";
+            if (!lent.isEmpty() && read(path: own) != lent) { write(path: own, text: lent); }
+        }
+        return r;
+    }
+
+    // The program `buildToPlay` builds of a fixture game as `name`.
+    const fn string playedAt(const ref string game, const ref string name) {
+        return this.fixture(at: game + "/out/played/" + name + "/" + game);
+    }
+
+    // `kyoten build` of a fixture game, natively, as `name`, for `play` to run as many times as its cases ask. A game reads its
+    // content as it starts, so one build holds every case that changes a content file alone, where `kyoten run` has
+    // kama analyze the whole program again each time (web-and-native.md § Decided, 2026-12-27, the audit). What is
+    // built stays the same only while each run's records name prefabs and components the build knew: a fixture's own
+    // records hold every prefab its runs place. The program of an earlier build is erased first, so a build that fails
+    // leaves none to run. A game's builds of one mode are written at one path, and each program is moved to its name's
+    // folder once built: kama keeps the C objects it compiled beside the path, so a game's second build compiles again only
+    // what differs, never its packages' C.
+    public fn Ran buildToPlay(const ref string game, const ref string name, bool release) {
+        string program = this.playedAt(game: game, name: name);
+        string at = release ? "build-release" : "build-debug";
+        string built = this.playedAt(game: game, name: at);
+        foreach (const ref string suffix in programSuffixes().iterConst()) {
+            erase(path: program + suffix);
+            erase(path: built + suffix);
+        }
+        DynamicArray<string> more = DynamicArray.empty();
+        if (release) { more.add(item: "--release"); }
+        more.add(item: "-o");
+        more.add(item: copy built);
+        Ran r = this.kyoten(command: "build", game: game, more: more);
+        foreach (const ref string suffix in programSuffixes().iterConst()) {
+            if (exists(path: built + suffix)) { move(from: built + suffix, to: program + suffix); }
+        }
+        return r;
+    }
+
+    // The program `buildToPlay` built as `name`, run with `options`, on the content the game's folder holds now.
+    public fn Ran play(const ref string game, const ref string name, const ref DynamicArray<string> options) {
+        return this.runProgram(program: this.playedAt(game: game, name: name), argv: options);
     }
 
     // The tool with exactly these arguments, for a case that names its own `--kama`.
@@ -107,6 +170,35 @@ type resource Setup {
     public fn Ran runProgramIn(const ref string program, const ref DynamicArray<string> argv, const ref string dir) {
         return run(program: program, argv: argv, dir: dir, envKey: "", envValue: "");
     }
+}
+
+// The packages whose answer one game lends the next: the engine and its Jolt backend, which every game built here depends
+// on, and which kama takes minutes to analyze whole, the same answer for each (web-and-native.md § Decided, 2026-12-27,
+// the audit). A fixture library's own is not lent, since a case may hold that it is asked.
+fn DynamicArray<string> lentAnswers() {
+    DynamicArray<string> names = DynamicArray.empty();
+    names.add(item: "kyoten");
+    names.add(item: "@kyoten/physics_jolt");
+    return names;
+}
+
+// What a program's file name ends in: nothing, or Windows' `.exe`.
+fn DynamicArray<string> programSuffixes() {
+    DynamicArray<string> suffixes = DynamicArray.empty();
+    suffixes.add(item: "");
+    suffixes.add(item: ".exe");
+    return suffixes;
+}
+
+// A file moved, the folder it goes to made first; one that cannot be is left where it is, for the case that runs it to fail.
+unsafe fn void move(const ref string from, const ref string to) {
+    Result<Unit, IoError> folder = createDirAll(path: folderOf(path: to));
+    if (folder.isOk()) { Result<Unit, IoError> moved = rename(from: from, to: to); }
+}
+
+// The folder a file is in, "." for one named with none.
+fn string folderOf(const ref string path) {
+    return match (parent(path: path)) { case Some(value: dir): give dir; case None: "."; };
 }
 
 // `envKey` set to `envValue` in the child's environment, unless it is "".

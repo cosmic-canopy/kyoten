@@ -364,10 +364,10 @@ fi
 toolProgramCases() {
     local prog="$1" tool="$2" kama="$3" fixtures="$4"
     gateCase "the tool's tests name their 13 groups, one a line, in the order they run" \
-        "spin bare browser schedule requires drawn refusal staged hooked physical fence template example" \
+        "spin bare browser schedule worlds content refusal staged hooked physical fence template example" \
         "$("$prog" --groups | tr -d '\r' | tr '\n' ' ' | sed 's/ $//')"
     gateCase "the tool's tests name each group's fixtures, group:fixture, one a line, in the order they run" \
-        "spin:spin bare:bare browser:spin browser:bare browser:filed browser:meshed schedule:schedule requires:requires requires:children requires:live requires:aimed requires:filed requires:modeled requires:meshed drawn:drawn refusal:lostdep refusal:names refusal:components refusal:processors refusal:zones refusal:nogen refusal:nopreload refusal:nested refusal:kinship refusal:misaimed refusal:misfiled refusal:unpacked staged:staged staged:unstaged staged:miswired staged:misstaged staged:wrongstage staged:farstaged hooked:mishooked physical:physical fence:fence fence:flags fence:jolted fence:tiers fence:engine template:hello-cube example:fps" \
+        "spin:spin bare:bare browser:spin browser:bare browser:filed browser:meshed schedule:schedule worlds:worlds content:filed content:modeled content:meshed refusal:lostdep refusal:names refusal:components refusal:processors refusal:zones refusal:nogen refusal:nopreload refusal:nested refusal:kinship refusal:misaimed refusal:misfiled refusal:unpacked staged:staged staged:unstaged staged:miswired staged:misstaged staged:wrongstage staged:farstaged hooked:mishooked physical:physical fence:fence fence:flags fence:jolted fence:tiers fence:engine template:hello-cube example:fps" \
         "$("$prog" --fixtures | tr -d '\r' | tr '\n' ' ' | sed 's/ $//')"
     gateCase "the tool's tests refuse a lone argument that is neither --groups nor --fixtures" "exit 2" \
         "$("$prog" --group > /dev/null 2>&1; echo "exit $?")"
@@ -995,7 +995,7 @@ if [ "$tool_built" = 1 ]; then
         must "spin's release build keeps engine/js/frame.js's names" \
             node tools/closure-names.mjs engine/js/frame.js "$TOOL/tests/fixtures/spin/out/web-release/spin.js"
     fi
-    if runs requires && [ "$wasm" = 1 ]; then
+    if runs content && [ "$wasm" = 1 ]; then
         # The page's fetch, held to filed's release build, since a game that names no file links none of it.
         must "filed's release build keeps engine/js/files.js's names" \
             node tools/closure-names.mjs engine/js/files.js "$TOOL/tests/fixtures/filed/out/web-release/filed.js"

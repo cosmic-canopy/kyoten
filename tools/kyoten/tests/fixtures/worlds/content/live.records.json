@@ -1,0 +1,11 @@
+{ "prefabs": {
+    "tower": { "WorldTransform": {}, "Bearing": { "pitch": 1 }, "Raiser": { "by": 1 }, "Strider": { "dx": 2 }, "Bell": {}, "Heard": {},
+              "Heat": {}, "Load": {}, "Gong": {},
+              "note": "its aim raised and its place slid each step; its eye reads both live, and it and its eye ring its bell by sends",
+              "children": { "eye": { "RelativeTransform": { "position": { "y": 1 } }, "Noticed": {}, "Ringer": { "tone": 10 },
+                                     "Warmer": { "joules": 1, "flow": { "x": 1 } } } } },
+    "pier": { "WorldTransform": { "position": { "z": 5 } }, "Gong": {},
+              "note": "holds no aim: its eye reads it as gone, and lifts itself by sends; its gong is never struck",
+              "children": { "eye": { "RelativeTransform": { "position": { "y": 1 } }, "Noticed": {}, "Lifter": { "dy": 1 } } } },
+    "ark":  { "Ringer": { "tone": 40 }, "Warmer": { "joules": 100000000, "flow": { "y": 2 } }, "Strider": { "dx": 0 }, "Gong": {},
+              "note": "started last, so its handle is the highest, and its table first, so its row rings tower's bell first; it holds no place to slide, and strikes its own gong as tower does" } } }

@@ -1,0 +1,32 @@
+// A world started as `run` starts it: the content read, the prefabs loaded, and each entity `app.start` and the first
+// scene name made with its children, depth-first by name.
+
+import { core::println, worlds::generated::Prefabs, kyoten::content::LayerStack, kyoten::content::Content,
+         kyoten::content::LoadRefusals, kyoten::content::readContent, kyoten::platform::OpenPlatform, GameWorld, openContent,
+         loadPrefabs, startWorld };
+
+export { startedWorld };
+
+fn void refused(const ref string name, const ref LoadRefusals no) {
+    foreach (const ref string l in no.lines().iterConst()) { println(s: name + " refused: " + l); }
+}
+
+// The world named `name`, having said how many entities it made; none when its content is refused, each refusal said.
+fn Optional<GameWorld> startedWorld(const ref string name) {
+    OpenPlatform platform = OpenPlatform.make();
+    Result<LayerStack, LoadRefusals> opened = openContent(platform: platform);
+    LayerStack stack = LayerStack.make();
+    match (give opened) { case Ok(value: s): { stack = give s; } case Err(error: e): { refused(name: name, no: e); return Optional::None; } };
+    LoadRefusals no = LoadRefusals.make();
+    Content content = readContent(stack: stack, no: no);
+    if (no.any()) { refused(name: name, no: no); return Optional::None; }
+    Result<Prefabs, LoadRefusals> loaded = loadPrefabs(content: content);
+    Prefabs prefabs = match (give loaded) { case Ok(value: p): give p; case Err(error: e): { refused(name: name, no: e); return Optional::None; } };
+    GameWorld world = GameWorld.make(zoneSize: content.zoneSize());
+    Result<isize, LoadRefusals> started = startWorld(world: world, prefabs: give prefabs, content: content);
+    match (give started) {
+        case Ok(value: n): { println(s: name + ": made ${n}"); }
+        case Err(error: e): { refused(name: name, no: e); return Optional::None; }
+    };
+    return Optional::Some(value: give world);
+}

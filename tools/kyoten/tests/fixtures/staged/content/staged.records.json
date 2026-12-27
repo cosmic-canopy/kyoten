@@ -1,3 +1,4 @@
-{ "prefabs": { "crate": { "solver::Body": {} }, "barrel": { "solver::Body": {}, "Mark": {}, "Aim": {}, "Quiet": {} } },
+{ "prefabs": { "crate": { "solver::Body": {} }, "barrel": { "solver::Body": {}, "Mark": {}, "Aim": {}, "Quiet": {} },
+               "gate": { "Quiet": {}, "Calm": {}, "Ward": { "refuse": true } }, "post": { "Quiet": {}, "Ward": {} } },
   "world": { "Stage": { "limit": 7 }, "Log": { "lines": 3 },
              "note": "laid over `StageSettings` and `LogSettings`, which `Stage` and `Log` are made from before the world starts" } }

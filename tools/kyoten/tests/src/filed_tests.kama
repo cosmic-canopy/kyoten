@@ -8,9 +8,9 @@
 // hashing again only a file written since. At load the generated loader reads each manifest and sets each field to its
 // file's slot.
 
-import { Tally, Setup, Ran, has, read, write, erase, eraseDir, ranAs, none, install, toTheGame, clipped, closured, releaseWeb,
-         std::collections::DynamicArray, std::io::IoError, std::fs::readFile, std::fs::writeFile,
-         std::digest::sha256::Sha256, std::encoding::hex::encode };
+import { Tally, Setup, Ran, has, read, write, erase, eraseDir, ranAs, check, none, install, toTheGame, clipped,
+         closured, releaseWeb, std::collections::DynamicArray, std::io::IoError, std::fs::readFile,
+         std::fs::writeFile, std::digest::sha256::Sha256, std::encoding::hex::encode };
 
 export { filedTests, filedBrowserLeg };
 
@@ -181,6 +181,24 @@ unsafe fn void filedTests(ref Tally t, ref Setup s) {
     t.verdict(name: "filed: a file hashed again with the same bytes leaves its manifest as it was",
               why: again == want ? "" : "wrote " + again);
 
+    // Every tree's handles are reserved at load, in the start's order, whether it is made then or once its files are
+    // in, so a handle never depends on when a file arrives (content-delivery-tool.md § Decided, 2026-12-21, question
+    // 28; before it, a tree holding a `Handle` field alone reserved, components § Decided, 2026-12-13, question 2). A
+    // game holding no `Handle` field still lifts no path: it names none of what a handle's path is lifted and turned to
+    // its target with, `liftPath`, `targetOf` and `pick`. A `Subtree` alone is no sign of one, since a `Mesh`'s source
+    // is lifted from its trees too (content-delivery-tool.md § Decided, 2026-12-23, question 41).
+    string worldText = read(path: s.fixture(at: "filed/src/filed.world.generated.kama"));
+    string tables = read(path: s.fixture(at: "filed/src/filed.tables.generated.kama"));
+    string loader = read(path: s.fixture(at: "filed/src/filed.generated.kama"));
+    bool worldReserves = worldText.contains(substring: "reserve");
+    bool tablesAddAs = tables.contains(substring: "addAs");
+    bool loaderReserves = loader.contains(substring: "reserve");
+    bool loaderLifts = loader.contains(substring: "liftPath") || loader.contains(substring: "targetOf")
+                       || loader.contains(substring: "content::pick");
+    check(t: t, name: "filed: a game holding no `Handle` field reserves each tree's handles at load and makes each row at one, and lifts no path",
+          ok: worldReserves && tablesAddAs && loaderReserves && !loaderLifts,
+          why: "the world reserves ${worldReserves}, a table adds at a handle ${tablesAddAs}, the loader reserves ${loaderReserves}, the loader lifts ${loaderLifts}");
+
     // At load (content-delivery-tool.md § Decided, 2026-12-19, questions 20 and 21): each source's manifest read from
     // the file its platform names, and each `Asset` field set to its file's slot, its place among every path the
     // stack's manifests list, sorted: data/loud.bin 0, data/under.bin 1, sounds/Echo.wav 2, sounds/quiet.ogg 3,
@@ -337,22 +355,20 @@ unsafe fn void filedTests(ref Tally t, ref Setup s) {
               why: lost.says(what: ": run `kyoten generate`") && !lost.says(what: "filed: made") ? "" : lost.said());
 
     // A tree that appears alone refused by a gain hook between frames (content-delivery-tool.md § Decided, 2026-12-21,
-    // question 32): `tardy`, first in `app.start`, so its file is asked for first and is in before the first step,
+    // question 32): `sealedTardy`, first in `app.start`, so its file is asked for first and is in before the first step,
     // and made during the wait, its `lid` refused: taken back out, its own remove hook run and its row never drawn; it
     // fails alone, the splash showing it, and the run goes on, printing the refusal once. The yard places no `tardy`.
     string records = s.fixture(at: "filed/content/filed.records.json");
     string yard = s.fixture(at: "filed/content/scenes/yard/zone.0.0.records.json");
     string recordsWere = read(path: records);
     string yardWas = read(path: yard);
-    write(path: records, text: recordsWere.replace(old: "\"start\": [\"stepper\",", with: "\"start\": [\"tardy\", \"stepper\",")
-                                          .replace(old: "\"tardy\": { \"WorldTransform\": {}, \"Clip\": { \"clip\": \"voices/late.ogg\" },",
-                                                   with: "\"tardy\": { \"appears\": \"Entity\", \"WorldTransform\": {}, \"Clip\": { \"clip\": \"voices/late.ogg\" }, \"Seal\": {}, \"children\": { \"lid\": { \"RelativeTransform\": {}, \"Seal\": { \"refuse\": true } } },"));
+    write(path: records, text: recordsWere.replace(old: "\"start\": [\"stepper\",", with: "\"start\": [\"sealedTardy\", \"stepper\","));
     write(path: yard, text: "{ \"place\": {\n    \"loud\": { \"prefab\": \"stepper\", \"values\": { \"Clip\": { \"clip\": \"data/loud.bin\" } } },\n    \"splash\": { \"prefab\": \"splash\" } } }\n");
-    Ran sealedRun = s.kyoten(command: "run", game: "filed", more: toTheGame(flags: none(), options: played));
+    Ran sealedRun = s.runProgram(program: program, argv: played);
     write(path: yard, text: yardWas);
     write(path: records, text: recordsWere);
     Ran regenerated = generated(s: s);
-    string sealLine = "kyoten: refused at load: content/filed.records.json: `tardy` in `app.start`, child `tardy/lid`: `Seal`'s add hook `filed::sound::sealed` refused it: its seal refuses it, as its record asks";
+    string sealLine = "kyoten: refused at load: content/filed.records.json: `sealedTardy` in `app.start`, child `sealedTardy/lid`: `Seal`'s add hook `filed::sound::sealed` refused it: its seal refuses it, as its record asks";
     ranAs(t: t, name: "filed: a tree that appears alone, refused by a gain hook between frames, fails alone, and the run goes on",
           r: sealedRun, want: 0, says: sealLine);
     isize sealTimes = timesSaid(ran: sealedRun, line: sealLine);

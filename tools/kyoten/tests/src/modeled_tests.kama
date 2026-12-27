@@ -87,7 +87,10 @@ unsafe fn void modeledTests(ref Tally t, ref Setup s) {
                    && loader.contains(substring: "= meshSourceOf(lifted: source_mesh, table: assets, laid: ") ? "" : "it lays it otherwise");
 
     DynamicArray<string> played = quietTwoSteps();
-    Ran run = s.kyoten(command: "run", game: "modeled", more: toTheGame(flags: none(), options: played));
+    // Built once, debug, for each run below.
+    Ran built = s.buildToPlay(game: "modeled", name: "debug", release: false);
+    ranAs(t: t, name: "modeled: `kyoten build` builds it", r: built, want: 0, says: "");
+    Ran run = s.play(game: "modeled", name: "debug", options: played);
     ranAs(t: t, name: "modeled: natively, the model's file read by its reader before the first step, a processor reads each mesh by the file's name",
           r: run, want: 0, says: "model: mesh crate, 24 vertices 36 indices");
     t.verdict(name: "modeled: and each of its primitives, in the file's order",
@@ -185,13 +188,7 @@ unsafe fn void copyFile(const ref string from, const ref string to) {
 // and one its source's manifest no longer lists, as manifests of two builds leave, refuses the run, naming `kyoten
 // generate` (content-delivery-tool.md § Decided, 2026-12-22, question 37). Each restored and generated again.
 unsafe fn void loadRefused(ref Tally t, ref Setup s) {
-    // Built once and run as built, since `kyoten run` would generate again, hashing each file anew.
-    string program = s.fixture(at: "modeled/out/played/modeled");
-    DynamicArray<string> more = DynamicArray.empty();
-    more.add(item: "-o");
-    more.add(item: copy program);
-    Ran built = s.kyoten(command: "build", game: "modeled", more: more);
-    ranAs(t: t, name: "modeled: `kyoten build` builds it", r: built, want: 0, says: "");
+    // Run as built, since `kyoten run` would generate again, hashing each file anew.
     string bin = s.fixture(at: "modeled/content/models/split.bin");
     Result<DynamicArray<uint8>, IoError> binRead = readFile(path: bin);
     DynamicArray<uint8> binBytes = match (give binRead) { case Ok(value: b): give b; case Err(error: e): DynamicArray.empty(); };
@@ -201,7 +198,7 @@ unsafe fn void loadRefused(ref Tally t, ref Setup s) {
         changed.add(item: i == 0 ? (b == 0 ? 1 : 0) : b);
     }
     Result<isize, IoError> wroteChanged = writeFile(path: bin, bytes: changed);
-    Ran changedRun = s.runProgram(program: program, argv: quietTwoSteps());
+    Ran changedRun = s.play(game: "modeled", name: "debug", options: quietTwoSteps());
     ranAs(t: t, name: "modeled: a .gltf's buffer whose bytes are not its manifest's is refused at load, in the words every refusal shares",
           r: changedRun, want: 1, says: "kyoten: refused at load: content/models/split.bin: has SHA-256 ");
     t.verdict(name: "modeled: and the model naming it is never drawn", why: changedRun.says(what: "mesh 8: ") ? changedRun.said() : "");
@@ -210,7 +207,7 @@ unsafe fn void loadRefused(ref Tally t, ref Setup s) {
     string manifest = s.fixture(at: "modeled/out/kyoten/assets/modeled.json");
     string listed = read(path: manifest);
     write(path: manifest, text: listed.replace(old: "\"models/split.bin\":", with: "\"models/splat.bin\":"));
-    Ran unlisted = s.runProgram(program: program, argv: quietTwoSteps());
+    Ran unlisted = s.play(game: "modeled", name: "debug", options: quietTwoSteps());
     ranAs(t: t, name: "modeled: a model's file its manifest no longer lists refuses the run at load, naming the model and `kyoten generate`",
           r: unlisted, want: 1, says: "kyoten: refused at load: content/models/split.gltf: its `split.bin` is `models/split.bin`, which the asset manifest does not list: run `kyoten generate`");
     Ran restored = s.kyoten(command: "generate", game: "modeled", more: none());
@@ -223,7 +220,9 @@ unsafe fn void kindRefused(ref Tally t, ref Setup s) {
     string tag = s.fixture(at: "modeled/content/tags/second.tag");
     string was = read(path: tag);
     write(path: tag, text: "");
-    Ran emptied = s.kyoten(command: "run", game: "modeled", more: toTheGame(flags: none(), options: quietTwoSteps()));
+    Ran hashed = s.kyoten(command: "generate", game: "modeled", more: none());
+    ranAs(t: t, name: "modeled: a file emptied is hashed again", r: hashed, want: 0, says: "kyoten: 6 asset files named, 1 hashed");
+    Ran emptied = s.play(game: "modeled", name: "debug", options: quietTwoSteps());
     write(path: tag, text: was);
     ranAs(t: t, name: "modeled: a file its kind's reader refuses is refused at load, in the reader's words",
           r: emptied, want: 1, says: "kyoten: refused at load: content/tags/second.tag: cannot be read as `Tag`: a tag of no bytes");
@@ -286,25 +285,27 @@ unsafe fn void meshedTests(ref Tally t, ref Setup s) {
                    && passes.contains(substring: "if (whole) { models_listed = w.store_Model.slots(); }")
                    && passes.contains(substring: "into.addModel(slot: slot, model: copy w.store_Model.getRef(asset: Asset::<Model>.at(slot: slot)));")
                    ? "" : "it lists none");
-    Ran run = s.kyoten(command: "run", game: "meshed", more: toTheGame(flags: none(), options: quietTwoSteps()));
+    // Each mode built once, the debug one run here too.
+    Ran builtDebug = s.buildToPlay(game: "meshed", name: "debug", release: false);
+    ranAs(t: t, name: "meshed: natively, debug: `kyoten build` builds it", r: builtDebug, want: 0, says: "");
+    Ran run = s.play(game: "meshed", name: "debug", options: quietTwoSteps());
     ranAs(t: t, name: "meshed: natively, the entity appears once its model is held, drawing the mesh at the name's place in the file",
           r: run, want: 0, says: "meshed: mesh 1 of a model");
     t.verdict(name: "meshed: natively, the crate's entity appears once its .gltf, its buffer and its image are in, drawing the file's first mesh",
               why: run.says(what: "meshed: mesh 0 of a model") ? "" : run.said());
-    meshedFrame(t: t, s: s, release: false);
-    meshedFrame(t: t, s: s, release: true);
+    meshedFrame(t: t, s: s, mode: "debug");
+    Ran builtRelease = s.buildToPlay(game: "meshed", name: "release", release: true);
+    ranAs(t: t, name: "meshed: natively, release: `kyoten build` builds it", r: builtRelease, want: 0, says: "");
+    meshedFrame(t: t, s: s, mode: "release");
 }
 
 // The barrel drawn with no window (content-delivery-tool.md § Decided, 2026-12-24, question 45): the model's mesh, the
 // file's metal body and red rim, 0.9 m across and 1.3 m tall, seen 4 m off by the engine's camera; not the unit box in
 // the missing magenta a mesh of no `Material` was drawn as before the platform drew a model's meshes. The crate under
 // it, a metre a side, is the .gltf's, in its file's wood (2026-12-22, question 37), so the two stand taller than wide.
-unsafe fn void meshedFrame(ref Tally t, ref Setup s, bool release) {
-    string mode = release ? "release" : "debug";
+unsafe fn void meshedFrame(ref Tally t, ref Setup s, const ref string mode) {
     string frame = s.fixture(at: "meshed/out/frames/native-" + mode + ".png");
     erase(path: frame);
-    DynamicArray<string> flags = DynamicArray.empty();
-    if (release) { flags.add(item: "--release"); }
     DynamicArray<string> o = DynamicArray.empty();
     o.add(item: "--no-window");
     o.add(item: "--fixed-fps");
@@ -313,7 +314,7 @@ unsafe fn void meshedFrame(ref Tally t, ref Setup s, bool release) {
     o.add(item: "3");
     o.add(item: "--write-frame");
     o.add(item: copy frame);
-    Ran r = s.kyoten(command: "run", game: "meshed", more: toTheGame(flags: give flags, options: o));
+    Ran r = s.play(game: "meshed", name: mode, options: o);
     ranAs(t: t, name: "meshed: natively, ${mode}: `--no-window --write-frame` ends with 0 once its frame is written", r: r, want: 0, says: "");
     heldMeshed(t: t, leg: "natively, ${mode}", frame: frame);
 }

@@ -1,10 +1,10 @@
-// The requires fixture: required components (components § Decided, step 5.5's questions of 2026-11-09). A requirement
+// The worlds fixture's `requires` world: required components (components § Decided, step 5.5's questions of 2026-11-09). A requirement
 // adds what a prefab lacks, through a chain, and says so in the generated field; a variant that lists only what its
 // base already requires stays in its base's family; a required component a prefab lists is not added again; one
 // without a `default ctor` that the prefab lists is taken; a circle of requirements ends; and a processor runs on a
 // family that has its components only by requirement.
 
-import { Tally, Setup, Ran, read, eraseDir, ranAs, none, check, linesAfter, std::collections::DynamicArray };
+import { Tally, Setup, Ran, read, ranAs, none, check, linesAfter, playWorld, std::collections::DynamicArray };
 
 export { requiresTests, typeText };
 
@@ -20,36 +20,28 @@ fn string typeText(const ref string text, const ref string name) {
 }
 
 unsafe fn void requiresTests(ref Tally t, ref Setup s) {
-    DynamicArray<string> install = DynamicArray.empty();
-    install.add(item: "pkg");
-    install.add(item: "install");
-    install.add(item: s.fixture(at: "requires/kama.json"));
-    Ran installed = s.kamaRun(argv: install);
-    ranAs(t: t, name: "requires: kama pkg install", r: installed, want: 0, says: "");
-
-    eraseDir(path: s.fixture(at: "requires/src/generated"));
-    Ran ran = s.kyoten(command: "run", game: "requires", more: none());
-    ranAs(t: t, name: "requires: on a fresh clone, `kyoten run`, whose main names every field", r: ran, want: 0,
+    Ran ran = playWorld(s: s, world: "requires", app: "{}", name: "debug");
+    ranAs(t: t, name: "requires: its world runs, whose main names every field", r: ran, want: 0,
           says: "requires: oiled is a cart true, carter's player 1, pair's right 2");
     // The loader's question 1, of 2026-11-09: a requirement adds, never overwrites, so `mill`'s listed `Axle` keeps its 9
     // turns, `oiled`'s its 5, and `cart`'s, added by `Wheel`'s requirement, starts from its default.
     check(t: t, name: "requires: loaded, a required component a prefab lists keeps the prefab's values",
           ok: ran.says(what: "requires loaded: mill's axle turns 9, oiled's 5, cart's 0, mill's hub teeth 12, carter's player 1"),
           why: ran.said());
-    string prefabs = read(path: s.fixture(at: "requires/src/generated/prefabs.kama"));
+    string prefabs = read(path: s.fixture(at: "worlds/src/generated/prefabs.kama"));
 
     string cart = typeText(text: prefabs, name: "CartPrefab");
     check(t: t, name: "requires: a requirement adds what a prefab lacks, through a chain, and its field says so",
-          ok: cart.contains(substring: "// Required by `requires::parts::Wheel`.\n    public Axle axle;")
-              && cart.contains(substring: "// Required by `requires::parts::Axle`.\n    public WorldTransform worldTransform;"),
+          ok: cart.contains(substring: "// Required by `worlds::parts::Wheel`.\n    public Axle axle;")
+              && cart.contains(substring: "// Required by `worlds::parts::Axle`.\n    public WorldTransform worldTransform;"),
           why: "prefabs.kama: " + prefabs);
     check(t: t, name: "requires: a variant that lists only what its base requires stays in its base's family",
           ok: prefabs.contains(substring: "public ctor oiled()") && !prefabs.contains(substring: "OiledPrefab"),
           why: "prefabs.kama: " + prefabs);
     string mill = typeText(text: prefabs, name: "MillPrefab");
     check(t: t, name: "requires: a required component the prefab lists is the prefab's, not the requirement's",
-          ok: mill.contains(substring: "    public Axle axle;") && !mill.contains(substring: "Required by `requires::parts::Hub`")
-              && mill.contains(substring: "// Required by `requires::parts::Axle`.\n    public WorldTransform worldTransform;"),
+          ok: mill.contains(substring: "    public Axle axle;") && !mill.contains(substring: "Required by `worlds::parts::Hub`")
+              && mill.contains(substring: "// Required by `worlds::parts::Axle`.\n    public WorldTransform worldTransform;"),
           why: "prefabs.kama: " + prefabs);
     string carter = typeText(text: prefabs, name: "CarterPrefab");
     check(t: t, name: "requires: a required component with no default ctor, listed, is taken",
@@ -57,7 +49,7 @@ unsafe fn void requiresTests(ref Tally t, ref Setup s) {
           why: "prefabs.kama: " + prefabs);
     string pair = typeText(text: prefabs, name: "PairPrefab");
     check(t: t, name: "requires: a circle of requirements ends, and adds the other",
-          ok: pair.contains(substring: "// Required by `requires::parts::Left`.\n    public Right right;"),
+          ok: pair.contains(substring: "// Required by `worlds::parts::Left`.\n    public Right right;"),
           why: "prefabs.kama: " + prefabs);
     // The engine's render components (rendering.md § Decided, 2026-11-27, step 9's kyoten half): the frame tier's `Mesh`
     // requires the world tier's `Transform`, so a prefab listing only a mesh is drawn, and no `Material`, so it is drawn in
@@ -77,10 +69,10 @@ unsafe fn void requiresTests(ref Tally t, ref Setup s) {
           why: "prefabs.kama: " + prefabs);
     check(t: t, name: "requires: loaded, a camera's and a light's records are laid over their defaults, each with its transform",
           ok: ran.says(what: "requires loaded: lens's fov 75, its scale 1; beam's intensity 3, its scale 1"), why: ran.said());
-    string world = read(path: s.fixture(at: "requires/src/requires.world.generated.kama"));
+    string world = read(path: s.fixture(at: "worlds/src/worlds.world.generated.kama"));
     check(t: t, name: "requires: every world holds the engine's Environment, a world component, from its default",
           ok: world.contains(substring: "Environment world_Environment = Environment.default();"),
-          why: "requires.world.generated.kama: " + world);
+          why: "worlds.world.generated.kama: " + world);
 
     string said = copy ran.said();
     DynamicArray<string> shown = linesAfter(text: said, prefix: "shown: ");

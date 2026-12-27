@@ -9,8 +9,8 @@
 // drawn, so the first frame shows the player where it was placed, and each later one trails the backend by up to a
 // step.
 
-import { std::collections::DynamicArray, std::fmt::Parseable, std::fmt::ParseError, Tally, Setup, Ran, read, write, linesAfter, ranAs, check, toTheGame, says, allOf,
-         install, none, colliderTests };
+import { std::collections::DynamicArray, std::fmt::Parseable, std::fmt::ParseError, Tally, Setup, Ran, read, write, linesAfter, ranAs, check, says, allOf,
+         install, none, meshPrefabs, colliderRuns, colliderTests };
 
 export { physicalTests };
 
@@ -41,6 +41,46 @@ fn string postRecord() {
         .replace(old: "\"bodies\": 4", with: "\"bodies\": 7");
 }
 
+// The content record of `every`, one build that holds each prefab the runs below place, so a run writes over its scene and
+// its `bodies` alone (web-and-native.md § Decided, 2026-12-27, the audit). Beside `physical`'s own wall and player:
+// - bodies that move (physics.md § Decided, 2026-12-13, question 17): a crate, dynamic; a door the game slides, kinematic;
+//   `knobDoor`, whose child `knob`, 0.5 m along its X and 0.25 m up, holds a kinematic body of its own, which follows the
+//   place its chain composes each step (question 23); and `pushedCrate` and `pushedDoor`, which `boost` pushes;
+// - a cart whose shapes are its children's colliders, a bed half a metre up its Y and a wheel a metre along its X and a
+//   quarter down (2026-12-18, questions 37 and 38);
+// - trees a gain hook refuses (content-delivery-tool.md § Decided, 2026-12-21, question 32): `refusedCart`, a dynamic body
+//   with a shape of its own, whose `bed` is a shape of it and whose `wheel`, of density 0, the fake refuses as a shape; and
+//   `refusedCrate`, whose own body goes in and whose own collider, of density 0, is refused;
+// - `postWall`, a wall with a child, `post`, 2 m up its own Y, with a collider of its own: a relative child nothing moves
+//   (physics.md § Decided, 2026-12-07, item 1);
+// - what names collision layers (2026-12-17, questions 35 and 36): `layerWall` in `Wall`, `glass`, a variant of it naming
+//   its own, `fence`, one naming none, and `layerPlayer`;
+// - and colliders made from a model's mesh (`meshPrefabs`, collider_tests.kama).
+fn string everyRecord(string bodies) {
+    return "{ \"prefabs\": { \"wall\": { \"Collider\": {} }, \"player\": { \"Character\": {} },\n"
+        + "               \"crate\": { \"Collider\": {}, \"Body\": {} },\n"
+        + "               \"door\": { \"Collider\": {}, \"Body\": { \"motion\": \"Kinematic\" }, \"Door\": {} },\n"
+        + "               \"knobDoor\": { \"Collider\": {}, \"Body\": { \"motion\": \"Kinematic\" }, \"Door\": {},\n"
+        + "                             \"children\": { \"knob\": { \"RelativeTransform\": { \"position\": { \"x\": 0.5, \"y\": 0.25 } }, \"Collider\": {},\n"
+        + "                                                       \"Body\": { \"motion\": \"Kinematic\" } } } },\n"
+        + "               \"pushedCrate\": { \"Collider\": {}, \"Body\": {}, \"Pushed\": {} },\n"
+        + "               \"pushedDoor\": { \"Collider\": {}, \"Body\": { \"motion\": \"Kinematic\" }, \"Door\": {}, \"Pushed\": {} },\n"
+        + "               \"cart\": { \"Body\": {}, \"children\": {\n"
+        + "                   \"bed\": { \"RelativeTransform\": { \"position\": { \"y\": 0.5 } }, \"Collider\": {} },\n"
+        + "                   \"wheel\": { \"RelativeTransform\": { \"position\": { \"x\": 1, \"y\": -0.25 } }, \"Collider\": {} } } },\n"
+        + "               \"refusedCart\": { \"Body\": {}, \"Collider\": {}, \"children\": {\n"
+        + "                   \"bed\": { \"RelativeTransform\": { \"position\": { \"y\": 0.5 } }, \"Collider\": {} },\n"
+        + "                   \"wheel\": { \"RelativeTransform\": { \"position\": { \"x\": 1 } }, \"Collider\": { \"density\": 0 } } } },\n"
+        + "               \"refusedCrate\": { \"Body\": {}, \"Collider\": { \"density\": 0 } },\n"
+        + "               \"postWall\": { \"Collider\": {}, \"children\": { \"post\": { \"RelativeTransform\": { \"position\": { \"y\": 2 } }, \"Collider\": {} } } },\n"
+        + "               \"layerWall\": { \"Collider\": {}, \"CollisionLayer\": { \"name\": \"Wall\" } },\n"
+        + "               \"glass\": { \"from\": \"layerWall\", \"CollisionLayer\": { \"name\": \"Glass\" } },\n"
+        + "               \"fence\": { \"from\": \"layerWall\" },\n"
+        + "               \"layerPlayer\": { \"Character\": {}, \"CollisionLayer\": { \"name\": \"Player\" } },\n"
+        + meshPrefabs() + " },\n"
+        + "  \"world\": { \"Physics\": { \"bodies\": " + bodies + " } } }\n";
+}
+
 // The content record a run writes over `physical`'s to hold colliders on the player, which the physics module's
 // `moveCharacters` moves, and on its children: `hand` and its `tip` move with it, `pin` too past `kit`, a group with no
 // transform, and `badge`, a world transform, stays where it is placed.
@@ -51,17 +91,6 @@ fn string movingRecord() {
             + "                                                    \"children\": { \"tip\": { \"RelativeTransform\": {}, \"Collider\": {} } } },\n"
             + "                                          \"kit\": { \"children\": { \"pin\": { \"RelativeTransform\": {}, \"Collider\": {} } } },\n"
             + "                                          \"badge\": { \"WorldTransform\": {}, \"Collider\": {} } } }");
-}
-
-// The content record a run writes over `physical`'s to hold bodies that move (physics.md § Decided, 2026-12-13,
-// question 17): a crate, dynamic, and a door the game slides, kinematic. Room for the walls, the player's own body and
-// the two.
-fn string bodiesRecord() {
-    return physicalRecord().replace(old: "\"player\": { \"Character\": {} }",
-        with: "\"player\": { \"Character\": {} },\n"
-            + "               \"crate\": { \"Collider\": {}, \"Body\": {} },\n"
-            + "               \"door\": { \"Collider\": {}, \"Body\": { \"motion\": \"Kinematic\" }, \"Door\": {} }")
-        .replace(old: "\"bodies\": 4", with: "\"bodies\": 6");
 }
 
 // The content record a run writes over `physical`'s to give the player a kinematic body, which follows the player its
@@ -76,17 +105,6 @@ fn string bodiedRecord() {
             + "                                          \"grip\": { \"RelativeTransform\": {}, \"Collider\": {}, \"Body\": {} },\n"
             + "                                          \"lever\": { \"RelativeTransform\": {}, \"Collider\": {}, \"Body\": { \"motion\": \"Kinematic\" } } } },\n"
             + "               \"climber\": { \"from\": \"player\", \"children\": { \"lever\": { \"Body\": { \"motion\": \"Dynamic\" } } } }");
-}
-
-// The content record a run writes over `physical`'s bodies to give the door a child, `knob`, 0.5 m along its X and
-// 0.25 m up, holding a kinematic body of its own, which follows the place its chain composes each step (physics.md
-// § Decided, 2026-12-13, question 23). Room for the walls, the player's own body, the crate, the door and the knob.
-fn string handledRecord() {
-    return bodiesRecord().replace(old: "\"Door\": {} }",
-        with: "\"Door\": {},\n"
-            + "                         \"children\": { \"knob\": { \"RelativeTransform\": { \"position\": { \"x\": 0.5, \"y\": 0.25 } }, \"Collider\": {},\n"
-            + "                                                   \"Body\": { \"motion\": \"Kinematic\" } } } }")
-        .replace(old: "\"bodies\": 6", with: "\"bodies\": 7");
 }
 
 // The content record a run writes over `physical`'s to hold bodies whose shapes are on their children (physics.md
@@ -110,18 +128,6 @@ fn string shapedRecord() {
             + "               \"sled\": { \"Body\": {}, \"children\": { \"rider\": { \"RelativeTransform\": {}, \"Collider\": {}, \"Body\": { \"motion\": \"Kinematic\" } } } }");
 }
 
-// The content record a run writes over `physical`'s to hold a cart whose shapes are its children's colliders, a bed half
-// a metre up its Y and a wheel a metre along its X and a quarter down (physics.md § Decided, 2026-12-18, questions 37
-// and 38). Room for the walls, the player's own body and the cart's.
-fn string cartRecord() {
-    return physicalRecord().replace(old: "\"player\": { \"Character\": {} }",
-        with: "\"player\": { \"Character\": {} },\n"
-            + "               \"cart\": { \"Body\": {}, \"children\": {\n"
-            + "                   \"bed\": { \"RelativeTransform\": { \"position\": { \"y\": 0.5 } }, \"Collider\": {} },\n"
-            + "                   \"wheel\": { \"RelativeTransform\": { \"position\": { \"x\": 1, \"y\": -0.25 } }, \"Collider\": {} } } }")
-        .replace(old: "\"bodies\": 4", with: "\"bodies\": 5");
-}
-
 // The scene a run writes over `physical`'s to place the cart 3 m along X and 2 m up.
 fn string cartScene() {
     return sceneRecord().replace(old: "{ \"place\": {\n",
@@ -129,24 +135,11 @@ fn string cartScene() {
             + "    \"cart\": { \"prefab\": \"cart\", \"values\": { \"WorldTransform\": { \"position\": { \"x\": 3, \"y\": 2 } } } },\n");
 }
 
-// The content record a run writes over `physical`'s to hold trees a gain hook refuses (content-delivery-tool.md § Decided,
-// 2026-12-21, question 32): a cart, a dynamic body with a shape of its own, whose `bed` is a shape of it and whose
-// `wheel`, of density 0, the fake refuses as a shape; and a crate whose own body goes in and whose own collider, of
-// density 0, is refused.
-fn string refusedRecord() {
-    return physicalRecord().replace(old: "\"player\": { \"Character\": {} }",
-        with: "\"player\": { \"Character\": {} },\n"
-            + "               \"cart\": { \"Body\": {}, \"Collider\": {}, \"children\": {\n"
-            + "                   \"bed\": { \"RelativeTransform\": { \"position\": { \"y\": 0.5 } }, \"Collider\": {} },\n"
-            + "                   \"wheel\": { \"RelativeTransform\": { \"position\": { \"x\": 1 } }, \"Collider\": { \"density\": 0 } } } },\n"
-            + "               \"crate\": { \"Body\": {}, \"Collider\": { \"density\": 0 } }");
-}
-
 // The scene a run writes over `physical`'s to place the cart and the crate alone.
 fn string refusedScene() {
     return "{ \"place\": {\n"
-        + "    \"cart\": { \"prefab\": \"cart\", \"values\": { \"WorldTransform\": { \"position\": { \"x\": 3, \"y\": 2 } } } },\n"
-        + "    \"crate\": { \"prefab\": \"crate\", \"values\": { \"WorldTransform\": { \"position\": { \"y\": 5 } } } } } }\n";
+        + "    \"cart\": { \"prefab\": \"refusedCart\", \"values\": { \"WorldTransform\": { \"position\": { \"x\": 3, \"y\": 2 } } } },\n"
+        + "    \"crate\": { \"prefab\": \"refusedCrate\", \"values\": { \"WorldTransform\": { \"position\": { \"y\": 5 } } } } } }\n";
 }
 
 // The scene a run writes over `physical`'s to place the cart and the crate beside the walls and the player, each
@@ -154,8 +147,8 @@ fn string refusedScene() {
 fn string aloneScene() {
     return sceneRecord().replace(old: "{ \"place\": {\n",
         with: "{ \"place\": {\n"
-            + "    \"cart\": { \"prefab\": \"cart\", \"appears\": \"Entity\", \"values\": { \"WorldTransform\": { \"position\": { \"x\": 3, \"y\": 2 } } } },\n"
-            + "    \"crate\": { \"prefab\": \"crate\", \"appears\": \"Entity\", \"values\": { \"WorldTransform\": { \"position\": { \"y\": 5 } } } },\n");
+            + "    \"cart\": { \"prefab\": \"refusedCart\", \"appears\": \"Entity\", \"values\": { \"WorldTransform\": { \"position\": { \"x\": 3, \"y\": 2 } } } },\n"
+            + "    \"crate\": { \"prefab\": \"refusedCrate\", \"appears\": \"Entity\", \"values\": { \"WorldTransform\": { \"position\": { \"y\": 5 } } } },\n");
 }
 
 // The scene `physical` holds, which a test writes over for one run, then puts back.
@@ -261,7 +254,8 @@ fn string layeredNames() {
 
 // The sim records `physical` holds, which a test writes over for one run, then puts back.
 fn string simRecord() {
-    return "{ \"components\": { \"Door\": { \"requires\": [\"kyoten::world::WorldTransform\"], \"note\": \"a door the game slides\" } },\n"
+    return "{ \"components\": { \"Door\": { \"requires\": [\"kyoten::world::WorldTransform\"], \"note\": \"a door the game slides\" },\n"
+        + "                  \"Pushed\": { \"requires\": [\"kyoten::physics::Body\"], \"note\": \"a body `boost` pushes, where a test's records schedule it\" } },\n"
         + "  \"processors\": { \"walk\": { \"phase\": \"Update\" }, \"slide\": { \"phase\": \"Update\" }, \"report\": { \"phase\": \"Output\" },\n"
         + "                  \"moving\": { \"phase\": \"Output\" }, \"movingChild\": { \"phase\": \"Output\" }, \"counted\": { \"phase\": \"Output\" },\n"
         + "                  \"looked\": { \"phase\": \"Output\", \"note\": \"reads each collider's transform, which moves nothing\" } } }\n";
@@ -295,8 +289,7 @@ fn string sendingRecord(const ref string name) {
                                with: "\"walk\": { \"phase\": \"Update\" }, \"" + name + "\": { \"phase\": \"Update\" },");
 }
 
-// The sim records a run writes over `physical`'s to schedule `boost`, which sends each body that moves its pushes and a
-// velocity, and `dropped`, which prints what each step dropped (physics.md § Decided, 2026-12-14, questions 24 and 25).
+// The sim records of `every`: `physical`'s, and `boost`, which sends each `Pushed` body its pushes and a velocity, and `dropped`, which prints what each step dropped (physics.md § Decided, 2026-12-14, questions 24 and 25).
 fn string pushingRecord() {
     return simRecord().replace(old: "\"walk\": { \"phase\": \"Update\" },",
                                with: "\"walk\": { \"phase\": \"Update\" }, \"boost\": { \"phase\": \"Update\" }, \"dropped\": { \"phase\": \"Output\" },");
@@ -314,8 +307,10 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
     check(t: t, name: "physical: its content record is the one the tests put back", ok: read(path: record) == physicalRecord(),
           why: record + " was changed: restore it from git");
 
-    DynamicArray<string> debug = DynamicArray.empty();
-    Ran r = s.kyoten(command: "run", game: "physical", more: toTheGame(flags: give debug, options: physicalOptions()));
+    // One build of `physical` as it stands, a game no body moves in.
+    Ran builtOwn = s.buildToPlay(game: "physical", name: "own", release: false);
+    ranAs(t: t, name: "physical: natively, debug: `kyoten build` builds it", r: builtOwn, want: 0, says: "");
+    Ran r = s.play(game: "physical", name: "own", options: physicalOptions());
     ranAs(t: t, name: "physical: natively, debug: the run ends with 0", r: r, want: 0, says: "");
     string passes = read(path: s.fixture(at: "physical/src/physical.passes.generated.kama"));
     check(t: t, name: "physical: the physics module's add hooks run as rows are made, and its processors each step",
@@ -362,8 +357,7 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
     // Room for two bodies: the floor and the north wall take them, in placed-name order, and the player's own body and
     // the south wall are refused, each naming its hook and the setting to raise.
     write(path: record, text: physicalRecord().replace(old: "\"bodies\": 4", with: "\"bodies\": 2"));
-    DynamicArray<string> again = DynamicArray.empty();
-    Ran full = s.kyoten(command: "run", game: "physical", more: toTheGame(flags: give again, options: physicalOptions()));
+    Ran full = s.play(game: "physical", name: "own", options: physicalOptions());
     write(path: record, text: physicalRecord());
     ranAs(t: t, name: "physical: a collider past the physics world's `bodies` is refused at load, naming the placement, the hook and the setting to raise",
           r: full, want: 1,
@@ -387,15 +381,22 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
     // row's remove hooks in the reverse of its add hooks' order; the crate's own collider refused, its own body is
     // removed; then the load is refused, since each is a `Layer` tree, as the scene's layer `main` makes every tree it
     // does not say otherwise of, and the first step could never run (question 38).
-    write(path: record, text: refusedRecord());
+    string pushSim = s.fixture(at: "physical/src/sim/sim.records.json");
+    string everyRoot = s.fixture(at: "physical/src/physical.records.json");
+    write(path: record, text: everyRecord(bodies: "4"));
     write(path: scene, text: refusedScene());
-    DynamicArray<string> refusing = DynamicArray.empty();
-    Ran takenBack = s.kyoten(command: "run", game: "physical", more: toTheGame(flags: give refusing, options: physicalOptions()));
+    write(path: pushSim, text: pushingRecord());
+    write(path: everyRoot, text: layeredRoot());
+    Ran builtEvery = s.buildToPlay(game: "physical", name: "every", release: false);
+    write(path: everyRoot, text: rootRecord());
+    write(path: pushSim, text: simRecord());
+    ranAs(t: t, name: "physical: natively, debug: `kyoten build` builds one game of every prefab the runs below place", r: builtEvery, want: 0, says: "");
+    Ran takenBack = s.play(game: "physical", name: "every", options: physicalOptions());
     write(path: scene, text: sceneRecord());
     write(path: record, text: physicalRecord());
     ranAs(t: t, name: "physical: a child's collider refused refuses the load, naming the placement, the child, the hook and why",
           r: takenBack, want: 1,
-          says: "kyoten: refused at load: content/scenes/hello/zone.0.0.records.json: placement `cart`, child `cart/wheel`: `Collider`'s add hook `kyoten::physics::addCollider` refused it: ");
+          says: "kyoten: refused at load: content/scenes/hello/zone.0.0.records.json: placement `cart`, child `refusedCart/wheel`: `Collider`'s add hook `kyoten::physics::addCollider` refused it: ");
     says(t: t, name: "physical: a row's own collider refused after its own body went in refuses the load the same way", r: takenBack,
          words: allOf(a: "placement `crate`: `Collider`'s add hook `kyoten::physics::addCollider` refused it: ", b: "", c: ""));
     DynamicArray<string> bodyLines = DynamicArray.empty();
@@ -428,19 +429,18 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
     // The same trees placed to appear alone, `Entity` trees, beside the walls and the player (question 38): each refused
     // at load fails alone, taken back out as before, its refusal said once, and the run goes on with the rest. Room for
     // every body made, the cart's and the crate's too.
-    write(path: record, text: refusedRecord().replace(old: "\"bodies\": 4", with: "\"bodies\": 6"));
+    write(path: record, text: everyRecord(bodies: "6"));
     write(path: scene, text: aloneScene());
-    DynamicArray<string> aloneFlags = DynamicArray.empty();
-    Ran alone = s.kyoten(command: "run", game: "physical", more: toTheGame(flags: give aloneFlags, options: physicalOptions()));
+    Ran alone = s.play(game: "physical", name: "every", options: physicalOptions());
     write(path: scene, text: sceneRecord());
     write(path: record, text: physicalRecord());
     ranAs(t: t, name: "physical: an `Entity` tree refused at load fails alone, and the run goes on, its refusal named as before",
           r: alone, want: 0,
-          says: "kyoten: refused at load: content/scenes/hello/zone.0.0.records.json: placement `cart`, child `cart/wheel`: `Collider`'s add hook `kyoten::physics::addCollider` refused it: ");
+          says: "kyoten: refused at load: content/scenes/hello/zone.0.0.records.json: placement `cart`, child `refusedCart/wheel`: `Collider`'s add hook `kyoten::physics::addCollider` refused it: ");
     isize cartSaid = 0;
     isize crateSaid = 0;
     foreach (string line in alone.said().split(separator: "\n")) {
-        if (line.contains(substring: "placement `cart`, child `cart/wheel`: `Collider`'s add hook")) { cartSaid = cartSaid + 1; }
+        if (line.contains(substring: "placement `cart`, child `refusedCart/wheel`: `Collider`'s add hook")) { cartSaid = cartSaid + 1; }
         if (line.contains(substring: "placement `crate`: `Collider`'s add hook")) { crateSaid = crateSaid + 1; }
     }
     check(t: t, name: "physical: each `Entity` tree refused at load is said once, as one refused between frames is",
@@ -452,10 +452,9 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
           ok: framesCounted > 0 && aloneCount.startsWith(prefix: "3 characters 1 statics 3 ")
               && alone.says(what: "player: x 0 y ") && alone.says(what: "remove body: "),
           why: "${framesCounted} frames counted, the first `${aloneCount}`, in: " + alone.said());
-    write(path: record, text: bodiesRecord());
+    write(path: record, text: everyRecord(bodies: "6"));
     write(path: scene, text: bodiesScene());
-    DynamicArray<string> bodied = DynamicArray.empty();
-    Ran moved = s.kyoten(command: "run", game: "physical", more: toTheGame(flags: give bodied, options: physicalOptions()));
+    Ran moved = s.play(game: "physical", name: "every", options: physicalOptions());
     write(path: scene, text: sceneRecord());
     write(path: record, text: physicalRecord());
     ranAs(t: t, name: "physical: a game holding bodies that move runs", r: moved, want: 0, says: "");
@@ -500,10 +499,9 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
     // follows the place its chain composes at the step: at step 1 the door is slid 1/60 m in Update, so the knob's body
     // is asked to (-4.483, 1.25, 0) m before the bodies move, never to the step before's. Its motion is read after the
     // step, as a world-placed body's is.
-    write(path: record, text: handledRecord());
-    write(path: scene, text: bodiesScene());
-    DynamicArray<string> handledFlags = DynamicArray.empty();
-    Ran handled = s.kyoten(command: "run", game: "physical", more: toTheGame(flags: give handledFlags, options: physicalOptions()));
+    write(path: record, text: everyRecord(bodies: "7"));
+    write(path: scene, text: bodiesScene().replace(old: "\"prefab\": \"door\"", with: "\"prefab\": \"knobDoor\""));
+    Ran handled = s.play(game: "physical", name: "every", options: physicalOptions());
     write(path: scene, text: sceneRecord());
     write(path: record, text: physicalRecord());
     ranAs(t: t, name: "physical: a game holding a kinematic body on a relative child whose parent the game moves runs, not refused", r: handled,
@@ -528,10 +526,9 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
     // A body whose shapes are its children's colliders (physics.md § Decided, 2026-12-18, questions 37 and 38): the cart's
     // body is made at load where it is placed, then given its bed's and its wheel's boxes, each where it sits in the
     // cart's own frame, and no static body; and it falls as one.
-    write(path: record, text: cartRecord());
+    write(path: record, text: everyRecord(bodies: "5"));
     write(path: scene, text: cartScene());
-    DynamicArray<string> cartFlags = DynamicArray.empty();
-    Ran carted = s.kyoten(command: "run", game: "physical", more: toTheGame(flags: give cartFlags, options: physicalOptions()));
+    Ran carted = s.play(game: "physical", name: "every", options: physicalOptions());
     write(path: scene, text: sceneRecord());
     write(path: record, text: physicalRecord());
     ranAs(t: t, name: "physical: a game holding a body whose shapes are its children's runs", r: carted, want: 0, says: "");
@@ -562,13 +559,10 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
     // itself two pushes, summed to one, which the crate's backend is asked at the next Constraints, by its mass, 1,000 kg,
     // and which is then spent; at step 20, a velocity of 3 m/s up, which takes the crate's. The door, kinematic, drops
     // both, counted by step.
-    string pushSim = s.fixture(at: "physical/src/sim/sim.records.json");
-    write(path: record, text: bodiesRecord());
-    write(path: scene, text: bodiesScene());
-    write(path: pushSim, text: pushingRecord());
-    DynamicArray<string> pushFlags = DynamicArray.empty();
-    Ran boosted = s.kyoten(command: "run", game: "physical", more: toTheGame(flags: give pushFlags, options: physicalOptions()));
-    write(path: pushSim, text: simRecord());
+    write(path: record, text: everyRecord(bodies: "6"));
+    write(path: scene, text: bodiesScene().replace(old: "\"prefab\": \"crate\"", with: "\"prefab\": \"pushedCrate\"")
+                                          .replace(old: "\"prefab\": \"door\"", with: "\"prefab\": \"pushedDoor\""));
+    Ran boosted = s.play(game: "physical", name: "every", options: physicalOptions());
     write(path: scene, text: sceneRecord());
     write(path: record, text: physicalRecord());
     ranAs(t: t, name: "physical: a game sending its bodies pushes and velocities runs", r: boosted, want: 0, says: "");
@@ -597,9 +591,10 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
 
     // A collider on a relative child nothing moves: placed by the loader before its row is made, so its add hook reads
     // its world place, its wall's place and scale composed with its own 2 m up.
-    write(path: record, text: postRecord());
-    DynamicArray<string> posted = DynamicArray.empty();
-    Ran post = s.kyoten(command: "run", game: "physical", more: toTheGame(flags: give posted, options: physicalOptions()));
+    write(path: record, text: everyRecord(bodies: "7"));
+    write(path: scene, text: sceneRecord().replace(old: "\"prefab\": \"wall\"", with: "\"prefab\": \"postWall\""));
+    Ran post = s.play(game: "physical", name: "every", options: physicalOptions());
+    write(path: scene, text: sceneRecord());
     write(path: record, text: physicalRecord());
     ranAs(t: t, name: "physical: a collider on a relative child nothing moves is made at load", r: post, want: 0, says: "");
     DynamicArray<string> statics = linesAfter(text: post.said(), prefix: "static: at ");
@@ -609,6 +604,47 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
           ok: statics.contains(item: "0 150 0") && statics.contains(item: "0 800 -1000") && statics.contains(item: "0 800 1000")
               && statics.length() == 6,
           why: "six static bodies wanted, the posts at (0 150 0), (0 800 -1000) and (0 800 1000) in centimetres; made at " + where);
+
+    // A body's collision layer as records name it, resolved at load against the game's collision matrix (physics.md
+    // § Decided, 2026-12-17, questions 35 and 36): the prefab's; a `from` variant's own, or its base's where it names
+    // none; and a placement's own over its prefab's, `Default` named among them. The fake prints each pair as its body
+    // is added, in placed-name order: the east wall, the floor, the north wall, the player, the south wall.
+    write(path: record, text: everyRecord(bodies: "5"));
+    write(path: scene, text: layeredScene().replace(old: "\"prefab\": \"wall\"", with: "\"prefab\": \"layerWall\"")
+                                            .replace(old: "\"prefab\": \"player\"", with: "\"prefab\": \"layerPlayer\""));
+    Ran layered = s.play(game: "physical", name: "every", options: physicalOptions());
+    // A content file edited after the build, as a mod's is, refused at load in the build's words: the wall's name
+    // misspelt.
+    write(path: record, text: everyRecord(bodies: "5").replace(old: "{ \"name\": \"Wall\" }", with: "{ \"name\": \"Wal\" }"));
+    Ran edited = s.play(game: "physical", name: "every", options: physicalOptions());
+    write(path: scene, text: sceneRecord());
+    write(path: record, text: physicalRecord());
+    ranAs(t: t, name: "physical: bodies in collision layers their records name run", r: layered, want: 0, says: "");
+    DynamicArray<string> added = linesAfter(text: layered.said(), prefix: "collision layer: ");
+    check(t: t, name: "physical: a prefab's collision layer, named, is its body's: the south wall, a variant naming none, in its base's `Wall`, meeting `Player`",
+          ok: added.contains(item: "static at 0 0 1000 in 2 meets 1"), why: layered.said());
+    check(t: t, name: "physical: a `from` variant's own collision layer is its body's: the north wall, glass, in `Glass`",
+          ok: added.contains(item: "static at 0 0 -1000 in 3 meets 1"), why: layered.said());
+    check(t: t, name: "physical: a placement's own collision layer is laid over its prefab's: the floor, a wall placed in `Ghost`, meeting none",
+          ok: added.contains(item: "static at 0 -50 0 in 4 meets none"), why: layered.said());
+    check(t: t, name: "physical: a placement may name `Default`, laid over its prefab's: the east wall, meeting `Default` and `Player`",
+          ok: added.contains(item: "static at 1000 0 0 in 0 meets 0,1"), why: layered.said());
+    check(t: t, name: "physical: a character's collision layer, named, is its own: the player's `Player`, meeting `Default`, `Wall` and `Glass`, whose row names it",
+          ok: added.contains(item: "character in 1 meets 0,2,3"), why: layered.said());
+    isize addedCount = added.length();
+    check(t: t, name: "physical: each body and character is added once, in one collision layer",
+          ok: addedCount == 5, why: "${addedCount} lines of `collision layer: ` in: " + layered.said());
+
+    ranAs(t: t, name: "physical: a collision layer's name misspelt in a content file edited after the build is refused at load, in the build's words",
+          r: edited, want: 1,
+          says: "kyoten: refused at load: content/physical.records.json: prefab `layerWall`, `CollisionLayer`: `name` names `Wal`, which is no collision layer of the game's: " + layeredNames());
+
+    // Colliders made from a model's mesh (physics.md § Decided, 2026-12-26), the last runs of `every`, whose asset
+    // manifest the next `generate` writes over.
+    write(path: record, text: everyRecord(bodies: "16"));
+    colliderRuns(t: t, s: s);
+    write(path: scene, text: sceneRecord());
+    write(path: record, text: physicalRecord());
 
     // A collider whose chain moves and holds no `Body` is refused at build, naming what moves (physics.md § Decided,
     // 2026-12-07, item 2): its own transform written by a processor, its fix a kinematic body (2026-12-13, question 17);
@@ -755,29 +791,12 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
          r: broken, words: allOf(a: onRoot + "`collisionMatrix` names collision layer `Player` twice: write each once, its row naming every collision layer it meets",
                                  b: "", c: ""));
 
-    // A body's collision layer as records name it, resolved at load against the game's collision matrix (physics.md
-    // § Decided, 2026-12-17, questions 35 and 36): the prefab's; a `from` variant's own, or its base's where it names
-    // none; and a placement's own over its prefab's, `Default` named among them. The fake prints each pair as its body
-    // is added, in placed-name order: the east wall, the floor, the north wall, the player, the south wall.
+    // `kyoten collision-layers`: what is in each collision layer, and what names it (physics.md § Decided, 2026-12-16,
+    // question 31's condition).
     write(path: root, text: layeredRoot());
     write(path: record, text: layeredRecord());
     write(path: scene, text: layeredScene());
-    DynamicArray<string> layeredFlags = DynamicArray.empty();
-    Ran layered = s.kyoten(command: "run", game: "physical", more: toTheGame(flags: give layeredFlags, options: physicalOptions()));
-    // `kyoten collision-layers` on it: what is in each collision layer, and what names it (physics.md § Decided,
-    // 2026-12-16, question 31's condition).
     Ran listed = s.kyoten(command: "collision-layers", game: "physical", more: none());
-    // A content file edited after the build, as a mod's is, refused at load in the build's words: the wall's name
-    // misspelt, with the loader the run above generated, run by kama as the tool runs it, `--webgpu` with it.
-    write(path: record, text: layeredRecord().replace(old: "{ \"name\": \"Wall\" }", with: "{ \"name\": \"Wal\" }"));
-    DynamicArray<string> loadArgs = DynamicArray.empty();
-    loadArgs.add(item: "run");
-    loadArgs.add(item: s.fixture(at: "physical/kama.json"));
-    loadArgs.add(item: "--webgpu");
-    loadArgs.add(item: "--");
-    DynamicArray<string> loadOptions = physicalOptions();
-    foreach (const ref string o in loadOptions.iterConst()) { loadArgs.add(item: copy o); }
-    Ran edited = s.kamaRun(argv: loadArgs);
     // Each misuse refused at build, in the loader's words: a prefab's name misspelt, a variant's written as a number,
     // and a placement's misspelt.
     write(path: record, text: layeredRecord().replace(old: "{ \"name\": \"Wall\" }", with: "{ \"name\": \"Wal\" }")
@@ -788,26 +807,6 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
     write(path: record, text: physicalRecord());
     write(path: scene, text: sceneRecord());
     Ran plain = s.kyoten(command: "collision-layers", game: "physical", more: none());
-
-    ranAs(t: t, name: "physical: bodies in collision layers their records name run", r: layered, want: 0, says: "");
-    DynamicArray<string> added = linesAfter(text: layered.said(), prefix: "collision layer: ");
-    check(t: t, name: "physical: a prefab's collision layer, named, is its body's: the south wall, a variant naming none, in its base's `Wall`, meeting `Player`",
-          ok: added.contains(item: "static at 0 0 1000 in 2 meets 1"), why: layered.said());
-    check(t: t, name: "physical: a `from` variant's own collision layer is its body's: the north wall, glass, in `Glass`",
-          ok: added.contains(item: "static at 0 0 -1000 in 3 meets 1"), why: layered.said());
-    check(t: t, name: "physical: a placement's own collision layer is laid over its prefab's: the floor, a wall placed in `Ghost`, meeting none",
-          ok: added.contains(item: "static at 0 -50 0 in 4 meets none"), why: layered.said());
-    check(t: t, name: "physical: a placement may name `Default`, laid over its prefab's: the east wall, meeting `Default` and `Player`",
-          ok: added.contains(item: "static at 1000 0 0 in 0 meets 0,1"), why: layered.said());
-    check(t: t, name: "physical: a character's collision layer, named, is its own: the player's `Player`, meeting `Default`, `Wall` and `Glass`, whose row names it",
-          ok: added.contains(item: "character in 1 meets 0,2,3"), why: layered.said());
-    isize addedCount = added.length();
-    check(t: t, name: "physical: each body and character is added once, in one collision layer",
-          ok: addedCount == 5, why: "${addedCount} lines of `collision layer: ` in: " + layered.said());
-
-    ranAs(t: t, name: "physical: a collision layer's name misspelt in a content file edited after the build is refused at load, in the build's words",
-          r: edited, want: 1,
-          says: "kyoten: refused at load: content/physical.records.json: prefab `wall`, `CollisionLayer`: `name` names `Wal`, which is no collision layer of the game's: " + layeredNames());
 
     ranAs(t: t, name: "physical: a collision layer named wrong is refused at build", r: misnamed, want: 1, says: "");
     says(t: t, name: "physical: a prefab's collision layer naming none of the game's is refused at build, naming the game's",
@@ -855,6 +854,6 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
     check(t: t, name: "physical: a base's misspelt collision layer is refused once, not again for each variant laid from it",
           ok: said == 1, why: "said ${said} times in: " + misnamed.said());
 
-    // A collider made from a model's mesh (physics.md § Decided, 2026-12-26).
+    // A collider made from a model's mesh, in a game drawing none, and what the build refuses of one.
     colliderTests(t: t, s: s);
 }

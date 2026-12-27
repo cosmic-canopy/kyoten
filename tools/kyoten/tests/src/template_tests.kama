@@ -35,12 +35,9 @@ unsafe fn void templateTests(ref Tally t, ref Setup s) {
     helloBrowsers(t: t, s: s, game: game, manifest: manifest);
 }
 
-// `kyoten run` with no window, `--fixed-fps 60 --quit-after <frames> --write-frame <frame>`.
-unsafe fn Ran drawnRun(ref Setup s, const ref string manifest, bool release, const ref string frames,
-                       const ref string frame) {
+// The built game run with no window, `--fixed-fps 60 --quit-after <frames> --write-frame <frame>`.
+unsafe fn Ran drawnRun(ref Setup s, const ref string program, const ref string frames, const ref string frame) {
     erase(path: frame);
-    DynamicArray<string> flags = DynamicArray.empty();
-    if (release) { flags.add(item: "--release"); }
     DynamicArray<string> options = DynamicArray.empty();
     options.add(item: "--no-window");
     options.add(item: "--fixed-fps");
@@ -49,7 +46,7 @@ unsafe fn Ran drawnRun(ref Setup s, const ref string manifest, bool release, con
     options.add(item: copy frames);
     options.add(item: "--write-frame");
     options.add(item: copy frame);
-    return s.kyotenOn(command: "run", manifest: manifest, more: toTheGame(flags: give flags, options: options));
+    return s.runProgram(program: program, argv: options);
 }
 
 // Natively, with no window: the frame after 30 steps held to bounds, and the frame after 45 compared with it pixel
@@ -57,14 +54,24 @@ unsafe fn Ran drawnRun(ref Setup s, const ref string manifest, bool release, con
 unsafe fn void helloNative(ref Tally t, ref Setup s, const ref string game, const ref string manifest, bool release) {
     string mode = release ? "release" : "debug";
     string leg = "natively, ${mode}";
+    // Built once, run twice.
+    string program = game + "/out/played/" + mode + "/hello";
+    erase(path: program);
+    erase(path: program + ".exe");
+    DynamicArray<string> more = DynamicArray.empty();
+    if (release) { more.add(item: "--release"); }
+    more.add(item: "-o");
+    more.add(item: copy program);
+    Ran built = s.kyotenOn(command: "build", manifest: manifest, more: more);
+    ranAs(t: t, name: "the hello cube: ${leg}: `kyoten build` builds it", r: built, want: 0, says: "");
     string early = game + "/out/frames/native-" + mode + "-30.png";
     string later = game + "/out/frames/native-" + mode + "-45.png";
-    Ran first = drawnRun(s: s, manifest: manifest, release: release, frames: "30", frame: early);
+    Ran first = drawnRun(s: s, program: program, frames: "30", frame: early);
     ranAs(t: t, name: "the hello cube: ${leg}: `--no-window --write-frame` draws with no window and ends with 0 once the last frame is written",
           r: first, want: 0, says: "");
     FrameSeen seen = frameAt(path: early);
     heldCube(t: t, leg: leg, seen: seen, width: 1280, height: 720);
-    Ran second = drawnRun(s: s, manifest: manifest, release: release, frames: "45", frame: later);
+    Ran second = drawnRun(s: s, program: program, frames: "45", frame: later);
     ranAs(t: t, name: "the hello cube: ${leg}: the run of 45 frames ends with 0 once its last frame is written",
           r: second, want: 0, says: "");
     int64 moved = framesApart(first: early, second: later);

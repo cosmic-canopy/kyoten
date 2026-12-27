@@ -300,8 +300,6 @@ fn void throughRun(ref Tally t, const ref string leg, const ref Ran r) {
 fn void drawnLeg(ref Tally t, ref Setup s, const ref string leg, bool release) {
     string frame = s.fixture(at: "spin/out/frames/" + (release ? "release" : "debug") + ".png");
     erase(path: frame);
-    DynamicArray<string> flags = DynamicArray.empty();
-    if (release) { flags.add(item: "--release"); }
     DynamicArray<string> options = DynamicArray.empty();
     options.add(item: "--no-window");
     options.add(item: "--fixed-fps");
@@ -310,7 +308,7 @@ fn void drawnLeg(ref Tally t, ref Setup s, const ref string leg, bool release) {
     options.add(item: "30");
     options.add(item: "--write-frame");
     options.add(item: copy frame);
-    Ran drawn = s.kyoten(command: "run", game: "spin", more: toTheGame(flags: give flags, options: options));
+    Ran drawn = s.play(game: "spin", name: release ? "release" : "debug", options: options);
     ranAs(t: t, name: "spin: ${leg}: `--no-window --write-frame` draws with no window and ends with 0 once the last frame is written",
           r: drawn, want: 0, says: "spin: the run");
     FrameSeen seen = frameAt(path: frame);
@@ -422,8 +420,12 @@ unsafe fn void spinTests(ref Tally t, ref Setup s) {
               && reformatted.says(what: "components of glow: asked") && reformatted.says(what: "components of kyoten: cached"),
           why: warm.said() + "\n" + reformatted.said() + "\n" + answer);
 
-    Ran ran = s.kyoten(command: "run", game: "spin", more: toTheGame(flags: none(), options: runOptions()));
-    ranAs(t: t, name: "spin: `kyoten run`, whose main reads every generated name", r: ran, want: 0,
+    // One build, debug, runs each native case below, a content file changed for one or not; `kyoten run` natively is held
+    // by the fixtures that run once, `aimed`'s and `children`'s among them.
+    Ran builtDebug = s.buildToPlay(game: "spin", name: "debug", release: false);
+    ranAs(t: t, name: "spin: natively, `kyoten build` builds it", r: builtDebug, want: 0, says: "");
+    Ran ran = s.play(game: "spin", name: "debug", options: runOptions());
+    ranAs(t: t, name: "spin: its main reads every generated name", r: ran, want: 0,
           says: "spin: player 1, faster held false, cube spin 1, big cube size 1 glow 1, ids true true");
     sameTurns(t: t, leg: "native", r: ran);
     loaded(t: t, leg: "native", r: ran);
@@ -431,14 +433,14 @@ unsafe fn void spinTests(ref Tally t, ref Setup s) {
     DynamicArray<string> malformed = DynamicArray.empty();
     malformed.add(item: "--quit-after");
     malformed.add(item: "soon");
-    Ran refusedRun = s.kyoten(command: "run", game: "spin", more: toTheGame(flags: none(), options: malformed));
+    Ran refusedRun = s.play(game: "spin", name: "debug", options: malformed);
     ranAs(t: t, name: "spin: native: a malformed option ends the run with 2, saying which", r: refusedRun, want: 2,
           says: "kyoten: `--quit-after soon`: the frames to run");
     // A refusal at load: `run` prints it and ends with 1, before its loop. The game's app record asks for a window 0
     // wide, which the loader refuses, naming the game's file.
     string broken = s.fixture(at: "spin/content/broken.records.json");
     write(path: broken, text: "{ \"app\": { \"window\": { \"width\": 0 } } }");
-    Ran refusedLoad = s.kyoten(command: "run", game: "spin", more: toTheGame(flags: none(), options: runOptions()));
+    Ran refusedLoad = s.play(game: "spin", name: "debug", options: runOptions());
     erase(path: broken);
     ranAs(t: t, name: "spin: native: a refusal at load ends `run` with 1, printed with the game's file", r: refusedLoad,
           want: 1, says: "kyoten: refused at load: content/broken.records.json: `app.window.width` is 0");
@@ -453,7 +455,7 @@ unsafe fn void spinTests(ref Tally t, ref Setup s) {
     check(t: t, name: "spin: native: the fixture's `faster` is on ArrowUp, for the misspelling to change", ok: misspeltText != keptBindings,
           why: "no `\"control\": \"ArrowUp\"` in " + bindingsFile);
     write(path: bindingsFile, text: misspeltText);
-    Ran misspelt = s.kyoten(command: "run", game: "spin", more: toTheGame(flags: none(), options: runOptions()));
+    Ran misspelt = s.play(game: "spin", name: "debug", options: runOptions());
     write(path: bindingsFile, text: keptBindings);
     ranAs(t: t, name: "spin: native: a misspelled key in the game's bindings ends `run` with 1, refused at load", r: misspelt,
           want: 1, says: "kyoten: refused at load: the keyboard binding of `faster` names `Arrowup`, which is no keyboard control");
@@ -545,11 +547,11 @@ unsafe fn void spinTests(ref Tally t, ref Setup s) {
               && passes.contains(substring: "if (c.stamp_worldTransform.movesAt(step: time.step)) { c.previous_worldTransform = c.worldTransform; }\n            c.stamp_worldTransform.handOut(step: time.step);\n"),
           why: "copies ${copies}, Transform's stamps ${transformOuts}, Spin's ${spinOuts}: " + passes);
     drawnLeg(t: t, s: s, leg: "native", release: false);
+    Ran nativeRelease = s.buildToPlay(game: "spin", name: "release", release: true);
+    ranAs(t: t, name: "spin: natively, `kyoten build --release` passes its flag to kama", r: nativeRelease, want: 0, says: "");
     drawnLeg(t: t, s: s, leg: "native release", release: true);
-    DynamicArray<string> release = DynamicArray.empty();
-    release.add(item: "--release");
-    Ran ranRelease = s.kyoten(command: "run", game: "spin", more: toTheGame(flags: give release, options: runOptions()));
-    ranAs(t: t, name: "spin: `kyoten run --release` passes its flag to kama", r: ranRelease, want: 0,
+    Ran ranRelease = s.play(game: "spin", name: "release", options: runOptions());
+    ranAs(t: t, name: "spin: the release build's main reads every generated name", r: ranRelease, want: 0,
           says: "spin: player 1, faster held false");
     sameTurns(t: t, leg: "native release", r: ranRelease);
     loaded(t: t, leg: "native release", r: ranRelease);

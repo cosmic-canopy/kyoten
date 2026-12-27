@@ -57,8 +57,7 @@ unsafe fn void bareTests(ref Tally t, ref Setup s) {
     write(path: record, text: "{ \"app\": { \"start\": [\"sun\"] } }\n");
     string frame = s.fixture(at: "bare/out/frames/no-camera.png");
     erase(path: frame);
-    DynamicArray<string> flags = DynamicArray.empty();
-    Ran r = s.kyoten(command: "run", game: "bare", more: toTheGame(flags: give flags, options: bareOptions(frame: frame)));
+    Ran r = s.play(game: "bare", name: "debug", options: bareOptions(frame: frame));
     erase(path: record);
     ranAs(t: t, name: "bare: natively, with no camera: `--write-frame` ends the run with 1, saying no camera draws the world",
           r: r, want: 1, says: "kyoten: the frame was not written: no camera draws the world");
@@ -73,9 +72,9 @@ unsafe fn void bareNative(ref Tally t, ref Setup s, bool release) {
     string leg = "natively, ${mode}";
     string frame = s.fixture(at: "bare/out/frames/native-" + mode + ".png");
     erase(path: frame);
-    DynamicArray<string> flags = DynamicArray.empty();
-    if (release) { flags.add(item: "--release"); }
-    Ran r = s.kyoten(command: "run", game: "bare", more: toTheGame(flags: give flags, options: bareOptions(frame: frame)));
+    Ran built = s.buildToPlay(game: "bare", name: mode, release: release);
+    ranAs(t: t, name: "bare: ${leg}: `kyoten build` builds it", r: built, want: 0, says: "");
+    Ran r = s.play(game: "bare", name: mode, options: bareOptions(frame: frame));
     ranAs(t: t, name: "bare: ${leg}: `--no-window --write-frame` of a world with nothing placed ends with 0 once its frame is written",
           r: r, want: 0, says: "");
     FrameSeen seen = frameAt(path: frame);

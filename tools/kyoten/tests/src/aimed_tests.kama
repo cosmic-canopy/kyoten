@@ -1,14 +1,14 @@
-// The aimed fixture: a `Handle` field written in records as the path of an entity below its holder (components
-// § Decided, 2026-12-12, item 1, and 2026-12-13, KYR-62's second part, step 4). `mast` looks at its head and, under the
-// key `farther`, its head's eye, and leaves `spare` out; its head looks at its own eye, a path relative to it. `tall`, a
+// The worlds fixture's `aimed` world: a `Handle` field written in records as the path of an entity below its holder (components
+// § Decided, 2026-12-12, item 1, and 2026-12-13, KYR-62's second part, step 4). `lookout` looks at its head and, under the
+// key `farther`, its head's eye, and leaves `spare` out; its head looks at its own eye, a path relative to it. `spire`, a
 // variant, re-points its head at its head's eye, and so does the first scene's placement `far`. The tree's handles are
 // reserved before its rows, so a looker's add hook sees each field filled before the rows it names are made. An anchor,
-// which elects no `default ctor`, is read whole: `mast`'s leaves its handle out, and `tall`'s names its head. `rack`'s
+// which elects no `default ctor`, is read whole: `lookout`'s leaves its handle out, and `spire`'s names its head. `rack`'s
 // arm holds the field and its root does not, and its variant `stripped` drops the arm, so its tree reserves none, while
 // its root and peg are of families placed at reserved handles in `rack`'s: each is made at a handle reserved as it is
 // made.
 
-import { Tally, Setup, Ran, eraseDir, ranAs, none, std::collections::DynamicArray };
+import { Tally, Setup, Ran, ranAs, none, playWorld, std::collections::DynamicArray };
 
 export { aimedTests };
 
@@ -29,18 +29,11 @@ fn DynamicArray<string> lines(const ref string a, const ref string b, const ref 
 }
 
 unsafe fn void aimedTests(ref Tally t, ref Setup s) {
-    DynamicArray<string> install = DynamicArray.empty();
-    install.add(item: "pkg");
-    install.add(item: "install");
-    install.add(item: s.fixture(at: "aimed/kama.json"));
-    Ran installed = s.kamaRun(argv: install);
-    ranAs(t: t, name: "aimed: kama pkg install", r: installed, want: 0, says: "");
-
-    eraseDir(path: s.fixture(at: "aimed/src/generated"));
-    Ran ran = s.kyoten(command: "run", game: "aimed", more: none());
-    // mast 0, mast/head 1, mast/head/eye 2; tall 3, 4, 5; the placement far 6, 7, 8; rack 9, rack/arm 10,
+    string app = "{ \"start\": [\"lookout\", \"spire\"], \"firstScene\": \"field\" }";
+    Ran ran = playWorld(s: s, world: "aimed", app: app, name: "debug");
+    // lookout 0, lookout/head 1, lookout/head/eye 2; spire 3, 4, 5; the placement far 6, 7, 8; rack 9, rack/arm 10,
     // rack/arm/hand 11, rack/peg 12; stripped 13, stripped/peg 14.
-    ranAs(t: t, name: "aimed: `kyoten run`, components holding `Handle` fields written as paths generated and run, each tree made whole",
+    ranAs(t: t, name: "aimed: its world runs, components holding `Handle` fields written as paths generated and run, each tree made whole",
           r: ran, want: 0, says: "aimed: made 15");
     string said = copy ran.said();
     t.verdict(name: "aimed: a root's `Handle` field names the entity below it its path names, read live through it",
@@ -48,7 +41,7 @@ unsafe fn void aimedTests(ref Tally t, ref Setup s) {
     t.verdict(name: "aimed: a child's path is relative to the child",
               why: lacking(said: said, wanted: lines(a: "seen: slot 1 head 2 eye 4294967295 spare 4294967295 saw 3 -1 -1", b: "", c: "")));
     t.verdict(name: "aimed: a field a record leaves out names no entity and reads as gone",
-              why: said.contains(substring: "spare 4294967295 saw 2 3 -1") ? "" : "mast's spare named an entity: " + said);
+              why: said.contains(substring: "spare 4294967295 saw 2 3 -1") ? "" : "lookout's spare named an entity: " + said);
     t.verdict(name: "aimed: an add hook sees each field already filled, before the rows it names are made",
               why: lacking(said: said, wanted: lines(a: "gained: slot 0 head 1 eye 2", b: "gained: slot 1 head 2 eye 4294967295", c: "")));
     t.verdict(name: "aimed: a variant re-points a field, the rest laid from its base",

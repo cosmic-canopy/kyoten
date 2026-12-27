@@ -1,10 +1,10 @@
-// The drawn fixture: the render list (the first slice's step 9, its part 3; rendering.md § Decided, 2026-11-27, step 9's
+// The worlds fixture's `drawn` world: the render list (the first slice's step 9, its part 3; rendering.md § Decided, 2026-11-27, step 9's
 // two questions and its kyoten half, and 2026-12-02). The generated world's extract writes, after Output, each drawn
 // row that entered or changed since the last list, or every one when the list is whole, each placed as blended at the
 // frame's time, one of its own writer's periods behind, and the world's `Environment` when it changed. Each line the
 // fixture prints is the list at one frame time, and the values are worked by hand from its processors.
 
-import { Tally, Setup, Ran, read, eraseDir, ranAs, none, check, linesAfter, std::collections::DynamicArray };
+import { Tally, Setup, Ran, read, ranAs, none, check, linesAfter, playWorld, std::collections::DynamicArray };
 
 export { drawnTests };
 
@@ -14,16 +14,8 @@ fn void said(ref Tally t, const ref Ran r, const ref string name, const ref stri
 }
 
 unsafe fn void drawnTests(ref Tally t, ref Setup s) {
-    DynamicArray<string> install = DynamicArray.empty();
-    install.add(item: "pkg");
-    install.add(item: "install");
-    install.add(item: s.fixture(at: "drawn/kama.json"));
-    Ran installed = s.kamaRun(argv: install);
-    ranAs(t: t, name: "drawn: kama pkg install", r: installed, want: 0, says: "");
-
-    eraseDir(path: s.fixture(at: "drawn/src/generated"));
-    Ran r = s.kyoten(command: "run", game: "drawn", more: none());
-    ranAs(t: t, name: "drawn: on a fresh clone, `kyoten run` steps a world of drawn entities and lists each frame",
+    Ran r = playWorld(s: s, world: "drawn", app: "{}", name: "debug");
+    ranAs(t: t, name: "drawn: its world runs, stepping a world of drawn entities and lists each frame",
           r: r, want: 0, says: "drawn: base 60 Hz");
     said(t: t, r: r, name: "drawn: the list carries the world's zone size, which the platform's cells are",
          line: "drawn zone size 16");
@@ -59,23 +51,23 @@ unsafe fn void drawnTests(ref Tally t, ref Setup s) {
     check(t: t, name: "drawn: a game's component blends by its own curve, `Custom`, which Output reads",
           ok: shine == "slot 7 level 1 | slot 7 level 1 | slot 7 level 1.0625 | slot 7 level 1.5625 | slot 7 level 2",
           why: "shine `${shine}`");
-    string world = read(path: s.fixture(at: "drawn/src/drawn.world.generated.kama"));
+    string world = read(path: s.fixture(at: "worlds/src/worlds.world.generated.kama"));
     check(t: t, name: "drawn: the generated world takes its zone size at make, and implements the extract",
           ok: world.contains(substring: "public ctor make(int32 zoneSize) {")
               && world.contains(substring: "public fn void extract(ref RenderFrame into, const ref FrameTime at) { pass_extract(w: this, into: into, at: at); }"),
-          why: "drawn.world.generated.kama: " + world);
+          why: "worlds.world.generated.kama: " + world);
     check(t: t, name: "drawn: each world component has a stamp beside it",
           ok: world.contains(substring: "ColumnStamp stamp_world_Environment = ColumnStamp.never();"),
-          why: "drawn.world.generated.kama: " + world);
-    string passes = read(path: s.fixture(at: "drawn/src/drawn.passes.generated.kama"));
+          why: "worlds.world.generated.kama: " + world);
+    string passes = read(path: s.fixture(at: "worlds/src/worlds.passes.generated.kama"));
     check(t: t, name: "drawn: a processor taking a world component by ref stamps it as it runs",
           ok: passes.contains(substring: "w.stamp_world_Environment.handOut(step: time.step);"),
-          why: "drawn.passes.generated.kama: " + passes);
-    string loader = read(path: s.fixture(at: "drawn/src/drawn.generated.kama"));
+          why: "worlds.passes.generated.kama: " + passes);
+    string loader = read(path: s.fixture(at: "worlds/src/worlds.generated.kama"));
     check(t: t, name: "drawn: the generated run makes its world with the first scene's zone size, from the content",
           ok: loader.contains(substring: "GameWorld world = GameWorld.make(zoneSize: content.zoneSize());"),
-          why: "drawn.generated.kama: " + loader);
-    string tables = read(path: s.fixture(at: "drawn/src/drawn.tables.generated.kama"));
+          why: "worlds.generated.kama: " + loader);
+    string tables = read(path: s.fixture(at: "worlds/src/worlds.tables.generated.kama"));
     check(t: t, name: "drawn: each chunk keeps its rows as of the last list",
-          ok: tables.contains(substring: "public int32 listed_rows = 0;"), why: "drawn.tables.generated.kama: " + tables);
+          ok: tables.contains(substring: "public int32 listed_rows = 0;"), why: "worlds.tables.generated.kama: " + tables);
 }

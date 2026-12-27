@@ -30,7 +30,7 @@
 //   `@kyoten/farback::Pull<P>`, `@kyoten/farback::RopeSettings`, `Result<Unit, @kyoten/farback::Snag>`), and the tool
 //   reads them by the module's name, so the backend is taken and the generated world checks.
 
-import { std::collections::DynamicArray, Tally, Setup, Pick, Ran, read, write, linesAfter, ranAs, check, none, toTheGame,
+import { std::collections::DynamicArray, Tally, Setup, Pick, Ran, read, write, linesAfter, ranAs, check, none,
          releaseWeb, closured, says, allOf, install };
 
 export { stagedTests };
@@ -100,10 +100,17 @@ fn void reported(ref Tally t, const ref string leg, const ref Ran r) {
           ok: unzoned.isEmpty(), why: unzoned);
 }
 
+// The prefabs `staged` holds, every one its runs place: `gate` and `post` only in the run that refuses one, so one build
+// holds each run.
+fn string heldPrefabs() {
+    return "\"prefabs\": { \"crate\": { \"solver::Body\": {} }, \"barrel\": { \"solver::Body\": {}, \"Mark\": {}, \"Aim\": {}, \"Quiet\": {} },\n"
+        + "               \"gate\": { \"Quiet\": {}, \"Calm\": {}, \"Ward\": { \"refuse\": true } }, \"post\": { \"Quiet\": {}, \"Ward\": {} } }";
+}
+
 // The world record `staged` holds, which the tests write over for one run each, then put back. It names the stage and
 // the log by their bare names, which read as one world component each though `Stage` is generic.
 fn string heldRecord() {
-    return "{ \"prefabs\": { \"crate\": { \"solver::Body\": {} }, \"barrel\": { \"solver::Body\": {}, \"Mark\": {}, \"Aim\": {}, \"Quiet\": {} } },\n"
+    return "{ " + heldPrefabs() + ",\n"
         + "  \"world\": { \"Stage\": { \"limit\": 7 }, \"Log\": { \"lines\": 3 },\n"
         + "             \"note\": \"laid over `StageSettings` and `LogSettings`, which `Stage` and `Log` are made from before the world starts\" } }\n";
 }
@@ -137,8 +144,10 @@ unsafe fn void stagedRuns(ref Tally t, ref Setup s) {
     check(t: t, name: "staged: its world record is the one the tests put back", ok: read(path: record) == heldRecord(),
           why: record + " was changed: restore it from git");
 
-    DynamicArray<string> debug = DynamicArray.empty();
-    Ran native = s.kyoten(command: "run", game: "staged", more: toTheGame(flags: give debug, options: stagedOptions()));
+    // One build, debug, runs every case below: each changes a content file alone.
+    Ran built = s.buildToPlay(game: "staged", name: "debug", release: false);
+    ranAs(t: t, name: "staged: natively, debug: `kyoten build` builds it", r: built, want: 0, says: "");
+    Ran native = s.play(game: "staged", name: "debug", options: stagedOptions());
     ranAs(t: t, name: "staged: natively, debug: the run ends with 0", r: native, want: 0, says: "");
     reported(t: t, leg: "natively, debug", r: native);
     string passes = read(path: s.fixture(at: "staged/src/staged.passes.generated.kama"));
@@ -155,9 +164,9 @@ unsafe fn void stagedRuns(ref Tally t, ref Setup s) {
     check(t: t, name: "staged: the generated passes import no backend, a generic processor called with the world component alone",
           ok: !passes.contains(substring: "staged::sim::Quick"),
           why: "`staged::sim::Quick`, the backend the game names, is imported in: " + passes);
-    DynamicArray<string> release = DynamicArray.empty();
-    release.add(item: "--release");
-    Ran nativeRelease = s.kyoten(command: "run", game: "staged", more: toTheGame(flags: give release, options: stagedOptions()));
+    Ran builtRelease = s.buildToPlay(game: "staged", name: "release", release: true);
+    ranAs(t: t, name: "staged: natively, release: `kyoten build` builds it", r: builtRelease, want: 0, says: "");
+    Ran nativeRelease = s.play(game: "staged", name: "release", options: stagedOptions());
     ranAs(t: t, name: "staged: natively, release: the run ends with 0", r: nativeRelease, want: 0, says: "");
     reported(t: t, leg: "natively, release", r: nativeRelease);
 
@@ -165,8 +174,7 @@ unsafe fn void stagedRuns(ref Tally t, ref Setup s) {
     // and the one load names both.
     write(path: record, text: heldRecord().replace(old: "\"Stage\": { \"limit\": 7 }", with: "\"solver::Stage\": { \"limit\": 1000 }")
                                           .replace(old: "\"lines\": 3", with: "\"lines\": 0"));
-    DynamicArray<string> again = DynamicArray.empty();
-    Ran refused = s.kyoten(command: "run", game: "staged", more: toTheGame(flags: give again, options: stagedOptions()));
+    Ran refused = s.play(game: "staged", name: "debug", options: stagedOptions());
     write(path: record, text: heldRecord());
     ranAs(t: t, name: "staged: a world record the backend refuses is refused at load, naming its file, the component, the backend and why",
           r: refused, want: 1,
@@ -176,8 +184,7 @@ unsafe fn void stagedRuns(ref Tally t, ref Setup s) {
     check(t: t, name: "staged: a world refused at load never runs", ok: !refused.says(what: "report: "), why: refused.said());
     // A world record that does not read: refused as any record is, before the backend is asked.
     write(path: record, text: heldRecord().replace(old: "\"limit\": 7", with: "\"limt\": 7"));
-    DynamicArray<string> misspelt = DynamicArray.empty();
-    Ran unread = s.kyoten(command: "run", game: "staged", more: toTheGame(flags: give misspelt, options: stagedOptions()));
+    Ran unread = s.play(game: "staged", name: "debug", options: stagedOptions());
     write(path: record, text: heldRecord());
     ranAs(t: t, name: "staged: a world record's misspelt field for a backed world component is refused at load, naming its file and the component",
           r: unread, want: 1, says: "kyoten: refused at load: content/staged.records.json: the world record, `solver::Stage`: unknown field `limt`");
@@ -186,8 +193,7 @@ unsafe fn void stagedRuns(ref Tally t, ref Setup s) {
     // A bare name another exported type shares: `Journal` is the game's `staged::sim::Journal` too, so the world record
     // names `solver::Journal` by its full path alone.
     write(path: record, text: heldRecord().replace(old: "\"Log\": { \"lines\": 3 }", with: "\"Log\": { \"lines\": 3 }, \"Journal\": { \"pages\": 5 }"));
-    DynamicArray<string> shared = DynamicArray.empty();
-    Ran twoJournals = s.kyoten(command: "run", game: "staged", more: toTheGame(flags: give shared, options: stagedOptions()));
+    Ran twoJournals = s.play(game: "staged", name: "debug", options: stagedOptions());
     write(path: record, text: heldRecord());
     ranAs(t: t, name: "staged: a world component's bare name another exported type shares does not name it in the world record",
           r: twoJournals, want: 1,
@@ -195,8 +201,7 @@ unsafe fn void stagedRuns(ref Tally t, ref Setup s) {
     // A stage that holds two bodies, where the scene places three: the third body's add hook refuses its row (question
     // 14), which the load refuses, naming the placement, its file, the component, the hook and why.
     write(path: record, text: heldRecord().replace(old: "\"limit\": 7", with: "\"limit\": 2"));
-    DynamicArray<string> fewer = DynamicArray.empty();
-    Ran full = s.kyoten(command: "run", game: "staged", more: toTheGame(flags: give fewer, options: stagedOptions()));
+    Ran full = s.play(game: "staged", name: "debug", options: stagedOptions());
     write(path: record, text: heldRecord());
     ranAs(t: t, name: "staged: an add hook's refusal is the load's, naming the placement, its file, the component, the hook and why",
           r: full, want: 1,
@@ -211,13 +216,9 @@ unsafe fn void stagedRuns(ref Tally t, ref Setup s) {
     // left as it is, and the load is refused.
     string scene = s.fixture(at: "staged/content/scenes/hello/zone.0.0.records.json");
     string sceneWas = read(path: scene);
-    write(path: record, text: heldRecord().replace(old: "\"Quiet\": {} } },",
-        with: "\"Quiet\": {} }, \"gate\": { \"Quiet\": {}, \"Calm\": {}, \"Ward\": { \"refuse\": true } }, \"post\": { \"Quiet\": {}, \"Ward\": {} } },"));
     write(path: scene, text: "{ \"place\": { \"g\": { \"prefab\": \"gate\" }, \"w\": { \"prefab\": \"post\" } } }\n");
-    DynamicArray<string> wards = DynamicArray.empty();
-    Ran warded = s.kyoten(command: "run", game: "staged", more: toTheGame(flags: give wards, options: stagedOptions()));
+    Ran warded = s.play(game: "staged", name: "debug", options: stagedOptions());
     write(path: scene, text: sceneWas);
-    write(path: record, text: heldRecord());
     ranAs(t: t, name: "staged: a row its own add hook refuses refuses the load, naming the placement, the hook and why",
           r: warded, want: 1,
           says: "kyoten: refused at load: content/scenes/hello/zone.0.0.records.json: placement `g`: `Ward`'s add hook `staged::sim::warded` refused it: its ward refuses it, as its record asks");
@@ -235,9 +236,8 @@ unsafe fn void stagedRuns(ref Tally t, ref Setup s) {
           ok: !warded.says(what: "hushed: 3"), why: warded.said());
     // No world record: each world component's settings' defaults, the stage's limit of 10, which `Quick` refuses, naming
     // the game's root records file, where its backend is named.
-    write(path: record, text: "{ \"prefabs\": { \"crate\": { \"solver::Body\": {} }, \"barrel\": { \"solver::Body\": {}, \"Mark\": {}, \"Aim\": {}, \"Quiet\": {} } } }\n");
-    DynamicArray<string> bare = DynamicArray.empty();
-    Ran defaults = s.kyoten(command: "run", game: "staged", more: toTheGame(flags: give bare, options: stagedOptions()));
+    write(path: record, text: "{ " + heldPrefabs() + " }\n");
+    Ran defaults = s.play(game: "staged", name: "debug", options: stagedOptions());
     write(path: record, text: heldRecord());
     ranAs(t: t, name: "staged: settings' defaults the backend refuses, with no world record, are refused at load, naming the root records file",
           r: defaults, want: 1,

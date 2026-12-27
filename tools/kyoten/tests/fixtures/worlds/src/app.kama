@@ -1,0 +1,19 @@
+// The worlds fixture's main: five worlds the tool's tests drive by hand, in one game, so one build holds them all
+// (web-and-native.md § Decided, 2026-12-27, the audit). The program's one argument names the world to run, each in a
+// file of its own beside this one, its processors in a module of its own: `requires`, `children`, `aimed`, `live` and
+// `drawn`. Each makes only its own entities, so the others' processors run on none. The content's `app.start` is
+// the world's, which the tests write before each run, the content read as the program starts.
+
+import { core::eprintln, core::env::args, requiresWorld, childrenWorld, aimedWorld, liveWorld, drawnWorld };
+
+fn uint8 main() {
+    string world = "";
+    foreach (string a in args()) { world = give a; }
+    if (world == "requires") { return requiresWorld(); }
+    if (world == "children") { return childrenWorld(); }
+    if (world == "aimed") { return aimedWorld(); }
+    if (world == "live") { return liveWorld(); }
+    if (world == "drawn") { return drawnWorld(); }
+    eprintln(s: "worlds: no world is named `${world}`: name one of requires, children, aimed, live and drawn");
+    return 2;
+}

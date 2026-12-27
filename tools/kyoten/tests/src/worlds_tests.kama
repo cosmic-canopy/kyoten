@@ -1,0 +1,46 @@
+// The worlds fixture: five worlds driven by hand, in one game, each the subject of its own cases: `requires`
+// (requires_tests.kama), `children` (children_tests.kama), `live` (live_tests.kama), `aimed` (aimed_tests.kama) and
+// `drawn` (drawn_tests.kama). Each was a game of its own until 2026-12-27, built to be run once; the game is now built
+// once a mode, and the program takes the world to run as its argument (web-and-native.md § Decided, 2026-12-27, the
+// audit). A game reads its content as it starts, so what `app.start` names, and the first scene, `field` for `aimed` and
+// `empty` for each other, is written before each run, and put back.
+
+import { Tally, Setup, Ran, erase, eraseDir, read, write, ranAs, requiresTests, childrenTests, liveTests, aimedTests,
+         drawnTests, std::collections::DynamicArray };
+
+export { worldsTests, playWorld };
+
+// The fixture's record of what its game starts with, written over before each world's run.
+fn string appRecord(const ref Setup s) { return s.fixture(at: "worlds/content/worlds.records.json"); }
+
+// `world` run by the program built as `name`, the content's `app` the JSON `app`.
+unsafe fn Ran playWorld(ref Setup s, const ref string world, const ref string app, const ref string name) {
+    write(path: appRecord(s: s), text: "{ \"app\": " + app + " }\n");
+    DynamicArray<string> options = DynamicArray.empty();
+    options.add(item: copy world);
+    return s.play(game: "worlds", name: name, options: options);
+}
+
+unsafe fn void worldsTests(ref Tally t, ref Setup s) {
+    DynamicArray<string> install = DynamicArray.empty();
+    install.add(item: "pkg");
+    install.add(item: "install");
+    install.add(item: s.fixture(at: "worlds/kama.json"));
+    Ran installed = s.kamaRun(argv: install);
+    ranAs(t: t, name: "worlds: kama pkg install", r: installed, want: 0, says: "");
+
+    eraseDir(path: s.fixture(at: "worlds/src/generated"));
+    // A kept answer would give the live world's `flow` its `+` without asking, so a build after the first would never ask.
+    erase(path: s.fixture(at: "worlds/out/kyoten/library.json"));
+    string own = read(path: appRecord(s: s));
+    Ran built = s.buildToPlay(game: "worlds", name: "debug", release: false);
+    ranAs(t: t, name: "worlds: on a fresh clone, `kyoten build` generates and builds one game of five worlds", r: built, want: 0, says: "");
+    Ran builtRelease = s.buildToPlay(game: "worlds", name: "release", release: true);
+    ranAs(t: t, name: "worlds: `kyoten build --release` builds it", r: builtRelease, want: 0, says: "");
+    requiresTests(t: t, s: s);
+    childrenTests(t: t, s: s);
+    aimedTests(t: t, s: s);
+    drawnTests(t: t, s: s);
+    liveTests(t: t, s: s);
+    write(path: appRecord(s: s), text: own);
+}

@@ -1,4 +1,0 @@
-{ "place": {
-    "far": { "prefab": "mast", "values": { "Looker": { "head": "head/eye" } }, "note": "a placement re-points its head at its head's eye" },
-    "rack": { "prefab": "rack", "note": "a tree whose child holds the `Handle` field" },
-    "stripped": { "prefab": "stripped", "note": "a tree that reserves none, of families placed at reserved handles" } } }
