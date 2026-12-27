@@ -1208,13 +1208,26 @@ laid out c5:
   objects from run to run (`tools/objects.sh`). **Filed: KY-101.** No case is dropped, and none leaves a platform.
 - **KYR-94's question is answered** (question 52, the owner's (A), "yes drop models after use"): a model's data dropped
   once every user it has is made. Not built.
-- **The readying:** kama's `dev` is at `656d0ac1`, 0.9.1359, with KR-740 (KY-99, `44e65bb7`) and KR-742, the use after
-  free (`45dd81db`), both fixed there. KR-532's arc has not ended, so the pin stays 0.9.1232. The four packages are level
-  with their origins at `.siblings`' commits, and this session's worktrees are removed.
+- **CI's run on that first push, 52137024129 on `39f84a3`, ended red by the clock alone:** eight of its 9 jobs green, and
+  Linux's part 1 stopped by the 330-minute limit in one of its last steps, on a runner half as fast as the last one's,
+  no case failing. The Linux box dealt Linux's gate to three jobs (`3d616ce`), kept here with the shorter gate; and a
+  unit still running when the limit stops a job is named now, with when it started (web-and-native.md § Decided,
+  2026-12-27).
+- **Checked for the second push:** the crafted cases of the gate; every fixture the tests run otherwise than before,
+  natively, three of them on wasm too, and `bare` in both pinned browsers; one whole part of the gate as CI runs it,
+  `windows-x64/4`, two units at a time, 620 cases and no failure in 27 minutes here; and physics_jolt's 69 cases on its
+  new lock. The mutations of the pool, the lent answer and the objects are each caught.
+- **Pushed at the owner's word** ("push once the checks pass and CI finishes"): kyoten's commits from `630e9a8`, rebased
+  on the Linux box's two (`6552cfd`, `3d616ce`).
+- **The readying** ("get things ready for the next session once it's pushed"): kama's `dev` is at `f6e4237a`,
+  0.9.1364, with KR-740 (KY-99, `44e65bb7`) and KR-742, the use after free (`45dd81db`), both fixed there, and nothing of
+  KR-532's step 2, so the pin stays 0.9.1232. The four packages are level with their origins at `.siblings`' commits,
+  kama-jolt's docs alone past its own, and this session's worktrees are removed.
 
 **Next:**
-- **First, CI's run on the 105th session's push**, a red one fixed first: its 9 jobs, macOS's three among them for the
-  first time, each part's step times read against the 330-minute limit.
+- **First, CI's run on the 105th session's second push**, its 10 jobs the first of the shortened gate, a red one fixed
+  first. It starts with no objects kept, so its times are the slowest the new gate should take, and the run after it
+  says what `tools/objects.sh` saves.
 - **Then the gate's new times,** each unit's own in the step-times notices: `tools/gate-parts.txt` dealt again from them,
   a job fewer a platform where they allow it, and `KYOTEN_GATE_JOBS` set for a runner that wants another number than
   its cores and memory give. **What is left is kama's:** its front end (KY-100), and a built page opened again without

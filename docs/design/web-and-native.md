@@ -713,13 +713,12 @@ From [../research/kama-for-engines.md](../research/kama-for-engines.md) §§ 2�
       for every project (KY-101), as Cargo, Go and Zig do.
     - **A unit says when it starts,** since it is printed only when it ends: one still running when CI's time limit stops
       the gate is named in the step times, with when it started. Built once the run below showed the limit is met.
-  - **The run before it, 52137024129 on `39f84a3`,** the first with macOS's gate in three jobs: eight of 9 jobs green,
-    and Linux's part 1 stopped by the 330 minutes in `kyoten check engine/kama.json`, no case failing. Its runner was the
-    cause: part 1's steps took 2.1 times as long as on `82c934a`, and part 2's 1.45 times, where macOS's and Windows'
-    took about what they had. So a leg needs room for a runner half as fast, which the shorter gate gives it. The steps
-    it never reached there, the ratchets, the hello cube's and fps's records and vr's check, passed on macOS and
-    Windows. macOS's three jobs took 234, 220 and 245 minutes, Windows' four 63, 148, 182 and 172, and Linux's part 2
-    223, 1,820 minutes in all.
+  - **The run before it, 52137024129 on `39f84a3`** (the entry above, Linux's three jobs), with macOS's three for the
+    first time: 234, 220 and 245 minutes, Windows' four 63, 148, 182 and 172, Linux's part 1 its 330 and part 2 223,
+    about 1,820 in all. macOS's and Windows' steps took about what they had on `82c934a`, so it was Linux's runners that
+    were slow. The steps part 1 never reached, the ratchets, the hello cube's and fps's records and vr's check, passed
+    on macOS and Windows. **Linux keeps its three jobs with this gate,** `content` in `requires`' place and `worlds` in
+    `drawn`'s, until its own times say it can lose one.
   - **What it gives up:** a scenario of `physical`, or one of the five worlds, is no longer compiled as a game holding its
     own components alone, so code generated wrong only where a game has bodies and no meshes, say, is seen by
     `physical`'s own build, `worlds` and fps, and no longer by a build for each case.
