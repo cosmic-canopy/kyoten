@@ -7915,9 +7915,20 @@ commit:
   - **Corrected on the way:** two facts the questions were asked with, each noted in rendering.md where it stands:
     Firefox's canvas noise is in private windows and under Strict alone, and kama's own decoder on the web would cost a
     page 6.2 to 8.1 KB, not 16.7.
-  - kama's `dev` is at `244564be`, three commits past `83cf2920`, its roadmap's alone, so item 2 still waits and the pin
-    stays 0.9.1232.
-  - **Not pushed:** kama-image's six commits and kyoten's, until the owner's word.
+  - **The pushes, at the owner's word** ("yes push and get things ready for the next session"): kama-image
+    `f09cf68..c48f984`, no kama-image run in progress to cancel, then kyoten's docs `c0a144a..eb2004d`, docs alone,
+    which start no run.
+  - **CI:** kama-image's 52059586870 on `c48f984` was green on Linux, its browser legs' first run there, and on
+    Windows, and red on macOS in the gate's own script: macOS's `xargs -I{}` assembles no command past 255 bytes, so the
+    web's check compared no flip, and the step failed, saying so. `f16c244` hands each name over as an argument, and its
+    run 52060506436 was green on all three.
+  - **The readying:** kama's `dev` is at `48328220`, four commits past `83cf2920`, its roadmap's alone, so item 2 still
+    waits and the pin stays 0.9.1232.
+    - `../ki-mut` to `../ki-mut4` are detached at `f16c244` and `../kg-mut` to `../kg-mut4` at `90cba3f`, each clean.
+      `.scratch/img-tools/` gained `runweb.sh <list> <results>`, a list run on the page in both pinned browsers and
+      under node, and `gatecopy.sh <name>`, the whole gate on a copy of the tree. `run4.sh` copies `csrc/`, `js/` and
+      the manifests too, and says so when an unmutated baseline does not build.
+    - fps and vr are at `d3b8a01` and `8456b36`, which `.siblings` names. Every tree is clean and as pushed.
 - **Next here,** each the owner's first where it is a decision:
   1. **the pushes' CI,** each read as the work goes: nothing of this box's is running, and kyoten's macOS part 2 has
      not run since `9fa0d15`, so it is read on the next push's run. No push lands while a run it would cancel is in
@@ -7930,8 +7941,11 @@ commit:
      each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then;
   3. **the other 92, once kama-graphics' `src/` moves past `90cba3f`,** `node .scratch/kg-tools/corpus/run92.mjs` once
      `kg-probe` is rebuilt on the tree, its tally held to 139 SAME and 53 DEPARTS or each change answered;
-  4. **a glTF's JPEG maps drawn** (GFX-2), its questions first, the peers read at source: on the web a JPEG's request
-     answers a frame or more later, where every map the loader draws today is a PNG decoded as it is read. kama-image's
+  4. **a glTF's JPEG maps drawn** (GFX-2), its questions first, the peers read at source. Every map the loader draws
+     today is a PNG decoded inside the parse (kama-graphics' `gltf.kama`, `pngOf` and `textureMaps`), and on the web a
+     JPEG's request answers a frame or more later, which a parse cannot wait for (rendering.md § Decided, 2026-12-20).
+     So what a loaded glTF gives before its JPEGs are here, and how a program learns they are, is the first question;
+     three.js's asynchronous `load(url)` was set aside as the loader's core (§ Decided, 2026-12-13). kama-image's
      manifest is raised to the version `[Unreleased]` is published as, and kama-graphics' range with it, building on the
      checkout through `kama.local.json` until it is. **Before or beside it, Safari's run** of `imagetests --page`, in a
      short block of the owner's time on the Mac: it has no headless mode, and Apple's own library decodes there, so a
