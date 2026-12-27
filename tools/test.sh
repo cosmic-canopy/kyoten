@@ -191,6 +191,9 @@ gateCase "a step the output ends in is still going, as when CI's time limit stop
 gateCase "a unit run beside others is listed with the time it says, and the step it is part of goes on" \
     $'70 s  one:a\n100 s  units\n10 s  after\n110 s  in all' \
     "$(printf '== units (at 0 s)\n== one:a, ran 70 s beside others (at 80 s)\nok   x\n== after (at 100 s)\n== the gate'"'"'s end (at 110 s)\n' | stepTimes)"
+gateCase "a unit still running when the output ends is named with when it started, and one that ended is not named so" \
+    $'70 s  one:a\nunits: started at 0 s, still going when the output ended\none:b: started at 1 s, still going when the output ended\ntwo:c: started at 80 s, still going when the output ended' \
+    "$(printf '== units (at 0 s)\n== one:a, started beside others (at 0 s)\n== one:b, started beside others (at 1 s)\r\n== one:a, ran 70 s beside others (at 80 s)\nok   x\n== two:c, started beside others (at 80 s)\n' | stepTimes)"
 gateCase "a line like a step's with no time is not one, and a carriage return is dropped" \
     $'9 s  one\n1 s  two\n10 s  in all' \
     "$(printf '== one (at 0 s)\r\n== no time\n== two (at 9 s)\r\n== the gate'"'"'s end (at 10 s)\r\n' | stepTimes)"
@@ -212,11 +215,12 @@ poolUnit() {
     echo "ends $1" >> "$OUT/crafted-pool/order"
 }
 poolSaid() { echo "$1 ended with $3: $(tr '\n' ',' < "$2")"; }
+poolBegun() { echo "$1 is started" >> "$OUT/crafted-pool/begun"; }
 # `poolCase <width> <list>`: the crafted units run, then the order they started and ended in.
 poolCase() {
     rm -rf "$OUT/crafted-pool"; mkdir -p "$OUT/crafted-pool"
     printf '%b' "$2" > "$OUT/crafted-pool/list"
-    POOL_TICK=0.1 poolRun "$1" "$OUT/crafted-pool" "$OUT/crafted-pool/list" poolUnit poolSaid
+    POOL_TICK=0.1 poolRun "$1" "$OUT/crafted-pool" "$OUT/crafted-pool/list" poolUnit poolSaid poolBegun
     tr '\n' ',' < "$OUT/crafted-pool/order"
 }
 gateCase "one unit at a time runs them in the list's order, each printed whole as it ends" \
@@ -225,6 +229,9 @@ gateCase "one unit at a time runs them in the list's order, each printed whole a
 gateCase "two units that share a folder never run at once, and one that shares none runs beside the first" \
     "starts g:long,starts g:c,ends g:c,ends g:long,starts g:b,ends g:b," \
     "$(poolCase 3 'g:long x\ng:b y x\ng:c z\n' | tail -n 1)"
+gateCase "each unit's start is told as it starts, not one waiting on a folder another holds" \
+    "g:long is started,g:c is started,g:b is started," \
+    "$(poolCase 3 'g:long x\ng:b y x\ng:c z\n' > /dev/null; tr '\n' ',' < "$OUT/crafted-pool/begun")"
 gateCase "a unit's own exit status is told, and the rest run on" \
     $'g:exits ended with 3: g:exits says one,\ng:b ended with 0: g:b says one,g:b says two,' \
     "$(poolCase 1 'g:exits x\ng:b y\n' | head -n 2)"
@@ -248,12 +255,14 @@ gateCase "a unit's folders are its fixture's own and each fixture it depends on 
 # (`--fixtures`, whose list the gate also holds, below, so one the program drops fails) its own process, several at once:
 # KYOTEN_GATE_JOBS of them, else as many as this machine has room for (poolWidth). As each ends its output is printed
 # whole, kept in its own log and appended to `tool-tests.log`, which the gate's counts read, under a line saying how long
-# it ran, which CI's step times list; one whose run does not reach its tally line fails, as does a program that names
+# it ran, which CI's step times list, and a line as it starts, so they name one still running when CI's time limit stops
+# the gate; one whose run does not reach its tally line fails, as does a program that names
 # none. A part of the gate (KYOTEN_GATE_PART, above) runs the groups it holds alone.
 #
 # The longest first, so none is left running alone at the end; any other follows in the program's order.
 LONGEST="browser:filed example:fps browser:meshed browser:spin browser:bare template:hello-cube content:filed content:modeled staged:staged worlds:worlds spin:spin physical:physical content:meshed schedule:schedule bare:bare fence:engine"
 toolUnit() { "$toolProg" "${toolArgs[@]}" --only "$1"; }
+toolUnitStarted() { step "the kyoten tool's tests: $1, started beside others"; }
 toolUnitEnded() {
     local unit="$1" log="$2" status="$3" took="$4"
     step "the kyoten tool's tests: $unit, ran $took s beside others"
@@ -297,7 +306,7 @@ toolUnits() {
         (
             failed=0
             export KAMA_BUILD_JOBS="${KAMA_BUILD_JOBS:-$(((cores + width - 1) / width > 2 ? (cores + width - 1) / width : 2))}"
-            poolRun "$width" "$toolLogs" "$toolLogs/tool-units.txt" toolUnit toolUnitEnded
+            poolRun "$width" "$toolLogs" "$toolLogs/tool-units.txt" toolUnit toolUnitEnded toolUnitStarted
             exit "$failed"
         ) || failed=1
     fi
@@ -332,10 +341,10 @@ unitsRun() {
     mkdir -p "$OUT/crafted-units"
     (failed=0; gatePart="$part"; gateRuns="$list"; LONGEST="${FAKE_LONGEST:-}"; POOL_TICK=0.1; KYOTEN_GATE_JOBS=1
      toolUnits "$OUT/crafted-units" "$OUT/crafted-pool" fakeTests a b; echo "failed=$failed") \
-        | sed -E 's/ \(at [0-9]+ s\)$//; s/, ran [0-9]+ s beside others$/, ran/'
+        | sed -E 's/ \(at [0-9]+ s\)$//; s/, ran [0-9]+ s beside others$/, ran/; s/, started beside others$/, started/'
 }
 gateCase "the tool's tests run each fixture's cases, its own process, in the order the program names them" \
-    $'\n== the kyoten tool\'s tests, 1 at a time\n\n== the kyoten tool\'s tests: one:a, ran\nok   one:a: a case\nkyoten tool tests, only one:a: 1 cases, 0 failed\n\n== the kyoten tool\'s tests: one:b, ran\nok   one:b: a case\nkyoten tool tests, only one:b: 1 cases, 0 failed\n\n== the kyoten tool\'s tests: two:c, ran\nok   two:c: a case\nkyoten tool tests, only two:c: 1 cases, 0 failed\nok   the tool\'s tests ran each of their 3 fixtures\nfailed=0' \
+    $'\n== the kyoten tool\'s tests, 1 at a time\n\n== the kyoten tool\'s tests: one:a, started\n\n== the kyoten tool\'s tests: one:a, ran\nok   one:a: a case\nkyoten tool tests, only one:a: 1 cases, 0 failed\n\n== the kyoten tool\'s tests: one:b, started\n\n== the kyoten tool\'s tests: one:b, ran\nok   one:b: a case\nkyoten tool tests, only one:b: 1 cases, 0 failed\n\n== the kyoten tool\'s tests: two:c, started\n\n== the kyoten tool\'s tests: two:c, ran\nok   two:c: a case\nkyoten tool tests, only two:c: 1 cases, 0 failed\nok   the tool\'s tests ran each of their 3 fixtures\nfailed=0' \
     "$(unitsRun)"
 gateCase "the longest run first, a name the program does not have left out, and the rest in its order" \
     $'== the kyoten tool\'s tests: two:c, ran\n== the kyoten tool\'s tests: one:a, ran\n== the kyoten tool\'s tests: one:b, ran' \

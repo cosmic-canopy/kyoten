@@ -46,12 +46,14 @@ poolFreeMB() {
     fi
 }
 
-# `poolRun <width> <log folder> <list> <run> <ended>`: run each unit `list` names, a line each, `<unit> <folder>…`,
-# starting them in its order, passing over one that shares a folder with a unit running. `<run> <unit>` is run in the
-# background, its output in `<log folder>/<unit>.log`, the colon a `-`; as each ends, `<ended> <unit> <log> <status>
-# <seconds>` is called here, one at a time. A unit killed before it could leave its status ends with 137.
+# `poolRun <width> <log folder> <list> <run> <ended> <started>`: run each unit `list` names, a line each,
+# `<unit> <folder>…`, starting them in its order, passing over one that shares a folder with a unit running. `<run>
+# <unit>` is run in the background, its output in `<log folder>/<unit>.log`, the colon a `-`; as each ends, `<ended>
+# <unit> <log> <status> <seconds>` is called here, one at a time, as `<started> <unit>` is when each starts: a unit is
+# printed only when it ends, so one that never does is known by its start. A unit killed before it could leave its status
+# ends with 137.
 poolRun() {
-    local width="$1" dir="$2" list="$3" run="$4" ended="$5"
+    local width="$1" dir="$2" list="$3" run="$4" ended="$5" started="$6"
     local n=0 i j left running=0 unit folders f clash moved status log
     local units locks state pids began
     units=(); locks=(); state=(); pids=(); began=()
@@ -99,6 +101,7 @@ poolRun() {
                     rm -f "$log" "$log.status"
                     { s=0; ("$run" "${units[i]}") > "$log" 2>&1 || s=$?; echo "$s" > "$log.partial"; mv "$log.partial" "$log.status"; } &
                     pids[i]=$!; began[i]=$SECONDS; state[i]=running; running=$((running + 1)); moved=1
+                    "$started" "${units[i]}"
                 fi
             fi
             i=$((i + 1))
