@@ -8012,7 +8012,8 @@ the chat that day.
   - **Its mesh meanwhile** asks for its own pipelines and, under `General`, for its general form until its own are
     ready. It counts in `skipped` and `misses`, unless the device refused its pipelines, since no image would have it
     drawn then.
-  - **`GLTF.imagesPending()`** asks for each image still on its way and says how many are left: always 0 natively.
+  - **`GLTF.imagesPending()`** asks for each image still on its way and says how many are left: 0 natively, unless the
+    loader was handed threads to decode on ([frame-phases.md](frame-phases.md) § Decided, 2026-12-27).
   - **A failed image** draws as no map does, byte for byte. It is named once by each that reports, where the entry above
     says once: the renderer in `takeErrors()`, and the loader in `issues()` when `imagesPending()` finds it. A program
     that dropped the `GLTF` has the renderer's alone.
@@ -8029,15 +8030,17 @@ the chat that day.
     module and a vertex stage, and at each count of varyings the 4090 refuses it refuses both.
   - **Its size:** `examples/cube`'s web code goes from 226,474 B to 227,915 B, the renderer's waiting, 103 B of it
     `@kama/image` 0.1.2's: the cube loads no glTF.
-  - **The native load, measured.** ABeautifulGame's 33 JPEGs, 138 million texels, take 1.55 s at `--release` and 20 s in
-    debug on the Linux box, one after another inside `parse`, with 499 MB at the peak. libjpeg-turbo takes 1.11 s for
-    the same files. A kyoten game waits for none of it: its models are read on the loader thread, their images not
+  - **The native load, measured.** ABeautifulGame's JPEGs take 1.55 s at `--release` and 20 s in debug on the Linux box,
+    one after another inside `parse`, with 499 MB at the peak. *(Corrected 2026-12-27: `parse` decodes the 23 a drawn map
+    samples, 96 million texels, not the model's 33, 138 million, whose other ten are normal maps. libjpeg-turbo 2.1.5,
+    through Pillow, takes 0.62 s for those 23 and 0.99 s for all 33, where this entry said 1.11 s for the same files.)* A kyoten game waits for none of it: its models are read on the loader thread, their images not
     decoded (content-delivery-tool.md § Decided, 2026-12-26, question 47's switch and c6). A program that calls `load()`
     on its main thread waits for all of it.
     - **Decided the same day, the owner:** it decodes off the calling thread natively ("decoding on a separate thread
       makes sense to me when possible"), behind the same request, so that nothing above changes. Whose threads, with
       what each costs a frame, is [frame-phases.md](frame-phases.md) question 11, decided there. As it was asked: Filament does (`StbProvider.cpp:130-144` at `e617d5e`, a job an image), and Bevy decodes a
       model's images side by side on its `IoTaskPool` before the model is handed over (`loader/mod.rs`, not on wasm).
-      The recommendation was to leave it until kyoten draws a model's maps (step 14).
-  - **For kyoten:** nothing changes at its next bump but its lock, which takes `@kama/image` 0.1.2 from the registry, so
-    0.1.2 is published first.
+      The recommendation was to leave it until kyoten draws a model's maps (step 14). **Built the same day** in both
+      packages, opt-in, that entry says how: this model's `parse` returns after 52 ms, its images in at 507.
+  - **For kyoten:** nothing changes at its next bump but its lock, which takes `@kama/image` from the registry, so 0.1.3
+    is published first (0.1.2 never was).

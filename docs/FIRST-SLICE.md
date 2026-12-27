@@ -8019,30 +8019,36 @@ commit:
     that doc's question 11, measured here on kama's job pool and on threads of its own (`.scratch/jpeg-threads/`), and
     decided the same day: one background set the program owns.
     kama's pool is in the pin, so KY-12 is narrowed to the held job.
+  - **Built at the owner's word the same day** ("yes build it that way"; frame-phases.md § Decided, 2026-12-27, says what
+    and what it measured): kama-image `09da20f`, IMG-16, its manifest at 0.1.3; kama-graphics `3fd7f8d` and `0d0be1a`, the
+    loader's workers and `WorkerThreads`. **kyoten's own set is not built:** it is KYR-100, since kyoten's reader decodes
+    no image until step 14, and its pin of kama-graphics is behind this work.
+    - kama-image's whole gate passed on the pin and on its floor, 0.9.1111. The 92 are 139 SAME and 53 DEPARTS.
+    - kama-graphics' cases were written beside its code and not seen red first, so its 13 mutations are what proves them.
+    - **A run of mine filled the machine with processes, 77,000 of them, before I stopped it:** kama-image's gate was
+      started with `KAMA` naming kyoten's `tools/kama`, which ran itself without end. The shim now refuses that. A
+      package's suite takes the binary, `.kama-pin/kama`.
     - kama's `dev` is at `79f9284e` (past 0.9.1348), neither KR-532's step 2 nor KR-595, so item 2 still waits and the
       pin stays 0.9.1232.
-    - `../kg-mut` to `../kg-mut4` are detached at kama-graphics `713c3c6`, each clean, with the overrides that build
+    - `../kg-mut` to `../kg-mut4` are detached at kama-graphics `0d0be1a`, each clean, with the overrides that build
       them on the kama-image checkout. `.scratch/kg-tools/README.md` says what this session added.
 - **Next here,** each the owner's first where it is a decision:
-  1. **the pushes' CI,** each read as the work goes: kama-image's run on `b21e443` was queued when last read
-     (2026-12-27). **kyoten's run on `82c934a` ended red on macOS part 2, which ran out of its 330 minutes** with no
-     case named as failed, the other seven jobs green. No push lands while a run it would cancel is in
+  1. **the pushes' CI,** each read as the work goes: kama-image's 52135418769 on `b21e443` was green on Linux and
+     Windows, its macOS job dropped with no runner free, so its next push is the one to read (2026-12-27). kyoten's run on `82c934a` ended red on macOS part 2, out of its 330 minutes with no case failed; the
+     Windows box has since dealt macOS's gate to three jobs (`ff5715a`). No push lands while a run it would cancel is in
      progress. A leg red for want of anisotropy goes to the owner before its case is skipped by name with a guard. One
      red on a threshold alone is fixed by a push, each far row's spread read from its annotation. A job dropped again
-     waits for the next push. **macOS part 1 passed there in 318 minutes** (299 the run before), so both
-     macOS parts are at their limit, KYR-13's, the Windows box's: moving `browser` to a third macOS part, one line of
-     `tools/gate-parts.txt` and one of ci.yml's matrix, eases part 1 alone, and part 2 needs a group moved too. It is
-     the owner's word, since each macOS job more is one more that GitHub's short runners may drop, and the owner is
-     weighing another Mac or another CI host (2026-12-27);
+     waits for the next push;
   2. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
      each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then;
-  3. **the other 92, once kama-graphics' `src/` moves past `43b1139`,** `node .scratch/kg-tools/corpus/run92.mjs` once
+  3. **the other 92, once kama-graphics' `src/` moves past `3fd7f8d`,** `node .scratch/kg-tools/corpus/run92.mjs` once
      `kg-probe` is rebuilt on the tree, its tally held to 139 SAME and 53 DEPARTS or each change answered;
-  4. **`@kama/image` 0.1.2 published, then kama-graphics pushed.** In this order, at the owner's word: 0.1.2 published
-     from the Mac (`b21e443` is pushed); then, on the registry's copy, kama-graphics' four locks (its own,
+  4. **`@kama/image` 0.1.3 published, then kama-graphics pushed.** In this order, at the owner's word: kama-image pushed
+     (`09da20f`), its CI read, `[Unreleased]` dated and `v0.1.3` tagged; 0.1.3 published from the Mac, 0.1.2 skipped, the
+     registry holding 0.1.1; then, on the registry's copy, kama-graphics' four locks (its own,
      `tests/`, `examples/cube/` and `examples/inspect/`) installed again with every `kama.local.json` removed, its cases
      and its cube's size run once more, and it is pushed, since its CI installs `@kama/image` from the registry and is
-     red until 0.1.2 is there. **In the same block on the Mac, Safari's run** of `imagetests --page`: it has no
+     red until 0.1.3 is there. **In the same block on the Mac, Safari's run** of `imagetests --page`: it has no
      headless mode, and Apple's own library decodes there, so a sound file's pixels may differ by a little, which is
      then a question for the owner. Then **KTX2** (`@kama/image`'s IMG-5), its questions first, the peers read at source;
   5. **`RenderInfo`'s memory counts,** whether it gains three.js r187's `info.memory` (`Info.js:113-114`, every count

@@ -332,6 +332,19 @@ run can both hold.
     `DecodeRequest`. On the web the browser decodes a JPEG as before, and no thread is started.
   - **A stopgap in one part:** the set's threads are isolates until kama's held `Job<R>` and KR-320 land (KY-12), which
     then run the same jobs behind the same contract.
+  - **Built the same day in the two packages; kyoten's own set is KYR-100.**
+    - `@kama/image` 0.1.3 (its IMG-16, `09da20f`): the contracts `Workers` and `Job`, and `requestOn` for a JPEG and for a
+      PNG too, since a program that hands workers to a loader means all of its images.
+    - `@kama/graphics` (`3fd7f8d`): `GLTFLoader.setWorkers(workers:)`, and `WorkerThreads`, the ready-made set. Its jobs
+      wait in a chain of channels, not a queue under a lock: a job is a program's own type, whose destructor may take a
+      lock, and kama refuses one inside a lock's window. So handing a job over never waits, however many are queued.
+    - **Handed workers, `load` always returns with its images on their way,** even one a thread has already decoded, so
+      what is found as a file is read never hangs on a thread's speed.
+    - **Measured** on ABeautifulGame (23 images its materials sample, `--release`, 4 threads, the Linux box, medians of
+      5): `parse` returns after 52 ms where it took 1,528, and the last image is in at 507 ms.
+    - **On the web nothing changes:** no thread is started, and a page that uses neither has no more code. The cube's
+      web code is 332 B more after brotli, from one more error word in `@kama/image`.
+    - **Proved by mutation:** 12 in `@kama/image` and 13 in `@kama/graphics`, all caught.
 - **2026-12-27, the owner: work that outlives a frame runs off the calling thread wherever it can, an image's decode
   first.** "decoding on a separate thread makes sense to me when possible. I'm sure we would do other work like that in
   parallel on other threads as well... the point of kyoten is to by highly parallel." It answers what GFX-2 left open
