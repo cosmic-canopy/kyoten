@@ -8110,3 +8110,21 @@ the chat that day.
     - **At its first use: 26 ms on the web and 10 natively.** As Basis Universal ships it that is 90 and 37, for the HDR
       and XUASTC tables, whose switches do not compile at this commit when turned off; five `#if` guards, kept as a patch
       beside the vendored source, make them.
+- **2026-12-27, the owner: who tells a KTX2 which format the GPU takes** ("Both: told, else first draw (Recommended)";
+  `@kama/graphics`' GFX-2, asked before its KTX2 code). A KTX2 is transcoded to a format of the device that draws it, and
+  a program usually loads its models before its renderer's GPU has answered.
+  - **Decided.** `GLTFLoader.detectSupport(renderer:)`, three.js' name, tells the loader what a renderer's GPU takes, and a
+    file's KTX2 textures are then transcoded from the load on, on the threads `setWorkers` gave it. Where it was not
+    called, or the GPU had not answered, a texture keeps its file until the first renderer that draws it, which has it
+    transcoded for its own device. So a model with KTX2 textures draws with nothing set up, and one told of its renderer
+    has them sooner.
+  - **What it costs:** two paths to hold; and `GLTF.imagesPending()` leaves out a texture no renderer has asked for, since
+    a loading screen that waited on it and drew nothing would wait for ever.
+  - **The peers start at the load, knowing the GPU by then.** three.js' `KTX2Loader` throws "Missing initialization with
+    `.detectSupport( renderer )`" (`KTX2Loader.js:392`), and its `GLTFLoader` falls back to the texture's PNG or JPEG where
+    it was given none, or throws where the file requires the extension (`GLTFLoader.js:1528-1541`). Bevy makes its glTF
+    loader in its plugin's `finish`, after the render device, from `CompressedImageFormatSupport`. Godot's KTX reader asks
+    the rendering server, which is there from the start (`texture_loader_ktx.cpp:319-339`).
+  - **Rejected.** *Told always*, three.js' way: a program would wait for its GPU before it loads, and one that forgot would
+    draw no map. *The first draw always*: a mesh first seen as the camera turns would appear up to half a second late,
+    425 ms for FlightHelmet's 15 textures in Chrome, with nothing a program could do about it but draw it early.
