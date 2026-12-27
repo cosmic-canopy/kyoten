@@ -6,6 +6,10 @@
 // each have, so it is not Jolt's shape alone:
 // - made from settings, refusing what it cannot hold (PhysX's `PxScene` from `PxSceneDesc`, Rapier's sets, Havok's
 //   `hknpWorldCinfo`);
+// - a convex hull of points and a mesh of triangles, slow to make, each made once and shared by every body shape naming
+//   it, each of those at a scale of its own (PhysX's `PxConvexMesh` and `PxTriangleMesh` with a geometry's
+//   `PxMeshScale`, Rapier's `SharedShape::convex_hull` and `trimesh`, Jolt's shapes and `ScaledShape`; physics.md
+//   § Decided, 2026-12-26, question 40);
 // - a static body of a shape at a place (`PxRigidStatic`, a fixed `RigidBody` with its `Collider`, a static body);
 // - a body that moves, dynamic or kinematic (`PxRigidDynamic` and its kinematic flag, a dynamic or kinematic `RigidBody`,
 //   a dynamic or keyframed body), made with no shape and given its shapes one at a time, each placed in the body's own
@@ -33,9 +37,9 @@
 //
 // Positions are in the physics world's frame, metres from its centre zone's centre; `Physics<B>` carries them across.
 
-import { std::math::F32Vec3, std::math::F32Quat, Character, ColliderShape, CharacterGround, MotionType, CollisionLayerSet };
+import { std::math::F32Vec3, std::math::F32Quat, std::collections::ConstView, Character, ColliderShape, CharacterGround, MotionType, CollisionLayerSet };
 
-export { PhysicsSettings, PhysicsRefused, BodyId, ShapeId, CharacterId, BodyShape, BodyState, CharacterMoved, PhysicsBackend };
+export { PhysicsSettings, PhysicsRefused, BodyId, ShapeId, CharacterId, SharedShapeId, BodyShape, BodyState, CharacterMoved, PhysicsBackend };
 
 // What a physics world is made from, which the world record's `Physics` entry lays its values over. The capacities
 // are what a backend with fixed pools, as Jolt's are, holds at most, and what one that grows reserves: Jolt's defaults.
@@ -54,7 +58,7 @@ type value PhysicsSettings {
 
 // What a backend refuses. Each message names what to change.
 type enum PhysicsRefused implements Error {
-    Settings, BodyLimit, Shape, Motion, CollisionLayer;
+    Settings, BodyLimit, Shape, Motion, CollisionLayer, NoMesh, Mesh, DynamicTriangles;
 
     public const fn string message() {
         match (this) {
@@ -72,6 +76,15 @@ type enum PhysicsRefused implements Error {
             }
             case CollisionLayer: {
                 return "the body's `CollisionLayer` names a collision layer the game's collision matrix does not hold: name one in its record, which the loader numbers, never a number of the game's own";
+            }
+            case NoMesh: {
+                return "a `ConvexHull` or `TriangleMesh` collider has no mesh to be made from: have its entity's `Mesh` draw a model's mesh, or name one beside its shape, `model` and `mesh`";
+            }
+            case Mesh: {
+                return "the backend can make no shape of the collider's mesh: a `ConvexHull` needs points that are not all on one line, and one that is a dynamic body's not all in one plane; a `TriangleMesh` needs one triangle with an area; and each point must be finite";
+            }
+            case DynamicTriangles: {
+                return "a dynamic body has a `TriangleMesh` collider, which has no volume and so no mass: make the collider a `ConvexHull`, or the body kinematic, `\"motion\": \"Kinematic\"`";
             }
         };
     }
@@ -104,17 +117,37 @@ type value CharacterId implements Equatable<This> {
     public const fn bool equals(const ref CharacterId other) { return this.id == other.id; }
 }
 
+// A hull or a mesh of triangles, as its backend numbers it, which any number of body shapes share.
+type value SharedShapeId implements Equatable<This> {
+    uint64 id;
+
+    public ctor of(uint64 raw) { this.id = raw; }
+    public const fn uint64 raw() { return this.id; }
+    public const fn bool equals(const ref SharedShapeId other) { return this.id == other.id; }
+}
+
 // A shape in metres, as a backend is asked to make it: a collider's, scaled by its entity's transform.
 type value BodyShape {
     public ColliderShape kind;
-    // A box's half size on each axis.
-    public F32Vec3 halfExtent;
+    // A box's half size on each axis; zero for any other shape.
+    public F32Vec3 halfExtent = F32Vec3.zero();
+    // A hull's or a triangle mesh's shared shape, and its scale on each axis, mirrored where one is below 0; none, the
+    // number 0, for a box.
+    public SharedShapeId shared = SharedShapeId.of(raw: 0);
+    public F32Vec3 scale = F32Vec3.one();
     // Kilograms a cubic metre, from which a moving body's mass is computed; a static body has none.
     public float32 density = 1000.0;
 
     public ctor box(F32Vec3 halfExtent) {
         this.kind = ColliderShape::Box;
         this.halfExtent = halfExtent;
+    }
+
+    // `shared`, of the shape `kind` says, a hull or triangles, at `scale`.
+    public ctor ofMesh(ColliderShape kind, SharedShapeId shared, F32Vec3 scale) {
+        this.kind = kind;
+        this.shared = shared;
+        this.scale = scale;
     }
 }
 
@@ -150,6 +183,13 @@ type value CharacterMoved {
 type contract PhysicsBackend<T is This> for resource {
     // Made from `settings`, or refused: a capacity it cannot hold.
     ctor Result<T, PhysicsRefused> make(PhysicsSettings settings);
+
+    // The convex hull of `points`, for every body shape that names it, each of its own scale and density, kept as long as
+    // the backend is; or refused as `Mesh`, points it can make no hull of.
+    fn Result<SharedShapeId, PhysicsRefused> makeHull(ConstView<F32Vec3> points);
+    // The triangles each three of `indices` name among `vertices`, wound counter-clockwise seen from the front, the same;
+    // or refused as `Mesh`. Only a static or a kinematic body is ever given it.
+    fn Result<SharedShapeId, PhysicsRefused> makeTriangles(ConstView<F32Vec3> vertices, ConstView<uint32> indices);
 
     // A body that never moves, of `shape`, at `position` turned by `rotation`, in `collisionLayer`, or refused: no
     // room, or a shape it cannot hold.

@@ -5,10 +5,10 @@
 
 import {
     Tally, core::println, std::math::F32Vec3, std::math::F32Quat, std::collections::DynamicArray, std::collections::BitSet,
-    kyoten::frame::Handle, kyoten::frame::ZoneCoord, kyoten::frame::Time,
+    kyoten::frame::Handle, kyoten::frame::ZoneCoord, kyoten::frame::Time, kyoten::frame::Assets, kyoten::frame::Model,
     kyoten::world::WorldTransform, kyoten::world::ZoneGrid,
     kyoten::physics::PhysicsSettings, kyoten::physics::PhysicsRefused, kyoten::physics::BodyId, kyoten::physics::ShapeId,
-    kyoten::physics::CharacterId, kyoten::physics::BodyShape, kyoten::physics::CharacterMoved,
+    kyoten::physics::CharacterId, kyoten::physics::BodyShape, kyoten::physics::ColliderShape, kyoten::physics::SharedShapeId, kyoten::physics::CharacterMoved,
     kyoten::physics::Physics, kyoten::physics::Collider, kyoten::physics::Character, kyoten::physics::CharacterMotion,
     kyoten::physics::CharacterGround, kyoten::physics::GroundState, kyoten::physics::MotionType,
     kyoten::physics::CollisionLayer, kyoten::physics::CollisionLayerSet, kyoten::physics::CollisionMatrix,
@@ -80,6 +80,9 @@ fn string refusal(PhysicsRefused e) {
         case Shape: { return "Shape"; }
         case Motion: { return "Motion"; }
         case CollisionLayer: { return "CollisionLayer"; }
+        case NoMesh: { return "NoMesh"; }
+        case Mesh: { return "Mesh"; }
+        case DynamicTriangles: { return "DynamicTriangles"; }
     };
 }
 
@@ -983,6 +986,9 @@ fn void placeCases(ref Tally t) {
               why: nearVec(a: beyond.position, b: F32Vec3.of(x: 5.0, y: 0.0, z: 0.0), within: 0.001) ? "" : "it is at ${there}");
 }
 
+// A store holding no model, as a game of boxes alone has.
+fn Assets<Model> noModels() { return Assets::<Model>.empty(); }
+
 // kyoten's physics world on Jolt, its hooks and processors called as the generated world calls them: a floor and a
 // character in zone (1, 0, 0), 64 m zones, the frame centred on the origin's zone.
 fn void worldCases(ref Tally t) {
@@ -997,7 +1003,7 @@ fn void worldCases(ref Tally t) {
     floor.zone = zone;
     floor.position = F32Vec3.of(x: 0.0, y: -0.5, z: 0.0);
     floor.scale = F32Vec3.of(x: 40.0, y: 1.0, z: 40.0);
-    Result<Unit, PhysicsRefused> laid = addCollider(physics: ref p, grid: grid, me: Handle.of(slot: 1, generation: 1),
+    Result<Unit, PhysicsRefused> laid = addCollider(physics: ref p, grid: grid, models: noModels(), me: Handle.of(slot: 1, generation: 1),
                                                     collider: Collider.make(), collisionLayer: CollisionLayer.make(), shapeOf: ShapeOf.none(), transform: floor);
     WorldTransform player = WorldTransform.identity();
     player.zone = zone;
@@ -1040,7 +1046,7 @@ fn uint64 bodiesRun(ref F32Vec3 crateRest, ref F32Vec3 afterPush, ref F32Vec3 af
     floor.zone = zone;
     floor.position = F32Vec3.of(x: 0.0, y: -0.5, z: 0.0);
     floor.scale = F32Vec3.of(x: 40.0, y: 1.0, z: 40.0);
-    Result<Unit, PhysicsRefused> laid = addCollider(physics: ref p, grid: grid, me: Handle.of(slot: 1, generation: 1),
+    Result<Unit, PhysicsRefused> laid = addCollider(physics: ref p, grid: grid, models: noModels(), me: Handle.of(slot: 1, generation: 1),
                                                     collider: Collider.make(), collisionLayer: CollisionLayer.make(), shapeOf: ShapeOf.none(), transform: floor);
 
     Handle crateId = Handle.of(slot: 2, generation: 1);
@@ -1050,7 +1056,7 @@ fn uint64 bodiesRun(ref F32Vec3 crateRest, ref F32Vec3 afterPush, ref F32Vec3 af
     Body crateBody = Body.make();
     Result<Unit, PhysicsRefused> crateMade = addBody(physics: ref p, grid: grid, me: crateId, body: crateBody,
                                                      collisionLayer: CollisionLayer.make(), transform: crate);
-    Result<Unit, PhysicsRefused> cratePut = addCollider(physics: ref p, grid: grid, me: crateId, collider: Collider.make(),
+    Result<Unit, PhysicsRefused> cratePut = addCollider(physics: ref p, grid: grid, models: noModels(), me: crateId, collider: Collider.make(),
                                                         collisionLayer: CollisionLayer.make(), shapeOf: ShapeOf.none(), transform: crate);
 
     Handle doorId = Handle.of(slot: 3, generation: 1);
@@ -1062,7 +1068,7 @@ fn uint64 bodiesRun(ref F32Vec3 crateRest, ref F32Vec3 afterPush, ref F32Vec3 af
     doorBody.motion = MotionType::Kinematic;
     Result<Unit, PhysicsRefused> doorMade = addBody(physics: ref p, grid: grid, me: doorId, body: doorBody,
                                                     collisionLayer: CollisionLayer.make(), transform: doorAt);
-    Result<Unit, PhysicsRefused> doorPut = addCollider(physics: ref p, grid: grid, me: doorId, collider: Collider.make(),
+    Result<Unit, PhysicsRefused> doorPut = addCollider(physics: ref p, grid: grid, models: noModels(), me: doorId, collider: Collider.make(),
                                                        collisionLayer: CollisionLayer.make(), shapeOf: ShapeOf.none(), transform: doorAt);
     if (!(laid.isOk() && cratePut.isOk() && crateMade.isOk() && doorPut.isOk() && doorMade.isOk())) {
         panic(msg: "kyoten's physics world on Jolt refused a body the bodies' run needs");
@@ -1184,6 +1190,247 @@ fn void walkCases(ref Tally t) {
               why: first == WALK_HASH ? "" : "it is ${first}, not ${WALK_HASH}");
     t.verdict(name: "jolt: the walk, which stands, climbs the step and ends 2 m away, run twice in one program hashes the same",
               why: went && again == first ? "" : "it went ${went}, hashing ${again} after ${first}");
+}
+
+// The corners of a box `half` on each side of the origin, as a mesh's points.
+fn DynamicArray<F32Vec3> corners(F32Vec3 half) {
+    DynamicArray<F32Vec3> at = DynamicArray.empty();
+    for (int32 i = 0; i < 8; i = i + 1) {
+        float32 x = i % 2 == 0 ? 0.0 - half.x : half.x;
+        float32 y = i / 2 % 2 == 0 ? 0.0 - half.y : half.y;
+        float32 z = i / 4 == 0 ? 0.0 - half.z : half.z;
+        at.add(item: F32Vec3.of(x: x, y: y, z: z));
+    }
+    return give at;
+}
+
+// What `points` made a hull of answers: "made", or its refusal.
+fn string hullAs(ref Jolt j, const ref DynamicArray<F32Vec3> points) {
+    Result<SharedShapeId, PhysicsRefused> made = j.makeHull(points: points.view());
+    match (made) {
+        case Ok(value: id): { return "made"; }
+        case Err(error: e): { return refusal(e: e); }
+    };
+}
+
+// The hull of `points`, for a case that needs it.
+fn SharedShapeId hullOf(ref Jolt j, const ref DynamicArray<F32Vec3> points) {
+    Result<SharedShapeId, PhysicsRefused> made = j.makeHull(points: points.view());
+    match (made) {
+        case Ok(value: id): { return id; }
+        case Err(error: e): { panic(msg: "Jolt refused a hull a case needs"); }
+    };
+}
+
+// `shared` as a body's shape at `scale`, a hull of `density`.
+fn BodyShape hullShape(SharedShapeId shared, F32Vec3 scale, float32 density) {
+    BodyShape s = BodyShape.ofMesh(kind: ColliderShape::ConvexHull, shared: shared, scale: scale);
+    s.density = density;
+    return s;
+}
+
+// A flat square of triangles facing up, `cells` of a metre each way from -cells / 2, at y = 0: two triangles a cell, so
+// it is crossed over an edge every step or two.
+fn SharedShapeId gridOf(ref Jolt j, int32 cells) {
+    DynamicArray<F32Vec3> at = DynamicArray.empty();
+    DynamicArray<uint32> joined = DynamicArray.empty();
+    float32 from = 0.0 - cast<float32>(cells) / 2.0;
+    int32 across = cells + 1;
+    for (int32 z = 0; z < across; z = z + 1) {
+        for (int32 x = 0; x < across; x = x + 1) {
+            at.add(item: F32Vec3.of(x: from + cast<float32>(x), y: 0.0, z: from + cast<float32>(z)));
+        }
+    }
+    for (int32 z = 0; z < cells; z = z + 1) {
+        for (int32 x = 0; x < cells; x = x + 1) {
+            uint32 a = cast<uint32>(z * across + x);
+            uint32 below = a + cast<uint32>(across);
+            joined.add(item: a);
+            joined.add(item: below);
+            joined.add(item: a + 1);
+            joined.add(item: a + 1);
+            joined.add(item: below);
+            joined.add(item: below + 1);
+        }
+    }
+    Result<SharedShapeId, PhysicsRefused> made = j.makeTriangles(vertices: at.view(), indices: joined.view());
+    match (made) {
+        case Ok(value: id): { return id; }
+        case Err(error: e): { panic(msg: "Jolt refused the triangles a case needs"); }
+    };
+}
+
+// A static body of `shape` at `at`, for a case that needs it.
+fn BodyId stillAt(ref Jolt j, BodyShape shape, F32Vec3 at) {
+    Result<BodyId, PhysicsRefused> added = j.addStatic(shape: shape, position: at, rotation: F32Quat.identity(),
+                                                       collisionLayer: defaultSet());
+    match (added) {
+        case Ok(value: id): { return id; }
+        case Err(error: e): { panic(msg: "Jolt refused a static body a case needs"); }
+    };
+}
+
+// The speed along +X that 1,000 N·s gives a body of `shape` alone, in no gravity: 1,000 over its mass.
+fn float32 speedOf(ref Jolt j, BodyShape shape) {
+    BodyId body = bare(j: ref j, at: F32Vec3.zero(), motion: MotionType::Dynamic);
+    ShapeId only = given(j: ref j, body: body, shape: shape, at: F32Vec3.zero(), turn: F32Quat.identity());
+    j.pushBody(body: body, force: F32Vec3.zero(), torque: F32Vec3.zero(), impulse: F32Vec3.of(x: 1000.0, y: 0.0, z: 0.0),
+               angularImpulse: F32Vec3.zero());
+    float32 speed = j.bodyState(body: body).linear.x;
+    j.removeBody(body: body);
+    return speed;
+}
+
+// A mesh's hull and its triangles (physics.md § Decided, 2026-12-26, questions 39 to 41): each made once and shared, at
+// each body's own scale.
+fn void meshCases(ref Tally t) {
+    PhysicsSettings weightless = PhysicsSettings.make();
+    weightless.gravity = F32Vec3.zero();
+
+    // The hull of a cube's corners, 1 m across. At a scale of (2, 1, 1), 2 m³, 500 kg/m³ is 1,000 kg, which 1,000 N·s
+    // moves at 1 m/s; mirrored on X it weighs the same; and at 250 kg/m³ and its own size, 250 kg, at 4 m/s.
+    Jolt j = madeWith(settings: weightless);
+    SharedShapeId cubeHull = hullOf(j: ref j, points: corners(half: F32Vec3.of(x: 0.5, y: 0.5, z: 0.5)));
+    float32 wide = speedOf(j: ref j, shape: hullShape(shared: cubeHull, scale: F32Vec3.of(x: 2.0, y: 1.0, z: 1.0), density: 500.0));
+    float32 mirrored = speedOf(j: ref j, shape: hullShape(shared: cubeHull, scale: F32Vec3.of(x: -2.0, y: 1.0, z: 1.0), density: 500.0));
+    isize oneDensity = j.sharedShapesMade();
+    t.verdict(name: "jolt: a mesh's hull is a moving body's shape at its scale and density: a cube's of 500 kg/m³ at (2, 1, 1), or mirrored on X, is 1,000 kg, the hull made once",
+              why: near(a: wide, b: 1.0, within: 0.0001) && near(a: mirrored, b: 1.0, within: 0.0001) && oneDensity == 1 ? ""
+                   : "1,000 N·s moves it at ${wide}, mirrored at ${mirrored}, the hull made ${oneDensity} times");
+
+    // A body of the first density stays as it was while others of another are made: its mass is read after them.
+    BodyId before = bare(j: ref j, at: F32Vec3.of(x: 0.0, y: 5.0, z: 0.0), motion: MotionType::Dynamic);
+    ShapeId dense = given(j: ref j, body: before, shape: hullShape(shared: cubeHull, scale: F32Vec3.one(), density: 500.0),
+                          at: F32Vec3.zero(), turn: F32Quat.identity());
+    float32 light = speedOf(j: ref j, shape: hullShape(shared: cubeHull, scale: F32Vec3.one(), density: 250.0));
+    float32 lightAgain = speedOf(j: ref j, shape: hullShape(shared: cubeHull, scale: F32Vec3.one(), density: 250.0));
+    // A step makes the first body of its shape again, as Jolt's static compound, weighing it once more.
+    j.step(dt: DT);
+    j.pushBody(body: before, force: F32Vec3.zero(), torque: F32Vec3.zero(), impulse: F32Vec3.of(x: 1000.0, y: 0.0, z: 0.0),
+               angularImpulse: F32Vec3.zero());
+    float32 kept = j.bodyState(body: before).linear.x;
+    isize twoDensities = j.sharedShapesMade();
+    t.verdict(name: "jolt: a mesh's hull is made once more for each other density a moving body has, 250 kg/m³ beside 500, and each body keeps its own mass",
+              why: near(a: light, b: 4.0, within: 0.0001) && near(a: lightAgain, b: 4.0, within: 0.0001) && near(a: kept, b: 2.0, within: 0.0001)
+                   && twoDensities == 2 ? ""
+                   : "250 kg/m³ moved at ${light} and ${lightAgain}, 500 at ${kept}, the hull made ${twoDensities} times");
+
+    // What Jolt makes no hull or triangles of, and what it makes a shape with no volume of.
+    DynamicArray<F32Vec3> line = DynamicArray.empty();
+    line.add(item: F32Vec3.zero());
+    line.add(item: F32Vec3.of(x: 1.0, y: 0.0, z: 0.0));
+    line.add(item: F32Vec3.of(x: 2.0, y: 0.0, z: 0.0));
+    string lineAs = hullAs(j: ref j, points: line);
+    DynamicArray<uint32> thrice = DynamicArray.empty();
+    thrice.add(item: 0); thrice.add(item: 1); thrice.add(item: 2);
+    Result<SharedShapeId, PhysicsRefused> sliver = j.makeTriangles(vertices: line.view(), indices: thrice.view());
+    string sliverAs = match (sliver) { case Ok(value: id): "made"; case Err(error: e): refusal(e: e); };
+    t.verdict(name: "jolt: points on one line are refused as `Mesh`, as a hull and as triangles",
+              why: lineAs == "Mesh" && sliverAs == "Mesh" ? "" : "as a hull ${lineAs}, as triangles ${sliverAs}");
+
+    DynamicArray<F32Vec3> flat = DynamicArray.empty();
+    flat.add(item: F32Vec3.of(x: -1.0, y: 0.0, z: -1.0));
+    flat.add(item: F32Vec3.of(x: 1.0, y: 0.0, z: -1.0));
+    flat.add(item: F32Vec3.of(x: 1.0, y: 0.0, z: 1.0));
+    flat.add(item: F32Vec3.of(x: -1.0, y: 0.0, z: 1.0));
+    SharedShapeId sheet = hullOf(j: ref j, points: flat);
+    BodyShape sheetShape = hullShape(shared: sheet, scale: F32Vec3.one(), density: 1000.0);
+    BodyId still = stillAt(j: ref j, shape: sheetShape, at: F32Vec3.of(x: 20.0, y: 0.0, z: 0.0));
+    BodyId moves = bare(j: ref j, at: F32Vec3.of(x: 30.0, y: 0.0, z: 0.0), motion: MotionType::Dynamic);
+    BodyId slides = bare(j: ref j, at: F32Vec3.of(x: 40.0, y: 0.0, z: 0.0), motion: MotionType::Kinematic);
+    Result<ShapeId, PhysicsRefused> onMoving = j.addShape(body: moves, shape: sheetShape, position: F32Vec3.zero(), rotation: F32Quat.identity());
+    Result<ShapeId, PhysicsRefused> onSliding = j.addShape(body: slides, shape: sheetShape, position: F32Vec3.zero(), rotation: F32Quat.identity());
+    string onMovingAs = match (onMoving) { case Ok(value: s): "added"; case Err(error: e): refusal(e: e); };
+    string onSlidingAs = match (onSliding) { case Ok(value: s): "added"; case Err(error: e): refusal(e: e); };
+    string afterIt = shapeDenseAs(j: ref j, body: moves, density: 500.0);
+    t.verdict(name: "jolt: a hull all in one plane, with no volume, is a static and a kinematic body's shape, and refused as `Mesh` on a dynamic one, which takes another after it",
+              why: onMovingAs == "Mesh" && onSlidingAs == "added" && afterIt == "added" ? ""
+                   : "on a dynamic body ${onMovingAs}, on a kinematic one ${onSlidingAs}, a box after it ${afterIt}");
+
+    string flatScale = "added";
+    Result<BodyId, PhysicsRefused> squashed = j.addStatic(shape: hullShape(shared: cubeHull, scale: F32Vec3.of(x: 1.0, y: 0.0, z: 1.0), density: 1000.0),
+                                                          position: F32Vec3.zero(), rotation: F32Quat.identity(), collisionLayer: defaultSet());
+    match (squashed) { case Ok(value: id): { } case Err(error: e): { flatScale = refusal(e: e); } };
+    t.verdict(name: "jolt: a hull at a scale of 0 on an axis is refused as `Shape`", why: flatScale == "Shape" ? "" : "it is ${flatScale}");
+}
+
+// What stands and slides on a mesh's triangles, and what they carry.
+fn void triangleCases(ref Tally t) {
+    // A floor of 1 m squares 40 m across, two triangles a square, turned on its head by nothing: a character walks 9 m
+    // over it, off its squares' lines, never leaving the ground nor losing its speed at an edge between two triangles.
+    Jolt j = fresh();
+    SharedShapeId grid = gridOf(j: ref j, cells: 40);
+    BodyShape ground = BodyShape.ofMesh(kind: ColliderShape::TriangleMesh, shared: grid, scale: F32Vec3.one());
+    BodyId floor = stillAt(j: ref j, shape: ground, at: F32Vec3.zero());
+    CharacterId c = walkerAt(j: ref j, c: Character.make(), at: F32Vec3.of(x: -4.0, y: 0.0, z: 0.3));
+    CharacterGround last = CharacterGround.make();
+    CharacterMoved m = stride(j: ref j, c: c, walk: F32Vec3.zero(), last: ref last);
+    for (int32 i = 0; i < 30; i = i + 1) { m = stride(j: ref j, c: c, walk: F32Vec3.zero(), last: ref last); }
+    float32 from = m.position.x;
+    float32 slowest = 100.0;
+    float32 highest = 0.0;
+    bool grounded = true;
+    for (int32 i = 0; i < 180; i = i + 1) {
+        float32 was = m.position.x;
+        m = stride(j: ref j, c: c, walk: F32Vec3.of(x: 3.0, y: 0.0, z: 0.4), last: ref last);
+        float32 went = (m.position.x - was) / DT;
+        if (went < slowest) { slowest = went; }
+        if (m.position.y > highest) { highest = m.position.y; }
+        if (m.ground.state != GroundState::Ground) { grounded = false; }
+    }
+    float32 walked = m.position.x - from;
+    t.verdict(name: "jolt: a character walks 9 m over a flat floor of triangles at the speed it asks, on the ground throughout, caught by no edge between two",
+              why: grounded && slowest > 2.99 && highest < 0.03 && near(a: walked, b: 9.0, within: 0.05) ? ""
+                   : "on the ground throughout ${grounded}, its slowest step ${slowest} m/s, its highest ${highest}, it went ${walked}");
+
+    // A crate sent along +X at 6 m/s over the same floor slides to rest by friction as one on a box's flat top does: at
+    // Jolt's friction of 0.2 and 9.81 m/s², 6² / (2 × 1.962) = 9.17 m, less Jolt's damping; an edge that caught it
+    // would tip or stop it.
+    BodyId slider = mover(j: ref j, at: F32Vec3.of(x: -9.0, y: 0.5, z: 8.3), motion: MotionType::Dynamic, density: 500.0);
+    Jolt k = fresh();
+    BodyId boxFloor = floorOf(j: ref k);
+    BodyId onBox = mover(j: ref k, at: F32Vec3.of(x: -9.0, y: 0.5, z: 8.3), motion: MotionType::Dynamic, density: 500.0);
+    stepFor(j: ref j, n: 30);
+    stepFor(j: ref k, n: 30);
+    j.setVelocity(body: slider, linear: Optional::Some(value: F32Vec3.of(x: 6.0, y: 0.0, z: 0.0)), angular: Optional::None);
+    k.setVelocity(body: onBox, linear: Optional::Some(value: F32Vec3.of(x: 6.0, y: 0.0, z: 0.0)), angular: Optional::None);
+    float32 bounced = 0.0;
+    for (int32 i = 0; i < 300; i = i + 1) {
+        j.step(dt: DT);
+        k.step(dt: DT);
+        float32 y = heightOf(j: ref j, b: slider);
+        if (y > bounced) { bounced = y; }
+    }
+    BodyState slid = j.bodyState(body: slider);
+    BodyState flatly = k.bodyState(body: onBox);
+    float32 over = slid.position.x + 9.0;
+    float32 wanted = flatly.position.x + 9.0;
+    float32 upright = slid.rotation.w * slid.rotation.w + slid.rotation.y * slid.rotation.y;
+    t.verdict(name: "jolt: a crate slides over a flat floor of triangles as far as over a box's flat top, and stays upright, caught by no edge between two",
+              why: wanted > 7.0 && near(a: over, b: wanted, within: 0.2) && bounced < 0.51 && upright > 0.9999 ? ""
+                   : "it slid ${over}, ${wanted} on a box, its highest ${bounced}, upright ${upright}");
+
+    // A lift: a kinematic body of the same triangles at a tenth of their size, 4 m across, rising at 1 m/s with a character
+    // standing on it.
+    Jolt up = fresh();
+    SharedShapeId small = gridOf(j: ref up, cells: 40);
+    BodyId lift = bare(j: ref up, at: F32Vec3.zero(), motion: MotionType::Kinematic);
+    ShapeId deck = given(j: ref up, body: lift, shape: BodyShape.ofMesh(kind: ColliderShape::TriangleMesh, shared: small,
+                                                                      scale: F32Vec3.of(x: 0.1, y: 1.0, z: 0.1)),
+                         at: F32Vec3.of(x: 0.0, y: 0.5, z: 0.0), turn: F32Quat.identity());
+    CharacterId rider = walkerAt(j: ref up, c: Character.make(), at: F32Vec3.of(x: 0.33, y: 0.5, z: 0.21));
+    CharacterGround rode = CharacterGround.make();
+    CharacterMoved r = stride(j: ref up, c: rider, walk: F32Vec3.zero(), last: ref rode);
+    for (int32 i = 0; i < 90; i = i + 1) {
+        up.moveKinematic(body: lift, position: F32Vec3.of(x: 0.0, y: cast<float32>(i + 1) * DT, z: 0.0), rotation: F32Quat.identity(), dt: DT);
+        r = stride(j: ref up, c: rider, walk: F32Vec3.zero(), last: ref rode);
+    }
+    float32 rodeTo = r.position.y;
+    string rodeOn = groundName(g: r.ground.state);
+    float32 deckAt = up.bodyState(body: lift).position.y + 0.5;
+    t.verdict(name: "jolt: a kinematic body of triangles carries a character standing on it, 1.5 m up in 1.5 s",
+              why: near(a: deckAt, b: 2.0, within: 0.001) && near(a: rodeTo, b: deckAt, within: 0.05) && r.ground.state == GroundState::Ground ? ""
+                   : "the deck is at ${deckAt}, the character at ${rodeTo}, ${rodeOn}");
 }
 
 // A game's collision matrix: Floor, meeting Crate; Crate, with no row; and Ghost, with none, which meets nothing. So
@@ -1342,5 +1589,7 @@ fn void joltTests(ref Tally t) {
     placeCases(t: t);
     worldCases(t: t);
     walkCases(t: t);
+    meshCases(t: t);
+    triangleCases(t: t);
     layerCases(t: t);
 }

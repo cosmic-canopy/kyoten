@@ -18,7 +18,7 @@
 //   § Decided, 2026-12-16, questions 30 to 33, and 2026-12-17, question 35).
 
 import {
-    kyoten::frame::Handle, kyoten::frame::Time, kyoten::frame::WorldPlace, kyoten::world::Transform, kyoten::world::WorldTransform,
+    kyoten::frame::Assets, kyoten::frame::Model, kyoten::frame::Handle, kyoten::frame::Time, kyoten::frame::WorldPlace, kyoten::world::Transform, kyoten::world::WorldTransform,
     kyoten::world::RelativeTransform, kyoten::world::ZoneGrid,
     PhysicsBackend, PhysicsRefused, Physics, Collider, ShapeOf, Body, BodyMotion, Push, SetVelocity, Character,
     CharacterMotion, CharacterGround, CollisionLayer,
@@ -29,13 +29,14 @@ export { addCollider, removeCollider, addBody, removeBody, addCharacter, removeC
 
 // `Collider`'s add hook: a shape of its own body, else of the body above it, placed where it sits relative to it, else
 // a static body at its entity's world place, of either kind of transform, a relative child's as its chain composed it
-// (physics.md § Decided, 2026-12-07, item 1).
+// (physics.md § Decided, 2026-12-07, item 1). A hull or triangles are made from a model's mesh, whose file is in `models`,
+// since a row is made only once each file it names is in (content-delivery-tool.md § Decided, 2026-12-21, question 28).
 fn Result<Unit, PhysicsRefused> addCollider<B: PhysicsBackend<B>>(ref Physics<B> physics, const ref ZoneGrid grid,
-                                                                  Handle me, const ref Collider collider,
+                                                                  const ref Assets<Model> models, Handle me, const ref Collider collider,
                                                                   const ref CollisionLayer collisionLayer,
                                                                   const ref ShapeOf shapeOf, const Transform transform) {
     WorldPlace place = transform.world();
-    return physics.addCollider(grid: grid, who: me, collider: collider, collisionLayer: collisionLayer, shapeOf: shapeOf,
+    return physics.addCollider(grid: grid, models: models, who: me, collider: collider, collisionLayer: collisionLayer, shapeOf: shapeOf,
                                place: place);
 }
 

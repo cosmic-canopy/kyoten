@@ -4,7 +4,11 @@
 
 import {
     Tally, shownSet, namesOf, std::math::F32Vec3, std::math::F32Quat, std::math::acos, std::collections::SortedMap, std::collections::DynamicArray,
-    kyoten::frame::Handle, kyoten::frame::ZoneCoord, kyoten::frame::Time,
+    std::collections::ConstView,
+    kyoten::frame::Handle, kyoten::frame::ZoneCoord, kyoten::frame::Time, kyoten::frame::Asset, kyoten::frame::Assets,
+    kyoten::frame::Material, kyoten::frame::Model, kyoten::frame::ModelMesh, kyoten::frame::ModelPrimitive,
+    kyoten::frame::ModelAttribute, kyoten::frame::ModelTopology, kyoten::physics::ColliderShape,
+    kyoten::physics::ColliderSource, kyoten::physics::SharedShapeId,
     kyoten::world::WorldTransform, kyoten::world::RelativeTransform, kyoten::world::placeChild, kyoten::world::ZoneGrid,
     kyoten::physics::PhysicsBackend, kyoten::physics::PhysicsSettings, kyoten::physics::PhysicsRefused,
     kyoten::physics::BodyId, kyoten::physics::CharacterId, kyoten::physics::BodyShape, kyoten::physics::BodyState,
@@ -64,6 +68,8 @@ type value FakeBody {
 // 1 kg with none, as Jolt's empty shape weighs, and its inertia, the fake's own, its mass about every axis: a push's
 // impulse and angular impulse change its velocities at once by them, and its force and torque over the next step, each
 // spent there; a velocity set takes the place of each part it gives.
+// It makes a hull of four points or more, and triangles of three indices or more, keeping what it was last handed, and a
+// body's shape of either weighs its density times its scale's volume.
 type resource FakeBackend implements PhysicsBackend<This> {
     int32 limit;
     F32Vec3 gravity;
@@ -76,6 +82,9 @@ type resource FakeBackend implements PhysicsBackend<This> {
     F32Vec3 lastPartAtHeld = F32Vec3.zero();
     F32Quat lastPartTurnHeld = F32Quat.identity();
     SortedMap<uint64, float32> shapeMass;
+    uint64 shared = 0;
+    DynamicArray<F32Vec3> pointsHeld = DynamicArray.empty();
+    DynamicArray<uint32> indicesHeld = DynamicArray.empty();
     F32Vec3 lastAtHeld;
     F32Quat lastTurnHeld;
     float32 lastDtHeld = 0.0;
@@ -101,10 +110,36 @@ type resource FakeBackend implements PhysicsBackend<This> {
         return Result::Ok(value: FakeBackend.of(limit: settings.bodies, gravity: settings.gravity));
     }
 
+    public fn Result<SharedShapeId, PhysicsRefused> makeHull(ConstView<F32Vec3> points) {
+        isize n = points.length();
+        if (n < 4) { return Result::Err(error: PhysicsRefused::Mesh); }
+        this.shared = this.shared + 1;
+        uint64 id = this.shared;
+        this.asked.add(item: "hull ${id} of ${n} points");
+        this.pointsHeld.clear();
+        for (isize i = 0; i < n; i = i + 1) { this.pointsHeld.add(item: points[i]); }
+        return Result::Ok(value: SharedShapeId.of(raw: id));
+    }
+
+    public fn Result<SharedShapeId, PhysicsRefused> makeTriangles(ConstView<F32Vec3> vertices, ConstView<uint32> indices) {
+        isize n = indices.length();
+        isize of = vertices.length();
+        if (n < 3) { return Result::Err(error: PhysicsRefused::Mesh); }
+        this.shared = this.shared + 1;
+        uint64 id = this.shared;
+        this.asked.add(item: "triangles ${id} of ${n} indices and ${of} vertices");
+        this.pointsHeld.clear();
+        for (isize i = 0; i < of; i = i + 1) { this.pointsHeld.add(item: vertices[i]); }
+        this.indicesHeld.clear();
+        for (isize i = 0; i < n; i = i + 1) { this.indicesHeld.add(item: indices[i]); }
+        return Result::Ok(value: SharedShapeId.of(raw: id));
+    }
+
     public fn Result<BodyId, PhysicsRefused> addStatic(BodyShape shape, F32Vec3 position, F32Quat rotation,
                                                        const ref CollisionLayerSet collisionLayer) {
         F32Vec3 h = shape.halfExtent;
-        if (!(h.x > 0.0 && h.y > 0.0 && h.z > 0.0)) { return Result::Err(error: PhysicsRefused::Shape); }
+        bool sized = shape.kind != ColliderShape::Box || (h.x > 0.0 && h.y > 0.0 && h.z > 0.0);
+        if (!sized) { return Result::Err(error: PhysicsRefused::Shape); }
         if (this.held >= this.limit) { return Result::Err(error: PhysicsRefused::BodyLimit); }
         this.held = this.held + 1;
         uint64 id = this.next;
@@ -134,12 +169,16 @@ type resource FakeBackend implements PhysicsBackend<This> {
 
     public fn Result<ShapeId, PhysicsRefused> addShape(BodyId body, BodyShape shape, F32Vec3 position, F32Quat rotation) {
         F32Vec3 h = shape.halfExtent;
-        if (!(h.x > 0.0 && h.y > 0.0 && h.z > 0.0) || !(shape.density > 0.0)) { return Result::Err(error: PhysicsRefused::Shape); }
+        bool box = shape.kind == ColliderShape::Box;
+        bool sized = !box || (h.x > 0.0 && h.y > 0.0 && h.z > 0.0);
+        if (!sized || !(shape.density > 0.0)) { return Result::Err(error: PhysicsRefused::Shape); }
         uint64 owner = body.raw();
         uint64 id = this.next;
         this.next = this.next + 1;
         this.asked.add(item: "shape ${id} of body ${owner}");
-        float32 mass = shape.density * 8.0 * h.x * h.y * h.z;
+        float32 cube = shape.scale.x * shape.scale.y * shape.scale.z;
+        float32 volume = box ? 8.0 * h.x * h.y * h.z : (cube < 0.0 ? -cube : cube);
+        float32 mass = shape.density * volume;
         this.shapeMass.put(key: id, value: mass);
         FakeBody b = this.moving.getRef(key: owner);
         b.mass = b.mass + mass;
@@ -330,6 +369,9 @@ type resource FakeBackend implements PhysicsBackend<This> {
         return all;
     }
     public const fn BodyShape lastShape() { return this.lastShapeHeld; }
+    // The points and the indices the last hull or triangles were made from.
+    public const fn const ref DynamicArray<F32Vec3> lastPoints() { return this.pointsHeld; }
+    public const fn const ref DynamicArray<uint32> lastIndices() { return this.indicesHeld; }
     // Where the last shape given a body was placed and turned, in the body's own frame.
     public const fn F32Vec3 lastPartAt() { return this.lastPartAtHeld; }
     public const fn F32Quat lastPartTurn() { return this.lastPartTurnHeld; }
@@ -397,6 +439,180 @@ fn Physics<FakeBackend> world() {
     };
 }
 
+// A store holding no model, as a game of boxes alone has.
+fn Assets<Model> noModels() { return Assets::<Model>.empty(); }
+
+// A primitive of the points `at`, three values each, joined by `indices` as `topology` says.
+fn ModelPrimitive joined(DynamicArray<float32> at, DynamicArray<uint32> indices, ModelTopology topology) {
+    DynamicArray<float32> up = DynamicArray.empty();
+    for (isize i = 0; i < at.length(); i = i + 1) { up.add(item: 9.0); }
+    DynamicArray<ModelAttribute> attributes = DynamicArray.empty();
+    attributes.add(item: ModelAttribute.of(name: "normal", itemSize: 3, values: give up));
+    attributes.add(item: ModelAttribute.of(name: "position", itemSize: 3, values: give at));
+    return ModelPrimitive.of(attributes: give attributes, indices: give indices, topology: topology, material: Material.default());
+}
+
+// `count` points, the first at (`from`, 0, 0), each a metre on along X, 2 m up and 3 m along Z every other one.
+fn DynamicArray<float32> row(float32 from, isize count) {
+    DynamicArray<float32> at = DynamicArray.empty();
+    for (isize i = 0; i < count; i = i + 1) {
+        at.add(item: from + cast<float32>(i));
+        at.add(item: cast<float32>(i % 2) * 2.0);
+        at.add(item: cast<float32>(i % 2) * 3.0);
+    }
+    return give at;
+}
+
+// The model at slot 7: `crate`, a quad of four vertices and six indices, then a triangle with no indices; `wire`, four
+// points joined by lines alone; and `flag`, a triangle and four points no triangle joins.
+fn Assets<Model> kit() {
+    DynamicArray<uint32> quad = DynamicArray.empty();
+    quad.add(item: 0); quad.add(item: 1); quad.add(item: 2); quad.add(item: 0); quad.add(item: 2); quad.add(item: 3);
+    DynamicArray<uint32> pairs = DynamicArray.empty();
+    pairs.add(item: 0); pairs.add(item: 1); pairs.add(item: 2); pairs.add(item: 3);
+    DynamicArray<ModelPrimitive> crateParts = DynamicArray.empty();
+    crateParts.add(item: joined(at: row(from: 0.0, count: 4), indices: give quad, topology: ModelTopology::Triangles));
+    crateParts.add(item: joined(at: row(from: 10.0, count: 3), indices: DynamicArray.empty(), topology: ModelTopology::Triangles));
+    DynamicArray<ModelPrimitive> wireParts = DynamicArray.empty();
+    wireParts.add(item: joined(at: row(from: 20.0, count: 4), indices: give pairs, topology: ModelTopology::Lines));
+    DynamicArray<ModelPrimitive> flagParts = DynamicArray.empty();
+    flagParts.add(item: joined(at: row(from: 40.0, count: 4), indices: DynamicArray.empty(), topology: ModelTopology::Points));
+    flagParts.add(item: joined(at: row(from: 30.0, count: 3), indices: DynamicArray.empty(), topology: ModelTopology::Triangles));
+    DynamicArray<ModelMesh> meshes = DynamicArray.empty();
+    meshes.add(item: ModelMesh.of(name: "crate", primitives: give crateParts));
+    meshes.add(item: ModelMesh.of(name: "wire", primitives: give wireParts));
+    meshes.add(item: ModelMesh.of(name: "flag", primitives: give flagParts));
+    Assets<Model> models = Assets::<Model>.empty();
+    models.hold(asset: Asset::<Model>.at(slot: 7), file: Model.of(meshes: give meshes));
+    return give models;
+}
+
+// A collider of `shape`, made from the mesh its entity draws, mesh `mesh` of the model at `slot`.
+fn Collider drawn(ColliderShape shape, uint32 slot, uint32 mesh) {
+    Collider c = Collider.make();
+    c.shape = shape;
+    c.source = ColliderSource::Drawn(model: Asset::<Model>.at(slot: slot), mesh: mesh);
+    return c;
+}
+
+// `collider` given to `me`, at `at`, of no body above: what its hook refused, or "".
+fn string given(ref Physics<FakeBackend> p, const ref Assets<Model> models, uint32 me, Collider collider, WorldTransform at) {
+    return refusedAs(r: addCollider(physics: ref p, grid: ZoneGrid.of(size: 64), models: models, me: Handle.of(slot: me, generation: 1),
+                                    collider: collider, collisionLayer: CollisionLayer.make(), shapeOf: ShapeOf.none(), transform: at));
+}
+
+// Colliders made from a mesh (physics.md § Decided, 2026-12-26, questions 39 to 41).
+fn void meshColliders(ref Tally t) {
+    Assets<Model> models = kit();
+
+    // The crate's hull: its seven points, both primitives', scaled as its entity is, a mirror on Z read on X.
+    Physics<FakeBackend> p = world();
+    WorldTransform at = crate();
+    at.scale = F32Vec3.of(x: 2.0, y: 4.0, z: -6.0);
+    string why = given(p: ref p, models: models, me: 1, collider: drawn(shape: ColliderShape::ConvexHull, slot: 7, mesh: 0), at: at);
+    string said = p.solver().said();
+    BodyShape shape = p.solver().lastShape();
+    isize n = p.solver().lastPoints().length();
+    if (why.isEmpty() && said != "hull 1 of 7 points, static 1") { why = "asked `${said}`"; }
+    if (why.isEmpty() && !(n == 7 && p.solver().lastPoints()[3] == F32Vec3.of(x: 3.0, y: 2.0, z: 3.0)
+                           && p.solver().lastPoints()[4] == F32Vec3.of(x: 10.0, y: 0.0, z: 0.0))) {
+        why = "handed other points than its primitives' positions, in order";
+    }
+    if (why.isEmpty() && !(shape.kind == ColliderShape::ConvexHull && shape.shared.raw() == 1
+                           && nearVec(a: shape.scale, b: F32Vec3.of(x: -2.0, y: 4.0, z: 6.0)))) {
+        why = "a body of another shape, scaled " + shown(v: shape.scale) + ", wanted (-2, 4, 6)";
+    }
+    t.verdict(name: "physics: a convex hull is made from every point of its mesh, and its body's shape is it at the entity's scale, mirror and all",
+              why: why);
+
+    // Three more of the crate's hull, one named by its records in place of drawn, share it; its triangles are made once
+    // too, and shared; another mesh's hull is its own.
+    string whyShared = "";
+    WorldTransform plain = crate();
+    Collider named = drawn(shape: ColliderShape::ConvexHull, slot: 7, mesh: 0);
+    named.source = ColliderSource::Named(model: Asset::<Model>.at(slot: 7), mesh: 0);
+    named.density = 50.0;
+    whyShared = given(p: ref p, models: models, me: 2, collider: named, at: plain);
+    F32Vec3 unscaled = p.solver().lastShape().scale;
+    if (whyShared.isEmpty() && unscaled != F32Vec3.one()) { whyShared = "the second is scaled " + shown(v: unscaled) + ", not as its own entity is"; }
+    if (whyShared.isEmpty()) { whyShared = given(p: ref p, models: models, me: 3, collider: drawn(shape: ColliderShape::ConvexHull, slot: 7, mesh: 0), at: plain); }
+    if (whyShared.isEmpty()) { whyShared = given(p: ref p, models: models, me: 4, collider: drawn(shape: ColliderShape::TriangleMesh, slot: 7, mesh: 0), at: plain); }
+    if (whyShared.isEmpty()) { whyShared = given(p: ref p, models: models, me: 5, collider: drawn(shape: ColliderShape::TriangleMesh, slot: 7, mesh: 0), at: plain); }
+    if (whyShared.isEmpty()) { whyShared = given(p: ref p, models: models, me: 6, collider: drawn(shape: ColliderShape::ConvexHull, slot: 7, mesh: 2), at: plain); }
+    if (whyShared.isEmpty()) { whyShared = given(p: ref p, models: models, me: 7, collider: drawn(shape: ColliderShape::ConvexHull, slot: 7, mesh: 0), at: plain); }
+    string all = p.solver().said();
+    string wantAll = "hull 1 of 7 points, static 1, static 2, static 3, triangles 2 of 9 indices and 7 vertices, static 4, static 5, hull 3 of 7 points, static 6, static 7";
+    if (whyShared.isEmpty() && all != wantAll) { whyShared = "asked `${all}`"; }
+    uint64 last = p.solver().lastShape().shared.raw();
+    if (whyShared.isEmpty() && last != 1) { whyShared = "the last is of shared shape ${last}, not the crate's hull"; }
+    isize kept = p.sharedShapes();
+    if (whyShared.isEmpty() && kept != 3) { whyShared = "it counts ${kept} shared shapes, wanted 3"; }
+    t.verdict(name: "physics: a mesh's hull and its triangles are each made once, however many colliders are made from it, drawn or named, at any scale and density",
+              why: whyShared);
+
+    // The crate's triangles: the quad's six indices, then the loose triangle's three, past the quad's four vertices. The
+    // flag's one triangle, its points left out, whose hull takes them all.
+    Physics<FakeBackend> q = world();
+    string whyJoined = given(p: ref q, models: models, me: 1, collider: drawn(shape: ColliderShape::TriangleMesh, slot: 7, mesh: 0), at: plain);
+    string indices = "";
+    foreach (uint32 i in q.solver().lastIndices()) { indices = indices + "${i} "; }
+    if (whyJoined.isEmpty() && indices != "0 1 2 0 2 3 4 5 6 ") { whyJoined = "handed the indices ${indices}"; }
+    if (whyJoined.isEmpty() && q.solver().lastPoints()[4] != F32Vec3.of(x: 10.0, y: 0.0, z: 0.0)) { whyJoined = "handed other vertices"; }
+    if (whyJoined.isEmpty() && q.solver().lastShape().kind != ColliderShape::TriangleMesh) { whyJoined = "its body is of another shape"; }
+    if (whyJoined.isEmpty()) { whyJoined = given(p: ref q, models: models, me: 2, collider: drawn(shape: ColliderShape::TriangleMesh, slot: 7, mesh: 2), at: plain); }
+    string flag = q.solver().said();
+    if (whyJoined.isEmpty() && flag != "triangles 1 of 9 indices and 7 vertices, static 1, triangles 2 of 3 indices and 3 vertices, static 2") {
+        whyJoined = "asked `${flag}`";
+    }
+    t.verdict(name: "physics: a triangle mesh is its mesh's triangles, each primitive's joined to its own vertices, one with no indices three by three, and its points and lines left out",
+              why: whyJoined);
+
+    // Refused: no mesh named, one whose file is not held, one past its file's meshes, and one the backend makes nothing of.
+    Physics<FakeBackend> r = world();
+    Collider bare = Collider.make();
+    bare.shape = ColliderShape::ConvexHull;
+    string noMesh = "refused: " + PhysicsRefused::NoMesh.message();
+    string badMesh = "refused: " + PhysicsRefused::Mesh.message();
+    string one = given(p: ref r, models: models, me: 1, collider: bare, at: plain);
+    string two = given(p: ref r, models: models, me: 1, collider: drawn(shape: ColliderShape::ConvexHull, slot: 8, mesh: 0), at: plain);
+    string three = given(p: ref r, models: models, me: 1, collider: drawn(shape: ColliderShape::TriangleMesh, slot: 7, mesh: 3), at: plain);
+    string four = given(p: ref r, models: models, me: 1, collider: drawn(shape: ColliderShape::TriangleMesh, slot: 7, mesh: 1), at: plain);
+    string whyNone = "";
+    if (one != noMesh || two != noMesh || three != noMesh) { whyNone = "said `${one}`, `${two}` and `${three}`"; }
+    if (whyNone.isEmpty() && four != badMesh) { whyNone = "a mesh of lines alone, given triangles, said `${four}`"; }
+    if (whyNone.isEmpty() && (r.bodies() != 0 || r.sharedShapes() != 0 || !r.solver().said().isEmpty())) { whyNone = "it kept something of one refused"; }
+    t.verdict(name: "physics: a hull or triangles with no mesh to be made from are refused, and so is a mesh the backend can make no shape of, nothing kept",
+              why: whyNone);
+
+    // A body: triangles refused on a dynamic one, its own or a child's, and held by a kinematic one; a hull on a dynamic
+    // one, at its density and its own entity's scale.
+    ZoneGrid grid = ZoneGrid.of(size: 64);
+    Handle me = Handle.of(slot: 4, generation: 1);
+    Handle below = Handle.of(slot: 5, generation: 1);
+    WorldTransform big = crate();
+    big.scale = F32Vec3.of(x: 2.0, y: 3.0, z: 4.0);
+    Physics<FakeBackend> d = world();
+    string whyBody = refusedAs(r: addBody(physics: d, grid: grid, me: me, body: Body.make(), collisionLayer: CollisionLayer.make(), transform: big));
+    string own = refusedAs(r: addCollider(physics: d, grid: grid, models: models, me: me, collider: drawn(shape: ColliderShape::TriangleMesh, slot: 7, mesh: 0), collisionLayer: CollisionLayer.make(), shapeOf: ShapeOf.none(), transform: big));
+    string childs = refusedAs(r: addCollider(physics: d, grid: grid, models: models, me: below, collider: drawn(shape: ColliderShape::TriangleMesh, slot: 7, mesh: 0), collisionLayer: CollisionLayer.make(), shapeOf: ShapeOf.of(body: me), transform: big));
+    string wantDynamic = "refused: " + PhysicsRefused::DynamicTriangles.message();
+    if (whyBody.isEmpty() && (own != wantDynamic || childs != wantDynamic || d.shapes() != 0)) { whyBody = "said `${own}` of its own and `${childs}` of a child's"; }
+    Collider light = drawn(shape: ColliderShape::ConvexHull, slot: 7, mesh: 0);
+    light.density = 50.0;
+    if (whyBody.isEmpty()) {
+        whyBody = refusedAs(r: addCollider(physics: d, grid: grid, models: models, me: me, collider: light, collisionLayer: CollisionLayer.make(), shapeOf: ShapeOf.none(), transform: big));
+    }
+    if (whyBody.isEmpty() && !near(a: d.solver().massOf(id: 1), b: 1200.0)) { whyBody = "its hull is not weighed at its density, 50, and its scale's 24 times"; }
+    Physics<FakeBackend> k = world();
+    if (whyBody.isEmpty()) { whyBody = refusedAs(r: addBody(physics: k, grid: grid, me: me, body: kinematic(), collisionLayer: CollisionLayer.make(), transform: big)); }
+    if (whyBody.isEmpty()) {
+        whyBody = refusedAs(r: addCollider(physics: k, grid: grid, models: models, me: me, collider: drawn(shape: ColliderShape::TriangleMesh, slot: 7, mesh: 0), collisionLayer: CollisionLayer.make(), shapeOf: ShapeOf.none(), transform: big));
+    }
+    if (whyBody.isEmpty() && !(k.shapes() == 1 && nearVec(a: k.solver().lastShape().scale, b: big.scale))) { whyBody = "a kinematic body does not hold its triangles at its scale"; }
+    t.verdict(name: "physics: triangles are refused on a dynamic body, its own or a child's, and held by a kinematic one; a hull is a dynamic body's shape at its density",
+              why: whyBody);
+}
+
 // A transform in zone (1, 0, 0), 20 m back toward the origin's zone, 1 m up, as the question's crate.
 fn WorldTransform crate() {
     WorldTransform t = WorldTransform.identity();
@@ -433,7 +649,7 @@ fn void colliders(ref Tally t) {
     at.scale = F32Vec3.of(x: 2.0, y: 4.0, z: -6.0);
     at.rotateY(by: 0.5);
     Handle me = Handle.of(slot: 3, generation: 1);
-    Result<Unit, PhysicsRefused> added = addCollider(physics: p, grid: ZoneGrid.of(size: 64), me: me,
+    Result<Unit, PhysicsRefused> added = addCollider(physics: p, grid: ZoneGrid.of(size: 64), models: noModels(), me: me,
                                                      collider: Collider.make(), collisionLayer: CollisionLayer.make(), shapeOf: ShapeOf.none(), transform: at);
     string why = "";
     match (added) { case Ok(value: u): { } case Err(error: e): { why = "refused: " + e.message(); } };
@@ -466,7 +682,7 @@ fn void colliders(ref Tally t) {
     child.position = F32Vec3.of(x: 2.0, y: 0.0, z: 0.0);
     child.scale = F32Vec3.of(x: 2.0, y: 4.0, z: 6.0);
     placeChild(child: child, under: parent.world(), cuts: parent.cuts());
-    Result<Unit, PhysicsRefused> held = addCollider(physics: kin, grid: ZoneGrid.of(size: 64), me: me,
+    Result<Unit, PhysicsRefused> held = addCollider(physics: kin, grid: ZoneGrid.of(size: 64), models: noModels(), me: me,
                                                     collider: Collider.make(), collisionLayer: CollisionLayer.make(), shapeOf: ShapeOf.none(), transform: child);
     string whyKin = "";
     match (held) { case Ok(value: u): { } case Err(error: e): { whyKin = "refused: " + e.message(); } };
@@ -488,7 +704,7 @@ fn void colliders(ref Tally t) {
               why: whyKin);
 
     Physics<FakeBackend> wide = world();
-    Result<Unit, PhysicsRefused> wider = addCollider(physics: wide, grid: ZoneGrid.of(size: 128), me: me,
+    Result<Unit, PhysicsRefused> wider = addCollider(physics: wide, grid: ZoneGrid.of(size: 128), models: noModels(), me: me,
                                                      collider: Collider.make(), collisionLayer: CollisionLayer.make(), shapeOf: ShapeOf.none(), transform: crate());
     F32Vec3 there = wide.solver().lastAt();
     t.verdict(name: "physics: a collider's place in the frame takes the scene's zone size from its grid",
@@ -507,9 +723,9 @@ fn void refusals(ref Tally t) {
     Result<Physics<FakeBackend>, PhysicsRefused> made = Physics::<FakeBackend>.make(settings: one);
     Physics<FakeBackend> p = world();
     match (give made) { case Ok(value: m): { p = give m; } case Err(error: e): { } };
-    Result<Unit, PhysicsRefused> first = addCollider(physics: p, grid: ZoneGrid.make(), me: Handle.of(slot: 1, generation: 1),
+    Result<Unit, PhysicsRefused> first = addCollider(physics: p, grid: ZoneGrid.make(), models: noModels(), me: Handle.of(slot: 1, generation: 1),
                                                      collider: Collider.make(), collisionLayer: CollisionLayer.make(), shapeOf: ShapeOf.none(), transform: crate());
-    Result<Unit, PhysicsRefused> second = addCollider(physics: p, grid: ZoneGrid.make(), me: Handle.of(slot: 2, generation: 1),
+    Result<Unit, PhysicsRefused> second = addCollider(physics: p, grid: ZoneGrid.make(), models: noModels(), me: Handle.of(slot: 2, generation: 1),
                                                       collider: Collider.make(), collisionLayer: CollisionLayer.make(), shapeOf: ShapeOf.none(), transform: crate());
     string why = "";
     match (first) { case Ok(value: u): { } case Err(error: e): { why = "the first refused: " + e.message(); } };
@@ -530,7 +746,7 @@ fn void refusals(ref Tally t) {
     Physics<FakeBackend> q = world();
     WorldTransform flat = crate();
     flat.scale = F32Vec3.of(x: 1.0, y: 0.0, z: 1.0);
-    Result<Unit, PhysicsRefused> none = addCollider(physics: q, grid: ZoneGrid.make(), me: Handle.of(slot: 1, generation: 1),
+    Result<Unit, PhysicsRefused> none = addCollider(physics: q, grid: ZoneGrid.make(), models: noModels(), me: Handle.of(slot: 1, generation: 1),
                                                     collider: Collider.make(), collisionLayer: CollisionLayer.make(), shapeOf: ShapeOf.none(), transform: flat);
     string whyShape = "made";
     match (none) {
@@ -650,7 +866,7 @@ fn void bodies(ref Tally t) {
     Collider light = Collider.make();
     light.density = 50.0;
     string why = refusedAs(r: addBody(physics: p, grid: grid, me: me, body: Body.make(), collisionLayer: CollisionLayer.make(), transform: at));
-    if (why.isEmpty()) { why = refusedAs(r: addCollider(physics: p, grid: grid, me: me, collider: light, collisionLayer: CollisionLayer.make(), shapeOf: ShapeOf.none(), transform: at)); }
+    if (why.isEmpty()) { why = refusedAs(r: addCollider(physics: p, grid: grid, models: noModels(), me: me, collider: light, collisionLayer: CollisionLayer.make(), shapeOf: ShapeOf.none(), transform: at)); }
     string said = p.solver().said();
     BodyShape shape = p.solver().lastShape();
     F32Vec3 placed = p.solver().lastAt();
@@ -713,7 +929,7 @@ fn void bodies(ref Tally t) {
     Handle wheelId = Handle.of(slot: 5, generation: 1);
     string whyCart = refusedAs(r: addBody(physics: q, grid: grid, me: me, body: Body.make(), collisionLayer: CollisionLayer.make(), transform: cart));
     if (whyCart.isEmpty()) {
-        whyCart = refusedAs(r: addCollider(physics: q, grid: grid, me: wheelId, collider: Collider.make(),
+        whyCart = refusedAs(r: addCollider(physics: q, grid: grid, models: noModels(), me: wheelId, collider: Collider.make(),
                                            collisionLayer: CollisionLayer.of(number: 7), shapeOf: ShapeOf.of(body: me),
                                            transform: wheel));
     }
@@ -745,8 +961,8 @@ fn void bodies(ref Tally t) {
     // A body lost takes its shapes with it: its colliders' later removals ask nothing more.
     Physics<FakeBackend> o = world();
     string whyLost = refusedAs(r: addBody(physics: o, grid: grid, me: me, body: Body.make(), collisionLayer: CollisionLayer.make(), transform: cart));
-    if (whyLost.isEmpty()) { whyLost = refusedAs(r: addCollider(physics: o, grid: grid, me: me, collider: Collider.make(), collisionLayer: CollisionLayer.make(), shapeOf: ShapeOf.none(), transform: cart)); }
-    if (whyLost.isEmpty()) { whyLost = refusedAs(r: addCollider(physics: o, grid: grid, me: wheelId, collider: Collider.make(), collisionLayer: CollisionLayer.make(), shapeOf: ShapeOf.of(body: me), transform: wheel)); }
+    if (whyLost.isEmpty()) { whyLost = refusedAs(r: addCollider(physics: o, grid: grid, models: noModels(), me: me, collider: Collider.make(), collisionLayer: CollisionLayer.make(), shapeOf: ShapeOf.none(), transform: cart)); }
+    if (whyLost.isEmpty()) { whyLost = refusedAs(r: addCollider(physics: o, grid: grid, models: noModels(), me: wheelId, collider: Collider.make(), collisionLayer: CollisionLayer.make(), shapeOf: ShapeOf.of(body: me), transform: wheel)); }
     removeBody(physics: o, me: me);
     isize shapesLeft = o.shapes();
     removeCollider(physics: o, me: wheelId);
@@ -763,7 +979,7 @@ fn void bodies(ref Tally t) {
     Collider none = Collider.make();
     none.density = 0.0;
     Result<Unit, PhysicsRefused> kept = addBody(physics: r, grid: grid, me: me, body: Body.make(), collisionLayer: CollisionLayer.make(), transform: at);
-    Result<Unit, PhysicsRefused> refused = addCollider(physics: r, grid: grid, me: me, collider: none, collisionLayer: CollisionLayer.make(), shapeOf: ShapeOf.none(), transform: at);
+    Result<Unit, PhysicsRefused> refused = addCollider(physics: r, grid: grid, models: noModels(), me: me, collider: none, collisionLayer: CollisionLayer.make(), shapeOf: ShapeOf.none(), transform: at);
     string whyRefused = "made with no density";
     match (refused) {
         case Ok(value: u): { }
@@ -867,10 +1083,10 @@ fn void bodies(ref Tally t) {
 
     // Lost, each given its own collider first: removed once, whichever hook runs first, and its collider lost alone
     // takes its shape from it and keeps it.
-    string whyGone = refusedAs(r: addCollider(physics: d, grid: grid, me: me, collider: Collider.make(), collisionLayer: CollisionLayer.make(),
+    string whyGone = refusedAs(r: addCollider(physics: d, grid: grid, models: noModels(), me: me, collider: Collider.make(), collisionLayer: CollisionLayer.make(),
                                               shapeOf: ShapeOf.none(), transform: box));
     if (whyGone.isEmpty()) {
-        whyGone = refusedAs(r: addCollider(physics: k, grid: grid, me: me, collider: Collider.make(), collisionLayer: CollisionLayer.make(),
+        whyGone = refusedAs(r: addCollider(physics: k, grid: grid, models: noModels(), me: me, collider: Collider.make(), collisionLayer: CollisionLayer.make(),
                                            shapeOf: ShapeOf.none(), transform: door));
     }
     removeBody(physics: d, me: me);
@@ -919,7 +1135,7 @@ fn void childBodies(ref Tally t) {
     placeChild(child: hand, under: arm.world(), cuts: arm.cuts());
     Body swing = kinematic();
     string why = refusedAs(r: addBody(physics: p, grid: grid, me: me, body: swing, collisionLayer: CollisionLayer.make(), transform: hand));
-    if (why.isEmpty()) { why = refusedAs(r: addCollider(physics: p, grid: grid, me: me, collider: Collider.make(), collisionLayer: CollisionLayer.make(), shapeOf: ShapeOf.none(), transform: hand)); }
+    if (why.isEmpty()) { why = refusedAs(r: addCollider(physics: p, grid: grid, models: noModels(), me: me, collider: Collider.make(), collisionLayer: CollisionLayer.make(), shapeOf: ShapeOf.none(), transform: hand)); }
     string said = p.solver().said();
     BodyShape shape = p.solver().lastShape();
     F32Vec3 madeThere = p.solver().lastAt();
@@ -997,7 +1213,7 @@ fn string madeAt(ref Physics<FakeBackend> p, const ref ZoneGrid grid, Handle me,
     light.density = 100.0;
     string why = refusedAs(r: addBody(physics: p, grid: grid, me: me, body: body, collisionLayer: CollisionLayer.make(), transform: at));
     if (why.isEmpty()) {
-        why = refusedAs(r: addCollider(physics: p, grid: grid, me: me, collider: light, collisionLayer: CollisionLayer.make(),
+        why = refusedAs(r: addCollider(physics: p, grid: grid, models: noModels(), me: me, collider: light, collisionLayer: CollisionLayer.make(),
                                        shapeOf: ShapeOf.none(), transform: at));
     }
     return why;
@@ -1130,7 +1346,7 @@ fn void collisionLayers(ref Tally t) {
     WorldTransform at = crate();
     ZoneGrid grid = ZoneGrid.of(size: 64);
     Handle wall = Handle.of(slot: 1, generation: 1);
-    Result<Unit, PhysicsRefused> laid = addCollider(physics: p, grid: grid, me: wall, collider: Collider.make(),
+    Result<Unit, PhysicsRefused> laid = addCollider(physics: p, grid: grid, models: noModels(), me: wall, collider: Collider.make(),
                                                     collisionLayer: CollisionLayer.make(), shapeOf: ShapeOf.none(), transform: at);
     string why = match (laid) { case Ok(value: u): ""; case Err(error: e): "refused: " + e.message(); };
     if (why.isEmpty()) {
@@ -1147,10 +1363,10 @@ fn void collisionLayers(ref Tally t) {
     Handle walker = Handle.of(slot: 3, generation: 1);
     CollisionLayer one = CollisionLayer.of(number: 1);
     CollisionLayer two = CollisionLayer.of(number: 2);
-    Result<Unit, PhysicsRefused> s = addCollider(physics: q, grid: grid, me: player, collider: Collider.make(), collisionLayer: one,
+    Result<Unit, PhysicsRefused> s = addCollider(physics: q, grid: grid, models: noModels(), me: player, collider: Collider.make(), collisionLayer: one,
                                                  shapeOf: ShapeOf.none(), transform: at);
     Result<Unit, PhysicsRefused> m = addBody(physics: q, grid: grid, me: crateId, body: Body.make(), collisionLayer: two, transform: at);
-    Result<Unit, PhysicsRefused> c = addCollider(physics: q, grid: grid, me: crateId, collider: Collider.make(), collisionLayer: two,
+    Result<Unit, PhysicsRefused> c = addCollider(physics: q, grid: grid, models: noModels(), me: crateId, collider: Collider.make(), collisionLayer: two,
                                                  shapeOf: ShapeOf.none(), transform: at);
     WorldTransform feet = crate();
     Result<Unit, PhysicsRefused> w = addCharacter(physics: q, grid: grid, me: walker, character: Character.make(),
@@ -1171,7 +1387,7 @@ fn void collisionLayers(ref Tally t) {
 
     Physics<FakeBackend> r = world();
     CollisionLayer beyond = CollisionLayer.of(number: 1);
-    string whyBeyond = refusedAs(r: addCollider(physics: r, grid: grid, me: wall, collider: Collider.make(), collisionLayer: beyond,
+    string whyBeyond = refusedAs(r: addCollider(physics: r, grid: grid, models: noModels(), me: wall, collider: Collider.make(), collisionLayer: beyond,
                                                 shapeOf: ShapeOf.none(), transform: at));
     string whyBody = refusedAs(r: addBody(physics: r, grid: grid, me: wall, body: Body.make(), collisionLayer: beyond, transform: at));
     Result<Unit, PhysicsRefused> walked = addCharacter(physics: r, grid: grid, me: walker, character: Character.make(),
@@ -1209,7 +1425,7 @@ fn void collisionLayers(ref Tally t) {
 
     Physics<FakeBackend> u = world();
     u.useMatrix(matrix: arena());
-    Result<Unit, PhysicsRefused> kept = addCollider(physics: u, grid: grid, me: wall, collider: Collider.make(),
+    Result<Unit, PhysicsRefused> kept = addCollider(physics: u, grid: grid, models: noModels(), me: wall, collider: Collider.make(),
                                                     collisionLayer: CollisionLayer.make(), shapeOf: ShapeOf.none(), transform: at);
     moveCollisionLayer(physics: u, me: wall, collisionLayer: CollisionLayer.make());
     moveCollisionLayer(physics: u, me: walker, collisionLayer: one);
@@ -1231,7 +1447,7 @@ fn void collisionLayers(ref Tally t) {
     // character.
     Physics<FakeBackend> v = world();
     v.useMatrix(matrix: arena());
-    Result<Unit, PhysicsRefused> standing = addCollider(physics: v, grid: grid, me: walker, collider: Collider.make(),
+    Result<Unit, PhysicsRefused> standing = addCollider(physics: v, grid: grid, models: noModels(), me: walker, collider: Collider.make(),
                                                         collisionLayer: one, shapeOf: ShapeOf.none(), transform: at);
     WorldTransform stand = crate();
     Result<Unit, PhysicsRefused> walking = addCharacter(physics: v, grid: grid, me: walker, character: Character.make(),
@@ -1247,6 +1463,7 @@ fn void collisionLayers(ref Tally t) {
 fn void physicsTests(ref Tally t) {
     makeWorld(t: t);
     colliders(t: t);
+    meshColliders(t: t);
     refusals(t: t);
     characters(t: t);
     steps(t: t);

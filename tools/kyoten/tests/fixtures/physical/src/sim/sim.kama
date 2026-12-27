@@ -10,9 +10,9 @@
 // the collision layers it is in and those it meets.
 
 import {
-    core::println, std::math::F32Vec3, std::math::F32Quat, std::collections::SortedMap, std::collections::DynamicArray, kyoten::frame::Time, kyoten::world::WorldTransform, kyoten::world::RelativeTransform, kyoten::world::SendValue,
+    core::println, std::math::F32Vec3, std::math::F32Quat, std::collections::SortedMap, std::collections::DynamicArray, std::collections::ConstView, kyoten::frame::Time, kyoten::world::WorldTransform, kyoten::world::RelativeTransform, kyoten::world::SendValue,
     kyoten::physics::PhysicsBackend, kyoten::physics::PhysicsSettings, kyoten::physics::PhysicsRefused,
-    kyoten::physics::BodyId, kyoten::physics::ShapeId, kyoten::physics::CharacterId, kyoten::physics::BodyShape, kyoten::physics::BodyState,
+    kyoten::physics::BodyId, kyoten::physics::ShapeId, kyoten::physics::CharacterId, kyoten::physics::SharedShapeId, kyoten::physics::BodyShape, kyoten::physics::BodyState,
     kyoten::physics::MotionType, kyoten::physics::CharacterMoved,
     kyoten::physics::Physics, kyoten::physics::Character, kyoten::physics::CharacterMotion,
     kyoten::physics::CharacterGround, kyoten::physics::GroundState, kyoten::physics::Collider,
@@ -101,6 +101,15 @@ type resource Fake implements PhysicsBackend<This> {
     public ctor Result<Fake, PhysicsRefused> make(PhysicsSettings settings) {
         if (settings.bodies < 1) { return Result::Err(error: PhysicsRefused::Settings); }
         return Result::Ok(value: Fake.of(limit: settings.bodies, gravity: settings.gravity));
+    }
+
+    // This game's colliders are boxes, so no mesh reaches it.
+    public fn Result<SharedShapeId, PhysicsRefused> makeHull(ConstView<F32Vec3> points) {
+        return Result::Err(error: PhysicsRefused::Mesh);
+    }
+
+    public fn Result<SharedShapeId, PhysicsRefused> makeTriangles(ConstView<F32Vec3> vertices, ConstView<uint32> indices) {
+        return Result::Err(error: PhysicsRefused::Mesh);
     }
 
     public fn Result<BodyId, PhysicsRefused> addStatic(BodyShape shape, F32Vec3 position, F32Quat rotation,

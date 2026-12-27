@@ -1,0 +1,96 @@
+// What a backend is handed of a model's mesh to make a shape of (physics.md § Decided, 2026-12-26, questions 39 and 40): the
+// points of every primitive, for a convex hull, and the triangles of each primitive that has any, for a triangle mesh, in
+// the mesh's own space, before any entity's scale. And the key a mesh's shape is kept by, so each is made once.
+//
+// A primitive's `position` is glTF's, three values a vertex. A strip or a fan was made the triangle list as its file was
+// read (`ModelTopology`), so triangles are the one topology read here; points and lines have none, and only a hull reads
+// them.
+
+import { std::math::F32Vec3, std::collections::DynamicArray, kyoten::frame::ModelMesh, kyoten::frame::ModelPrimitive,
+         kyoten::frame::ModelTopology, kyoten::frame::ModelAttribute, ColliderShape };
+
+export { MeshTriangles, MeshKey, pointsOf, trianglesOf };
+
+// Triangles, each three of `indices` naming three of `vertices`, wound counter-clockwise seen from the front.
+type resource MeshTriangles {
+    DynamicArray<F32Vec3> vertexList = DynamicArray.empty();
+    DynamicArray<uint32> indexList = DynamicArray.empty();
+
+    friend trianglesOf[vertexList, indexList];
+
+    public ctor empty() { }
+
+    public const fn const ref DynamicArray<F32Vec3> vertices() { return this.vertexList; }
+    public const fn const ref DynamicArray<uint32> indices() { return this.indexList; }
+}
+
+// Which shape: a model's slot, the mesh's place in its meshes, and whether it is the hull or the triangles.
+type value MeshKey implements Equatable<This>, Comparable<This> {
+    uint32 slot;
+    uint32 mesh;
+    bool hull;
+
+    public ctor of(uint32 slot, uint32 mesh, ColliderShape shape) {
+        this.slot = slot;
+        this.mesh = mesh;
+        this.hull = shape == ColliderShape::ConvexHull;
+    }
+
+    public const fn bool equals(const ref MeshKey other) {
+        return this.slot == other.slot && this.mesh == other.mesh && this.hull == other.hull;
+    }
+
+    public const fn Ordering compareTo(const ref MeshKey other) {
+        if (this.slot != other.slot) { return this.slot < other.slot ? Ordering::Less : Ordering::Greater; }
+        if (this.mesh != other.mesh) { return this.mesh < other.mesh ? Ordering::Less : Ordering::Greater; }
+        if (this.hull != other.hull) { return other.hull ? Ordering::Less : Ordering::Greater; }
+        return Ordering::Equal;
+    }
+}
+
+// Each vertex of `primitive`, added to `into`; none for one with no `position` of three values a vertex.
+fn void addPoints(const ref ModelPrimitive primitive, ref DynamicArray<F32Vec3> into) {
+    isize at = primitive.attributeAt(name: "position");
+    if (at < 0 || primitive.attributes()[at].itemSize() != 3) { return; }
+    isize count = primitive.attributes()[at].count();
+    isize i = 0;
+    while (i < count) {
+        float32 x = primitive.attributes()[at].values()[i * 3];
+        float32 y = primitive.attributes()[at].values()[i * 3 + 1];
+        float32 z = primitive.attributes()[at].values()[i * 3 + 2];
+        into.add(item: F32Vec3.of(x: x, y: y, z: z));
+        i = i + 1;
+    }
+}
+
+// Every point of `mesh`, its primitives' in their order.
+fn DynamicArray<F32Vec3> pointsOf(const ref ModelMesh mesh) {
+    DynamicArray<F32Vec3> points = DynamicArray.empty();
+    foreach (const ref ModelPrimitive p in mesh.primitives().iterConst()) { addPoints(primitive: p, into: ref points); }
+    return give points;
+}
+
+// Every triangle of `mesh`, its primitives' in their order, a primitive with no indices joining its vertices three by
+// three.
+fn MeshTriangles trianglesOf(const ref ModelMesh mesh) {
+    MeshTriangles t = MeshTriangles.empty();
+    foreach (const ref ModelPrimitive p in mesh.primitives().iterConst()) {
+        if (p.topology() != ModelTopology::Triangles) { continue; }
+        uint32 first = cast<uint32>(t.vertexList.length());
+        addPoints(primitive: p, into: ref t.vertexList);
+        isize n = 0;
+        if (p.indices().length() == 0) {
+            isize joined = t.vertexList.length() - cast<isize>(first);
+            while (n < joined) {
+                t.indexList.add(item: first + cast<uint32>(n));
+                n = n + 1;
+            }
+            continue;
+        }
+        while (n < p.indices().length()) {
+            t.indexList.add(item: first + p.indices()[n]);
+            n = n + 1;
+        }
+    }
+    return give t;
+}

@@ -36,15 +36,20 @@
 //   Jolt's empty shape again when none is left; and before the next step each body so changed is made of them once more
 //   as Jolt's static compound, which Jolt queries faster, as Godot's Jolt module does (`JoltShapedObject3D`). Jolt keeps
 //   a body's origin through each, so where it is stays its entity's place.
+// - A mesh's hull and its triangles (physics.md § Decided, 2026-12-26, questions 39 to 41) are Jolt's `ConvexHullShape`
+//   and `MeshShape`, each made once and given to every body as Jolt's `ScaledShape` of it, at the body's own scale. A hull
+//   carries its density, so a body that moves of another density than those before it has the hull made again of its
+//   points, kept for that; a static body takes whichever there is. Triangles have no mass, so only a dynamic body is
+//   weighed by its shapes: Jolt reads no mass of a kinematic one.
 // - A step is Jolt's update in one collision step per 1/60 s, rounded up, as Jolt advises. Its report is not read yet:
 //   a step that dropped contacts reaches no one until the contract's step answers it (physics.md § Decided, a stopgap,
 //   named), and no step of a world of static bodies and characters can drop one.
 
 import {
     std::math::F32Vec3, std::math::F32Quat, std::math::cos, std::math::radians, std::collections::SortedMap,
-    std::collections::DynamicArray,
+    std::collections::DynamicArray, std::collections::ConstView,
     kyoten::physics::PhysicsBackend, kyoten::physics::PhysicsSettings, kyoten::physics::PhysicsRefused,
-    kyoten::physics::BodyId, kyoten::physics::ShapeId, kyoten::physics::CharacterId, kyoten::physics::BodyShape, kyoten::physics::BodyState,
+    kyoten::physics::BodyId, kyoten::physics::ShapeId, kyoten::physics::CharacterId, kyoten::physics::SharedShapeId, kyoten::physics::BodyShape, kyoten::physics::BodyState,
     kyoten::physics::CharacterMoved, kyoten::physics::Character, kyoten::physics::CharacterGround,
     kyoten::physics::GroundState, kyoten::physics::ColliderShape, kyoten::physics::MotionType as BodyMotionType,
     kyoten::physics::CollisionLayerSet,
@@ -112,6 +117,83 @@ type resource Part {
     }
 }
 
+// A mesh's hull or triangles as Jolt made them, of `density`, and whether a body that moves was weighed by it, so its
+// density stays. Triangles have none.
+type resource Made {
+    Shape shape;
+    float32 density;
+    bool weighed = false;
+
+    friend SharedMesh::of[shape];
+    friend SharedMesh::placeFor[shape, density, weighed];
+    friend SharedMesh::scaledAt[shape];
+
+    public ctor of(Shape shape, float32 density) {
+        this.shape = give shape;
+        this.density = density;
+    }
+}
+
+// A mesh's hull, once for each density a body that moves of it has, and its points, to make it at another; or a mesh's
+// triangles, once.
+type resource SharedMesh {
+    DynamicArray<F32Vec3> points;
+    DynamicArray<Made> made = DynamicArray.empty();
+
+    public ctor of(Shape shape, DynamicArray<F32Vec3> points) {
+        this.points = give points;
+        this.made.add(item: Made.of(shape: give shape, density: 0.0));
+    }
+
+    // How many times Jolt made it.
+    public const fn isize count() { return this.made.length(); }
+
+    // Where in `made` the hull of `density` is, for a body that moves, given to one no such body took yet, or made again
+    // of its points; refused as `Shape` for a density not above 0 or not finite.
+    fn Result<isize, PhysicsRefused> placeFor(float32 density) {
+        isize i = 0;
+        while (i < this.made.length()) {
+            if (this.made[i].weighed && this.made[i].density == density) { return Result::Ok(value: i); }
+            i = i + 1;
+        }
+        if (this.made[0].weighed) {
+            Result<Shape, PhysicsError> again = Shape.convexHull(points: this.points.view());
+            match (give again) {
+                case Ok(value: s): {
+                    Shape hull = give s;
+                    if (hull.setDensity(density: density).isErr()) { return Result::Err(error: PhysicsRefused::Shape); }
+                    Made another = Made.of(shape: give hull, density: density);
+                    another.weighed = true;
+                    this.made.add(item: give another);
+                    return Result::Ok(value: this.made.length() - 1);
+                }
+                case Err(error: e): { return Result::Err(error: PhysicsRefused::Mesh); }
+            };
+        }
+        if (this.made[0].shape.setDensity(density: density).isErr()) { return Result::Err(error: PhysicsRefused::Shape); }
+        this.made[0].density = density;
+        this.made[0].weighed = true;
+        return Result::Ok(value: 0);
+    }
+
+    // The one at `place` in `made`, at `scale`; refused as `Shape` for a scale of 0 on an axis or not finite.
+    const fn Result<Shape, PhysicsRefused> scaledAt(isize place, F32Vec3 scale) {
+        return asRefused(made: Shape.scaled(scale: scale, shape: this.made[place].shape));
+    }
+
+    // It for a body that never moves, whatever its density.
+    public const fn Result<Shape, PhysicsRefused> still(F32Vec3 scale) { return this.scaledAt(place: 0, scale: scale); }
+
+    // Its hull for a body that moves, of `density`.
+    public fn Result<Shape, PhysicsRefused> hull(F32Vec3 scale, float32 density) {
+        Result<isize, PhysicsRefused> place = this.placeFor(density: density);
+        match (place) {
+            case Ok(value: i): { return this.scaledAt(place: i, scale: scale); }
+            case Err(error: e): { return Result::Err(error: e); }
+        };
+    }
+}
+
 type resource Jolt implements PhysicsBackend<This> {
     PhysicsSystem system;
     SortedMap<uint32, Walk> walks;
@@ -121,6 +203,8 @@ type resource Jolt implements PhysicsBackend<This> {
     DynamicArray<uint32> reshaped;
     // The last shape's number.
     uint64 lastShape;
+    // Each mesh's hull or triangles, numbered from 1 in the order made.
+    DynamicArray<SharedMesh> sharedMeshes;
 
     ctor of(PhysicsSystem system) {
         this.system = give system;
@@ -128,6 +212,7 @@ type resource Jolt implements PhysicsBackend<This> {
         this.partsOf = SortedMap.empty();
         this.reshaped = DynamicArray.empty();
         this.lastShape = 0;
+        this.sharedMeshes = DynamicArray.empty();
     }
 
     // A Jolt system of `settings`' capacities and gravity, with Jolt's own count of worker threads; refused as
@@ -172,12 +257,50 @@ type resource Jolt implements PhysicsBackend<This> {
         if (inner.isValid()) { this.system.setObjectLayer(body: inner, objectLayer: layer); }
     }
 
+    // Jolt's `ConvexHullShape` of `points`, refused as `Mesh` as Jolt refuses it.
+    public fn Result<SharedShapeId, PhysicsRefused> makeHull(ConstView<F32Vec3> points) {
+        DynamicArray<F32Vec3> own = DynamicArray.empty();
+        isize i = 0;
+        while (i < points.length()) {
+            own.add(item: points[i]);
+            i = i + 1;
+        }
+        return this.keep(made: Shape.convexHull(points: points), points: give own);
+    }
+
+    // Jolt's `MeshShape` of the triangles, refused as `Mesh` as Jolt refuses it.
+    public fn Result<SharedShapeId, PhysicsRefused> makeTriangles(ConstView<F32Vec3> vertices, ConstView<uint32> indices) {
+        return this.keep(made: Shape.mesh(vertices: vertices, indices: indices), points: DynamicArray.empty());
+    }
+
+    // `made` kept, numbered, with the `points` a hull is made again of; or refused as `Mesh`.
+    fn Result<SharedShapeId, PhysicsRefused> keep(Result<Shape, PhysicsError> made, DynamicArray<F32Vec3> points) {
+        match (give made) {
+            case Ok(value: s): {
+                this.sharedMeshes.add(item: SharedMesh.of(shape: give s, points: give points));
+                return Result::Ok(value: SharedShapeId.of(raw: cast<uint64>(this.sharedMeshes.length())));
+            }
+            case Err(error: e): { return Result::Err(error: PhysicsRefused::Mesh); }
+        };
+    }
+
+    // `shape` as Jolt makes it: a box; or a mesh's hull or triangles at its scale, the hull of its density for a body
+    // that moves.
+    fn Result<Shape, PhysicsRefused> shapeOf(BodyShape shape, bool moves) {
+        if (shape.kind == ColliderShape::Box) { return asRefused(made: Shape.box(halfExtent: shape.halfExtent)); }
+        isize at = cast<isize>(shape.shared.raw()) - 1;
+        if (moves && shape.kind == ColliderShape::ConvexHull) {
+            return this.sharedMeshes[at].hull(scale: shape.scale, density: shape.density);
+        }
+        return this.sharedMeshes[at].still(scale: shape.scale);
+    }
+
     // A static body of `shape` at `position` turned by `rotation`, in its pair's object layer in Jolt's static tree;
     // refused as `Shape` for a box Jolt cannot hold (a half size not above its 0.05 m convex radius, or not finite), and
     // as `BodyLimit` when it holds its bodies.
     public fn Result<BodyId, PhysicsRefused> addStatic(BodyShape shape, F32Vec3 position, F32Quat rotation,
                                                        const ref CollisionLayerSet collisionLayer) {
-        Result<Shape, PhysicsRefused> made = shapeOf(shape: shape);
+        Result<Shape, PhysicsRefused> made = this.shapeOf(shape: shape, moves: false);
         match (give made) {
             case Ok(value: s): {
                 BodyCreationSettings b = BodyCreationSettings.of(position: position, rotation: rotation,
@@ -214,22 +337,22 @@ type resource Jolt implements PhysicsBackend<This> {
 
     // `shape` of its density given to `body` at `position` turned by `rotation` in its own frame, the body made again at
     // once of its shapes as Jolt's mutable compound; refused as `Shape`, the body as it was, for a box Jolt cannot hold
-    // or a density not above 0 or not finite.
+    // or a density not above 0 or not finite, and as `Mesh` for a hull with no volume, so no mass.
     public fn Result<ShapeId, PhysicsRefused> addShape(BodyId body, BodyShape shape, F32Vec3 position, F32Quat rotation) {
-        Result<Shape, PhysicsRefused> made = shapeOf(shape: shape);
+        Result<Shape, PhysicsRefused> made = this.shapeOf(shape: shape, moves: true);
         match (give made) {
             case Err(error: e): { return Result::Err(error: e); }
             case Ok(value: s): {
                 Shape dense = give s;
-                Result<Unit, PhysicsError> weighed = dense.setDensity(density: shape.density);
-                if (weighed.isErr()) { return Result::Err(error: PhysicsRefused::Shape); }
+                bool box = shape.kind == ColliderShape::Box;
+                if (box && dense.setDensity(density: shape.density).isErr()) { return Result::Err(error: PhysicsRefused::Shape); }
                 uint32 key = joltBody(id: body).raw();
                 uint64 number = this.lastShape + 1;
                 this.partsOf.getRefMut(key: key).add(item: Part.of(shape: give dense, at: position, turn: rotation, number: number));
                 Result<Unit, PhysicsRefused> remade = this.reshape(key: key);
                 if (remade.isErr()) {
                     Optional<Part> dropped = this.partsOf.getRefMut(key: key).pop();
-                    return Result::Err(error: PhysicsRefused::Shape);
+                    return Result::Err(error: box ? PhysicsRefused::Shape : PhysicsRefused::Mesh);
                 }
                 this.lastShape = number;
                 return Result::Ok(value: ShapeId.of(raw: number));
@@ -248,19 +371,24 @@ type resource Jolt implements PhysicsBackend<This> {
     }
 
     // Body `key` made again of its shapes as Jolt's mutable compound, or of its empty shape when it has none, its mass and
-    // inertia recomputed, and queued to be made of them as Jolt's static compound before the next step.
+    // inertia recomputed if it is dynamic, and queued to be made of them as Jolt's static compound before the next step.
     fn Result<Unit, PhysicsRefused> reshape(uint32 key) {
         Result<Shape, PhysicsRefused> made = mutableOf(parts: this.partsOf.getRef(key: key));
         match (give made) {
             case Err(error: e): { return Result::Err(error: e); }
             case Ok(value: s): {
                 Result<Unit, PhysicsError> set = this.system.setShape(body: JoltBody.fromRaw(raw: key), shape: s,
-                                                                      updateMassProperties: true);
+                                                                      updateMassProperties: this.weighed(key: key));
                 if (set.isErr()) { return Result::Err(error: PhysicsRefused::Shape); }
                 if (!this.reshaped.contains(item: key)) { this.reshaped.add(item: key); }
                 return Result::Ok(value: Unit::Unit);
             }
         };
+    }
+
+    // Whether body `key` takes its mass and inertia from its shapes: a dynamic one does.
+    const fn bool weighed(uint32 key) {
+        return this.system.motionType(body: JoltBody.fromRaw(raw: key)) == MotionType::Dynamic;
     }
 
     // Each body whose shapes changed since the last step made of them as Jolt's static compound, which Jolt queries
@@ -275,7 +403,7 @@ type resource Jolt implements PhysicsBackend<This> {
                 match (give made) {
                     case Ok(value: s): {
                         Result<Unit, PhysicsError> set = this.system.setShape(body: JoltBody.fromRaw(raw: key), shape: s,
-                                                                              updateMassProperties: true);
+                                                                              updateMassProperties: this.weighed(key: key));
                     }
                     case Err(error: e): { }
                 };
@@ -341,6 +469,17 @@ type resource Jolt implements PhysicsBackend<This> {
     // static compound from that step, of one shape Jolt's simplest of it; `None` for a body Jolt does not hold.
     public const fn Optional<ShapeSubType> shapeSubType(BodyId body) {
         return this.system.shapeSubType(body: joltBody(id: body));
+    }
+
+    // How many hulls and triangle meshes Jolt was asked to make, a hull once more for each density past its first.
+    public const fn isize sharedShapesMade() {
+        isize n = 0;
+        isize i = 0;
+        while (i < this.sharedMeshes.length()) {
+            n = n + this.sharedMeshes[i].count();
+            i = i + 1;
+        }
+        return n;
     }
 
     // How many shapes the backend keeps, each of a body that moves, from which it makes the body anew when one is given
@@ -448,14 +587,6 @@ fn MotionType joltMotion(BodyMotionType motion) {
     match (motion) {
         case Dynamic: { return MotionType::Dynamic; }
         case Kinematic: { return MotionType::Kinematic; }
-    };
-}
-
-// The Jolt shape of a collider's `shape`, or `Shape` refused.
-fn Result<Shape, PhysicsRefused> shapeOf(BodyShape shape) {
-    ColliderShape kind = shape.kind;
-    match (kind) {
-        case Box: { return asRefused(made: Shape.box(halfExtent: shape.halfExtent)); }
     };
 }
 

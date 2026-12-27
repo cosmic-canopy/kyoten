@@ -2,8 +2,10 @@
 // splits what its character controller is asked from what it answers, so the scheduler orders each by its one writer.
 //
 // - `Collider`: a shape. On an entity with only a `WorldTransform`, a static body. A `Box` is a unit cube about the entity's
-//   origin which its `WorldTransform` scales, as `Mesh`'s `Box` is, so what is drawn is what collides. Other shapes join
-//   when a game first needs one. Its density gives a moving body its mass (physics.md § Decided, 2026-12-13, question 19).
+//   origin which its `WorldTransform` scales, as `Mesh`'s `Box` is, so what is drawn is what collides. A `ConvexHull` and
+//   a `TriangleMesh` are made from one mesh of a model, scaled and mirrored as the entity is: the mesh its own `Mesh`
+//   draws, or the one its records name (2026-12-26, questions 39 to 41). A sphere, a capsule and a cylinder are KYR-97's.
+//   Its density gives a moving body its mass (physics.md § Decided, 2026-12-13, question 19).
 // - `Body`: a body that moves (question 17): `Dynamic`, moved by the simulation, which writes its `WorldTransform` in
 //   Constraints, or `Kinematic`, placed by the game, its body following its entity's place each step. Its shapes are its
 //   own entity's `Collider` and each `Collider` below it that holds no `Body` of its own (2026-12-18, question 37).
@@ -21,24 +23,52 @@
 //   and its velocity after its move, which a game reads to carry its fall, as Jolt's character sample reads
 //   `GetLinearVelocity`.
 
-import { std::math::F32Vec3, kyoten::frame::Handle };
+import { std::math::F32Vec3, kyoten::frame::Handle, kyoten::frame::Asset, kyoten::frame::Model };
 
-export { ColliderShape, Collider, ShapeOf, MotionType, Body, BodyMotion, Push, SetVelocity, Character, CharacterMotion,
+export { ColliderShape, ColliderSource, Collider, ShapeOf, MotionType, Body, BodyMotion, Push, SetVelocity, Character, CharacterMotion,
          GroundState, CharacterGround };
 
-// A collider's built-in shape, read and written by its case name.
+// A collider's shape, read and written by its case name.
+//
+// - `Box`: a unit cube.
+// - `ConvexHull`: the smallest convex shape around a mesh's points, for a body of either motion or none.
+// - `TriangleMesh`: every triangle of a mesh, for a static body or a kinematic one. It has no volume, so no mass, and a
+//   dynamic body is refused it; and two of them never collide.
 @generate(Serializable, Deserializable)
-type enum ColliderShape { Box }
+type enum ColliderShape { Box, ConvexHull, TriangleMesh }
+
+// What a hull or triangles are made from, the file's slot and the mesh's place in the file's meshes: `Drawn`, the mesh its
+// own entity's `Mesh` draws, which the loader fills once every layer is laid, so a variant or a placement drawing another
+// mesh collides as that one; `Named`, the one its records name, `"Collider": { "shape": "ConvexHull", "model":
+// "models/kit.glb", "mesh": "crate_hull" }`; or `None`, neither, as for a box.
+@generate(Serializable, Deserializable)
+type enum ColliderSource { None, Drawn(Asset<Model> model, uint32 mesh), Named(Asset<Model> model, uint32 mesh) }
 
 @generate(Serializable, Deserializable)
 type value Collider {
     @field public ColliderShape shape = ColliderShape::Box;
+    @field public ColliderSource source = ColliderSource::None;
     // Kilograms a cubic metre, from which a moving body's mass, inertia and centre of mass are computed: Jolt's default,
     // water's, so a 1 m box weighs a tonne; an empty wooden crate is about 50.
     @field public float32 density = 1000.0;
 
     // A unit box.
     public default ctor make() { }
+
+    // The model a hull or triangles are made from a mesh of, or the handle that names no file for a box, which reads none.
+    public const fn Asset<Model> model() {
+        if (this.shape == ColliderShape::Box) { return Asset::<Model>.none(); }
+        return match (this.source) {
+            case Drawn(model: m, mesh: i): m;
+            case Named(model: m, mesh: i): m;
+            case None: Asset::<Model>.none();
+        };
+    }
+
+    // The mesh's place in its model's meshes, 0 with no source.
+    public const fn uint32 mesh() {
+        return match (this.source) { case Drawn(model: m, mesh: i): i; case Named(model: m, mesh: i): i; case None: 0; };
+    }
 }
 
 // The body a `Collider` is a shape of: the nearest entity above it that holds `Body`, or none, the generated loader
