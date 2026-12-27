@@ -353,6 +353,8 @@ unsafe fn void filedTests(ref Tally t, ref Setup s) {
           want: 1, says: "filed.json: cannot be read: ");
     t.verdict(name: "filed: the refusal of a manifest that cannot be read names `kyoten generate`",
               why: lost.says(what: ": run `kyoten generate`") && !lost.says(what: "filed: made") ? "" : lost.said());
+    // Put back for the run below, which plays the same program with nothing generated between.
+    write(path: manifest, text: listed);
 
     // A tree that appears alone refused by a gain hook between frames (content-delivery-tool.md § Decided, 2026-12-21,
     // question 32): `sealedTardy`, first in `app.start`, so its file is asked for first and is in before the first step,
