@@ -8034,10 +8034,10 @@ the chat that day.
     the same files. A kyoten game waits for none of it: its models are read on the loader thread, their images not
     decoded (content-delivery-tool.md § Decided, 2026-12-26, question 47's switch and c6). A program that calls `load()`
     on its main thread waits for all of it.
-    - **Open, the owner's:** whether `@kama/image` decodes on worker threads natively, behind the same request, so that
-      nothing above changes. Filament does (`StbProvider.cpp:130-144` at `e617d5e`, a job an image), and Bevy decodes a
+    - **Decided the same day, the owner:** it decodes off the calling thread natively ("decoding on a separate thread
+      makes sense to me when possible"), behind the same request, so that nothing above changes. Whose threads, with
+      what each costs a frame, is [frame-phases.md](frame-phases.md) question 11, open. As it was asked: Filament does (`StbProvider.cpp:130-144` at `e617d5e`, a job an image), and Bevy decodes a
       model's images side by side on its `IoTaskPool` before the model is handed over (`loader/mod.rs`, not on wasm).
-      The recommendation is to leave it until kyoten draws a model's maps (step 14), when what a game waits for can be
-      measured.
+      The recommendation was to leave it until kyoten draws a model's maps (step 14).
   - **For kyoten:** nothing changes at its next bump but its lock, which takes `@kama/image` 0.1.2 from the registry, so
     0.1.2 is published first.

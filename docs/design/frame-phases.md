@@ -89,7 +89,8 @@ From [../research/peer-games.md](../research/peer-games.md) § 1:
   addendum): `scope`, `spawn`, `parallel_for` (which starts and joins K threads on every call: 1.3–1.8 ms here, far
   too slow for a per-phase barrier), channels, and `Locked`/`ReadWriteLocked`. **The job pool kama has designed for CPU
   work (KR-3 step 9) is not built**; a channel-fed pool kyoten could write costs about 250 µs a frame. Fibers are for
-  I/O, not for this.
+  I/O, not for this. *(Corrected 2026-12-27: the pool is built and in kyoten's pin. `parallel_for` runs on it since
+  0.9.889, and `spawn job` beside it. What is not built is a job that outlives its `scope`: question 11.)*
 - **On the web, threads move `main` to a worker** (COOP/COEP required, no DOM or canvas there). See
   [web-and-native.md](web-and-native.md).
 - **Gathered since** ([../research/component-models.md](../research/component-models.md), KYR-3;
@@ -146,6 +147,56 @@ From [../research/peer-games.md](../research/peer-games.md) § 1:
     display time, and poses are sampled as late as possible ([xr.md](xr.md)). Does the frame model hold when Output's
     rate is dictated from outside? *Decided 2026-11-04: it holds; the headset is one more frame source behind `run`,
     and the Quest prototype (KYR-4) measures it.*
+11. **Whose threads run the work that outlives a frame?** *Open (2026-12-27). That such work runs off the calling thread
+    is decided, below.* An image decode, a texture transcode, a model's parse or a navmesh build takes milliseconds to
+    seconds, and no frame waits for its answer.
+    - **Why it is a question.** kama's job pool is one per process, and a frame's parallel work is to run on it
+      (question 5). Everything on it ends at its `scope`'s brace. A job that outlives the brace, the held `Job<R>`, is
+      refused on 0.9.1232 and is KR-3's step 4, designed with KR-320, which asks how a frame's barrier never waits
+      behind such a job.
+    - **Measured** (`.scratch/jpeg-threads/`, kama 0.9.1232, `--release`, the Linux box, 16 cores, other work holding
+      its load at 18 to 26). The work is ABeautifulGame's 33 JPEGs, 138 million texels:
+
+      | Threads | On kama's job pool | On threads of their own |
+      |---|---|---|
+      | 1 | 2,466 ms | |
+      | 4 | 837 ms | 768 ms |
+      | 8 | 550 ms | 542 ms |
+      | 16 | 461 ms | 429 ms |
+
+      So whose threads they are does not change how fast it decodes. It changes the frame. A phase of 64 equal pieces
+      handed to the pool once every 16.7 ms, 180 times a run, while the files decode over and over:
+
+      | Decoding meanwhile | The phase, median | p99 |
+      |---|---|---|
+      | nothing | 1.2 ms | 8.1 ms |
+      | on the job pool | 5.7 ms | 15.7 ms |
+      | on 4 threads of its own | 1.2 ms | 8.0 ms |
+      | nothing, the pool's workers off, the phase run by its caller alone | 6.7 ms | 12.1 ms |
+
+      A second set of runs gave 6.7 ms on the pool against 1.3 ms with nothing. On threads of its own the median was
+      1.2 ms at 8 and 1.1 ms at 16, but at 16 the p99 rose from 8.0 ms to 12.0 ms. So long work on the pool costs a
+      frame nearly all its parallel speed, and as many threads of its own as cores costs its worst frames.
+    - **The peers, read at source:**
+      - Bevy keeps three pools: `ComputeTaskPool`, "for CPU-intensive work that must be completed to deliver the next
+        frame"; `AsyncComputeTaskPool`, for work "that may span across multiple frames"; and `IoTaskPool`. Each of the
+        last two takes a quarter of the cores, 1 to 4 threads (`bevy_tasks/src/usages.rs`,
+        `bevy_app/src/task_pool_plugin.rs`, at `58afec7`).
+      - Godot keeps one pool and caps its low-priority tasks at 0.3 of the threads
+        (`threading/worker_pool/low_priority_thread_ratio`, 4.8-stable).
+      - Filament decodes each image as a job of the engine's one `JobSystem` (`StbProvider.cpp:130-144`, `e617d5e`).
+    - **Options:**
+      - **(A) One set of background threads for the program, owned by it and handed to each package** (recommended). A
+        package starts none: `@kama/image` gives a decode as a job any thread may run beside the request that polls for
+        it, `GLTFLoader` hands its jobs to what it was given, and kyoten's platform owns the set. Every kind of long
+        work shares it, so its size is stated once, a quarter of the cores and at least one, for a game to change. It is
+        a stopgap in one part: the threads are kyoten's own isolates until kama's held job and KR-320 land, which then
+        replace them behind the same call. A program that hands a loader nothing decodes inside `load()`, as today.
+      - **(B) Each package starts its own,** as `@kama/gpu` does for pipelines. A program of `@kama/graphics` alone
+        writes nothing, but the sets do not know of each other, and each is sized as if it were the only one.
+      - **(C) Wait for kama's held job.** Nothing is thrown away, and nothing decodes off the thread until it lands.
+    - **On the web** the browser decodes a JPEG off the page's thread already, and a single-threaded build starts no
+      thread, so each option is native alone there.
 
 ## A draft for the walk-through (2026-11-04)
 
@@ -266,6 +317,11 @@ run can both hold.
 
 ## Decided
 
+- **2026-12-27, the owner: work that outlives a frame runs off the calling thread wherever it can, an image's decode
+  first.** "decoding on a separate thread makes sense to me when possible. I'm sure we would do other work like that in
+  parallel on other threads as well... the point of kyoten is to by highly parallel." It answers what GFX-2 left open
+  for a native JPEG ([rendering.md](rendering.md) § Decided, 2026-12-27). **Left open:** whose threads they are,
+  question 11.
 - **2026-11-04, the owner: the four phases, in order, with Output read-only (question 1).**
   - **The phases:** Input → Update → Constraints → Output, always in that order, as the owner defines them in
     *What the vision asks*.
