@@ -581,7 +581,9 @@ fn void meshColliders(ref Tally t) {
 
     // A square of two triangles, each a primitive with its own three vertices, as a file splits a corner where its normal
     // or its material changes: two corners are in both, one written -0 in the second. A third triangle has two corners
-    // that are not numbers, which are at no place, so each is handed over for the backend to refuse.
+    // that are not numbers, which are at no place, so each is handed over for the backend to refuse; and a square with one
+    // such corner between its good ones still shares those. The last's second primitive joins its own vertices in an order
+    // of its own, and names one it does not have.
     Physics<FakeBackend> e = world();
     float32 none = nanOf();
     DynamicArray<ModelPrimitive> split = DynamicArray.empty();
@@ -592,9 +594,21 @@ fn void meshColliders(ref Tally t) {
     DynamicArray<ModelPrimitive> broken = DynamicArray.empty();
     broken.add(item: joined(at: corners(a: F32Vec3.of(x: none, y: 0.0, z: 0.0), b: F32Vec3.of(x: none, y: 0.0, z: 0.0), c: F32Vec3.zero()),
                             indices: DynamicArray.empty(), topology: ModelTopology::Triangles));
+    DynamicArray<ModelPrimitive> torn = DynamicArray.empty();
+    torn.add(item: joined(at: corners(a: F32Vec3.zero(), b: F32Vec3.of(x: none, y: 0.0, z: 0.0), c: F32Vec3.of(x: 1.0, y: 0.0, z: 0.0)),
+                          indices: DynamicArray.empty(), topology: ModelTopology::Triangles));
+    torn.add(item: joined(at: corners(a: F32Vec3.zero(), b: F32Vec3.of(x: 0.0, y: 0.0, z: 1.0), c: F32Vec3.of(x: 1.0, y: 0.0, z: 0.0)),
+                          indices: DynamicArray.empty(), topology: ModelTopology::Triangles));
+    DynamicArray<uint32> turned = DynamicArray.empty();
+    turned.add(item: 2); turned.add(item: 1); turned.add(item: 0); turned.add(item: 0); turned.add(item: 1); turned.add(item: 3);
+    DynamicArray<ModelPrimitive> ownParts = DynamicArray.empty();
+    ownParts.add(item: joined(at: row(from: 0.0, count: 3), indices: DynamicArray.empty(), topology: ModelTopology::Triangles));
+    ownParts.add(item: joined(at: row(from: 10.0, count: 3), indices: give turned, topology: ModelTopology::Triangles));
     DynamicArray<ModelMesh> seams = DynamicArray.empty();
     seams.add(item: ModelMesh.of(name: "square", primitives: give split));
     seams.add(item: ModelMesh.of(name: "broken", primitives: give broken));
+    seams.add(item: ModelMesh.of(name: "torn", primitives: give torn));
+    seams.add(item: ModelMesh.of(name: "own", primitives: give ownParts));
     Assets<Model> seamed = Assets::<Model>.empty();
     seamed.hold(asset: Asset::<Model>.at(slot: 0), file: Model.of(meshes: give seams));
     string whySeam = given(p: ref e, models: seamed, me: 1, collider: drawn(shape: ColliderShape::TriangleMesh, slot: 0, mesh: 0), at: plain);
@@ -608,8 +622,19 @@ fn void meshColliders(ref Tally t) {
     if (whySeam.isEmpty()) { whySeam = given(p: ref e, models: seamed, me: 2, collider: drawn(shape: ColliderShape::TriangleMesh, slot: 0, mesh: 1), at: plain); }
     isize apart = e.solver().lastPoints().length();
     if (whySeam.isEmpty() && apart != 3) { whySeam = "two corners that are not numbers were joined, ${apart} vertices handed over"; }
+    if (whySeam.isEmpty()) { whySeam = given(p: ref e, models: seamed, me: 3, collider: drawn(shape: ColliderShape::TriangleMesh, slot: 0, mesh: 2), at: plain); }
+    string past = "";
+    foreach (uint32 i in e.solver().lastIndices()) { past = past + "${i} "; }
+    if (whySeam.isEmpty() && past != "0 1 2 0 3 2 ") { whySeam = "corners either side of one that is not a number were not joined: the indices ${past}"; }
     t.verdict(name: "physics: triangles that meet share their corners however the file splits them, so a backend knows a floor's inner edges, and a corner that is not a number is joined to none",
               why: whySeam);
+
+    string whyOwn = given(p: ref e, models: seamed, me: 4, collider: drawn(shape: ColliderShape::TriangleMesh, slot: 0, mesh: 3), at: plain);
+    string owned = "";
+    foreach (uint32 i in e.solver().lastIndices()) { owned = owned + "${i} "; }
+    if (whyOwn.isEmpty() && owned != "0 1 2 5 4 3 3 4 4294967295 ") { whyOwn = "handed the indices ${owned}"; }
+    t.verdict(name: "physics: a triangle mesh's second primitive has its indices moved to its own vertices, and one past them left past the mesh's, for the backend to refuse",
+              why: whyOwn);
 
     // Refused: no mesh named, one whose file is not held, one past its file's meshes, and one the backend makes nothing of.
     Physics<FakeBackend> r = world();

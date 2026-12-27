@@ -434,8 +434,14 @@ unsafe fn void colliderSources(ref Tally t) {
     string shaped = madeOf(c: fromDrawn.madeFrom(written: false, named: Optional::None, drawn: box));
     string bare = madeOf(c: hull.madeFrom(written: false, named: Optional::None, drawn: Optional::None));
     string boxed = madeOf(c: Collider.make().madeFrom(written: false, named: Optional::None, drawn: dust));
+    string gone = madeOf(c: fromDrawn.madeFrom(written: false, named: Optional::None, drawn: Optional::None));
     t.verdict(name: "Collider.madeFrom: a hull whose entity draws a shape, or nothing, and a box beside a model's mesh, are each made from no mesh",
-              why: shaped == "none" && bare == "none" && boxed == "none" ? "" : shaped + "; " + bare + "; " + boxed);
+              why: shaped == "none" && bare == "none" && boxed == "none" && gone == "none" ? "" : shaped + "; " + bare + "; " + boxed + "; " + gone);
+
+    Collider square = fromDrawn;
+    square.shape = ColliderShape::Box;
+    t.verdict(name: "Collider.model: a hull's is the file its mesh is in, and a box's names none, whatever mesh it was made from before",
+              why: fromDrawn.model() == Asset::<Model>.at(slot: 0) && square.model() == Asset::<Model>.none() ? "" : "a box still names its file, or a hull does not");
 
     LoadRefusals modNo = LoadRefusals.make();
     bool none = noModelMesh(lifted: kitMesh(path: "models/kit.glb", mesh: "crate"), no: modNo).isNone();

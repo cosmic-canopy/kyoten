@@ -1315,6 +1315,14 @@ fn void meshCases(ref Tally t) {
                    && twoDensities == 2 ? ""
                    : "250 kg/m³ moved at ${light} and ${lightAgain}, 500 at ${kept}, the hull made ${twoDensities} times");
 
+    // A second mesh's hull, of a cube 2 m across, 8 m³: the first's bodies are still of the first.
+    SharedShapeId bigHull = hullOf(j: ref j, points: corners(half: F32Vec3.of(x: 1.0, y: 1.0, z: 1.0)));
+    float32 small = speedOf(j: ref j, shape: hullShape(shared: cubeHull, scale: F32Vec3.one(), density: 500.0));
+    float32 big = speedOf(j: ref j, shape: hullShape(shared: bigHull, scale: F32Vec3.one(), density: 500.0));
+    t.verdict(name: "jolt: each mesh's hull is its own, whichever was made last: a 1 m cube's is 500 kg beside a 2 m cube's 4,000",
+              why: near(a: small, b: 2.0, within: 0.0001) && near(a: big, b: 0.25, within: 0.0001) ? ""
+                   : "1,000 N·s moves the small one at ${small} and the big one at ${big}");
+
     // What Jolt makes no hull or triangles of, and what it makes a shape with no volume of.
     DynamicArray<F32Vec3> line = DynamicArray.empty();
     line.add(item: F32Vec3.zero());
