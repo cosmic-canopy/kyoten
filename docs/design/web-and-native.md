@@ -318,6 +318,10 @@ From [../research/kama-for-engines.md](../research/kama-for-engines.md) §§ 2�
     guard fails a run whose named browsers reach no count. Beside it, `tools/fetch-browsers.sh` takes its folder from
     `tools/browsers.mjs dir`, since under msys2 its `$HOME` was msys2's own, where nothing looked (2 cases). 13
     mutations, each caught.
+    **One exception** (the owner, 2026-12-26, "Linux for this package (Recommended)"): `@kama/image`'s browser legs run on
+    Linux's runner. They ask a browser to decode a JPEG and need no WebGPU, which is why the others left Linux; its
+    runners are the plentiful ones, where macOS's dropped several jobs that week; and both pinned browsers decode with a
+    libjpeg-turbo of their own on every system.
   - **No machine of the owner's is a CI runner; each runs the full suite when needed** (the owner, 2026-12-08,
     question 15 of the sixty-sixth session, asked when the Linux box, always on with an RTX 4090, was proposed as a
     self-hosted runner: "non of these boxes should be considered CI runners... But they CAN run the full suite when

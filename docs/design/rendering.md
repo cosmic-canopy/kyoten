@@ -7852,3 +7852,54 @@ the chat that day.
     not, so its rule on junk holds until the owner says otherwise.
   - **The gate is faster:** the sweep runs in a part for each processor and the gate adds the parts up. 54 s here, where
     it took 113 s with half the decodes.
+- **2026-12-26, the owner: a JPEG on the web, IMG-4's step 9: its four questions** (asked as the step started, the Linux
+  box's, the browsers and the peers read at source: Chromium `8e16fc372d15`, Firefox `9addff35c7f3`, WebKit
+  `5aa2b0cf5a9f`, Brave `ae3cd857c10b`, MapLibre GL JS `337ebb0049c3`, Flutter `df2f99c347cf`, and the HTML spec as of
+  the day).
+  - **The pixels come back through a `VideoFrame`, and no other way** ("VideoFrame only (Recommended)", asked again
+    after "is this only for tests? is videoframe slower? shoudl we offer both? or is option 1 th production answer?").
+    `createImageBitmap` decodes, `new VideoFrame(bitmap)` holds the picture and `copyTo` reads it. Where a browser gives
+    a page no `VideoFrame`, the request is `Unsupported`, never a picture that may be altered.
+    - **Why not a 2D canvas and `getImageData`,** which emscripten's preload plugins and Squoosh use: browsers change
+      what it reads, against fingerprinting. Brave flips the low bit of some samples unless its protection is off
+      (`brave_session_cache.cc`'s `PerturbPixels`). Firefox adds noise in private windows and under Strict protection
+      (`nsRFPService::RandomizePixels`, `RFPTargetsDefault.inc`'s `CanvasRandomization`), and gives a placeholder with
+      `privacy.resistFingerprinting`. WebKit adds noise under its own policy (`CanvasNoiseInjection.cpp`). MapLibre's
+      terrain was drawn wrong by it in Safari's private browsing, and it reads through a `VideoFrame` where a test of
+      the canvas finds it altered (its #3185).
+    - **Corrected the same day:** the question said Firefox's noise is in its default protections. It is in private
+      windows and under Strict alone; an ordinary window's list (`RFPTargetsDefaultBaseline.inc`) holds
+      `EfficientCanvasRandomization`, which `getImageData` does not act on, as its source reads. The reason stands on
+      the rest.
+    - **What it asks of a browser:** Chrome 94, Firefox 130 or Safari 16.4 (MDN's compatibility data), each older than
+      the browser's WebGPU.
+    - **Its time,** from Chromium's source: a frame wraps the bitmap's memory with no copy (`video_util.cc`'s
+      `CreateFromSkImage`) and `copyTo` is one pass. Not measured when it was asked; the step's probe measures it.
+    - **Rejected:** both, the canvas where no `VideoFrame` is, two paths for browsers with no WebGPU; `ImageDecoder`,
+      which Safari has only since 27.3 and Chromium answers in the file's own YUV planes. **Left to GFX-2,** as decided
+      on 2026-11-14: the browser's picture copied straight to the GPU, with no read back.
+  - **kama checks the file before the browser is asked** ("kama checks first (Recommended)"). The native decoder's own
+    code reads the markers, tables and scan headers to the end marker, so a cut or malformed file is refused for the
+    same reason at the same byte on every leg, and a bad code inside a scan's data alone is the browser's. With
+    `partial`, the browser is given the file with its missing end marker added, and `isPartial()` is true wherever the
+    end was missing, since a browser does not say how far it got.
+    - **Why:** left to themselves they disagree. Chromium fails a JPEG whose data has all come and does not finish
+      (`jpeg_image_decoder.cc`'s `Decode`, `SetFailed`), and `createImageBitmap` then rejects; Firefox's source draws
+      what it has. Neither says what was wrong.
+    - **Rejected:** the browser's verdict alone, as three.js and Flutter take it.
+  - **Bytes after a restart marker past a scan's last MCU are read past in a file of one scan, and refused in a file of
+    several** ("Read past if one scan (Recommended)"; step 7e's open question, above). RFC 2435 § 3.1.9 tells of them:
+    "Some existing hardware codecs generate extra lines at the bottom of a video frame", and an Arecont IP camera's
+    owner of files "full of restart markers" with garbage after the last (libjpeg-turbo #157). libjpeg-turbo, both
+    browsers, wuffs and zune-jpeg read past them; stb_image refuses them. In a file of one scan nothing after it can
+    change the picture. In a file of several the bytes may be a table whose marker was damaged, and the loss would be
+    silent.
+    - **Rejected:** always read past, as libjpeg-turbo does, for that silent loss; and refused as before, where the web
+      draws the file.
+  - **`@kama/image`'s browser legs run on Linux's runner** ("Linux for this package (Recommended)"), an exception to
+    web-and-native.md § Decided, 2026-12-08's question 14, recorded there.
+  - **Settled with them, as decided already** (`@kama/image`'s decisions 1 and 9): an Exif orientation and an ICC
+    profile are never applied. The options cannot say so everywhere: `imageOrientation: "none"` is not in the HTML spec,
+    whose values are "from-image" and "flipY"; Chromium counts it a deprecation, and WebKit takes it and applies the
+    orientation all the same (`ImageBitmapOptions.h`'s `resolvedImageOrientation`). So the browser is given the file
+    without those segments, only a JFIF's and an Adobe marker's kept, which its colour model reads.
