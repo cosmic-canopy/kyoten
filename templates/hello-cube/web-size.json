@@ -450,6 +450,15 @@
       "js": 22341,
       "code": 409208,
       "why": "KYR-10's c5a and c5b (the 103rd session; content-delivery-tool.md § Decided, 2026-12-26, both built entries): a .gltf's other files, each listed in its model's manifest entry (26cb913), then asked with it, gathered in the generated world and handed to the model's reader (31ce85a). The hello cube names no model, but links the manifest's entries, the asset table and the platform's loop, which names each line the world says by its own file. 165 B more in the wasm at c5a and 12 B more at c5b, the JS unchanged, against the entry before, measured at each commit."
+    },
+    {
+      "date": "2026-12-26",
+      "kama": "0.9.1232+g94f35abb",
+      "emcc": "7.0.4",
+      "wasm": 387154,
+      "js": 22302,
+      "code": 409456,
+      "why": "KYR-10's c6 (the 104th session; content-delivery-tool.md § Decided, 2026-12-26, question 51 and its built entry): each file read as the kinds that want it where its bytes are, natively on the loader thread and on the page between frames, and handed back with its kind hidden. The hello cube names no file, so it hands the platform no reads and links none of the reading, only the ask that carries what a file is wanted as and the arrivals that carry its reads. 287 B more in the wasm and 39 B less in the JS, against the entry before, measured on the bump to kama-graphics 90cba3f, which moved neither."
     }
   ]
 }
