@@ -463,6 +463,18 @@ fn DynamicArray<float32> row(float32 from, isize count) {
     return give at;
 }
 
+// Three corners as a primitive's positions.
+fn DynamicArray<float32> corners(F32Vec3 a, F32Vec3 b, F32Vec3 c) {
+    DynamicArray<float32> at = DynamicArray.empty();
+    at.add(item: a.x); at.add(item: a.y); at.add(item: a.z);
+    at.add(item: b.x); at.add(item: b.y); at.add(item: b.z);
+    at.add(item: c.x); at.add(item: c.y); at.add(item: c.z);
+    return give at;
+}
+
+// A float that is not a number.
+fn float32 nanOf() { return bitcast<float32>(0x7FC00000ui32); }
+
 // The model at slot 7: `crate`, a quad of four vertices and six indices, then a triangle with no indices; `wire`, four
 // points joined by lines alone; and `flag`, a triangle and four points no triangle joins.
 fn Assets<Model> kit() {
@@ -566,6 +578,38 @@ fn void meshColliders(ref Tally t) {
     }
     t.verdict(name: "physics: a triangle mesh is its mesh's triangles, each primitive's joined to its own vertices, one with no indices three by three, and its points and lines left out",
               why: whyJoined);
+
+    // A square of two triangles, each a primitive with its own three vertices, as a file splits a corner where its normal
+    // or its material changes: two corners are in both, one written -0 in the second. A third triangle has two corners
+    // that are not numbers, which are at no place, so each is handed over for the backend to refuse.
+    Physics<FakeBackend> e = world();
+    float32 none = nanOf();
+    DynamicArray<ModelPrimitive> split = DynamicArray.empty();
+    split.add(item: joined(at: corners(a: F32Vec3.zero(), b: F32Vec3.of(x: 1.0, y: 0.0, z: 1.0), c: F32Vec3.of(x: 1.0, y: 0.0, z: 0.0)),
+                           indices: DynamicArray.empty(), topology: ModelTopology::Triangles));
+    split.add(item: joined(at: corners(a: F32Vec3.of(x: -0.0, y: -0.0, z: 0.0), b: F32Vec3.of(x: 0.0, y: 0.0, z: 1.0), c: F32Vec3.of(x: 1.0, y: 0.0, z: 1.0)),
+                           indices: DynamicArray.empty(), topology: ModelTopology::Triangles));
+    DynamicArray<ModelPrimitive> broken = DynamicArray.empty();
+    broken.add(item: joined(at: corners(a: F32Vec3.of(x: none, y: 0.0, z: 0.0), b: F32Vec3.of(x: none, y: 0.0, z: 0.0), c: F32Vec3.zero()),
+                            indices: DynamicArray.empty(), topology: ModelTopology::Triangles));
+    DynamicArray<ModelMesh> seams = DynamicArray.empty();
+    seams.add(item: ModelMesh.of(name: "square", primitives: give split));
+    seams.add(item: ModelMesh.of(name: "broken", primitives: give broken));
+    Assets<Model> seamed = Assets::<Model>.empty();
+    seamed.hold(asset: Asset::<Model>.at(slot: 0), file: Model.of(meshes: give seams));
+    string whySeam = given(p: ref e, models: seamed, me: 1, collider: drawn(shape: ColliderShape::TriangleMesh, slot: 0, mesh: 0), at: plain);
+    string square = "";
+    foreach (uint32 i in e.solver().lastIndices()) { square = square + "${i} "; }
+    if (whySeam.isEmpty() && !(square == "0 1 2 0 3 1 " && e.solver().lastPoints().length() == 4
+                               && e.solver().lastPoints()[3] == F32Vec3.of(x: 0.0, y: 0.0, z: 1.0))) {
+        isize handed = e.solver().lastPoints().length();
+        whySeam = "handed ${handed} vertices and the indices ${square}";
+    }
+    if (whySeam.isEmpty()) { whySeam = given(p: ref e, models: seamed, me: 2, collider: drawn(shape: ColliderShape::TriangleMesh, slot: 0, mesh: 1), at: plain); }
+    isize apart = e.solver().lastPoints().length();
+    if (whySeam.isEmpty() && apart != 3) { whySeam = "two corners that are not numbers were joined, ${apart} vertices handed over"; }
+    t.verdict(name: "physics: triangles that meet share their corners however the file splits them, so a backend knows a floor's inner edges, and a corner that is not a number is joined to none",
+              why: whySeam);
 
     // Refused: no mesh named, one whose file is not held, one past its file's meshes, and one the backend makes nothing of.
     Physics<FakeBackend> r = world();

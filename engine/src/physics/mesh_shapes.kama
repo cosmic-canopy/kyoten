@@ -5,8 +5,14 @@
 // A primitive's `position` is glTF's, three values a vertex. A strip or a fan was made the triangle list as its file was
 // read (`ModelTopology`), so triangles are the one topology read here; points and lines have none, and only a hull reads
 // them.
+//
+// Triangles that meet share their corners. A file splits a vertex wherever its normal, its texture coordinates or its
+// material changes, and a solver tells a floor's inner edges, which nothing may catch on, by the vertices two triangles
+// share: on Jolt a crate slid over a flat floor of split triangles stops in half the distance, thrown up off its edges. So
+// each place is one vertex, however many of the file's are there, matched exactly, since a model may be made small and
+// scaled up by its entity.
 
-import { std::math::F32Vec3, std::collections::DynamicArray, kyoten::frame::ModelMesh, kyoten::frame::ModelPrimitive,
+import { std::math::F32Vec3, std::collections::DynamicArray, std::collections::SortedMap, kyoten::frame::ModelMesh, kyoten::frame::ModelPrimitive,
          kyoten::frame::ModelTopology, kyoten::frame::ModelAttribute, ColliderShape };
 
 export { MeshTriangles, MeshKey, pointsOf, trianglesOf };
@@ -70,26 +76,57 @@ fn DynamicArray<F32Vec3> pointsOf(const ref ModelMesh mesh) {
     return give points;
 }
 
+// Where a vertex is, by which a mesh's are joined. A zero is one place, whichever its sign.
+type value Place implements Equatable<This>, Comparable<This> {
+    F32Vec3 at;
+
+    public ctor of(F32Vec3 at) { this.at = at; }
+
+    // Whether it is one: each of its values a finite number. A backend refuses a mesh with a vertex at none.
+    public const fn bool isAny() {
+        F32Vec3 none = this.at - this.at;
+        return none.x == 0.0 && none.y == 0.0 && none.z == 0.0;
+    }
+
+    public const fn bool equals(const ref Place other) { return this.at == other.at; }
+
+    public const fn Ordering compareTo(const ref Place other) {
+        if (this.at.x != other.at.x) { return this.at.x < other.at.x ? Ordering::Less : Ordering::Greater; }
+        if (this.at.y != other.at.y) { return this.at.y < other.at.y ? Ordering::Less : Ordering::Greater; }
+        if (this.at.z != other.at.z) { return this.at.z < other.at.z ? Ordering::Less : Ordering::Greater; }
+        return Ordering::Equal;
+    }
+}
+
 // Every triangle of `mesh`, its primitives' in their order, a primitive with no indices joining its vertices three by
-// three.
+// three, and the vertices at one place joined as one, whichever primitives they are in.
 fn MeshTriangles trianglesOf(const ref ModelMesh mesh) {
     MeshTriangles t = MeshTriangles.empty();
+    SortedMap<Place, uint32> placed = SortedMap.empty();
     foreach (const ref ModelPrimitive p in mesh.primitives().iterConst()) {
         if (p.topology() != ModelTopology::Triangles) { continue; }
-        uint32 first = cast<uint32>(t.vertexList.length());
-        addPoints(primitive: p, into: ref t.vertexList);
-        isize n = 0;
-        if (p.indices().length() == 0) {
-            isize joined = t.vertexList.length() - cast<isize>(first);
-            while (n < joined) {
-                t.indexList.add(item: first + cast<uint32>(n));
-                n = n + 1;
+        DynamicArray<F32Vec3> own = DynamicArray.empty();
+        addPoints(primitive: p, into: ref own);
+        // Each of its vertices' place among the mesh's.
+        DynamicArray<uint32> joined = DynamicArray.empty();
+        foreach (F32Vec3 v in own) {
+            Place at = Place.of(at: v);
+            if (at.isAny() && placed.contains(key: at)) {
+                joined.add(item: placed.getRef(key: at));
+                continue;
             }
+            uint32 next = cast<uint32>(t.vertexList.length());
+            t.vertexList.add(item: v);
+            joined.add(item: next);
+            if (at.isAny()) { placed.put(key: at, value: next); }
+        }
+        if (p.indices().length() == 0) {
+            foreach (uint32 i in joined) { t.indexList.add(item: i); }
             continue;
         }
-        while (n < p.indices().length()) {
-            t.indexList.add(item: first + p.indices()[n]);
-            n = n + 1;
+        foreach (uint32 i in p.indices()) {
+            // An index past its vertices stays past the mesh's, for the backend to refuse.
+            t.indexList.add(item: cast<isize>(i) < joined.length() ? joined[cast<isize>(i)] : 0xFFFFFFFFui32);
         }
     }
     return give t;
