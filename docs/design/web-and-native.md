@@ -608,6 +608,45 @@ From [../research/kama-for-engines.md](../research/kama-for-engines.md) §§ 2�
   watch:** Windows' second part took 3 h 22 min on `d0ee8d0`, Linux's second 4 h 14 min, and Linux's first 4 h 38 min
   on `8c093f2`, each the next to shape, or to shorten by the entry of 2026-12-13's part (1), the groups several at a
   time on one runner.
+- **2026-12-27, shaped again: macOS's two jobs made three, and why the gate grew** (the 105th session). On `82c934a`,
+  run 52065272357, macOS's second part met the step's 330 minutes in `physical`, every case that ran passing, and its
+  first took 317. The owner asked why the Mac takes so long, whether GitHub's queue is in the time, and whether to move
+  to GitLab or Bitbucket or buy a Mac mini as a runner.
+  - **The queue is not in it:** each of the run's 8 jobs started 0.1 minutes after it was made. GitHub's notice that
+    macOS jobs may queue is printed on every run; what the shortage has cost is a job given no runner and dropped.
+  - **macOS is not the slowest, step for step,** between Linux and Windows on most. In seconds, from the step-times notices, two weeks apart:
+
+    | Step | macOS, `ff266db` to `82c934a` | Linux | Windows |
+    |---|---|---|---|
+    | `kama check` on the engine and its tests | 243 to 1,088 | 202 to 1,000 | 239 to 1,212 |
+    | `requires` | 854 to 6,030 | 1,738 to 4,778 | 1,480 to 11,088 |
+    | `physical` | 453 to over 3,512 | 864 to 3,079 | 685 to 5,741 |
+    | `refusal` | 225 to 979 | 245 to 677 | 228 to 1,196 |
+
+  - **What macOS alone carries is the browser legs** (2026-12-08, question 14): `browser` 9,081 s, and most of what
+    `example` (5,401 s, 1,182 on Linux) and `template` (1,998 s, 737) take there, about 4 of its 10.8 hours.
+  - **What grew on every platform is, in large part, kama's front end,** which each build and each check runs whole, on
+    one core: `kama check` is nothing else, and the hello cube's takes 112 s alone on the Windows box, 749 MB at its
+    peak. A stack sampled 28 times over a fixture game's check was writing a generic type's instance in 17. That game, 1,829
+    lines of its own, becomes 193,148 lines of C, which clang then compiles. Filed as KY-100. A runner's other
+    cores, two on macOS and three on Linux and Windows, wait through the front end, since the groups run one after
+    another. Its share of a whole build on a runner is not yet measured, and is the first thing to measure for
+    KYR-13's next part.
+  - **Three jobs,** about 225 minutes each from these times: (1) `browser`, `template`, `bare`, `refusal` and `fence`;
+    (2) `example`, `requires`, `schedule` and `drawn`; (3) the engine's half with `spin`, `staged`, `physical` and
+    `hooked`. A push holds 9 jobs, three of the five macOS runners an organization has at once. **A stopgap:** what
+    replaces it is KYR-13's groups several at a time on one runner, KY-100's fix, and the browser legs tried on Linux's
+    runners. **Set aside:** four jobs, about 175 minutes, which leave one macOS runner to every other repository.
+  - **Other hosts, read 2026-12-27 at their own docs, for the owner's question:** GitLab's hosted macOS runners are a
+    beta for its Premium and Ultimate plans and its open source program, an M1 at 6 compute minutes a minute and an M2
+    Pro at 12, where its free plan has 400 a month; Bitbucket's cloud runners are Linux alone, macOS only on one's own
+    Mac; GitHub's M2 Pro runner costs $0.102 a minute, and larger runners are not free for a public repository.
+  - **A Mac of the owner's as a runner:** the M4 ran the gate in 70.6 minutes at `fe74319` where GitHub's took 159, 2.25
+    times as fast, so today's 10.8 hours would take it about 4.8, one push at a time, longer than the three jobs beside
+    each other. GitHub's docs recommend self-hosted runners for private repositories alone, since a fork's pull request
+    can run code on them, and kyoten is public. **Put to the owner,** with the recommendation to wait for the two fixes
+    above and measure again; their rule that no machine of theirs is a runner (2026-12-08, question 15) stands until
+    then.
 - **2026-12-13, the owner: `@kama/graphics` moves to 0.2.0, and kyoten names `^0.2.0`** (asked once `DirectionalLight`'s
   aim was built, rendering.md § Decided, 2026-12-13, since its `target()` shipped in 0.1.0: "0.2.0 now (Recommended)").
   Replacing `target()`/`targetMut()` breaks code written against 0.1.0, and kama's caret range admits a break only in

@@ -39,8 +39,8 @@ jobs:
     name: gate (${{ matrix.name }}, part ${{ matrix.part }})
     strategy:
       fail-fast: false
-      # A job for each line of tools/gate-parts.txt, written `name: <leg>, part: <n>` as the gate reads it. macOS's two
-      # both fetch the pinned browsers, so a group with a browser leg runs it in whichever job holds it.
+      # A job for each line of tools/gate-parts.txt, written `name: <leg>, part: <n>` as the gate reads it. macOS's
+      # three each fetch the pinned browsers, so a group with a browser leg runs it in whichever job holds it.
       matrix:
         include:
           - { os: ubuntu-26.04, name: linux-x64, part: 1, shell: bash, legs: '0' }
@@ -51,6 +51,7 @@ jobs:
           - { os: windows-2025, name: windows-x64, part: 4, shell: 'msys2 {0}', legs: '0' }
           - { os: macos-26, name: macos-arm64, part: 1, shell: bash, legs: '1' }
           - { os: macos-26, name: macos-arm64, part: 2, shell: bash, legs: '1' }
+          - { os: macos-26, name: macos-arm64, part: 3, shell: bash, legs: '1' }
     runs-on: ${{ matrix.os }}
     defaults:
       run:
