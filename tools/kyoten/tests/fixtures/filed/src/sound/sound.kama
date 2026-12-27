@@ -2,14 +2,15 @@
 // § Decided, 2026-12-19, questions 17, 20 and 21). A clip names a file and, under the key `backing`, a second; an echo,
 // which elects no `default ctor`, is read whole. Each shows the slot of the file each field names, and a field the
 // records leave out names no file. A clip's files are read from their kind's store, which holds each before the
-// first step (content-delivery-tool.md § Decided, 2026-12-20, questions 22 and 23). A splash shows how the scene is
+// first step (content-delivery-tool.md § Decided, 2026-12-20, questions 22 and 23), and its add hook reads them there as
+// its row is made (physics.md § Decided, 2026-12-26), beside the store of a kind no record names a file of. A splash shows how the scene is
 // loading, each time it moves, reading `Loading` in Output, drawn from before the first step, as it appears alone at
 // load (2026-12-21, questions 28 and 29).
 
-import { core::println, kyoten::frame::Asset, kyoten::frame::Assets, kyoten::frame::Bytes, kyoten::frame::Handle,
+import { core::println, kyoten::frame::Asset, kyoten::frame::Assets, kyoten::frame::Bytes, kyoten::frame::Model, kyoten::frame::Handle,
          kyoten::frame::Loading, kyoten::frame::LevelLoad, kyoten::frame::Time };
 
-export { Clip, Echo, Splash, Seal, SealRefused, showClip, showEcho, hearClip, showSplash, sealed, unsealed };
+export { Clip, Echo, Splash, Seal, SealRefused, showClip, showEcho, clipMade, hearClip, showSplash, sealed, unsealed };
 
 // Two files a component names, with defaults, laid over its default.
 @generate(Serializable, Deserializable)
@@ -55,6 +56,16 @@ fn void hearClip(const ref Clip c, const ref Assets<Bytes> files, Handle me) {
     isize clip = heldLength(files: files, file: c.clip);
     isize under = heldLength(files: files, file: c.under);
     println(s: "heard: slot ${slot} clip ${clip} B backing ${under} B");
+}
+
+// A clip's add hook: what its files hold as its row is made, once they are in; and how many models the game holds, which
+// names none, so the world keeps an empty store of them, and nothing that reads one.
+fn void clipMade(const ref Clip c, const ref Assets<Bytes> files, const ref Assets<Model> models, Handle me) {
+    uint32 slot = me.slot();
+    isize clip = heldLength(files: files, file: c.clip);
+    isize under = heldLength(files: files, file: c.under);
+    isize held = models.slots().length();
+    println(s: "made: slot ${slot} clip ${clip} B backing ${under} B, ${held} models");
 }
 
 // Output's own state: the counts the splash last showed, none at first.

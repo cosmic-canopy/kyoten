@@ -1326,11 +1326,13 @@ unsafe fn void hookOf(const ref string module, const ref string c, HookOn on, co
             no.add(where: code, what: "hook `${path}`, `${c}`'s `${event}`, takes `ref ${written}`: " + runs + ", " + never + ": send in a processor");
             ok = false;
         }
-        // A row's files are sure to have arrived only in a step's processors: a hook runs as a row is made, before the
-        // first step's wait, or later where a row may be made before its files arrive (content-delivery-tool.md
-        // § Decided, 2026-12-20, question 23).
-        if (params[i].access() == Access::AssetStore) {
-            no.add(where: code, what: "hook `${path}`, `${c}`'s `${event}`, takes `const ref ${written}`: " + runs + ", where the files a row names are not sure to have arrived: read a kind's store in a processor");
+        // An add hook runs as its row is made, once each file its tree names is in (content-delivery-tool.md § Decided,
+        // 2026-12-21, question 28), so it may read a kind's store (physics.md § Decided, 2026-12-26). A row taken out may
+        // take its files with it, and a value sent may name a file no row waited for.
+        if (params[i].access() == Access::AssetStore && on != HookOn::Added) {
+            string why = valued ? "a value hook runs as a value is delivered, and a file it names may not be in yet: read a kind's store in a processor"
+                                : "a remove hook runs as a row is taken out, and the files it named may go with it: read a kind's store in its `onAdd`, or in a processor";
+            no.add(where: code, what: "hook `${path}`, `${c}`'s `${event}`, takes `const ref ${written}`: " + why);
             ok = false;
         }
         // How each tree is loading is Output's alone (content-delivery-tool.md § Decided, 2026-12-21, question 29).

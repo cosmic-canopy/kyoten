@@ -50,9 +50,13 @@ unsafe fn void hookedTests(ref Tally t, ref Setup s) {
          words: allOf(a: "hook `mishooked::sim::peeks`, `L`'s `onAdd`, takes `const ref CurrentValue<A>`", b: "outside a step", c: "in a processor"));
     says(t: t, name: "mishooked: a hook sending a component is refused: it runs outside a step, where no phase's end delivers a send", r: mis,
          words: allOf(a: "hook `mishooked::sim::rings`, `M`'s `onAdd`, takes `ref SendValue<M>`", b: "no phase's end delivers a send", c: "send in a processor"));
-    // A kind's store (content-delivery-tool.md § Decided, 2026-12-20, question 23).
-    says(t: t, name: "mishooked: a hook reading a kind's store is refused: a row's files are sure to have arrived only in a step's processors", r: mis,
-         words: allOf(a: "src/sim/sim.kama: hook `mishooked::sim::filedHook`, `S`'s `onAdd`, takes `const ref Assets<Bytes>`: a hook runs as a row is made or removed, outside a step, where the files a row names are not sure to have arrived: read a kind's store in a processor", b: "", c: ""));
+    // A kind's store (content-delivery-tool.md § Decided, 2026-12-20, question 23; physics.md § Decided, 2026-12-26).
+    check(t: t, name: "mishooked: an add hook reading a kind's store is not refused: its row is made only once its files are in",
+          ok: !mis.says(what: "`mishooked::sim::filedHook`"), why: mis.said());
+    says(t: t, name: "mishooked: a remove hook reading a kind's store is refused, naming where to read it", r: mis,
+         words: allOf(a: "src/sim/sim.kama: hook `mishooked::sim::unfiled`, `S`'s `onRemove`, takes `const ref Assets<Bytes>`: a remove hook runs as a row is taken out, and the files it named may go with it: read a kind's store in its `onAdd`, or in a processor", b: "", c: ""));
+    says(t: t, name: "mishooked: a value hook reading a kind's store is refused, naming where to read it", r: mis,
+         words: allOf(a: "src/sim/sim.kama: hook `mishooked::sim::refiled`, `U`'s `onValueReceived`, takes `const ref Assets<Bytes>`: a value hook runs as a value is delivered, and a file it names may not be in yet: read a kind's store in a processor", b: "", c: ""));
     // How each tree is loading (content-delivery-tool.md § Decided, 2026-12-21, question 29).
     says(t: t, name: "mishooked: a hook reading how each tree is loading is refused: Output's processors alone read it", r: mis,
          words: allOf(a: "src/sim/sim.kama: hook `mishooked::sim::loadingHook`, `T`'s `onAdd`, takes `const ref Loading`: how each tree is loading follows the network's and the disk's timing, so only Output's processors read it", b: "", c: ""));

@@ -222,6 +222,17 @@ unsafe fn void filedTests(ref Tally t, ref Setup s) {
                    + printed(ran: ran, line: "heard: slot 6 clip 1500000 B backing 11 B"));
     t.verdict(name: "filed: a field naming no file finds none in its kind's store",
               why: printed(ran: ran, line: "heard: slot 4 clip -1 B backing -1 B"));
+    // An add hook reading a kind's store (physics.md § Decided, 2026-12-26): a row's files are each in as it is made, a tree
+    // of its own later the same; and a kind no record names a file of has an empty store, and nothing that reads one.
+    t.verdict(name: "filed: an add hook reads each file its row names from its kind's store, as the row is made",
+              why: printed(ran: ran, line: "made: slot 0 clip 12 B backing 11 B, 0 models") + printed(ran: ran, line: "made: slot 6 clip 1500000 B backing 11 B, 0 models")
+                   + inOrder(ran: ran, first: "made: slot 0 ", later: "filed: frame 1, at step 1"));
+    t.verdict(name: "filed: and finds none for a field naming no file, and each file of a tree that appears alone",
+              why: printed(ran: ran, line: "made: slot 4 clip -1 B backing -1 B, 0 models") + printed(ran: ran, line: "made: slot 9 clip 9 B backing -1 B, 0 models"));
+    string world = read(path: s.fixture(at: "filed/src/filed.world.generated.kama"));
+    t.verdict(name: "filed: a kind only an add hook reads has an empty store in the world, and neither an inbox nor a reader",
+              why: world.contains(substring: "Assets<Model> store_Model = Assets.empty();") && !world.contains(substring: "landed_Model")
+                   && !world.contains(substring: "ModelReader") ? "" : "it holds it otherwise: " + world);
     // While the files load (content-delivery-tool.md § Decided, 2026-12-21, questions 28 and 29): `splash`, placed
     // eighth, names no file and appears alone, so it is made at load and drawn at step -1, before any file is in, its
     // Output processor reading `Loading`; `tardy`, placed ninth and alone, appears once its own file is in.
