@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-26, the 103rd session's end)
+## Where it stands (2026-12-26, the 104th session's end)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -1133,6 +1133,41 @@ laid out c5:
   (`abb6260`).
 - **kama's `dev`** moved from `4f159f99` to `4359d16e`, four commits of CI and its roadmap (KR-731's
   ThreadSanitizer leg, KR-727 claimed by the Linux box), so the pin stays 0.9.1232.
+
+**The 104th session** took kama-graphics' texture switch, built c6, the loader thread, and ran c5's mutations:
+- **CI first.** Run 51983415796 on `7fe5ddf` was green on seven of its 8 jobs, macOS's part 2 cancelled by GitHub with
+  no runner acquired. The times are in the Next below.
+- **The bump to kama-graphics `90cba3f`** (`7307f78`; content-delivery-tool.md § Decided, 2026-12-26, its built entry
+  under question 47): `ModelReader` turns the loader's texture decode off, and the library names each map in its own
+  words. The engine's cases went from 1,781 to 1,784, and the tool's thirteen groups passed, 870 cases.
+- **Question 51, the owner: (D), a file read on the loader thread lands itself** ("yes, record it and build c6 once
+  the bump is committed"; `e63f907`). (A), a typed channel of the world's own, had been recommended first, and hung at
+  close and on one thread when probed.
+- **c6** (`7992de1`; its built entry under question 51): each file read as the kinds that want it, with the files it
+  names, where its bytes are, natively on the loader thread and on the web on the page between frames, `FileGathering`
+  moved there with the read. The platform holds the contract `AnswerReader`, never the type, so a game that names no
+  file links none of the reading. The engine's cases went from 1,787 to 1,819, the tool's thirteen groups passed, 873
+  cases, and `browser:meshed` 45 in Edge, Firefox and Chrome for Testing. What it settled is listed in its entry for
+  the owner to object to, and was put to them at the session's end: `AssetKind` requires `Sendable`, a close waits for
+  the one read under way, a file naming a refused one goes unsaid, and an ask before `readThrough` is refused natively
+  too.
+- **The mutations,** the bump's 9, c5's and c6's 40, have all run, on worktrees. They led to cases for what they
+  showed unheld (`f06acd7`, `a278fc3`, `3dba392`) and took out two pieces of dead code, a line of
+  `FileGathering.refused` and the hash cache's check of a kept model's names. Each count is in its built entry. The
+  engine's cases are 1,821 and `requires:modeled`'s 51; the whole suite has not run on the last of these commits here,
+  which is CI's.
+- **The web code:** the hello cube's goes from 409,208 B to 409,456 B, and fps's from 951,502 B to 960,679 B, 1,659 B
+  of it the bump's, each written with its reason (fps `88140d5`).
+- **Filed: KY-99,** a by-value `foreach` over move-only elements refused as if the array had no iterator, kama's
+  KR-740.
+- **Pushed at the owner's word** ("yes you can push and get things ready for next session"): fps `88140d5`, then
+  kyoten's commits from `e63f907`, `.siblings` recording fps there.
+- **The readying:** kama's `dev` is at `623e72a0`, ten commits past `44a4739d`, one of code, 0.9.1345, for its
+  MemorySanitizer leg, the rest its tests, CI and roadmap. None is KR-532's, so the pin stays 0.9.1232. **KR-742,
+  filed there, is a use after free in safe code**: a `Shared`, `Weak` or `Owned` of a contract assigned from a field
+  or an element with no `copy` takes no count. kyoten's own code has none, its handles to contracts, all in
+  `engine/src/platform/draw.kama`, copied or given in so many words; write `copy` or `give` there until it is fixed.
+  The four packages are level with their origins at `.siblings`' commits, and this session's worktrees are removed.
 
 **Next:**
 - **First, CI's run on the 104th session's push**, a red one fixed first: its 8 jobs, each part's step times read
