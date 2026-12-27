@@ -664,6 +664,59 @@ From [../research/kama-for-engines.md](../research/kama-for-engines.md) §§ 2�
     `hooked`; (3) `physical`, `staged`, `spin`, `fence` and `browser`. On a runner as slow as this one that is under 4
     hours. Its second part had taken 4 h 36 min on `7fe5ddf`, so it was the next to meet the limit. A push holds 10
     jobs, three of them Linux's. **A stopgap,** as macOS's three are, and replaced by the same.
+- **2026-12-27, the gate shortened: what the audit found, one build playing many runs, and the tool's tests several at a
+  time** (the 105th session, on the owner's order above, and their word on reading its first findings: "We should be able
+  to run multiple tests in a single 'game' as well so we dont' have to build each individually. we DEFINITELY need to do
+  what we did with kama and split the work between processors and such").
+  - **What the audit found,** from CI's step times on `82c934a` and a trace of two fixtures here:
+    1. **The same check run twice:** the engine by `kama check`, by `fence:engine` and by `kyoten check` again; its tests
+       checked by kama, then built by it; the tool's checked on every job; and fps checked by the gate after its tests.
+    2. **One program compiled again and again.** `kyoten run` has kama analyze the whole program, write its C and link it
+       each time, changed or not: a second run of an unchanged `physical` took 133 s, 118 of them kama's and about 2 the
+       game's. `physical` did it 14 times, `staged` 9 natively, `spin` 7.
+    3. **The engine asked about by every game.** What components and processors the engine holds takes kama 172 s of one
+       core to answer, the same answer for each of some 25 fixtures. It was nearly all of what a fixture that is only
+       generated cost: `hooked` took 98 s on Linux, 133 on macOS and 177 on Windows.
+    4. **Five games built to be run once,** `requires`, `children`, `aimed`, `live` and `drawn`, each driving a world by
+       hand from its own `main`.
+    5. **The packages' C,** 262 of a game's 460 objects, compiled again by each fixture and by each of a fixture's builds,
+       to the same bytes.
+    6. **Pages built again for each browser and each run:** `browser` opens 8 pages 26 times, and builds 26.
+    No two fixtures were found to hold the same thing under two names. What several do repeat is drawing on the page:
+    `spin`, `bare`, `meshed`, the hello cube and fps each open their own there.
+  - **Built:**
+    - **Each check once,** `fence:engine` holding the engine's.
+    - **One build plays every run that changes content alone.** A game reads its content as it starts, so the tests build
+      it once a mode (`Setup.buildToPlay`) and run that program for each case (`play`), a fixture's own records holding
+      every prefab its cases place. Of the 45 times the fixtures below had kama build a native program, 14 are left:
+      `physical` 14 to 3, `staged` 9 to 2, `spin` 7 to 2, `modeled` 3 to 1, `meshed` 3 to 2, `filed` 3 to 2, and the five games'
+      6 to 2. A game's builds of one mode are written at one path and each program moved aside, so the second reuses the
+      first's objects, the packages' C among them.
+    - **The five games are one,** the `worlds` fixture: a module and a file each, the program's argument naming the world
+      to run, and the content's `app` written for it. Four orders between one world's movers and the next's are stated,
+      since the tool refuses two processors that write one component unordered. The group `requires` is now `worlds` and
+      `content` (`filed`, `modeled` and `meshed`), and `drawn` is gone into `worlds`. An entry elsewhere naming
+      `requires:live` or the `children` fixture means that world.
+    - **The engine asked about once a job,** before the units, its answer lent to each game as it is installed. The tool
+      takes one only under the hash of the kama and the sources it was asked of. A unit that has kama asked again fails,
+      `spin`'s own cases, which erase it, aside.
+    - **The tool's tests several at a time** (`tools/pool.sh`), the entry of 2026-12-09's part (1): each fixture's cases a
+      unit, its own process, as many at once as the machine has cores, and memory at 2,200 MB each, the longest first.
+      Two units that build or write one folder never run together, the folders read from the manifests, a fixture's path
+      dependencies among them. The compilers share the cores, at least two a build, since kama keeps no object at one.
+      Each unit's output is printed whole as it ends, with the seconds it took, which CI's step times list. As kama's
+      `run_tests.sh` does, but for its fifo: a pipe that outlives its writers has hung a suite under msys2 (KR-382).
+    - **The packages' C objects kept between CI's runs** (`tools/objects.sh`), one archive a job: kama takes an object again
+      only where its command, its compiler and the content of every file it read are what its stamp says, so one from
+      another commit is compiled again where it must be. A stamp leaves out the system's own headers, so an archive is
+      kept for each version of a runner's image. **A stopgap:** what replaces it is kama keeping a package's objects once
+      for every project (KY-101), as Cargo, Go and Zig do.
+  - **What it gives up:** a scenario of `physical`, or one of the five worlds, is no longer compiled as a game holding its
+    own components alone, so code generated wrong only where a game has bodies and no meshes, say, is seen by
+    `physical`'s own build, `worlds` and fps, and no longer by a build for each case.
+  - **What stays, and what it waits on** (KY-100, KY-101): kama analyzing a whole program for each build; a page built
+    again for each browser and each run, since a built page cannot be opened again; and each game compiling the
+    packages' C for itself.
 - **2026-12-13, the owner: `@kama/graphics` moves to 0.2.0, and kyoten names `^0.2.0`** (asked once `DirectionalLight`'s
   aim was built, rendering.md § Decided, 2026-12-13, since its `target()` shipped in 0.1.0: "0.2.0 now (Recommended)").
   Replacing `target()`/`targetMut()` breaks code written against 0.1.0, and kama's caret range admits a break only in

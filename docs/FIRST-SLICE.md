@@ -1200,6 +1200,14 @@ laid out c5:
 - **Pushed at the owner's word** ("yes to the push. and get things ready for next session as well when we wrap this"):
   kama-jolt `a897e0c`, fps `4b9ef4b`, then kyoten's commits from `f535b2e`, rebased on the Linux box's two docs commits,
   `.siblings` recording both.
+- **The gate shortened, at the owner's order** ("shorten the test runs first", "we should audit what we test";
+  web-and-native.md § Decided, 2026-12-27, its built entry). The same check no longer runs twice; a fixture is built
+  once a mode and that program played for each case, 45 native builds become 14; the five games `requires`, `children`,
+  `aimed`, `live` and `drawn` are one, `worlds`, and the group `requires` is `worlds` and `content`; kama is asked
+  about the engine once a job; the tool's tests run several at a time (`tools/pool.sh`); and CI keeps the packages' C
+  objects from run to run (`tools/objects.sh`). **Filed: KY-101.** No case is dropped, and none leaves a platform.
+- **KYR-94's question is answered** (question 52, the owner's (A), "yes drop models after use"): a model's data dropped
+  once every user it has is made. Not built.
 - **The readying:** kama's `dev` is at `656d0ac1`, 0.9.1359, with KR-740 (KY-99, `44e65bb7`) and KR-742, the use after
   free (`45dd81db`), both fixed there. KR-532's arc has not ended, so the pin stays 0.9.1232. The four packages are level
   with their origins at `.siblings`' commits, and this session's worktrees are removed.
@@ -1207,12 +1215,17 @@ laid out c5:
 **Next:**
 - **First, CI's run on the 105th session's push**, a red one fixed first: its 9 jobs, macOS's three among them for the
   first time, each part's step times read against the 330-minute limit.
-- **Then CI's time,** KYR-13's groups several at a time on one runner, recommended before part 4 since every push waits
-  on it: first the front end's share of a whole build measured on each runner, and how many run at once in macOS's
-  7 GB (one front end peaks at 749 MB on the hello cube); `browser` never beside `spin` or `bare`, nor beside any group
-  building a fixture it builds (`filed` and `meshed`, `requires`' too). Beside it, the browser legs tried on Linux's
-  runners, the plentiful ones: on the Linux box Chrome for Testing drew headless on SwiftShader, and Firefox
+- **Then the gate's new times,** each unit's own in the step-times notices: `tools/gate-parts.txt` dealt again from them,
+  a job fewer a platform where they allow it, and `KYOTEN_GATE_JOBS` set for a runner that wants another number than
+  its cores and memory give. **What is left is kama's:** its front end (KY-100), and a built page opened again without
+  building it, a program nothing changed in not built again, and a package's objects kept once a machine (KY-101), the
+  first of which takes the `browser` group, macOS's longest, from 26 builds to 8. Beside it, the browser legs tried on
+  Linux's runners, the plentiful ones: on the Linux box Chrome for Testing drew headless on SwiftShader, and Firefox
   wanted a display and lost its device under Xvfb copying a 600 by 400 canvas (rendering.md § Decided, 2026-12-13).
+- **On another machine, after pulling,** delete the five fixture folders git leaves behind with their old output,
+  `requires`, `children`, `aimed`, `live` and `drawn` under `tools/kyoten/tests/fixtures/`, each one's links in
+  `.kama/deps` first, since they lead to the engine and the packages.
+- **KYR-94,** a model's data dropped once it is used, small, before or beside part 4.
 - **Then KYR-10's part 4,** a model placed whole: `"model": <path>`, its nodes that entity's children, laid over by
   name, from `GLTF.scene()`, and records saying its collision (`collide`), laid out from the code first.
 - **`@kama/jolt` 0.1.2 is ready to publish from the Mac** (kama-jolt `a897e0c`, its JOLT-17), with `Shape.scaled`, which

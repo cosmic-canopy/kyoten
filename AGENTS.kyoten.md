@@ -38,6 +38,8 @@ compare and measure, then ask.
 | `tools/gate-parts.txt`, `tools/parts.sh` | the gate dealt to CI's jobs (web-and-native.md § Decided, 2026-12-13): a line a job, the leg, the part and the tool's tests' groups it runs, `engine` naming the one that runs the engine's half and the steps after the tool's tests. `KYOTEN_GATE_PART=<leg>/<n>` runs that line alone, and unset, as on a machine, the gate runs everything. The gate fails a leg whose parts run a group twice or never, and a part ci.yml's matrix does not run, so a leg loses a job by merging two lines and dropping the matrix's entry |
 | `.github/workflows/ci.yml` | CI, KYR-13's first part (web-and-native.md § Decided, 2026-12-08): `tools/test.sh` on GitHub's hosted runners, Linux, Windows and macOS, dealt to several jobs a leg by `tools/gate-parts.txt` (2026-12-13), on `main`'s newest commit, a newer push cancelling the run before it and a change to docs alone running nothing, the native legs on a software adapter and the browser legs in the pinned browsers, Edge and Chrome as installed left out by name (`KAMA_BROWSERS_INSTALLED=0`), each first running `tools/fixtures/page`, one line printed, so a browser that cannot start says so in minutes. Each FAIL line is an annotation, readable without signing in, carrying the output printed after it (`.github/annotate.awk`) |
 | `.siblings`, `tools/siblings.sh` | the commits of the repositories kyoten builds beside, the four packages and the example games, which CI checks out (`checkout`). `overrides` writes `kama_workspace.local.json`, each package checked out overridden with its checkout, and `overridden`, which the gate runs, fails naming that command unless it is so. The gate warns when a checkout here differs (`check`), as `tools/kama` warns of the compiler, and `record` writes the commits checked out once each is clean and pushed. Moving one is a commit of kyoten's |
+| `tools/pool.sh` | the tool's tests run several at once, each fixture its own process, never two on one folder (web-and-native.md § Decided, 2026-12-27) |
+| `tools/objects.sh` | the packages' C objects kept from one run of CI to the next, a stopgap for KY-101 (web-and-native.md § Decided, 2026-12-27) |
 | `tools/fetch-browsers.sh` | the pinned browsers, Chrome for Testing and Firefox, fetched for this platform into `$KAMA_BROWSERS`, else `~/browsers`: CI, or a new machine |
 | `tools/defender-exclusions.ps1` | Windows Defender's exclusions for the build output, run once a Windows machine as administrator (§ Build) |
 | `tools/kyoten/` | the `kyoten` tool, package `@kyoten/cli`, built with `-o kyoten`: it writes a game's generated kama from its records, then runs kama (`generate`, `check`, `build`, `run`, `clean`). Its tests are one program in `tools/kyoten/tests/`, run on the fixture games there |
@@ -150,33 +152,35 @@ or rebuilt from here.
   each `out/` folder that kyoten, a worktree of it beside it, and each `kama-*` package beside it build into, never a
   checkout or its sources, and ends with what Defender holds. Run it again after cloning a package beside kyoten.
 
-**`tools/test.sh` is the suite** (§ Rules). It runs `kama check` on the engine and its tests program, then the
-engine's tests (`engine/tests/`, one program), native debug and release and on wasm under node, debug and release,
-Jolt's adapter's tests (`physics_jolt/tests/`) the same way, and the 64 KiB frame guard, a quarter of the web's stack,
-which the engine pins at 256 KiB (`tools/fixtures/frame-guard`, a game whose 68 KB frame must be refused off Windows
-and whose 60 KB one must build, and `tools/fixtures/frame-guard-cxx`, whose 40 KB frame in C++ must build, since
-vendored C++ is held by its own suites), and
-the `kyoten` tool's tests (`tools/kyoten/tests/`, on its fixture games, natively and with two built for wasm, debug
+**`tools/test.sh` is the suite** (§ Rules). It runs the engine's tests (`engine/tests/`, one program), native debug and
+release and on wasm under node, debug and release, Jolt's adapter's tests (`physics_jolt/tests/`) the same way, and the
+64 KiB frame guard, a quarter of the web's stack, which the engine pins at 256 KiB (`tools/fixtures/frame-guard`, a
+game whose 68 KB frame must be refused off Windows and whose 60 KB one must build, and
+`tools/fixtures/frame-guard-cxx`, whose 40 KB frame in C++ must build, since vendored C++ is held by its own suites),
+and the `kyoten` tool's tests (`tools/kyoten/tests/`, on its fixture games, natively and with two built for wasm, debug
 and release, and spin drawn on the page in each browser `tools/browsers.mjs` names, debug and release, its frame held
 as the native one's; a run holding fewer than two frames a browser fails, and `tools/closure-names.mjs` holds the
 engine's JS to spin's release build), and `kyoten check` on the engine, which holds its modules to the simulation's
-fence, the tiers and the platform flags (KYR-53). Then the hello cube, `templates/hello-cube` (KYR-14), a test
-project of this repository and never skipped: the tool's tests build it through the tool and hold its frame natively
-with no window, debug and release, turned 15 steps later, and on the page in each browser, debug and release (a leg
-skipped fails, and so does a template that is not there), and the gate holds its own lines to its `lines.json`
+fence, the tiers and the platform flags (KYR-53). Then the hello cube, `templates/hello-cube` (KYR-14), a test project
+of this repository and never skipped: the tool's tests build it through the tool and hold its frame natively with no
+window, debug and release, turned 15 steps later, and on the page in each browser, debug and release (a leg skipped
+fails, and so does a template that is not there), and the gate holds its own lines to its `lines.json`
 (`tools/game-lines.mjs`) and its web code, built at `--release` as a player gets it, to its `web-size.json`
-(`tools/web-size.mjs`), both tools held first to crafted records. That build is named by its absolute path, and its
-JS must name its data file alone all the same, as kama names it since 0.9.1081 (KY-73, closed). A record is written
-on purpose, with its reason, by `tools/update-lines.sh` or `tools/update-web-size.sh`. Then each cloned example:
+(`tools/web-size.mjs`), both tools held first to crafted records. That build is named by its absolute path, and its JS
+must name its data file alone all the same, as kama names it since 0.9.1081 (KY-73, closed). A record is written on
+purpose, with its reason, by `tools/update-lines.sh` or `tools/update-web-size.sh`. Then each cloned example:
 `examples/games/fps`, the FPS demo (KYR-11), is built by the tool's tests and played by script (`example_tests.kama`,
 on `--input`), natively with no window, debug and release, and on the page in each browser, debug and release (a leg
-skipped fails), then checked through the tool and held to its own two records the same way, each in the example's
-own repository, and `examples/games/vr` is checked. The tool's tests take `--only <group>` for one group
-(`--only example` is fps alone), and `--groups` lists the groups in the order they run: the gate runs each as its own
-process and its own step, so CI's step times say what each group costs, holds the list itself, and fails a group whose
-run never reaches its tally. On CI each job runs the part of the gate `tools/gate-parts.txt` deals it. A leg with no `emcc` or `node`, or a
-game that is not cloned, is skipped, and says so. Run it from an interactive UCRT64 shell (`bash -lic`) so the wasm
-legs run.
+skipped fails), checked through the tool, then held to its own two records the same way, each in the example's own
+repository, and `examples/games/vr` is checked. The tool's tests take `--only <group>` for one group (`--only example`
+is fps alone) or `--only <group>:<fixture>` for one fixture, which `--groups` and `--fixtures` list. The gate runs each
+fixture as its own process, as many at once as the machine has cores and memory for (`tools/pool.sh`,
+`KYOTEN_GATE_JOBS` to say how many), prints each one's output whole with the seconds it took, holds the lists itself,
+and fails a fixture whose run never reaches its tally. **A fixture is built once a mode and that program played for
+each case** (`Setup.buildToPlay` and `play`), since a game reads its content as it starts: a new case adds a run, and a
+prefab to the fixture's own records where it needs one, never a build. On CI each job runs the part of the gate
+`tools/gate-parts.txt` deals it. A leg with no `emcc` or `node`, or a game that is not cloned, is skipped, and says so.
+Run it from an interactive UCRT64 shell (`bash -lic`) so the wasm legs run.
 
 **Every wasm leg runs a debug build and a release build,** here and in every package, as every native leg does (the
 owner, 2026-11-17, [design/rendering.md](docs/design/rendering.md) § Decided): since kama 0.9.966 a wasm release runs

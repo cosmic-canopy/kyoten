@@ -206,6 +206,21 @@ jobs:
           done <<< "$list"
           exit "$status"
 
+      # The packages' C objects of this job's last run, put back where each build looks for them (tools/objects.sh, which
+      # says why one from another commit is never linked wrong): a stopgap until kama keeps a package's objects once
+      # for every project (KY-101). One archive a job and a version of the runner's image, since a stamp leaves out the
+      # system's own headers. A run's archive is a new one, and GitHub drops the ones not read lately past 10 GB.
+      - name: The runner's image
+        id: image
+        run: echo "version=${ImageVersion:-none}" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v6
+        with:
+          path: objects.tar
+          key: objects-${{ matrix.name }}-${{ matrix.part }}-${{ steps.image.outputs.version }}-${{ github.run_id }}
+          restore-keys: objects-${{ matrix.name }}-${{ matrix.part }}-${{ steps.image.outputs.version }}-
+      - name: The packages' C objects, restored
+        run: bash tools/objects.sh restore ../objects.tar
+
       # Each FAIL line is also an annotation as it is printed, carrying the run's own output after it
       # (.github/annotate.awk; GitHub keeps ten a step), so a failure can be read, and worked on, while the gate runs.
       - name: The gate, tools/test.sh
@@ -213,6 +228,18 @@ jobs:
         run: |
           set -o pipefail
           tools/test.sh 2>&1 | tee ../gate.log | awk -v title="gate (${{ matrix.name }}, part ${{ matrix.part }})" -f .github/annotate.awk
+
+      # Kept from a red run too, and from one the time limit stopped.
+      - name: The packages' C objects, kept
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: bash tools/objects.sh keep ../objects.tar
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        with:
+          path: objects.tar
+          key: objects-${{ matrix.name }}-${{ matrix.part }}-${{ steps.image.outputs.version }}-${{ github.run_id }}
 
       # What failed, as annotations, which anyone can read without signing in: a setup step's last lines when the gate
       # never started, else the gate's FAIL lines and its last lines; and the gate's end in the summary.

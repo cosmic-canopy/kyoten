@@ -22,9 +22,9 @@
 #     where there is one fails); then the engine's JS held to the spin
 #     fixture's release build by tools/closure-names.mjs. The same program builds templates/hello-cube through the
 #     tool and holds the hello cube's frame (template_tests.kama): natively with no window, debug and release,
-#     turned 15 steps later, and on the page in each browser named, debug and release, never skipped;
-#   - `kyoten check engine/kama.json`: the engine held to the simulation's fence, its tiers and the platform flags
-#     (KYR-53), then `kama check`;
+#     turned 15 steps later, and on the page in each browser named, debug and release, never skipped.
+#     Its `fence:engine` holds the engine to the simulation's fence, its tiers and the platform flags (KYR-53), then
+#     runs `kama check` on it, the one place a leg does;
 #   - tools/web-size.mjs and tools/game-lines.mjs, a game's ratchets, held to crafted records;
 #   - `templates/hello-cube`, the hello cube (the first slice's step 10, KYR-14; examples.md § Decided, 2026-12-07),
 #     a test project in this repository: its own lines held to its lines.json (tools/game-lines.mjs) and its web
@@ -32,7 +32,7 @@
 #     (tools/web-size.mjs), Closure held to have run over it and its JS to name its data file alone;
 #   - each example game that is cloned under examples/games/: `examples/games/fps`, the FPS demo (KYR-11), built
 #     and played by script by the tool's tests above (example_tests.kama), natively and in each browser named,
-#     debug and release, then checked through the tool and held to its own two records the same way;
+#     debug and release, after a check through the tool, then held to its own two records the same way;
 #     `examples/games/vr` checked. A game that is not cloned is skipped, and says so.
 #
 # The browser legs run in each browser tools/browsers.mjs names; KAMA_BROWSER_LEGS=0 leaves every one out, each skip
@@ -188,93 +188,203 @@ gateCase "each step's time is from its start to the next's, the last's to the ga
 gateCase "a step the output ends in is still going, as when CI's time limit stops the gate" \
     $'100 s  one\ntwo: started at 100 s, still going when the output ended' \
     "$(printf '== one (at 0 s)\n== two (at 100 s)\nok   y\n' | stepTimes)"
+gateCase "a unit run beside others is listed with the time it says, and the step it is part of goes on" \
+    $'70 s  one:a\n100 s  units\n10 s  after\n110 s  in all' \
+    "$(printf '== units (at 0 s)\n== one:a, ran 70 s beside others (at 80 s)\nok   x\n== after (at 100 s)\n== the gate'"'"'s end (at 110 s)\n' | stepTimes)"
 gateCase "a line like a step's with no time is not one, and a carriage return is dropped" \
     $'9 s  one\n1 s  two\n10 s  in all' \
     "$(printf '== one (at 0 s)\r\n== no time\n== two (at 9 s)\r\n== the gate'"'"'s end (at 10 s)\r\n' | stepTimes)"
 
-# `toolGroups <log folder> <tests program> <its arguments…>` runs the kyoten tool's tests a group at a time, each its
-# own process and its own step, so CI's step times say what each group costs, in the order the program names them
-# (`--groups`, whose list the gate also holds, below, so a group the program drops fails). Each group's output is
-# printed, kept in its own log and appended to `tool-tests.log`, which the gate's counts read; a group whose run does
-# not reach its tally line fails, as does a program that names none. Its groups run one after another, each its cost on
-# each leg of CI, and a part of the gate (KYOTEN_GATE_PART, above) runs the ones it holds alone.
-toolGroups() {
-    local dir="$1" prog="$2" groups g n=0 total=0
-    shift 2
-    : > "$dir/tool-tests.log"
-    groups="$("$prog" --groups)" || groups=""
-    for g in $groups; do
-        total=$((total + 1))
-        runs "$g" || continue
-        n=$((n + 1))
-        step "the kyoten tool's tests: $g"
-        logged "the tool's tests, $g" "$dir/tool-tests-$g.log" "$prog" "$@" --only "$g"
-        cat "$dir/tool-tests-$g.log" >> "$dir/tool-tests.log"
-        if ! grep -Eq "^kyoten tool tests, only $g: [0-9]+ cases, [0-9]+ failed" "$dir/tool-tests-$g.log"; then
-            echo "FAIL the tool's tests, $g: the run never reached its tally, \`kyoten tool tests, only $g: <n> cases\`"
-            failed=1
-        fi
-    done
-    if [ "$total" = 0 ]; then
-        echo "FAIL the tool's tests named no group: \`--groups\` failed or printed none"
+# The pool the tool's tests run in (tools/pool.sh), crafted: what runs at once, what never does, and how each unit's end
+# is told. A crafted unit notes when it starts and ends in `order`.
+. tools/pool.sh
+poolUnit() {
+    echo "starts $1" >> "$OUT/crafted-pool/order"
+    echo "$1 says one"
+    case "$1" in
+        *:exits) exit 3 ;;
+        *:killed) sh -c 'kill -9 $PPID' ;;
+        # The shell that would leave its status, one above, killed instead: msys2's ps has no -o, and its /proc has ppid.
+        *:lost) sh -c 'if [ -r "/proc/$PPID/ppid" ]; then kill -9 "$(cat "/proc/$PPID/ppid")"; else kill -9 $(ps -o ppid= -p "$PPID"); fi' ;;
+        *:long) sleep 1 ;;
+    esac
+    echo "$1 says two"
+    echo "ends $1" >> "$OUT/crafted-pool/order"
+}
+poolSaid() { echo "$1 ended with $3: $(tr '\n' ',' < "$2")"; }
+# `poolCase <width> <list>`: the crafted units run, then the order they started and ended in.
+poolCase() {
+    rm -rf "$OUT/crafted-pool"; mkdir -p "$OUT/crafted-pool"
+    printf '%b' "$2" > "$OUT/crafted-pool/list"
+    POOL_TICK=0.1 poolRun "$1" "$OUT/crafted-pool" "$OUT/crafted-pool/list" poolUnit poolSaid
+    tr '\n' ',' < "$OUT/crafted-pool/order"
+}
+gateCase "one unit at a time runs them in the list's order, each printed whole as it ends" \
+    $'g:long ended with 0: g:long says one,g:long says two,\ng:b ended with 0: g:b says one,g:b says two,\nstarts g:long,ends g:long,starts g:b,ends g:b,' \
+    "$(poolCase 1 'g:long x\ng:b y\n')"
+gateCase "two units that share a folder never run at once, and one that shares none runs beside the first" \
+    "starts g:long,starts g:c,ends g:c,ends g:long,starts g:b,ends g:b," \
+    "$(poolCase 3 'g:long x\ng:b y x\ng:c z\n' | tail -n 1)"
+gateCase "a unit's own exit status is told, and the rest run on" \
+    $'g:exits ended with 3: g:exits says one,\ng:b ended with 0: g:b says one,g:b says two,' \
+    "$(poolCase 1 'g:exits x\ng:b y\n' | head -n 2)"
+gateCase "a unit killed ends with 137, and the rest run on" \
+    $'g:killed ended with 137: g:killed says one,\ng:b ended with 0: g:b says one,g:b says two,' \
+    "$(poolCase 1 'g:killed x\ng:b y\n' 2>/dev/null | head -n 2)"
+gateCase "a unit that is gone and left no status ends with 137, and the rest run on" \
+    $'g:lost ended with 137\ng:b ended with 0' \
+    "$(poolCase 1 'g:lost x\ng:b y\n' 2>/dev/null | sed -n 's/^\(g:[a-z]* ended with [0-9]*\):.*/\1/p')"
+gateCase "as many units run at once as there are cores, and no more than the free memory holds, never none" \
+    "4 3 1 1" "$(poolWidth 4 15000) $(poolWidth 3 7168) $(poolWidth 20 3000) $(poolWidth 4 900)"
+rm -rf "$OUT/crafted-pool"; mkdir -p "$OUT/crafted-pool/one" "$OUT/crafted-pool/two" "$OUT/crafted-pool/three"
+printf '{ "dependencies": { "kyoten": { "path": "../../../../../engine" }, "two": { "path": "../two" } } }\r\n' > "$OUT/crafted-pool/one/kama.json"
+printf '{ "dependencies": {\n "three": { "path": "../three" },\n "one": { "path": "../one" } } }\n' > "$OUT/crafted-pool/two/kama.json"
+printf '{ }\n' > "$OUT/crafted-pool/three/kama.json"
+gateCase "a unit's folders are its fixture's own and each fixture it depends on by path, and theirs, once each" \
+    "one two three|three|nowhere" \
+    "$(poolFolders "$OUT/crafted-pool" one)|$(poolFolders "$OUT/crafted-pool" three)|$(poolFolders "$OUT/crafted-pool" nowhere)"
+
+# `toolUnits <log folder> <fixtures> <tests program> <its arguments…>` runs the kyoten tool's tests, each fixture's cases
+# (`--fixtures`, whose list the gate also holds, below, so one the program drops fails) its own process, several at once:
+# KYOTEN_GATE_JOBS of them, else as many as this machine has room for (poolWidth). As each ends its output is printed
+# whole, kept in its own log and appended to `tool-tests.log`, which the gate's counts read, under a line saying how long
+# it ran, which CI's step times list; one whose run does not reach its tally line fails, as does a program that names
+# none. A part of the gate (KYOTEN_GATE_PART, above) runs the groups it holds alone.
+#
+# The longest first, so none is left running alone at the end; any other follows in the program's order.
+LONGEST="browser:filed example:fps browser:meshed browser:spin browser:bare template:hello-cube content:filed content:modeled staged:staged worlds:worlds spin:spin physical:physical content:meshed schedule:schedule bare:bare fence:engine"
+toolUnit() { "$toolProg" "${toolArgs[@]}" --only "$1"; }
+toolUnitEnded() {
+    local unit="$1" log="$2" status="$3" took="$4"
+    step "the kyoten tool's tests: $unit, ran $took s beside others"
+    cat "$log"
+    cat "$log" >> "$toolLogs/tool-tests.log"
+    if [ "$status" != 0 ]; then echo "FAIL the tool's tests, $unit: exit $status"; failed=1; fi
+    if ! grep -Eq "^kyoten tool tests, only $unit: [0-9]+ cases, [0-9]+ failed" "$log"; then
+        echo "FAIL the tool's tests, $unit: the run never reached its tally, \`kyoten tool tests, only $unit: <n> cases\`"
         failed=1
-    elif [ -z "$gatePart" ]; then
-        echo "ok   the tool's tests ran each of their $n groups"
-    else
-        echo "ok   the tool's tests ran the $n of their $total groups part $gatePart holds"
+    fi
+    # The engine's answer is lent to every fixture (tests/src/setup.kama), and spin's cases alone erase it to have kama
+    # asked: one asked again anywhere else is minutes lost in each fixture, and no case of theirs would notice.
+    if [ "$unit" != spin:spin ] && grep -q "^asked: kyoten, by " "$log"; then
+        echo "FAIL the tool's tests, $unit: kama was asked about the engine again, its lent answer not taken"
+        failed=1
     fi
 }
-# A tests program for the cases below: `--groups` names `one` and `two`, and a group's run prints a case and its tally.
-# FAKE_GROUPS replaces the list and FAKE_GROUPS_EXIT the listing's status, and FAKE_QUIET, FAKE_EXIT and FAKE_OTHER name
-# a group that prints nothing, exits 3, or tallies as another group.
-fakeGroups() {
-    if [ "$1" = --groups ]; then printf '%s' "${FAKE_GROUPS-$'one\ntwo\n'}"; return "${FAKE_GROUPS_EXIT:-0}"; fi
-    local g="" tallied
-    while [ $# -gt 0 ]; do [ "$1" = --only ] && g="$2"; shift; done
-    [ "$g" = "${FAKE_QUIET:-}" ] && return 0
-    tallied="$g"
-    [ "$g" = "${FAKE_OTHER:-}" ] && tallied=another
-    echo "ok   $g: a case, $g"
+toolUnits() {
+    local fixtures="$2" units u width cores n=0 total=0
+    toolLogs="$1"; toolProg="$3"
+    shift 3
+    toolArgs=("$@")
+    : > "$toolLogs/tool-tests.log"
+    : > "$toolLogs/tool-units.txt"
+    units="$("$toolProg" --fixtures | tr -d '\r')" || units=""
+    for u in $LONGEST; do grep -qxF "$u" <<< "$units" && echo "$u"; done > "$toolLogs/tool-order.txt" || true
+    for u in $units; do
+        total=$((total + 1))
+        grep -qxF "$u" "$toolLogs/tool-order.txt" || echo "$u" >> "$toolLogs/tool-order.txt"
+    done
+    while read -r u; do
+        runs "${u%%:*}" || continue
+        n=$((n + 1))
+        echo "$u $(poolFolders "$fixtures" "${u#*:}")" >> "$toolLogs/tool-units.txt"
+    done < "$toolLogs/tool-order.txt"
+    cores="$(poolCores)"
+    width="${KYOTEN_GATE_JOBS:-$(poolWidth "$cores" "$(poolFreeMB)")}"
+    if [ "$n" -gt 0 ]; then
+        step "the kyoten tool's tests, $width at a time"
+        # Each build's own C compilers: the cores shared out, and never one, at which kama keeps no object for the next.
+        (
+            failed=0
+            export KAMA_BUILD_JOBS="${KAMA_BUILD_JOBS:-$(((cores + width - 1) / width > 2 ? (cores + width - 1) / width : 2))}"
+            poolRun "$width" "$toolLogs" "$toolLogs/tool-units.txt" toolUnit toolUnitEnded
+            exit "$failed"
+        ) || failed=1
+    fi
+    if [ "$total" = 0 ]; then
+        echo "FAIL the tool's tests named no fixture: \`--fixtures\` failed or printed none"
+        failed=1
+    elif [ -z "$gatePart" ]; then
+        echo "ok   the tool's tests ran each of their $n fixtures"
+    else
+        echo "ok   the tool's tests ran the $n of their $total fixtures part $gatePart holds"
+    fi
+}
+# A tests program for the cases below: `--fixtures` names `one:a`, `one:b` and `two:c`, and a fixture's run prints a case
+# and its tally. FAKE_FIXTURES replaces the list and FAKE_LIST_EXIT the listing's status, and FAKE_QUIET, FAKE_EXIT and
+# FAKE_OTHER name one that prints nothing, exits 3, or tallies as another.
+fakeTests() {
+    if [ "$1" = --fixtures ]; then printf '%s' "${FAKE_FIXTURES-$'one:a\none:b\ntwo:c\n'}"; return "${FAKE_LIST_EXIT:-0}"; fi
+    local u="" tallied
+    while [ $# -gt 0 ]; do [ "$1" = --only ] && u="$2"; shift; done
+    [ "$u" = "${FAKE_QUIET:-}" ] && return 0
+    tallied="$u"
+    [ "$u" = "${FAKE_OTHER:-}" ] && tallied=another
+    echo "ok   $u: a case"
+    [ "$u" = "${FAKE_ASKED:-}" ] && echo "asked: kyoten, by fixtures/${u#*:}/kama.json"
     echo "kyoten tool tests, only $tallied: 1 cases, 0 failed"
-    [ "$g" = "${FAKE_EXIT:-}" ] && return 3
+    [ "$u" = "${FAKE_EXIT:-}" ] && return 3
     return 0
 }
-# `groupsRun [<part> <its list>]` runs them as the whole gate, or as that part, whatever part this run is.
-groupsRun() {
+# `unitsRun [<part> <its list>]` runs them one at a time, as the whole gate or as that part, whatever part this run is.
+unitsRun() {
     local part="${1:-}" list="${2:-}"
-    mkdir -p "$OUT/crafted-groups"
-    (failed=0; gatePart="$part"; gateRuns="$list"; toolGroups "$OUT/crafted-groups" fakeGroups a b; echo "failed=$failed") \
-        | sed -E 's/ \(at [0-9]+ s\)$//'
+    mkdir -p "$OUT/crafted-units"
+    (failed=0; gatePart="$part"; gateRuns="$list"; LONGEST="${FAKE_LONGEST:-}"; POOL_TICK=0.1; KYOTEN_GATE_JOBS=1
+     toolUnits "$OUT/crafted-units" "$OUT/crafted-pool" fakeTests a b; echo "failed=$failed") \
+        | sed -E 's/ \(at [0-9]+ s\)$//; s/, ran [0-9]+ s beside others$/, ran/'
 }
-gateCase "the tool's tests run a group at a time, each its own step, in the order the program names them" \
-    $'\n== the kyoten tool\'s tests: one\nok   one: a case, one\nkyoten tool tests, only one: 1 cases, 0 failed\n\n== the kyoten tool\'s tests: two\nok   two: a case, two\nkyoten tool tests, only two: 1 cases, 0 failed\nok   the tool\'s tests ran each of their 2 groups\nfailed=0' \
-    "$(groupsRun)"
-gateCase "each group's output is kept in one log, in the order they ran, for the gate's counts" \
-    $'ok   one: a case, one\nkyoten tool tests, only one: 1 cases, 0 failed\nok   two: a case, two\nkyoten tool tests, only two: 1 cases, 0 failed' \
-    "$(groupsRun > /dev/null; cat "$OUT/crafted-groups/tool-tests.log")"
-gateCase "a group whose run never reaches its tally fails, naming it" \
-    "FAIL the tool's tests, two: the run never reached its tally, \`kyoten tool tests, only two: <n> cases\`"$'\n'"failed=1" \
-    "$(FAKE_QUIET=two groupsRun | grep -E '^FAIL|^failed=')"
-gateCase "a group whose run tallies another group fails, naming it" \
-    "FAIL the tool's tests, two: the run never reached its tally, \`kyoten tool tests, only two: <n> cases\`"$'\n'"failed=1" \
-    "$(FAKE_OTHER=two groupsRun | grep -E '^FAIL|^failed=')"
-gateCase "a group that fails is named with its exit status" \
-    "FAIL the tool's tests, one: exit 3"$'\n'"failed=1" \
-    "$(FAKE_EXIT=one groupsRun | grep -E '^FAIL|^failed=')"
-gateCase "a tests program that names no group fails the run" \
-    "FAIL the tool's tests named no group: \`--groups\` failed or printed none"$'\n'"failed=1" \
-    "$(FAKE_GROUPS="" groupsRun)"
-gateCase "a tests program whose listing fails names no group, whatever it printed" \
-    "FAIL the tool's tests named no group: \`--groups\` failed or printed none"$'\n'"failed=1" \
-    "$(FAKE_GROUPS_EXIT=2 groupsRun)"
-gateCase "a part runs the groups it holds alone, in the order the program names them" \
-    $'\n== the kyoten tool\'s tests: two\nok   two: a case, two\nkyoten tool tests, only two: 1 cases, 0 failed\nok   the tool\'s tests ran the 1 of their 2 groups part leg/1 holds\nfailed=0' \
-    "$(groupsRun leg/1 "engine two")"
+gateCase "the tool's tests run each fixture's cases, its own process, in the order the program names them" \
+    $'\n== the kyoten tool\'s tests, 1 at a time\n\n== the kyoten tool\'s tests: one:a, ran\nok   one:a: a case\nkyoten tool tests, only one:a: 1 cases, 0 failed\n\n== the kyoten tool\'s tests: one:b, ran\nok   one:b: a case\nkyoten tool tests, only one:b: 1 cases, 0 failed\n\n== the kyoten tool\'s tests: two:c, ran\nok   two:c: a case\nkyoten tool tests, only two:c: 1 cases, 0 failed\nok   the tool\'s tests ran each of their 3 fixtures\nfailed=0' \
+    "$(unitsRun)"
+gateCase "the longest run first, a name the program does not have left out, and the rest in its order" \
+    $'== the kyoten tool\'s tests: two:c, ran\n== the kyoten tool\'s tests: one:a, ran\n== the kyoten tool\'s tests: one:b, ran' \
+    "$(FAKE_LONGEST="two:gone two:c" unitsRun | grep ', ran$')"
+gateCase "each run's output is kept in one log, for the gate's counts" \
+    "ok   one:a: a case|ok   one:b: a case|ok   two:c: a case|" \
+    "$(unitsRun > /dev/null; grep '^ok' "$OUT/crafted-units/tool-tests.log" | tr '\n' '|')"
+gateCase "a run that never reaches its tally fails, naming it" \
+    "FAIL the tool's tests, two:c: the run never reached its tally, \`kyoten tool tests, only two:c: <n> cases\`"$'\n'"failed=1" \
+    "$(FAKE_QUIET=two:c unitsRun | grep -E '^FAIL|^failed=')"
+gateCase "a run that tallies another fixture fails, naming it" \
+    "FAIL the tool's tests, two:c: the run never reached its tally, \`kyoten tool tests, only two:c: <n> cases\`"$'\n'"failed=1" \
+    "$(FAKE_OTHER=two:c unitsRun | grep -E '^FAIL|^failed=')"
+gateCase "a run that fails is named with its exit status" \
+    "FAIL the tool's tests, one:a: exit 3"$'\n'"failed=1" \
+    "$(FAKE_EXIT=one:a unitsRun | grep -E '^FAIL|^failed=')"
+gateCase "a run that has kama asked about the engine again fails, naming it, and spin's own does not" \
+    "FAIL the tool's tests, two:c: kama was asked about the engine again, its lent answer not taken"$'\n'"failed=1"$'\n'"failed=0" \
+    "$(FAKE_ASKED=two:c unitsRun | grep -E '^FAIL|^failed='
+       FAKE_FIXTURES=$'spin:spin\n' FAKE_ASKED=spin:spin unitsRun | grep -E '^FAIL|^failed=')"
+gateCase "a tests program that names no fixture fails the run" \
+    "FAIL the tool's tests named no fixture: \`--fixtures\` failed or printed none"$'\n'"failed=1" \
+    "$(FAKE_FIXTURES="" unitsRun)"
+gateCase "a tests program whose listing fails names no fixture, whatever it printed" \
+    "FAIL the tool's tests named no fixture: \`--fixtures\` failed or printed none"$'\n'"failed=1" \
+    "$(FAKE_LIST_EXIT=2 unitsRun)"
+gateCase "a part runs the groups it holds alone" \
+    $'== the kyoten tool\'s tests: two:c, ran\nok   the tool\'s tests ran the 1 of their 3 fixtures part leg/1 holds\nfailed=0' \
+    "$(unitsRun leg/1 "engine two" | grep -E ', ran$|^ok   the tool|^failed=')"
 gateCase "a part holding none of the program's groups runs none, and says so" \
-    "ok   the tool's tests ran the 0 of their 2 groups part leg/2 holds"$'\n'"failed=0" "$(groupsRun leg/2 engine)"
-gateCase "a part's tests program that names no group still fails" \
-    "FAIL the tool's tests named no group: \`--groups\` failed or printed none"$'\n'"failed=1" \
-    "$(FAKE_GROUPS="" groupsRun leg/1 "engine one")"
+    "ok   the tool's tests ran the 0 of their 3 fixtures part leg/2 holds"$'\n'"failed=0" "$(unitsRun leg/2 engine)"
+gateCase "a part's tests program that names no fixture still fails" \
+    "FAIL the tool's tests named no fixture: \`--fixtures\` failed or printed none"$'\n'"failed=1" \
+    "$(FAKE_FIXTURES="" unitsRun leg/1 "engine one")"
+
+# The packages' C objects CI keeps from run to run (tools/objects.sh), crafted: each comes back as it was, with what kama
+# judges it by, and a game's own never does.
+crafted="$OUT/crafted-objects"
+rm -rf "$crafted"; mkdir -p "$crafted/game/out/.kama-cache/app"
+for f in csrc__sdl.c.o csrc__sdl.c.o.stamp csrc__sdl.c.o.d main.o; do echo "$f" > "$crafted/game/out/.kama-cache/app/$f"; done
+gateCase "the packages' C objects kept are put back with their stamps, and a game's own are not" \
+    $'objects: kept 1\nobjects: restored 1\ncsrc__sdl.c.o csrc__sdl.c.o.d csrc__sdl.c.o.stamp csrc__sdl.c.o.stamp' \
+    "$(cd "$crafted" && "$ROOT/tools/objects.sh" keep ../crafted-objects.tar && rm -rf game \
+       && "$ROOT/tools/objects.sh" restore ../crafted-objects.tar \
+       && echo "$(cd game/out/.kama-cache/app && LC_ALL=C ls | tr '\n' ' ')$(cat game/out/.kama-cache/app/csrc__sdl.c.o.stamp)")"
+gateCase "a run with no archive kept restores none, and goes on" "objects: none kept"$'\n'"exit 0" \
+    "$(cd "$crafted" && "$ROOT/tools/objects.sh" restore no-such.tar; echo "exit $?")"
+gateCase "a folder with no object keeps an archive of none" "objects: kept 0"$'\n'"objects: restored 0" \
+    "$(rm -rf "$crafted/none"; mkdir -p "$crafted/none"; cd "$crafted/none" && "$ROOT/tools/objects.sh" keep ../none.tar && "$ROOT/tools/objects.sh" restore ../none.tar)"
 
 # The gate dealt to CI's jobs (tools/parts.sh, tools/gate-parts.txt): a part's line says what it runs, and each leg's
 # parts run each of the tool's tests' groups once and `engine` once, and name nothing else; CI's matrix runs each part
@@ -527,10 +637,12 @@ step "kama check"
 must "kama pkg install kama_workspace.json" quiet "$KAMA" pkg install kama_workspace.json
 # The engine's half, in the part that runs `engine` (tools/gate-parts.txt): its tests and Jolt's adapter's, natively
 # and on wasm, debug and release, and the frame guard.
+# The engine is checked once a leg, by the tool's tests' `fence:engine` (`kyoten check`, which runs `kama check` on it in
+# every configuration it has), and its tests by the four builds below, which analyze the same configurations, so a check
+# of their own runs only where the web's two builds do not (web-and-native.md § Decided, 2026-12-27, the audit).
 if runs engine; then
-    must "kama check engine/kama.json" "$KAMA" check engine/kama.json
     must "kama pkg install $TESTS/kama.json" quiet "$KAMA" pkg install "$TESTS/kama.json"
-    must "kama check $TESTS/kama.json" "$KAMA" check "$TESTS/kama.json"
+    [ "$wasm" = 1 ] || must "kama check $TESTS/kama.json" "$KAMA" check "$TESTS/kama.json"
 
     for mode in debug release; do
         step "engine tests, native, $mode"
@@ -876,9 +988,13 @@ fi
 TOOL=tools/kyoten
 step "the kyoten tool"
 must "kama pkg install $TOOL/kama.json" quiet "$KAMA" pkg install "$TOOL/kama.json"
-must "kama check $TOOL/kama.json" "$KAMA" check "$TOOL/kama.json"
 must "kama pkg install $TOOL/tests/kama.json" quiet "$KAMA" pkg install "$TOOL/tests/kama.json"
-must "kama check $TOOL/tests/kama.json" "$KAMA" check "$TOOL/tests/kama.json"
+# Each part builds both programs, whose builds analyze them; the check beside them, which reads a file nothing imports
+# too, runs once a leg.
+if runs engine; then
+    must "kama check $TOOL/kama.json" "$KAMA" check "$TOOL/kama.json"
+    must "kama check $TOOL/tests/kama.json" "$KAMA" check "$TOOL/tests/kama.json"
+fi
 tool_exe="$TOOL/out/kyoten$EXE"
 tool_tests="$TOOL/tests/out/kyotenclitests$EXE"
 tool_built=0
@@ -912,8 +1028,17 @@ if [ "$tool_built" = 1 ]; then
     else
         failed=1
     fi
-    # Each group its own process and step (toolGroups, above), so CI's step times say what each costs.
-    toolGroups "$OUT" "$tool_tests" "$tool_exe" "$KAMA" "$TOOL/tests/fixtures" \
+    # What kama says of the engine, asked once here and lent to each fixture (tests/src/setup.kama), which takes minutes
+    # to analyze and is the same for all: `bare` asks, and the tests' program lends what `out/answers/` holds.
+    step "the engine's components, asked of kama once for every fixture"
+    answer="$TOOL/tests/fixtures/bare/out/kyoten/components/kyoten.json"
+    must "kama pkg install bare" quiet "$KAMA" pkg install "$TOOL/tests/fixtures/bare/kama.json"
+    must "kyoten generate bare" quiet "$tool_exe" generate "$TOOL/tests/fixtures/bare/kama.json" --kama "$KAMA"
+    mkdir -p "$TOOL/tests/out/answers"
+    if [ -f "$answer" ]; then cp "$answer" "$TOOL/tests/out/answers/kyoten.json"
+    else echo "FAIL the engine's components: no answer kept at $answer"; failed=1; fi
+    # Each fixture's cases their own process, several at once (toolUnits, above); CI's step times say what each costs.
+    toolUnits "$OUT" "$TOOL/tests/fixtures" "$tool_tests" "$tool_exe" "$KAMA" "$TOOL/tests/fixtures" \
         ${web[@]+"${web[@]}"} --templates "$TEMPLATES" --examples "$GAMES"
     # fps, where kyoten-example-fps is cloned: played natively, debug and release, and in each browser named,
     # debug and release, so a leg skipped by accident fails.
@@ -999,11 +1124,6 @@ if [ "$tool_built" = 1 ]; then
         # The page's fetch, held to filed's release build, since a game that names no file links none of it.
         must "filed's release build keeps engine/js/files.js's names" \
             node tools/closure-names.mjs engine/js/files.js "$TOOL/tests/fixtures/filed/out/web-release/filed.js"
-    fi
-    # The engine held to its own rules (KYR-53): the simulation's fence, the tiers and the platform flags, then kama.
-    if runs engine; then
-        step "kyoten check engine/kama.json"
-        must "kyoten check engine/kama.json" "$tool_exe" check engine/kama.json --kama "$KAMA"
     fi
 fi
 
@@ -1207,9 +1327,8 @@ if runs engine; then
         failed=1
     fi
 
-    # The example games, each its own repository, cloned or skipped. fps is the FPS demo (the first slice's step 12): built
-    # and played by script by the tool's tests above (example_tests.kama); here checked through the tool, and held to its
-    # own two records.
+    # The example games, each its own repository, cloned or skipped. fps is the FPS demo (the first slice's step 12),
+    # checked, built and played by script by the tool's tests above (example_tests.kama); here held to its own two records.
     for game in fps vr; do
         step "$GAMES/$game"
         if [ ! -f "$GAMES/$game/kama.json" ]; then
@@ -1221,7 +1340,6 @@ if runs engine; then
             must "kama check $GAMES/$game/kama.json" "$KAMA" check "$GAMES/$game/kama.json"
             continue
         fi
-        must "kyoten check $GAMES/fps/kama.json" "$tool_exe" check "$GAMES/fps/kama.json" --kama "$KAMA"
         heldGame "$GAMES/fps"
     done
     engineSpans=$((engineSpans + 1))
