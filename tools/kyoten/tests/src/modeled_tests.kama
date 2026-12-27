@@ -62,6 +62,16 @@ unsafe fn void modeledTests(ref Tally t, ref Setup s) {
     string kept = read(path: s.fixture(at: "modeled/out/kyoten/assets/modeled.json"));
     t.verdict(name: "modeled: and the manifest lists the model's meshes from the cache",
               why: kept == manifest ? "" : "wrote " + kept);
+    // The cache's name for a mesh changed by hand, no file changed: the manifest lists the cache's, so no model was read.
+    string cacheAt = s.fixture(at: "modeled/out/kyoten/hashes.json");
+    write(path: cacheAt, text: cache.replace(old: "\"dust\"", with: "\"dirt\""));
+    Ran fromCache = s.kyoten(command: "generate", game: "modeled", more: none());
+    string unread = read(path: s.fixture(at: "modeled/out/kyoten/assets/modeled.json"));
+    t.verdict(name: "modeled: and a cached model is not read again",
+              why: unread.contains(substring: "\"plank\",\"dirt\"]") && !unread.contains(substring: "\"dust\"") ? "" : fromCache.said() + unread);
+    write(path: cacheAt, text: cache);
+    Ran cacheBack = s.kyoten(command: "generate", game: "modeled", more: none());
+    ranAs(t: t, name: "modeled: the cache as it was, nothing is hashed again", r: cacheBack, want: 0, says: "kyoten: 6 asset files named, 0 hashed");
     string world = read(path: s.fixture(at: "modeled/src/modeled.world.generated.kama"));
     t.verdict(name: "modeled: the generated world reads a model through its reader, kyoten::content's",
               why: world.contains(substring: "reads_Model: KindReads.of(reader: new ModelReader.make(), into: this.landed_Model.open())") ? "" : "it reads it otherwise");

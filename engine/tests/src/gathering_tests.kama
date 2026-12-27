@@ -98,6 +98,20 @@ fn void gatheringTests(ref Tally t) {
     t.verdict(name: "FileGathering: and is kept for the other, which takes it once its own files are in",
               why: second == "7:3B[2 kit.bin=5x44 shared.bin=9x33] " && !two.isNamed(slot: 3) ? "" : "it read " + second);
 
+    // What no file told names is not kept, and what was never told waits for nothing.
+    FileGathering untold = FileGathering.make();
+    untold.keepNamed(slot: 1, bytes: bytesOf(first: 11, n: 2));
+    untold.names(slot: 5, files: named(a: "kit.bin", at: 1, b: "", bt: 0));
+    untold.keepNaming(slot: 5, bytes: bytesOf(first: 55, n: 1));
+    string stale = wholeSaid(g: untold);
+    t.verdict(name: "FileGathering: a file in before any model names it is not kept, the model waiting for it anew",
+              why: stale.isEmpty() ? "" : "it read " + stale);
+    FileGathering never = FileGathering.make();
+    never.keepNaming(slot: 9, bytes: bytesOf(first: 99, n: 1));
+    string nothing = wholeSaid(g: never);
+    t.verdict(name: "FileGathering: a file it was never told names others is not kept",
+              why: nothing.isEmpty() ? "" : "it read " + nothing);
+
     // Told twice, a model is unchanged; a file naming none is never waited for.
     FileGathering again = FileGathering.make();
     again.names(slot: 8, files: named(a: "kit.bin", at: 1, b: "", bt: 0));

@@ -796,8 +796,9 @@ unsafe fn void modelTests(ref Tally t) {
         case Err(error: _): false;
     };
     t.verdict(name: "ModelReader: a POINTS primitive is read, its topology glTF's mode", why: points ? "" : "it read it otherwise");
-    bool undrawn = said.length() == 2 && said[0].contains(substring: "/meshes/0/primitives/0, a POINTS primitive")
-        && said[0].contains(substring: "is read but not drawn yet");
+    // The library's own line, its FEATURES row and not kyoten's.
+    bool undrawn = said.length() == 2
+        && said[0] == "glTF: /meshes/0/primitives/0, a POINTS primitive, is read but not drawn yet (FEATURES: points)";
     bool broken = said.length() == 2 && said[1].contains(substring: "/meshes/0/primitives/0/attributes/POSITION")
         && said[1].contains(substring: "MESH_PRIMITIVE_POSITION_ACCESSOR_WITHOUT_BOUNDS");
     isize lineCount = said.length();

@@ -118,7 +118,6 @@ type resource FileGathering implements Sendable {
             foreach (string name in named) { this.release(slot: named.getRef(key: name)); }
             Optional<DynamicArray<uint8>> dropped = this.waiting.remove(key: s);
         }
-        if (!this.namers.contains(key: slot)) { Optional<DynamicArray<uint8>> gone = this.held.remove(key: slot); }
     }
 
     // Whether each slot in `files` has arrived.
