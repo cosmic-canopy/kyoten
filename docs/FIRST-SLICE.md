@@ -1207,9 +1207,6 @@ laid out c5:
 **Next:**
 - **First, CI's run on the 105th session's push**, a red one fixed first: its 9 jobs, macOS's three among them for the
   first time, each part's step times read against the 330-minute limit.
-- **Two questions are the owner's, asked at the session's end and open:** what the game keeps of a model once it is
-  uploaded (KYR-94, ROADMAP's row, (A) recommended), and whether a new Mac becomes a runner (web-and-native.md
-  § Decided, 2026-12-27, waiting recommended).
 - **Then CI's time,** KYR-13's groups several at a time on one runner, recommended before part 4 since every push waits
   on it: first the front end's share of a whole build measured on each runner, and how many run at once in macOS's
   7 GB (one front end peaks at 749 MB on the hello cube); `browser` never beside `spin` or `bare`, nor beside any group

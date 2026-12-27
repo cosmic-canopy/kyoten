@@ -641,12 +641,18 @@ From [../research/kama-for-engines.md](../research/kama-for-engines.md) §§ 2�
     beta for its Premium and Ultimate plans and its open source program, an M1 at 6 compute minutes a minute and an M2
     Pro at 12, where its free plan has 400 a month; Bitbucket's cloud runners are Linux alone, macOS only on one's own
     Mac; GitHub's M2 Pro runner costs $0.102 a minute, and larger runners are not free for a public repository.
-  - **A Mac of the owner's as a runner:** the M4 ran the gate in 70.6 minutes at `fe74319` where GitHub's took 159, 2.25
-    times as fast, so today's 10.8 hours would take it about 4.8, one push at a time, longer than the three jobs beside
-    each other. GitHub's docs recommend self-hosted runners for private repositories alone, since a fork's pull request
-    can run code on them, and kyoten is public. **Put to the owner,** with the recommendation to wait for the two fixes
-    above and measure again; their rule that no machine of theirs is a runner (2026-12-08, question 15) stands until
-    then.
+  - **A Mac of the owner's:** the M4 ran the gate in 70.6 minutes at `fe74319` where GitHub's took 159, 2.25 times as
+    fast. **The owner is to buy a new Mac mini as a development machine,** which some of the tests can be run on "instead
+    of relying on CI for everything", not as a CI runner ("I wasn't suggesting it is a CI runner but another dev box we
+    can offload tests to"), so their rule that no machine of theirs is a runner (2026-12-08, question 15) stands.
+    GitHub's docs recommend self-hosted runners for private repositories alone, since a fork's pull request can run code
+    on them, and kyoten is public.
+  - **The owner's order: the gate's time first, then KYR-10's part 4** ("shorten the test runs first"), beginning with an
+    audit of what it tests ("make sure we are not simply duplicating tests by having multiple 'games' tested"), then
+    what can run in parallel ("We should also make what we can run in parallel on different threads yes").
+  - **Against kama's own CI,** which the owner asked: kama's last two green runs held 617 and 691 minutes of runner time
+    in 10 jobs, the longest 146 and 120 minutes (`47b53b19`, `45dd81db`), where kyoten's `82c934a` held about 1,610 in
+    8, the longest stopped at 333.
 - **2026-12-27, shaped again: Linux's two jobs made three** (the Linux box's session, as the entry above did macOS's). On
   `39f84a3`, run 52137024129, Linux's first part met the step's 330 minutes in its last steps, after every case it had
   reached had passed. The other eight jobs were green.

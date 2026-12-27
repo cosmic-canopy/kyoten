@@ -2503,3 +2503,24 @@ manifest holds its hash; the id's scheme is still open.
     B less in its JS, measured with the follow-up. With `FileReading` named by the platform they had been 424,382 B
     and 961,332 B. Each record is written with its reason, fps's with the bump's.
   - **What follows:** KYR-10's part 3, colliders from meshes (FIRST-SLICE's Next).
+- **2026-12-27, the owner: question 52, (A), a model's data dropped from the game's memory once it is used** (KYR-94; the
+  105th session, asked in full in the chat with the peers' table, then again when they asked whether it was the
+  production answer and better than the peers: "yes drop models after use").
+  - **What it meets:** the world keeps each model's vertices and triangles after the platform has uploaded its copy
+    (question 45), and since KYR-10's part 3 three things read them: a physics shape's making, once a mesh collided with;
+    a game's own code asking for the models, `const ref Assets<Model>`; and a whole render list, after a lost device.
+  - **Decided:** kyoten drops a model's arrays once they are uploaded and every shape its records make of them is made,
+    and keeps its names, its meshes' places among them. It keeps the arrays only where a processor or a hook of the
+    game's own reads the models, which the build knows from each one's parameters. Nothing is written in a record. The
+    build says which models it keeps and what reads them. A file needed again, for a mod's collider or a lost device, is
+    read again, its entity waiting as at an arrival. A model only a collider names is never sent to the platform.
+  - **What it costs:** the scenery is a moment late after a lost device, and a game whose own code reads models keeps all
+    of them.
+  - **The peers,** read at their docs or source: dropped once uploaded in Unity 6 (its "Read/Write" import setting off,
+    its default), Godot 4 (its arrays read back from the GPU) and Filament (freed by the upload's callback); kept in
+    Bevy (`RenderAssetUsages` says otherwise an asset), Babylon.js (`clearCachedData()`), PlayCanvas and three.js
+    (`onUpload`). Unreal's page could not be read. Dropping is the norm of the engines that ship large levels. None
+    read works out the exceptions from the game's code, so that half has no precedent; its failure is memory held or a
+    file read again, never a wrong result.
+  - **Set aside:** (B), dropped unless a record keeps it, one more setting to learn, and a refusal for each mesh collider
+    without it; and (C), kept unless a record drops it, where every game pays until someone finds the setting.
