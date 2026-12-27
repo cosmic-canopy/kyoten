@@ -3,7 +3,7 @@
 // copies each mesh into the frame tier's `Model`, each by the file's name, with its primitives' attributes, indices,
 // topology and material. The GLB is built here, from its JSON and its buffer, as `@kama/graphics`' own tests build theirs.
 
-import { Tally, kyoten::frame::Asset, kyoten::frame::Assets, kyoten::frame::Model, kyoten::frame::ModelMesh,
+import { Tally, bytesOf, kyoten::frame::Asset, kyoten::frame::Assets, kyoten::frame::Model, kyoten::frame::ModelMesh,
          kyoten::frame::ModelPrimitive, kyoten::frame::ModelAttribute, kyoten::frame::ModelTopology,
          kyoten::frame::Material, kyoten::frame::Side, kyoten::content::ModelReader, kyoten::content::modelReadOf,
          kyoten::content::ModelRead, kyoten::content::ModelFile, core::env::programPath, std::path::parent, std::io::IoError,
@@ -657,6 +657,8 @@ unsafe fn void modelReadCases(ref Tally t) {
     t.verdict(name: "modelReadOf: a .gltf whose buffer no folder holds is not read, its buffer named beside the model and refused",
               why: !lone.why().isEmpty() && filesSaid(r: lone) == "kit.bin|models/kit.bin|-1|is `models/kit.bin`, which no content folder holds as a file; "
                    ? "" : "it read " + lone.why() + " " + filesSaid(r: lone));
+    t.verdict(name: "modelReadOf: and why it is not read is the loader's words for a file it was not handed, never for an empty one",
+              why: lone.why() == "glTF, at /buffers/0/uri: the resolver could not read 'kit.bin': not found" ? "" : "it said " + lone.why());
 
     string root = modelScratch();
     Result<Unit, IoError> gone = removeDirAll(path: root);
@@ -709,6 +711,15 @@ unsafe fn void modelReadCases(ref Tally t) {
     t.verdict(name: "modelReadOf: a .gltf whose buffer a URL names is not read, its buffer refused",
               why: !far.why().isEmpty() && filesSaid(r: far) == "https://example.com/kit.bin||-1|names no file a content folder holds, as a URL does: write its path beside the model, so the build can hash and check it; "
                    ? "" : "it read " + far.why() + " " + filesSaid(r: far));
+    ModelRead above = modelReadOf(bytes: gltfNaming(buffer: "kit.bin", images: "{\"uri\":\"../\"}"), model: "models/kit.gltf", roots: roots);
+    t.verdict(name: "modelReadOf: an image naming the content folder itself is refused, saying so",
+              why: filesSaid(r: above).endsWith(suffix: "; ../||-1|names the content folder itself, which is no file; ") ? "" : "it named " + filesSaid(r: above));
+    string twoUses = "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":4,\"uri\":\"kit.bin\"},"
+        + "{\"byteLength\":4,\"uri\":\"kit.bin\"},{\"byteLength\":4,\"uri\":\"gone.bin\"}]}";
+    ModelRead shared = modelReadOf(bytes: bytesOf(text: twoUses), model: "models/kit.gltf", roots: roots);
+    t.verdict(name: "modelReadOf: a buffer's file two buffers name is listed once where a later one stops the read",
+              why: !shared.why().isEmpty() && filesSaid(r: shared) == "kit.bin|models/kit.bin|1|; gone.bin|models/gone.bin|-1|is `models/gone.bin`, which no content folder holds as a file; "
+                   ? "" : "it read " + shared.why() + " " + filesSaid(r: shared));
     Result<Unit, IoError> after = removeDirAll(path: root);
 }
 
