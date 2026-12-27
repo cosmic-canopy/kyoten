@@ -8002,3 +8002,42 @@ the chat that day.
       place, since every map the library draws multiplies, and is named once.
     - **A mesh's pipelines are asked for while its images are on their way,** so the two waits overlap; whatever its
       `whileCompiling()`, which is about pipelines alone, it is skipped until the images are in.
+- **2026-12-27, built: a glTF's JPEG maps drawn, GFX-2** (the two answers above; kama-graphics `2a8739e`, `3b6b507`,
+  `ac3a8f1`, `cf0365f`, `43b1139` and `4f1b090`, on kama-image 0.1.2, `b21e443`). Every map the loader draws of a PNG
+  it draws of a JPEG too, on every leg.
+  - **A texture's image can be on its way:** `TextureSource.awaiting(request:)` takes any `ImageRequest`, a contract of
+    one method, `poll()`, and `TextureSource.decoding(request:)` takes `@kama/image`'s. `isPending()`, `poll()` and
+    `failure()` say where it stands. The renderer asks each source once a render, however many materials sample it, and
+    every map of a material in the same render, so one is never waited for after another.
+  - **Its mesh meanwhile** asks for its own pipelines and, under `General`, for its general form until its own are
+    ready. It counts in `skipped` and `misses`, unless the device refused its pipelines, since no image would have it
+    drawn then.
+  - **`GLTF.imagesPending()`** asks for each image still on its way and says how many are left: always 0 natively.
+  - **A failed image** draws as no map does, byte for byte. It is named once by each that reports, where the entry above
+    says once: the renderer in `takeErrors()`, and the loader in `issues()` when `imagesPending()` finds it. A program
+    that dropped the `GLTF` has the renderer's alone.
+  - **The sample models:** of the 92 run by hand, 19 have 97 more maps drawn than on `8522e94`, and none has fewer. The
+    tally is 139 SAME and 53 DEPARTS, line for line as before, so each JPEG a map samples decodes.
+  - **Tested:** 27 cases more natively and one more again on the web, where alone an image can fail after its file is
+    read: 1,775 natively on the 4090, 1,821 in the pinned Firefox and 1,846 in the pinned Chrome for Testing on
+    SwiftShader, its 23 goldens matched, debug and release, none failed. A JPEG's quad is held to the same quad built by
+    hand, byte for byte, so no golden of a texture is written.
+  - **Proved by mutation** (`.scratch/kg-tools/`, results in `results/2026-12-27/`): 56, on baselines that pass, 33 of
+    the texture and the renderer and 23 of the loader, those only the web shows run in Firefox. 54 are caught, one of
+    them, a failure reported each render, only once a second material sampled the failed image. The two left read the
+    refusal of one of a material's two pipelines and not the other's. No case tells them apart: the two share a shader
+    module and a vertex stage, and at each count of varyings the 4090 refuses it refuses both.
+  - **Its size:** `examples/cube`'s web code goes from 226,474 B to 227,915 B, the renderer's waiting, 103 B of it
+    `@kama/image` 0.1.2's: the cube loads no glTF.
+  - **The native load, measured.** ABeautifulGame's 33 JPEGs, 138 million texels, take 1.55 s at `--release` and 20 s in
+    debug on the Linux box, one after another inside `parse`, with 499 MB at the peak. libjpeg-turbo takes 1.11 s for
+    the same files. A kyoten game waits for none of it: its models are read on the loader thread, their images not
+    decoded (content-delivery-tool.md § Decided, 2026-12-26, question 47's switch and c6). A program that calls `load()`
+    on its main thread waits for all of it.
+    - **Open, the owner's:** whether `@kama/image` decodes on worker threads natively, behind the same request, so that
+      nothing above changes. Filament does (`StbProvider.cpp:130-144` at `e617d5e`, a job an image), and Bevy decodes a
+      model's images side by side on its `IoTaskPool` before the model is handed over (`loader/mod.rs`, not on wasm).
+      The recommendation is to leave it until kyoten draws a model's maps (step 14), when what a game waits for can be
+      measured.
+  - **For kyoten:** nothing changes at its next bump but its lock, which takes `@kama/image` 0.1.2 from the registry, so
+    0.1.2 is published first.

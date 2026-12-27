@@ -7947,6 +7947,33 @@ commit:
       under node, and `gatecopy.sh <name>`, the whole gate on a copy of the tree. `run4.sh` copies `csrc/`, `js/` and
       the manifests too, and says so when an unmutated baseline does not build.
     - fps and vr are at `d3b8a01` and `8456b36`, which `.siblings` names. Every tree is clean and as pushed.
+- **Its session of 2026-12-26 into 2026-12-27: a glTF's JPEG maps drawn, GFX-2.**
+  - **The start, read only:** every tree clean and level with its origin; kama-image's 52060506436 on `f16c244` green on
+    all three legs; kama's `dev` one roadmap commit further, so item 2 still waits and the pin stays 0.9.1232.
+  - **Its two questions, decided** (rendering.md § Decided, 2026-12-26, the owner's entry on what a loaded glTF gives):
+    the model is given at once and its JPEGs follow, and a mesh draws nothing until its maps are in.
+  - **Built, test-first but for the loader** (rendering.md § Decided, 2026-12-27, the built entry): in kama-image
+    `b21e443`, its manifest at 0.1.2; in kama-graphics `8522e94`, its range; `2a8739e`, a texture whose image is on its
+    way; `3b6b507`, the loader; `ac3a8f1` and `cf0365f`, cases sharpened; `43b1139`, the cube's web-size record. The
+    loader's cases were written beside its code and not seen red first, so its 23 mutations are what proves them.
+  - **The gate:** its native half passed whole under Xvfb at `43b1139`. Its browser half, at `4f1b090`, passed but for
+    the two debug browser runs, each stopped at its 300 s while kama's own session loaded the machine, Firefox's before
+    its page was built. Each then passed under a longer bound, held to the gate's own checks
+    (`.scratch/kg-tools/gate-debug-web.sh`). The gate found one fault, mended in `4f1b090`: the late case's file made the
+    loader print a second line, which the quick runs did not count.
+  - **The debug web build is near that bound:** 201 s here for the tests program, 182 s before this work, the two built
+    side by side. CI runs the browser legs on macOS alone, so its debug legs are read on this work's push.
+  - kyoten's engine and its tests check OK against the new tree.
+  - **Corrected:** a `kama.local.json` override is read, but only by `kama pkg install`. The note above, in the
+    readying after step 7a, that it is not read was wrong: it had been checked with no install after.
+  - **A false catch, found and voided:** three of the loader's mutations first read as caught because a busy machine's
+    web build used up the browser run's time. A run with no tally now counts as unknown, never as caught.
+  - **Not pushed,** and ready: kama-image one commit past its origin, kama-graphics eight, kyoten's docs. kama-graphics
+    waits for `@kama/image` 0.1.2 in the registry (Next's item 4).
+    - kama's `dev` is at `79f9284e` (past 0.9.1348), neither KR-532's step 2 nor KR-595, so item 2 still waits and the
+      pin stays 0.9.1232.
+    - `../kg-mut` to `../kg-mut4` are detached at kama-graphics `713c3c6`, each clean, with the overrides that build
+      them on the kama-image checkout. `.scratch/kg-tools/README.md` says what this session added.
 - **Next here,** each the owner's first where it is a decision:
   1. **the pushes' CI,** each read as the work goes: nothing of this box's is running, and kyoten's macOS part 2 has
      not run since `9fa0d15`, so it is read on the next push's run. No push lands while a run it would cancel is in
@@ -7957,30 +7984,28 @@ commit:
      word, since each macOS job more is one more that GitHub's short runners may drop;
   2. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
      each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then;
-  3. **the other 92, once kama-graphics' `src/` moves past `90cba3f`,** `node .scratch/kg-tools/corpus/run92.mjs` once
+  3. **the other 92, once kama-graphics' `src/` moves past `43b1139`,** `node .scratch/kg-tools/corpus/run92.mjs` once
      `kg-probe` is rebuilt on the tree, its tally held to 139 SAME and 53 DEPARTS or each change answered;
-  4. **a glTF's JPEG maps drawn** (GFX-2), its questions first, the peers read at source. Every map the loader draws
-     today is a PNG decoded inside the parse (kama-graphics' `gltf.kama`, `pngOf` and `textureMaps`), and on the web a
-     JPEG's request answers a frame or more later, which a parse cannot wait for (rendering.md § Decided, 2026-12-20).
-     So what a loaded glTF gives before its JPEGs are here, and how a program learns they are, is the first question;
-     three.js's asynchronous `load(url)` was set aside as the loader's core (§ Decided, 2026-12-13). kama-image's
-     manifest is raised to the version `[Unreleased]` is published as, and kama-graphics' range with it, building on the
-     checkout through `kama.local.json` until it is. **Before or beside it, Safari's run** of `imagetests --page`, in a
-     short block of the owner's time on the Mac: it has no headless mode, and Apple's own library decodes there, so a
-     sound file's pixels may differ by a little, which is then a question for the owner;
+  4. **`@kama/image` 0.1.2 published, then kama-graphics pushed.** In this order, at the owner's word: kama-image's
+     `b21e443` pushed; 0.1.2 published from the Mac; then, on the registry's copy, kama-graphics' four locks (its own,
+     `tests/`, `examples/cube/` and `examples/inspect/`) installed again with every `kama.local.json` removed, its cases
+     and its cube's size run once more, and it is pushed, since its CI installs `@kama/image` from the registry and is
+     red until 0.1.2 is there. **In the same block on the Mac, Safari's run** of `imagetests --page`: it has no
+     headless mode, and Apple's own library decodes there, so a sound file's pixels may differ by a little, which is
+     then a question for the owner. Then **KTX2** (`@kama/image`'s IMG-5), its questions first, the peers read at source;
   5. **`RenderInfo`'s memory counts,** whether it gains three.js r187's `info.memory` (`Info.js:113-114`, every count
      it keeps, its active uniform buffers among them), which would catch one of `86f922f`'s three mutations not
      caught: the owner's, laid out with Godot's, Bevy's and Unity's read at source first.
 
-  **A kyoten gate run here** checks kama-graphics and kama-gpu out at `.siblings`' `bd164cd` and `62e1259` first,
-  detached, as CI does, the Windows box having bumped kyoten to them (its 102nd session). kama-graphics' own work stays
+  **A kyoten gate run here** checks kama-graphics and kama-gpu out at `.siblings`' `90cba3f` and `62e1259` first,
+  detached, as CI does, the Windows box having bumped kyoten to them (its 104th session). kama-graphics' own work stays
   on its `main`.
 
   Then the texture path's rest, on PNG (rendering.md § Decided, 2026-12-22, the texture path's first four questions,
   "Settled with them"). Each glTF map is drawn as r187's `assignTexture` assigns it. With `aoMap` built, the maps glTF
   defines are drawn but the normal map, which FEATURES.md's Normal and bump maps row holds, its questions asked as it
   starts. A map's `channel` and its transform are built (rendering.md § Decided, 2026-12-25). JPEG, `@kama/image`'s
-  IMG-4, is built on every leg, and item 4 draws it; then KTX2, IMG-5. The decode limit, 512 MiB in all, stays: the
+  IMG-4, is drawn on every leg (rendering.md § Decided, 2026-12-27); then KTX2, IMG-5. The decode limit, 512 MiB in all, stays: the
   largest JPEG of the sample models is 4096 by 4096 (rendering.md § Decided, 2026-12-25). The other flag, kyoten's
   decode thrown away, is built as GFX-2's switch and waits for kyoten's next bump (§ Where it stands' Next). **Relayed by the owner** (§ Where it
   stands' Next): `Material.settings` is a third program waiting on KR-532's step 2, and takes its `const` back only
