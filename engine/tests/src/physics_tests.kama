@@ -675,6 +675,28 @@ fn void bodies(ref Tally t) {
     t.verdict(name: "physics: a body is dynamic by default, made with no shape where its transform puts it, then given its own collider at its origin, half its scale on each side, of its collider's density",
               why: why);
 
+    // A mirrored scale. The physics world turns a body by its place's nearest rotation, which reads the mirror on X, so
+    // what it writes back is turned again to what the scale's own signs need, or a body mirrored on Y or Z would be drawn
+    // mirrored on another axis from its first step.
+    string whyMirrored = "";
+    int32 signs = 0;
+    while (signs < 8) {
+        Physics<FakeBackend> m = world();
+        WorldTransform turned = crate();
+        turned.scale = F32Vec3.of(x: (signs & 1) == 0 ? 2.0 : -2.0, y: (signs & 2) == 0 ? 4.0 : -4.0, z: (signs & 4) == 0 ? 6.0 : -6.0);
+        turned.rotateY(by: 0.5);
+        F32Quat before = turned.rotation;
+        string refusedIt = refusedAs(r: addBody(physics: m, grid: grid, me: me, body: Body.make(), collisionLayer: CollisionLayer.make(), transform: turned));
+        BodyMotion moved = BodyMotion.make();
+        readBodies(physics: m, grid: grid, me: me, body: Body.make(), transform: turned, motion: moved);
+        if (whyMirrored.isEmpty() && !(refusedIt.isEmpty() && sameTurn(a: turned.rotation, b: before))) {
+            whyMirrored = "scaled " + shown(v: turned.scale) + ", its transform's rotation changed as it was read back unmoved";
+        }
+        signs = signs + 1;
+    }
+    t.verdict(name: "physics: a dynamic body mirrored on any of its axes is read back as it was placed, its rotation its own",
+              why: whyMirrored);
+
     // A cart: a body whose only shape is a child's, as question 37 has it, its origin the point it turns about. The wheel
     // sits 1.5 m along the cart's own X, 0.5 m down and 0.25 m along its Z, turned 0.3 rad about X within it, and half a
     // metre wide, a quarter high and a metre deep; its collision layer, one the matrix does not hold, is the body's. The

@@ -323,7 +323,7 @@ type resource Physics<B: PhysicsBackend<B>> {
         BodyState state = this.backend.bodyState(body: kept.id);
         if (kept.motion == MotionType::Dynamic) {
             transform.position = this.inZone(grid: grid, zone: transform.zone, position: state.position);
-            transform.rotation = state.rotation;
+            transform.rotation = state.rotation * mirrorTurn(scale: transform.scale);
         }
         motion.linear = state.linear;
         motion.angular = state.angular;
@@ -438,6 +438,19 @@ type resource Physics<B: PhysicsBackend<B>> {
 
     // Its backend, read: a test's fake says what it was asked.
     public const fn const ref B solver() { return this.backend; }
+}
+
+// The turn from a body's rotation to its transform's. A body is turned by its place's nearest rotation, which reads a
+// mirrored scale's sign on its first axis, so a scale mirrored on Y or Z, or on two axes, leaves a half turn about one
+// axis between the two: the identity for a scale mirrored on none or on X alone, so a body's rotation is then its
+// transform's exactly.
+fn F32Quat mirrorTurn(F32Vec3 scale) {
+    bool y = scale.y < 0.0;
+    bool z = scale.z < 0.0;
+    if (y && z) { return F32Quat.of(x: 1.0, y: 0.0, z: 0.0, w: 0.0); }
+    if (z) { return F32Quat.of(x: 0.0, y: 1.0, z: 0.0, w: 0.0); }
+    if (y) { return F32Quat.of(x: 0.0, y: 0.0, z: 1.0, w: 0.0); }
+    return F32Quat.identity();
 }
 
 // `v` with each component made non-negative: a mirrored scale sizes a box as the unmirrored one does.
