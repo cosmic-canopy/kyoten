@@ -1841,9 +1841,9 @@ from the code; decided the same day: § Decided, 2026-12-18, questions 37 and 38
     - Refused as the game is built: a hull or triangles with no model's mesh to be made from; `"Collider": {}` beside a
       model's mesh, where a unit box is never what was meant, `"shape": "Box"` saying one is; and triangles on a body
       that is `Dynamic`, its own or the one above it. A mod's records are refused as they load.
-  - **Built** (the hundred and fifth session): kama-jolt `a897e0c` (0.1.2), then kyoten `cf7e05b` (the hook's store),
-    `9b1d064` (the module and Jolt's adapter), `3b2fab0` (the joined corners) and the commit this entry is in (records
-    and the tool), with fps's kit on it.
+  - **Built** (the hundred and fifth session): kama-jolt `a897e0c` (0.1.2), then kyoten `d5e05a6` (the hook's store),
+    `8db0440` (the module and Jolt's adapter), `496dbd9` (the joined corners) and `89fc993` (records and the tool), with
+    fps's kit on it.
     - **`@kama/jolt` 0.1.2** adds `Shape.scaled`, Jolt's `ScaledShape`, a shape at a scale of its own on each axis,
       mirrored where one is below 0, sharing the shape inside.
     - **`kyoten::physics`:** `Collider` holds its `shape` and its `source`, `Drawn` or `Named`, a model's slot and a
@@ -1873,12 +1873,16 @@ from the code; decided the same day: § Decided, 2026-12-18, questions 37 and 38
       box did, and a drum walked at off its middle lets the player round its side, where a box stopped it dead.
     - **Web code:** fps's goes from 960,679 B to 969,820 B, Jolt's hulls, triangle meshes and scaled shapes among it, and
       the hello cube's from 409,456 B to 409,385 B, each written with its reason.
-    - **Tested,** natively in debug, red first: the engine's cases went from 1,821 to 1,840, one of them for a dynamic
-      body mirrored on Y or Z, turned a half turn from its first step until `2aa8a54`; physics_jolt's from 60 to 68, a
+    - **Tested,** natively in debug, red first: the engine's cases went from 1,821 to 1,842, one of them for a dynamic
+      body mirrored on Y or Z, turned a half turn from its first step until `ced763d`; physics_jolt's from 60 to 69, a
       character and a crate crossing a flat floor of triangles as they cross a box, and a kinematic lift of triangles
       carrying a character; the tool's `physical` group, 104, `collider_tests.kama` holding each refusal at build, a
       variant's and a placement's mesh followed, and a game that draws no model reading the one its collider names; and
-      `example`'s 54, the wall and the drum among them. The refusals at load are among the engine's cases.
+      `example`'s 54, the wall and the drum among them. The refusals at load are among the engine's cases. Both test
+      programs pass on wasm too, debug and release.
+    - **Its mutations:** 60, on worktrees, each caught, 54 at once and 6 once a case held what they changed (`ebe508d`):
+      a second primitive's own indices, an index past its vertices, a corner that is no number between two good ones, a
+      source let go once its entity draws nothing, a box's model, and a second mesh's hull on Jolt.
 - **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
   [examples.md](examples.md) § Decided, 2026-12-07, its built entry, has the game, its cases and its mutations). What
   it showed of the module:
