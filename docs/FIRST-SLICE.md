@@ -2999,8 +2999,8 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   proves, after the push. KYR-13's row has the order.
 
 **The Mac's session of 2026-12-27** (`@kama/audio`'s AUD-30, its second part's step 6: its second part, a bus's
-compressor keyed by another bus; then AUD-55, the render's loops). kyoten pulled to `46fd33e`; the package stays on kama
-0.9.1136 for KAUD-22.
+compressor keyed by another bus; AUD-55, the render's loops; then its third, snapshots). kyoten pulled to `46fd33e`; the
+package stays on kama 0.9.1136 for KAUD-22.
 - **The owner's choices for a key** (the package's decision 133): a bus feeds another bus's compressor through a send
   ("A send into the compressor (Recommended)"), at a level of its own, before or after its fader; and a compressor takes
   a key only when its make asks ("Its key, chosen when made (Recommended)"), so without one it stays Web Audio's.
@@ -3013,9 +3013,10 @@ compressor keyed by another bus; then AUD-55, the render's loops). kyoten pulled
   caught, a forty-sixth equivalent.
 - **This reaches kyoten's audio (KYR-15):** gunshots can lower footsteps, or a voice the music, sample by sample and by
   how loud they are, with no game code run when a sound starts or ends.
-- **Two choices of the build wait for the owner to confirm or turn:** a voice is weighed at no less than what its bus's
-  keys lower, since a voice on a bus nobody hears would otherwise never be rendered and so never lower anything; and a
-  compressor a key feeds stays among its bus's effects until its last key is removed, `InvalidState` until then.
+- **Two choices of the build, confirmed by the owner:** a voice is weighed at no less than what its bus's keys lower
+  ("Keep it (Recommended)"), since a voice on a bus nobody hears would otherwise never be rendered and so never lower
+  anything; and a compressor a key feeds stays among its bus's effects until its last key is removed ("Refuse until
+  unfed (Recommended)"), `InvalidState` until then.
 - **The render's cost cut** (AUD-55, `af5daf2` and `cc3aa2f`): the mix, a buffer's frames, the gain's and the panners'
   loops read plain pointers, so clang vectorizes them. Counted in a Linux container, over the second commit alone, the
   package's loop example takes 85 % fewer instructions a second of audio and sfx 33 %. No golden moved, and four hundred
@@ -3025,8 +3026,17 @@ compressor keyed by another bus; then AUD-55, the render's loops). kyoten pulled
 - **CI on `af5daf2` and `304aac1`:** Linux and Windows green, no macOS runner given either time; the package's gate is
   green on this Mac on each, and on `cc3aa2f`, two of its debug Firefox runs only when run again alone, the machine
   loaded by other builds.
-- **Next there:** 6c, snapshots, sets of level changes a game fades in and out, started by hand or while a bus sounds;
-  then game parameters, the built-in ones, and sfx's uses. The loop's and sfx's times wait for a quiet machine.
+- **Snapshots built, test-first** (step 6c, `54b8359`): `audio::sound::Snapshot`, a set of level changes in dB on buses
+  and sends that a game fades in and out together. The owner's choice: its starts are counted, as FMOD's and Unreal's
+  are, so two enemies may each start the combat mix, and `stopAll()` ends them all. 32 cases, most of them each frame of
+  a scene against its lines worked apart, and a golden; 90 mutations, all caught.
+- **What snapshots give KYR-15:** the music down while anyone speaks, turned on by the speech bus itself; everything but
+  the menu down in a pause; a combat mix. A fade is sent to the audio side whole, so it runs smoothly though a game's
+  frame stalls, and music faded out gives its voices back.
+- **CI on `cc3aa2f`** green on all three systems: 88 % fewer instructions a second of audio on x86-64 for the loop example
+  than its record, and 43 % for sfx. `54b8359`'s run is read next, and its counts recorded.
+- **Next there:** 6d, game parameters, values a game sets (an engine's speed, a player's health) that curves turn into
+  levels and pitch; then the built-in ones, and sfx's uses. The loop's and sfx's times wait for a quiet machine.
 
 **The Mac's session of 2026-12-23, its second, run on into 2026-12-26** (`@kama/audio`'s AUD-30, its second part's step
 5: the lower tier's effects decided, the stereo panner, the biquad filter, a bus's effects, the compressor and the
