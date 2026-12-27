@@ -344,7 +344,8 @@ run can both hold.
       5): `parse` returns after 52 ms where it took 1,528, and the last image is in at 507 ms.
     - **On the web nothing changes:** no thread is started, and a page that uses neither has no more code. The cube's
       web code is 332 B more after brotli, from one more error word in `@kama/image`.
-    - **Proved by mutation:** 12 in `@kama/image` and 13 in `@kama/graphics`, all caught.
+    - **Proved by mutation:** 12 in `@kama/image` and 13 in `@kama/graphics`, all caught. The thread and the address
+      sanitizers report nothing on `@kama/image`'s cases, on `WorkerThreads`' and on ABeautifulGame loaded on one.
 - **2026-12-27, the owner: work that outlives a frame runs off the calling thread wherever it can, an image's decode
   first.** "decoding on a separate thread makes sense to me when possible. I'm sure we would do other work like that in
   parallel on other threads as well... the point of kyoten is to by highly parallel." It answers what GFX-2 left open
