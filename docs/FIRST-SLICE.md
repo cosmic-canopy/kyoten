@@ -1225,7 +1225,15 @@ laid out c5:
 - **On another machine, after pulling,** delete the five fixture folders git leaves behind with their old output,
   `requires`, `children`, `aimed`, `live` and `drawn` under `tools/kyoten/tests/fixtures/`, each one's links in
   `.kama/deps` first, since they lead to the engine and the packages.
-- **KYR-94,** a model's data dropped once it is used, small, before or beside part 4.
+- **KYR-94,** a model's data dropped once it is used, before part 4 (content-delivery-tool.md § Decided, 2026-12-27,
+  question 52). Four places change, read on 2026-12-27: the store (`engine/src/frame/assets.kama`), which lets a
+  model's arrays go and keeps its names; the extract (`extractKama` in `tools/kyoten/src/emit_world.kama`), which
+  copies each model that arrives into the render list and would move it instead; physics (`sharedShape` in
+  `engine/src/physics/physics.kama`), which makes a shape as the first entity using it appears, so a file's shapes,
+  which the records name, are to be made as the file arrives; and a whole list, where a model already dropped has its
+  file wanted again and is drawn once it arrives. That last is the larger half: test it on a device lost and made
+  again. Whether a game's own code reads models is known from `Access::AssetStore` in
+  `tools/kyoten/src/schedule.kama`.
 - **Then KYR-10's part 4,** a model placed whole: `"model": <path>`, its nodes that entity's children, laid over by
   name, from `GLTF.scene()`, and records saying its collision (`collide`), laid out from the code first.
 - **`@kama/jolt` 0.1.2 is ready to publish from the Mac** (kama-jolt `a897e0c`, its JOLT-17), with `Shape.scaled`, which
