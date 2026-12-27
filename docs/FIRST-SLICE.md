@@ -1222,8 +1222,9 @@ laid out c5:
   first of which takes the `browser` group, macOS's longest, from 26 builds to 8. Beside it, the browser legs tried on
   Linux's runners, the plentiful ones: on the Linux box Chrome for Testing drew headless on SwiftShader, and Firefox
   wanted a display and lost its device under Xvfb copying a 600 by 400 canvas (rendering.md § Decided, 2026-12-13).
-- **On another machine, after pulling,** delete the five fixture folders git leaves behind with their old output,
-  `requires`, `children`, `aimed`, `live` and `drawn` under `tools/kyoten/tests/fixtures/`, each one's links in
+- **On another machine, after pulling,** the five fixture folders git leaves behind with their old output, `requires`,
+  `children`, `aimed`, `live` and `drawn` under `tools/kyoten/tests/fixtures/`, can go, for their disk space alone:
+  the workspace's install passes over a folder with no `kama.json` (tried on 2026-12-27). Delete each one's links in
   `.kama/deps` first, since they lead to the engine and the packages.
 - **KYR-94,** a model's data dropped once it is used, before part 4 (content-delivery-tool.md § Decided, 2026-12-27,
   question 52). Four places change, read on 2026-12-27: the store (`engine/src/frame/assets.kama`), which lets a
