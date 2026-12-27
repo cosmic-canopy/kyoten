@@ -1160,8 +1160,9 @@ laid out c5:
   `scene.kama`). **For the Linux box, relayed by the owner:** `Material.settings` is a third program waiting on KR-532's
   step 2, a `const fn` declaring kept handles into an out-parameter, though it needs the renderer to keep a texture's
   state on the device too (rendering.md § Decided, 2026-12-24, item 2).
-- **Then c6,** the loader thread (content-delivery-tool.md § Decided, 2026-12-22, question 36): a model read
-  natively on the loader thread with the files it names, the gathering moving with the read; then part 3, colliders
+- **Then c6,** the loader thread (content-delivery-tool.md § Decided, 2026-12-22, question 36, and 2026-12-26, question
+  51, (D)): a model read natively on the loader thread with the files it names, the gathering moving with the read, and
+  its value coming back in the platform's own arrivals, landing itself in its kind's store; then part 3, colliders
   from meshes, when fps's `solid`s go; then part 4, a model placed whole.
 - **`@kama/jolt` 0.1.1 is published** (2026-12-22, kama-registry `8665871`, from the Mac), at the owner's word
   (2026-12-16), kama 0.9.1230 being the first release at its floor of 0.9.1165 (kama-jolt's JOLT-16, retired in

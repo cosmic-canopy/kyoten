@@ -2372,3 +2372,52 @@ manifest holds its hash; the id's scheme is still open.
     Chromium frame, drawn at a device scale of 1.5, and 367 of Firefox's, as natively. It passed on its first run,
     so its mutations, with c5a's and c5b's, follow the push.
   - **What follows:** c6, the loader thread (FIRST-SLICE's Next).
+- **2026-12-26, the owner: question 51, (D), a file read on the loader thread lands itself** (the 104th session, raised
+  laying out c6; asked in full in the chat, first with (A) recommended, then, at the owner's "give me your best
+  production rec on the open design question", with (D); the owner: "yes, record it and build c6 once the bump is
+  committed").
+  1. **Question 51: how a value read on the loader thread reaches the world.**
+     - **What it meets:** question 36 moves a model's read onto the loader thread, so its plain `Model` crosses to the
+       main thread and not its bytes. The thread is the platform's, and the platform knows bytes alone (`FileReader`,
+       `FileAsk`, `FileArrival`): a kind a game reads by its own `AssetReader` is known to its generated world only. So
+       something carries "read this file as these kinds, and land each in its store" across the thread, typed.
+     - **The case:** `meshed` places `models/split.gltf`, which names `split.bin` and `look.png`. Natively the thread
+       reads the three, checks each, and reads them into one `Model`, and the main thread takes that `Model` into its
+       store at the file's slot.
+     - **Decided: (D), the value comes back in the platform's own arrivals and lands itself.**
+       - The generated world hands the platform its reads once, beside the sources' readers: a frame-tier contract the
+         tool generates a game's half of, holding each kind's reader.
+       - Each ask names the kinds that want its file, and the platform runs the read wherever it reads files.
+       - What comes back, in the arrivals' order and in place of the bytes, is a box of a frame-tier contract, its kind
+         hidden. The loop calls its `land()` on the main thread, and the box, which was made knowing its kind, puts its
+         value in that kind's inbox, which the world empties into its store. Nothing is narrowed or cast.
+     - **Why:** one stream of arrivals, so their order, their waiting and closing stay as question 22 built them; the
+       same code natively and on the web; and no platform, a console's private package among them, names a game's type.
+     - **Probed on the pin** (0.9.1232, `.scratch/s104/c6/`), two kinds, the reads handed once: natively on a spawned
+       isolate, 100 of 200 files landed and the program closed at once with the thread waiting on arrivals two deep;
+       and on one thread, natively and on wasm under node, 1,000 files read before any landed, each then landed.
+     - **Peers read at source:**
+
+       | Peer | Where the read runs | How the typed value reaches its store |
+       |---|---|---|
+       | Bevy 0.20.1 | its `IoTaskPool` | sent back as `ErasedLoadedAsset { value: Box<dyn AssetContainer> }`, whose `insert`, run on the main thread, puts it in its own `Assets<A>` (`crates/bevy_asset/src/loader.rs`, `server/info.rs:474`): (D)'s shape, its store found in the `World` by type, where kyoten's box is made with the way to its inbox |
+       | Godot 4.5 | its `WorkerThreadPool` | kept as the base `Ref<Resource>`, taken by `load_threaded_get` and cast by the caller (`core/io/resource_loader.cpp:655`, `:726`) |
+       | glTFast 5.1.0 | Unity's jobs | its typed `NativeArray` made on the main thread as the jobs are scheduled, filled by them, then applied to the mesh (`Runtime/Scripts/VertexBufferConfig.cs:66`, `:377`) |
+     - **Rejected:** (A) each value on a typed channel of the world's own, a second stream beside the arrivals. It
+       hangs in two places, each reproduced: at close, since the loop drops the platform before the world, so a thread
+       waiting for room in the world's channel is joined forever; and on one thread, a page reading more files in a
+       frame than the channel holds waiting on itself. (B) a value narrowed back to its kind by a cast, as Godot's:
+       kama narrows a boxed `Error` alone (KY-14, kama's KR-314). (C) the platform generic over each game's kinds, which
+       compiles, and puts a game's type in every platform's signatures.
+     - **What it costs:** closing waits for the one read in progress, which cannot be stopped part way, 58 to 63 ms in
+       release and 430 to 490 ms in debug for question 36's 23.6 MB model, where a file's hashing stops between pieces;
+       files still queued are dropped as now. A large model's read holds the files asked for behind it, there being one
+       loader thread (question 22); more threads would each need readers of their own, and nothing here prevents them.
+  2. **Settled with it, the owner not objecting:**
+     - the reads are handed once, as a source's reader is, not a job an ask, a kind having one reader;
+     - the gathering moves with the reads, one `FileGathering` in the frame tier, natively on the thread and on the web
+       on the page: a file that names others waits for each, one named by several is asked for once while any not yet
+       read names it, and a file refused leaves each naming it unread, in the words of now;
+     - a game's own `AssetReader`, and a kind that reads itself, run on the thread natively, so they reach their
+       arguments alone, as `Sendable` holds them to.
+  - **What follows:** c6, built after the bump to kama-graphics `90cba3f` (FIRST-SLICE's Next).
