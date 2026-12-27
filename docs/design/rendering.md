@@ -7874,7 +7874,11 @@ the chat that day.
     - **What it asks of a browser:** Chrome 94, Firefox 130 or Safari 16.4 (MDN's compatibility data), each older than
       the browser's WebGPU.
     - **Its time,** from Chromium's source: a frame wraps the bitmap's memory with no copy (`video_util.cc`'s
-      `CreateFromSkImage`) and `copyTo` is one pass. Not measured when it was asked; the step's probe measures it.
+      `CreateFromSkImage`) and `copyTo` is one pass. Not measured when it was asked. Measured the same day in the
+      pinned browsers, headless on this box, medians at 512², 2048² and 4096²: Chrome 0.60, 10.2 and 42.9 ms, where
+      its canvas takes 0.76, 13.0 and 49.1; Firefox 1.25, 14.0 and 42.0 ms, where its canvas takes 2.02, 14.3 and
+      44.0. That is read in the frame's own byte order, kama swapping red and blue: asked for RGBA, Firefox takes 2.58,
+      27.0 and 85.0 ms.
     - **Rejected:** both, the canvas where no `VideoFrame` is, two paths for browsers with no WebGPU; `ImageDecoder`,
       which Safari has only since 27.3 and Chromium answers in the file's own YUV planes. **Left to GFX-2,** as decided
       on 2026-11-14: the browser's picture copied straight to the GPU, with no read back.
@@ -7887,6 +7891,22 @@ the chat that day.
       (`jpeg_image_decoder.cc`'s `Decode`, `SetFailed`), and `createImageBitmap` then rejects; Firefox's source draws
       what it has. Neither says what was wrong.
     - **Rejected:** the browser's verdict alone, as three.js and Flutter take it.
+  - **With `partial`, a cut file's picture on the web is the browser's** ("Browser's picture (Recommended)", asked once
+    the probe had measured it, and again after "is option 1 the production answer?"). Every pixel outside the MCU the
+    file breaks off in is libjpeg-turbo's, and that MCU's may differ. A cut file the browser refuses is `Truncated` at
+    the file's length, as it is without `partial`.
+    - **Measured** on the 73 sound fixtures' 38,314 cuts, each given its end marker: 1,010 differ in Chrome 157 and
+      1,176 in Firefox 160, each inside one MCU, and the two agree wherever both draw. The cause is libjpeg-turbo's
+      assembly, whose 16-bit arithmetic overflows on the garbage a cut leaves where its C does not: built with it, it
+      gives the browsers' picture on every one, and with it switched off the reference's. Chrome refuses 3,338 more,
+      every one in the five fixtures that are sequential in several scans, since it counts such a file's components as
+      seen only once all its input is read and stops at the first corrupt-data warning (`jpeg_image_decoder.cc`'s
+      `all_components_seen`).
+    - **Why:** three.js (`ImageBitmapLoader.js`) and PlayCanvas (`img.js`) take the browser's picture, and its refusal
+      as an error, with no decoder to fall back on. What is in that MCU is garbage on every leg.
+    - **Rejected:** kama's own decoder on the web for cut files, as Godot carries libjpeg-turbo there and draws one
+      with a warning: up to 51 KB of wasm, 16.7 KB after brotli, on every page that decodes a JPEG; and refusing every
+      cut file on the web.
   - **Bytes after a restart marker past a scan's last MCU are read past in a file of one scan, and refused in a file of
     several** ("Read past if one scan (Recommended)"; step 7e's open question, above). RFC 2435 § 3.1.9 tells of them:
     "Some existing hardware codecs generate extra lines at the bottom of a video frame", and an Arecont IP camera's
@@ -7903,3 +7923,7 @@ the chat that day.
     whose values are "from-image" and "flipY"; Chromium counts it a deprecation, and WebKit takes it and applies the
     orientation all the same (`ImageBitmapOptions.h`'s `resolvedImageOrientation`). So the browser is given the file
     without those segments, only a JFIF's and an Adobe marker's kept, which its colour model reads.
+  - **What else the probe found,** the seam's to hold: the 73 sound fixtures are libjpeg-turbo's bytes in both browsers,
+    and a file with an orientation and a wide-gamut profile is too once their segments are out. Firefox refuses a file
+    handed over in parts whose first holds fewer than its three first bytes, which its type sniffing reads, so the copy
+    is one buffer. Chrome's `VideoFrame` refuses a picture with a side past 32,767, which is then read in pieces, exact.
