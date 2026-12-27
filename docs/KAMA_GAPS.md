@@ -547,7 +547,7 @@ was run on the 0.9.1165 binary and the new one:
   result goes). `.scratch/ky94/arg.kama` was refused on 0.9.1165, *"cannot borrow a `Optional<int32>` as `ref
   Optional<string>`"*, and builds and runs on 0.9.1232, exit 0. `readManifest`'s cases need not bind each path first.
 
-Ids are `KY-<n>` and are permanent. **Next id: KY-101**
+Ids are `KY-<n>` and are permanent. **Next id: KY-102**
 
 | Id | Kind | Status | Summary |
 |---|---|---|---|

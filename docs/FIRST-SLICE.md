@@ -1237,8 +1237,9 @@ laid out c5:
   `tools/kyoten/src/schedule.kama`.
 - **Then KYR-10's part 4,** a model placed whole: `"model": <path>`, its nodes that entity's children, laid over by
   name, from `GLTF.scene()`, and records saying its collision (`collide`), laid out from the code first.
-- **`@kama/jolt` 0.1.2 is ready to publish from the Mac** (kama-jolt `a897e0c`, its JOLT-17), with `Shape.scaled`, which
-  physics_jolt names as `^0.1.2`; the override stands in for it until then.
+- **`@kama/jolt` 0.1.2 is published** (kama-jolt `4476420`, its tag `v0.1.2`, docs alone past `a897e0c`, which
+  `.siblings` records), with `Shape.scaled`; physics_jolt's two locks name it (2026-12-27). fps's own `kama.lock`
+  gains the same line on its next install, not yet committed there.
 - **kyoten's pin stays 0.9.1232 until KR-532's arc ends,** then moves once past all of it: on kama's `dev` at 0.9.1323
   the engine has 43 errors from rules after the pin (33 of `nodes.kama`'s operators, 9 of `loading.kama`'s loops, 1 of
   `scene.kama`). **For the Linux box, relayed by the owner:** `Material.settings` is a third program waiting on KR-532's
