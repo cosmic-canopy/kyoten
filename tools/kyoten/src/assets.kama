@@ -535,26 +535,6 @@ type resource ModelFiles {
     }
 }
 
-// Whether two maps hold the same names, each to the same path.
-fn bool sameFiles(const ref SortedMap<string, string> a, const ref SortedMap<string, string> b) {
-    if (a.length() != b.length()) { return false; }
-    foreach (string name in a) {
-        if (!b.contains(key: name) || b.getRef(key: name) != a.getRef(key: name)) { return false; }
-    }
-    return true;
-}
-
-// Whether two lists of names hold the same names in the same order.
-fn bool sameNames(const ref DynamicArray<string> a, const ref DynamicArray<string> b) {
-    if (a.length() != b.length()) { return false; }
-    isize i = 0;
-    while (i < a.length()) {
-        if (a[i] != b[i]) { return false; }
-        i = i + 1;
-    }
-    return true;
-}
-
 // A file's SHA-256 in lowercase hex, read 64 KiB at a time; "" where it cannot be read.
 unsafe fn string sha256Of(const ref string path) {
     Result<File, IoError> opened = File.open(path: path, mode: OpenMode::Read);
@@ -623,9 +603,9 @@ unsafe fn Manifests makeManifests(const ref Manifest game, const ref AssetSource
             match (give kept) {
                 case Some(value: k): {
                     sha = copy k.sha256();
-                    // A model now read, or no longer, or read otherwise, rewrites the cache, so it is not read again.
-                    if (k.modeled() != named.isModel(path: path) || !sameNames(a: k.meshes(), b: modelMeshes)
-                        || !sameFiles(a: k.files(), b: modelFiles)) { moved = true; }
+                    // A file now read as a model, or no longer, rewrites the cache, so it is not read again. What a model
+                    // holds and names is its bytes' alone, so where they are kept it is as it was.
+                    if (k.modeled() != named.isModel(path: path)) { moved = true; }
                 }
                 case None: { }
             };
@@ -663,8 +643,8 @@ unsafe fn Manifests makeManifests(const ref Manifest game, const ref AssetSource
 }
 
 // The manifests written to the game's `out/kyoten/assets/`, any there of a source the stack no longer holds removed,
-// and the hash cache when a file was hashed or a model's mesh names or files moved. Prints how many files the records name and
-// how many were hashed, when they name any.
+// and the hash cache when a file was hashed, or is now read as a model or no longer. Prints how many files the records
+// name and how many were hashed, when they name any.
 unsafe fn void writeManifests(const ref Manifest game, const ref Manifests made) {
     foreach (string file in made.files()) {
         writeIfChanged(path: game.root() + "/" + file, text: made.files().getRef(key: file));

@@ -11,7 +11,8 @@
 
 import { Tally, Setup, Ran, read, write, erase, eraseDir, ranAs, none, install, toTheGame, Silhouette, silhouetteAt,
          Tint, tintAt, linesAfter, check, written, clipped, scaleIn,
-         std::collections::DynamicArray, std::io::IoError, std::fs::readFile, std::fs::writeFile };
+         std::collections::DynamicArray, std::io::IoError, std::fs::readFile, std::fs::writeFile, std::fs::createDirAll,
+         std::fs::rename };
 
 export { modeledTests, meshedTests, meshedBrowserLeg };
 
@@ -133,8 +134,51 @@ unsafe fn void modeledTests(ref Tally t, ref Setup s) {
               why: world.contains(substring: "this.wantFiles(slot: model_mesh.slot(), assets: assets);")
                    && world.contains(substring: "this.filesInto(slot: model_mesh.slot(), assets: assets, slots: ref slots);") ? "" : "it wants them otherwise");
     readAgain(t: t, s: s);
+    spelledAgain(t: t, s: s);
     loadRefused(t: t, s: s);
     kindRefused(t: t, s: s);
+}
+
+// A folder spelled otherwise since a model naming a file in it was read, no file's stamp changed by it: found again, not
+// taken from the cache, since a case-sensitive file system finds the file no longer; and a model only an `Asset<Model>`
+// field names is cached as one, so it is not read again. The fixture's records, its .gltf and two files of the test's
+// own, each put back after.
+unsafe fn void spelledAgain(ref Tally t, ref Setup s) {
+    string gltf = s.fixture(at: "modeled/content/models/split.gltf");
+    string records = s.fixture(at: "modeled/content/modeled.records.json");
+    string gltfWas = read(path: gltf);
+    string recordsWas = read(path: records);
+    string looks = s.fixture(at: "modeled/content/looks");
+    string alone = s.fixture(at: "modeled/content/models/alone.glb");
+    Result<Unit, IoError> folder = createDirAll(path: looks);
+    copyFile(from: s.fixture(at: "modeled/content/models/look.png"), to: looks + "/look.png");
+    copyFile(from: s.fixture(at: "modeled/content/models/kit.glb"), to: alone);
+    write(path: gltf, text: gltfWas.replace(old: "\"uri\": \"look.png\"", with: "\"uri\": \"../looks/look.png\""));
+    write(path: records, text: recordsWas.replace(old: "\"Prop\": { \"model\": \"models/kit.glb\" }", with: "\"Prop\": { \"model\": \"models/alone.glb\" }"));
+    Ran moved = s.kyoten(command: "generate", game: "modeled", more: none());
+    ranAs(t: t, name: "modeled: a .gltf's image in a folder beside its own is found and hashed, as is a model of its own",
+          r: moved, want: 0, says: "kyoten: 7 asset files named, 3 hashed");
+    string cache = read(path: s.fixture(at: "modeled/out/kyoten/hashes.json"));
+    t.verdict(name: "modeled: a model only an `Asset<Model>` field names is cached as a model, so it is not read again",
+              why: cache.contains(substring: "alone.glb\"") && !cache.contains(substring: "\"modeled\":false,\"meshes\":[\"") ? "" : "wrote " + cache);
+    string renamed = s.fixture(at: "modeled/content/Looks");
+    Result<Unit, IoError> spelled = rename(from: looks, to: renamed);
+    Ran otherwise = s.kyoten(command: "generate", game: "modeled", more: none());
+    ranAs(t: t, name: "modeled: a folder spelled otherwise since is refused naming its spelling, though no file changed",
+          r: otherwise, want: 1, says: "whose `../looks/look.png` is `looks/look.png`, which is spelled `Looks/look.png`");
+    eraseDir(path: renamed);
+    erase(path: alone);
+    write(path: gltf, text: gltfWas);
+    write(path: records, text: recordsWas);
+    Ran back = s.kyoten(command: "generate", game: "modeled", more: none());
+    ranAs(t: t, name: "modeled: and each as it was, it reads", r: back, want: 0, says: "kyoten: 6 asset files named, ");
+}
+
+// The file at `from` written again at `to`.
+unsafe fn void copyFile(const ref string from, const ref string to) {
+    Result<DynamicArray<uint8>, IoError> got = readFile(path: from);
+    DynamicArray<uint8> bytes = match (give got) { case Ok(value: b): give b; case Err(error: e): DynamicArray.empty(); };
+    Result<isize, IoError> wrote = writeFile(path: to, bytes: bytes);
 }
 
 // A model's file refused at load, its bytes not its manifest's, fails the model's trees in the words every refusal shares;
