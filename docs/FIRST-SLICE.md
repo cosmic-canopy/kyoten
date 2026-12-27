@@ -8016,7 +8016,8 @@ commit:
     commits wait for `@kama/image` 0.1.2 in the registry (Next's item 4).
   - **The owner on native decoding** ("decoding on a separate thread makes sense to me when possible"): it is to run off
     the calling thread, as other long work will (design/frame-phases.md § Decided, 2026-12-27). Whose threads run it is
-    that doc's question 11, open, measured here on kama's job pool and on threads of its own (`.scratch/jpeg-threads/`).
+    that doc's question 11, measured here on kama's job pool and on threads of its own (`.scratch/jpeg-threads/`), and
+    decided the same day: one background set the program owns.
     kama's pool is in the pin, so KY-12 is narrowed to the held job.
     - kama's `dev` is at `79f9284e` (past 0.9.1348), neither KR-532's step 2 nor KR-595, so item 2 still waits and the
       pin stays 0.9.1232.

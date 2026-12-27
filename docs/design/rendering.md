@@ -8036,7 +8036,7 @@ the chat that day.
     on its main thread waits for all of it.
     - **Decided the same day, the owner:** it decodes off the calling thread natively ("decoding on a separate thread
       makes sense to me when possible"), behind the same request, so that nothing above changes. Whose threads, with
-      what each costs a frame, is [frame-phases.md](frame-phases.md) question 11, open. As it was asked: Filament does (`StbProvider.cpp:130-144` at `e617d5e`, a job an image), and Bevy decodes a
+      what each costs a frame, is [frame-phases.md](frame-phases.md) question 11, decided there. As it was asked: Filament does (`StbProvider.cpp:130-144` at `e617d5e`, a job an image), and Bevy decodes a
       model's images side by side on its `IoTaskPool` before the model is handed over (`loader/mod.rs`, not on wasm).
       The recommendation was to leave it until kyoten draws a model's maps (step 14).
   - **For kyoten:** nothing changes at its next bump but its lock, which takes `@kama/image` 0.1.2 from the registry, so

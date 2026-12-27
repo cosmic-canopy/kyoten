@@ -147,8 +147,8 @@ From [../research/peer-games.md](../research/peer-games.md) § 1:
     display time, and poses are sampled as late as possible ([xr.md](xr.md)). Does the frame model hold when Output's
     rate is dictated from outside? *Decided 2026-11-04: it holds; the headset is one more frame source behind `run`,
     and the Quest prototype (KYR-4) measures it.*
-11. **Whose threads run the work that outlives a frame?** *Open (2026-12-27). That such work runs off the calling thread
-    is decided, below.* An image decode, a texture transcode, a model's parse or a navmesh build takes milliseconds to
+11. **Whose threads run the work that outlives a frame?** *Decided 2026-12-27, below: (A), one background set the
+    program owns, on by default in kyoten and opt-in in `@kama/graphics`.* An image decode, a texture transcode, a model's parse or a navmesh build takes milliseconds to
     seconds, and no frame waits for its answer.
     - **Why it is a question.** kama's job pool is one per process, and a frame's parallel work is to run on it
       (question 5). Everything on it ends at its `scope`'s brace. A job that outlives the brace, the held `Job<R>`, is
@@ -317,11 +317,25 @@ run can both hold.
 
 ## Decided
 
+- **2026-12-27, the owner: one set of background threads, owned by the program and handed to each package (question 11,
+  (A)).** Asked whether it is the production answer, whether it is opt-in, and whether a program passes the threads it
+  wants, then: "yes build it that way".
+  - **What it is.** A frame's own parallel work runs on kama's job pool. Work that outlives a frame runs on the
+    background set: an image's decode first, and later a transcode, a model's parse, a navmesh.
+  - **In a kyoten game it is on by default.** The platform makes the set and hands it to what needs it, a quarter of the
+    cores and at least one, a number a game may change. The quarter is Bevy's, not measured for kyoten.
+  - **In `@kama/graphics` it is opt-in.** `GLTFLoader` is handed a set and decodes a model's images on it; handed none,
+    `load()` decodes before it returns, so a program that loads a model and draws one frame has its maps in that frame.
+    It takes any type implementing the contract, so a program with threads of its own passes them, and the package
+    ships a ready-made set, so opting in is a line or two.
+  - **In `@kama/image`** a format's `requestOn(workers:, …)` hands its decode to the set and answers through the same
+    `DecodeRequest`. On the web the browser decodes a JPEG as before, and no thread is started.
+  - **A stopgap in one part:** the set's threads are isolates until kama's held `Job<R>` and KR-320 land (KY-12), which
+    then run the same jobs behind the same contract.
 - **2026-12-27, the owner: work that outlives a frame runs off the calling thread wherever it can, an image's decode
   first.** "decoding on a separate thread makes sense to me when possible. I'm sure we would do other work like that in
   parallel on other threads as well... the point of kyoten is to by highly parallel." It answers what GFX-2 left open
-  for a native JPEG ([rendering.md](rendering.md) § Decided, 2026-12-27). **Left open:** whose threads they are,
-  question 11.
+  for a native JPEG ([rendering.md](rendering.md) § Decided, 2026-12-27). Whose threads they are is the entry above.
 - **2026-11-04, the owner: the four phases, in order, with Output read-only (question 1).**
   - **The phases:** Input → Update → Constraints → Output, always in that order, as the owner defines them in
     *What the vision asks*.
