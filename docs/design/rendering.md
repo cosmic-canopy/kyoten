@@ -8072,3 +8072,41 @@ the chat that day.
     and ASTC (gpuweb, `index.bs` § Adapter Capability Guarantees), so BC1, BC3 and ETC2 from UASTC are never reached.
     RGBA8 is left for a device with neither, and for a size that is not a multiple of 4, which WebGPU makes no
     compressed texture of. The mip levels are the file's own, as three.js has them (`generateMipmaps = false`).
+- **2026-12-27, the owner: on the web a KTX2 is transcoded in a Web Worker** ("A Web Worker (Recommended)"; IMG-5, asked
+  with what each costs, measured first; `@kama/image`'s decision 12). Natively it runs on the program's threads, as
+  decided for any decode (the entry on decode jobs above).
+  - **Why.** A page has one thread, which also draws. Transcoding there holds it up to 162 ms for one 2048 by 2048
+    texture. In a worker the page's longest pause was 10 ms.
+  - **Measured** on the Linux box, the transcoder at `6d1d5f2` built `-O3` as kama builds a release, the 38 KTX2 textures of
+    FlightHelmet, StainedGlassLamp and AnisotropyBarnLamp, to BC7:
+
+    | FlightHelmet's 15 textures | Chrome for Testing 157 | Firefox 160 |
+    |---|---|---|
+    | on the page | 1,212 ms, the longest texture 127 ms | 949 ms, 120 ms |
+    | 1 worker, its start included | 741 ms | 821 ms |
+    | 2 workers | 425 ms | 591 ms |
+    | 4 workers | 398 ms | 482 ms |
+
+    - A worker starts in 12 to 44 ms, and gave the page's own bytes for all 38. Two take most of the gain, so there are
+      at most two, made as they are needed and ended a second after the last texture, as Babylon.js' pool ends its own.
+    - Natively, one thread, all 38: 60 ms of Zstandard, then 301 ms to ASTC and 41 ms to ETC2, or 731 ms to BC7.
+  - **Nothing more is downloaded.** The worker compiles the page's own wasm again, from the browser's cache, and calls the
+    transcoder in it by itself. three.js, Babylon.js and Filament's viewer download a transcoder of their own.
+  - **What it costs.** `@kama/image` starts a worker on the web, where it had started no thread anywhere; a second wasm
+    memory while textures load; and a page whose security policy allows no worker made from a `blob:` transcodes on its own
+    thread, one texture each time it polls, with the pauses.
+  - **The peers.** three.js runs a pool of 4 (`WorkerPool.js:13`), Babylon.js half the logical processors up to 4
+    (`khronosTextureContainer2.ts:273`), and Filament, built without threads, one whole texture each `updateQueue()`
+    (`Ktx2Provider.cpp:110-113`).
+  - **Rejected: a piece of the work each frame on the page.** At 4 ms a frame FlightHelmet appears after 3 to 5 s, and an
+    ETC1S level cannot be split without rewriting the transcoder's own loop, so a 2048 by 2048 colour texture still holds
+    the page 20 to 40 ms and a 4096 by 4096 one 80 ms or more.
+  - **What the transcoder costs a program,** measured with it:
+    - **A page that reads KTX2: 97 KB after brotli,** 19 of it Zstandard, 30 UASTC and 48 ETC1S. ETC1S to ASTC, which no
+      device needs (the 2026-12-27 entry above), is compiled out, 31 KB. `-Oz` would save 15 KB and take 1.6 times as long
+      to BC7, so it is `-O3`.
+    - **A page that reads only PNG: nothing,** its wasm and JS the same size to the byte.
+    - **Its build: 0.6 s more in debug and 1.6 s in a web release.**
+    - **At its first use: 26 ms on the web and 10 natively.** As Basis Universal ships it that is 90 and 37, for the HDR
+      and XUASTC tables, whose switches do not compile at this commit when turned off; five `#if` guards, kept as a patch
+      beside the vendored source, make them.
