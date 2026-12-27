@@ -1135,35 +1135,17 @@ laid out c5:
   ThreadSanitizer leg, KR-727 claimed by the Linux box), so the pin stays 0.9.1232.
 
 **Next:**
-- **First, CI's run on the 103rd session's push**, a red one fixed first: its 8 jobs, each part's step times read
-  against the limit, macOS's two the nearest (253 and 258 minutes on `9fa0d15`; web-and-native.md § Decided,
-  2026-12-25, its "Still to watch"), part 1 now drawing `meshed` in two browsers, debug and release, too (question
-  50), about 9 minutes a browser here.
-- **c5a's, c5b's and c5c's mutations,** after the push, on a worktree (`git worktree add` and `kama pkg install`),
-  each on the fixture of the case it proves: the engine's (the table's files and `unlisted`, the handed files,
-  `FileGathering`'s order, sharing and refusal, the loop's naming) and the tool's (`requires:modeled`,
-  `requires:filed`, `refusal:misfiled`), misfiled's `lostbin`, `casedbin` and `farbin` among them, whose cases
-  passed on c5a's stub; and c5c's, `requires:meshed`'s wood and `browser:meshed` on c5b's stub of the generated
-  world, which asks for no model's files.
-- **GFX-2's switch is built and pushed by the Linux box** (question 47, (B); rendering.md § Decided, 2026-12-26, both
-  entries; kama-graphics `90cba3f`, on `bd164cd`): `GLTFLoader.loadTextures()`, true by default. Off, no image is
-  decoded and no material holds a map, and `notDrawn()` names each map the library would have drawn as `NotLoaded`,
-  "is read but not drawn, its image not decoded (GLTFLoader.loadTextures() is off)". It reached kama-graphics' `main`
-  after the bump to `bd164cd` (`9fa0d15`), so **kyoten's next bump takes it**, one of its own or c5's: `ModelReader`
-  sets `loader.loadTexturesMut() = false` until step 14 draws maps, and `mapsDropped`
-  (`engine/src/content/model_reader.kama:171-202`), which names each map a material holds, then names nothing, so it
-  goes, and its four cases expect the library's lines. How kyoten words them, the library's own or its `(kyoten:
-  KYR-10's textures)`, is the bump's to settle: `reason()` tells a `NotLoaded` line apart. It asks nothing else of
-  kyoten's code: kyoten's engine and its tests check OK against `90cba3f`'s tree, 190 units and 219.
+- **First, CI's run on the 104th session's push**, a red one fixed first: its 8 jobs, each part's step times read
+  against the 330-minute limit. On `7fe5ddf`, the 103rd's (run 51983415796), seven were green: Windows' four in 72, 118,
+  246 and 155 minutes, Linux's two in 200 and 277, and macOS's part 1 in 301, now drawing `meshed` in two browsers.
+  macOS's part 2, 258 minutes on `9fa0d15`, was cancelled by GitHub after 15, no runner acquired, so it has not run
+  since, and c6's cases run in it. A third macOS part is the owner's to say (web-and-native.md § Decided, 2026-12-13).
 - **kyoten's pin stays 0.9.1232 until KR-532's arc ends,** then moves once past all of it: on kama's `dev` at 0.9.1323
   the engine has 43 errors from rules after the pin (33 of `nodes.kama`'s operators, 9 of `loading.kama`'s loops, 1 of
   `scene.kama`). **For the Linux box, relayed by the owner:** `Material.settings` is a third program waiting on KR-532's
   step 2, a `const fn` declaring kept handles into an out-parameter, though it needs the renderer to keep a texture's
   state on the device too (rendering.md § Decided, 2026-12-24, item 2).
-- **Then c6,** the loader thread (content-delivery-tool.md § Decided, 2026-12-22, question 36, and 2026-12-26, question
-  51, (D)): a model read natively on the loader thread with the files it names, the gathering moving with the read, and
-  its value coming back in the platform's own arrivals, landing itself in its kind's store; then part 3, colliders
-  from meshes, when fps's `solid`s go; then part 4, a model placed whole.
+- **Then KYR-10's part 3,** colliders from meshes, when fps's `solid`s go; then part 4, a model placed whole.
 - **`@kama/jolt` 0.1.1 is published** (2026-12-22, kama-registry `8665871`, from the Mac), at the owner's word
   (2026-12-16), kama 0.9.1230 being the first release at its floor of 0.9.1165 (kama-jolt's JOLT-16, retired in
   `26c9335`): the registry lists it at tag `v0.1.1`'s `4fb9e8f`, and its tarball's 608 files are the tag's byte for

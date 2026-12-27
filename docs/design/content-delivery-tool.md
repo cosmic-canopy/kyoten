@@ -2291,6 +2291,14 @@ manifest holds its hash; the id's scheme is still open.
     again when its buffer is cut short and when its image is gone; and `refusal:misfiled` (48), `split.gltf` passing, a
     missing `.bin`, one spelled otherwise, a URL and a missing image refused, a `Mesh`'s, an `Asset<Model>` field's and
     a placement's, its refusals from 35 to 40. On the stub filed had 11 red, modeled 25 and misfiled 4.
+  - **Its mutations** (the 104th session, on worktrees). The engine's 15 were each caught, three once cases were added
+    (`f06acd7`): a uri naming the content folder itself, a buffer's file two buffers name listed once where a later
+    one stops the read, and why a model is not read, in the loader's words for a file it was not handed. The tool's
+    20: 14 were caught as the cases stood, and 3 once cases were added to `modeled` (`a278fc3` and `3dba392`): a
+    cached model is not read again, one only an `Asset<Model>` field names is cached as a model, and a folder spelled
+    otherwise since is refused though no file's stamp changed. 2 showed a check dead, that a kept model's mesh names
+    and files are as they were, which its bytes alone decide, so it is gone with its two functions. The one left, a
+    file no folder holds looked for in the lowest folder, changes nothing, since that folder does not hold it.
   - **Settled with it, for the owner to object to** (the 102nd session's layout, at the bump to `bd164cd`):
     1. **A model's file is found through the stack by its path, highest first, as every path is,** so a content layer
        holding `models/kit.bin` replaces the lower layer's for each model naming it: the table holds one slot a path.
@@ -2330,6 +2338,13 @@ manifest holds its hash; the id's scheme is still open.
     the model never drawn, and a manifest that no longer lists it refused, naming `kyoten generate`; on a stub asking
     for no model's files and checking no list, 16 failed. `requires:filed` (46) holds the new hand-off, and the tool's
     thirteen groups ran 867 cases, none failed.
+  - **Its mutations** (the 104th session, on worktrees). The asset table's 6 and the reader's resolver's were each
+    caught. `FileGathering`'s 15 ran on c6's code, which keeps it (the entry on c6 below): 12 were caught as it stood,
+    2 once cases were added (`a278fc3`), a file in before any model names it and one it was never told names others,
+    and one showed the last line of its `refused` dead, each file naming the refused one having let go of it by then,
+    so the line is gone. The generated world's 3, a wanted model's files not asked for or not among what its tree
+    needs, and the loader's check of a manifest older than its model were each caught, the first three by a run that
+    waits for good. Those on the loop's naming and on the world's gathering, both of which c6 replaced, are c6's.
   - **What follows:** c5c, the fixtures drawn, its page leg question 50 (FIRST-SLICE's Next), then c6, the loader
     thread.
 - **2026-12-26, the owner: question 50, (A), meshed drawn on the page** (the 103rd session, raised laying out c5c;
@@ -2369,8 +2384,10 @@ manifest holds its hash; the id's scheme is still open.
     legs. The gate fails a run holding fewer than two frames for each browser named, as it does spin's and bare's.
   - **Tested:** `browser:meshed`, 43 cases in Edge, Firefox and Chrome for Testing, debug and release, none failed, in
     27 minutes here, about 9 a browser, each leg building its page. The crate's wood is 365 basis points of each
-    Chromium frame, drawn at a device scale of 1.5, and 367 of Firefox's, as natively. It passed on its first run,
-    so its mutations, with c5a's and c5b's, follow the push.
+    Chromium frame, drawn at a device scale of 1.5, and 367 of Firefox's, as natively. It passed on its first run, so
+    mutations prove it (the 104th session, on c6's code). The reader finding none of the files it is handed fails
+    `requires:meshed` natively, and `browser:meshed` in Edge, Firefox and Chrome for Testing, debug and release: the
+    `.gltf` is refused and no frame is written.
   - **What follows:** c6, the loader thread (FIRST-SLICE's Next).
 - **2026-12-26, the owner: question 51, (D), a file read on the loader thread lands itself** (the 104th session, raised
   laying out c6; asked in full in the chat, first with (A) recommended, then, at the owner's "give me your best
@@ -2421,3 +2438,67 @@ manifest holds its hash; the id's scheme is still open.
      - a game's own `AssetReader`, and a kind that reads itself, run on the thread natively, so they reach their
        arguments alone, as `Sendable` holds them to.
   - **What follows:** c6, built after the bump to kama-graphics `90cba3f` (FIRST-SLICE's Next).
+- **2026-12-26, built: question 47's switch, in kyoten** (question 47's entry above, (B), and the switch's; the bump
+  to kama-graphics `90cba3f`; `7307f78`).
+  - **`ModelReader`** turns the library's `GLTFLoader.loadTextures()` off, so no image is decoded and no material
+    holds a map, and says each line of `notDrawn()`. A map the library would have drawn, its `reason()` `NotLoaded`,
+    is said at its pointer in the library's `what()`, with kyoten's row where the library names its switch, which no
+    game reaches: "glTF: /materials/0/pbrMetallicRoughness/baseColorTexture, a material's base color texture, is read
+    but not drawn yet (kyoten: KYR-10's textures)". Anything else, `NotYet`, is said in the library's own words.
+    `mapsDropped` and `droppedMap` go, the library naming each map, as question 47's decision left to the bump.
+  - **Tested:** the engine's cases went from 1,781 to 1,784, natively in debug. `mapCases`' four lines are the
+    library's words. A new case reads the same GLB with its PNG's compressed data zeroed: it is read, nothing says the
+    PNG does not decode, and its maps are named as any other's. On the reader before, with the switch on, the four
+    changed and new cases failed: the library decoded the PNG, said "its PNG does not decode: chunk CRC in IDAT at
+    byte 54 (glTF-Validator: IMAGE_DATA_INVALID, Error)", and named the maps in kyoten's old words. The tool's
+    `requires:modeled` case on `split.gltf`'s map expects the library's words, 42 cases, and failed on the reader
+    before. Its 9 mutations were each caught, one once the case on what the library does not draw compared its line
+    whole (`a278fc3`): that line, reworded as kyoten's, had passed.
+  - **The smoke:** `kama check` on the engine, physics_jolt and both tests programs, the tool's thirteen groups, 870
+    cases, none failed, `kyoten check` on the engine and fps, and `kama check` on vr, natively in debug.
+  - **Web code:** measured at the base, which measures each record to the byte, and at the bump: the hello cube's is
+    unchanged at 409,208 B, and fps's goes from 951,502 B to 953,161 B, 1,658 B more in the wasm and 1 B in the JS.
+    fps's record is written with c6's, the entry below.
+- **2026-12-26, built: question 51's (D), c6, a file read where its bytes are, natively on the loader thread**
+  (question 51's entry above; `7992de1` and its follow-up `a278fc3`).
+  - **What crosses.** An ask carries the kinds that want its file, each by its number among the world's stores, and
+    the files it names (`FileAsk`, from a `FileWant` and `AssetTable.askFor`). The loader's answer is the bytes, as
+    before, now `FileAnswer`. What the platform hands the loop, `FileArrival`, is the file's reads, one `FileRead` a
+    kind, none for a file only a model names. `World.arrived` lands each and takes each kind's from its inbox into its
+    store (`holdLanded`), so neither the platform nor the loop names a kind, and nothing is narrowed. The decision had
+    the loop call `land()`; the world does, so nothing can hand it a file not yet landed.
+  - **What reads.** The generated world hands the platform its reads once (`world.reads()`): a `FileReading` over a
+    generated `GameReads`, which holds one `KindReads<K>` a kind, its `AssetReader`, or `ReadsItself` where the kind
+    reads itself, and the way back to its inbox. `FileReading` reads each answer as the kinds its ask named, and
+    gathers a model with the files it names, natively on the loader thread and on the web on the page between frames,
+    the same code on both. The world gathers nothing, and holds no reader.
+  - **The platform holds a contract,** `AnswerReader`, which `FileReading` implements, and not `FileReading` itself: a
+    game that names no file hands none over and links none of the reading, 14,926 B of the hello cube's web code when
+    the platform named the type.
+  - **The names.** A model gathered arrives under its own slot and name, so the loop keeps no list of the names files
+    arrived by, and `ReadSaid` is gone: what a world says of a file is a line, said with that arrival's name.
+  - **Settled as built, for the owner to object to:**
+    - `AssetKind` requires `Sendable`, so a game's own kind declares it, and kama refuses at its line one that is not;
+    - a file that names one refused is dropped unsaid whether it came before the refusal or after, where one that came
+      after was read without the file until now, and refused a second time;
+    - an ask before `readThrough` is refused natively too, in the web's words;
+    - `Assets.hold` takes the file a kind read, a refusal being said where it lands.
+  - **Tested:** natively in debug, the engine's cases went from 1,787 to 1,819. `file_reading_tests.kama` holds
+    `FileReading`, `FileWants`, `KindReads` and `holdLanded`: each kind a file is read as, and in what order; a file
+    waiting for those it names, one kept for the file that names it, one handed to each of two; a refusal said once,
+    what named the file left unread, and read again once both are asked for again. `loader_tests.kama` holds the
+    thread: a kind's reader runs on it while the frames go on, and the loader dropped with more read than its channel
+    holds, and none taken, ends its thread, where the typed channel of question 51's (A) hung. `engine/tests` checks
+    for the web. The tool's thirteen groups pass, 873 cases, none failed, and `browser:meshed`'s 45, debug and release
+    in Edge, Firefox and Chrome for Testing. `kyoten check` passes on the engine and fps, and `kama check` on vr.
+  - **Its mutations:** 40, on worktrees. 35 on the loading cases (`FileWants`, `FileReading`, `KindReads`,
+    `holdLanded`, the loader and the page's), 34 caught, one of them once a case was added: a file refused, then read
+    on another ask, brought back the model that had named it. The one left, a refused model's own files never dropped,
+    changes only how long their bytes are kept, so no case can see it. 5 on the generated world, each caught, one once
+    a case was added, since no game's own kind refused a file at load: `modeled` now empties a tag, whose reader
+    refuses it, and holds that the reader's words are said and that no tree is made without its file.
+  - **Web code:** the hello cube, which names no file, goes from 409,208 B to 409,456 B, 287 B more in its wasm and 39
+    B less in its JS, and fps, whose world holds models, from 953,161 B to 960,679 B, 7,550 B more in its wasm and 32
+    B less in its JS, measured with the follow-up. With `FileReading` named by the platform they had been 424,382 B
+    and 961,332 B. Each record is written with its reason, fps's with the bump's.
+  - **What follows:** KYR-10's part 3, colliders from meshes (FIRST-SLICE's Next).
