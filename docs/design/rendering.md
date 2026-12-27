@@ -7905,8 +7905,9 @@ the chat that day.
     - **Why:** three.js (`ImageBitmapLoader.js`) and PlayCanvas (`img.js`) take the browser's picture, and its refusal
       as an error, with no decoder to fall back on. What is in that MCU is garbage on every leg.
     - **Rejected:** kama's own decoder on the web for cut files, as Godot carries libjpeg-turbo there and draws one
-      with a warning: up to 51 KB of wasm, 16.7 KB after brotli, on every page that decodes a JPEG; and refusing every
-      cut file on the web.
+      with a warning: 8.1 KB after brotli beside the check, on every page that decodes a JPEG; and refusing every cut
+      file on the web. **Corrected once built:** the question said up to 16.7 KB, which counted the marker parser the
+      check needs all the same.
   - **Bytes after a restart marker past a scan's last MCU are read past in a file of one scan, and refused in a file of
     several** ("Read past if one scan (Recommended)"; step 7e's open question, above). RFC 2435 § 3.1.9 tells of them:
     "Some existing hardware codecs generate extra lines at the bottom of a video frame", and an Arecont IP camera's
@@ -7927,3 +7928,31 @@ the chat that day.
     and a file with an orientation and a wide-gamut profile is too once their segments are out. Firefox refuses a file
     handed over in parts whose first holds fewer than its three first bytes, which its type sniffing reads, so the copy
     is one buffer. Chrome's `VideoFrame` refuses a picture with a side past 32,767, which is then read in pieces, exact.
+- **2026-12-26, built: IMG-4's step 9, a JPEG on the web** (kama-image `e13b62e`, `7d85c65`, `8bbae73` and `c48f984`),
+  which completes IMG-4. The same `image::jpeg::request` answers on every leg, a frame or more later on the web.
+  - **The check** (`src/jpeg/detail/check.kama`) reads a file by the native decoder's own parser, moved to
+    `markers.kama` with the native answers unchanged. On node its answer to each of the fixtures' 772,432 flips is held
+    to the native decoder's by the gate: none disagrees.
+  - **The seam** (`js/imageseam.js`) knows no format: it takes a file's bytes and a media type, so WebP's and AVIF's
+    decode on the web can use it. It reads a frame in the frame's own order, for Firefox's time (above) and because
+    Safari's `copyTo` takes no `format` (MDN's compatibility data).
+  - **What the browser is handed is a copy** with no Exif, ICC profile, comment or other metadata, nothing after its
+    EOI, such as a phone's second picture, and an EOI put after a cut file.
+  - **Its cases** run on a page in the pinned Chrome for Testing and Firefox, debug and release, 879 in each: every
+    sound fixture libjpeg-turbo's byte for byte, every damaged one, 128 cuts held pixel by pixel, a picture 32,769
+    across and one as far down, stand-ins for browsers unlike these, and that every bitmap, frame and picture is given
+    up. With the web's request answering as before the step, 392 of the 471 written by then failed.
+  - **Its size,** a page that decodes one JPEG, `--release`, wasm and JS after brotli: 26.2 KB, 10.6 KB more than one
+    whose every JPEG is refused; kama's own decoder in its place would be 6.2 KB more. A page that decodes PNG alone is
+    the same bytes as before (`@kama/image`'s RESEARCH § 7).
+  - **Proved by mutation** (`.scratch/img-tools/`, results in `results/2026-12-26c/`): 128, on a baseline that passes:
+    86 of the seam, the check and the request, 26 of the shared parser and 16 of the bytes past a restart marker. 126
+    are caught, four of them only once a case or the guard below was added, and two are equivalent: what `nextMarker`
+    passes over of a stuffed or a last 0xFF, its next step passes over all the same.
+  - **Found by one:** nothing held the page's write into kama's memory to the image's own buffer, so a seam that kept a
+    row too many wrote past it and every case passed. The buffer's size is handed over now, and a picture of another
+    size stops the program.
+  - **Not run: Safari,** which has no headless mode and decodes with Apple's own library, so its pixels may differ by a
+    little. It takes a short block of the owner's time on the Mac.
+  - **Left to GFX-2:** `@kama/graphics` drawing a glTF's JPEG maps, and the browser's picture copied straight to the
+    GPU.

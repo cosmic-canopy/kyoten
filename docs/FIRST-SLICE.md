@@ -7896,6 +7896,28 @@ commit:
       `.scratch/img-tools/run4.sh <list> <results>` runs a list on the first four at once from kama-image's working
       tree, with `SWEEP=4` the sweep too.
     - Every tree is clean and as pushed, and each package's origin is level with its checkout.
+- **Its fourth session of 2026-12-26: IMG-4's step 9, a JPEG on the web, which completes IMG-4.**
+  - **The start, read only:** every tree clean and level with its origin; kama-image's 52031386880 on `f09cf68` green on
+    all three legs; item 2 still waits and item 3 had nothing to do.
+  - **Its questions, decided** (rendering.md § Decided, 2026-12-26, the owner's entry on a JPEG on the web): the pixels
+    come back through a `VideoFrame` alone; kama checks the file before the browser is asked; with `partial`, a cut
+    file's picture is the browser's; bytes after a restart marker past a scan's last MCU are read past in a file of one
+    scan, step 7e's open question; and `@kama/image`'s browser legs run on Linux's runner (web-and-native.md § Decided,
+    2026-12-26). The browsers were measured before any code (`@kama/image`'s RESEARCH § 7).
+  - **Built, test-first** (kama-image; rendering.md § Decided, 2026-12-26, the built entry): `e13b62e`, the bytes past a
+    restart marker; `7d85c65`, the check, sharing the native decoder's parser; `8bbae73`, the browser's decode; and
+    `c48f984`, the gate's browser legs and CI's. 128 mutations, 126 caught and two shown equivalent.
+  - **The gate passed whole on the tree as committed:** 3,857 cases on each of its four legs, the sweep's 2,868,604
+    decodes in debug and in release, 772,432 flips where node's check disagrees with the native decoder on none, and 879
+    cases on a page in each pinned browser, debug and release.
+  - kama-graphics and its tests, and kyoten's engine and its tests, check OK against the new tree, each through its
+    `.kama/deps/@kama/image` link pointed at the checkout and put back.
+  - **Corrected on the way:** two facts the questions were asked with, each noted in rendering.md where it stands:
+    Firefox's canvas noise is in private windows and under Strict alone, and kama's own decoder on the web would cost a
+    page 6.2 to 8.1 KB, not 16.7.
+  - kama's `dev` is at `244564be`, three commits past `83cf2920`, its roadmap's alone, so item 2 still waits and the pin
+    stays 0.9.1232.
+  - **Not pushed:** kama-image's six commits and kyoten's, until the owner's word.
 - **Next here,** each the owner's first where it is a decision:
   1. **the pushes' CI,** each read as the work goes: nothing of this box's is running, and kyoten's macOS part 2 has
      not run since `9fa0d15`, so it is read on the next push's run. No push lands while a run it would cancel is in
@@ -7908,12 +7930,12 @@ commit:
      each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then;
   3. **the other 92, once kama-graphics' `src/` moves past `90cba3f`,** `node .scratch/kg-tools/corpus/run92.mjs` once
      `kg-probe` is rebuilt on the tree, its tally held to 139 SAME and 53 DEPARTS or each change answered;
-  4. **IMG-4's step 9, the web's decode** (`@kama/image`'s ROADMAP_DETAIL § IMG-4), its last: the browser's own decoder
-     behind the same request. It starts with its questions, the peers read at source: how the pixels come back from the
-     browser, what it does with a colour profile and an orientation, and what a damaged file and `partial` give there,
-     where the browser cannot be told to refuse one (`AGENTS.image.md` § Decided, 9). No code before the answers. Step
-     8, the request, was built with step 2 and is held by cases on every leg. The owner's word on bytes after a restart
-     marker past a scan's last MCU, above, is asked with them;
+  4. **a glTF's JPEG maps drawn** (GFX-2), its questions first, the peers read at source: on the web a JPEG's request
+     answers a frame or more later, where every map the loader draws today is a PNG decoded as it is read. kama-image's
+     manifest is raised to the version `[Unreleased]` is published as, and kama-graphics' range with it, building on the
+     checkout through `kama.local.json` until it is. **Before or beside it, Safari's run** of `imagetests --page`, in a
+     short block of the owner's time on the Mac: it has no headless mode, and Apple's own library decodes there, so a
+     sound file's pixels may differ by a little, which is then a question for the owner;
   5. **`RenderInfo`'s memory counts,** whether it gains three.js r187's `info.memory` (`Info.js:113-114`, every count
      it keeps, its active uniform buffers among them), which would catch one of `86f922f`'s three mutations not
      caught: the owner's, laid out with Godot's, Bevy's and Unity's read at source first.
@@ -7926,7 +7948,7 @@ commit:
   "Settled with them"). Each glTF map is drawn as r187's `assignTexture` assigns it. With `aoMap` built, the maps glTF
   defines are drawn but the normal map, which FEATURES.md's Normal and bump maps row holds, its questions asked as it
   starts. A map's `channel` and its transform are built (rendering.md § Decided, 2026-12-25). JPEG, `@kama/image`'s
-  IMG-4, is decided and built natively through step 7; then KTX2, IMG-5. The decode limit, 512 MiB in all, stays: the
+  IMG-4, is built on every leg, and item 4 draws it; then KTX2, IMG-5. The decode limit, 512 MiB in all, stays: the
   largest JPEG of the sample models is 4096 by 4096 (rendering.md § Decided, 2026-12-25). The other flag, kyoten's
   decode thrown away, is built as GFX-2's switch and waits for kyoten's next bump (§ Where it stands' Next). **Relayed by the owner** (§ Where it
   stands' Next): `Material.settings` is a third program waiting on KR-532's step 2, and takes its `const` back only
