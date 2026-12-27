@@ -1772,6 +1772,63 @@ from the code; decided the same day: § Decided, 2026-12-18, questions 37 and 38
        a shape is taken and each body removed. 60 cases natively in debug. On a worktree of `d70aae1`, J08, J09 and J16
        run again were each caught, and the two reads' own mutations too.
     - fps's web code is 655,591 B, 60 B under its record, and the hello cube's as its record says.
+- **2026-12-26, the owner: questions 39 to 41, each (A), a collider made from a mesh** (the hundred and fifth session,
+  KYR-10's part 3, asked in full in the chat with the peers read at their sources). They fill in 2026-12-19's question 2,
+  and question 41 amends its "static only".
+  - **Question 39, which mesh a collider is made from. (A), chosen:** its entity's own `Mesh`, unless the collider names
+    another with the same two keys, `"Collider": { "shape": "ConvexHull", "model": "models/yard_kit.glb", "mesh":
+    "crate_hull" }`. The owner: "option 1 sounds good so far. I know we need to be flexible and allow simpler shapes. What
+    do the peers do?", then (A) with both rows below.
+    - **What the peers do:** a simpler mesh, a plain shape, or a shape made for you.
+
+      | Peer | Which mesh |
+      |---|---|
+      | Unity 6 | the `MeshCollider`'s own `sharedMesh`, set from the drawn mesh as it is added |
+      | Avian | the entity's own `Mesh3d` (`ConvexHullFromMesh`, `TrimeshFromMesh`); it panics where there is none |
+      | PlayCanvas | the collision component's own `asset` or `renderAsset`, never the drawn one |
+      | Godot 4 | a shape resource of its own; an importer's `-colonly` and `-convcolonly` make one from a mesh and drop the mesh |
+      | Unreal 5.9 | the static mesh asset's own simple and complex collision, a custom one imported by name (`UBX_`, `UCP_`, `USP_`, `UCX_`) |
+      | glTF's `KHR_physics_rigid_bodies` draft | declared, a `mesh` or a `shape`, with a `convexHull` flag |
+
+    - **Simpler shapes are two rows of their own:** KYR-97, sphere, capsule and cylinder colliders, which Unity, Unreal
+      and Godot each have; and KYR-98, a mesh split into several convex hulls, as Unreal's Auto Convex Collision and
+      Godot's importer do, for a hollow thing that moves.
+    - **Rejected:** (B), the mesh always named, which repeats the drawn mesh's name in the everyday case; and (C), the
+      drawn mesh always, which leaves no way to a simpler one.
+  - **Question 40, when a mesh is made into a physics shape. (A), chosen, a stopgap:** as the first entity using it
+    appears, between frames, once for each mesh, and shared. The owner: "I assume option 1 is the production answer?
+    what do peers do?" It is not: (C), made as the game is built, is, and is KYR-99, placed before zones stream (KYR-61).
+    - **What the peers do:** Jolt's own documents advise it "while cooking the game data", stored through
+      `SaveBinaryState`, whose format "is very likely to change between versions of the library"; PhysX 5.4.1: "It is
+      strongly recommended to use offline cooking and streams"; Unity makes it in the Import Settings or at run time;
+      Godot's Jolt module on first use, kept; Avian at run time once the mesh has loaded, kept by an optional cache;
+      Unreal's `bUseAsyncCooking` makes a run-time mesh's off the game thread, and no page read says when an ordinary
+      one's is made.
+    - **Why (A) first:** a game loads one zone, at the start, so the work falls in its loading time, but for an entity
+      that appears alone (`"appears": "Entity"`) after play begins. (A) stays needed beside (C), for a mesh made while
+      the game runs, and no record changes when (C) arrives.
+    - **Rejected:** (B), on the loader's thread: the mesh is read there, and the physics world is not.
+  - **Question 41, which bodies take triangles. (A), chosen:** a static body and a `Kinematic` one, a lift or a ship's
+    deck; a `Dynamic` one is refused as the game is built. The owner: "is option A the production answer? is that what
+    peers do?", and it is.
+    - **What the peers do:** Unity: a concave mesh collider "can only be static … or kinematic"; PhysX documents
+      "Kinematic Triangle Meshes", and a dynamic one only with a signed distance field, on the GPU; Jolt allows either
+      where a mass is given; Godot warns for its rigid and character bodies alone, not for `AnimatableBody3D`, its moving
+      platform; PlayCanvas keeps triangles to a static body; Unreal's "you cannot simulate the object", a body the game
+      moves not said. Two triangle meshes never meet, in Unity and Jolt alike.
+    - **Rejected:** (B), static alone, which builds a lift of several hulls for no gain.
+  - **Settled as this part is built,** by the rules, for the owner to object to:
+    - A hull is made from every primitive's points; a triangle mesh from the primitives whose topology is `Triangles`.
+    - A mirrored scale mirrors the shape made from a mesh; a box is the same either way.
+    - One shape is made for each mesh and kind, and for a hull each density, since Jolt keeps a density in the shape; an
+      entity's scale is its own, through Jolt's `ScaledShape`, as PhysX's `PxMeshScale` is.
+    - A mesh the backend can make no shape of fails its entity as its hook's refusal does, at load.
+    - An add hook may read an asset store, `const ref Assets<K>`: an entity is made only once its files are in
+      (content-delivery-tool.md § Decided, 2026-12-21, question 28), so the reason to refuse it has gone. A remove hook
+      and a value hook still may not.
+    - Refused as the game is built: a hull or triangles with no model's mesh to be made from; `"Collider": {}` beside a
+      model's mesh, where a unit box is never what was meant, `"shape": "Box"` saying one is; and triangles on a body
+      that is `Dynamic`, its own or the one above it. A mod's records are refused as they load.
 - **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
   [examples.md](examples.md) § Decided, 2026-12-07, its built entry, has the game, its cases and its mutations). What
   it showed of the module:
