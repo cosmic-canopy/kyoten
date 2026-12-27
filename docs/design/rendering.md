@@ -8044,3 +8044,31 @@ the chat that day.
       packages, opt-in, that entry says how: this model's `parse` returns after 52 ms, its images in at 507.
   - **For kyoten:** nothing changes at its next bump but its lock, which takes `@kama/image` from the registry, so 0.1.3
     is published first (0.1.2 never was).
+- **2026-12-27, the owner: what a KTX2 decodes to, and how much of the format IMG-5 reads** (asked as the row started,
+  on the Linux box, the peers read at source first; `@kama/image`'s decision 11).
+  - **It decodes to a type of its own, `TextureData`** ("Its own type (Recommended)"): its GPU format, its size with
+    depth, layers and faces, and each level's bytes, so code that needs pixels cannot be handed blocks, and a later
+    DDS reader gives the same type. three.js keeps the two apart too (`KTX2Loader.js`, `_createTextureFrom`: a
+    `CompressedTexture` where a PNG gives a `Texture`). Bevy and Godot hold both in one `Image`, whose pixel functions
+    then fail as the program runs: Bevy's `get_color_at` and its kin give `UnsupportedTextureFormat`
+    (`bevy_image/src/image.rs`), and Godot's `resize`, `crop`, `flip_y`, `fill` and a dozen more refuse a compressed
+    image ("Cannot resize in compressed image formats.", `core/io/image.cpp:1273`). Filament keeps no such type: its
+    reader uploads each level as it is transcoded (`Ktx2Reader.cpp`). **Rejected:** `Image` grown to hold block formats,
+    levels, layers and faces, since `convert`, the sample views and the PNG encoder would each have to refuse one.
+  - **It reads glTF's two kinds, ETC1S and UASTC, flat 2D** ("glTF's now, rest a row (Recommended)"), as JPEG's row read
+    glTF's set (IMG-15). All 38 KTX2 textures of glTF-Sample-Assets' FlightHelmet, StainedGlassLamp and
+    AnisotropyBarnLamp are one or the other: 11 ETC1S with BasisLZ and 27 UASTC with Zstandard, every side a multiple of
+    4. Cube maps, arrays, 3D textures and formats stored as they are become `@kama/image`'s IMG-17, beside GFX-3's cube
+    maps and HDR lighting, which first draw them; `TextureData` has room for them from the start. This narrows the
+    2026-12-22 entry above, which had a KTX2 of a plain format read by this row.
+  - **The pin moves from `c9891ef` to `6d1d5f2`** (approved with the session's plan). The commit decided on 2026-12-22
+    can read past a table's end on a crafted ETC1S file; Basis Universal's fix of 2026-12-24 ("Transcoder: fix
+    out-of-bounds read in ETC1S Huffman decoding") changes `basisu_transcoder_internal.h` alone, 23 lines added and 4
+    removed, and valid files decode as before. No v3.0 is released.
+  - **Settled with them, for the owner to object to: the GPU format a file becomes.** UASTC becomes ASTC 4x4 where the
+    device has it, else BC7; ETC1S becomes ETC2, RGB or with alpha RGBA, else BC7: Khronos' KTX Developer Guide's order
+    ("ASTC 4x4 should be the default choice when ASTC LDR support is available", "transcoding it to ETC formats is
+    always preferred") and three.js' (`KTX2Loader.js`, `FORMAT_OPTIONS`). WebGPU guarantees an adapter BC, or both ETC2
+    and ASTC (gpuweb, `index.bs` § Adapter Capability Guarantees), so BC1, BC3 and ETC2 from UASTC are never reached.
+    RGBA8 is left for a device with neither, and for a size that is not a multiple of 4, which WebGPU makes no
+    compressed texture of. The mip levels are the file's own, as three.js has them (`generateMipmaps = false`).
