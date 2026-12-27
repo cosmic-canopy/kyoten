@@ -1,15 +1,17 @@
 // A source's files read off the main thread (content-delivery-tool.md § Decided, 2026-12-20, question 22): what reads a
 // source's files wherever its bytes are, the ask for one file, and what comes back for it. A source hands the platform
 // a reader of its own, which the platform's loader thread runs natively, so a reader moves between isolates and is
-// `Sendable`. An ask carries what the source's asset manifest lists of its file, and what comes back is the file's
-// bytes, or why it was refused, in the words every loader shares: natively the thread's, on the web the fetch's.
+// `Sendable`. An ask carries what the source's asset manifest lists of its file, the kinds that want it and the files it
+// names, and its answer is the file's bytes, or why it was refused, in the words every loader shares: natively the
+// thread's, on the web the fetch's. The answer is read where it was given (file_reading.kama), and what the platform
+// hands back is the file's reads, a `FileArrival` (file_reads.kama).
 //
 // It is the frame tier's, the vocabulary every engine module may name, so the sources implement it, the platform runs
 // it, and neither module names the other (architecture § Decided, question 2).
 
-import { std::collections::DynamicArray, std::memory::Owned };
+import { FileWant, FileArrival, std::collections::DynamicArray, std::collections::SortedMap, std::memory::Owned };
 
-export { FileReader, FileAsk, FileArrival };
+export { FileReader, FileAsk, FileAnswer };
 
 // What reads one source's files: a folder's reads its folder; a pack's will read and unpack its entries.
 type contract FileReader for resource implements Sendable {
@@ -17,18 +19,22 @@ type contract FileReader for resource implements Sendable {
     const fn Result<DynamicArray<uint8>, Owned<Error>> bytes(const ref string path);
 }
 
-// One file asked for: its slot in the stack's asset table, the source holding it (its place in the stack, lowest
-// first), its path there, the name a refusal gives it, and the size and SHA-256 its source's asset manifest lists.
+// One file asked for: what the world wants of it, its slot in the stack's asset table and the kinds to read it as; the
+// files it names, each by the name it writes to its slot; the source holding it (its place in the stack, lowest first),
+// its path there, the name a refusal gives it, and the size and SHA-256 its source's asset manifest lists.
 type resource FileAsk implements Sendable {
-    uint32 slotIndex = 0;
+    FileWant wanted;
+    SortedMap<string, uint32> named = SortedMap.empty();
     isize sourceIndex = 0;
     string pathText = "";
     string whereText = "";
     string shaHex = "";
     int64 byteCount = 0;
 
-    public ctor of(uint32 slot, isize source, string path, string where, string sha256, int64 size) {
-        this.slotIndex = slot;
+    public ctor of(FileWant want, SortedMap<string, uint32> files, isize source, string path, string where, string sha256,
+                   int64 size) {
+        this.wanted = give want;
+        this.named = give files;
         this.sourceIndex = source;
         this.pathText = give path;
         this.whereText = give where;
@@ -36,7 +42,11 @@ type resource FileAsk implements Sendable {
         this.byteCount = size;
     }
 
-    public const fn uint32 slot() { return this.slotIndex; }
+    public const fn uint32 slot() { return this.wanted.slot(); }
+    // The kinds to read it as, and which of them reads the files it names.
+    public const fn const ref FileWant want() { return this.wanted; }
+    // The files it names, each by the name it writes, to its slot; none for a file read alone.
+    public const fn const ref SortedMap<string, uint32> files() { return this.named; }
     public const fn isize source() { return this.sourceIndex; }
     public const fn const ref string path() { return this.pathText; }
     // The name a refusal gives its file: its source's name and its path, as a records file's is (`content/step.ogg`).
@@ -47,34 +57,39 @@ type resource FileAsk implements Sendable {
     public const fn int64 size() { return this.byteCount; }
 
     // `bytes` more of its file taken, before it is whole.
-    public const fn FileArrival took(int64 bytes) { return FileArrival::Took(slot: this.slotIndex, bytes: bytes); }
+    public const fn FileAnswer took(int64 bytes) { return FileAnswer::Took(slot: this.wanted.slot(), bytes: bytes); }
     // Its file's bytes, read and checked.
-    public const fn FileArrival arrived(DynamicArray<uint8> bytes) {
-        return FileArrival::Arrived(slot: this.slotIndex, where: copy this.whereText, bytes: give bytes);
+    public const fn FileAnswer arrived(DynamicArray<uint8> bytes) {
+        return FileAnswer::Arrived(slot: this.wanted.slot(), where: copy this.whereText, bytes: give bytes);
     }
     // Refused: its source's reader could not read it, for `why`.
-    public const fn FileArrival unread(const ref string why) { return this.refused(what: "cannot be read: " + why); }
+    public const fn FileAnswer unread(const ref string why) { return this.refused(what: "cannot be read: " + why); }
+    // Refused before it was asked of anyone: the platform had not been handed `what` yet.
+    public const fn FileArrival beforeHanded(const ref string what) {
+        return FileArrival::Refused(slot: this.wanted.slot(), where: copy this.whereText,
+                                    what: "cannot be read: the platform was asked for it before it was handed " + what);
+    }
     // Refused: its file is `got` bytes, which is not the size its manifest lists.
-    public const fn FileArrival wrongSize(int64 got) {
+    public const fn FileAnswer wrongSize(int64 got) {
         int64 want = this.byteCount;
         return this.refused(what: "is ${got} B, and the asset manifest says ${want} B: run `kyoten generate`");
     }
     // Refused: its file's SHA-256 is `got`, in lowercase hex, which is not the one its manifest lists.
-    public const fn FileArrival wrongHash(const ref string got) {
+    public const fn FileAnswer wrongHash(const ref string got) {
         return this.refused(what: "has SHA-256 " + got + ", and the asset manifest says " + this.shaHex
                                   + ": run `kyoten generate`");
     }
 
-    const fn FileArrival refused(string what) {
-        return FileArrival::Refused(slot: this.slotIndex, where: copy this.whereText, what: give what);
+    const fn FileAnswer refused(string what) {
+        return FileAnswer::Refused(slot: this.wanted.slot(), where: copy this.whereText, what: give what);
     }
 }
 
-// What came back for one ask, naming its file as a refusal at load does: its bytes, or why it was refused; and, before
+// What one ask was answered, naming its file as a refusal at load does: its bytes, or why it was refused; and, before
 // either, how many more of its bytes were taken (content-delivery-tool.md § Decided, 2026-12-21, questions 29 and 31):
 // on the web each tick's piece, which `Loading` counts as each level's progress, and natively none, a file read counting
 // whole once it arrives.
-type enum FileArrival implements Sendable {
+type enum FileAnswer implements Sendable {
     Arrived(uint32 slot, string where, DynamicArray<uint8> bytes),
     Took(uint32 slot, int64 bytes),
     Refused(uint32 slot, string where, string what);

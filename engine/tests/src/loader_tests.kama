@@ -4,7 +4,8 @@
 // and reads a stop between asks and between pieces, and on the web the fetch from the asset host.
 
 import { Tally, MemorySource, MemoryReader, bytesOf, kyoten::frame::FileReader, kyoten::frame::FileAsk,
-         kyoten::frame::FileArrival, kyoten::content::FolderSource, kyoten::content::ContentSource,
+         kyoten::frame::FileAnswer, kyoten::frame::FileArrival, kyoten::frame::FileRead, kyoten::frame::FileReads,
+         kyoten::frame::FileWant, kyoten::frame::FilesNamed, SaidReads, readBy, arrivalSaid, wantOf, std::collections::Deque, kyoten::content::FolderSource, kyoten::content::ContentSource,
          kyoten::content::LayerStack, kyoten::content::AssetManifest, kyoten::content::ManifestEntry,
          kyoten::content::AssetTable, kyoten::platform::FileLoader, kyoten::platform::loadEach,
          kyoten::platform::sha256Unless, core::env::programPath, std::path::parent, std::io::IoError,
@@ -24,7 +25,7 @@ fn string shaTwo() { return "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d37
 fn string shaMillion() { return "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0"; }
 
 // What an arrival is, for a failed case's message.
-fn string said(const ref FileArrival a) {
+fn string said(const ref FileAnswer a) {
     match (a) {
         case Arrived(slot: s, where: w, bytes: b): {
             isize n = b.length();
@@ -36,7 +37,7 @@ fn string said(const ref FileArrival a) {
 }
 
 // "" when `a` is the arrival of `slot`'s file, named `where`, holding `text`, else what it is.
-fn string arrival(const ref FileArrival a, uint32 slot, const ref string where, const ref string text) {
+fn string arrival(const ref FileAnswer a, uint32 slot, const ref string where, const ref string text) {
     bool ok = match (a) {
         case Arrived(slot: s, where: w, bytes: b): s == slot && w == where && b == bytesOf(text: text);
         case Took(slot: _, bytes: _): false;
@@ -46,7 +47,7 @@ fn string arrival(const ref FileArrival a, uint32 slot, const ref string where, 
 }
 
 // "" when `a` is the refusal of `slot`'s file, named `where`, for `what`, else what it is.
-fn string refusal(const ref FileArrival a, uint32 slot, const ref string where, const ref string what) {
+fn string refusal(const ref FileAnswer a, uint32 slot, const ref string where, const ref string what) {
     bool ok = match (a) {
         case Arrived(slot: s, where: w, bytes: b): false;
         case Took(slot: _, bytes: _): false;
@@ -55,8 +56,11 @@ fn string refusal(const ref FileArrival a, uint32 slot, const ref string where, 
     return ok ? "" : said(a: a);
 }
 
+// "" when `got` is `want`, else both.
+fn string saidAs(const ref string got, const ref string want) { return got == want ? "" : "`" + got + "`, not `" + want + "`"; }
+
 // "" when `got` holds `count` arrivals, else how many it holds.
-fn string counted(const ref DynamicArray<FileArrival> got, isize count) {
+fn string counted(const ref DynamicArray<string> got, isize count) {
     isize n = got.length();
     return n == count ? "" : "${n} arrivals, not ${count}";
 }
@@ -75,18 +79,18 @@ fn string textOf(const ref Result<DynamicArray<uint8>, Owned<Error>> read) {
 
 // An ask's words: a file's arrival and each refusal, naming the file as the ask names it.
 fn void words(ref Tally t) {
-    FileAsk ask = FileAsk.of(slot: 7, source: 1, path: "sounds/step.ogg", where: "content/sounds/step.ogg",
+    FileAsk ask = FileAsk.of(want: wantOf(slot: 7, kinds: "0", naming: -1), files: SortedMap.empty(), source: 1, path: "sounds/step.ogg", where: "content/sounds/step.ogg",
                              sha256: "ab12", size: 1000);
-    FileArrival came = ask.arrived(bytes: bytesOf(text: "abc"));
+    FileAnswer came = ask.arrived(bytes: bytesOf(text: "abc"));
     t.verdict(name: "FileAsk: its file arrives as its bytes, by its slot and its name",
               why: arrival(a: came, slot: 7, where: "content/sounds/step.ogg", text: "abc"));
     uint32 slot = came.slot();
-    t.verdict(name: "FileArrival: an arrival names its slot", why: slot == 7 ? "" : "slot ${slot}");
-    FileArrival unread = ask.unread(why: "it is not there");
+    t.verdict(name: "FileAnswer: an arrival names its slot", why: slot == 7 ? "" : "slot ${slot}");
+    FileAnswer unread = ask.unread(why: "it is not there");
     t.verdict(name: "FileAsk: a file its reader cannot read is refused, naming it, in the reader's words",
               why: refusal(a: unread, slot: 7, where: "content/sounds/step.ogg", what: "cannot be read: it is not there"));
     uint32 refusedSlot = unread.slot();
-    t.verdict(name: "FileArrival: a refusal names its slot", why: refusedSlot == 7 ? "" : "slot ${refusedSlot}");
+    t.verdict(name: "FileAnswer: a refusal names its slot", why: refusedSlot == 7 ? "" : "slot ${refusedSlot}");
     t.verdict(name: "FileAsk: a file of another size than its manifest's is refused, naming `kyoten generate`",
               why: refusal(a: ask.wrongSize(got: 999), slot: 7, where: "content/sounds/step.ogg",
                            what: "is 999 B, and the asset manifest says 1000 B: run `kyoten generate`"));
@@ -154,17 +158,35 @@ unsafe fn void readers(ref Tally t) {
     manifests.add(item: AssetManifest.of(source: "kyoten", files: give lowFiles));
     manifests.add(item: AssetManifest.of(source: "hello", files: give highFiles));
     AssetTable table = AssetTable.of(manifests: manifests);
-    FileAsk top = table.askFor(slot: 1, stack: stack);
+    FileAsk top = table.askFor(want: wantOf(slot: 1, kinds: "0", naming: -1), stack: stack);
     uint32 topSlot = top.slot();
     isize topSource = top.source();
     int64 topSize = top.size();
     t.verdict(name: "AssetTable: a slot's ask names its slot, its source's place, its path and its manifest's size and SHA-256",
               why: topSlot == 1 && topSource == 1 && top.path() == "x.bin" && top.sha256() == shaTwo() && topSize == 3
                    ? "" : "slot ${topSlot}, source ${topSource}, size ${topSize}, " + top.path() + ", " + top.sha256());
-    FileAsk under = table.askFor(slot: 0, stack: stack);
+    FileAsk under = table.askFor(want: wantOf(slot: 0, kinds: "0", naming: -1), stack: stack);
     t.verdict(name: "AssetTable: a slot's ask names its file by its source's name, as a records file is named",
               why: top.where() == "content/x.bin" && under.where() == "kyoten/content/models/a.bin"
                    ? "" : top.where() + " | " + under.where());
+
+    // A model and the buffer it names, by the name it writes to its path in the stack.
+    SortedMap<string, string> named = SortedMap.empty();
+    named.put(key: "a.bin", value: "models/a.bin");
+    SortedMap<string, ManifestEntry> kitFiles = SortedMap.empty();
+    kitFiles.put(key: "models/a.bin", value: ManifestEntry.of(sha256: shaAbc(), size: 3, meshes: DynamicArray.empty(), files: SortedMap.empty()));
+    kitFiles.put(key: "models/kit.gltf", value: ManifestEntry.of(sha256: shaOne(), size: 3, meshes: DynamicArray.empty(), files: give named));
+    DynamicArray<AssetManifest> kitManifests = DynamicArray.empty();
+    kitManifests.add(item: AssetManifest.of(source: "kyoten", files: give kitFiles));
+    AssetTable kit = AssetTable.of(manifests: kitManifests);
+    FileAsk model = kit.askFor(want: wantOf(slot: 1, kinds: "0", naming: 2), stack: stack);
+    FileAsk bytesAlone = kit.askFor(want: wantOf(slot: 1, kinds: "0", naming: -1), stack: stack);
+    bool carries = model.files().length() == 1 && model.files().contains(key: "a.bin") && model.files().getRef(key: "a.bin") == 0
+        && model.want().withFiles() == 2 && model.want().kinds().length() == 2;
+    t.verdict(name: "AssetTable: the ask for a file read with those it names carries them, each by the name written to its slot, and the kinds to read it as",
+              why: carries ? "" : "it carries others, or none");
+    isize none = bytesAlone.files().length();
+    t.verdict(name: "AssetTable: and one no kind reads so carries none", why: none == 0 ? "" : "it carries ${none}");
 }
 
 // Two memory sources' readers, lowest first: the low one holding `a.bin` and `x.bin`, the high one its own `x.bin`.
@@ -182,13 +204,13 @@ fn DynamicArray<Owned<FileReader>> twoReaders() {
     return rs;
 }
 
-// Every arrival `from` holds now.
-fn DynamicArray<FileArrival> drained(ref Receiver<FileArrival> from) {
-    DynamicArray<FileArrival> got = DynamicArray.empty();
+// Every arrival `from` holds now, as text, each of its reads landed.
+unsafe fn DynamicArray<string> drained(ref Receiver<FileArrival> from, ref Receiver<string> landed) {
+    DynamicArray<string> got = DynamicArray.empty();
     while (true) {
         Result<FileArrival, RecvError> next = from.tryRecv();
         match (give next) {
-            case Ok(value: a): { got.add(item: give a); }
+            case Ok(value: a): { got.add(item: arrivalSaid(a: give a, landed: landed)); }
             case Err(error: e): { return got; }
         };
     }
@@ -205,40 +227,64 @@ unsafe fn void loop(ref Tally t) {
     Receiver<FileArrival> answers = back.receiver();
     Sender<bool> holding = halt.sender();
     Sender<FileAsk> asking = asks.sender();
-    Result<Unit, Undelivered<FileAsk>> s0 = asking.send(item: FileAsk.of(slot: 0, source: 0, path: "a.bin",
+    Result<Unit, Undelivered<FileAsk>> s0 = asking.send(item: FileAsk.of(want: wantOf(slot: 0, kinds: "0", naming: -1), files: SortedMap.empty(), source: 0, path: "a.bin",
                                                                          where: "kyoten/content/a.bin", sha256: shaAbc(), size: 3));
-    Result<Unit, Undelivered<FileAsk>> s1 = asking.send(item: FileAsk.of(slot: 1, source: 0, path: "gone.bin",
+    Result<Unit, Undelivered<FileAsk>> s1 = asking.send(item: FileAsk.of(want: wantOf(slot: 1, kinds: "0", naming: -1), files: SortedMap.empty(), source: 0, path: "gone.bin",
                                                                          where: "kyoten/content/gone.bin", sha256: shaAbc(), size: 3));
-    Result<Unit, Undelivered<FileAsk>> s2 = asking.send(item: FileAsk.of(slot: 2, source: 0, path: "a.bin",
+    Result<Unit, Undelivered<FileAsk>> s2 = asking.send(item: FileAsk.of(want: wantOf(slot: 2, kinds: "0", naming: -1), files: SortedMap.empty(), source: 0, path: "a.bin",
                                                                          where: "kyoten/content/a.bin", sha256: shaAbc(), size: 4));
-    Result<Unit, Undelivered<FileAsk>> s3 = asking.send(item: FileAsk.of(slot: 3, source: 0, path: "x.bin",
+    Result<Unit, Undelivered<FileAsk>> s3 = asking.send(item: FileAsk.of(want: wantOf(slot: 3, kinds: "0", naming: -1), files: SortedMap.empty(), source: 0, path: "x.bin",
                                                                          where: "kyoten/content/x.bin", sha256: shaTwo(), size: 3));
-    Result<Unit, Undelivered<FileAsk>> s4 = asking.send(item: FileAsk.of(slot: 4, source: 1, path: "x.bin",
+    Result<Unit, Undelivered<FileAsk>> s4 = asking.send(item: FileAsk.of(want: wantOf(slot: 4, kinds: "0", naming: -1), files: SortedMap.empty(), source: 1, path: "x.bin",
                                                                          where: "content/x.bin", sha256: shaTwo(), size: 3));
-    Result<Unit, Undelivered<FileAsk>> s5 = asking.send(item: FileAsk.of(slot: 5, source: 2, path: "x.bin",
+    Result<Unit, Undelivered<FileAsk>> s5 = asking.send(item: FileAsk.of(want: wantOf(slot: 5, kinds: "0", naming: -1), files: SortedMap.empty(), source: 2, path: "x.bin",
                                                                          where: "dlc/x.bin", sha256: shaTwo(), size: 3));
     { Sender<FileAsk> done = give asking; }
-    loadEach(readers: twoReaders(), asks: give takes, arrivals: back.sender(), stop: halt.receiver());
-    DynamicArray<FileArrival> got = drained(from: answers);
+    Channel<string> landings = Channel.bounded(capacity: 16);
+    Receiver<string> landed = landings.receiver();
+    loadEach(readers: twoReaders(), reads: readBy(reads: new SaidReads.to(said: give landings)), asks: give takes, arrivals: back.sender(), stop: halt.receiver());
+    DynamicArray<string> got = drained(from: answers, landed: landed);
     t.verdict(name: "loadEach: each ask answered, in order, until its asks are closed", why: counted(got: got, count: 6));
     if (got.length() != 6) { return; }
-    t.verdict(name: "loadEach: a file is read through its source's reader, checked, and arrives",
-              why: arrival(a: got[0], slot: 0, where: "kyoten/content/a.bin", text: "abc"));
+    t.verdict(name: "loadEach: a file is read through its source's reader, checked, and arrives read as the kind that wants it",
+              why: saidAs(got: got[0], want: "0 kyoten/content/a.bin 0:abc"));
     string notFound = IoError.make(kind: IoErrorKind::NotFound).message();
     t.verdict(name: "loadEach: a file its source's reader cannot read is refused in the reader's words",
-              why: refusal(a: got[1], slot: 1, where: "kyoten/content/gone.bin", what: "cannot be read: " + notFound));
+              why: saidAs(got: got[1], want: "1 refused kyoten/content/gone.bin: cannot be read: " + notFound));
     t.verdict(name: "loadEach: a file of another size than its manifest's is refused before it is hashed",
-              why: refusal(a: got[2], slot: 2, where: "kyoten/content/a.bin",
-                           what: "is 3 B, and the asset manifest says 4 B: run `kyoten generate`"));
+              why: saidAs(got: got[2], want: "2 refused kyoten/content/a.bin: is 3 B, and the asset manifest says 4 B: run `kyoten generate`"));
     t.verdict(name: "loadEach: a file of another SHA-256 than its manifest's is refused",
-              why: refusal(a: got[3], slot: 3, where: "kyoten/content/x.bin",
-                           what: "has SHA-256 " + shaOne() + ", and the asset manifest says " + shaTwo()
+              why: saidAs(got: got[3], want: "3 refused kyoten/content/x.bin: has SHA-256 " + shaOne() + ", and the asset manifest says " + shaTwo()
                                  + ": run `kyoten generate`"));
     t.verdict(name: "loadEach: a file of a higher source is read through that source's reader",
-              why: arrival(a: got[4], slot: 4, where: "content/x.bin", text: "two"));
+              why: saidAs(got: got[4], want: "4 content/x.bin 0:two"));
     t.verdict(name: "loadEach: an ask naming a source it holds no reader for is refused",
-              why: refusal(a: got[5], slot: 5, where: "dlc/x.bin",
-                           what: "cannot be read: the platform holds no reader for its source"));
+              why: saidAs(got: got[5], want: "5 refused dlc/x.bin: cannot be read: the platform holds no reader for its source"));
+
+    // A model and the buffer it names, as `FileReading` gathers them, told from the asks alone.
+    Channel<FileAsk> modelAsks = Channel.bounded(capacity: 4);
+    Channel<FileArrival> modelBack = Channel.bounded(capacity: 4);
+    Channel<bool> modelHalt = Channel.bounded(capacity: 1);
+    Receiver<FileAsk> modelTakes = modelAsks.receiver();
+    Receiver<FileArrival> modelAnswers = modelBack.receiver();
+    Sender<bool> modelHolding = modelHalt.sender();
+    Sender<FileAsk> modelAsking = modelAsks.sender();
+    SortedMap<string, uint32> names = SortedMap.empty();
+    names.put(key: "a.bin", value: 9);
+    Result<Unit, Undelivered<FileAsk>> m0 = modelAsking.send(item: FileAsk.of(want: wantOf(slot: 8, kinds: "", naming: 1),
+        files: give names, source: 1, path: "x.bin", where: "content/x.gltf", sha256: shaTwo(), size: 3));
+    Result<Unit, Undelivered<FileAsk>> m1 = modelAsking.send(item: FileAsk.of(want: wantOf(slot: 9, kinds: "", naming: -1),
+        files: SortedMap.empty(), source: 0, path: "a.bin", where: "kyoten/content/a.bin", sha256: shaAbc(), size: 3));
+    { Sender<FileAsk> done = give modelAsking; }
+    Channel<string> modelSaid = Channel.bounded(capacity: 4);
+    Receiver<string> modelLanded = modelSaid.receiver();
+    loadEach(readers: twoReaders(), reads: readBy(reads: new SaidReads.to(said: give modelSaid)), asks: give modelTakes, arrivals: modelBack.sender(),
+             stop: modelHalt.receiver());
+    DynamicArray<string> modeled = drained(from: modelAnswers, landed: modelLanded);
+    string whole = "";
+    foreach (const ref string one in modeled.iterConst()) { whole = whole + one + "; "; }
+    t.verdict(name: "loadEach: a file that names others is read with them once the last is in",
+              why: saidAs(got: whole, want: "9 kyoten/content/a.bin; 8 content/x.gltf 1:two[a.bin=abc]; "));
 
     Channel<FileAsk> later = Channel.bounded(capacity: 4);
     Channel<FileArrival> laterBack = Channel.bounded(capacity: 4);
@@ -246,11 +292,13 @@ unsafe fn void loop(ref Tally t) {
     Receiver<FileAsk> laterTakes = later.receiver();
     Receiver<FileArrival> laterAnswers = laterBack.receiver();
     Sender<FileAsk> laterAsking = later.sender();
-    Result<Unit, Undelivered<FileAsk>> l0 = laterAsking.send(item: FileAsk.of(slot: 0, source: 0, path: "a.bin",
+    Result<Unit, Undelivered<FileAsk>> l0 = laterAsking.send(item: FileAsk.of(want: wantOf(slot: 0, kinds: "0", naming: -1), files: SortedMap.empty(), source: 0, path: "a.bin",
                                                                               where: "kyoten/content/a.bin", sha256: shaAbc(), size: 3));
     { Sender<bool> stopped = laterHalt.sender(); }
-    loadEach(readers: twoReaders(), asks: give laterTakes, arrivals: laterBack.sender(), stop: laterHalt.receiver());
-    DynamicArray<FileArrival> none = drained(from: laterAnswers);
+    Channel<string> laterSaid = Channel.bounded(capacity: 4);
+    Receiver<string> laterLanded = laterSaid.receiver();
+    loadEach(readers: twoReaders(), reads: readBy(reads: new SaidReads.to(said: give laterSaid)), asks: give laterTakes, arrivals: laterBack.sender(), stop: laterHalt.receiver());
+    DynamicArray<string> none = drained(from: laterAnswers, landed: laterLanded);
     t.verdict(name: "loadEach: a stop read before an ask leaves it unread", why: counted(got: none, count: 0));
 }
 
@@ -275,14 +323,37 @@ unsafe fn void hashed(ref Tally t) {
 
 // Every arrival `loader` hands back, until `count` have come or ten seconds have passed.
 @compileFor(!ARCH_WASM32)
-unsafe fn DynamicArray<FileArrival> waitFor(ref FileLoader loader, isize count) {
-    DynamicArray<FileArrival> got = DynamicArray.empty();
+unsafe fn DynamicArray<string> waitFor(ref FileLoader loader, ref Receiver<string> landed, isize count) {
+    DynamicArray<string> got = DynamicArray.empty();
     Instant began = monotonicNow();
     while (got.length() < count && monotonicNow().since(earlier: began).asNanos() < 10000000000) {
-        loader.arrivals(into: got);
+        Deque<FileArrival> came = Deque.empty();
+        loader.arrivals(into: came);
+        bool more = true;
+        while (more) {
+            Optional<FileArrival> next = came.popFront();
+            match (give next) {
+                case Some(value: a): { got.add(item: arrivalSaid(a: give a, landed: landed)); }
+                case None: { more = false; }
+            };
+        }
         if (got.length() < count) { sleep(d: Duration.fromMillis(ms: 1)); }
     }
     return got;
+}
+
+// A game's reads that wait, on the thread reading, until the case opens a gate, ten seconds at most, and say whether it
+// was opened: read on the case's own thread, a file could never be, since the case opens it only after it has asked for
+// what came.
+type resource GatedReads implements FileReads, Sendable {
+    Receiver<bool> gate;
+    SaidReads reads;
+
+    public ctor of(Receiver<bool> gate, SaidReads reads) { this.gate = give gate; this.reads = give reads; }
+    public unsafe fn Owned<FileRead> read(isize kind, DynamicArray<uint8> bytes, FilesNamed files) {
+        Result<bool, RecvError> opened = this.gate.recvTimeout(timeout: Duration.fromMillis(ms: 10000));
+        return this.reads.read(kind: opened.isOk() ? kind : 9, bytes: give bytes, files: give files);
+    }
 }
 
 // A reader that leaves a marker for each file it reads, `read.<path>` in its folder, then takes 300 ms to give an empty
@@ -310,29 +381,52 @@ unsafe fn bool exists(const ref string path) {
 // and its drop never waiting on the asks still pending.
 @compileFor(!ARCH_WASM32)
 unsafe fn void threaded(ref Tally t) {
-    FileLoader loader = FileLoader.of(readers: twoReaders());
-    loader.ask(file: FileAsk.of(slot: 0, source: 0, path: "a.bin", where: "kyoten/content/a.bin", sha256: shaAbc(), size: 3));
-    loader.ask(file: FileAsk.of(slot: 1, source: 1, path: "x.bin", where: "content/x.bin", sha256: shaTwo(), size: 3));
-    DynamicArray<FileArrival> got = waitFor(loader: loader, count: 2);
+    Channel<string> landings = Channel.bounded(capacity: 16);
+    Receiver<string> landed = landings.receiver();
+    FileLoader loader = FileLoader.of(readers: twoReaders(), reads: readBy(reads: new SaidReads.to(said: give landings)));
+    loader.ask(file: FileAsk.of(want: wantOf(slot: 0, kinds: "0", naming: -1), files: SortedMap.empty(), source: 0, path: "a.bin", where: "kyoten/content/a.bin", sha256: shaAbc(), size: 3));
+    loader.ask(file: FileAsk.of(want: wantOf(slot: 1, kinds: "0", naming: -1), files: SortedMap.empty(), source: 1, path: "x.bin", where: "content/x.bin", sha256: shaTwo(), size: 3));
+    DynamicArray<string> got = waitFor(loader: loader, landed: landed, count: 2);
     t.verdict(name: "FileLoader: each file asked for arrives, taken between frames", why: counted(got: got, count: 2));
     if (got.length() == 2) {
-        string first = arrival(a: got[0], slot: 0, where: "kyoten/content/a.bin", text: "abc");
-        string second = arrival(a: got[1], slot: 1, where: "content/x.bin", text: "two");
         t.verdict(name: "FileLoader: its thread reads each file through its source's reader, in the order asked",
-                  why: first.isEmpty() && second.isEmpty() ? "" : first + " | " + second);
+                  why: saidAs(got: got[0] + "; " + got[1], want: "0 kyoten/content/a.bin 0:abc; 1 content/x.bin 0:two"));
     }
 
-    FileLoader many = FileLoader.of(readers: twoReaders());
+    Channel<bool> gate = Channel.bounded(capacity: 1);
+    Sender<bool> opening = gate.sender();
+    Channel<string> gatedSaid = Channel.bounded(capacity: 4);
+    Receiver<string> gatedLanded = gatedSaid.receiver();
+    FileLoader gated = FileLoader.of(readers: twoReaders(),
+                                     reads: readBy(reads: new GatedReads.of(gate: gate.receiver(), reads: SaidReads.to(said: give gatedSaid))));
+    gated.ask(file: FileAsk.of(want: wantOf(slot: 0, kinds: "3", naming: -1), files: SortedMap.empty(), source: 0, path: "a.bin",
+                               where: "kyoten/content/a.bin", sha256: shaAbc(), size: 3));
+    Deque<FileArrival> before = Deque.empty();
+    Instant asked = monotonicNow();
+    while (monotonicNow().since(earlier: asked).asNanos() < 50000000) {
+        gated.arrivals(into: before);
+        sleep(d: Duration.fromMillis(ms: 1));
+    }
+    isize early = before.length();
+    Result<Unit, Undelivered<bool>> open = opening.send(item: true);
+    DynamicArray<string> through = waitFor(loader: gated, landed: gatedLanded, count: 1);
+    t.verdict(name: "FileLoader: a kind's reader runs on the loader's thread, the frames going on while it reads",
+              why: early == 0 && through.length() == 1 ? saidAs(got: through[0], want: "0 kyoten/content/a.bin 3:abc")
+                   : "${early} arrivals while it read");
+
+    Channel<string> manySaid = Channel.bounded(capacity: 4096);
+    Receiver<string> manyLanded = manySaid.receiver();
+    FileLoader many = FileLoader.of(readers: twoReaders(), reads: readBy(reads: new SaidReads.to(said: give manySaid)));
     uint32 s = 0;
     while (s < 3000) {
-        many.ask(file: FileAsk.of(slot: s, source: 0, path: "a.bin", where: "kyoten/content/a.bin", sha256: shaAbc(), size: 3));
+        many.ask(file: FileAsk.of(want: wantOf(slot: s, kinds: "0", naming: -1), files: SortedMap.empty(), source: 0, path: "a.bin", where: "kyoten/content/a.bin", sha256: shaAbc(), size: 3));
         s = s + 1;
     }
-    DynamicArray<FileArrival> all = waitFor(loader: many, count: 3000);
+    DynamicArray<string> all = waitFor(loader: many, landed: manyLanded, count: 3000);
     bool inOrder = all.length() == 3000;
     isize k = 0;
     while (inOrder && k < all.length()) {
-        inOrder = all[k].slot() == cast<uint32>(k);
+        inOrder = all[k] == "${k} kyoten/content/a.bin 0:abc";
         k = k + 1;
     }
     t.verdict(name: "FileLoader: more asks than its thread's channels hold, asked before any is taken, all arrive in order",
@@ -344,11 +438,11 @@ unsafe fn void threaded(ref Tally t) {
     DynamicArray<Owned<FileReader>> slow = DynamicArray.empty();
     Owned<FileReader> r = new SlowReader.of(markers: copy marks);
     slow.add(item: give r);
-    FileLoader pending = FileLoader.of(readers: give slow);
-    pending.ask(file: FileAsk.of(slot: 0, source: 0, path: "a", where: "content/a", sha256: shaEmpty(), size: 0));
-    pending.ask(file: FileAsk.of(slot: 1, source: 0, path: "b", where: "content/b", sha256: shaEmpty(), size: 0));
-    pending.ask(file: FileAsk.of(slot: 2, source: 0, path: "c", where: "content/c", sha256: shaEmpty(), size: 0));
-    pending.ask(file: FileAsk.of(slot: 3, source: 0, path: "d", where: "content/d", sha256: shaEmpty(), size: 0));
+    FileLoader pending = FileLoader.of(readers: give slow, reads: readBy(reads: new SaidReads.to(said: Channel.bounded(capacity: 4))));
+    pending.ask(file: FileAsk.of(want: wantOf(slot: 0, kinds: "0", naming: -1), files: SortedMap.empty(), source: 0, path: "a", where: "content/a", sha256: shaEmpty(), size: 0));
+    pending.ask(file: FileAsk.of(want: wantOf(slot: 1, kinds: "0", naming: -1), files: SortedMap.empty(), source: 0, path: "b", where: "content/b", sha256: shaEmpty(), size: 0));
+    pending.ask(file: FileAsk.of(want: wantOf(slot: 2, kinds: "0", naming: -1), files: SortedMap.empty(), source: 0, path: "c", where: "content/c", sha256: shaEmpty(), size: 0));
+    pending.ask(file: FileAsk.of(want: wantOf(slot: 3, kinds: "0", naming: -1), files: SortedMap.empty(), source: 0, path: "d", where: "content/d", sha256: shaEmpty(), size: 0));
     Instant began = monotonicNow();
     while (!exists(path: marks + "/read.a") && monotonicNow().since(earlier: began).asNanos() < 10000000000) {
         sleep(d: Duration.fromMillis(ms: 1));
@@ -361,6 +455,31 @@ unsafe fn void threaded(ref Tally t) {
     if (exists(path: marks + "/read.d")) { seen = seen + "d"; }
     t.verdict(name: "FileLoader: dropped with asks pending, its thread reads none after the one it is reading",
               why: seen == "a" ? "" : "read " + seen);
+
+    // More than its arrivals' channel holds, none taken, so the thread waits to send when it is dropped.
+    FileLoader full = FileLoader.of(readers: twoReaders(), reads: readBy(reads: new SaidReads.to(said: Channel.bounded(capacity: 4))));
+    uint32 f = 0;
+    while (f < 600) {
+        full.ask(file: FileAsk.of(want: wantOf(slot: f, kinds: "0", naming: -1), files: SortedMap.empty(), source: 0, path: "a.bin",
+                                  where: "kyoten/content/a.bin", sha256: shaAbc(), size: 3));
+        f = f + 1;
+    }
+    sleep(d: Duration.fromMillis(ms: 100));
+    Instant closing = monotonicNow();
+    { FileLoader gone = give full; }
+    int64 took = monotonicNow().since(earlier: closing).asNanos() / 1000000;
+    t.verdict(name: "FileLoader: dropped with more read than its channel holds and none taken, its thread ends",
+              why: took < 5000 ? "" : "after ${took} ms");
+
+    FileLoader unhanded = FileLoader.empty();
+    unhanded.ask(file: FileAsk.of(want: wantOf(slot: 5, kinds: "0", naming: -1), files: SortedMap.empty(), source: 0, path: "b.bin",
+                                  where: "content/b.bin", sha256: shaAbc(), size: 3));
+    Channel<string> nothing = Channel.bounded(capacity: 1);
+    Receiver<string> nothingLanded = nothing.receiver();
+    DynamicArray<string> refused = waitFor(loader: unhanded, landed: nothingLanded, count: 1);
+    t.verdict(name: "FileLoader: an ask before the platform was handed the content's readers is refused, naming its file and why",
+              why: refused.length() == 1 ? saidAs(got: refused[0], want: "5 refused content/b.bin: cannot be read: the platform was asked for it before it was handed the content's readers")
+                   : "it did not come back");
 }
 
 // The loader on the web (content-delivery-tool.md § Decided, 2026-12-20, questions 25 and 26): each file asked for is
@@ -369,24 +488,28 @@ unsafe fn void threaded(ref Tally t) {
 // An ask before the platform was handed the host is refused, naming why.
 @compileFor(ARCH_WASM32)
 unsafe fn void webLoader(ref Tally t) {
-    FileLoader loader = FileLoader.of(readers: twoReaders(), assetHost: "http://127.0.0.1:9/kyoten-tests", tries: 1, apart: 0);
-    loader.ask(file: FileAsk.of(slot: 4, source: 0, path: "a.bin", where: "content/a.bin", sha256: shaAbc(), size: 3));
-    DynamicArray<FileArrival> got = DynamicArray.empty();
+    FileLoader loader = FileLoader.of(readers: twoReaders(), reads: readBy(reads: new SaidReads.to(said: Channel.bounded(capacity: 4))), assetHost: "http://127.0.0.1:9/kyoten-tests", tries: 1, apart: 0);
+    loader.ask(file: FileAsk.of(want: wantOf(slot: 4, kinds: "0", naming: -1), files: SortedMap.empty(), source: 0, path: "a.bin", where: "content/a.bin", sha256: shaAbc(), size: 3));
+    Deque<FileArrival> got = Deque.empty();
     loader.arrivals(into: got, now: 0);
+    isize came = got.length();
     t.verdict(name: "FileLoader: on the web a file asked for is fetched from the asset host, nothing coming back before its body has",
-              why: counted(got: got, count: 0));
+              why: came == 0 ? "" : "${came} arrivals");
 
     FileLoader early = FileLoader.empty();
-    early.ask(file: FileAsk.of(slot: 5, source: 0, path: "b.bin", where: "content/b.bin", sha256: shaAbc(), size: 3));
-    DynamicArray<FileArrival> refused = DynamicArray.empty();
+    early.ask(file: FileAsk.of(want: wantOf(slot: 5, kinds: "0", naming: -1), files: SortedMap.empty(), source: 0, path: "b.bin",
+                               where: "content/b.bin", sha256: shaAbc(), size: 3));
+    Deque<FileArrival> refused = Deque.empty();
     early.arrivals(into: refused, now: 0);
+    isize back = refused.length();
     t.verdict(name: "FileLoader: on the web an ask before the platform was handed the asset host is refused",
-              why: counted(got: refused, count: 1));
-    if (refused.length() == 1) {
-        t.verdict(name: "FileLoader: and its refusal names its file and why",
-                  why: refusal(a: refused[0], slot: 5, where: "content/b.bin",
-                               what: "cannot be read: the platform was asked for it before it was handed the asset host"));
-    }
+              why: back == 1 ? "" : "${back} arrivals");
+    Channel<string> nothing = Channel.bounded(capacity: 1);
+    Receiver<string> landed = nothing.receiver();
+    Optional<FileArrival> first = refused.popFront();
+    string handedBack = match (give first) { case Some(value: a): arrivalSaid(a: give a, landed: landed); case None: "nothing"; };
+    t.verdict(name: "FileLoader: and its refusal names its file and why",
+              why: saidAs(got: handedBack, want: "5 refused content/b.bin: cannot be read: the platform was asked for it before it was handed the asset host"));
 }
 
 @compileFor(!ARCH_WASM32)

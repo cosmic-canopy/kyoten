@@ -29,10 +29,10 @@
 //   again, since only a focus loss drops it there.
 
 import { core::println, core::env::args, std::app::quit, std::time::Instant, std::time::monotonicNow,
-         std::collections::DynamicArray, window::Window, window::WindowOptions, window::WindowError, window::Event, window::TimedEvent,
+         std::collections::Deque, std::collections::DynamicArray, window::Window, window::WindowOptions, window::WindowError, window::Event, window::TimedEvent,
          window::PointerKind, window::Pointer, window::Gamepad, window::Size, window::CursorMode as WindowCursor,
          kyoten::frame::Sample, kyoten::frame::Device, kyoten::frame::CursorMode, kyoten::frame::RenderFrame,
-         kyoten::frame::DrawnView, kyoten::frame::FileReader, kyoten::frame::FileAsk, kyoten::frame::FileArrival,
+         kyoten::frame::DrawnView, kyoten::frame::FileReader, kyoten::frame::AnswerReader, kyoten::frame::FileAsk, kyoten::frame::FileArrival,
          std::memory::Owned, Platform, Presented, FrameWrite, Screen, FileLoader };
 
 export { OpenPlatform, PadReadings, CursorAsk, pumpInto, askCursor, windowMode };
@@ -90,13 +90,15 @@ type resource OpenPlatform implements Platform {
         return Optional::Some(value: "/kyoten/assets/" + source + ".json");
     }
     public const fn DynamicArray<string> arguments() { return commandLine(); }
-    // Each file is fetched from `assetHost`; the readers are a native build's.
-    public fn void readThrough(DynamicArray<Owned<FileReader>> readers, const ref string assetHost, int32 tries, int64 apart) {
-        this.files = FileLoader.of(readers: give readers, assetHost: assetHost, tries: tries, apart: apart);
+    // Each file is fetched from `assetHost` and read through `reads` on the page; the readers are a native build's.
+    public fn void readThrough(DynamicArray<Owned<FileReader>> readers, Owned<AnswerReader> reads, const ref string assetHost,
+                               int32 tries, int64 apart) {
+        this.files = FileLoader.of(readers: give readers, reads: give reads, assetHost: assetHost, tries: tries,
+                                   apart: apart);
     }
     public unsafe fn void ask(FileAsk file) { this.files.ask(file: give file); }
     // A refused fetch's pause is counted on the platform's own clock.
-    public unsafe fn void arrivals(ref DynamicArray<FileArrival> into) { this.files.arrivals(into: into, now: this.now()); }
+    public unsafe fn void arrivals(ref Deque<FileArrival> into) { this.files.arrivals(into: into, now: this.now()); }
     public unsafe fn bool openWindow(const ref string title, int32 width, int32 height, bool noWindow, bool noDraw,
                                      bool focused) {
         if (!openOn(slot: this.window, title: title, width: width, height: height, noWindow: noWindow, focused: focused)) {
@@ -149,13 +151,14 @@ type resource OpenPlatform implements Platform {
         return Optional::Some(value: copy native);
     }
     public const fn DynamicArray<string> arguments() { return commandLine(); }
-    // Each file is read through the source holding it, on the loader thread; the asset host and its tries are a web
-    // build's.
-    public fn void readThrough(DynamicArray<Owned<FileReader>> readers, const ref string assetHost, int32 tries, int64 apart) {
-        this.files = FileLoader.of(readers: give readers);
+    // Each file is read through the source holding it, then through `reads`, on the loader thread; the asset host and its
+    // tries are a web build's.
+    public fn void readThrough(DynamicArray<Owned<FileReader>> readers, Owned<AnswerReader> reads, const ref string assetHost,
+                               int32 tries, int64 apart) {
+        this.files = FileLoader.of(readers: give readers, reads: give reads);
     }
     public unsafe fn void ask(FileAsk file) { this.files.ask(file: give file); }
-    public unsafe fn void arrivals(ref DynamicArray<FileArrival> into) { this.files.arrivals(into: into); }
+    public unsafe fn void arrivals(ref Deque<FileArrival> into) { this.files.arrivals(into: into); }
     public unsafe fn bool openWindow(const ref string title, int32 width, int32 height, bool noWindow, bool noDraw,
                                      bool focused) {
         if (!openOn(slot: this.window, title: title, width: width, height: height, noWindow: noWindow, focused: focused)) {

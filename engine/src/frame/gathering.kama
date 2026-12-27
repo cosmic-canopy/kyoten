@@ -1,10 +1,10 @@
 // kyoten::frame::FileGathering — each file read with the files it names (content-delivery-tool.md § Decided,
-// 2026-12-22, question 37, and 2026-12-25, question 49), as the generated world gathers them as they arrive, on the main
-// thread until the loader thread reads them (c6).
+// 2026-12-22, question 37, and 2026-12-25, question 49), as `FileReading` gathers them where they are read
+// (file_reading.kama, 2026-12-26, question 51).
 //
-// - **The world tells it each file that names others as the file is first wanted** (`names`), from the asset table: a
-//   `.gltf`'s buffers and images, each by the name it writes, to the slot of the file the stack holds at its path. A
-//   file naming none is never told, and is read as it arrives.
+// - **It is told each file that names others as the file is asked for** (`names`), from the ask, which the asset table
+//   makes: a `.gltf`'s buffers and images, each by the name it writes, to the slot of the file the stack holds at its
+//   path. A file naming none is never told, and is read as it arrives.
 // - **A file that names others waits once it has arrived** (`keepNaming`) until each file it names has (`keepNamed`),
 //   in whichever order they come; `takeReady` then hands it over with them, `FilesNamed`, as its reader is handed them.
 // - **A file named is fetched once, however many files name it,** and kept while a file not yet read names it: copied
@@ -42,7 +42,7 @@ type resource Gathered {
     }
 }
 
-type resource FileGathering {
+type resource FileGathering implements Sendable {
     // Each file told that has not been read: the files it names, each name to its slot.
     SortedMap<uint32, SortedMap<string, uint32>> naming = SortedMap.empty();
     // Each file named: how many names, of files not yet read, name it.

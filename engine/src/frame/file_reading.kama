@@ -1,0 +1,125 @@
+// kyoten::frame::FileReading — each file's answer read as the kinds that want it, with the files it names
+// (content-delivery-tool.md § Decided, 2026-12-26, question 51): the `AnswerReader` the generated world hands the
+// platform, which runs it where it reads files, natively on its loader thread and on a single-threaded web build on the
+// page, so a file is gathered and read alike on both.
+//
+// - **It is told each ask as it is made** (`asked`), so it knows what each file is read as, and which files a file names,
+//   before any arrives.
+// - **It is handed each answer** (`answered`) and adds what the platform hands back: a file read as each kind that wants
+//   it, in the order wanted; a file only others name, which is read as none and kept for them; and a file that names
+//   others once each of those is in (gathering.kama), under its own name and slot.
+// - **A file refused leaves each file naming it unread,** and nothing more is said of those: their trees fail with the
+//   file refused, which each of them needs too.
+
+import { AnswerReader, FileReads, FileRead, FileArrival, FileAsk, FileAnswer, FileWant, FileGathering, Gathered, FilesNamed,
+         std::collections::DynamicArray, std::collections::SortedMap, std::collections::Deque, std::memory::Owned,
+         std::memory::swap };
+
+export { FileReading };
+
+// How one ask's file is read: the kinds, which of them reads the files it names, whether it names any, and, once it
+// waits for those, the name it arrived by.
+type resource ReadAs implements Sendable {
+    DynamicArray<isize> kinds = DynamicArray.empty();
+    isize naming = -1;
+    bool names = false;
+    string where = "";
+
+    public ctor none() { }
+    public ctor of(const ref FileAsk ask) {
+        this.kinds = copy ask.want().kinds();
+        this.naming = ask.want().withFiles();
+        this.names = this.naming >= 0 && ask.files().length() > 0;
+    }
+    friend FileReading[kinds, naming, names, where];
+}
+
+type resource FileReading implements AnswerReader, Sendable {
+    Owned<FileReads> reads;
+    FileGathering gathering = FileGathering.make();
+    // Each slot asked for and not yet answered, how each ask of it is read, oldest first.
+    SortedMap<uint32, Deque<ReadAs>> asks = SortedMap.empty();
+    // Each file in and waiting for the files it names, how it is read.
+    SortedMap<uint32, ReadAs> waiting = SortedMap.empty();
+
+    public ctor of(Owned<FileReads> reads) { this.reads = give reads; }
+
+    // `ask` made: before its answer, and before that of any file it names.
+    public fn void asked(const ref FileAsk ask) {
+        ReadAs r = ReadAs.of(ask: ask);
+        if (r.names) { this.gathering.names(slot: ask.slot(), files: copy ask.files()); }
+        if (!this.asks.contains(key: ask.slot())) { this.asks.put(key: ask.slot(), value: Deque.empty()); }
+        this.asks.getRefMut(key: ask.slot()).pushBack(item: give r);
+    }
+
+    // What an ask was answered: what the platform hands back for it, and for each file whose files are now each in, added
+    // to `into`.
+    public fn void answered(FileAnswer answer, ref Deque<FileArrival> into) {
+        match (give answer) {
+            case Took(slot: s, bytes: n): { into.pushBack(item: FileArrival::Took(slot: s, bytes: n)); }
+            case Refused(slot: s, where: w, what: x): {
+                ReadAs dropped = this.takeAsk(slot: s);
+                this.gathering.refused(slot: s);
+                this.dropUnread();
+                into.pushBack(item: FileArrival::Refused(slot: s, where: give w, what: give x));
+            }
+            case Arrived(slot: s, where: w, bytes: b): { this.arrived(slot: s, where: give w, bytes: give b, into: into); }
+        };
+    }
+
+    fn void arrived(uint32 slot, string where, DynamicArray<uint8> bytes, ref Deque<FileArrival> into) {
+        ReadAs r = this.takeAsk(slot: slot);
+        // A file it names was refused: it is left unread, as `refused` left those that were in.
+        if (r.names && !this.gathering.namesFiles(slot: slot)) { return; }
+        if (r.names) {
+            r.where = give where;
+            this.waiting.put(key: slot, value: give r);
+            this.gathering.keepNaming(slot: slot, bytes: give bytes);
+        } else {
+            if (this.gathering.isNamed(slot: slot)) { this.gathering.keepNamed(slot: slot, bytes: copy bytes); }
+            into.pushBack(item: this.readOf(slot: slot, where: give where, how: give r, bytes: give bytes, files: FilesNamed.none()));
+        }
+        while (true) {
+            Optional<Gathered> next = this.gathering.takeReady();
+            Gathered g = match (give next) { case Some(value: x): give x; case None: { return; } };
+            Optional<ReadAs> held = this.waiting.remove(key: g.slot());
+            ReadAs how = match (give held) { case Some(value: h): give h; case None: ReadAs.none(); };
+            uint32 whole = g.slot();
+            string name = copy how.where;
+            into.pushBack(item: this.readOf(slot: whole, where: give name, how: give how, bytes: g.takeBytes(), files: g.takeFiles()));
+        }
+    }
+
+    // A file read as each kind `how` says, the last handed its bytes and each other a copy, and the one that reads the
+    // files it names handed them.
+    fn FileArrival readOf(uint32 slot, string where, ReadAs how, DynamicArray<uint8> bytes, FilesNamed files) {
+        DynamicArray<Owned<FileRead>> read = DynamicArray.empty();
+        DynamicArray<uint8> left = give bytes;
+        FilesNamed named = give files;
+        isize n = how.kinds.length();
+        for (isize i = 0; i < n; i = i + 1) {
+            isize kind = how.kinds[i];
+            DynamicArray<uint8> mine = i + 1 < n ? copy left : DynamicArray.empty();
+            if (i + 1 == n) { swap(a: mine, b: left); }
+            FilesNamed its = FilesNamed.none();
+            if (kind == how.naming) { swap(a: its, b: named); }
+            read.add(item: this.reads.read(kind: kind, bytes: give mine, files: give its));
+        }
+        return FileArrival::Arrived(slot: slot, where: give where, reads: give read);
+    }
+
+    // How the oldest ask of `slot` not yet answered is read, taken; as no kind where none was asked.
+    fn ReadAs takeAsk(uint32 slot) {
+        if (!this.asks.contains(key: slot)) { return ReadAs.none(); }
+        Optional<ReadAs> first = this.asks.getRefMut(key: slot).popFront();
+        if (this.asks.getRef(key: slot).length() == 0) { Optional<Deque<ReadAs>> done = this.asks.remove(key: slot); }
+        return match (give first) { case Some(value: r): give r; case None: ReadAs.none(); };
+    }
+
+    // Each file in whose files were refused forgotten, as the gathering forgot it.
+    fn void dropUnread() {
+        DynamicArray<uint32> gone = DynamicArray.empty();
+        foreach (uint32 s in this.waiting) { if (!this.gathering.namesFiles(slot: s)) { gone.add(item: s); } }
+        foreach (uint32 s in gone) { Optional<ReadAs> dropped = this.waiting.remove(key: s); }
+    }
+}

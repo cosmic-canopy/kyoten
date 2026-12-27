@@ -64,7 +64,7 @@ unsafe fn void modeledTests(ref Tally t, ref Setup s) {
               why: kept == manifest ? "" : "wrote " + kept);
     string world = read(path: s.fixture(at: "modeled/src/modeled.world.generated.kama"));
     t.verdict(name: "modeled: the generated world reads a model through its reader, kyoten::content's",
-              why: world.contains(substring: "ModelReader reader_Model = ModelReader.make();") ? "" : "it reads it otherwise");
+              why: world.contains(substring: "reads_Model: KindReads.of(reader: new ModelReader.make(), into: this.landed_Model.open())") ? "" : "it reads it otherwise");
     string passes = read(path: s.fixture(at: "modeled/src/modeled.passes.generated.kama"));
     t.verdict(name: "modeled: a family holding a `Mesh` and no `Material` is listed with none, drawn in its source's own",
               why: passes.contains(substring: "material: Optional::None, ") ? "" : "it lists it otherwise");
@@ -124,6 +124,7 @@ unsafe fn void modeledTests(ref Tally t, ref Setup s) {
                    && world.contains(substring: "this.filesInto(slot: model_mesh.slot(), assets: assets, slots: ref slots);") ? "" : "it wants them otherwise");
     readAgain(t: t, s: s);
     loadRefused(t: t, s: s);
+    kindRefused(t: t, s: s);
 }
 
 // A model's file refused at load, its bytes not its manifest's, fails the model's trees in the words every refusal shares;
@@ -160,6 +161,22 @@ unsafe fn void loadRefused(ref Tally t, ref Setup s) {
           r: unlisted, want: 1, says: "kyoten: refused at load: content/models/split.gltf: its `split.bin` is `models/split.bin`, which the asset manifest does not list: run `kyoten generate`");
     Ran restored = s.kyoten(command: "generate", game: "modeled", more: none());
     ranAs(t: t, name: "modeled: generated again, its manifest lists each file once more", r: restored, want: 0, says: "kyoten: 6 asset files named");
+}
+
+// A file its kind's reader refuses, its bytes its manifest's: said in the reader's words, and never counted in, so the
+// tree needing it is never made (content-delivery-tool.md § Decided, 2026-12-26, question 51). Restored after.
+unsafe fn void kindRefused(ref Tally t, ref Setup s) {
+    string tag = s.fixture(at: "modeled/content/tags/second.tag");
+    string was = read(path: tag);
+    write(path: tag, text: "");
+    Ran emptied = s.kyoten(command: "run", game: "modeled", more: toTheGame(flags: none(), options: quietTwoSteps()));
+    write(path: tag, text: was);
+    ranAs(t: t, name: "modeled: a file its kind's reader refuses is refused at load, in the reader's words",
+          r: emptied, want: 1, says: "kyoten: refused at load: content/tags/second.tag: cannot be read as `Tag`: a tag of no bytes");
+    t.verdict(name: "modeled: and the tree needing it is never made",
+              why: emptied.says(what: "tag: none") ? emptied.said() : "");
+    Ran restored = s.kyoten(command: "generate", game: "modeled", more: none());
+    ranAs(t: t, name: "modeled: and written again, each file is named once more", r: restored, want: 0, says: "kyoten: 6 asset files named, 1 hashed");
 }
 
 // A model read again at build when a file it names changes or moves (content-delivery-tool.md § Decided, 2026-12-22,
@@ -207,7 +224,7 @@ unsafe fn void meshedTests(ref Tally t, ref Setup s) {
           r: made, want: 0, says: "kyoten: 4 asset files named, 4 hashed");
     string world = read(path: s.fixture(at: "meshed/src/meshed.world.generated.kama"));
     t.verdict(name: "meshed: the world keeps a store of models for the `Mesh` alone, read by kyoten::content's reader",
-              why: world.contains(substring: "ModelReader reader_Model = ModelReader.make();")
+              why: world.contains(substring: "reads_Model: KindReads.of(reader: new ModelReader.make(), into: this.landed_Model.open())")
                    && world.contains(substring: "store_Model") ? "" : "it keeps none");
     string passes = read(path: s.fixture(at: "meshed/src/meshed.passes.generated.kama"));
     t.verdict(name: "meshed: the extract lists a copy of each model held since the last list, or of every one when the list is whole",

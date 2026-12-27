@@ -3,7 +3,8 @@
 // first, hashed as they are taken, and checked against its manifest in the native loader thread's words.
 
 import { Tally, bytesOf, kyoten::platform::FetchLoader, kyoten::platform::Fetches, kyoten::platform::FetchState,
-         kyoten::frame::FileAsk, kyoten::frame::FileArrival, std::collections::DynamicArray, std::collections::FixedArray,
+         kyoten::frame::FileAsk, kyoten::frame::FileAnswer, kyoten::frame::FileWant, std::collections::Deque, std::collections::DynamicArray,
+         std::collections::FixedArray, std::collections::SortedMap,
          std::memory::Shared };
 
 export { fetchTests };
@@ -129,11 +130,11 @@ fn FetchLoader<FakeFetches> retryingOn(Shared<FakeHost> h, isize perTick, int32 
 comptime int64 SECOND = 1000000000;
 
 fn FileAsk askFor(uint32 slot, const ref string path, const ref string sha, int64 size) {
-    return FileAsk.of(slot: slot, source: 0, path: copy path, where: "content/" + path, sha256: copy sha, size: size);
+    return FileAsk.of(want: FileWant.at(slot: slot), files: SortedMap.empty(), source: 0, path: copy path, where: "content/" + path, sha256: copy sha, size: size);
 }
 
 // What an arrival is, for a failed case's message.
-fn string shown(const ref FileArrival a) {
+fn string shown(const ref FileAnswer a) {
     match (a) {
         case Arrived(slot: s, where: w, bytes: b): {
             isize n = b.length();
@@ -146,22 +147,24 @@ fn string shown(const ref FileArrival a) {
 
 // Every file that came back on this tick, into `into`, each report of bytes taken left out: what the cases before
 // `progress` count, each a file arriving or refused.
-unsafe fn void come(ref FetchLoader<FakeFetches> loader, ref DynamicArray<FileArrival> into, int64 now) {
-    DynamicArray<FileArrival> all = DynamicArray.empty();
-    loader.arrivals(into: all, now: now);
-    foreach (FileArrival a in all) {
+unsafe fn void come(ref FetchLoader<FakeFetches> loader, ref Deque<FileAnswer> into, int64 now) {
+    Deque<FileAnswer> all = Deque.empty();
+    loader.answers(into: all, now: now);
+    while (true) {
+        Optional<FileAnswer> next = all.popFront();
+        FileAnswer a = match (give next) { case Some(value: x): give x; case None: { return; } };
         match (give a) {
             case Took(slot: _, bytes: _): { }
-            case Arrived(slot: s, where: w, bytes: b): { into.add(item: FileArrival::Arrived(slot: s, where: give w, bytes: give b)); }
-            case Refused(slot: s, where: w, what: x): { into.add(item: FileArrival::Refused(slot: s, where: give w, what: give x)); }
+            case Arrived(slot: s, where: w, bytes: b): { into.pushBack(item: FileAnswer::Arrived(slot: s, where: give w, bytes: give b)); }
+            case Refused(slot: s, where: w, what: x): { into.pushBack(item: FileAnswer::Refused(slot: s, where: give w, what: give x)); }
         };
     }
 }
 
 // Each report of bytes taken in `got`, `<slot>:<bytes>`, and each file `<slot>:A` arrived or `<slot>:R` refused, in order.
-fn string reportsIn(const ref DynamicArray<FileArrival> got) {
+fn string reportsIn(const ref Deque<FileAnswer> got) {
     string said = "";
-    foreach (const ref FileArrival a in got.iterConst()) {
+    foreach (const ref FileAnswer a in got.iterConst()) {
         string one = match (a) {
             case Arrived(slot: s, where: _, bytes: _): "${s}:A";
             case Took(slot: s, bytes: n): "${s}:${n}";
@@ -173,7 +176,7 @@ fn string reportsIn(const ref DynamicArray<FileArrival> got) {
 }
 
 // "" when `got` is one arrival, of `slot`'s file named `where`, holding `bytes`, else what it holds.
-fn string arrivedAs(const ref DynamicArray<FileArrival> got, uint32 slot, const ref string where,
+fn string arrivedAs(const ref Deque<FileAnswer> got, uint32 slot, const ref string where,
                     const ref DynamicArray<uint8> bytes) {
     isize n = got.length();
     if (n != 1) { return "${n} arrivals, not 1"; }
@@ -186,7 +189,7 @@ fn string arrivedAs(const ref DynamicArray<FileArrival> got, uint32 slot, const 
 }
 
 // "" when `got` is one refusal, of `slot`'s file named `where`, for `what`, else what it holds.
-fn string refusedAs(const ref DynamicArray<FileArrival> got, uint32 slot, const ref string where, const ref string what) {
+fn string refusedAs(const ref Deque<FileAnswer> got, uint32 slot, const ref string where, const ref string what) {
     isize n = got.length();
     if (n != 1) { return "${n} arrivals, not 1"; }
     bool ok = match (got[0]) {
@@ -206,19 +209,19 @@ fn void arriving(ref Tally t) {
     t.verdict(name: "FetchLoader: a file asked for is fetched at once from the asset host, at its SHA-256's URL",
               why: url == assetHost() + "/" + shaAbc() ? "" : url);
     h.derefMut().send(id: 0, text: "ab");
-    DynamicArray<FileArrival> early = DynamicArray.empty();
+    Deque<FileAnswer> early = Deque.empty();
     come(loader: l, into: early, now: 0);
     isize none = early.length();
     t.verdict(name: "FetchLoader: nothing comes back while its body is arriving", why: none == 0 ? "" : "${none} arrivals");
     h.derefMut().send(id: 0, text: "c");
     h.derefMut().end(id: 0);
-    DynamicArray<FileArrival> got = DynamicArray.empty();
+    Deque<FileAnswer> got = Deque.empty();
     come(loader: l, into: got, now: 0);
     t.verdict(name: "FetchLoader: a file whose body is whole, of its manifest's size and SHA-256, arrives as it came",
               why: arrivedAs(got: got, slot: 7, where: "content/a.bin", bytes: bytesOf(text: "abc")));
     string let = h.deref().forgotten();
     t.verdict(name: "FetchLoader: a fetch that arrived is let go", why: let == "0 " ? "" : "let go `${let}`");
-    DynamicArray<FileArrival> after = DynamicArray.empty();
+    Deque<FileAnswer> after = Deque.empty();
     come(loader: l, into: after, now: 0);
     isize again = after.length();
     t.verdict(name: "FetchLoader: and comes back once", why: again == 0 ? "" : "${again} more arrivals");
@@ -230,13 +233,13 @@ fn void limited(ref Tally t) {
     l.ask(file: askFor(slot: 1, path: "a.bin", sha: shaAbc(), size: 3));
     h.derefMut().send(id: 0, text: "abc");
     h.derefMut().end(id: 0);
-    DynamicArray<FileArrival> first = DynamicArray.empty();
+    Deque<FileAnswer> first = Deque.empty();
     come(loader: l, into: first, now: 0);
     isize n = first.length();
     string taken = h.deref().taken();
     t.verdict(name: "FetchLoader: a tick takes no more of a body than its limit, so a whole file waits for the next",
               why: n == 0 && taken == "0:2 " ? "" : "${n} arrivals, took `${taken}`");
-    DynamicArray<FileArrival> second = DynamicArray.empty();
+    Deque<FileAnswer> second = Deque.empty();
     come(loader: l, into: second, now: 0);
     t.verdict(name: "FetchLoader: and arrives once the rest is taken, its SHA-256 hashed across both",
               why: arrivedAs(got: second, slot: 1, where: "content/a.bin", bytes: bytesOf(text: "abc")));
@@ -249,11 +252,11 @@ fn void limited(ref Tally t) {
     two.derefMut().end(id: 1);
     two.derefMut().send(id: 0, text: "abc");
     two.derefMut().end(id: 0);
-    DynamicArray<FileArrival> oldest = DynamicArray.empty();
+    Deque<FileAnswer> oldest = Deque.empty();
     come(loader: m, into: oldest, now: 0);
     t.verdict(name: "FetchLoader: the limit is spent on the oldest ask first",
               why: arrivedAs(got: oldest, slot: 1, where: "content/a.bin", bytes: bytesOf(text: "abc")));
-    DynamicArray<FileArrival> next = DynamicArray.empty();
+    Deque<FileAnswer> next = Deque.empty();
     come(loader: m, into: next, now: 0);
     t.verdict(name: "FetchLoader: and the next ask's on the next tick",
               why: arrivedAs(got: next, slot: 2, where: "content/x.bin", bytes: bytesOf(text: "xyz")));
@@ -265,7 +268,7 @@ fn void limited(ref Tally t) {
     early.derefMut().send(id: 0, text: "ab");
     early.derefMut().send(id: 1, text: "xyz");
     early.derefMut().end(id: 1);
-    DynamicArray<FileArrival> later = DynamicArray.empty();
+    Deque<FileAnswer> later = Deque.empty();
     come(loader: e, into: later, now: 0);
     t.verdict(name: "FetchLoader: what the oldest ask leaves of the limit goes to the next, which may arrive first",
               why: arrivedAs(got: later, slot: 2, where: "content/x.bin", bytes: bytesOf(text: "xyz")));
@@ -276,7 +279,7 @@ fn void limited(ref Tally t) {
     big.derefMut().sendAs(id: 0, n: 1000000);
     big.derefMut().end(id: 0);
     isize ticks = 0;
-    DynamicArray<FileArrival> whole = DynamicArray.empty();
+    Deque<FileAnswer> whole = Deque.empty();
     while (whole.length() == 0 && ticks < 100) {
         come(loader: b, into: whole, now: 0);
         ticks = ticks + 1;
@@ -292,7 +295,7 @@ fn void refusing(ref Tally t) {
     FetchLoader<FakeFetches> l = loaderOn(h: copy h, perTick: 1024);
     l.ask(file: askFor(slot: 3, path: "a.bin", sha: shaAbc(), size: 3));
     h.derefMut().refuse(id: 0, why: "the asset host answered 404 Not Found", status: 404);
-    DynamicArray<FileArrival> got = DynamicArray.empty();
+    Deque<FileAnswer> got = Deque.empty();
     come(loader: l, into: got, now: 0);
     t.verdict(name: "FetchLoader: a fetch refused before its body ended is refused, saying why and naming its URL",
               why: refusedAs(got: got, slot: 3, where: "content/a.bin",
@@ -304,10 +307,10 @@ fn void refusing(ref Tally t) {
     FetchLoader<FakeFetches> c = loaderOn(h: copy cut, perTick: 1024);
     c.ask(file: askFor(slot: 3, path: "a.bin", sha: shaAbc(), size: 3));
     cut.derefMut().send(id: 0, text: "ab");
-    DynamicArray<FileArrival> part = DynamicArray.empty();
+    Deque<FileAnswer> part = Deque.empty();
     come(loader: c, into: part, now: 0);
     cut.derefMut().refuse(id: 0, why: "its transfer was cut short: network error", status: 0);
-    DynamicArray<FileArrival> cutShort = DynamicArray.empty();
+    Deque<FileAnswer> cutShort = Deque.empty();
     come(loader: c, into: cutShort, now: 0);
     t.verdict(name: "FetchLoader: and so is one cut short after some of its bytes were taken",
               why: refusedAs(got: cutShort, slot: 3, where: "content/a.bin",
@@ -318,7 +321,7 @@ fn void refusing(ref Tally t) {
     s.ask(file: askFor(slot: 5, path: "a.bin", sha: shaAbc(), size: 3));
     size.derefMut().send(id: 0, text: "abcd");
     size.derefMut().end(id: 0);
-    DynamicArray<FileArrival> sized = DynamicArray.empty();
+    Deque<FileAnswer> sized = Deque.empty();
     come(loader: s, into: sized, now: 0);
     t.verdict(name: "FetchLoader: a file of another size than its manifest's is refused in the loader thread's words",
               why: refusedAs(got: sized, slot: 5, where: "content/a.bin",
@@ -331,7 +334,7 @@ fn void refusing(ref Tally t) {
     o.ask(file: askFor(slot: 6, path: "a.bin", sha: shaAbc(), size: 3));
     other.derefMut().send(id: 0, text: "abd");
     other.derefMut().end(id: 0);
-    DynamicArray<FileArrival> hashed = DynamicArray.empty();
+    Deque<FileAnswer> hashed = Deque.empty();
     come(loader: o, into: hashed, now: 0);
     t.verdict(name: "FetchLoader: a file of another SHA-256 than its manifest's is refused in the loader thread's words",
               why: refusedAs(got: hashed, slot: 6, where: "content/a.bin",
@@ -347,7 +350,7 @@ fn string onRefusal(int32 status) {
     FetchLoader<FakeFetches> l = retryingOn(h: copy h, perTick: 1024, tries: 2, apart: 0);
     l.ask(file: askFor(slot: 3, path: "a.bin", sha: shaAbc(), size: 3));
     h.derefMut().refuse(id: 0, why: "refused", status: status);
-    DynamicArray<FileArrival> got = DynamicArray.empty();
+    Deque<FileAnswer> got = Deque.empty();
     come(loader: l, into: got, now: 0);
     come(loader: l, into: got, now: 0);
     isize fetched = h.deref().started();
@@ -370,19 +373,19 @@ fn void retrying(ref Tally t) {
     FetchLoader<FakeFetches> l = retryingOn(h: copy h, perTick: 1024, tries: 4, apart: SECOND);
     l.ask(file: askFor(slot: 3, path: "a.bin", sha: shaAbc(), size: 3));
     h.derefMut().refuse(id: 0, why: "the asset host answered 503 Service Unavailable", status: 503);
-    DynamicArray<FileArrival> first = DynamicArray.empty();
+    Deque<FileAnswer> first = Deque.empty();
     come(loader: l, into: first, now: 0);
     isize none = first.length();
     string let = h.deref().forgotten();
     t.verdict(name: "FetchLoader: a fetch answered 503 with tries left is let go, and the file is not refused",
               why: none == 0 && let == "0 " ? "" : "${none} arrivals, let go `${let}`");
-    DynamicArray<FileArrival> early = DynamicArray.empty();
+    Deque<FileAnswer> early = Deque.empty();
     come(loader: l, into: early, now: SECOND - 1);
     isize waited = h.deref().started();
     isize earlyN = early.length();
     t.verdict(name: "FetchLoader: it is not tried again before the pause has passed since the tick that saw it refused",
               why: waited == 1 && earlyN == 0 ? "" : "${waited} fetches, ${earlyN} arrivals");
-    DynamicArray<FileArrival> again = DynamicArray.empty();
+    Deque<FileAnswer> again = Deque.empty();
     come(loader: l, into: again, now: SECOND);
     isize twice = h.deref().started();
     string url = twice == 2 ? h.deref().url(id: 1) : "${twice} fetches";
@@ -390,7 +393,7 @@ fn void retrying(ref Tally t) {
               why: url == assetHost() + "/" + shaAbc() ? "" : url);
     h.derefMut().send(id: 1, text: "abc");
     h.derefMut().end(id: 1);
-    DynamicArray<FileArrival> got = DynamicArray.empty();
+    Deque<FileAnswer> got = Deque.empty();
     come(loader: l, into: got, now: SECOND + 1);
     t.verdict(name: "FetchLoader: a file whose second try is whole arrives as it came",
               why: arrivedAs(got: got, slot: 3, where: "content/a.bin", bytes: bytesOf(text: "abc")));
@@ -400,16 +403,16 @@ fn void retrying(ref Tally t) {
     FetchLoader<FakeFetches> c = retryingOn(h: copy cut, perTick: 1024, tries: 4, apart: SECOND);
     c.ask(file: askFor(slot: 3, path: "a.bin", sha: shaAbc(), size: 3));
     cut.derefMut().send(id: 0, text: "ab");
-    DynamicArray<FileArrival> part = DynamicArray.empty();
+    Deque<FileAnswer> part = Deque.empty();
     come(loader: c, into: part, now: 0);
     cut.derefMut().refuse(id: 0, why: "its transfer was cut short: network error", status: 0);
-    DynamicArray<FileArrival> cutShort = DynamicArray.empty();
+    Deque<FileAnswer> cutShort = Deque.empty();
     come(loader: c, into: cutShort, now: 0);
-    DynamicArray<FileArrival> restart = DynamicArray.empty();
+    Deque<FileAnswer> restart = Deque.empty();
     come(loader: c, into: restart, now: SECOND);
     cut.derefMut().send(id: 1, text: "abc");
     cut.derefMut().end(id: 1);
-    DynamicArray<FileArrival> whole = DynamicArray.empty();
+    Deque<FileAnswer> whole = Deque.empty();
     come(loader: c, into: whole, now: SECOND);
     isize cutN = cutShort.length() + restart.length();
     t.verdict(name: "FetchLoader: a file cut short is fetched again whole, the bytes of the try cut short dropped",
@@ -420,7 +423,7 @@ fn void retrying(ref Tally t) {
     Shared<FakeHost> down = new FakeHost.make();
     FetchLoader<FakeFetches> d = retryingOn(h: copy down, perTick: 1024, tries: 4, apart: SECOND);
     d.ask(file: askFor(slot: 3, path: "a.bin", sha: shaAbc(), size: 3));
-    DynamicArray<FileArrival> ended = DynamicArray.empty();
+    Deque<FileAnswer> ended = Deque.empty();
     int64 now = 0;
     isize ticks = 0;
     while (ended.length() == 0 && ticks < 40) {
@@ -436,7 +439,7 @@ fn void retrying(ref Tally t) {
                                           what: refusalOf(why: "the asset host answered 503 Service Unavailable",
                                                           tail: ", tried 4 times"))
                    : "${tried} fetches");
-    DynamicArray<FileArrival> after = DynamicArray.empty();
+    Deque<FileAnswer> after = Deque.empty();
     come(loader: d, into: after, now: now + 10 * SECOND);
     isize fifth = down.deref().started();
     isize afterN = after.length();
@@ -448,7 +451,7 @@ fn void retrying(ref Tally t) {
     FetchLoader<FakeFetches> g = retryingOn(h: copy gone, perTick: 1024, tries: 4, apart: SECOND);
     g.ask(file: askFor(slot: 3, path: "a.bin", sha: shaAbc(), size: 3));
     gone.derefMut().refuse(id: 0, why: "the asset host answered 502 Bad Gateway", status: 502);
-    DynamicArray<FileArrival> busy = DynamicArray.empty();
+    Deque<FileAnswer> busy = Deque.empty();
     come(loader: g, into: busy, now: 0);
     come(loader: g, into: busy, now: SECOND);
     gone.derefMut().refuse(id: 1, why: "the asset host answered 404 Not Found", status: 404);
@@ -498,7 +501,7 @@ fn void retrying(ref Tally t) {
     s.ask(file: askFor(slot: 5, path: "a.bin", sha: shaAbc(), size: 3));
     size.derefMut().send(id: 0, text: "abcd");
     size.derefMut().end(id: 0);
-    DynamicArray<FileArrival> sized = DynamicArray.empty();
+    Deque<FileAnswer> sized = Deque.empty();
     come(loader: s, into: sized, now: 0);
     come(loader: s, into: sized, now: SECOND);
     isize sizedTries = size.deref().started();
@@ -511,7 +514,7 @@ fn void retrying(ref Tally t) {
     o.ask(file: askFor(slot: 6, path: "a.bin", sha: shaAbc(), size: 3));
     other.derefMut().send(id: 0, text: "abd");
     other.derefMut().end(id: 0);
-    DynamicArray<FileArrival> hashed = DynamicArray.empty();
+    Deque<FileAnswer> hashed = Deque.empty();
     come(loader: o, into: hashed, now: 0);
     come(loader: o, into: hashed, now: SECOND);
     isize hashedTries = other.deref().started();
@@ -523,7 +526,7 @@ fn void retrying(ref Tally t) {
     FetchLoader<FakeFetches> q = retryingOn(h: copy quick, perTick: 1024, tries: 2, apart: 0);
     q.ask(file: askFor(slot: 3, path: "a.bin", sha: shaAbc(), size: 3));
     quick.derefMut().refuse(id: 0, why: "the asset host answered 503 Service Unavailable", status: 503);
-    DynamicArray<FileArrival> seen = DynamicArray.empty();
+    Deque<FileAnswer> seen = Deque.empty();
     come(loader: q, into: seen, now: 0);
     isize sameTick = quick.deref().started();
     come(loader: q, into: seen, now: 0);
@@ -537,14 +540,14 @@ fn void retrying(ref Tally t) {
     m.ask(file: askFor(slot: 1, path: "a.bin", sha: shaAbc(), size: 3));
     m.ask(file: askFor(slot: 2, path: "x.bin", sha: shaXyz(), size: 3));
     two.derefMut().refuse(id: 0, why: "the asset host answered 503 Service Unavailable", status: 503);
-    DynamicArray<FileArrival> waiting = DynamicArray.empty();
+    Deque<FileAnswer> waiting = Deque.empty();
     come(loader: m, into: waiting, now: 0);
     come(loader: m, into: waiting, now: SECOND);
     two.derefMut().send(id: 1, text: "xyz");
     two.derefMut().end(id: 1);
     two.derefMut().send(id: 2, text: "abc");
     two.derefMut().end(id: 2);
-    DynamicArray<FileArrival> oldest = DynamicArray.empty();
+    Deque<FileAnswer> oldest = Deque.empty();
     come(loader: m, into: oldest, now: SECOND);
     isize waitingN = waiting.length();
     t.verdict(name: "FetchLoader: a file tried again keeps its place, the tick's limit spent on it before a later ask",
@@ -560,13 +563,13 @@ fn void progress(ref Tally t) {
     l.ask(file: askFor(slot: 1, path: "a.bin", sha: shaAbc(), size: 3));
     h.derefMut().send(id: 0, text: "abc");
     h.derefMut().end(id: 0);
-    DynamicArray<FileArrival> first = DynamicArray.empty();
-    l.arrivals(into: first, now: 0);
+    Deque<FileAnswer> first = Deque.empty();
+    l.answers(into: first, now: 0);
     string firstSaid = reportsIn(got: first);
     t.verdict(name: "FetchLoader: each tick's piece of a file is reported taken, its slot and its bytes",
               why: firstSaid == "1:2 " ? "" : "`" + firstSaid + "`");
-    DynamicArray<FileArrival> second = DynamicArray.empty();
-    l.arrivals(into: second, now: 0);
+    Deque<FileAnswer> second = Deque.empty();
+    l.answers(into: second, now: 0);
     string secondSaid = reportsIn(got: second);
     t.verdict(name: "FetchLoader: and its last piece before it arrives, on the tick it is whole",
               why: secondSaid == "1:1 1:A " ? "" : "`" + secondSaid + "`");
@@ -575,10 +578,10 @@ fn void progress(ref Tally t) {
     FetchLoader<FakeFetches> i = loaderOn(h: copy idle, perTick: 1024);
     i.ask(file: askFor(slot: 2, path: "a.bin", sha: shaAbc(), size: 3));
     idle.derefMut().send(id: 0, text: "a");
-    DynamicArray<FileArrival> some = DynamicArray.empty();
-    i.arrivals(into: some, now: 0);
-    DynamicArray<FileArrival> nothing = DynamicArray.empty();
-    i.arrivals(into: nothing, now: 0);
+    Deque<FileAnswer> some = Deque.empty();
+    i.answers(into: some, now: 0);
+    Deque<FileAnswer> nothing = Deque.empty();
+    i.answers(into: nothing, now: 0);
     string idleSaid = reportsIn(got: some) + "| " + reportsIn(got: nothing);
     t.verdict(name: "FetchLoader: a tick that takes none of a file reports nothing",
               why: idleSaid == "2:1 | " ? "" : "`" + idleSaid + "`");
@@ -587,20 +590,20 @@ fn void progress(ref Tally t) {
     FetchLoader<FakeFetches> c = retryingOn(h: copy cut, perTick: 1024, tries: 4, apart: SECOND);
     c.ask(file: askFor(slot: 3, path: "a.bin", sha: shaAbc(), size: 3));
     cut.derefMut().send(id: 0, text: "ab");
-    DynamicArray<FileArrival> part = DynamicArray.empty();
-    c.arrivals(into: part, now: 0);
+    Deque<FileAnswer> part = Deque.empty();
+    c.answers(into: part, now: 0);
     cut.derefMut().refuse(id: 0, why: "its transfer was cut short: network error", status: 0);
-    DynamicArray<FileArrival> cutShort = DynamicArray.empty();
-    c.arrivals(into: cutShort, now: 0);
-    DynamicArray<FileArrival> restart = DynamicArray.empty();
-    c.arrivals(into: restart, now: SECOND);
+    Deque<FileAnswer> cutShort = Deque.empty();
+    c.answers(into: cutShort, now: 0);
+    Deque<FileAnswer> restart = Deque.empty();
+    c.answers(into: restart, now: SECOND);
     cut.derefMut().send(id: 1, text: "a");
-    DynamicArray<FileArrival> again = DynamicArray.empty();
-    c.arrivals(into: again, now: SECOND);
+    Deque<FileAnswer> again = Deque.empty();
+    c.answers(into: again, now: SECOND);
     cut.derefMut().send(id: 1, text: "bc");
     cut.derefMut().end(id: 1);
-    DynamicArray<FileArrival> whole = DynamicArray.empty();
-    c.arrivals(into: whole, now: SECOND);
+    Deque<FileAnswer> whole = Deque.empty();
+    c.answers(into: whole, now: SECOND);
     string cutSaid = reportsIn(got: part) + "| " + reportsIn(got: cutShort) + "| " + reportsIn(got: restart) + "| "
                      + reportsIn(got: again) + "| " + reportsIn(got: whole);
     t.verdict(name: "FetchLoader: a file tried again reports only the bytes past those its earlier tries reported, so none count twice",

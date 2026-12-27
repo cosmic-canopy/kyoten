@@ -1,0 +1,90 @@
+// kyoten::frame::FileWants — what the generated world wants of its files and has not asked for yet
+// (content-delivery-tool.md § Decided, 2026-12-20, question 23, and 2026-12-26, question 51): each file once, by its
+// slot, with the kinds to read it as, a kind by its number in the generated world's order, so the platform can have it
+// read without knowing a kind.
+//
+// - **A file is wanted as a kind** (`want`), by several kinds where records name it as each, and read into each.
+// - **A kind that reads the files a file names** says so (`wantWithFiles`), as a model does for its buffers and images;
+//   each of those is wanted too, by no kind (`wantNamed`), unless a record names it itself.
+// - **A file that names others is asked for before them** (`take`), so what gathers them knows each is named before it
+//   arrives; the rest in the order first wanted.
+
+import { std::collections::Deque, std::collections::DynamicArray, std::collections::SortedMap, std::memory::replace };
+
+export { FileWant, FileWants };
+
+// One file wanted: its slot, the kinds to read it as, and which of them reads the files it names, -1 where none does.
+type resource FileWant implements Copyable<This>(bare: give), Sendable {
+    uint32 slotOf = 0;
+    DynamicArray<isize> kindList = DynamicArray.empty();
+    isize namingKind = -1;
+
+    // The file at `slot`, read as no kind yet.
+    public ctor at(uint32 slot) { this.slotOf = slot; }
+    public ctor copy(ref FileWant source) {
+        this.slotOf = source.slotOf;
+        this.kindList = copy source.kindList;
+        this.namingKind = source.namingKind;
+    }
+
+    public const fn uint32 slot() { return this.slotOf; }
+    public const fn const ref DynamicArray<isize> kinds() { return this.kindList; }
+    public const fn isize withFiles() { return this.namingKind; }
+
+    // Read as `kind` too, once however often it is wanted so.
+    public fn void readAs(isize kind) { if (!this.kindList.contains(item: kind)) { this.kindList.add(item: kind); } }
+    // And handed the files it names, as `kind` reads them.
+    public fn void readWithFiles(isize kind) {
+        this.readAs(kind: kind);
+        this.namingKind = kind;
+    }
+}
+
+type resource FileWants {
+    Deque<FileWant> wants = Deque.empty();
+    // Each slot wanted, to its place in `wants`.
+    SortedMap<uint32, isize> places = SortedMap.empty();
+
+    public default ctor empty() { }
+
+    // The file at `slot` wanted as `kind`.
+    public fn void want(uint32 slot, isize kind) {
+        isize i = this.placeOf(slot: slot);
+        this.wants[i].readAs(kind: kind);
+    }
+    // The file at `slot` wanted as `kind`, which reads the files it names.
+    public fn void wantWithFiles(uint32 slot, isize kind) {
+        isize i = this.placeOf(slot: slot);
+        this.wants[i].readWithFiles(kind: kind);
+    }
+    // The file at `slot`, which another names, wanted for it.
+    public fn void wantNamed(uint32 slot) { isize i = this.placeOf(slot: slot); }
+
+    // Each file wanted since this was last asked, once: those read with the files they name first, then the rest, each
+    // in the order first wanted.
+    public fn DynamicArray<FileWant> take() {
+        Deque<FileWant> none = Deque.empty();
+        Deque<FileWant> all = replace(place: this.wants, with: give none);
+        this.places.clear();
+        DynamicArray<FileWant> out = DynamicArray.empty();
+        Deque<FileWant> rest = Deque.empty();
+        while (true) {
+            Optional<FileWant> next = all.popFront();
+            FileWant w = match (give next) { case Some(value: x): give x; case None: { break; } };
+            if (w.withFiles() >= 0) { out.add(item: give w); } else { rest.pushBack(item: give w); }
+        }
+        while (true) {
+            Optional<FileWant> next = rest.popFront();
+            match (give next) { case Some(value: x): { out.add(item: give x); } case None: { return out; } };
+        }
+    }
+
+    // The place of the want of the file at `slot`, added at the end where it is not wanted yet.
+    fn isize placeOf(uint32 slot) {
+        if (this.places.contains(key: slot)) { return this.places.getRef(key: slot); }
+        isize i = this.wants.length();
+        this.wants.pushBack(item: FileWant.at(slot: slot));
+        this.places.put(key: slot, value: i);
+        return i;
+    }
+}

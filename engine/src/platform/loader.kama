@@ -7,18 +7,22 @@
 //   first ask, so a game that names no file runs none.
 // - **The check is the thread's:** it reads a file through its source's reader, measures it, then hashes it with
 //   `std::digest`'s SHA-256, refusing in the words `FileAsk` gives every loader.
+// - **So is the read** (2026-12-26, question 51): a file whose check passed is read there as each kind that wants it, with
+//   the files it names once each is in, by the `AnswerReader` the game handed over (`FileReading`), and what comes back is
+//   those reads, which the main thread lands. The platform names no kind.
 // - **Asking never waits:** an ask the thread's channel has no room for waits in the loader's own queue, sent as room
 //   comes, and arrivals are taken with `tryRecv`.
 // - **Closing never waits on pending loads:** the thread reads a stop between asks and between a file's 64 KiB pieces,
-//   and the thread's fields are dropped in reverse order, the stop first and the join last.
+//   and the thread's fields are dropped in reverse order, the stop first and the join last. So a close waits at most for
+//   the one file being read, a kind's reader being run to its end.
 // - **On the web, fetched:** web_loader.kama's `FileLoader`, in a file of its own, as its import of the page's
 //   fetch is the web's alone.
 
 import { std::collections::DynamicArray, std::collections::Deque, std::memory::Owned, std::memory::replace,
          std::concurrent::Isolate, std::concurrent::Channel, std::concurrent::Sender, std::concurrent::Receiver,
          std::concurrent::RecvError, std::concurrent::SendError, std::concurrent::Undelivered, std::digest::sha256::Sha256,
-         std::encoding::hex::encode as hexEncode, kyoten::frame::FileReader, kyoten::frame::FileAsk,
-         kyoten::frame::FileArrival };
+         std::encoding::hex::encode as hexEncode, kyoten::frame::FileReader, kyoten::frame::AnswerReader,
+         kyoten::frame::FileAsk, kyoten::frame::FileAnswer, kyoten::frame::FileArrival };
 
 export { FileLoader, loadEach, sha256Unless };
 
@@ -49,8 +53,8 @@ unsafe fn Optional<string> sha256Unless(const ref DynamicArray<uint8> bytes, ref
 
 // One ask answered: its file read through its source's reader, then its size and its SHA-256 checked against its
 // manifest's; None when `stop` said to stop while it was hashed.
-unsafe fn Optional<FileArrival> answer(const ref FileAsk ask, const ref DynamicArray<Owned<FileReader>> readers,
-                                       ref Receiver<bool> stop) {
+unsafe fn Optional<FileAnswer> answer(const ref FileAsk ask, const ref DynamicArray<Owned<FileReader>> readers,
+                                      ref Receiver<bool> stop) {
     if (ask.source() < 0 || ask.source() >= readers.length()) {
         return Optional::Some(value: ask.unread(why: "the platform holds no reader for its source"));
     }
@@ -70,19 +74,24 @@ unsafe fn Optional<FileArrival> answer(const ref FileAsk ask, const ref DynamicA
     return Optional::Some(value: ask.arrived(bytes: give bytes));
 }
 
-// The loader thread's work: each ask from `asks`, in order, answered through `readers` (each source's, lowest first)
-// and sent back on `arrivals`, until `asks` is closed and drained or `stop` says to stop, which it reads between asks
-// and between a file's pieces.
-unsafe fn void loadEach(DynamicArray<Owned<FileReader>> readers, Receiver<FileAsk> asks, Sender<FileArrival> arrivals,
-                        Receiver<bool> stop) {
+// The loader thread's work: each ask from `asks`, in order, answered through `readers` (each source's, lowest first),
+// read through `reads` as the kinds that want it, and sent back on `arrivals`, until `asks` is closed and drained or
+// `stop` says to stop, which it reads between asks and between a file's pieces.
+unsafe fn void loadEach(DynamicArray<Owned<FileReader>> readers, Owned<AnswerReader> reads, Receiver<FileAsk> asks,
+                        Sender<FileArrival> arrivals, Receiver<bool> stop) {
+    Deque<FileArrival> back = Deque.empty();
     while (!stopped(stop: stop)) {
         Optional<FileAsk> next = asks.recv();
         FileAsk ask = match (give next) { case Some(value: a): give a; case None: { return; } };
-        Optional<FileArrival> answered = answer(ask: ask, readers: readers, stop: stop);
-        match (give answered) {
-            case Some(value: a): { Result<Unit, Undelivered<FileArrival>> sent = arrivals.send(item: give a); }
-            case None: { return; }
-        };
+        reads.asked(ask: ask);
+        Optional<FileAnswer> answered = answer(ask: ask, readers: readers, stop: stop);
+        FileAnswer a = match (give answered) { case Some(value: x): give x; case None: { return; } };
+        reads.answered(answer: give a, into: back);
+        while (true) {
+            Optional<FileArrival> first = back.popFront();
+            FileArrival one = match (give first) { case Some(value: x): give x; case None: { break; } };
+            Result<Unit, Undelivered<FileArrival>> sent = arrivals.send(item: give one);
+        }
     }
 }
 
@@ -96,14 +105,15 @@ type resource LoaderThread {
     Sender<FileAsk> asking;
     Sender<bool> stopping;
 
-    public unsafe ctor start(DynamicArray<Owned<FileReader>> readers) {
+    public unsafe ctor start(DynamicArray<Owned<FileReader>> readers, Owned<AnswerReader> reads) {
         Channel<FileAsk> asks = Channel.bounded(capacity: 256);
         Channel<FileArrival> back = Channel.bounded(capacity: 256);
         Channel<bool> halt = Channel.bounded(capacity: 1);
         Receiver<FileAsk> takes = asks.receiver();
         Sender<FileArrival> answers = back.sender();
         Receiver<bool> halts = halt.receiver();
-        Isolate h = spawn loadEach(readers: give readers, asks: give takes, arrivals: give answers, stop: give halts);
+        Isolate h = spawn loadEach(readers: give readers, reads: give reads, asks: give takes, arrivals: give answers,
+                                   stop: give halts);
         this.thread = give h;
         this.arrived = back.receiver();
         this.asking = asks.sender();
@@ -126,44 +136,64 @@ type resource LoaderThread {
     }
 
     // Every arrival the thread has sent, added to `into`; never waits.
-    public fn void take(ref DynamicArray<FileArrival> into) {
+    public fn void take(ref Deque<FileArrival> into) {
         while (true) {
             Result<FileArrival, RecvError> got = this.arrived.tryRecv();
             match (give got) {
-                case Ok(value: a): { into.add(item: give a); }
+                case Ok(value: a): { into.pushBack(item: give a); }
                 case Err(error: e): { return; }
             };
         }
     }
 }
 
-// Natively: each file read on the loader thread, which the first ask starts with the sources' readers.
+// Natively: each file read on the loader thread, which the first ask starts with the sources' readers and the game's
+// reads. An ask before it was handed them is refused.
 @compileFor(!ARCH_WASM32)
 type resource FileLoader {
     Optional<LoaderThread> running = Optional::None;
-    // The readers until the first ask starts the thread with them.
+    // The readers and the reads until the first ask starts the thread with them.
     DynamicArray<Owned<FileReader>> readers = DynamicArray.empty();
+    Optional<Owned<AnswerReader>> reads = Optional::None;
     // The asks the thread's channel had no room for yet, oldest first.
     Deque<FileAsk> queued = Deque.empty();
+    Deque<FileArrival> refused = Deque.empty();
 
-    // A loader holding no reader, as a platform starts.
+    // A loader handed nothing, as a platform starts.
     public default ctor empty() { }
-    // A loader reading through `readers`, each source's, lowest first, as an ask names its source.
-    public ctor of(DynamicArray<Owned<FileReader>> readers) { this.readers = give readers; }
+    // A loader reading through `readers`, each source's, lowest first, as an ask names its source, and through `reads`,
+    // the game's, as each kind an ask names.
+    public ctor of(DynamicArray<Owned<FileReader>> readers, Owned<AnswerReader> reads) {
+        this.readers = give readers;
+        this.reads = Optional::Some(value: give reads);
+    }
 
     // `file` asked for, sent to the thread as its channel has room; never waits.
     public unsafe fn void ask(FileAsk file) {
         if (this.running.isNone()) {
+            Optional<Owned<AnswerReader>> started = Optional::None;
+            Optional<Owned<AnswerReader>> held = replace(place: this.reads, with: give started);
+            Owned<AnswerReader> kinds = match (give held) {
+                case Some(value: r): give r;
+                case None: {
+                    this.refused.pushBack(item: file.beforeHanded(what: "the content's readers"));
+                    return;
+                }
+            };
             DynamicArray<Owned<FileReader>> none = DynamicArray.empty();
             DynamicArray<Owned<FileReader>> handed = replace(place: this.readers, with: give none);
-            this.running = Optional::Some(value: LoaderThread.start(readers: give handed));
+            this.running = Optional::Some(value: LoaderThread.start(readers: give handed, reads: give kinds));
         }
         this.queued.pushBack(item: give file);
         this.sendQueued();
     }
 
     // Every file that came back since the last call, added to `into` in the order the thread answered; never waits.
-    public unsafe fn void arrivals(ref DynamicArray<FileArrival> into) {
+    public unsafe fn void arrivals(ref Deque<FileArrival> into) {
+        while (true) {
+            Optional<FileArrival> next = this.refused.popFront();
+            match (give next) { case Some(value: a): { into.pushBack(item: give a); } case None: { break; } };
+        }
         this.sendQueued();
         match (this.running) {
             case Some(value: t): { t.take(into: into); }

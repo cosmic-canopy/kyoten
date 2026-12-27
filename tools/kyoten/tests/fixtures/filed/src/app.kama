@@ -10,8 +10,8 @@
 import { core::println, kyoten::frame::Rate, kyoten::frame::FrameTime, kyoten::frame::Handoff,
          filed::generated::Prefabs, kyoten::content::LayerStack, kyoten::content::Content,
          kyoten::content::LoadRefusals, kyoten::content::readContent, kyoten::content::AssetTable,
-         kyoten::frame::FileArrival, kyoten::frame::ReadSaid, kyoten::frame::Time, kyoten::platform::OpenPlatform, std::time::sleep, std::time::Duration,
-         std::collections::DynamicArray, core::env::args, GameWorld, openContent, openAssets, loadPrefabs, startWorld, run };
+         kyoten::frame::FileArrival, kyoten::frame::FileWant, kyoten::frame::Time, kyoten::platform::OpenPlatform, std::time::sleep, std::time::Duration,
+         std::collections::Deque, std::collections::DynamicArray, core::env::args, GameWorld, openContent, openAssets, loadPrefabs, startWorld, run };
 
 fn void refused(const ref LoadRefusals no) {
     foreach (const ref string l in no.lines().iterConst()) { println(s: "filed refused: " + l); }
@@ -37,13 +37,13 @@ fn uint8 main() {
         case Err(error: e): { refused(no: e); return 1; }
     };
     // The start's files, each read off the main thread through the source holding it, its size and SHA-256 checked
-    // against the asset manifest, then read into its kind's store between polls, as `run` waits for them; on the web
-    // fetched from the records' asset host, tried again as the records say.
-    platform.readThrough(readers: stack.readers(), assetHost: content.assetHost(), tries: content.assetTries(),
-                         apart: content.assetTriesApart());
-    DynamicArray<uint32> asks = world.takeAsks();
+    // against the asset manifest, and read there as its kind, then held in its kind's store between polls, as `run` waits
+    // for them; on the web fetched from the records' asset host, tried again as the records say, and read on the page.
+    platform.readThrough(readers: stack.readers(), reads: world.reads(), assetHost: content.assetHost(),
+                         tries: content.assetTries(), apart: content.assetTriesApart());
+    DynamicArray<FileWant> asks = world.takeAsks();
     isize asked = asks.length();
-    foreach (uint32 slot in asks) { platform.ask(file: assets.askFor(slot: slot, stack: stack)); }
+    foreach (FileWant want in asks) { platform.ask(file: assets.askFor(want: give want, stack: stack)); }
     println(s: "filed: asked ${asked}");
     int32 baseHz = GameWorld::baseHz;
     Handoff none = Handoff.make(players: GameWorld::players, actions: GameWorld::actions());
@@ -54,16 +54,17 @@ fn uint8 main() {
     isize inSoFar = 0;
     while (world.waiting() || inSoFar < asked) {
         if (polls == 10000) { println(s: "filed: a file asked for did not arrive in 10 s"); return 1; }
-        DynamicArray<FileArrival> came = DynamicArray.empty();
+        Deque<FileArrival> came = Deque.empty();
         platform.arrivals(into: came);
-        foreach (FileArrival a in came) {
+        while (came.length() > 0) {
+            Optional<FileArrival> next = came.popFront();
+            FileArrival a = match (give next) { case Some(value: x): give x; case None: { break; } };
             match (give a) {
-                case Arrived(slot: slot, where: where, bytes: bytes): {
-                    DynamicArray<ReadSaid> notices = DynamicArray.empty();
-                    DynamicArray<ReadSaid> refusals = DynamicArray.empty();
-                    world.arrived(slot: slot, bytes: give bytes, notices: ref notices, refusals: ref refusals);
-                    // filed names no model, so what its world says is about the file that arrived.
-                    if (refusals.length() > 0) { println(s: "filed refused: " + where + ": " + refusals[0].line()); return 1; }
+                case Arrived(slot: slot, where: where, reads: reads): {
+                    DynamicArray<string> notices = DynamicArray.empty();
+                    DynamicArray<string> refusals = DynamicArray.empty();
+                    world.arrived(slot: slot, reads: give reads, notices: ref notices, refusals: ref refusals);
+                    if (refusals.length() > 0) { println(s: "filed refused: " + where + ": " + refusals[0]); return 1; }
                     inSoFar = inSoFar + 1;
                 }
                 case Took(slot: slot, bytes: n): { world.took(slot: slot, bytes: n); }

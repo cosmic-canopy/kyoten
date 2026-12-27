@@ -18,8 +18,8 @@ import { Tally, std::app::Lifecycle, std::collections::DynamicArray, std::memory
          kyoten::frame::CursorMode, kyoten::platform::CursorAsk, kyoten::platform::askCursor, kyoten::platform::windowMode,
          window::CursorMode as WindowCursor, modeWord, kyoten::input::Binder, binderFor, spelled, kyoten::frame::Digital,
          kyoten::frame::RenderFrame, kyoten::frame::FrameTime, kyoten::frame::DrawnLight, kyoten::frame::Handle,
-         kyoten::frame::Pose, kyoten::frame::Light, kyoten::frame::FileArrival, kyoten::frame::FileAsk, kyoten::frame::ReadSaid,
-         kyoten::frame::FileReader, std::memory::Owned, std::memory::replace };
+         kyoten::frame::Pose, kyoten::frame::Light, kyoten::frame::FileArrival, kyoten::frame::FileAsk, kyoten::frame::FileRead,
+         kyoten::frame::AnswerReader, kyoten::frame::FileReader, std::collections::Deque, std::memory::Owned, std::memory::replace };
 
 export { platformTests };
 
@@ -59,13 +59,11 @@ type resource Log {
     FrameWrite writeAnswer = FrameWrite::Written;          // and the one after them
     int32 writePolls = 0;
     bool viewsHanded = false;                             // whether the platform hands back its cameras' views
-    DynamicArray<FileArrival> toArrive = DynamicArray.empty(); // handed back from pump `arrivePump` on
+    Deque<FileArrival> toArrive = Deque.empty();          // handed back from pump `arrivePump` on
     int32 arrivePump = 0;
     int32 waitingFiles = 0;                               // how many files the world waits for
-    string arrivedFiles = "";                             // each file the world was handed: `<slot>:<n>B`
+    string arrivedFiles = "";                             // each file the world was handed: `<slot>:<n>`, its reads
     string kindRefusal = "";                              // when set, why the world's kind refuses each file
-    uint32 lateOn = 4294967295;                           // when set, the file whose arrival makes the world read...
-    uint32 lateAbout = 0;                                 // ...the file at this slot, which arrived before it, and refuse it
     string presents = "";                                 // each present's list: `W` whole, `P` not
     string events = "";                                   // what the world was handed, in order: `T<slot>:<n>` bytes
                                                           // taken, `F<slot>` a file, `R<slot>:<why>` a refusal, `A`
@@ -216,34 +214,25 @@ type resource Log {
     // `a` handed back by the platform's arrivals from pump `pump` on.
     public fn void arriveAt(int32 pump, FileArrival a) {
         this.arrivePump = pump;
-        this.toArrive.add(item: give a);
+        this.toArrive.pushBack(item: give a);
     }
-    public unsafe fn void arrive(ref DynamicArray<FileArrival> into) {
+    public fn void arrive(ref Deque<FileArrival> into) {
         if (this.pumpCount < this.arrivePump) { return; }
-        DynamicArray<FileArrival> none = DynamicArray.empty();
-        DynamicArray<FileArrival> due = replace(place: this.toArrive, with: give none);
-        foreach (FileArrival a in due) { into.add(item: give a); }
+        while (true) {
+            Optional<FileArrival> next = this.toArrive.popFront();
+            match (give next) { case Some(value: a): { into.pushBack(item: give a); } case None: { return; } };
+        }
     }
     public fn void waitFor(int32 files) { this.waitingFiles = files; }
     public const fn bool waits() { return this.waitingFiles > 0; }
     public fn void refuseKind(const ref string why) { this.kindRefusal = copy why; }
-    // The world reading the file at `about` once the file at `on` arrives, as a model is read once each file it names is
-    // in, and its kind refusing it for `why`.
-    public fn void refuseLate(uint32 on, uint32 about, const ref string why) {
-        this.lateOn = on;
-        this.lateAbout = about;
-        this.kindRefusal = copy why;
-    }
-    // A file the world was handed: logged, and one fewer waited for, unless its kind refuses it, or refuses the earlier
-    // file it was waiting on, about that one.
-    public fn void arrivedIn(uint32 slot, const ref DynamicArray<uint8> bytes, ref DynamicArray<ReadSaid> refusals) {
-        isize n = bytes.length();
+    // A file the world was handed: logged, and one fewer waited for, unless its kind refuses it.
+    public fn void arrivedIn(uint32 slot, isize reads, ref DynamicArray<string> refusals) {
         string was = copy this.arrivedFiles;
-        this.arrivedFiles = was + "${slot}:${n}B ";
+        this.arrivedFiles = was + "${slot}:${reads} ";
         this.saw(what: "F${slot}");
-        bool late = this.lateOn != 4294967295;
-        if (!this.kindRefusal.isEmpty() && (!late || slot == this.lateOn)) {
-            refusals.add(item: ReadSaid.of(slot: late ? this.lateAbout : slot, line: copy this.kindRefusal));
+        if (!this.kindRefusal.isEmpty()) {
+            refusals.add(item: copy this.kindRefusal);
             return;
         }
         this.waitingFiles = this.waitingFiles - 1;
@@ -284,12 +273,12 @@ type resource FakePlatform implements Platform {
         this.log.derefMut().entry(what: "C${player}${m}");
     }
     public fn void ended(uint8 code) { this.log.derefMut().end(code: code); }
-    // The files the world asks for: the readers and the asks are the generated `run`'s to hand, so dropped here, and
-    // what the log says comes back.
-    public fn void readThrough(DynamicArray<Owned<FileReader>> readers, const ref string assetHost, int32 tries,
-                               int64 apart) { }
+    // The files the world asks for: the readers, the reads and the asks are the generated `run`'s to hand, so dropped
+    // here, and what the log says comes back.
+    public fn void readThrough(DynamicArray<Owned<FileReader>> readers, Owned<AnswerReader> reads, const ref string assetHost,
+                               int32 tries, int64 apart) { }
     public fn void ask(FileAsk file) { }
-    public unsafe fn void arrivals(ref DynamicArray<FileArrival> into) { this.log.derefMut().arrive(into: into); }
+    public fn void arrivals(ref Deque<FileArrival> into) { this.log.derefMut().arrive(into: into); }
     // Counts the lights it is handed, and hands back its cameras' views when the log says so: player 1's views 0 and 1,
     // and three that name no view of the world's (player 0, player 3 of 2, view -1), which the loop drops.
     public fn void writeFrame(const ref string path) { this.log.derefMut().writeAsked(path: path); }
@@ -328,9 +317,9 @@ type resource Counter implements World {
     public fn void output(const ref Time time, const ref Handoff newest, const ref FrameTime at) {
         this.log.derefMut().outputAt(step: time.step, dt: time.dt);
     }
-    public fn void arrived(uint32 slot, DynamicArray<uint8> bytes, ref DynamicArray<ReadSaid> notices,
-                           ref DynamicArray<ReadSaid> refusals) {
-        this.log.derefMut().arrivedIn(slot: slot, bytes: bytes, refusals: ref refusals);
+    public fn void arrived(uint32 slot, DynamicArray<Owned<FileRead>> reads, ref DynamicArray<string> notices,
+                           ref DynamicArray<string> refusals) {
+        this.log.derefMut().arrivedIn(slot: slot, reads: reads.length(), refusals: ref refusals);
     }
     public fn void took(uint32 slot, int64 bytes) { this.log.derefMut().saw(what: "T${slot}:${bytes}"); }
     public fn void refused(uint32 slot, const ref string why) { this.log.derefMut().refusedIn(slot: slot, why: why); }
@@ -412,8 +401,8 @@ type resource Recorder implements World {
     public fn void constraints(const ref Time time) { }
     public fn void output(const ref Time time, const ref Handoff newest, const ref FrameTime at) { }
     // It names no file, and makes no tree.
-    public fn void arrived(uint32 slot, DynamicArray<uint8> bytes, ref DynamicArray<ReadSaid> notices,
-                           ref DynamicArray<ReadSaid> refusals) { }
+    public fn void arrived(uint32 slot, DynamicArray<Owned<FileRead>> reads, ref DynamicArray<string> notices,
+                           ref DynamicArray<string> refusals) { }
     public fn void took(uint32 slot, int64 bytes) { }
     public fn void refused(uint32 slot, const ref string why) { }
     public fn DynamicArray<string> appear() { return DynamicArray.empty(); }
@@ -610,12 +599,17 @@ fn void windowCases(ref Tally t) {
               why: shown == "probe 640x400 windowed drawn unfocused" ? "" : "asked for `${shown}`");
 }
 
-fn DynamicArray<uint8> threeBytes() {
-    DynamicArray<uint8> b = DynamicArray.empty();
-    b.add(item: 97);
-    b.add(item: 98);
-    b.add(item: 99);
-    return b;
+// A read of no kind of the loop's concern, which only counts them.
+type resource NoRead implements FileRead, Sendable {
+    public ctor make() { }
+    public fn void land() { }
+}
+
+fn DynamicArray<Owned<FileRead>> twoReads() {
+    DynamicArray<Owned<FileRead>> r = DynamicArray.empty();
+    r.add(item: new NoRead.make());
+    r.add(item: new NoRead.make());
+    return r;
 }
 
 // The timestamps a step apart from T0, `n` of them.
@@ -635,7 +629,7 @@ fn void waitCases(ref Tally t) {
     Shared<Log> log = new Log.make();
     log.derefMut().takeTimes(times: stepTimes(n: 5));
     log.derefMut().waitFor(files: 1);
-    log.derefMut().arriveAt(pump: 3, a: FileArrival::Arrived(slot: 7, where: "content/a.bin", bytes: threeBytes()));
+    log.derefMut().arriveAt(pump: 3, a: FileArrival::Arrived(slot: 7, where: "content/a.bin", reads: twoReads()));
     Play<Counter, FakePlatform, Taker> p = loopOn(log: copy log, line: "");
     hostStarts(p: p);
     bool going = p.tick() && p.tick();
@@ -653,8 +647,8 @@ fn void waitCases(ref Tally t) {
               why: wholes == "W P " ? "" : "presents `${wholes}`");
     p.tick();
     string came = log.deref().arrivedSeen();
-    t.verdict(name: "loop: a file that came back is handed to the world between frames, with its slot and bytes",
-              why: came == "7:3B " ? "" : "handed `${came}`");
+    t.verdict(name: "loop: a file that came back is handed to the world between frames, with its slot and its reads",
+              why: came == "7:2 " ? "" : "handed `${came}`");
     expectCount(t: t, name: "loop: once the start's files have arrived, the first step's frame runs", got: p.framesRun(), want: 1);
     string first = log.deref().listsSeen();
     t.verdict(name: "loop: the first step's frame draws on from the wait's lists, at step -1 as none has settled",
@@ -678,7 +672,7 @@ fn void waitCases(ref Tally t) {
 
     Shared<Log> pressed = new Log.make();
     pressed.derefMut().waitFor(files: 1);
-    pressed.derefMut().arriveAt(pump: 3, a: FileArrival::Arrived(slot: 7, where: "content/a.bin", bytes: threeBytes()));
+    pressed.derefMut().arriveAt(pump: 3, a: FileArrival::Arrived(slot: 7, where: "content/a.bin", reads: twoReads()));
     Play<Counter, FakePlatform, Taker> w = loopOn(log: copy pressed, line: "");
     hostStarts(p: w);
     pressed.derefMut().pumpNext(s: Sample.make(device: Device::Keyboard, slot: 0, control: 82, value: 1.0, at: T0 - 5));
@@ -689,7 +683,7 @@ fn void waitCases(ref Tally t) {
 
     Shared<Log> counted = new Log.make();
     counted.derefMut().waitFor(files: 1);
-    counted.derefMut().arriveAt(pump: 3, a: FileArrival::Arrived(slot: 7, where: "content/a.bin", bytes: threeBytes()));
+    counted.derefMut().arriveAt(pump: 3, a: FileArrival::Arrived(slot: 7, where: "content/a.bin", reads: twoReads()));
     Play<Counter, FakePlatform, Taker> q = loopOn(log: copy counted, line: "--quit-after 2");
     hostStarts(p: q);
     bool ran = q.tick() && q.tick() && q.tick();
@@ -730,7 +724,7 @@ fn void waitCases(ref Tally t) {
     kind.derefMut().waitFor(files: 1);
     kind.derefMut().stopOnRefusal();
     kind.derefMut().refuseKind(why: "cannot be read as `Clip`: no clip");
-    kind.derefMut().arriveAt(pump: 1, a: FileArrival::Arrived(slot: 7, where: "content/a.bin", bytes: threeBytes()));
+    kind.derefMut().arriveAt(pump: 1, a: FileArrival::Arrived(slot: 7, where: "content/a.bin", reads: twoReads()));
     Play<Counter, FakePlatform, Taker> k = loopOn(log: copy kind, line: "");
     hostStarts(p: k);
     bool kindGoes = k.tick();
@@ -739,23 +733,6 @@ fn void waitCases(ref Tally t) {
     t.verdict(name: "loop: a file its kind's reader refused is handed back to the world as refused, named, the same way",
               why: !kindGoes && kindCode == 1 && kindSeen == "F7 R7:content/a.bin: cannot be read as `Clip`: no clip A "
                    ? "" : "ended with ${kindCode}, the world saw `${kindSeen}`");
-
-    // A file read once the files it names are in (content-delivery-tool.md § Decided, 2026-12-22, question 37): its read
-    // is made as another file arrives, and its refusal is said with the name it arrived by.
-    Shared<Log> late = new Log.make();
-    late.derefMut().waitFor(files: 2);
-    late.derefMut().stopOnRefusal();
-    late.derefMut().refuseLate(on: 8, about: 7, why: "cannot be read as `Model`: no buffer");
-    late.derefMut().arriveAt(pump: 1, a: FileArrival::Arrived(slot: 7, where: "content/kit.gltf", bytes: threeBytes()));
-    late.derefMut().arriveAt(pump: 1, a: FileArrival::Arrived(slot: 8, where: "content/kit.bin", bytes: threeBytes()));
-    Play<Counter, FakePlatform, Taker> l = loopOn(log: copy late, line: "");
-    hostStarts(p: l);
-    bool lateGoes = l.tick();
-    int64 lateCode = late.deref().endedWith();
-    string lateSeen = late.deref().eventsSeen();
-    t.verdict(name: "loop: a file the world reads as a later one arrives is refused by the name it arrived by, not the later one's",
-              why: !lateGoes && lateCode == 1 && lateSeen == "F7 F8 R7:content/kit.gltf: cannot be read as `Model`: no buffer A "
-                   ? "" : "ended with ${lateCode}, the world saw `${lateSeen}`");
 }
 
 // What loads while the game runs (content-delivery-tool.md § Decided, 2026-12-21, questions 28 to 32): bytes taken

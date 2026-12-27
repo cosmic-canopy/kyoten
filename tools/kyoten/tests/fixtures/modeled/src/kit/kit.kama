@@ -37,18 +37,25 @@ fn void showModel(const ref Prop p, const ref Assets<Model> models) {
 }
 
 // A tag: which of its reader's reads made it, the first 1.
-type resource Tag implements AssetKind<This> {
+type resource Tag implements AssetKind<This>, Sendable {
     public comptime string extensions = "tag";
     int32 number = 0;
     public ctor made(int32 number) { this.number = number; }
     public const fn int32 readAs() { return this.number; }
 }
 
-// Counts what it reads: a reader the world made again for each file would make each tag its first.
+type value EmptyTag implements Error {
+    public ctor make() { }
+    public const fn string message() { return "a tag of no bytes"; }
+}
+
+// Counts what it reads: a reader the world made again for each file would make each tag its first. It refuses an empty
+// one.
 type resource TagReader implements AssetReader<Tag>, Sendable {
     int32 reads = 0;
     public ctor make() { }
     public fn Result<Tag, Owned<Error>> read(DynamicArray<uint8> bytes, FilesNamed files, ref DynamicArray<string> notices) {
+        if (bytes.length() == 0) { return Result::Err(error: EmptyTag.make()); }
         this.reads = this.reads + 1;
         return Result::Ok(value: Tag.made(number: this.reads));
     }

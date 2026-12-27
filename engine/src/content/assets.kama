@@ -17,7 +17,7 @@
 
 import { std::collections::DynamicArray, std::collections::SortedMap, std::memory::Owned,
          std::serialization::text::json::JsonValue, std::serialization::text::json::deserializeJsonBuffer,
-         std::io::IoError, std::fs::readText, kyoten::frame::Asset, kyoten::frame::AssetKind, kyoten::frame::FileAsk,
+         std::io::IoError, std::fs::readText, kyoten::frame::Asset, kyoten::frame::AssetKind, kyoten::frame::FileAsk, kyoten::frame::FileWant,
          kyoten::frame::Mesh, kyoten::frame::MeshSource, kyoten::frame::Model, LoadRefusals, LayerStack, LiftedName,
          LiftedSource, readTree, listed };
 
@@ -266,13 +266,15 @@ type resource AssetTable {
         }
         return no;
     }
-    // The ask for the file at a slot, from `stack`, the stack whose manifests made the table: the source holding it,
-    // its path there, the name a refusal gives it (its source's name and its path, as a records file's is), and the size
-    // and SHA-256 its manifest lists.
-    public const fn FileAsk askFor(uint32 slot, const ref LayerStack stack) {
+    // The ask for the file `want` names, from `stack`, the stack whose manifests made the table: the files it names, where
+    // a kind that wants it reads those, the source holding it, its path there, the name a refusal gives it (its source's
+    // name and its path, as a records file's is), and the size and SHA-256 its manifest lists.
+    public const fn FileAsk askFor(FileWant want, const ref LayerStack stack) {
+        uint32 slot = want.slot();
+        SortedMap<string, uint32> files = want.withFiles() >= 0 ? this.filesAt(slot: slot) : SortedMap.empty();
         isize source = this.sourceAt(slot: slot);
         string where = stack.layers()[source].name() + "/" + this.pathAt(slot: slot);
-        return FileAsk.of(slot: slot, source: source, path: copy this.pathAt(slot: slot), where: give where,
+        return FileAsk.of(want: give want, files: give files, source: source, path: copy this.pathAt(slot: slot), where: give where,
                           sha256: copy this.sha256At(slot: slot), size: this.sizeAt(slot: slot));
     }
 }

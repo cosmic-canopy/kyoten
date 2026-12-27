@@ -807,9 +807,10 @@ unsafe fn void modelTests(ref Tally t) {
 
     Assets<Model> store = Assets.empty();
     Asset<Model> one = Asset::<Model>.at(slot: 4);
-    Result<Unit, Owned<Error>> held = store.hold(asset: one, read: reader.read(bytes: kit(), files: FilesNamed.none(), notices: ref heard));
+    Result<Model, Owned<Error>> stored = reader.read(bytes: kit(), files: FilesNamed.none(), notices: ref heard);
+    match (give stored) { case Ok(value: whole): { store.hold(asset: one, file: give whole); } case Err(error: _): { } };
     t.verdict(name: "Assets: a model's store holds what its reader read",
-              why: held.isOk() && store.has(asset: one) && store.getRef(asset: one).meshes().length() == 2 ? "" : "it holds none");
+              why: store.has(asset: one) && store.getRef(asset: one).meshes().length() == 2 ? "" : "it holds none");
 
     modelReadCases(t: t);
 }

@@ -1,0 +1,55 @@
+// A file read where its bytes are, and landed in the world (content-delivery-tool.md § Decided, 2026-12-26, question
+// 51). A game's generated world hands the platform its reads once, `FileReads` run by a `FileReading`
+// (file_reading.kama), which the platform holds as an `AnswerReader` and runs wherever it reads files: natively on its
+// loader thread, on a single-threaded web build on the page between frames. What was read comes back in the platform's
+// own arrivals as a `FileRead`, its kind hidden, which lands itself on the main thread, so the platform names no kind and
+// nothing is narrowed or cast.
+//
+// - **The platform names the contract alone,** so a game that names no file, which hands it nothing, builds none of the
+//   reading.
+//
+// It is the frame tier's, as `FileReader` is: the platform runs it, `kyoten::content` implements a kind's half
+// (kind_reads.kama), and neither names the other.
+
+import { FileAsk, FileAnswer, FilesNamed, std::collections::Deque, std::collections::DynamicArray, std::memory::Owned };
+
+export { FileRead, FileReads, AnswerReader, FileArrival };
+
+// One file read as one kind, whole or refused, on its way to the world.
+type contract FileRead for resource implements Sendable {
+    // Put where the world takes its kind's reads from. The main thread's, once.
+    fn void land();
+}
+
+// A game's reads: each kind it holds a store of, by its number in the generated world's order.
+type contract FileReads for resource implements Sendable {
+    // A file's bytes read as `kind`, handed the files it names where that kind reads them.
+    fn Owned<FileRead> read(isize kind, DynamicArray<uint8> bytes, FilesNamed files);
+}
+
+// What the platform runs where it reads files: each file's answer read as the kinds its ask names.
+type contract AnswerReader for resource implements Sendable {
+    // `ask` made: before its answer, and before that of any file it names.
+    fn void asked(const ref FileAsk ask);
+    // What an ask was answered: what the platform hands back for it, added to `into`.
+    fn void answered(FileAnswer answer, ref Deque<FileArrival> into);
+}
+
+// What the platform hands back for one file asked for, naming it as a refusal at load does: its reads, one for each kind
+// that wanted it and none for a file only others name; or why it was refused; and, before either, how many more of its
+// bytes were taken (2026-12-21, questions 29 and 31): on the web each tick's piece, which `Loading` counts as each
+// level's progress, and natively none, a file read counting whole once it arrives.
+type enum FileArrival implements Sendable {
+    Arrived(uint32 slot, string where, DynamicArray<Owned<FileRead>> reads),
+    Took(uint32 slot, int64 bytes),
+    Refused(uint32 slot, string where, string what);
+
+    // The slot of the file it is about.
+    public const fn uint32 slot() {
+        return match (this) {
+            case Arrived(slot: s, where: _, reads: _): s;
+            case Took(slot: s, bytes: _): s;
+            case Refused(slot: s, where: _, what: _): s;
+        };
+    }
+}

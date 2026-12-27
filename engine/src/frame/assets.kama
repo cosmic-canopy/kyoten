@@ -5,8 +5,9 @@
 // - **A processor takes it read-only,** `const ref Assets<K>`, as it takes a world component, and the generated code
 //   hands it over. Each store is a field of the generated world beside its world components, never in a table or a
 //   world component, so a snapshot or a rollback copies the handles only (2026-12-20, question 23's settled items).
-// - **Only the loader writes it, between frames,** each file that arrived read by its kind's reader, its own `read` or
-//   its `AssetReader`, and held, so a store orders no processor.
+// - **Only the loader writes it, between frames,** each file that arrived and was read by its kind's reader, its own
+//   `read` or its `AssetReader`, held (`hold`), so a store orders no processor. A file its reader refused never reaches
+//   it.
 // - **It knows the files the world waits for** (2026-12-20, question 23): each handle the start's entities name is
 //   wanted, and the loop runs no step while a file wanted has not arrived.
 // - **Its reads are kama's maps':** `has` says whether a file is held, and `getRef` hands it over read-only and traps
@@ -17,7 +18,7 @@
 //   in the order held, a file read again among them (`takeArrived`), and every file it holds, for a whole list
 //   (`slots`), which the generated world's extract copies into the list for the platform.
 
-import { Asset, AssetKind, std::collections::DynamicArray, std::collections::SortedMap, std::memory::Owned, std::memory::replace };
+import { Asset, AssetKind, std::collections::DynamicArray, std::collections::SortedMap, std::memory::replace };
 
 export { Assets };
 
@@ -73,18 +74,11 @@ type resource Assets<K: AssetKind<K>> {
     public const fn bool waiting() { return this.missing > 0; }
 
     // The loader's: a file its kind's reader read, from bytes whose hash was already checked, held at the handle's slot,
-    // replacing what it held. A refusal is handed back with the reader's reason, and nothing is held.
-    public fn Result<Unit, Owned<Error>> hold(Asset<K> asset, Result<K, Owned<Error>> read) {
-        Result<K, Owned<Error>> r = give read;
-        match (give r) {
-            case Ok(value: k): {
-                bool arrives = !this.held.contains(key: asset.slot()) && this.wantedSlots.contains(key: asset.slot());
-                this.held.put(key: asset.slot(), value: give k);
-                if (!this.arrivedSlots.contains(item: asset.slot())) { this.arrivedSlots.add(item: asset.slot()); }
-                if (arrives) { this.missing = this.missing - 1; }
-            }
-            case Err(error: e): { return Result::Err(error: give e); }
-        };
-        return Result::Ok(value: Unit::Unit);
+    // replacing what it held.
+    public fn void hold(Asset<K> asset, K file) {
+        uint32 slot = asset.slot();
+        if (!this.held.contains(key: slot) && this.wantedSlots.contains(key: slot)) { this.missing = this.missing - 1; }
+        this.held.put(key: slot, value: give file);
+        if (!this.arrivedSlots.contains(item: slot)) { this.arrivedSlots.add(item: slot); }
     }
 }

@@ -28,10 +28,10 @@
 //   2026-11-27, step 9, and 2026-12-02; frame-phases § Decided, 2026-11-04, "Output asks for the component at its
 //   render time").
 
-import { std::collections::DynamicArray, Time, Clock, Owed, Handoff, Sample, Requests, DrawnView, CursorMode,
+import { std::collections::DynamicArray, std::memory::Owned, FileRead, Time, Clock, Owed, Handoff, Sample, Requests, DrawnView, CursorMode,
          RenderFrame, FrameTime };
 
-export { World, InputSource, ReadSaid, step, frame, waitingFrame };
+export { World, InputSource, step, frame, waitingFrame };
 
 // What the driver runs: one call per phase, each handed its `Time`, Input its step's hand-off and Output the newest.
 // Output reads the simulation and never writes it; the generated world holds that by handing Output's processors their
@@ -49,14 +49,13 @@ type contract World for value, resource {
     // `into` is whole, each placed as blended at `at`, and the `Environment` when it changed. The loop calls it after
     // Output, and hands the list to the platform.
     fn void extract(ref RenderFrame into, const ref FrameTime at);
-    // A file the loader read and checked, at `slot`, handed in between frames (content-delivery-tool.md § Decided,
-    // 2026-12-20, question 23): read into each kind's store that wants its slot, or, for a file that names others or is
-    // named, gathered with them and read once each is in, which may read another file than this one (2026-12-22,
-    // question 37). What each read reads past goes into `notices`, and why a kind's reader refused a file into
-    // `refusals`, which the loop hands back through `refused`, each line with the slot of the file it is about, which
-    // the loop names it by.
-    fn void arrived(uint32 slot, DynamicArray<uint8> bytes, ref DynamicArray<ReadSaid> notices,
-                    ref DynamicArray<ReadSaid> refusals);
+    // A file the platform checked and read, at `slot`, handed in between frames (content-delivery-tool.md § Decided,
+    // 2026-12-20, question 23): each of `reads`, one for each kind that wanted it, landed and held in its kind's store,
+    // and none for a file only others name (2026-12-26, question 51). What each read read past goes into `notices`, and
+    // why a kind's reader refused the file into `refusals`, a line each, which the loop says with the name the file
+    // arrived by, and hands back through `refused`.
+    fn void arrived(uint32 slot, DynamicArray<Owned<FileRead>> reads, ref DynamicArray<string> notices,
+                    ref DynamicArray<string> refusals);
     // `bytes` more of the file at `slot` taken, before it is whole, handed in between frames: what each level's progress
     // counts (2026-12-21, question 29).
     fn void took(uint32 slot, int64 bytes);
@@ -72,20 +71,6 @@ type contract World for value, resource {
     // Whether a `Zone` or `Layer` tree failed, so the first step can never run: before it, the loop ends the run with 1
     // (question 31). After it, a tree failing fails alone and the run goes on.
     const fn bool cannotStart();
-}
-
-// A line a read said about the file at `slot`: what it read past, or why it was refused.
-type resource ReadSaid {
-    uint32 slotOf = 0;
-    string lineOf = "";
-
-    public ctor of(uint32 slot, string line) {
-        this.slotOf = slot;
-        this.lineOf = give line;
-    }
-
-    public const fn uint32 slot() { return this.slotOf; }
-    public const fn const ref string line() { return this.lineOf; }
 }
 
 // What makes each owed step's hand-off: the engine's binder (`kyoten::input`), a replay's log, or a test's script.

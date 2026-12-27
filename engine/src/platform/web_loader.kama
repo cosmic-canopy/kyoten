@@ -2,11 +2,14 @@ file @compileFor(ARCH_WASM32);
 
 // The web's loader (content-delivery-tool.md § Decided, 2026-12-20, questions 24 to 26): each file fetched from the
 // asset host the platform was handed (`FetchLoader` in fetch.kama, through the page's fetch in page_fetches.kama),
-// its bytes taken and hashed up to `FetchPerTick` a tick, and checked against its manifest in the native loader
-// thread's words. A file of its own, as kama gates an import only by its file.
+// its bytes taken and hashed up to `FetchPerTick` a tick, checked against its manifest in the native loader thread's
+// words, and read as each kind that wants it, with the files it names, as the thread reads it (`AnswerReader`,
+// 2026-12-26, question 51), on the page between frames until a web build can be threaded. A file of its own, as kama
+// gates an import only by its file.
 
 import { std::collections::DynamicArray, std::collections::Deque, std::memory::Owned, kyoten::frame::FileReader,
-         kyoten::frame::FileAsk, kyoten::frame::FileArrival, FetchLoader, PageFetches };
+         kyoten::frame::AnswerReader, kyoten::frame::FileAsk, kyoten::frame::FileAnswer,
+         kyoten::frame::FileArrival, FetchLoader, PageFetches };
 
 export { FileLoader };
 
@@ -19,28 +22,43 @@ comptime isize FetchPerTick = 524288;
 // The platform's loader on the web, made with the asset host at `readThrough`; an ask before then is refused.
 type resource FileLoader {
     Optional<FetchLoader<PageFetches>> fetching = Optional::None;
+    Optional<Owned<AnswerReader>> reading = Optional::None;
     Deque<FileArrival> refused = Deque.empty();
 
     public default ctor empty() { }
-    // The readers are a native build's: the web fetches each file from `assetHost`.
-    public ctor of(DynamicArray<Owned<FileReader>> readers, const ref string assetHost, int32 tries, int64 apart) {
+    // The readers are a native build's: the web fetches each file from `assetHost`, and reads it through `reads`, the
+    // game's.
+    public ctor of(DynamicArray<Owned<FileReader>> readers, Owned<AnswerReader> reads, const ref string assetHost, int32 tries,
+                   int64 apart) {
+        this.reading = Optional::Some(value: give reads);
         this.fetching = Optional::Some(value: FetchLoader.make(fetches: PageFetches.make(), host: copy assetHost,
                                                                perTick: FetchPerTick, tries: tries, apart: apart));
     }
 
     public unsafe fn void ask(FileAsk file) {
+        match (this.reading) { case Some(value: r): { r.asked(ask: file); } case None: { } };
         match (this.fetching) { case Some(value: f): { f.ask(file: give file); return; } case None: { } };
-        this.refused.pushBack(item: file.unread(why: "the platform was asked for it before it was handed the asset host"));
+        this.refused.pushBack(item: file.beforeHanded(what: "the asset host"));
     }
 
     // `now` is the platform's time, in nanoseconds, which a refused fetch's pause is counted on.
-    public unsafe fn void arrivals(ref DynamicArray<FileArrival> into, int64 now) {
+    public unsafe fn void arrivals(ref Deque<FileArrival> into, int64 now) {
         while (true) {
             Optional<FileArrival> next = this.refused.popFront();
-            match (give next) { case Some(value: a): { into.add(item: give a); } case None: { break; } };
+            match (give next) { case Some(value: a): { into.pushBack(item: give a); } case None: { break; } };
         }
+        Deque<FileAnswer> answers = Deque.empty();
         match (this.fetching) {
-            case Some(value: f): { f.arrivals(into: into, now: now); }
+            case Some(value: f): { f.answers(into: answers, now: now); }
+            case None: { }
+        };
+        match (this.reading) {
+            case Some(value: r): {
+                while (true) {
+                    Optional<FileAnswer> next = answers.popFront();
+                    match (give next) { case Some(value: a): { r.answered(answer: give a, into: into); } case None: { return; } };
+                }
+            }
             case None: { }
         };
     }

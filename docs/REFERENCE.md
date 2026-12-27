@@ -65,7 +65,10 @@ components (a prefab, a placement's values) are generated per game.
 values and a zone's placements, is generated into the game's root module beside `run`, which calls it. **A source hands
 the platform a reader of its own,** which the platform's loader thread runs natively, its contract in the frame tier so
 neither module names the other (*decided* 2026-12-20, [design/content-delivery-tool.md](design/content-delivery-tool.md)
-§ Decided, question 22): a thread makes a web build threaded, so it is behind the platform module's target gate.
+§ Decided, question 22): a thread makes a web build threaded, so it is behind the platform module's target gate. **Each
+file is read there too,** as the kinds that want it, through the reads the generated world hands the platform once, and
+what was read crosses back with its kind hidden and lands itself in its kind's store (*decided* 2026-12-26, question
+51); a single-threaded web build runs the same reading on the page between frames.
 
 **The platform seam is its own module, `kyoten::platform`,** outside the simulation's fence (*decided* 2026-11-20,
 [design/target-platforms.md](design/target-platforms.md) § Decided; built at the first slice's step 7): the `Platform`

@@ -8,7 +8,7 @@ import {
     std::collections::DynamicArray,
     kyoten::frame::World, kyoten::frame::Time, kyoten::frame::Clock, kyoten::frame::Owed, kyoten::frame::TimeScale,
     kyoten::frame::step, kyoten::frame::frame, kyoten::frame::waitingFrame, kyoten::frame::InputSource, kyoten::frame::Handoff, kyoten::frame::Sample,
-    kyoten::frame::ActionList, kyoten::frame::ReadSaid,
+    kyoten::frame::ActionList, kyoten::frame::FileRead, std::memory::Owned,
     kyoten::frame::Requests, kyoten::frame::DrawnView, kyoten::frame::CursorMode, kyoten::frame::RenderFrame,
     kyoten::frame::FrameTime,
 };
@@ -69,8 +69,8 @@ type resource Recorder implements World {
     public fn void requests(ref Requests into) { into.reset(players: 1); }
     public fn void extract(ref RenderFrame into, const ref FrameTime at) { }
     // It names no file, and makes no tree.
-    public fn void arrived(uint32 slot, DynamicArray<uint8> bytes, ref DynamicArray<ReadSaid> notices,
-                           ref DynamicArray<ReadSaid> refusals) { }
+    public fn void arrived(uint32 slot, DynamicArray<Owned<FileRead>> reads, ref DynamicArray<string> notices,
+                           ref DynamicArray<string> refusals) { }
     public fn void took(uint32 slot, int64 bytes) { }
     public fn void refused(uint32 slot, const ref string why) { }
     public fn DynamicArray<string> appear() { return DynamicArray.empty(); }

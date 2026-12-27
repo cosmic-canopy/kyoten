@@ -1,0 +1,398 @@
+// A file read where its bytes are (content-delivery-tool.md § Decided, 2026-12-26, question 51): what the world wants of
+// its files, each slot once with the kinds to read it as (`FileWants`); each file's answer read as the kinds that want
+// it, with the files it names once each is in (`FileReading`), as the platform runs it natively on its loader thread and
+// on the web on the page; and a kind's read landing in its store (`KindReads`, `KindInbox`, `holdLanded`). The reads are
+// injected: `SaidReads` says how each was made to a channel the case holds.
+
+import { Tally, bytesOf, kyoten::frame::AnswerReader, kyoten::frame::Asset, kyoten::frame::AssetReader, kyoten::frame::Assets,
+         kyoten::frame::FileAnswer, kyoten::frame::FileArrival, kyoten::frame::FileAsk, kyoten::frame::FileRead,
+         kyoten::frame::FileReading, kyoten::frame::FileReads, kyoten::frame::FilesNamed, kyoten::frame::FileWant,
+         kyoten::frame::FileWants, kyoten::frame::ReadFromBytes, kyoten::content::KindInbox, kyoten::content::KindReads,
+         kyoten::content::ReadsItself, kyoten::content::holdLanded, std::collections::Deque,
+         std::collections::DynamicArray, std::collections::SortedMap, std::concurrent::Channel, std::concurrent::Receiver,
+         std::concurrent::Sender, std::concurrent::RecvError, std::concurrent::SendError, std::encoding::utf8::decode as utf8Of,
+         std::encoding::utf8::Utf8Error, std::memory::Owned };
+
+export { fileReadingTests, SaidReads, readBy, arrivalSaid, wantOf, askOf };
+
+// A file's bytes as text.
+fn string textIn(const ref DynamicArray<uint8> bytes) {
+    Result<string, Utf8Error> read = utf8Of(bytes: bytes.view());
+    return match (give read) { case Ok(value: s): give s; case Err(error: e): "not text"; };
+}
+
+// A read that says how it was made, `<kind>:<text>` and `[<name>=<text> ...]` for the files it was handed, where it lands.
+type resource SaidRead implements FileRead, Sendable {
+    string line = "";
+    Sender<string> to;
+
+    public ctor of(string line, Sender<string> to) { this.line = give line; this.to = give to; }
+    public unsafe fn void land() { Result<Unit, SendError<string>> sent = this.to.trySend(item: copy this.line); }
+}
+
+// A game's reads, faked: `names` are the files asked after, in the order said.
+type resource SaidReads implements FileReads, Sendable {
+    Channel<string> said;
+
+    public ctor to(Channel<string> said) { this.said = give said; }
+    public unsafe fn Owned<FileRead> read(isize kind, DynamicArray<uint8> bytes, FilesNamed files) {
+        string line = "${kind}:" + textIn(bytes: bytes);
+        isize n = files.length();
+        if (n > 0) {
+            string held = "";
+            foreach (string name in asked()) {
+                if (files.holds(name: name)) { held = held + (held.isEmpty() ? "" : " ") + name + "=" + textIn(bytes: files.bytesOf(name: name)); }
+            }
+            line = line + "[" + held + "]";
+        }
+        return new SaidRead.of(line: give line, to: this.said.sender());
+    }
+}
+
+// `reads` as a platform is handed them.
+fn Owned<AnswerReader> readBy(Owned<FileReads> reads) { return new FileReading.of(reads: give reads); }
+
+fn DynamicArray<string> asked() {
+    DynamicArray<string> names = DynamicArray.empty();
+    names.add(item: "a.bin");
+    names.add(item: "b.png");
+    return names;
+}
+
+// What an arrival is: `<slot> <where>` and each of its reads as it lands, `<slot> took <n>`, or `<slot> refused <where>:
+// <why>`.
+unsafe fn string arrivalSaid(FileArrival a, ref Receiver<string> landed) {
+    FileArrival it = give a;
+    match (give it) {
+        case Took(slot: s, bytes: n): { return "${s} took ${n}"; }
+        case Refused(slot: s, where: w, what: x): { return "${s} refused " + w + ": " + x; }
+        case Arrived(slot: s, where: w, reads: r): {
+            string line = "${s} " + w;
+            DynamicArray<Owned<FileRead>> reads = give r;
+            foreach (ref Owned<FileRead> each in reads) {
+                each.land();
+                Result<string, RecvError> got = landed.tryRecv();
+                line = line + " " + match (give got) { case Ok(value: t): give t; case Err(error: e): "nothing"; };
+            }
+            return line;
+        }
+    };
+}
+
+// A file wanted at `slot` as each kind of `kinds`, a digit each, and as `naming`, which reads the files it names, unless
+// that is -1.
+fn FileWant wantOf(uint32 slot, const ref string kinds, isize naming) {
+    FileWant w = FileWant.at(slot: slot);
+    foreach (uint8 k in kinds) { w.readAs(kind: cast<isize>(k) - 48); }
+    if (naming >= 0) { w.readWithFiles(kind: naming); }
+    return w;
+}
+
+// An ask for the file at `slot`, `<slot>.f` in the source at 0, naming none: only its answer's words tell of a source, a
+// size or a hash, which the loaders check.
+fn FileAsk askOf(FileWant want, SortedMap<string, uint32> files) {
+    uint32 slot = want.slot();
+    return FileAsk.of(want: give want, files: give files, source: 0, path: "${slot}.f", where: "content/${slot}.f", sha256: "",
+                      size: 0);
+}
+
+fn SortedMap<string, uint32> one(const ref string name, uint32 slot) {
+    SortedMap<string, uint32> m = SortedMap.empty();
+    m.put(key: copy name, value: slot);
+    return m;
+}
+
+fn SortedMap<string, uint32> two(uint32 bin, uint32 png) {
+    SortedMap<string, uint32> m = one(name: "a.bin", slot: bin);
+    m.put(key: "b.png", value: png);
+    return m;
+}
+
+// A reading a case drives: each ask told, each answer given in the case's order, and what came back, as text.
+type resource Drive {
+    FileReading reading;
+    Receiver<string> landed;
+    Deque<FileArrival> back = Deque.empty();
+
+    public unsafe ctor make() {
+        Channel<string> said = Channel.bounded(capacity: 16);
+        this.landed = said.receiver();
+        this.reading = FileReading.of(reads: new SaidReads.to(said: give said));
+    }
+
+    public fn void ask(uint32 slot, const ref string kinds, isize naming, SortedMap<string, uint32> files) {
+        this.reading.asked(ask: askOf(want: wantOf(slot: slot, kinds: kinds, naming: naming), files: give files));
+    }
+    // The file at `slot` in, holding `text`; what the platform hands back then, `; ` between.
+    public unsafe fn string comes(uint32 slot, const ref string text) {
+        FileAsk a = askOf(want: FileWant.at(slot: slot), files: SortedMap.empty());
+        this.reading.answered(answer: a.arrived(bytes: bytesOf(text: text)), into: this.back);
+        return this.handedBack();
+    }
+    public unsafe fn string refused(uint32 slot, const ref string why) {
+        FileAsk a = askOf(want: FileWant.at(slot: slot), files: SortedMap.empty());
+        this.reading.answered(answer: a.unread(why: why), into: this.back);
+        return this.handedBack();
+    }
+    public unsafe fn string took(uint32 slot, int64 bytes) {
+        FileAsk a = askOf(want: FileWant.at(slot: slot), files: SortedMap.empty());
+        this.reading.answered(answer: a.took(bytes: bytes), into: this.back);
+        return this.handedBack();
+    }
+    unsafe fn string handedBack() {
+        string all = "";
+        while (true) {
+            Optional<FileArrival> next = this.back.popFront();
+            FileArrival a = match (give next) { case Some(value: x): give x; case None: { return all; } };
+            string said = arrivalSaid(a: give a, landed: this.landed);
+            all = all + (all.isEmpty() ? "" : "; ") + said;
+        }
+    }
+}
+
+fn void same(ref Tally t, const ref string name, const ref string got, const ref string want) {
+    t.verdict(name: name, why: got == want ? "" : "`" + got + "`, not `" + want + "`");
+}
+
+unsafe fn void readAlone(ref Tally t) {
+    Drive d = Drive.make();
+    d.ask(slot: 4, kinds: "2", naming: -1, files: SortedMap.empty());
+    string took = d.took(slot: 4, bytes: 3);
+    same(t: t, name: "FileReading: bytes taken of a file are handed on as they were taken", got: took, want: "4 took 3");
+    string came = d.comes(slot: 4, text: "abc");
+    same(t: t, name: "FileReading: a file is read as the kind that wants it, by its number, under its own name", got: came,
+         want: "4 content/4.f 2:abc");
+
+    Drive many = Drive.make();
+    many.ask(slot: 4, kinds: "20", naming: -1, files: SortedMap.empty());
+    string each = many.comes(slot: 4, text: "abc");
+    same(t: t, name: "FileReading: and as each kind that wants it, in the order wanted, each handed all its bytes", got: each,
+         want: "4 content/4.f 2:abc 0:abc");
+
+    Drive no = Drive.make();
+    no.ask(slot: 4, kinds: "2", naming: -1, files: SortedMap.empty());
+    string refused = no.refused(slot: 4, why: "it is gone");
+    same(t: t, name: "FileReading: a file refused is handed on refused, naming it, and read as nothing", got: refused,
+         want: "4 refused content/4.f: cannot be read: it is gone");
+
+    Drive again = Drive.make();
+    again.ask(slot: 4, kinds: "0", naming: -1, files: SortedMap.empty());
+    again.ask(slot: 4, kinds: "1", naming: -1, files: SortedMap.empty());
+    string first = again.comes(slot: 4, text: "abc");
+    string second = again.comes(slot: 4, text: "abc");
+    same(t: t, name: "FileReading: a file asked for again before it came is read as each ask says, the oldest first",
+         got: first + "; " + second, want: "4 content/4.f 0:abc; 4 content/4.f 1:abc");
+}
+
+unsafe fn void readWithFiles(ref Tally t) {
+    Drive d = Drive.make();
+    d.ask(slot: 7, kinds: "", naming: 3, files: two(bin: 1, png: 2));
+    d.ask(slot: 1, kinds: "", naming: -1, files: SortedMap.empty());
+    d.ask(slot: 2, kinds: "", naming: -1, files: SortedMap.empty());
+    string model = d.comes(slot: 7, text: "m");
+    same(t: t, name: "FileReading: a file that names others waits once it is in", got: model, want: "");
+    string bin = d.comes(slot: 1, text: "b");
+    same(t: t, name: "FileReading: a file only others name is handed back read as nothing, so its bytes count", got: bin,
+         want: "1 content/1.f");
+    string png = d.comes(slot: 2, text: "p");
+    same(t: t, name: "FileReading: and with the last of its files the one naming them is read, handed each by the name it writes, under its own slot and name",
+         got: png, want: "2 content/2.f; 7 content/7.f 3:m[a.bin=b b.png=p]");
+
+    Drive early = Drive.make();
+    early.ask(slot: 7, kinds: "", naming: 3, files: one(name: "a.bin", slot: 1));
+    early.ask(slot: 1, kinds: "", naming: -1, files: SortedMap.empty());
+    string named = early.comes(slot: 1, text: "b");
+    string last = early.comes(slot: 7, text: "m");
+    same(t: t, name: "FileReading: a file in before the one naming it is kept for it", got: named + "; " + last,
+         want: "1 content/1.f; 7 content/7.f 3:m[a.bin=b]");
+
+    Drive shared = Drive.make();
+    shared.ask(slot: 7, kinds: "", naming: 3, files: one(name: "a.bin", slot: 1));
+    shared.ask(slot: 8, kinds: "", naming: 3, files: one(name: "a.bin", slot: 1));
+    shared.ask(slot: 1, kinds: "", naming: -1, files: SortedMap.empty());
+    string m7 = shared.comes(slot: 7, text: "m");
+    string m8 = shared.comes(slot: 8, text: "n");
+    string both = shared.comes(slot: 1, text: "b");
+    same(t: t, name: "FileReading: a file two name is handed to each", got: m7 + m8 + both,
+         want: "1 content/1.f; 7 content/7.f 3:m[a.bin=b]; 8 content/8.f 3:n[a.bin=b]");
+
+    Drive also = Drive.make();
+    also.ask(slot: 7, kinds: "", naming: 3, files: one(name: "b.png", slot: 2));
+    also.ask(slot: 2, kinds: "0", naming: -1, files: SortedMap.empty());
+    string waits = also.comes(slot: 7, text: "m");
+    string kept = also.comes(slot: 2, text: "p");
+    same(t: t, name: "FileReading: a file named and wanted itself is read as its kind and handed to the one naming it", got: waits + kept,
+         want: "2 content/2.f 0:p; 7 content/7.f 3:m[b.png=p]");
+
+    Drive other = Drive.make();
+    other.ask(slot: 7, kinds: "0", naming: 3, files: one(name: "a.bin", slot: 1));
+    other.ask(slot: 1, kinds: "", naming: -1, files: SortedMap.empty());
+    string held = other.comes(slot: 7, text: "m");
+    string whole = other.comes(slot: 1, text: "b");
+    same(t: t, name: "FileReading: a file that names others is read as each kind once they are in, the kind reading them alone handed them",
+         got: held + whole, want: "1 content/1.f; 7 content/7.f 0:m 3:m[a.bin=b]");
+
+    Drive none = Drive.make();
+    none.ask(slot: 7, kinds: "", naming: 3, files: SortedMap.empty());
+    string alone = none.comes(slot: 7, text: "m");
+    same(t: t, name: "FileReading: a file that could name others and names none is read as it comes", got: alone,
+         want: "7 content/7.f 3:m");
+}
+
+unsafe fn void refusedWithFiles(ref Tally t) {
+    Drive d = Drive.make();
+    d.ask(slot: 7, kinds: "", naming: 3, files: two(bin: 1, png: 2));
+    d.ask(slot: 8, kinds: "", naming: 3, files: one(name: "b.png", slot: 2));
+    d.ask(slot: 1, kinds: "", naming: -1, files: SortedMap.empty());
+    d.ask(slot: 2, kinds: "", naming: -1, files: SortedMap.empty());
+    string in7 = d.comes(slot: 7, text: "m");
+    string in8 = d.comes(slot: 8, text: "n");
+    string bin = d.refused(slot: 1, why: "it is gone");
+    same(t: t, name: "FileReading: a file refused is said once, the one naming it left unread and unsaid", got: in7 + in8 + bin,
+         want: "1 refused content/1.f: cannot be read: it is gone");
+    string png = d.comes(slot: 2, text: "p");
+    same(t: t, name: "FileReading: while one naming only files that came is read", got: png,
+         want: "2 content/2.f; 8 content/8.f 3:n[b.png=p]");
+    d.ask(slot: 1, kinds: "0", naming: -1, files: SortedMap.empty());
+    string again = d.comes(slot: 1, text: "b");
+    same(t: t, name: "FileReading: a file refused, then read on another ask, does not bring back the one that named it", got: again,
+         want: "1 content/1.f 0:b");
+
+    Drive late = Drive.make();
+    late.ask(slot: 7, kinds: "", naming: 3, files: one(name: "a.bin", slot: 1));
+    late.ask(slot: 1, kinds: "", naming: -1, files: SortedMap.empty());
+    string gone = late.refused(slot: 1, why: "it is gone");
+    string after = late.comes(slot: 7, text: "m");
+    same(t: t, name: "FileReading: and one that comes after a file it names was refused is left unread too", got: gone + "|" + after,
+         want: "1 refused content/1.f: cannot be read: it is gone|");
+    late.ask(slot: 7, kinds: "", naming: 3, files: one(name: "a.bin", slot: 1));
+    late.ask(slot: 1, kinds: "", naming: -1, files: SortedMap.empty());
+    string back = late.comes(slot: 7, text: "m") + late.comes(slot: 1, text: "b");
+    same(t: t, name: "FileReading: both asked for again are read as if neither had failed", got: back,
+         want: "1 content/1.f; 7 content/7.f 3:m[a.bin=b]");
+}
+
+// Each want in `wants`, `<slot>:<kinds>` and `+<kind>` for the one reading the files it names, a space between.
+fn string wantsSaid(const ref DynamicArray<FileWant> wants) {
+    string all = "";
+    foreach (const ref FileWant w in wants.iterConst()) {
+        uint32 slot = w.slot();
+        string kinds = "";
+        foreach (isize k in w.kinds()) { kinds = kinds + "${k}"; }
+        isize naming = w.withFiles();
+        all = all + (all.isEmpty() ? "" : " ") + "${slot}:" + kinds + (naming >= 0 ? "+${naming}" : "");
+    }
+    return all;
+}
+
+fn void wanting(ref Tally t) {
+    FileWants w = FileWants.empty();
+    same(t: t, name: "FileWants: nothing wanted, nothing asked for", got: wantsSaid(wants: w.take()), want: "");
+    w.want(slot: 5, kind: 1);
+    w.want(slot: 3, kind: 0);
+    w.want(slot: 5, kind: 0);
+    w.want(slot: 5, kind: 1);
+    same(t: t, name: "FileWants: each file once, in the order first wanted, with each kind that wants it once", got: wantsSaid(wants: w.take()),
+         want: "5:10 3:0");
+    same(t: t, name: "FileWants: and taken once", got: wantsSaid(wants: w.take()), want: "");
+    w.want(slot: 5, kind: 2);
+    same(t: t, name: "FileWants: a file wanted again after it was asked for is asked for again, as the new kind alone",
+         got: wantsSaid(wants: w.take()), want: "5:2");
+    w.want(slot: 1, kind: 0);
+    w.wantNamed(slot: 2);
+    w.wantWithFiles(slot: 9, kind: 3);
+    w.wantNamed(slot: 1);
+    w.wantWithFiles(slot: 8, kind: 3);
+    same(t: t, name: "FileWants: the files read with those they name come first, then the rest, one only named read as no kind",
+         got: wantsSaid(wants: w.take()), want: "9:3+3 8:3+3 1:0 2:");
+}
+
+// A kind of the case's own that reads itself, a file's text, refusing an empty one, and saying what it read past.
+type resource Word implements ReadFromBytes<This>, Sendable {
+    string textOf = "";
+    public ctor of(string text) { this.textOf = give text; }
+    public ctor Result<Word, Owned<Error>> read(DynamicArray<uint8> bytes, ref DynamicArray<string> notices) {
+        notices.add(item: "past a word");
+        if (bytes.length() == 0) { return Result::Err(error: NoWord.make()); }
+        return Result::Ok(value: Word.of(text: textIn(bytes: bytes)));
+    }
+    public comptime string extensions = "word";
+    public const fn const ref string text() { return this.textOf; }
+}
+type value NoWord implements Error {
+    public ctor make() { }
+    public const fn string message() { return "it holds no word"; }
+}
+
+// A kind read by a reader of its own, handed the files it names.
+type resource WordsReader implements AssetReader<Word>, Sendable {
+    public ctor make() { }
+    public fn Result<Word, Owned<Error>> read(DynamicArray<uint8> bytes, FilesNamed files, ref DynamicArray<string> notices) {
+        string named = files.holds(name: "a.bin") ? "+" + textIn(bytes: files.bytesOf(name: "a.bin")) : "";
+        return Result::Ok(value: Word.of(text: textIn(bytes: bytes) + named));
+    }
+}
+
+fn string linesOf(const ref DynamicArray<string> lines) {
+    string all = "";
+    foreach (const ref string l in lines.iterConst()) { all = all + l + "; "; }
+    return all;
+}
+
+unsafe fn void landing(ref Tally t) {
+    KindInbox<Word> inbox = KindInbox.closed();
+    Assets<Word> store = Assets.empty();
+    bool wanted = store.want(asset: Asset::<Word>.at(slot: 6)) && store.want(asset: Asset::<Word>.at(slot: 9));
+    KindReads<Word> reads = KindReads.of(reader: new ReadsItself::<Word>.make(), into: inbox.open());
+    DynamicArray<string> notices = DynamicArray.empty();
+    DynamicArray<string> refusals = DynamicArray.empty();
+    bool nothing = holdLanded(inbox: inbox, store: store, slot: 6, kind: "Word", notices: notices, refusals: refusals);
+    t.verdict(name: "holdLanded: nothing landed, nothing held or said",
+              why: nothing && store.length() == 0 && notices.length() == 0 && refusals.length() == 0 ? "" : "it held or said something");
+
+    Owned<FileRead> read = reads.read(bytes: bytesOf(text: "abc"), files: FilesNamed.none());
+    isize before = store.length();
+    read.land();
+    bool held = holdLanded(inbox: inbox, store: store, slot: 6, kind: "Word", notices: notices, refusals: refusals);
+    string word = store.has(asset: Asset::<Word>.at(slot: 6)) ? copy store.getRef(asset: Asset::<Word>.at(slot: 6)).text() : "none";
+    t.verdict(name: "holdLanded: a read that landed is held in its kind's store at its file's slot, and not before it landed",
+              why: wanted && before == 0 && held && word == "abc" && store.length() == 1 && store.waiting() ? "" : "it held " + word);
+    same(t: t, name: "holdLanded: what its reader read past is said", got: linesOf(lines: notices) + "|" + linesOf(lines: refusals),
+         want: "past a word; |");
+
+    Owned<FileRead> none = reads.read(bytes: DynamicArray.empty(), files: FilesNamed.none());
+    none.land();
+    bool refused = !holdLanded(inbox: inbox, store: store, slot: 9, kind: "Word", notices: notices, refusals: refusals);
+    same(t: t, name: "holdLanded: a file its kind refused is said, naming the kind, in the reader's words, after what it read past",
+         got: linesOf(lines: notices) + "|" + linesOf(lines: refusals),
+         want: "past a word; past a word; |cannot be read as `Word`: it holds no word; ");
+    DynamicArray<uint32> listed = store.takeArrived();
+    t.verdict(name: "holdLanded: and holds nothing, lists nothing and has not arrived",
+              why: refused && store.length() == 1 && listed.length() == 1 && store.waiting() ? "" : "it counted as arrived");
+
+    Owned<FileRead> second = reads.read(bytes: bytesOf(text: "xyz"), files: FilesNamed.none());
+    second.land();
+    bool then = holdLanded(inbox: inbox, store: store, slot: 9, kind: "Word", notices: notices, refusals: refusals);
+    t.verdict(name: "holdLanded: a kind's reads land one after another, a refusal leaving nothing behind",
+              why: then && store.length() == 2 && !store.waiting() ? "" : "the second was not held");
+
+    KindInbox<Word> own = KindInbox.closed();
+    KindReads<Word> byReader = KindReads.of(reader: new WordsReader.make(), into: own.open());
+    SortedMap<string, DynamicArray<uint8>> named = SortedMap.empty();
+    named.put(key: "a.bin", value: bytesOf(text: "def"));
+    Owned<FileRead> whole = byReader.read(bytes: bytesOf(text: "abc"), files: FilesNamed.of(files: give named));
+    whole.land();
+    Assets<Word> words = Assets.empty();
+    bool gotIt = holdLanded(inbox: own, store: words, slot: 1, kind: "Word", notices: notices, refusals: refusals);
+    string joined = words.has(asset: Asset::<Word>.at(slot: 1)) ? copy words.getRef(asset: Asset::<Word>.at(slot: 1)).text() : "none";
+    t.verdict(name: "KindReads: a kind read by a type of its own is handed the files its file names",
+              why: gotIt && joined == "abc+def" ? "" : "it read " + joined);
+}
+
+unsafe fn void fileReadingTests(ref Tally t) {
+    wanting(t: t);
+    readAlone(t: t);
+    readWithFiles(t: t);
+    refusedWithFiles(t: t);
+    landing(t: t);
+}

@@ -40,7 +40,7 @@ type value Hidden {
 }
 
 // A kind of the game's own: a text file's bytes.
-type resource Text implements ReadFromBytes<This> {
+type resource Text implements ReadFromBytes<This>, Sendable {
     DynamicArray<uint8> held;
 
     public ctor Result<Text, Owned<Error>> read(DynamicArray<uint8> bytes, ref DynamicArray<string> notices) {
@@ -79,12 +79,12 @@ fn void stepLoading(const ref Loading loading) { }
 // Kinds the build finds no reader it can make for (content-delivery-tool.md § Decided, 2026-12-22, question 33), each
 // read through a processor's store alone: one no type reads, one two types read, one whose reader takes an argument,
 // one whose reader's `make()` is private, and one whose reader its file does not export.
-type resource Unread implements AssetKind<This> {
+type resource Unread implements AssetKind<This>, Sendable {
     public comptime string extensions = "ogg";
     public ctor made() { }
 }
 
-type resource Twice implements AssetKind<This> {
+type resource Twice implements AssetKind<This>, Sendable {
     public comptime string extensions = "ogg";
     public ctor made() { }
 }
@@ -99,7 +99,7 @@ type resource TwiceAgain implements AssetReader<Twice>, Sendable {
     public fn Result<Twice, Owned<Error>> read(DynamicArray<uint8> bytes, FilesNamed files, ref DynamicArray<string> notices) { return Result::Ok(value: Twice.made()); }
 }
 
-type resource Tuned implements AssetKind<This> {
+type resource Tuned implements AssetKind<This>, Sendable {
     public comptime string extensions = "ogg";
     public ctor made() { }
 }
@@ -110,7 +110,7 @@ type resource TunedReader implements AssetReader<Tuned>, Sendable {
     public fn Result<Tuned, Owned<Error>> read(DynamicArray<uint8> bytes, FilesNamed files, ref DynamicArray<string> notices) { return Result::Ok(value: Tuned.made()); }
 }
 
-type resource Hushed implements AssetKind<This> {
+type resource Hushed implements AssetKind<This>, Sendable {
     public comptime string extensions = "ogg";
     public ctor made() { }
 }
@@ -122,7 +122,7 @@ type resource HushedReader implements AssetReader<Hushed>, Sendable {
     }
 }
 
-type resource Kept implements AssetKind<This> {
+type resource Kept implements AssetKind<This>, Sendable {
     public comptime string extensions = "ogg";
     public ctor made() { }
 }

@@ -430,6 +430,7 @@ fn bool loaderImports(ref ImportSet names, const ref string game, const ref Dyna
     // stack's manifests list (content-delivery-tool.md § Decided, 2026-12-19, questions 20 and 21).
     if (anyAssets(families: families, idx: idx, s: s)) {
         names.declare(name: "openAssets");
+        names.add(path: "kyoten::frame::FileWant");
         names.add(path: "kyoten::content::Subtree");
         names.add(path: "kyoten::content::AssetTable");
         names.add(path: "kyoten::content::AssetManifest");
@@ -1260,10 +1261,10 @@ fn string loaderRun(const ref ImportSet names, const ref string game, const ref 
         t = t + "    // fetched from the asset host, the run's `--asset-host` else the records', and tried again as the records'\n";
         t = t + "    // `app.assetRetry` says; the loop runs no step until each has arrived (content-delivery-tool.md § Decided,\n";
         t = t + "    // 2026-12-20, questions 22, 23 and 25, and 2026-12-21, question 31).\n";
-        t = t + "    platform.readThrough(readers: stack.readers(), assetHost: options.assetHostOr(records: content.assetHost()),\n";
+        t = t + "    platform.readThrough(readers: stack.readers(), reads: world.reads(), assetHost: options.assetHostOr(records: content.assetHost()),\n";
         t = t + "                         tries: content.assetTries(), apart: content.assetTriesApart());\n";
-        t = t + "    DynamicArray<uint32> asks = world.takeAsks();\n";
-        t = t + "    foreach (uint32 slot in asks) { platform.ask(file: assets.askFor(slot: slot, stack: stack)); }\n";
+        t = t + "    DynamicArray<FileWant> asks = world.takeAsks();\n";
+        t = t + "    foreach (FileWant want in asks) { platform.ask(file: assets.askFor(want: give want, stack: stack)); }\n";
     }
     t = t + "    int32 width = content.windowWidth();\n";
     t = t + "    int32 height = content.windowHeight();\n";

@@ -1,0 +1,119 @@
+// A kind's reads, from where its files are read to its store (content-delivery-tool.md § Decided, 2026-12-26, question
+// 51). The generated world holds an inbox a kind, `KindInbox`, and hands the platform the other half with the kind's
+// reader, `KindReads`, once, inside the game's `FileReads`. A file read as the kind is boxed there with the way back to
+// that inbox, and on the main thread the box lands in it and the world takes it into its store (`holdLanded`): the kind
+// is known where the box is made and where it is taken, and hidden between.
+//
+// - **The inbox is a channel both of whose ends the main thread uses,** landing one read and taking it before the next
+//   file's, so it holds one and nothing ever waits on it; what crosses threads is the platform's arrivals alone.
+// - **A refusal crosses as its words:** a boxed `Error` is not `Sendable`.
+// - **A kind that reads itself is read through `ReadsItself`,** so every kind has one reader, moved with its reads.
+
+import { kyoten::frame::Asset, kyoten::frame::AssetKind, kyoten::frame::AssetReader, kyoten::frame::Assets,
+         kyoten::frame::FileRead, kyoten::frame::FilesNamed, kyoten::frame::ReadFromBytes, std::collections::DynamicArray,
+         std::concurrent::Channel, std::concurrent::Receiver, std::concurrent::Sender, std::concurrent::RecvError,
+         std::concurrent::SendError, std::memory::Owned, std::memory::replace };
+
+export { KindInbox, KindReads, ReadsItself, Landed, holdLanded };
+
+// A file read as kind `K`: the value, or why it was refused, and what its reader read past.
+type enum Landed<K> implements Sendable {
+    Read(K value, DynamicArray<string> notices),
+    Refused(string why, DynamicArray<string> notices);
+}
+
+// One read on its way to its kind's inbox.
+type resource KindRead<K> implements FileRead, Sendable {
+    Optional<Landed<K>> read = Optional::None;
+    Sender<Landed<K>> to;
+
+    public ctor of(Landed<K> read, Sender<Landed<K>> to) {
+        this.read = Optional::Some(value: give read);
+        this.to = give to;
+    }
+    // The inbox has room: the world takes each kind's read before another lands.
+    public unsafe fn void land() {
+        Optional<Landed<K>> none = Optional::None;
+        Optional<Landed<K>> held = replace(place: this.read, with: give none);
+        match (give held) {
+            case Some(value: l): {
+                Result<Unit, SendError<Landed<K>>> sent = this.to.trySend(item: give l);
+                if (sent.isErr()) { panic(msg: "kyoten: a file's read landed twice in its kind's inbox"); }
+            }
+            case None: { }
+        };
+    }
+}
+
+// Where the world takes kind `K`'s reads from.
+type resource KindInbox<K> {
+    Optional<Receiver<Landed<K>>> landed = Optional::None;
+
+    public default ctor closed() { }
+
+    // The way into it, which the kind's reads take with them.
+    public fn Channel<Landed<K>> open() {
+        Channel<Landed<K>> way = Channel.bounded(capacity: 1);
+        this.landed = Optional::Some(value: way.receiver());
+        return way;
+    }
+    // The read that landed, if one did.
+    public fn Optional<Landed<K>> take() {
+        match (this.landed) {
+            case Some(value: r): {
+                Result<Landed<K>, RecvError> got = r.tryRecv();
+                return match (give got) { case Ok(value: l): Optional::Some(value: give l); case Err(error: e): Optional::None; };
+            }
+            case None: { return Optional::None; }
+        };
+    }
+}
+
+// Kind `K`'s half of a game's reads: its reader, and the way to its inbox.
+type resource KindReads<K> implements Sendable {
+    Owned<AssetReader<K>> reader;
+    Channel<Landed<K>> way;
+
+    public ctor of(Owned<AssetReader<K>> reader, Channel<Landed<K>> into) {
+        this.reader = give reader;
+        this.way = give into;
+    }
+
+    public fn Owned<FileRead> read(DynamicArray<uint8> bytes, FilesNamed files) {
+        DynamicArray<string> notices = DynamicArray.empty();
+        Result<K, Owned<Error>> got = this.reader.read(bytes: give bytes, files: give files, notices: ref notices);
+        Landed<K> l = match (give got) {
+            case Ok(value: v): Landed::Read(value: give v, notices: give notices);
+            case Err(error: e): Landed::Refused(why: e.message(), notices: give notices);
+        };
+        return new KindRead::<K>.of(read: give l, to: this.way.sender());
+    }
+}
+
+// The reader of a kind that reads itself.
+type resource ReadsItself<K: ReadFromBytes<K>> implements AssetReader<K>, Sendable {
+    public ctor make() { }
+    public fn Result<K, Owned<Error>> read(DynamicArray<uint8> bytes, FilesNamed files, ref DynamicArray<string> notices) {
+        return K.read(bytes: give bytes, notices: ref notices);
+    }
+}
+
+// The read of the file at `slot` that landed in `inbox`, if one did, held in its kind's store, what it read past added to
+// `notices`; false when its kind, named `kind`, refused it, which is added to `refusals` and holds nothing.
+fn bool holdLanded<K: AssetKind<K>>(ref KindInbox<K> inbox, ref Assets<K> store, uint32 slot, const ref string kind,
+                                    ref DynamicArray<string> notices, ref DynamicArray<string> refusals) {
+    Optional<Landed<K>> landed = inbox.take();
+    Landed<K> l = match (give landed) { case Some(value: x): give x; case None: { return true; } };
+    match (give l) {
+        case Read(value: v, notices: heard): {
+            foreach (const ref string n in heard.iterConst()) { notices.add(item: copy n); }
+            store.hold(asset: Asset::<K>.at(slot: slot), file: give v);
+            return true;
+        }
+        case Refused(why: w, notices: heard): {
+            foreach (const ref string n in heard.iterConst()) { notices.add(item: copy n); }
+            refusals.add(item: "cannot be read as `" + kind + "`: " + w);
+            return false;
+        }
+    };
+}

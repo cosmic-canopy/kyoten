@@ -12,8 +12,8 @@
 //   for each and calls it directly (target-platforms question 2). A closed platform is a private package's type
 //   implementing the same contract, with its own module marked as this one is.
 
-import { std::collections::DynamicArray, std::memory::Owned, kyoten::frame::Sample, kyoten::frame::CursorMode,
-         kyoten::frame::RenderFrame, kyoten::frame::DrawnView, kyoten::frame::FileReader, kyoten::frame::FileAsk,
+import { std::collections::DynamicArray, std::collections::Deque, std::memory::Owned, kyoten::frame::Sample, kyoten::frame::CursorMode,
+         kyoten::frame::RenderFrame, kyoten::frame::DrawnView, kyoten::frame::FileReader, kyoten::frame::AnswerReader, kyoten::frame::FileAsk,
          kyoten::frame::FileArrival };
 
 export { Platform, Presented, FrameWrite };
@@ -46,12 +46,15 @@ type contract Platform for resource {
     // `--asset-host`, else the records' `app.assetHost` (question 25), which a native build takes unused. On the web a
     // fetch the network refused, cut short, or answered 408, 429 or 5xx is tried again `apart` nanoseconds later, as
     // `now` counts them, up to `tries` fetches of a file in all, the records' `app.assetRetry` (2026-12-21,
-    // question 31), which a native build takes unused. Handed once, before the first ask.
-    fn void readThrough(DynamicArray<Owned<FileReader>> readers, const ref string assetHost, int32 tries, int64 apart);
-    // A file asked for, to be read and checked against what its asset manifest lists, off the main thread; never waits.
+    // question 31), which a native build takes unused. `reads` is the game's own, which each file is read through as the
+    // kinds its ask names, where its bytes are (2026-12-26, question 51): natively on the loader thread, on the web on the
+    // page. Handed once, before the first ask.
+    fn void readThrough(DynamicArray<Owned<FileReader>> readers, Owned<AnswerReader> reads, const ref string assetHost,
+                        int32 tries, int64 apart);
+    // A file asked for, to be checked against what its asset manifest lists and read, off the main thread; never waits.
     fn void ask(FileAsk file);
     // Every file that came back since the last call, added to `into` in the order they were answered; never waits.
-    fn void arrivals(ref DynamicArray<FileArrival> into);
+    fn void arrivals(ref Deque<FileArrival> into);
     // The command line after the program's name: on the web the page's query. The run reads its three options from it
     // (`RunOptions`), and leaves the rest to the game.
     const fn DynamicArray<string> arguments();

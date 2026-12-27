@@ -7,6 +7,8 @@
 //   for any file. A file is read when its name ends in a dot and one of them, its letters' case aside (`B.TXT` is a
 //   `txt`). The build reads it through `kama query`, which answers a constant's value, and refuses a record naming a
 //   file its kind does not read (question 17; content-delivery-tool.md § Decided, 2026-12-22, item 6).
+// - **A kind is `Sendable`,** which kama holds it to: a file is read where its bytes are, natively on the loader's thread,
+//   and what was read crosses to the world (2026-12-26, question 51).
 // - **A kind read in the simulation reads itself,** `ReadFromBytes`: its `read` takes the file's bytes, whole and owned,
 //   as the loader thread reads them natively and the web copies them into wasm memory, after their SHA-256 has matched
 //   the manifest (question 18). A kind that keeps the bytes keeps them without a copy, and one that parses them drops
@@ -21,7 +23,7 @@
 //   each kind among the game and its dependencies.
 // - **An `AssetReader` is handed the files the file names** (content-delivery-tool.md § Decided, 2026-12-22, question
 //   37): `files`, each by the name the file writes, whole and checked as the file itself is, a `.gltf`'s buffers and
-//   images, which the build lists in the file's manifest entry and the world gathers before the read. A file naming
+//   images, which the build lists in the file's manifest entry and `FileReading` gathers before the read. A file naming
 //   none, every file but a model's, is handed none. `ReadFromBytes` is handed none: a game's own kind naming other files
 //   is a later row.
 
@@ -29,7 +31,7 @@ import { std::collections::DynamicArray, std::collections::SortedMap, std::memor
 
 export { AssetKind, ReadFromBytes, AssetReader, FilesNamed };
 
-type contract AssetKind<T is This> for value, resource {
+type contract AssetKind<T is This> for value, resource implements Sendable {
     comptime string extensions;
 }
 
@@ -39,7 +41,7 @@ type contract ReadFromBytes<T is This> for value, resource implements AssetKind<
 }
 
 // What reads a kind `K` from its file's bytes outside the simulation. It moves to the loader's thread where there is one,
-// so it is `Sendable`.
+// so it is `Sendable`, and it reaches its arguments alone.
 type contract AssetReader<K> for resource implements Sendable {
     fn Result<K, Owned<Error>> read(DynamicArray<uint8> bytes, FilesNamed files, ref DynamicArray<string> notices);
 }

@@ -11,7 +11,7 @@ import { ReadFromBytes, std::collections::DynamicArray, std::memory::Owned };
 
 export { Bytes };
 
-type resource Bytes implements ReadFromBytes<This> {
+type resource Bytes implements ReadFromBytes<This>, Sendable {
     DynamicArray<uint8> held;
 
     // The file's bytes are kept as they arrived, with no copy.

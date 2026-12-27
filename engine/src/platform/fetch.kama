@@ -16,8 +16,8 @@
 //   other status, and a file of another size or SHA-256 than its manifest's, is what the host holds, so it is refused
 //   at once. The time is handed in each tick, so a test runs the pauses on a fake clock.
 
-import { std::collections::DynamicArray, std::collections::FixedArray, std::memory::replace, std::digest::sha256::Sha256, std::encoding::hex::encode as hexEncode,
-         kyoten::frame::FileAsk, kyoten::frame::FileArrival };
+import { std::collections::DynamicArray, std::collections::Deque, std::collections::FixedArray, std::memory::replace, std::digest::sha256::Sha256, std::encoding::hex::encode as hexEncode,
+         kyoten::frame::FileAsk, kyoten::frame::FileAnswer };
 
 export { FetchState, Fetches, FetchLoader };
 
@@ -113,7 +113,7 @@ type resource Fetching {
     }
 
     // Its bytes, whole, checked as the native loader thread checks a file: its size first, then its SHA-256.
-    public unsafe fn FileArrival checked() {
+    public unsafe fn FileAnswer checked() {
         int64 got = cast<int64>(this.bytes.length());
         if (got != this.asked.size()) { return this.asked.wrongSize(got: got); }
         InlineArray<uint8>#(32) digest = this.hash.finish();
@@ -155,12 +155,12 @@ type resource FetchLoader<F: Fetches> {
         this.pending.add(item: Fetching.of(ask: give file, id: id));
     }
 
-    // Every file that came back since the last call, added to `into`; never waits. `now` is the time, in nanoseconds.
+    // What each file asked for was answered since the last call, added to `into`; never waits. `now` is the time, in nanoseconds.
     // Each file in flight, oldest ask first, gives up to what is left of the tick's limit, hashed as it is taken and
     // reported taken, past what its earlier tries reported (content-delivery-tool.md § Decided, 2026-12-21, question 29); one
     // whose body is whole comes back, checked against its manifest, and one whose fetch was refused comes back refused,
     // or, where the refusal is the network's and it has tries left, waits and is fetched again.
-    public unsafe fn void arrivals(ref DynamicArray<FileArrival> into, int64 now) {
+    public unsafe fn void answers(ref Deque<FileAnswer> into, int64 now) {
         isize left = this.limit;
         isize i = 0;
         while (i < this.pending.length()) {
@@ -179,7 +179,7 @@ type resource FetchLoader<F: Fetches> {
                 if (n > 0) {
                     this.pending[i].took(piece: this.piece, count: n);
                     int64 fresh = this.pending[i].report();
-                    if (fresh > 0) { into.add(item: this.pending[i].ask().took(bytes: fresh)); }
+                    if (fresh > 0) { into.pushBack(item: this.pending[i].ask().took(bytes: fresh)); }
                 }
                 left = left - n;
             }
@@ -201,12 +201,12 @@ type resource FetchLoader<F: Fetches> {
                     Fetching done = this.pending.remove(index: i);
                     int32 made = done.tries();
                     string tail = made > 1 ? ", tried ${made} times" : "";
-                    into.add(item: done.ask().unread(why: why + ", at " + this.urlOf(ask: done.ask()) + tail));
+                    into.pushBack(item: done.ask().unread(why: why + ", at " + this.urlOf(ask: done.ask()) + tail));
                 }
                 case Whole: {
                     Fetching done = this.pending.remove(index: i);
                     this.fetches.forget(id: id);
-                    into.add(item: done.checked());
+                    into.pushBack(item: done.checked());
                 }
             };
         }
