@@ -8119,29 +8119,49 @@ commit:
       stays 0.9.1232.
     - `../kg-mut` to `../kg-mut4` are detached at kama-graphics `0d0be1a`, each clean, with the overrides that build
       them on the kama-image checkout. `.scratch/kg-tools/README.md` says what this session added.
+- **Its session of 2026-12-27: glTF's KTX2 textures, decoded and drawn, IMG-5 and GFX-2.**
+  - **Its four questions, decided** (rendering.md § Decided, 2026-12-27, the owner's three entries): a KTX2 decodes to a
+    type of its own, `TextureData`; this row reads glTF's ETC1S and UASTC, flat, the rest being IMG-17; on the web a Web
+    Worker transcodes; and the loader is told of the renderer, or else the first renderer that draws a texture has it
+    transcoded. The plan the owner approved also moved Basis Universal's pin to `6d1d5f2`, which fixes a read past a
+    table's end.
+  - **Built** (rendering.md § Decided, 2026-12-27, the two built entries, with what they measured): kama-image `1a49acf`
+    to `b686ae4`, its 0.1.4, and kama-graphics `00ca944` and `3a3bc8f`. The three sample models with KTX2 files are drawn
+    from them natively and in both pinned browsers.
+  - **The gates:** kama-image's whole gate passed at `16ab110`, and after `b686ae4` its native, node and page cases, its
+    unasked program and its floor's. kama-graphics' passed whole on the tree as committed, in two halves: 1,845 cases
+    natively, 1,890 in Firefox and 1,930 in Chrome for Testing, its 23 goldens matched, debug and release.
+  - **Found on the way:** a page that never asks for a KTX2 carried the transcoder, 46 KB, seen in the cube's web size
+    alone and fixed in `b686ae4`; and a debug web build compiles its files one after another and keeps none, KAMA_GAPS
+    KY-102, so the gate now gives a browser run the time its build took beside its 300 s.
+  - **CI:** kyoten's 52137024129 on `39f84a3` ended red, on time alone: Linux's first part met the step's 330 minutes on a
+    runner about twice as slow, every case it reached passing. Linux's gate is three jobs since `3d616ce`
+    (web-and-native.md § Decided, 2026-12-27), pushed with the `tools/kama` shim's refusal, `6552cfd`. Its run,
+    52177763008, was replaced by the Windows box's 52186062063 on `ed45c42`, the shortened gate, which holds both.
+  - kyoten's engine and its tests check OK against both new trees.
 - **Next here,** each the owner's first where it is a decision:
-  1. **the pushes' CI,** each read as the work goes: kama-image's 52150443152 on `3842cd6`, 0.1.3, is green on all three
-     legs, macOS among them. kyoten's 52137024129 on `39f84a3`, the Windows box's push and the first with macOS's gate
-     in three jobs, was still running at this readying (2026-12-27). **One commit waits here for it to end,**
-     "tools/kama refuses $KAMA naming itself": it is not docs alone, so its push would cancel that run. No push lands
-     while a run it would cancel is in progress. A leg red for want of anisotropy goes to the owner before its case is
-     skipped by name with a guard. One red on a threshold alone is fixed by a push, each far row's spread read from its
-     annotation. A job dropped again waits for the next push;
-  2. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
-     each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90), and nothing until then;
-  3. **the other 92, once kama-graphics' `src/` moves past `3fd7f8d`,** `node .scratch/kg-tools/corpus/run92.mjs` once
-     `kg-probe` is rebuilt on the tree, its tally held to 139 SAME and 53 DEPARTS or each change answered;
-  4. **`@kama/image` 0.1.3 published, then kama-graphics pushed.** 0.1.3 is ready (`3842cd6`, tagged `v0.1.3`, its CI
-     green): the owner publishes it from the Mac, 0.1.2 skipped, the registry holding 0.1.1; `kama publish --dry-run`
-     gives 642 files, 600,587 bytes. Then, on the registry's copy, kama-graphics' four locks (its own, `tests/`,
-     `examples/cube/` and `examples/inspect/`) installed again with every `kama.local.json` removed, its cases and its
-     cube's size run once more, and it is pushed, since its CI installs `@kama/image` from the registry and is red until
-     0.1.3 is there. **In the same block on the Mac, Safari's run** of `imagetests --page`: it has no headless mode, and
-     Apple's own library decodes there, so a sound file's pixels may differ by a little, which is then a question for
-     the owner. Then **KTX2** (`@kama/image`'s IMG-5), its questions first, the peers read at source;
-  5. **`RenderInfo`'s memory counts,** whether it gains three.js r187's `info.memory` (`Info.js:113-114`, every count
+  1. **the pushes' CI:** kyoten's 52186062063 on `ed45c42`, the Windows box's shortened gate and the first with Linux's in
+     three jobs that nothing cancelled, read as the work goes (its entry in § Where it stands says how). GitHub dropped
+     its three macOS jobs for want of a runner, so they wait for the next push or a re-run from the Actions page. No push
+     lands while a run it would cancel is in progress. A leg red for want of anisotropy goes to the owner before its case
+     is skipped by name with a guard. One red on a threshold alone is fixed by a push, each far row's spread read from
+     its annotation;
+  2. **`@kama/image` 0.1.4 published, then kama-graphics pushed.** The registry holds 0.1.1. 0.1.3 is ready (`3842cd6`,
+     tagged `v0.1.3`, its CI green) and never published. **0.1.4, KTX2, is committed and not pushed:** it waits for the
+     owner's word, then its CI, its date and its tag. It holds all that 0.1.3 does and kama-graphics' `main` names
+     `^0.1.4`, so publishing it alone, from the Mac, is enough. Then, on the registry's copy, kama-graphics' four locks
+     (its own, `tests/`, `examples/cube/` and `examples/inspect/`) are installed again with every `kama.local.json`
+     removed, its cases and its cube's size are run once more, and its 12 commits are pushed. **In the same block on the
+     Mac, Safari's run** of `imagetests --page`: it has no headless mode, and Apple's own library decodes a JPEG there,
+     so a sound file's pixels may differ by a little, which is then a question for the owner;
+  3. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
+     each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90, kama's KR-595), and nothing until then;
+  4. **`RenderInfo`'s memory counts,** whether it gains three.js r187's `info.memory` (`Info.js:113-114`, every count
      it keeps, its active uniform buffers among them), which would catch one of `86f922f`'s three mutations not
-     caught: the owner's, laid out with Godot's, Bevy's and Unity's read at source first.
+     caught: the owner's, laid out with Godot's, Bevy's and Unity's read at source first;
+  5. **the normal map,** the last of the maps glTF defines, its questions asked as it starts (below);
+  6. **the other 92, once kama-graphics' `src/` moves past `3a3bc8f`,** `node .scratch/kg-tools/corpus/run92.mjs` once
+     `kg-probe` is rebuilt on the tree, its tally held to 139 SAME and 53 DEPARTS or each change answered.
 
   **A kyoten gate run here** checks kama-graphics and kama-gpu out at `.siblings`' `90cba3f` and `62e1259` first,
   detached, as CI does, the Windows box having bumped kyoten to them (its 104th session). kama-graphics' own work stays
@@ -8150,9 +8170,9 @@ commit:
   Then the texture path's rest, on PNG (rendering.md § Decided, 2026-12-22, the texture path's first four questions,
   "Settled with them"). Each glTF map is drawn as r187's `assignTexture` assigns it. With `aoMap` built, the maps glTF
   defines are drawn but the normal map, which FEATURES.md's Normal and bump maps row holds, its questions asked as it
-  starts. A map's `channel` and its transform are built (rendering.md § Decided, 2026-12-25). JPEG, `@kama/image`'s
-  IMG-4, is drawn on every leg (rendering.md § Decided, 2026-12-27); then KTX2, IMG-5. The decode limit, 512 MiB in all, stays: the
-  largest JPEG of the sample models is 4096 by 4096 (rendering.md § Decided, 2026-12-25). The other flag, kyoten's
+  starts. A map's `channel` and its transform are built (rendering.md § Decided, 2026-12-25). JPEG and KTX2, `@kama/image`'s
+  IMG-4 and IMG-5, are drawn on every leg (rendering.md § Decided, 2026-12-27). The decode limit, 512 MiB in all, stays:
+  the largest JPEG of the sample models is 4096 by 4096 (rendering.md § Decided, 2026-12-25). The other flag, kyoten's
   decode thrown away, is built as GFX-2's switch and waits for kyoten's next bump (§ Where it stands' Next). **Relayed by the owner** (§ Where it
   stands' Next): `Material.settings` is a third program waiting on KR-532's step 2, and takes its `const` back only
   once the renderer keeps a texture's state on the device itself, GFX-2's to settle (rendering.md § Decided,

@@ -8128,3 +8128,62 @@ the chat that day.
   - **Rejected.** *Told always*, three.js' way: a program would wait for its GPU before it loads, and one that forgot would
     draw no map. *The first draw always*: a mesh first seen as the camera turns would appear up to half a second late,
     425 ms for FlightHelmet's 15 textures in Chrome, with nothing a program could do about it but draw it early.
+- **2026-12-27, built: glTF's KTX2 textures transcoded, IMG-5** (the first two entries of this day above; kama-image
+  `1a49acf` to `b686ae4`, its 0.1.4). `image::ktx2::decode`, `request` and `requestOn` give a `TextureData`.
+  - **Byte for byte Basis Universal's own reader's and libktx's,** each kind to each format, on files `ktx create` made.
+    Every offset and size is checked in kama before the C++ reads one, and 631,863 damaged files decoded, every
+    single-bit flip and cut of each, with no trap. Fuzzed under the address and undefined-behaviour sanitizers it read
+    UASTC's blocks at an address that was no multiple of 4, as a file inside a GLB is; that is fixed, and nothing more was
+    found.
+  - **On the web a worker runs the page's own wasm again,** as decided. Where a page can make none, its own thread
+    transcodes one file a turn.
+  - **Its gate:** 4,552 cases natively, 4,331 and 148 under node, 879 and 226 on a page in both pinned browsers, debug
+    and release, and the native and node cases on its floor compiler. **89 mutations:** 80 caught at once, 5 by cases
+    added for them, 1 that showed a check made twice, which was dropped, and 3 that change nothing a caller sees.
+  - **A fault its own tests could not see, found by the cube's web size.** A program that could ask for a KTX2 and never
+    does carried the whole transcoder: the cube, which has no texture file at all, grew 46,254 B after brotli. The JS
+    named the transcoder in its `__deps`, which emscripten keeps wherever the call is compiled. The program now hands
+    the page the function's address, so the linker drops both together (`b686ae4`), and the gate holds a program that
+    never asks beside one that imports none: 85,015 B apart before, 1,204 B since.
+- **2026-12-27, built: glTF's KTX2 textures drawn, GFX-2** (this day's three answers above; kama-graphics `3a3bc8f`, on
+  `@kama/image` 0.1.4, neither pushed yet). A material's map is drawn from the KTX2 its texture's
+  `KHR_texture_basisu` names, and a file that requires the extension loads, where it was refused. FlightHelmet,
+  StainedGlassLamp and AnisotropyBarnLamp are drawn from their KTX2 files on every leg here: natively on the 4090 in
+  BC7, in both pinned browsers, and on SwiftShader in ASTC and ETC2.
+  - **What a program sees.** `GLTFLoader.detectSupport(renderer:)`, and nothing to call for a file to draw. A
+    `TextureSource` holds an `Image` or a `TextureData`, each level uploaded as it is, and `Renderer.textureOptions()`
+    says what the GPU takes. A cube map, an array or a 3D texture, blocks the device does not take, a size that is not a
+    multiple of 4 and rows to be flipped are each refused in words, their meshes not drawn.
+  - **Measured on the Linux box**, `--release`, the three models at 768 by 768, from `load()` to every texture drawn, the
+    median of nine runs, each way of loading first in three of them:
+
+    | | PNG and JPEG | KTX2, the loader told | KTX2, not told |
+    |---|---|---|---|
+    | FlightHelmet, native | 851 ms | 411 ms | 394 ms |
+    | StainedGlassLamp, native | 773 ms | 202 ms | 204 ms |
+    | AnisotropyBarnLamp, native | 233 ms | 132 ms | 133 ms |
+    | FlightHelmet, Chrome for Testing 157 | 1,184 ms | 468 ms | 469 ms |
+    | FlightHelmet, Firefox 160 | 1,299 ms | 474 ms | 491 ms |
+
+    - **Told or not, the time is the same where the model is drawn at once.** Telling the loader helps what is first drawn
+      later: its textures are ready by then.
+    - `load()` itself holds a page 103 ms in Chrome where the PNGs held it 1,000, and 70 where they held it 1,149 in
+      Firefox. Natively this program gave the loader no threads, so a told load transcodes on its own, 328 ms of
+      FlightHelmet's 411; `setWorkers` moves that off it.
+    - The browsers' first three runs of the nine shared the machine with another project's gate and took up to three
+      times as long, so their medians read a little high. The runs are in `.scratch/ktx-draw/out/`.
+    - Beside the same model drawn from PNG and JPEG, FLIP's mean is 0.0105 for FlightHelmet, 0.0073 for StainedGlassLamp
+      and 0.0047 for AnisotropyBarnLamp, and within 0.001 of each on SwiftShader. They look the same by eye.
+  - **The other 92** are 139 SAME and 53 DEPARTS, the same tally: the three KTX2 models went from refused to loaded, and
+    depart only as decided on 2026-12-20, since glTF-Validator reads no `KHR_texture_basisu`.
+  - **The cube's web code goes from 228,247 B to 231,261 B,** what any program that draws a texture carries, since what a
+    source holds is known only as it runs. The record says where each part is.
+  - **Tested:** 62 cases more natively, 1,845, 1,890 in Firefox and 1,930 in Chrome for Testing on SwiftShader, its 23
+    goldens matched, debug and release. SwiftShader takes all five formats, so its leg draws each at each of its mip
+    levels; the 4090 and lavapipe take BC alone.
+  - **Proved by mutation** (`.scratch/kg-tools/`, `ktx2muts.py` and `ktx2webmuts.py`): 78, of the texture, the renderer,
+    the loader and the gate's own bound. 62 were caught at once, 14 by cases added or sharpened for them, and 2 showed
+    the loader checking twice what refuses the file earlier, so the second check is gone.
+  - **The gate gives a browser run the time its build took beside its 300 s.** `kama run` builds the page again first, and
+    a debug web build of the tests is about 250 s here, one C file after another (KAMA_GAPS KY-102).
+  - **For kyoten:** nothing changes until its next bump. Its engine and its tests check OK on both new trees.
