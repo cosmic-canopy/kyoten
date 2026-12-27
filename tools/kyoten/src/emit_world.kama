@@ -21,7 +21,7 @@
 
 import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::records::Phase, Family, Component,
          Schedule, Processor, Group, Param, Access, Index, AssetField, headerLine, typeCase, lastOf, heldAs,
-         worldTransform, childOf, relativeTransform, transformInterface, isTransformKind };
+         worldTransform, childOf, relativeTransform, transformInterface, isTransformKind, colliderPath };
 
 export { tablesKama, passesKama, worldKama, worldTypeName, worldFieldsOf, worldTypeIn, addHooksIn, ImportSet, tablesFile, passesFile, worldFile,
          familiesFor };
@@ -62,12 +62,13 @@ fn isize kindNumber(const ref Schedule s, const ref string kind) { return s.stor
 
 // The lines that want each file a row of `f`'s family names from its kind's store, keeping the slot of each newly
 // wanted one for the loader to ask for, and answering each file's slot, a field naming none left out; "" when its
-// components name none. A `Mesh`'s model is one, when a record draws a model's mesh (content-delivery-tool.md
-// § Decided, 2026-12-23, question 41).
+// components name none. A `Mesh`'s model is one, and the model a `Collider` is made from, when a record names a model's
+// mesh (content-delivery-tool.md § Decided, 2026-12-23, question 41; physics.md § Decided, 2026-12-26, question 39); one
+// file both name is wanted once.
 fn string wantLines(const ref Family f, const ref Index idx, const ref ImportSet names, const ref Schedule s) {
     string t = "";
     foreach (const ref Component c in f.components().iterConst()) {
-        if (s.drawsModels() && c.path() == "kyoten::frame::Mesh") {
+        if (s.drawsModels() && (c.path() == "kyoten::frame::Mesh" || c.path() == colliderPath())) {
             string model = "model_" + c.field();
             string kind = names.nameOf(path: "kyoten::frame::Model");
             string asset = names.nameOf(path: "kyoten::frame::Asset");

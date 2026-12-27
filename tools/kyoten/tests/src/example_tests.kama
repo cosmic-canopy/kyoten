@@ -137,6 +137,27 @@ unsafe fn void fpsNative(ref Tally t, ref Setup s, const ref string game, const 
     check(t: t, name: "fps: ${leg}: D for half a second, then W: it walks past the crate, which is behind it, out of the frame",
           ok: past.read && pastBlue == 0, why: "read ${past.read}, and the crate covers ${pastBlue} pixels");
 
+    // The kit collides as its own meshes (kyoten's physics.md § Decided, 2026-12-26, question 39). Where the player ended
+    // is read off the crate, turned about to face it: with the eye at (x, z) and the crate at (0, -5), its middle is
+    // 623.5 pixels times the tangent of the angle to it from the frame's middle, the camera's 60° over 720 rows.
+    // Turned right and walked into the east wall, its triangles stop it 0.3 m off, at x 9.3: the crate at column 975 by
+    // its middle, 987 with its near side in sight. Through the wall it would fall out of the yard, no crate in sight.
+    Tint walled = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "walled", frames: "260",
+                         script: "30:mouse.MotionX=785.4,35:keyboard.KeyW=1,240:keyboard.KeyW=0,245:mouse.MotionX=1570.8");
+    int64 wallX = walled.blueX;
+    check(t: t, name: "fps: ${leg}: turned right, it walks into the kit's wall, whose own triangles stop it at its face: turned about, the crate is where it is seen from there, from 74% to 80% of the way across",
+          ok: walled.blue > 0 && wallX * 100 >= w * 74 && wallX * 100 <= w * 80,
+          why: "the crate covers ${walled.blue} pixels, its middle at column ${wallX} of ${w}");
+    // Walked at the drum at (-6, 5) 17 cm off its middle, it goes round the drum's hull to the south wall, pushed out to
+    // x -5.4: the crate at column 875 by its middle. A box as big as the drum stops it dead at its flat side, the crate at
+    // column 1041, and a drum that does not collide lets it walk straight on, the crate at column 894.
+    Tint rounded = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "rounded", frames: "320",
+                          script: "30:keyboard.KeyA=1,100:keyboard.KeyA=0,105:mouse.MotionX=1570.8,110:keyboard.KeyW=1,300:keyboard.KeyW=0,305:mouse.MotionX=1570.8");
+    int64 roundX = rounded.blueX;
+    check(t: t, name: "fps: ${leg}: walked at a drum off its middle, it goes round the drum's side, a hull of its mesh, where a box would stop it dead: from the wall beyond, turned about, the crate is from 66.5% to 69.4% of the way across",
+          ok: rounded.blue > 0 && roundX * 1000 >= w * 665 && roundX * 1000 <= w * 694,
+          why: "the crate covers ${rounded.blue} pixels, its middle at column ${roundX} of ${w}");
+
     // Space jumps, and it comes down.
     Tint up = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "jump-50", frames: "50",
                      script: "30:keyboard.Space=1,31:keyboard.Space=0");

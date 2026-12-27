@@ -459,6 +459,15 @@
       "js": 22302,
       "code": 409456,
       "why": "KYR-10's c6 (the 104th session; content-delivery-tool.md § Decided, 2026-12-26, question 51 and its built entry): each file read as the kinds that want it where its bytes are, natively on the loader thread and on the page between frames, and handed back with its kind hidden. The hello cube names no file, so it hands the platform no reads and links none of the reading, only the ask that carries what a file is wanted as and the arrivals that carry its reads. 287 B more in the wasm and 39 B less in the JS, against the entry before, measured on the bump to kama-graphics 90cba3f, which moved neither."
+    },
+    {
+      "date": "2026-12-27",
+      "kama": "0.9.1232+g94f35abb",
+      "emcc": "7.0.4",
+      "wasm": 387083,
+      "js": 22302,
+      "code": 409385,
+      "why": "KYR-10, part 3 (the 105th session; docs/design/physics.md § Decided, 2026-12-26): 71 B less. The cube holds no collider; what changed in the code it links is kyoten::content's lift of a Mesh's model and mesh, now one function a Collider's shares, and its naming of a model's mesh, split the same way."
     }
   ]
 }

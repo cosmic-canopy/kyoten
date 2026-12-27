@@ -1,0 +1,154 @@
+// What a `Collider` asks of the entity it is on (physics.md § Decided, 2026-12-26, questions 39 and 41), checked as the
+// loader lays it, each layer over the one below, for every entity the content makes and every placement:
+//
+// - a hull or triangles are made from a model's mesh, the one its records name or the one its entity's `Mesh` draws, so
+//   one with neither is refused, naming both ways;
+// - a `Collider` beside a `Mesh` drawing a model's mesh says its shape, since a unit box, the shape one writing none has, is
+//   never what was meant there, and `"shape": "Box"` says it is;
+// - and triangles have no volume, so no mass, so a dynamic body, its own or the one above it whose shape it is, is refused
+//   them. The physics world refuses it too, where a mod's records say it, as the entity is made.
+//
+// The names themselves are checked in mesh_sources.kama.
+
+import { std::collections::DynamicArray, std::serialization::text::json::JsonValue, kyoten::content::LoadRefusals,
+         kyoten::content::Subtree, kyoten::content::Placement, kyoten::content::LiftedSource, kyoten::content::rootOf, Records,
+         kyoten::content::subjectOf, Index, Refusals, Family, Component, spellingsOf, heldAs, colliderPath, bodyPath, bodyAbove, meshPath,
+         sourceLifted };
+
+export { checkColliders, checkPlacedColliders, motionOf };
+
+// The trees a placement's values lay over those of the prefab it places, `entity`, of each component a collider's checks
+// read; none, over no entity, for the prefabs themselves.
+type resource Placed {
+    string entityName = "";
+    DynamicArray<Subtree> meshTrees = DynamicArray.empty();
+    DynamicArray<Subtree> colliderTrees = DynamicArray.empty();
+    DynamicArray<Subtree> bodyTrees = DynamicArray.empty();
+
+    public ctor none() { }
+    public ctor over(string entity, DynamicArray<Subtree> mesh, DynamicArray<Subtree> collider, DynamicArray<Subtree> body) {
+        this.entityName = give entity;
+        this.meshTrees = give mesh;
+        this.colliderTrees = give collider;
+        this.bodyTrees = give body;
+    }
+
+    public const fn const ref string entity() { return this.entityName; }
+    // Whether the placement writes none of the three, so its colliders are its prefab's.
+    public const fn bool isEmpty() {
+        return this.meshTrees.length() == 0 && this.colliderTrees.length() == 0 && this.bodyTrees.length() == 0;
+    }
+    public const fn const ref DynamicArray<Subtree> treesAt(const ref string path) {
+        if (path == colliderPath()) { return this.colliderTrees; }
+        if (path == bodyPath()) { return this.bodyTrees; }
+        return this.meshTrees;
+    }
+}
+
+// Each way a record names the component at `path` in `f`, none where the family holds none.
+fn DynamicArray<string> spelled(const ref Family f, const ref string path, const ref Index idx) {
+    foreach (const ref Component c in f.components().iterConst()) { if (c.path() == path) { return spellingsOf(c: c, idx: idx); } }
+    return DynamicArray.empty();
+}
+
+// The trees the component at `path` of `entity`, of family `f`, is laid from, lowest first, a placement's last.
+unsafe fn DynamicArray<Subtree> treesOf(const ref Records r, const ref Family f, const ref Index idx, const ref string path,
+                                        const ref string entity, const ref Placed placed) {
+    LoadRefusals quiet = LoadRefusals.make();
+    DynamicArray<Subtree> trees = r.content().subtreesOf(prefab: entity, spellings: spelled(f: f, path: path, idx: idx), no: quiet);
+    if (entity == placed.entity()) {
+        foreach (const ref Subtree t in placed.treesAt(path: path).iterConst()) {
+            trees.add(item: Subtree.of(file: copy t.file(), subject: copy t.subject(), tree: copy t.tree()));
+        }
+    }
+    return trees;
+}
+
+// The last string `trees` write at `key`, or `none` where none writes one.
+fn string lastWritten(const ref DynamicArray<Subtree> trees, const ref string key, const ref string none) {
+    string last = copy none;
+    foreach (const ref Subtree tree in trees.iterConst()) {
+        Optional<JsonValue> written = tree.tree().get(key: key);
+        match (give written) {
+            case Some(value: j): { match (j) { case String(value: s): { last = copy s; } case _: { } }; }
+            case None: { }
+        };
+    }
+    return last;
+}
+
+// The motion of the `Body` `entity` holds, as the loader lays it: the last `motion` written, dynamic where none is, `Body`'s
+// default.
+unsafe fn string motionIn(const ref Records r, const ref Family f, const ref Index idx, const ref string entity,
+                          const ref Placed placed) {
+    return lastWritten(trees: treesOf(r: r, f: f, idx: idx, path: bodyPath(), entity: entity, placed: placed), key: "motion",
+                       none: "Dynamic");
+}
+
+// The same, as its prefab has it, no placement's laid over it.
+unsafe fn string motionOf(const ref Records r, const ref Family f, const ref Index idx, const ref string entity) {
+    return motionIn(r: r, f: f, idx: idx, entity: entity, placed: Placed.none());
+}
+
+// What is wrong with the `Collider` `entity`, of family `f`, holds, as what follows its subject in a refusal, or "".
+unsafe fn string colliderWrong(const ref Records r, const ref DynamicArray<Family> families, const ref Family f,
+                               const ref Index idx, const ref string entity, const ref Placed placed) {
+    DynamicArray<Subtree> trees = treesOf(r: r, f: f, idx: idx, path: colliderPath(), entity: entity, placed: placed);
+    string shape = lastWritten(trees: trees, key: "shape", none: "");
+    LoadRefusals quiet = LoadRefusals.make();
+    bool named = sourceLifted(path: colliderPath(), trees: trees, shown: "Collider", no: quiet).isModel();
+    DynamicArray<Subtree> drawing = treesOf(r: r, f: f, idx: idx, path: meshPath(), entity: entity, placed: placed);
+    bool drawn = sourceLifted(path: meshPath(), trees: drawing, shown: "Mesh", no: quiet).isModel();
+    // Records the lifts themselves refuse are said where each source is checked (mesh_sources.kama).
+    if (quiet.any()) { return ""; }
+    if (shape.isEmpty() && drawn) {
+        return " holds `Collider` with no `shape`, a unit box its transform scales, beside a `Mesh` drawing a model's mesh: write `\"shape\": \"ConvexHull\"` or `\"shape\": \"TriangleMesh\"` to collide as that mesh, or `\"shape\": \"Box\"` for the box";
+    }
+    if (shape != "ConvexHull" && shape != "TriangleMesh") { return ""; }
+    if (!named && !drawn) {
+        return " holds a `Collider` of shape `" + shape + "`, which is made from a model's mesh, and its entity draws none: have its `Mesh` draw one, as `\"model\": \"models/kit.glb\", \"mesh\": \"crate\"`, or name one beside the shape the same way";
+    }
+    if (shape == "ConvexHull") { return ""; }
+    bool own = !heldAs(fam: f, path: bodyPath()).isEmpty();
+    string body = own ? copy entity : bodyAbove(families: families, entity: entity);
+    foreach (const ref Family b in families.iterConst()) {
+        if (body.isEmpty() || !b.members().contains(item: body)) { continue; }
+        if (motionIn(r: r, f: b, idx: idx, entity: body, placed: placed) != "Dynamic") { continue; }
+        string held = own ? " and a dynamic `Body`" : " under `" + body + "`, whose `Body` is dynamic, so it is a shape of that body";
+        return " holds a `Collider` of shape `TriangleMesh`" + held + ": triangles have no volume, so no mass: make the collider a `ConvexHull`, or the body kinematic, `\"Body\": { \"motion\": \"Kinematic\" }`";
+    }
+    return "";
+}
+
+// The `Collider` of every entity the content makes, its prefabs, their variants and their children.
+unsafe fn void checkColliders(const ref Records r, const ref Index idx, const ref DynamicArray<Family> families, ref Refusals no) {
+    Placed none = Placed.none();
+    foreach (const ref Family f in families.iterConst()) {
+        if (heldAs(fam: f, path: colliderPath()).isEmpty()) { continue; }
+        foreach (const ref string m in f.members().iterConst()) {
+            string wrong = colliderWrong(r: r, families: families, f: f, idx: idx, entity: m, placed: none);
+            if (!wrong.isEmpty()) { no.add(where: r.declOf(entity: m).where(), what: subjectOf(path: m) + wrong); }
+        }
+    }
+}
+
+// Each `Collider` of the tree `p` places, its values laid over its prefab's, of family `of`: one its prefab's own records
+// have wrong is said there, not again for each placement.
+unsafe fn void checkPlacedColliders(const ref Placement p, const ref Family of, const ref Records r, const ref Index idx,
+                                    const ref DynamicArray<Family> families, ref LoadRefusals found) {
+    Placed none = Placed.none();
+    Placed placed = Placed.over(entity: copy p.prefab(), mesh: p.subtreesOf(spellings: spelled(f: of, path: meshPath(), idx: idx)),
+                              collider: p.subtreesOf(spellings: spelled(f: of, path: colliderPath(), idx: idx)),
+                              body: p.subtreesOf(spellings: spelled(f: of, path: bodyPath(), idx: idx)));
+    if (placed.isEmpty()) { return; }
+    foreach (const ref Family f in families.iterConst()) {
+        if (heldAs(fam: f, path: colliderPath()).isEmpty()) { continue; }
+        foreach (const ref string m in f.members().iterConst()) {
+            if (rootOf(path: m) != p.prefab()) { continue; }
+            string wrong = colliderWrong(r: r, families: families, f: f, idx: idx, entity: m, placed: placed);
+            if (wrong.isEmpty() || !colliderWrong(r: r, families: families, f: f, idx: idx, entity: m, placed: none).isEmpty()) { continue; }
+            string child = m == p.prefab() ? "" : ", child `" + m + "`,";
+            found.add(where: p.file(), what: "placement `" + p.placed() + "`" + child + wrong);
+        }
+    }
+}

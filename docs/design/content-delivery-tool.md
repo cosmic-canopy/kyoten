@@ -931,7 +931,8 @@ manifest holds its hash; the id's scheme is still open.
        each a processor's `const ref Assets<K>` names. A processor taking one by `ref` or by value is refused, naming
        `const ref`. A hook taking one is refused: a row's files are sure to have arrived only in a step's processors,
        and a hook runs as a row is made, before the first step's wait, or where a row may be made before its files
-       arrive.
+       arrive. *Amended 2026-12-26* ([physics.md](physics.md) § Decided): since question 28 a row is made only once its
+       tree's files are in, so an `onAdd` hook may take one, and a remove hook and a value hook still may not.
      - **A row's files are wanted as it is made,** by `create_` and `place_`, and each file is asked for once, whichever
        rows name it. The generated `run` hands the platform each source's reader and asks for the start's files after
        `startWorld`.

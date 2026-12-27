@@ -10,7 +10,7 @@
 // step.
 
 import { std::collections::DynamicArray, std::fmt::Parseable, std::fmt::ParseError, Tally, Setup, Ran, read, write, linesAfter, ranAs, check, toTheGame, says, allOf,
-         install, none };
+         install, none, colliderTests };
 
 export { physicalTests };
 
@@ -854,4 +854,7 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
     isize said = occurrences(text: misnamed.said(), part: wal);
     check(t: t, name: "physical: a base's misspelt collision layer is refused once, not again for each variant laid from it",
           ok: said == 1, why: "said ${said} times in: " + misnamed.said());
+
+    // A collider made from a model's mesh (physics.md § Decided, 2026-12-26).
+    colliderTests(t: t, s: s);
 }

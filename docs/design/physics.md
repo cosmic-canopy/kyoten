@@ -1820,15 +1820,65 @@ from the code; decided the same day: § Decided, 2026-12-18, questions 37 and 38
   - **Settled as this part is built,** by the rules, for the owner to object to:
     - A hull is made from every primitive's points; a triangle mesh from the primitives whose topology is `Triangles`.
     - A mirrored scale mirrors the shape made from a mesh; a box is the same either way.
-    - One shape is made for each mesh and kind, and for a hull each density, since Jolt keeps a density in the shape; an
-      entity's scale is its own, through Jolt's `ScaledShape`, as PhysX's `PxMeshScale` is.
+    - One shape is made for each mesh and kind, shared by every body of it. An entity's scale and density are its own,
+      handed over beside the shape: the scale through Jolt's `ScaledShape`, as PhysX's `PxMeshScale` is. Jolt keeps a
+      density in a shape, so its adapter alone makes a hull again for each other density a dynamic body asks.
+    - A triangle mesh's vertices at one place are joined as one, matched exactly. A file splits a corner wherever its
+      normal or its material changes, and Jolt tells a floor's inner edges by the corners two triangles share: over a
+      flat floor of split triangles a crate slid 4.8 m where it slides 8.3 m on a box, thrown 9 cm up. Jolt's own
+      triangle list, which Godot's module uses, joins within 0.1 mm; exact is safe for a model made small and scaled up.
+    - Only a dynamic body takes its mass from its shapes, so a kinematic one may be of triangles, which have none.
+    - **A layer writes a collider's mesh whole,** as a `Mesh`'s source is written: a `from` variant or a placement writing
+      `shape` alone takes its entity's own mesh again, with no `null`, and one writing none of `shape`, `model` and
+      `mesh` keeps what is below it. So a variant that draws another mesh collides as that one, and a collider naming
+      its mesh keeps it whatever is drawn. `model` and `mesh` are written together and beside a hull's or triangles'
+      `shape`; `source`, how a save holds the mesh, is refused in a record.
     - A mesh the backend can make no shape of fails its entity as its hook's refusal does, at load.
     - An add hook may read an asset store, `const ref Assets<K>`: an entity is made only once its files are in
       (content-delivery-tool.md § Decided, 2026-12-21, question 28), so the reason to refuse it has gone. A remove hook
-      and a value hook still may not.
+      and a value hook still may not. A game whose content names no file of the kind holds an empty store of it, with no
+      reader built in.
     - Refused as the game is built: a hull or triangles with no model's mesh to be made from; `"Collider": {}` beside a
       model's mesh, where a unit box is never what was meant, `"shape": "Box"` saying one is; and triangles on a body
       that is `Dynamic`, its own or the one above it. A mod's records are refused as they load.
+  - **Built** (the hundred and fifth session): kama-jolt `a897e0c` (0.1.2), then kyoten `cf7e05b` (the hook's store),
+    `9b1d064` (the module and Jolt's adapter), `3b2fab0` (the joined corners) and the commit this entry is in (records
+    and the tool), with fps's kit on it.
+    - **`@kama/jolt` 0.1.2** adds `Shape.scaled`, Jolt's `ScaledShape`, a shape at a scale of its own on each axis,
+      mirrored where one is below 0, sharing the shape inside.
+    - **`kyoten::physics`:** `Collider` holds its `shape` and its `source`, `Drawn` or `Named`, a model's slot and a
+      mesh's place in it, as a `Mesh`'s source holds them; `PhysicsBackend` gains `makeHull` and `makeTriangles`; and
+      `Physics` keeps each shape made by its model, mesh and kind.
+    - **Records:** `kyoten::content` lifts `model` and `mesh` out of a collider's records with the code that lifts a
+      `Mesh`'s (`liftColliderMesh`), and `Collider.madeFrom` sets the source once every layer of its entity is laid, in
+      a prefab, a variant and a placement alike. An entity waits for the file its collider names as for the one it draws,
+      and a game whose colliders alone name a model reads models.
+    - **What it costs,** the least of nine runs in a release build on the Windows box, each corner joined, the shape and
+      its body made:
+
+      | The kit's piece | Triangles | A hull, native | Triangles, native | A hull, wasm in node | Triangles, wasm in node |
+      |---|---|---|---|---|---|
+      | `crate` | 716 | 0.22 ms | 0.36 ms | 0.33 ms | 0.56 ms |
+      | `barrel` | 904 | 0.25 ms | 0.42 ms | 0.39 ms | 0.67 ms |
+      | `wall` | 264 | 0.16 ms | 0.15 ms | 0.24 ms | 0.17 ms |
+      | `pillar` | 168 | 0.09 ms | 0.09 ms | 0.11 ms | 0.10 ms |
+      | `barrier` | 28 | 0.03 ms | 0.04 ms | 0.02 ms | 0.02 ms |
+      | `yard_floor` | 4,412 | 0.66 ms | 2.20 ms | 1.17 ms | 2.82 ms |
+
+      So fps's five shapes take under a millisecond of its load natively and about one on wasm, and question 40's stopgap
+      is felt from tens of thousands of triangles on, which is KYR-99's.
+    - **fps** (its own repository): the kit's walls and pillars collide as their triangles, its crates, drums and barriers
+      as their hulls, and `solid` and its 36 boxes are gone, 149 lines to 112 (fps `4b9ef4b`). Played by script, natively
+      and on the page in Firefox 160 and Chrome for Testing, to the same pixel column: a wall stops the player where its
+      box did, and a drum walked at off its middle lets the player round its side, where a box stopped it dead.
+    - **Web code:** fps's goes from 960,679 B to 969,820 B, Jolt's hulls, triangle meshes and scaled shapes among it, and
+      the hello cube's from 409,456 B to 409,385 B, each written with its reason.
+    - **Tested,** natively in debug, red first: the engine's cases went from 1,821 to 1,840, one of them for a dynamic
+      body mirrored on Y or Z, turned a half turn from its first step until `2aa8a54`; physics_jolt's from 60 to 68, a
+      character and a crate crossing a flat floor of triangles as they cross a box, and a kinematic lift of triangles
+      carrying a character; the tool's `physical` group, 104, `collider_tests.kama` holding each refusal at build, a
+      variant's and a placement's mesh followed, and a game that draws no model reading the one its collider names; and
+      `example`'s 54, the wall and the drum among them. The refusals at load are among the engine's cases.
 - **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
   [examples.md](examples.md) § Decided, 2026-12-07, its built entry, has the game, its cases and its mutations). What
   it showed of the module:

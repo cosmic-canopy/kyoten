@@ -12,16 +12,20 @@
 //   the stack does not hold refused, naming it (2026-12-22, question 37; assets.kama's `ModelFiles`);
 // - and a mesh the file does not hold, or holds more than once (question 35).
 //
-// Each model a `Mesh` names joins the files the asset manifests list, with its mesh names, which the loader turns a
+// The mesh a `Collider`'s hull or triangles are made from, `"Collider": { "shape": "ConvexHull", "model":
+// "models/kit.glb", "mesh": "crate_hull" }`, is read and checked the same way, through kyoten::content's
+// `liftColliderMesh` (physics.md § Decided, 2026-12-26, question 39); what it asks of its entity is colliders.kama's.
+//
+// Each model either names joins the files the asset manifests list, with its mesh names, which the loader turns a
 // name into its place in the file by, and the files it names; and a game whose records name one reads models, its world
 // keeping a store of them (`drawModels`).
 
 import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::content::LoadRefusals,
          kyoten::content::Subtree, kyoten::content::Placement, kyoten::content::liftMeshSource,
-         kyoten::content::LiftedSource, kyoten::content::meshNamed, Records, Index, Refusals, Family, Component,
-         spellingsOf, shownName, addOnce, AssetSources, NamedFiles, ModelFiles, findFile, extensionsOr };
+         kyoten::content::liftColliderMesh, kyoten::content::LiftedSource, kyoten::content::meshNamed, Records, Index, Refusals, Family, Component,
+         spellingsOf, shownName, addOnce, AssetSources, NamedFiles, ModelFiles, findFile, extensionsOr, colliderPath };
 
-export { meshPath, modelPath, holdsMesh, checkMeshSources, checkPlacedMeshSources };
+export { meshPath, modelPath, holdsMesh, holdsCollider, sourceLifted, checkMeshSources, checkPlacedMeshSources };
 
 // The component a record writes what an entity draws in, and the kind of file a model is.
 fn string meshPath() { return "kyoten::frame::Mesh"; }
@@ -35,8 +39,26 @@ fn bool holdsMesh(const ref Family f) {
     return false;
 }
 
-// A `Mesh`'s lifted source checked as the loader resolves it: a model found through the stack's sources, highest first,
-// read for its mesh names, and its mesh named among them, each refusal into `found`.
+// Whether a family holds a `Collider`, whose mesh its prefab and placement functions lift.
+fn bool holdsCollider(const ref Family f) {
+    foreach (const ref Component c in f.components().iterConst()) {
+        if (c.path() == colliderPath()) { return true; }
+    }
+    return false;
+}
+
+// Whether records name a model's mesh in `c`: a `Mesh`, and a `Collider`.
+fn bool namesMesh(const ref Component c) { return c.path() == meshPath() || c.path() == colliderPath(); }
+
+// The source `trees` write of the component at `path`, lifted as the loader lifts it: a `Mesh`'s, or a `Collider`'s mesh.
+unsafe fn LiftedSource sourceLifted(const ref string path, ref DynamicArray<Subtree> trees, const ref string shown,
+                                    ref LoadRefusals no) {
+    if (path == colliderPath()) { return liftColliderMesh(trees: trees, component: shown, no: no); }
+    return liftMeshSource(trees: trees, component: shown, no: no);
+}
+
+// A `Mesh`'s lifted source, or a `Collider`'s, checked as the loader resolves it: a model found through the stack's
+// sources, highest first, read for its mesh names, and its mesh named among them, each refusal into `found`.
 unsafe fn void checkSource(const ref LiftedSource lifted, const ref Index idx, const ref AssetSources sources,
                            ref ModelFiles models, ref NamedFiles named, ref LoadRefusals found) {
     if (!lifted.isModel()) { return; }
@@ -58,22 +80,22 @@ unsafe fn void checkSource(const ref LiftedSource lifted, const ref Index idx, c
     };
 }
 
-// The `Mesh` of every entity the content makes, its prefabs, their variants and their children, as records write it,
-// each refusal said once: a variant's chain lays its base's trees again.
+// The `Mesh` and the `Collider` of every entity the content makes, its prefabs, their variants and their children, as
+// records write them, each refusal said once: a variant's chain lays its base's trees again.
 unsafe fn void checkMeshSources(const ref Records r, const ref Index idx, const ref DynamicArray<Family> families,
                                 const ref AssetSources sources, ref ModelFiles models, ref NamedFiles named,
                                 ref Refusals no) {
     SortedMap<string, bool> said = SortedMap.empty();
     foreach (const ref Family f in families.iterConst()) {
         foreach (const ref Component c in f.components().iterConst()) {
-            if (c.path() != meshPath()) { continue; }
+            if (!namesMesh(c: c)) { continue; }
             string shown = shownName(c: c, idx: idx);
             DynamicArray<string> spellings = spellingsOf(c: c, idx: idx);
             foreach (const ref string e in f.members().iterConst()) {
                 LoadRefusals quiet = LoadRefusals.make();
                 DynamicArray<Subtree> trees = r.content().subtreesOf(prefab: e, spellings: spellings, no: quiet);
                 LoadRefusals found = LoadRefusals.make();
-                LiftedSource lifted = liftMeshSource(trees: trees, component: shown, no: found);
+                LiftedSource lifted = sourceLifted(path: c.path(), trees: trees, shown: shown, no: found);
                 checkSource(lifted: lifted, idx: idx, sources: sources, models: models, named: named, found: found);
                 addOnce(found: found, said: said, no: no);
             }
@@ -81,14 +103,14 @@ unsafe fn void checkMeshSources(const ref Records r, const ref Index idx, const 
     }
 }
 
-// The `Mesh` a placement's values write, read as the loader's `lay_` function reads it.
+// The `Mesh` and the `Collider` a placement's values write, read as the loader's `lay_` function reads it.
 unsafe fn void checkPlacedMeshSources(const ref Placement p, const ref Family f, const ref Index idx,
                                       const ref AssetSources sources, ref ModelFiles models, ref NamedFiles named,
                                       ref LoadRefusals found) {
     foreach (const ref Component c in f.components().iterConst()) {
-        if (c.path() != meshPath()) { continue; }
+        if (!namesMesh(c: c)) { continue; }
         DynamicArray<Subtree> trees = p.subtreesOf(spellings: spellingsOf(c: c, idx: idx));
-        LiftedSource lifted = liftMeshSource(trees: trees, component: shownName(c: c, idx: idx), no: found);
+        LiftedSource lifted = sourceLifted(path: c.path(), trees: trees, shown: shownName(c: c, idx: idx), no: found);
         checkSource(lifted: lifted, idx: idx, sources: sources, models: models, named: named, found: found);
     }
 }

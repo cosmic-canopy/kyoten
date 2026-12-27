@@ -39,9 +39,7 @@ import { kyoten::records::Phase, kyoten::records::Store, kyoten::records::Blend,
          ParamEntry, CtorEntry, FieldEntry, Family, Component, AssetField, Refusals, Manifest, Dependency, Kama,
          readManifest, libraryAdditive, inModule, lastOf, moduleOfPath, rootRecordsFile,
          transformInterface, worldTransform, relativeTransform, isTransformKind, heldAs, childOf, colliderPath, bodyPath,
-         bodyAbove, kyoten::content::subjectOf,
-         kyoten::content::parentOf, familiesFor, spellingsOf, kyoten::content::LoadRefusals, kyoten::content::Subtree,
-         std::serialization::text::json::JsonValue };
+         bodyAbove, motionOf, kyoten::content::subjectOf, kyoten::content::parentOf, familiesFor };
 
 export { Access, Param, Processor, HookOn, Hook, Group, Schedule, buildSchedule, drawModels, checkSums, phaseName,
          refuseMovingColliders, refuseShapelessBodies, refuseDynamicChildren };
@@ -2164,24 +2162,11 @@ fn void refuseShapelessBodies(const ref Records r, const ref DynamicArray<Family
 // relative child is refused at build, naming the fix. Its motion is read as the loader lays it, its chain's base first
 // and each entity's layers lowest first, the last `motion` written winning, and dynamic where none is, `Body`'s default.
 // A placement sets its prefab's own values, and a prefab's base entity is never a relative child.
-fn void refuseDynamicChildren(const ref Records r, const ref DynamicArray<Family> families, const ref Index idx, ref Refusals no) {
+unsafe fn void refuseDynamicChildren(const ref Records r, const ref DynamicArray<Family> families, const ref Index idx, ref Refusals no) {
     foreach (const ref Family f in families.iterConst()) {
         if (heldAs(fam: f, path: bodyPath()).isEmpty() || heldAs(fam: f, path: relativeTransform()).isEmpty()) { continue; }
-        DynamicArray<string> spellings = DynamicArray.empty();
-        foreach (const ref Component c in f.components().iterConst()) {
-            if (c.path() == bodyPath()) { spellings = spellingsOf(c: c, idx: idx); }
-        }
         foreach (const ref string m in f.members().iterConst()) {
-            LoadRefusals quiet = LoadRefusals.make();
-            DynamicArray<Subtree> trees = r.content().subtreesOf(prefab: m, spellings: spellings, no: quiet);
-            string motion = "Dynamic";
-            foreach (const ref Subtree tree in trees.iterConst()) {
-                Optional<JsonValue> written = tree.tree().get(key: "motion");
-                match (give written) {
-                    case Some(value: j): { match (j) { case String(value: named): { motion = copy named; } case _: { } }; }
-                    case None: { }
-                };
-            }
+            string motion = motionOf(r: r, f: f, idx: idx, entity: m);
             if (motion != "Dynamic") { continue; }
             string where = copy r.declOf(entity: m).where();
             string subject = subjectOf(path: m);

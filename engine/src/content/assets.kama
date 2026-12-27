@@ -13,7 +13,8 @@
 //   `kyoten generate`, since a record edited after it names a file no manifest lists.
 // - **A `Mesh`'s source** is set from what its records wrote, `meshSourceOf`: a model's path to its file's slot, and a
 //   mesh's name to its place in the file through the manifest's mesh names, `meshNamed`, which the build refuses by too
-//   (2026-12-23, question 41).
+//   (2026-12-23, question 41). The mesh a `Collider` names is resolved the same way, `modelMeshNamed` (physics.md
+//   § Decided, 2026-12-26, question 39).
 
 import { std::collections::DynamicArray, std::collections::SortedMap, std::memory::Owned,
          std::serialization::text::json::JsonValue, std::serialization::text::json::deserializeJsonBuffer,
@@ -22,7 +23,7 @@ import { std::collections::DynamicArray, std::collections::SortedMap, std::memor
          LiftedSource, readTree, listed };
 
 export { assetPathRefusal, ManifestEntry, AssetManifest, manifestOf, readManifest, AssetTable, assetNamed, meshNamed,
-         meshSourceOf, meshShapeOf };
+         meshSourceOf, meshShapeOf, modelMeshNamed, noModelMesh };
 
 // Why `path` is no path of a file inside a content folder, as a clause a refusal ends with ("which starts with `/`:
 // …"), or "" when it is one. `path` is not empty: an empty one is refused before it is read.
@@ -339,25 +340,41 @@ fn Mesh meshSourceOf(const ref LiftedSource lifted, const ref AssetTable table, 
         laid.source = MeshSource::Shape(shape: lifted.shape());
         return laid;
     }
-    Asset<Model> file = assetNamed::<Model>(table: table, lifted: lifted.model(), no: no);
-    if (file.slot() == Asset::<Model>::noneSlot) { return laid; }
-    Optional<uint32> place = meshNamed(meshes: table.meshesAt(slot: file.slot()), model: lifted.model(), mesh: lifted.mesh(),
-                                       no: no);
-    match (place) {
-        case Some(value: at): { laid.source = MeshSource::Model(model: file, mesh: at); }
-        case None: { }
-    };
+    Optional<MeshSource> named = modelMeshNamed(lifted: lifted, table: table, no: no);
+    match (named) { case Some(value: source): { laid.source = source; } case None: { } };
     return laid;
 }
 
-// The same, for a game whose build read no model, since none of its own records named one: a shape set, and a model's
-// mesh, which a mod's records may write, refused where it was written, since the game holds no store of models to draw
-// it from.
-fn Mesh meshShapeOf(const ref LiftedSource lifted, Mesh laid, ref LoadRefusals no) {
-    if (lifted.isNone()) { return laid; }
+// The model's mesh `lifted` names, as its file's slot in `table` and the mesh's place in the file, which a `Mesh` draws and
+// a `Collider` is made from: None where it names none, and refused where it was written for a file the table lacks or a mesh
+// the file does not hold once.
+fn Optional<MeshSource> modelMeshNamed(const ref LiftedSource lifted, const ref AssetTable table, ref LoadRefusals no) {
+    if (!lifted.isModel()) { return Optional::None; }
+    Asset<Model> file = assetNamed::<Model>(table: table, lifted: lifted.model(), no: no);
+    if (file.slot() == Asset::<Model>::noneSlot) { return Optional::None; }
+    Optional<uint32> place = meshNamed(meshes: table.meshesAt(slot: file.slot()), model: lifted.model(), mesh: lifted.mesh(),
+                                       no: no);
+    return match (place) {
+        case Some(value: at): Optional::Some(value: MeshSource::Model(model: file, mesh: at));
+        case None: Optional::None;
+    };
+}
+
+// The same, for a game whose build read no model, since none of its own records named one: None, and a model's mesh, which
+// a mod's records may name, refused where it was written, since the game holds no store of models.
+fn Optional<MeshSource> noModelMesh(const ref LiftedSource lifted, ref LoadRefusals no) {
     if (lifted.isModel()) {
         no.add(where: lifted.model().file(), what: lifted.model().said() + " names `" + lifted.model().name()
                                                    + "`, a model, and this game reads none, since none of its own records named one as it was built: name a model in its records, and build it again");
+    }
+    return Optional::None;
+}
+
+// `meshSourceOf` for a game whose build read no model: a shape set, and a model's mesh refused as `noModelMesh` refuses it.
+fn Mesh meshShapeOf(const ref LiftedSource lifted, Mesh laid, ref LoadRefusals no) {
+    if (lifted.isNone()) { return laid; }
+    if (lifted.isModel()) {
+        Optional<MeshSource> none = noModelMesh(lifted: lifted, no: no);
         return laid;
     }
     laid.source = MeshSource::Shape(shape: lifted.shape());

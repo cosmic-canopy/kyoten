@@ -39,7 +39,7 @@ import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::co
          headerLine, typeCase, Family, Component, Index, HandleField, AssetField, ImportSet, Schedule, spellingsOf, worldSpellingsOf,
          shownName, worldTypeIn, addHooksIn, identOf, childOf, worldTransform, relativeTransform, heldHandles,
          handleTargets, treeOf, holdsCollisionLayer, collisionLayerPath, collisionLayerKey, physicsWorldPath, heldAs,
-         colliderPath, bodyPath, shapeOfPath, bodyAbove, meshPath, holdsMesh };
+         colliderPath, bodyPath, shapeOfPath, bodyAbove, meshPath, holdsMesh, holdsCollider };
 
 export { loaderKama, loaderFile };
 
@@ -96,11 +96,12 @@ fn isize publicAssets(const ref Component c, const ref Index idx) {
     return n;
 }
 
-// Whether a family's components hold an `Asset` field the loader sets, or a `Mesh` whose model it turns to its file,
-// when a record draws a model's mesh (content-delivery-tool.md § Decided, 2026-12-23, question 41).
+// Whether a family's components hold an `Asset` field the loader sets, or a `Mesh` or a `Collider` whose model it turns to
+// its file, when a record names a model's mesh (content-delivery-tool.md § Decided, 2026-12-23, question 41; physics.md
+// § Decided, 2026-12-26, question 39).
 fn bool heldAssets(const ref Family f, const ref Index idx, const ref Schedule s) {
     foreach (const ref Component c in f.components().iterConst()) { if (publicAssets(c: c, idx: idx) > 0) { return true; } }
-    return s.drawsModels() && holdsMesh(f: f);
+    return s.drawsModels() && (holdsMesh(f: f) || holdsCollider(f: f));
 }
 
 // Whether any family does, so the loader reads each source's asset manifest and hands its table down.
@@ -109,12 +110,14 @@ fn bool anyAssets(const ref DynamicArray<Family> families, const ref Index idx, 
     return false;
 }
 
-// The lines that lift a `Mesh`'s source out of its trees, `trees_<field>`, before the strict reader reads them: a
-// shape's name, or a model's path and one of its meshes' names, each layer writing one writing it whole.
+// The lines that lift a `Mesh`'s source, or the mesh a `Collider` is made from, out of its trees, `trees_<field>`, before the
+// strict reader reads them: a model's path and one of its meshes' names, or for a `Mesh` a shape's name, each layer writing
+// one writing it whole.
 fn string sourceLift(const ref Component c, const ref string trees, const ref string shown) {
     string t = "";
     if (trees != "trees_" + c.field()) { t = t + "    DynamicArray<Subtree> trees_" + c.field() + " = " + trees + ";\n"; }
-    t = t + "    LiftedSource source_" + c.field() + " = liftMeshSource(trees: trees_" + c.field() + ", component: "
+    string lifts = c.path() == meshPath() ? "liftMeshSource" : "liftColliderMesh";
+    t = t + "    LiftedSource source_" + c.field() + " = " + lifts + "(trees: trees_" + c.field() + ", component: "
         + literal(s: shown) + ", no: no);\n";
     return t;
 }
@@ -126,6 +129,22 @@ fn string sourceLine(const ref string field, const ref string into, const ref Sc
         return "    " + into + " = meshSourceOf(lifted: source_" + field + ", table: assets, laid: " + into + ", no: no);\n";
     }
     return "    " + into + " = meshShapeOf(lifted: source_" + field + ", laid: " + into + ", no: no);\n";
+}
+
+// The lines that set what a family's `Collider` is made from, once every layer of its entity is laid (physics.md § Decided,
+// 2026-12-26, question 39), each component in `into` and its field, so a variant or a placement drawing another mesh
+// collides as that one: the mesh its records name, lifted as `source_<field>`, else the one its entity's `Mesh` draws. In
+// a game reading no model, one a mod's records name is refused.
+fn string colliderLines(const ref Family f, const ref string into, const ref Schedule s) {
+    string field = fieldOf(f: f, path: colliderPath());
+    if (field.isEmpty()) { return ""; }
+    if (!s.drawsModels()) {
+        return "    Optional<MeshSource> none_" + field + " = noModelMesh(lifted: source_" + field + ", no: no);\n";
+    }
+    string mesh = fieldOf(f: f, path: meshPath());
+    string drawn = mesh.isEmpty() ? "Optional::None" : "Optional::Some(value: " + into + mesh + ".source)";
+    return "    " + into + field + " = " + into + field + ".madeFrom(written: !source_" + field + ".isNone(), named: modelMeshNamed(lifted: source_"
+        + field + ", table: assets, no: no), drawn: " + drawn + ");\n";
 }
 
 // The lines that lift each `Asset` field of `c` out of its trees, `trees_<field>`, before the strict reader reads them,
@@ -456,6 +475,16 @@ fn bool loaderImports(ref ImportSet names, const ref string game, const ref Dyna
         names.add(path: "kyoten::content::LiftedSource");
         names.add(path: s.drawsModels() ? "kyoten::content::meshSourceOf" : "kyoten::content::meshShapeOf");
     }
+    // The mesh a `Collider` is made from, the same (physics.md § Decided, 2026-12-26, question 39).
+    bool colliders = false;
+    foreach (const ref Family f in families.iterConst()) { if (holdsCollider(f: f)) { colliders = true; } }
+    if (colliders) {
+        names.add(path: "kyoten::content::Subtree");
+        names.add(path: "kyoten::content::liftColliderMesh");
+        names.add(path: "kyoten::content::LiftedSource");
+        names.add(path: s.drawsModels() ? "kyoten::content::modelMeshNamed" : "kyoten::content::noModelMesh");
+        if (!s.drawsModels()) { names.add(path: "kyoten::frame::MeshSource"); }
+    }
     // A child's place is composed as it is made, under its nearest ancestor that has a transform.
     foreach (const ref string e in entities.iterConst()) {
         if (!placedAbove(families: families, entity: e)) { continue; }
@@ -642,8 +671,9 @@ fn string loaderPrefabFns(const ref ImportSet names, const ref string game, cons
                     + literal(s: collisionLayerKey()) + ", component: " + literal(s: shown) + ", no: no);\n";
                 trees = "trees_" + c.field();
             }
-            // A `Mesh`'s source, lifted out of its trees before the strict reader reads them, and set once it has.
-            if (c.path() == meshPath()) {
+            // A `Mesh`'s source, lifted out of its trees before the strict reader reads them, and set once it has; and the
+            // mesh a `Collider` is made from, set once every component is laid.
+            if (c.path() == meshPath() || c.path() == colliderPath()) {
                 t = t + sourceLift(c: c, trees: trees, shown: shown);
                 trees = "trees_" + c.field();
             }
@@ -667,6 +697,7 @@ fn string loaderPrefabFns(const ref ImportSet names, const ref string game, cons
                 + ") { case Some(value: v): v; case None: { return Optional::None; } };\n";
             t = t + assetSets(names: names, c: c, idx: idx, into: "v_" + c.field(), placed: false);
         }
+        t = t + colliderLines(f: f, into: "v_", s: s);
         if (targeted) {
             t = t + "    " + ty + " made = " + ty + ".of(" + args + ");\n";
             t = t + targets;
@@ -834,7 +865,7 @@ fn string loaderMakeAndPlace(const ref ImportSet names, const ref string game, c
             }
             // A source the placement writes switches what it draws, whole; one it leaves out keeps its prefab's.
             bool sourced = c.path() == meshPath();
-            if (sourced) {
+            if (sourced || c.path() == colliderPath()) {
                 t = t + sourceLift(c: c, trees: trees, shown: shown);
                 trees = "trees_" + c.field();
             }
@@ -843,6 +874,7 @@ fn string loaderMakeAndPlace(const ref ImportSet names, const ref string game, c
             if (sourced) { t = t + sourceLine(field: c.field(), into: "row." + c.field(), s: s); }
             t = t + assetSets(names: names, c: c, idx: idx, into: "row." + c.field(), placed: true);
         }
+        t = t + colliderLines(f: f, into: "row.", s: s);
         t = t + "    return row;\n";
         t = t + "}\n\n";
     }

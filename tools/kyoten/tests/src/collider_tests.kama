@@ -1,0 +1,158 @@
+// A `Collider` made from a model's mesh, through the tool (physics.md § Decided, 2026-12-26, questions 39 and 41), run on
+// `physical`, whose fake backend prints each hull and triangle mesh it is asked to make. Its records are written over for a
+// run, then put back:
+//
+// - a hull or triangles are made from the mesh an entity draws, a variant's and a placement's laid over it, or from the one
+//   the collider names; each mesh's shape is made once and shared, each body at its own scale;
+// - a model only a collider names is a file its entity waits for, in a game drawing no model at all too;
+// - and `kyoten generate` refuses a collider with no mesh to be made from, one writing no shape beside a model's mesh, and
+//   triangles on a dynamic body, each as the loader lays it, a placement's values among them, naming its fix.
+
+import { std::collections::DynamicArray, Tally, Setup, Ran, read, write, linesAfter, ranAs, check, toTheGame, says, allOf, none };
+
+export { colliderTests };
+
+fn DynamicArray<string> colliderOptions() {
+    DynamicArray<string> o = DynamicArray.empty();
+    o.add(item: "--no-window");
+    o.add(item: "--no-draw");
+    o.add(item: "--fixed-fps");
+    o.add(item: "60");
+    o.add(item: "--quit-after");
+    o.add(item: "2");
+    return o;
+}
+
+// `kit.glb`'s mesh `name`, as a record names it.
+fn string kit(string name) { return "\"model\": \"models/kit.glb\", \"mesh\": \"" + name + "\""; }
+
+// A crate colliding as the hull of the mesh it draws; `drum`, a variant drawing the barrel; `rock`, which draws a crate and
+// collides as the barrel; and `cask`, which draws nothing and collides as the triangles of a barrel in `hulls.glb`, a file
+// nothing else names.
+fn string meshRecord() {
+    return "{ \"prefabs\": {\n"
+        + "    \"crate\": { \"Mesh\": { " + kit(name: "crate") + " }, \"Collider\": { \"shape\": \"ConvexHull\" } },\n"
+        + "    \"drum\": { \"from\": \"crate\", \"Mesh\": { " + kit(name: "barrel") + " } },\n"
+        + "    \"rock\": { \"Mesh\": { " + kit(name: "crate") + " }, \"Collider\": { \"shape\": \"ConvexHull\", " + kit(name: "barrel") + " } },\n"
+        + "    \"cask\": { \"Collider\": { \"shape\": \"TriangleMesh\", \"model\": \"models/hulls.glb\", \"mesh\": \"barrel\" } } },\n"
+        + "  \"world\": { \"Physics\": { \"bodies\": 16 } } }\n";
+}
+
+// A placement of `prefab` `x` metres along X, `values` its other values, each after a comma.
+fn string placed(string name, string prefab, string x, string values) {
+    return "    \"" + name + "\": { \"prefab\": \"" + prefab + "\", \"values\": { \"WorldTransform\": { \"position\": { \"x\": " + x + " } }" + values + " } }";
+}
+
+// Each of those placed, a metre apart: a crate at its own size, one twice as big and mirrored on X, the drum, the rock, the
+// cask, a crate drawing the plank, a rock drawing it, and a crate whose collider is a box.
+fn string meshScene() {
+    return "{ \"place\": {\n"
+        + placed(name: "a", prefab: "crate", x: "0", values: "") + ",\n"
+        + "    \"b\": { \"prefab\": \"crate\", \"values\": { \"WorldTransform\": { \"position\": { \"x\": 1 }, \"scale\": { \"x\": -2, \"y\": 2, \"z\": 2 } } } },\n"
+        + placed(name: "c", prefab: "drum", x: "2", values: "") + ",\n"
+        + placed(name: "d", prefab: "rock", x: "3", values: "") + ",\n"
+        + placed(name: "e", prefab: "cask", x: "4", values: "") + ",\n"
+        + placed(name: "f", prefab: "crate", x: "5", values: ", \"Mesh\": { " + kit(name: "plank") + " }") + ",\n"
+        + placed(name: "g", prefab: "rock", x: "6", values: ", \"Mesh\": { " + kit(name: "plank") + " }") + ",\n"
+        + placed(name: "h", prefab: "crate", x: "7", values: ", \"Collider\": { \"shape\": \"Box\" }") + " } }\n";
+}
+
+// Colliders each refused at build, and beside them ones that are not: `told`, a box said to be one, and `lift`, triangles
+// on a kinematic body.
+fn string wrongRecord() {
+    return "{ \"prefabs\": {\n"
+        + "    \"crate\": { \"Mesh\": { " + kit(name: "crate") + " }, \"Collider\": { \"shape\": \"ConvexHull\" } },\n"
+        + "    \"bare\": { \"Collider\": { \"shape\": \"ConvexHull\" } },\n"
+        + "    \"boxed\": { \"Mesh\": { \"shape\": \"Box\" }, \"Collider\": { \"shape\": \"TriangleMesh\" } },\n"
+        + "    \"silent\": { \"Mesh\": { " + kit(name: "crate") + " }, \"Collider\": {} },\n"
+        + "    \"told\": { \"Mesh\": { " + kit(name: "crate") + " }, \"Collider\": { \"shape\": \"Box\" } },\n"
+        + "    \"lift\": { \"Mesh\": { " + kit(name: "crate") + " }, \"Collider\": { \"shape\": \"TriangleMesh\" }, \"Body\": { \"motion\": \"Kinematic\" } },\n"
+        + "    \"loose\": { \"from\": \"lift\", \"Body\": { \"motion\": \"Dynamic\" } },\n"
+        + "    \"cart\": { \"Body\": {}, \"children\": { \"bed\": { \"RelativeTransform\": {}, \"Mesh\": { " + kit(name: "crate") + " }, \"Collider\": { \"shape\": \"TriangleMesh\" } } } },\n"
+        + "    \"typo\": { \"Collider\": { \"shape\": \"ConvexHull\", " + kit(name: "barel") + " } },\n"
+        + "    \"half\": { \"Collider\": { \"shape\": \"ConvexHull\", \"model\": \"models/kit.glb\" } } },\n"
+        + "  \"world\": { \"Physics\": { \"bodies\": 16 } } }\n";
+}
+
+// Placements whose own values make a collider wrong, and `p`, which places one its prefab's records have wrong.
+fn string wrongScene() {
+    return "{ \"place\": {\n"
+        + placed(name: "m", prefab: "lift", x: "0", values: ", \"Body\": { \"motion\": \"Dynamic\" }") + ",\n"
+        + placed(name: "n", prefab: "crate", x: "1", values: ", \"Mesh\": { \"shape\": \"Box\" }") + ",\n"
+        + placed(name: "o", prefab: "crate", x: "2", values: ", \"Collider\": { \"shape\": \"ConvexHull\", " + kit(name: "barel") + " }") + ",\n"
+        + placed(name: "p", prefab: "silent", x: "3", values: ", \"Mesh\": { " + kit(name: "barrel") + " }") + ",\n"
+        + placed(name: "q", prefab: "lift", x: "4", values: "") + " } }\n";
+}
+
+// Each line of `lines` in turn, as a failure shows them.
+fn string joined(const ref DynamicArray<string> lines) {
+    string all = "";
+    foreach (const ref string l in lines.iterConst()) { all = all + l + "; "; }
+    return all;
+}
+
+unsafe fn void colliderTests(ref Tally t, ref Setup s) {
+    string record = s.fixture(at: "physical/content/physical.records.json");
+    string scene = s.fixture(at: "physical/content/scenes/hello/zone.0.0.records.json");
+    string records = read(path: record);
+    string places = read(path: scene);
+
+    write(path: record, text: meshRecord());
+    write(path: scene, text: meshScene());
+    DynamicArray<string> debug = DynamicArray.empty();
+    Ran r = s.kyoten(command: "run", game: "physical", more: toTheGame(flags: give debug, options: colliderOptions()));
+    ranAs(t: t, name: "physical, colliders from meshes: natively, debug: the run ends with 0", r: r, want: 0, says: "");
+    string made = joined(lines: linesAfter(text: r.said(), prefix: "mesh shape: "));
+    check(t: t, name: "physical: each mesh's shape is made once, however many entities collide as it: the crate's, the barrel's and the plank's hulls, of every primitive's points, and `hulls.glb`'s barrel as triangles, a file its collider alone names",
+          ok: made == "1 a hull of 24 points; 2 a hull of 48 points; 3 of 24 triangles, 16 vertices; 4 a hull of 24 points; ",
+          why: "made: " + made + " in: " + r.said());
+    string of = joined(lines: linesAfter(text: r.said(), prefix: "static of a mesh: "));
+    check(t: t, name: "physical: a hull is made from the mesh its entity draws, a variant's and a placement's drawing another colliding as that one, and one naming a mesh keeps it whatever is drawn, each body at its entity's scale",
+          ok: of == "at 0 0 0 shape 1 scale 100 100 100; at 100 0 0 shape 1 scale -200 200 200; at 200 0 0 shape 2 scale 100 100 100; at 300 0 0 shape 2 scale 100 100 100; at 400 0 0 shape 3 scale 100 100 100; at 500 0 0 shape 4 scale 100 100 100; at 600 0 0 shape 2 scale 100 100 100; ",
+          why: "made: " + of);
+    DynamicArray<string> statics = linesAfter(text: r.said(), prefix: "static: at ");
+    string all = joined(lines: statics);
+    check(t: t, name: "physical: a placement writing `Box` over a hull collides as a box", ok: statics.length() == 8 && statics[7] == "700 0 0",
+          why: "eight static bodies wanted, the last at 700 0 0 of no mesh: " + all);
+
+    // A game that draws no model, its collider alone naming one, reads it all the same.
+    write(path: record, text: "{ \"prefabs\": { \"cask\": { \"Collider\": { \"shape\": \"TriangleMesh\", \"model\": \"models/hulls.glb\", \"mesh\": \"barrel\" } } } }\n");
+    write(path: scene, text: "{ \"place\": {\n" + placed(name: "e", prefab: "cask", x: "4", values: "") + " } }\n");
+    DynamicArray<string> again = DynamicArray.empty();
+    Ran only = s.kyoten(command: "run", game: "physical", more: toTheGame(flags: give again, options: colliderOptions()));
+    ranAs(t: t, name: "physical, a model only a collider names: natively, debug: the run ends with 0", r: only, want: 0, says: "");
+    string alone = joined(lines: linesAfter(text: only.said(), prefix: "static of a mesh: "));
+    check(t: t, name: "physical: a game drawing no model reads the one its collider names, its entity made once the file is in",
+          ok: alone == "at 400 0 0 shape 1 scale 100 100 100; ", why: "made: " + alone + " in: " + only.said());
+
+    write(path: record, text: wrongRecord());
+    write(path: scene, text: wrongScene());
+    Ran wrong = s.kyoten(command: "generate", game: "physical", more: none());
+    write(path: scene, text: places);
+    write(path: record, text: records);
+    ranAs(t: t, name: "physical: colliders their entities cannot have are refused at build", r: wrong, want: 1, says: "");
+    string at = "content/physical.records.json: ";
+    string from = "content/scenes/hello/zone.0.0.records.json: ";
+    string noMesh = "which is made from a model's mesh, and its entity draws none: have its `Mesh` draw one, as `\"model\": \"models/kit.glb\", \"mesh\": \"crate\"`, or name one beside the shape the same way";
+    says(t: t, name: "physical: a hull or triangles with no model's mesh, its entity drawing nothing or a built-in shape, are refused, naming both ways to give one", r: wrong,
+         words: allOf(a: at + "prefab `bare` holds a `Collider` of shape `ConvexHull`, " + noMesh,
+                      b: at + "prefab `boxed` holds a `Collider` of shape `TriangleMesh`, " + noMesh, c: ""));
+    says(t: t, name: "physical: a collider writing no shape beside a model's mesh is refused, naming the three it may write", r: wrong,
+         words: allOf(a: at + "prefab `silent` holds `Collider` with no `shape`, a unit box its transform scales, beside a `Mesh` drawing a model's mesh: write `\"shape\": \"ConvexHull\"` or `\"shape\": \"TriangleMesh\"` to collide as that mesh, or `\"shape\": \"Box\"` for the box",
+                      b: "", c: ""));
+    string volume = ": triangles have no volume, so no mass: make the collider a `ConvexHull`, or the body kinematic, `\"Body\": { \"motion\": \"Kinematic\" }`";
+    says(t: t, name: "physical: triangles on a dynamic body are refused, a variant's motion laid over its base's, and a child's under the body whose shape it is", r: wrong,
+         words: allOf(a: at + "prefab `loose` holds a `Collider` of shape `TriangleMesh` and a dynamic `Body`" + volume,
+                      b: at + "child `cart/bed` holds a `Collider` of shape `TriangleMesh` under `cart`, whose `Body` is dynamic, so it is a shape of that body" + volume,
+                      c: ""));
+    says(t: t, name: "physical: a collider's mesh is checked as a `Mesh`'s is: one the file does not hold, and a model with no mesh", r: wrong,
+         words: allOf(a: at + "prefab `typo`, `Collider`: `mesh` names `barel`, which `models/kit.glb` does not hold: its meshes are `crate`, `barrel`, `plank` and `dust`",
+                      b: at + "prefab `half`, `Collider`: `model` names a file without `mesh`", c: ""));
+    says(t: t, name: "physical: a placement's values laid over its prefab's are refused where they make its collider wrong, naming the placement", r: wrong,
+         words: allOf(a: from + "placement `m` holds a `Collider` of shape `TriangleMesh` and a dynamic `Body`" + volume,
+                      b: from + "placement `n` holds a `Collider` of shape `ConvexHull`, " + noMesh,
+                      c: from + "placement `o`, `Collider`: `mesh` names `barel`, which `models/kit.glb` does not hold"));
+    check(t: t, name: "physical: a box said to be one beside a model's mesh, triangles on a kinematic body, and a placement of a collider refused in its prefab are not refused",
+          ok: !wrong.says(what: "prefab `told`") && !wrong.says(what: "prefab `lift`") && !wrong.says(what: "placement `p`") && !wrong.says(what: "placement `q`"),
+          why: wrong.said());
+}

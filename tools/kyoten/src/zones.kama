@@ -9,7 +9,7 @@ import { std::collections::DynamicArray, std::io::IoError, std::memory::Owned, s
          kyoten::content::ContentSource, kyoten::content::FolderSource, kyoten::content::LayerStack,
          kyoten::content::Content, kyoten::content::Placement, kyoten::content::LoadRefusals,
          kyoten::content::readScene, Manifest, Records, Family, Component, Index, Refusals, spellingsOf, checkPlacedHandles,
-         checkPlacedCollisionLayers, checkPlacedAssets, checkPlacedMeshSources, AssetSources, NamedFiles, ModelFiles };
+         checkPlacedCollisionLayers, checkPlacedAssets, checkPlacedMeshSources, checkPlacedColliders, AssetSources, NamedFiles, ModelFiles };
 
 export { checkZones };
 
@@ -39,6 +39,7 @@ unsafe fn void checkZones(const ref Manifest game, const ref Records r, const re
             checkPlacedHandles(p: p, f: f, r: r, idx: idx, found: found);
             checkPlacedAssets(p: p, f: f, idx: idx, sources: sources, models: models, named: named, found: found);
             checkPlacedMeshSources(p: p, f: f, idx: idx, sources: sources, models: models, named: named, found: found);
+            checkPlacedColliders(p: p, of: f, r: r, idx: idx, families: families, found: found);
             checkPlacedCollisionLayers(p: p, f: f, r: r, idx: idx, found: found);
         }
     }

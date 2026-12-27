@@ -12,7 +12,7 @@ import { std::memory::Owned, std::collections::DynamicArray, std::serialization:
          assetPathRefusal };
 
 export { layOver, readWhole, mergeTree, readTree, mergeText, subtreeText, liftPath, liftName, liftAsset, LiftedName, targetOf,
-         pick, LiftedSource, liftMeshSource };
+         pick, LiftedSource, liftMeshSource, liftColliderMesh };
 
 // A value written as JSON text, to quote it in a refusal. Never on the read path.
 fn string subtreeText(const ref JsonValue of) {
@@ -324,7 +324,8 @@ unsafe fn LiftedName liftAsset(ref DynamicArray<Subtree> trees, const ref string
 
 // What a record writes as a `Mesh`'s source, lifted out of its trees (content-delivery-tool.md § Decided, 2026-12-23,
 // question 41): none, when no layer writes it; a built-in shape; or a model's path and the name of one of its meshes,
-// each with the tree that wrote it, so a name the loader cannot resolve is refused where it was written.
+// each with the tree that wrote it, so a name the loader cannot resolve is refused where it was written. And the mesh a
+// `Collider`'s records name (physics.md § Decided, 2026-12-26, question 39): none, its entity's own, or a model's.
 type resource LiftedSource {
     bool written;
     MeshShape shapeValue;
@@ -341,6 +342,13 @@ type resource LiftedSource {
     public ctor ofShape(MeshShape shape) {
         this.written = true;
         this.shapeValue = shape;
+        this.modelName = LiftedName.none();
+        this.meshName = LiftedName.none();
+    }
+    // A `Collider`'s, made from the mesh its own entity draws.
+    public ctor own() {
+        this.written = true;
+        this.shapeValue = MeshShape::Box;
         this.modelName = LiftedName.none();
         this.meshName = LiftedName.none();
     }
@@ -371,6 +379,47 @@ fn Optional<MeshShape> shapeNamed(const ref JsonValue value, ref string why) {
     };
 }
 
+// A model's mesh as one layer writes it, `model` its file's path and `mesh` the name of one of its meshes, `said` naming the
+// component: set in `into`, which keeps what a layer below wrote where a path that is not one or of the wrong form
+// (`assetPathRefusal`), or a name that is not one, is refused. `file` and `subject` are the layer's.
+unsafe fn void modelMeshOf(const ref JsonValue model, const ref JsonValue mesh, const ref string said, const ref string file,
+                           const ref string subject, ref LiftedSource into, ref LoadRefusals no) {
+    string form = "(\"models/kit.glb\")";
+    string path = "";
+    string name = "";
+    match (model) {
+        case String(value: p): {
+            string wrong = p.isEmpty() ? "" : assetPathRefusal(path: p);
+            if (p.isEmpty()) {
+                no.add(where: file, what: said + ": `model` is an empty path, which names no file: write the path of a model inside the content folder " + form);
+            } else if (!wrong.isEmpty()) {
+                no.add(where: file, what: said + ": `model` names `" + p + "`, " + wrong);
+            } else {
+                path = copy p;
+            }
+        }
+        case _: {
+            no.add(where: file, what: said + ": `model` holds a file, written as its path inside the content folder " + form + ", and it is " + subtreeText(of: model));
+        }
+    };
+    match (mesh) {
+        case String(value: n): {
+            if (n.isEmpty()) {
+                no.add(where: file, what: said + ": `mesh` is an empty name, which names no mesh: write the name the model's file gives one of its meshes");
+            } else {
+                name = copy n;
+            }
+        }
+        case _: {
+            no.add(where: file, what: said + ": `mesh` holds the name of one of the model's meshes, written as a string, and it is " + subtreeText(of: mesh));
+        }
+    };
+    if (path.isEmpty() || name.isEmpty()) { return; }
+    LiftedName m = LiftedName.of(name: give path, file: copy file, subject: copy subject, said: said + ": `model`");
+    LiftedName n = LiftedName.of(name: give name, file: copy file, subject: copy subject, said: said + ": `mesh`");
+    into = LiftedSource.ofModel(model: give m, mesh: give n);
+}
+
 // A `Mesh`'s source lifted out of its trees, one a layer, lowest first (content-delivery-tool.md § Decided, 2026-12-23,
 // question 41): the highest layer's that writes it, or none when no layer does.
 //
@@ -385,7 +434,6 @@ fn Optional<MeshShape> shapeNamed(const ref JsonValue value, ref string why) {
 //   record never writes. A refused layer keeps the source below it.
 unsafe fn LiftedSource liftMeshSource(ref DynamicArray<Subtree> trees, const ref string component, ref LoadRefusals no) {
     LiftedSource lifted = LiftedSource.none();
-    string form = "(\"models/kit.glb\")";
     isize i = 0;
     while (i < trees.length()) {
         Optional<JsonValue> shape = trees[i].tree().get(key: "shape");
@@ -418,58 +466,17 @@ unsafe fn LiftedSource liftMeshSource(ref DynamicArray<Subtree> trees, const ref
                     case None: { }
                 };
             } else {
-                string path = "";
-                string name = "";
-                bool ok = true;
                 match (model) {
-                    case Some(value: v): {
-                        match (v) {
-                            case String(value: p): {
-                                string wrong = p.isEmpty() ? "" : assetPathRefusal(path: p);
-                                if (p.isEmpty()) {
-                                    no.add(where: file, what: said + ": `model` is an empty path, which names no file: write the path of a model inside the content folder " + form);
-                                    ok = false;
-                                } else if (!wrong.isEmpty()) {
-                                    no.add(where: file, what: said + ": `model` names `" + p + "`, " + wrong);
-                                    ok = false;
-                                } else {
-                                    path = copy p;
-                                }
+                    case Some(value: m): {
+                        match (mesh) {
+                            case Some(value: n): {
+                                modelMeshOf(model: m, mesh: n, said: said, file: file, subject: trees[i].subject(), into: lifted, no: no);
                             }
-                            case _: {
-                                no.add(where: file, what: said + ": `model` holds a file, written as its path inside the content folder " + form + ", and it is " + subtreeText(of: v));
-                                ok = false;
-                            }
+                            case None: { }
                         };
                     }
                     case None: { }
                 };
-                match (mesh) {
-                    case Some(value: v): {
-                        match (v) {
-                            case String(value: n): {
-                                if (n.isEmpty()) {
-                                    no.add(where: file, what: said + ": `mesh` is an empty name, which names no mesh: write the name the model's file gives one of its meshes");
-                                    ok = false;
-                                } else {
-                                    name = copy n;
-                                }
-                            }
-                            case _: {
-                                no.add(where: file, what: said + ": `mesh` holds the name of one of the model's meshes, written as a string, and it is " + subtreeText(of: v));
-                                ok = false;
-                            }
-                        };
-                    }
-                    case None: { }
-                };
-                if (ok) {
-                    LiftedName m = LiftedName.of(name: copy path, file: copy file, subject: copy trees[i].subject(),
-                                                 said: said + ": `model`");
-                    LiftedName n = LiftedName.of(name: copy name, file: copy file, subject: copy trees[i].subject(),
-                                                 said: said + ": `mesh`");
-                    lifted = LiftedSource.ofModel(model: give m, mesh: give n);
-                }
             }
         }
         if (wire || writes) {
@@ -483,6 +490,75 @@ unsafe fn LiftedSource liftMeshSource(ref DynamicArray<Subtree> trees, const ref
         i = i + 1;
     }
     return lifted;
+}
+
+// The mesh a `Collider`'s hull or triangles are made from, lifted out of its trees, one a layer, lowest first (physics.md
+// § Decided, 2026-12-26, question 39): the model's mesh the highest layer writing it names, `isModel`; its entity's own,
+// where that layer names none; or none, when no layer writes any of `shape`, `model` and `mesh`.
+//
+// - **A layer writing any of the three writes which mesh whole,** as a `Mesh`'s does: one writing `shape` alone takes its
+//   entity's own again, whichever mesh a layer below named, with no `null`. Each tree is laid without `model` and `mesh`,
+//   which `Collider` holds as one field, `source`; its `shape` is left, a field of its own.
+// - **Refused,** as a `Mesh`'s is: `model` without `mesh`, or `mesh` without `model`; a model's mesh named with no `shape`
+//   beside it, or beside `Box`, which is made from none; a path or a name that is not one; and `source`, the wire form. A
+//   refused layer keeps what is below it.
+unsafe fn LiftedSource liftColliderMesh(ref DynamicArray<Subtree> trees, const ref string component, ref LoadRefusals no) {
+    LiftedSource lifted = LiftedSource.none();
+    isize i = 0;
+    while (i < trees.length()) {
+        Optional<JsonValue> shape = trees[i].tree().get(key: "shape");
+        Optional<JsonValue> model = trees[i].tree().get(key: "model");
+        Optional<JsonValue> mesh = trees[i].tree().get(key: "mesh");
+        bool wire = trees[i].tree().get(key: "source").isSome();
+        string said = trees[i].subject() + ", `" + component + "`";
+        string file = copy trees[i].file();
+        if (wire) {
+            no.add(where: file, what: said + ": `source` is how a save holds the mesh it is made from, by its file's slot: a record writes `model` and `mesh` beside its shape, as `\"shape\": \"ConvexHull\", \"model\": \"models/kit.glb\", \"mesh\": \"crate\"`");
+        }
+        bool names = model.isSome() || mesh.isSome();
+        if (model.isSome() && mesh.isNone()) {
+            no.add(where: file, what: said + ": `model` names a file without `mesh`, the one of its meshes the collider is made from: write both, as `\"model\": \"models/kit.glb\", \"mesh\": \"crate\"`");
+        } else if (mesh.isSome() && model.isNone()) {
+            no.add(where: file, what: said + ": `mesh` names one of a model's meshes without `model`, its file: write both, as a layer changing the mesh writes its model too");
+        } else if (names && shape.isNone()) {
+            no.add(where: file, what: said + ": `model` and `mesh` name a mesh without `shape`, what is made of it: write `\"shape\": \"ConvexHull\"` or `\"shape\": \"TriangleMesh\"` beside them");
+        } else if (names && isBox(shape: shape)) {
+            no.add(where: file, what: said + " writes `\"shape\": \"Box\"` beside `model` and `mesh`, and a box is made from no mesh: write `ConvexHull` or `TriangleMesh`, or leave `model` and `mesh` out");
+        } else if (names) {
+            match (model) {
+                case Some(value: m): {
+                    match (mesh) {
+                        case Some(value: n): {
+                            modelMeshOf(model: m, mesh: n, said: said, file: file, subject: trees[i].subject(), into: lifted, no: no);
+                        }
+                        case None: { }
+                    };
+                }
+                case None: { }
+            };
+        } else if (shape.isSome()) {
+            lifted = LiftedSource.own();
+        }
+        if (wire || names) {
+            JsonValue laid = without(tree: trees[i].tree(), key: "model");
+            laid = without(tree: laid, key: "mesh");
+            laid = without(tree: laid, key: "source");
+            string subject = copy trees[i].subject();
+            trees[i] = Subtree.of(file: copy file, subject: give subject, tree: give laid);
+        }
+        i = i + 1;
+    }
+    return lifted;
+}
+
+// Whether `shape`, a `Collider`'s as a record writes it, is `Box`.
+fn bool isBox(const ref Optional<JsonValue> shape) {
+    match (shape) {
+        case Some(value: v): {
+            match (v) { case String(value: s): { return s == "Box"; } case _: { return false; } };
+        }
+        case None: { return false; }
+    };
 }
 
 // Where a `Handle` field's lifted path points (components § Decided, 2026-12-13, question 2): the place of the entity

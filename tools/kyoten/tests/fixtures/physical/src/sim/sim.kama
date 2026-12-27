@@ -6,7 +6,8 @@
 // a time, each printed with where it sits in the body, in whole centimetres, and its mass is their densities times their
 // boxes' volumes, 1 kg with none: a push's impulse changes its velocity at once by it, and its force over the next step;
 // a velocity set takes its place. Each push is printed as it is asked, in whole newtons and newton seconds, and each velocity set in whole
-// centimetres a second. A body or character added, or moved to another collision layer, prints its pair's numbers,
+// centimetres a second. Each hull or triangle mesh it is asked to make is printed with what it is made of and its number,
+// counted from 1, and a body of one with that number and its scale, in hundredths. A body or character added, or moved to another collision layer, prints its pair's numbers,
 // the collision layers it is in and those it meets.
 
 import {
@@ -15,7 +16,7 @@ import {
     kyoten::physics::BodyId, kyoten::physics::ShapeId, kyoten::physics::CharacterId, kyoten::physics::SharedShapeId, kyoten::physics::BodyShape, kyoten::physics::BodyState,
     kyoten::physics::MotionType, kyoten::physics::CharacterMoved,
     kyoten::physics::Physics, kyoten::physics::Character, kyoten::physics::CharacterMotion,
-    kyoten::physics::CharacterGround, kyoten::physics::GroundState, kyoten::physics::Collider,
+    kyoten::physics::CharacterGround, kyoten::physics::GroundState, kyoten::physics::Collider, kyoten::physics::ColliderShape,
     kyoten::physics::Body, kyoten::physics::BodyMotion, kyoten::physics::Push, kyoten::physics::SetVelocity,
     kyoten::physics::CollisionLayerSet, kyoten::frame::Handle, kyoten::frame::WorldPlace,
 };
@@ -89,6 +90,8 @@ type resource Fake implements PhysicsBackend<This> {
     SortedMap<uint64, Kept> bodies;
     // Each shape's mass, by its number.
     SortedMap<uint64, float32> shapes;
+    // How many shapes it was asked to make of a mesh, each numbered by it.
+    uint64 meshShapes = 0;
 
     ctor of(int32 limit, F32Vec3 gravity) {
         this.limit = limit;
@@ -103,19 +106,28 @@ type resource Fake implements PhysicsBackend<This> {
         return Result::Ok(value: Fake.of(limit: settings.bodies, gravity: settings.gravity));
     }
 
-    // This game's colliders are boxes, so no mesh reaches it.
     public fn Result<SharedShapeId, PhysicsRefused> makeHull(ConstView<F32Vec3> points) {
-        return Result::Err(error: PhysicsRefused::Mesh);
+        this.meshShapes = this.meshShapes + 1;
+        isize n = points.length();
+        uint64 id = this.meshShapes;
+        println(s: "mesh shape: ${id} a hull of ${n} points");
+        return Result::Ok(value: SharedShapeId.of(raw: id));
     }
 
     public fn Result<SharedShapeId, PhysicsRefused> makeTriangles(ConstView<F32Vec3> vertices, ConstView<uint32> indices) {
-        return Result::Err(error: PhysicsRefused::Mesh);
+        this.meshShapes = this.meshShapes + 1;
+        isize n = vertices.length();
+        isize k = indices.length() / 3;
+        uint64 id = this.meshShapes;
+        println(s: "mesh shape: ${id} of ${k} triangles, ${n} vertices");
+        return Result::Ok(value: SharedShapeId.of(raw: id));
     }
 
     public fn Result<BodyId, PhysicsRefused> addStatic(BodyShape shape, F32Vec3 position, F32Quat rotation,
                                                        const ref CollisionLayerSet collisionLayer) {
         F32Vec3 h = shape.halfExtent;
-        if (!(h.x > 0.0 && h.y > 0.0 && h.z > 0.0)) { return Result::Err(error: PhysicsRefused::Shape); }
+        bool box = shape.kind == ColliderShape::Box;
+        if (box && !(h.x > 0.0 && h.y > 0.0 && h.z > 0.0)) { return Result::Err(error: PhysicsRefused::Shape); }
         if (this.held >= this.limit) { return Result::Err(error: PhysicsRefused::BodyLimit); }
         this.held = this.held + 1;
         this.staticCount = this.staticCount + 1;
@@ -123,6 +135,11 @@ type resource Fake implements PhysicsBackend<This> {
         int32 y = cast<int32>(position.y * 100.0);
         int32 z = cast<int32>(position.z * 100.0);
         println(s: "static: at ${x} ${y} ${z}");
+        if (!box) {
+            uint64 shared = shape.shared.raw();
+            string scale = cm(v: shape.scale);
+            println(s: "static of a mesh: at ${x} ${y} ${z} shape ${shared} scale ${scale}");
+        }
         string set = numbersOf(collisionLayer: collisionLayer);
         println(s: "collision layer: static at ${x} ${y} ${z} " + set);
         uint64 id = this.next;

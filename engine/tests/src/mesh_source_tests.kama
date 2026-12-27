@@ -8,6 +8,8 @@
 import { Tally, kyoten::content::Subtree, kyoten::content::LoadRefusals, kyoten::content::layOver,
          kyoten::content::liftMeshSource, kyoten::content::LiftedSource, kyoten::content::LiftedName,
          kyoten::content::meshNamed, kyoten::content::meshSourceOf, kyoten::content::meshShapeOf,
+         kyoten::content::liftColliderMesh, kyoten::content::modelMeshNamed, kyoten::content::noModelMesh,
+         kyoten::physics::Collider, kyoten::physics::ColliderShape, kyoten::physics::ColliderSource,
          kyoten::content::AssetTable, kyoten::content::AssetManifest, kyoten::content::ManifestEntry,
          kyoten::frame::Mesh, kyoten::frame::MeshSource, kyoten::frame::MeshShape, kyoten::frame::Asset, kyoten::frame::Model,
          std::collections::DynamicArray, std::collections::SortedMap, std::memory::Owned,
@@ -310,6 +312,137 @@ unsafe fn void sources(ref Tally t) {
                    : drawn(m: modded));
 }
 
+// A `Collider`'s records, one layer's, of `subject`.
+fn Subtree layer(string subject, const ref string text) {
+    return treeOf(file: "content/crate.records.json", subject: give subject, text: text);
+}
+
+// The mesh a `Collider`'s records name, as lifted: "none", "own", or "<path> <mesh> from <subject>".
+fn string shownCollider(const ref LiftedSource s) {
+    if (s.isNone()) { return "none"; }
+    if (!s.isModel()) { return "own"; }
+    string field = s.model().said() == s.model().subject() + ", `Collider`: `model`"
+                   && s.mesh().said() == s.mesh().subject() + ", `Collider`: `mesh`" ? "" : " said as " + s.model().said();
+    return s.model().name() + " " + s.mesh().name() + " from " + s.model().subject() + field;
+}
+
+fn string shapeShown(ColliderShape s) {
+    return match (s) { case Box: "Box"; case ConvexHull: "ConvexHull"; case TriangleMesh: "TriangleMesh"; };
+}
+
+// What a `Collider` is made from: "none", or "drawn" or "named" with the model's slot and the mesh's place.
+fn string madeOf(const ref Collider c) {
+    return match (c.source) {
+        case None: "none";
+        case Drawn(model: m, mesh: i): "drawn ${i}";
+        case Named(model: m, mesh: i): "named ${i}";
+    };
+}
+
+unsafe fn void colliderLifts(ref Tally t) {
+    DynamicArray<Subtree> trees = DynamicArray.empty();
+    trees.add(item: layer(subject: "prefab `crate`", text: "{ \"shape\": \"ConvexHull\", \"model\": \"models/kit.glb\", \"mesh\": \"crate_hull\", \"density\": 50.0 }"));
+    LoadRefusals no = LoadRefusals.make();
+    LiftedSource hull = liftColliderMesh(trees: trees, component: "Collider", no: no);
+    string got = shownCollider(s: hull);
+    Collider laid = Collider.make();
+    layOver::<Collider>(into: laid, trees: trees, component: "Collider", no: no);
+    string shape = shapeShown(s: laid.shape);
+    float32 density = laid.density;
+    t.verdict(name: "liftColliderMesh: a record writing `model` and `mesh` beside its shape lifts both, its shape and density left for the strict reader",
+              why: got == "models/kit.glb crate_hull from prefab `crate`" && shape == "ConvexHull" && density == 50.0 && !no.any() ? ""
+                   : got + ", ${shape} of ${density}, " + lines(no: no));
+
+    // A variant writing its density alone keeps the mesh below; one writing its shape takes its own mesh again.
+    DynamicArray<Subtree> kept = DynamicArray.empty();
+    kept.add(item: layer(subject: "prefab `crate`", text: "{ \"shape\": \"ConvexHull\", \"model\": \"models/kit.glb\", \"mesh\": \"crate_hull\" }"));
+    kept.add(item: layer(subject: "prefab `heavy`", text: "{ \"density\": 900.0 }"));
+    string keptAs = shownCollider(s: liftColliderMesh(trees: kept, component: "Collider", no: no));
+    kept.add(item: layer(subject: "prefab `heavier`", text: "{ \"shape\": \"TriangleMesh\" }"));
+    kept[0] = layer(subject: "prefab `crate`", text: "{ \"shape\": \"ConvexHull\", \"model\": \"models/kit.glb\", \"mesh\": \"crate_hull\" }");
+    string ownAs = shownCollider(s: liftColliderMesh(trees: kept, component: "Collider", no: no));
+    DynamicArray<Subtree> bare = DynamicArray.empty();
+    bare.add(item: layer(subject: "prefab `crate`", text: "{ \"density\": 900.0 }"));
+    string noneAs = shownCollider(s: liftColliderMesh(trees: bare, component: "Collider", no: no));
+    t.verdict(name: "liftColliderMesh: a layer writing neither keeps the mesh named below it, one writing `shape` alone takes its entity's own, and records writing none of the three lift nothing",
+              why: keptAs == "models/kit.glb crate_hull from prefab `crate`" && ownAs == "own" && noneAs == "none" && !no.any() ? ""
+                   : keptAs + "; " + ownAs + "; " + noneAs + "; " + lines(no: no));
+}
+
+// What `text`, laid over a hull named below it, is refused with, the mesh below kept and the rest merged.
+unsafe fn void colliderRefused(ref Tally t, const ref string what, const ref string text, const ref string line) {
+    DynamicArray<Subtree> trees = DynamicArray.empty();
+    trees.add(item: layer(subject: "prefab `crate`", text: "{ \"shape\": \"ConvexHull\", \"model\": \"models/kit.glb\", \"mesh\": \"crate_hull\" }"));
+    trees.add(item: layer(subject: "prefab `heavy`", text: text));
+    LoadRefusals no = LoadRefusals.make();
+    string got = shownCollider(s: liftColliderMesh(trees: trees, component: "Collider", no: no));
+    Collider laid = Collider.make();
+    LoadRefusals rest = LoadRefusals.make();
+    layOver::<Collider>(into: laid, trees: trees, component: "Collider", no: rest);
+    string why = saidOnly(no: no, line: "content/crate.records.json: prefab `heavy`, `Collider`" + line);
+    if (got != "models/kit.glb crate_hull from prefab `crate`") { why = why + " | it lifts " + got; }
+    if (rest.any()) { why = why + " | the rest: " + lines(no: rest); }
+    t.verdict(name: "liftColliderMesh: " + what, why: why);
+}
+
+unsafe fn void colliderRefusals(ref Tally t) {
+    colliderRefused(t: t, what: "`model` without `mesh` is refused, the mesh below kept",
+                    text: "{ \"shape\": \"ConvexHull\", \"model\": \"models/kit.glb\" }",
+                    line: ": `model` names a file without `mesh`, the one of its meshes the collider is made from: write both, as `\"model\": \"models/kit.glb\", \"mesh\": \"crate\"`");
+    colliderRefused(t: t, what: "`mesh` without `model` is refused",
+                    text: "{ \"shape\": \"ConvexHull\", \"mesh\": \"crate\" }",
+                    line: ": `mesh` names one of a model's meshes without `model`, its file: write both, as a layer changing the mesh writes its model too");
+    colliderRefused(t: t, what: "a mesh named with no `shape` beside it is refused",
+                    text: "{ \"model\": \"models/kit.glb\", \"mesh\": \"crate\" }",
+                    line: ": `model` and `mesh` name a mesh without `shape`, what is made of it: write `\"shape\": \"ConvexHull\"` or `\"shape\": \"TriangleMesh\"` beside them");
+    colliderRefused(t: t, what: "a mesh named beside `Box` is refused, a box being made from none",
+                    text: "{ \"shape\": \"Box\", \"model\": \"models/kit.glb\", \"mesh\": \"crate\" }",
+                    line: " writes `\"shape\": \"Box\"` beside `model` and `mesh`, and a box is made from no mesh: write `ConvexHull` or `TriangleMesh`, or leave `model` and `mesh` out");
+    colliderRefused(t: t, what: "a model's path of the wrong form is refused as a `Mesh`'s is",
+                    text: "{ \"shape\": \"ConvexHull\", \"model\": \"/models/kit.glb\", \"mesh\": \"crate\" }",
+                    line: ": `model` names `/models/kit.glb`, which starts with `/`: write it from inside the content folder, as `sounds/step.ogg`");
+    colliderRefused(t: t, what: "`source`, the wire form naming a slot, is refused",
+                    text: "{ \"source\": { \"tag\": \"None\" } }",
+                    line: ": `source` is how a save holds the mesh it is made from, by its file's slot: a record writes `model` and `mesh` beside its shape, as `\"shape\": \"ConvexHull\", \"model\": \"models/kit.glb\", \"mesh\": \"crate\"`");
+}
+
+// The mesh lifted, named as the slot and place it is, and a `Collider` made from it or from its entity's own.
+unsafe fn void colliderSources(ref Tally t) {
+    AssetTable tab = kitTable(meshes: meshList(a: "crate", b: "barrel", c: "dust"));
+    LoadRefusals no = LoadRefusals.make();
+    Optional<MeshSource> barrel = modelMeshNamed(lifted: kitMesh(path: "models/kit.glb", mesh: "barrel"), table: tab, no: no);
+    Optional<MeshSource> unnamed = modelMeshNamed(lifted: LiftedSource.own(), table: tab, no: no);
+    Collider hull = Collider.make();
+    hull.shape = ColliderShape::ConvexHull;
+    Optional<MeshSource> dust = Optional::Some(value: MeshSource::Model(model: Asset::<Model>.at(slot: 0), mesh: 2));
+    Optional<MeshSource> crate = Optional::Some(value: MeshSource::Model(model: Asset::<Model>.at(slot: 0), mesh: 0));
+    Optional<MeshSource> box = Optional::Some(value: MeshSource::Shape(shape: MeshShape::Box));
+    Collider fromNamed = hull.madeFrom(written: true, named: barrel, drawn: dust);
+    Collider fromDrawn = hull.madeFrom(written: true, named: unnamed, drawn: dust);
+    string a = madeOf(c: fromNamed);
+    string b = madeOf(c: fromDrawn);
+    t.verdict(name: "Collider.madeFrom: a hull is made from the mesh its records name, and from the one its entity draws where they name none",
+              why: a == "named 1" && b == "drawn 2" && !no.any() ? "" : a + "; " + b + "; " + lines(no: no));
+
+    // A placement laid over each: it draws another mesh, `crate`, and writes no collider.
+    string follows = madeOf(c: fromDrawn.madeFrom(written: false, named: Optional::None, drawn: crate));
+    string keeps = madeOf(c: fromNamed.madeFrom(written: false, named: Optional::None, drawn: crate));
+    string again = madeOf(c: fromNamed.madeFrom(written: true, named: Optional::None, drawn: crate));
+    t.verdict(name: "Collider.madeFrom: an entity drawing another mesh collides as that one, one whose records name a mesh keeps it, and one writing its shape alone takes its own",
+              why: follows == "drawn 0" && keeps == "named 1" && again == "drawn 0" ? "" : follows + "; " + keeps + "; " + again);
+
+    string shaped = madeOf(c: fromDrawn.madeFrom(written: false, named: Optional::None, drawn: box));
+    string bare = madeOf(c: hull.madeFrom(written: false, named: Optional::None, drawn: Optional::None));
+    string boxed = madeOf(c: Collider.make().madeFrom(written: false, named: Optional::None, drawn: dust));
+    t.verdict(name: "Collider.madeFrom: a hull whose entity draws a shape, or nothing, and a box beside a model's mesh, are each made from no mesh",
+              why: shaped == "none" && bare == "none" && boxed == "none" ? "" : shaped + "; " + bare + "; " + boxed);
+
+    LoadRefusals modNo = LoadRefusals.make();
+    bool none = noModelMesh(lifted: kitMesh(path: "models/kit.glb", mesh: "crate"), no: modNo).isNone();
+    t.verdict(name: "noModelMesh: a model's mesh, as a mod may name one, is refused by a game that reads no model",
+              why: none ? saidOnly(no: modNo, line: "content/crate.records.json: prefab `crate`, `Mesh`: `model` names `models/kit.glb`, a model, and this game reads none, since none of its own records named one as it was built: name a model in its records, and build it again") : "it named one");
+}
+
 // `Mesh`'s wire form, a save's, a replay's and the network's: kama's own, its source tagged and laid whole.
 fn void wire(ref Tally t) {
     Mesh m = Mesh.make();
@@ -336,5 +469,8 @@ unsafe fn void meshSourceTests(ref Tally t) {
     refusals(t: t);
     names(t: t);
     sources(t: t);
+    colliderLifts(t: t);
+    colliderRefusals(t: t);
+    colliderSources(t: t);
     wire(t: t);
 }

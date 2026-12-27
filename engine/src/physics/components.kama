@@ -23,7 +23,7 @@
 //   and its velocity after its move, which a game reads to carry its fall, as Jolt's character sample reads
 //   `GetLinearVelocity`.
 
-import { std::math::F32Vec3, kyoten::frame::Handle, kyoten::frame::Asset, kyoten::frame::Model };
+import { std::math::F32Vec3, kyoten::frame::Handle, kyoten::frame::Asset, kyoten::frame::Model, kyoten::frame::MeshSource };
 
 export { ColliderShape, ColliderSource, Collider, ShapeOf, MotionType, Body, BodyMotion, Push, SetVelocity, Character, CharacterMotion,
          GroundState, CharacterGround };
@@ -63,6 +63,31 @@ type value Collider {
             case Named(model: m, mesh: i): m;
             case None: Asset::<Model>.none();
         };
+    }
+
+    // This collider, laid from its records, with what its hull or triangles are made from set, once every layer of its entity
+    // is laid: `named`, the mesh its records name; else the one a prefab below named, unless `written` says a layer wrote
+    // its shape since; else the mesh its entity's `Mesh` draws, `drawn`, a shape's or none being no source. A box has none.
+    public const fn Collider madeFrom(bool written, Optional<MeshSource> named, Optional<MeshSource> drawn) {
+        Collider made = this;
+        match (named) {
+            case Some(value: s): {
+                made.source = match (s) { case Model(model: m, mesh: i): ColliderSource::Named(model: m, mesh: i); case _: ColliderSource::None; };
+                return made;
+            }
+            case None: { }
+        };
+        bool kept = match (this.source) { case Named(model: m, mesh: i): !written; case _: false; };
+        if (kept) { return made; }
+        made.source = ColliderSource::None;
+        if (this.shape == ColliderShape::Box) { return made; }
+        match (drawn) {
+            case Some(value: s): {
+                made.source = match (s) { case Model(model: m, mesh: i): ColliderSource::Drawn(model: m, mesh: i); case _: ColliderSource::None; };
+            }
+            case None: { }
+        };
+        return made;
     }
 
     // The mesh's place in its model's meshes, 0 with no source.
