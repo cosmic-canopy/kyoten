@@ -312,6 +312,7 @@ The generator reads the types from the compiler and refuses any other.
 | `const ref PreviousValue<C>`, `const ref CurrentValue<C>` | any entity's C, as of the last step or live; one is always written | nothing to wait for, or after C's writers |
 | `ref Create<P>` (P a prefab's generated type, `BulletPrefab`), `ref Destroy`, `ref Add<C>`, `ref Remove<C>` | queued structural changes, applied at the end of the phase | adds or removes rows |
 | `ref SendValue<C>` | sends a whole C to other entities, combined as C's record says and delivered at the end of the phase | writes C at the end of the phase |
+| `ref PlaySound` | asks for a one-off sound, at a place, on an entity or with none, played once the step has settled ([audio.md](design/audio.md) § Decided, 2026-12-28); its queue is built, and the tool does not take it yet | nothing |
 | `const ref Prefabs` | the prefab records' values, to start a new entity from | nothing |
 | `const ref <Processor>RandomKeys` | a random key per purpose the processor's record lists, generated into the processor's module | nothing |
 | `const ref Time` | the step's length and number | nothing |

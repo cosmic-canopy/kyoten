@@ -1,0 +1,35 @@
+// kyoten::frame::SoundId — a sound the records describe, as a component's field names it (audio.md § Decided,
+// 2026-12-28, the third question).
+//
+// - **Records write it as the sound's name,** `"shot": "gunshot"`, a key of their `sounds`, which the loader turns into
+//   the sound's slot, as it turns an `Asset`'s path into its file's. The slot is the sound's place among the stack's
+//   sounds in the order of their names, the same on every run, every peer and every replay of one stack. Its wire form
+//   is that slot, `{ "slot": 3 }`, for a save, a replay and the network.
+// - **One id names no sound,** `none()`, its default: what a field holds when its record leaves it out, a weapon that
+//   makes no sound. Asked for, it plays nothing (`PlaySound`).
+
+export { SoundId };
+
+@generate(Serializable, Deserializable)
+type value SoundId implements Equatable<This>, Comparable<This> {
+    @field(name: "slot") uint32 slotIndex = SoundId::noneSlot;
+
+    // The slot of the id that names no sound, the last, so it orders after every sound's.
+    public comptime uint32 noneSlot = 4294967295;
+
+    // The id that names no sound.
+    public default ctor none() { }
+
+    // The loader hands ids out from the records' sounds; a test makes its own.
+    public ctor at(uint32 slot) { this.slotIndex = slot; }
+
+    public const fn uint32 slot() { return this.slotIndex; }
+
+    public const fn bool equals(const ref SoundId other) { return this.slotIndex == other.slotIndex; }
+
+    public const fn Ordering compareTo(const ref SoundId other) {
+        if (this.slotIndex < other.slotIndex) { return Ordering::Less; }
+        if (this.slotIndex > other.slotIndex) { return Ordering::Greater; }
+        return Ordering::Equal;
+    }
+}

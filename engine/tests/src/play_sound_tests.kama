@@ -1,0 +1,207 @@
+// kyoten::frame's `SoundId` and `PlaySound` (audio.md § Decided, 2026-12-28): a component names a sound the records
+// describe by its id, and a processor asks for one where it happens, at a place, on an entity or with no place. The
+// queue keeps every step's, each once, in one order whatever order the rows ran in, until Output takes them; an id that
+// names no sound asks for nothing; and past the queue's capacity a sound is dropped and counted.
+
+import { std::collections::DynamicArray, std::memory::Owned, std::math::F32Vec3, std::math::F32Quat, Tally, kyoten::frame::Handle, kyoten::frame::SoundId,
+         kyoten::frame::PlaySound, kyoten::frame::SoundQueue, kyoten::frame::AskedSound, kyoten::frame::SoundAt,
+         kyoten::frame::WorldPlace, kyoten::frame::RelativePlace, kyoten::frame::ZoneCoord, kyoten::world::Transform,
+         kyoten::world::WorldTransform,
+         std::serialization::text::json::serializeJsonBuffer, std::serialization::text::json::deserializeJsonBuffer };
+
+export { playSoundTests };
+
+// A component of the tests' own, a weapon that names its shot's sound.
+@generate(Serializable, Deserializable)
+type value Weapon {
+    @field public SoundId shot = SoundId.none();
+    public default ctor make() { }
+}
+
+// What a game's processor writes to play its weapon's shot where it stands.
+fn void fire(const ref Weapon weapon, const Transform at, ref PlaySound sounds) {
+    sounds.add(sound: weapon.shot, at: at.world());
+}
+
+fn Handle h(uint32 slot) { return Handle.of(slot: slot, generation: 0); }
+fn SoundId id(uint32 slot) { return SoundId.at(slot: slot); }
+
+// The queue as text: each sound's slot, where it was asked for and its step, `3@zone.x,position.x#7`, `3@e5#7` on entity
+// 5 or `3@-#7` with no place.
+fn string held(const ref SoundQueue q) {
+    string made = "";
+    isize i = 0;
+    while (i < q.count()) {
+        AskedSound a = q.soundAt(index: i);
+        uint32 slot = a.sound.slot();
+        int64 step = a.step;
+        string where = match (a.at) {
+            case Unplaced: "-";
+            case Place(place: p): placeText(p: p);
+            case Entity(entity: e): entityText(who: e);
+        };
+        made = made + "${slot}@${where}#${step} ";
+        i = i + 1;
+    }
+    return made;
+}
+fn string placeText(const ref WorldPlace p) {
+    int32 zone = p.zone().x;
+    float32 x = p.position().x;
+    return "${zone},${x}";
+}
+fn string entityText(Handle who) {
+    uint32 slot = who.slot();
+    return "e${slot}";
+}
+
+fn void expect(ref Tally t, const ref string name, const ref SoundQueue q, const ref string due) {
+    string got = held(q: q);
+    t.verdict(name: name, why: got == due ? "" : "it holds `${got}`, not `${due}`");
+}
+
+fn void ids(ref Tally t) {
+    SoundId none = SoundId.none();
+    bool last = none.slot() == 4294967295 && Weapon.make().shot == none;
+    t.verdict(name: "SoundId: none() names no sound, by the last slot, and is what a field left out holds",
+              why: last ? "" : "it names another slot");
+    bool same = id(slot: 3) == id(slot: 3) && id(slot: 3) != id(slot: 4);
+    bool before = id(slot: 3) < id(slot: 4) && id(slot: 4) < none;
+    t.verdict(name: "SoundId: ids are equal and ordered by slot, none() after every sound's",
+              why: same && before ? "" : "they do not follow the slot");
+    Weapon w = Weapon.make();
+    w.shot = id(slot: 3);
+    Result<string, Owned<Error>> written = serializeJsonBuffer(v: w);
+    string wire = match (give written) { case Ok(value: x): give x; case Err(error: e): e.message(); };
+    Result<Weapon, Owned<Error>> back = deserializeJsonBuffer::<Weapon>(src: copy wire, strict: true);
+    bool read = match (back) { case Ok(value: r): r.shot == w.shot; case Err(error: e): false; };
+    string why = wire == "{\"shot\":{\"slot\":3}}" && read ? "" : "it wrote `${wire}`, or did not read it back";
+    t.verdict(name: "SoundId: its wire form is its slot, and reads back as it was written", why: why);
+}
+
+fn void asked(ref Tally t) {
+    SoundQueue q = SoundQueue.make(capacity: 16);
+    q.from(sender: h(slot: 5));
+    Weapon w = Weapon.make();
+    w.shot = id(slot: 3);
+    WorldTransform at = WorldTransform.identity();
+    at.place(zone: ZoneCoord.of(x: 2, y: 0, z: 0), position: F32Vec3.of(x: 1.5, y: 0.0, z: 0.0));
+    { PlaySound s = q; fire(weapon: w, at: at, sounds: s); }
+    expect(t: t, name: "PlaySound: a sound asked for is not held until its phase has settled", q: q, due: "");
+    q.settle(step: 7);
+    expect(t: t, name: "PlaySound: a sound asked for at a transform's place is held once, there, its zone and its position, with its step",
+           q: q, due: "3@2,1.5#7 ");
+    { PlaySound s = q; s.addOn(sound: id(slot: 4), entity: h(slot: 9)); s.addUnplaced(sound: id(slot: 6)); }
+    q.settle(step: 7);
+    expect(t: t, name: "PlaySound: a sound is asked for on an entity, or with no place", q: q, due: "3@2,1.5#7 4@e9#7 6@-#7 ");
+    { PlaySound s = q; fire(weapon: Weapon.make(), at: at, sounds: s); s.addOn(sound: SoundId.none(), entity: h(slot: 9)); s.addUnplaced(sound: SoundId.none()); }
+    q.settle(step: 8);
+    bool nothing = q.count() == 3 && q.dropped() == 0;
+    t.verdict(name: "PlaySound: an id that names no sound asks for nothing, and is no drop", why: nothing ? "" : "it asked for one");
+}
+
+// Rows `first`, `second` and `third` each ask for two sounds in one phase, the row's slot times ten, then one more.
+fn string phase(uint32 first, uint32 second, uint32 third) {
+    SoundQueue q = SoundQueue.make(capacity: 16);
+    DynamicArray<uint32> rows = DynamicArray.empty();
+    rows.add(item: first); rows.add(item: second); rows.add(item: third);
+    foreach (uint32 row in rows) {
+        q.from(sender: h(slot: row));
+        PlaySound s = q;
+        s.addUnplaced(sound: id(slot: row * 10));
+        s.addUnplaced(sound: id(slot: row * 10 + 1));
+    }
+    q.settle(step: 0);
+    return held(q: q);
+}
+
+fn void order(ref Tally t) {
+    string due = "40@-#0 41@-#0 60@-#0 61@-#0 90@-#0 91@-#0 ";
+    string up = phase(first: 4, second: 6, third: 9);
+    string down = phase(first: 9, second: 6, third: 4);
+    string mixed = phase(first: 6, second: 9, third: 4);
+    bool same = up == due && down == due && mixed == due;
+    t.verdict(name: "PlaySound: a phase's sounds are by the sender's handle, then by its adds, whatever order the rows ran in",
+              why: same ? "" : "they came as `${up}`, `${down}` and `${mixed}`");
+    // A second phase, whose first processor has no row, after a phase whose last row was the lowest.
+    SoundQueue rows = SoundQueue.make(capacity: 16);
+    rows.from(sender: h(slot: 1));
+    { PlaySound s = rows; s.addUnplaced(sound: id(slot: 10)); }
+    rows.settle(step: 0);
+    { PlaySound s = rows; s.addUnplaced(sound: id(slot: 50)); }
+    rows.from(sender: h(slot: 4));
+    { PlaySound s = rows; s.addUnplaced(sound: id(slot: 40)); }
+    rows.settle(step: 0);
+    expect(t: t, name: "PlaySound: a processor of no row asks after every row of its phase", q: rows, due: "10@-#0 40@-#0 50@-#0 ");
+    // One sender's, more than a sort leaves in place by chance.
+    SoundQueue q = SoundQueue.make(capacity: 64);
+    q.from(sender: h(slot: 2));
+    string counted = "";
+    {
+        PlaySound s = q;
+        uint32 i = 0;
+        while (i < 48) {
+            s.addUnplaced(sound: id(slot: 100 - i));
+            uint32 slot = 100 - i;
+            counted = counted + "${slot}@-#0 ";
+            i = i + 1;
+        }
+    }
+    q.settle(step: 0);
+    expect(t: t, name: "PlaySound: one sender's 48 sounds keep the order they were added in", q: q, due: counted);
+}
+
+fn void steps(ref Tally t) {
+    SoundQueue q = SoundQueue.make(capacity: 16);
+    int64 step = 10;
+    while (step < 13) {
+        // Update, by a high handle, then Constraints, by a low one.
+        q.from(sender: h(slot: 8));
+        { PlaySound s = q; s.addUnplaced(sound: id(slot: 1)); }
+        q.settle(step: step);
+        q.from(sender: h(slot: 2));
+        { PlaySound s = q; s.addUnplaced(sound: id(slot: 2)); }
+        q.settle(step: step);
+        step = step + 1;
+    }
+    expect(t: t, name: "PlaySound: a frame that ran three steps holds each step's sounds once, by step, then by phase", q: q,
+           due: "1@-#10 2@-#10 1@-#11 2@-#11 1@-#12 2@-#12 ");
+    q.clear();
+    expect(t: t, name: "PlaySound: once Output took them it holds none, so a frame that ran no step plays none", q: q, due: "");
+    q.from(sender: h(slot: 3));
+    { PlaySound s = q; s.addUnplaced(sound: id(slot: 5)); }
+    q.settle(step: 13);
+    expect(t: t, name: "PlaySound: and it takes the next step's", q: q, due: "5@-#13 ");
+}
+
+fn void bounded(ref Tally t) {
+    SoundQueue q = SoundQueue.make(capacity: 3);
+    q.from(sender: h(slot: 9));
+    { PlaySound s = q; s.addUnplaced(sound: id(slot: 90)); s.addUnplaced(sound: id(slot: 91)); }
+    q.from(sender: h(slot: 1));
+    { PlaySound s = q; s.addUnplaced(sound: id(slot: 10)); s.addUnplaced(sound: id(slot: 11)); }
+    q.settle(step: 0);
+    string first = held(q: q);
+    { PlaySound s = q; s.addUnplaced(sound: id(slot: 12)); }
+    q.settle(step: 1);
+    string got = held(q: q);
+    int32 lost = q.dropped();
+    bool ok = first == "10@-#0 11@-#0 90@-#0 " && got == first && lost == 2;
+    t.verdict(name: "PlaySound: past its capacity a sound is dropped and counted, the first in order kept",
+              why: ok ? "" : "it holds `${got}` and dropped ${lost}");
+    q.clear();
+    { PlaySound s = q; s.addUnplaced(sound: id(slot: 13)); }
+    q.settle(step: 2);
+    string after = held(q: q);
+    int32 still = q.dropped();
+    t.verdict(name: "PlaySound: once taken it has room again, and counts its drops from none",
+              why: after == "13@-#2 " && still == 0 ? "" : "it holds `${after}` and dropped ${still}");
+}
+
+fn void playSoundTests(ref Tally t) {
+    ids(t: t);
+    asked(t: t);
+    order(t: t);
+    steps(t: t);
+    bounded(t: t);
+}

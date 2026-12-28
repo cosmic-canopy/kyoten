@@ -1,0 +1,133 @@
+// kyoten::frame::PlaySound — a one-off sound asked for where it happens, and played once the step has settled (audio.md
+// § Decided, 2026-12-28, the first question).
+//
+// - **A processor takes `ref PlaySound`** and adds the sound its component names: at a place, `add(sound: w.shot, at:
+//   t.world())`, which a root's transform and a child's both answer; on an entity, `addOn`, which it follows as it
+//   plays; or with no place, `addUnplaced`, as a menu's click. It asks and learns nothing back, so the simulation is the
+//   same whether anything plays: a replay, a test and a headless server run no Output.
+// - **`PlaySound` is all a processor sees.** The generated world holds one `SoundQueue`, names each row before handing
+//   it over (`from(sender:)`), and settles it at each phase's end, as it does a `SendQueue`, so rows may run in parallel
+//   and the sounds come in one order: by step, then by phase, then by the sender's handle, then by its adds.
+// - **Every step's are kept until Output takes them,** each with its step, so a frame that ran several steps plays each
+//   step's once, and one that ran none plays none.
+// - **It lives outside the world:** it is neither hashed nor saved, and nothing reads it in the simulation.
+// - **It holds no more than it was made for** (`capacity`), a sound past it dropped and counted, since a program that
+//   runs no Output takes none out.
+
+import { std::collections::DynamicArray, std::collections::Order, std::collections::sortUnstableWith, Handle, SoundId, WorldPlace };
+
+export { PlaySound, SoundQueue, AskedSound, SoundAt };
+
+type contract PlaySound for resource {
+    // `sound` played at `at`, a transform's `world()`.
+    fn void add(SoundId sound, WorldPlace at);
+    // `sound` played on `entity`, following it as it moves.
+    fn void addOn(SoundId sound, Handle entity);
+    // `sound` played with no place, the same wherever the listener is.
+    fn void addUnplaced(SoundId sound);
+}
+
+// Where a sound was asked for.
+type enum SoundAt { Unplaced, Place(WorldPlace place), Entity(Handle entity) }
+
+// A sound asked for: which, where, and in which step.
+type value AskedSound {
+    public SoundId sound;
+    public SoundAt at;
+    public int64 step;
+
+    public ctor of(SoundId sound, SoundAt at, int64 step) {
+        this.sound = sound;
+        this.at = at;
+        this.step = step;
+    }
+}
+
+// One sound as a row asked for it: the row, its place among the phase's adds, and what it asked.
+type value SoundAdd {
+    public Handle sender;
+    public int64 order;
+    public SoundId sound;
+    public SoundAt at;
+
+    public ctor of(Handle sender, int64 order, SoundId sound, SoundAt at) {
+        this.sender = sender;
+        this.order = order;
+        this.sound = sound;
+        this.at = at;
+    }
+}
+
+// A phase's order: by the sender's handle, then the order of the adds, which no two share.
+type value AddOrder implements Order<SoundAdd> {
+    public ctor make() { }
+
+    public fn Ordering compare(const ref SoundAdd a, const ref SoundAdd b) {
+        Ordering bySender = a.sender.compareTo(other: b.sender);
+        if (bySender != Ordering::Equal) { return bySender; }
+        if (a.order < b.order) { return Ordering::Less; }
+        if (a.order > b.order) { return Ordering::Greater; }
+        return Ordering::Equal;
+    }
+}
+
+type resource SoundQueue implements PlaySound {
+    int32 room;
+    // What this phase's rows asked for so far, and every sound settled since Output last took them.
+    DynamicArray<SoundAdd> adds = DynamicArray.empty();
+    DynamicArray<AskedSound> settled = DynamicArray.empty();
+    Handle sender = Handle.none();
+    int64 order = 0;
+    int32 lost = 0;
+
+    // Empty, for `capacity` sounds between two of Output's taking them.
+    public ctor make(int32 capacity) {
+        assert(cond: capacity > 0, msg: "a sound queue holds at least one sound");
+        this.room = capacity;
+    }
+
+    // The row whose sounds follow: the generated world names each before handing it the queue. A phase starts with none
+    // named, as a processor of no row, a world component's, asks: its sounds come after every row's.
+    public fn void from(Handle sender) { this.sender = sender; }
+
+    public fn void add(SoundId sound, WorldPlace at) { this.ask(sound: sound, at: SoundAt::Place(place: at)); }
+    public fn void addOn(SoundId sound, Handle entity) { this.ask(sound: sound, at: SoundAt::Entity(entity: entity)); }
+    public fn void addUnplaced(SoundId sound) { this.ask(sound: sound, at: SoundAt::Unplaced); }
+
+    // An id that names no sound asks for nothing: a weapon that makes none is ordinary play.
+    fn void ask(SoundId sound, SoundAt at) {
+        if (sound == SoundId.none()) { return; }
+        this.adds.add(item: SoundAdd.of(sender: this.sender, order: this.order, sound: sound, at: at));
+        this.order = this.order + 1;
+    }
+
+    // A phase's end in step `step`: its sounds, by sender and then by add, after those of the phases before it. Sorted in
+    // place, and each list keeps its buffer, so nothing is allocated once they have grown.
+    public fn void settle(int64 step) {
+        AddOrder by = AddOrder.make();
+        sortUnstableWith(items: this.adds.viewMut(), by: by);
+        isize i = 0;
+        while (i < this.adds.length()) {
+            SoundAdd a = this.adds[i];
+            if (this.settled.length() < cast<isize>(this.room)) {
+                this.settled.add(item: AskedSound.of(sound: a.sound, at: a.at, step: step));
+            } else { this.lost = this.lost + 1; }
+            i = i + 1;
+        }
+        this.adds.clear();
+        this.sender = Handle.none();
+    }
+
+    // How many sounds it holds settled, and sound `index`, in the order they play.
+    public const fn isize count() { return this.settled.length(); }
+    public const fn AskedSound soundAt(isize index) { return this.settled[index]; }
+
+    // How many sounds found no room since Output last took them.
+    public const fn int32 dropped() { return this.lost; }
+
+    // Output took them: empty, its buffers kept, its drops counted from none.
+    public fn void clear() {
+        this.settled.clear();
+        this.lost = 0;
+    }
+}

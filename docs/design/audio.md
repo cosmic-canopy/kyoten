@@ -466,7 +466,7 @@ stay kyoten's.
   kyoten half; asked in full in the chat, the peers read at source). What the package's upper tier plays (2026-12-16,
   above) is bound to kyoten's world this way:
   - **A one-off sound is asked for where it happens** ("Ask where it happens (Recommended)"). A processor takes
-    `ref PlaySound sounds` and adds a request, `sounds.add(sound: w.shot, at: at.position)`, or on an entity, or with no
+    `ref PlaySound sounds` and adds a request, `sounds.add(sound: w.shot, at: t.world())`, or on an entity, or with no
     place. The engine keeps the requests outside the world, so none is hashed or saved, and plays them once the step has
     settled, in Output. So a frame that ran several steps plays each step's sounds once, and one that ran none plays
     none.
@@ -475,6 +475,10 @@ stay kyoten's.
       sound Constraints can cancel, a hit's, is asked for in a Constraints processor. The owner was told so when asked.
     - **It adds a row to what a processor takes** ([components.md](components.md) question 8), beside `Create<P>` and
       `SendValue<C>`: a queue, so two processors that ask for sounds may still run at once.
+    - **Built, its queue** (`kyoten::frame`'s `SoundId`, `PlaySound` and `SoundQueue`): a transform's `world()` is the
+      place, its zone and its position, a root's and a child's alike; a phase's sounds come by the sender's handle, then
+      by its adds, whatever order the rows ran in; and the queue holds a declared count between two of Output's taking
+      them, one past it dropped and counted, since a headless server runs no Output to take any.
     - **The peers:** Unreal's `PlaySoundAtLocation` and Unity's `PlayOneShot` and `PlayClipAtPoint` are called from any
       gameplay code.
     - **Considered:** a count in the component that an Output processor compares, as FFD derives its cues, which keeps
