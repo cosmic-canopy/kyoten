@@ -4087,7 +4087,8 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
      not there, naming those that are and saying to write `"new": true` for one of its own; and a marked one whose name
      is taken, as when a re-export brings a `lamp`, naming where.
   - **What it changes in what is built:** a variant's or a higher layer's own child is written with the mark. No record
-    in kyoten or its two games has one, of the 45 children they write, and one case of the engine's does.
+    in kyoten or its two games has one, of the 45 children they write, and one case of the engine's does. *(Two do, as
+    built below: the second is a child a variant dropped that a higher layer writes again.)*
   - **Settled with it, for the owner to object to:** a mark where nothing is underneath is refused, as a number on a name
     only one part has is (question 56), since it says something is there; and `true` is its only value.
   - **What it cannot see:** a name mistyped in a child that is marked.
@@ -4104,6 +4105,24 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
 
   - **Rejected:** (B) a list of its own, `"added"`, which puts a thing's children in two places at every level; and (C)
     the bigger prefab alone, under which nothing hangs from a part that moves.
+  - **Built** (the 108th session, `719fe61`, the engine's half, and `d4c5ce3`, the tool's), for prefabs and content
+    layers; a model's parts come with part 4's own reading. `Content.checkChildren` is a pass of its own once every
+    record is read, since a base may be read after its variant: `readContent`'s end, and the tool's as it reads the same
+    records, so a build and a load refuse in the same words. Each refusal names what is there and where it is from:
+
+    ```
+    child `actor/haed` is not there to lay over: `actor` has `hand` and `head` from prefab `player`, so write one of
+    those, or `"new": true` on it for a child of its own
+    ```
+  - **Settled as it was built, for the owner to object to:**
+    - **a new child starts from nothing but its own `from`.** A child a variant drops and a higher layer writes again is
+      new, so it no longer starts from the base's child of that name, as it did;
+    - **a `null` that drops no child is refused too,** `"hadn": null` for `hand`, which left the hand there with nothing
+      said, as a model's part the file no longer holds is (2026-12-19, item 5);
+    - **each layer's children are held to what its author had underneath,** so a mod that gives a game's prefab a `from`
+      refuses none of the children the game wrote before it had one;
+    - **one mistake is named once:** nothing below a refused child is refused for it, nor over a `from` naming no
+      prefab.
 - **2026-12-19, the owner: each level of the world reports its loading, and each layer says where its entities appear**
   ([content-delivery-tool.md](content-delivery-tool.md) § Decided, 2026-12-19, question 14, the asynchronous load's,
   with its reasons and peers). This adds to 2026-11-06's scenes, zones and layers:

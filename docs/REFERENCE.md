@@ -382,11 +382,12 @@ its library row.
   each level and composing its chain; a processor still sees its own entity, and reaches another, a child included,
   through `CurrentValue<C>` and `SendValue<C>`; and a slot drives a held thing's `WorldTransform` (KYR-83).
   *Built of it:* a prefab's `children`, an object keyed by name, each child written as a prefab is, `from` making one
-  a nested prefab, a variant laying over a child by name and dropping one with `null`, each child an entity named by
-  its path, `player/head`, made right after its parent, depth-first by name; `ChildOf`, its parent's handle, read by
-  `parent()`, which the loader fills, since records never hold handles (2026-12-10); a child under an ancestor that
-  has a transform naming its kind wherever a component needs a place, since both kinds fit there, a root and a child
-  with no placed ancestor gaining `WorldTransform` as before (2026-12-10); `Transform`, the interface over two kinds,
+  a nested prefab, a variant laying over a child by name, dropping one with `null` and marking one of its own
+  `"new": true` (2026-12-28), each child an entity named by its path, `player/head`, made right after its parent,
+  depth-first by name; `ChildOf`, its parent's handle, read by `parent()`, which the loader fills, since records never
+  hold handles (2026-12-10); a child under an ancestor that has a transform naming its kind wherever a component
+  needs a place, since both kinds fit there, a root and a child with no placed ancestor gaining `WorldTransform` as
+  before (2026-12-10); `Transform`, the interface over two kinds,
   `WorldTransform`, already the world's, and `RelativeTransform`, relative to the nearest ancestor that has a
   transform, its mover `rotateY` and its reads, which say which space: `world()`, a `WorldPlace`, a zone, a 3 × 3 part
   and an offset, its position exact and its rotation and scale the nearest fit under a parent's skew, and `relative()`,
@@ -521,6 +522,10 @@ content/
   drops a component of its base with `null`, which makes it a family of its own, and a variant further down that adds
   the component again starts it from its code's values (components.md § Decided, 2026-12-04). A higher layer drops
   none.
+- **A child added to something holds `"new": true`:** in a variant, over a nested prefab, or in a higher layer, a child
+  with no mark lays over one that is there. One that is not there, and a new one whose name is taken, are refused,
+  naming what is there. A prefab that starts from nothing marks none (components.md § Decided, 2026-12-28, question
+  57).
 - **Every game builds the engine's prefabs,** `camera` and `sun`, which its content layer declares (rendering.md
   § Decided, 2026-12-04). A game's prefab of the same name lays its values over the engine's, as any higher layer's
   does, and drops none of its components: a variant `from` it does. One camera draws a player's view, so two of one
