@@ -719,6 +719,16 @@ From [../research/kama-for-engines.md](../research/kama-for-engines.md) §§ 2�
     were slow. The steps part 1 never reached, the ratchets, the hello cube's and fps's records and vr's check, passed
     on macOS and Windows. **Linux keeps its three jobs with this gate,** `content` in `requires`' place and `worlds` in
     `drawn`'s, until its own times say it can lose one.
+  - **Its first run, 52186062063 on `ed45c42`:** Windows' four jobs 89, 119, 66 and 76 minutes, 350 in all where the run
+    before took 565, and Linux's three 163, 59 and 50. GitHub dropped macOS's three for want of a runner. Every fixture
+    passed on both systems, and Linux's part 1 and Windows' part 2 ended red on one case of the gate's own:
+    `--only staged:wrongstage`, which the gate ran before it asked kama about the engine. With no answer kept from an
+    earlier run, as on CI's fresh checkout, the program asked, said so, and the case read a line too many. On a machine
+    an earlier run's answer hid it. The gate asks first now, which also spares that case's own asking, about 3 minutes.
+  - **Linux's and Windows' parts dealt again from that run's times,** by each group's share of the time its job's tests
+    took, since several at once fill a runner: about 90 minutes a job on Linux and 85 on Windows, the job that runs
+    `engine` holding little beside it. **Set aside:** a Windows job fewer, about 110 minutes each, since its runners are
+    not the scarce ones. macOS's parts wait for a run that GitHub gives its runners.
   - **What it gives up:** a scenario of `physical`, or one of the five worlds, is no longer compiled as a game holding its
     own components alone, so code generated wrong only where a game has bodies and no meshes, say, is seen by
     `physical`'s own build, `worlds` and fps, and no longer by a build for each case.

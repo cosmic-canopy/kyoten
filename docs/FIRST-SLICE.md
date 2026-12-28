@@ -1222,25 +1222,38 @@ laid out c5:
   52186062063. It cancelled the Linux box's 52177763008, 70 minutes in, as the owner was told first: GitHub had already
   dropped two of that run's three macOS jobs for want of a runner, so it could not have been whole, and this run holds
   its commits.
+- **That run ended red on one case of the gate's own,** on Linux's part 1 and Windows' part 2, every fixture passing on
+  both: the gate ran `--only staged:wrongstage` before it asked kama about the engine, so on a checkout with no answer
+  kept the case saw kama asked. Fixed by asking first, seen red and then green here from a checkout with no answer
+  kept. Its jobs took 66 to 119 minutes on Windows and 50 to 163 on Linux, and their parts are dealt again from its
+  times, about 85 and 90 minutes each (web-and-native.md § Decided, 2026-12-27).
+- **GitHub dropped its three macOS jobs,** so the page tests ran here on the same code, headless in the pinned Firefox
+  and Chrome for Testing, debug and release: `browser`'s four fixtures, the hello cube and fps, 253 cases and no
+  failure. macOS itself, and its bash 3.2 under `tools/pool.sh`, have not run the shortened gate yet.
+- **fps's `kama.lock` names the published `@kama/jolt` 0.1.2,** pushed at the owner's word (fps `1987cc3`).
 - **The readying:** kama's `dev` is at `f6e4237a`,
   0.9.1364, with KR-740 (KY-99, `44e65bb7`) and KR-742, the use after free (`45dd81db`), both fixed there, and nothing of
   KR-532's step 2, so the pin stays 0.9.1232. The four packages are level with their origins at `.siblings`' commits,
   kama-jolt's docs alone past its own, and this session's worktrees are removed.
 
 **Next:**
-- **First, CI's run on the 105th session's second push, 52186062063 on `ed45c42`**, its 10 jobs the first of the
-  shortened gate, a red one fixed first. It is also the first time the parallel run meets Linux and macOS, whose bash is
-  3.2, so read a failure of the gate's own scripts before one of a case. It starts with no objects kept, so its times
-  are the slowest the new gate should take, and the run after it says what `tools/objects.sh` saves. A macOS job GitHub
-  drops for want of a runner is no failure: its browser legs run here instead, in each pinned browser. On the Windows
-  box `python .scratch/steps.py <run> [<an earlier run>]` prints each job's step times, here against 52137024129's.
-- **Then the gate's new times,** each unit's own in the step-times notices: `tools/gate-parts.txt` dealt again from them,
-  a job fewer a platform where they allow it, and `KYOTEN_GATE_JOBS` set for a runner that wants another number than
-  its cores and memory give. **What is left is kama's:** its front end (KY-100), and a built page opened again without
-  building it, a program nothing changed in not built again, and a package's objects kept once a machine (KY-101), the
-  first of which takes the `browser` group, macOS's longest, from 26 builds to 8. Beside it, the browser legs tried on
-  Linux's runners, the plentiful ones: on the Linux box Chrome for Testing drew headless on SwiftShader, and Firefox
-  wanted a display and lost its device under Xvfb copying a 600 by 400 canvas (rendering.md § Decided, 2026-12-13).
+- **First, CI's run on the 105th session's last push,** a red one fixed first: `ed45c42`'s, 52186062063, with the gate's
+  one failing case fixed and Linux's and Windows' parts dealt again. It is the first time the parallel gate meets macOS,
+  whose bash is 3.2, so read a failure of the gate's own scripts there before one of a case. Each job restores the
+  packages' objects its part kept on 52186062063, of the groups it held then, so the run after this one says what
+  `tools/objects.sh` saves. A macOS job GitHub drops for want of a runner is no failure: its browser legs run here
+  instead, in each pinned browser, or the whole gate on the owner's Mac. On the Windows box
+  `python .scratch/steps.py <run> [<an earlier run>]` prints each job's step times.
+- **Then the gate's new times,** each unit's own in the step-times notices: macOS's parts of `tools/gate-parts.txt`
+  dealt again from them, as Linux's and Windows' were, a job fewer there where they allow it, and `KYOTEN_GATE_JOBS` set
+  for a runner that wants another number than its cores and memory give. The engine's tests, 41 minutes on Windows and
+  53 on Linux, run one after another in the job that holds `engine`, most of its time now. **What is left is kama's:**
+  its front end (KY-100), a web build's C compiled one file after another with none kept (KY-102), and a built page
+  opened again without building it, a program nothing changed in not built again, and a package's objects kept once a
+  machine (KY-101), the first of which takes the `browser` group, macOS's longest, from 26 builds to 8. Beside it, the
+  browser legs tried on Linux's runners, the plentiful ones: on the Linux box Chrome for Testing drew headless on
+  SwiftShader, and Firefox wanted a display and lost its device under Xvfb copying a 600 by 400 canvas (rendering.md
+  § Decided, 2026-12-13).
 - **On another machine, after pulling,** the five fixture folders git leaves behind with their old output, `requires`,
   `children`, `aimed`, `live` and `drawn` under `tools/kyoten/tests/fixtures/`, can go, for their disk space alone:
   the workspace's install passes over a folder with no `kama.json` (tried on 2026-12-27). Delete each one's links in
@@ -1257,8 +1270,7 @@ laid out c5:
 - **Then KYR-10's part 4,** a model placed whole: `"model": <path>`, its nodes that entity's children, laid over by
   name, from `GLTF.scene()`, and records saying its collision (`collide`), laid out from the code first.
 - **`@kama/jolt` 0.1.2 is published** (kama-jolt `4476420`, its tag `v0.1.2`, docs alone past `a897e0c`, which
-  `.siblings` records), with `Shape.scaled`; physics_jolt's two locks name it (2026-12-27). fps's own `kama.lock`
-  gains the same line on its next install, not yet committed there.
+  `.siblings` records), with `Shape.scaled`; physics_jolt's two locks and fps's name it (2026-12-27).
 - **kyoten's pin stays 0.9.1232 until KR-532's arc ends,** then moves once past all of it: on kama's `dev` at 0.9.1323
   the engine has 43 errors from rules after the pin (33 of `nodes.kama`'s operators, 9 of `loading.kama`'s loops, 1 of
   `scene.kama`). **For the Linux box, relayed by the owner:** `Material.settings` is a third program waiting on KR-532's
