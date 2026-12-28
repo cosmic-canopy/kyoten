@@ -23,8 +23,8 @@
 // model, which the engine's reader parses before the first step (modeled_tests.kama).
 
 import { core::println, core::eprintln, core::env::args, std::collections::DynamicArray, Tally, Setup, Pick,
-         spinTests, browserTests, scheduleTests, refusalTests, fenceTests, templateTests, exampleTests, bareTests,
-         stagedTests, hookedTests, physicalTests, filedTests, modeledTests, meshedTests, worldsTests };
+         spinTests, browserTests, scheduleTests, refusalTests, fenceTests, templateTests, exampleTests, examplePageTests,
+         bareTests, stagedTests, hookedTests, physicalTests, filedTests, modeledTests, meshedTests, worldsTests };
 
 fn void usage() {
     eprintln(s: "usage: kyotenclitests <kyoten> <kama> <fixtures> [--wasm [--browsers <browsers.mjs>]] [--templates <dir>] [--examples <dir>] [--only <group>[:<fixture>]]");
@@ -50,7 +50,10 @@ unsafe fn void groups(ref Tally t, ref Setup s, ref Pick p) {
     if (p.group(name: "physical") && p.fixture(name: "physical")) { physicalTests(t: t, s: s); }
     if (p.group(name: "fence")) { fenceTests(t: t, s: s, p: p); }
     if (p.group(name: "template") && p.fixture(name: "hello-cube")) { templateTests(t: t, s: s); }
-    if (p.group(name: "example") && p.fixture(name: "fps")) { exampleTests(t: t, s: s); }
+    if (p.group(name: "example")) {
+        if (p.fixture(name: "fps")) { exampleTests(t: t, s: s); }
+        if (p.fixture(name: "fps-page")) { examplePageTests(t: t, s: s); }
+    }
 }
 
 // The fixtures `group` has, as its refusal names them: `a, b, c`.

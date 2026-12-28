@@ -734,6 +734,19 @@ From [../research/kama-for-engines.md](../research/kama-for-engines.md) §§ 2�
     against 350; and macOS's part 2, 157. Windows' job holding the engine's tests ran the debug ones 40% slower than the
     run before, the same tests, so runners alone move a job that much, and one run's times are no ground to deal
     Windows' again. Two of macOS's three were dropped again.
+  - **fps's page opened once a leg, beside its native cases** (the 106th session). fps's tests are most of the time of
+    the job that holds them, macOS's part 2 its last hour with nothing beside them. Two changes, no fact dropped:
+    - **One run a browser and a mode, not two,** so 4 page builds where there were 8, since each `kyoten run` builds its
+      page again. One script holds both runs' facts: W into the crate, which stops the player at its face; S back half a
+      second; the mouse up. The crate then covers 17.6% to 20.3% of the frame and its middle is 72% to 75% of the way
+      down, a place only a stopped player's head, tilted, sees it at. The same script is played natively, held to the
+      same bands.
+    - **The page's cases are a unit of their own,** `example:fps-page`, run beside `example:fps`. `kyoten generate`
+      writes a stub into a game's `src/` as it runs, so two units never share a game's folder: the page's plays a copy of
+      the game's own files, those git tracks or would, in `examples/games/fps-page`, where the workspace's glob covers it,
+      emptied but for its build output when the unit ends.
+    - **Checked here:** 60 cases natively and 30 on the page, in both pinned browsers, debug and release. A crate that
+      collides as another of the kit's meshes covers 22.8% of the frame, or none of it, and fails the case.
   - **What it gives up:** a scenario of `physical`, or one of the five worlds, is no longer compiled as a game holding its
     own components alone, so code generated wrong only where a game has bodies and no meshes, say, is seen by
     `physical`'s own build, `worlds` and fps, and no longer by a build for each case.

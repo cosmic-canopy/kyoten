@@ -11,16 +11,25 @@
 //   floor, walks into the crate and stops there, walks past it when it sidesteps first, jumps and comes down, turns
 //   with the mouse, looks up and down with it, its head held short of straight up and down, and does each from a pad
 //   as from the keyboard and the mouse.
-// - On the page in each browser the gate names, debug and release: two runs, the walk into the crate and a look up.
+// - On the page in each browser the gate names, debug and release: one run, since each builds the page again. It walks
+//   into the crate, backs away from it and looks up, so its last frame holds what several runs would: a player the
+//   crate did not stop ends inside it, none of its blue in sight, and one that did not look up sees it higher in the
+//   frame. The same run is held natively, to the same bands.
+//
+// The two are fixtures of their own, `fps` and `fps-page`, run beside each other (tools/pool.sh). `kyoten` writes a
+// game's code into the game's own folder as it builds, so two of its runs never share one: the page is built from a
+// copy of the game, `examples/games/fps-page`, a folder kyoten's workspace lists as it does the game's own.
 //
 // The camera rides the player's head, a child of its entity 1.6 m above its feet (KYR-62's part 4), its place the
 // body's turned and blended, then composed with the head's: the yard is seen from a person's eye height, the crate's
 // 2 m face from a little below its top.
 
-import { core::println, std::collections::DynamicArray, Tally, Setup, Ran, erase, has, ranAs, check, toTheGame,
-         Tint, tintAt, framesApart, askBrowsers, scaleIn, written, clipped, linesAfter };
+import { core::println, std::collections::DynamicArray, std::fs::readDir, std::fs::readFile, std::fs::writeFile,
+         std::fs::createDirAll, std::fs::symlinkStat, std::fs::Metadata, std::io::IoError, std::path::parent,
+         Tally, Setup, Ran, erase, eraseDir, has, ranAs, check, toTheGame, Tint, tintAt, framesApart, askBrowsers,
+         scaleIn, written, clipped, linesAfter };
 
-export { exampleTests };
+export { exampleTests, examplePageTests };
 
 unsafe fn void exampleTests(ref Tally t, ref Setup s) {
     if (s.examples().isEmpty()) { return; }
@@ -42,7 +51,113 @@ unsafe fn void exampleTests(ref Tally t, ref Setup s) {
           r: checked, want: 0, says: "");
     fpsNative(t: t, s: s, game: game, manifest: manifest, release: false);
     fpsNative(t: t, s: s, game: game, manifest: manifest, release: true);
-    fpsBrowsers(t: t, s: s, game: game, manifest: manifest);
+}
+
+// fps on the page, played from its own copy, which is emptied again at the end: a copy left there would be a second fps
+// to every question asked of the workspace, and an old one to the next install of it.
+unsafe fn void examplePageTests(ref Tally t, ref Setup s) {
+    if (s.examples().isEmpty() || !s.wasm()) { return; }
+    string game = s.examples() + "/fps";
+    if (!has(path: game + "/kama.json")) {
+        println(s: "skip fps in a browser: ${game} is not cloned (it is its own repository, kyoten-example-fps)");
+        return;
+    }
+    if (s.browsers().isEmpty()) {
+        println(s: "skip fps in a browser: no browsers handed (tools/test.sh hands its tools/browsers.mjs where it finds one)");
+        return;
+    }
+    string page = game + "-page";
+    string why = copied(s: s, game: game, to: page);
+    check(t: t, name: "fps-page: the game's own files are copied, for its page to be built beside its native cases",
+          ok: why.isEmpty(), why: why);
+    if (!why.isEmpty()) { return; }
+    string manifest = page + "/kama.json";
+    DynamicArray<string> install = DynamicArray.empty();
+    install.add(item: "pkg");
+    install.add(item: "install");
+    install.add(item: copy manifest);
+    Ran installed = s.kamaRun(argv: install);
+    ranAs(t: t, name: "fps-page: kama pkg install", r: installed, want: 0, says: "");
+    fpsBrowsers(t: t, s: s, game: page, manifest: manifest);
+    emptied(at: page);
+}
+
+// The files of `game` that git tracks, or would (a new one not yet added), copied to `to` as they are now, what an earlier
+// copy held erased first, all but its builds and its installed packages. Why it could not be, "" once it is.
+unsafe fn string copied(ref Setup s, const ref string game, const ref string to) {
+    if (has(path: to + "/.git")) { return "${to} is a repository of its own, where this copy goes"; }
+    DynamicArray<string> listing = DynamicArray.empty();
+    listing.add(item: "-C");
+    listing.add(item: copy game);
+    listing.add(item: "-c");
+    listing.add(item: "core.quotePath=false");
+    listing.add(item: "ls-files");
+    listing.add(item: "--cached");
+    listing.add(item: "--others");
+    listing.add(item: "--exclude-standard");
+    Ran listed = s.runProgram(program: "git", argv: listing);
+    if (listed.code() != 0) { return "git ls-files in ${game}: " + listed.said(); }
+    emptied(at: to);
+    foreach (const ref string file in linesAfter(text: listed.said(), prefix: "").iterConst()) {
+        // One removed and not yet committed is still listed.
+        if (file.isEmpty() || !has(path: game + "/" + file)) { continue; }
+        string at = to + "/" + file;
+        match (parent(path: at)) {
+            case Some(value: dir): { Result<Unit, IoError> made = createDirAll(path: dir); }
+            case None: { }
+        };
+        Result<DynamicArray<uint8>, IoError> bytes = readFile(path: game + "/" + file);
+        match (give bytes) {
+            case Ok(value: b): {
+                Result<isize, IoError> wrote = writeFile(path: at, bytes: b);
+                if (!wrote.isOk()) { return "could not write ${at}"; }
+            }
+            case Err(error: e): { return "could not read ${game}/${file}"; }
+        };
+    }
+    return "";
+}
+
+// A copy's folder emptied but for `out`, where its builds and frames are, and `.kama`, its installed packages.
+unsafe fn void emptied(const ref string at) {
+    Result<DynamicArray<string>, IoError> there = readDir(path: at);
+    match (give there) {
+        case Ok(value: names): {
+            foreach (const ref string name in names.iterConst()) {
+                if (name == "out" || name == ".kama") { continue; }
+                string path = at + "/" + name;
+                Result<Metadata, IoError> what = symlinkStat(path: path);
+                bool folder = match (what) { case Ok(value: m): m.isDir(); case Err(error: e): false; };
+                if (folder) { eraseDir(path: path); } else { erase(path: path); }
+            }
+        }
+        case Err(error: e): { }
+    };
+}
+
+// The page's run, one for all it holds: W from frame 30, long enough to walk through where the crate stands, then S for
+// half a second, 2.5 m, then the mouse up, as `tilt-up` moves it.
+comptime string BACK_AWAY = "30:keyboard.KeyW=1,120:keyboard.KeyW=0,120:keyboard.KeyS=1,150:keyboard.KeyS=0,155:mouse.MotionY=-50";
+comptime string BACK_AWAY_FRAMES = "170";
+
+// What that run's last frame shows, natively and on the page alike, by shares of the frame, so each holds at any size.
+// Stopped by the crate and backed 2.5 m off, the eye is 2.8 m from its 2 m face, which covers 18.9% of the frame; a stop
+// 10 cm nearer or farther is 20.3% or 17.6%, and with no stop the eye ends inside the crate, whose inner sides are not
+// drawn. Its middle is 73.4% of the way down, where a head left level sees it at 68.3%.
+fn void backedAway(ref Tally t, const ref string leg, const ref Tint seen) {
+    int64 share = seen.blueBasisPoints();
+    int64 row = seen.blueY;
+    int64 h = seen.height;
+    check(t: t, name: "fps: ${leg}: it walks into the crate, which stops it at its face, and backs away for half a second: the crate covers from 17.6% to 20.3% of the frame, as it does from there alone",
+          ok: share >= 1760 && share <= 2030, why: "the crate covers ${share} hundredths of a percent");
+    check(t: t, name: "fps: ${leg}: the mouse then moved up tilts its head up, the crate lower in the frame: its middle from 72% to 75% of the way down",
+          ok: seen.blue > 0 && row * 100 >= h * 72 && row * 100 <= h * 75, why: "the crate's middle is at row ${row} of ${h}");
+    int64 wood = seen.woodBasisPoints();
+    int64 red = seen.redBasisPoints();
+    int64 magenta = seen.magenta;
+    check(t: t, name: "fps: ${leg}: the yard's kit is drawn from its model there too, its wooden crates and red drums in sight, none of it the missing magenta",
+          ok: wood >= 100 && red >= 20 && magenta == 0,
+          why: "wood covers ${wood} hundredths of a percent and red ${red}, and ${magenta} pixels are magenta");
 }
 
 // The built game run with no window, `--fixed-fps 60 --quit-after <frames> --write-frame <frame>`, and played by
@@ -129,6 +244,11 @@ unsafe fn void fpsNative(ref Tally t, ref Setup s, const ref string game, const 
     int64 held = framesApart(first: at + n + "walk-120.png", second: at + n + "walk-150.png");
     check(t: t, name: "fps: ${leg}: W still held, it stays there: half a second later the frame is the same, pixel for pixel",
           ok: held == 0 && still.read, why: "${held} pixels differ");
+
+    // The page's one run (fpsPage), held here to the same bands.
+    Tint backed = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "back-away", frames: BACK_AWAY_FRAMES,
+                         script: BACK_AWAY);
+    backedAway(t: t, leg: leg, seen: backed);
 
     // D first, and it walks past the crate.
     Tint past = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "past", frames: "150",
@@ -256,14 +376,9 @@ unsafe fn void fpsNative(ref Tally t, ref Setup s, const ref string game, const 
           ok: padTilt.blue > 0 && padY >= restY + h / 20, why: "the crate's middle is at row ${padY}, where it was at ${restY} at rest");
 }
 
-// On the page's canvas in each browser the gate's tools/browsers.mjs names, debug and release: the walk into the
-// crate, played by the same script through `kyoten run`, its frame printed as base64 and held as the native one is.
+// On the page's canvas in each browser the gate's tools/browsers.mjs names, debug and release: one run, played by script
+// through `kyoten run`, its frame printed as base64 and held as the native one is.
 unsafe fn void fpsBrowsers(ref Tally t, ref Setup s, const ref string game, const ref string manifest) {
-    if (!s.wasm()) { return; }
-    if (s.browsers().isEmpty()) {
-        println(s: "skip fps in a browser: no browsers handed (tools/test.sh hands its tools/browsers.mjs where it finds one)");
-        return;
-    }
     DynamicArray<string> listing = DynamicArray.empty();
     listing.add(item: copy s.browsers());
     listing.add(item: "run");
@@ -280,8 +395,7 @@ unsafe fn void fpsBrowsers(ref Tally t, ref Setup s, const ref string game, cons
     }
 }
 
-// The walk into the crate, and a look up. The gate counts each leg by the walk's "the frame written is a PNG" line, a
-// leg's one, so the look's own size case is worded apart.
+// The gate counts each leg by its "the frame written is a PNG" line, a leg's one.
 unsafe fn void fpsPage(ref Tally t, ref Setup s, const ref string game, const ref string manifest,
                        const ref string browser, const ref string kind, const ref DynamicArray<string> flags,
                        bool release) {
@@ -291,29 +405,12 @@ unsafe fn void fpsPage(ref Tally t, ref Setup s, const ref string game, const re
     int64 width = cast<int64>(1280.0 * scale + 0.5);
     int64 height = cast<int64>(720.0 * scale + 0.5);
     Tint seen = pagePlayed(t: t, s: s, game: game, manifest: manifest, browser: browser, kind: kind, flags: flags,
-                           release: release, name: "walk-120", frames: "120", script: "30:keyboard.KeyW=1");
+                           release: release, name: "back-away", frames: BACK_AWAY_FRAMES, script: BACK_AWAY);
     int64 w = seen.width;
     int64 h = seen.height;
     check(t: t, name: "fps: ${leg}: the frame written is a PNG of the app's window size, ${width} x ${height}",
           ok: seen.read && w == width && h == height, why: "read ${seen.read}, ${w} x ${h}");
-    int64 share = seen.blueBasisPoints();
-    check(t: t, name: "fps: ${leg}: W held from frame 30, it has walked into the crate and is stopped at its face by frame 120, which fills the frame from its eye a step away: 99% of it or more",
-          ok: share >= 9900, why: "the crate covers ${share} hundredths of a percent");
-    // The mouse moved up, as natively: the band is a share of the frame's height, so it holds at the page's scale.
-    Tint up = pagePlayed(t: t, s: s, game: game, manifest: manifest, browser: browser, kind: kind, flags: flags,
-                         release: release, name: "tilt-up", frames: "60", script: "30:mouse.MotionY=-50");
-    int64 uw = up.width;
-    int64 uh = up.height;
-    int64 upRow = up.blueY;
-    check(t: t, name: "fps: ${leg}: the mouse moved up tilts its head up, the crate lower in a frame of the window's size: its middle from 70% to 75% of the way down",
-          ok: up.read && uw == width && uh == height && up.blue > 0 && upRow * 100 >= uh * 70 && upRow * 100 <= uh * 75,
-          why: "read ${up.read}, ${uw} x ${uh}, and the crate's middle is at row ${upRow}");
-    int64 upWood = up.woodBasisPoints();
-    int64 upRed = up.redBasisPoints();
-    int64 upMagenta = up.magenta;
-    check(t: t, name: "fps: ${leg}: the yard's kit is fetched and drawn from its model as natively, its wooden crates and red drums in sight, none of it the missing magenta",
-          ok: upWood >= 100 && upRed >= 20 && upMagenta == 0,
-          why: "wood covers ${upWood} hundredths of a percent and red ${upRed}, and ${upMagenta} pixels are magenta");
+    backedAway(t: t, leg: leg, seen: seen);
 }
 
 // One run on the page's canvas through `kyoten run`, `--fixed-fps 60 --quit-after <frames>`, played by `script`, its
