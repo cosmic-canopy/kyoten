@@ -37,6 +37,10 @@ unsafe fn void modeledTests(ref Tally t, ref Setup s) {
     ranAs(t: t, name: "modeled: `kyoten generate`, a component holding an `Asset<Model>`, the model's file named and hashed",
           r: made, want: 0, says: "kyoten: 6 asset files named, 6 hashed");
     string manifest = read(path: s.fixture(at: "modeled/out/kyoten/assets/modeled.json"));
+    // Its processors read models, so each is kept whole (content-delivery-tool.md § Decided, 2026-12-27, question 52).
+    t.verdict(name: "modeled: the build says every model is kept whole, and names the processors that read them",
+              why: made.says(what: "kyoten: every model's vertices and triangles are kept for the whole run, since the game's code reads them: processors `modeled::kit::showMesh` and `modeled::kit::showModel`")
+                   ? "" : "said " + made.said());
     t.verdict(name: "modeled: the game's manifest lists the model's file",
               why: manifest.contains(substring: "\"models/kit.glb\":") ? "" : "wrote " + manifest);
     // The mesh names of a model a `Mesh` names, in the file's order, which the loader turns a name into its place by.
@@ -76,6 +80,8 @@ unsafe fn void modeledTests(ref Tally t, ref Setup s) {
     string world = read(path: s.fixture(at: "modeled/src/modeled.world.generated.kama"));
     t.verdict(name: "modeled: the generated world reads a model through its reader, kyoten::content's",
               why: world.contains(substring: "reads_Model: KindReads.of(reader: new ModelReader.make(), into: this.landed_Model.open())") ? "" : "it reads it otherwise");
+    t.verdict(name: "modeled: and the world keeps each whole, handing the platform a copy",
+              why: world.contains(substring: "ModelLifetime model_lifetime = ModelLifetime.make(keepsAll: true);") ? "" : "it keeps them otherwise");
     string passes = read(path: s.fixture(at: "modeled/src/modeled.passes.generated.kama"));
     t.verdict(name: "modeled: a family holding a `Mesh` and no `Material` is listed with none, drawn in its source's own",
               why: passes.contains(substring: "material: Optional::None, ") ? "" : "it lists it otherwise");
@@ -279,12 +285,20 @@ unsafe fn void meshedTests(ref Tally t, ref Setup s) {
     t.verdict(name: "meshed: the world keeps a store of models for the `Mesh` alone, read by kyoten::content's reader",
               why: world.contains(substring: "reads_Model: KindReads.of(reader: new ModelReader.make(), into: this.landed_Model.open())")
                    && world.contains(substring: "store_Model") ? "" : "it keeps none");
+    // A model's vertices and triangles are dropped once used, since nothing of the game's reads them
+    // (content-delivery-tool.md § Decided, 2026-12-27, question 52).
+    t.verdict(name: "meshed: the world keeps no model whole, and the build says nothing of it",
+              why: world.contains(substring: "ModelLifetime model_lifetime = ModelLifetime.make(keepsAll: false);")
+                   && !made.says(what: "are kept for the whole run") ? "" : "said " + made.said());
+    t.verdict(name: "meshed: each model a `Mesh` names is one the platform is handed as it loads",
+              why: world.contains(substring: "this.model_lifetime.mayDraw(slot: model_mesh.slot());") ? "" : "it is not said to be");
     string passes = read(path: s.fixture(at: "meshed/src/meshed.passes.generated.kama"));
-    t.verdict(name: "meshed: the extract lists a copy of each model held since the last list, or of every one when the list is whole",
-              why: passes.contains(substring: "models_listed = w.store_Model.takeArrived();")
-                   && passes.contains(substring: "if (whole) { models_listed = w.store_Model.slots(); }")
-                   && passes.contains(substring: "into.addModel(slot: slot, model: copy w.store_Model.getRef(asset: Asset::<Model>.at(slot: slot)));")
-                   ? "" : "it lists none");
+    Optional<isize> meshesAt = passes.find(substring: "into.addMesh(");
+    Optional<isize> modelsAt = passes.find(substring: "w.model_lifetime.list(store: w.store_Model, loading: w.loading, into: into);");
+    isize meshesPlace = match (meshesAt) { case Some(value: i): i; case None: -1; };
+    isize modelsPlace = match (modelsAt) { case Some(value: i): i; case None: -1; };
+    t.verdict(name: "meshed: the extract hands over the models its meshes name, once each mesh is listed",
+              why: meshesPlace >= 0 && modelsPlace > meshesPlace ? "" : "the meshes at ${meshesPlace}, the models at ${modelsPlace}");
     // Each mode built once, the debug one run here too.
     Ran builtDebug = s.buildToPlay(game: "meshed", name: "debug", release: false);
     ranAs(t: t, name: "meshed: natively, debug: `kyoten build` builds it", r: builtDebug, want: 0, says: "");

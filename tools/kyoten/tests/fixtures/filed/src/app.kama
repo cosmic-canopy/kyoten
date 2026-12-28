@@ -10,7 +10,7 @@
 import { core::println, kyoten::frame::Rate, kyoten::frame::FrameTime, kyoten::frame::Handoff,
          filed::generated::Prefabs, kyoten::content::LayerStack, kyoten::content::Content,
          kyoten::content::LoadRefusals, kyoten::content::readContent, kyoten::content::AssetTable,
-         kyoten::frame::FileArrival, kyoten::frame::FileWant, kyoten::frame::Time, kyoten::platform::OpenPlatform, std::time::sleep, std::time::Duration,
+         kyoten::frame::FileArrival, kyoten::frame::FileAsk, kyoten::frame::Time, kyoten::platform::OpenPlatform, std::time::sleep, std::time::Duration,
          std::collections::Deque, std::collections::DynamicArray, core::env::args, GameWorld, openContent, openAssets, loadPrefabs, startWorld, run };
 
 fn void refused(const ref LoadRefusals no) {
@@ -26,7 +26,7 @@ fn uint8 main() {
     LoadRefusals no = LoadRefusals.make();
     Content content = readContent(stack: stack, no: no);
     if (no.any()) { refused(no: no); return 1; }
-    Result<AssetTable, LoadRefusals> tabled = openAssets(platform: platform);
+    Result<AssetTable, LoadRefusals> tabled = openAssets(platform: platform, stack: stack);
     AssetTable assets = match (give tabled) { case Ok(value: a): give a; case Err(error: e): { refused(no: e); return 1; } };
     Result<Prefabs, LoadRefusals> loaded = loadPrefabs(content: content, assets: assets);
     Prefabs prefabs = match (give loaded) { case Ok(value: p): give p; case Err(error: e): { refused(no: e); return 1; } };
@@ -41,9 +41,15 @@ fn uint8 main() {
     // for them; on the web fetched from the records' asset host, tried again as the records say, and read on the page.
     platform.readThrough(readers: stack.readers(), reads: world.reads(), assetHost: content.assetHost(),
                          tries: content.assetTries(), apart: content.assetTriesApart());
-    DynamicArray<FileWant> asks = world.takeAsks();
+    world.keepTable(assets: give assets);
+    Deque<FileAsk> asks = Deque.empty();
+    world.asks(into: ref asks);
     isize asked = asks.length();
-    foreach (FileWant want in asks) { platform.ask(file: assets.askFor(want: give want, stack: stack)); }
+    while (true) {
+        Optional<FileAsk> next = asks.popFront();
+        FileAsk file = match (give next) { case Some(value: f): give f; case None: { break; } };
+        platform.ask(file: give file);
+    }
     println(s: "filed: asked ${asked}");
     int32 baseHz = GameWorld::baseHz;
     Handoff none = Handoff.make(players: GameWorld::players, actions: GameWorld::actions());

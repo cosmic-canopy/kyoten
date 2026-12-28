@@ -255,7 +255,8 @@ fn string layeredNames() {
 // The sim records `physical` holds, which a test writes over for one run, then puts back.
 fn string simRecord() {
     return "{ \"components\": { \"Door\": { \"requires\": [\"kyoten::world::WorldTransform\"], \"note\": \"a door the game slides\" },\n"
-        + "                  \"Pushed\": { \"requires\": [\"kyoten::physics::Body\"], \"note\": \"a body `boost` pushes, where a test's records schedule it\" } },\n"
+        + "                  \"Pushed\": { \"requires\": [\"kyoten::physics::Body\"], \"note\": \"a body `boost` pushes, where a test's records schedule it\" },\n"
+        + "                  \"DrawnLate\": { \"requires\": [\"kyoten::physics::Collider\", \"kyoten::frame::Mesh\"], \"note\": \"something `drawLate` draws as its collider's mesh from its step on, where a test's records schedule it\" } },\n"
         + "  \"processors\": { \"walk\": { \"phase\": \"Update\" }, \"slide\": { \"phase\": \"Update\" }, \"report\": { \"phase\": \"Output\" },\n"
         + "                  \"moving\": { \"phase\": \"Output\" }, \"movingChild\": { \"phase\": \"Output\" }, \"counted\": { \"phase\": \"Output\" },\n"
         + "                  \"looked\": { \"phase\": \"Output\", \"note\": \"reads each collider's transform, which moves nothing\" } } }\n";
@@ -289,10 +290,11 @@ fn string sendingRecord(const ref string name) {
                                with: "\"walk\": { \"phase\": \"Update\" }, \"" + name + "\": { \"phase\": \"Update\" },");
 }
 
-// The sim records of `every`: `physical`'s, and `boost`, which sends each `Pushed` body its pushes and a velocity, and `dropped`, which prints what each step dropped (physics.md § Decided, 2026-12-14, questions 24 and 25).
+// The sim records of `every`: `physical`'s, and `boost`, which sends each `Pushed` body its pushes and a velocity, and `dropped`, which prints what each step dropped (physics.md § Decided, 2026-12-14, questions 24 and 25);
+// and `drawLate`, which draws a `DrawnLate`'s collider's mesh from its step on (content-delivery-tool.md § Decided, 2026-12-27, question 52).
 fn string pushingRecord() {
     return simRecord().replace(old: "\"walk\": { \"phase\": \"Update\" },",
-                               with: "\"walk\": { \"phase\": \"Update\" }, \"boost\": { \"phase\": \"Update\" }, \"dropped\": { \"phase\": \"Output\" },");
+                               with: "\"walk\": { \"phase\": \"Update\" }, \"boost\": { \"phase\": \"Update\" }, \"drawLate\": { \"phase\": \"Update\" }, \"dropped\": { \"phase\": \"Output\" },");
 }
 
 // Whether a line of `lines` holds `part`.

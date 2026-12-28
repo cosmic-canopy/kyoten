@@ -17,11 +17,12 @@ import {
     kyoten::physics::MotionType, kyoten::physics::CharacterMoved,
     kyoten::physics::Physics, kyoten::physics::Character, kyoten::physics::CharacterMotion,
     kyoten::physics::CharacterGround, kyoten::physics::GroundState, kyoten::physics::Collider, kyoten::physics::ColliderShape,
+    kyoten::physics::ColliderSource, kyoten::frame::Mesh, kyoten::frame::MeshSource,
     kyoten::physics::Body, kyoten::physics::BodyMotion, kyoten::physics::Push, kyoten::physics::SetVelocity,
     kyoten::physics::CollisionLayerSet, kyoten::frame::Handle, kyoten::frame::WorldPlace,
 };
 
-export { Fake, Door, Pushed, walk, slide, report, moving, movingChild, counted, looked, push, shove, boost, dropped };
+export { Fake, Door, Pushed, DrawnLate, drawLate, walk, slide, report, moving, movingChild, counted, looked, push, shove, boost, dropped };
 
 // `collisionLayer` as "in 1 meets 0,2", or "in 4 meets none".
 fn string numbersOf(const ref CollisionLayerSet collisionLayer) {
@@ -41,6 +42,13 @@ type value Door {
 // A body a test pushes (`boost`).
 @generate(Serializable, Deserializable)
 type value Pushed {
+    public default ctor make() { }
+}
+
+// Something drawn as the mesh its collider is made from once the game's clock reaches `step`, and as its own `Mesh` until.
+@generate(Serializable, Deserializable)
+type value DrawnLate {
+    @field public int64 step = 10;
     public default ctor make() { }
 }
 
@@ -366,8 +374,10 @@ fn void report(const ref Character character, const ref WorldTransform transform
 }
 
 // Once a frame: the bodies and characters the physics world keeps for entities, and what its backend was asked; and on a
-// line of its own, the shapes its bodies that move hold.
+// line of its own, the shapes its bodies that move hold. A run past a thousand steps, which waits for a file, stops
+// saying it.
 fn void counted(const ref Physics<Fake> physics) {
+    if (physics.solver().steps() > 1000) { return; }
     isize bodies = physics.bodies();
     isize characters = physics.characters();
     int32 statics = physics.solver().statics();
@@ -380,6 +390,17 @@ fn void counted(const ref Physics<Fake> physics) {
 // Once a frame, each collider's transform read: a reader moves nothing, so a collider read here is no collider that
 // moves.
 fn void looked(const ref Collider collider, const ref WorldTransform transform) { }
+
+// At its step, what is drawn late draws the mesh its collider is made from, a model nothing drew until then, so the
+// world let its vertices go once the collider's shape was made, and has its file read again
+// (content-delivery-tool.md § Decided, 2026-12-27, question 52). A test's records schedule it.
+fn void drawLate(const ref DrawnLate late, const ref Collider collider, const ref Time time, ref Mesh mesh) {
+    if (time.step != late.step) { return; }
+    match (collider.source) {
+        case Named(model: m, mesh: i): { mesh.source = MeshSource::Model(model: m, mesh: i); }
+        case _: { }
+    };
+}
 
 // Processors a test names in its own records for one run (`physical_tests.kama`): each sends a kind of transform, which
 // may be delivered to any entity holding it, so each moves every collider on an entity holding that kind, or under one.

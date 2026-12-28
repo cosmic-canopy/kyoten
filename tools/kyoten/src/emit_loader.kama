@@ -449,7 +449,6 @@ fn bool loaderImports(ref ImportSet names, const ref string game, const ref Dyna
     // stack's manifests list (content-delivery-tool.md § Decided, 2026-12-19, questions 20 and 21).
     if (anyAssets(families: families, idx: idx, s: s)) {
         names.declare(name: "openAssets");
-        names.add(path: "kyoten::frame::FileWant");
         names.add(path: "kyoten::content::Subtree");
         names.add(path: "kyoten::content::AssetTable");
         names.add(path: "kyoten::content::AssetManifest");
@@ -526,14 +525,15 @@ fn string loaderHead(const ref ImportSet names, const ref string game, const ref
     // the game's `preloadFiles` packed it (2026-12-20, question 24).
     t = t + "// Each source's asset manifest, lowest first as the stack holds its sources, read from the file the platform names\n";
     t = t + "// for it (natively the one `kyoten generate` wrote, on the web where `preloadFiles` packed it), and the table of\n";
-    t = t + "// every file they list. A manifest the platform names none of, or that cannot be read, is refused.\n";
-    t = t + "fn Result<AssetTable, LoadRefusals> openAssets<P: Platform>(const ref P platform) {\n";
+    t = t + "// every file they list, each source named as `stack` names it. A manifest the platform names none of, or that cannot be\n";
+    t = t + "// read, is refused.\n";
+    t = t + "fn Result<AssetTable, LoadRefusals> openAssets<P: Platform>(const ref P platform, const ref LayerStack stack) {\n";
     t = t + "    DynamicArray<AssetManifest> manifests = DynamicArray.empty();\n";
     t = t + "    LoadRefusals no = LoadRefusals.make();\n";
     if (!engineDir.isEmpty()) { t = t + manifestLines(source: "kyoten", native: assetsDir + "/kyoten.json", local: "engineManifest"); }
     if (!contentDir.isEmpty()) { t = t + manifestLines(source: game, native: assetsDir + "/" + game + ".json", local: "gameManifest"); }
     t = t + "    if (no.any()) { return Result::Err(error: give no); }\n";
-    t = t + "    return Result::Ok(value: AssetTable.of(manifests: manifests));\n";
+    t = t + "    return Result::Ok(value: AssetTable.of(manifests: manifests, sources: stack.names()));\n";
     t = t + "}\n\n";
     return t;
 }
@@ -1256,11 +1256,11 @@ fn string loaderRun(const ref ImportSet names, const ref string game, const ref 
     t = t + "    if (no.any()) { refusedAtLoad(no: no); return 1; }\n";
     string handedAssets = "";
     if (holdsAssets) {
-        t = t + "    Result<AssetTable, LoadRefusals> tabled = openAssets(platform: platform);\n";
+        t = t + "    Result<AssetTable, LoadRefusals> tabled = openAssets(platform: platform, stack: stack);\n";
         t = t + "    AssetTable assets = match (give tabled) { case Ok(value: a): give a; case Err(error: e): { refusedAtLoad(no: e); return 1; } };\n";
         // A file a model names that no manifest lists, which manifests of two builds leave (content-delivery-tool.md
         // § Decided, 2026-12-22, question 37).
-        t = t + "    LoadRefusals unlistedFiles = assets.unlisted(stack: stack);\n";
+        t = t + "    LoadRefusals unlistedFiles = assets.unlisted();\n";
         t = t + "    if (unlistedFiles.any()) { refusedAtLoad(no: unlistedFiles); return 1; }\n";
         handedAssets = ", assets: assets";
     }
@@ -1289,14 +1289,14 @@ fn string loaderRun(const ref ImportSet names, const ref string game, const ref 
     t = t + "    Result<isize, LoadRefusals> placed = startWorld(world: world, prefabs: give prefabs, content: content" + handedAssets + ");\n";
     t = t + "    match (give placed) { case Ok(value: n): { } case Err(error: e): { refusedAtLoad(no: e); return 1; } };\n";
     if (holdsAssets) {
-        t = t + "    // The start's files asked for, each read through the source holding it, off the main thread, or on the web\n";
-        t = t + "    // fetched from the asset host, the run's `--asset-host` else the records', and tried again as the records'\n";
-        t = t + "    // `app.assetRetry` says; the loop runs no step until each has arrived (content-delivery-tool.md § Decided,\n";
-        t = t + "    // 2026-12-20, questions 22, 23 and 25, and 2026-12-21, question 31).\n";
+        t = t + "    world.keepTable(assets: give assets);\n";
+        t = t + "    // How the platform reads each file the loop asks it for: through the source holding it, off the main thread, or on\n";
+        t = t + "    // the web fetched from the asset host, the run's `--asset-host` else the records', and tried again as the records'\n";
+        t = t + "    // `app.assetRetry` says. The loop asks for the start's files first, and runs no step until each has arrived\n";
+        t = t + "    // (content-delivery-tool.md § Decided, 2026-12-20, questions 22, 23 and 25, 2026-12-21, question 31, and\n";
+        t = t + "    // 2026-12-27, question 52).\n";
         t = t + "    platform.readThrough(readers: stack.readers(), reads: world.reads(), assetHost: options.assetHostOr(records: content.assetHost()),\n";
         t = t + "                         tries: content.assetTries(), apart: content.assetTriesApart());\n";
-        t = t + "    DynamicArray<FileWant> asks = world.takeAsks();\n";
-        t = t + "    foreach (FileWant want in asks) { platform.ask(file: assets.askFor(want: give want, stack: stack)); }\n";
     }
     t = t + "    int32 width = content.windowWidth();\n";
     t = t + "    int32 height = content.windowHeight();\n";

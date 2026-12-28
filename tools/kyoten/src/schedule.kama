@@ -42,7 +42,7 @@ import { kyoten::records::Phase, kyoten::records::Store, kyoten::records::Blend,
          bodyAbove, motionOf, kyoten::content::subjectOf, kyoten::content::parentOf, familiesFor };
 
 export { Access, Param, Processor, HookOn, Hook, Group, Schedule, buildSchedule, drawModels, checkSums, phaseName,
-         refuseMovingColliders, refuseShapelessBodies, refuseDynamicChildren };
+         refuseMovingColliders, refuseShapelessBodies, refuseDynamicChildren, listed };
 
 // What a parameter is handed. `LiveRead` is another entity's component read live, `const ref CurrentValue<C>`, and
 // `SendTo` a queue of sends of a component to other entities, `ref SendValue<C>`, each with its path C's; `AssetStore` a

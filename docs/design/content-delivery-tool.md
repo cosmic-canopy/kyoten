@@ -2524,3 +2524,35 @@ manifest holds its hash; the id's scheme is still open.
     file read again, never a wrong result.
   - **Set aside:** (B), dropped unless a record keeps it, one more setting to learn, and a refusal for each mesh collider
     without it; and (C), kept unless a record drops it, where every game pays until someone finds the setting.
+- **2026-12-27, built: question 52, (A)** (KYR-94, the 106th session).
+  - **What decides is one type,** the frame tier's `ModelLifetime`, which the generated extract calls once every mesh is
+    listed, and which is tested with no generated code:
+    - **Held whole while a placed tree waits for its file** (`Loading.waitsFor`), since physics makes a shape in the add
+      hook of the entity that collides, so once none waits every shape the records ask for is made.
+    - **Then moved to the platform and not copied,** its names left in the store (`Model.namesOf`), where a `Mesh` draws
+      it or something placed may: a `Mesh` or an `Asset<Model>` field naming it, so a model loaded ahead to be shown
+      later is there when it is first drawn. One a mesh draws while another tree still waits for the file goes as a copy.
+    - **One only a `Collider` names is let go unsent.**
+    - **Kept whole, the platform handed a copy, where the game's code reads models:** a processor that runs, or an add
+      hook of a component some family holds, taking `const ref Assets<Model>`. The build prints it, naming each.
+  - **A model the platform lacks comes back.** The platform says which models a list's meshes draw that it does not hold
+    (`RenderFrame.lack`); the loop tells the world (`World.lacks`), whose next list carries it where the store holds it
+    whole, and otherwise asks for its file again, with the files it names. The mesh draws nothing until it is in.
+  - **The world asks for files at any time.** The loop takes them from it (`World.asks`), the start's before the window
+    opens and any other after the frame that wanted it, so the world keeps the `AssetTable`, which asks without the
+    layer stack.
+  - **Measured** on the Windows box, natively at release, `meshed` drawing a crafted model of a million vertices and two
+    million triangles, 46 MB of arrays: 348 MB of private memory at its peak and after it, before; 302 MB now, three
+    runs of each within 1.5 MB. With its own small models it holds 257 MB either way, so of the two copies one is gone,
+    and the one left is `@kama/graphics`', which KYR-93 lets go.
+  - **Settled as built, for the owner to object to:**
+    - a shape is still made as its entity appears and not as its file arrives, which the notes before it sketched: that
+      wants a new kind of hook, whose one user KYR-99 (shapes made at build) would take away. So a start's models are
+      each whole until its entities appear, as before;
+    - a package's processor or add hook that reads models keeps them as the game's own does. The engine's own does not:
+      it reads the one file its row names, as the row is made;
+    - a second read that is refused is said once, and not asked for again until a whole list names the model;
+    - a collider made from a mesh already let go, its shape never made, is refused by name (`PhysicsRefused::MeshLetGo`).
+  - **Not covered yet:** a real lost device, which `@kama/graphics` does not recover from, so it is tested by a `Drawing`
+    thrown away and made again under the loop; an entity created after the start whose collider needs a mesh let go,
+    which nothing can make until `Create<P>` or KYR-61, whose rows take it; and the platform's own copy, KYR-93's.
