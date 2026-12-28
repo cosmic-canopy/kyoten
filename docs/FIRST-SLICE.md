@@ -1299,7 +1299,8 @@ laid out c5:
   place; `scenes()`; and `defaultScene()`. Each is held against what `parse` builds from the same file, the Khronos
   corpus's too, and `examples/inspect` prints them, built with no `webgpu`. Its whole gate passed here on kyoten's pin,
   in 68 minutes: 1,922 cases natively and up to 1,936 in Edge, Chrome, Firefox and the pinned Chrome for Testing, debug
-  and release. **Pushed at the owner's word** ("push kama-graphics too, its gate passed here").
+  and release. **Pushed at the owner's word** ("push kama-graphics too, its gate passed here"). 15 mutations of the
+  read, all caught.
 - **KYR-94's run, 52335326774, is green on the seven jobs that got a runner,** Linux's three in 89, 102 and 117 minutes
   and Windows' four in 116, 82, 104 and 83. GitHub dropped all three of macOS's, which it counts as a failed run.
 - **Question 57 is answered, (A)** (components.md § Decided, 2026-12-28): a child a record adds to something it builds
@@ -1310,7 +1311,7 @@ laid out c5:
   sign-in. It is not Basis Universal's transcoder, which `@kama/image` 0.1.4 brings and which was the reason first given
   here and in `70d0af8`: it compiles for the web in 1.7 s in debug and 2.3 in release (`.scratch/s107-basis.sh`).
   Its macOS job is given 330 minutes at the owner's word (`70d0af8`). On that push, run 52365779854, Linux is green in
-  40 minutes and GitHub dropped macOS's for want of a runner.
+  40 minutes and Windows in 64, and GitHub dropped macOS's for want of a runner.
 - **Checked here before the push:** the engine's 1,883 cases natively, physics_jolt's 72 natively in debug and on wasm in
   debug and release, `kyoten check` on the engine, `fence:jolted`'s 5, fps's 60 by script natively, debug and release,
   and in both pinned browsers, debug and release, the hello cube's 41 and fps's 30 on the page.
@@ -1321,7 +1322,8 @@ laid out c5:
   filed as its KR-782.
 
 **Next:**
-- **First, CI's run on the 107th session's push, 52373438377** on `319b56a`. A red one is fixed first.
+- **First, CI's run on the 107th session's push, 52373438377** on `319b56a`. A red one is fixed first. At the session's
+  end it was running, nothing failed, macOS's parts 1 and 2 dropped for want of a runner and its part 3 running.
 - **macOS's parts 1 and 2 have still to run as the gate is now:** GitHub has given part 1 no runner since the gate was
   shortened, and part 2 none since fps's page became a unit of its own. Part 3 was green once, in 75 minutes, and was
   dropped with them on KYR-94's run. The next push that is not docs alone runs them, or the owner's Mac does,
@@ -1343,17 +1345,19 @@ laid out c5:
 - **KYR-10's part 4,** a model placed whole: `"model": <path>`, its nodes that entity's children, laid over by name, and
   records saying its collision (`collide`; components.md and physics.md § Decided, 2026-12-19 and 2026-12-28). Edge
   removal and the nodes read with no GPU are built. **In this order:**
-  1. **`@kama/graphics` moved to `70d0af8`** or later, which has its GFX-25, its CI's Windows job read first:
-     `.siblings`, the locks (`@kama/image` 0.1.4 comes with it), and the hello cube's and fps's web sizes, its cases'
-     browser legs having run here whole at `3c96c60`, in Edge, Chrome and both pinned browsers. Its CI file's comment
-     gives the transcoder as the reason for macOS's longer limit, which is wrong, and is put right with the next push
-     there;
-  2. **the engine's half and the tool's,** `door#2` with them, on `GLTFDocument.nodes()`, held with its cases to a file
+  1. **`"new": true` on a child a record adds to something** (question 57, components.md § Decided, 2026-12-28), which a
+     variant's and a higher layer's children need with no model: the content layer's reading
+     (`engine/src/content/stack.kama`) and the tool's (`tools/kyoten/src/records.kama`'s `expand`), each refusal red
+     first. A child is held to what is underneath once every record is read, since its base may be read after it, so the
+     check is a pass of its own and not `addChildren`'s. The engine's case "a variant adds a child of its own" gains the
+     mark;
+  2. **`@kama/graphics` moved to `70d0af8`** or later, which has its GFX-25: `.siblings`, the locks (`@kama/image` 0.1.4
+     comes with it), and the hello cube's and fps's web sizes. Nothing holds it now: its CI is green on Linux and
+     Windows, and its browser legs ran here whole at `3c96c60`. Its CI file's comment gives the transcoder as the reason
+     for macOS's longer limit, which is wrong, and is put right with the next push there;
+  3. **the engine's half and the tool's,** `door#2` with them, on `GLTFDocument.nodes()`, held with its cases to a file
      whose parts repeat a name, have none and hold a `/`;
-  3. **its collision,** `collide`, one body with a shape a part (physics.md § Decided, 2026-12-28, question 55).
-- **`"new": true` on a child a record adds to something** (question 57, components.md § Decided, 2026-12-28) can be
-  built first, since a variant's and a higher layer's children need nothing of the model: the content layer's reading
-  (`engine/src/content/stack.kama`) and the tool's (`tools/kyoten/src/records.kama`'s `expand`), each refusal red first.
+  4. **its collision,** `collide`, one body with a shape a part (physics.md § Decided, 2026-12-28, question 55).
 - **What the code said of part 4:**
   - a record's child is a lowerCamel identifier (`tools/kyoten/src/records.kama`'s `expand`), and a part's name
     (`Crate.001`, `Left wheel`, `door#2`) is not, so a child beside `model` is held to the file's names instead;
