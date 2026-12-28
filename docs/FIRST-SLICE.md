@@ -3108,8 +3108,24 @@ package stays on kama 0.9.1136 for KAUD-22.
   first quarter of a longer render, which reads all of it now, everything that had passed still alike.
 - **The package's gate is green on this Mac on all of it,** 22 minutes in four parts at once, every line of its last
   whole run and 157 new.
-- **Next there:** 6d's last part, whole-number and named values and a sound's curves in its data record, under way; then
-  the built-in parameters (distance, direction, speed), and sfx's uses.
+- **Named values and a sound's curves as data built, test-first** (step 6d's last part, `53b80af`): a parameter of whole
+  numbers, its values named if asked, and a sound's record that holds its curves. 9 cases, 94 mutations, all caught. For
+  KYR-15 it means a footstep's surface can be `mud` in a sound's data rather than 1, wherever `mud` stands in the list.
+- **A voice's distance, direction and elevation built, test-first** (step 6e's first part, `526010d`): the mixer works
+  each out for every voice, and a sound's curves read it as any other parameter, so a falloff is a curve a designer draws,
+  a sound can deepen far away or drop behind the listener, and music that is not panned can fade as the player walks
+  away. 13 cases, forty voices at random to the bit as by hand among them, and a golden; 107 mutations, all caught.
+- **A bug the mutations found, fixed** (`4146d20`): a source straight above or below a tilted listener was panned to
+  whichever side rounding left it, up to nearly hard right, and is in the middle now.
+- **The package's gate is green on this Mac on these too,** 29 minutes in four parts at once, every line of its last
+  whole run and 182 new.
+- **CI on `4fbbc6d`:** Windows and macOS green; Linux red on one line, sfx's instructions, 0.40 % over their record. The
+  first three parts of the game parameters are that much, about 260 instructions an update, so it is the record now.
+- **The owner's two answers** (2026-12-28, "I will take your recs on both"; the package's decision 133): a stretch of a
+  curve may bend by an amount its point says, near FMOD Studio's; and a program sets a moving sound's velocity, and its
+  listener's, each frame. **For KYR-15, that is the audio module's to fill** from the physics, or from a fixed step's move,
+  so a game sets none itself, and a teleport is no burst of speed.
+- **Next there:** a curve's bent stretches, then a voice's speed, then sfx's uses.
 
 **The Mac's session of 2026-12-23, its second, run on into 2026-12-26** (`@kama/audio`'s AUD-30, its second part's step
 5: the lower tier's effects decided, the stereo panner, the biquad filter, a bus's effects, the compressor and the
