@@ -1229,31 +1229,37 @@ laid out c5:
   times, about 85 and 90 minutes each (web-and-native.md § Decided, 2026-12-27).
 - **GitHub dropped its three macOS jobs,** so the page tests ran here on the same code, headless in the pinned Firefox
   and Chrome for Testing, debug and release: `browser`'s four fixtures, the hello cube and fps, 253 cases and no
-  failure. macOS itself, and its bash 3.2 under `tools/pool.sh`, have not run the shortened gate yet.
+  failure.
 - **fps's `kama.lock` names the published `@kama/jolt` 0.1.2,** pushed at the owner's word (fps `1987cc3`).
-- **The readying:** kama's `dev` is at `f6e4237a`,
-  0.9.1364, with KR-740 (KY-99, `44e65bb7`) and KR-742, the use after free (`45dd81db`), both fixed there, and nothing of
-  KR-532's step 2, so the pin stays 0.9.1232. The four packages are level with their origins at `.siblings`' commits,
-  kama-jolt's docs alone past its own, and this session's worktrees are removed.
+- **Pushed at the owner's word** ("yes, push the four commits to main"): `41c2eed` to `67ac467`. **Its run, 52210726625,
+  is green on the eight jobs that got a runner:** Linux's three, Windows' four and macOS's part 2, `example`, `content`,
+  `schedule` and `worlds`, with fps's page in both pinned browsers, the first of the gate's own scripts and its pool on
+  macOS's bash 3.2. GitHub dropped macOS's parts 1 and 3. The times are in web-and-native.md § Decided, 2026-12-27.
+- **The readying:** kama's `dev` is at `443b65dd`, 0.9.1370, with KR-740 (KY-99, `44e65bb7`) and KR-742, the use after
+  free (`45dd81db`), both fixed there, and nothing of KR-532's step 2, so the pin stays 0.9.1232. **Two of kyoten's
+  gaps are rows of kama's now:** KY-100 is KR-767, claimed and ruled, and KY-101 is KR-768, filed with its brief.
+  KY-102 is not there yet. The four packages are level with their origins at `.siblings`' commits, kama-jolt's docs
+  alone past its own, and this session's worktrees are removed.
 
 **Next:**
-- **First, CI's run on the 105th session's last push,** a red one fixed first: `ed45c42`'s, 52186062063, with the gate's
-  one failing case fixed and Linux's and Windows' parts dealt again. It is the first time the parallel gate meets macOS,
-  whose bash is 3.2, so read a failure of the gate's own scripts there before one of a case. Each job restores the
-  packages' objects its part kept on 52186062063, of the groups it held then, so the run after this one says what
-  `tools/objects.sh` saves. A macOS job GitHub drops for want of a runner is no failure: its browser legs run here
-  instead, in each pinned browser, or the whole gate on the owner's Mac. On the Windows box
-  `python .scratch/steps.py <run> [<an earlier run>]` prints each job's step times.
+- **First, macOS's parts 1 and 3, which the shortened gate has not run there yet:** CI's run 52210726625 on `67ac467`
+  was green on every job that got a runner (§ Where it stands), and GitHub dropped those two. The next push that is not
+  docs alone runs them, or the owner's Mac does, `KYOTEN_GATE_PART=macos-arm64/1 tools/test.sh` and then `/3`. A red one
+  is fixed first. A macOS job GitHub drops for want of a runner is no failure: its browser legs run here instead, in
+  each pinned browser. On the Windows box `python .scratch/steps.py <run> [<an earlier run>]` prints each job's step
+  times.
 - **Then the gate's new times,** each unit's own in the step-times notices: macOS's parts of `tools/gate-parts.txt`
-  dealt again from them, as Linux's and Windows' were, a job fewer there where they allow it, and `KYOTEN_GATE_JOBS` set
-  for a runner that wants another number than its cores and memory give. The engine's tests, 41 minutes on Windows and
-  53 on Linux, run one after another in the job that holds `engine`, most of its time now. **What is left is kama's:**
-  its front end (KY-100), a web build's C compiled one file after another with none kept (KY-102), and a built page
-  opened again without building it, a program nothing changed in not built again, and a package's objects kept once a
-  machine (KY-101), the first of which takes the `browser` group, macOS's longest, from 26 builds to 8. Beside it, the
-  browser legs tried on Linux's runners, the plentiful ones: on the Linux box Chrome for Testing drew headless on
-  SwiftShader, and Firefox wanted a display and lost its device under Xvfb copying a 600 by 400 canvas (rendering.md
-  § Decided, 2026-12-13).
+  dealt again from them, as Linux's and Windows' were, a job fewer there where they allow it, and `KYOTEN_GATE_JOBS`
+  set for a runner that wants another number than its cores and memory give. **fps first:** on macOS its cases took
+  8,764 s, about the last hour with nothing beside them, so they set that job's length however the groups are dealt.
+  Splitting them, the native ones and each browser's a unit of its own, lets them run beside each other. The engine's
+  tests, 41 to 54 minutes on Windows and 39 to 53 on Linux, run one after another in the job that holds `engine`, most
+  of its time. **What is left is kama's:** its front end (KY-100, KR-767), a web build's C compiled one file after
+  another with none kept (KY-102), and a built page opened again without building it, a program nothing changed in not
+  built again, and a package's objects kept once a machine (KY-101, KR-768), the first of which takes the `browser`
+  group, macOS's longest, from 26 builds to 8. Beside it, the browser legs tried on Linux's runners, the plentiful
+  ones: on the Linux box Chrome for Testing drew headless on SwiftShader, and Firefox wanted a display and lost its
+  device under Xvfb copying a 600 by 400 canvas (rendering.md § Decided, 2026-12-13).
 - **On another machine, after pulling,** the five fixture folders git leaves behind with their old output, `requires`,
   `children`, `aimed`, `live` and `drawn` under `tools/kyoten/tests/fixtures/`, can go, for their disk space alone:
   the workspace's install passes over a folder with no `kama.json` (tried on 2026-12-27). Delete each one's links in

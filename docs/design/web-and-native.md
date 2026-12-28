@@ -729,6 +729,11 @@ From [../research/kama-for-engines.md](../research/kama-for-engines.md) §§ 2�
     took, since several at once fill a runner: about 90 minutes a job on Linux and 85 on Windows, the job that runs
     `engine` holding little beside it. **Set aside:** a Windows job fewer, about 110 minutes each, since its runners are
     not the scarce ones. macOS's parts wait for a run that GitHub gives its runners.
+  - **Measured by its run, 52210726625 on `67ac467`,** green on the eight jobs that got a runner: Linux's three 68, 63
+    and 84 minutes, the longest 163 before; Windows' four 90, 101, 115 and 132, longer than dealt for and 438 in all
+    against 350; and macOS's part 2, 157. Windows' job holding the engine's tests ran the debug ones 40% slower than the
+    run before, the same tests, so runners alone move a job that much, and one run's times are no ground to deal
+    Windows' again. Two of macOS's three were dropped again.
   - **What it gives up:** a scenario of `physical`, or one of the five worlds, is no longer compiled as a game holding its
     own components alone, so code generated wrong only where a game has bodies and no meshes, say, is seen by
     `physical`'s own build, `worlds` and fps, and no longer by a build for each case.
