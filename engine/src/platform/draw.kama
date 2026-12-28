@@ -24,7 +24,8 @@
 // - **A whole list** drops whatever is kept that it does not name; what left is dropped by handle.
 // - **A model's meshes** (content-delivery-tool.md § Decided, 2026-12-24, question 45): each model the list carries is
 //   taken out of it as it arrives, and each primitive's geometry built once from its arrays, moved into the library's
-//   with no copy, kept by the model's slot until a whole list carries it no more. An entity drawing one of its meshes
+//   with no copy, kept by the model's slot until no mesh of a whole list draws it. One a listed mesh draws that is not
+//   kept is said back to the list, for the world to hand over (2026-12-27, question 52). An entity drawing one of its meshes
 //   is drawn as one instance a primitive, all at its place, in the file's materials, or in its own `Material` over all
 //   of them (question 34). A primitive with colours draws them, its material multiplied by them, as three.js's glTF
 //   loader turns on `vertexColors` for one with `COLOR_0`; one with no normals is shaded flat, as the library shades
@@ -47,7 +48,7 @@ import { std::collections::DynamicArray, std::memory::Shared, std::math::F32Vec2
          graphics::View, graphics::ViewDrawn, graphics::ViewRect, graphics::BoxGeometry, graphics::Geometry,
          graphics::BufferGeometry, graphics::BufferAttribute, graphics::GeometryError,
          kyoten::frame::Model, kyoten::frame::ModelMesh, kyoten::frame::ModelPrimitive, kyoten::frame::ModelAttribute,
-         kyoten::frame::ModelTopology, kyoten::frame::MeshSource, kyoten::frame::Mesh,
+         kyoten::frame::ModelTopology, kyoten::frame::MeshSource, kyoten::frame::Mesh, kyoten::frame::Asset,
          graphics::Material as LibraryMaterial, graphics::MeshStandardMaterial, graphics::MeshBasicMaterial, graphics::Color,
          graphics::Background,
          graphics::ToneMapping, graphics::RenderTarget, graphics::Renderer, graphics::Side };
@@ -353,8 +354,9 @@ type resource Drawing {
     }
 
     // `list` applied: each model it carries taken out of it and kept, and each mesh drawing a model read again drawn
-    // anew; what entered or changed placed, what left dropped, and, when it is whole, whatever it does not name dropped
-    // too. True when the next list must be whole: its zone size differed from the flat scene's, which was made again with
+    // anew; what entered or changed placed, each model a mesh of it draws that is not kept said back to it (`lack`), what
+    // left dropped, and, when it is whole, whatever it does not name dropped too, a model none of its meshes draws among
+    // them. True when the next list must be whole: its zone size differed from the flat scene's, which was made again with
     // nothing in it, and it was not whole itself.
     public unsafe fn bool apply(ref RenderFrame list) {
         this.lists = this.lists + 1;
@@ -373,6 +375,10 @@ type resource Drawing {
         i = 0;
         while (i < list.meshCount()) {
             this.keepMesh(m: list.meshAt(index: i));
+            Asset<Model> model = list.modelDrawnAt(index: i);
+            if (model.slot() != Asset::<Model>::noneSlot && !this.stillDraws(slot: cast<isize>(model.slot()))) {
+                list.lack(slot: model.slot());
+            }
             i = i + 1;
         }
         i = 0;
@@ -713,6 +719,13 @@ type resource Drawing {
         return match (this.models[slot]) { case Some(value: k): k.arrivalOf(); case None: 0; };
     }
 
+    // Whether the model at table slot `slot` is kept, a mesh of this list drawing it, so a whole list lets it be.
+    fn bool stillDraws(isize slot) {
+        if (this.arrivalAt(slot: slot) == 0) { return false; }
+        match (this.models[slot]) { case Some(value: k): { k.seenIn(list: this.lists); } case None: { } };
+        return true;
+    }
+
     // `model`, arrived at `slot`, kept: each primitive's geometry built from its arrays, which move into the library's.
     unsafe fn void keepModel(uint32 slot, Model model) {
         isize at = cast<isize>(slot);
@@ -736,8 +749,7 @@ type resource Drawing {
     }
 
     // Each kept mesh drawing a model whose arrival it was not drawn from, made again from what it last listed, and as last
-    // named by the list that named it, so a whole list, which carries every model held, still lets go of one it does not
-    // name.
+    // named by the list that named it, so a whole list carrying the model still lets go of one it does not name.
     unsafe fn void redrawModels() {
         for (isize i = 0; i < this.meshes.length(); i = i + 1) {
             bool stale = false;
@@ -843,7 +855,7 @@ type resource Drawing {
         foreach (isize mat in used) { this.release(index: mat); }
     }
 
-    // Whatever this list did not name, dropped: what a whole list does, a model it does not carry among them.
+    // Whatever this list did not name, dropped: what a whole list does, a model none of its meshes draws among them.
     unsafe fn void sweep() {
         isize i = 0;
         while (i < this.models.length()) {

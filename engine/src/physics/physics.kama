@@ -218,7 +218,9 @@ type resource Physics<B: PhysicsBackend<B>> {
     }
 
     // The hull or the triangles of `collider`'s mesh, made by the backend the first time and kept as long as this world
-    // is, as the store keeps its file. Refused when it names no mesh `models` holds, and as the backend refuses the mesh.
+    // is. Refused when it names no mesh `models` holds, when the shape is not made and the mesh's vertices were let go, as a
+    // model's are once every placed tree waiting for it is made (content-delivery-tool.md § Decided, 2026-12-27, question
+    // 52), and as the backend refuses the mesh.
     fn Result<SharedShapeId, PhysicsRefused> sharedShape(const ref Assets<Model> models, const ref Collider collider) {
         Asset<Model> file = collider.model();
         isize mesh = cast<isize>(collider.mesh());
@@ -231,6 +233,7 @@ type resource Physics<B: PhysicsBackend<B>> {
             case Some(value: id): { return Result::Ok(value: id); }
             case None: { }
         };
+        if (models.getRef(asset: file).namesOnly()) { return Result::Err(error: PhysicsRefused::MeshLetGo); }
         Result<SharedShapeId, PhysicsRefused> made = Result::Err(error: PhysicsRefused::Mesh);
         if (collider.shape == ColliderShape::ConvexHull) {
             DynamicArray<F32Vec3> points = pointsOf(mesh: models.getRef(asset: file).meshes()[mesh]);

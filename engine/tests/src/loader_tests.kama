@@ -157,15 +157,15 @@ unsafe fn void readers(ref Tally t) {
     DynamicArray<AssetManifest> manifests = DynamicArray.empty();
     manifests.add(item: AssetManifest.of(source: "kyoten", files: give lowFiles));
     manifests.add(item: AssetManifest.of(source: "hello", files: give highFiles));
-    AssetTable table = AssetTable.of(manifests: manifests);
-    FileAsk top = table.askFor(want: wantOf(slot: 1, kinds: "0", naming: -1), stack: stack);
+    AssetTable table = AssetTable.of(manifests: manifests, sources: stack.names());
+    FileAsk top = table.askFor(want: wantOf(slot: 1, kinds: "0", naming: -1));
     uint32 topSlot = top.slot();
     isize topSource = top.source();
     int64 topSize = top.size();
     t.verdict(name: "AssetTable: a slot's ask names its slot, its source's place, its path and its manifest's size and SHA-256",
               why: topSlot == 1 && topSource == 1 && top.path() == "x.bin" && top.sha256() == shaTwo() && topSize == 3
                    ? "" : "slot ${topSlot}, source ${topSource}, size ${topSize}, " + top.path() + ", " + top.sha256());
-    FileAsk under = table.askFor(want: wantOf(slot: 0, kinds: "0", naming: -1), stack: stack);
+    FileAsk under = table.askFor(want: wantOf(slot: 0, kinds: "0", naming: -1));
     t.verdict(name: "AssetTable: a slot's ask names its file by its source's name, as a records file is named",
               why: top.where() == "content/x.bin" && under.where() == "kyoten/content/models/a.bin"
                    ? "" : top.where() + " | " + under.where());
@@ -178,9 +178,9 @@ unsafe fn void readers(ref Tally t) {
     kitFiles.put(key: "models/kit.gltf", value: ManifestEntry.of(sha256: shaOne(), size: 3, meshes: DynamicArray.empty(), files: give named));
     DynamicArray<AssetManifest> kitManifests = DynamicArray.empty();
     kitManifests.add(item: AssetManifest.of(source: "kyoten", files: give kitFiles));
-    AssetTable kit = AssetTable.of(manifests: kitManifests);
-    FileAsk model = kit.askFor(want: wantOf(slot: 1, kinds: "0", naming: 2), stack: stack);
-    FileAsk bytesAlone = kit.askFor(want: wantOf(slot: 1, kinds: "0", naming: -1), stack: stack);
+    AssetTable kit = AssetTable.of(manifests: kitManifests, sources: stack.names());
+    FileAsk model = kit.askFor(want: wantOf(slot: 1, kinds: "0", naming: 2));
+    FileAsk bytesAlone = kit.askFor(want: wantOf(slot: 1, kinds: "0", naming: -1));
     bool carries = model.files().length() == 1 && model.files().contains(key: "a.bin") && model.files().getRef(key: "a.bin") == 0
         && model.want().withFiles() == 2 && model.want().kinds().length() == 2;
     t.verdict(name: "AssetTable: the ask for a file read with those it names carries them, each by the name written to its slot, and the kinds to read it as",

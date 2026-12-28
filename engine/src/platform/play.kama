@@ -38,6 +38,10 @@
 //   file, which its levels' progress counts, each file whole and read, which it holds in its stores, and each refused, by
 //   the loader or by its kind's reader, printed as a refusal at load is. Then the world makes each tree whose files are all
 //   in (`appear`), and each that could not be made whole is printed the same way.
+// - **The files the world wants are asked for by the loop** (`asks`): the start's on `SurfaceReady`, before the window
+//   opens, and any a frame came to want after it, as a model whose vertices were let go and are wanted again. The models
+//   the platform said it lacks, as after a device lost and made again, are told to the world after each frame
+//   (`lacks`; content-delivery-tool.md § Decided, 2026-12-27, question 52).
 // - **While the first step waits** for the start's `Zone` and `Layer` trees, no step runs and no frame is counted:
 //   Output runs at step -1, over the frame's real seconds, what has appeared is drawn, and what Output asks of the
 //   devices is handed on, the samples taken. `--quit-after`, `--fixed-fps` and `--input` count from the first step's
@@ -50,7 +54,7 @@ import { core::println, std::app::App, std::app::Lifecycle, std::app::Pace, std:
          kyoten::frame::Clock,
          kyoten::frame::Owed, kyoten::frame::frame, kyoten::frame::waitingFrame, kyoten::frame::InputSource, kyoten::frame::Sample,
          kyoten::frame::Requests, kyoten::frame::DrawnView, kyoten::frame::CursorMode, kyoten::frame::RenderFrame,
-         kyoten::frame::FrameTime, kyoten::frame::FileArrival, Platform, Presented, FrameWrite,
+         kyoten::frame::FrameTime, kyoten::frame::FileArrival, kyoten::frame::FileAsk, Platform, Presented, FrameWrite,
          RunOptions, RunOptionError };
 
 export { Ending, Play, play, runOptions, fixedTimestamp };
@@ -101,6 +105,8 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
     RenderFrame rendered = RenderFrame.make();
     bool wholeNext = true;
     DynamicArray<DrawnView> drawnViews = DynamicArray.empty();
+    // The files the world wants, on their way to the platform.
+    Deque<FileAsk> asking = Deque.empty();
     RunOptions options;
     string title = "";
     int32 width = 0;
@@ -138,6 +144,7 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
             case SurfaceReady: {
                 if (!this.asked) {
                     this.asked = true;
+                    this.askNow();
                     bool focused = this.options.quitAfter() == 0;
                     this.refused = !this.platform.openWindow(title: this.title, width: this.width, height: this.height,
                                                              noWindow: this.options.noWindow(),
@@ -297,7 +304,22 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
         Presented answered = this.platform.present(list: ref this.rendered, views: this.drawnViews);
         bool whole = match (answered) { case WholeNext: true; case _: false; };
         this.wholeNext = whole;
+        isize i = 0;
+        while (i < this.rendered.lackedCount()) {
+            this.world.lacks(slot: this.rendered.lackedAt(index: i));
+            i = i + 1;
+        }
+        this.askNow();
         return answered;
+    }
+
+    // The files the world came to want since it was last asked, handed to the platform to read.
+    fn void askNow() {
+        this.world.asks(into: ref this.asking);
+        while (true) {
+            Optional<FileAsk> next = this.asking.popFront();
+            match (give next) { case Some(value: f): { this.platform.ask(file: give f); } case None: { return; } };
+        }
     }
 
     fn void handOn(int64 now) {

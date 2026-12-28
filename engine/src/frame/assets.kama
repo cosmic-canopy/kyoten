@@ -14,9 +14,11 @@
 //   for one that is not, as `SortedMap.getRef` does. An entity naming a file appears once the file has arrived
 //   (question 14), so a processor reading its own entity's handle always finds it; `none()` and a handle copied from
 //   elsewhere are what `has` answers.
-// - **It lists what the render list carries** (2026-12-24, question 45): each file held since it was last asked, once,
-//   in the order held, a file read again among them (`takeArrived`), and every file it holds, for a whole list
-//   (`slots`), which the generated world's extract copies into the list for the platform.
+// - **It lists what arrived** (2026-12-24, question 45): each file held since it was last asked, once, in the order held,
+//   a file read again among them (`takeArrived`), from which a model reaches the platform (`ModelLifetime`), and every
+//   file it holds (`slots`).
+// - **A file is taken out only for another in its place** (`exchange`; 2026-12-27, question 52): a model's vertices are let
+//   go once used, its names left, so `has` and `getRef` answer as before for a handle whose file has arrived.
 
 import { Asset, AssetKind, std::collections::DynamicArray, std::collections::SortedMap, std::memory::replace };
 
@@ -80,5 +82,11 @@ type resource Assets<K: AssetKind<K>> {
         if (!this.held.contains(key: slot) && this.wantedSlots.contains(key: slot)) { this.missing = this.missing - 1; }
         this.held.put(key: slot, value: give file);
         if (!this.arrivedSlots.contains(item: slot)) { this.arrivedSlots.add(item: slot); }
+    }
+
+    // The file a handle names taken out, `with` left in its place, which is no arrival. It traps when the file is not
+    // held, as `getRef` does.
+    public fn K exchange(Asset<K> asset, K with) {
+        return replace(place: ref this.held.getRefMut(key: asset.slot()), with: give with);
     }
 }

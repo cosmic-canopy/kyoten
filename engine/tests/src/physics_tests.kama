@@ -653,6 +653,19 @@ fn void meshColliders(ref Tally t) {
     t.verdict(name: "physics: a hull or triangles with no mesh to be made from are refused, and so is a mesh the backend can make no shape of, nothing kept",
               why: whyNone);
 
+    // A model whose vertices were let go (content-delivery-tool.md § Decided, 2026-12-27, question 52): a collider whose
+    // shape is made shares it all the same, and one whose is not is refused by what was let go, never made empty.
+    Physics<FakeBackend> l = world();
+    Assets<Model> let_ = kit();
+    string whyLet = given(p: ref l, models: let_, me: 1, collider: drawn(shape: ColliderShape::ConvexHull, slot: 7, mesh: 0), at: plain);
+    Model gone = let_.exchange(asset: Asset::<Model>.at(slot: 7), with: Model.namesOf(source: let_.getRef(asset: Asset::<Model>.at(slot: 7))));
+    if (whyLet.isEmpty()) { whyLet = given(p: ref l, models: let_, me: 2, collider: drawn(shape: ColliderShape::ConvexHull, slot: 7, mesh: 0), at: plain); }
+    if (whyLet.isEmpty() && (l.bodies() != 2 || l.sharedShapes() != 1)) { whyLet = "the second is not of the first's shape"; }
+    string unmade = given(p: ref l, models: let_, me: 3, collider: drawn(shape: ColliderShape::TriangleMesh, slot: 7, mesh: 0), at: plain);
+    if (whyLet.isEmpty() && (unmade != "refused: " + PhysicsRefused::MeshLetGo.message() || l.bodies() != 2)) { whyLet = "said `${unmade}` of a shape not made"; }
+    t.verdict(name: "physics: a collider of a mesh whose vertices were let go shares its shape where that is made, and is refused where it is not",
+              why: whyLet);
+
     // A body: triangles refused on a dynamic one, its own or a child's, and held by a kinematic one; a hull on a dynamic
     // one, at its density and its own entity's scale.
     ZoneGrid grid = ZoneGrid.of(size: 64);

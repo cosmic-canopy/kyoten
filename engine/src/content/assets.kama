@@ -19,7 +19,7 @@
 import { std::collections::DynamicArray, std::collections::SortedMap, std::memory::Owned,
          std::serialization::text::json::JsonValue, std::serialization::text::json::deserializeJsonBuffer,
          std::io::IoError, std::fs::readText, kyoten::frame::Asset, kyoten::frame::AssetKind, kyoten::frame::FileAsk, kyoten::frame::FileWant,
-         kyoten::frame::Mesh, kyoten::frame::MeshSource, kyoten::frame::Model, LoadRefusals, LayerStack, LiftedName,
+         kyoten::frame::Mesh, kyoten::frame::MeshSource, kyoten::frame::Model, LoadRefusals, LiftedName,
          LiftedSource, readTree, listed };
 
 export { assetPathRefusal, ManifestEntry, AssetManifest, manifestOf, readManifest, AssetTable, assetNamed, meshNamed,
@@ -148,8 +148,6 @@ fn Optional<AssetManifest> manifestOf(const ref string text, const ref string fi
     return Optional::None;
 }
 
-// The stack's files: each path any source lists, resolved to the highest source listing it, its slot its place among
-// every path, sorted bytewise.
 // The asset manifest of the source `source`, read from `at`, the file its platform names for it (content-delivery-tool.md
 // § Decided, 2026-12-19, questions 20 and 21); none, refused, where the platform names none (a port with no file system
 // yet), where it cannot be read, or where it is another source's.
@@ -183,8 +181,12 @@ fn Optional<AssetManifest> readManifest(const ref Optional<string> at, const ref
     };
 }
 
+// The stack's files: each path any source lists, resolved to the highest source listing it, its slot its place among
+// every path, sorted bytewise. The world keeps it, since a file may be asked for while the game runs (question 52).
 type resource AssetTable {
     SortedMap<string, uint32> slots = SortedMap.empty();
+    // Each source's name, as a refusal gives it, lowest first.
+    DynamicArray<string> sourceNames = DynamicArray.empty();
     DynamicArray<string> pathList = DynamicArray.empty();
     DynamicArray<isize> sourceList = DynamicArray.empty();
     DynamicArray<string> shaList = DynamicArray.empty();
@@ -192,8 +194,12 @@ type resource AssetTable {
     DynamicArray<DynamicArray<string>> meshLists = DynamicArray.empty();
     DynamicArray<SortedMap<string, string>> fileLists = DynamicArray.empty();
 
-    // The table of `manifests`, one a source, lowest first, as the stack holds its sources.
-    public unsafe ctor of(const ref DynamicArray<AssetManifest> manifests) {
+    // No file, as a world's before its content is laid.
+    public default ctor empty() { }
+    // The table of `manifests`, one a source, lowest first, as the stack holds its sources, and `sources`, each one's name
+    // as the stack names it (`LayerStack.names`).
+    public unsafe ctor of(const ref DynamicArray<AssetManifest> manifests, DynamicArray<string> sources) {
+        this.sourceNames = give sources;
         SortedMap<string, isize> holder = SortedMap.empty();
         isize s = 0;
         while (s < manifests.length()) {
@@ -247,17 +253,16 @@ type resource AssetTable {
         }
         return out;
     }
-    // Each file a model names that no manifest lists, refused on the model, named as the loader names a file of `stack`,
-    // the stack whose manifests made the table, and naming `kyoten generate`, which lists each: what manifests written by
-    // two builds leave.
-    public const fn LoadRefusals unlisted(const ref LayerStack stack) {
+    // Each file a model names that no manifest lists, refused on the model, named as the loader names a file of the stack,
+    // and naming `kyoten generate`, which lists each: what manifests written by two builds leave.
+    public const fn LoadRefusals unlisted() {
         LoadRefusals no = LoadRefusals.make();
         isize slot = 0;
         while (slot < this.pathList.length()) {
             borrow this.fileLists[slot] as named {
                 foreach (string name in named) {
                     if (!this.slots.contains(key: named.getRef(key: name))) {
-                        string where = stack.layers()[this.sourceList[slot]].name() + "/" + this.pathList[slot];
+                        string where = this.sourceNames[this.sourceList[slot]] + "/" + this.pathList[slot];
                         no.add(where: where, what: "its `" + name + "` is `" + named.getRef(key: name)
                                                         + "`, which the asset manifest does not list: run `kyoten generate`");
                     }
@@ -267,14 +272,14 @@ type resource AssetTable {
         }
         return no;
     }
-    // The ask for the file `want` names, from `stack`, the stack whose manifests made the table: the files it names, where
-    // a kind that wants it reads those, the source holding it, its path there, the name a refusal gives it (its source's
-    // name and its path, as a records file's is), and the size and SHA-256 its manifest lists.
-    public const fn FileAsk askFor(FileWant want, const ref LayerStack stack) {
+    // The ask for the file `want` names: the files it names, where a kind that wants it reads those, the source holding it,
+    // its path there, the name a refusal gives it (its source's name and its path, as a records file's is), and the size
+    // and SHA-256 its manifest lists.
+    public const fn FileAsk askFor(FileWant want) {
         uint32 slot = want.slot();
         SortedMap<string, uint32> files = want.withFiles() >= 0 ? this.filesAt(slot: slot) : SortedMap.empty();
         isize source = this.sourceAt(slot: slot);
-        string where = stack.layers()[source].name() + "/" + this.pathAt(slot: slot);
+        string where = this.sourceNames[source] + "/" + this.pathAt(slot: slot);
         return FileAsk.of(want: give want, files: give files, source: source, path: copy this.pathAt(slot: slot), where: give where,
                           sha256: copy this.sha256At(slot: slot), size: this.sizeAt(slot: slot));
     }

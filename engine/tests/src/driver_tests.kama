@@ -10,7 +10,7 @@ import {
     kyoten::frame::step, kyoten::frame::frame, kyoten::frame::waitingFrame, kyoten::frame::InputSource, kyoten::frame::Handoff, kyoten::frame::Sample,
     kyoten::frame::ActionList, kyoten::frame::FileRead, std::memory::Owned,
     kyoten::frame::Requests, kyoten::frame::DrawnView, kyoten::frame::CursorMode, kyoten::frame::RenderFrame,
-    kyoten::frame::FrameTime,
+    kyoten::frame::FrameTime, kyoten::frame::FileAsk, std::collections::Deque,
 };
 
 export { driverTests };
@@ -73,6 +73,8 @@ type resource Recorder implements World {
                            ref DynamicArray<string> refusals) { }
     public fn void took(uint32 slot, int64 bytes) { }
     public fn void refused(uint32 slot, const ref string why) { }
+    public fn void asks(ref Deque<FileAsk> into) { }
+    public fn void lacks(uint32 slot) { }
     public fn DynamicArray<string> appear() { return DynamicArray.empty(); }
     public const fn bool waiting() { return false; }
     public const fn bool cannotStart() { return false; }

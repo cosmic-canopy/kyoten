@@ -20,6 +20,9 @@
 //   `@kama/graphics`' reader makes the triangle list, is `Triangles`, its indices that list, so the platform, physics
 //   and later navigation read one topology of triangles. A line strip or a line loop keeps its own, its indices the
 //   file's.
+// - **Its meshes' names outlive its vertices** (2026-12-27, question 52, (A)): once every placed tree waiting for its file is
+//   made and the platform holds what it draws, the world keeps `namesOf` it, each mesh with no primitive, and `namesOnly`
+//   says so, so nothing takes it for a model of empty meshes (`ModelLifetime`).
 // - **A mesh is found by its name:** `meshAt` answers -1 for a name the file does not hold. The build refuses a record
 //   naming one, or one the file holds twice (question 35).
 
@@ -139,13 +142,26 @@ type resource ModelMesh implements Sendable, Copyable<This>(bare: give) {
 
 type resource Model implements AssetKind<This>, Sendable, Copyable<This>(bare: give) {
     DynamicArray<ModelMesh> meshList = DynamicArray.empty();
+    bool named = false;
 
     // The files it reads: a GLB, or a glTF with its other files beside it.
     public comptime string extensions = "glb gltf";
 
     public ctor of(DynamicArray<ModelMesh> meshes) { this.meshList = give meshes; }
-    public ctor copy(ref This source) { this.meshList = copy source.meshList; }
+    public ctor copy(ref This source) {
+        this.meshList = copy source.meshList;
+        this.named = source.named;
+    }
+    // `source`'s meshes by name, in its order, with no primitive: what is left of a model whose vertices were let go.
+    public ctor namesOf(const ref Model source) {
+        foreach (const ref ModelMesh m in source.meshList.iterConst()) {
+            this.meshList.add(item: ModelMesh.of(name: copy m.name(), primitives: DynamicArray.empty()));
+        }
+        this.named = true;
+    }
 
+    // Whether its vertices were let go, its meshes' names alone left.
+    public const fn bool namesOnly() { return this.named; }
     // Its meshes, in the file's order.
     public const fn const ref DynamicArray<ModelMesh> meshes() { return this.meshList; }
     // Its meshes taken out, none left.

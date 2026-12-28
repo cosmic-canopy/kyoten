@@ -596,6 +596,9 @@ unsafe fn void modelCases(ref Tally t) {
     t.verdict(name: "Drawing: a mesh whose model has not arrived draws nothing, and is drawn once it arrives",
               why: waiting == 0 && early.keepsMesh(entity: crate) && early.partsOf(entity: crate) == 2
                    ? "" : "${waiting} parts before");
+    t.verdict(name: "Drawing: one it holds no model of is said back to the list that drew it, and none once it does",
+              why: before.lackedCount() == 1 && before.lackedAt(index: 0) == 6 && arrives.lackedCount() == 0 && list.lackedCount() == 0
+                   ? "" : "said otherwise");
 
     // A model read again is drawn anew by each mesh drawing it.
     RenderFrame again = listOf(whole: false, zone: 16);
@@ -606,13 +609,20 @@ unsafe fn void modelCases(ref Tally t) {
     t.verdict(name: "Drawing: a model read again is drawn anew by every mesh drawing it",
               why: grown == 7 && grownRed == 7 && d.modelCount() == 1 ? "" : "of ${grown} and ${grownRed} vertices");
 
-    // A whole list that carries a model no more lets it go, with what drew it.
+    // A whole list keeps a model one of its meshes draws, though it carries none, and one no mesh of it draws goes.
+    RenderFrame naming = listOf(whole: true, zone: 16);
+    naming.addMesh(entry: modelMeshOf(e: crate, slot: 6, mesh: 0, material: Optional::None, entered: false));
+    d.apply(list: ref naming);
+    t.verdict(name: "Drawing: a whole list keeps a model a mesh of it draws, which it need not carry",
+              why: d.modelCount() == 1 && d.partsOf(entity: crate) == 2 && d.meshCount() == 1 && naming.lackedCount() == 0 ? "" : counts(d: d));
+
+    // A whole list none of whose meshes draws a model lets it go.
     RenderFrame gone = listOf(whole: true, zone: 16);
     d.apply(list: ref gone);
-    t.verdict(name: "Drawing: a whole list that carries a model no more lets it go",
+    t.verdict(name: "Drawing: a whole list none of whose meshes draws a model lets it go",
               why: d.modelCount() == 0 && d.meshCount() == 0 ? "" : counts(d: d));
 
-    // A whole list carries every model held, so each mesh drawing one is drawn anew from it; one the list names no more
+    // A whole list carrying a model again, so each mesh drawing it is drawn anew from it; one the list names no more
     // is let go all the same, as the sweep lets go of what a whole list does not name.
     Drawing held = Drawing.make(target: Optional::None);
     RenderFrame opening = listOf(whole: true, zone: 16);

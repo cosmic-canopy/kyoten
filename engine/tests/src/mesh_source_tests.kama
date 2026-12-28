@@ -261,7 +261,9 @@ fn AssetTable kitTable(DynamicArray<string> meshes) {
     files.put(key: "sounds/a.ogg", value: ManifestEntry.of(sha256: "a", size: 3, meshes: DynamicArray.empty(), files: SortedMap.empty()));
     DynamicArray<AssetManifest> ms = DynamicArray.empty();
     ms.add(item: AssetManifest.of(source: "hello", files: give files));
-    return AssetTable.of(manifests: ms);
+    DynamicArray<string> labels = DynamicArray.empty();
+    labels.add(item: "content");
+    return AssetTable.of(manifests: ms, sources: give labels);
 }
 
 // The lifted source of a model's mesh, written by the prefab `crate`.

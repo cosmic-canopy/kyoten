@@ -378,6 +378,14 @@ type resource Loading {
         return now;
     }
 
+    // Whether a tree needing the file at `slot` has neither appeared nor failed, so an add hook may still read the file as
+    // that tree is made (question 52): false for a file no tree needs.
+    public const fn bool waitsFor(uint32 slot) {
+        if (!this.fileTrees.contains(key: slot)) { return false; }
+        foreach (isize t in this.fileTrees.getRef(key: slot)) { if (isWaiting(s: this.trees[t].state)) { return true; } }
+        return false;
+    }
+
     // Whether a `Zone` or `Layer` tree has neither appeared nor failed, which holds the first step.
     public const fn bool holdsFirstStep() { return this.holding > 0; }
     // Whether a `Zone` or `Layer` tree failed, its file refused or its gain hook refusing it: before the first step the

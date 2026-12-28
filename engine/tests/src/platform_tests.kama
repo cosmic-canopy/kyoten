@@ -19,7 +19,7 @@ import { Tally, std::app::Lifecycle, std::collections::DynamicArray, std::memory
          window::CursorMode as WindowCursor, modeWord, kyoten::input::Binder, binderFor, spelled, kyoten::frame::Digital,
          kyoten::frame::RenderFrame, kyoten::frame::FrameTime, kyoten::frame::DrawnLight, kyoten::frame::Handle,
          kyoten::frame::Pose, kyoten::frame::Light, kyoten::frame::FileArrival, kyoten::frame::FileAsk, kyoten::frame::FileRead,
-         kyoten::frame::AnswerReader, kyoten::frame::FileReader, std::collections::Deque, std::memory::Owned, std::memory::replace };
+         kyoten::frame::AnswerReader, kyoten::frame::FileReader, kyoten::frame::FileWant, std::collections::SortedMap, std::collections::Deque, std::memory::Owned, std::memory::replace };
 
 export { platformTests };
 
@@ -73,6 +73,10 @@ type resource Log {
     bool stopped = false;                                 // and whether one did
     DynamicArray<string> appearSays = DynamicArray.empty(); // what the next `appear` answers
     bool appearStops = false;                             // and whether it means the world cannot start
+    DynamicArray<uint32> wantedSlots = DynamicArray.empty();  // the files the world comes to want, each asked for once
+    DynamicArray<uint32> lackingSlots = DynamicArray.empty(); // the models the platform lacks at its next present
+    string asks = "";                                     // each file the platform was asked for: `<slot>`, `<slot>w` where
+                                                          // no window was asked for yet
 
     public ctor make() { }
 
@@ -223,6 +227,22 @@ type resource Log {
             match (give next) { case Some(value: a): { into.pushBack(item: give a); } case None: { return; } };
         }
     }
+    public fn void wantFile(uint32 slot) { this.wantedSlots.add(item: slot); }
+    public fn DynamicArray<uint32> takeWanted() {
+        DynamicArray<uint32> none = DynamicArray.empty();
+        return replace(place: this.wantedSlots, with: give none);
+    }
+    public fn void lackModel(uint32 slot) { this.lackingSlots.add(item: slot); }
+    public fn DynamicArray<uint32> takeLacking() {
+        DynamicArray<uint32> none = DynamicArray.empty();
+        return replace(place: this.lackingSlots, with: give none);
+    }
+    public fn void askedFor(uint32 slot) {
+        string was = copy this.asks;
+        string early = this.openCount == 0 ? "w" : "";
+        this.asks = "${was}${slot}${early} ";
+    }
+    public const fn string asksSeen() { return copy this.asks; }
     public fn void waitFor(int32 files) { this.waitingFiles = files; }
     public const fn bool waits() { return this.waitingFiles > 0; }
     public fn void refuseKind(const ref string why) { this.kindRefusal = copy why; }
@@ -273,11 +293,11 @@ type resource FakePlatform implements Platform {
         this.log.derefMut().entry(what: "C${player}${m}");
     }
     public fn void ended(uint8 code) { this.log.derefMut().end(code: code); }
-    // The files the world asks for: the readers, the reads and the asks are the generated `run`'s to hand, so dropped
-    // here, and what the log says comes back.
+    // The files the world asks for: the readers and the reads are the generated `run`'s to hand, so dropped here, each ask
+    // is logged, and what the log says comes back.
     public fn void readThrough(DynamicArray<Owned<FileReader>> readers, Owned<AnswerReader> reads, const ref string assetHost,
                                int32 tries, int64 apart) { }
-    public fn void ask(FileAsk file) { }
+    public fn void ask(FileAsk file) { this.log.derefMut().askedFor(slot: file.slot()); }
     public fn void arrivals(ref Deque<FileArrival> into) { this.log.derefMut().arrive(into: into); }
     // Counts the lights it is handed, and hands back its cameras' views when the log says so: player 1's views 0 and 1,
     // and three that name no view of the world's (player 0, player 3 of 2, view -1), which the loop drops.
@@ -286,6 +306,7 @@ type resource FakePlatform implements Platform {
     public fn Presented present(ref RenderFrame list, ref DynamicArray<DrawnView> views) {
         this.log.derefMut().drew(lights: list.lightCount());
         this.log.derefMut().presentedAs(whole: list.whole());
+        foreach (uint32 slot in this.log.derefMut().takeLacking()) { list.lack(slot: slot); }
         if (this.log.deref().handsViews()) {
             views.add(item: viewAt(player: 1, view: 0, x: 7.0));
             views.add(item: viewAt(player: 1, view: 1, x: 8.0));
@@ -323,6 +344,15 @@ type resource Counter implements World {
     }
     public fn void took(uint32 slot, int64 bytes) { this.log.derefMut().saw(what: "T${slot}:${bytes}"); }
     public fn void refused(uint32 slot, const ref string why) { this.log.derefMut().refusedIn(slot: slot, why: why); }
+    // Each file the log says it came to want, asked for once.
+    public fn void asks(ref Deque<FileAsk> into) {
+        DynamicArray<uint32> now = this.log.derefMut().takeWanted();
+        foreach (uint32 slot in now) {
+            into.pushBack(item: FileAsk.of(want: FileWant.at(slot: slot), files: SortedMap.empty(), source: 0, path: "a.bin",
+                                           where: "content/a.bin", sha256: "", size: 3));
+        }
+    }
+    public fn void lacks(uint32 slot) { this.log.derefMut().saw(what: "L${slot}"); }
     public fn DynamicArray<string> appear() { return this.log.derefMut().appeared(); }
     public const fn bool waiting() { return this.log.deref().waits(); }
     public const fn bool cannotStart() { return this.log.deref().cannotStart(); }
@@ -405,6 +435,8 @@ type resource Recorder implements World {
                            ref DynamicArray<string> refusals) { }
     public fn void took(uint32 slot, int64 bytes) { }
     public fn void refused(uint32 slot, const ref string why) { }
+    public fn void asks(ref Deque<FileAsk> into) { }
+    public fn void lacks(uint32 slot) { }
     public fn DynamicArray<string> appear() { return DynamicArray.empty(); }
     public const fn bool waiting() { return false; }
     public const fn bool cannotStart() { return false; }
@@ -623,9 +655,43 @@ fn DynamicArray<int64> stepTimes(int64 n) {
     return times;
 }
 
+// The files the world comes to want, asked for by the loop (content-delivery-tool.md § Decided, 2026-12-27, question 52):
+// the start's before the window opens, and any after a frame; and each model the platform lacks told to the world after
+// the frame it was drawn in.
+fn void askCases(ref Tally t) {
+    Shared<Log> log = new Log.make();
+    log.derefMut().takeTimes(times: stepTimes(n: 5));
+    log.derefMut().wantFile(slot: 4);
+    log.derefMut().wantFile(slot: 2);
+    Play<Counter, FakePlatform, Taker> p = loopOn(log: copy log, line: "");
+    hostStarts(p: p);
+    string start = log.deref().asksSeen();
+    t.verdict(name: "loop: the files the start wants are asked for once each, before the window opens",
+              why: start == "4w 2w " ? "" : "asked `${start}`");
+    p.tick();
+    string quiet = log.deref().asksSeen();
+    t.verdict(name: "loop: a frame that wants no file asks for none", why: quiet == start ? "" : "asked `${quiet}`");
+    log.derefMut().lackModel(slot: 6);
+    log.derefMut().lackModel(slot: 9);
+    log.derefMut().wantFile(slot: 6);
+    p.tick();
+    string seen = log.deref().eventsSeen();
+    t.verdict(name: "loop: each model the platform lacks is told to the world after the frame that drew it",
+              why: seen.endsWith(suffix: "L6 L9 ") ? "" : "the world saw `${seen}`");
+    string again = log.deref().asksSeen();
+    t.verdict(name: "loop: a file the world comes to want while the game runs is asked for after that frame",
+              why: again == "4w 2w 6 " ? "" : "asked `${again}`");
+    p.tick();
+    string after = log.deref().eventsSeen();
+    t.verdict(name: "loop: a model lacked is told once a frame that lacks it, not again by the next",
+              why: after.length() > seen.length() && !after.substring(start: seen.length(), end: after.length()).contains(substring: "L")
+                   ? "" : "the world saw `${after}`");
+}
+
 // The files the world asks for (content-delivery-tool.md § Decided, 2026-12-20, question 23): each that came back
 // handed to the world between frames, no step run until the start's have arrived, and a refusal ending the run.
 fn void waitCases(ref Tally t) {
+    askCases(t: t);
     Shared<Log> log = new Log.make();
     log.derefMut().takeTimes(times: stepTimes(n: 5));
     log.derefMut().waitFor(files: 1);

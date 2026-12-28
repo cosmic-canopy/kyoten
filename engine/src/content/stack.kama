@@ -78,6 +78,12 @@ type resource LayerStack {
 
     public const fn isize count() { return this.sources.length(); }
     public const fn const ref DynamicArray<Owned<ContentSource>> layers() { return this.sources; }
+    // Each source's name, lowest first, as a refusal names its files.
+    public const fn DynamicArray<string> names() {
+        DynamicArray<string> all = DynamicArray.empty();
+        foreach (const ref Owned<ContentSource> s in this.sources.iterConst()) { all.add(item: s.name()); }
+        return all;
+    }
     // Each source's reader, lowest first, as an ask names its source by its place in the stack.
     public const fn DynamicArray<Owned<FileReader>> readers() {
         DynamicArray<Owned<FileReader>> made = DynamicArray.empty();

@@ -171,6 +171,12 @@ fn void arrivals(ref Tally t) {
     string replaced = slotsSaid(slots: s.takeArrived());
     t.verdict(name: "Assets: a file read again is listed again", why: replaced == "4 " ? "" : "it listed '${replaced}'");
 
+    Bytes out = s.exchange(asset: Asset::<Bytes>.at(slot: 4), with: bytesFile(a: 8, b: 9));
+    string changed = slotsSaid(slots: s.takeArrived());
+    t.verdict(name: "Assets: a file taken out for another in its place is handed over, the other held there, which is no arrival",
+              why: out.bytes()[0] == 5 && s.getRef(asset: Asset::<Bytes>.at(slot: 4)).bytes()[0] == 8 && s.length() == 2 && changed == ""
+                   ? "" : "it listed '${changed}', or holds otherwise");
+
     string held = slotsSaid(slots: s.slots());
     t.verdict(name: "Assets: every file held is listed by its slot, in slot order", why: held == "2 4 " ? "" : "it listed '${held}'");
 }

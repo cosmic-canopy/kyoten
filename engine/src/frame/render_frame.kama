@@ -14,15 +14,17 @@
 //   alike, so a child under a parent's uneven scale is drawn with the skew its chain gives it; a camera and a light keep
 //   a pose, the nearest fit, since a view has no use for skew (components § Decided, 2026-12-09, points 3 and 4).
 // - **What left** is listed once `Destroy` is built; until then nothing leaves a world.
-// - **Each model arrives once** (content-delivery-tool.md § Decided, 2026-12-24, question 45): a model held since the
-//   last list, at its file's slot, a copy of the world's, which keeps its own, or every model held when the list is
-//   whole. The platform takes each out and builds its geometry from it, its arrays moved into the library's, as Bevy's
-//   extract copies an asset into the render world on its `Added` event.
+// - **Each model a listed mesh draws arrives once** (content-delivery-tool.md § Decided, 2026-12-24, question 45, and
+//   2026-12-27, question 52), at its file's slot, with the first list naming it, moved out of the world's store or a copy
+//   of it (`ModelLifetime`). The platform takes each out and builds its geometry from it, its arrays moved into the
+//   library's, as Bevy's extract takes a mesh the main world does not keep.
+// - **It carries back the models the platform lacks** (`lack`): one a listed mesh draws that it holds no more, its device
+//   lost, or was never handed, which the loop tells the world, and the world hands over again.
 // - **It carries the world's zone size,** which the extract writes each frame, so the platform's flat scene keeps cells
 //   of the same size, and an entity's cell is its zone (rendering.md § Decided, 2026-12-03, the drawing part).
 
 import { std::collections::DynamicArray, std::memory::replace, Handle, Pose, WorldPlace, Mesh, Material, Camera, Light,
-         Environment, Model };
+         Environment, Model, Asset };
 
 export { DrawnMesh, DrawnCamera, DrawnLight, ArrivedModel, RenderFrame };
 
@@ -81,7 +83,7 @@ type value DrawnLight {
     }
 }
 
-// A model held since the last list, at its file's slot: a copy of the world's, the platform's to take.
+// A model for the platform to take, at its file's slot.
 type resource ArrivedModel implements Sendable {
     uint32 at = 0;
     Model held;
@@ -106,6 +108,7 @@ type resource RenderFrame {
     Optional<Environment> environmentSet = Optional::None;
     DynamicArray<Handle> leftList = DynamicArray.empty();
     DynamicArray<ArrivedModel> modelList = DynamicArray.empty();
+    DynamicArray<uint32> lackedList = DynamicArray.empty();
     int32 zoneMetres = 0;
 
     // Empty, and whole: the first list a platform is handed holds the whole scene.
@@ -120,6 +123,7 @@ type resource RenderFrame {
         this.environmentSet = Optional::None;
         this.leftList.clear();
         this.modelList.clear();
+        this.lackedList.clear();
     }
 
     // Whether it holds every drawn entity, so the platform drops whatever it kept that the list does not name.
@@ -132,14 +136,17 @@ type resource RenderFrame {
     public fn void setEnvironment(Environment environment) { this.environmentSet = Optional::Some(value: environment); }
     // An entity that left the world since the last list.
     public fn void addLeft(Handle entity) { this.leftList.add(item: entity); }
-    // A model held since the last list, or held at all when the list is whole, at its file's slot: a copy, which the
-    // platform takes.
+    // A model for the platform to take, at its file's slot.
     public fn void addModel(uint32 slot, Model model) { this.modelList.add(item: ArrivedModel.of(slot: slot, model: give model)); }
+    // The platform's: it holds no model at `slot`, which a mesh of this list draws. Said once, however many draw it.
+    public fn void lack(uint32 slot) { if (!this.lackedList.contains(item: slot)) { this.lackedList.add(item: slot); } }
     // The world's zones, `metres` across, which a frame's `begin` keeps.
     public fn void setZoneSize(int32 metres) { this.zoneMetres = metres; }
 
     public const fn isize meshCount() { return this.meshList.length(); }
     public const fn DrawnMesh meshAt(isize index) { return this.meshList[index]; }
+    // The model the mesh at `index` draws a mesh of, or the handle that names no file for a shape.
+    public const fn Asset<Model> modelDrawnAt(isize index) { return this.meshList[index].mesh.model(); }
     public const fn isize cameraCount() { return this.cameraList.length(); }
     public const fn DrawnCamera cameraAt(isize index) { return this.cameraList[index]; }
     public const fn isize lightCount() { return this.lightList.length(); }
@@ -154,6 +161,9 @@ type resource RenderFrame {
     public fn Model takeModel(isize index) {
         return replace(place: ref this.modelList[index].held, with: Model.of(meshes: DynamicArray.empty()));
     }
+    // The models the platform said it lacks, each once.
+    public const fn isize lackedCount() { return this.lackedList.length(); }
+    public const fn uint32 lackedAt(isize index) { return this.lackedList[index]; }
     // The world's zone size in metres; 0 until an extract sets it.
     public const fn int32 zoneSize() { return this.zoneMetres; }
 }

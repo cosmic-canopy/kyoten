@@ -744,10 +744,29 @@ fn void copyCases(ref Tally t, ref Model m) {
     t.verdict(name: "Model: a copy is its own, the model whole once the copy is gone", why: kept ? "" : "the model went with it");
 }
 
+// What is left of a model whose vertices were let go (content-delivery-tool.md § Decided, 2026-12-27, question 52).
+fn void letGo(ref Tally t) {
+    DynamicArray<ModelPrimitive> prims = DynamicArray.empty();
+    prims.add(item: ModelPrimitive.of(attributes: DynamicArray.empty(), indices: DynamicArray.empty(), topology: ModelTopology::Triangles,
+                                      material: Material.default()));
+    DynamicArray<ModelMesh> meshes = DynamicArray.empty();
+    meshes.add(item: ModelMesh.of(name: "crate", primitives: give prims));
+    meshes.add(item: ModelMesh.of(name: "barrel", primitives: DynamicArray.empty()));
+    Model whole = Model.of(meshes: give meshes);
+    Model names = Model.namesOf(source: whole);
+    Model copied = copy names;
+    bool left = names.meshes().length() == 2 && names.meshAt(name: "barrel") == 1 && names.meshes()[0].primitives().length() == 0;
+    t.verdict(name: "Model: the names of one keep each mesh in its place with nothing in it",
+              why: left && whole.meshes()[0].primitives().length() == 1 ? "" : "they are held otherwise");
+    t.verdict(name: "Model: and say so, a copy of them too, where a model of an empty mesh does not",
+              why: names.namesOnly() && copied.namesOnly() && !whole.namesOnly() ? "" : "they do not");
+}
+
 unsafe fn void modelTests(ref Tally t) {
     DynamicArray<string> heard = DynamicArray.empty();
     t.verdict(name: "Model: reads a GLB or a glTF", why: Model::extensions == "glb gltf" ? "" : "it reads " + Model::extensions);
 
+    letGo(t: t);
     ModelReader reader = ModelReader.make();
     Result<Model, Owned<Error>> read = reader.read(bytes: kit(), files: FilesNamed.none(), notices: ref heard);
     Model m = match (give read) {

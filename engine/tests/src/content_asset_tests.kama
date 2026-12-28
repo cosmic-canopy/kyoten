@@ -240,7 +240,7 @@ unsafe fn void tabled(ref Tally t) {
     DynamicArray<AssetManifest> both = DynamicArray.empty();
     both.add(item: manifestNamed(source: "kyoten", paths: pathsOf(a: "textures/a.png", b: "z.bin"), mark: "e:"));
     both.add(item: manifestNamed(source: "hello", paths: pathsOf(a: "sounds/step.ogg", b: "B.bin"), mark: "g:"));
-    AssetTable tab = AssetTable.of(manifests: both);
+    AssetTable tab = AssetTable.of(manifests: both, sources: pathsOf(a: "kyoten/content", b: "content"));
     string got = slotOf(table: tab, path: "B.bin") + " " + slotOf(table: tab, path: "sounds/step.ogg") + " "
         + slotOf(table: tab, path: "textures/a.png") + " " + slotOf(table: tab, path: "z.bin");
     isize n = tab.length();
@@ -254,7 +254,7 @@ unsafe fn void tabled(ref Tally t) {
     DynamicArray<AssetManifest> over = DynamicArray.empty();
     over.add(item: manifestNamed(source: "hello", paths: pathsOf(a: "models/crate.glb", b: "sounds/step.ogg"), mark: "low:"));
     over.add(item: manifestNamed(source: "local", paths: pathsOf(a: "models/crate.glb", b: ""), mark: "high:"));
-    AssetTable laid = AssetTable.of(manifests: over);
+    AssetTable laid = AssetTable.of(manifests: over, sources: pathsOf(a: "content", b: "local"));
     isize m = laid.length();
     t.verdict(name: "AssetTable: a path two sources list names the higher source's file, in one slot",
               why: m == 2 && slotOf(table: laid, path: "models/crate.glb") == "0" && laid.sourceAt(slot: 0) == 1
@@ -269,7 +269,7 @@ fn LiftedName liftedPath(const ref string path) {
 unsafe fn void namedAsset(ref Tally t) {
     DynamicArray<AssetManifest> one = DynamicArray.empty();
     one.add(item: manifestNamed(source: "hello", paths: pathsOf(a: "sounds/a.ogg", b: "sounds/b.ogg"), mark: "g:"));
-    AssetTable tab = AssetTable.of(manifests: one);
+    AssetTable tab = AssetTable.of(manifests: one, sources: pathsOf(a: "content", b: ""));
     LoadRefusals no = LoadRefusals.make();
     Asset<Bytes> b = assetNamed::<Bytes>(table: tab, lifted: liftedPath(path: "sounds/b.ogg"), no: no);
     uint32 slot = b.slot();
@@ -314,23 +314,14 @@ unsafe fn void tabledFiles(ref Tally t) {
     DynamicArray<AssetManifest> both = DynamicArray.empty();
     both.add(item: AssetManifest.of(source: "kyoten", files: give low));
     both.add(item: AssetManifest.of(source: "hello", files: give high));
-    AssetTable tab = AssetTable.of(manifests: both);
+    AssetTable tab = AssetTable.of(manifests: both, sources: pathsOf(a: "kyoten/content", b: "content"));
     string gave = slotsShown(files: tab.filesAt(slot: 2));
     t.verdict(name: "AssetTable: a model's files, each by the name it writes, to the slot of the file at its path, whichever source lists it",
               why: gave == "../look.png=0 kit.bin=1 " ? "" : "gave " + gave);
     isize none = tab.filesAt(slot: 1).length();
     t.verdict(name: "AssetTable: a file naming none gives none", why: none == 0 ? "" : "gave ${none}");
 
-    string root = assetScratch() + "-stack";
-    Result<Unit, IoError> gone = removeDirAll(path: root);
-    Result<Unit, IoError> madeLow = createDirAll(path: root + "/low");
-    Result<Unit, IoError> madeHigh = createDirAll(path: root + "/high");
-    LayerStack stack = LayerStack.make();
-    Result<FolderSource, IoError> lowFolder = FolderSource.open(root: root + "/low", label: "kyoten");
-    match (give lowFolder) { case Ok(value: f): { Owned<ContentSource> boxed = give f; stack.push(source: give boxed); } case Err(error: e): { } };
-    Result<FolderSource, IoError> highFolder = FolderSource.open(root: root + "/high", label: "content");
-    match (give highFolder) { case Ok(value: f): { Owned<ContentSource> boxed = give f; stack.push(source: give boxed); } case Err(error: e): { } };
-    LoadRefusals listed = tab.unlisted(stack: stack);
+    LoadRefusals listed = tab.unlisted();
     t.verdict(name: "AssetTable: a model whose every file a manifest lists refuses nothing", why: !listed.any() ? "" : lines(no: listed));
 
     SortedMap<string, string> lost = SortedMap.empty();
@@ -342,15 +333,14 @@ unsafe fn void tabledFiles(ref Tally t) {
     DynamicArray<AssetManifest> stale = DynamicArray.empty();
     stale.add(item: AssetManifest.of(source: "kyoten", files: SortedMap.empty()));
     stale.add(item: AssetManifest.of(source: "hello", files: give partly));
-    AssetTable old = AssetTable.of(manifests: stale);
+    AssetTable old = AssetTable.of(manifests: stale, sources: pathsOf(a: "kyoten/content", b: "content"));
     string kept = slotsShown(files: old.filesAt(slot: 1));
     t.verdict(name: "AssetTable: a file a model names that no manifest lists is left out of its files",
               why: kept == "kit.bin=0 " ? "" : "gave " + kept);
-    LoadRefusals no = old.unlisted(stack: stack);
+    LoadRefusals no = old.unlisted();
     t.verdict(name: "AssetTable: and refused at load on the model, named as the loader names it, naming `kyoten generate`",
               why: no.count() == 1 ? said(no: no, line: "content/models/kit.gltf: its `gone.png` is `models/gone.png`, which the asset manifest does not list: run `kyoten generate`")
                    : lines(no: no));
-    Result<Unit, IoError> cleaned = removeDirAll(path: root);
 }
 
 fn string manifestShown(const ref AssetManifest m) {

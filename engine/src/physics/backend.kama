@@ -58,7 +58,7 @@ type value PhysicsSettings {
 
 // What a backend refuses. Each message names what to change.
 type enum PhysicsRefused implements Error {
-    Settings, BodyLimit, Shape, Motion, CollisionLayer, NoMesh, Mesh, DynamicTriangles;
+    Settings, BodyLimit, Shape, Motion, CollisionLayer, NoMesh, MeshLetGo, Mesh, DynamicTriangles;
 
     public const fn string message() {
         match (this) {
@@ -79,6 +79,9 @@ type enum PhysicsRefused implements Error {
             }
             case NoMesh: {
                 return "a `ConvexHull` or `TriangleMesh` collider has no mesh to be made from: have its entity's `Mesh` draw a model's mesh, or name one beside its shape, `model` and `mesh`";
+            }
+            case MeshLetGo: {
+                return "a `ConvexHull` or `TriangleMesh` collider is made from a mesh whose vertices the world has let go, every entity its content placed being made: place an entity with this collider in the game's content, so its shape is made at the start and shared";
             }
             case Mesh: {
                 return "the backend can make no shape of the collider's mesh: a `ConvexHull` needs points that are not all on one line, and one that is a dynamic body's not all in one plane; a `TriangleMesh` needs one triangle with an area; and each point must be finite";

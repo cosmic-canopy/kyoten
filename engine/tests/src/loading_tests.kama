@@ -436,7 +436,36 @@ fn void holdingFails(ref Tally t) {
               why: !entityHooked.holdingFailed() && loneNow.length() == 1 ? "" : "it says the game cannot start");
 }
 
+// Whether a tree still waits for a file, so an add hook may still read it as that tree is made (2026-12-27, question 52).
+fn void waited(ref Tally t) {
+    Loading l = Loading.make(layers: sceneLayers());
+    isize first = l.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Entity);
+    isize second = l.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Entity);
+    l.needs(tree: first, slot: 6, size: 10);
+    l.needs(tree: second, slot: 6, size: 10);
+    l.needs(tree: second, slot: 7, size: 10);
+    bool before = l.waitsFor(slot: 6) && l.waitsFor(slot: 7) && !l.waitsFor(slot: 8);
+    t.verdict(name: "Loading: a file a tree needs is waited for, and one none needs is not", why: before ? "" : "it says otherwise");
+    l.arrived(slot: 6);
+    bool arrived = l.waitsFor(slot: 6);
+    DynamicArray<isize> one = l.appearing();
+    t.verdict(name: "Loading: one arrived is waited for until each tree needing it has appeared",
+              why: arrived && one.length() == 1 && l.waitsFor(slot: 6) ? "" : "it stopped before");
+    l.arrived(slot: 7);
+    DynamicArray<isize> two = l.appearing();
+    t.verdict(name: "Loading: and no more once each has", why: two.length() == 1 && !l.waitsFor(slot: 6) && !l.waitsFor(slot: 7) ? "" : "it still waits");
+
+    Loading failing = Loading.make(layers: sceneLayers());
+    isize lost = failing.tree(zone: ZoneCoord.origin(), layer: "main", appears: Appears::Entity);
+    failing.needs(tree: lost, slot: 6, size: 10);
+    failing.needs(tree: lost, slot: 7, size: 10);
+    failing.arrived(slot: 6);
+    failing.refused(slot: 7, why: "content/b.bin: the host answered 404");
+    t.verdict(name: "Loading: a tree that failed waits for none of its files", why: !failing.waitsFor(slot: 6) ? "" : "it still waits");
+}
+
 fn void loadingTests(ref Tally t) {
+    waited(t: t);
     noFiles(t: t);
     layerWaits(t: t);
     layerWhole(t: t);
