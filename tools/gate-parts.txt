@@ -14,13 +14,17 @@
 # groups' times on 82c934a, where its second part met that limit and its first took 317 minutes: about 225 each.
 # linux-x64's two were made three the same day, from the same run's times, after its first part met that limit on
 # 39f84a3 on a runner about twice as slow: about 112 minutes each.
-windows-x64 1 example spin
-windows-x64 2 engine staged template
-windows-x64 3 content schedule bare browser
-windows-x64 4 physical refusal worlds fence hooked
-linux-x64 1 engine template example bare worlds
-linux-x64 2 content schedule refusal hooked
-linux-x64 3 physical staged spin fence browser
+# The tool's tests run several at once since 2026-12-27, which fills a runner, so a group costs its share of the time its
+# job's tests took and not how long it ran beside others. linux-x64's and windows-x64's parts were dealt again by that
+# from run 52186062063 on ed45c42, whose jobs took 50 to 163 minutes and 66 to 119: about 90 and 85 each. The job
+# running `engine` holds little beside it. macos-arm64's wait for a run GitHub gives its runners.
+windows-x64 1 example content browser
+windows-x64 2 engine refusal hooked fence
+windows-x64 3 staged template schedule worlds
+windows-x64 4 spin physical bare
+linux-x64 1 engine refusal hooked
+linux-x64 2 example content physical fence browser
+linux-x64 3 template bare worlds schedule spin staged
 macos-arm64 1 browser template bare refusal fence
 macos-arm64 2 example content schedule worlds
 macos-arm64 3 engine spin staged physical hooked
