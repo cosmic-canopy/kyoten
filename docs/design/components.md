@@ -4032,6 +4032,15 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
     | PlayCanvas | `node_12`, by index | not checked | made disabled | made disabled | not checked |
     | glTFast (Unity) | the mesh's name, else `Node-12` | numbered among siblings, `door_0` | on | made disabled | the default |
 
+  - **How each refers to a part of a repeated name,** read on 2026-12-28 for question 56. glTF: names "are not guaranteed
+    to be unique" (its spec, § 3.3).
+    - glTFast keeps the file's names by default (`NameImportMethod.Original`) and numbers siblings as an option on the
+      whole import (`OriginalUnique`), which it turns on by itself for a file with an animation.
+    - Bevy's `named_nodes` holds one node a name, so the last of a name replaces the others with nothing said.
+    - Unity, saving over a prefab, matches its parts by name, and with a repeated one "you cannot predict which will be
+      matched... you must ensure all GameObjects within the Prefab have unique names" (`PrefabUtility.SaveAsPrefabAsset`).
+    - Blender never writes two objects of one name ("there cannot be two local objects named the same in a blendfile"),
+      so such a file comes from another tool or a converter.
   - **Rejected:** names made up for every such part by default, as most peers do. The numbers follow the file's order,
     so a re-export can move them, and an edit then falls on another part with nothing said.
 - **2026-12-19, the owner: each level of the world reports its loading, and each layer says where its entities appear**

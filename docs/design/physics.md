@@ -1918,8 +1918,11 @@ from the code; decided the same day: § Decided, 2026-12-18, questions 37 and 38
      vertex was clean in 0 of 18, and in 18 of 18 with edge removal on. So it is turned on for every body holding
      triangles, and for kyoten's characters, whose slowest step on such a floor goes from 2.96 to 3.00 m/s of 3.
   - **It needs** `enhancedInternalEdgeRemoval` on `@kama/jolt`'s bodies, which its characters' settings already have.
-  - **The peers:** Godot and Unity make a body, or a collider, a part; Avian one body of many shapes. That is each one's
-    everyday form, and not whether each has a setting as Jolt's, which was not checked.
+  - **The peers:** Godot and Unity make a body, or a collider, a part; Avian one body of many shapes. **Godot turns this
+    same setting of Jolt's on by default,** for its bodies and for what a character moves by
+    (`modules/jolt_physics/jolt_project_settings.cpp:39` and `:58`, master, read 2026-12-28), and off for its queries
+    (`:55`). Whether the others' engines have one was not checked.
+  - **The owner, the same day,** told what the second probe changed: "whatever we need to make it the production answer".
   - **Rejected:** (B), a body a part, which catches on every seam with or without the setting and steps at about twice
     the time; and merging, which slides no better and costs more to store and to make.
 - **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
