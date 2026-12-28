@@ -1189,7 +1189,7 @@ fn void children(ref Tally t) {
 
     // A variant's own child, one its base lacks, beside its base's.
     MemorySource own = MemorySource.make(label: "content");
-    own.put(path: "kin.records.json", text: "{ \"prefabs\": { " + player + ", \"capped\": { \"from\": \"player\", \"children\": { \"cap\": { \"Spin\": {} } } } } }");
+    own.put(path: "kin.records.json", text: "{ \"prefabs\": { " + player + ", \"capped\": { \"from\": \"player\", \"children\": { \"cap\": { \"new\": true, \"Spin\": {} } } } } }");
     LoadRefusals ownNo = LoadRefusals.make();
     Content o = readContent(stack: stackOf(low: give own, high: Optional::None), no: ownNo);
     string capOrigin = o.originOf(entity: "capped/cap");
@@ -1197,6 +1197,8 @@ fn void children(ref Tally t) {
     string capped = namesText(names: o.entitiesOf(prefab: "capped", no: ownNo));
     t.verdict(name: "entitiesOf: a variant adds a child of its own beside its base's",
               why: capped == "capped, capped/cap, capped/hand, capped/head, capped/head/eye" ? "" : "got `" + capped + "`");
+    o.checkPrefab(prefab: "capped/cap", spellings: spellings(a: "Spin", b: ""), no: ownNo);
+    t.verdict(name: "checkPrefab: `new` is a child's own key, and a variant's own child holding it is refused nothing", why: ownNo.any() ? all(no: ownNo) : "");
 
     // A higher layer lays over a child by name, and its `null` on a child is refused, as on a component.
     MemorySource low = MemorySource.make(label: "content");
@@ -1233,10 +1235,11 @@ fn void childEdges(ref Tally t) {
     string holder = "\"holder\": { \"Spin\": {}, \"children\": { \"slot\": { \"from\": \"box\" }, \"arm\": { \"Spin\": {}, \"children\": { \"tip\": { \"Spin\": {} } } } } }";
     string bare = "\"bare\": { \"from\": \"holder\", \"children\": { \"arm\": null } }";
     string armless = "\"armless\": { \"from\": \"holder\", \"children\": { \"arm\": null } }";
+    string gone = "\"gone\": { \"from\": \"holder\", \"children\": { \"arm\": null } }";
     MemorySource low = MemorySource.make(label: "content");
-    low.put(path: "kin.records.json", text: "{ \"prefabs\": { " + box + ", " + crate + ", " + pair + ", " + holder + ", " + bare + ", " + armless + " } }");
+    low.put(path: "kin.records.json", text: "{ \"prefabs\": { " + box + ", " + crate + ", " + pair + ", " + holder + ", " + bare + ", " + armless + ", " + gone + " } }");
     MemorySource mod = MemorySource.make(label: "mod");
-    mod.put(path: "kin.records.json", text: "{ \"prefabs\": { \"holder\": { \"children\": { \"slot\": { \"from\": \"crate\" } } }, \"bare\": { \"children\": { \"arm\": { \"Spin\": { \"rate\": 4 }, \"children\": { \"tip\": null } } } } } }");
+    mod.put(path: "kin.records.json", text: "{ \"prefabs\": { \"holder\": { \"children\": { \"slot\": { \"from\": \"crate\" } } }, \"bare\": { \"children\": { \"arm\": { \"new\": true, \"from\": \"box\", \"Spin\": { \"rate\": 4 }, \"children\": { \"lid\": null } } } }, \"armless\": { \"children\": { \"arm\": { \"new\": true, \"Spin\": { \"limit\": 3 } } } } } }");
     LoadRefusals no = LoadRefusals.make();
     Content c = readContent(stack: stackOf(low: give low, high: Optional::Some(value: give mod)), no: no);
 
@@ -1247,7 +1250,7 @@ fn void childEdges(ref Tally t) {
               why: held == "holder, holder/arm, holder/arm/tip, holder/slot" ? "" : "got `" + held + "`");
 
     t.verdict(name: "hasEntity: a grandchild under a dropped child is no entity, though its base child has it",
-              why: !c.hasEntity(entity: "armless/arm/tip") && c.hasEntity(entity: "holder/arm/tip") ? "" : "wrong");
+              why: !c.hasEntity(entity: "gone/arm/tip") && c.hasEntity(entity: "holder/arm/tip") ? "" : "wrong");
 
     string paired = namesText(names: c.entitiesOf(prefab: "pair", no: no));
     t.verdict(name: "entitiesOf: two children made from one prefab each hold its children, neither refused for the other",
@@ -1256,7 +1259,95 @@ fn void childEdges(ref Tally t) {
     string bared = namesText(names: c.entitiesOf(prefab: "bare", no: no));
     t.verdict(name: "entitiesOf: a child a variant dropped that a higher layer writes again is declared there, its `null` dropping a child",
               why: bared == "bare, bare/arm, bare/slot" ? "" : "got `" + bared + "`");
+    string rearmed = namesText(names: c.entitiesOf(prefab: "armless", no: no));
+    string rearmedArm = spinOf(c: c, entity: "armless/arm", no: no);
+    t.verdict(name: "originOf: a child a variant dropped that a higher layer writes again is new, starting from nothing and not from the base's",
+              why: rearmed == "armless, armless/arm, armless/slot" && c.originOf(entity: "armless/arm").isEmpty() && rearmedArm == "rate 1, limit 3"
+                   ? "" : "got `" + rearmed + "`, the arm from `" + c.originOf(entity: "armless/arm") + "`, " + rearmedArm);
     t.verdict(name: "childEdges: nothing refused", why: no.any() ? all(no: no) : "");
+}
+
+// A child a record adds to something says it is new (components § Decided, 2026-12-28, question 57): over a base, a nested
+// prefab or a lower layer, a child with no mark lays over one that is there, and `"new": true` makes one that is not. Each
+// of the two mistakes is refused with what is there, however late the base is read, and one mistake is named once.
+fn void newChildren(ref Tally t) {
+    string player = "\"player\": { \"Spin\": {}, \"children\": { \"head\": { \"Spin\": {}, \"children\": { \"eye\": { \"Spin\": {} } } }, \"hand\": { \"Spin\": {} } } }";
+    string lamp = "\"lamp\": { \"Spin\": {}, \"children\": { \"bulb\": { \"Spin\": {} } } }";
+
+    // Nothing refused: a variant read before its base, a grandchild, a nested prefab's child, a new child with children
+    // of its own, a new child `from` a prefab laying over that prefab's, and a higher layer's over a lower one's.
+    MemorySource right = MemorySource.make(label: "content");
+    right.put(path: "a.records.json", text: "{ \"prefabs\": { \"actor\": { \"from\": \"player\", \"children\": { \"head\": { \"children\": { \"eye\": { \"Spin\": { \"rate\": 5 } }, \"hat\": { \"new\": true, \"Spin\": {}, \"children\": { \"brim\": { \"Spin\": {} } } } } }, \"torch\": { \"new\": true, \"from\": \"lamp\", \"children\": { \"bulb\": { \"Spin\": { \"rate\": 6 } }, \"cage\": { \"new\": true, \"Spin\": {} } } } } }, \"post\": { \"children\": { \"light\": { \"from\": \"lamp\", \"children\": { \"bulb\": { \"Spin\": {} }, \"shade\": { \"new\": true, \"Spin\": {} } } } } } } }");
+    right.put(path: "kin.records.json", text: "{ \"prefabs\": { " + player + ", " + lamp + " } }");
+    MemorySource over = MemorySource.make(label: "mod");
+    over.put(path: "kin.records.json", text: "{ \"prefabs\": { \"player\": { \"children\": { \"hand\": { \"Spin\": { \"rate\": 2 } }, \"foot\": { \"new\": true, \"Spin\": {} } } }, \"actor\": { \"children\": { \"foot\": { \"Spin\": { \"rate\": 3 } }, \"torch\": { \"Spin\": {}, \"children\": { \"cage\": { \"Spin\": {} } } } } } } }");
+    LoadRefusals fine = LoadRefusals.make();
+    Content c = readContent(stack: stackOf(low: give right, high: Optional::Some(value: give over)), no: fine);
+    t.verdict(name: "new children: each new one marked and each laid over one that is there, nothing refused, the base read after its variant",
+              why: fine.any() ? all(no: fine) : "");
+    string actor = namesText(names: c.entitiesOf(prefab: "actor", no: fine));
+    t.verdict(name: "new children: a variant holds its base's, its own and a higher layer's to its base",
+              why: actor == "actor, actor/foot, actor/hand, actor/head, actor/head/eye, actor/head/hat, actor/head/hat/brim, actor/torch, actor/torch/bulb, actor/torch/cage" ? "" : "got `" + actor + "`");
+    string torch = c.originOf(entity: "actor/torch");
+    t.verdict(name: "new children: a new child starts `from` the prefab it names", why: torch == "lamp" ? "" : "`${torch}`");
+
+    // No mark, and not there.
+    MemorySource typed = MemorySource.make(label: "content");
+    typed.put(path: "a.records.json", text: "{ \"prefabs\": { \"actor\": { \"from\": \"player\", \"children\": { \"haed\": { \"children\": { \"eye\": { \"Spin\": {} }, \"hat\": { \"new\": true, \"Spin\": {} } } }, \"head\": { \"children\": { \"ear\": { \"Spin\": {} } } }, \"hadn\": null } }, \"post\": { \"children\": { \"light\": { \"from\": \"lamp\", \"children\": { \"blub\": { \"Spin\": {} } } } } }, \"lost\": { \"from\": \"nowhere\", \"children\": { \"arm\": { \"Spin\": {} }, \"leg\": { \"new\": true } } } } }");
+    typed.put(path: "kin.records.json", text: "{ \"prefabs\": { " + player + ", " + lamp + ", \"flat\": { \"Spin\": {} } } }");
+    MemorySource modded = MemorySource.make(label: "mod");
+    modded.put(path: "kin.records.json", text: "{ \"prefabs\": { \"player\": { \"children\": { \"foot\": { \"Spin\": {} } } }, \"flat\": { \"children\": { \"base\": { \"Spin\": {} } } }, \"actor\": { \"children\": { \"tail\": { \"Spin\": {} } } } } }");
+    LoadRefusals no = LoadRefusals.make();
+    Content w = readContent(stack: stackOf(low: give typed, high: Optional::Some(value: give modded)), no: no);
+    t.verdict(name: "new children: a variant's child its base has none of is refused with no mark, naming those it has",
+              why: said(no: no, line: "content/a.records.json: child `actor/haed` is not there to lay over: `actor` has `foot`, `hand` and `head` from prefab `player`, so write one of those, or `\"new\": true` on it for a child of its own"));
+    t.verdict(name: "new children: a grandchild that is not there is refused, naming the child it starts from",
+              why: said(no: no, line: "content/a.records.json: child `actor/head/ear` is not there to lay over: `actor/head` has `eye` from child `player/head`, so write one of those, or `\"new\": true` on it for a child of its own"));
+    t.verdict(name: "new children: a nested prefab's child that is not there is refused",
+              why: said(no: no, line: "content/a.records.json: child `post/light/blub` is not there to lay over: `post/light` has `bulb` from prefab `lamp`, so write one of those, or `\"new\": true` on it for a child of its own"));
+    t.verdict(name: "new children: a higher layer's child over a lower one's prefab is refused with no mark, naming that layer",
+              why: said(no: no, line: "mod/kin.records.json: child `player/foot` is not there to lay over: `player` has `hand` and `head` from a lower layer (content/kin.records.json), so write one of those, or `\"new\": true` on it for a child of its own"));
+    t.verdict(name: "new children: over a prefab with no child, the refusal says so and gives the mark",
+              why: said(no: no, line: "mod/kin.records.json: child `flat/base` is not there to lay over: `flat` has no children from a lower layer (content/kin.records.json), so write `\"new\": true` on it for a child of its own"));
+    t.verdict(name: "new children: over a base and a lower layer both, the refusal names both",
+              why: said(no: no, line: "mod/kin.records.json: child `actor/tail` is not there to lay over: `actor` has `foot`, `hand` and `head` from prefab `player` and a lower layer (content/a.records.json), so write one of those, or `\"new\": true` on it for a child of its own"));
+    t.verdict(name: "new children: a `null` that drops no child is refused, naming those there are",
+              why: said(no: no, line: "content/a.records.json: child `actor/hadn` is not there to drop with `null`: `actor` has `foot`, `hand` and `head` from prefab `player`"));
+    t.verdict(name: "new children: one mistake is named once: nothing under a child refused, nor over a `from` naming no prefab, is refused for it",
+              why: no.count() == 7 ? "" : all(no: no));
+
+    // Marked, and there already, or with nothing to be told apart from, or marked wrongly.
+    MemorySource taken = MemorySource.make(label: "content");
+    taken.put(path: "a.records.json", text: "{ \"prefabs\": { \"actor\": { \"from\": \"player\", \"children\": { \"hand\": { \"new\": true, \"Spin\": {}, \"children\": { \"ring\": { \"Spin\": {} } } }, \"cap\": { \"new\": false, \"Spin\": {} }, \"cape\": { \"new\": \"yes\", \"Spin\": {} } } }, \"plain\": { \"Spin\": {}, \"children\": { \"part\": { \"new\": true, \"Spin\": {}, \"children\": { \"bit\": { \"Spin\": {} } } } } }, \"marked\": { \"new\": true, \"Spin\": {} } } }");
+    taken.put(path: "kin.records.json", text: "{ \"prefabs\": { " + player + " } }");
+    MemorySource again = MemorySource.make(label: "mod");
+    again.put(path: "kin.records.json", text: "{ \"prefabs\": { \"player\": { \"children\": { \"head\": { \"new\": true, \"Spin\": {} } } } } }");
+    LoadRefusals twice = LoadRefusals.make();
+    Content k = readContent(stack: stackOf(low: give taken, high: Optional::Some(value: give again)), no: twice);
+    t.verdict(name: "new children: a new child whose name the base has is refused, naming where",
+              why: said(no: twice, line: "content/a.records.json: child `actor/hand` says it is new, and `actor` has a `hand` already, from prefab `player` (content/kin.records.json): leave `new` out to lay over that one, or give this one another name"));
+    t.verdict(name: "new children: a new child whose name a lower layer has is refused, naming that layer",
+              why: said(no: twice, line: "mod/kin.records.json: child `player/head` says it is new, and `player` has a `head` already, from a lower layer (content/kin.records.json): leave `new` out to lay over that one, or give this one another name"));
+    t.verdict(name: "new children: a mark in a prefab of its own is refused, since each child there is new",
+              why: said(no: twice, line: "content/a.records.json: child `plain/part` says it is new, and `plain` starts from nothing, so each child it writes is new: leave `new` out"));
+    t.verdict(name: "new children: a mark on a prefab is refused",
+              why: said(no: twice, line: "content/a.records.json: prefab `marked` says it is new, which only a child added to something says: leave `new` out"));
+    t.verdict(name: "new children: a mark that is not `true` is refused, saying what it is",
+              why: !said(no: twice, line: "content/a.records.json: child `actor/cap`: `new` is `true` or left out, and here it is `false`").isEmpty()
+                   ? said(no: twice, line: "content/a.records.json: child `actor/cap`: `new` is `true` or left out, and here it is `false`")
+                   : said(no: twice, line: "content/a.records.json: child `actor/cape`: `new` is `true` or left out, and here it is `\"yes\"`"));
+    t.verdict(name: "new children: each of those is named once, and nothing beside them", why: twice.count() == 6 ? "" : all(no: twice));
+
+    // A layer's child is held to what its author had underneath: a higher layer's `from` over a prefab that had none
+    // refuses nothing of the lower one's.
+    MemorySource bare = MemorySource.make(label: "content");
+    bare.put(path: "kin.records.json", text: "{ \"prefabs\": { " + player + ", \"box\": { \"Spin\": {}, \"children\": { \"lid\": { \"Spin\": {} } } } } }");
+    MemorySource turned = MemorySource.make(label: "mod");
+    turned.put(path: "kin.records.json", text: "{ \"prefabs\": { \"box\": { \"from\": \"player\", \"children\": { \"lid\": { \"Spin\": {} }, \"hand\": { \"Spin\": {} } } } } }");
+    LoadRefusals held = LoadRefusals.make();
+    Content h = readContent(stack: stackOf(low: give bare, high: Optional::Some(value: give turned)), no: held);
+    t.verdict(name: "new children: a higher layer's `from` over a prefab that had none refuses no child the lower layer wrote",
+              why: held.any() ? all(no: held) : "");
 }
 
 // What a prefab's children may not be: `children` that is no object, a child that is no object or `null`, a child's
@@ -1309,6 +1400,7 @@ unsafe fn void contentTests(ref Tally t) {
     children(t: t);
     childEdges(t: t);
     childRefusals(t: t);
+    newChildren(t: t);
     inputLayers(t: t);
     engineInput(t: t);
     engineDefaults(t: t);

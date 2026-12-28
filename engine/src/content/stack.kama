@@ -8,6 +8,9 @@
 //   first, and within each prefab of the chain its layers, lowest first. Only one layer, the game's, exists until
 //   `engine/content/` holds a record (the first slice's step 7).
 // - **Within one layer a prefab or a placement is written once;** a higher layer merges over it by key.
+// - **A child a record adds to something it builds on says it is new,** `"new": true` (components § Decided, 2026-12-28,
+//   question 57): over a base, a nested prefab or a lower layer, a child with no mark lays over one that is there. Each
+//   is held to what is there once every record is read (`checkChildren`), since a base may be read after its variant.
 // - **The app record is laid over layer by layer, field by field:** the engine's content sets the window's size, and a
 //   game's record its title and whatever of the size it changes.
 // - **The input record is laid over layer by layer, part by part** (design/input.md § Decided, 2026-11-23): the
@@ -357,9 +360,20 @@ type resource Content {
         };
     }
 
-    // The prefab an entity's own records say it starts `from`, as the highest layer that says so writes it, or "".
-    const fn string writtenFrom(const ref string entity) {
-        isize i = this.treesOf(entity: entity).length();
+    // Whether a layer says a child is new.
+    const fn bool saysNew(const ref string child) {
+        foreach (const ref Subtree layer in this.treesOf(entity: child).iterConst()) {
+            Optional<JsonValue> mark = layer.tree().get(key: "new");
+            bool said = match (mark) { case Some(value: v): match (v) { case Bool(value: b): b; case _: false; }; case None: false; };
+            if (said) { return true; }
+        }
+        return false;
+    }
+
+    // The prefab an entity's own records say it starts `from`, as the highest of its lowest `layers` trees that says so
+    // writes it, or "".
+    const fn string writtenFrom(const ref string entity, isize layers) {
+        isize i = layers;
         while (i > 0) {
             i = i - 1;
             Optional<JsonValue> f = this.treesOf(entity: entity)[i].tree().get(key: "from");
@@ -371,14 +385,20 @@ type resource Content {
         return "";
     }
 
-    // What an entity starts from: the prefab its records name `from`; else, for a child, its parent's origin's child of
-    // the same name, which a variant's child is laid over and a nested prefab's child comes from; else "".
+    // What an entity starts from: the prefab its records name `from`; else what it has from its parent (`inheritedIn`).
     // `visiting` holds the entities whose children are being gathered, so a circle of variants ends.
     const fn string originIn(const ref string entity, ref DynamicArray<string> visiting) {
-        string written = this.writtenFrom(entity: entity);
+        string written = this.writtenFrom(entity: entity, layers: this.treesOf(entity: entity).length());
         if (!written.isEmpty()) { return written; }
+        return this.inheritedIn(entity: entity, visiting: visiting);
+    }
+
+    // What a child starts from when it writes no `from`: its parent's origin's child of the same name, which a variant's
+    // child is laid over and a nested prefab's child comes from; else "", as for a prefab, and for a child that says it
+    // is new, one its base's child of the name was dropped for among them.
+    const fn string inheritedIn(const ref string entity, ref DynamicArray<string> visiting) {
         string parent = parentOf(path: entity);
-        if (parent.isEmpty()) { return ""; }
+        if (parent.isEmpty() || this.saysNew(child: entity)) { return ""; }
         string above = this.originIn(entity: parent, visiting: visiting);
         if (above.isEmpty()) { return ""; }
         string leaf = leafOf(path: entity);
@@ -527,7 +547,7 @@ type resource Content {
         while (true) {
             string start = this.originOf(entity: at);
             if (start.isEmpty()) { break; }
-            bool written = !this.writtenFrom(entity: at).isEmpty();
+            bool written = !this.writtenFrom(entity: at, layers: this.treesOf(entity: at).length()).isEmpty();
             if (written && !this.prefabTrees.contains(key: start)) {
                 no.add(where: this.fileOf(prefab: at), what: subjectOf(path: at) + " starts `from` `${start}`, which no content file declares");
                 break;
@@ -546,6 +566,120 @@ type resource Content {
             chain.add(item: copy up[i]);
         }
         return chain;
+    }
+
+    // Refuse each child a record writes that is not what it says (components § Decided, 2026-12-28, question 57): one
+    // with no mark, or a `null`, that is not there; one that says it is `new` whose name is taken, or that nothing is
+    // underneath, where each child is new; and a mark on a prefab, or other than `true`. A pass of its own, once every
+    // record is read: `readContent`'s end, and the `kyoten` tool's as it reads the same records.
+    public const fn void checkChildren(ref LoadRefusals no) {
+        // The children refused, and the entities `from` no prefab: nothing below one is refused for the same mistake.
+        DynamicArray<string> wrong = DynamicArray.empty();
+        foreach (string p in this.prefabTrees) {
+            foreach (const ref Subtree layer in this.treesOf(entity: p).iterConst()) {
+                Optional<JsonValue> mark = layer.tree().get(key: "new");
+                if (mark.isSome()) {
+                    no.add(where: layer.file(), what: "prefab `${p}` says it is new, which only a child added to something says: leave `new` out");
+                }
+            }
+            this.checkChildrenOf(entity: p, wrong: wrong, no: no);
+        }
+        // Sorted by path, so a child is met before its own children.
+        foreach (string c in this.childTrees) { this.checkChildrenOf(entity: c, wrong: wrong, no: no); }
+    }
+
+    // One entity's children, layer by layer, each held to what that layer's author had underneath: the children of what
+    // the entity starts from, as this layer and the ones below it write its `from`, and the lower layers' own.
+    const fn void checkChildrenOf(const ref string entity, ref DynamicArray<string> wrong, ref LoadRefusals no) {
+        string above = copy entity;
+        while (!above.isEmpty()) {
+            if (wrong.contains(item: above)) { return; }
+            above = parentOf(path: above);
+        }
+        // Each child the lower layers write, with its file; those the declaring layer drops; and that layer's file.
+        SortedMap<string, string> own = SortedMap.empty();
+        DynamicArray<string> droppedNames = DynamicArray.empty();
+        string declared = "";
+        isize i = 0;
+        while (i < this.treesOf(entity: entity).length()) {
+            i = i + 1;
+            bool written = match (this.treesOf(entity: entity)[i - 1].tree()) { case Object(members: m): true; case _: false; };
+            if (!written) { continue; }
+            string file = copy this.treesOf(entity: entity)[i - 1].file();
+            Optional<JsonValue> kids = this.treesOf(entity: entity)[i - 1].tree().get(key: "children");
+            JsonValue k = match (give kids) { case Some(value: v): give v; case None: JsonValue::Null; };
+            DynamicArray<string> names = DynamicArray.empty();
+            match (k) { case Object(members: m): { foreach (string n in m.iterator()) { names.add(item: give n); } } case _: { } };
+            if (names.length() == 0) {
+                if (declared.isEmpty()) { declared = copy file; }
+                continue;
+            }
+            string origin = this.writtenFrom(entity: entity, layers: i);
+            if (origin.isEmpty()) {
+                DynamicArray<string> visiting = DynamicArray.empty();
+                origin = this.inheritedIn(entity: entity, visiting: visiting);
+            }
+            // A `from` no layer declares is refused where the chain is read.
+            if (!origin.isEmpty() && parentOf(path: origin).isEmpty() && !this.hasPrefab(prefab: origin)) {
+                wrong.add(item: copy entity);
+                return;
+            }
+            // What is there, each with where it is from, and all of it in a refusal's words.
+            SortedMap<string, string> there = SortedMap.empty();
+            string under = "";
+            if (!origin.isEmpty()) {
+                under = subjectOf(path: origin);
+                DynamicArray<string> inherited = this.childNamesOf(entity: origin);
+                foreach (const ref string n in inherited.iterConst()) {
+                    if (droppedNames.contains(item: n)) { continue; }
+                    there.put(key: copy n, value: under + " (" + this.fileOf(prefab: origin + "/" + n) + ")");
+                }
+            }
+            foreach (string n in own) { there.put(key: copy n, value: "a lower layer (" + own.getRef(key: n) + ")"); }
+            if (!declared.isEmpty()) { under = (under.isEmpty() ? "" : under + " and ") + "a lower layer (" + declared + ")"; }
+            DynamicArray<string> thereNames = DynamicArray.empty();
+            foreach (string n in there) { thereNames.add(item: give n); }
+            string has = "`" + entity + "` " + (thereNames.length() == 0 ? "has no children" : "has " + listed(items: thereNames)) + " from " + under;
+
+            foreach (const ref string n in names.iterConst()) {
+                string child = entity + "/" + n;
+                Optional<JsonValue> got = k.get(key: n);
+                JsonValue value = match (give got) { case Some(value: v): give v; case None: JsonValue::Null; };
+                bool isNull = match (value) { case Null: true; case _: false; };
+                bool shaped = match (value) { case Object(members: m): true; case _: false; };
+                if (isNull) {
+                    // A higher layer's is refused as it is read (`addChildren`).
+                    if (!declared.isEmpty()) { continue; }
+                    if (there.contains(key: n)) { droppedNames.add(item: copy n); }
+                    else if (under.isEmpty()) { no.add(where: file, what: "child `${child}` is not there to drop with `null`: `${entity}` starts from nothing"); }
+                    else { no.add(where: file, what: "child `${child}` is not there to drop with `null`: ${has}"); }
+                    continue;
+                }
+                if (!shaped) { continue; }
+                Optional<JsonValue> mark = value.get(key: "new");
+                bool marked = mark.isSome();
+                bool isTrue = match (mark) { case Some(value: v): match (v) { case Bool(value: b): b; case _: false; }; case None: false; };
+                string why = "";
+                if (marked && !isTrue) {
+                    string shown = match (mark) { case Some(value: v): subtreeText(of: v); case None: ""; };
+                    why = "child `${child}`: `new` is `true` or left out, and here it is `${shown}`";
+                } else if (marked && under.isEmpty()) {
+                    why = "child `${child}` says it is new, and `${entity}` starts from nothing, so each child it writes is new: leave `new` out";
+                } else if (marked && there.contains(key: n)) {
+                    string from = copy there.getRef(key: n);
+                    why = "child `${child}` says it is new, and `${entity}` has a `${n}` already, from ${from}: leave `new` out to lay over that one, or give this one another name";
+                } else if (!marked && !under.isEmpty() && !there.contains(key: n)) {
+                    string either = thereNames.length() == 0 ? "" : "one of those, or ";
+                    why = "child `${child}` is not there to lay over: ${has}, so write ${either}`\"new\": true` on it for a child of its own";
+                }
+                if (why.isEmpty()) { own.put(key: copy n, value: copy file); }
+                else {
+                    no.add(where: file, what: why);
+                    wrong.add(item: copy child);
+                }
+            }
+            if (declared.isEmpty()) { declared = copy file; }
+        }
     }
 
     // Every subtree that sets one component of an entity, a prefab or a child by its path, by any of its spellings, in
@@ -576,11 +710,11 @@ type resource Content {
 
     // Refuse what an entity's keys say that its family cannot hold: a key naming none of its components (whose
     // spellings the generated half hands in), a layer other than `main`, an `appears` on a child or naming none of the
-    // three (`appearsProblem`), and a `null` on a component it has. `from`, `layer`, `appears`, `note` and `children`
-    // are an entity's own keys. A `null` in the layer that declares the entity, its
-    // lowest, on a component its family does not hold is a variant's drop, which the build resolved and built the family
-    // without; a higher layer's `null` is refused, as the generator refuses one in a game's own layers. A higher layer's
-    // `null` for a child is refused as it is read (`addChildren`).
+    // three (`appearsProblem`), and a `null` on a component it has. `from`, `new`, `layer`, `appears`, `note` and
+    // `children` are an entity's own keys, and what `new` says is `checkChildren`'s. A `null` in the layer that declares
+    // the entity, its lowest, on a component its family does not hold is a variant's drop, which the build resolved and
+    // built the family without; a higher layer's `null` is refused, as the generator refuses one in a game's own layers.
+    // A higher layer's `null` for a child is refused as it is read (`addChildren`).
     public const fn void checkPrefab(const ref string prefab, const ref DynamicArray<string> spellings, ref LoadRefusals no) {
         string family = componentList(spellings: spellings);
         string subject = subjectOf(path: prefab);
@@ -594,7 +728,7 @@ type resource Content {
             match (layer.tree()) {
                 case Object(members: m): {
                     foreach (string k in m.iterator()) {
-                        if (k == "from" || k == "note") { continue; }
+                        if (k == "from" || k == "new" || k == "note") { continue; }
                         Optional<JsonValue> v = layer.tree().get(key: k);
                         JsonValue value = match (give v) { case Some(value: j): give j; case None: JsonValue::Null; };
                         if (k == "children") { continue; }
@@ -892,6 +1026,7 @@ fn Content readContent(const ref LayerStack stack, ref LoadRefusals no) {
             no.add(where: c.startFileSet, what: "`app.start` names `${s}`, which no content file declares");
         }
     }
+    c.checkChildren(no: no);
     fillScene(stack: stack, c: c, prefabs: prefabs, firstScene: firstScene, firstSceneFile: firstSceneFile, no: no);
     return c;
 }
