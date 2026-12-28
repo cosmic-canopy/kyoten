@@ -406,6 +406,8 @@ run can both hold.
     - net receive goes in Input, recorded, and net send in Output;
     - audio cues are decided by the settled tick, after Constraints, because Constraints can cancel what Update did (a
       blocked shot plays no hit sound);
+      *(Amended 2026-12-28, [audio.md](audio.md) § Decided: any processor asks for a sound where it happens, and it plays
+      once the step has settled; one Constraints can cancel is asked for there.)*
     - Output plays the cues on the audio device's own clock.
   - **Order inside a phase is a priority** (the owner's term): what has the final say runs last, and its write stands.
     Its form (a number, relative edges, or bands) is question 5.

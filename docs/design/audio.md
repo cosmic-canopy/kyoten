@@ -1,9 +1,10 @@
 # Audio, and the DAW tool
 
 **Status:** KYR-15 started on 2026-11-13 as `@kama/audio` (`../kama-audio`), designed and built on the Mac Mini in
-parallel with Track 1 (§ Decided). The package's design pass finished on 2026-11-15, and its first slice (AUD-29, a
-sample-exact loop) is under way. The DAW waits for KYR-35. Below, the questions as kyoten first wrote them; the
-package's design pass answers 1, 2, 4 and 5 in its own `AGENTS.audio.md`, and 3, 6 and 7 stay kyoten's.
+parallel with Track 1 (§ Decided). The package plays an fps's sounds and mixes them, and builds on kyoten's kama since
+2026-12-28, when kyoten's own half was designed (§ Decided, that day). The DAW waits for KYR-35. Below, the questions as
+kyoten first wrote them; the package's design pass answers 1, 2, 4 and 5 in its own `AGENTS.audio.md`, and 3, 6 and 7
+stay kyoten's.
 
 ## What the vision asks
 
@@ -461,3 +462,42 @@ package's design pass answers 1, 2, 4 and 5 in its own `AGENTS.audio.md`, and 3,
     distance models, playback rate and detune at the linear rung, variations, voices, stealing, priority and buses.
     HRTF, the reverbs, streams and the rest follow as the slice's second part, each an option on the same sound, voice
     or emitter.
+- **2026-12-28, the owner: how a game's sounds reach the engine, three questions, each the recommendation** (KYR-15's
+  kyoten half; asked in full in the chat, the peers read at source). What the package's upper tier plays (2026-12-16,
+  above) is bound to kyoten's world this way:
+  - **A one-off sound is asked for where it happens** ("Ask where it happens (Recommended)"). A processor takes
+    `ref PlaySound sounds` and adds a request, `sounds.add(sound: w.shot, at: at.position)`, or on an entity, or with no
+    place. The engine keeps the requests outside the world, so none is hashed or saved, and plays them once the step has
+    settled, in Output. So a frame that ran several steps plays each step's sounds once, and one that ran none plays
+    none.
+    - **It amends 2026-11-04's rule** ([frame-phases.md](frame-phases.md) § Decided: cues are "decided by the settled
+      tick, after Constraints"). A sound asked for in Update plays though Constraints then undoes what made it, so a
+      sound Constraints can cancel, a hit's, is asked for in a Constraints processor. The owner was told so when asked.
+    - **It adds a row to what a processor takes** ([components.md](components.md) question 8), beside `Create<P>` and
+      `SendValue<C>`: a queue, so two processors that ask for sounds may still run at once.
+    - **The peers:** Unreal's `PlaySoundAtLocation` and Unity's `PlayOneShot` and `PlayClipAtPoint` are called from any
+      gameplay code.
+    - **Considered:** a count in the component that an Output processor compares, as FFD derives its cues, which keeps
+      the rule at a counter and a processor for every sound; and an entity a sound, as Bevy's `PlaybackSettings::DESPAWN`
+      is, which puts sounds in the saved world, where the simulation cannot know when one has ended.
+  - **The camera hears, unless a `Listener` is placed** ("The camera, by default (Recommended)"). Player 1's camera is
+    the listener, so a first game has placed sound with nothing to write; a third-person game puts a `Listener` on its
+    character. Godot does so (the current camera, `AudioListener3D` overriding it), and Unreal's default is overridden by
+    Set Audio Listener Override. **Considered:** a `Listener` every game places, as Unity's and Bevy's are, which leaves
+    a game that forgets one silent. Several listeners, for a split screen, wait for the package's (its AUD-30, step 7).
+  - **A sound is described by name, in a `sounds` section of the records** ("By name, in the records (Recommended)"), in
+    the shape of the package's `SoundRecord`: its variations, each a file's path, its level, random pitch, voice limit,
+    bus and the rest. A component's field holds its generated id, `SoundId`, written in records as the name, as a
+    prefab's is, so the build checks every name, one sound serves many entities, and a content layer changes one number.
+    **Considered:** a file a sound, named by its path, as Unreal's cues, Unity's Audio Random Container and Godot's
+    `AudioStreamRandomizer` are, a second kind of data file beside the records; and the settings on the component, as a
+    simple Unity source has them, where two weapons repeat them and a limit across both has nowhere to live.
+  - **What follows from earlier decisions, told to the owner and not asked:**
+    - a sound an entity keeps making, an engine's hum, is a component, `SoundSource`, which follows its entity;
+    - a sound's files load with what names them, as a model's do (content-delivery-tool.md § Decided, 2026-12-19): with
+      one zone, before the first step. A decode is an `AssetReader`'s work, on the loader's thread natively. Streams
+      come with the package's;
+    - the tool turns on the package's codec flag from the files the records name (`AUDIO_WAV` for a `.wav`), as it hands
+      kama `--webgpu`, and leaves the audio module out of a game whose records name no sound, so it carries no audio
+      code (2026-12-12, above, left whose job it is to KYR-15);
+    - the audio Budget record's figures (2026-11-18 to 2026-12-04, above) are added up by the tool from the records.
