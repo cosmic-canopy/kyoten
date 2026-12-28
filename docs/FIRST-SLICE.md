@@ -1247,7 +1247,7 @@ laid out c5:
   built entry). **Pushed at the owner's word** ("yes, push it and keep going on part 2"). **Its run,
   52242904690, is green on the eight jobs that got a runner:** Linux's three in 88, 59 and 95 minutes, Windows' four in
   87, 88, 70 and 128, and macOS's part 3 in 75, its first on the shortened gate. GitHub dropped macOS's parts 1 and 2.
-- **KYR-94 is built** (`f301bc2`, the engine's half; `dd15e92`, the tool's; content-delivery-tool.md § Decided,
+- **KYR-94 is built** (`17376a9`, the engine's half; `8f46dcd`, the tool's; content-delivery-tool.md § Decided,
   2026-12-27, question 52's built entry): a model's vertices and triangles leave the world once every placed entity
   waiting for its file is made. One a mesh draws is handed to the platform, moved and not copied; one only a collider
   names is never sent there; and a game whose own code reads models keeps them, which the build prints. The platform
@@ -1260,7 +1260,7 @@ laid out c5:
   the tool's fixtures but the pages', `kyoten check` on the engine and fps, vr checked, and the pages of `bare`,
   `filed`, `meshed`, `spin` and fps in both pinned browsers, debug and release. **56 mutations**, 41 of the engine's
   half and 15 of the tool's: 53 caught, one by hanging, two that change nothing, and one missed, which has its case
-  (question 52's built entry; `b17a348` holds the cases they asked for).
+  (question 52's built entry; `8dc04aa` holds the cases they asked for).
 - **A Firefox leg failed once, its cause not found:** `browser:spin`'s debug page ran its 30 frames, and the last was
   not written within 60 s, while a mutation batch built beside it. The same unit run again is green (25 cases). The kept
   page of this code and of the code before KYR-94 were then opened 80 times each in the pinned Firefox, 20 with nothing
