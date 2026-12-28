@@ -2684,7 +2684,8 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
      }
      ```
      - **A child is overridden by its name:** a variant or a higher content layer lays its own fields over one child,
-       and drops one with `null`, as it drops a component.
+       and drops one with `null`, as it drops a component. *(Since 2026-12-28, question 57 below, one it adds holds
+       `"new": true`.)*
      - **Order means nothing.** Children are made in the order of their names, as placements are. Where an order
        matters, a UI's layout or a 2D draw order, it is a field of its own, as Godot's `index` is.
      - **A child need not have a transform:** grouping is logical, and never forces a place in the world. The owner:
@@ -4063,6 +4064,46 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
   - **Rejected:** (B) `"numberParts": true` beside `"model"`, as glTFast's `OriginalUnique` numbers a whole import: every
     numbered name carries the risk, and the strict check is off for the whole model; and no way to name one, which
     leaves a file its author cannot change with parts no record reaches.
+- **2026-12-28, the owner: question 57, (A), a child a record adds to something says it is new** (the 107th session,
+  asked in full in the chat). The owner: "mark new children everywhere as recommended... I assume that is the production
+  answer?" It is built with KYR-10's part 4.
+  - **What it settles:** beside `model`, `children` names the file's parts, and a name the file does not hold is refused
+    (2026-12-19, item 5), so a lamp added to a house could not be told from a part a re-export took away. A prefab
+    holding the house and the lamp side by side is no answer for a door's handle, which must be the door's child to swing
+    with it. And a variant had the opposite gap: `haed` written for `head` made a second child, nearly empty, with
+    nothing said (2026-12-10, built).
+  1. **A new child holds `"new": true`:**
+
+     ```json
+     "house": { "model": "models/house.glb",
+                "children": {
+                  "door": { "Door": { "opens": 90 }, "children": { "handle": { "new": true, "from": "handle" } } },
+                  "lamp": { "new": true, "from": "lamp" } } }
+     ```
+  2. **It holds wherever a record builds on something:** a model's file, the prefab it starts `from`, a nested prefab's
+     own children, and a lower content layer's record. Where nothing is underneath, as in a prefab of its own, each child
+     is new and none is marked.
+  3. **Both mistakes are refused at build,** and by the loader as a content layer is read: a child with no mark that is
+     not there, naming those that are and saying to write `"new": true` for one of its own; and a marked one whose name
+     is taken, as when a re-export brings a `lamp`, naming where.
+  - **What it changes in what is built:** a variant's or a higher layer's own child is written with the mark. No record
+    in kyoten or its two games has one, of the 45 children they write, and one case of the engine's does.
+  - **Settled with it, for the owner to object to:** a mark where nothing is underneath is refused, as a number on a name
+    only one part has is (question 56), since it says something is there; and `true` is its only value.
+  - **What it cannot see:** a name mistyped in a child that is marked.
+  - **The peers,** read on 2026-12-28:
+
+    | Peer | How an added child differs from an edit | A name taken, or gone |
+    |---|---|---|
+    | Godot | on the node: one with a `type` or an `instance` is new, one with neither edits what is there (`resource_format_text.cpp:222-226`) | taken: the editor warns and renames one; gone: a warning at load, in a debug build (`packed_scene.cpp:592-613`, `:381-384`) |
+    | USD | on the prim: `def` makes one, `over` edits | an `over` with nothing under it is passed over, silently |
+    | Unity | a list of its own, `m_AddedGameObjects` | not checked |
+    | PlayCanvas | an override of its own kind, "New Entity" | not checked |
+    | Unreal | a component attached to the mesh, at a socket by name (its sockets page alone) | not checked |
+    | Bevy | code finds the part once the model has spawned (its glTF example alone) | the code's own |
+
+  - **Rejected:** (B) a list of its own, `"added"`, which puts a thing's children in two places at every level; and (C)
+    the bigger prefab alone, under which nothing hangs from a part that moves.
 - **2026-12-19, the owner: each level of the world reports its loading, and each layer says where its entities appear**
   ([content-delivery-tool.md](content-delivery-tool.md) § Decided, 2026-12-19, question 14, the asynchronous load's,
   with its reasons and peers). This adds to 2026-11-06's scenes, zones and layers:
