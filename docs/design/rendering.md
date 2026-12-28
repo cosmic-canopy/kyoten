@@ -8204,3 +8204,79 @@ the chat that day.
       23 goldens matched, debug and release. On 0.9.1370 it failed on two things alone: the cube's size, whose record is
       the pin's, and Chrome's debug run, stopped by its time limit while another project loaded the machine. Run again
       under a longer one, that leg passed its 1,931 cases and 23 goldens, 47 s in the browser after a build of 373.
+- **2026-12-28, the owner: where a mesh's tangents come from when it has none** ("Both (Recommended)"; asked as GFX-2
+  reached the normal map, the last map glTF defines that was not drawn). A normal map holds small tilts of the surface,
+  and drawing one takes the directions its texture's u and v run in across the surface at each point, the tangent and
+  the bitangent. A file may store the tangent at each vertex or leave it out: of the 44 Khronos sample models with a
+  normal map kept on this machine, 22 have meshes with none, up to ABeautifulGame's 574,528 triangles.
+  - **Decided:** both ways, each where it belongs.
+    - **A loaded glTF** gets MikkTSpace tangents at load, for each primitive whose material draws a normal map and which
+      has a `NORMAL` and no `TANGENT`, from the coordinate set its normal map reads. That is what glTF says: "When
+      tangents are not specified and the material has a normal texture, the tangent vectors are calculated using the
+      default MikkTSpace algorithms with the vertex positions, normals (specified or generated as mentioned above), and
+      texture coordinates associated with the normal texture" (`Specification.adoc:1824`).
+    - **A program's own geometry** with no `tangent` is drawn by three.js r187's estimate, worked out at each pixel from
+      how its position and its map's coordinates change across the screen, so a normal map always draws. A program that
+      wants MikkTSpace's calls for them, as three.js's `computeMikkTSpaceTangents` is called for.
+  - What it costs: load time, 16 bytes a vertex, the vertices split where two faces need different tangents, and a small
+    vendored library. Which one, the reference `mikktspace.c` or meshoptimizer's compatible mode, is measured first.
+  - What the peers do with no tangents in the file, each read at source:
+    - **MikkTSpace at load.** Khronos' Sample Renderer `e7d11c9`: "Generate tangents with Mikktspace which needs normals
+      and texcoords as inputs for triangles" (`source/gltf/primitive.js:385`). Bevy `f9a0441`: "Missing vertex tangents
+      for {}, computing them using the mikktspace algorithm" (`crates/bevy_gltf/src/loader/mod.rs:910`), where the
+      material needs them. Godot `1d0a6fe`, `meshes/ensure_tangents`, on by default: "generate vertex tangents using
+      Mikktspace if the input meshes don't have tangent data" (`doc/classes/ResourceImporterScene.xml:63-64`), which it
+      now does through meshoptimizer's generator (`scene/resources/surface_tool.cpp:1102`).
+    - **Estimated in the shader.** three.js r187 (`src/nodes/accessors/TangentUtils.js`), its MikkTSpace helper called
+      by a program; Babylon.js `c1e4ce0` (`bumpFragmentMainFunctions.fx`, `cotangent_frame`); PlayCanvas `c76b6ff`
+      (`wgsl/chunks/lit/frag/TBN.js`, `TBN_DERIVATIVES`). All three are one method, thetenthplanet.de/archives/1180.
+    - **Lengyel's average over a vertex's triangles.** Filament `e617d5e`: "We considered mikktspace (which thankfully
+      has a zlib-style license) but it would require re-indexing (i.e. welding) and is therefore a bit heavyweight"
+      (`libs/geometry/src/SurfaceOrientation.cpp:225`). It offers MikkTSpace to a program that asks, "NOTE: Android,
+      iOS, Web are not supported" (`libs/gltfio/include/gltfio/AssetLoader.h:46`).
+    - **Unity** offers it in its model importer, `ModelImporterTangents.CalculateMikk`: "This algorithm is used by many
+      3D modeling packages, normal mapping tools and graphics engines"; which way is its default was not confirmed.
+      glTFast `fdb5805` calls Unity's `RecalculateTangents` (`MeshGenerator.cs:524-526`), whose method was not found
+      stated.
+    - **Unreal** was not read.
+  - **Settled with it:**
+    - **With tangents, the frame is MikkTSpace's own at each pixel:** the interpolated normal and tangent used as they
+      are, the bitangent their cross product there, and only the result made of length 1. Khronos' renderer:
+      "MikkTSpace, which glTF prescribes for tangents, requires normal maps to be decoded with the interpolated basis as
+      it is, without normalizing each vector" and "normalizing the vectors separately skews the result wherever vertex
+      normals diverge across a face, such as on smooth-shaded edges" (`material_info.glsl:180-184`). Bevy and Filament
+      do the same. r187 normalizes each and passes the bitangent from the vertices, so this departs from it.
+    - **The estimate reads the map's own coordinates,** its channel's through its texture's transform, as r187's WebGL
+      renderer does (`normal_fragment_begin.glsl.js`, `vNormalMapUv`). r187's node renderer reads set 0 as it is
+      whatever the map reads (`TangentUtils.js`, `const uv = getUV();`), which turns a map on another set wrong.
+    - **A mirrored mesh's bitangent is turned with it,** as Bevy, "Multiplying by the sign of the determinant of the 3x3
+      model matrix accounts for situations such as negative scaling" (`mesh_functions.wesl:112-114`).
+  - **Rejected:** the estimate alone, as three.js, Babylon.js and PlayCanvas, no load time and no memory: it departs
+    from what glTF says, and one tangent a triangle can show a baked map's faces and its seams. MikkTSpace alone, as
+    Bevy: a program's own geometry would draw no normal map until it asked for tangents.
+  - **Not in it:** object-space normal maps, `bumpMap` and a clearcoat's normal map, which stay on their FEATURES rows.
+- **2026-12-28, the owner: the renderer says what it holds on the GPU, each kind by its count and its bytes** ("Per kind
+  (Recommended)"; the point left by the mutations of 2026-12-25). `info()` says what the last render did, so what is
+  held is unseen: a leak, or a buffer made again each frame, which is how one of `86f922f`'s mutations went uncaught.
+  - **Decided:** r187's `info.memory`, under its names (`src/renderers/common/Info.js`): the vertex attributes, the
+    index attributes, the storage buffers, the uniform buffers, the textures, the readback buffers and the programs,
+    each a count and its bytes; the geometries and the render targets, a count each; and the total of the bytes. A kind
+    this library makes none of yet, r187's indirect buffers, joins when it does.
+  - **In a call of its own,** `renderer.memory()`, beside `info()`: `RenderInfo` describes one render, and memory is
+    what is held now. Nothing that makes a `RenderInfo` changes.
+  - **Counted by the library, from what it asks the GPU for,** so it is the same on the web and natively: a browser
+    reports nothing. A size is what was asked for, each mip level and each compressed block, where r187 takes 1.333 of
+    the first level for mips and 1 byte for a compressed texture. What a driver adds is not in it.
+  - What the peers do, each read at source:
+    - three.js r187, as above. Its older WebGL renderer counts geometries and textures alone.
+    - Godot `1d0a6fe` gives three totals in bytes, `RENDERING_INFO_TEXTURE_MEM_USED`,
+      `RENDERING_INFO_BUFFER_MEM_USED` and `RENDERING_INFO_VIDEO_MEM_USED`
+      (`doc/classes/RenderingServer.xml:6290-6298`), from its allocator.
+    - Bevy `f9a0441` has plugins a program adds: `mesh_allocator_slabs`, `mesh_allocator_slabs_size` and
+      `mesh_allocator_allocations`, and a count for each other kind of asset
+      (`crates/bevy_render/src/diagnostic/`).
+    - wgpu v29.0.1 counts each object it makes and the bytes of its buffers and textures (`wgpu-types/src/counters.rs`),
+      where it is built with its `counters` feature, and never in a browser.
+    - Unity's page of counters could not be read, and Unreal was not.
+  - **Rejected:** three totals, as Godot: less to keep, and they do not say which kind grows. Waiting for FEATURES' GPU
+    time per pass and statistics row, of which this is a part.
