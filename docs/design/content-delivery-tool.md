@@ -2545,6 +2545,9 @@ manifest holds its hash; the id's scheme is still open.
     million triangles, 46 MB of arrays: 348 MB of private memory at its peak and after it, before; 302 MB now, three
     runs of each within 1.5 MB. With its own small models it holds 257 MB either way, so of the two copies one is gone,
     and the one left is `@kama/graphics`', which KYR-93 lets go.
+    **On the page the most it takes is the same,** 222.3 MB of wasm memory before and after, in Chrome for Testing: that
+    is reached as the file is read, and a page's wasm memory never shrinks, so there the change leaves room for what
+    loads next and takes nothing from the peak.
   - **Settled as built, for the owner to object to:**
     - a shape is still made as its entity appears and not as its file arrives, which the notes before it sketched: that
       wants a new kind of hook, whose one user KYR-99 (shapes made at build) would take away. So a start's models are
@@ -2553,10 +2556,18 @@ manifest holds its hash; the id's scheme is still open.
       it reads the one file its row names, as the row is made;
     - a second read that is refused is said once, and not asked for again until a whole list names the model;
     - a collider made from a mesh already let go, its shape never made, is refused by name (`PhysicsRefused::MeshLetGo`).
-  - **Tested:** the engine's cases, 1,882 natively, 1,842 before, and 1,861 on wasm; physics_jolt's 69; and each of the
-    tool's fixtures, `physical` with a mesh that comes to draw, ten steps in, the model its collider alone named, whose
-    file is read again. Its frame is taken after 200,000 steps: with no window they take some three seconds, where 600
-    gave the file a few milliseconds and a run of 200 was seen to end before it was in. The mutations run after the push.
+  - **Tested:** the engine's cases, 1,883 natively, 1,842 before, and 1,862 on wasm; physics_jolt's 69; and each of the
+    tool's fixtures, `physical` with a mesh that comes to draw, ten steps in, the model its collider alone named, a
+    `.gltf` whose buffer and image are read again with it. Its frame is taken after 200,000 steps: with no window they
+    take some three seconds, where 600 gave the file a few milliseconds and a run of 200 was seen to end before it was
+    in.
+  - **Proved by mutation:** 56, 41 of the engine's half and 15 of the tool's, each on the case it proves. 53 were caught, one by hanging. Two
+    change nothing that can happen: a first read refused counted as a second, since a model never held is never asked
+    for again, and a refusal kept past the read that answers it, since the whole list that asks again has cleared it.
+    One was missed, and has its case: a model something may draw, sent as a copy while a tree waited, sent again as it
+    was let go. Four of the tool's rules had no case before theirs was written: a game's own add hook, a processor that
+    runs on nothing, the engine's own hook, and a model a field alone names. The build's line called an add hook a
+    processor, and names what reads the models alone now.
   - **The web code:** the hello cube's 410,054 B, 669 B more, and fps's 971,840 B, 2,020 B more, each written with its
     reason.
   - **Not covered yet:** a real lost device, which `@kama/graphics` does not recover from, so it is tested by a `Drawing`

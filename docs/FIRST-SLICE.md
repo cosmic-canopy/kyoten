@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-27, the 105th session's end)
+## Where it stands (2026-12-27, the 106th session's end)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -1241,40 +1241,74 @@ laid out c5:
   KY-102 is not there yet. The four packages are level with their origins at `.siblings`' commits, kama-jolt's docs
   alone past its own, and this session's worktrees are removed.
 
+**The 106th session** split fps's page tests from its native ones, built KYR-94, and laid out KYR-10's part 4:
+- **fps's page is opened once a browser and a mode, not twice,** one script holding what both runs did, and its cases are
+  a unit of their own, `example:fps-page`, beside `example:fps` (`e3c1cf6`; web-and-native.md § Decided, 2026-12-27, its
+  built entry). **Pushed at the owner's word** ("yes, push it and keep going on part 2"). **Its run,
+  52242904690, is green on the eight jobs that got a runner:** Linux's three in 88, 59 and 95 minutes, Windows' four in
+  87, 88, 70 and 128, and macOS's part 3 in 75, its first on the shortened gate. GitHub dropped macOS's parts 1 and 2.
+- **KYR-94 is built** (`f301bc2`, the engine's half; `dd15e92`, the tool's; content-delivery-tool.md § Decided,
+  2026-12-27, question 52's built entry): a model's vertices and triangles leave the world once every placed entity
+  waiting for its file is made. One a mesh draws is handed to the platform, moved and not copied; one only a collider
+  names is never sent there; and a game whose own code reads models keeps them, which the build prints. The platform
+  names each model it lacks, and the world has its file read again while the game runs. A model of a million vertices
+  took 348 MB natively and takes 302 MB; a page's peak, met as the file is read, is as it was, 222 MB.
+- **Settled there for the owner to object to:** shapes are still made as their entities appear, not as files arrive; a
+  package's code that reads models counts as the game's own; and a second read refused is said once and not asked again
+  until the next whole list.
+- **Checked here before the push:** the engine's 1,883 cases natively and 1,862 on wasm, physics_jolt's 69, every one of
+  the tool's fixtures but the pages', `kyoten check` on the engine and fps, vr checked, and the pages of `bare`,
+  `filed`, `meshed`, `spin` and fps in both pinned browsers, debug and release. **56 mutations**, 41 of the engine's
+  half and 15 of the tool's: 53 caught, one by hanging, two that change nothing, and one missed, which has its case
+  (question 52's built entry; `b17a348` holds the cases they asked for).
+- **A Firefox leg failed once, its cause not found:** `browser:spin`'s debug page ran its 30 frames, and the last was
+  not written within 60 s, while a mutation batch built beside it. The same unit run again is green (25 cases). The kept
+  page of this code and of the code before KYR-94 were then opened 80 times each in the pinned Firefox, 20 with nothing
+  beside them and 60 beside builds: every page that opened gave its frame, 0.2 s after the game's last line on a quiet
+  machine and 0.3 s on a loaded one on both, 1.9 s at the longest, so KYR-94 did not slow it. Three of the 160 Firefox
+  never asked for the page at all, one on this code and two on the one before, which kama's runner names and ends after
+  60 s. **Should it come again,** have the loop's line say what the frame waits for, the GPU, a pipeline or the read,
+  which it does not today. A built page is opened again without building it by copying the run's folder while its page
+  is up (`kama-run-<pid>` in the temporary folder) and running its `runner.mjs`: ten seconds where `kyoten run` takes
+  eight minutes, most of it KY-102's.
+- **KYR-10's part 4 is laid out from the code,** its three questions put to the owner in the chat (§ Next). A probe on
+  Jolt answered most of the third: over 40 m of floor made of 1 m tiles, a crate sent at 6 m/s slides 8.29 m on one box
+  and 8.29 m on one mesh of every tile, and 4.06 m on a body a tile, 3.98 m on one body holding a shape a tile, thrown 25
+  cm up; at 9 m/s it tips over on two of the four floors made of separate tiles. Jolt's own words are why: "Shared edges
+  need to be part of the same shape" (its `Docs/Architecture.md`, Ghost Collisions).
+
 **Next:**
-- **First, macOS's parts 1 and 3, which the shortened gate has not run there yet:** CI's run 52210726625 on `67ac467`
-  was green on every job that got a runner (§ Where it stands), and GitHub dropped those two. The next push that is not
-  docs alone runs them, or the owner's Mac does, `KYOTEN_GATE_PART=macos-arm64/1 tools/test.sh` and then `/3`. A red one
-  is fixed first. A macOS job GitHub drops for want of a runner is no failure: its browser legs run here instead, in
-  each pinned browser. On the Windows box `python .scratch/steps.py <run> [<an earlier run>]` prints each job's step
-  times.
-- **Then the gate's new times,** each unit's own in the step-times notices: macOS's parts of `tools/gate-parts.txt`
-  dealt again from them, as Linux's and Windows' were, a job fewer there where they allow it, and `KYOTEN_GATE_JOBS`
-  set for a runner that wants another number than its cores and memory give. **fps first:** on macOS its cases took
-  8,764 s, about the last hour with nothing beside them, so they set that job's length however the groups are dealt.
-  Splitting them, the native ones and each browser's a unit of its own, lets them run beside each other. The engine's
-  tests, 41 to 54 minutes on Windows and 39 to 53 on Linux, run one after another in the job that holds `engine`, most
-  of its time. **What is left is kama's:** its front end (KY-100, KR-767), a web build's C compiled one file after
-  another with none kept (KY-102), and a built page opened again without building it, a program nothing changed in not
-  built again, and a package's objects kept once a machine (KY-101, KR-768), the first of which takes the `browser`
-  group, macOS's longest, from 26 builds to 8. Beside it, the browser legs tried on Linux's runners, the plentiful
-  ones: on the Linux box Chrome for Testing drew headless on SwiftShader, and Firefox wanted a display and lost its
-  device under Xvfb copying a 600 by 400 canvas (rendering.md § Decided, 2026-12-13).
+- **First, CI's run on KYR-94's push.** A red one is fixed first.
+- **macOS's parts 1 and 2 have still to run as the gate is now:** GitHub has given part 1 no runner since the gate was
+  shortened, and part 2 none since fps's page became a unit of its own (part 3 is green, 75 minutes). The next push that
+  is not docs alone runs them, or the owner's Mac does, `KYOTEN_GATE_PART=macos-arm64/1 tools/test.sh` and then `/2`. A
+  red one is fixed first. A macOS job GitHub drops for want of a runner is no failure: its browser legs run here
+  instead, in each pinned browser. On the Windows box `python .scratch/steps.py <run> [<an earlier run>]` prints each
+  job's step times.
+- **Then macOS's parts dealt again** from those times (`tools/gate-parts.txt`), as Linux's and Windows' were, a job fewer
+  there where they allow it. The engine's tests, 41 to 54 minutes on Windows and 39 to 53 on Linux, run one after another
+  in the job that holds `engine`, most of its time. **What is left is kama's:** its front end (KY-100, KR-767), a web
+  build's C compiled one file after another with none kept (KY-102), and a built page opened again without building it, a
+  program nothing changed in not built again, and a package's objects kept once a machine (KY-101, KR-768), the first of
+  which takes the `browser` group, macOS's longest, from 26 builds to 8. Beside it, the browser legs tried on Linux's
+  runners, the plentiful ones: on the Linux box Chrome for Testing drew headless on SwiftShader, and Firefox wanted a
+  display and lost its device under Xvfb copying a 600 by 400 canvas (rendering.md § Decided, 2026-12-13).
 - **On another machine, after pulling,** the five fixture folders git leaves behind with their old output, `requires`,
   `children`, `aimed`, `live` and `drawn` under `tools/kyoten/tests/fixtures/`, can go, for their disk space alone:
   the workspace's install passes over a folder with no `kama.json` (tried on 2026-12-27). Delete each one's links in
   `.kama/deps` first, since they lead to the engine and the packages.
-- **KYR-94,** a model's data dropped once it is used, before part 4 (content-delivery-tool.md § Decided, 2026-12-27,
-  question 52). Four places change, read on 2026-12-27: the store (`engine/src/frame/assets.kama`), which lets a
-  model's arrays go and keeps its names; the extract (`extractKama` in `tools/kyoten/src/emit_world.kama`), which
-  copies each model that arrives into the render list and would move it instead; physics (`sharedShape` in
-  `engine/src/physics/physics.kama`), which makes a shape as the first entity using it appears, so a file's shapes,
-  which the records name, are to be made as the file arrives; and a whole list, where a model already dropped has its
-  file wanted again and is drawn once it arrives. That last is the larger half: test it on a device lost and made
-  again. Whether a game's own code reads models is known from `Access::AssetStore` in
-  `tools/kyoten/src/schedule.kama`.
-- **Then KYR-10's part 4,** a model placed whole: `"model": <path>`, its nodes that entity's children, laid over by
-  name, from `GLTF.scene()`, and records saying its collision (`collide`), laid out from the code first.
+- **KYR-10's part 4,** a model placed whole: `"model": <path>`, its nodes that entity's children, laid over by name, and
+  records saying its collision (`collide`; components.md and physics.md § Decided, 2026-12-19). **Its three questions
+  come first,** asked in the chat at the 106th session's end: a part with no name, two of one name or a `/` in one; a
+  file's lights, cameras and other scenes; and whether a model's static triangles are one body. Read from the code for
+  it:
+  - the build refuses a part the file no longer holds, so it needs the node tree with no GPU, and `@kama/graphics`'
+    `GLTFDocument` gives the meshes' names and the files alone: the nodes and the scenes are added to it first, as
+    GFX-24's `files()` was from here;
+  - `GLTF.scene()`'s names are three.js's, cleaned and numbered (`Crate.001` is `Crate001`), so a part's own name is read
+    by its node's index (`GLTF.nodeIndexOf`);
+  - the tool makes a family for each child's path, so a file of hundreds of nodes wants its parts grouped by the
+    components they hold, one laid over by a record alone having a family of its own.
 - **`@kama/jolt` 0.1.2 is published** (kama-jolt `4476420`, its tag `v0.1.2`, docs alone past `a897e0c`, which
   `.siblings` records), with `Shape.scaled`; physics_jolt's two locks and fps's name it (2026-12-27).
 - **kyoten's pin stays 0.9.1232 until KR-532's arc ends,** then moves once past all of it: on kama's `dev` at 0.9.1323
