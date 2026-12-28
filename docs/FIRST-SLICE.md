@@ -3109,8 +3109,9 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   proves, after the push. KYR-13's row has the order.
 
 **The Mac's session of 2026-12-27** (`@kama/audio`'s AUD-30, its second part's step 6: its second part, a bus's
-compressor keyed by another bus; AUD-55, the render's loops; then its third, snapshots). kyoten pulled to `46fd33e`; the
-package stays on kama 0.9.1136 for KAUD-22.
+compressor keyed by another bus; AUD-55, the render's loops; its third, snapshots; and, run on into 2026-12-28, the rest
+of it, game parameters and the example's uses, which finish the step). kyoten pulled to `46fd33e`; the package stays on
+kama 0.9.1136 for KAUD-22.
 - **The owner's choices for a key** (the package's decision 133): a bus feeds another bus's compressor through a send
   ("A send into the compressor (Recommended)"), at a level of its own, before or after its fader; and a compressor takes
   a key only when its make asks ("Its key, chosen when made (Recommended)"), so without one it stays Web Audio's.
@@ -3190,8 +3191,23 @@ package stays on kama 0.9.1136 for KAUD-22.
   its last whole run and 197 new.
 - **CI on `0c804f5`:** Windows green; Linux red on one line, sfx's instructions, 0.08 % over their record, the named
   values and the distance, direction and elevation, so it is the record now; macOS never ran, GitHub having no runner.
-- **Next there:** sfx's uses, a proposal prototyped and put to the owner: a send, the footsteps lowered by the shots, a
-  snapshot, parameters driven by a meter and named in data, and the walker's speed.
+- **The mix used in the package's sound-effects example** (step 6f, the owner: "yes, build all five into the
+  sound-effects example"): each gunshot lowers the footsteps by itself and lets them back; some of the shots are
+  squeezed hard and mixed back under them; a fight snapshot is on while it lasts; loud gunfire dulls the steps; and the
+  steps follow the ground, named in the sound's data, and the walker's speed. Each is held by rendering the scene
+  without it and hearing the difference; 70 mutations, all caught. Its page build is 256.8 KB of web code, 16 KB more.
+- **A leak it found, fixed** (`255e91b`): a mixer whose game parameter drove an effect was never freed, nor was its
+  context, so a game that made a mixer again for each level would have kept every old one. A test wires a mixer eleven
+  ways and holds it to giving back all it drew.
+- **Step 6, the mix, is whole.** **For KYR-15,** a game's sounds, buses, sends, ducking, snapshots and parameters are all
+  there to bind, and the example's `assets/sounds.json` is what a game's sound data can look like.
+- **The package's gate is green on this Mac on it,** 26 minutes in four parts at once, 206 lines new and none failed.
+- **CI:** Linux and Windows green on the step before (`9d1fd69`), macOS not run, GitHub having no runner. On this one
+  (`70fcf62`) Windows green and Linux red on one line, sfx's instructions, 2.35 times their record, which the example's
+  two new compressors mostly are, so it is the record now (`adf4e9c`), whose own run the next session reads first.
+- **Next there:** AUD-30's step 7, the rest of spatial sound: cones, air absorption, Doppler from the velocities a game
+  already sets, sounds that ride with the listener, occlusion as a filter the game sets, more distance models, and more
+  than one listener. Laid out from the peers first, and what is the owner's to choose asked as each part comes.
 
 **The Mac's session of 2026-12-23, its second, run on into 2026-12-26** (`@kama/audio`'s AUD-30, its second part's step
 5: the lower tier's effects decided, the stereo panner, the biquad filter, a bus's effects, the compressor and the
