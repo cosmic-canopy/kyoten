@@ -2553,6 +2553,12 @@ manifest holds its hash; the id's scheme is still open.
       it reads the one file its row names, as the row is made;
     - a second read that is refused is said once, and not asked for again until a whole list names the model;
     - a collider made from a mesh already let go, its shape never made, is refused by name (`PhysicsRefused::MeshLetGo`).
+  - **Tested:** the engine's cases, 1,882 natively, 1,842 before, and 1,861 on wasm; physics_jolt's 69; and each of the
+    tool's fixtures, `physical` with a mesh that comes to draw, ten steps in, the model its collider alone named, whose
+    file is read again. Its frame is taken after 200,000 steps: with no window they take some three seconds, where 600
+    gave the file a few milliseconds and a run of 200 was seen to end before it was in. The mutations run after the push.
+  - **The web code:** the hello cube's 410,054 B, 669 B more, and fps's 971,840 B, 2,020 B more, each written with its
+    reason.
   - **Not covered yet:** a real lost device, which `@kama/graphics` does not recover from, so it is tested by a `Drawing`
     thrown away and made again under the loop; an entity created after the start whose collider needs a mesh let go,
     which nothing can make until `Create<P>` or KYR-61, whose rows take it; and the platform's own copy, KYR-93's.

@@ -468,6 +468,15 @@
       "js": 22302,
       "code": 409385,
       "why": "KYR-10, part 3 (the 105th session; docs/design/physics.md § Decided, 2026-12-26): 71 B less. The cube holds no collider; what changed in the code it links is kyoten::content's lift of a Mesh's model and mesh, now one function a Collider's shares, and its naming of a model's mesh, split the same way."
+    },
+    {
+      "date": "2026-12-28",
+      "kama": "0.9.1232+g94f35abb",
+      "emcc": "7.0.4",
+      "wasm": 387735,
+      "js": 22319,
+      "code": 410054,
+      "why": "KYR-94 (the 106th session; docs/design/content-delivery-tool.md § Decided, 2026-12-27, question 52): 669 B more. The cube names no file and draws no model; what it links of the change is the loop's: the files the world wants taken from it as the window opens and after each frame, the models the platform says it lacks told to the world, and the drawing's check of each mesh's model."
     }
   ]
 }
