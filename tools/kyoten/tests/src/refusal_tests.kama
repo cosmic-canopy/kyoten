@@ -631,6 +631,14 @@ unsafe fn void nestedFixture(ref Tally t, ref Setup s) {
          words: allOf(a: kin + "prefab `loopy` would hold children without end: `loopy/again/again` is made from `loop/again`, as its ancestor `loopy/again` is", b: "", c: ""));
     says(t: t, name: "nested: a child `from` no prefab is refused, named by its path", r: n,
          words: allOf(a: kin + "child `lost/arm` starts from `nowhere`, which is no prefab", b: "", c: ""));
+    // A child added to something says it is new (components § Decided, 2026-12-28, question 57).
+    says(t: t, name: "nested: a variant's child its base has none of is refused with no mark, naming those it has, in the loader's words", r: n,
+         words: allOf(a: kin + "child `typed/prat` is not there to lay over: `typed` has `lid` and `part` from prefab `kit`, so write one of those, or `\"new\": true` on it for a child of its own", b: "", c: ""));
+    says(t: t, name: "nested: a new child whose name the base has is refused, naming where", r: n,
+         words: allOf(a: kin + "child `taken/part` says it is new, and `taken` has a `part` already, from prefab `kit` (content/kin.records.json): leave `new` out to lay over that one, or give this one another name", b: "", c: ""));
+    says(t: t, name: "nested: a mark in a prefab of its own is refused, since each child there is new", r: n,
+         words: allOf(a: kin + "child `alone/bit` says it is new, and `alone` starts from nothing, so each child it writes is new: leave `new` out", b: "", c: ""));
+    check(t: t, name: "nested: `new` is a child's own key, and no component", ok: !n.says(what: "the value of `new`"), why: n.said());
     says(t: t, name: "nested: a child named by no lowerCamel identifier is refused, naming the fix", r: n,
          words: allOf(a: kin + "child `shout/Big Arm`: `Big Arm` is not a lowerCamel identifier: write `bigArm`", b: "", c: ""));
     says(t: t, name: "nested: a higher layer's `null` on a child is refused, naming the layer it is over, in the loader's words", r: n,
