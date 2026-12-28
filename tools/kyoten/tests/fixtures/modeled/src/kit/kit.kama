@@ -11,7 +11,7 @@ import { core::println, kyoten::frame::Asset, kyoten::frame::Assets, kyoten::fra
          kyoten::frame::MeshSource, kyoten::frame::MeshShape, kyoten::frame::FilesNamed, std::collections::DynamicArray,
          std::memory::Owned };
 
-export { Prop, showModel, Tag, TagReader, Tagged, showTag, Label, showMesh };
+export { Prop, showModel, propMade, Tag, TagReader, Tagged, showTag, Label, showMesh };
 
 @generate(Serializable, Deserializable)
 type value Prop {
@@ -34,6 +34,12 @@ fn void showModel(const ref Prop p, const ref Assets<Model> models) {
         }
         println(s: give line);
     }
+}
+
+// How many meshes a prop's model holds, as its row is made: its add hook where a test's records name it one.
+fn void propMade(const ref Prop p, const ref Assets<Model> models) {
+    isize meshes = models.has(asset: p.model) ? models.getRef(asset: p.model).meshes().length() : -1;
+    println(s: "prop: made of ${meshes} meshes");
 }
 
 // A tag: which of its reader's reads made it, the first 1.

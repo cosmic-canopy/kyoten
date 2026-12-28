@@ -255,6 +255,21 @@ fn void aheadOfDrawing(ref Tally t) {
     t.verdict(name: "ModelLifetime: and is neither sent again nor read again when it is drawn",
               why: expect(got: carried(list: list) + slotsOf(slots: life.takeAgain()), want: ""));
 
+    // Drawn while another tree waits, so the platform has its copy by the time the world's is let go.
+    ModelLifetime drawnFirst = ModelLifetime.make(keepsAll: false);
+    Assets<Model> held = Assets.empty();
+    Loading waited = loadingOf();
+    isize drawer = treeOf(loading: waited, slot: 6, other: 0);
+    isize waiter = treeOf(loading: waited, slot: 6, other: 7);
+    drawnFirst.mayDraw(slot: 6);
+    arrives(store: held, loading: waited, slot: 6, x: 0.0);
+    listed(life: drawnFirst, store: held, loading: waited, list: list, whole: true, slot: 6);
+    string copied = carried(list: list);
+    arrives(store: held, loading: waited, slot: 7, x: 0.0);
+    listed(life: drawnFirst, store: held, loading: waited, list: list, whole: false, slot: 0);
+    t.verdict(name: "ModelLifetime: one something may draw, sent as a copy while a tree waited, is let go with nothing sent again",
+              why: expect(got: copied + "| " + carried(list: list) + heldAs(store: held, slot: 6), want: "6:3 | names crate"));
+
     // Where the game's own code reads models: a copy, once, as it arrives.
     ModelLifetime keeping = ModelLifetime.make(keepsAll: true);
     Assets<Model> all = Assets.empty();

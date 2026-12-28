@@ -177,8 +177,7 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game, bool list) {
         DynamicArray<string> readers = readersOf(families: families, s: schedule, kind: "kyoten::frame::Model");
         if (readers.length() > 0) {
             string who = listed(items: readers, plain: false);
-            string what = readers.length() == 1 ? "processor" : "processors";
-            println(s: "kyoten: every model's vertices and triangles are kept for the whole run, since the game's code reads them: ${what} ${who}");
+            println(s: "kyoten: every model's vertices and triangles are kept for the whole run, since the game's code reads them: ${who}");
         }
     }
     if (list) { println(s: collisionListing(game: game, r: records, idx: idx, families: families)); }

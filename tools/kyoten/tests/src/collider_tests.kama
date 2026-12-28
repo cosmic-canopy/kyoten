@@ -31,14 +31,15 @@ fn string kit(string name) { return "\"model\": \"models/kit.glb\", \"mesh\": \"
 
 // A crate colliding as the hull of the mesh it draws; `drum`, a variant drawing the barrel; `rock`, which draws a crate and
 // collides as the barrel; `cask`, which draws nothing and collides as the triangles of a barrel in `hulls.glb`, a file
-// nothing else names; and `late`, a box collided with as that barrel, which it draws from step 10 on: prefabs of the one build `physical_tests.kama` makes of every run's.
+// nothing else names; and `late`, a box collided with as the barrel of `split.gltf`, whose buffer and image are other
+// files, which it draws from step 10 on: prefabs of the one build `physical_tests.kama` makes of every run's.
 fn string meshPrefabs() {
     return "    \"meshCrate\": { \"Mesh\": { " + kit(name: "crate") + " }, \"Collider\": { \"shape\": \"ConvexHull\" } },\n"
         + "    \"drum\": { \"from\": \"meshCrate\", \"Mesh\": { " + kit(name: "barrel") + " } },\n"
         + "    \"rock\": { \"Mesh\": { " + kit(name: "crate") + " }, \"Collider\": { \"shape\": \"ConvexHull\", " + kit(name: "barrel") + " } },\n"
         + "    \"cask\": { \"Collider\": { \"shape\": \"TriangleMesh\", \"model\": \"models/hulls.glb\", \"mesh\": \"barrel\" } },\n"
         + "    \"late\": { \"Mesh\": { \"shape\": \"Box\" }, \"DrawnLate\": {},\n"
-        + "              \"Collider\": { \"shape\": \"TriangleMesh\", \"model\": \"models/hulls.glb\", \"mesh\": \"barrel\" } }";
+        + "              \"Collider\": { \"shape\": \"TriangleMesh\", \"model\": \"models/split.gltf\", \"mesh\": \"barrel\" } }";
 }
 
 // A placement of `prefab` `x` metres along X, `values` its other values, each after a comma.
@@ -112,12 +113,20 @@ unsafe fn void colliderRuns(ref Tally t, ref Setup s) {
     check(t: t, name: "physical: a placement writing `Box` over a hull collides as a box", ok: statics.length() == 8 && statics[7] == "700 0 0",
           why: "eight static bodies wanted, the last at 700 0 0 of no mesh: " + all);
     drawnLate(t: t, s: s);
+    // The engine's own hook reads the model its row's collider names, as the row is made, which keeps nothing whole
+    // (content-delivery-tool.md § Decided, 2026-12-27, question 52).
+    string world = read(path: s.fixture(at: "physical/src/physical.world.generated.kama"));
+    check(t: t, name: "physical: the engine's own hook reading a collider's model keeps no model whole, and the platform is handed one a `Mesh` names, never one a collider alone does",
+          ok: world.contains(substring: "ModelLifetime.make(keepsAll: false);") && world.contains(substring: "mayDraw(slot: model_mesh.slot());")
+              && !world.contains(substring: "mayDraw(slot: model_collider.slot());"),
+          why: "the generated world says otherwise");
 }
 
 // `late` alone, a metre-wide box until step 10 and a barrel 1.3 m tall after it, the engine's camera 4 m off: no mesh drew
-// its model before that, so the world let the vertices go once the collider's shape was made, and reads the file again. The
-// frame is the 200,000th: with no window a frame takes some ten microseconds, so 600 of them, ten seconds of the game's
-// clock, left the file a few milliseconds to be read in, and a run of 200 was seen to end before it was.
+// its model before that, so the world let the vertices go once the collider's shape was made, and reads the file again,
+// with the buffer and the image it names. The frame is the 200,000th: with no window a frame takes some ten microseconds,
+// so 600 of them, ten seconds of the game's clock, left the file a few milliseconds to be read in, and a run of 200 was
+// seen to end before it was.
 unsafe fn void drawnLate(ref Tally t, ref Setup s) {
     write(path: s.fixture(at: "physical/content/scenes/hello/zone.0.0.records.json"),
           text: "{ \"place\": {\n" + placed(name: "late", prefab: "late", x: "0", values: "") + " } }\n");
@@ -139,7 +148,7 @@ unsafe fn void drawnLate(ref Tally t, ref Setup s) {
     int64 across = seen.across();
     int64 tall = seen.tall();
     int64 magenta = seen.magenta;
-    check(t: t, name: "physical: a mesh that comes to draw a model only its collider named draws it, the file read again: taller than it is wide as the barrel is, none of it the missing magenta",
+    check(t: t, name: "physical: a mesh that comes to draw a model only its collider named draws it, the file and those it names read again: taller than it is wide as the barrel is, none of it the missing magenta",
           ok: seen.read && shown > 1000 && tall * 4 > across * 5 && magenta == 0,
           why: "${shown} pixels shown, ${across} across and ${tall} tall, ${magenta} magenta");
 }

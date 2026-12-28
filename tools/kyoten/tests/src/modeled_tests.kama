@@ -38,8 +38,8 @@ unsafe fn void modeledTests(ref Tally t, ref Setup s) {
           r: made, want: 0, says: "kyoten: 6 asset files named, 6 hashed");
     string manifest = read(path: s.fixture(at: "modeled/out/kyoten/assets/modeled.json"));
     // Its processors read models, so each is kept whole (content-delivery-tool.md § Decided, 2026-12-27, question 52).
-    t.verdict(name: "modeled: the build says every model is kept whole, and names the processors that read them",
-              why: made.says(what: "kyoten: every model's vertices and triangles are kept for the whole run, since the game's code reads them: processors `modeled::kit::showMesh` and `modeled::kit::showModel`")
+    t.verdict(name: "modeled: the build says every model is kept whole, and names what reads them",
+              why: made.says(what: "kyoten: every model's vertices and triangles are kept for the whole run, since the game's code reads them: `modeled::kit::showMesh` and `modeled::kit::showModel`")
                    ? "" : "said " + made.said());
     t.verdict(name: "modeled: the game's manifest lists the model's file",
               why: manifest.contains(substring: "\"models/kit.glb\":") ? "" : "wrote " + manifest);
@@ -82,6 +82,8 @@ unsafe fn void modeledTests(ref Tally t, ref Setup s) {
               why: world.contains(substring: "reads_Model: KindReads.of(reader: new ModelReader.make(), into: this.landed_Model.open())") ? "" : "it reads it otherwise");
     t.verdict(name: "modeled: and the world keeps each whole, handing the platform a copy",
               why: world.contains(substring: "ModelLifetime model_lifetime = ModelLifetime.make(keepsAll: true);") ? "" : "it keeps them otherwise");
+    t.verdict(name: "modeled: a model an `Asset<Model>` field names is one the platform is handed as it loads, before anything draws it",
+              why: world.contains(substring: "this.model_lifetime.mayDraw(slot: prefab.prop.model.slot());") ? "" : "it is not said to be");
     string passes = read(path: s.fixture(at: "modeled/src/modeled.passes.generated.kama"));
     t.verdict(name: "modeled: a family holding a `Mesh` and no `Material` is listed with none, drawn in its source's own",
               why: passes.contains(substring: "material: Optional::None, ") ? "" : "it lists it otherwise");
@@ -146,6 +148,42 @@ unsafe fn void modeledTests(ref Tally t, ref Setup s) {
     spelledAgain(t: t, s: s);
     loadRefused(t: t, s: s);
     kindRefused(t: t, s: s);
+    whoReadsModels(t: t, s: s);
+}
+
+// What keeps a game's models whole (content-delivery-tool.md § Decided, 2026-12-27, question 52): not a processor that
+// runs on no entity, as `showModel` and `showMesh` where nothing holds a `Prop` or a `Label`; and an add hook of the
+// game's own, `propMade`, where no processor reads one. `kyoten generate` alone, its records put back after.
+unsafe fn void whoReadsModels(ref Tally t, ref Setup s) {
+    string content = s.fixture(at: "modeled/content/modeled.records.json");
+    string scene = s.fixture(at: "modeled/content/scenes/yard/zone.0.0.records.json");
+    string kit = s.fixture(at: "modeled/src/kit/kit.records.json");
+    string contentWas = read(path: content);
+    string sceneWas = read(path: scene);
+    string kitWas = read(path: kit);
+    string crate = "\"crate\": { \"WorldTransform\": {}, \"Mesh\": { \"model\": \"models/kit.glb\", \"mesh\": \"crate\" } }";
+    string prop = "\"kit\": { \"WorldTransform\": {}, \"Prop\": { \"model\": \"models/kit.glb\" } }";
+    string worldAt = s.fixture(at: "modeled/src/modeled.world.generated.kama");
+    write(path: scene, text: "{ \"place\": { \"one\": { \"prefab\": \"crate\" } } }\n");
+    write(path: content, text: "{ \"app\": { \"firstScene\": \"yard\" },\n  \"prefabs\": { " + crate + " } }\n");
+    Ran idle = s.kyoten(command: "generate", game: "modeled", more: none());
+    ranAs(t: t, name: "modeled: a game whose processors reading models run on nothing generates", r: idle, want: 0, says: "");
+    t.verdict(name: "modeled: and keeps no model whole, the build saying nothing of it",
+              why: read(path: worldAt).contains(substring: "ModelLifetime.make(keepsAll: false);") && !idle.says(what: "are kept for the whole run")
+                   ? "" : "said " + idle.said());
+    write(path: content, text: "{ \"app\": { \"firstScene\": \"yard\" },\n  \"prefabs\": { " + crate + ",\n    " + prop + " } }\n");
+    write(path: kit, text: "{ \"components\": { \"Prop\": { \"onAdd\": \"propMade\", \"note\": \"a model, read by its add hook\" },\n"
+                           + "    \"Tagged\": { \"note\": \"held by nothing\" }, \"Label\": { \"note\": \"held by nothing\" } } }\n");
+    Ran hooked = s.kyoten(command: "generate", game: "modeled", more: none());
+    write(path: content, text: contentWas);
+    write(path: scene, text: sceneWas);
+    write(path: kit, text: kitWas);
+    ranAs(t: t, name: "modeled: a game whose own add hook alone reads models keeps each whole, and the build names it", r: hooked, want: 0,
+          says: "are kept for the whole run, since the game's code reads them: `modeled::kit::propMade`");
+    t.verdict(name: "modeled: and its world hands the platform copies",
+              why: read(path: worldAt).contains(substring: "ModelLifetime.make(keepsAll: true);") ? "" : "it keeps them otherwise");
+    Ran restored = s.kyoten(command: "generate", game: "modeled", more: none());
+    ranAs(t: t, name: "modeled: and its records put back, it generates as it did", r: restored, want: 0, says: "`modeled::kit::showMesh` and `modeled::kit::showModel`");
 }
 
 // A folder spelled otherwise since a model naming a file in it was read, no file's stamp changed by it: found again, not
@@ -299,6 +337,9 @@ unsafe fn void meshedTests(ref Tally t, ref Setup s) {
     isize modelsPlace = match (modelsAt) { case Some(value: i): i; case None: -1; };
     t.verdict(name: "meshed: the extract hands over the models its meshes name, once each mesh is listed",
               why: meshesPlace >= 0 && modelsPlace > meshesPlace ? "" : "the meshes at ${meshesPlace}, the models at ${modelsPlace}");
+    t.verdict(name: "meshed: a file refused, and a model the platform lacks, are each told to what holds the models",
+              why: world.contains(substring: "        this.model_lifetime.refused(slot: slot);\n")
+                   && world.contains(substring: "public fn void lacks(uint32 slot) { this.model_lifetime.lacks(slot: slot); }") ? "" : "it is not told");
     // Each mode built once, the debug one run here too.
     Ran builtDebug = s.buildToPlay(game: "meshed", name: "debug", release: false);
     ranAs(t: t, name: "meshed: natively, debug: `kyoten build` builds it", r: builtDebug, want: 0, says: "");
