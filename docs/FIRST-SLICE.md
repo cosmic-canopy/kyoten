@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-27, the 106th session's end)
+## Where it stands (2026-12-28, the 106th session's end)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -1271,13 +1271,19 @@ laid out c5:
   which it does not today. A built page is opened again without building it by copying the run's folder while its page
   is up (`kama-run-<pid>` in the temporary folder) and running its `runner.mjs`: ten seconds where `kyoten run` takes
   eight minutes, most of it KY-102's.
-- **KYR-10's part 4 is laid out from the code, and its three questions are answered** (53 and 54, components.md; 55,
-  physics.md; each § Decided, 2026-12-28): a record naming a part it cannot tell apart is refused; a file's lights are
-  placed and its cameras are not active; and a model's static collision is one body. The third was given "if that is the
+- **KYR-10's part 4 is laid out from the code, and its four questions are answered** (53, 54 and 56, components.md; 55,
+  physics.md; each § Decided, 2026-12-28): a record naming a part it cannot tell apart is refused, and may write
+  `door#2` for a file its author cannot change; a file's lights are placed and its cameras are not active; and a model's
+  static collision is one body. The third was given "if that is the
   production answer", and a second probe on Jolt changed how: a shape a part with Jolt's enhanced edge removal on, not
   the triangles merged, which catch as badly as a body a part does once the parts are real slabs.
 - **KYR-94 is pushed** at the owner's word ("You can also push what you need"), fps's `d05866b` first: run 52335326774 on
-  `f2c75b7`.
+  `f2c75b7`. At the session's end it was running, nothing failed, macOS's part 1 dropped for want of a runner and its
+  other two waiting for one. What was pushed after it is docs alone, which start no run and cancel none.
+- **The readying:** the pin stays 0.9.1232. kama's `dev` is at `2af20e86`, 0.9.1376: its `a5c8edd8` says it fixes what
+  KY-104 records, and KY-103 is its KR-781, neither tried here. **`@kama/graphics` is pushed** to `482d423`, 14 commits
+  past `.siblings`' `90cba3f`, its CI 52330446928 running; the other three packages are level with `.siblings`,
+  kama-jolt's docs alone past its own. No worktree is left, and both example games are level with GitHub.
 
 **Next:**
 - **First, CI's run on KYR-94's push, 52335326774.** A red one is fixed first.
@@ -1300,12 +1306,21 @@ laid out c5:
   the workspace's install passes over a folder with no `kama.json` (tried on 2026-12-27). Delete each one's links in
   `.kama/deps` first, since they lead to the engine and the packages.
 - **KYR-10's part 4,** a model placed whole: `"model": <path>`, its nodes that entity's children, laid over by name, and
-  records saying its collision (`collide`; components.md and physics.md § Decided, 2026-12-19 and 2026-12-28). **One
-  question is open, 56,** the form of an opt-in that numbers parts with no usable name, asked in the chat at the 106th
-  session's end; nothing else waits on it. What the code and the probes said:
-  - **edge removal is its own first step,** since a mesh with a texture seam catches today: `enhancedInternalEdgeRemoval`
-    on `@kama/jolt`'s bodies, then on for every body of physics_jolt's holding triangles and for its characters
-    (physics.md § Decided, 2026-12-28, item 6), each red first;
+  records saying its collision (`collide`; components.md and physics.md § Decided, 2026-12-19 and 2026-12-28). **In this
+  order:**
+  1. **edge removal,** since a mesh with a texture seam catches today and it needs nothing below:
+     `enhancedInternalEdgeRemoval` on `@kama/jolt`'s bodies, a version of its own (0.1.3), then on for every body of
+     physics_jolt's holding triangles and for its characters (physics.md § Decided, 2026-12-28, item 6), each red first;
+  2. **`@kama/graphics` moved to `482d423`** or later, once its CI is green, since the node tree is added on its `main`:
+     `.siblings`, the locks (`@kama/image` 0.1.4 comes with it), and the hello cube's and fps's web sizes measured;
+  3. the nodes and the scenes in `GLTFDocument`, then the engine's half and the tool's, `door#2` with them.
+- **One question to ask before part 4's tool half is written,** found at the readying: how a record adds a child of its
+  own to a placed model, a lamp on a house. `children` beside `model` names the file's parts, and a name the file does
+  not hold is refused (2026-12-19, item 5), so nothing says yet that a child is new and not a part gone from the file.
+  Its peers are read first.
+- **What the code said of part 4:**
+  - a record's child is a lowerCamel identifier (`tools/kyoten/src/records.kama`'s `expand`), and a part's name
+    (`Crate.001`, `Left wheel`, `door#2`) is not, so a child beside `model` is held to the file's names instead;
   - the build refuses a part the file no longer holds, so it needs the node tree with no GPU, and `@kama/graphics`'
     `GLTFDocument` gives the meshes' names and the files alone: the nodes and the scenes are added to it first, as
     GFX-24's `files()` was from here;

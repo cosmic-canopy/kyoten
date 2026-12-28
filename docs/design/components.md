@@ -4013,8 +4013,7 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
   1. **Question 53, (A): every part of a model is placed and drawn, and a record naming one it cannot tell apart is
      refused at build,** listing the names the file holds. A part cannot be told apart when its node has no name, shares
      its name with a sibling, or has a `/` in it, a path's separator. It is question 35's rule for a mesh
-     (content-delivery-tool.md § Decided, 2026-12-22). **An opt-in to number them is wanted, perhaps;** its form is
-     question 56, open, and nothing of the strict default waits on it.
+     (content-delivery-tool.md § Decided, 2026-12-22). The opt-in to number them is question 56, below.
   2. **Question 54: the file's own lights, cameras and scenes.**
      - **A light** becomes kyoten's `Light`. The engine draws a directional one alone today; a point or a spot light is
        reported as not drawn until `@kama/graphics` has them (its GFX-4).
@@ -4043,6 +4042,27 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
       so such a file comes from another tool or a converter.
   - **Rejected:** names made up for every such part by default, as most peers do. The numbers follow the file's order,
     so a re-export can move them, and an edit then falls on another part with nothing said.
+- **2026-12-28, the owner: question 56, (A), one part of a repeated name written by its number** (the 106th session,
+  asked twice in the chat, the second time with each way's pros and cons and its peers). The owner: "yes add door#2
+  numbering". It is the opt-in question 53 left open, and is built with KYR-10's part 4.
+  1. **`"door#2"` is the second part named `door` among its siblings,** in the file's order, counted from 1. A part with
+     no usable name, none at all or one holding a `/`, is `"#2"`, the second of those among its siblings. A number may
+     stand anywhere in a path: `house#2/door`.
+  2. **Unique names in the file stay the way to do it,** and the number is for a file its author cannot change. A plain
+     `door` that could be any of three is still refused, and the refusal lists each part as a record would write it, so
+     the number is copied and never counted by hand.
+  3. **The same form names one mesh out of a model:** `"mesh": "crate#2"`, and `"#2"` for a mesh with no name, which
+     question 35 refuses today. Built with it.
+  - **Settled with it, for the owner to object to,** each refused at build, since each says the file is not the one the
+    number was written for:
+    - a number past the last of its name;
+    - a number on a name only one part has, which is written plain;
+    - `door#2` where a part's own name is `door#2` and three are named `door` too, which could mean either.
+  - **What it cannot see:** a re-export holding as many parts of the name in another order. The number then means
+    another part, with nothing said. Only the parts a record numbers carry that risk.
+  - **Rejected:** (B) `"numberParts": true` beside `"model"`, as glTFast's `OriginalUnique` numbers a whole import: every
+    numbered name carries the risk, and the strict check is off for the whole model; and no way to name one, which
+    leaves a file its author cannot change with parts no record reaches.
 - **2026-12-19, the owner: each level of the world reports its loading, and each layer says where its entities appear**
   ([content-delivery-tool.md](content-delivery-tool.md) § Decided, 2026-12-19, question 14, the asynchronous load's,
   with its reasons and peers). This adds to 2026-11-06's scenes, zones and layers:
