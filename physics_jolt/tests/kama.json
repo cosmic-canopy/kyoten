@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@kyoten/physics_jolt": { "path": ".." },
-    "@kama/jolt": { "version": "^0.1.2" },
+    "@kama/jolt": { "version": "^0.1.3" },
     "kyoten": { "path": "../../engine" }
   }
 }

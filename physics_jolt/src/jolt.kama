@@ -41,6 +41,9 @@
 //   carries its density, so a body that moves of another density than those before it has the hull made again of its
 //   points, kept for that; a static body takes whichever there is. Triangles have no mass, so only a dynamic body is
 //   weighed by its shapes: Jolt reads no mass of a kinematic one.
+// - Nothing is caught on an edge inside one body (physics.md § Decided, 2026-12-28, question 55's item 6): Jolt's enhanced
+//   internal edge removal is on for a static body of triangles, for every kinematic body, the one kind that moves and may
+//   hold triangles, and for every character. Jolt applies it to two bodies when either has it.
 // - A step is Jolt's update in one collision step per 1/60 s, rounded up, as Jolt advises. Its report is not read yet:
 //   a step that dropped contacts reaches no one until the contract's step answers it (physics.md § Decided, a stopgap,
 //   named), and no step of a world of static bodies and characters can drop one.
@@ -306,6 +309,7 @@ type resource Jolt implements PhysicsBackend<This> {
                 BodyCreationSettings b = BodyCreationSettings.of(position: position, rotation: rotation,
                                                                  motionType: MotionType::Static,
                                                                  objectLayer: this.objectLayerOf(collisionLayer: collisionLayer, tree: STILL));
+                b.enhancedInternalEdgeRemoval = shape.kind == ColliderShape::TriangleMesh;
                 Result<JoltBody, PhysicsError> added = this.system.addBody(shape: s, settings: b);
                 match (added) {
                     case Ok(value: id): { return Result::Ok(value: BodyId.of(raw: cast<uint64>(id.raw()))); }
@@ -325,6 +329,8 @@ type resource Jolt implements PhysicsBackend<This> {
         BodyCreationSettings b = BodyCreationSettings.of(position: position, rotation: rotation,
                                                          motionType: joltMotion(motion: motion),
                                                          objectLayer: this.objectLayerOf(collisionLayer: collisionLayer, tree: MOVING));
+        // Its shapes come after it, and a kinematic body may be given triangles.
+        b.enhancedInternalEdgeRemoval = motion == BodyMotionType::Kinematic;
         Result<JoltBody, PhysicsError> added = this.system.addBody(shape: none, settings: b);
         match (added) {
             case Ok(value: id): {
@@ -503,6 +509,7 @@ type resource Jolt implements PhysicsBackend<This> {
         s.supportingVolumeNormal = F32Vec3.unitY();
         s.supportingVolumeConstant = 0.0 - character.radius;
         s.maxSlopeAngle = radians(deg: character.maxSlope);
+        s.enhancedInternalEdgeRemoval = true;
         uint32 layer = this.objectLayerOf(collisionLayer: collisionLayer, tree: MOVING);
         Result<Shape, PhysicsRefused> outerMade = standing(cylinder: cylinder, radius: character.radius);
         match (give outerMade) {

@@ -1442,6 +1442,108 @@ fn void triangleCases(ref Tally t) {
                    : "the deck is at ${deckAt}, the character at ${rodeTo}, ${rodeOn}");
 }
 
+// The four corners `a` to `d` of a face, counter-clockwise seen from outside, as two triangles.
+fn void faceOf(ref DynamicArray<uint32> into, uint32 a, uint32 b, uint32 c, uint32 d) {
+    into.add(item: a); into.add(item: b); into.add(item: c);
+    into.add(item: a); into.add(item: c); into.add(item: d);
+}
+
+// A flat floor of closed slabs side by side as one mesh, `cells` each way of 1 m and 0.2 m deep, its top at y = 0,
+// their corners joined as `kyoten::physics` joins a mesh's. Four triangles share each edge where two slabs meet, and
+// Jolt takes an edge for an inner one only when two share it.
+fn SharedShapeId slabsOf(ref Jolt j, int32 cells) {
+    DynamicArray<F32Vec3> at = DynamicArray.empty();
+    DynamicArray<uint32> joined = DynamicArray.empty();
+    float32 from = 0.0 - cast<float32>(cells) / 2.0;
+    for (int32 z = 0; z <= cells; z = z + 1) {
+        for (int32 x = 0; x <= cells; x = x + 1) {
+            at.add(item: F32Vec3.of(x: from + cast<float32>(x), y: -0.2, z: from + cast<float32>(z)));
+            at.add(item: F32Vec3.of(x: from + cast<float32>(x), y: 0.0, z: from + cast<float32>(z)));
+        }
+    }
+    uint32 row = cast<uint32>(cells + 1) * 2;
+    for (int32 z = 0; z < cells; z = z + 1) {
+        for (int32 x = 0; x < cells; x = x + 1) {
+            // Each corner's lower vertex, its upper one next to it.
+            uint32 a = cast<uint32>(z) * row + cast<uint32>(x) * 2;
+            uint32 b = a + 2;
+            uint32 c = a + row;
+            uint32 d = c + 2;
+            faceOf(into: ref joined, a: a + 1, b: c + 1, c: d + 1, d: b + 1);
+            faceOf(into: ref joined, a: a, b: b, c: d, d: c);
+            faceOf(into: ref joined, a: a, b: c, c: c + 1, d: a + 1);
+            faceOf(into: ref joined, a: b, b: b + 1, c: d + 1, d: d);
+            faceOf(into: ref joined, a: a, b: a + 1, c: b + 1, d: b);
+            faceOf(into: ref joined, a: c, b: d, c: d + 1, d: c + 1);
+        }
+    }
+    Result<SharedShapeId, PhysicsRefused> made = j.makeTriangles(vertices: at.view(), indices: joined.view());
+    match (made) {
+        case Ok(value: id): { return id; }
+        case Err(error: e): { panic(msg: "Jolt refused the slabs a case needs"); }
+    };
+}
+
+// How far a 1 m crate goes along +X over what `j` holds, sent at 6 m/s from rest at (-9.3, 0.5, 0.3), and the highest
+// its centre is on the way.
+fn float32 slideOver(ref Jolt j, ref float32 highest) {
+    BodyId crate = mover(j: ref j, at: F32Vec3.of(x: -9.3, y: 0.5, z: 0.3), motion: MotionType::Dynamic, density: 500.0);
+    stepFor(j: ref j, n: 30);
+    float32 from = j.bodyState(body: crate).position.x;
+    j.setVelocity(body: crate, linear: Optional::Some(value: F32Vec3.of(x: 6.0, y: 0.0, z: 0.0)), angular: Optional::None);
+    highest = 0.0;
+    for (int32 i = 0; i < 300; i = i + 1) {
+        j.step(dt: DT);
+        float32 y = heightOf(j: ref j, b: crate);
+        if (y > highest) { highest = y; }
+    }
+    return j.bodyState(body: crate).position.x - from;
+}
+
+// The seams inside one body of triangles, on which nothing is caught (physics.md § Decided, 2026-12-28, question 55's
+// item 6): Jolt's enhanced internal edge removal, on for each body holding triangles and for each character.
+fn void seamCases(ref Tally t) {
+    Jolt whole = fresh();
+    BodyId boxFloor = floorOf(j: ref whole);
+    float32 flatHigh = 0.0;
+    float32 flat = slideOver(j: ref whole, highest: ref flatHigh);
+
+    Jolt j = fresh();
+    BodyShape slabs = BodyShape.ofMesh(kind: ColliderShape::TriangleMesh, shared: slabsOf(j: ref j, cells: 24), scale: F32Vec3.one());
+    BodyId floor = stillAt(j: ref j, shape: slabs, at: F32Vec3.zero());
+    float32 high = 0.0;
+    float32 went = slideOver(j: ref j, highest: ref high);
+    t.verdict(name: "jolt: a crate slides over a floor of slabs side by side in one mesh as far as over a box's flat top, caught by no seam",
+              why: flat > 7.0 && near(a: went, b: flat, within: flat * 0.02) && high < 0.505 ? ""
+                   : "it went ${went}, ${flat} on a box, its highest ${high}");
+
+    Jolt d = fresh();
+    BodyId deck = bare(j: ref d, at: F32Vec3.zero(), motion: MotionType::Kinematic);
+    ShapeId planks = given(j: ref d, body: deck, shape: BodyShape.ofMesh(kind: ColliderShape::TriangleMesh,
+                                                                       shared: slabsOf(j: ref d, cells: 24), scale: F32Vec3.one()),
+                           at: F32Vec3.zero(), turn: F32Quat.identity());
+    float32 deckHigh = 0.0;
+    float32 over = slideOver(j: ref d, highest: ref deckHigh);
+    t.verdict(name: "jolt: a crate slides over a kinematic deck of slabs in one mesh as far as over a box's flat top, caught by no seam",
+              why: near(a: over, b: flat, within: flat * 0.02) && deckHigh < 0.505 ? ""
+                   : "it went ${over}, ${flat} on a box, its highest ${deckHigh}");
+
+    // A character moves by its own setting, whatever the floor's body has.
+    CharacterId c = walkerAt(j: ref j, c: Character.make(), at: F32Vec3.of(x: -4.2, y: 0.0, z: 3.3));
+    CharacterGround last = CharacterGround.make();
+    CharacterMoved m = stride(j: ref j, c: c, walk: F32Vec3.zero(), last: ref last);
+    for (int32 i = 0; i < 30; i = i + 1) { m = stride(j: ref j, c: c, walk: F32Vec3.zero(), last: ref last); }
+    float32 slowest = 100.0;
+    for (int32 i = 0; i < 180; i = i + 1) {
+        float32 was = m.position.x;
+        m = stride(j: ref j, c: c, walk: F32Vec3.of(x: 3.0, y: 0.0, z: 0.4), last: ref last);
+        float32 speed = (m.position.x - was) / DT;
+        if (speed < slowest) { slowest = speed; }
+    }
+    t.verdict(name: "jolt: a character walks over a floor of slabs side by side in one mesh at the speed it asks, slowed by no seam",
+              why: slowest > 2.995 ? "" : "its slowest step is ${slowest} m/s of 3");
+}
+
 // A game's collision matrix: Floor, meeting Crate; Crate, with no row; and Ghost, with none, which meets nothing. So
 // Floor is in 1 meeting 2, Crate in 2 meeting 1, a pair written once, and Ghost in 3 meeting none.
 fn CollisionMatrix yardMatrix() {
@@ -1600,5 +1702,6 @@ fn void joltTests(ref Tally t) {
     walkCases(t: t);
     meshCases(t: t);
     triangleCases(t: t);
+    seamCases(t: t);
     layerCases(t: t);
 }

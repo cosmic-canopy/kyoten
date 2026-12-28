@@ -1913,10 +1913,13 @@ from the code; decided the same day: § Decided, 2026-12-18, questions 37 and 38
      edge, ghost collisions can still occur"). A level that shows it gives its floor a collision mesh of its own, a part
      with `"Mesh": null` (2026-12-19's item 2). Two models side by side are two bodies, and catch at their seam as any
      two do.
-  6. **Found with it: one mesh's own triangles catch today** where its vertices are split, as an exporter splits them at
-     a texture's seam. KYR-10's part 3 hands Jolt the file's vertices as they are. A floor whose triangles share no
-     vertex was clean in 0 of 18, and in 18 of 18 with edge removal on. So it is turned on for every body holding
-     triangles, and for kyoten's characters, whose slowest step on such a floor goes from 2.96 to 3.00 m/s of 3.
+  6. **Found with it: one mesh's own triangles catch today** where slabs stand side by side in it, as a modelled deck of
+     planks or a paved floor does: four triangles share each edge between two of them. A floor of such slabs in one mesh,
+     its vertices joined, was clean in 0 of 18, and in 18 of 18 with edge removal on. So it is turned on for every body
+     holding triangles, and for kyoten's characters, whose slowest step on such a floor goes from 2.96 to 3.00 m/s of 3.
+     **Corrected the same day** (the 107th session): this item first gave a texture's seam as the reason, its vertices
+     split by the exporter. KYR-10's part 3 already joins the vertices at one place (`496dbd9`), so such a seam in a flat
+     floor does not catch.
   - **It needs** `enhancedInternalEdgeRemoval` on `@kama/jolt`'s bodies, which its characters' settings already have.
   - **The peers:** Godot and Unity make a body, or a collider, a part; Avian one body of many shapes. **Godot turns this
     same setting of Jolt's on by default,** for its bodies and for what a character moves by
@@ -1925,6 +1928,17 @@ from the code; decided the same day: § Decided, 2026-12-18, questions 37 and 38
   - **The owner, the same day,** told what the second probe changed: "whatever we need to make it the production answer".
   - **Rejected:** (B), a body a part, which catches on every seam with or without the setting and steps at about twice
     the time; and merging, which slides no better and costs more to store and to make.
+  - **Item 6 built** (the 107th session), before the rest, which part 4 brings: `@kama/jolt` 0.1.3's
+    `BodyCreationSettings.enhancedInternalEdgeRemoval` (kama-jolt `d8eff95`, its JOLT-18), and Jolt's adapter turning it
+    on for a static body of triangles, for every kinematic body and for every character.
+    - **On physics_jolt's cases, each red first:** a crate sent at 6 m/s over slabs in one mesh, on a static floor and on
+      a kinematic deck, goes 8.29 m, as on a box, where it went 4.25; and a character asked to walk at 3 m/s over them
+      does, where its slowest step was 2.96. 72 cases, natively in debug and on wasm in debug and release, the walk's
+      hash and the bodies' unmoved.
+    - **Settled as it was built, for the owner to object to: every kinematic body has it, whatever its shapes.** Jolt
+      takes the setting as a body is made, and a moving body is given its shapes after. It costs one of plain boxes
+      nothing measured: 400 platforms with a crate sliding on each step in 0.377 ms with it and 0.374 without, the least
+      of five runs, and in 0.404 against 0.402 of eight boxes each (`.scratch/edge-probe/kin.cpp`).
 - **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
   [examples.md](examples.md) § Decided, 2026-12-07, its built entry, has the game, its cases and its mutations). What
   it showed of the module:
