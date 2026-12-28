@@ -3151,6 +3151,44 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   a case needing only the generator's verdict asks `kyoten check`; and a mutation runs on the fixture of the case it
   proves, after the push. KYR-13's row has the order.
 
+**The Mac's session of 2026-12-28** (KYR-15's kyoten half opened, the owner: "Sound into kyoten (Recommended)", and of
+the package's hold on an old kama, "Work around it in audio (Recommended)"). kyoten pulled to `283f4b2`.
+- **`@kama/audio` builds on kyoten's kama again** (kama-audio `0098d4a`, `34f99de` and `c052e4b`), on 0.9.1232 and on
+  kama's newest that day, 0.9.1377, where it had built on none past 0.9.1136 since 2026-12-14 (its KAUD-22). Two small
+  types of its own that cannot be copied pass it, a stopgap that goes once the pin is 0.9.1311 or later. Its whole gate
+  passed on this Mac on 0.9.1232, natively, on wasm and in both browsers, and its 1,157 native cases on both compilers,
+  no golden moved. The old build and the new take the same time, run in turns; the web code is about 1 % more or less,
+  nearly all of it kama's.
+- **How a game's sounds reach the engine is decided** ([design/audio.md](design/audio.md) § Decided, 2026-12-28), the
+  owner taking each recommendation: a processor asks for a one-off sound where it happens, `ref PlaySound`, and it plays
+  once the step has settled; player 1's camera hears unless a `Listener` is placed; and a sound is described by name in
+  the records' `sounds`.
+- **Its first piece built, test-first:** `kyoten::frame`'s `SoundId`, `PlaySound` and `SoundQueue`, the queue a processor
+  asks through. 15 cases, 16 mutations, all caught, and a line that did nothing dropped. The engine's 1,898 cases and
+  the tool's 938, natively in debug, none failed.
+- **What a silent game pays, measured before the module was placed:** the engine naming `@kama/audio` and importing none
+  of it moves the hello cube by no byte, 387,824 B of wasm and 22,319 B of JS on the web and 1,941,112 B natively, with
+  nothing of miniaudio's in it. So the audio module is the engine's own, `kyoten::audio`, and no package beside it.
+- **For the machine that next moves `.siblings`:** since `@kama/graphics` 0.2.0 is on the registry, `kama pkg install
+  kama_workspace.json` rewrites 41 locks here, naming it and `@kama/image` 0.1.4, though no manifest changed. They were
+  put back, since they belong with the bump that takes kama-graphics past `90cba3f`, which needs that image.
+- **What the registry lacks is `@kama/audio` alone.** The owner published `@kama/jolt` 0.1.3 and `@kama/freetype` 0.1.1
+  this day, so every other package kyoten names is there at its newest version. Audio's first publish (its AUD-39) is
+  ready and was rehearsed: the registry's own steps in throwaway clones, stopped before the upload, then the package's
+  loop example built outside the repository from that registry, natively and on the web, and played natively and in both
+  pinned browsers on both routes. kyoten itself is KYR-37, which waited for graphics 0.2.0 and now for audio, once the
+  engine names it.
+- **Next, KYR-15, about three sessions:**
+  1. **`kyoten::audio` and the tool's half.** Laid out as drawing is: after Output the generated world lists what sounds
+     this frame, plain data beside `RenderFrame`, and a player outside the simulation's fence plays it on the package's
+     `Mixer`, on the device the platform hands it, a `ManualDevice` in tests. `play` takes the player as it takes the
+     platform, so a game whose records name no sound is handed one that does nothing and links no audio. The tool reads
+     `sounds`, checks each name, takes `ref PlaySound`, and hands kama `--define AUDIO_WAV`. `../kama-audio` joins
+     `kama_workspace.json` and `.siblings` with it, so each machine clones it and runs `tools/siblings.sh overrides`;
+  2. **the web:** a game's second build, for the browser's audio thread, written and built by the tool, and the page's
+     code (design/audio.md § Decided, 2026-12-08);
+  3. **sound in the FPS demo,** played by script natively and in both browsers.
+
 **The Mac's session of 2026-12-27** (`@kama/audio`'s AUD-30, its second part's step 6: its second part, a bus's
 compressor keyed by another bus; AUD-55, the render's loops; its third, snapshots; and, run on into 2026-12-28, the rest
 of it, game parameters and the example's uses, which finish the step). kyoten pulled to `46fd33e`; the package stays on
