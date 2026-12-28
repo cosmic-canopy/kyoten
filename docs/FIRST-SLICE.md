@@ -3072,8 +3072,8 @@ package stays on kama 0.9.1136 for KAUD-22.
 - **What snapshots give KYR-15:** the music down while anyone speaks, turned on by the speech bus itself; everything but
   the menu down in a pause; a combat mix. A fade is sent to the audio side whole, so it runs smoothly though a game's
   frame stalls, and music faded out gives its voices back.
-- **CI on `cc3aa2f`** green on all three systems: 88 % fewer instructions a second of audio on x86-64 for the loop example
-  than its record, and 43 % for sfx. `54b8359`'s run is read next, and its counts recorded.
+- **CI on `cc3aa2f` and `54b8359`** green on all three systems, and the second's counts recorded: 87 % fewer instructions
+  a second of audio on x86-64 for the loop example than its last record, and 43 % for sfx.
 - **Next there:** 6d, game parameters, values a game sets (an engine's speed, a player's health) that curves turn into
   levels and pitch; then the built-in ones, and sfx's uses. The loop's and sfx's times wait for a quiet machine.
 
