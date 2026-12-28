@@ -8202,28 +8202,32 @@ commit:
     (web-and-native.md § Decided, 2026-12-27), pushed with the `tools/kama` shim's refusal, `6552cfd`. Its run,
     52177763008, was replaced by the Windows box's 52186062063 on `ed45c42`, the shortened gate, which holds both.
   - kyoten's engine and its tests check OK against both new trees.
+  - **`@kama/image` 0.1.4 is released** (`cc62a74`, tagged `v0.1.4`, published by the owner from the Mac), after a fix
+    its first CI run asked for: BC7's bytes differed on ARM (`328352f`; rendering.md § Decided, 2026-12-27, the first
+    built entry). 52210657921 on it is green on Linux and Windows; its macOS job got no runner, so the Mac's own gate
+    stood in.
+  - **kama-graphics failed on the newest kama,** 34 errors on 0.9.1370, which the owner heard of from the registry's
+    project. It had been tested on the pin alone. `482d423` builds and runs on both (rendering.md § Decided, 2026-12-27,
+    the second built entry), and `fa69410` names 0.1.4 from the registry. KY-103 and KY-104 were found on the way. **A
+    package is checked and its tests run on kama's newest `dev` as well as the pin before it is called ready.**
+  - The other 92 on `482d423`: 139 SAME and 53 DEPARTS, line for line as before.
 - **Next here,** each the owner's first where it is a decision:
-  1. **the pushes' CI:** kyoten's 52186062063 on `ed45c42`, the Windows box's shortened gate and the first with Linux's in
-     three jobs that nothing cancelled, read as the work goes (its entry in § Where it stands says how). GitHub dropped
-     its three macOS jobs for want of a runner, so they wait for the next push or a re-run from the Actions page. No push
-     lands while a run it would cancel is in progress. A leg red for want of anisotropy goes to the owner before its case
-     is skipped by name with a guard. One red on a threshold alone is fixed by a push, each far row's spread read from
-     its annotation;
-  2. **`@kama/image` 0.1.4 published, then kama-graphics pushed.** The registry holds 0.1.1. 0.1.3 is ready (`3842cd6`,
-     tagged `v0.1.3`, its CI green) and never published. **0.1.4, KTX2, is committed and not pushed:** it waits for the
-     owner's word, then its CI, its date and its tag. It holds all that 0.1.3 does and kama-graphics' `main` names
-     `^0.1.4`, so publishing it alone, from the Mac, is enough. Then, on the registry's copy, kama-graphics' four locks
-     (its own, `tests/`, `examples/cube/` and `examples/inspect/`) are installed again with every `kama.local.json`
-     removed, its cases and its cube's size are run once more, and its 12 commits are pushed. **In the same block on the
-     Mac, Safari's run** of `imagetests --page`: it has no headless mode, and Apple's own library decodes a JPEG there,
-     so a sound file's pixels may differ by a little, which is then a question for the owner;
+  1. **kyoten's CI:** 52242904690 on `e3c1cf6`, the Windows box's, read as the work goes (its entry in § Where it stands
+     says how). No push lands while a run it would cancel is in progress; docs alone start none and cancel none. A leg
+     red for want of anisotropy goes to the owner before its case is skipped by name with a guard. One red on a
+     threshold alone is fixed by a push, each far row's spread read from its annotation;
+  2. **kama-graphics pushed, then 0.2.0 released.** Its 14 commits, to `482d423`, wait for the owner's word,
+     `@kama/image` 0.1.4 being in the registry and the whole gate passed. Then its CI, its date and its tag, and the
+     owner publishes it from the Mac, the registry holding 0.1.0. **In the same block on the Mac, Safari's run** of
+     `imagetests --page`: it has no headless mode, and Apple's own library decodes a JPEG there, so a sound file's
+     pixels may differ by a little, which is then a question for the owner;
   3. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
      each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90, kama's KR-595), and nothing until then;
   4. **`RenderInfo`'s memory counts,** whether it gains three.js r187's `info.memory` (`Info.js:113-114`, every count
      it keeps, its active uniform buffers among them), which would catch one of `86f922f`'s three mutations not
      caught: the owner's, laid out with Godot's, Bevy's and Unity's read at source first;
   5. **the normal map,** the last of the maps glTF defines, its questions asked as it starts (below);
-  6. **the other 92, once kama-graphics' `src/` moves past `3a3bc8f`,** `node .scratch/kg-tools/corpus/run92.mjs` once
+  6. **the other 92, once kama-graphics' `src/` moves past `482d423`,** `node .scratch/kg-tools/corpus/run92.mjs` once
      `kg-probe` is rebuilt on the tree, its tally held to 139 SAME and 53 DEPARTS or each change answered.
 
   **A kyoten gate run here** checks kama-graphics and kama-gpu out at `.siblings`' `90cba3f` and `62e1259` first,

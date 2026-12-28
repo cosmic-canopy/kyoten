@@ -8145,8 +8145,13 @@ the chat that day.
     named the transcoder in its `__deps`, which emscripten keeps wherever the call is compiled. The program now hands
     the page the function's address, so the linker drops both together (`b686ae4`), and the gate holds a program that
     never asks beside one that imports none: 85,015 B apart before, 1,204 B since.
+  - **On ARM its BC7 differed in 11 cases,** found by its first CI run on macOS (kama-image 52205917134, on `b686ae4`).
+    The compiler there fuses a multiply and an add into one rounding, which x86-64's default does not, so the
+    transcoder's encoder chose other blocks. The same 11 came out with the same values here once fusing was turned on.
+    `328352f` builds the C++ with `-ffp-contract=off`, so every machine writes the same bytes. **0.1.4 is released**
+    (`cc62a74`, tagged `v0.1.4`), the owner's Mac having run the whole gate on ARM, and is in the registry.
 - **2026-12-27, built: glTF's KTX2 textures drawn, GFX-2** (this day's three answers above; kama-graphics `3a3bc8f`, on
-  `@kama/image` 0.1.4, neither pushed yet). A material's map is drawn from the KTX2 its texture's
+  `@kama/image` 0.1.4). A material's map is drawn from the KTX2 its texture's
   `KHR_texture_basisu` names, and a file that requires the extension loads, where it was refused. FlightHelmet,
   StainedGlassLamp and AnisotropyBarnLamp are drawn from their KTX2 files on every leg here: natively on the 4090 in
   BC7, in both pinned browsers, and on SwiftShader in ASTC and ETC2.
@@ -8187,3 +8192,15 @@ the chat that day.
   - **The gate gives a browser run the time its build took beside its 300 s.** `kama run` builds the page again first, and
     a debug web build of the tests is about 250 s here, one C file after another (KAMA_GAPS KY-102).
   - **For kyoten:** nothing changes until its next bump. Its engine and its tests check OK on both new trees.
+  - **Built and run on kama 0.9.1370 too** (kama-graphics `482d423`, 2026-12-28), where it gave 34 errors, which kept
+    0.2.0 out of the registry, publishing checking a package first. kama has since narrowed what an operator may do to
+    an operand it only reads, so the shader nodes' 31 two-operand operators take their operands by value, and unary
+    minus goes through a pointer, for want of a form that does (KAMA_GAPS KY-103). A scene, a group, a mesh, a camera or
+    a light added to itself, refused before as a cycle, now ended the program there, kama trapping a shared value read
+    while a call writes it. Each asks first, held by a case and six mutations, all caught.
+    - The cube is 232,471 B, 1,210 more, since the new form copies each value a shading formula names. On 0.9.1370 the
+      same source is 238,426 B, 5,955 more again, kama's own doing and to be looked into at the bump.
+    - **The gate passed whole on the pin:** 1,846 cases natively, 1,891 in Firefox and 1,931 in Chrome for Testing, its
+      23 goldens matched, debug and release. On 0.9.1370 it failed on two things alone: the cube's size, whose record is
+      the pin's, and Chrome's debug run, stopped by its time limit while another project loaded the machine. Run again
+      under a longer one, that leg passed its 1,931 cases and 23 goldens, 47 s in the browser after a build of 373.
