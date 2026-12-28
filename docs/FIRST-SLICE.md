@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-28, the 106th session's end)
+## Where it stands (2026-12-28, the 107th session's end)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -1285,10 +1285,45 @@ laid out c5:
   past `.siblings`' `90cba3f`, its CI 52330446928 running; the other three packages are level with `.siblings`,
   kama-jolt's docs alone past its own. No worktree is left, and both example games are level with GitHub.
 
+**The 107th session** began KYR-10's part 4:
+- **Nothing is caught on a seam inside one body** (`8f2b315`; physics.md § Decided, 2026-12-28, question 55, item 6 and
+  its built entry): `@kama/jolt` 0.1.3's `BodyCreationSettings.enhancedInternalEdgeRemoval` (kama-jolt `d8eff95`, its
+  JOLT-18), which Jolt's adapter turns on for a static body of triangles, every kinematic body and every character. A
+  crate sent over slabs side by side in one mesh went 4.25 m where it goes 8.29 m on a box, and goes 8.29 m now.
+- **The reason was put right:** a texture's seam does not catch, since part 3 joins the vertices at one place
+  (`496dbd9`). Slabs side by side in one mesh do.
+- **fps's web code is 971,196 B,** 644 B less (`5da9259` in its repository): 12 B more before compression, the rest
+  brotli's packing.
+- **A model's nodes and scenes are read with no GPU** (`@kama/graphics`' GFX-25, its `3c96c60`): `GLTFDocument.nodes()`,
+  each its name as the file writes it, its parent and children, the mesh, camera, light and skin it names, and its
+  place; `scenes()`; and `defaultScene()`. Each is held against what `parse` builds from the same file, the Khronos
+  corpus's too, and `examples/inspect` prints them, built with no `webgpu`. Its whole gate passed here on kyoten's pin,
+  in 68 minutes: 1,922 cases natively and up to 1,936 in Edge, Chrome, Firefox and the pinned Chrome for Testing, debug
+  and release. **Pushed at the owner's word** ("push kama-graphics too, its gate passed here").
+- **KYR-94's run, 52335326774, is green on the seven jobs that got a runner,** Linux's three in 89, 102 and 117 minutes
+  and Windows' four in 116, 82, 104 and 83. GitHub dropped all three of macOS's, which it counts as a failed run.
+- **Question 57 is answered, (A)** (components.md § Decided, 2026-12-28): a child a record adds to something it builds
+  on, a model, a prefab it starts `from` or a lower content layer, holds `"new": true`. It is not built.
+- **The bump of `@kama/graphics` waits:** its CI on `482d423` (run 84, 52330446928) is green on Linux and Windows, and
+  its macOS job met its 180 minutes with no case failed, where `90cba3f`'s took 64. Each browser run builds its page
+  again from nothing (KY-101, KY-102), and `@kama/image` 0.1.4 brings Basis Universal's transcoder, 1.7 MB of C++, into
+  each: about 250 s a debug build on the Linux box (kama-graphics `00ca944`). kyoten's web builds take it with the bump.
+  Its macOS job is given 330 minutes at the owner's word (`70d0af8`), a stopgap until kama keeps what it compiled; run
+  52365779854 is that push's.
+- **Checked here before the push:** the engine's 1,883 cases natively, physics_jolt's 72 natively in debug and on wasm in
+  debug and release, `kyoten check` on the engine, `fence:jolted`'s 5, fps's 60 by script natively, debug and release,
+  and in both pinned browsers, debug and release, the hello cube's 41 and fps's 30 on the page.
+- **Pushed at the owner's word** ("yes push them"): kama-jolt's `d8eff95`, whose CI is green on Linux and Windows, macOS
+  dropped for want of a runner; fps's `5da9259`; and kyoten's `8f2b315` with `.siblings` naming both.
+- **The readying:** the pin stays 0.9.1232 until KR-532's arc ends. kama's `dev` is at `bfbca74f`, 0.9.1377: the first
+  of KR-767's front end speed-up (KY-100), and KY-102, a web build's C compiled one file after another and none kept,
+  filed as its KR-782.
+
 **Next:**
-- **First, CI's run on KYR-94's push, 52335326774.** A red one is fixed first.
+- **First, CI's run on this session's push.** A red one is fixed first.
 - **macOS's parts 1 and 2 have still to run as the gate is now:** GitHub has given part 1 no runner since the gate was
-  shortened, and part 2 none since fps's page became a unit of its own (part 3 is green, 75 minutes). The next push that
+  shortened, and part 2 none since fps's page became a unit of its own. Part 3 was green once, in 75 minutes, and was
+  dropped with them on KYR-94's run. The next push that
   is not docs alone runs them, or the owner's Mac does, `KYOTEN_GATE_PART=macos-arm64/1 tools/test.sh` and then `/2`. A
   red one is fixed first. A macOS job GitHub drops for want of a runner is no failure: its browser legs run here
   instead, in each pinned browser. On the Windows box `python .scratch/steps.py <run> [<an earlier run>]` prints each
@@ -1306,18 +1341,17 @@ laid out c5:
   the workspace's install passes over a folder with no `kama.json` (tried on 2026-12-27). Delete each one's links in
   `.kama/deps` first, since they lead to the engine and the packages.
 - **KYR-10's part 4,** a model placed whole: `"model": <path>`, its nodes that entity's children, laid over by name, and
-  records saying its collision (`collide`; components.md and physics.md § Decided, 2026-12-19 and 2026-12-28). **In this
-  order:**
-  1. **edge removal,** since a mesh with a texture seam catches today and it needs nothing below:
-     `enhancedInternalEdgeRemoval` on `@kama/jolt`'s bodies, a version of its own (0.1.3), then on for every body of
-     physics_jolt's holding triangles and for its characters (physics.md § Decided, 2026-12-28, item 6), each red first;
-  2. **`@kama/graphics` moved to `482d423`** or later, once its CI is green, since the node tree is added on its `main`:
-     `.siblings`, the locks (`@kama/image` 0.1.4 comes with it), and the hello cube's and fps's web sizes measured;
-  3. the nodes and the scenes in `GLTFDocument`, then the engine's half and the tool's, `door#2` with them.
-- **One question to ask before part 4's tool half is written,** found at the readying: how a record adds a child of its
-  own to a placed model, a lamp on a house. `children` beside `model` names the file's parts, and a name the file does
-  not hold is refused (2026-12-19, item 5), so nothing says yet that a child is new and not a part gone from the file.
-  Its peers are read first.
+  records saying its collision (`collide`; components.md and physics.md § Decided, 2026-12-19 and 2026-12-28). Edge
+  removal and the nodes read with no GPU are built. **In this order:**
+  1. **`@kama/graphics` moved to `70d0af8`** or later, which has its GFX-25, once that run is green: `.siblings`, the
+     locks (`@kama/image` 0.1.4 comes with it), and the hello cube's and fps's web sizes. **Measure first what the transcoder adds to each of kyoten's web builds,** the `browser` group making 26
+     of them, and deal the gate's parts again if a job nears its limit;
+  2. **the engine's half and the tool's,** `door#2` with them, on `GLTFDocument.nodes()`, held with its cases to a file
+     whose parts repeat a name, have none and hold a `/`;
+  3. **its collision,** `collide`, one body with a shape a part (physics.md § Decided, 2026-12-28, question 55).
+- **`"new": true` on a child a record adds to something** (question 57, components.md § Decided, 2026-12-28) can be
+  built first, since a variant's and a higher layer's children need nothing of the model: the content layer's reading
+  (`engine/src/content/stack.kama`) and the tool's (`tools/kyoten/src/records.kama`'s `expand`), each refusal red first.
 - **What the code said of part 4:**
   - a record's child is a lowerCamel identifier (`tools/kyoten/src/records.kama`'s `expand`), and a part's name
     (`Crate.001`, `Left wheel`, `door#2`) is not, so a child beside `model` is held to the file's names instead;
@@ -1327,7 +1361,10 @@ laid out c5:
   - `GLTF.scene()`'s names are three.js's, cleaned and numbered (`Crate.001` is `Crate001`), so a part's own name is read
     by its node's index (`GLTF.nodeIndexOf`);
   - the tool makes a family for each child's path, so a file of hundreds of nodes wants its parts grouped by the
-    components they hold, one laid over by a record alone having a family of its own.
+    components they hold, one laid over by a record alone having a family of its own;
+  - and `loaderTrees` (`tools/kyoten/src/emit_loader.kama`) writes a function for each child, which calls each of its own
+    children's, so a file's parts want one function over a table of them, each part its parent's place in it, its
+    family's row and its handle, and only one a record lays over a function of its own.
 - **`@kama/jolt` 0.1.2 is published** (kama-jolt `4476420`, its tag `v0.1.2`, docs alone past `a897e0c`, which
   `.siblings` records), with `Shape.scaled`; physics_jolt's two locks and fps's name it (2026-12-27).
 - **kyoten's pin stays 0.9.1232 until KR-532's arc ends,** then moves once past all of it: on kama's `dev` at 0.9.1323
