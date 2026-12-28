@@ -1029,6 +1029,17 @@ if [ "$tool_built" = 1 ]; then
         echo "FAIL the browser legs: tools/browsers.mjs named a browser, and the gate counts none to hold"
         failed=1
     fi
+    # What kama says of the engine, asked once here and lent to each fixture (tests/src/setup.kama), which takes minutes
+    # to analyze and is the same for all: `bare` asks, and the tests' program lends what `out/answers/` holds.
+    # Before any run of that program on a fixture, the program's own cases below among them: on a checkout with no answer
+    # kept, as CI's is, `staged:wrongstage` asks again there, and its case fails.
+    step "the engine's components, asked of kama once for every fixture"
+    answer="$TOOL/tests/fixtures/bare/out/kyoten/components/kyoten.json"
+    must "kama pkg install bare" quiet "$KAMA" pkg install "$TOOL/tests/fixtures/bare/kama.json"
+    must "kyoten generate bare" quiet "$tool_exe" generate "$TOOL/tests/fixtures/bare/kama.json" --kama "$KAMA"
+    mkdir -p "$TOOL/tests/out/answers"
+    if [ -f "$answer" ]; then cp "$answer" "$TOOL/tests/out/answers/kyoten.json"
+    else echo "FAIL the engine's components: no answer kept at $answer"; failed=1; fi
     if runs engine; then toolProgramCases "$tool_tests" "$tool_exe" "$KAMA" "$TOOL/tests/fixtures"; fi
     # Each leg's parts run each of the program's groups once, and `engine` once (tools/gate-parts.txt), so a group it
     # gains is never left unrun.
@@ -1037,15 +1048,6 @@ if [ "$tool_built" = 1 ]; then
     else
         failed=1
     fi
-    # What kama says of the engine, asked once here and lent to each fixture (tests/src/setup.kama), which takes minutes
-    # to analyze and is the same for all: `bare` asks, and the tests' program lends what `out/answers/` holds.
-    step "the engine's components, asked of kama once for every fixture"
-    answer="$TOOL/tests/fixtures/bare/out/kyoten/components/kyoten.json"
-    must "kama pkg install bare" quiet "$KAMA" pkg install "$TOOL/tests/fixtures/bare/kama.json"
-    must "kyoten generate bare" quiet "$tool_exe" generate "$TOOL/tests/fixtures/bare/kama.json" --kama "$KAMA"
-    mkdir -p "$TOOL/tests/out/answers"
-    if [ -f "$answer" ]; then cp "$answer" "$TOOL/tests/out/answers/kyoten.json"
-    else echo "FAIL the engine's components: no answer kept at $answer"; failed=1; fi
     # Each fixture's cases their own process, several at once (toolUnits, above); CI's step times say what each costs.
     toolUnits "$OUT" "$TOOL/tests/fixtures" "$tool_tests" "$tool_exe" "$KAMA" "$TOOL/tests/fixtures" \
         ${web[@]+"${web[@]}"} --templates "$TEMPLATES" --examples "$GAMES"
