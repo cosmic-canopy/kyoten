@@ -1305,11 +1305,12 @@ laid out c5:
 - **Question 57 is answered, (A)** (components.md § Decided, 2026-12-28): a child a record adds to something it builds
   on, a model, a prefab it starts `from` or a lower content layer, holds `"new": true`. It is not built.
 - **The bump of `@kama/graphics` waits:** its CI on `482d423` (run 84, 52330446928) is green on Linux and Windows, and
-  its macOS job met its 180 minutes with no case failed, where `90cba3f`'s took 64. Each browser run builds its page
-  again from nothing (KY-101, KY-102), and `@kama/image` 0.1.4 brings Basis Universal's transcoder, 1.7 MB of C++, into
-  each: about 250 s a debug build on the Linux box (kama-graphics `00ca944`). kyoten's web builds take it with the bump.
-  Its macOS job is given 330 minutes at the owner's word (`70d0af8`), a stopgap until kama keeps what it compiled; run
-  52365779854 is that push's.
+  its macOS job met its 180 minutes on its last browser run with no case failed, where `90cba3f`'s took 64. Windows'
+  went from 42 minutes to 48 and Linux's from 25 to 43. **Why macOS's tripled is not known,** its log wanting a
+  sign-in. It is not Basis Universal's transcoder, which `@kama/image` 0.1.4 brings and which was the reason first given
+  here and in `70d0af8`: it compiles for the web in 1.7 s in debug and 2.3 in release (`.scratch/s107-basis.sh`).
+  Its macOS job is given 330 minutes at the owner's word (`70d0af8`). On that push, run 52365779854, Linux is green in
+  40 minutes and GitHub dropped macOS's for want of a runner.
 - **Checked here before the push:** the engine's 1,883 cases natively, physics_jolt's 72 natively in debug and on wasm in
   debug and release, `kyoten check` on the engine, `fence:jolted`'s 5, fps's 60 by script natively, debug and release,
   and in both pinned browsers, debug and release, the hello cube's 41 and fps's 30 on the page.
@@ -1320,14 +1321,13 @@ laid out c5:
   filed as its KR-782.
 
 **Next:**
-- **First, CI's run on this session's push.** A red one is fixed first.
+- **First, CI's run on the 107th session's push, 52373438377** on `319b56a`. A red one is fixed first.
 - **macOS's parts 1 and 2 have still to run as the gate is now:** GitHub has given part 1 no runner since the gate was
   shortened, and part 2 none since fps's page became a unit of its own. Part 3 was green once, in 75 minutes, and was
-  dropped with them on KYR-94's run. The next push that
-  is not docs alone runs them, or the owner's Mac does, `KYOTEN_GATE_PART=macos-arm64/1 tools/test.sh` and then `/2`. A
-  red one is fixed first. A macOS job GitHub drops for want of a runner is no failure: its browser legs run here
-  instead, in each pinned browser. On the Windows box `python .scratch/steps.py <run> [<an earlier run>]` prints each
-  job's step times.
+  dropped with them on KYR-94's run. The next push that is not docs alone runs them, or the owner's Mac does,
+  `KYOTEN_GATE_PART=macos-arm64/1 tools/test.sh` and then `/2`. A red one is fixed first. A macOS job GitHub drops for
+  want of a runner is no failure: its browser legs run here instead, in each pinned browser. On the Windows box
+  `python .scratch/steps.py <run> [<an earlier run>]` prints each job's step times.
 - **Then macOS's parts dealt again** from those times (`tools/gate-parts.txt`), as Linux's and Windows' were, a job fewer
   there where they allow it. The engine's tests, 41 to 54 minutes on Windows and 39 to 53 on Linux, run one after another
   in the job that holds `engine`, most of its time. **What is left is kama's:** its front end (KY-100, KR-767), a web
@@ -1343,9 +1343,11 @@ laid out c5:
 - **KYR-10's part 4,** a model placed whole: `"model": <path>`, its nodes that entity's children, laid over by name, and
   records saying its collision (`collide`; components.md and physics.md § Decided, 2026-12-19 and 2026-12-28). Edge
   removal and the nodes read with no GPU are built. **In this order:**
-  1. **`@kama/graphics` moved to `70d0af8`** or later, which has its GFX-25, once that run is green: `.siblings`, the
-     locks (`@kama/image` 0.1.4 comes with it), and the hello cube's and fps's web sizes. **Measure first what the transcoder adds to each of kyoten's web builds,** the `browser` group making 26
-     of them, and deal the gate's parts again if a job nears its limit;
+  1. **`@kama/graphics` moved to `70d0af8`** or later, which has its GFX-25, its CI's Windows job read first:
+     `.siblings`, the locks (`@kama/image` 0.1.4 comes with it), and the hello cube's and fps's web sizes, its cases'
+     browser legs having run here whole at `3c96c60`, in Edge, Chrome and both pinned browsers. Its CI file's comment
+     gives the transcoder as the reason for macOS's longer limit, which is wrong, and is put right with the next push
+     there;
   2. **the engine's half and the tool's,** `door#2` with them, on `GLTFDocument.nodes()`, held with its cases to a file
      whose parts repeat a name, have none and hold a `/`;
   3. **its collision,** `collide`, one body with a shape a part (physics.md § Decided, 2026-12-28, question 55).
