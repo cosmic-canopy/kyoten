@@ -1883,6 +1883,45 @@ from the code; decided the same day: § Decided, 2026-12-18, questions 37 and 38
     - **Its mutations:** 60, on worktrees, each caught, 54 at once and 6 once a case held what they changed (`ebe508d`):
       a second primitive's own indices, an index past its vertices, a corner that is no number between two good ones, a
       source let go once its entity draws nothing, a box's model, and a second mesh's hull on Jolt.
+- **2026-12-28, the owner: question 55, a model's static collision is one body** (the 106th session, laying out KYR-10's
+  part 4, asked in full in the chat with [components.md](components.md)'s 53 and 54). The owner: "if that is the
+  production answer." **What was recommended was half of it, and measuring it before recording it changed the rest.**
+  1. **One body a model, a shape a part, with Jolt's enhanced internal edge removal on.** Asked as (A), one body whose
+     triangles are merged into one mesh. One body stands; the merging does not.
+  2. **Why merging alone is not enough.** Jolt lets a body slide over an edge between two triangles when exactly two
+     share its two vertices (`MeshShape::sFindActiveEdges`). The first probe's floor was one such grid. A model's parts
+     share no vertex, and where two slabs stand side by side four triangles meet at an edge, so each stays one that
+     catches. `BodyCreationSettings::mEnhancedInternalEdgeRemoval` decides it as bodies touch instead, within one body
+     and never across two ("Shared edges need to be part of the same shape", Jolt's `Docs/Architecture.md`, Ghost
+     Collisions).
+  3. **Measured on Jolt** (`.scratch/edge-probe`, the vendored sources, built as `@kama/jolt` builds them): a 1 m crate
+     sent at 3, 6 and 9 m/s, from three places and at two angles, 18 runs a floor. Clean is within 2% of its slide on one
+     box and never lifted by 5 mm. The cost is 400 crates on 80 by 80 m of slabs, two runs.
+
+     | The floor's slabs, 1 m each | Clean, a grid | Clean, rows half a slab along | Clean, 2 m beside 1 m | A step | Stored | Made in |
+     |---|---|---|---|---|---|---|
+     | a body a part | 0 of 18 | 0 of 18 | 0 of 18 | 2.53 ms | | 21 ms |
+     | one merged mesh, its vertices joined | 0 of 18 | 0 of 18 | 0 of 18 | 1.26 to 1.31 ms | 861 KB | 46 ms |
+     | the same, edge removal on | 18 of 18 | 18 of 18 | 0 of 18 | 1.28 ms | 861 KB | 45 to 52 ms |
+     | **one body, a shape a part, edge removal on** | **18 of 18** | **18 of 18** | 0 of 18 | 1.16 to 1.23 ms | 448 KB | 1.1 ms |
+     | a body a part, edge removal on | 0 of 18 | 0 of 18 | 0 of 18 | 2.09 to 2.23 ms | | 21 ms |
+
+  4. **What it gives beside the slide:** a mesh the file repeats is stored once however often it is placed, where merging
+     stores each copy; and a hit names its part by its shape, so `@kama/jolt` needs no triangle's user data read.
+  5. **What it does not fix:** a seam where a large slab meets two smaller ones, on which a crate went 72% as far on
+     average, merged or not. Jolt says so ("if the 2 green boxes above have different sizes in the direction of the
+     edge, ghost collisions can still occur"). A level that shows it gives its floor a collision mesh of its own, a part
+     with `"Mesh": null` (2026-12-19's item 2). Two models side by side are two bodies, and catch at their seam as any
+     two do.
+  6. **Found with it: one mesh's own triangles catch today** where its vertices are split, as an exporter splits them at
+     a texture's seam. KYR-10's part 3 hands Jolt the file's vertices as they are. A floor whose triangles share no
+     vertex was clean in 0 of 18, and in 18 of 18 with edge removal on. So it is turned on for every body holding
+     triangles, and for kyoten's characters, whose slowest step on such a floor goes from 2.96 to 3.00 m/s of 3.
+  - **It needs** `enhancedInternalEdgeRemoval` on `@kama/jolt`'s bodies, which its characters' settings already have.
+  - **The peers:** Godot and Unity make a body, or a collider, a part; Avian one body of many shapes. That is each one's
+    everyday form, and not whether each has a setting as Jolt's, which was not checked.
+  - **Rejected:** (B), a body a part, which catches on every seam with or without the setting and steps at about twice
+    the time; and merging, which slides no better and costs more to store and to make.
 - **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
   [examples.md](examples.md) § Decided, 2026-12-07, its built entry, has the game, its cases and its mutations). What
   it showed of the module:

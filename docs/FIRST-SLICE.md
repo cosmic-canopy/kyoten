@@ -1271,14 +1271,16 @@ laid out c5:
   which it does not today. A built page is opened again without building it by copying the run's folder while its page
   is up (`kama-run-<pid>` in the temporary folder) and running its `runner.mjs`: ten seconds where `kyoten run` takes
   eight minutes, most of it KY-102's.
-- **KYR-10's part 4 is laid out from the code,** its three questions put to the owner in the chat (§ Next). A probe on
-  Jolt answered most of the third: over 40 m of floor made of 1 m tiles, a crate sent at 6 m/s slides 8.29 m on one box
-  and 8.29 m on one mesh of every tile, and 4.06 m on a body a tile, 3.98 m on one body holding a shape a tile, thrown 25
-  cm up; at 9 m/s it tips over on two of the four floors made of separate tiles. Jolt's own words are why: "Shared edges
-  need to be part of the same shape" (its `Docs/Architecture.md`, Ghost Collisions).
+- **KYR-10's part 4 is laid out from the code, and its three questions are answered** (53 and 54, components.md; 55,
+  physics.md; each § Decided, 2026-12-28): a record naming a part it cannot tell apart is refused; a file's lights are
+  placed and its cameras are not active; and a model's static collision is one body. The third was given "if that is the
+  production answer", and a second probe on Jolt changed how: a shape a part with Jolt's enhanced edge removal on, not
+  the triangles merged, which catch as badly as a body a part does once the parts are real slabs.
+- **KYR-94 is pushed** at the owner's word ("You can also push what you need"), fps's `d05866b` first: run 52335326774 on
+  `f2c75b7`.
 
 **Next:**
-- **First, CI's run on KYR-94's push.** A red one is fixed first.
+- **First, CI's run on KYR-94's push, 52335326774.** A red one is fixed first.
 - **macOS's parts 1 and 2 have still to run as the gate is now:** GitHub has given part 1 no runner since the gate was
   shortened, and part 2 none since fps's page became a unit of its own (part 3 is green, 75 minutes). The next push that
   is not docs alone runs them, or the owner's Mac does, `KYOTEN_GATE_PART=macos-arm64/1 tools/test.sh` and then `/2`. A
@@ -1298,10 +1300,12 @@ laid out c5:
   the workspace's install passes over a folder with no `kama.json` (tried on 2026-12-27). Delete each one's links in
   `.kama/deps` first, since they lead to the engine and the packages.
 - **KYR-10's part 4,** a model placed whole: `"model": <path>`, its nodes that entity's children, laid over by name, and
-  records saying its collision (`collide`; components.md and physics.md § Decided, 2026-12-19). **Its three questions
-  come first,** asked in the chat at the 106th session's end: a part with no name, two of one name or a `/` in one; a
-  file's lights, cameras and other scenes; and whether a model's static triangles are one body. Read from the code for
-  it:
+  records saying its collision (`collide`; components.md and physics.md § Decided, 2026-12-19 and 2026-12-28). **One
+  question is open, 56,** the form of an opt-in that numbers parts with no usable name, asked in the chat at the 106th
+  session's end; nothing else waits on it. What the code and the probes said:
+  - **edge removal is its own first step,** since a mesh with a texture seam catches today: `enhancedInternalEdgeRemoval`
+    on `@kama/jolt`'s bodies, then on for every body of physics_jolt's holding triangles and for its characters
+    (physics.md § Decided, 2026-12-28, item 6), each red first;
   - the build refuses a part the file no longer holds, so it needs the node tree with no GPU, and `@kama/graphics`'
     `GLTFDocument` gives the meshes' names and the files alone: the nodes and the scenes are added to it first, as
     GFX-24's `files()` was from here;

@@ -4006,6 +4006,34 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
     cameras and lights, and a scene other than the file's default.
   - **Built in KYR-10's part 4,** on the node tree `@kama/graphics`' loader gives ([rendering.md](rendering.md)
     § Decided, 2026-12-19).
+- **2026-12-28, the owner: questions 53 and 54, a model's parts with no usable name, and a file's lights, cameras and
+  scenes** (the 106th session, laying out KYR-10's part 4, asked in full in the chat with question 55, which is
+  [physics.md](physics.md)'s). To 53: "I think that is a good default to be strict... I feel like we MAY want an opt-in
+  to number them?" To 54: "sounds good so far".
+  1. **Question 53, (A): every part of a model is placed and drawn, and a record naming one it cannot tell apart is
+     refused at build,** listing the names the file holds. A part cannot be told apart when its node has no name, shares
+     its name with a sibling, or has a `/` in it, a path's separator. It is question 35's rule for a mesh
+     (content-delivery-tool.md § Decided, 2026-12-22). **An opt-in to number them is wanted, perhaps;** its form is
+     question 56, open, and nothing of the strict default waits on it.
+  2. **Question 54: the file's own lights, cameras and scenes.**
+     - **A light** becomes kyoten's `Light`. The engine draws a directional one alone today; a point or a spot light is
+       reported as not drawn until `@kama/graphics` has them (its GFX-4).
+     - **A camera's node is placed, and is no active `Camera`,** since kyoten refuses two cameras claiming one view and a
+       camera left in a prop could keep a game from starting. A record that adds `"Camera": {}` to that part makes it
+       one, starting from the file's lens.
+     - **The scene** is the file's default, else its first. `"scene": "<name>"` beside `"model"` names another.
+  - **The peers,** read at source:
+
+    | Peer | No name | Two of one name | Lights | Cameras | The scene |
+    |---|---|---|---|---|---|
+    | three.js | empty | numbered across the file, `door_1` | on | in the scene, drawing when chosen | the default, else the first |
+    | Godot | the type's name, `Node` | made unique across the file | on | made | the default, else the first, with a warning |
+    | Bevy | `GltfNode12`, by index | both kept | on | the first one active | not checked |
+    | PlayCanvas | `node_12`, by index | not checked | made disabled | made disabled | not checked |
+    | glTFast (Unity) | the mesh's name, else `Node-12` | numbered among siblings, `door_0` | on | made disabled | the default |
+
+  - **Rejected:** names made up for every such part by default, as most peers do. The numbers follow the file's order,
+    so a re-export can move them, and an edit then falls on another part with nothing said.
 - **2026-12-19, the owner: each level of the world reports its loading, and each layer says where its entities appear**
   ([content-delivery-tool.md](content-delivery-tool.md) § Decided, 2026-12-19, question 14, the asynchronous load's,
   with its reasons and peers). This adds to 2026-11-06's scenes, zones and layers:
