@@ -8323,24 +8323,61 @@ commit:
     the second built entry), and `fa69410` names 0.1.4 from the registry. KY-103 and KY-104 were found on the way. **A
     package is checked and its tests run on kama's newest `dev` as well as the pin before it is called ready.**
   - The other 92 on `482d423`: 139 SAME and 53 DEPARTS, line for line as before.
+  - **kama-graphics pushed at the owner's word** ("yes push everything"), its 14 commits to `482d423`, on 2026-12-28.
+    CI's 52330446928 on it: Linux green in 43 minutes and Windows in 48, and macOS cut off at its 180 in the gate's last
+    browser run, "a leg whose device never opens", no case failed, where `90cba3f`'s gate took 62.
+  - **Whether that run was slow or stuck is not known.** The owner's Mac ran the same gate whole at `70d0af8`, that leg
+    ending as it should. macOS has no `timeout`, so the gate bounded no browser run there, and that leg's output goes to
+    a log CI does not show. Here, Firefox with NVIDIA's Vulkan driver alone offers no fallback adapter either, and ended
+    the same run as it should 22 times of 22, on one, two, three and sixteen cores.
+  - **The gate now says which** (kama-graphics `6abb67d`, pushed at the owner's word): with no `timeout`, perl, which
+    macOS has, stops a run and all it started at its bound; each page's run is given 300 s and twice what its page took
+    to build; and the gate prints what each page took, and that leg's last lines when it fails. Six gate cases, red
+    first, on bash 5 and on 3.2, macOS's. The gate passed whole here on it, with GFX-25 in the tree: 1,851 cases
+    natively, 1,896 in Firefox and 1,936 in Chrome for Testing, debug and release.
+  - **On `6abb67d` too:** the other 92 are line for line as before, GFX-25 having moved the loader's `src/`; and on
+    kama's newest `dev`, 0.9.1377 (`b3631af`), the package and its tests check OK and its 1,851 native debug cases pass.
+    Its release and its browser legs ran on 0.9.1370 alone.
+  - **`@kama/graphics` 0.2.0 is released** (kama-graphics `7bbc239`, tagged `v0.2.0`) by the Mac's session, on its own
+    gate at `70d0af8` in place of CI's macOS job, as the owner took it: all passed, on 0.9.1232 and on 0.9.1331, but for
+    the cube's web size there, 5,508 B over the pin's record, which the owner ruled does not block.
+  - **The owner has bought a second Mac mini,** a development machine and never a runner: either Mac runs a gate whose
+    macOS job GitHub drops for want of a machine. The new one needs AGENTS.kyoten.md § Build's "On macOS" first.
+  - **The readying:** nothing is running here. `../kg-mut` to `../kg-mut4` are detached at kama-graphics `6abb67d` and
+    `../ki-mut` to `../ki-mut4` at kama-image `cc62a74`, each clean, and `.scratch/kama-dev-src` is built at `b3631af`.
+    Every tree is clean and level with its origin but for the commits held, item 1 below. `.scratch/kg-tools/README.md`
+    says what this session added.
 - **Next here,** each the owner's first where it is a decision:
-  1. **kyoten's CI:** 52242904690 on `e3c1cf6`, the Windows box's, read as the work goes (its entry in § Where it stands
-     says how). No push lands while a run it would cancel is in progress; docs alone start none and cancel none. A leg
-     red for want of anisotropy goes to the owner before its case is skipped by name with a guard. One red on a
-     threshold alone is fixed by a push, each far row's spread read from its annotation;
-  2. **kama-graphics pushed, then 0.2.0 released.** Its 14 commits, to `482d423`, wait for the owner's word,
-     `@kama/image` 0.1.4 being in the registry and the whole gate passed. Then its CI, its date and its tag, and the
-     owner publishes it from the Mac, the registry holding 0.1.0. **In the same block on the Mac, Safari's run** of
-     `imagetests --page`: it has no headless mode, and Apple's own library decodes a JPEG there, so a sound file's
-     pixels may differ by a little, which is then a question for the owner;
+  1. **CI's 52386482622 on kama-graphics `6abb67d`,** the first bounded run on macOS, which had a machine for it. **Read
+     each job, not the run:** GitHub drops a macOS job 15 minutes in while the run still says in progress.
+     - Its macOS job's length and the seconds each page took say whether `70d0af8`'s 330 minutes can go back to 180. A
+       leg stopped at its bound (status 124) was stuck: its last lines say where, and a Mac repeats it.
+     - **Held on this machine, to be pushed:** kyoten's one commit, this record, which the owner left to this session's
+       first push, docs alone; and kama-graphics' two above `7bbc239`, for the next push there that is not docs alone,
+       since a workflow's change starts a run: `ci.yml`'s comment without its wrong reason, and in CHANGELOG what a
+       program written on 0.1.0 changes for 0.2.0.
+     - **Then the kama-graphics rows here,** `RenderInfo`'s counts and the normal map (4 and 5), are what is left of
+       this machine's own work, 0.2.0 being out;
+  2. **`boundedFor` in the other three packages:** `@kama/gpu`'s, `@kama/window`'s and `@kama/image`'s gates bound a
+     browser run with `timeout` alone, so on macOS not at all, as kama-graphics' did. Its function and its four cases
+     are copied to each, a push each at the owner's word. **On the Mac beside the next publish, Safari's run** of
+     kama-image's `imagetests --page`: it has no headless mode, and Apple's own library decodes a JPEG there, so a sound
+     file's pixels may differ by a little, which is then a question for the owner;
   3. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
-     each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90, kama's KR-595), and nothing until then;
+     each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90, kama's KR-595), and nothing until then: kama's `dev`
+     at `b3631af` has neither KR-595 nor KR-532's step 2, and the pin stays 0.9.1232. Its 0.9.1377 writes a generic's
+     body once something reaches it (KR-767, KY-100), to be measured at the next bump;
   4. **`RenderInfo`'s memory counts,** whether it gains three.js r187's `info.memory` (`Info.js:113-114`, every count
      it keeps, its active uniform buffers among them), which would catch one of `86f922f`'s three mutations not
      caught: the owner's, laid out with Godot's, Bevy's and Unity's read at source first;
   5. **the normal map,** the last of the maps glTF defines, its questions asked as it starts (below);
-  6. **the other 92, once kama-graphics' `src/` moves past `482d423`,** `node .scratch/kg-tools/corpus/run92.mjs` once
-     `kg-probe` is rebuilt on the tree, its tally held to 139 SAME and 53 DEPARTS or each change answered.
+  6. **the other 92, once kama-graphics' `src/` moves past `6abb67d`,** `node .scratch/kg-tools/corpus/run92.mjs` once
+     `kg-probe` is rebuilt on the tree, its tally held to 139 SAME and 53 DEPARTS or each change answered;
+  7. **kyoten's CI,** the Windows box's, read as the work goes: 52373438377 on `319b56a` passed in its eight jobs that
+     had a machine, macOS's part 3 among them, and GitHub dropped macOS's parts 1 and 2, which the next push that is not
+     docs alone runs, or a Mac. No push lands while a run it would cancel is in progress; docs alone start none and
+     cancel none. A leg red for want of anisotropy goes to the owner before its case is skipped by name with a guard.
+     One red on a threshold alone is fixed by a push, each far row's spread read from its annotation.
 
   **A kyoten gate run here** checks kama-graphics and kama-gpu out at `.siblings`' `90cba3f` and `62e1259` first,
   detached, as CI does, the Windows box having bumped kyoten to them (its 104th session). kama-graphics' own work stays
