@@ -3125,7 +3125,20 @@ package stays on kama 0.9.1136 for KAUD-22.
   curve may bend by an amount its point says, near FMOD Studio's; and a program sets a moving sound's velocity, and its
   listener's, each frame. **For KYR-15, that is the audio module's to fill** from the physics, or from a fixed step's move,
   so a game sets none itself, and a teleport is no burst of speed.
-- **Next there:** a curve's bent stretches, then a voice's speed, then sfx's uses.
+- **A curve's bent stretches built, test-first** (step 6d's fifth part, `151ab53`): each point says how the stretch after
+  it bends, from -1 to 1, 0 straight, so a falloff is one stretch where it took many points. 6 cases, forty voices at
+  random to the bit as by hand among them, and a golden; 36 mutations, all caught.
+- **A voice's speed built, test-first** (step 6e's second part, `0683c33`): `Emitter.setVelocity` and
+  `Mixer.setListenerVelocity`, which a program sets each frame, and two parameters a sound's curves read: how fast a
+  sound and the listener pass one another, and how fast the sound goes itself. 5 cases, a scene and a golden; 54
+  mutations, all caught. **For KYR-15:** the audio module fills both velocities, and an engine or tyres that rise with
+  speed are then a curve in the sound's data. Doppler, when it comes, reads the same velocities.
+- **The package's gate is green on this Mac on both,** 28 minutes in four parts at once, every line of
+  its last whole run and 197 new.
+- **CI on `0c804f5`:** Windows green; Linux red on one line, sfx's instructions, 0.08 % over their record, the named
+  values and the distance, direction and elevation, so it is the record now; macOS never ran, GitHub having no runner.
+- **Next there:** sfx's uses, a proposal prototyped and put to the owner: a send, the footsteps lowered by the shots, a
+  snapshot, parameters driven by a meter and named in data, and the walker's speed.
 
 **The Mac's session of 2026-12-23, its second, run on into 2026-12-26** (`@kama/audio`'s AUD-30, its second part's step
 5: the lower tier's effects decided, the stereo panner, the biquad filter, a bus's effects, the compressor and the
