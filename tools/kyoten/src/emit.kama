@@ -15,7 +15,7 @@
 // and may change in any release (rule 5).
 
 import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::records::ActionKind, Records, Family,
-         Component, Index, HandleField, typeCase, headerLine, identOf, childOf, heldHandles, handleTargets };
+         Component, Index, HandleField, typeCase, headerLine, identOf, childOf, heldHandles, handleTargets, drawnPartsRoot };
 
 export { actionsKama, prefabsStub, prefabsKama, actionListLines, viewNameLines };
 
@@ -245,7 +245,7 @@ fn string prefabsKama(const ref string game, const ref DynamicArray<Family> fami
     string exported = "";
     foreach (const ref Family f in families.iterConst()) {
         string ty = typeCase(s: f.ident());
-        exported = exported + ty + "Prefab, " + ty + "PrefabId, ";
+        exported = exported + ty + "Prefab, " + (f.isParts() ? "" : ty + "PrefabId, ");
         if (heldHandles(f: f, idx: idx)) { exported = exported + ty + "Targets, "; }
     }
     t = t + "export { " + exported + "Prefabs };\n";
@@ -276,7 +276,12 @@ fn string prefabsKama(const ref string game, const ref DynamicArray<Family> fami
             }
             t = t + "}\n";
         }
-        t = t + "\n// `" + f.root() + "`'s family: " + members + ".\n";
+        if (f.isParts()) {
+            t = t + "\n// The parts of the models placed whole that no record names and that " + (f.root() == drawnPartsRoot() ? "draw a mesh" : "draw nothing")
+                + ": a row the loader makes from a file's,\n// and no prefab of the game's (components § Decided, 2026-12-19, question 1).\n";
+        } else {
+            t = t + "\n// `" + f.root() + "`'s family: " + members + ".\n";
+        }
         t = t + (targeted ? "" : "@generate(of)\n") + "type value " + ty + "Prefab {\n";
         string params = "";
         string body = "";
@@ -297,6 +302,10 @@ fn string prefabsKama(const ref string game, const ref DynamicArray<Family> fami
             t = t + "    public " + ty + "Targets " + handleTargets() + ";\n\n";
             t = t + "    public ctor of(" + params + ") {" + body + " this." + handleTargets() + " = " + ty + "Targets.of(" + none + "); }\n";
         }
+        if (f.isParts()) {
+            t = t + "}\n";
+            continue;
+        }
         t = t + "}\n\n";
         t = t + "// Which prefab of `" + f.root() + "`'s family a value starts from: `" + f.root() + "` unless it says.\n";
         t = t + "@generate(Equatable)\ntype value " + ty + "PrefabId {\n";
@@ -316,6 +325,7 @@ fn string prefabsKama(const ref string game, const ref DynamicArray<Family> fami
     string ofParams = "";
     string ofBody = "";
     foreach (const ref Family f in families.iterConst()) {
+        if (f.isParts()) { continue; }
         string ty = typeCase(s: f.ident());
         string id = f.ident();
         t = t + "    DynamicArray<" + ty + "Prefab> of_" + id + " = DynamicArray.empty();\n";
@@ -324,6 +334,7 @@ fn string prefabsKama(const ref string game, const ref DynamicArray<Family> fami
     }
     t = t + "\n    public ctor of(" + ofParams + ") {" + ofBody + " }\n";
     foreach (const ref Family f in families.iterConst()) {
+        if (f.isParts()) { continue; }
         string ty = typeCase(s: f.ident());
         string id = f.ident();
         t = t + "\n    // A prefab of `" + f.root() + "`'s family, to start a new entity from.\n";

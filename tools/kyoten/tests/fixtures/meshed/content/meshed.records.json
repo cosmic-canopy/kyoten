@@ -1,8 +1,15 @@
-{ "app": { "start": ["camera", "sun", "barrel", "crate"] },
-  "prefabs": {
+{ "prefabs": {
     "barrel": { "WorldTransform": {}, "Mesh": { "model": "models/kit.glb", "mesh": "barrel" },
                 "note": "one of a .glb's meshes: no `Asset<Model>` names it and no processor reads models; no `Material`, so it is drawn in the file's own, a metal body and a red rim, 0.9 m across and 1.3 m tall, the engine's camera 4 m off" },
     "crate":  { "WorldTransform": { "position": { "y": -1.15 } }, "Mesh": { "model": "models/split.gltf", "mesh": "crate" },
-                "note": "one of a .gltf's meshes, under the barrel, a metre a side, drawn in the file's wood: the .gltf names its buffer, split.bin, and an image, look.png, each another file, which the world asks for with it and hands its reader once each is in; the three are modeled's, make_kit.py's --gltf --image look.png" } },
+                "note": "one of a .gltf's meshes, under the barrel, a metre a side, drawn in the file's wood: the .gltf names its buffer, split.bin, and an image, look.png, each another file, which the world asks for with it and hands its reader once each is in; the three are modeled's, make_kit.py's --gltf --image look.png" },
+    "house":  { "WorldTransform": { "position": { "z": 50 } }, "model": "models/house.glb", "Slide": {}, "Opener": { "door": "door" },
+                "note": "a model placed whole, make_kit.py's --house, behind the engine's camera: its first scene's parts, but the second `wall`, which it drops; its `door` a record names, so it is one with a `Latch`, which `Opener` reaches; its handle, under the door, no record names; and a `flag` of the house's own on the part with no name",
+                "children": {
+                  "door":   { "Latch": {} },
+                  "wall#2": null,
+                  "#1":     { "children": { "flag": { "new": true, "RelativeTransform": { "position": { "y": 0.3 } }, "Mesh": { "shape": "Box" }, "Material": {} } } } } },
+    "cottage": { "from": "house", "WorldTransform": { "position": { "z": 0 } }, "Slide": { "dx": 0.02 },
+                 "note": "a variant in front of the camera, sliding 0.02 m a step: its parts slide with it" } },
   "world": { "Environment": { "background": { "r": 0.1, "g": 0.3, "b": 0.7 } },
              "note": "a background of the world's own, so the frame's outline is what differs from it" } }

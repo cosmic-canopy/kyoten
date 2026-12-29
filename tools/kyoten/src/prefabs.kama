@@ -7,17 +7,24 @@
 //   components are those, with every component they require, through a chain. A requirement adds what the prefab
 //   lacks and never overwrites what it lists; one whose type elects no `default ctor` must be listed; and a prefab may
 //   not drop what its other components require.
+// - A model's part a record lays over (components § Decided, 2026-12-19, question 1) lists what its file gives it, its
+//   `RelativeTransform` and the `Mesh` it draws, before what its records do; and an entity placing a model whole needs a
+//   transform, which its parts are placed under.
 // - A family is a base prefab and every variant with the same components, directly or through a chain, and it has
 //   one generated type. A variant that adds or drops a component has its own.
+//
+// - The parts of a placed model that no record names share two families by what they hold, one that draws and one that does
+//   not (components § Decided, 2026-12-19, question 1), so a file of thousands is two tables and no code of its own.
 //
 // Requirements come from the game's own component records and its dependencies' alike, the engine's included: its `Mesh`
 // requires a `Transform` and a `Material` (rendering.md § Decided, 2026-11-27, step 9's kyoten half).
 
 import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::records::Store, kyoten::content::parentOf,
+         kyoten::content::placedModelName, PartHolders,
          kyoten::content::subjectOf, Records, PrefabDecl, CodeFile, Index, Refusals, fieldCase, isReserved, inModule,
-         lastOf, moduleOfPath, identOf };
+         lastOf, moduleOfPath, identOf, meshPath };
 
-export { Component, Family, resolveFamilies, spellingsOf, worldSpellingsOf, shownName, transformInterface, worldTransform,
+export { Component, Family, resolveFamilies, drawnPartsRoot, plainPartsRoot, familyFile, familySubject, spellingsOf, worldSpellingsOf, shownName, transformInterface, worldTransform,
          relativeTransform, isTransformKind, heldAs, childOf, colliderPath, bodyPath, shapeOfPath, bodyAbove };
 
 // A component as a prefab type holds it: its full path, its bare name, its field, and the component whose
@@ -43,18 +50,29 @@ type resource Component {
 
 // A family: its base entity, a prefab or a child by its path, its members (the base first, then the rest by name), and
 // its components by field. A child's family holds its link, `ChildOf`, which the loader fills and no prefab value
-// holds.
+// holds. A family of the parts no record names has no member, since no record makes one: it has the entities its parts hang
+// under, by their paths.
 type resource Family {
     string origin = "";
     DynamicArray<string> memberNames = DynamicArray.empty();
     DynamicArray<Component> parts = DynamicArray.empty();
+    DynamicArray<string> holderNames = DynamicArray.empty();
 
     public ctor make(string origin, DynamicArray<string> members, DynamicArray<Component> parts) {
         this.origin = give origin;
         this.memberNames = give members;
         this.parts = give parts;
     }
+    // The parts no record names that hold `parts`, each under one of `holders`.
+    public ctor ofParts(string origin, DynamicArray<string> holders, DynamicArray<Component> parts) {
+        this.origin = give origin;
+        this.holderNames = give holders;
+        this.parts = give parts;
+    }
 
+    // Whether it is of the parts no record names; and the entities they hang under, none for any other.
+    public const fn bool isParts() { return this.holderNames.length() > 0; }
+    public const fn const ref DynamicArray<string> holders() { return this.holderNames; }
     public const fn const ref string root() { return this.origin; }
     // The base's path as the generated names spell it, `player/head` as `player_head`.
     public const fn string ident() { return identOf(path: this.origin); }
@@ -65,6 +83,21 @@ type resource Family {
         foreach (const ref Component c in this.parts.iterConst()) { if (c.path() == childOf()) { return true; } }
         return false;
     }
+}
+
+// The two families of the parts no record names, by their roots: those that draw, and those that do not. Under the prefab a
+// placement of a model is made from, whose name no game's prefab takes, so neither is any entity's path.
+fn string drawnPartsRoot() { return placedModelName() + "/drawnPart"; }
+fn string plainPartsRoot() { return placedModelName() + "/part"; }
+
+// The file and the subject a refusal of what a family holds names: its base's, or for the parts no record names, that of the
+// first entity they hang under.
+fn string familyFile(const ref Records r, const ref Family f) {
+    return copy r.declOf(entity: f.isParts() ? f.holders()[0] : f.root()).where();
+}
+fn string familySubject(const ref Family f) {
+    if (!f.isParts()) { return subjectOf(path: f.root()); }
+    return "each part no record names of the model `" + f.holders()[0] + "` places";
 }
 
 // The refusal of a component its module does not export: the generated module imports every component, and kama
@@ -300,21 +333,49 @@ unsafe fn void requiredIn(const ref DynamicArray<CodeFile> files, const ref Inde
     }
 }
 
+// What each entity from `p`'s base to `p` itself adds and drops, laid over what the file of a model's part gives it. Each
+// of them is that part in its own prefab, where another file may give it other components, so what a base lists of it is
+// not what this one starts from.
+unsafe fn SortedMap<string, bool> partListed(const ref string p, const ref DynamicArray<string> given, const ref Records r,
+                                             const ref SortedMap<string, DynamicArray<string>> added,
+                                             const ref SortedMap<string, DynamicArray<string>> dropped) {
+    SortedMap<string, bool> s = SortedMap.empty();
+    foreach (const ref string c in given.iterConst()) { s.put(key: copy c, value: true); }
+    DynamicArray<string> chain = DynamicArray.empty();
+    string at = copy p;
+    while (!at.isEmpty() && !chain.contains(item: at)) {
+        chain.add(item: copy at);
+        at = copy r.declOf(entity: at).from();
+    }
+    isize i = chain.length();
+    while (i > 0) {
+        i = i - 1;
+        foreach (const ref string c in added.getRef(key: chain[i]).iterConst()) { s.put(key: copy c, value: true); }
+        foreach (const ref string c in dropped.getRef(key: chain[i]).iterConst()) { Optional<bool> was = s.remove(key: c); }
+    }
+    return s;
+}
+
 // An entity's listed components, by full path, sorted: what it starts from's, with its own added and its `null`s
-// dropped.
+// dropped; for a model's part, what its file gives it first.
 unsafe fn DynamicArray<string> listedOf(const ref string p, const ref Records r,
                                         const ref SortedMap<string, DynamicArray<string>> added,
                                         const ref SortedMap<string, DynamicArray<string>> dropped,
                                         ref SortedMap<string, DynamicArray<string>> memo) {
     if (memo.contains(key: p)) { return copy memo.getRef(key: p); }
     SortedMap<string, bool> s = SortedMap.empty();
-    string origin = copy r.declOf(entity: p).from();
-    if (!origin.isEmpty()) {
-        DynamicArray<string> inherited = listedOf(p: origin, r: r, added: added, dropped: dropped, memo: memo);
-        foreach (const ref string c in inherited.iterConst()) { s.put(key: copy c, value: true); }
+    DynamicArray<string> given = r.content().partComponents(entity: p);
+    if (given.length() > 0) {
+        s = partListed(p: p, given: given, r: r, added: added, dropped: dropped);
+    } else {
+        string origin = copy r.declOf(entity: p).from();
+        if (!origin.isEmpty()) {
+            DynamicArray<string> inherited = listedOf(p: origin, r: r, added: added, dropped: dropped, memo: memo);
+            foreach (const ref string c in inherited.iterConst()) { s.put(key: copy c, value: true); }
+        }
+        foreach (const ref string c in added.getRef(key: p).iterConst()) { s.put(key: copy c, value: true); }
+        foreach (const ref string c in dropped.getRef(key: p).iterConst()) { Optional<bool> was = s.remove(key: c); }
     }
-    foreach (const ref string c in added.getRef(key: p).iterConst()) { s.put(key: copy c, value: true); }
-    foreach (const ref string c in dropped.getRef(key: p).iterConst()) { Optional<bool> was = s.remove(key: c); }
     DynamicArray<string> made = DynamicArray.empty();
     foreach (string c in s) { made.add(item: give c); }
     memo.put(key: copy p, value: copy made);
@@ -326,12 +387,23 @@ unsafe fn DynamicArray<string> listedOf(const ref string p, const ref Records r,
 // A requirement of the transform's interface is met by either kind (components § Decided, 2026-12-10, question 2): on a
 // root, and on a child with no ancestor that has a transform, it adds the world kind, the one kind that fits; under an
 // ancestor that has one, `placedAbove`, both fit, so nothing is added and `unmet` gets the first component that needs it.
+// An entity that `places` a model whole needs one too, required by `model`.
 fn DynamicArray<string> closed(const ref DynamicArray<string> listed,
-                               const ref SortedMap<string, DynamicArray<string>> requires, const ref string placedAbove,
+                               const ref SortedMap<string, DynamicArray<string>> requires, bool places,
+                               const ref string placedAbove,
                                ref SortedMap<string, string> requiredBy, ref string unmet) {
     SortedMap<string, bool> have = SortedMap.empty();
     DynamicArray<string> queue = DynamicArray.empty();
     foreach (const ref string c in listed.iterConst()) { have.put(key: copy c, value: true); queue.add(item: copy c); }
+    if (places && !have.contains(key: worldTransform()) && !have.contains(key: relativeTransform())) {
+        if (placedAbove.isEmpty()) {
+            have.put(key: worldTransform(), value: true);
+            requiredBy.put(key: worldTransform(), value: "model");
+            queue.add(item: worldTransform());
+        } else {
+            unmet = "model";
+        }
+    }
     isize i = 0;
     while (i < queue.length()) {
         string c = copy queue[i];
@@ -385,10 +457,55 @@ fn string placedAncestor(const ref string entity, const ref SortedMap<string, Dy
     return "";
 }
 
-// The families the content's entities make, its prefabs and their children, refusing what does not resolve. A key that
+// A family's components, by field, from their full paths, `by` saying what required each that no record lists. Refused, naming
+// `subject` and `file`: two that would be one field, and one whose field is a reserved word.
+unsafe fn DynamicArray<Component> componentsOf(const ref DynamicArray<string> set, const ref SortedMap<string, string> by,
+                                               const ref string subject, const ref string file, const ref Index idx, ref Refusals no) {
+    SortedMap<string, string> byField = SortedMap.empty();
+    SortedMap<string, string> nameOf = SortedMap.empty();
+    foreach (const ref string path in set.iterConst()) {
+        string name = idx.nameAt(path: path);
+        string field = fieldCase(s: name);
+        if (byField.contains(key: field)) {
+            string other = copy byField.getRef(key: field);
+            no.add(where: file, what: "${subject} has two components named `${name}` (`${other}` and `${path}`), and how a prefab type spells two such fields is not decided yet: give one another name");
+            continue;
+        }
+        if (isReserved(s: field) || field == "of") {
+            no.add(where: file, what: "${subject}: component `${path}` would be the field `${field}`, a reserved word in kama or C: rename the type");
+            continue;
+        }
+        byField.put(key: copy field, value: copy path);
+        nameOf.put(key: copy field, value: give name);
+    }
+    DynamicArray<Component> parts = DynamicArray.empty();
+    foreach (string f in byField) {
+        string path = copy byField.getRef(key: f);
+        string requirer = by.contains(key: path) ? copy by.getRef(key: path) : "";
+        parts.add(item: Component.make(path: give path, name: copy nameOf.getRef(key: f), field: copy f, requiredBy: give requirer));
+    }
+    return parts;
+}
+
+// The family of the parts no record names under `holders` that hold `held` and what it requires, each a relative child.
+unsafe fn Family partsFamily(const ref string root, const ref DynamicArray<string> holders, const ref DynamicArray<string> held,
+                             const ref SortedMap<string, DynamicArray<string>> requires, const ref Records r, const ref Index idx,
+                             ref Refusals no) {
+    SortedMap<string, string> by = SortedMap.empty();
+    string unmet = "";
+    DynamicArray<string> set = closed(listed: held, requires: requires, places: false, placedAbove: holders[0], requiredBy: by, unmet: unmet);
+    set.add(item: childOf());
+    Family named = Family.ofParts(origin: copy root, holders: copy holders, parts: DynamicArray.empty());
+    DynamicArray<Component> parts = componentsOf(set: set, by: by, subject: familySubject(f: named), file: familyFile(r: r, f: named),
+                                                 idx: idx, no: no);
+    return Family.ofParts(origin: copy root, holders: copy holders, parts: give parts);
+}
+
+// The families the content's entities make, its prefabs and their children, and those of the parts no record names under
+// `holders`, refusing what does not resolve. A key that
 // does not resolve is left out and the rest go on, so one run names every problem; a refused run's families are not
 // used.
-unsafe fn DynamicArray<Family> resolveFamilies(const ref Records r, const ref Index idx, ref Refusals no) {
+unsafe fn DynamicArray<Family> resolveFamilies(const ref Records r, const ref Index idx, const ref PartHolders holders, ref Refusals no) {
     SortedMap<string, DynamicArray<string>> added = SortedMap.empty();
     SortedMap<string, DynamicArray<string>> dropped = SortedMap.empty();
     resolveOwn(r: r, idx: idx, added: added, dropped: dropped, no: no);
@@ -403,8 +520,8 @@ unsafe fn DynamicArray<Family> resolveFamilies(const ref Records r, const ref In
         SortedMap<string, string> by = SortedMap.empty();
         string above = placedAncestor(entity: p, sets: sets);
         string unmet = "";
-        DynamicArray<string> all = closed(listed: listed, requires: requires, placedAbove: above, requiredBy: by,
-                                          unmet: unmet);
+        DynamicArray<string> all = closed(listed: listed, requires: requires, places: r.content().saysModel(entity: p),
+                                          placedAbove: above, requiredBy: by, unmet: unmet);
         string file = copy r.declOf(entity: p).where();
         string subject = subjectOf(path: p);
         // A `null` drops nothing a remaining component requires (step 5.5's question 2).
@@ -424,7 +541,9 @@ unsafe fn DynamicArray<Family> resolveFamilies(const ref Records r, const ref In
         // one kind.
         if (!unmet.isEmpty()) {
             string needs = idx.nameAt(path: unmet);
-            no.add(where: file, what: "${subject} holds `${needs}`, which requires a transform, and two kinds fit: list `RelativeTransform` to move with `${above}`, or `WorldTransform` to stay where it is placed");
+            string why = unmet == "model" ? "places a model whole, whose parts are placed under it, so it needs a transform"
+                                          : "holds `" + needs + "`, which requires a transform";
+            no.add(where: file, what: "${subject} ${why}, and two kinds fit: list `RelativeTransform` to move with `${above}`, or `WorldTransform` to stay where it is placed");
         }
         bool relative = all.contains(item: relativeTransform());
         if (relative && above.isEmpty() && !parentOf(path: p).isEmpty()) {
@@ -462,30 +581,18 @@ unsafe fn DynamicArray<Family> resolveFamilies(const ref Records r, const ref In
     foreach (string root in membersOf) {
         string file = copy r.declOf(entity: root).where();
         string subject = subjectOf(path: root);
-        SortedMap<string, string> byField = SortedMap.empty();
-        SortedMap<string, string> nameOf = SortedMap.empty();
-        foreach (const ref string path in sets.getRef(key: root).iterConst()) {
-            string name = idx.nameAt(path: path);
-            string field = fieldCase(s: name);
-            if (byField.contains(key: field)) {
-                string other = copy byField.getRef(key: field);
-                no.add(where: file, what: "${subject} has two components named `${name}` (`${other}` and `${path}`), and how a prefab type spells two such fields is not decided yet: give one another name");
-                continue;
-            }
-            if (isReserved(s: field) || field == "of") {
-                no.add(where: file, what: "${subject}: component `${path}` would be the field `${field}`, a reserved word in kama or C: rename the type");
-                continue;
-            }
-            byField.put(key: copy field, value: copy path);
-            nameOf.put(key: copy field, value: give name);
-        }
-        DynamicArray<Component> parts = DynamicArray.empty();
-        foreach (string f in byField) {
-            string path = copy byField.getRef(key: f);
-            string by = requirers.getRef(key: root).contains(key: path) ? copy requirers.getRef(key: root).getRef(key: path) : "";
-            parts.add(item: Component.make(path: give path, name: copy nameOf.getRef(key: f), field: copy f, requiredBy: give by));
-        }
+        DynamicArray<Component> parts = componentsOf(set: sets.getRef(key: root), by: requirers.getRef(key: root), subject: subject,
+                                                     file: file, idx: idx, no: no);
         families.add(item: Family.make(origin: copy root, members: copy membersOf.getRef(key: root), parts: give parts));
+    }
+    DynamicArray<string> held = DynamicArray.empty();
+    held.add(item: relativeTransform());
+    if (holders.plain().length() > 0) {
+        families.add(item: partsFamily(root: plainPartsRoot(), holders: holders.plain(), held: held, requires: requires, r: r, idx: idx, no: no));
+    }
+    if (holders.drawn().length() > 0) {
+        held.add(item: meshPath());
+        families.add(item: partsFamily(root: drawnPartsRoot(), holders: holders.drawn(), held: held, requires: requires, r: r, idx: idx, no: no));
     }
     return families;
 }

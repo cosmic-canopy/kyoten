@@ -1,0 +1,1 @@
+{ "app": { "start": ["camera", "sun", "barrel", "crate", "house"] } }

@@ -1,10 +1,58 @@
 // A `Mesh` drawing one of a model's meshes in a game whose records name no `Asset<Model>` and whose processors read no
 // models (content-delivery-tool.md § Decided, 2026-12-23, question 41): the world keeps a store of models for the
 // `Mesh` alone, and the entity appears once its model is held. A processor says what it draws.
+//
+// And a model placed whole (components § Decided, 2026-12-19, question 1): its root slid, its door turned on its latch, and
+// where each of its parts is, one a record names or none does alike.
 
-import { core::println, kyoten::frame::Mesh, kyoten::frame::MeshSource };
+import { core::println, std::math::F32Quat, std::math::F32Vec3, std::math::floor, kyoten::frame::Handle, kyoten::world::CurrentValue,
+         kyoten::frame::Mesh, kyoten::frame::MeshSource, kyoten::world::RelativeTransform, kyoten::world::WorldTransform };
 
-export { showSource };
+export { showSource, Slide, Latch, Opener, slide, openLatch, showPart, showDoor };
+
+@generate(Serializable, Deserializable)
+type value Slide {
+    @field public float32 dx = 0.0;
+    public default ctor make() { }
+}
+
+@generate(Serializable, Deserializable)
+type value Latch {
+    @field public bool open = false;
+    public default ctor make() { }
+}
+
+@generate(Serializable, Deserializable)
+type value Opener {
+    @field public Handle door = Handle.none();
+    public default ctor make() { }
+}
+
+fn void slide(ref WorldTransform t, const ref Slide s) {
+    if (s.dx != 0.0) { t.position.x = t.position.x + s.dx; }
+}
+
+// A quarter turn about y as the world starts.
+fn void openLatch(ref RelativeTransform t, ref Latch l) {
+    if (l.open) { return; }
+    t.rotation = F32Quat.fromAxisAngle(axis: F32Vec3.unitY(), rad: 1.5707964);
+    l.open = true;
+}
+
+fn int32 cm(float32 metres) { return cast<int32>(floor(x: metres * 100.0 + 0.5)); }
+
+fn void showPart(const ref RelativeTransform t) {
+    F32Vec3 at = t.world().position();
+    int32 x = cm(metres: at.x);
+    int32 y = cm(metres: at.y);
+    int32 z = cm(metres: at.z);
+    println(s: "meshed: a part at ${x} ${y} ${z}");
+}
+
+fn void showDoor(const ref Opener o, const ref CurrentValue<Latch> latches) {
+    int32 open = match (latches.get(of: o.door)) { case Here(value: l): l.open ? 1 : 0; case Gone: -1; case Unloaded: -2; };
+    println(s: "meshed: the door is ${open}");
+}
 
 // What a `Mesh` draws: a shape, or the mesh at a place in a model's file.
 fn void showSource(const ref Mesh m) {

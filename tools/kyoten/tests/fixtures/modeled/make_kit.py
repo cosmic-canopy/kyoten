@@ -1,6 +1,6 @@
 """Writes a GLB of our own (no third-party file): a kit of named meshes.
 
-    python -I make_kit.py <out.glb> [--grid N] [--gltf] [--image NAME] [--twice]
+    python -I make_kit.py <out.glb> [--grid N] [--gltf] [--image NAME] [--twice] [--house]
 
 - "crate": a unit box, one primitive, material "wood";
 - "barrel": two primitives, a box body (material "metal") and a thin lid (material "rim");
@@ -12,6 +12,9 @@
 - with --image NAME, and --gltf, writes NAME beside it too, a 1 x 1 PNG, which "wood" reads as its base colour map,
   so the .gltf names a buffer and an image, each another file (kyoten's content-delivery-tool.md § Decided, 2026-12-22,
   question 37);
+- with --house, a house in place of the kit, whose nodes are a tree: two parts of one name, `wall`; a `door` with a `handle`
+  under it; one with no name holding a `Lock.01`; one whose name holds a `/`; a lamp's and a camera's, which draw nothing;
+  and a second scene, `Night`, a `moon` with a `socket` under it that draws nothing, and a `star` under that;
 - with --twice, names the plank `crate` too, a mesh name the file holds twice, which a record cannot place.
 
 Positions and normals are float32, indices uint32. Each mesh has a node of its own name in scene 0.
@@ -128,6 +131,14 @@ def main():
     ]
     if twice:
         meshes[2]["name"] = "crate"
+    if "--house" in args:
+        b = Builder()
+        meshes = [
+            {"name": "post", "primitives": [b.primitive(box(0.1, 1.2, 0.1), 0)]},
+            {"name": "door", "primitives": [b.primitive(box(0.5, 0.9, 0.05), 2)]},
+            {"name": "knob", "primitives": [b.primitive(box(0.1, 0.1, 0.1), 1)]},
+            {"name": "slab", "primitives": [b.primitive(box(1.8, 0.1, 0.4), 0)]},
+        ]
     if n:
         meshes.append({"name": "ground", "primitives": [b.primitive(grid(n), 0)]})
     while len(b.bin) % 4:
@@ -144,6 +155,25 @@ def main():
         "bufferViews": b.views,
         "buffers": [{"byteLength": len(b.bin)}],
     }
+    if "--house" in args:
+        doc["extensionsUsed"] = ["KHR_lights_punctual"]
+        doc["extensions"] = {"KHR_lights_punctual": {"lights": [{"type": "point", "intensity": 40.0}]}}
+        doc["cameras"] = [{"type": "perspective", "perspective": {"yfov": 0.8, "znear": 0.1}}]
+        doc["nodes"] = [
+            {"name": "wall", "mesh": 0, "translation": [-0.8, 0.0, 0.0]},
+            {"name": "wall", "mesh": 0, "translation": [0.8, 0.0, 0.0]},
+            {"name": "door", "mesh": 1, "translation": [0.0, -0.15, 0.0], "children": [3]},
+            {"name": "handle", "mesh": 2, "translation": [0.2, 0.0, 0.1]},
+            {"translation": [0.0, 0.7, 0.0], "children": [5]},
+            {"name": "Lock.01", "mesh": 2, "translation": [0.0, 0.1, 0.0]},
+            {"name": "roof/top", "mesh": 3, "translation": [0.0, 0.65, 0.0]},
+            {"name": "Lamp", "translation": [0.0, 0.5, 0.0], "extensions": {"KHR_lights_punctual": {"light": 0}}},
+            {"name": "Eye", "translation": [0.0, 0.0, 2.0], "camera": 0},
+            {"name": "moon", "mesh": 2, "translation": [0.0, 1.0, 0.0], "children": [10]},
+            {"name": "socket", "translation": [0.0, 1.0, 0.0], "children": [11]},
+            {"name": "star", "mesh": 2, "translation": [0.0, 1.0, 0.0]},
+        ]
+        doc["scenes"] = [{"name": "Day", "nodes": [0, 1, 2, 4, 6, 7, 8]}, {"name": "Night", "nodes": [9]}]
     if as_gltf:
         stem = out[:-5] if out.endswith(".gltf") else out
         name = stem.replace("\\", "/").split("/")[-1] + ".bin"

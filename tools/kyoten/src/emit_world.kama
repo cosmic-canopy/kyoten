@@ -19,7 +19,7 @@
 // the generator writes into a game's namespace has an underscore (`table_cube`, `pass_update`, `run_cube_turn`), which
 // no record's name has, so none can meet one a game chose.
 
-import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::records::Phase, Family, Component,
+import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::records::Phase, kyoten::content::parentOf, TableRows, Family, Component,
          Schedule, Processor, Group, Param, Access, Index, AssetField, headerLine, typeCase, lastOf, heldAs,
          worldTransform, childOf, relativeTransform, transformInterface, isTransformKind, colliderPath, soundQueueField,
          soundFilesField, askedSounds, soundsPass, heardPlace, heardAt, asksIn, soundPassImports, soundWorldImports, soundsKama,
@@ -499,8 +499,33 @@ fn string previousColumn(const ref string field) { return "previous_" + field; }
 // type's name does, so this one never meets a component's.
 fn string handleColumn() { return "entity_handle"; }
 
+// A chunk of a placed model's parts: the depth of its rows below their entities. An underscore, as the handle column's.
+fn string partDepth() { return "part_depth"; }
+
+// Whether a family's table is counted in its rows a chunk, more than one chunk's to know by the count alone: a family of
+// parts, whose chunks hold one depth each, or one the records place more than one row of.
+fn bool sizedByRows(const ref Family f, const ref TableRows placed) {
+    if (f.isParts()) { return true; }
+    DynamicArray<isize> counts = placed.of(root: f.root());
+    return counts.length() > 0 && counts[0] > 1;
+}
+
+// How many chunks a family's table has, as the world makes it (components § Decided, 2026-12-28, question 58): as many as
+// the rows the records place fill, one at least, and for a family of parts, as many as each depth's fill.
+fn string chunksOf(const ref string game, const ref Family f, const ref TableRows placed, const ref ImportSet imports) {
+    if (!sizedByRows(f: f, placed: placed)) { return "1"; }
+    string t = "";
+    foreach (isize n in placed.of(root: f.root())) {
+        if (n == 0) { continue; }
+        t = t + (t.isEmpty() ? "" : " + ") + imports.nameOf(path: "kyoten::world::ChunkSize") + "::chunksFor(rows: ${n}, perChunk: "
+            + imports.nameOf(path: inRoot(game: game, name: rowsName(f: f))) + ")";
+    }
+    if (t.isEmpty()) { return "1"; }
+    return t;
+}
+
 fn string tablesKama(const ref string game, const ref DynamicArray<Family> families, const ref Schedule s,
-                     const ref SortedMap<string, bool> reserving) {
+                     const ref SortedMap<string, bool> reserving, const ref TableRows placed) {
     ImportSet imports = ImportSet.make(module: copy game);
     foreach (const ref Family f in families.iterConst()) {
         imports.declare(name: chunkType(f: f));
@@ -556,6 +581,7 @@ fn string tablesKama(const ref string game, const ref DynamicArray<Family> famil
     foreach (const ref Family f in families.iterConst()) {
         exported = exported.isEmpty() ? "" : exported + ", ";
         exported = exported + chunkType(f: f) + ", " + tableType(f: f);
+        if (sizedByRows(f: f, placed: placed)) { exported = exported + ", " + rowsName(f: f); }
     }
     if (!exported.isEmpty()) { t = t + "export { " + exported + " };\n"; }
     foreach (const ref Family f in families.iterConst()) {
@@ -586,6 +612,11 @@ fn string tablesKama(const ref string game, const ref DynamicArray<Family> famil
         t = t + "    public " + inlineArray + "<" + handle + ">#(" + rows + ") " + handleColumn() + " = " + inlineArray + ".empty();\n";
         t = t + "    // Its rows as of the last render list: the rows past them entered since (step 9).\n";
         t = t + "    public int32 " + listedRows() + " = 0;\n";
+        if (f.isParts()) {
+            t = t + "    // How many parts deep its rows are below their entities, counted from 1, the same for each: a chunk takes the\n";
+            t = t + "    // depth of its first row, so the world places the parts of one depth after those of the one above.\n";
+            t = t + "    public int32 " + partDepth() + " = 0;\n";
+        }
         if (relative) {
             t = t + "    // The step the end-of-step pass last wrote a row's world place at, -1 never: what the chains below it read.\n";
             t = t + "    public int64 " + placedStep() + " = -1;\n";
@@ -619,14 +650,18 @@ fn string tablesKama(const ref string game, const ref DynamicArray<Family> famil
         // A family that places a handle reserved before its tree's rows (components § Decided, 2026-12-13, question 2)
         // also adds a row at that handle, `addAs`.
         DynamicArray<bool> forms = DynamicArray.empty();
-        forms.add(item: false);
+        if (!f.isParts()) { forms.add(item: false); }
         if (reserving.contains(key: f.root())) { forms.add(item: true); }
         foreach (const ref bool reserved in forms.iterConst()) {
             string link = f.linked() ? ", " + imports.nameOf(path: childOf()) + " link" : "";
             if (reserved) {
                 t = t + "\n    // A row from a prefab's values at `who`, a handle reserved before its tree's rows were made, placed now, or none\n";
                 t = t + "    // when every chunk is full, `who` left reserved and gone: the budget refuses (components § Decided, question 6)" + (f.linked() ? "; a\n    // child's link beside them.\n" : ".\n");
-                t = t + "    public fn Optional<" + handle + "> addAs(ref " + lookupType + " lookup, " + handle + " who, int32 table, " + prefabType(f: f) + " row" + link + ") {\n";
+                if (f.isParts()) {
+                    t = t + "    // `depth` is how many parts deep it is below its entity: a chunk holding rows of that depth takes it, or an empty one.\n";
+                }
+                t = t + "    public fn Optional<" + handle + "> addAs(ref " + lookupType + " lookup, " + handle + " who, int32 table, "
+                    + (f.isParts() ? "int32 depth, " : "") + prefabType(f: f) + " row" + link + ") {\n";
             } else {
                 t = t + "    // A row from a prefab's values, with the handle the lookup issues at its place, or none when every chunk is\n";
                 t = t + "    // full: the budget refuses (components § Decided, question 6)" + (f.linked() ? "; a child's link beside them.\n" : ".\n");
@@ -635,7 +670,12 @@ fn string tablesKama(const ref string game, const ref DynamicArray<Family> famil
             t = t + "        isize k = 0;\n";
             t = t + "        while (k < this.chunks.length()) {\n";
             t = t + "            isize n = this.chunks[k]." + handleColumn() + ".length();\n";
-            t = t + "            if (n < cast<isize>(" + rows + ")) {\n";
+            if (f.isParts()) {
+                t = t + "            if (n < cast<isize>(" + rows + ") && (n == 0 || this.chunks[k]." + partDepth() + " == depth)) {\n";
+                t = t + "                this.chunks[k]." + partDepth() + " = depth;\n";
+            } else {
+                t = t + "            if (n < cast<isize>(" + rows + ")) {\n";
+            }
             if (reserved) {
                 t = t + "                lookup.place(who: who, at: " + place + ".of(table: table, chunk: cast<int32>(k), row: cast<int32>(n)));\n";
             } else {
@@ -1341,7 +1381,7 @@ fn string processorBlock(const ref Processor p, const ref DynamicArray<Family> f
 }
 
 fn string passesKama(const ref string game, const ref DynamicArray<Family> families, const ref Schedule s,
-                     bool hasActions) {
+                     bool hasActions, const ref TableRows placed) {
     string worldType = worldTypeName();
     string actionsPath = game + "::generated::Actions";
     ImportSet imports = ImportSet.make(module: copy game);
@@ -1461,7 +1501,7 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
     foreach (const ref Processor p in s.processors().iterConst()) {
         imports.addAs(path: p.path(), alias: runName(path: p.path()));
     }
-    ImportSet worldNames = worldImports(game: game, families: families, s: s);
+    ImportSet worldNames = worldImports(game: game, families: families, s: s, placed: placed);
     string rateType = imports.nameOf(path: "kyoten::frame::Rate");
     string timeType = imports.nameOf(path: "kyoten::frame::Time");
     string handoffType = imports.nameOf(path: "kyoten::frame::Handoff");
@@ -1766,8 +1806,16 @@ fn DynamicArray<bool> noFamilies(isize n) {
     return flags;
 }
 
-// Whether family `lower` sits below family `upper`: one of its members a descendant of one of upper's, by path.
+// Whether family `lower` sits below family `upper`: one of its members a descendant of one of upper's, by path. The parts
+// no record names sit below each entity they hang under and each above it, and those of one family below the other's.
 fn bool sitsBelow(const ref Family upper, const ref Family lower) {
+    if (upper.isParts()) { return lower.isParts(); }
+    foreach (const ref string h in lower.holders().iterConst()) {
+        foreach (const ref string a in upper.members().iterConst()) {
+            string parent = a + "/";
+            if (h == a || h.startsWith(prefix: parent)) { return true; }
+        }
+    }
     foreach (const ref string m in lower.members().iterConst()) {
         foreach (const ref string a in upper.members().iterConst()) {
             string parent = a + "/";
@@ -1942,6 +1990,79 @@ fn isize depthOf(const ref string path) {
     return n;
 }
 
+// How many links up an entity's nearest ancestor with a transform may be: as many as the deepest entity of the content's is
+// deep, or, for a part no record names, one more than the entity it hangs under.
+fn isize climbOf(const ref DynamicArray<Family> families) {
+    isize most = 0;
+    foreach (const ref Family f in families.iterConst()) {
+        foreach (const ref string m in f.members().iterConst()) { isize d = depthOf(path: m); if (d > most) { most = d; } }
+        foreach (const ref string h in f.holders().iterConst()) { isize d = depthOf(path: h) + 1; if (d > most) { most = d; } }
+    }
+    return most;
+}
+
+// Whether any family is of the parts no record names.
+fn bool anyParts(const ref DynamicArray<Family> families) {
+    foreach (const ref Family f in families.iterConst()) { if (f.isParts()) { return true; } }
+    return false;
+}
+
+// The families whose places the parts no record names are composed under, by their index: of each entity such a part hangs
+// under, its own where it holds a transform, else its nearest ancestor's that does.
+fn DynamicArray<isize> aboveParts(const ref DynamicArray<Family> families) {
+    SortedMap<int64, bool> found = SortedMap.empty();
+    foreach (const ref Family f in families.iterConst()) {
+        foreach (const ref string h in f.holders().iterConst()) {
+            string at = copy h;
+            while (!at.isEmpty()) {
+                isize i = 0;
+                bool here = false;
+                while (i < families.length() && !here) {
+                    bool holds = !columnOf(f: families[i], path: worldTransform()).isEmpty() || isRelative(f: families[i]);
+                    if (holds && families[i].members().contains(item: at)) { found.put(key: cast<int64>(i), value: true); here = true; }
+                    i = i + 1;
+                }
+                if (here) { break; }
+                at = parentOf(path: at);
+            }
+        }
+    }
+    DynamicArray<isize> made = DynamicArray.empty();
+    foreach (int64 i in found) { made.add(item: cast<isize>(i)); }
+    return made;
+}
+
+// The lines that place one chunk's rows, chunk `k<round>` of `f`'s table, each where its own value or its ancestor's moved at
+// the step.
+fn string placedRows(const ref Family f, isize round, const ref ImportSet imports, const ref string pad) {
+    string place = imports.nameOf(path: "kyoten::frame::WorldPlace");
+    string placeChild = imports.nameOf(path: "kyoten::world::placeChild");
+    string column = columnOf(f: f, path: relativeTransform());
+    string link = columnOf(f: f, path: childOf());
+    string i = "i${round}";
+    string chunk = "w." + tableField(f: f) + ".chunks[k${round}]";
+    string t = "";
+    t = t + pad + "bool own${round} = " + chunk + "." + stampOf(field: column) + ".newest() == step;\n";
+    t = t + pad + "isize " + i + " = 0;\n";
+    t = t + pad + "while (" + i + " < " + chunk + "." + handleColumn() + ".length()) {\n";
+    t = t + pad + "    bool moved${round} = own${round};\n";
+    t = t + pad + "    uint32 cuts${round} = 0;\n";
+    t = t + pad + "    Optional<" + place + "> under${round} = " + placeAbove() + "(w: w, parent: " + chunk + "." + link + "[" + i
+                + "].parent(), step: step, moved: moved${round}, cuts: cuts${round});\n";
+    t = t + pad + "    match (under${round}) {\n";
+    t = t + pad + "        case Some(value: p): {\n";
+    t = t + pad + "            if (moved${round}) {\n";
+    t = t + pad + "                " + placeChild + "(child: " + chunk + "." + column + "[" + i + "], under: p, cuts: cuts${round});\n";
+    t = t + pad + "                " + chunk + "." + placedStep() + " = step;\n";
+    t = t + pad + "            }\n";
+    t = t + pad + "        }\n";
+    t = t + pad + "        case None: { }\n";
+    t = t + pad + "    };\n";
+    t = t + pad + "    " + i + " = " + i + " + 1;\n";
+    t = t + pad + "}\n";
+    return t;
+}
+
 // The pass and its finder. `place_above` follows a child's link to its nearest ancestor that has a transform, past any
 // with none, gives its root's cut count, and says whether that ancestor's place moved at the step: a world transform's
 // column handed to a writer at it, or a relative one placed by this pass at it. `pass_place` places each relative child
@@ -1957,10 +2078,7 @@ fn string placeKama(const ref DynamicArray<Family> families, const ref ImportSet
     string place = imports.nameOf(path: "kyoten::frame::WorldPlace");
     string at = imports.nameOf(path: "kyoten::world::Place");
     string placeChild = imports.nameOf(path: "kyoten::world::placeChild");
-    isize deepest = 0;
-    foreach (const ref Family f in families.iterConst()) {
-        foreach (const ref string m in f.members().iterConst()) { isize d = depthOf(path: m); if (d > deepest) { deepest = d; } }
-    }
+    isize deepest = climbOf(families: families);
     string t = "\n// The world place a child's own value is composed under, its nearest ancestor's that has a transform, found through\n";
     t = t + "// its link and past an ancestor with none through that one's; `cuts` its root's cut count, and `moved` set when that\n";
     t = t + "// place moved at `step`. None when no ancestor has one, which the build refuses for a relative child.\n";
@@ -2024,45 +2142,73 @@ fn string placeKama(const ref DynamicArray<Family> families, const ref ImportSet
             if (!here) { continue; }
             round = round + 1;
             string k = "k${round}";
-            string i = "i${round}";
-            string chunk = "w." + tableField(f: families[member]) + ".chunks[" + k + "]";
-            string link = columnOf(f: families[member], path: childOf());
-            string guard = "chains == 0";
-            isize s = 0;
-            while (s < sets.length()) {
-                isize number = s + 1;
-                if (sets[s][member]) { guard = guard + " || chains == ${number}"; }
-                s = s + 1;
-            }
+            string guard = chainsOf(sets: sets, member: member);
             t = t + "    // `" + families[member].root() + "`'s family, at depth ${d}\n";
             t = t + "    if (" + guard + ") {\n";
             t = t + "        isize " + k + " = 0;\n";
             t = t + "        while (" + k + " < w." + tableField(f: families[member]) + ".chunks.length()) {\n";
-            t = t + "            bool own${round} = " + chunk + "." + stampOf(field: column) + ".newest() == step;\n";
-            t = t + "            isize " + i + " = 0;\n";
-            t = t + "            while (" + i + " < " + chunk + "." + handleColumn() + ".length()) {\n";
-            t = t + "                bool moved${round} = own${round};\n";
-            t = t + "                uint32 cuts${round} = 0;\n";
-            t = t + "                Optional<" + place + "> under${round} = " + placeAbove() + "(w: w, parent: " + chunk + "." + link + "[" + i
-                + "].parent(), step: step, moved: moved${round}, cuts: cuts${round});\n";
-            t = t + "                match (under${round}) {\n";
-            t = t + "                    case Some(value: p): {\n";
-            t = t + "                        if (moved${round}) {\n";
-            t = t + "                            " + placeChild + "(child: " + chunk + "." + column + "[" + i + "], under: p, cuts: cuts${round});\n";
-            t = t + "                            " + chunk + "." + placedStep() + " = step;\n";
-            t = t + "                        }\n";
-            t = t + "                    }\n";
-            t = t + "                    case None: { }\n";
-            t = t + "                };\n";
-            t = t + "                " + i + " = " + i + " + 1;\n";
-            t = t + "            }\n";
+            t = t + placedRows(f: families[member], round: round, imports: imports, pad: "            ");
             t = t + "            " + k + " = " + k + " + 1;\n";
             t = t + "        }\n";
             t = t + "    }\n";
         }
         d = d + 1;
     }
+    if (anyParts(families: families)) { t = t + placedParts(families: families, sets: sets, imports: imports, round: round); }
     t = t + "}\n";
+    return t;
+}
+
+// When the pass places family `member`'s rows: at the step's end, and over each set of families that holds it.
+fn string chainsOf(const ref DynamicArray<DynamicArray<bool>> sets, isize member) {
+    string guard = "chains == 0";
+    for (isize s = 0; s < sets.length(); s = s + 1) {
+        isize number = s + 1;
+        if (sets[s][member]) { guard = guard + " || chains == ${number}"; }
+    }
+    return guard;
+}
+
+// The pass's last lines: the parts no record names, after every entity they may hang under, by how deep they are below it,
+// each chunk holding one depth's, as flecs groups its tables by depth. How deep a file goes is known as it is placed, so
+// the depths are walked as the world runs; and where nothing they are composed under moved, nor a part's own value, no part
+// is looked at, however many there are.
+fn string placedParts(const ref DynamicArray<Family> families, const ref DynamicArray<DynamicArray<bool>> sets,
+                      const ref ImportSet imports, isize round) {
+    string t = "    // The parts no record names of the models placed whole, a depth below their entities after the one above it, where\n";
+    t = t + "    // something they are composed under moved, or one's own value did.\n";
+    t = t + "    bool stirred = false;\n";
+    t = t + "    int32 deepest = 0;\n";
+    foreach (isize a in aboveParts(families: families)) {
+        string column = columnOf(f: families[a], path: worldTransform());
+        string moved = column.isEmpty() ? "c." + placedStep() + " == step" : "c." + stampOf(field: column) + ".newest() == step";
+        t = t + "    foreach (const ref " + chunkType(f: families[a]) + " c in w." + tableField(f: families[a]) + ".chunks.iterConst()) { if (" + moved
+            + ") { stirred = true; } }\n";
+    }
+    foreach (const ref Family f in families.iterConst()) {
+        if (!f.isParts()) { continue; }
+        t = t + "    foreach (const ref " + chunkType(f: f) + " c in w." + tableField(f: f) + ".chunks.iterConst()) {\n";
+        t = t + "        if (c." + stampOf(field: columnOf(f: f, path: relativeTransform())) + ".newest() == step) { stirred = true; }\n";
+        t = t + "        if (c." + partDepth() + " > deepest) { deepest = c." + partDepth() + "; }\n";
+        t = t + "    }\n";
+    }
+    t = t + "    int32 depth = 1;\n";
+    t = t + "    while (stirred && depth <= deepest) {\n";
+    isize n = round;
+    for (isize m = 0; m < families.length(); m = m + 1) {
+        if (!families[m].isParts()) { continue; }
+        n = n + 1;
+        string table = "w." + tableField(f: families[m]) + ".chunks";
+        t = t + "        isize k${n} = 0;\n";
+        t = t + "        while (k${n} < " + table + ".length() && (" + chainsOf(sets: sets, member: m) + ")) {\n";
+        t = t + "            if (" + table + "[k${n}]." + partDepth() + " == depth) {\n";
+        t = t + placedRows(f: families[m], round: n, imports: imports, pad: "                ");
+        t = t + "            }\n";
+        t = t + "            k${n} = k${n} + 1;\n";
+        t = t + "        }\n";
+    }
+    t = t + "        depth = depth + 1;\n";
+    t = t + "    }\n";
     return t;
 }
 
@@ -2081,10 +2227,7 @@ fn string shownKama(const ref DynamicArray<Family> families, const ref Schedule 
     string worldKind = imports.nameOf(path: worldTransform());
     string blendCall = imports.nameOf(path: "kyoten::frame::blended");
     bool worldBlends = s.blends(path: worldTransform());
-    isize deepest = 0;
-    foreach (const ref Family f in families.iterConst()) {
-        foreach (const ref string m in f.members().iterConst()) { isize d = depthOf(path: m); if (d > deepest) { deepest = d; } }
-    }
+    isize deepest = climbOf(families: families);
     string t = "\n// The world place a relative child's own value is composed under at the frame's time `at`, its nearest ancestor's that\n";
     t = t + "// has a transform, found through its link and past an ancestor with none; `cuts` its root's cut count, and `moved`\n";
     t = t + "// set when that place changed since the last list, which drew at step `last`: a world transform's handed to a writer\n";
@@ -2144,6 +2287,93 @@ fn string shownKama(const ref DynamicArray<Family> families, const ref Schedule 
     return t;
 }
 
+// The lines that place one chunk's rows at the frame's time, chunk `k<round>` of `f`'s table, each where its chain changed.
+fn string shownRowsIn(const ref Family f, const ref Schedule s, isize round, const ref ImportSet imports, const ref string pad) {
+    string relativeKind = imports.nameOf(path: relativeTransform());
+    string place = imports.nameOf(path: "kyoten::frame::WorldPlace");
+    string blendCall = imports.nameOf(path: "kyoten::frame::blended");
+    bool blends = s.blends(path: relativeTransform());
+    string column = columnOf(f: f, path: relativeTransform());
+    string i = "i${round}";
+    string chunk = "w." + tableField(f: f) + ".chunks[k${round}]";
+    string stamp = chunk + "." + stampOf(field: column);
+    string link = columnOf(f: f, path: childOf());
+    string t = "";
+    t = t + pad + "isize entering${round} = cast<isize>(" + chunk + "." + listedRows() + ");\n";
+    t = t + pad + "bool own${round} = whole || " + stamp + ".newest() > last || " + stamp + ".blendAt(at: w." + listedAt() + ") < 1.0;\n";
+    t = t + pad + "float32 alpha${round} = " + stamp + ".blendAt(at: at);\n";
+    t = t + pad + "isize " + i + " = 0;\n";
+    t = t + pad + "while (" + i + " < " + chunk + "." + handleColumn() + ".length()) {\n";
+    t = t + pad + "    bool moved${round} = own${round} || " + i + " >= entering${round};\n";
+    t = t + pad + "    uint32 cuts${round} = 0;\n";
+    t = t + pad + "    Optional<" + place + "> under${round} = " + shownAbove() + "(w: w, parent: " + chunk + "." + link + "[" + i
+                + "].parent(), at: at, last: last, list: list, moved: moved${round}, cuts: cuts${round});\n";
+    t = t + pad + "    match (under${round}) {\n";
+    t = t + pad + "        case Some(value: p): {\n";
+    t = t + pad + "            if (moved${round}) {\n";
+    if (blends) {
+        t = t + pad + "                " + relativeKind + " shown${round} = " + blendCall + "::<" + relativeKind + ">(from: " + chunk + "."
+                    + previousColumn(field: column) + "[" + i + "], to: " + chunk + "." + column + "[" + i + "], at: alpha${round}, zoneSize: w."
+                    + gridField() + ".size());\n";
+    } else {
+        t = t + pad + "                " + relativeKind + " shown${round} = " + chunk + "." + column + "[" + i + "];\n";
+    }
+    t = t + pad + "                " + chunk + "." + shownPlace() + "[" + i + "] = p.then(child: shown${round}.relative());\n";
+    t = t + pad + "                " + chunk + "." + shownCuts() + "[" + i + "] = cuts${round};\n";
+    t = t + pad + "                " + chunk + "." + shownList() + " = list;\n";
+    t = t + pad + "            }\n";
+    t = t + pad + "        }\n";
+    t = t + pad + "        case None: { }\n";
+    t = t + pad + "    };\n";
+    t = t + pad + "    " + i + " = " + i + " + 1;\n";
+    t = t + pad + "}\n";
+    return t;
+}
+
+// The frame's lines for the parts no record names, as `placedParts` walks them: every depth where the list is whole, where
+// what they are composed under or one's own value changed since the last list, or where one entered since, else none.
+fn string shownParts(const ref DynamicArray<Family> families, const ref Schedule s, const ref ImportSet imports, isize round) {
+    string t = "    // The parts no record names of the models placed whole, a depth below their entities after the one above it, where\n";
+    t = t + "    // something they are composed under changed, one's own value did, or one entered.\n";
+    t = t + "    bool stirred = whole;\n";
+    t = t + "    int32 deepest = 0;\n";
+    foreach (isize a in aboveParts(families: families)) {
+        string column = columnOf(f: families[a], path: worldTransform());
+        string stamp = "c." + stampOf(field: column);
+        string moved = column.isEmpty() ? "c." + shownList() + " == list"
+            : stamp + ".newest() > last || " + stamp + ".blendAt(at: w." + listedAt() + ") < 1.0";
+        t = t + "    foreach (const ref " + chunkType(f: families[a]) + " c in w." + tableField(f: families[a]) + ".chunks.iterConst()) { if (" + moved
+            + ") { stirred = true; } }\n";
+    }
+    foreach (const ref Family f in families.iterConst()) {
+        if (!f.isParts()) { continue; }
+        string stamp = "c." + stampOf(field: columnOf(f: f, path: relativeTransform()));
+        t = t + "    foreach (const ref " + chunkType(f: f) + " c in w." + tableField(f: f) + ".chunks.iterConst()) {\n";
+        t = t + "        if (" + stamp + ".newest() > last || " + stamp + ".blendAt(at: w." + listedAt() + ") < 1.0) { stirred = true; }\n";
+        t = t + "        if (cast<isize>(c." + listedRows() + ") < c." + handleColumn() + ".length()) { stirred = true; }\n";
+        t = t + "        if (c." + partDepth() + " > deepest) { deepest = c." + partDepth() + "; }\n";
+        t = t + "    }\n";
+    }
+    t = t + "    int32 depth = 1;\n";
+    t = t + "    while (stirred && depth <= deepest) {\n";
+    isize n = round;
+    foreach (const ref Family f in families.iterConst()) {
+        if (!f.isParts()) { continue; }
+        n = n + 1;
+        string table = "w." + tableField(f: f) + ".chunks";
+        t = t + "        isize k${n} = 0;\n";
+        t = t + "        while (k${n} < " + table + ".length()) {\n";
+        t = t + "            if (" + table + "[k${n}]." + partDepth() + " == depth) {\n";
+        t = t + shownRowsIn(f: f, s: s, round: n, imports: imports, pad: "                ");
+        t = t + "            }\n";
+        t = t + "            k${n} = k${n} + 1;\n";
+        t = t + "        }\n";
+    }
+    t = t + "        depth = depth + 1;\n";
+    t = t + "    }\n";
+    return t;
+}
+
 // The extract's relative children (components § Decided, 2026-12-09, questions 3 and 4): first each relative row's
 // frame place, by depth, parents first, as `pass_place` walks them, where its chain changed since the last list: its
 // own value blended at the frame's time, composed under the frame place `shown_above` gives, and kept with its root's
@@ -2151,11 +2381,8 @@ fn string shownKama(const ref DynamicArray<Family> families, const ref Schedule 
 // its nearest pose, listed when the list is whole, its chunk's places were kept at this list or a column it shows
 // changed, else the rows that entered since.
 fn string shownRows(const ref DynamicArray<Family> families, const ref Schedule s, const ref ImportSet imports) {
-    string relativeKind = imports.nameOf(path: relativeTransform());
     string place = imports.nameOf(path: "kyoten::frame::WorldPlace");
     string pose = imports.nameOf(path: "kyoten::frame::Pose");
-    string blendCall = imports.nameOf(path: "kyoten::frame::blended");
-    bool blends = s.blends(path: relativeTransform());
     isize deepest = 0;
     foreach (const ref Family f in families.iterConst()) {
         foreach (const ref string m in f.members().iterConst()) { isize d = depthOf(path: m); if (d > deepest) { deepest = d; } }
@@ -2174,46 +2401,16 @@ fn string shownRows(const ref DynamicArray<Family> families, const ref Schedule 
             if (!here) { continue; }
             round = round + 1;
             string k = "k${round}";
-            string i = "i${round}";
-            string chunk = "w." + tableField(f: f) + ".chunks[" + k + "]";
-            string stamp = chunk + "." + stampOf(field: column);
-            string link = columnOf(f: f, path: childOf());
             t = t + "    // `" + f.root() + "`'s family, at depth ${d}\n";
             t = t + "    isize " + k + " = 0;\n";
             t = t + "    while (" + k + " < w." + tableField(f: f) + ".chunks.length()) {\n";
-            t = t + "        isize entering${round} = cast<isize>(" + chunk + "." + listedRows() + ");\n";
-            t = t + "        bool own${round} = whole || " + stamp + ".newest() > last || " + stamp + ".blendAt(at: w." + listedAt() + ") < 1.0;\n";
-            t = t + "        float32 alpha${round} = " + stamp + ".blendAt(at: at);\n";
-            t = t + "        isize " + i + " = 0;\n";
-            t = t + "        while (" + i + " < " + chunk + "." + handleColumn() + ".length()) {\n";
-            t = t + "            bool moved${round} = own${round} || " + i + " >= entering${round};\n";
-            t = t + "            uint32 cuts${round} = 0;\n";
-            t = t + "            Optional<" + place + "> under${round} = " + shownAbove() + "(w: w, parent: " + chunk + "." + link + "[" + i
-                + "].parent(), at: at, last: last, list: list, moved: moved${round}, cuts: cuts${round});\n";
-            t = t + "            match (under${round}) {\n";
-            t = t + "                case Some(value: p): {\n";
-            t = t + "                    if (moved${round}) {\n";
-            if (blends) {
-                t = t + "                        " + relativeKind + " shown${round} = " + blendCall + "::<" + relativeKind + ">(from: " + chunk + "."
-                    + previousColumn(field: column) + "[" + i + "], to: " + chunk + "." + column + "[" + i + "], at: alpha${round}, zoneSize: w."
-                    + gridField() + ".size());\n";
-            } else {
-                t = t + "                        " + relativeKind + " shown${round} = " + chunk + "." + column + "[" + i + "];\n";
-            }
-            t = t + "                        " + chunk + "." + shownPlace() + "[" + i + "] = p.then(child: shown${round}.relative());\n";
-            t = t + "                        " + chunk + "." + shownCuts() + "[" + i + "] = cuts${round};\n";
-            t = t + "                        " + chunk + "." + shownList() + " = list;\n";
-            t = t + "                    }\n";
-            t = t + "                }\n";
-            t = t + "                case None: { }\n";
-            t = t + "            };\n";
-            t = t + "            " + i + " = " + i + " + 1;\n";
-            t = t + "        }\n";
+            t = t + shownRowsIn(f: f, s: s, round: round, imports: imports, pad: "        ");
             t = t + "        " + k + " = " + k + " + 1;\n";
             t = t + "    }\n";
         }
         d = d + 1;
     }
+    if (anyParts(families: families)) { t = t + shownParts(families: families, s: s, imports: imports, round: round); }
     foreach (const ref Family f in families.iterConst()) {
         if (columnOf(f: f, path: relativeTransform()).isEmpty()) { continue; }
         string mesh = columnOf(f: f, path: "kyoten::frame::Mesh");
@@ -2384,8 +2581,9 @@ fn string extractKama(const ref DynamicArray<Family> families, const ref Schedul
 
 // Each world component's field in the world, by its full path: what the loader's `startWorld` lays the world record
 // over.
-fn SortedMap<string, string> worldFieldsOf(const ref string game, const ref DynamicArray<Family> families, const ref Schedule s) {
-    ImportSet imports = worldImports(game: game, families: families, s: s);
+fn SortedMap<string, string> worldFieldsOf(const ref string game, const ref DynamicArray<Family> families, const ref Schedule s,
+                                       const ref TableRows placed) {
+    ImportSet imports = worldImports(game: game, families: families, s: s, placed: placed);
     SortedMap<string, string> fields = SortedMap.empty();
     foreach (const ref string w in s.worldComponents().iterConst()) { fields.put(key: copy w, value: "world_" + imports.nameOf(path: w)); }
     return fields;
@@ -2400,7 +2598,8 @@ fn string worldTypeIn(const ref ImportSet names, const ref Schedule s, const ref
 }
 
 // The names world.kama gives each world component, which passes.kama uses to reach its field.
-fn ImportSet worldImports(const ref string game, const ref DynamicArray<Family> families, const ref Schedule s) {
+fn ImportSet worldImports(const ref string game, const ref DynamicArray<Family> families, const ref Schedule s,
+                          const ref TableRows placed) {
     ImportSet imports = ImportSet.make(module: copy game);
     imports.declare(name: worldTypeName());
     foreach (Phase p in phases()) { imports.add(path: inRoot(game: game, name: passName(phase: p))); }
@@ -2429,6 +2628,11 @@ fn ImportSet worldImports(const ref string game, const ref DynamicArray<Family> 
         imports.add(path: inRoot(game: game, name: tableType(f: f)));
         // A child's `create_` takes its link beside its prefab's values.
         if (f.linked()) { imports.add(path: childOf()); }
+        // A table of more than one chunk is counted in its rows a chunk.
+        if (sizedByRows(f: f, placed: placed)) {
+            imports.add(path: "kyoten::world::ChunkSize");
+            imports.add(path: inRoot(game: game, name: rowsName(f: f)));
+        }
     }
     foreach (const ref string w in s.worldComponents().iterConst()) {
         imports.add(path: w);
@@ -2512,9 +2716,9 @@ fn int32 actionsWindow(const ref string game, const ref Schedule s) {
 
 fn string worldKama(const ref string game, const ref DynamicArray<Family> families, const ref Schedule s,
                     const ref Index idx, const ref string actionLines, isize views, const ref string viewLines,
-                    const ref SortedMap<string, bool> reserving) {
+                    const ref SortedMap<string, bool> reserving, const ref TableRows placed) {
     string worldType = worldTypeName();
-    ImportSet imports = worldImports(game: game, families: families, s: s);
+    ImportSet imports = worldImports(game: game, families: families, s: s, placed: placed);
     string handle = imports.nameOf(path: "kyoten::frame::Handle");
     string contract = imports.nameOf(path: "kyoten::frame::World");
     string time = imports.nameOf(path: "kyoten::frame::Time");
@@ -2577,8 +2781,10 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
     t = t + "    " + lookupType + " lookup = " + lookupType + ".make();\n";
     isize n = 0;
     foreach (const ref Family f in families.iterConst()) {
-        t = t + "    // Table ${n}: `" + f.root() + "`'s family, one chunk, the engine's default budget (components § Decided, 2026-11-08).\n";
-        t = t + "    " + tableType(f: f) + " " + tableField(f: f) + " = " + tableType(f: f) + ".make(count: 1);\n";
+        string chunks = chunksOf(game: game, f: f, placed: placed, imports: imports);
+        t = t + "    // Table ${n}: `" + f.root() + "`'s family, " + (chunks == "1" ? "one chunk" : "as many chunks as the rows the records place fill")
+            + (f.isParts() && chunks != "1" ? ", a depth's its own" : "") + " (components § Decided, 2026-12-28, question 58).\n";
+        t = t + "    " + tableType(f: f) + " " + tableField(f: f) + " = " + tableType(f: f) + ".make(count: " + chunks + ");\n";
         n = n + 1;
     }
     foreach (const ref string w in s.worldComponents().iterConst()) {
@@ -2740,20 +2946,26 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
     isize k = 0;
     foreach (const ref Family f in families.iterConst()) {
         string prefab = imports.nameOf(path: inFenced(game: game, name: prefabType(f: f)));
-        t = t + "\n    // A new entity of `" + f.root() + "`'s family from a prefab's values, or none when its table is full: what the\n";
-        t = t + "    // loader (step 5.5) and `Create<" + prefabType(f: f) + ">` call.\n";
         string link = f.linked() ? ", " + imports.nameOf(path: childOf()) + " link" : "";
         string linked = f.linked() ? ", link: link" : "";
         string wants = wantLines(f: f, idx: idx, names: imports, s: s);
-        t = t + "    public fn Optional<" + handle + "> create_" + f.ident() + "(" + prefab + " prefab" + link + ") {\n";
-        t = t + madeAndWanted(f: f, wants: wants, add: "this." + tableField(f: f) + ".add(lookup: this.lookup, table: ${k}, row: prefab" + linked + ")",
-                              handle: handle);
-        t = t + "    }\n";
+        // A part no record names is the loader's alone to make, at a handle its tree reserved.
+        if (!f.isParts()) {
+            t = t + "\n    // A new entity of `" + f.root() + "`'s family from a prefab's values, or none when its table is full: what the\n";
+            t = t + "    // loader (step 5.5) and `Create<" + prefabType(f: f) + ">` call.\n";
+            t = t + "    public fn Optional<" + handle + "> create_" + f.ident() + "(" + prefab + " prefab" + link + ") {\n";
+            t = t + madeAndWanted(f: f, wants: wants, add: "this." + tableField(f: f) + ".add(lookup: this.lookup, table: ${k}, row: prefab" + linked + ")",
+                                  handle: handle);
+            t = t + "    }\n";
+        }
+        string deep = f.isParts() ? "int32 depth, " : "";
+        string deepened = f.isParts() ? "depth: depth, " : "";
         if (reserving.contains(key: f.root())) {
             t = t + "\n    // A new entity of `" + f.root() + "`'s family at `who`, a handle `reserve` gave, or none when its table is full and\n";
             t = t + "    // `who` stays gone: what the loader calls for a tree whose rows hold `Handle` fields.\n";
-            t = t + "    public fn Optional<" + handle + "> place_" + f.ident() + "(" + handle + " who, " + prefab + " prefab" + link + ") {\n";
-            t = t + madeAndWanted(f: f, wants: wants, add: "this." + tableField(f: f) + ".addAs(lookup: this.lookup, who: who, table: ${k}, row: prefab"
+            if (f.isParts()) { t = t + "    // `depth` is how many parts deep it is below its entity, counted from 1.\n"; }
+            t = t + "    public fn Optional<" + handle + "> place_" + f.ident() + "(" + handle + " who, " + deep + prefab + " prefab" + link + ") {\n";
+            t = t + madeAndWanted(f: f, wants: wants, add: "this." + tableField(f: f) + ".addAs(lookup: this.lookup, who: who, table: ${k}, " + deepened + "row: prefab"
                                   + linked + ")", handle: handle);
             t = t + "    }\n";
         }

@@ -107,6 +107,8 @@ unsafe fn void namesFixture(ref Tally t, ref Setup s) {
          words: allOf(a: "`big-rock`", b: "`bigRock`", c: ""));
     says(t: t, name: "names: a prefab name a generated type uses itself is refused", r: n,
          words: allOf(a: "`equals`", b: "", c: ""));
+    says(t: t, name: "names: a prefab named as what a placement's `model` is made from is refused", r: n,
+         words: allOf(a: "content/things.records.json: prefab `placedModel` has the name of what a placement's `model` is made from: choose another", b: "", c: ""));
     says(t: t, name: "names: a variant from an unknown prefab is refused", r: n,
          words: allOf(a: "`rock`", b: "`pebble`", c: ""));
     says(t: t, name: "names: variants that start from each other are refused, naming the circle", r: n,
@@ -426,7 +428,7 @@ unsafe fn void zonesFixture(ref Tally t, ref Setup s) {
     says(t: t, name: "zones: a `values` key naming no component of its prefab's family is refused", r: z,
          words: allOf(a: zone + "placement `d` sets `Mesh`, which is no component of prefab `cube`'s family: `Spin`", b: "", c: ""));
     says(t: t, name: "zones: a placement with no prefab is refused by the reader", r: z,
-         words: allOf(a: zone + "placement `e`: missing field `prefab`", b: "", c: ""));
+         words: allOf(a: zone + "placement `e` names nothing to place: write `prefab`, one of the content's, or `model`, a model's path inside the content folder", b: "", c: ""));
     says(t: t, name: "zones: a zone other than the origin is refused, as not built yet", r: z,
          words: allOf(a: "content/scenes/hello/far/zone.1.0.records.json: only the zone at the origin, `zone.0.0`, is built yet: more zones come with KYR-61", b: "", c: ""));
     // How an entity appears as its files arrive (content-delivery-tool.md § Decided, 2026-12-21, questions 28 to 31): a

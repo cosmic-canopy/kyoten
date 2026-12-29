@@ -23,7 +23,9 @@
       "visibility": "internal",
       "importsOnly": [
         "core",
-        "kyoten::frame"
+        "std::math",
+        "kyoten::frame",
+        "kyoten::world"
       ]
     },
     "generated": {

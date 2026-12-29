@@ -13,22 +13,27 @@ import { std::collections::DynamicArray, std::io::IoError, std::memory::Owned, s
          checkPlacedCollisionLayers, checkPlacedAssets, checkPlacedMeshSources, checkPlacedColliders, checkPlacedSoundNames, AssetSources,
          NamedFiles, ModelFiles };
 
-export { checkZones };
+export { checkZones, readFirstScene };
 
-unsafe fn void checkZones(const ref Manifest game, const ref Records r, const ref DynamicArray<Family> families,
-                          const ref Index idx, const ref AssetSources sources, ref ModelFiles models, ref NamedFiles named,
-                          ref Refusals no) {
+// The first scene, read as the loader reads it, what it refuses in `found`: before any family is resolved, since a placement
+// may place a model, whose parts are rows of the tables'. A game with no content has an empty one.
+unsafe fn Content readFirstScene(const ref Manifest game, const ref Records r, ref LoadRefusals found, ref Refusals no) {
     string root = game.root() + "/content";
-    if (!exists(path: root)) { return; }
+    if (!exists(path: root)) { return Content.make(); }
     Result<FolderSource, IoError> opened = FolderSource.open(root: root, label: "content");
     LayerStack stack = LayerStack.make();
     match (give opened) {
         case Ok(value: folder): { Owned<ContentSource> boxed = give folder; stack.push(source: give boxed); }
-        case Err(error: e): { string why = e.message(); no.add(where: "content", what: "cannot be listed: ${why}"); return; }
+        case Err(error: e): { string why = e.message(); no.add(where: "content", what: "cannot be listed: ${why}"); return Content.make(); }
     };
-    LoadRefusals found = LoadRefusals.make();
-    Content scene = readScene(stack: stack, prefabs: r.prefabNames(), firstScene: r.firstScene(),
-                              firstSceneFile: r.firstSceneFile(), no: found);
+    return readScene(stack: stack, prefabs: r.prefabNames(), firstScene: r.firstScene(), firstSceneFile: r.firstSceneFile(),
+                     no: found);
+}
+
+// Its placements, each held to its prefab's family, and what its reading and these checks refuse.
+unsafe fn void checkZones(const ref Content scene, const ref Records r, const ref DynamicArray<Family> families,
+                          const ref Index idx, const ref AssetSources sources, ref ModelFiles models, ref NamedFiles named,
+                          ref LoadRefusals found, ref Refusals no) {
     foreach (const ref Placement p in scene.placements().iterConst()) {
         foreach (const ref Family f in families.iterConst()) {
             if (!f.members().contains(item: p.prefab())) { continue; }

@@ -116,6 +116,33 @@ fn string moduleOfPath(const ref string path) {
     return "";
 }
 
-// The name an entity's path takes in generated code: `player/head` gives `player_head`. Each part of a path is a
-// lowerCamel identifier, which has no underscore, so no two paths, and no path and prefab, give one name.
-fn string identOf(const ref string path) { return path.replace(old: "/", with: "_"); }
+// The name an entity's path takes in generated code: `player/head` gives `player_head`. A name a record chose is a
+// lowerCamel identifier, which has no underscore. One a model's file chose, a part a record lays over (components
+// § Decided, 2026-12-28, question 53), may hold anything, `door#2` or `Lock.01`: one that is no such identifier is `N` and
+// its bytes, each letter and digit as it is and any other, and `Z`, as `Z` and its two hex digits, `NdoorZ232`. So no two
+// paths, and no path and prefab, give one name.
+fn string identOf(const ref string path) {
+    string made = "";
+    foreach (string name in path.split(separator: "/")) {
+        if (!made.isEmpty()) { made = made + "_"; }
+        string spelled = isIdentifier(s: name) ? copy name : spelledOut(name: name);
+        made = made + spelled;
+    }
+    return made;
+}
+
+fn string spelledOut(const ref string name) {
+    string hex = "0123456789abcdef";
+    string made = "N";
+    for (isize i = 0; i < name.length(); i = i + 1) {
+        uint8 b = name[i];
+        if (b != 90ui8 && (isLower(b: b) || isUpper(b: b) || isDigit(b: b))) {
+            made = made + name.substring(start: i, end: i + 1);
+            continue;
+        }
+        isize high = cast<isize>(b >> 4);
+        isize low = cast<isize>(b & 15ui8);
+        made = made + "Z" + hex.substring(start: high, end: high + 1) + hex.substring(start: low, end: low + 1);
+    }
+    return made;
+}

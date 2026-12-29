@@ -6,7 +6,8 @@
 //    checks: each simulation module is fenced, and no source names a platform flag (fence.kama).
 // 2. The first pass writes `Actions` whole and the prefab types' names, so the game's imports resolve.
 // 3. kama is asked which types and functions the game and its dependencies declare; a module `static` in the game is
-//    refused; each prefab's components resolve, and each processor record meets its function, whose parameters are
+//    refused; each model the records or the first scene place whole is read, and the parts they name held to it
+//    (placed_models.kama); each prefab's components resolve, and each processor record meets its function, whose parameters are
 //    classified (the schedule); each `Asset<K>` field's file is found through the stack's sources, and each source's
 //    asset manifest made, its files hashed (assets.kama); and the game's sounds and buses are checked, with the names its
 //    components give them (sound_names.kama).
@@ -23,7 +24,8 @@ import { core::println, core::eprintln, std::collections::DynamicArray, std::io:
          actionListLines, viewNameLines, worldFieldsOf, moduleOfPath, Component, std::collections::SortedMap, childOf,
          collisionListing, AssetSources, NamedFiles, Manifests, ModelFiles, assetSources, checkAssets, makeManifests, writeManifests,
          checkMeshSources, checkColliders, drawModels, readersOf, listed, checkSounds, checkSoundNames, refuseWorldSounds, nameSounds,
-         soundFlags,
+         soundFlags, BuildParts, PartHolders, readPlacedModels, readFirstScene, partHolders, tableRows, TableRows, familyFile, familySubject,
+         kyoten::content::Content, kyoten::content::Placement, kyoten::content::LoadRefusals, kyoten::content::PlacedParts,
          kyoten::content::subjectOf };
 
 export { generate, clean };
@@ -73,12 +75,41 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game, bool list, ref D
     AssetSources sources = AssetSources.make();
     NamedFiles named = NamedFiles.make();
     Manifests manifests = Manifests.make();
-    if (!no.any()) {
+    ModelFiles models = ModelFiles.open(game: game);
+    LoadRefusals inScene = LoadRefusals.make();
+    Content scene = Content.make();
+    PlacedParts parts = PlacedParts.none();
+    PlacedParts sceneParts = PlacedParts.none();
+    bool resolves = !no.any();
+    if (resolves) {
         refuseStatics(idx: idx, no: no);
-        families = resolveFamilies(r: records, idx: idx, no: no);
-        checkHandles(r: records, idx: idx, families: families, no: no);
         sources = assetSources(game: game, no: no);
-        ModelFiles models = ModelFiles.open(game: game);
+        scene = readFirstScene(game: game, r: records, found: inScene, no: no);
+        // The models placed whole, before any family: a part's file gives it components. One that is refused leaves what is
+        // under it unknown, so the generation stops there with what is known.
+        LoadRefusals unplaced = LoadRefusals.make();
+        foreach (const ref Placement p in scene.placements().iterConst()) {
+            if (!p.model().isEmpty()) { records.holdPlacedModel(file: p.file(), no: unplaced); }
+        }
+        BuildParts files = BuildParts.none();
+        readPlacedModels(placed: records.content().modelsNamed(), idx: idx, sources: sources, models: models, named: named,
+                         parts: files, found: unplaced);
+        readPlacedModels(placed: scene.modelsNamed(), idx: idx, sources: sources, models: models, named: named, parts: files,
+                         found: unplaced);
+        if (!unplaced.any()) {
+            parts = records.placeModels(files: files, no: unplaced);
+            sceneParts = scene.placeModels(files: files, no: unplaced);
+        }
+        if (unplaced.any()) {
+            resolves = false;
+            foreach (const ref string l in unplaced.lines().iterConst()) { no.addLine(line: l); }
+            foreach (const ref string l in inScene.lines().iterConst()) { no.addLine(line: l); }
+        }
+    }
+    if (resolves) {
+        PartHolders holders = partHolders(r: records, parts: parts, scene: scene, placedParts: sceneParts);
+        families = resolveFamilies(r: records, idx: idx, holders: holders, no: no);
+        checkHandles(r: records, idx: idx, families: families, no: no);
         checkAssets(r: records, idx: idx, families: families, sources: sources, models: models, named: named, no: no);
         checkMeshSources(r: records, idx: idx, families: families, sources: sources, models: models, named: named, no: no);
         checkColliders(r: records, idx: idx, families: families, no: no);
@@ -91,8 +122,8 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game, bool list, ref D
         refuseMovingColliders(r: records, families: families, s: schedule, no: no);
         refuseShapelessBodies(r: records, families: families, no: no);
         refuseDynamicChildren(r: records, families: families, idx: idx, no: no);
-        checkZones(game: game, r: records, families: families, idx: idx, sources: sources, models: models, named: named,
-                   no: no);
+        checkZones(scene: scene, r: records, families: families, idx: idx, sources: sources, models: models, named: named,
+                   found: inScene, no: no);
         // A `Mesh` drawing a model's mesh, or a `Collider` made from one, has the world keep a store of models
         // (content-delivery-tool.md § Decided, 2026-12-23, question 41); a game naming none reads none.
         if (named.drawsModels()) { drawModels(s: schedule, idx: idx, file: named.firstModelFile(), no: no); }
@@ -131,17 +162,20 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game, bool list, ref D
     string tables = tablesFile(game: gameName);
     string passes = passesFile(game: gameName);
     string world = worldFile(game: gameName);
+    // How many rows the records place of each family, which each table is made to hold (components § Decided, 2026-12-28,
+    // question 58).
+    TableRows placed = tableRows(r: records, families: families, parts: parts, scene: scene, placedParts: sceneParts);
     writeIfChanged(path: game.root() + "/" + tables, text: tablesKama(game: gameName, families: families, s: schedule,
-                                                                       reserving: reserving));
+                                                                       reserving: reserving, placed: placed));
     bool hasActions = records.actions().length() > 0;
     string actionLines = actionListLines(r: records);
     writeIfChanged(path: game.root() + "/" + passes, text: passesKama(game: gameName, families: families, s: schedule,
-                                                                       hasActions: hasActions));
+                                                                       hasActions: hasActions, placed: placed));
     writeIfChanged(path: game.root() + "/" + world, text: worldKama(game: gameName, families: families, s: schedule,
                                                                      idx: idx, actionLines: actionLines,
                                                                      views: records.views().length(),
                                                                      viewLines: viewNameLines(r: records),
-                                                                     reserving: reserving));
+                                                                     reserving: reserving, placed: placed));
     written.add(item: give tables);
     written.add(item: give passes);
     written.add(item: give world);
@@ -169,9 +203,10 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game, bool list, ref D
                                                                        entities: records.entityNames(), idx: idx,
                                                                        contentDir: contentDir, engineDir: engineDir,
                                                                        assetsDir: assetsDir,
-                                                                       worldFields: worldFieldsOf(game: gameName, families: families, s: schedule),
+                                                                       worldFields: worldFieldsOf(game: gameName, families: families, s: schedule, placed: placed),
                                                                        s: schedule, trees: handleRoots,
                                                                        reserving: reserving,
+                                                                       hangers: records.hangers(),
                                                                        rows: records.collisionMatrixRows()));
     written.add(item: give loader);
     writeManifests(game: game, made: manifests);
@@ -215,10 +250,9 @@ fn void checkGeneratedImports(const ref Manifest game, const ref Records r, cons
             }
             if (onList) { continue; }
             named.put(key: copy entry, value: true);
-            string p = copy f.root();
-            string file = copy r.declOf(entity: p).where();
+            string file = familyFile(r: r, f: f);
             string path = copy c.path();
-            string subject = subjectOf(path: p);
+            string subject = familySubject(f: f);
             no.add(where: "kama.json", what: "the `generated` module imports every prefab's components, and ${subject}'s `${path}` (${file}) comes from `${module}`, which it does not list: add \"${entry}\" to the `generated` module's `importsOnly`");
         }
     }

@@ -39,7 +39,7 @@ import { kyoten::records::Phase, kyoten::records::Store, kyoten::records::Blend,
          ParamEntry, CtorEntry, FieldEntry, Family, Component, AssetField, Refusals, Manifest, Dependency, Kama,
          readManifest, libraryAdditive, inModule, lastOf, moduleOfPath, rootRecordsFile,
          transformInterface, worldTransform, relativeTransform, isTransformKind, heldAs, childOf, colliderPath, bodyPath,
-         bodyAbove, motionOf, kyoten::content::subjectOf, kyoten::content::parentOf, familiesFor };
+         bodyAbove, motionOf, familyFile, familySubject, kyoten::content::subjectOf, kyoten::content::parentOf, familiesFor };
 
 export { Access, Param, Processor, HookOn, Hook, Group, Schedule, buildSchedule, drawModels, nameSounds, checkSums, phaseName,
          refuseMovingColliders, refuseShapelessBodies, refuseDynamicChildren, listed, soundFileKind };
@@ -1761,8 +1761,8 @@ unsafe fn Schedule buildSchedule(const ref Records r, const ref Index idx, const
     s.blendList = give blendList;
     foreach (const ref Family fam in families.iterConst()) {
         foreach (const ref Component c in fam.components().iterConst()) {
-            string where = copy r.declOf(entity: fam.root()).where();
-            string subject = subjectOf(path: fam.root());
+            string where = familyFile(r: r, f: fam);
+            string subject = familySubject(f: fam);
             if (world.contains(key: c.path())) {
                 string bare = copy c.name();
                 no.add(where: where, what: "${subject} lists `${bare}`, a world component: the world holds one, not each entity");
@@ -1824,8 +1824,8 @@ unsafe fn Schedule buildSchedule(const ref Records r, const ref Index idx, const
         }
     }
     foreach (const ref Family fam in families.iterConst()) {
-        string where = copy r.declOf(entity: fam.root()).where();
-        string subject = subjectOf(path: fam.root());
+        string where = familyFile(r: r, f: fam);
+        string subject = familySubject(f: fam);
         foreach (const ref Component c in fam.components().iterConst()) {
             if (blocked.contains(key: c.path())) {
                 string path = copy c.path();

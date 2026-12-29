@@ -317,8 +317,8 @@ unsafe fn void meshedTests(ref Tally t, ref Setup s) {
     eraseDir(path: s.fixture(at: "meshed/out/kyoten/assets"));
     erase(path: s.fixture(at: "meshed/out/kyoten/hashes.json"));
     Ran made = s.kyoten(command: "generate", game: "meshed", more: none());
-    ranAs(t: t, name: "meshed: `kyoten generate`, a `Mesh` naming a .glb and one naming a .gltf, each named and hashed, and the .gltf's buffer and image with it",
-          r: made, want: 0, says: "kyoten: 4 asset files named, 4 hashed");
+    ranAs(t: t, name: "meshed: `kyoten generate`, a `Mesh` naming a .glb and one naming a .gltf, and a model placed whole, each named and hashed, and the .gltf's buffer and image with it",
+          r: made, want: 0, says: "kyoten: 5 asset files named, 5 hashed");
     string world = read(path: s.fixture(at: "meshed/src/meshed.world.generated.kama"));
     t.verdict(name: "meshed: the world keeps a store of models for the `Mesh` alone, read by kyoten::content's reader",
               why: world.contains(substring: "reads_Model: KindReads.of(reader: new ModelReader.make(), into: this.landed_Model.open())")
@@ -348,10 +348,133 @@ unsafe fn void meshedTests(ref Tally t, ref Setup s) {
           r: run, want: 0, says: "meshed: mesh 1 of a model");
     t.verdict(name: "meshed: natively, the crate's entity appears once its .gltf, its buffer and its image are in, drawing the file's first mesh",
               why: run.says(what: "meshed: mesh 0 of a model") ? "" : run.said());
+    placedCases(t: t, s: s, world: world, run: run);
+    placedRefusals(t: t, s: s);
     meshedFrame(t: t, s: s, mode: "debug");
     Ran builtRelease = s.buildToPlay(game: "meshed", name: "release", release: true);
     ranAs(t: t, name: "meshed: natively, release: `kyoten build` builds it", r: builtRelease, want: 0, says: "");
     meshedFrame(t: t, s: s, mode: "release");
+}
+
+// Where the start and the run after it read what the world starts with, written over before a run and put back.
+fn string meshedApp(const ref Setup s) { return s.fixture(at: "meshed/content/app.records.json"); }
+fn string meshedPrefabs(const ref Setup s) { return s.fixture(at: "meshed/content/meshed.records.json"); }
+
+// How many of the lines a run printed are `line`.
+fn isize timesSaid(const ref Ran run, const ref string line) {
+    isize n = 0;
+    foreach (string l in run.said().split(separator: "\n")) { if (l.trim() == line) { n = n + 1; } }
+    return n;
+}
+
+// Each of these parts said once a step for `steps`, at centimetres from its zone's middle; "" when each was.
+fn string partsAt(const ref Ran run, const ref string places, isize steps) {
+    string wrong = "";
+    foreach (string p in places.split(separator: ", ")) {
+        isize n = timesSaid(run: run, line: "meshed: a part at " + p);
+        if (n != steps) { wrong = wrong + "${n} at " + p + "; "; }
+    }
+    return wrong;
+}
+
+// A model placed whole, by the prefab `house` and by a placement (components § Decided, 2026-12-19, question 1): a part
+// its records name is an entity of its own, and every other is made from the file's list, in the two tables such parts
+// share. `run` is the default start's, two steps.
+unsafe fn void placedCases(ref Tally t, ref Setup s, const ref string world, const ref Ran run) {
+    // `house` leaves its wall, its roof, its lock under the part with no name and its door's handle, each one deep, and
+    // its lamp and its camera; `night` a moon, a star two under it, and the socket between.
+    t.verdict(name: "meshed: the parts no record names share a table of those that draw and one of those that do not, each made for the rows placed, a depth's its own chunks",
+              why: world.contains(substring: "PlacedModel_drawnPartTable.make(count: ChunkSize::chunksFor(rows: 5, perChunk: rows_placedModel_drawnPart) + ChunkSize::chunksFor(rows: 1, perChunk: rows_placedModel_drawnPart));")
+                   && world.contains(substring: "PlacedModel_partTable.make(count: ChunkSize::chunksFor(rows: 2, perChunk: rows_placedModel_part) + ChunkSize::chunksFor(rows: 1, perChunk: rows_placedModel_part));")
+                   ? "" : "the tables are not");
+    string prefabs = read(path: s.fixture(at: "meshed/src/generated/prefabs.kama"));
+    t.verdict(name: "meshed: a part a record names has a prefab of its own, by its path, and one no record names none",
+              why: prefabs.contains(substring: "House_doorPrefab") && prefabs.contains(substring: "House_NZ231_flagPrefab")
+                   && !prefabs.contains(substring: "handlePrefab") && !prefabs.contains(substring: "LampPrefab")
+                   && !prefabs.contains(substring: "lampPrefab") ? "" : "the prefabs are not");
+    t.verdict(name: "meshed: a model placed whole, each part where its file has it below what it hangs under, one named or not, and the part dropped nowhere",
+              why: partsAt(run: run, places: "-80 0 5000, 0 -15 5000, 0 70 5000, 0 80 5000, 0 65 5000, 0 50 5000, 0 0 5200, 0 100 5000", steps: 2)
+                   + (timesSaid(run: run, line: "meshed: a part at 80 0 5000") == 0 ? "" : "the dropped wall is there"));
+    t.verdict(name: "meshed: a placement's model, the scene it names, each part below the one above it",
+              why: partsAt(run: run, places: "0 100 6000, 0 200 6000, 0 300 6000", steps: 2));
+    t.verdict(name: "meshed: a `Handle` reaches a part a record names",
+              why: timesSaid(run: run, line: "meshed: the door is 0") + timesSaid(run: run, line: "meshed: the door is 1") == 2 ? "" : run.said());
+
+    // The same slid from step to step, its door turned on its latch: what hangs under each moves with it.
+    string own = read(path: meshedApp(s: s));
+    write(path: meshedApp(s: s), text: "{ \"app\": { \"start\": [\"camera\", \"sun\", \"cottage\"] } }\n");
+    Ran slid = s.play(game: "meshed", name: "debug", options: framed(s: s, frame: "slid", steps: 31));
+    ranAs(t: t, name: "meshed: a variant of it slides, its door turned", r: slid, want: 0, says: "meshed: the door is 1");
+    t.verdict(name: "meshed: a part no record names moves with the entity it hangs under, and one under a named part turns with it",
+              why: partsAt(run: slid, places: "10 -15 0, 20 -15 -20, 40 65 0, 40 0 200", steps: 1));
+    Ran still = s.play(game: "meshed", name: "debug", options: framed(s: s, frame: "still", steps: 1));
+    write(path: meshedApp(s: s), text: own);
+    Silhouette before = silhouetteAt(path: s.fixture(at: "meshed/out/frames/still.png"));
+    Silhouette after = silhouetteAt(path: s.fixture(at: "meshed/out/frames/slid.png"));
+    int64 moved = after.left - before.left;
+    int64 wide = before.across();
+    int64 now = after.across();
+    t.verdict(name: "meshed: it is drawn whole, and slid, every part of it drawn as far along, so its outline is as wide",
+              why: before.read && after.read && wide > 200 && moved > 60 && wide - now <= 2 && now - wide <= 2 && after.magenta == 0
+                   ? "" : "${wide} pixels across, then ${now}, ${moved} along");
+}
+
+// A run of `steps`, its last frame written to `out/frames/<frame>.png`.
+unsafe fn DynamicArray<string> framed(const ref Setup s, const ref string frame, int32 steps) {
+    string at = s.fixture(at: "meshed/out/frames/" + frame + ".png");
+    erase(path: at);
+    DynamicArray<string> o = DynamicArray.empty();
+    o.add(item: "--no-window");
+    o.add(item: "--fixed-fps");
+    o.add(item: "60");
+    o.add(item: "--quit-after");
+    o.add(item: "${steps}");
+    o.add(item: "--write-frame");
+    o.add(item: give at);
+    return o;
+}
+
+// What is refused of a model placed whole, by the build and by the loader, in one's words: a part its file does not hold,
+// by the build alone, a file no folder holds and an entity under a placed one that does not say how it is placed; and, at
+// load, one placed where the build placed none, as a mod's records may.
+unsafe fn void placedRefusals(ref Tally t, ref Setup s) {
+    string own = read(path: meshedPrefabs(s: s));
+    string wrong = own.replace(old: "\"wall#2\": null", with: "\"wall#2\": null, \"wall\": {}, \"window\": {}");
+    write(path: meshedPrefabs(s: s), text: wrong);
+    Ran refused = s.kyoten(command: "generate", game: "meshed", more: none());
+    ranAs(t: t, name: "meshed: a record laying over a part its file does not hold is refused at build", r: refused, want: 1, says: "`house/window`");
+    ranAs(t: t, name: "meshed: and over a name two of its parts share, saying how to write each", r: refused, want: 1, says: "`wall#1`");
+    Ran atLoad = s.play(game: "meshed", name: "debug", options: quietTwoSteps());
+    string first = "";
+    foreach (string l in refused.said().split(separator: "\n")) { if (first.isEmpty() && l.contains(substring: "`house/window`")) { first = l.trim(); } }
+    string line = first.startsWith(prefix: "refused: ") ? first.substring(start: 9, end: first.length()) : copy first;
+    ranAs(t: t, name: "meshed: the loader refuses the same, in the same words", r: atLoad, want: 1, says: "kyoten: refused at load: " + line);
+    write(path: meshedPrefabs(s: s), text: own.replace(old: "\"crate\":  {", with: "\"crate\":  { \"model\": \"models/home.glb\","));
+    Ran gone = s.kyoten(command: "generate", game: "meshed", more: none());
+    ranAs(t: t, name: "meshed: a model placed whole that no content folder holds is refused at build", r: gone, want: 1,
+          says: "content/meshed.records.json: prefab `crate`: `model` names `models/home.glb`, which no content folder holds as a file");
+    write(path: meshedPrefabs(s: s), text: own.replace(old: "\"wall#2\": null", with: "\"wall#2\": null, \"shed\": { \"new\": true, \"model\": \"models/house.glb\" }"));
+    Ran unsaid = s.kyoten(command: "generate", game: "meshed", more: none());
+    ranAs(t: t, name: "meshed: a child placing a model under one with a transform is to say which kind it has", r: unsaid, want: 1,
+          says: "child `house/shed` places a model whole, whose parts are placed under it, so it needs a transform, and two kinds fit: list `RelativeTransform` to move with `house`, or `WorldTransform` to stay where it is placed");
+    // The scene placing `house` too, generated alone: each of its parts' rows is counted for each time it is placed.
+    write(path: meshedPrefabs(s: s), text: own);
+    string zone = s.fixture(at: "meshed/content/scenes/yard/zone.0.0.records.json");
+    string ownZone = read(path: zone);
+    write(path: zone, text: ownZone.replace(old: "\"night\":", with: "\"second\": { \"prefab\": \"house\" }, \"night\":"));
+    Ran twice = s.kyoten(command: "generate", game: "meshed", more: none());
+    write(path: zone, text: ownZone);
+    string world = read(path: s.fixture(at: "meshed/src/meshed.world.generated.kama"));
+    t.verdict(name: "meshed: a model placed twice has twice its parts' rows counted, those of another once",
+              why: twice.code() == 0 && world.contains(substring: "rows: 9, perChunk: rows_placedModel_drawnPart) + ChunkSize::chunksFor(rows: 1, ")
+                   && world.contains(substring: "rows: 4, perChunk: rows_placedModel_part) + ChunkSize::chunksFor(rows: 1, ")
+                   ? "" : "the counts are not: " + twice.said());
+    string placed = own.replace(old: "\"crate\":  {", with: "\"crate\":  { \"model\": \"models/house.glb\",");
+    write(path: meshedPrefabs(s: s), text: placed);
+    Ran late = s.play(game: "meshed", name: "debug", options: quietTwoSteps());
+    write(path: meshedPrefabs(s: s), text: own);
+    ranAs(t: t, name: "meshed: a model placed where the build placed none is refused at load, its parts' tables being the build's", r: late, want: 1,
+          says: "prefab `crate` places `models/house.glb` whole, and placed no model as this game was built");
 }
 
 // The barrel drawn with no window (content-delivery-tool.md § Decided, 2026-12-24, question 45): the model's mesh, the
@@ -419,6 +542,9 @@ unsafe fn void meshedBrowserLeg(ref Tally t, ref Setup s, const ref string brows
     ranAs(t: t, name: "meshed: ${leg}: the page fetches each model and the .gltf's buffer and image, and `--write-frame` ends with 0 once its frame is printed",
           r: drawn, want: 0, says: "meshed: mesh 0 of a model");
     t.verdict(name: "meshed: ${leg}: the barrel's entity appears once the .glb is in", why: printed(ran: drawn, line: "meshed: mesh 1 of a model"));
+    t.verdict(name: "meshed: ${leg}: a model placed whole has its parts, one a record names, one it does not and a placement's",
+              why: printed(ran: drawn, line: "meshed: a part at 0 -15 5000") + printed(ran: drawn, line: "meshed: a part at -80 0 5000")
+                   + printed(ran: drawn, line: "meshed: a part at 0 300 6000"));
     DynamicArray<string> lines = linesAfter(text: drawn.said(), prefix: "kyoten: frame " + frame + " ");
     isize count = lines.length();
     check(t: t, name: "meshed: ${leg}: the run prints the frame once, naming the path it was asked",

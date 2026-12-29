@@ -11,7 +11,8 @@ import { kyoten::records::ModuleRecord, kyoten::records::ActionRecord, kyoten::r
          kyoten::content::ContentFile, kyoten::content::notMainLayer, kyoten::content::appearsProblem, kyoten::content::Content,
          kyoten::content::LoadRefusals, kyoten::content::Subtree, kyoten::content::addPrefab, kyoten::content::addSounds,
          kyoten::content::nextSoundLayer, kyoten::content::subjectOf,
-         kyoten::content::parentOf, kyoten::content::FolderSource, std::collections::DynamicArray,
+         kyoten::content::parentOf, kyoten::content::FolderSource, kyoten::content::PlacedParts, kyoten::content::PartsSource,
+         kyoten::content::addPlacedModel, kyoten::content::placedModelName, kyoten::content::worldTransformPath, std::collections::DynamicArray,
          std::collections::SortedMap, std::io::IoError, std::memory::Owned, std::fs::readText,
          std::serialization::text::json::JsonDeserializer, std::serialization::text::json::JsonValue,
          Manifest, Dependency, readManifest, Refusals, filesUnder, dirOf, nameProblem, isIdentifier, suggestIdentifier };
@@ -112,6 +113,8 @@ type resource Records {
     SortedMap<string, string> viewFiles = SortedMap.empty();
     SortedMap<string, PrefabDecl> prefabDecls = SortedMap.empty();
     SortedMap<string, string> bindingFiles = SortedMap.empty();
+    // The start list, the highest content layer's `app.start`, whole.
+    DynamicArray<string> startList = DynamicArray.empty();
     string sceneFirst = "";
     string sceneFirstFile = "";
     // The game's wiring, from its root records file (physics.md § Decided, 2026-12-06, question 10): each world
@@ -166,6 +169,21 @@ type resource Records {
     // The prefabs as the loader's own reader reads them, layer by layer: what a build check of their values reads, so
     // the build and the load read alike.
     public const fn const ref Content content() { return this.contentRead; }
+    // Hold each model the records place whole to its file's parts, as the loader does, refusing in its words: the parts no
+    // record names, a prefab's tree at a time. Before an entity's components are resolved, since a part's file gives it some.
+    public fn PlacedParts placeModels(PartsSource files, ref LoadRefusals no) {
+        return this.contentRead.placeModels(files: files, no: no);
+    }
+    // Hold the prefab a placement of a model is made from, as the scene's reading does, `file` the first such placement's: a
+    // prefab like any other from here on.
+    public fn void holdPlacedModel(const ref string file, ref LoadRefusals no) {
+        if (this.prefabDecls.contains(key: placedModelName())) { return; }
+        addPlacedModel(into: this.contentRead, file: file, no: no);
+        DynamicArray<string> keys = DynamicArray.empty();
+        keys.add(item: worldTransformPath());
+        this.prefabDecls.put(key: placedModelName(), value: PrefabDecl.make(file: copy file, origin: "", keys: give keys, nulls: DynamicArray.empty()));
+        this.entityList = this.contentRead.entityNames(no: no);
+    }
     // An entity as its records write it, a prefab or a child by its path, which `entityNames()` lists.
     public const fn const ref PrefabDecl declOf(const ref string entity) {
         if (this.prefabDecls.contains(key: entity)) { return this.prefabDecls.getRef(key: entity); }
@@ -175,6 +193,17 @@ type resource Records {
         DynamicArray<string> names = DynamicArray.empty();
         foreach (string p in this.prefabDecls) { names.add(item: give p); }
         return names;
+    }
+    // The prefabs every world starts with, as the loader starts them (`Content.start`).
+    public const fn const ref DynamicArray<string> starting() { return this.startList; }
+    // Each entity a part no record names may hang under, once the files are read (`placeModels`): one that places a model, and
+    // each part of one, with the prefab a placement of a model is made from. The build writes what makes parts under these.
+    public const fn DynamicArray<string> hangers() {
+        DynamicArray<string> found = DynamicArray.empty();
+        foreach (const ref string e in this.entityList.iterConst()) {
+            if (e == placedModelName() || this.contentRead.hangsParts(entity: e)) { found.add(item: copy e); }
+        }
+        return found;
     }
     // The scene `app.firstScene` names, or "" when no app record names one; and the file that names it.
     public const fn const ref string firstScene() { return this.sceneFirst; }
@@ -243,6 +272,7 @@ type resource Records {
                         case Some(value: s): { this.sceneFirst = copy s; this.sceneFirstFile = copy file; }
                         case None: { }
                     };
+                    match (a.start()) { case Some(value: s): { this.startList = copy s; } case None: { } };
                 }
                 case None: { }
             };
@@ -273,6 +303,9 @@ type resource Records {
             }
             string problem = nameProblem(name: p, taken: prefabMembers(), owner: "a prefab's generated id or `Prefabs`");
             if (!problem.isEmpty()) { no.add(where: file, what: "prefab " + problem); }
+            if (p == placedModelName()) {
+                no.add(where: file, what: "prefab `${p}` has the name of what a placement's `model` is made from: choose another");
+            }
             this.prefabDecls.put(key: copy p, value: give d);
         }
     }
@@ -280,7 +313,8 @@ type resource Records {
     // Every entity the content makes, and each child's declaration from every layer that writes it, the lowest first; a
     // child no record writes, one its parent has from its base, is declared with no keys of its own. A child's name is
     // a lowerCamel identifier, since its path names its family's generated types; one written `from` no prefab is
-    // refused, and one that writes none starts from its parent's origin's child of its name. What the loader's reader
+    // refused, and one that writes none starts from its parent's origin's child of its name. A model's part a record lays
+    // over has the name its file gives it, whatever that is. What the loader's reader
     // refused is refused in its words.
     unsafe fn void expand(ref Refusals no) {
         this.contentRead.checkChildren(no: this.readRefused);
@@ -291,7 +325,7 @@ type resource Records {
             at = at + 1;
             if (parentOf(path: e).isEmpty()) { continue; }
             string leaf = e.substring(start: parentOf(path: e).length() + 1, end: e.length());
-            if (!isIdentifier(s: leaf)) {
+            if (!isIdentifier(s: leaf) && !this.contentRead.saysPart(child: e)) {
                 string fix = suggestIdentifier(s: leaf);
                 string named = fix.isEmpty() ? "" : ": write `${fix}`";
                 no.add(where: this.contentRead.fileOf(prefab: e), what: "child `${e}`: `${leaf}` is not a lowerCamel identifier${named}");
@@ -369,10 +403,11 @@ type resource Records {
     }
 }
 
-// An entity's record, a prefab's or a child's by its path, read by its keys: `from`, `new`, `layer`, `appears`, `note`
-// and `children` are its own fields, and every other key names a component, whose value is an object, or `null` to drop
-// it from a variant.
-// Its children, and what `new` says of one, are the loader's reader's to read (`Records.expand`).
+// An entity's record, a prefab's or a child's by its path, read by its keys: `from`, `new`, `model`, `scene`, `layer`,
+// `appears`, `note` and `children` are its own fields, and every other key names a component, whose value is an object, or
+// `null` to drop it from a variant.
+// Its children, what `new` says of one, and the model it places whole are the loader's reader's to read
+// (`Records.expand` and `placeModels`).
 unsafe fn PrefabDecl declare(const ref string name, const ref JsonValue value, const ref string file, ref Refusals no) {
     string subject = subjectOf(path: name);
     string origin = "";
@@ -381,7 +416,7 @@ unsafe fn PrefabDecl declare(const ref string name, const ref JsonValue value, c
     match (value) {
         case Object(members: m): {
             foreach (string k in m) {
-                if (k == "new" || k == "note" || k == "children") { continue; }
+                if (k == "new" || k == "note" || k == "children" || k == "model" || k == "scene") { continue; }
                 if (k == "layer") {
                     // Only `main` is built yet (KYR-61), refused in the loader's words.
                     string named = match (m.getRef(key: k)) { case String(value: s): copy s; case _: "?"; };

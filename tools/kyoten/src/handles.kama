@@ -51,10 +51,11 @@ fn SortedMap<string, bool> handleTrees(const ref DynamicArray<Family> families, 
 }
 
 // The families that place a handle reserved before their row, by their base: each with a member in a tree
-// `handleTrees` names. Their `make_` takes the handle, which a tree that reserves none reserves as the row is made.
+// `handleTrees` names, and those of a placed model's parts, which are made in one. Their `make_` takes the handle, which a tree that reserves none reserves as the row is made.
 fn SortedMap<string, bool> reservingFamilies(const ref DynamicArray<Family> families, const ref SortedMap<string, bool> trees) {
     SortedMap<string, bool> made = SortedMap.empty();
     foreach (const ref Family f in families.iterConst()) {
+        if (f.isParts()) { made.put(key: copy f.root(), value: true); }
         foreach (const ref string m in f.members().iterConst()) {
             if (trees.contains(key: rootOf(path: m))) { made.put(key: copy f.root(), value: true); }
         }

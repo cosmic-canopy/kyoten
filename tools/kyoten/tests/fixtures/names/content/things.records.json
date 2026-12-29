@@ -4,6 +4,7 @@
     "loopA":    { "from": "loopB" },
     "loopB":    { "from": "loopA" },
     "equals":   { "A": {} },
+    "placedModel": { "A": {} },
     "high":     { "A": {}, "layer": "sky" },
     "blink":    { "A": {}, "appears": "Soon" },
     "chest":    { "A": {}, "appears": "Zone", "children": { "lid": { "A": {}, "appears": "Entity" } } } } }

@@ -62,7 +62,8 @@ unsafe fn LiftedSource sourceLifted(const ref string path, ref DynamicArray<Subt
 // sources, highest first, read for its mesh names, and its mesh named among them, each refusal into `found`.
 unsafe fn void checkSource(const ref LiftedSource lifted, const ref Index idx, const ref AssetSources sources,
                            ref ModelFiles models, ref NamedFiles named, ref LoadRefusals found) {
-    if (!lifted.isModel()) { return; }
+    // A part of a model placed whole draws the mesh its own file says, by its place there, and that file is read already.
+    if (!lifted.isModel() || lifted.place() >= 0) { return; }
     LoadRefusals here = LoadRefusals.make();
     findFile(lifted: lifted.model(), sources: sources, kind: modelPath(), extensions: extensionsOr(idx: idx, kind: modelPath()),
              named: named, found: here);

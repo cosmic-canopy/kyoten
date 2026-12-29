@@ -1,0 +1,115 @@
+// What a build makes of the models its records place whole (components § Decided, 2026-12-19, question 1, and 2026-12-28,
+// questions 53 to 58): the entities each model's unnamed parts hang under, which the two families of those parts are made
+// for (prefabs.kama), and how many rows each family's table holds.
+//
+// - **A table is as large as what the records place** (question 58): each prefab the start list or the first scene places
+//   gives a row to each of its entities' families, and one to a parts' family for each part no record names. A table has as
+//   many chunks as they fill, one at least.
+// - **The parts' rows are counted by how deep they are below their entity,** since a chunk of theirs holds parts of one
+//   depth alone, which is how the world places them parents first (emit_world.kama).
+
+import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::content::Content, kyoten::content::Placement,
+         kyoten::content::PlacedParts, kyoten::content::TreeParts, kyoten::content::placedModelName, Records, Family, treeOf,
+         drawnPartsRoot, plainPartsRoot };
+
+export { PartHolders, TableRows, partHolders, tableRows };
+
+// The entities the parts no record names hang under, by their paths, in the content's order: those with one that draws, and
+// those with one that does not.
+type resource PartHolders {
+    DynamicArray<string> drawnUnder = DynamicArray.empty();
+    DynamicArray<string> plainUnder = DynamicArray.empty();
+
+    public default ctor none() { }
+
+    public const fn const ref DynamicArray<string> drawn() { return this.drawnUnder; }
+    public const fn const ref DynamicArray<string> plain() { return this.plainUnder; }
+
+    // The parts of one tree, whose entities are `tree`.
+    public fn void add(const ref TreeParts parts, const ref DynamicArray<string> tree) {
+        for (isize e = 0; e < tree.length(); e = e + 1) {
+            bool draws = false;
+            bool plain = false;
+            for (isize p = parts.firstOf(entity: e); p < parts.endOf(entity: e); p = p + 1) {
+                if (parts.meshAt(part: p) >= 0) { draws = true; } else { plain = true; }
+            }
+            if (draws && !this.drawnUnder.contains(item: tree[e])) { this.drawnUnder.add(item: copy tree[e]); }
+            if (plain && !this.plainUnder.contains(item: tree[e])) { this.plainUnder.add(item: copy tree[e]); }
+        }
+    }
+}
+
+// The holders of every tree the content makes: a prefab's, `parts` its unnamed parts, and a placement's of a model, listed
+// in `placedParts`, which the scene's reading gave.
+fn PartHolders partHolders(const ref Records r, const ref PlacedParts parts, const ref Content scene,
+                           const ref PlacedParts placedParts) {
+    PartHolders made = PartHolders.none();
+    foreach (const ref string p in r.prefabNames().iterConst()) {
+        if (!parts.has(root: p)) { continue; }
+        made.add(parts: parts.of(root: p), tree: treeOf(entities: r.entityNames(), root: p));
+    }
+    DynamicArray<string> own = DynamicArray.empty();
+    own.add(item: placedModelName());
+    foreach (const ref Placement p in scene.placements().iterConst()) {
+        if (p.model().isEmpty() || !placedParts.has(root: p.tree())) { continue; }
+        made.add(parts: placedParts.of(root: p.tree()), tree: own);
+    }
+    return made;
+}
+
+// How many rows each family's table holds, by the family's root: one count, or, for a family of parts, one for each depth
+// below their entities, from 1.
+type resource TableRows {
+    SortedMap<string, DynamicArray<isize>> counts = SortedMap.empty();
+
+    public ctor none() { }
+
+    // `n` more rows of the family at `root`, `depth` 1 for one that is no family of parts.
+    public fn void add(const ref string root, isize depth, isize n) {
+        if (!this.counts.contains(key: root)) { this.counts.put(key: copy root, value: DynamicArray.empty()); }
+        while (this.counts.getRef(key: root).length() < depth) { this.counts.getRefMut(key: root).add(item: 0); }
+        this.counts.getRefMut(key: root)[depth - 1] = this.counts.getRef(key: root)[depth - 1] + n;
+    }
+    // The counts of the family at `root`, none where nothing places a row of it.
+    public const fn DynamicArray<isize> of(const ref string root) {
+        if (!this.counts.contains(key: root)) { return DynamicArray.empty(); }
+        return copy this.counts.getRef(key: root);
+    }
+    // A tree's unnamed parts, each a row of the family it is of, for each of the `times` the tree is placed.
+    public fn void addParts(const ref TreeParts parts, isize times) {
+        for (isize p = 0; p < parts.length(); p = p + 1) {
+            string root = parts.meshAt(part: p) >= 0 ? drawnPartsRoot() : plainPartsRoot();
+            this.add(root: root, depth: cast<isize>(parts.depthAt(part: p)), n: times);
+        }
+    }
+}
+
+// The rows of every table: each tree the start list and the first scene's placements make, counted once for each time it is
+// placed.
+fn TableRows tableRows(const ref Records r, const ref DynamicArray<Family> families, const ref PlacedParts parts,
+                       const ref Content scene, const ref PlacedParts placedParts) {
+    TableRows made = TableRows.none();
+    SortedMap<string, isize> times = SortedMap.empty();
+    foreach (const ref string s in r.starting().iterConst()) { addTime(times: times, prefab: s); }
+    foreach (const ref Placement p in scene.placements().iterConst()) {
+        addTime(times: times, prefab: p.prefab());
+        if (!p.model().isEmpty() && placedParts.has(root: p.tree())) { made.addParts(parts: placedParts.of(root: p.tree()), times: 1); }
+    }
+    SortedMap<string, string> familyOf = SortedMap.empty();
+    foreach (const ref Family f in families.iterConst()) {
+        foreach (const ref string m in f.members().iterConst()) { familyOf.put(key: copy m, value: copy f.root()); }
+    }
+    foreach (string p in times) {
+        isize n = times.getRef(key: p);
+        foreach (const ref string e in treeOf(entities: r.entityNames(), root: p).iterConst()) {
+            if (familyOf.contains(key: e)) { made.add(root: familyOf.getRef(key: e), depth: 1, n: n); }
+        }
+        if (parts.has(root: p)) { made.addParts(parts: parts.of(root: p), times: n); }
+    }
+    return made;
+}
+
+fn void addTime(ref SortedMap<string, isize> times, const ref string prefab) {
+    isize seen = times.contains(key: prefab) ? times.getRef(key: prefab) : 0;
+    times.put(key: copy prefab, value: seen + 1);
+}

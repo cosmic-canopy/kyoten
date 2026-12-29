@@ -1,0 +1,2 @@
+{ "place": {
+    "night": { "model": "models/house.glb", "scene": "Night", "values": { "WorldTransform": { "position": { "z": 60 } } } } } }
