@@ -1939,6 +1939,51 @@ from the code; decided the same day: § Decided, 2026-12-18, questions 37 and 38
       takes the setting as a body is made, and a moving body is given its shapes after. It costs one of plain boxes
       nothing measured: 400 platforms with a crate sliding on each step in 0.377 ms with it and 0.374 without, the least
       of five runs, and in 0.404 against 0.402 of eight boxes each (`.scratch/edge-probe/kin.cpp`).
+- **2026-12-29, the owner: questions 59 and 60, each (A), what `collide` covers and how one static body of several
+  colliders is said** (the 111th session, laying out KYR-10's part 4's last step from the code, asked in full in the
+  chat). The owner chose both as recommended, then: "I assume that is production grade".
+  - **Question 59, (A): `collide` on a part covers it and everything under it.** It is the rule beside `model`, started
+    lower down, and the nearest one above a part wins:
+
+    ```json
+    "yard": { "model": "models/yard.glb", "collide": "TriangleMesh",
+              "children": { "Foliage": { "collide": null },
+                            "door": { "Body": { "motion": "Kinematic" }, "collide": "ConvexHull" } } }
+    ```
+
+    An empty node over 300 bushes turns them off in one line, and a door's handle is a hull of the door's body. A part's
+    own `Collider`, laid over or dropped with `null`, changes that part alone.
+    - **The peers have no rule for a branch,** each read at its source that day, so this one stands on its reasons and
+      not on them: Avian's `ColliderConstructorHierarchy` is one rule for every descendant and exceptions by name, an
+      entity each (`constructor.rs`); Godot's importer marks a node by its name's suffix
+      (`resource_importer_scene.cpp`); PlayCanvas and USD's `PhysicsCollisionAPI` say it on each entity.
+    - **Rejected:** (B), that part alone, by which a line on an empty node covers nothing.
+  - **Question 60, (A): a component of its own, `StaticBody`,** one body that never moves, of the colliders under it that
+    have no nearer body. A model with `collide` and no body above it gets one by itself, and any prefab may write it.
+    `Body` still means a body that moves.
+    - **Why any prefab:** Jolt's own manual pictures a box sliding over two boxes side by side, which "will cause the box
+      to stop or jump up", and its fix is one compound. A collider with no body above it is still a static body of its
+      own.
+    - **Measured** (`.scratch/edge-probe/boxes.cpp`, question 55's 18 runs over floors of plain 1 m boxes):
+
+      | The floor's boxes | Clean, a grid | Clean, rows half a box along | Clean, 2 m beside 1 m |
+      |---|---|---|---|
+      | a body a box, edge removal on or off | 0 of 18 | 0 of 18 | 0 of 18 |
+      | one body, off | 0 of 18 | 0 of 18 | 0 of 18 |
+      | **one body, edge removal on** | **18 of 18** | 15 of 18 | 0 of 18, 78% as far on average, against 68% |
+
+    - **The peers:** Godot's `StaticBody3D` and PhysX's `PxRigidStatic` are types of their own; Avian's `Static`,
+      Rapier's `Fixed` and PlayCanvas's `static` are one setting of a general body. Unity's page on compound colliders
+      asks for a `Rigidbody` and names no static form. Not read: Unreal.
+    - **Rejected:** (B), `"Body": { "motion": "Static" }`, by which every wall carries a velocity and pushes it never
+      uses and a game's processor over `Body` visits the level; and (C), a model's alone, which leaves a prefab of boxes
+      its seams.
+  - **Measured for the build** (`big.cpp`, beside it):
+    - **Its shapes are gathered and made into one compound once,** 0.52 ms for 5,000. Made again at each shape given, as
+      a body that moves is (question 38), 1,000 take 40 ms and 5,000 a second, since each remakes them all.
+    - **Jolt numbers a body's shape and the triangle in it in 32 bits together.** A mesh of 100,352 triangles takes 21, so
+      2,048 shapes fit in a body with it, and one of a million triangles leaves 128. A shape past it is refused at load,
+      and the fix is a line: the part with the most triangles takes a `StaticBody` of its own.
 - **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
   [examples.md](examples.md) § Decided, 2026-12-07, its built entry, has the game, its cases and its mutations). What
   it showed of the module:
