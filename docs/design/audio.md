@@ -636,3 +636,33 @@ stay kyoten's.
     since its frame loop mixes on the page's own thread, at most 40 ms ahead (its `audio/src/ffd_audio_web.js`). A frame
     longer than that leaves a gap, which it counts as an underrun. Godot found the same of its own mixing there, and
     plays through the browser's nodes without threads, with no effects (`@kama/audio`'s RESEARCH.md § 3).
+- **2026-12-29, built: a game's web page sounds** (KYR-15), on a page served with no special headers, the game saying
+  nothing for it. `kyoten build` and `kyoten run` for the web build the page's audio program first
+  (`tools/kyoten/src/audio_worklet.kama`), and `soundOutput()` hands it to the package
+  (`engine/src/audio/output_web.kama`, `engine/js/audio.js`).
+  - **Heard in a browser, not only run in one.** The `sounding` fixture's page listens to its own output, and the gate
+    holds the level it hears to the one its records give, 0 left and 50 thousandths right, in both pinned browsers, debug
+    and release. Each browser renders its sound with no device below it, so nothing is played aloud, and keeps its
+    own rule that a page is silent until its first click, so the sound is held to waiting for the click and following it.
+  - **What it adds to a download:** 237,267 B after brotli for the hello cube with one looping sound: 174,636 more in the
+    page's wasm and JS, which carry `@kama/audio` and the engine's audio, and the audio program's 62,631. The page links
+    the mixer too, which only its audio program runs, and the package's AUD-59 is to leave it out. A game with no sound
+    builds no audio program and gains no byte: the hello cube stays at its record, 439,054 B.
+  - **Settled in building it, told to the owner and not asked:**
+    - **The audio program is packed with the page and never served beside it,** in the folder a game that names files packs
+      already, so the two are always of one build and a game's manifest gains no line. The engine makes a URL of it on the
+      page, since the package takes it by one.
+    - **It is built again only when what it is made of changes:** the package's files, the project, kama or emcc.
+      Unchanged, building it still takes 5 to 7 s, each time the game is built.
+    - **Every web target of a game gets it:** kama's `WASM`, a `wasm32-` triple, and a target of the game's own whose
+      triple is one, its default target too. Such a target runs with its files served as `WASM` does.
+    - **A page built without it says so,** once: a game built for the web by kama alone plays in silence, and is told to
+      build with `kyoten build`. The package names the case for it, `NoWorkletInstance` (its AUD-58), where it said a
+      wrong option before.
+    - **An output that closes after it opened is said once too.** It went unsaid, and the game played on in silence.
+  - **Its limits:**
+    - a page's sound takes its memory twice, once for the game and once for the audio program, until the threaded build
+      (KYR-8);
+    - a sound the audio program has no memory left for is silent and unsaid until the package reports it (its AUD-42);
+    - a game's `web-size.json` counts the page's wasm and JS and not the audio program, which comes with the first game
+      that has both a record and a sound, the FPS demo.

@@ -3235,6 +3235,47 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   a case needing only the generator's verdict asks `kyoten check`; and a mutation runs on the fixture of the case it
   proves, after the push. KYR-13's row has the order.
 
+**The Mac's session of 2026-12-29** (KYR-15's web, the owner's plan approved whole). **A game's web page sounds,** on a
+page served with no special headers: `kyoten build` and `kyoten run` build the page's audio program and pack it, and a game
+states nothing for it.
+- **The owner's two questions, each answered "what is the production answer?"** and taken in the plan
+  ([design/audio.md](design/audio.md) § Decided, 2026-12-29): the tool builds the second program, rather than each game
+  adopting the package's target; and there is one single-threaded build that sounds on every page, shared memory coming
+  with the threaded build (KYR-8). So the isolated page's flags left the list.
+- **`@kama/audio`** (`10fcca8`): `NoWorkletInstance`, a page handed no audio program told apart from a wrong option
+  (AUD-58). AUD-59 is filed: a page links the mixer that only its audio program runs.
+- **The engine and the tool** (`ba73fcf`, `7657998`): `output_web.kama` hands the package the program the page packs, and
+  `audio_worklet.kama` builds it. A page built by kama alone says so once and plays in silence, and an output that closes
+  is said once, where it went unsaid.
+- **Heard by the gate:** `browser:sounding` holds the level a browser hears to the one the records give, in both pinned
+  browsers, debug and release, and the sound to waiting for a page's first click. No test plays aloud.
+- **Checked here before the push:** natively in debug, the engine's 2,195 cases and the tool's 36 native fixtures, 1,035
+  cases, fps and the hello cube among them; the engine's 2,173 on wasm in debug under node; and in both pinned browsers,
+  debug and release, `sounding`'s page and `spin`'s, 52 cases. None failed. By hand, the release page served with COOP
+  and COEP and without them, each in both browsers: heard at the same level all four ways.
+- **Web code:** one looping sound adds 237,267 B after brotli to the hello cube, 174,636 of them the page's and 62,631 the
+  audio program. A silent game gains none: the hello cube stays at 439,054 B.
+- **For development on a web fixture:** a debug web build compiles its C files one at a time (KAMA_GAPS KY-102), 8 to 12
+  minutes for `sounding`'s first on this Mac beside other work. A stand-in `emcc` that compiles five at a time and keeps
+  each object by its content, as KY-102's own does, was used for the runs here; CI builds with emcc itself.
+- **Mutations:** both of the package's caught, and 20 of kyoten's 21, one of them only since it has a case of its own: a
+  page's output held before its first click, taken for one that closed. The one left changes nothing, a byte more of the
+  program's URL being the end of its string.
+- **`@kama/graphics`' arm64 golden is redrawn** (`1bebd88`), the one texel the 110th session named, so its macOS CI can
+  pass again.
+- **CI:** the 110th session's run on `484a407` had nine of its ten jobs green, macOS's three among them on runners of their
+  own, when this session's push ended it after 189 minutes, Windows' part 1 still running. **The next session reads the
+  run on this push first,** whose macOS part 1 hears a page for the first time. `@kama/graphics` `1bebd88` is green on
+  Linux and Windows, macOS given no runner.
+- **To hear, at the owner's word:** `.scratch/heard/play.sh` plays the native copy of `sounding`, eleven seconds, and
+  `.scratch/heard/page.sh` opens the same sounds in the default browser, one click on Play to start. Both are on this Mac
+  alone, built on this session's code. The page has not been played aloud yet, nor this build of the native one.
+- **The next session starts here: sound in the FPS demo** (its own repository), which ends KYR-15's first version. Its
+  steps, its jump and its landing can sound at once, each a `PlaySound` a processor asks for, played by script natively
+  and in both browsers. Its shots and hits wait for its first weapon (step 14's row). With it, a game's `web-size.json`
+  comes to count the page's audio program, which `tools/web-size.mjs` does not measure today. It needs sound files the
+  owner may choose or make: ask first.
+
 **The Mac's session of 2026-12-28, its second, run on into 2026-12-29** (KYR-15, the owner's plan approved whole:
 `kyoten::audio` and the tool's half). kyoten pulled to `3785956`. **A game sounds, natively:** describe a sound under
 `sounds` in the content records, name it in a component's `SoundId`, and a processor asks for it through `ref PlaySound`.
