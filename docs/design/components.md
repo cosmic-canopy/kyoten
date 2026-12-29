@@ -4181,14 +4181,14 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
     - **A file refused stops the generation there,** since what hangs under it is not known.
     - **A variant drops, with `null`, a part its base names that its own file lacks** (the 110th session). Nothing let it
       before, short of changing the base. A part the base itself *drops* is still held to the variant's file.
-  - **What a game that places none carries** (the 110th session, `3670ba7`): `Content` holds what the files gave behind
+  - **What a game that places none carries** (the 110th session, `e7b2949`): `Content` holds what the files gave behind
     two contracts, `PartNames` and `PartsGiven`, that `placeModels` alone makes, so the hello cube's web code is 5,664 B
     less and fps's 2,708 B. What stays is the manifest's list of parts, a placement's `model`, and, where a game names a
     mesh, the names' reader.
   - **Its mutations** (the 110th session): of the engine's 72, 49 were caught, one changes nothing but
     its own time (a model two placements name listed again, to the same list), one kama refused, and 21 were not caught. Six
     of those 21 are held by `part_names_tests`, which the run had left out, and each of the others has a case since; writing
-    them found three faults, mended in `3670ba7` (FIRST-SLICE, the 110th session). **They are not run again yet, nor the
+    them found three faults, mended in `e7b2949` (FIRST-SLICE, the 110th session). **They are not run again yet, nor the
     tool's 12:** the next session's first work.
 - **Built, a placed model's lights and cameras** (the 110th session; KYR-10's part 4, its second step): question 54
   (2026-12-28), on `@kama/graphics`' GFX-26.
@@ -4212,7 +4212,7 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
   - **The manifest's format is 5,** and the tool's hash cache's.
   - **Held by** the engine's cases, and natively by `meshed`'s `dusk`, a scene lit by its own green sun and seen by its
     own camera alone, and `dark`, the same with the sun's light dropped. No page draws either yet.
-  - **Its 58 mutations,** 50 of the engine's half with `3670ba7`'s and 8 of the tool's, **are not run yet.**
+  - **Its 58 mutations,** 50 of the engine's half with `e7b2949`'s and 8 of the tool's, **are not run yet.**
 - **2026-12-19, the owner: each level of the world reports its loading, and each layer says where its entities appear**
   ([content-delivery-tool.md](content-delivery-tool.md) § Decided, 2026-12-19, question 14, the asynchronous load's,
   with its reasons and peers). This adds to 2026-11-06's scenes, zones and layers:

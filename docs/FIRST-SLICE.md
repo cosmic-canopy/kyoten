@@ -1397,7 +1397,7 @@ laid out c5:
   object to). A directional light in the file is its part's `Light`, laid over or dropped by a record. A camera's part is
   only placed until a record adds `"Camera": {}`. The parts no record names share four families.
 - **A game that places no model carries less of that code,** the 109th session's question: what the files gave is behind
-  a contract that `placeModels` alone makes (`3670ba7`). It took 5,664 B of the hello cube's 11,089 back, and 2,708 of
+  a contract that `placeModels` alone makes (`e7b2949`). It took 5,664 B of the hello cube's 11,089 back, and 2,708 of
   fps's 13,438.
 - **Three faults of the 109th session's, found by the cases its mutations asked for, are mended:** a variant naming
   another file could write a part of its base's that the file lacks, unheard; it could not drop such a part with `null`;
@@ -1409,7 +1409,7 @@ laid out c5:
   of its `tools/update-goldens.sh` on the Mac.
 - **Web code:** the hello cube 439,054 B, 4,696 more than its last record, and fps 1,128,920, 23,729 more (fps `1ff61cf`). **The bump is the
   hello cube's whole growth,** 10,445 B measured alone, and the lights and cameras take 85 off it; fps's 26,437 past
-  `3670ba7` was measured with both in, most of it `@kama/graphics`' own code, its normal maps' tangents among it.
+  `e7b2949` was measured with both in, most of it `@kama/graphics`' own code, its normal maps' tangents among it.
 - **Checked here before the push:** natively in debug, the engine's 2,191 cases, `physics_jolt`'s 72, and 22 of the tool's 36
   fixtures, 725 cases, `meshed`, `modeled`, `filed`, `spin` and `worlds` among them, none failed. **Left to CI,** at the
   owner's word to wrap up: the other 14 (`physical`, `mishooked`, the five fences, five of `staged`'s, the hello cube
@@ -1425,7 +1425,7 @@ laid out c5:
 - **While it runs, the mutations owed,** 92, on the worktree `.scratch/wtm` of the Windows box, at the pushed code and
   installed. From a UCRT64 login shell, `KAMA` naming the pin and `KAMA_BUILD_JOBS=5`, one at a time:
   - `python .scratch/mut110/drive.py .scratch/wtm 0 72`, the engine's half, about 20 s each: the 21 of the 109th's not
-    caught and the one kama refused, then 9 of `3670ba7`'s and 41 of the lights' and cameras';
+    caught and the one kama refused, then 9 of `e7b2949`'s and 41 of the lights' and cameras';
   - `python .scratch/mut110/tool5.py .scratch/wtm 0 20`, the tool's, 12 of the 109th's and 8 new, some minutes each,
     since each builds the tool and `meshed`. It stops at a mutation's first failing case.
   - A survivor is shown equivalent or its case sharpened, and the counts go in the two built entries (components.md
@@ -3315,7 +3315,7 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
       (2026-12-28) together. Left with Linux's parts 2 and 3 and Windows's part 3 green, four jobs running, and macOS
       given no runner. On the Mac, natively in debug, the merged code passed the engine's 2,152 cases and `sounding`'s 35.
     - `.siblings` has `@kama/audio` `1b89d32`, `@kama/gpu` `531e093`, `@kama/window` `9589f67` and `@kama/jolt`
-      `70ede1b` since the 110th session (`290ccf2`).
+      `70ede1b` since the 110th session (`d9c5b47`).
   - *Then, each test-first and pushed by itself:*
     1. **The tool writes a sounding game's second build,** the package's target adopted, `"AUDIO_WORKLET_INSTANCE":
        { "from": "@kama/audio" }`, and what leaves the game's `main` and its window out of it. Ask first how much of it a
