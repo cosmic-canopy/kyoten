@@ -3182,6 +3182,76 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   a case needing only the generator's verdict asks `kyoten check`; and a mutation runs on the fixture of the case it
   proves, after the push. KYR-13's row has the order.
 
+**The Mac's session of 2026-12-28, its second, run on into 2026-12-29** (KYR-15, the owner's plan approved whole:
+`kyoten::audio` and the tool's half). kyoten pulled to `3785956`. **A game sounds, natively:** describe a sound under
+`sounds` in the content records, name it in a component's `SoundId`, and a processor asks for it through `ref PlaySound`.
+- **The owner's two answers** ([design/audio.md](design/audio.md) § Decided, 2026-12-28): a game's buses are a `buses`
+  section beside `sounds` ("Beside the sounds (Recommended)"), and a machine with no output plays on in silence and says
+  so once ("Play on, say so once (Recommended)").
+- **`@kama/audio`:** 0.1.0 is on the registry, published from `66828e3` (its AUD-39, retired). Its 0.2.0 is on `main`, not
+  published, with three general additions the engine asks of it: `NoOutput`, a machine with no output told apart from a
+  wrong option (AUD-56); `decodeSamples`, a decoded sound that crosses threads; and `BusRecord`. CI is green on them on
+  all three systems. AUD-57 is filed: a record's settings checked with no mixer, so the tool can refuse a level below 0,
+  which today is refused as the game runs, and said once.
+- **It joined the workspace** (`cb4db43`), under the local name `audiolib` in the engine, since kama takes no list naming
+  `audio` where a module and a package both have it. **On a machine that has not:** clone `../kama-audio`, remove
+  `kama_workspace.local.json`, and run `tools/siblings.sh overrides`. The tool reads a dependency by its package now,
+  whatever the local name (`cabf379`).
+- **The engine's half** (`3f3605c`, `6fc342a`, `6f1a297`, `d6a425c`): `SoundFrame`, plain data between the world and the
+  player; `kyoten::audio`'s `MixerPlayer` on the package's mixer; the loop, which takes a sound player as it takes its
+  platform; and the records' two sections, read by one reader at build and at load.
+- **The tool's half** (`a7a819b`): a `SoundId` written by name; `ref PlaySound` taken by a processor of any phase; the
+  world's own store for sound files and its `sounds`; the package's `AUDIO_WAV` turned on by the files the records name.
+  A game whose records describe no sound carries no audio code.
+- **`SoundSource` and `Listener`** (`66606d1`): a sound an entity keeps making, and where a player hears from in place of
+  their camera.
+- **The physics fixture's `run` came over the frame guard,** 66,016 bytes of 65,536, as the content gained its two
+  sections, and the cause was older: the generated `run` held the world by value, against components.md's choice 5. It is
+  on the heap now (`6b9eb3d`, components.md § Decided, 2026-12-28), so a game that grows does not meet the guard there.
+- **Checked natively in debug:** the engine's 2,020 cases, the tool's 942 and fps's 60, none failed, and the VR game
+  checks; and the engine's 1,999 on wasm in debug under node.
+- **`sounding` on a page, tried once by hand** in the pinned Chrome for Testing, headless, in debug: it builds, loads its
+  files, runs its 30 frames and says once that it plays in silence, as decided. The reason it then gives is the
+  package's for a wrong option, where the page is one that is not isolated and was given no second build.
+- **107 mutations, all caught, and what they found** (`9c0df4a`). Ten slipped past at first, and each has a case now. One
+  was a fault of the player's: its listener began at the origin and glided to its place, so a game's first sounds began
+  out of theirs. Another showed a pool of spare emitters that nothing needed, so it is gone. A third showed a check no
+  case held, all that keeps a circle of buses from hanging the build. Two more change nothing that can be heard, and were
+  dropped.
+- **Web code:** the hello cube 423,269 B, 2,458 B more, and fps 1,091,753 B, 2,115 B more (fps `b1a7592`), what the two
+  sections and their refusals cost a silent game. Both games' locks name `@kama/audio` (vr `e7e34ba`).
+- **Settled in building, for the owner to object to,** each with its reason in audio.md § Decided, 2026-12-28:
+  - a one-off sound is heard when it happens or not at all: none while the output is not running, as on a page before its
+    first gesture, and none asked for before its files are in or on an entity that has left;
+  - an entity that leaves the world leaves its one-off sound playing, and stops its `SoundSource`, which fades;
+  - a sound that loops is a `SoundSource`'s, not a `PlaySound`'s;
+  - a sound of a game's records is heard from its place unless its record says `"placed": false`;
+  - player 1's camera of the lowest view hears, or their `Listener`; a second `Listener` of one player is refused at load;
+  - nothing sounds under `--no-window`, while the game is out of sight, or once the run has ended;
+  - a sound no component names is checked at build and never loaded, and a game built with no sound refuses content that
+    describes one since;
+  - not built, and refused by name: a `SoundId` in a world component, a curve by a game parameter, and a sound asked for
+    in a hook.
+- **Not heard aloud yet.** Every level was checked on an output the tests drive by hand. Played once on this Mac, it waits
+  for the owner's word on a good moment.
+- **The next session starts here: a page that is not isolated,** which today plays a game in silence, since it shares no
+  memory with the audio thread (audio.md § Decided, 2026-12-08, the page route).
+  - *First:* pull every repository, and read CI on kyoten's newest commit. Read each job: GitHub gives this account's
+    macOS jobs no runner for 15 minutes at a time and calls the run failed.
+  - *Then, each test-first and pushed by itself:*
+    1. **The tool writes a sounding game's second build,** the package's target adopted, `"AUDIO_WORKLET_INSTANCE":
+       { "from": "@kama/audio" }`, and what leaves the game's `main` and its window out of it. Ask first how much of it a
+       game's own manifest may state, since a target is a root manifest's and the tool writes no manifest today.
+    2. **`kyoten build --target WASM` makes both, the instance first,** and hands its URL to `soundOutput()`
+       (`engine/src/audio/output_web.kama`), whose `module` is empty today. Where there is none, the package says so by a
+       name of its own, not as a wrong option.
+    3. **The isolated page's flags,** `WASM_WORKERS` and `AUDIO_WORKLET`, for a sounding game alone, so a silent game's
+       web code moves by no byte.
+    4. **`sounding` on the page** in each browser, debug and release, its first gesture given by script, and the sizes a
+       sounding game gains, recorded.
+  - *Then sound in the FPS demo* (fps's own repository): its shots, steps and hits, played by script natively and in both
+    browsers, which ends KYR-15's first version.
+
 **The Mac's session of 2026-12-28** (KYR-15's kyoten half opened, the owner: "Sound into kyoten (Recommended)", and of
 the package's hold on an old kama, "Work around it in audio (Recommended)"). kyoten pulled to `283f4b2`.
 - **`@kama/audio` builds on kyoten's kama again** (kama-audio `0098d4a`, `34f99de` and `c052e4b`), on 0.9.1232 and on
