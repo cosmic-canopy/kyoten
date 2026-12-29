@@ -1358,12 +1358,14 @@ laid out c5:
 - **First, CI's 52439011660 on the 108th session's push,** `992783b`. A red one is fixed first. kama-graphics'
   52427627790 on `1955725` is green on all three, its macOS job in 74 minutes and its Windows one, with msys2's `perl`,
   in 63.
-- **Then two questions for the owner,** asked in full, each a way to a playable FPS sooner. Neither is decided, and part
-  4 waits on neither:
-  - **step 15's half in the packages begun now by the Linux box,** beside part 4 and step 14 here: `@kama/gpu`'s GPU-6
-    and GPU-7, then GFX-2's instancing and culling. Recommended: it needs nothing from this machine;
+- **Then a question for the owner,** asked in full, a way to a playable FPS sooner. It is not decided, and part 4 does
+  not wait on it:
   - **a first weapon and targets right after textures,** before slice B, where KYR-65 comes after it. Recommended: the
     arena needs both, and there is something to play much earlier.
+
+  **The other is answered** (the Linux box's session of 2026-12-29, § The Linux box; rendering.md § Decided,
+  2026-12-28, GFX-2's third part and its order): the Linux box has begun step 15's half in the packages, a geometry's
+  bounds and frustum culling on the CPU first, built, then instancing, then `@kama/gpu`'s GPU-6 and GPU-7.
 - **macOS's parts 1 and 2 have still to run as the gate is now:** GitHub has given part 1 no runner since the gate was
   shortened, and part 2 none since fps's page became a unit of its own. Part 3 was green once, in 75 minutes, and was
   dropped with them on KYR-94's run. The next push that is not docs alone runs them, or the owner's Mac does,
@@ -8557,27 +8559,89 @@ commit:
   - **The readying:** nothing is running here. `../kg-mut` to `../kg-mut5` are detached at kama-graphics `de1efc9` and
     `../ki-mut` to `../ki-mut4` at kama-image `cc62a74`, each clean, and `.scratch/kama-dev-src` is built at `7b70d1d`.
     Every tree is clean and level with its origin. `.scratch/kg-tools/README.md` says what this session added.
+- **Its session of 2026-12-29: GFX-2's third part begun, a geometry's bounds and frustum culling on the CPU.** The
+  owner answered three questions before any code: the part's order, bounds and culling first; what a view tests; and
+  bounds kept right by the library (rendering.md § Decided, 2026-12-28, those three entries and their built ones).
+  - **CI's 52451009415 on kama-graphics `de1efc9`** (item 1 before): Linux and Windows green, so WARP's golden stands.
+    macOS is red on the cube's golden for Apple silicon alone, in Chrome for Testing, debug and release: "1 of its
+    texels differ from the golden's, the first at (510, 418): 102 49 15, the golden 102 49 14", the texel and the one
+    level that x86-64 SwiftShader's moved by at `de1efc9`. A Mac redraws it (Next here's item 2). The Windows box's
+    52461831289 on `6013ecc` and the claim's 52471292445 are red on it alone too.
+  - **kyoten's 52449269123 on `c6fc253`:** Linux's part 1, Windows' parts 1 and 3 and macOS's part 2 green. GitHub
+    dropped macOS's parts 1 and 3 for want of a runner, and the Mac's push of `3d0bdff` cancelled the rest.
+  - **kyoten's 52476675903 on `fdfd0c1`,** the Mac's push, was red on Windows' part 2, "FAIL engine tests, native,
+    release did not build", and on macOS's part 1. The Mac mended both the same day, `a63c182` and `6dc8b00` (§ Where
+    it stands; KAMA_GAPS KY-105), and their run, 52515174019, was in progress at 14:28 UTC. This session's commits are
+    rebased onto them, docs alone.
+  - **The claim** (kama-graphics `7c80a6c`): GFX-2's third part and its order, pushed at the owner's word once
+    52461831289 had ended, so it cancelled nothing.
+  - **A geometry's bounds** (`ce1c9cc`): `boundingBox()` and `boundingSphere()`, three.js's names, made whenever the
+    positions are set, and a program's own box, `setBoundingBox(box:)`, until it is cleared. 25 cases, and 17 of 17
+    mutations caught.
+  - **Frustum culling on the CPU** (`24747ce`): each view leaves out each instance whose box, kept as it is placed, is
+    wholly outside one of its camera's planes; `frustumCulled`, an instance's and a mesh's; and `info().culled`. No
+    pixel is removed: a frame is byte for byte the frame drawn without it. 34 cases, and 57 of 57 mutations caught.
+  - **Measured** on this box's 4090, natively at `--release`, the least of 40 frames: 100,000 boxes took 56.5 ms a
+    frame, and take 59.2 ms all in view, 22.5 ms with a sixth in view and 16.6 ms with none; 10,000 took 4.9 ms and
+    take 4.9, 2.2 and 1.6 ms. The test is 7 to 9 ns an instance a view.
+    - **The decision's second test is left out by its own rule:** the geometry's own box turned by the matrix left out
+      101 more of 100,000 long boxes, worth 0.04 ms, and cost 0.18 ms. It is measured again on meshes of real size once
+      GPU time per pass is built, since the GPU's share of a mesh wrongly drawn is not in these numbers.
+    - **The kept box is the right first test,** which the owner asked to have checked: the turned box tested on every
+      instance with nothing kept costs twice as much a view.
+    - **What is left:** with none in view 11.5 ms of the 16.6 is gathering each instance's draw every frame, and with
+      all in view the draws are 23 ms more. Both are instancing's.
+  - **The whole gate passes** at `24747ce` on the pin, 0.9.1232: 2,021 cases natively, 2,068 in Firefox and 2,108 in
+    Chrome for Testing, debug and release, and SwiftShader's 23 goldens match, none redrawn. On kama's newest compiler,
+    0.9.1390 (`68ad78c1`), every case passes the same and the goldens match, and the cube's web code is 7,611 B over
+    the pin's record, as it was over it before this work. The roadmap's note, `7119313`, changes no code, and its
+    guard passes.
+  - **The other 92** are as held, 139 SAME and 53 DEPARTS. kyoten's engine, its tests, Jolt's adapter, the hello cube,
+    fps and vr check OK against the tree at kyoten `fdfd0c1`. Both example games are level with their origins,
+    `b1a7592` and `e7e34ba`, whose locks name `@kama/audio` as this box's install had written them.
+  - **Pushed at the owner's word:** kama-graphics' three commits, `ce1c9cc`, `24747ce` and its roadmap's note
+    `7119313`, whose CI run is 52541534509, and kyoten's docs. `.siblings` stays at kama-graphics `7bbc239`, 0.2.0 as
+    published, so kyoten's CI and its games do not build this work yet: the session that moves it measures the hello
+    cube's and fps's web code again, a view leaving out what is out of view from then on.
+  - **The readying:** nothing is running here. `../kg-mut` to `../kg-mut5` and `../kg-size`, new this session, are
+    detached at kama-graphics `24747ce`, and `../ki-mut` to `../ki-mut4` at kama-image `cc62a74`, each clean, and
+    `.scratch/kama-dev-src` is built at `68ad78c1`. Every tree is clean and level with its origin.
+    `.scratch/kg-tools/README.md` says what this session added, and `.scratch/kg-tools/results/2026-12-29/` holds each
+    mutation's result.
 - **Next here,** each the owner's first where it is a decision:
-  1. **kama-graphics' CI, 52451009415 on `de1efc9`.** Read each job, not the run: GitHub drops a macOS job 15 minutes
-     in while the run still says in progress, and a Mac then runs the gate in its place, as for `@kama/gpu` `531e093`
-     and `@kama/window` `9589f67`, whose macOS jobs were dropped. **The cube's goldens for WARP and for Apple silicon**
-     may have moved by a texel, as x86-64 SwiftShader's did: a leg that differs prints its frame, `golden-png cube
-     <gpu>`, and the frame is reviewed and written to `examples/cube/goldens/`;
-  2. **GFX-2's third part** (kama-graphics' ROADMAP_DETAIL, "What it builds"): bounds and CPU frustum culling, automatic
-     instancing with `InstancedMesh` and `BatchedMesh`, render bundles, and GPU time per pass. Which comes first is the
-     owner's. It is what the row's "about 10⁴ draws" waits on: 20,000 draws take 11 to 12 ms a frame, about 10 of it the
-     CPU's. Bundles and GPU time stand on `@kama/gpu`'s GPU-7 and GPU-6, so this is step 15's half in the packages, the
-     first of the two questions § Where it stands' Next holds for the owner;
-  3. **the members glTF does not define,** named by default, a Warning, once kama's reader can hand back each key it
+  1. **CI's run 52541534509 on kama-graphics `7119313`,** each job read and not the run. Its macOS job is red on the
+     cube's golden alone until item 2, and anything else red is fixed first;
+  2. **the cube's golden for Apple silicon, on a Mac.** kama-graphics' gate there prints the frame, `golden-png cube
+     swiftshader-arm64`, which `tools/update-goldens.sh` writes to `examples/cube/goldens/` once it is reviewed: one
+     texel, by one level, r187's geometric roughness as on x86-64. Every kama-graphics run's macOS job is red until
+     then. Read each job, not the run: GitHub drops a macOS job 15 minutes in while the run still says in progress;
+  3. **GFX-2's third part's second piece, automatic instancing with `InstancedMesh`** (rendering.md § Decided,
+     2026-12-28, the order). Its questions first, the peers read at source and quoted: how a frame's draws are sorted
+     and which are merged; whether a renderer keeps a scene's draws from one frame to the next, the 110 ns an instance
+     it gathers every frame now; and what an `InstancedMesh` holds for each instance. It is measured against this
+     session's numbers, `.scratch/cullprobe/` holding the probe.
+     - **The peers are read for it,** three.js r187, Bevy, Godot, Filament and Unity's manual, in this box's
+       `.scratch/peers/instancing-2026-12-29/`, whose README names the lines; nothing is decided from them. Bevy, Godot
+       and Filament merge equal draws themselves: Bevy in bins it keeps from frame to frame, Godot and Filament as
+       runs of a list they sort every frame, Filament's off by default and to 64 a draw on most platforms. three.js
+       merges none, and a program makes an `InstancedMesh`. Opaque draws go by state then a coarse depth in Godot, by
+       a coarse depth then state in Filament and Unity, by depth alone in three.js, and in no depth order in Bevy. An
+       instanced mesh is culled as one object in three.js, Godot, Filament and Unity, three.js's `BatchedMesh` alone
+       testing each instance, and Bevy has no such type, every instance an entity.
+     - **What the code has now:** a draw names its instance's record by `firstInstance`, its slot, so a merged draw
+       needs its instances' records in a row. That is the first question: a list of slots a view writes and the
+       shader reads through, the records copied in draw order each frame as Godot does, or the slots kept in order;
+  4. **the second test, measured again** once GPU time per pass is built, on meshes of thousands of vertices;
+  5. **the members glTF does not define,** named by default, a Warning, once kama's reader can hand back each key it
      skipped (the owner, 2026-12-17; KAMA_GAPS KY-90, kama's KR-595), and nothing until then: kama's `dev` at `a4cb806`
      has neither KR-595 nor KR-532's step 2, and the pin stays 0.9.1232. Since 0.9.1377 it writes a generic's body only
      once something reaches it (KR-767, KY-100), to be measured at the next bump;
-  4. **on the Mac beside the next publish, Safari's run** of kama-image's `imagetests --page`: Safari has no headless
+  6. **on the Mac beside the next publish, Safari's run** of kama-image's `imagetests --page`: Safari has no headless
      mode, and Apple's own library decodes a JPEG there, so a sound file's pixels may differ by a little, which is then
      a question for the owner;
-  5. **the other 92, once kama-graphics' `src/` moves past this session's,** `node .scratch/kg-tools/corpus/run92.mjs`
+  7. **the other 92, once kama-graphics' `src/` moves past this session's,** `node .scratch/kg-tools/corpus/run92.mjs`
      once `kg-probe` is rebuilt on the tree, its tally held to 139 SAME and 53 DEPARTS or each change answered;
-  6. **kyoten's CI,** the Windows box's, read as the work goes. No push lands while a run it would cancel is in
+  8. **kyoten's CI,** the Windows box's, read as the work goes. No push lands while a run it would cancel is in
      progress; docs alone start none and cancel none. A leg red for want of anisotropy goes to the owner before its case
      is skipped by name with a guard. One red on a threshold alone is fixed by a push, each far row's spread read from
      its annotation.

@@ -8390,6 +8390,8 @@ the chat that day.
     merged what repeats.
   - **Set aside:** instancing first; GPU time per pass first, the measurement before what it measures; bundles and
     `BatchedMesh` first.
+  - **Begun** (2026-12-29): the claim is kama-graphics `7c80a6c`, pushed once the CI run before it had ended, and the
+    first piece is built, the two entries below.
 - **2026-12-28, the owner: what a view tests to tell whether an instance is in view** ("sounds like option 1 but we may
   need to test this out later to make sure it is the optimal option?", option 1 being the world box and then the mesh's
   own; asked before any code, GFX-2's third part). To leave out what a camera cannot see, a renderer tests a simple
@@ -8451,6 +8453,68 @@ the chat that day.
     - **A view tests in its own cell's space,** as its shader's world space is, so an instance far from the origin is
       left out as exactly as one near it.
   - **Unreal was not read:** its source is not public.
+  - **Built** (kama-graphics `24747ce`, 2026-12-29), the first test alone, the second measured and left out. Each view
+    leaves out, of its depth prepass and its shaded pass, each instance whose kept box is wholly outside one of its
+    camera's planes. `Instance.setFrustumCulled(on:)`, a mesh's `frustumCulled()` and `frustumCulledMut()`, and
+    `info().culled`.
+    - **Measured** on the Linux box's RTX 4090, natively at `--release`, one view into a 256 by 192 target, boxes of
+      12 triangles under `MeshBasicMaterial` scattered over a square at one density, the least of 40 frames
+      (`.scratch/cullprobe/` there):
+
+      | A frame | 10⁴ instances | 10⁵ instances |
+      |---|---|---|
+      | before culling, wherever the camera looks | 4.9 ms | 56.5 ms |
+      | all in view | 4.9 ms | 59.2 ms |
+      | a sixth in view | 2.2 ms | 22.5 ms |
+      | none in view | 1.6 ms | 16.6 ms |
+
+      The test is 7 to 9 ns an instance a view, 0.075 ms at 10⁴ and 0.76 to 0.99 ms at 10⁵, and 2 ns for an instance
+      whose `frustumCulled` is off. A `place` is 29 ns where it was 17, for the box it keeps. A frame with all in view
+      and every switch off was 58.0 ms in the run that gave 59.2 ms, so a test that leaves nothing out costs about
+      1 ms in 58.
+    - **The second test does not pay, and is left out by the rule above.** Built and measured beside the first:
+      - it cost 0.025 ms at 10⁴ and 0.16 to 0.25 ms at 10⁵, on every instance and not only those that cross a plane,
+        since each plane's test must then also say whether the box crosses it;
+      - with a sixth in view it left out 10 and 23 more unit boxes turned at random, of 10⁴ and of 10⁵, and 22 and 101
+        more boxes 8 long and 0.2 thick at a random yaw;
+      - an instance drawn costs 0.42 µs of a frame here, 41.7 ms over 10⁵, so the 101 were worth 0.04 ms against
+        0.18 ms.
+
+      What is built is Godot's, Filament's and Unity's test, the world box alone, the alternative this entry kept for
+      "if the second test does not pay". A long mesh turned off the axes is drawn while the box around it reaches into
+      view.
+    - **What that measurement does not hold: the GPU's share.** An instance wrongly drawn runs its vertex stage twice.
+      The second test breaks even where that and the CPU's 0.42 µs come to 1.8 to 6.7 µs an instance, which a mesh of
+      thousands of vertices may reach and a box of 12 triangles does not. It is measured again once GPU time per pass
+      is built, this part's fourth piece, on meshes of real size. No API names the shape, so it returns with no break.
+    - **The kept box against none** (the owner's "we may need to test this out"): the geometry's own box turned by the
+      matrix, tested on every instance with nothing kept, took 14 to 17 ns an instance a view and left out exactly
+      what the two tests together did. Against the kept box's 7 to 9 ns and its 12 ns a `place`, it wins only where
+      every instance moves every frame and one view draws them, by about 4 ns an instance. With a second view, as a
+      shadow's, or a third of the instances still, the kept box wins.
+    - **What is left with nothing drawn:** 16.6 ms at 10⁵ with none in view, 11.5 ms of it gathering each instance's
+      draw every frame, 110 ns an instance; and with all in view 23 ms more for the draws. Both are the next piece's,
+      instancing.
+    - **Settled as it was built, for the owner to object to:**
+      - **Culling removes no pixel.** The kept box is worked in float64 and rounded outward, its reach grown by what
+        its middle lost to rounding; the planes are taken from the view-projection in float64; and a box that only
+        touches a plane is drawn. There is no margin: a box the least a float32 can say outside a plane is left out.
+      - **`culled` counts an instance a view would have drawn.** One skipped while its pipelines compile stays in
+        `skipped` and `misses`, in view or not, so a program waiting for no miss waits for what is out of view too.
+      - **Never left out:** an instance whose `frustumCulled` is off; one whose geometry has no bounds; one whose
+        geometry's own box holds nothing, its `min` past its `max` on an axis, or is not finite; and one whose matrix
+        is not finite.
+      - **A geometry's bounds are read as a render gathers its scene,** by a version the geometry counts, so an edit
+        costs one instance's box and an unchanged scene none.
+      - **Six planes always.** A view with an infinite far plane has a far row no point is outside, so it is tested
+        like the rest and leaves nothing out.
+    - **Held by** 34 cases, 25 of the first 30 red on stubs first: each plane, the box as it is placed, cells apart,
+      two views, a view's rectangle and its aspect, the switch, the bounds as they change, an oracle of 400 placements
+      worked in float64, 200 boxes that cross the near plane by 2⁻³⁰, and a frame of thirteen boxes byte for byte the
+      frame drawn with culling off. Of 57 mutations 57 are caught, one of them once a case it asked for was written,
+      an instance given another geometry whose bounds are as many edits old. Two more took out a check that a box is
+      finite and changed nothing, a comparison with no number being false, so those checks were taken out. The cube's
+      web code is 2,639 B more.
 - **2026-12-28, the owner: a geometry's bounds are kept right by the library** ("is option 1 the production answer?
   sounds good from what I can tell so far", option 1 being automatic; it is, as below). A geometry's bounds are made
   from its positions. Where a program changes the positions and the bounds stay as they were, a mesh is left out while
@@ -8493,3 +8557,18 @@ the chat that day.
     - **A program's own bounds are the geometry's,** as three.js's are. A margin for one instance, as Godot's
       `extra_cull_margin`, joins when a program asks.
     - **The names are three.js's,** `boundingBox()` and `boundingSphere()`.
+  - **Built** (kama-graphics `ce1c9cc`, 2026-12-29): `Box3` and `Sphere`, a `BufferGeometry`'s `boundingBox()` and
+    `boundingSphere()`, `setBoundingBox(box:)` and `clearBoundingBox()`. Settled as it was built:
+    - **They are made when the positions are set, not the first time something asks,** as the decision above has it.
+      A read is then a `const` one, which a renderer's gather and a loader's caller both are; a load on a worker pays
+      for them there, and a frame never does; and they outlast the positions' arrays once those are let go (GFX-23).
+      Unity makes its own so: assigning `triangles` "automatically recalculates the bounding volume".
+    - **The sphere is centred in the box and reaches the farthest position,** as three.js r187's: "first, find the
+      center of the bounding sphere", the box's, then "try to find a boundingSphere with a radius smaller than the
+      boundingSphere of the boundingBox: sqrt(3) smaller in the best case" (`src/core/BufferGeometry.js:741-772`). Its
+      radius is never rounded below the distance it stands for. Over a program's own box it is that box's, out to
+      its corners.
+    - **None** with no positions, with none in them, and where a position is not a finite number.
+    - **`clone()` carries a program's own box.**
+    - 25 cases with no GPU, 19 of them red on stubs first. Of 17 mutations 17 are caught. The cube's web code is
+      846 B more.
