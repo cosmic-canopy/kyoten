@@ -7,7 +7,7 @@
 // - **A one-off sound is heard when it happens or not at all:** none is played while the output is suspended, as a web
 //   page's is until its first gesture, rather than all of them at once when it starts.
 // - **Every placed sound plays on an emitter of its own,** at a fixed place too, since a place is measured from a zone, and
-//   that zone moves. Its emitter goes back to the spares when it ends.
+//   that zone moves.
 // - **Places are measured from one zone, the anchor,** the listener's or one near it, so far from the origin a sound keeps
 //   float32's precision. The anchor moves to the listener's zone in a frame that asks for no sound: the listener and
 //   every emitter then glide by the same amount over the same 10 ms, so nothing playing is heard to move, where a sound
@@ -31,6 +31,8 @@ export { Speakers };
 // How many zones, along any axis, the anchor may be behind the listener while sounds begin every frame: a kilometre or
 // so of a zone's 128 m, where a float32 still counts in hundredths of a millimetre.
 comptime int64 FAR = 8;
+// The seconds the listener's moves glide over, as an emitter's do, so the two of a crossing go together.
+comptime float32 LISTENER_GLIDE = 0.01;
 
 // What the records' names stand for: each sound file's samples by its path, and each bus by its name.
 type resource Shelf implements SoundAssets {
@@ -96,7 +98,6 @@ type resource Playing {
 
     public const fn Voice id() { return this.voice; }
     public const fn SoundPlace at() { return this.last; }
-    public fn Emitter emitterCopy() { return copy this.emitter; }
 
     // Its entity listed in `into` for the world to place.
     public fn void list(ref SoundFrame into) {
@@ -161,8 +162,9 @@ type resource Speakers {
     // Each source the last frame listed, by its entity; and how many frames have been played.
     SortedMap<Handle, Sourced> sources = SortedMap.empty();
     int64 frames = 0;
-    DynamicArray<Emitter> spare = DynamicArray.empty();
     ZoneCoord anchor = ZoneCoord.origin();
+    // The seconds the listener's next move glides over: none for its first place, which no glide leads to.
+    float32 glide = 0.0;
     bool saidDropped = false;
 
     // On `context`, the game's buses made and each sound waiting for its files. What could not be made is said in `said`,
@@ -313,6 +315,8 @@ type resource Speakers {
         match (frame.listener()) {
             case Some(value: l): {
                 if (!begins || farApart(a: l.pose.zone, b: this.anchor)) { this.anchor = l.pose.zone; }
+                Result<Unit, AudioError> glides = this.mixer.setListenerSmoothingTime(smoothingTime: this.glide);
+                this.glide = LISTENER_GLIDE;
                 F32Vec3 at = this.fromAnchor(zone: l.pose.zone, position: l.pose.position, metres: frame.zoneSize());
                 F32Vec3 ahead = l.pose.orientation.rotate(v: F32Vec3.of(x: 0.0, y: 0.0, z: -1.0));
                 F32Vec3 up = l.pose.orientation.rotate(v: F32Vec3.of(x: 0.0, y: 1.0, z: 0.0));
@@ -345,7 +349,6 @@ type resource Speakers {
                 this.playing[i].moveTo(at: there);
                 i = i + 1;
             } else {
-                this.spare.add(item: this.playing[i].emitterCopy());
                 this.playing.swap(i: i, j: this.playing.length() - 1);
                 Optional<Playing> gone = this.playing.pop();
             }
@@ -454,10 +457,7 @@ type resource Speakers {
     fn void moveSource(HeardSource source, int32 metres) {
         Optional<Playing> held = replace(place: ref this.sources.getRefMut(key: source.entity).voice, with: Optional::None);
         Playing p = match (give held) { case Some(value: x): give x; case None: { return; } };
-        if (!this.mixer.playing(voice: p.id())) {
-            this.spare.add(item: p.emitterCopy());
-            return;
-        }
+        if (!this.mixer.playing(voice: p.id())) { return; }
         p.goTo(at: source.at);
         p.moveTo(at: this.fromAnchor(zone: source.at.place.zone(), position: source.at.place.position(), metres: metres));
         this.sources.getRefMut(key: source.entity).voice = Optional::Some(value: give p);
@@ -468,10 +468,7 @@ type resource Speakers {
         Optional<Sourced> had = this.sources.remove(key: entity);
         Sourced s = match (give had) { case Some(value: x): give x; case None: { return; } };
         match (s.voice) {
-            case Some(value: p): {
-                Result<Unit, AudioError> stopped = this.mixer.stop(voice: p.id());
-                this.spare.add(item: p.emitterCopy());
-            }
+            case Some(value: p): { Result<Unit, AudioError> stopped = this.mixer.stop(voice: p.id()); }
             case None: { }
         };
     }
@@ -509,8 +506,8 @@ type resource Speakers {
 
     // Sound `index` begun at a place, or none with no room for it.
     unsafe fn Optional<Playing> beginAt(isize index, SoundPlace at, Optional<Handle> entity, int32 metres) {
-        Optional<Emitter> free = this.emitterFor();
-        Emitter emitter = match (give free) { case Some(value: e): give e; case None: { return Optional::None; } };
+        Result<Emitter, AudioError> made = Emitter.make(mixer: this.mixer, options: EmitterOptions.make());
+        Emitter emitter = match (give made) { case Ok(value: e): give e; case Err(error: e): { return Optional::None; } };
         F32Vec3 there = this.fromAnchor(zone: at.place.zone(), position: at.place.position(), metres: metres);
         putAt(emitter: emitter, at: there, velocity: at.velocity);
         Result<Voice, AudioError> played = match (this.kept[index].made) {
@@ -519,16 +516,8 @@ type resource Speakers {
         };
         match (played) {
             case Ok(value: v): { return Optional::Some(value: Playing.of(voice: v, emitter: give emitter, entity: entity, at: at)); }
-            case Err(error: e): { this.spare.add(item: give emitter); return Optional::None; }
+            case Err(error: e): { return Optional::None; }
         };
-    }
-
-    // A spare emitter, or one made; none with every one the mixer holds in use.
-    fn Optional<Emitter> emitterFor() {
-        Optional<Emitter> had = this.spare.pop();
-        if (had.isSome()) { return give had; }
-        Result<Emitter, AudioError> made = Emitter.make(mixer: this.mixer, options: EmitterOptions.make());
-        return match (give made) { case Ok(value: e): Optional::Some(value: give e); case Err(error: e): Optional::None; };
     }
 }
 

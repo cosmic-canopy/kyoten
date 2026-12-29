@@ -69,14 +69,14 @@ fn string shown(const ref NamedRecords all) {
 fn void sectionCases(ref Tally t) {
     LoadRefusals no = LoadRefusals.make();
     Content c = read(low: "{ \"sounds\": { \"step\": { \"gain\": 0.5, \"note\": \"soft\" } }, \"buses\": { \"effects\": { \"gain\": 0.8 } } }",
-                     high: "{ \"sounds\": { \"shot\": { \"bus\": \"effects\" }, \"step\": { \"gain\": 0.25 } } }", no: no);
+                     high: "{ \"sounds\": { \"shot\": { \"bus\": \"effects\" }, \"step\": { \"gain\": 0.25 } }, \"buses\": { \"effects\": { \"parent\": \"master\" } } }", no: no);
     same(t: t, name: "Content: each sound is kept by its name, every layer's record of it, lowest first, without its `note`",
          got: shown(all: c.sounds()) + lines(no: no),
          want: "shot: sound `shot` in content/sound.records.json {\"bus\":\"effects\"}; step: sound `step` in engine/base.records.json {\"gain\":0.5}, sound `step` in content/sound.records.json {\"gain\":0.25}");
-    same(t: t, name: "Content: and each bus", got: shown(all: c.buses()),
-         want: "effects: bus `effects` in engine/base.records.json {\"gain\":0.8}");
+    same(t: t, name: "Content: and each bus", got: shown(all: c.buses()) + lines(no: no),
+         want: "effects: bus `effects` in engine/base.records.json {\"gain\":0.8}, bus `effects` in content/sound.records.json {\"parent\":\"master\"}");
     same(t: t, name: "NamedRecords: a refusal of a value is named by the highest layer writing it, and of one no layer writes, by the highest layer",
-         got: c.sounds().fileOf(name: "step", key: "gain") + " " + c.sounds().fileOf(name: "shot", key: "gain") + " "
+         got: c.sounds().fileOf(name: "step", key: "gain") + " " + c.sounds().fileOf(name: "step", key: "bus") + " "
               + c.buses().fileOf(name: "effects", key: "gain") + " " + c.sounds().fileOf(name: "gone", key: "gain") + ".",
          want: "content/sound.records.json content/sound.records.json engine/base.records.json .");
     Content none = Content.make();

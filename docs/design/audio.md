@@ -558,6 +558,8 @@ stay kyoten's.
       no sound. The listener and every playing sound then glide by the same amount, so a crossing is not heard; moved in
       a frame that begins a sound, it would start that one 64 m out of place for 10 ms (measured, silent). Past 8 zones
       it moves whatever is asked, as after a teleport.
+    - **The listener's first place is a jump,** where each later one glides over 10 ms, so a game's first sound is not
+      heard sweeping in from the origin (measured: gliding, it was up to 0.479 off its level of 0.5).
     - **With no listener in the world** the last one is kept, else the origin.
 - **2026-12-28, built: the tool's half** (KYR-15). A game whose content records describe a sound plays it with nothing to
   write but the records and a processor's `ref PlaySound`. The `sounding` fixture holds it, each frame's level worked out

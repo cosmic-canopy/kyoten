@@ -171,13 +171,20 @@ fn void same(ref Tally t, const ref string name, const ref string got, const ref
     t.verdict(name: name, why: got == want ? "" : "got `${got}`, want `${want}`");
 }
 
-// One sound, 0, `hum.wav` at slot 3, a steady 0.5 for `frames` frames at full level, in, and one frame run.
-fn Room oneSound(isize frames) {
+// One sound, 0, `hum.wav` at slot 3, a steady 0.5 for `frames` frames at full level, coming in with the
+// first frame, which is not run yet.
+fn Room freshSound(isize frames) {
     GameSounds g = GameSounds.make();
     g.addSound(name: "hum", record: recordOf(file: "hum.wav", gain: 1.0, bus: "", loop: false));
     g.addFile(slot: 3, path: "hum.wav");
     Room r = Room.of(sounds: give g);
     r.bring(slot: 3, samples: steady(frames: frames, level: 0.5));
+    return give r;
+}
+
+// The same, in, and one frame run.
+fn Room oneSound(isize frames) {
+    Room r = freshSound(frames: frames);
     r.run(samples: FRAME);
     return give r;
 }
@@ -258,7 +265,33 @@ fn int32 off(const ref Room r, int64 from) {
     return thousandths(x: most);
 }
 
+// How many of a run's frames, from frame `from`, are neither silence nor 0.5 on the right alone.
+fn int32 stray(const ref Room r, int64 from) {
+    int32 n = 0;
+    int64 i = from;
+    while (i < FRAME) {
+        int32 left = thousandths(x: r.sample(channel: 0, n: i));
+        int32 right = thousandths(x: r.sample(channel: 1, n: i));
+        if (left != 0 || (right != 0 && right != 500)) { n = n + 1; }
+        i = i + 1;
+    }
+    return n;
+}
+
 fn void zoneCases(ref Tally t) {
+    // The game's first frame, the listener 31 m from where a mixer's starts.
+    Room g = freshSound(frames: 48000);
+    g.hearFrom(place: ears(zone: 0, position: v(x: 31.0, y: 0.0, z: 0.0), turned: 0.0));
+    g.ask(sound: id(slot: 0), place: spot(zone: 0, position: v(x: 32.0, y: 0.0, z: 0.0)));
+    g.run(samples: FRAME);
+    int32 at = off(r: g, from: 128);
+    g.hearFrom(place: ears(zone: 0, position: v(x: 31.0, y: 0.0, z: 1.0), turned: 0.0));
+    g.run(samples: FRAME);
+    int32 half = thousandths(x: g.sample(channel: 1, n: 304));
+    bool glides = half > 327 && half < 500;
+    same(t: t, name: "MixerPlayer: the listener's first place is where it is at once, and it glides to the next", got: "${at} ${glides} " + g.heard(),
+         want: "0 true 135|327");
+
     // The listener walks out of zone 0 into zone 1, the sound a metre to its right all the while.
     Room r = oneSound(frames: 48000);
     r.hearFrom(place: ears(zone: 0, position: v(x: 31.0, y: 0.0, z: 0.0), turned: 0.0));
@@ -476,6 +509,17 @@ fn void sourceCases(ref Tally t) {
     q.resume();
     same(t: t, name: "MixerPlayer: a source listed while the output is suspended begins with the first frame it runs", got: heardAfter(r: q),
          want: "0|250");
+    Room u = sourceRoom();
+    u.suspend();
+    u.run(samples: FRAME);
+    u.sourceOn(entity: h(slot: 4), sound: id(slot: 0), x: 1.0);
+    u.run(samples: FRAME);
+    u.noSources();
+    u.run(samples: FRAME);
+    u.resume();
+    u.run(samples: FRAME);
+    int32 strays = stray(r: u, from: 0);
+    same(t: t, name: "MixerPlayer: one switched on and off meanwhile is not heard once it runs", got: "${strays} " + u.heard(), want: "0 0|0");
 
     // The listener crosses into zone 1 in the frame a source begins, a metre to its right: heard there from its first sample.
     Room z = sourceRoom();
@@ -490,9 +534,43 @@ fn void sourceCases(ref Tally t) {
     int32 after = off(r: z, from: 0);
     same(t: t, name: "MixerPlayer: a source that begins as the listener crosses a zone is heard in its place, and as the anchor then follows",
          got: "${begun} ${after}", want: "0 0");
+
+    // It crosses in the frame a source changes its sound: half way through the last one's fade, the new one whole.
+    Room c = sourceRoom();
+    c.hearFrom(place: ears(zone: 0, position: v(x: 31.0, y: 0.0, z: 0.0), turned: 0.0));
+    c.sourceOn(entity: h(slot: 4), sound: id(slot: 0), x: 32.0);
+    c.run(samples: FRAME);
+    c.noSources();
+    c.sourceOn(entity: h(slot: 4), sound: id(slot: 1), x: 32.0);
+    c.hearFrom(place: ears(zone: 1, position: v(x: -33.0, y: 0.0, z: 0.0), turned: 0.0));
+    c.run(samples: FRAME);
+    int32 both = thousandths(x: c.sample(channel: 1, n: 304));
+    same(t: t, name: "MixerPlayer: and one that changes its sound as the listener crosses", got: "${both} " + c.heard(), want: "500 0|250");
+
+    // Two sources of a sound whose limit is one, the second waiting for the first's end, in frame 2: whichever frame the
+    // listener crosses in, the second begins in its place.
+    string waited = "";
+    int32 crosses = 2;
+    while (crosses < 6) {
+        Room d = sourceRoom();
+        d.hearFrom(place: ears(zone: 0, position: v(x: 31.0, y: 0.0, z: 0.0), turned: 0.0));
+        d.sourceOn(entity: h(slot: 4), sound: id(slot: 2), x: 32.0);
+        d.sourceOn(entity: h(slot: 5), sound: id(slot: 2), x: 32.0);
+        int32 wrong = 0;
+        int32 frame = 1;
+        while (frame < 6) {
+            if (frame == crosses) { d.hearFrom(place: ears(zone: 1, position: v(x: -33.0, y: 0.0, z: 0.0), turned: 0.0)); }
+            d.run(samples: FRAME);
+            if (frame > 1) { wrong = wrong + stray(r: d, from: 0); }
+            frame = frame + 1;
+        }
+        waited = waited + "${wrong} ";
+        crosses = crosses + 1;
+    }
+    same(t: t, name: "MixerPlayer: and one that has waited for room, begun in the frame it crosses", got: waited, want: "0 0 0 0 ");
 }
 
-// More sources than a mixer has emitters, each begun and stopped, so a stopped one's is used again.
+// More sources than a mixer has emitters, each begun and stopped.
 fn void sourceLifeCases(ref Tally t) {
     Room r = sourceRoom();
     uint32 i = 0;
@@ -503,7 +581,7 @@ fn void sourceLifeCases(ref Tally t) {
         i = i + 1;
     }
     r.run(samples: FRAME);
-    same(t: t, name: "MixerPlayer: a source's emitter is used again once it stops, past as many as the mixer has", got: r.heard(), want: "0|500");
+    same(t: t, name: "MixerPlayer: a source gives its emitter back once it stops, past as many as the mixer has", got: r.heard(), want: "0|500");
 }
 
 fn void silentCases(ref Tally t) {

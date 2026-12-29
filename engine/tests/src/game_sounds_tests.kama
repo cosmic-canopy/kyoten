@@ -81,6 +81,8 @@ fn void problems(ref Tally t) {
     same(t: t, name: "GameSounds: nothing is wrong with a sound on a bus going into another, or on the master, or with no bus",
          got: wrongWith(sounds: "{ \"a\": { \"bus\": \"steps\", " + FILE + " }, \"b\": { \"bus\": \"master\", " + FILE + " }, \"c\": { " + FILE + " } }",
                         buses: "{ \"effects\": { }, \"master\": { \"gain\": 0.5 }, \"steps\": { \"parent\": \"effects\" } }"), want: "");
+    same(t: t, name: "GameSounds: nor on the master where no record describes it, or with a bus that goes into it",
+         got: wrongWith(sounds: "{ \"b\": { \"bus\": \"master\", " + FILE + " } }", buses: "{ \"effects\": { \"parent\": \"master\" } }"), want: "");
     same(t: t, name: "GameSounds: a sound on a bus the game has not is told, naming the ones it has",
          got: wrongWith(sounds: "{ \"a\": { \"bus\": \"efects\", " + FILE + " } }", buses: "{ \"effects\": { }, \"music\": { } }"),
          want: "sound a.bus: sound `a` goes to the bus `efects`, which is no bus of the game's: its buses are `effects`, `master` and `music`");
@@ -93,6 +95,9 @@ fn void problems(ref Tally t) {
     same(t: t, name: "GameSounds: a circle of buses is told once, naming each",
          got: wrongWith(sounds: "{ }", buses: "{ \"a\": { \"parent\": \"c\" }, \"b\": { \"parent\": \"a\" }, \"c\": { \"parent\": \"b\" }, \"d\": { \"parent\": \"a\" } }"),
          want: "bus a.parent: the buses `a`, `c` and `b` each go into the next and the last into the first, so none is heard: give one of them a parent nearer `master`");
+    same(t: t, name: "GameSounds: and a circle a bus of an earlier name goes into, on the circle's first",
+         got: wrongWith(sounds: "{ }", buses: "{ \"a\": { \"parent\": \"b\" }, \"b\": { \"parent\": \"c\" }, \"c\": { \"parent\": \"b\" } }"),
+         want: "bus b.parent: the buses `b` and `c` each go into the next and the last into the first, so none is heard: give one of them a parent nearer `master`");
     same(t: t, name: "GameSounds: and a bus that goes into itself", got: wrongWith(sounds: "{ }", buses: "{ \"a\": { \"parent\": \"a\" } }"),
          want: "bus a.parent: bus `a` goes into itself, so it is not heard: leave `parent` out for it to go into `master`");
     same(t: t, name: "GameSounds: the master naming a parent is told", got: wrongWith(sounds: "{ }", buses: "{ \"effects\": { \"parent\": \"master\" }, \"master\": { \"parent\": \"effects\" } }"),
@@ -122,6 +127,9 @@ fn void files(ref Tally t) {
         n = n + 1;
     }
     same(t: t, name: "GameSounds: each sound's files by its `SoundId`, for the world, each where the stack has it", got: made, want: "40 12 | | 12 | ");
+    isize none = f.of(sound: SoundId.none()).length();
+    isize past = f.of(sound: SoundId.at(slot: 3)).length();
+    same(t: t, name: "GameSounds: and none for no sound, or for one past the game's last", got: "${none} ${past}", want: "0 0");
 }
 
 fn void gameSoundsTests(ref Tally t) {
