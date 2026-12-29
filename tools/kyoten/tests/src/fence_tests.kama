@@ -51,8 +51,11 @@ unsafe fn void fenceFixture(ref Tally t, ref Setup s) {
           ok: f.code() == 1 && !f.says(what: "module \"screen\"") && !f.says(what: "module \"hud\"")
               && !f.says(what: "module \"helper\""),
           why: f.said());
-    check(t: t, name: "fence: std's pure modules, core, the engine's fenced tiers, a fenced dependency and modules that import each other pass",
+    // The fenced dependency, `glow`, is under a local name, `shine` (kama's `package` key), which `fine`'s list spells.
+    check(t: t, name: "fence: std's pure modules, core, the engine's fenced tiers, a fenced dependency under a local name and modules that import each other pass",
           ok: f.code() == 1 && !f.says(what: "module \"fine\"") && !f.says(what: "module \"pure\""), why: f.said());
+    says(t: t, name: "fence: a package a game reaches through its backend is refused under a local name too", r: f,
+         words: allOf(a: "kama.json: its dependencies name \"@kama/jolt\"", b: "through its physics backend alone", c: ""));
     check(t: t, name: "fence: a refusal writes nothing", ok: !has(path: s.fixture(at: "fence/src/generated/actions.kama")),
           why: "it wrote actions.kama");
 }

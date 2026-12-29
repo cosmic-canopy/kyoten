@@ -10,8 +10,13 @@
     "kyoten": {
       "path": "../../../../../engine"
     },
-    "glow": {
+    "shine": {
+      "package": "glow",
       "path": "../glow"
+    },
+    "solver": {
+      "package": "@kama/jolt",
+      "version": "^0.1.0"
     }
   },
   "modules": {
@@ -92,7 +97,7 @@
         "core",
         "kyoten::frame",
         "kyoten::world",
-        "glow",
+        "shine",
         "generated",
         "pure"
       ]

@@ -8,14 +8,22 @@ import { std::collections::DynamicArray, std::collections::SortedMap, std::io::I
 
 export { Manifest, Dependency, readManifest, filesUnder, dirOf };
 
-// One dependency: its name, which is its root module, and the folder holding its kama.json.
+// One dependency: its package's full name, the name this manifest's imports spell it by, and the folder holding its
+// kama.json. The two names differ where the entry has a `package`, kama's way to give a dependency a local name; without
+// one both are the entry's key.
 type resource Dependency {
     string depName = "";
+    string depLocal = "";
     string depRoot = "";
 
-    public ctor make(string name, string root) { this.depName = give name; this.depRoot = give root; }
+    public ctor make(string name, string local, string root) {
+        this.depName = give name;
+        this.depLocal = give local;
+        this.depRoot = give root;
+    }
 
     public const fn const ref string name() { return this.depName; }
+    public const fn const ref string local() { return this.depLocal; }
     public const fn const ref string root() { return this.depRoot; }
 }
 
@@ -166,8 +174,10 @@ unsafe fn Optional<Manifest> readManifest(const ref string path, ref string why)
                 case Object(members: m): {
                     foreach (string k in m) {
                         string at = textAt(doc: m.getRef(key: k), key: "path");
-                        string depRoot = at.isEmpty() ? root + "/.kama/deps/" + k : root + "/" + at;
-                        deps.add(item: Dependency.make(name: copy k, root: give depRoot));
+                        string named = textAt(doc: m.getRef(key: k), key: "package");
+                        string depName = named.isEmpty() ? copy k : copy named;
+                        string depRoot = at.isEmpty() ? root + "/.kama/deps/" + depName : root + "/" + at;
+                        deps.add(item: Dependency.make(name: give depName, local: copy k, root: give depRoot));
                     }
                 }
                 case _: { }

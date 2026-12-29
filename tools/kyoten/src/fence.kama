@@ -69,18 +69,20 @@ fn string folderOf(const ref string package, const ref string full) {
 fn bool isStd(const ref string entry) { return entry == "std" || entry.startsWith(prefix: "std::"); }
 fn bool isCore(const ref string entry) { return entry == "core" || entry.startsWith(prefix: "core::"); }
 
-// The checked package and every package it depends on, read once each, as one graph of modules.
+// The checked package and every package it depends on, read once each, as one graph of modules. A package goes by its
+// full name, a scoped one's scope with it, and `depends` says which package each name a package's lists use for a
+// dependency means: `<package>|<name>`, the name its bare one or the local one its manifest gives it.
 type resource Graph {
     SortedMap<string, DynamicArray<string>> lists = SortedMap.empty();
     SortedMap<string, string> packageOf = SortedMap.empty();
-    SortedMap<string, bool> depends = SortedMap.empty();
+    SortedMap<string, string> depends = SortedMap.empty();
     SortedMap<string, string> unread = SortedMap.empty();
 
     public ctor make() { }
 
-    // A package's modules: each one's full name, its package and its `importsOnly`, and the packages it depends on.
-    public fn void absorb(const ref Manifest m) {
-        string pkg = bareName(name: m.name());
+    // The modules of the package `pkg`: each one's full name, its package and its `importsOnly`, and the packages it
+    // depends on.
+    public fn void absorb(const ref string pkg, const ref Manifest m) {
         foreach (const ref string folder in m.moduleFolders().iterConst()) {
             string full = fullName(package: pkg, folder: folder);
             this.packageOf.put(key: copy full, value: copy pkg);
@@ -91,21 +93,27 @@ type resource Graph {
             }
         }
         foreach (const ref Dependency d in m.deps().iterConst()) {
-            string dep = bareName(name: d.name());
-            this.depends.put(key: pkg + "|" + dep, value: true);
+            this.depends.put(key: pkg + "|" + bareName(name: d.local()), value: copy d.name());
         }
     }
 
     public fn void unreadable(const ref string package, const ref string why) {
-        this.unread.put(key: bareName(name: package), value: copy why);
+        this.unread.put(key: copy package, value: copy why);
     }
 
-    // What an entry of a module of `package` names: a module of a package it depends on by that package's name, else
+    // The package an entry of a module of `package` names a module of, or `package` itself.
+    const fn string ownerOf(const ref string package, const ref string entry) {
+        string key = package + "|" + firstSegment(path: entry);
+        return this.depends.contains(key: key) ? copy this.depends.getRef(key: key) : copy package;
+    }
+
+    // What an entry of a module of `package` names: a module of a package it depends on, by that package's name, else
     // one of its own, as `modules` spells it ("." for the root).
     public const fn string targetOf(const ref string package, const ref string entry) {
+        string owner = this.ownerOf(package: package, entry: entry);
+        if (owner == package) { return fullName(package: package, folder: entry); }
         string first = firstSegment(path: entry);
-        if (this.depends.contains(key: package + "|" + first)) { return entry.replace(old: "/", with: "::"); }
-        return fullName(package: package, folder: entry);
+        return owner + entry.substring(start: first.length(), end: entry.length()).replace(old: "/", with: "::");
     }
 
     // Whether an entry is the package's own module, rather than std's, core's or a dependency's.
@@ -128,9 +136,9 @@ type resource Graph {
         }
         string target = this.targetOf(package: package, entry: entry);
         if (!this.packageOf.contains(key: target)) {
-            string first = firstSegment(path: entry);
-            if (this.unread.contains(key: first)) {
-                string w = copy this.unread.getRef(key: first);
+            string owner = this.ownerOf(package: package, entry: entry);
+            if (this.unread.contains(key: owner)) {
+                string w = copy this.unread.getRef(key: owner);
                 return "names `${entry}`, whose package cannot be read: ${w}";
             }
             return "names `${entry}`, which is no module kyoten can find";
@@ -173,9 +181,9 @@ type resource Graph {
 // The checked package and each package it depends on, through every level.
 unsafe fn Graph graphOf(const ref Manifest game) {
     Graph g = Graph.make();
-    g.absorb(m: game);
+    g.absorb(pkg: game.name(), m: game);
     SortedMap<string, bool> seen = SortedMap.empty();
-    seen.put(key: bareName(name: game.name()), value: true);
+    seen.put(key: copy game.name(), value: true);
     DynamicArray<string> names = DynamicArray.empty();
     DynamicArray<string> roots = DynamicArray.empty();
     foreach (const ref Dependency d in game.deps().iterConst()) {
@@ -184,7 +192,7 @@ unsafe fn Graph graphOf(const ref Manifest game) {
     }
     isize i = 0;
     while (i < names.length()) {
-        string name = bareName(name: names[i]);
+        string name = copy names[i];
         string root = copy roots[i];
         i = i + 1;
         if (seen.contains(key: name)) { continue; }
@@ -193,7 +201,7 @@ unsafe fn Graph graphOf(const ref Manifest game) {
         Optional<Manifest> read = readManifest(path: root + "/kama.json", why: why);
         match (give read) {
             case Some(value: m): {
-                g.absorb(m: m);
+                g.absorb(pkg: name, m: m);
                 foreach (const ref Dependency d in m.deps().iterConst()) {
                     names.add(item: copy d.name());
                     roots.add(item: copy d.root());
@@ -292,7 +300,7 @@ unsafe fn void checkTiers(const ref Manifest lib, const ref Records r, ref Refus
         };
     }
     Graph g = Graph.make();
-    g.absorb(m: lib);
+    g.absorb(pkg: pkg, m: lib);
     foreach (const ref string folder in lib.moduleFolders().iterConst()) {
         string full = fullName(package: pkg, folder: folder);
         bool tiered = tiers.contains(key: full);
