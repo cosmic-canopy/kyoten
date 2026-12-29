@@ -37,7 +37,7 @@ fn ManifestEntry entryOf(DynamicArray<ModelParts> scenes, int32 first) {
 // which holds a `Lock.01`, and a lamp; by night, a lamp alone. `models/barn.glb` holds a door that draws nothing, with a
 // latch, and a roof. `models/bulb.glb` holds a bulb and a shade. `models/turned.glb` holds an arm, turned and stretched.
 // `models/sky.glb` holds a sun, a lantern that shines as it draws, an eye, a plan, whose camera is an orthographic one, and a
-// cloud.
+// cloud. `models/map.glb` holds an eye alone, whose camera is an orthographic one.
 unsafe fn AssetTable files() {
     ModelParts day = ModelParts.of(scene: "Day");
     day.add(name: "door", parent: -1, mesh: 0, at: atX(x: 1));
@@ -80,7 +80,13 @@ unsafe fn AssetTable files() {
     skyParts.add(name: "cloud", parent: -1, mesh: 0, at: atX(x: 18));
     DynamicArray<ModelParts> sky = DynamicArray.empty();
     sky.add(item: give skyParts);
+    ModelParts mapParts = ModelParts.of(scene: "");
+    mapParts.add(name: "eye", parent: -1, mesh: -1, at: atX(x: 19));
+    mapParts.addCamera(camera: PartCamera.flat(part: 0));
+    DynamicArray<ModelParts> map = DynamicArray.empty();
+    map.add(item: give mapParts);
     SortedMap<string, ManifestEntry> entries = SortedMap.empty();
+    entries.put(key: "models/map.glb", value: entryOf(scenes: give map, first: 0));
     entries.put(key: "models/sky.glb", value: entryOf(scenes: give sky, first: 0));
     entries.put(key: "models/turned.glb", value: entryOf(scenes: give turned, first: 0));
     entries.put(key: "models/barn.glb", value: entryOf(scenes: give barn, first: 0));
@@ -368,6 +374,12 @@ unsafe fn void litCases(ref Tally t) {
     equal(t: t, name: "a part laid over: a camera starts from its file's lens, and holds none its records do not add",
           got: laidLit(prefabs: "\"sky\": {\"model\": \"models/sky.glb\", \"children\": {\"eye\": {\"Camera\": {\"fov\": 50}}}}", entity: "sky/eye"),
           want: ownLight + "50 0.5..80," + place);
+    equal(t: t, name: "a part laid over: a camera's whole lens is its file's where its records write none of it",
+          got: laidLit(prefabs: "\"sky\": {\"model\": \"models/sky.glb\", \"children\": {\"eye\": {\"Camera\": {}}}}", entity: "sky/eye"),
+          want: ownLight + "40 0.5..80," + place);
+    equal(t: t, name: "a part laid over: an orthographic camera gives no lens, which kyoten does not draw yet",
+          got: laidLit(prefabs: "\"sky\": {\"model\": \"models/sky.glb\", \"children\": {\"plan\": {}}}", entity: "sky/plan"),
+          want: ownLight + ownLens + place);
     equal(t: t, name: "a part laid over: one that is neither starts from the engine's own light and lens",
           got: laidLit(prefabs: "\"sky\": {\"model\": \"models/sky.glb\", \"children\": {\"cloud\": {}}}", entity: "sky/cloud"),
           want: ownLight + ownLens + place + " kyoten::frame::Mesh");
@@ -377,6 +389,9 @@ unsafe fn void litCases(ref Tally t) {
           got: refused(prefabs: "\"sky\": {\"model\": \"models/sky.glb\", \"children\": {\"plan\": {\"Camera\": {}}}}"), want: flat);
     equal(t: t, name: "an orthographic camera: said of the prefab that makes it a view, and not again of its variants",
           got: refused(prefabs: "\"sky\": {\"model\": \"models/sky.glb\", \"children\": {\"plan\": {\"kyoten::frame::Camera\": {}}}}, \"dusk\": {\"from\": \"sky\"}, \"dawn\": {\"from\": \"sky\", \"children\": {\"plan\": {\"Camera\": null}}}"), want: flat);
+    equal(t: t, name: "an orthographic camera: a view its base makes of a perspective one is refused in the file a variant places",
+          got: refused(prefabs: "\"sky\": {\"model\": \"models/sky.glb\", \"children\": {\"eye\": {\"Camera\": {}}}}, \"map\": {\"from\": \"sky\", \"model\": \"models/map.glb\"}"),
+          want: flat.replace(old: "`sky/plan`", with: "`map/eye`").replace(old: "`models/sky.glb`", with: "`models/map.glb`"));
     equal(t: t, name: "an orthographic camera: one placed alone, or whose records drop the component, is not",
           got: refused(prefabs: "\"sky\": {\"model\": \"models/sky.glb\", \"children\": {\"plan\": {}}}, \"dusk\": {\"model\": \"models/sky.glb\", \"children\": {\"plan\": {\"Camera\": null}}}"), want: "");
 
@@ -448,6 +463,10 @@ unsafe fn void refusedCases(ref Tally t) {
           want: "mod/a.records.json: prefab `house` has two children named `door`, one from a lower layer (content/a.records.json) and one from `models/barn.glb`: give one of them another name");
     equal(t: t, name: "two of one name: one of them dropped is none",
           got: refused(prefabs: "\"hall\": {\"children\": {\"door\": {}}}, \"house\": {\"from\": \"hall\", \"model\": \"models/barn.glb\", \"children\": {\"door\": null}}"), want: "");
+    equal(t: t, name: "two of one name: one a lower layer dropped, and a higher writes over, is not there, and is no second of the file's",
+          got: refusedOver(low: "\"hall\": {\"children\": {\"door\": {}}}, \"house\": {\"from\": \"hall\", \"model\": \"models/barn.glb\", \"children\": {\"door\": null}}",
+                           high: "\"house\": {\"children\": {\"door\": {}}}"),
+          want: "mod/a.records.json: child `house/door` is not there to lay over: `house` has `roof` from prefab `hall` and `models/barn.glb` and a lower layer (content/a.records.json), so write one of those, or `\"new\": true` on it for a child of its own");
     equal(t: t, name: "another file: a part its base names and it writes too, which the file lacks, is refused once",
           got: refused(prefabs: "\"house\": {\"model\": \"models/house.glb\", \"children\": {\"wall#2\": {}}}, \"barn\": {\"from\": \"house\", \"model\": \"models/barn.glb\", \"children\": {\"wall#2\": {}}}"),
           want: at + "prefab `barn` places `models/barn.glb`, and prefab `house` (content/a.records.json) names a part `wall#2`, which `models/barn.glb` does not hold: its parts are `door` and `roof`");

@@ -186,6 +186,10 @@ unsafe fn void litCases(ref Tally t) {
     string camera = "a camera on a part it does not hold, or out of their order";
     equal(t: t, name: "manifestOf: a light on a part there is none of is refused",
           got: manifestRefusal(text: text.replace(old: "\"lights\":[{\"part\":1,", with: "\"lights\":[{\"part\":8,")), want: at + light + end);
+    equal(t: t, name: "manifestOf: the last light on a part there is none of is refused",
+          got: manifestRefusal(text: text.replace(old: "{\"part\":3,", with: "{\"part\":8,")), want: at + light + end);
+    equal(t: t, name: "manifestOf: a light on a part after a camera's is not refused, the two in orders of their own",
+          got: manifestRefusal(text: text.replace(old: "{\"part\":3,", with: "{\"part\":6,")), want: "");
     equal(t: t, name: "manifestOf: a light on the part before the last one's is refused",
           got: manifestRefusal(text: text.replace(old: "\"lights\":[{\"part\":1,", with: "\"lights\":[{\"part\":3,")), want: at + light + end);
     equal(t: t, name: "manifestOf: a camera on a part there is none of is refused",

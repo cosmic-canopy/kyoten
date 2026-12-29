@@ -70,6 +70,7 @@ fn void partNamesTests(ref Tally t) {
     means(t: t, what: "a number where each has a name is nothing", names: "door,wall", written: "#1", inPath: true, want: "nothing");
     means(t: t, what: "a part whose name holds a `/` is counted with those with none", names: "a/b,door,-", written: "#1", inPath: true, want: "one 0");
     means(t: t, what: "a part's name holding a `/` is one no path can write", names: "door,a/b", written: "a/b", inPath: true, want: "unwritable 1");
+    means(t: t, what: "a part's name holding a control character is one no path can write", names: "door,a\tb", written: "a\tb", inPath: true, want: "unwritable 1");
     means(t: t, what: "a mesh's name may hold a `/`", names: "door,a/b", written: "a/b", inPath: false, want: "one 1");
     means(t: t, what: "a mesh named with a `/` is not counted with those with no name", names: "a/b,-", written: "#1", inPath: false, want: "one 1");
     means(t: t, what: "a name the file writes with a `#` is itself", names: "door,door#2", written: "door#2", inPath: true, want: "one 1");
