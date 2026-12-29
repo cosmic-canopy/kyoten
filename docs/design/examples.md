@@ -349,3 +349,12 @@ KYR-29 and KYR-40.
      <n> cases`, which an `--only` run does not print, shown on such a run's log.
   - **Noted, not built:** several frames written in one run, since each case runs the program again; and a script
     read from a file.
+- **2026-12-28, the owner: fps's first weapon and targets come right after its textures,** before slice B ("Right after
+  textures", the 109th session). They were to come after slice B, in the playable arena (KYR-65), which needs both.
+  - **What it is:** a hitscan weapon fired through an action, resolved in Constraints as question 1 says, and targets
+    that take the hit. It brings kyoten's own ray query forward: `@kama/jolt` has queries, and `kyoten::physics` gives a
+    game none yet.
+  - **Why now:** there is something to play much sooner, and slice B's phases, replay and world hash are then measured on
+    a game that shoots.
+  - **What it does not change:** the gate is still slices A and B (question 2), and the arena's sound, HUD and bots stay
+    where they are.

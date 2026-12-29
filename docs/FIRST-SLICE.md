@@ -1355,17 +1355,12 @@ laid out c5:
   slice B, and 46 sessions on the level is not finished.
 
 **Next:**
-- **First, CI's 52439011660 on the 108th session's push,** `992783b`. A red one is fixed first. kama-graphics'
-  52427627790 on `1955725` is green on all three, its macOS job in 74 minutes and its Windows one, with msys2's `perl`,
-  in 63.
-- **Then a question for the owner,** asked in full, a way to a playable FPS sooner. It is not decided, and part 4 does
-  not wait on it:
-  - **a first weapon and targets right after textures,** before slice B, where KYR-65 comes after it. Recommended: the
-    arena needs both, and there is something to play much earlier.
-
-  **The other is answered** (the Linux box's session of 2026-12-29, § The Linux box; rendering.md § Decided,
-  2026-12-28, GFX-2's third part and its order): the Linux box has begun step 15's half in the packages, a geometry's
-  bounds and frustum culling on the CPU first, built, then instancing, then `@kama/gpu`'s GPU-6 and GPU-7.
+- **First, CI's 52449269123 on `c6fc253`,** the 108th session's push with the Mac's audio on it: the 108th's own run,
+  52439011660, was cancelled by that push with nothing failed. A red one is fixed first.
+- **The two questions held for the owner here are answered.** fps's first weapon and targets come right after textures
+  (design/examples.md § Decided, 2026-12-28). The Linux box has begun step 15's half in the packages, a geometry's
+  bounds and frustum culling on the CPU first, built, then instancing, then `@kama/gpu`'s GPU-6 and GPU-7 (its session
+  of 2026-12-29, § The Linux box; rendering.md § Decided, 2026-12-28, GFX-2's third part and its order).
 - **macOS's parts 1 and 2 have still to run as the gate is now:** GitHub has given part 1 no runner since the gate was
   shortened, and part 2 none since fps's page became a unit of its own. Part 3 was green once, in 75 minutes, and was
   dropped with them on KYR-94's run. The next push that is not docs alone runs them, or the owner's Mac does,
@@ -8767,6 +8762,8 @@ depth-first through the cube.
     on 2026-12-19 (ROADMAP's KYR-10): the asynchronous load; one mesh of a model placed; a collider from a mesh; and a
     model placed, its nodes its entity's children, with its collision.
 14. **Textures:** GFX-2's KTX2 and images, on `@kama/image`'s IMG-4 and IMG-5.
+    **Then fps's first weapon and targets** (KYR-65; the owner, 2026-12-28), before step 15 and slice B, on a ray query
+    of `kyoten::physics`' own.
 15. **The scale and A2's measurement:** GFX-2's instancing and culling, on `@kama/gpu`'s GPU-6 and GPU-7, and the
     display's rate held on the reference machines with frame time per phase reported, A1's numbers still holding.
 

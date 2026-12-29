@@ -1838,6 +1838,7 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
     - A zone that places more than that is refused when it loads, and the message names the scene's budget record to
       add.
     - The hello cube sets none.
+    - **Amended on 2026-12-28, question 58:** a table holds as many chunks as its records place, at least one.
   - **Settled while preparing it, as how the generator runs rather than a decision:**
     - **The generator writes in two passes.** On a fresh clone `kama query` answers nothing, since the game's
       processors import generated types that do not exist yet. kama says so: *"hello/kama.json lists
@@ -4127,6 +4128,24 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
     child the game's holds. It names the file each child there is in now. 31 are caught; one showed a line that
     did nothing but hide a second mistake, and it is dropped; and one changes a refusal's wording only where every child
     below was refused already.
+- **2026-12-28, the owner: question 58, a table is as large as what the records place** (the 109th session, asked in
+  the chat and explained twice, then the session's plan approved with it). The owner: "is option 2 an add on to option
+  1? if we go with option 1 we still will get to option 2 just later?" Yes to both: the count comes now, and a budget
+  record's own number later, on top of it.
+  - **The problem:** question 7's default (2026-11-08) gives each table one chunk, at most 128 rows and fewer where a
+    row is large, and refuses a zone that places more, naming a budget record to add. A model placed whole makes a row a
+    node, so an ordinary building would be refused until its author wrote a number the build already knows.
+  1. **The build counts the rows each table is given at load** and reserves the chunks they need, at least one. Nothing
+     is written by hand, and a record added or taken out moves the count with it.
+  2. **What question 6 decided stands:** the memory is reserved up front, the ceiling is known at build, so the footprint
+     can be computed, and a table that is full refuses.
+  3. **What a game makes while it runs is the budget record's,** its `max`, built with `Create<P>` (KYR-7) and counted on
+     top of what the records place. Nothing can be made while a game runs today, so nothing needs it yet.
+  - **The peers grow a table as it fills, with no ceiling:** Unity's `EntityManager` makes a new chunk when the existing
+    ones are full (its manual), Bevy reserves more of each column (`bevy_ecs`' `storage/table/mod.rs`), and flecs grows a
+    table's data (`flecs_table_grow_data`, `table.c`). Unreal's MassEntity page does not say. kyoten keeps its ceiling,
+    question 6's reason: a spawn that succeeds on one machine and fails on another breaks a match.
+  - **Rejected:** the budget record alone, now, a number a person keeps in step with a file an artist re-exports.
 - **2026-12-19, the owner: each level of the world reports its loading, and each layer says where its entities appear**
   ([content-delivery-tool.md](content-delivery-tool.md) § Decided, 2026-12-19, question 14, the asynchronous load's,
   with its reasons and peers). This adds to 2026-11-06's scenes, zones and layers:
