@@ -5,9 +5,9 @@
 //   hand, and nothing here names a platform's. `soundOutput()` is the platform's.
 // - **The output is opened when the run begins** (`begin`), as the window is, and started at once: on the web it stays
 //   suspended until the page's first gesture.
-// - **With no output the game plays on in silence,** which is said once, and nothing is mixed: its frames are taken and
-//   dropped, so a sound's file is let go as it comes in. A stopgap: speakers plugged in later are heard from the next
-//   start, until the package can choose an output and follow it.
+// - **With no output the game plays on in silence,** which is said once, with what to do about it where the game's own build
+//   is why. Nothing is mixed: its frames are taken and dropped, so a sound's file is let go as it comes in. A stopgap:
+//   speakers plugged in later are heard from the next start, until the package can choose an output and follow it.
 
 import { std::collections::DynamicArray, std::memory::Owned, std::memory::replace, kyoten::frame::SoundPlayer,
          kyoten::frame::SoundFrame, GameSounds, Speakers, audiolib::AudioContext, audiolib::AudioContextOptions, audiolib::AudioDevice, audiolib::AudioError,
@@ -42,25 +42,34 @@ type resource MixerPlayer implements SoundPlayer {
         };
         Owned<AudioDevice, AudioMemory> device = match (give found) {
             case Ok(value: d): give d;
-            case Err(error: e): { this.silent(none: e == DeviceError::NoOutput, why: e.message()); return; }
+            case Err(error: e): { this.silent(none: e == DeviceError::NoOutput, unbuilt: false, why: e.message()); return; }
         };
         Result<AudioContext, AudioError> opened = AudioContext.make(options: AudioContextOptions.make(), device: give device);
         AudioContext context = match (give opened) {
             case Ok(value: c): give c;
-            case Err(error: e): { this.silent(none: e == AudioError::NoOutput, why: e.message()); return; }
+            case Err(error: e): { this.refused(error: e); return; }
         };
         GameSounds named = replace(place: ref this.sounds, with: GameSounds.make());
         Result<Speakers, AudioError> made = Speakers.make(sounds: give named, context: give context, said: this.said);
         match (give made) {
             case Ok(value: s): { this.speakers = Optional::Some(value: give s); }
-            case Err(error: e): { this.silent(none: e == AudioError::NoOutput, why: e.message()); }
+            case Err(error: e): { this.refused(error: e); }
         };
     }
 
-    // The game goes on in silence, which is said: no output was found (`none`), or it could not be opened, for `why`.
-    fn void silent(bool none, const ref string why) {
-        this.said.add(item: none ? "no sound output was found, so the game plays in silence"
-                                 : "the sound output could not be opened, so the game plays in silence: " + why);
+    fn void refused(AudioError error) {
+        this.silent(none: error == AudioError::NoOutput, unbuilt: error == AudioError::NoWorkletInstance, why: error.message());
+    }
+
+    // The game goes on in silence, which is said: no output was found (`none`), the page was built without the program that
+    // makes its sound (`unbuilt`), or the output could not be opened, for `why`.
+    fn void silent(bool none, bool unbuilt, const ref string why) {
+        string line = "the sound output could not be opened, so the game plays in silence: " + why;
+        if (none) { line = "no sound output was found, so the game plays in silence"; }
+        if (unbuilt) {
+            line = "this page was built without its audio program, so the game plays in silence: build the game with `kyoten build` or `kyoten run`, which build it";
+        }
+        this.said.add(item: give line);
     }
 
     public fn void follow(ref SoundFrame into) {

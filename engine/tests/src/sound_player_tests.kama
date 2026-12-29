@@ -4,13 +4,16 @@
 // output it says so once and plays nothing.
 
 import { std::collections::DynamicArray, std::memory::Owned, std::math::F32Vec3, std::math::F32Quat, Tally,
-         kyoten::frame::Handle, kyoten::frame::SoundId, kyoten::frame::PlaySound, kyoten::frame::SoundQueue, kyoten::frame::SoundFrame,
-         kyoten::frame::SoundPlace, kyoten::frame::HeardSource, kyoten::frame::ListenerPlace, kyoten::frame::SoundSamples, kyoten::frame::WorldPlace,
-         kyoten::frame::RelativePlace, kyoten::frame::ZoneCoord, kyoten::frame::Pose, kyoten::frame::FilesNamed, kyoten::frame::SoundPlayer,
-         kyoten::audio::GameSounds, kyoten::audio::MixerPlayer, kyoten::audio::SoundReader,
-         audiolib::AudioDevice, audiolib::AudioError, audiolib::AudioMemory, audiolib::boxDevice, audiolib::DeviceError, audiolib::ManualDevice,
-         audiolib::ManualDeviceOptions, audiolib::sound::BusOptions, audiolib::sound::BusRecord, audiolib::sound::SoundOptions,
-         audiolib::sound::SoundRecord, audiolib::sound::StealRule };
+         kyoten::frame::Handle, kyoten::frame::SoundId, kyoten::frame::PlaySound, kyoten::frame::SoundQueue,
+         kyoten::frame::SoundFrame, kyoten::frame::SoundPlace, kyoten::frame::HeardSource, kyoten::frame::ListenerPlace,
+         kyoten::frame::SoundSamples, kyoten::frame::WorldPlace, kyoten::frame::RelativePlace, kyoten::frame::ZoneCoord,
+         kyoten::frame::Pose, kyoten::frame::FilesNamed, kyoten::frame::SoundPlayer, kyoten::audio::GameSounds,
+         kyoten::audio::MixerPlayer, kyoten::audio::SoundReader, audiolib::AudioDevice, audiolib::AudioError,
+         audiolib::AudioMemory, audiolib::boxDevice, audiolib::DeviceError, audiolib::ManualDevice,
+         audiolib::DeviceEvent, audiolib::DeviceFormat, audiolib::DeviceRender, audiolib::DeviceRequest,
+         audiolib::DeviceState, audiolib::DeviceTimestamp, audiolib::DeviceUnderruns, audiolib::PagePort,
+         audiolib::ManualDeviceOptions, audiolib::sound::BusOptions, audiolib::sound::BusRecord,
+         audiolib::sound::SoundOptions, audiolib::sound::SoundRecord, audiolib::sound::StealRule };
 
 export { soundPlayerTests };
 
@@ -123,6 +126,7 @@ type resource Room {
 
     public fn void suspend() { this.player.suspend(); }
     public fn void resume() { this.player.resume(); }
+    public fn void closeOutput() { this.device.close(); }
     // How many entities the last frame listed for the world to place.
     public const fn isize sought() { return this.frame.followedCount(); }
     public const fn isize placed() { return this.player.placedCount(); }
@@ -584,6 +588,39 @@ fn void sourceLifeCases(ref Tally t) {
     same(t: t, name: "MixerPlayer: a source gives its emitter back once it stops, past as many as the mixer has", got: r.heard(), want: "0|500");
 }
 
+// An output that is there and refuses its open for `error`, as a web page's does: it learns only then what it has.
+type resource RefusingDevice implements AudioDevice {
+    DeviceError error;
+
+    public ctor of(DeviceError error) { this.error = error; }
+
+    public unsafe fn Result<DeviceFormat, DeviceError> open(DeviceRequest request, DeviceRender render, UnsafePtr user) {
+        return Result::Err(error: this.error);
+    }
+    public fn Result<Unit, DeviceError> start() { return Result::Err(error: DeviceError::InvalidState); }
+    public fn Result<Unit, DeviceError> stop() { return Result::Err(error: DeviceError::InvalidState); }
+    public fn void close() { }
+    public const fn DeviceState state() { return DeviceState::Unopened; }
+    public fn DeviceTimestamp timestamp() { return DeviceTimestamp.make(); }
+    public fn DeviceUnderruns underruns() { return DeviceUnderruns.make(); }
+    public fn Optional<PagePort> pagePort() { return Optional::None; }
+    public fn Optional<DeviceEvent> takeEvent() { return Optional::None; }
+    public fn int64 eventsDropped() { return 0; }
+}
+
+// What a player says of an output whose open is refused for `error`.
+fn string refusedAtOpen(DeviceError error) {
+    Optional<Owned<AudioDevice, AudioMemory>> boxed = boxDevice(memory: AudioMemory.global(), device: RefusingDevice.of(error: error));
+    Owned<AudioDevice, AudioMemory> output = match (give boxed) { case Some(value: b): give b; case None: panic(msg: "no room"); };
+    MixerPlayer player = MixerPlayer.make(sounds: GameSounds.make(), output: Result::Ok(value: give output));
+    player.begin();
+    DynamicArray<string> lines = DynamicArray.empty();
+    player.notices(into: lines);
+    string all = "";
+    foreach (const ref string l in lines.iterConst()) { all = all + l + ";"; }
+    return all;
+}
+
 fn void silentCases(ref Tally t) {
     GameSounds g = GameSounds.make();
     MixerPlayer none = MixerPlayer.make(sounds: give g, output: Result::Err(error: DeviceError::NoOutput));
@@ -615,6 +652,24 @@ fn void silentCases(ref Tally t) {
     string line = why.length() == 1 ? copy why[0] : "";
     same(t: t, name: "MixerPlayer: and one that could not be opened says why", got: line,
          want: "the sound output could not be opened, so the game plays in silence: " + DeviceError::OutOfMemory.message());
+
+    // A web page's output says so only as it is opened.
+    same(t: t, name: "MixerPlayer: one that proves at its open to be none is said as none", got: refusedAtOpen(error: DeviceError::NoOutput),
+         want: "no sound output was found, so the game plays in silence;");
+    same(t: t, name: "MixerPlayer: and one whose page was built without the program that sounds on it says how to build it",
+         got: refusedAtOpen(error: DeviceError::NoWorkletInstance),
+         want: "this page was built without its audio program, so the game plays in silence: build the game with `kyoten build` or `kyoten run`, which build it;");
+
+    // An output that closes by itself, as a page's does where its audio program cannot be loaded, or before anything plays.
+    Room r = sourceRoom();
+    r.run(samples: FRAME);
+    r.closeOutput();
+    r.run(samples: FRAME);
+    r.run(samples: FRAME);
+    r.askUnplaced(sound: id(slot: 0));
+    r.run(samples: FRAME);
+    same(t: t, name: "MixerPlayer: an output that closes while the game runs is said once, and the game plays on", got: r.said(),
+         want: "the sound output closed, so the game plays on in silence;");
 }
 
 // A 16-bit WAV of two channels at 22,050 Hz, two frames: left 0.5 then -0.5, right 0.25 then 1/32768.

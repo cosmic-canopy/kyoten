@@ -16,6 +16,8 @@
 // - **A source's sound is kept to what the frame lists:** begun with the first frame that lists it and can, moved with each,
 //   and stopped, fading, with the first that does not or that lists another sound for it. One the sound's own limits refuse
 //   is tried again each frame; one they ended, or that played to its end, is not begun again until its source has been off.
+// - **An output that closes by itself is said once,** as a web page's does when its audio program cannot be loaded, which
+//   the page learns only after the output has opened. The game plays on in silence.
 
 import { std::collections::DynamicArray, std::math::F32Vec3, std::math::F32Quat, kyoten::frame::Handle, kyoten::frame::ZoneCoord,
          kyoten::frame::Pose, kyoten::frame::SoundFrame, kyoten::frame::SoundPlace, kyoten::frame::ListenerPlace,
@@ -166,6 +168,7 @@ type resource Speakers {
     // The seconds the listener's next move glides over: none for its first place, which no glide leads to.
     float32 glide = 0.0;
     bool saidDropped = false;
+    bool saidClosed = false;
 
     // On `context`, the game's buses made and each sound waiting for its files. What could not be made is said in `said`,
     // and a mixer the context refuses is an error, the context gone.
@@ -249,6 +252,10 @@ type resource Speakers {
             said.add(item: "${n} sounds asked for in one frame found no room in the queue, and were not played");
         }
         this.mixer.update();
+        if (!this.saidClosed && this.closed()) {
+            this.saidClosed = true;
+            said.add(item: "the sound output closed, so the game plays on in silence");
+        }
     }
 
     // Nothing is heard until `resume`: the output stopped, every voice kept where it is.
@@ -357,6 +364,10 @@ type resource Speakers {
 
     fn bool running() {
         return match (this.mixer.context().state()) { case Running: true; case Suspended: false; case Closed: false; };
+    }
+
+    fn bool closed() {
+        return match (this.mixer.context().state()) { case Closed: true; case Running: false; case Suspended: false; };
     }
 
     // The place of `sound` among the game's, or -1 for one that is none of them.
