@@ -477,6 +477,15 @@
       "js": 22319,
       "code": 410054,
       "why": "KYR-94 (the 106th session; docs/design/content-delivery-tool.md § Decided, 2026-12-27, question 52): 669 B more. The cube names no file and draws no model; what it links of the change is the loop's: the files the world wants taken from it as the window opens and after each frame, the models the platform says it lacks told to the world, and the drawing's check of each mesh's model."
+    },
+    {
+      "date": "2026-12-28",
+      "kama": "0.9.1232+g94f35abb",
+      "emcc": "7.0.4",
+      "wasm": 387824,
+      "js": 22319,
+      "code": 410143,
+      "why": "@kama/image 0.1.4 in place of 0.1.1, no code of kyoten's: @kama/graphics 0.2.0 went onto the registry on 2026-12-28, and from then every install took the newer image, where the locks had named 0.1.1. The locks name both now."
     }
   ]
 }
