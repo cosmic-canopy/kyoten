@@ -8466,13 +8466,17 @@ commit:
     (`7b70d1d`; `a4cb806` changes no compiler code), every case passes the same, and the cube's web code is 7,805 B over
     the pin's record, as it was over it at 0.2.0. Its browser half ran at `c50c9d1`, this work before the golden, and
     the cube alone again at `de1efc9`. kyoten's engine, its tests and Jolt's adapter check OK against the tree.
-  - **Held on this machine, to be pushed at the owner's word:** kama-graphics' 10 commits above `1955725`.
+  - **Pushed at the owner's word:** kama-graphics' ten commits, `1955725` to `de1efc9`, whose CI run is 52451009415.
+  - **`../kama-audio` is cloned here,** at `36f835d`, `kama_workspace.local.json` written again with it and the
+    workspace installed. On the packages' newest commits, kama-graphics' `de1efc9` among them, the engine, its tests,
+    Jolt's adapter, `@kama/audio`, the hello cube, fps and vr check OK at kyoten `c6fc253`, and the tool builds. The
+    install has fps's and vr's `kama.lock` name `@kama/audio` among the engine's packages, which their repositories do
+    not yet: left as they are there, for the sound session to push with its own.
   - **The readying:** nothing is running here. `../kg-mut` to `../kg-mut5` are detached at kama-graphics `de1efc9` and
     `../ki-mut` to `../ki-mut4` at kama-image `cc62a74`, each clean, and `.scratch/kama-dev-src` is built at `7b70d1d`.
-    Every tree is clean and level with its origin but for the commits held. `.scratch/kg-tools/README.md` says what this
-    session added.
+    Every tree is clean and level with its origin. `.scratch/kg-tools/README.md` says what this session added.
 - **Next here,** each the owner's first where it is a decision:
-  1. **kama-graphics' CI, once its commits are pushed.** Read each job, not the run: GitHub drops a macOS job 15 minutes
+  1. **kama-graphics' CI, 52451009415 on `de1efc9`.** Read each job, not the run: GitHub drops a macOS job 15 minutes
      in while the run still says in progress, and a Mac then runs the gate in its place, as for `@kama/gpu` `531e093`
      and `@kama/window` `9589f67`, whose macOS jobs were dropped. **The cube's goldens for WARP and for Apple silicon**
      may have moved by a texel, as x86-64 SwiftShader's did: a leg that differs prints its frame, `golden-png cube
@@ -8497,8 +8501,7 @@ commit:
      its annotation.
 
   **A kyoten gate run here** checks each package out at `.siblings`' commit first, detached, as CI does: kama-graphics
-  at `7bbc239`. kama-graphics' own work stays on its `main`. `../kama-audio` has joined the workspace and is not cloned
-  here yet: clone it, remove `kama_workspace.local.json` and run `tools/siblings.sh overrides` before the next install.
+  at `7bbc239`. kama-graphics' own work stays on its `main`.
 
   Then the texture path's rest, on PNG (rendering.md § Decided, 2026-12-22, the texture path's first four questions,
   "Settled with them"). Each glTF map is drawn as r187's `assignTexture` assigns it, the normal map the last. A map's
