@@ -1,7 +1,7 @@
 // The sounding fixture's main: the game's sounds opened and its world started as `run` starts them, its files read, then
 // a display frame at a time, the world stepped, what is heard this frame shown, and played on an output driven by hand,
 // whose last sample of each frame is shown in thousandths, left and right. Given `--run`, the game's generated `run`
-// instead, with the rest of the run's options.
+// instead, with the rest of the run's options, a page listening to its own output.
 
 import { core::println, core::env::args, std::collections::Deque, std::collections::DynamicArray, std::memory::Owned,
          std::time::sleep, std::time::Duration, sounding::generated::Prefabs, kyoten::content::LayerStack, kyoten::content::Content,
@@ -11,7 +11,7 @@ import { core::println, core::env::args, std::collections::Deque, std::collectio
          kyoten::frame::ZoneCoord, kyoten::audio::GameSounds, kyoten::audio::MixerPlayer, kyoten::platform::OpenPlatform,
          std::math::F32Vec3, audiolib::AudioDevice, audiolib::AudioMemory, audiolib::boxDevice, audiolib::DeviceError,
          audiolib::ManualDevice, audiolib::ManualDeviceOptions, GameWorld, openContent, openAssets, openSounds, loadPrefabs,
-         startWorld, run };
+         startWorld, run, listenToPage };
 
 fn void refused(const ref LoadRefusals no) {
     foreach (const ref string l in no.lines().iterConst()) { println(s: "sounding refused: " + l); }
@@ -94,7 +94,12 @@ fn void hear(ref GameWorld world, ref MixerPlayer player, ref ManualDevice devic
 }
 
 fn uint8 main() {
-    foreach (string a in args()) { if (a == "--run") { return run(); } }
+    foreach (string a in args()) {
+        if (a == "--run") {
+            listenToPage();
+            return run();
+        }
+    }
     OpenPlatform platform = OpenPlatform.make();
     Result<LayerStack, LoadRefusals> opened = openContent(platform: platform);
     LayerStack stack = LayerStack.make();

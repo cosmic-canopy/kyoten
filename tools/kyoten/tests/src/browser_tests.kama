@@ -5,23 +5,25 @@
 // to the path it named and holds it as the native leg holds its file. A browser runs at the device scale the gate hands
 // it, so the frame is the app's window size in the page's pixels. The bare fixture's legs run beside spin's, a world with
 // nothing placed whose frame is its background alone (bare_tests.kama), the filed fixture's, its files fetched from
-// the tool's asset host (filed_tests.kama), and the meshed fixture's, a .glb's barrel and a .gltf's crate drawn, the
-// .gltf's buffer and image each fetched on its own (modeled_tests.kama).
+// the tool's asset host (filed_tests.kama), the meshed fixture's, a .glb's barrel and a .gltf's crate drawn, the
+// .gltf's buffer and image each fetched on its own (modeled_tests.kama), and the sounding fixture's, heard as the browser
+// hears it (sounding_tests.kama).
 
 import { core::println, std::collections::DynamicArray, std::fs::writeFile, std::fs::createDirAll, std::io::IoError,
          std::path::parent, std::fmt::Parseable, std::fmt::ParseError, std::encoding::base64::decode as base64Decode,
          std::encoding::base64::DecodeError,
-         Tally, Setup, Pick, Ran, erase, linesAfter, ranAs, check, toTheGame, heldFrame, FrameSeen, frameAt, bareBrowserLeg,
-         filedBrowserLeg, meshedBrowserLeg, install };
+         Tally, Setup, Pick, Ran, erase, eraseDir, has, linesAfter, ranAs, check, toTheGame, heldFrame, FrameSeen, frameAt, bareBrowserLeg,
+         filedBrowserLeg, meshedBrowserLeg, soundingBrowserLeg, install };
 
 export { browserTests, askBrowsers, scaleIn, written, clipped };
 
-// Its fixtures: `spin`, and `bare`, `filed` and `meshed`, whose legs run beside spin's in each browser.
+// Its fixtures: `spin`, and `bare`, `filed`, `meshed` and `sounding`, whose legs run beside spin's in each browser.
 unsafe fn void browserTests(ref Tally t, ref Setup s, ref Pick p) {
     bool spin = p.fixture(name: "spin");
     bool bare = p.fixture(name: "bare");
     bool filed = p.fixture(name: "filed");
     bool meshed = p.fixture(name: "meshed");
+    bool sounding = p.fixture(name: "sounding");
     if (!p.running()) { return; }
     if (!s.wasm()) { return; }
     if (s.browsers().isEmpty()) {
@@ -47,11 +49,16 @@ unsafe fn void browserTests(ref Tally t, ref Setup s, ref Pick p) {
     if (bare) { install(t: t, s: s, game: "bare"); }
     if (filed) { install(t: t, s: s, game: "filed"); }
     if (meshed) { install(t: t, s: s, game: "meshed"); }
+    if (sounding) {
+        install(t: t, s: s, game: "sounding");
+        // Its audio program built by this run, whatever an earlier one left.
+        eraseDir(path: s.fixture(at: "sounding/out/kyoten/audio_worklet"));
+        eraseDir(path: s.fixture(at: "sounding/out/kyoten/assets"));
+    }
+    isize nth = 0;
     foreach (const ref string browser in named.iterConst()) {
         string kind = askBrowsers(s: s, what: "kind", browser: browser);
-        DynamicArray<string> flags = linesAfter(text: askBrowsers(s: s, what: "flags", browser: browser), prefix: "");
-        DynamicArray<string> given = DynamicArray.empty();
-        foreach (const ref string f in flags.iterConst()) { if (!f.isEmpty()) { given.add(item: copy f); } }
+        DynamicArray<string> given = flagsOf(s: s, what: "flags", browser: browser);
         if (spin) {
             browserLeg(t: t, s: s, browser: browser, kind: kind, flags: given, release: false);
             browserLeg(t: t, s: s, browser: browser, kind: kind, flags: given, release: true);
@@ -68,7 +75,25 @@ unsafe fn void browserTests(ref Tally t, ref Setup s, ref Pick p) {
             meshedBrowserLeg(t: t, s: s, browser: browser, kind: kind, flags: given, release: false);
             meshedBrowserLeg(t: t, s: s, browser: browser, kind: kind, flags: given, release: true);
         }
+        if (sounding) {
+            DynamicArray<string> heard = copy given;
+            DynamicArray<string> fake = flagsOf(s: s, what: "fake", browser: browser);
+            foreach (const ref string f in fake.iterConst()) { heard.add(item: copy f); }
+            DynamicArray<string> gesture = flagsOf(s: s, what: "gesture", browser: browser);
+            foreach (const ref string f in gesture.iterConst()) { heard.add(item: copy f); }
+            soundingBrowserLeg(t: t, s: s, browser: browser, kind: kind, flags: heard, release: false, first: nth == 0);
+            soundingBrowserLeg(t: t, s: s, browser: browser, kind: kind, flags: heard, release: true, first: nth == 0);
+        }
+        nth = nth + 1;
     }
+}
+
+// `node tools/browsers.mjs <what> <browser>`'s flags for `kama run`, one a line.
+unsafe fn DynamicArray<string> flagsOf(ref Setup s, const ref string what, const ref string browser) {
+    DynamicArray<string> flags = DynamicArray.empty();
+    DynamicArray<string> lines = linesAfter(text: askBrowsers(s: s, what: what, browser: browser), prefix: "");
+    foreach (const ref string f in lines.iterConst()) { if (!f.isEmpty()) { flags.add(item: copy f); } }
+    return flags;
 }
 
 // `node tools/browsers.mjs <what> <browser>`'s answer, trimmed.
@@ -121,6 +146,8 @@ unsafe fn void browserLeg(ref Tally t, ref Setup s, const ref string browser, co
     check(t: t, name: "spin: ${leg}: the run prints the frame once, `kyoten: frame <path> <base64 PNG>`, naming the path it was asked",
           ok: lines == 1, why: "${lines} such lines in: " + clipped(text: drawn.said(), most: 2000));
     if (lines != 1) { return; }
+    t.verdict(name: "spin: ${leg}: a game that names no sound has no audio program built for its page, nor packed",
+              why: drawn.says(what: "audio program") || has(path: s.fixture(at: "spin/out/kyoten/assets/audio_worklet.js")) ? "built: " + clipped(text: drawn.said(), most: 1000) : "");
     string why = written(text: printed[0], path: frame);
     check(t: t, name: "spin: ${leg}: the printed frame is base64, written to the path it names", ok: why.isEmpty(),
           why: why);

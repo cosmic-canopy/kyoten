@@ -13,13 +13,14 @@
 // `--kama <path>` names the compiler; without it, `$KAMA`, then `kama` on PATH. Every other flag goes to kama as it is,
 // after `--webgpu`, which the tool asks for every game, since a game draws through WebGPU and only its root manifest
 // could ask it (rendering.md § Decided, 2026-12-03), and after the codecs of `@kama/audio` its sound files need, `--define
-// AUDIO_WAV` for a `.wav` (audio.md § Decided, 2026-12-28). `run --target WASM` of a game that names files, given no
-// `--asset-host` after `--`, serves them while kama runs the page, and hands the game that host (host.kama;
-// content-delivery-tool.md § Decided, 2026-12-20, question 25).
+// AUDIO_WAV` for a `.wav` (audio.md § Decided, 2026-12-28). `build` and `run` of a game that sounds, for the web, first
+// build the page's audio program (audio_worklet.kama; audio.md § Decided, 2026-12-29). `run --target WASM` of a game that
+// names files, given no `--asset-host` after `--`, serves them while kama runs the page, and hands the game that host
+// (host.kama; content-delivery-tool.md § Decided, 2026-12-20, question 25).
 // kama cannot run a generator before it analyzes a project (KY-28), so these commands run it first.
 
 import { core::eprintln, core::env::args, std::collections::DynamicArray, Kama, Manifest, findKama, readManifest,
-         generate, clean, checkLibrary, HostedFiles, hostedFiles, servesFiles, runServing };
+         generate, BuildNeeds, clean, checkLibrary, HostedFiles, hostedFiles, buildsPage, servesFiles, runServing, buildAudioProgram };
 
 fn void usage() {
     eprintln(s: "usage: kyoten <generate|check|build|run|clean|collision-layers> <game kama.json> [--kama <path>] [kama's flags…]");
@@ -72,13 +73,16 @@ unsafe fn uint8 go() {
         case Some(value: k): give k;
         case None: { eprintln(s: "kyoten: ${why}"); return 2; }
     };
-    DynamicArray<string> flags = DynamicArray.empty();
+    BuildNeeds needs = BuildNeeds.make();
     if (game.isLibrary()) {
         if (!checkLibrary(lib: game)) { return 1; }
     } else {
         bool list = command == "collision-layers";
-        if (!generate(kama: kama, game: game, list: list, flags: flags)) { return 1; }
+        if (!generate(kama: kama, game: game, list: list, needs: needs)) { return 1; }
         if (command == "generate" || list) { return 0; }
+        // The page's audio program, before the page's own build, which packs it (audio.md § Decided, 2026-12-29).
+        if (needs.sounds() && (command == "build" || command == "run") && buildsPage(game: game, passed: passed)
+            && !buildAudioProgram(kama: kama, kamaVersion: needs.kamaVersion(), game: game, flags: passed)) { return 1; }
     }
     DynamicArray<string> argv = DynamicArray.empty();
     argv.add(item: copy command);
@@ -88,9 +92,9 @@ unsafe fn uint8 go() {
     if (!game.isLibrary()) { argv.add(item: "--webgpu"); }
     // Each codec a sound file of the game's needs is a flag of `@kama/audio`'s, which the tool turns on from the files the
     // records name, as only a root manifest may (audio.md § Decided, 2026-12-28).
-    foreach (const ref string f in flags.iterConst()) { argv.add(item: copy f); }
+    foreach (const ref string f in needs.flags().iterConst()) { argv.add(item: copy f); }
     foreach (const ref string p in passed.iterConst()) { argv.add(item: copy p); }
-    if (servesFiles(command: command, passed: passed)) {
+    if (servesFiles(game: game, command: command, passed: passed)) {
         Optional<HostedFiles> hosted = hostedFiles(game: game);
         HostedFiles files = match (give hosted) { case Some(value: f): give f; case None: { return 1; } };
         if (files.length() > 0) { return statusOf(code: runServing(kama: kama, argv: give argv, files: files)); }

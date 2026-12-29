@@ -18,9 +18,9 @@
 #     in tools/kyoten/tests/fixtures/, a group at a time, each its own process and step (toolGroups), natively, with the spin and schedule fixtures' web builds, debug and release,
 #     run under node, and the spin fixture's page drawn in each browser tools/browsers.mjs names, debug and release,
 #     its frame held, and the bare fixture's, a world with nothing placed, beside it, and the meshed fixture's, a .glb's
-#     barrel and a .gltf's crate, the .gltf's buffer and image each fetched on its own (a run that skipped a browser
-#     where there is one fails); then the engine's JS held to the spin
-#     fixture's release build by tools/closure-names.mjs. The same program builds templates/hello-cube through the
+#     barrel and a .gltf's crate, the .gltf's buffer and image each fetched on its own, and the sounding fixture's,
+#     heard as the browser hears it and silent on the machine (a run that skipped a browser where there is one fails);
+#     then the engine's JS held to a fixture's release build that links it by tools/closure-names.mjs. The same program builds templates/hello-cube through the
 #     tool and holds the hello cube's frame (template_tests.kama): natively with no window, debug and release,
 #     turned 15 steps later, and on the page in each browser named, debug and release, never skipped.
 #     Its `fence:engine` holds the engine to the simulation's fence, its tiers and the platform flags (KYR-53), then
@@ -266,7 +266,7 @@ gateCase "a unit's folders are its fixture's own and each fixture it depends on 
 # none. A part of the gate (KYOTEN_GATE_PART, above) runs the groups it holds alone.
 #
 # The longest first, so none is left running alone at the end; any other follows in the program's order.
-LONGEST="browser:filed example:fps-page example:fps browser:meshed browser:spin browser:bare template:hello-cube content:filed content:modeled staged:staged worlds:worlds spin:spin physical:physical content:meshed content:sounding schedule:schedule bare:bare fence:engine"
+LONGEST="browser:filed browser:sounding example:fps-page example:fps browser:meshed browser:spin browser:bare template:hello-cube content:filed content:modeled staged:staged worlds:worlds spin:spin physical:physical content:meshed content:sounding schedule:schedule bare:bare fence:engine"
 toolUnit() { "$toolProg" "${toolArgs[@]}" --only "$1"; }
 toolUnitStarted() { step "the kyoten tool's tests: $1, started beside others"; }
 toolUnitEnded() {
@@ -492,7 +492,7 @@ toolProgramCases() {
         "spin bare browser schedule worlds content refusal staged hooked physical fence template example" \
         "$("$prog" --groups | tr -d '\r' | tr '\n' ' ' | sed 's/ $//')"
     gateCase "the tool's tests name each group's fixtures, group:fixture, one a line, in the order they run" \
-        "spin:spin bare:bare browser:spin browser:bare browser:filed browser:meshed schedule:schedule worlds:worlds content:filed content:modeled content:meshed content:sounding refusal:lostdep refusal:names refusal:components refusal:processors refusal:zones refusal:nogen refusal:nopreload refusal:nested refusal:kinship refusal:misaimed refusal:misfiled refusal:misheard refusal:unpacked staged:staged staged:unstaged staged:miswired staged:misstaged staged:wrongstage staged:farstaged hooked:mishooked physical:physical fence:fence fence:flags fence:jolted fence:tiers fence:engine template:hello-cube example:fps example:fps-page" \
+        "spin:spin bare:bare browser:spin browser:bare browser:filed browser:meshed browser:sounding schedule:schedule worlds:worlds content:filed content:modeled content:meshed content:sounding refusal:lostdep refusal:names refusal:components refusal:processors refusal:zones refusal:nogen refusal:nopreload refusal:nested refusal:kinship refusal:misaimed refusal:misfiled refusal:misheard refusal:unpacked staged:staged staged:unstaged staged:miswired staged:misstaged staged:wrongstage staged:farstaged hooked:mishooked physical:physical fence:fence fence:flags fence:jolted fence:tiers fence:engine template:hello-cube example:fps example:fps-page" \
         "$("$prog" --fixtures | tr -d '\r' | tr '\n' ' ' | sed 's/ $//')"
     gateCase "the tool's tests refuse a lone argument that is neither --groups nor --fixtures" "exit 2" \
         "$("$prog" --group > /dev/null 2>&1; echo "exit $?")"
@@ -927,6 +927,14 @@ if command -v node >/dev/null 2>&1; then
     gateCase "on macOS, the pinned Chrome for Testing takes no Vulkan flag" "$cftFlags" "$(flagsOn darwin "$cftPath")"
     gateCase "Edge runs at a scale of 1.5, as a player's does otherwise" "--scale 1.5" \
         "$(flagsOn win32 "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe")"
+    # A page that sounds renders with no device below it, so a test makes no sound, and keeps the rule that
+    # holds a page's sound until its first click (audio.md § Decided, 2026-12-29).
+    soundFlags() { node tools/browsers.mjs "$1" "$2" | tr -d '\r' | tr '\n' ' ' | sed 's/ $//'; }
+    gateCase "Firefox renders a test's sound with no device" "--firefox-pref media.cubeb.force_mock_context=true" "$(soundFlags fake "$ffPath")"
+    gateCase "a Chromium renders a test's sound with no device" "--chromium-arg --disable-audio-output" "$(soundFlags fake "$cftPath")"
+    gateCase "Firefox's own rule holds a page's sound until its first click" \
+        "--firefox-pref media.autoplay.default=1 --firefox-pref media.autoplay.block-webaudio=true" "$(soundFlags gesture "$ffPath")"
+    gateCase "a Chromium's own rule does too" "--chromium-arg --autoplay-policy=document-user-activation-required" "$(soundFlags gesture "$cftPath")"
 else
     echo "skip no node on PATH"
 fi
@@ -1139,6 +1147,15 @@ if [ "$tool_built" = 1 ]; then
             echo "FAIL meshed in a browser: $held frames held, where $browsed named, debug and release, want $((browsed * 2))"
             failed=1
         fi
+        # sounding heard on the page as the browser hears it, on the audio program the tool builds (audio.md § Decided,
+        # 2026-12-29).
+        held="$(grep -c "^ok   sounding: in .*: the page's sound output plays a source" "$OUT/tool-tests.log" || true)"
+        if [ "$held" = "$((browsed * 2))" ]; then
+            echo "ok   sounding in a browser: $held runs heard, debug and release in each browser named"
+        else
+            echo "FAIL sounding in a browser: $held runs heard, where $browsed named, debug and release, want $((browsed * 2))"
+            failed=1
+        fi
     fi
     if runs spin && [ "$wasm" = 1 ]; then
         # The engine's JS keeps the names the browser reads through Closure, held to the build a game ships.
@@ -1149,6 +1166,9 @@ if [ "$tool_built" = 1 ]; then
         # The page's fetch, held to filed's release build, since a game that names no file links none of it.
         must "filed's release build keeps engine/js/files.js's names" \
             node tools/closure-names.mjs engine/js/files.js "$TOOL/tests/fixtures/filed/out/web-release/filed.js"
+        # And the page's audio program made a URL, held to sounding's, since a game that names no sound links none of it.
+        must "sounding's release build keeps engine/js/audio.js's names" \
+            node tools/closure-names.mjs engine/js/audio.js "$TOOL/tests/fixtures/sounding/out/web-release/sounding.js"
     fi
 fi
 

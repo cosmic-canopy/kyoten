@@ -47,7 +47,7 @@ import { core::println, std::memory::replace, std::collections::DynamicArray, st
          Kama, Manifest, Dependency, Refusals, readManifest, filesUnder, dirOf, lastOf };
 
 export { TypeEntry, TypeParamEntry, HandleField, AssetField, FieldEntry, ParamEntry, FunctionEntry, CtorEntry, StaticEntry, Index, buildIndex,
-         libraryAdditive };
+         libraryAdditive, hashOf };
 
 // A type parameter as kama gives it (schema 2, KR-482): its name, and the contracts that bound it, by full path, each
 // with its own type arguments as written (`solver::Solver<S>`).
@@ -923,18 +923,20 @@ fn string textAt(const ref JsonValue doc, const ref string key) {
     };
 }
 
-// The hash a dependency's cached answer is kept under: the kama that answered, then each file of the dependency's
-// manifest and sources, by its path and its bytes.
-unsafe fn string hashOf(const ref string kamaVersion, const ref string root) {
+// The hash an answer or a build made from the package at `root` is kept under: `tools`, the versions of what made it, then
+// the package's manifest and each file of `folders`, by its path and its bytes.
+unsafe fn string hashOf(const ref string tools, const ref string root, const ref DynamicArray<string> folders) {
     Sha256 h = Sha256.make();
     DynamicArray<uint8> nul = DynamicArray.empty();
     nul.add(item: 0ui8);
-    h.update(bytes: kamaVersion.bytes());
+    h.update(bytes: tools.bytes());
     h.update(bytes: nul.view());
     DynamicArray<string> files = DynamicArray.empty();
     files.add(item: "kama.json");
-    DynamicArray<string> sources = filesUnder(dir: root + "/src");
-    foreach (const ref string s in sources.iterConst()) { files.add(item: "src/" + s); }
+    foreach (const ref string folder in folders.iterConst()) {
+        DynamicArray<string> sources = filesUnder(dir: root + "/" + folder);
+        foreach (const ref string s in sources.iterConst()) { files.add(item: folder + "/" + s); }
+    }
     foreach (const ref string f in files.iterConst()) {
         h.update(bytes: f.bytes());
         h.update(bytes: nul.view());
@@ -953,7 +955,9 @@ unsafe fn Optional<DynamicArray<TypeEntry>> dependencyTypes(ref Kama kama, const
                                                               ref DynamicArray<FunctionEntry> functions,
                                                               ref DynamicArray<CtorEntry> ctors, ref string why) {
     string root = copy d.root();
-    string hash = hashOf(kamaVersion: kamaVersion, root: root);
+    DynamicArray<string> folders = DynamicArray.empty();
+    folders.add(item: "src");
+    string hash = hashOf(tools: kamaVersion, root: root, folders: folders);
     string dir = game.root() + "/out/kyoten/components";
     string cacheFile = dir + "/" + d.name() + ".json";
     if (exists(path: cacheFile)) {

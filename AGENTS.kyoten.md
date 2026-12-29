@@ -42,7 +42,7 @@ compare and measure, then ask.
 | `tools/objects.sh` | the packages' C objects kept from one run of CI to the next, a stopgap for KY-101 (web-and-native.md § Decided, 2026-12-27) |
 | `tools/fetch-browsers.sh` | the pinned browsers, Chrome for Testing and Firefox, fetched for this platform into `$KAMA_BROWSERS`, else `~/browsers`: CI, or a new machine |
 | `tools/defender-exclusions.ps1` | Windows Defender's exclusions for the build output, run once a Windows machine as administrator (§ Build) |
-| `tools/kyoten/` | the `kyoten` tool, package `@kyoten/cli`, built with `-o kyoten`: it writes a game's generated kama from its records, then runs kama (`generate`, `check`, `build`, `run`, `clean`). Its tests are one program in `tools/kyoten/tests/`, run on the fixture games there |
+| `tools/kyoten/` | the `kyoten` tool, package `@kyoten/cli`, built with `-o kyoten`: it writes a game's generated kama from its records, then runs kama (`generate`, `check`, `build`, `run`, `clean`). For a game that sounds, a web build builds its page's audio program first (audio.md § Decided, 2026-12-29), so such a game is built for the web by the tool and never by kama alone. Its tests are one program in `tools/kyoten/tests/`, run on the fixture games there |
 | `templates/<name>/` | kyoten's own test projects, tracked here and always present, so the gate never skips one (the owner, 2026-12-07, [design/examples.md](docs/design/examples.md) § Decided). `templates/hello-cube` is the hello cube, package `hello`, depending on `../../engine` by path: the gate holds its frame, its lines and its web code, and KYR-30's `kyoten new` later writes it out as a new game's first content. A template is never offered as an example game |
 | `examples/<kind>/<name>/` | **one separate repository per example**, git-ignored here and optional, kept by kind (the owner, 2026-11-08): games under `examples/games/`, and later kinds such as a simulation or a graphics sample beside it. The games so far are `examples/games/fps` ([kyoten-example-fps](https://github.com/cosmic-canopy/kyoten-example-fps)) and `examples/games/vr` ([kyoten-example-vr](https://github.com/cosmic-canopy/kyoten-example-vr), Meta Quest). Each is a standalone project that depends on `../../../engine` by path. Commit an example in its own repository, never here |
 | `docs/VISION.md` | the owner's brief |
@@ -159,8 +159,9 @@ game whose 68 KB frame must be refused off Windows and whose 60 KB one must buil
 `tools/fixtures/frame-guard-cxx`, whose 40 KB frame in C++ must build, since vendored C++ is held by its own suites),
 and the `kyoten` tool's tests (`tools/kyoten/tests/`, on its fixture games, natively and with two built for wasm, debug
 and release, and spin drawn on the page in each browser `tools/browsers.mjs` names, debug and release, its frame held
-as the native one's; a run holding fewer than two frames a browser fails, and `tools/closure-names.mjs` holds the
-engine's JS to spin's release build), and `kyoten check` on the engine, which holds its modules to the simulation's
+as the native one's; a run holding fewer than two frames a browser fails; and sounding heard there as the browser hears
+it, debug and release, each browser rendering its sound with no device below it, so nothing is played aloud; and
+`tools/closure-names.mjs` holds each file of the engine's JS to a release build that links it), and `kyoten check` on the engine, which holds its modules to the simulation's
 fence, the tiers and the platform flags (KYR-53). Then the hello cube, `templates/hello-cube` (KYR-14), a test project
 of this repository and never skipped: the tool's tests build it through the tool and hold its frame natively with no
 window, debug and release, turned 15 steps later, and on the page in each browser, debug and release (a leg skipped

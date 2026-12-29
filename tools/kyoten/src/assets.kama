@@ -43,7 +43,7 @@ import { core::println, std::collections::DynamicArray, std::collections::Sorted
          kyoten::content::ContentSource, kyoten::content::AssetManifest, kyoten::content::ManifestEntry,
          kyoten::content::ModelScenes, kyoten::content::PartsSource,
          kyoten::content::subjectOf, Manifest, Dependency, Records, Index, AssetField, Refusals, Family, Component,
-         spellingsOf, shownName, addOnce, writeIfChanged, removeFile, modelPath, soundFileKind };
+         spellingsOf, shownName, addOnce, writeIfChanged, removeFile, modelPath, soundFileKind, audioProgramFile };
 
 export { BuildSource, AssetSources, NamedFiles, Manifests, ModelFiles, BuildParts, assetSources, readPlacedModels, checkAssets, checkPlacedAssets, findFile,
          extensionsOr, makeManifests, writeManifests, manifestFile };
@@ -727,9 +727,10 @@ unsafe fn Manifests makeManifests(const ref Manifest game, const ref AssetSource
 }
 
 // The manifests written to the game's `out/kyoten/assets/`, any there of a source the stack no longer holds removed,
-// and the hash cache when a file was hashed, or is now read as a model or no longer. Prints how many files the records
-// name and how many were hashed, when they name any.
-unsafe fn void writeManifests(const ref Manifest game, const ref Manifests made) {
+// and the hash cache when a file was hashed, or is now read as a model or no longer. A game that sounds keeps the audio
+// program its page's build put there (audio_worklet.kama), and one that sounds no more loses it. Prints how many files the
+// records name and how many were hashed, when they name any.
+unsafe fn void writeManifests(const ref Manifest game, const ref Manifests made, bool sounds) {
     foreach (string file in made.files()) {
         writeIfChanged(path: game.root() + "/" + file, text: made.files().getRef(key: file));
     }
@@ -738,7 +739,7 @@ unsafe fn void writeManifests(const ref Manifest game, const ref Manifests made)
         case Ok(value: ns): {
             foreach (const ref string n in ns.iterConst()) {
                 string f = "out/kyoten/assets/" + n;
-                if (!made.files().contains(key: f)) { removeFile(path: game.root() + "/" + f); }
+                if (!made.files().contains(key: f) && !(sounds && f == audioProgramFile())) { removeFile(path: game.root() + "/" + f); }
             }
         }
         case Err(error: e): { }

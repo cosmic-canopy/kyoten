@@ -20,7 +20,7 @@ import { core::println, core::eprintln, std::collections::DynamicArray, std::col
          kyoten::content::AssetManifest, kyoten::content::manifestOf, Kama, exitCodeOf, Manifest, AssetSources,
          assetSources, manifestFile, Refusals };
 
-export { HostedFiles, hostedFiles, servesFiles, runServing };
+export { HostedFiles, hostedFiles, buildsPage, servesFiles, runServing };
 
 // Each file the game's manifests list, by its SHA-256: the path of the file in its source's folder.
 type resource HostedFiles {
@@ -71,24 +71,27 @@ unsafe fn Optional<HostedFiles> hostedFiles(const ref Manifest game) {
     return Optional::Some(value: give files);
 }
 
-// Whether `kyoten <command> … <passed>` runs a web build whose files the tool serves: `run` for the web, its target
-// `WASM` or a `wasm32-` triple, and no `--asset-host` handed to the game after `--`.
-fn bool servesFiles(const ref string command, const ref DynamicArray<string> passed) {
-    if (command != "run") { return false; }
-    bool web = false;
-    bool toGame = false;
+// Whether `passed`, kama's flags, then the game's own after `--`, build `game` for the web.
+fn bool buildsPage(const ref Manifest game, const ref DynamicArray<string> passed) {
+    string target = "";
     isize i = 0;
-    while (i < passed.length()) {
-        if (toGame) {
-            if (passed[i] == "--asset-host" || passed[i].startsWith(prefix: "--asset-host=")) { return false; }
-        } else if (passed[i] == "--") {
-            toGame = true;
-        } else if (passed[i] == "--target" && i + 1 < passed.length()) {
-            web = passed[i + 1] == "WASM" || passed[i + 1].startsWith(prefix: "wasm32-");
-        }
+    while (i < passed.length() && passed[i] != "--") {
+        if (passed[i] == "--target" && i + 1 < passed.length()) { target = copy passed[i + 1]; }
         i = i + 1;
     }
-    return web;
+    return game.isWeb(target: target);
+}
+
+// Whether `kyoten <command> … <passed>` runs a web build whose files the tool serves: `run` for the web, and no
+// `--asset-host` handed to the game after `--`.
+fn bool servesFiles(const ref Manifest game, const ref string command, const ref DynamicArray<string> passed) {
+    if (command != "run" || !buildsPage(game: game, passed: passed)) { return false; }
+    bool toGame = false;
+    foreach (const ref string p in passed.iterConst()) {
+        if (toGame && (p == "--asset-host" || p.startsWith(prefix: "--asset-host="))) { return false; }
+        if (p == "--") { toGame = true; }
+    }
+    return true;
 }
 
 // `kama <argv>` run with the game's files served: the host listening on 127.0.0.1 at a free port, its URL handed to

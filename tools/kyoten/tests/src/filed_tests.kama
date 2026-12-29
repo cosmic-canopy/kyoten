@@ -140,6 +140,7 @@ unsafe fn void filedTests(ref Tally t, ref Setup s) {
     eraseDir(path: s.fixture(at: "filed/out/kyoten/assets"));
     erase(path: s.fixture(at: "filed/out/kyoten/hashes.json"));
     write(path: s.fixture(at: "filed/out/kyoten/assets/gone.json"), text: "{}\n");
+    write(path: s.fixture(at: "filed/out/kyoten/assets/audio_worklet.js"), text: "of when it sounded");
 
     Ran first = generated(s: s);
     ranAs(t: t, name: "filed: `kyoten generate`, components holding `Asset` fields written as paths, generated, each file named hashed",
@@ -156,6 +157,8 @@ unsafe fn void filedTests(ref Tally t, ref Setup s) {
               why: engine == "{\"format\":5,\"source\":\"kyoten\",\"files\":{}}\n" ? "" : "wrote " + engine);
     t.verdict(name: "filed: a manifest of a source the stack does not hold is removed",
               why: has(path: s.fixture(at: "filed/out/kyoten/assets/gone.json")) ? "kept gone.json" : "");
+    t.verdict(name: "filed: a game that names no sound keeps no audio program from when it did",
+              why: has(path: s.fixture(at: "filed/out/kyoten/assets/audio_worklet.js")) ? "kept audio_worklet.js" : "");
     t.verdict(name: "filed: each file's hash is kept in out/kyoten/hashes.json",
               why: read(path: s.fixture(at: "filed/out/kyoten/hashes.json")).contains(substring: "sounds/quiet.ogg") ? "" : "no cache");
 

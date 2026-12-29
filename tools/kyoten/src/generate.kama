@@ -28,15 +28,31 @@ import { core::println, core::eprintln, std::collections::DynamicArray, std::io:
          kyoten::content::Content, kyoten::content::Placement, kyoten::content::LoadRefusals, kyoten::content::PlacedParts,
          kyoten::content::subjectOf };
 
-export { generate, clean };
+export { generate, clean, BuildNeeds };
 
 // The `preloadFiles` entry that packs each source's asset manifest into a web build, where the engine's web platform
 // reads it (`kyoten::platform`'s `OpenPlatform.assetManifest`, `/kyoten/assets/<source>.json`).
 fn string assetsPreload() { return "out/kyoten/assets@/kyoten/assets"; }
 
-// `list`: then print the game's collision matrix and what is in each collision layer, `kyoten collision-layers`. `flags`:
-// what the game's content asks kama for on its command line, each codec of `@kama/audio` a sound file needs.
-unsafe fn bool generate(ref Kama kama, const ref Manifest game, bool list, ref DynamicArray<string> flags) {
+// What a game's content asks of its build: the flags for kama's command line, each codec of `@kama/audio` a sound file
+// needs; whether the game sounds, so its page needs an audio program (audio_worklet.kama); and the kama it was generated
+// with, as `kama --version` says it.
+type resource BuildNeeds {
+    DynamicArray<string> flagList = DynamicArray.empty();
+    bool sounding = false;
+    string kamaSaid = "";
+
+    friend generate[flagList, sounding, kamaSaid];
+
+    public ctor make() { }
+    public const fn const ref DynamicArray<string> flags() { return this.flagList; }
+    public const fn bool sounds() { return this.sounding; }
+    public const fn const ref string kamaVersion() { return this.kamaSaid; }
+}
+
+// `list`: then print the game's collision matrix and what is in each collision layer, `kyoten collision-layers`. `needs`:
+// what the game's content asks of its build.
+unsafe fn bool generate(ref Kama kama, const ref Manifest game, bool list, ref BuildNeeds needs) {
     Refusals no = Refusals.make();
     if (!game.lists(folder: "generated")) {
         no.add(where: "kama.json", what: "its `modules` list no \"generated\", the folder kyoten writes the game's generated kama to: add \"generated\": { \"visibility\": \"internal\", \"importsOnly\": [ … ] }, listing the modules its prefabs' components come from");
@@ -209,7 +225,7 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game, bool list, ref D
                                                                        hangers: records.hangers(),
                                                                        rows: records.collisionMatrixRows()));
     written.add(item: give loader);
-    writeManifests(game: game, made: manifests);
+    writeManifests(game: game, made: manifests, sounds: schedule.namesSounds());
     foreach (const ref string f in before.iterConst()) {
         if (!written.contains(item: f)) { removeFile(path: game.root() + "/" + f); }
     }
@@ -225,7 +241,11 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game, bool list, ref D
         }
     }
     if (list) { println(s: collisionListing(game: game, r: records, idx: idx, families: families)); }
-    if (schedule.namesSounds()) { flags = soundFlags(named: named); }
+    needs.kamaSaid = copy idx.kamaVersion();
+    if (schedule.namesSounds()) {
+        needs.sounding = true;
+        needs.flagList = soundFlags(named: named);
+    }
     return true;
 }
 

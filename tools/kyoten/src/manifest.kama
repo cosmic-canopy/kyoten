@@ -1,6 +1,6 @@
 // A package's `kama.json`, as far as the tool reads it: its name, its kind, its entry, the folders its `modules` list
-// and each one's `importsOnly`, its dependencies, and its `preloadFiles`, which must carry the game's `content/` to a
-// web build. A file's module is its folder's, or the nearest listed folder's above it, as kama has it.
+// and each one's `importsOnly`, its dependencies, its targets that are web pages, and its `preloadFiles`, which must carry
+// the game's `content/` to a web build. A file's module is its folder's, or the nearest listed folder's above it, as kama has it.
 
 import { std::collections::DynamicArray, std::collections::SortedMap, std::io::IoError, std::memory::Owned,
          std::fs::readText, std::fs::readDir, std::fs::stat, std::fs::Metadata, std::path::parent,
@@ -36,10 +36,12 @@ type resource Manifest {
     SortedMap<string, DynamicArray<string>> moduleLists = SortedMap.empty();
     DynamicArray<Dependency> dependencies = DynamicArray.empty();
     DynamicArray<string> preloadList = DynamicArray.empty();
+    DynamicArray<string> webTargetList = DynamicArray.empty();
+    string defaultTargetName = "";
 
     public ctor make(string root, string name, string kind, string entry, DynamicArray<string> folders,
                      SortedMap<string, DynamicArray<string>> lists, DynamicArray<Dependency> dependencies,
-                     DynamicArray<string> preloads) {
+                     DynamicArray<string> preloads, DynamicArray<string> webTargets, string defaultTarget) {
         this.rootDir = give root;
         this.packageName = give name;
         this.packageKind = give kind;
@@ -48,10 +50,20 @@ type resource Manifest {
         this.moduleLists = give lists;
         this.dependencies = give dependencies;
         this.preloadList = give preloads;
+        this.webTargetList = give webTargets;
+        this.defaultTargetName = give defaultTarget;
     }
 
     // Whether `preloadFiles` lists this entry, as written (`content@/spin/content`).
     public const fn bool preloads(const ref string entry) { return this.preloadList.contains(item: entry); }
+
+    // Whether a build for `target`, a name or a triple as `--target` takes it, "" for none given, is a web page: kama's own
+    // `WASM`, a `wasm32-` triple, or a target of the manifest's whose triple is one. With none given it is the manifest's
+    // default target, if it has one.
+    public const fn bool isWeb(const ref string target) {
+        string named = target.isEmpty() ? copy this.defaultTargetName : copy target;
+        return named == "WASM" || named.startsWith(prefix: "wasm32-") || this.webTargetList.contains(item: named);
+    }
 
     // The folder holding kama.json, as it was named.
     public const fn const ref string root() { return this.rootDir; }
@@ -108,6 +120,15 @@ fn string textAt(const ref JsonValue doc, const ref string key) {
     match (v) {
         case Some(value: j): { match (j) { case String(value: s): { return copy s; } case _: { return ""; } }; }
         case None: { return ""; }
+    };
+}
+
+// Whether `key` is `true` there.
+fn bool trueAt(const ref JsonValue doc, const ref string key) {
+    Optional<JsonValue> v = doc.get(key: key);
+    match (v) {
+        case Some(value: j): { match (j) { case Bool(value: b): { return b; } case _: { return false; } }; }
+        case None: { return false; }
     };
 }
 
@@ -200,9 +221,27 @@ unsafe fn Optional<Manifest> readManifest(const ref string path, ref string why)
         }
         case None: { }
     };
+    DynamicArray<string> webTargets = DynamicArray.empty();
+    string defaultTarget = "";
+    Optional<JsonValue> selects = doc.get(key: "select");
+    Optional<JsonValue> targets = match (selects) { case Some(value: s): s.get(key: "TARGET"); case None: Optional::None; };
+    match (targets) {
+        case Some(value: ts): {
+            match (ts) {
+                case Object(members: m): {
+                    foreach (string k in m) {
+                        if (textAt(doc: m.getRef(key: k), key: "triple").startsWith(prefix: "wasm32-")) { webTargets.add(item: copy k); }
+                        if (trueAt(doc: m.getRef(key: k), key: "default")) { defaultTarget = copy k; }
+                    }
+                }
+                case _: { }
+            };
+        }
+        case None: { }
+    };
     return Optional::Some(value: Manifest.make(root: give root, name: give name, kind: give kind, entry: give entry,
                                            folders: give folders, lists: give lists, dependencies: give deps,
-                                           preloads: give preloads));
+                                           preloads: give preloads, webTargets: give webTargets, defaultTarget: give defaultTarget));
 }
 
 // Every file under `dir`, as `/`-separated paths relative to it, sorted; none when `dir` is missing.

@@ -1,12 +1,14 @@
-// tools/browsers.mjs: the browsers kyoten's gate runs the spin fixture's page in under `kama run --target WASM`, and what
-// each is started with (rendering.md § Decided, 2026-12-03, the drawing part's web half). Copied unchanged in its code
-// from @kama/graphics', since each package keeps its own: @kama/gpu's (its AGENTS.gpu.md item 11, with @kama/window's
+// tools/browsers.mjs: the browsers kyoten's gate runs its fixtures' pages in under `kama run --target WASM`, and what
+// each is started with (rendering.md § Decided, 2026-12-03, the drawing part's web half). Copied from @kama/graphics',
+// its sound flags from @kama/audio's, since each package keeps its own: @kama/gpu's (its AGENTS.gpu.md item 11, with @kama/window's
 // WIN-18), with Edge and an installed Chrome at a scale of 1.5, as Chrome for Testing has (rendering.md § Decided,
 // 2026-11-20). node 22 or later; no npm packages.
 //
 //   node tools/browsers.mjs run              # one path a line: Edge and Chrome as installed, then the newest Firefox and
 //                                            # the newest Chrome for Testing pinned under $KAMA_BROWSERS (~/browsers)
 //   node tools/browsers.mjs flags <browser>  # the `kama run` options that browser takes, one a line (none for most)
+//   node tools/browsers.mjs fake <browser>   # those that render its sound with no device below it, so a test is silent
+//   node tools/browsers.mjs gesture <browser>  # those that put back its own rule for sound, held until the first click
 //   node tools/browsers.mjs kind <browser>   # firefox, chrome-for-testing, edge or chrome: which leg it runs
 //   node tools/browsers.mjs dir              # the folder the pinned browsers are read from, which
 //                                            # tools/fetch-browsers.sh fills
@@ -149,10 +151,35 @@ export function kamaRunFlags(browser, platform = process.platform) {
             ...(platform === 'linux' ? ['--chromium-arg', '--enable-features=Vulkan', '--chromium-arg', '--use-angle=vulkan'] : [])];
 }
 
+// What `kama run` hands a browser so it renders Web Audio on its own timer with no device below it: a test's page then
+// makes no sound on a machine someone works at, and needs no sound device on CI (@kama/audio's AGENTS.audio.md decision 91).
+// Firefox's `media.cubeb.force_null_context` is no output at all, every open refused, so it is not this.
+export function fakeOutputFlags(browser) {
+    if (kind(browser) === 'firefox') return ['--firefox-pref', 'media.cubeb.force_mock_context=true'];
+    return ['--chromium-arg', '--disable-audio-output'];
+}
+
+// What puts a browser's own rule for sound back after `kama run --headless`, which lets a page start with no gesture: held
+// until the page's first click, as a player's browser holds it (the same package's gate).
+export function gestureFlags(browser) {
+    if (kind(browser) === 'firefox') {
+        return ['--firefox-pref', 'media.autoplay.default=1', '--firefox-pref', 'media.autoplay.block-webaudio=true'];
+    }
+    return ['--chromium-arg', '--autoplay-policy=document-user-activation-required'];
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
     const which = process.argv[2];
     if (which === 'flags' && process.argv[3]) {
         for (const f of kamaRunFlags(process.argv[3])) console.log(f);
+        process.exit(0);
+    }
+    if (which === 'fake' && process.argv[3]) {
+        for (const f of fakeOutputFlags(process.argv[3])) console.log(f);
+        process.exit(0);
+    }
+    if (which === 'gesture' && process.argv[3]) {
+        for (const f of gestureFlags(process.argv[3])) console.log(f);
         process.exit(0);
     }
     if (which === 'kind' && process.argv[3]) {
@@ -164,7 +191,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
         process.exit(0);
     }
     if (which !== 'run') {
-        console.error('usage: node tools/browsers.mjs run | flags <browser> | kind <browser> | dir');
+        console.error('usage: node tools/browsers.mjs run | flags <browser> | fake <browser> | gesture <browser> | kind <browser> | dir');
         process.exit(2);
     }
     let legs;

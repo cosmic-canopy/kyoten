@@ -7,7 +7,10 @@
   "description": "a fixture for a game that sounds: its sounds and buses in its records, a component naming a sound, processors that ask for one, and what is heard each frame, on an output driven by hand",
   "entry": "src/app.kama",
   "preloadFiles": ["content@/sounding/content", "out/kyoten/assets@/kyoten/assets"],
+  "cincludes": ["csrc"],
+  "jsLibraries": ["js/page.js"],
   "debug": { "optimize": ["std::digest"] },
+  "select": { "TARGET": { "SITE": { "triple": "wasm32-emscripten-none" } } },
   "dependencies": {
     "kyoten": { "path": "../../../../../engine" },
     "audiolib": { "package": "@kama/audio", "version": "^0.2.0" }

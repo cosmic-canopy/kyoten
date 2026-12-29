@@ -1,0 +1,135 @@
+// The audio program of a game's web page (audio.md § Decided, 2026-12-29). A browser plays sound on a thread of its own, and
+// `@kama/audio` mixes there, so a long frame of the game never breaks the sound. A single-threaded page shares no memory
+// with that thread, so the mixer there is a second, small program, the package's `AUDIO_WORKLET_INSTANCE` target. A game
+// states nothing for it: `kyoten build` and `kyoten run` of a game that sounds, for the web, build it here first, in the
+// game's own mode.
+//
+// - **Its project is the tool's,** written under the game's `out/kyoten/`: one `main` that does nothing, on the `@kama/audio`
+//   the game's own install resolved, so the page and its audio program are always of one version of the package. It imports
+//   one of the package's names, since adopting a target brings a package's C into a build and not its kama.
+// - **It goes where the game's asset manifests are,** which a game that names files packs already, so the page's build
+//   carries it and the engine finds it there (`kyoten::audio`'s output_web.kama). It is packed and never served beside the
+//   page, so the two are always of one build.
+// - **It is built again only when what it is made of changes:** the package's files, the project, the mode, kama or emcc.
+//   Unchanged, a build of it still takes 5 to 7 s, every time a game is built.
+// - **A game with an audio processor of its own** would need that code here too. kyoten offers none yet.
+
+import { core::println, core::eprintln, std::collections::DynamicArray, std::io::IoError, std::process::Command, std::process::Output,
+         std::encoding::utf8::decodeLossy, std::fs::exists, std::fs::readFile, std::fs::readText, std::fs::writeFile,
+         std::fs::writeText, std::fs::createDirAll, Kama, Manifest, hashOf, writeIfChanged, removeFile };
+
+export { audioProgramFile, buildAudioProgram };
+
+// Where the page's build packs it from, relative to the game's root, and where its project is written.
+fn string audioProgramFile() { return "out/kyoten/assets/audio_worklet.js"; }
+fn string projectDir() { return "out/kyoten/audio_worklet"; }
+
+// The engine asks every platform to compute alike, so its audio thread does too.
+fn string projectManifest() {
+    return "{\n"
+         + "  \"name\": \"audio_worklet\",\n"
+         + "  \"version\": \"0.1.0\",\n"
+         + "  \"license\": \"MIT OR Apache-2.0\",\n"
+         + "  \"kind\": \"executable\",\n"
+         + "  \"entry\": \"src/main.kama\",\n"
+         + "  \"reproducible-float\": true,\n"
+         + "  \"select\": { \"TARGET\": { \"AUDIO_WORKLET_INSTANCE\": { \"from\": \"@kama/audio\" } } },\n"
+         + "  \"modules\": { \".\": { \"visibility\": \"internal\" } },\n"
+         + "  \"dependencies\": { \"@kama/audio\": { \"path\": \"../../../.kama/deps/@kama/audio\" } }\n"
+         + "}\n";
+}
+
+fn string projectMain() {
+    return "// The audio program of the game's web page, written by kyoten: never edit, never commit.\n"
+         + "import { audio::AudioDevice };\n\n"
+         + "fn uint8 main() { return 0; }\n";
+}
+
+// emcc's version, "" when it cannot be asked.
+unsafe fn string emccVersion() {
+    Command c = Command.make(program: "emcc");
+    c.arg(a: "--version");
+    Result<Output, IoError> ran = c.run();
+    return match (ran) { case Ok(value: o): o.status().success() ? decodeLossy(bytes: o.stdout().view()) : ""; case Err(error: e): ""; };
+}
+
+// kama run on the project, its own words printed when it fails.
+unsafe fn bool runKama(ref Kama kama, const ref DynamicArray<string> argv) {
+    string why = "";
+    Optional<string> said = kama.capture(argv: argv, why: why);
+    if (said.isSome()) { return true; }
+    eprintln(s: "kyoten: the page's audio program could not be built:\n" + why.trim());
+    return false;
+}
+
+// The project at `dir` installed and built into `built`; false, said, when either fails.
+unsafe fn bool make(ref Kama kama, const ref string dir, const ref string built, bool release) {
+    println(s: "kyoten: building the page's audio program, which mixes the game's sound on the browser's audio thread");
+    writeIfChanged(path: dir + "/kama.json", text: projectManifest());
+    writeIfChanged(path: dir + "/src/main.kama", text: projectMain());
+    DynamicArray<string> install = DynamicArray.empty();
+    install.add(item: "pkg");
+    install.add(item: "install");
+    install.add(item: dir + "/kama.json");
+    if (!runKama(kama: kama, argv: install)) { return false; }
+    DynamicArray<string> build = DynamicArray.empty();
+    build.add(item: "build");
+    build.add(item: dir + "/kama.json");
+    if (release) { build.add(item: "--release"); }
+    build.add(item: "--target");
+    build.add(item: "AUDIO_WORKLET_INSTANCE");
+    build.add(item: "-o");
+    build.add(item: copy built);
+    return runKama(kama: kama, argv: build);
+}
+
+// The bytes of `from` at `to`, written unless they are there already; false, said, when they cannot be.
+unsafe fn bool put(const ref string from, const ref string to) {
+    Result<DynamicArray<uint8>, IoError> read = readFile(path: from);
+    DynamicArray<uint8> bytes = match (give read) {
+        case Ok(value: b): give b;
+        case Err(error: e): {
+            eprintln(s: "kyoten: the page's audio program cannot be read at `" + from + "`: " + e.message());
+            return false;
+        }
+    };
+    Result<DynamicArray<uint8>, IoError> there = readFile(path: to);
+    bool same = match (there) { case Ok(value: b): b == bytes; case Err(error: e): false; };
+    if (same) { return true; }
+    Result<isize, IoError> wrote = writeFile(path: to, bytes: bytes);
+    return match (wrote) {
+        case Ok(value: n): true;
+        case Err(error: e): { eprintln(s: "kyoten: the page's audio program cannot be written at `" + to + "`: " + e.message()); return false; }
+    };
+}
+
+// The audio program of `game`'s page, built if what it is made of has changed, at `audioProgramFile()` for the page's own
+// build to pack; false, said, when it could not be. `flags`: what `kyoten build` was handed for kama, whose `--release` it
+// takes too. `kamaVersion`: the kama that builds both.
+unsafe fn bool buildAudioProgram(ref Kama kama, const ref string kamaVersion, const ref Manifest game, const ref DynamicArray<string> flags) {
+    bool release = false;
+    foreach (const ref string f in flags.iterConst()) {
+        if (f == "--") { break; }
+        if (f == "--release") { release = true; }
+    }
+    string dir = game.root() + "/" + projectDir();
+    string mode = release ? "release" : "debug";
+    string built = dir + "/out/" + mode + "/audio_worklet.js";
+    string stamp = dir + "/out/" + mode + "/made-of.txt";
+    DynamicArray<string> folders = DynamicArray.empty();
+    folders.add(item: "src");
+    folders.add(item: "csrc");
+    folders.add(item: "js");
+    folders.add(item: "third_party");
+    string emcc = emccVersion();
+    string of = hashOf(tools: kamaVersion + emcc + projectManifest() + projectMain(), root: game.root() + "/.kama/deps/@kama/audio",
+                       folders: folders);
+    Result<string, IoError> last = readText(path: stamp);
+    bool kept = !emcc.isEmpty() && exists(path: built) && match (last) { case Ok(value: t): t == of; case Err(error: e): false; };
+    if (!kept) {
+        removeFile(path: stamp);
+        if (!make(kama: kama, dir: dir, built: built, release: release)) { return false; }
+        Result<isize, IoError> wrote = writeText(path: stamp, text: of);
+    }
+    return put(from: built, to: game.root() + "/" + audioProgramFile());
+}

@@ -6,10 +6,105 @@
 // level worked out by hand: each file holds one steady level, `short` and `long` at 0.5 and `low` at 0.25 of full scale.
 // Then the build is run on records changed since, which its loader refuses in the build's own words (`misheard`, in
 // refusal_tests.kama).
+//
+// On the page (`browser:sounding`, audio.md § Decided, 2026-12-29) its generated `run` plays the output the page has, and
+// the page prints what it hears: `yardfan` alone sounds that late, at a level no other of its sounds has. The tool builds
+// the audio program that mixes it, once a mode. No sound comes out of the machine: each browser renders it with no device
+// below it (tools/browsers.mjs `fake`).
 
-import { Tally, Setup, Ran, read, write, eraseDir, ranAs, none, install, clipped, timesIn, std::collections::DynamicArray };
+import { Tally, Setup, Ran, read, write, erase, eraseDir, ranAs, none, install, clipped, timesIn, toTheGame, releaseWeb, closured,
+         std::collections::DynamicArray, std::fs::readFile, std::fs::exists, std::io::IoError };
 
-export { soundingTests };
+export { soundingTests, soundingBrowserLeg };
+
+// What the tool says as it builds the page's audio program.
+fn string programBuilt() { return "kyoten: building the page's audio program"; }
+
+// "" when `ran` printed each of `lines` in this order, else what it printed.
+fn string printedInOrder(const ref Ran ran, const ref DynamicArray<string> lines) {
+    string rest = copy ran.said();
+    foreach (const ref string l in lines.iterConst()) {
+        match (rest.find(substring: l)) {
+            case Some(value: at): { rest = rest.substring(start: at + l.length(), end: rest.length()); }
+            case None: { return "no `" + l + "` where it was due, in: " + clipped(text: ran.said(), most: 3000); }
+        };
+    }
+    return "";
+}
+
+// Whether the files at `a` and `b` are there and hold the same bytes.
+unsafe fn bool sameBytes(const ref string a, const ref string b) {
+    Result<DynamicArray<uint8>, IoError> one = readFile(path: a);
+    Result<DynamicArray<uint8>, IoError> two = readFile(path: b);
+    return match (one) {
+        case Ok(value: x): match (two) { case Ok(value: y): x.length() > 0 && x == y; case Err(error: e): false; };
+        case Err(error: e): false;
+    };
+}
+
+// sounding on the page, in a browser, debug or release, as a player's browser plays it: held until the click the page
+// makes, then heard at the level its records give. One run, since `kama run` builds the page again each time (KAMA_GAPS
+// KY-101). `flags` render the sound with no device below, and put back the browser's own rule, which `--headless` lifts.
+// `first`: the first browser's leg, whose mode has no audio program built yet.
+unsafe fn void soundingBrowserLeg(ref Tally t, ref Setup s, const ref string browser, const ref string kind,
+                                  const ref DynamicArray<string> flags, bool release, bool first) {
+    string mode = release ? "release" : "debug";
+    string leg = "in ${kind}, ${mode}";
+    DynamicArray<string> played = DynamicArray.empty();
+    played.add(item: "--run");
+    played.add(item: "--no-draw");
+    played.add(item: "--fixed-fps");
+    played.add(item: "60");
+    played.add(item: "--quit-after");
+    played.add(item: "360");
+    DynamicArray<string> kamaFlags = DynamicArray.empty();
+    if (release) { kamaFlags.add(item: "--release"); }
+    kamaFlags.add(item: "--target");
+    kamaFlags.add(item: "WASM");
+    kamaFlags.add(item: "--headless");
+    foreach (const ref string f in flags.iterConst()) { kamaFlags.add(item: copy f); }
+
+    Ran ran = s.kyotenIn(browser: browser, command: "run", game: "sounding", more: toTheGame(flags: give kamaFlags, options: played));
+    ranAs(t: t, name: "sounding: ${leg}: the page's sound output plays a source at the level its records give, left and right",
+          r: ran, want: 0, says: "page: heard 0|50");
+    DynamicArray<string> due = DynamicArray.empty();
+    due.add(item: "page: output suspended");
+    due.add(item: "page: clicked");
+    due.add(item: "page: output running");
+    due.add(item: "page: heard 0|50");
+    t.verdict(name: "sounding: ${leg}: held by the browser until the page's first click, and heard after it",
+              why: printedInOrder(ran: ran, lines: due));
+    t.verdict(name: "sounding: ${leg}: and the game says nothing of its output", why: ran.says(what: "in silence") ? clipped(text: ran.said(), most: 3000) : "");
+    bool built = ran.says(what: programBuilt());
+    t.verdict(name: first ? "sounding: ${leg}: `kyoten run` builds the page's audio program, once"
+                          : "sounding: ${leg}: the page's audio program, built already, is not built again",
+              why: built == first ? "" : clipped(text: ran.said(), most: 3000));
+    t.verdict(name: "sounding: ${leg}: and the page packs the audio program of its own mode",
+              why: sameBytes(a: s.fixture(at: "sounding/out/kyoten/assets/audio_worklet.js"),
+                             b: s.fixture(at: "sounding/out/kyoten/audio_worklet/out/" + mode + "/audio_worklet.js")) ? "" : "another is packed, or none");
+}
+
+// A build for the web whose audio program cannot be: its project's manifest is a folder. `flags` name the target. `stale`:
+// one was built there before, of something else.
+unsafe fn void unbuildable(ref Tally t, ref Setup s, const ref string name, const ref DynamicArray<string> flags, bool stale) {
+    string project = s.fixture(at: "sounding/out/kyoten/audio_worklet");
+    eraseDir(path: project);
+    write(path: project + "/kama.json/in-the-way", text: "");
+    if (stale) {
+        write(path: project + "/out/debug/audio_worklet.js", text: "old");
+        write(path: project + "/out/debug/made-of.txt", text: "another package");
+    }
+    Ran ran = s.kyoten(command: "build", game: "sounding", more: flags);
+    eraseDir(path: project);
+    ranAs(t: t, name: name, r: ran, want: 1, says: "kyoten: the page's audio program could not be built:");
+}
+
+fn DynamicArray<string> forTarget(const ref string target) {
+    DynamicArray<string> flags = DynamicArray.empty();
+    flags.add(item: "--target");
+    flags.add(item: copy target);
+    return flags;
+}
 
 // The line `ran` printed for the display frame `at`, its step and how far past it: `1+0`.
 fn string frameLine(const ref Ran ran, const ref string at) {
@@ -50,6 +145,7 @@ unsafe fn void soundingTests(ref Tally t, ref Setup s) {
     Ran built = s.buildToPlay(game: "sounding", name: "debug", release: false);
     ranAs(t: t, name: "sounding: `kyoten build` builds a game that sounds, the files its sounds name named beside its components'",
           r: built, want: 0, says: "kyoten: 4 asset files named, ");
+    t.verdict(name: "sounding: and no audio program, which only a page needs", why: built.says(what: "audio program") ? built.said() : "");
     string manifest = read(path: s.fixture(at: "sounding/out/kyoten/assets/sounding.json"));
     t.verdict(name: "sounding: the game's manifest lists each file a sound names, one no component names among them",
               why: manifest.contains(substring: "\"sounds/short.wav\":{") && manifest.contains(substring: "\"sounds/unheard.wav\":{")
@@ -107,6 +203,35 @@ unsafe fn void soundingTests(ref Tally t, ref Setup s) {
     Ran byRun = s.play(game: "sounding", name: "debug", options: played);
     ranAs(t: t, name: "sounding: its generated `run` plays its sounds, silently with no window", r: byRun, want: 0, says: "");
     t.verdict(name: "sounding: and says nothing of an output it did not open", why: byRun.code() != 0 || byRun.says(what: "sound") ? "exit or notice: " + byRun.said() : "");
+
+    // A page's audio program, for each way a build is one for the web.
+    unbuildable(t: t, s: s, name: "sounding: a web build whose audio program cannot be built ends in kama's words", flags: forTarget(target: "WASM"), stale: false);
+    unbuildable(t: t, s: s, name: "sounding: one built of something else is built again", flags: forTarget(target: "WASM"), stale: true);
+    unbuildable(t: t, s: s, name: "sounding: a triple of the web's asks for one too", flags: forTarget(target: "wasm32-emscripten-none"), stale: false);
+    unbuildable(t: t, s: s, name: "sounding: and a target of the game's own whose triple is the web's", flags: forTarget(target: "SITE"), stale: false);
+    string manifestAt = s.fixture(at: "sounding/kama.json");
+    string manifestWas = read(path: manifestAt);
+    write(path: manifestAt, text: manifestWas.replace(old: "\"SITE\": { ", with: "\"SITE\": { \"default\": true, "));
+    unbuildable(t: t, s: s, name: "sounding: and that one built by default, no target named", flags: none(), stale: false);
+    write(path: manifestAt, text: manifestWas);
+    string packed = s.fixture(at: "sounding/out/kyoten/assets/audio_worklet.js");
+    write(path: packed, text: "kept");
+    Ran again = s.kyoten(command: "generate", game: "sounding", more: none());
+    t.verdict(name: "sounding: `kyoten generate` leaves the audio program its last web build packed",
+              why: again.code() == 0 && read(path: packed) == "kept" ? "" : again.said());
+    erase(path: packed);
+
+    // The web build a game ships, whose page makes its audio program a URL: the gate holds engine/js/audio.js's names to it,
+    // as a game that names no sound links none of it.
+    if (s.wasm()) {
+        string releaseJs = s.fixture(at: "sounding/out/web-release/sounding.js");
+        erase(path: releaseJs);
+        Ran web = s.kyoten(command: "build", game: "sounding", more: releaseWeb(js: releaseJs));
+        ranAs(t: t, name: "sounding: `kyoten build --release --target WASM`, the build a game ships, its page's audio program built first",
+              r: web, want: 0, says: programBuilt());
+        t.verdict(name: "sounding: and packed with the page", why: exists(path: packed) ? "" : "none at " + packed);
+        closured(t: t, name: "sounding: the release web build ran under Closure", js: releaseJs);
+    }
 
     // Records changed since the build.
     string records = "sounding.records.json";

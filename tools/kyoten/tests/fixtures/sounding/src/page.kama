@@ -1,0 +1,24 @@
+// The fixture's page: what its sound output plays, printed as the browser hears it (js/page.js), and, where the browser
+// holds the output back until the page's first click, that click, made by `kama run`'s runner as a player's is. Natively
+// there is no page, and it does nothing (csrc/sounding_page.h).
+
+import { core::println, std::app::runner::Button, std::app::runner::Pointer, std::app::runner::Request,
+         std::app::runner::RunnerError, std::app::runner::Step, std::app::runner::input, std::collections::DynamicArray };
+
+export { listenToPage };
+
+extern "sounding_page.h";
+
+@foreignEntry fnptr void Held();
+extern fn void sounding_page_listen(Held held);
+
+@foreignEntry fn void click() {
+    DynamicArray<Step> steps = DynamicArray.empty();
+    steps.add(item: Step::Move(pointer: Pointer::Mouse, x: 100.0, y: 100.0));
+    steps.add(item: Step::Press(pointer: Pointer::Mouse, button: Button::Left));
+    steps.add(item: Step::Release(pointer: Pointer::Mouse, button: Button::Left));
+    Result<Request, RunnerError> asked = input(steps: steps);
+    println(s: asked.isOk() ? "page: clicked" : "page: no runner to click");
+}
+
+unsafe fn void listenToPage() { sounding_page_listen(held: click); }
