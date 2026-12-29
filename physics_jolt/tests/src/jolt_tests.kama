@@ -84,6 +84,7 @@ fn string refusal(PhysicsRefused e) {
         case MeshLetGo: { return "MeshLetGo"; }
         case Mesh: { return "Mesh"; }
         case DynamicTriangles: { return "DynamicTriangles"; }
+        case BodyShapes: { return "BodyShapes"; }
     };
 }
 
@@ -1544,6 +1545,197 @@ fn void seamCases(ref Tally t) {
               why: slowest > 2.995 ? "" : "its slowest step is ${slowest} m/s of 3");
 }
 
+// A static body at `at`, unturned, with no shape yet.
+fn BodyId standing(ref Jolt j, F32Vec3 at) {
+    Result<BodyId, PhysicsRefused> made = j.addStaticBody(position: at, rotation: F32Quat.identity(), collisionLayer: defaultSet());
+    match (made) {
+        case Ok(value: id): { return id; }
+        case Err(error: e): { panic(msg: "Jolt refused a static body a case needs"); }
+    };
+}
+
+// A flat floor of boxes side by side, `cells` each way of 1 m and 0.2 m deep, its top at y = 0: shapes of one static
+// body, 3 m below them so each sits off its origin, or a static body each.
+fn void boxesOf(ref Jolt j, int32 cells, bool together) {
+    tiled(j: ref j, box: BodyShape.box(halfExtent: F32Vec3.of(x: 0.5, y: 0.1, z: 0.5)), cells: cells, together: together);
+}
+
+// The same floor, of `box`, a shape of that size.
+fn void tiled(ref Jolt j, BodyShape box, int32 cells, bool together) {
+    float32 from = 0.5 - cast<float32>(cells) / 2.0;
+    BodyId floor = BodyId.of(raw: 0);
+    if (together) { floor = standing(j: ref j, at: F32Vec3.of(x: 0.0, y: -3.0, z: 0.0)); }
+    for (int32 z = 0; z < cells; z = z + 1) {
+        for (int32 x = 0; x < cells; x = x + 1) {
+            F32Vec3 at = F32Vec3.of(x: from + cast<float32>(x), y: -0.1, z: from + cast<float32>(z));
+            if (together) {
+                ShapeId one = given(j: ref j, body: floor, shape: box, at: at + F32Vec3.of(x: 0.0, y: 3.0, z: 0.0), turn: F32Quat.identity());
+            } else {
+                BodyId one = stillAt(j: ref j, shape: box, at: at);
+            }
+        }
+    }
+}
+
+// How many shapes `body` takes, `first` and then boxes, before Jolt can number no more, and what the next is refused as.
+fn string fills(ref Jolt j, BodyId body, BodyShape first, ref int32 held, ref ShapeId mesh) {
+    mesh = given(j: ref j, body: body, shape: first, at: F32Vec3.zero(), turn: F32Quat.identity());
+    held = 1;
+    while (held < 5000) {
+        Result<ShapeId, PhysicsRefused> gave = j.addShape(body: body, shape: cube(density: 500.0), position: F32Vec3.of(x: 0.0, y: cast<float32>(held), z: 0.0),
+                                                           rotation: F32Quat.identity());
+        match (gave) {
+            case Ok(value: s): { held = held + 1; }
+            case Err(error: e): { return refusal(e: e); }
+        };
+    }
+    return "nothing";
+}
+
+// A character moved before any step runs, then walked over the floor of `name` side by side in one static body.
+fn void walksOver(ref Tally t, ref Jolt j, const ref string name) {
+    CharacterId c = walkerAt(j: ref j, c: Character.make(), at: F32Vec3.of(x: -4.2, y: 0.0, z: 3.3));
+    CharacterMoved m = j.moveCharacter(character: c, velocity: F32Vec3.of(x: 0.0, y: -1.0, z: 0.0), dt: DT);
+    string on = groundName(g: m.ground.state);
+    float32 stoodAt = m.position.y;
+    CharacterGround last = m.ground;
+    for (int32 i = 0; i < 30; i = i + 1) { m = stride(j: ref j, c: c, walk: F32Vec3.zero(), last: ref last); }
+    float32 slowest = 100.0;
+    for (int32 i = 0; i < 180; i = i + 1) {
+        float32 was = m.position.x;
+        m = stride(j: ref j, c: c, walk: F32Vec3.of(x: 3.0, y: 0.0, z: 0.4), last: ref last);
+        float32 speed = (m.position.x - was) / DT;
+        if (speed < slowest) { slowest = speed; }
+    }
+    t.verdict(name: "jolt: a character moved before any step stands on a static body's ${name}, and walks over their seams at the speed it asks",
+              why: on == "Ground" && near(a: stoodAt, b: 0.0, within: 0.001) && slowest > 2.995 ? ""
+                   : "its first move left it ${on} at ${stoodAt}, and its slowest step is ${slowest} m/s of 3");
+}
+
+// A static body given its shapes one at a time (physics.md § Decided, 2026-12-29, question 60): made of them once, before
+// a character moves or a step runs, and caught on by nothing where two meet.
+fn void standingCases(ref Tally t) {
+    Jolt whole = fresh();
+    BodyId boxFloor = floorOf(j: ref whole);
+    float32 flatHigh = 0.0;
+    float32 flat = slideOver(j: ref whole, highest: ref flatHigh);
+    Jolt one = fresh();
+    boxesOf(j: ref one, cells: 24, together: true);
+    float32 high = 0.0;
+    float32 went = slideOver(j: ref one, highest: ref high);
+    Jolt apart = fresh();
+    boxesOf(j: ref apart, cells: 24, together: false);
+    float32 apartHigh = 0.0;
+    float32 caught = slideOver(j: ref apart, highest: ref apartHigh);
+    t.verdict(name: "jolt: a crate slides over a floor of boxes side by side in one static body as far as over one box, where a body each catches it on their seams",
+              why: flat > 7.0 && near(a: went, b: flat, within: flat * 0.02) && high < 0.505 && caught < flat * 0.9 ? ""
+                   : "it went ${went}, ${flat} on one box, its highest ${high}, and ${caught} over a body each");
+
+    // Made of its shapes before a character's first move, with no step between: it stands on them, and walks as it asks.
+    Jolt w = fresh();
+    boxesOf(j: ref w, cells: 24, together: true);
+    walksOver(t: ref t, j: ref w, name: "boxes");
+    Jolt hulls = fresh();
+    SharedShapeId slab = hullOf(j: ref hulls, points: corners(half: F32Vec3.of(x: 0.5, y: 0.1, z: 0.5)));
+    tiled(j: ref hulls, box: hullShape(shared: slab, scale: F32Vec3.one(), density: 0.0), cells: 24, together: true);
+    walksOver(t: ref t, j: ref hulls, name: "hulls");
+
+    // A character placed over a shape given since the last step touches it there, before it moves or a step runs.
+    Jolt p = fresh();
+    BodyId ledge = standing(j: ref p, at: F32Vec3.zero());
+    CharacterId hop = walkerAt(j: ref p, c: Character.make(), at: F32Vec3.of(x: 0.0, y: 9.0, z: 0.0));
+    ShapeId tread = given(j: ref p, body: ledge, shape: cube(density: 500.0), at: F32Vec3.of(x: 20.0, y: 0.0, z: 0.0), turn: F32Quat.identity());
+    p.placeCharacter(character: hop, position: F32Vec3.of(x: 20.0, y: 0.5, z: 0.0));
+    string settledAs = kindName(kind: p.shapeSubType(body: ledge));
+    t.verdict(name: "jolt: a static body is made of its shapes before a character is placed, so what it touches there is found",
+              why: readsAs(kind: p.shapeSubType(body: ledge), want: ShapeSubType::RotatedTranslated) ? "" : "it is ${settledAs}");
+
+    // Jolt's own shape of it: the empty one while its shapes are gathered, its static compound from the step, that shape
+    // moved with one left, and the empty one again with none; each kept until it is taken, once.
+    Jolt s = fresh();
+    BodyId yard = standing(j: ref s, at: F32Vec3.zero());
+    Optional<ShapeSubType> unshaped = s.shapeSubType(body: yard);
+    ShapeId west = given(j: ref s, body: yard, shape: cube(density: 500.0), at: F32Vec3.of(x: -3.0, y: 0.0, z: 0.0), turn: F32Quat.identity());
+    ShapeId east = given(j: ref s, body: yard, shape: cube(density: 500.0), at: F32Vec3.of(x: 3.0, y: 0.0, z: 0.0), turn: F32Quat.identity());
+    Optional<ShapeSubType> gathered = s.shapeSubType(body: yard);
+    isize two = s.keptShapes();
+    s.step(dt: DT);
+    Optional<ShapeSubType> stepped = s.shapeSubType(body: yard);
+    BodyId rests = mover(j: ref s, at: F32Vec3.of(x: 3.0, y: 1.0, z: 0.0), motion: MotionType::Dynamic, density: 500.0);
+    BodyId falls = mover(j: ref s, at: F32Vec3.of(x: -3.0, y: 1.0, z: 0.0), motion: MotionType::Dynamic, density: 500.0);
+    s.removeShape(body: yard, shape: west);
+    s.removeShape(body: yard, shape: west);
+    isize lessOne = s.keptShapes();
+    stepFor(j: ref s, n: 60);
+    Optional<ShapeSubType> left = s.shapeSubType(body: yard);
+    float32 rested = heightOf(j: ref s, b: rests);
+    float32 fell = heightOf(j: ref s, b: falls);
+    s.removeShape(body: yard, shape: east);
+    s.step(dt: DT);
+    Optional<ShapeSubType> bared = s.shapeSubType(body: yard);
+    string a1 = kindName(kind: unshaped);
+    string a2 = kindName(kind: gathered);
+    string a3 = kindName(kind: stepped);
+    string a4 = kindName(kind: left);
+    string a5 = kindName(kind: bared);
+    t.verdict(name: "jolt: a static body's shapes are gathered, then made one static compound at the step; one taken is gone from it, once, the other left, and with none it is Jolt's empty shape",
+              why: readsAs(kind: unshaped, want: ShapeSubType::Empty) && readsAs(kind: gathered, want: ShapeSubType::Empty)
+                   && readsAs(kind: stepped, want: ShapeSubType::StaticCompound) && readsAs(kind: left, want: ShapeSubType::RotatedTranslated)
+                   && readsAs(kind: bared, want: ShapeSubType::Empty) && two == 2 && lessOne == 3 && near(a: rested, b: 1.0, within: 0.03) && fell < -1.0 ? ""
+                   : "it read ${a1}, ${a2}, ${a3}, ${a4} and ${a5}, keeping ${two}, then with the two boxes' ${lessOne}, one box at ${rested}, the other at ${fell}");
+
+    // Lost, with its shapes, before it is ever made of them, and after: nothing left of it, and a step runs.
+    s.removeBody(body: yard);
+    BodyId brief = standing(j: ref s, at: F32Vec3.zero());
+    ShapeId never = given(j: ref s, body: brief, shape: cube(density: 500.0), at: F32Vec3.zero(), turn: F32Quat.identity());
+    s.removeBody(body: brief);
+    s.step(dt: DT);
+    isize kept = s.keptShapes();
+    PhysicsSettings single = PhysicsSettings.make();
+    single.bodies = 1;
+    Jolt full = madeWith(settings: single);
+    BodyId only = standing(j: ref full, at: F32Vec3.zero());
+    Result<BodyId, PhysicsRefused> over = full.addStaticBody(position: F32Vec3.zero(), rotation: F32Quat.identity(), collisionLayer: defaultSet());
+    string overAs = match (over) { case Ok(value: id): "added"; case Err(error: e): refusal(e: e); };
+    t.verdict(name: "jolt: a static body lost takes its shapes with it, made of them or not, and one past the bodies Jolt holds is refused as `BodyLimit`",
+              why: kept == 2 && overAs == "BodyLimit" ? "" : "it keeps ${kept} shapes, wanted the two falling boxes', and the second was ${overAs}");
+
+    // A static body weighs nothing, so a hull's density is none of its business: one hull serves both, at any density, its
+    // edges sharp, made beside the rounded one the mesh was read as.
+    Jolt h = fresh();
+    BodyId rocks = standing(j: ref h, at: F32Vec3.zero());
+    SharedShapeId rock = hullOf(j: ref h, points: corners(half: F32Vec3.of(x: 0.5, y: 0.5, z: 0.5)));
+    ShapeId light = given(j: ref h, body: rocks, shape: hullShape(shared: rock, scale: F32Vec3.one(), density: 0.0), at: F32Vec3.zero(), turn: F32Quat.identity());
+    ShapeId dense = given(j: ref h, body: rocks, shape: hullShape(shared: rock, scale: F32Vec3.one(), density: 900.0), at: F32Vec3.of(x: 2.0, y: 0.0, z: 0.0), turn: F32Quat.identity());
+    isize madeOnce = h.sharedShapesMade();
+    t.verdict(name: "jolt: a static body's hulls share one shape with sharp edges, whatever their densities",
+              why: madeOnce == 2 ? "" : "Jolt made ${madeOnce}, wanted that one and the mesh's own");
+
+    // What Jolt can number in one body, 32 bits for the shape and its triangle together: beside a mesh of 204,800
+    // triangles, 512 shapes, as Jolt itself makes a compound of 512 and none of 513; one more is refused, the body as it was, and with the mesh taken there is room again. The
+    // step after makes the compound, which Jolt would refuse had the count been one too high.
+    Jolt n = fresh();
+    BodyShape ground = BodyShape.ofMesh(kind: ColliderShape::TriangleMesh, shared: gridOf(j: ref n, cells: 320), scale: F32Vec3.one());
+    BodyId level = standing(j: ref n, at: F32Vec3.zero());
+    int32 most = 0;
+    ShapeId mesh = ShapeId.of(raw: 0);
+    string next = fills(j: ref n, body: level, first: ground, held: ref most, mesh: ref mesh);
+    isize keptMost = n.keptShapes();
+    n.step(dt: DT);
+    Optional<ShapeSubType> manyAs = n.shapeSubType(body: level);
+    n.removeShape(body: level, shape: mesh);
+    string again = shapeDenseAs(j: ref n, body: level, density: 500.0) + ", " + shapeDenseAs(j: ref n, body: level, density: 500.0);
+    n.step(dt: DT);
+    BodyId deck = bare(j: ref n, at: F32Vec3.of(x: 0.0, y: 5000.0, z: 0.0), motion: MotionType::Kinematic);
+    int32 deckMost = 0;
+    ShapeId planks = ShapeId.of(raw: 0);
+    string deckNext = fills(j: ref n, body: deck, first: ground, held: ref deckMost, mesh: ref planks);
+    t.verdict(name: "jolt: a body takes as many shapes as Jolt can number beside its mesh's triangles, 512 with 204,800, static or moving, one more refused as `BodyShapes`, and room again with the mesh taken",
+              why: most == 512 && next == "BodyShapes" && keptMost == 512 && readsAs(kind: manyAs, want: ShapeSubType::StaticCompound)
+                   && again == "added, added" && deckMost == 512 && deckNext == "BodyShapes" ? ""
+                   : "it held ${most}, ${keptMost} kept, then ${next}; the mesh taken, ${again}; a deck held ${deckMost}, then ${deckNext}");
+}
+
 // A game's collision matrix: Floor, meeting Crate; Crate, with no row; and Ghost, with none, which meets nothing. So
 // Floor is in 1 meeting 2, Crate in 2 meeting 1, a pair written once, and Ghost in 3 meeting none.
 fn CollisionMatrix yardMatrix() {
@@ -1703,5 +1895,6 @@ fn void joltTests(ref Tally t) {
     meshCases(t: t);
     triangleCases(t: t);
     seamCases(t: t);
+    standingCases(t: t);
     layerCases(t: t);
 }

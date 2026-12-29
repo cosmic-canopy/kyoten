@@ -10,7 +10,9 @@
 //   it, each of those at a scale of its own (PhysX's `PxConvexMesh` and `PxTriangleMesh` with a geometry's
 //   `PxMeshScale`, Rapier's `SharedShape::convex_hull` and `trimesh`, Jolt's shapes and `ScaledShape`; physics.md
 //   § Decided, 2026-12-26, question 40);
-// - a static body of a shape at a place (`PxRigidStatic`, a fixed `RigidBody` with its `Collider`, a static body);
+// - a static body of a shape at a place (`PxRigidStatic`, a fixed `RigidBody` with its `Collider`, a static body), or made
+//   with no shape and given its shapes one at a time, as a body that moves is (PhysX's `attachShape`, Rapier's colliders
+//   inserted with a fixed body as their parent, Jolt's static compound; physics.md § Decided, 2026-12-29, question 60);
 // - a body that moves, dynamic or kinematic (`PxRigidDynamic` and its kinematic flag, a dynamic or kinematic `RigidBody`,
 //   a dynamic or keyframed body), made with no shape and given its shapes one at a time, each placed in the body's own
 //   frame, its mass and inertia recomputed from their densities (PhysX's `attachShape` and `detachShape`, Rapier's
@@ -58,7 +60,7 @@ type value PhysicsSettings {
 
 // What a backend refuses. Each message names what to change.
 type enum PhysicsRefused implements Error {
-    Settings, BodyLimit, Shape, Motion, CollisionLayer, NoMesh, MeshLetGo, Mesh, DynamicTriangles;
+    Settings, BodyLimit, Shape, Motion, CollisionLayer, NoMesh, MeshLetGo, Mesh, DynamicTriangles, BodyShapes;
 
     public const fn string message() {
         match (this) {
@@ -89,6 +91,9 @@ type enum PhysicsRefused implements Error {
             case DynamicTriangles: {
                 return "a dynamic body has a `TriangleMesh` collider, which has no volume and so no mass: make the collider a `ConvexHull`, or the body kinematic, `\"motion\": \"Kinematic\"`";
             }
+            case BodyShapes: {
+                return "the body this collider is a shape of holds more shapes and triangles together than its backend can number: give the collider with the most triangles a body of its own, `\"StaticBody\": {}`, or under a body that moves a kinematic `Body`";
+            }
         };
     }
 }
@@ -102,7 +107,7 @@ type value BodyId implements Equatable<This> {
     public const fn bool equals(const ref BodyId other) { return this.id == other.id; }
 }
 
-// A shape of a body that moves, as its backend numbers it.
+// A shape given to a body, one that moves or a static one, as its backend numbers it.
 type value ShapeId implements Equatable<This> {
     uint64 id;
 
@@ -199,19 +204,24 @@ type contract PhysicsBackend<T is This> for resource {
     // room, or a shape it cannot hold.
     fn Result<BodyId, PhysicsRefused> addStatic(BodyShape shape, F32Vec3 position, F32Quat rotation,
                                                 const ref CollisionLayerSet collisionLayer);
+    // A body that never moves, with no shape until `addShape` gives it one, at `position` turned by `rotation`, in
+    // `collisionLayer`, or refused: no room. Nothing sliding over it is caught where two of its shapes meet.
+    fn Result<BodyId, PhysicsRefused> addStaticBody(F32Vec3 position, F32Quat rotation, const ref CollisionLayerSet collisionLayer);
     // A body that moves as `motion` says, with no shape until `addShape` gives it one, at `position` turned by
     // `rotation`, in `collisionLayer`, or refused: no room, or a motion it moves no body of.
     fn Result<BodyId, PhysicsRefused> addMoving(F32Vec3 position, F32Quat rotation, MotionType motion,
                                                 const ref CollisionLayerSet collisionLayer);
-    // `shape` given to `body`, a body that moves, at `position` turned by `rotation` in the body's own frame, between
-    // steps, its mass and inertia recomputed from its shapes' densities; or refused, the body as it was: a shape or
-    // density it cannot hold.
+    // `shape` given to `body`, a body that moves or one of `addStaticBody`'s, at `position` turned by `rotation` in the
+    // body's own frame, between steps, a moving body's mass and inertia recomputed from its shapes' densities, which a
+    // static one reads none of; or refused, the body as it was: a shape or density it cannot hold, or as `BodyShapes` one
+    // more than it can number in one body. A static body's may be thousands, each given at little cost, made ready once
+    // before the next character moves or the next step.
     fn Result<ShapeId, PhysicsRefused> addShape(BodyId body, BodyShape shape, F32Vec3 position, F32Quat rotation);
-    // `shape` taken from `body`, between steps, its mass and inertia recomputed from the shapes left.
+    // `shape` taken from `body`, between steps, a moving body's mass and inertia recomputed from the shapes left.
     fn void removeShape(BodyId body, ShapeId shape);
-    // Either kind of body moved to `collisionLayer`, between steps.
+    // Any body moved to `collisionLayer`, between steps.
     fn void setBodyCollisionLayer(BodyId body, const ref CollisionLayerSet collisionLayer);
-    // Either kind of body removed.
+    // Any body removed, its shapes with it.
     fn void removeBody(BodyId body);
     // Moves kinematic `body` to `position` turned by `rotation` over the next `dt` seconds, at the velocity that takes it
     // there, so it pushes what is in its way and carries what stands on it.

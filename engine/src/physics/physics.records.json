@@ -2,8 +2,10 @@
   "components": {
     "Physics": { "store": "World", "note": "the physics world and its backend, which the game names in its root records' `backends`: made before the world from its settings, the world record laid over them, and refused at load when its backend refuses them" },
     "Collider": { "requires": ["kyoten::world::Transform", "kyoten::physics::CollisionLayer", "kyoten::physics::ShapeOf"], "onAdd": "addCollider", "onRemove": "removeCollider",
-                  "note": "a shape, a unit box its transform scales, and its density: a shape of its own entity's `Body`, else of the nearest `Body` above it, else a static body, made as the row is" },
-    "ShapeOf": { "note": "the body a collider is a shape of, the nearest `Body` above it, which the loader fills as it makes the collider's row: no record names it" },
+                  "note": "a shape, a unit box its transform scales, and its density: a shape of its own entity's `Body` or `StaticBody`, else of the nearest above it, else a static body of its own, made as the row is" },
+    "ShapeOf": { "note": "the body a collider is a shape of, its own entity's `StaticBody` or the nearest `Body` or `StaticBody` above it, which the loader fills as it makes the collider's row: no record names it" },
+    "StaticBody": { "requires": ["kyoten::world::Transform", "kyoten::physics::CollisionLayer"], "onAdd": "addStaticBody", "onRemove": "removeStaticBody",
+                    "note": "one body that never moves, of its own entity's `Collider` and each one below it that has no nearer body, in its entity's collision layer: what slides over them is caught by no edge where two meet" },
     "Body": { "requires": ["kyoten::physics::CollisionLayer", "kyoten::world::Transform", "kyoten::physics::BodyMotion",
                            "kyoten::physics::Push", "kyoten::physics::SetVelocity"],
               "onAdd": "addBody", "onRemove": "removeBody",

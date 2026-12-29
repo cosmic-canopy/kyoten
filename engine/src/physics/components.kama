@@ -9,8 +9,11 @@
 // - `Body`: a body that moves (question 17): `Dynamic`, moved by the simulation, which writes its `WorldTransform` in
 //   Constraints, or `Kinematic`, placed by the game, its body following its entity's place each step. Its shapes are its
 //   own entity's `Collider` and each `Collider` below it that holds no `Body` of its own (2026-12-18, question 37).
-// - `ShapeOf`: which body a `Collider` is a shape of, the nearest `Body` above it, as Avian's `ColliderOf` is: the loader
-//   fills it, and no record names it (2026-12-18, settled with question 37).
+// - `StaticBody`: one body that never moves, of its own entity's `Collider` and each one below it that has no nearer body
+//   (2026-12-29, question 60), so nothing sliding over them is caught where two meet. A collider with no body above it is
+//   a static body of its own.
+// - `ShapeOf`: which body a `Collider` is a shape of, the nearest `Body` or `StaticBody`, as Avian's `ColliderOf` is: the
+//   loader fills it, and no record names it (2026-12-18, settled with question 37).
 // - `BodyMotion`: the module's answer for a body, written in Constraints: its velocity after its step, and whether it
 //   sleeps (question 18), so what the game asks and what physics answers never share a component.
 // - `Push` and `SetVelocity`: what the game asks of a body, each sent to it (`SendValue<C>`) by any processor
@@ -25,7 +28,7 @@
 
 import { std::math::F32Vec3, kyoten::frame::Handle, kyoten::frame::Asset, kyoten::frame::Model, kyoten::frame::MeshSource };
 
-export { ColliderShape, ColliderSource, Collider, ShapeOf, MotionType, Body, BodyMotion, Push, SetVelocity, Character, CharacterMotion,
+export { ColliderShape, ColliderSource, Collider, ShapeOf, StaticBody, MotionType, Body, BodyMotion, Push, SetVelocity, Character, CharacterMotion,
          GroundState, CharacterGround };
 
 // A collider's shape, read and written by its case name.
@@ -96,22 +99,36 @@ type value Collider {
     }
 }
 
-// The body a `Collider` is a shape of: the nearest entity above it that holds `Body`, or none, the generated loader
-// filling it as it makes the collider's row. A collider on an entity that holds its own `Body` is a shape of that body,
-// whatever this names; one with no body anywhere above, a static body.
+// The body a `Collider` is a shape of: its own entity where it holds `StaticBody`, else the nearest entity above it that
+// holds `Body` or `StaticBody`, or none, the generated loader filling it as it makes the collider's row. A collider on an
+// entity that holds its own `Body` is a shape of that body, whatever this names; one with no body anywhere, a static body
+// of its own.
 @generate(Serializable, Deserializable)
 type value ShapeOf {
     @skip Handle bodyHandle = Handle.none();
+    @skip bool ownBody = false;
 
-    // A shape of no body above.
+    // A shape of no body.
     public default ctor none() { }
 
-    // A shape of the body `body` names.
+    // A shape of the body of the entity `body` names.
     public ctor of(Handle body) { this.bodyHandle = body; }
 
-    // The body above, or the handle that names none.
+    // A shape of its own entity's `StaticBody`, whose handle is not known until its row is made.
+    public ctor own() { this.ownBody = true; }
+
+    // Whether it is a shape of its own entity's `StaticBody`.
+    public const fn bool isOwn() { return this.ownBody; }
+
+    // The entity above whose body it is a shape of, or the handle that names none.
     public const fn Handle body() { return this.bodyHandle; }
 }
+
+// One body that never moves, of its own entity's `Collider` and those below it that have no nearer body: a level's floors
+// and walls as one, so what slides over them is caught by no edge where two meet. Apart, each is a static body of its own,
+// and a crate is caught on every seam between them. A model with `collide` has one by itself.
+@generate(Serializable, Deserializable)
+type value StaticBody { public default ctor make() { } }
 
 // How a body moves, read and written by its case name: by the simulation, gravity, contacts and pushes; or by the
 // game, which places it, its body moved to that place each step so it pushes what is in its way and carries what

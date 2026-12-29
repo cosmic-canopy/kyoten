@@ -161,6 +161,18 @@ type resource Fake implements PhysicsBackend<This> {
         return Result::Ok(value: BodyId.of(raw: id));
     }
 
+    public fn Result<BodyId, PhysicsRefused> addStaticBody(F32Vec3 position, F32Quat rotation,
+                                                           const ref CollisionLayerSet collisionLayer) {
+        if (this.held >= this.limit) { return Result::Err(error: PhysicsRefused::BodyLimit); }
+        this.held = this.held + 1;
+        string where = cm(v: position);
+        string set = numbersOf(collisionLayer: collisionLayer);
+        uint64 id = this.next;
+        this.next = this.next + 1;
+        println(s: "static body: ${id} at ${where} " + set);
+        return Result::Ok(value: BodyId.of(raw: id));
+    }
+
     public fn Result<BodyId, PhysicsRefused> addMoving(F32Vec3 position, F32Quat rotation, MotionType motion,
                                                        const ref CollisionLayerSet collisionLayer) {
         if (this.held >= this.limit) { return Result::Err(error: PhysicsRefused::BodyLimit); }
@@ -180,17 +192,29 @@ type resource Fake implements PhysicsBackend<This> {
 
     public fn Result<ShapeId, PhysicsRefused> addShape(BodyId body, BodyShape shape, F32Vec3 position, F32Quat rotation) {
         F32Vec3 h = shape.halfExtent;
-        if (!(h.x > 0.0 && h.y > 0.0 && h.z > 0.0) || !(shape.density > 0.0)) { return Result::Err(error: PhysicsRefused::Shape); }
-        float32 mass = shape.density * 8.0 * h.x * h.y * h.z;
-        Kept k = this.bodies.getRef(key: body.raw());
-        k.mass = k.mass + mass;
-        this.bodies.put(key: body.raw(), value: k);
+        bool box = shape.kind == ColliderShape::Box;
+        bool moves = this.bodies.contains(key: body.raw());
+        if ((box && !(h.x > 0.0 && h.y > 0.0 && h.z > 0.0)) || (moves && !(shape.density > 0.0))) { return Result::Err(error: PhysicsRefused::Shape); }
         uint64 id = this.next;
         this.next = this.next + 1;
-        this.shapes.put(key: id, value: mass);
+        if (moves) {
+            // A mesh's shape weighs as its scale's box, the fake's own.
+            F32Vec3 s = shape.scale;
+            float32 mass = shape.density * (box ? 8.0 * h.x * h.y * h.z : s.x * s.y * s.z);
+            Kept k = this.bodies.getRef(key: body.raw());
+            k.mass = k.mass + mass;
+            this.bodies.put(key: body.raw(), value: k);
+            this.shapes.put(key: id, value: mass);
+        }
         uint64 of = body.raw();
         string sits = cm(v: position);
         println(s: "shape: of body ${of} at ${sits} in it");
+        if (!box) {
+            uint64 shared = shape.shared.raw();
+            string kind = shape.kind == ColliderShape::ConvexHull ? "hull" : "triangles";
+            string scale = cm(v: shape.scale);
+            println(s: "shape of a mesh: ${kind} ${shared} of body ${of} at ${sits} scale ${scale}");
+        }
         return Result::Ok(value: ShapeId.of(raw: id));
     }
 

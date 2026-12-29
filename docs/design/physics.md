@@ -1970,7 +1970,15 @@ from the code; decided the same day: § Decided, 2026-12-18, questions 37 and 38
       |---|---|---|---|
       | a body a box, edge removal on or off | 0 of 18 | 0 of 18 | 0 of 18 |
       | one body, off | 0 of 18 | 0 of 18 | 0 of 18 |
-      | **one body, edge removal on** | **18 of 18** | 15 of 18 | 0 of 18, 78% as far on average, against 68% |
+      | one body, edge removal on, the boxes as Jolt makes them | 18 of 18 | 15 of 18 | 0 of 18, 78% as far on average, against 68% |
+      | **one body, edge removal on, the boxes' edges sharp** | **18 of 18** | **18 of 18** | 0 of 18, 76% as far on average |
+
+    - **So its boxes and its hulls have sharp edges** (`sharp.cpp`, `hulls.cpp`). Jolt rounds each by 0.05 m to its
+      collision tests, which leaves a groove where two meet that its edge removal does not take for a seam: the three slides
+      not clean are a crate turned over it, lifted 0.06 m, and a character asked to walk at 3 m/s went at 2.97 there. Sharp,
+      it goes at 3.00, a hull the same. A step with 400 crates costs 0.56 ms against 0.53, over hulls 0.54 against 0.55. A
+      collider that is a body of its own keeps Jolt's rounding: sharp ones side by side stop a crate at 37% as far at worst,
+      against 57%. `@kama/jolt`'s `boxWith` and `convexHullWith` make them (kama-jolt `9decfe3`).
 
     - **The peers:** Godot's `StaticBody3D` and PhysX's `PxRigidStatic` are types of their own; Avian's `Static`,
       Rapier's `Fixed` and PlayCanvas's `static` are one setting of a general body. Unity's page on compound colliders
@@ -1982,8 +1990,8 @@ from the code; decided the same day: § Decided, 2026-12-18, questions 37 and 38
     - **Its shapes are gathered and made into one compound once,** 0.52 ms for 5,000. Made again at each shape given, as
       a body that moves is (question 38), 1,000 take 40 ms and 5,000 a second, since each remakes them all.
     - **Jolt numbers a body's shape and the triangle in it in 32 bits together.** A mesh of 100,352 triangles takes 21, so
-      2,048 shapes fit in a body with it, and one of a million triangles leaves 128. A shape past it is refused at load,
-      and the fix is a line: the part with the most triangles takes a `StaticBody` of its own.
+      2,048 shapes fit in a body with it, one of 204,800 leaves 512, and one of a million 128. A shape past it is refused
+      at load, and the fix is a line: the part with the most triangles takes a `StaticBody` of its own.
 - **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
   [examples.md](examples.md) § Decided, 2026-12-07, its built entry, has the game, its cases and its mutations). What
   it showed of the module:

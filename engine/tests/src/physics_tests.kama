@@ -19,7 +19,8 @@ import {
     kyoten::physics::Character, kyoten::physics::CharacterMotion, kyoten::physics::CharacterGround,
     kyoten::physics::GroundState, kyoten::physics::CollisionLayer, kyoten::physics::CollisionLayerSet, kyoten::physics::CollisionMatrix,
     kyoten::physics::moveCollisionLayer, kyoten::records::CollisionMatrixRow,
-    kyoten::physics::addCollider, kyoten::physics::removeCollider, kyoten::physics::addBody, kyoten::physics::removeBody,
+    kyoten::physics::addCollider, kyoten::physics::removeCollider, kyoten::physics::addStaticBody, kyoten::physics::removeStaticBody,
+    kyoten::physics::addBody, kyoten::physics::removeBody,
     kyoten::physics::addCharacter, kyoten::physics::removeCharacter, kyoten::physics::moveBodies,
     kyoten::physics::moveCharacters, kyoten::physics::simulate, kyoten::physics::readBodies, kyoten::physics::readChildBodies,
 };
@@ -68,6 +69,8 @@ type value FakeBody {
 // 1 kg with none, as Jolt's empty shape weighs, and its inertia, the fake's own, its mass about every axis: a push's
 // impulse and angular impulse change its velocities at once by them, and its force and torque over the next step, each
 // spent there; a velocity set takes the place of each part it gives.
+// A static body made with no shape is given its shapes the same way, whatever their density, and weighs nothing. It holds
+// `most` shapes in one body at most, refusing one more as `BodyShapes`.
 // It makes a hull of four points or more, and triangles of three indices or more, keeping what it was last handed, and a
 // body's shape of either weighs its density times its scale's volume.
 type resource FakeBackend implements PhysicsBackend<This> {
@@ -82,6 +85,8 @@ type resource FakeBackend implements PhysicsBackend<This> {
     F32Vec3 lastPartAtHeld = F32Vec3.zero();
     F32Quat lastPartTurnHeld = F32Quat.identity();
     SortedMap<uint64, float32> shapeMass;
+    SortedMap<uint64, int32> shapesOf = SortedMap.empty();
+    int32 most = 1000;
     uint64 shared = 0;
     DynamicArray<F32Vec3> pointsHeld = DynamicArray.empty();
     DynamicArray<uint32> indicesHeld = DynamicArray.empty();
@@ -152,6 +157,19 @@ type resource FakeBackend implements PhysicsBackend<This> {
         return Result::Ok(value: BodyId.of(raw: id));
     }
 
+    public fn Result<BodyId, PhysicsRefused> addStaticBody(F32Vec3 position, F32Quat rotation,
+                                                           const ref CollisionLayerSet collisionLayer) {
+        if (this.held >= this.limit) { return Result::Err(error: PhysicsRefused::BodyLimit); }
+        this.held = this.held + 1;
+        uint64 id = this.next;
+        this.next = this.next + 1;
+        this.asked.add(item: "static body ${id}");
+        this.heldIn.put(key: id, value: shownSet(s: collisionLayer));
+        this.lastAtHeld = position;
+        this.lastTurnHeld = rotation;
+        return Result::Ok(value: BodyId.of(raw: id));
+    }
+
     public fn Result<BodyId, PhysicsRefused> addMoving(F32Vec3 position, F32Quat rotation, MotionType motion,
                                                        const ref CollisionLayerSet collisionLayer) {
         if (this.held >= this.limit) { return Result::Err(error: PhysicsRefused::BodyLimit); }
@@ -171,18 +189,24 @@ type resource FakeBackend implements PhysicsBackend<This> {
         F32Vec3 h = shape.halfExtent;
         bool box = shape.kind == ColliderShape::Box;
         bool sized = !box || (h.x > 0.0 && h.y > 0.0 && h.z > 0.0);
-        if (!sized || !(shape.density > 0.0)) { return Result::Err(error: PhysicsRefused::Shape); }
         uint64 owner = body.raw();
+        bool moves = this.moving.contains(key: owner);
+        if (!sized || (moves && !(shape.density > 0.0))) { return Result::Err(error: PhysicsRefused::Shape); }
+        int32 taken = this.shapesOf.contains(key: owner) ? this.shapesOf.getRef(key: owner) : 0;
+        if (taken >= this.most) { return Result::Err(error: PhysicsRefused::BodyShapes); }
+        this.shapesOf.put(key: owner, value: taken + 1);
         uint64 id = this.next;
         this.next = this.next + 1;
         this.asked.add(item: "shape ${id} of body ${owner}");
         float32 cube = shape.scale.x * shape.scale.y * shape.scale.z;
         float32 volume = box ? 8.0 * h.x * h.y * h.z : (cube < 0.0 ? -cube : cube);
         float32 mass = shape.density * volume;
-        this.shapeMass.put(key: id, value: mass);
-        FakeBody b = this.moving.getRef(key: owner);
-        b.mass = b.mass + mass;
-        this.moving.put(key: owner, value: b);
+        if (moves) {
+            this.shapeMass.put(key: id, value: mass);
+            FakeBody b = this.moving.getRef(key: owner);
+            b.mass = b.mass + mass;
+            this.moving.put(key: owner, value: b);
+        }
         this.lastShapeHeld = shape;
         this.lastPartAtHeld = position;
         this.lastPartTurnHeld = rotation;
@@ -1542,6 +1566,129 @@ fn void collisionLayers(ref Tally t) {
               why: left == wantLeft ? "" : "asked " + left + ", wanted " + wantLeft);
 }
 
+// `collider` given to `me`, at `at`, a shape of the body of the entity `body` names, its own `StaticBody` where that is
+// `me`, in `collisionLayer`: what its hook refused, or "".
+fn string joins(ref Physics<FakeBackend> p, const ref Assets<Model> models, Handle me, Handle body, Collider collider,
+                CollisionLayer collisionLayer, WorldTransform at) {
+    return refusedAs(r: addCollider(physics: ref p, grid: ZoneGrid.of(size: 64), models: models, me: me, collider: collider,
+                                    collisionLayer: collisionLayer,
+                                    shapeOf: body.equals(other: me) ? ShapeOf.own() : ShapeOf.of(body: body), transform: at));
+}
+
+fn string stands(ref Physics<FakeBackend> p, Handle me, CollisionLayer collisionLayer, WorldTransform at) {
+    return refusedAs(r: addStaticBody(physics: ref p, grid: ZoneGrid.of(size: 64), me: me, collisionLayer: collisionLayer, transform: at));
+}
+
+// One static body of several colliders (physics.md § Decided, 2026-12-29, question 60).
+fn void staticBodies(ref Tally t) {
+    Assets<Model> models = kit();
+    Handle yard = Handle.of(slot: 1, generation: 1);
+    Handle floor = Handle.of(slot: 2, generation: 1);
+    Handle wall = Handle.of(slot: 3, generation: 1);
+    CollisionLayer one = CollisionLayer.of(number: 1);
+    CollisionLayer two = CollisionLayer.of(number: 2);
+
+    // The yard is the crate's place turned a quarter about Y, so what is 2 m along the world's -Z of it is 2 m along its
+    // own X. The floor is triangles, at half a metre up in the world, unturned.
+    Physics<FakeBackend> p = world();
+    p.useMatrix(matrix: arena());
+    WorldTransform there = crate();
+    there.rotateY(by: 1.5707964);
+    WorldTransform slab = crate();
+    slab.position = F32Vec3.of(x: -20.0, y: 1.5, z: -2.0);
+    slab.scale = F32Vec3.of(x: 2.0, y: 4.0, z: 6.0);
+    string why = stands(p: ref p, me: yard, collisionLayer: one, at: there);
+    if (why.isEmpty() && !(nearVec(a: p.solver().lastAt(), b: F32Vec3.of(x: 44.0, y: 1.0, z: 0.0))
+                           && sameTurn(a: p.solver().lastTurn(), b: there.rotation))) {
+        why = "made at " + shown(v: p.solver().lastAt()) + ", wanted (44, 1, 0), turned as its entity is";
+    }
+    if (why.isEmpty()) { why = joins(p: ref p, models: models, me: floor, body: yard, collider: drawn(shape: ColliderShape::TriangleMesh, slot: 7, mesh: 0), collisionLayer: two, at: slab); }
+    F32Vec3 sits = p.solver().lastPartAt();
+    if (why.isEmpty() && !nearVec(a: sits, b: F32Vec3.of(x: 2.0, y: 0.5, z: 0.0))) {
+        why = "its floor sits at " + shown(v: sits) + " in it, wanted (2, 0.5, 0)";
+    }
+    if (why.isEmpty() && !sameTurn(a: p.solver().lastPartTurn(), b: there.rotation.conjugate())) { why = "its floor not turned back a quarter in it"; }
+    if (why.isEmpty() && !nearVec(a: p.solver().lastShape().scale, b: slab.scale)) { why = "its floor not at its own scale"; }
+    if (why.isEmpty()) { why = joins(p: ref p, models: models, me: wall, body: yard, collider: Collider.make(), collisionLayer: two, at: crate()); }
+    string made = p.solver().said();
+    string want = "static body 1, triangles 1 of 9 indices and 7 vertices, shape 2 of body 1, shape 3 of body 1";
+    if (why.isEmpty() && !(made == want && p.bodies() == 1 && p.shapes() == 2)) { why = "asked `${made}`"; }
+    string held = p.solver().collisionLayerOf(id: 1);
+    if (why.isEmpty() && held != "in 1 meets 0,2") { why = "it is in " + held + ", wanted its own entity's collision layer"; }
+    t.verdict(name: "physics: a `StaticBody` is one static body at its entity's place, in its collision layer, and each collider below it a shape of it, where it sits in it, triangles and all",
+              why: why);
+
+    // Moved to another collision layer whole, by its own entity's send, and by no shape's.
+    moveCollisionLayer(physics: p, me: floor, collisionLayer: one);
+    moveCollisionLayer(physics: p, me: yard, collisionLayer: two);
+    string sent = p.solver().said();
+    t.verdict(name: "physics: a send of a `StaticBody`'s collision layer moves the one body, and one to a shape of it moves nothing",
+              why: sent == want + ", collision layer body 1: in 2 meets 1" ? "" : "asked `${sent}`");
+
+    // Its shapes lost one at a time, then it, its last shape with it; a hook run again asks nothing.
+    removeCollider(physics: p, me: wall);
+    isize left = p.shapes();
+    removeStaticBody(physics: p, me: yard);
+    removeStaticBody(physics: p, me: yard);
+    removeCollider(physics: p, me: floor);
+    string gone = p.solver().said();
+    string whyGone = gone == sent + ", remove shape 3 of body 1, remove body 1" && left == 1 && p.bodies() == 0 && p.shapes() == 0 ? "" : "asked `${gone}`";
+    Optional<uint32> kept = p.collisionLayerOf(who: yard);
+    if (whyGone.isEmpty() && kept.isSome()) { whyGone = "its collision layer is kept"; }
+    t.verdict(name: "physics: a collider lost takes its shape from its `StaticBody`, which stays, and a `StaticBody` lost removes one body and its shapes with it, once",
+              why: whyGone);
+
+    // Its own entity's collider: a row's add hooks run in their components' order, `Collider`'s first, `ShapeOf` saying it
+    // is its own entity's, so the body is made by whichever runs first, once.
+    Physics<FakeBackend> o = world();
+    o.useMatrix(matrix: arena());
+    string whyOwn = joins(p: ref o, models: models, me: yard, body: yard, collider: Collider.make(), collisionLayer: one, at: there);
+    if (whyOwn.isEmpty()) { whyOwn = stands(p: ref o, me: yard, collisionLayer: one, at: there); }
+    if (whyOwn.isEmpty()) { whyOwn = joins(p: ref o, models: models, me: wall, body: yard, collider: Collider.make(), collisionLayer: one, at: slab); }
+    string first = o.solver().said();
+    if (whyOwn.isEmpty() && !(first == "static body 1, shape 2 of body 1, shape 3 of body 1" && o.bodies() == 1)) { whyOwn = "asked `${first}`"; }
+    if (whyOwn.isEmpty() && o.solver().collisionLayerOf(id: 1) != "in 1 meets 0,2") { whyOwn = "it is in another collision layer than its entity's"; }
+    Physics<FakeBackend> after = world();
+    if (whyOwn.isEmpty()) { whyOwn = stands(p: ref after, me: yard, collisionLayer: CollisionLayer.make(), at: there); }
+    if (whyOwn.isEmpty()) { whyOwn = joins(p: ref after, models: models, me: yard, body: yard, collider: Collider.make(), collisionLayer: CollisionLayer.make(), at: there); }
+    string second = after.solver().said();
+    if (whyOwn.isEmpty() && !(second == "static body 1, shape 2 of body 1" && nearVec(a: after.solver().lastPartAt(), b: F32Vec3.zero())
+                              && sameTurn(a: after.solver().lastPartTurn(), b: F32Quat.identity()))) {
+        whyOwn = "its body made first, asked `${second}`, wanted its shape at the body's origin, unturned";
+    }
+    t.verdict(name: "physics: a `StaticBody`'s own collider is a shape of it at its origin, the body made once whichever of the two hooks runs first",
+              why: whyOwn);
+
+    // Refused by either hook: no room for the body, and a collision layer the matrix does not hold.
+    PhysicsSettings single = PhysicsSettings.make();
+    single.bodies = 1;
+    Result<Physics<FakeBackend>, PhysicsRefused> small = Physics::<FakeBackend>.make(settings: single);
+    string whyNo = "";
+    match (give small) {
+        case Ok(value: s): {
+            Physics<FakeBackend> full = give s;
+            whyNo = stands(p: ref full, me: yard, collisionLayer: CollisionLayer.make(), at: there);
+            string body = stands(p: ref full, me: floor, collisionLayer: CollisionLayer.make(), at: there);
+            string shape = joins(p: ref full, models: models, me: wall, body: wall, collider: Collider.make(), collisionLayer: CollisionLayer.make(), at: there);
+            string limit = "refused: " + PhysicsRefused::BodyLimit.message();
+            if (whyNo.isEmpty() && !(body == limit && shape == limit && full.bodies() == 1 && full.shapes() == 0)) { whyNo = "past its bodies said `${body}` and `${shape}`"; }
+        }
+        case Err(error: e): { whyNo = "the fake refused one body"; }
+    };
+    Physics<FakeBackend> plain = world();
+    string beyond = stands(p: ref plain, me: yard, collisionLayer: one, at: there);
+    string beyondToo = joins(p: ref plain, models: models, me: yard, body: yard, collider: Collider.make(), collisionLayer: one, at: there);
+    string layer = "refused: " + PhysicsRefused::CollisionLayer.message();
+    if (whyNo.isEmpty() && !(beyond == layer && beyondToo == layer && plain.solver().said().isEmpty())) { whyNo = "in no collision layer of the matrix said `${beyond}` and `${beyondToo}`"; }
+    t.verdict(name: "physics: a `StaticBody` past the bodies the backend holds, or in a collision layer the matrix does not hold, is refused by whichever hook runs first, nothing made",
+              why: whyNo);
+
+    PhysicsRefused many = PhysicsRefused::BodyShapes;
+    string says = many.message();
+    t.verdict(name: "physics: a body of more shapes than its backend can number is refused naming a body of its own as the fix",
+              why: says.contains(substring: "`\"StaticBody\": {}`") && says.contains(substring: "kinematic `Body`") ? "" : "says `${says}`");
+}
+
 fn void physicsTests(ref Tally t) {
     makeWorld(t: t);
     colliders(t: t);
@@ -1553,4 +1700,5 @@ fn void physicsTests(ref Tally t) {
     childBodies(t: t);
     pushes(t: t);
     collisionLayers(t: t);
+    staticBodies(t: t);
 }
