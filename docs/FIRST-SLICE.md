@@ -3282,12 +3282,23 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
     binutils or a fix of kama's. The FPS demo stands at 22,010. Green on `6dc8b00`, as Linux and Windows are throughout.
   - *A failed build's last lines* now follow its FAIL line, so CI's annotation carries them: Windows's reason could not
     be read without signing in.
-- **Not heard aloud yet.** Every level was checked on an output the tests drive by hand. Played once on this Mac, it waits
-  for the owner's word on a good moment.
+- **Played aloud on this Mac, 2026-12-29, at the owner's word:** a copy of `sounding`, its notes longer and spaced over
+  eleven seconds, since the fixture's own last 25 ms each. macOS's audio log shows the built-in speaker held for the
+  whole 11.4 s, with no overload. How it sounded is the owner's to say. `.scratch/heard/play.sh`, on this Mac alone, plays
+  it again.
+  - A window on macOS draws nothing yet (`@kama/gpu`'s GPU-11), so a run there with a window needs `--no-draw`, or ends
+    1 with *"no surface for this window on this system"*.
+  - Under `--no-draw` nothing holds a frame to the display: 690 frames went by in a fifth of a second. `--quit-after` then
+    says little about time, and a run of a stated length is ended by its process id.
 - **The next session starts here: a page that is not isolated,** which today plays a game in silence, since it shares no
   memory with the audio thread (audio.md § Decided, 2026-12-08, the page route).
   - *First:* pull every repository, and read CI on kyoten's newest commit. Read each job: GitHub gives this account's
     macOS jobs no runner for 15 minutes at a time and calls the run failed.
+    - Run `52564255480`, on `1b5f3a6`, is the first with this session's sound and the Windows box's models placed whole
+      (2026-12-28) together. Left with Linux's parts 2 and 3 and Windows's part 3 green, four jobs running, and macOS
+      given no runner. On the Mac, natively in debug, the merged code passed the engine's 2,152 cases and `sounding`'s 35.
+    - `.siblings` is behind `@kama/audio` (`1b89d32`, its tests and docs alone), `@kama/gpu` (`531e093`), `@kama/window`
+      (`9589f67`) and `@kama/jolt` (`70ede1b`): record them in the next commit that is not docs alone.
   - *Then, each test-first and pushed by itself:*
     1. **The tool writes a sounding game's second build,** the package's target adopted, `"AUDIO_WORKLET_INSTANCE":
        { "from": "@kama/audio" }`, and what leaves the game's `main` and its window out of it. Ask first how much of it a
