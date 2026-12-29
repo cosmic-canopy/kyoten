@@ -13,6 +13,7 @@
     "../kama-window": { "optional": false },
     "../kama-gpu": { "optional": false },
     "../kama-graphics": { "optional": false },
-    "../kama-jolt": { "optional": false }
+    "../kama-jolt": { "optional": false },
+    "../kama-audio": { "optional": false }
   }
 }

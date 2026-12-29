@@ -523,3 +523,13 @@ stay kyoten's.
     no output apart from saying that it cannot play what was asked (its AUD-56).
     - **A stopgap:** speakers plugged in later are heard from the next start. What replaces it is the package's own
       choosing and following of an output (its FEATURES.md, "Choosing the device, and following it").
+- **2026-12-28, built: `@kama/audio` in the engine's dependencies, under the local name `audiolib`,** its 0.2.0, the
+  first with what the engine's module asks of it: `NoOutput`, `decodeSamples` and `BusRecord`.
+  - **The module stays `kyoten::audio`,** as every document names it. kama refuses an `importsOnly` that names `audio`
+    where a module of the package and a dependency are both called so, and offers two ways out, renaming either. A local
+    name is one line of the manifest and the engine's own files' imports, where a renamed module is what every game's
+    records and code would spell.
+  - **A game with no sound carries none of it,** measured on the hello cube at `--release`: on the web 387,824 B of wasm
+    and 22,319 B of JS after brotli, to the byte what they were; natively 1,941,120 B before and after, with no symbol of
+    miniaudio's or of the package's and no audio framework linked. So nothing has to be left out by hand for a silent
+    game as long as its code names nothing of `kyoten::audio`.

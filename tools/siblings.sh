@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # tools/siblings.sh — the repositories kyoten builds beside, at the commits .siblings records (KYR-13;
-# web-and-native.md § Decided, 2026-12-08). The engine names @kama/graphics, @kama/gpu and @kama/window by version, and
-# physics_jolt @kama/jolt, and every project the workspace lists builds on their checkouts through the workspace's
-# overrides, kama_workspace.local.json, which `overrides` writes from the record (web-and-native.md § Decided,
+# web-and-native.md § Decided, 2026-12-08). The engine names @kama/graphics, @kama/gpu, @kama/window and @kama/audio by
+# version, and physics_jolt @kama/jolt, and every project the workspace lists builds on their checkouts through the
+# workspace's overrides, kama_workspace.local.json, which `overrides` writes from the record (web-and-native.md § Decided,
 # 2026-12-13). kama-gpu's third_party/ is where CI fetches wgpu-native and DXC. The example games are each their own
 # repository. A checkout here is whatever was last checked out, so the record says which commit of each CI builds.
 #
