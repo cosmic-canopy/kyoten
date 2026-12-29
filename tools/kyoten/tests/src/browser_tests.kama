@@ -12,7 +12,7 @@ import { core::println, std::collections::DynamicArray, std::fs::writeFile, std:
          std::path::parent, std::fmt::Parseable, std::fmt::ParseError, std::encoding::base64::decode as base64Decode,
          std::encoding::base64::DecodeError,
          Tally, Setup, Pick, Ran, erase, linesAfter, ranAs, check, toTheGame, heldFrame, FrameSeen, frameAt, bareBrowserLeg,
-         filedBrowserLeg, meshedBrowserLeg };
+         filedBrowserLeg, meshedBrowserLeg, install };
 
 export { browserTests, askBrowsers, scaleIn, written, clipped };
 
@@ -40,6 +40,13 @@ unsafe fn void browserTests(ref Tally t, ref Setup s, ref Pick p) {
     int64 code = listed.code();
     check(t: t, name: "spin: in a browser: tools/browsers.mjs names the browsers the page runs in",
           ok: listed.code() == 0 && count > 0, why: "exit ${code}, ${count} named: ${said}");
+    // Each installs its own game, as every fixture does, since its cases run in a process of their own, perhaps the first
+    // on a checkout: the install lends the game what kama last said of the engine (setup.kama), which it would else be
+    // asked again, minutes a fixture.
+    if (spin) { install(t: t, s: s, game: "spin"); }
+    if (bare) { install(t: t, s: s, game: "bare"); }
+    if (filed) { install(t: t, s: s, game: "filed"); }
+    if (meshed) { install(t: t, s: s, game: "meshed"); }
     foreach (const ref string browser in named.iterConst()) {
         string kind = askBrowsers(s: s, what: "kind", browser: browser);
         DynamicArray<string> flags = linesAfter(text: askBrowsers(s: s, what: "flags", browser: browser), prefix: "");
