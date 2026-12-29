@@ -18,7 +18,7 @@
 // - **A sound file is handed over once,** its samples moved, not copied, at its file's slot, with the first frame after it
 //   came in; the world keeps none of them.
 
-import { std::collections::DynamicArray, std::memory::replace, std::math::F32Vec3, Handle, Pose, WorldPlace, AskedSound, SoundAt,
+import { std::collections::DynamicArray, std::memory::replace, std::math::F32Vec3, Handle, Pose, WorldPlace, ZoneCoord, AskedSound, SoundAt,
          SoundQueue, SoundSamples };
 
 export { SoundFrame, SoundPlace, ListenerPlace, ArrivedSound };
@@ -33,11 +33,29 @@ type value SoundPlace {
         this.velocity = velocity;
     }
 
+    // At `place`, moving as it does from `before` to `after`, where it is as its step begins and as the next does, `rate`
+    // steps a second in a world of zones `metres` across.
+    public ctor moving(WorldPlace place, WorldPlace before, WorldPlace after, int32 metres, int32 rate) {
+        F32Vec3 crossed = zonesBetween(from: before.zone(), to: after.zone(), metres: metres);
+        F32Vec3 moved = after.position() - before.position();
+        this.place = place;
+        this.velocity = (crossed + moved) * cast<float32>(rate);
+    }
+
     // At `place`, not moving.
     public ctor still(WorldPlace place) {
         this.place = place;
         this.velocity = F32Vec3.zero();
     }
+}
+
+// From one zone's centre to another's, in metres. Whole zones first, so two places far from the origin and near each other
+// keep float32's precision.
+fn F32Vec3 zonesBetween(ZoneCoord from, ZoneCoord to, int32 metres) {
+    int64 across = cast<int64>(metres);
+    return F32Vec3.of(x: cast<float32>((cast<int64>(to.x) - cast<int64>(from.x)) * across),
+                      y: cast<float32>((cast<int64>(to.y) - cast<int64>(from.y)) * across),
+                      z: cast<float32>((cast<int64>(to.z) - cast<int64>(from.z)) * across));
 }
 
 // Where the listener is this frame and which way it faces, along its -Z with its head along its +Y, and how fast it

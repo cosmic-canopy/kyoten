@@ -1,0 +1,214 @@
+// The `sounds` and `buses` of a game's content (audio.md § Decided, 2026-12-28): each a record by its name, every layer's
+// kept lowest first, a name written twice in one layer refused; and a `SoundId` field, which a record writes as a sound's
+// name, lifted out of a component's trees and resolved to the sound's place among the game's, in the order of their names.
+
+import { Tally, MemorySource, kyoten::content::ContentSource, kyoten::content::LayerStack, kyoten::content::Content,
+         kyoten::content::NamedRecords, kyoten::content::Subtree, kyoten::content::LoadRefusals, kyoten::content::LiftedName,
+         kyoten::content::readContent, kyoten::content::layOver, kyoten::content::liftSound, kyoten::content::soundNamed,
+         kyoten::content::recordFile, kyoten::frame::SoundId, std::collections::DynamicArray, std::memory::Owned,
+         std::serialization::text::json::JsonValue, std::serialization::text::json::serializeJsonBuffer,
+         std::serialization::text::json::deserializeJsonBuffer };
+
+export { namedRecordsTests };
+
+@generate(Serializable, Deserializable)
+type value Trigger {
+    @field public SoundId shot = SoundId.none();
+    @field public float32 every = 1;
+    public default ctor make() { }
+}
+
+fn JsonValue parsed(const ref string text) {
+    Result<JsonValue, Owned<Error>> r = deserializeJsonBuffer::<JsonValue>(src: copy text, strict: true);
+    return match (give r) { case Ok(value: v): give v; case Err(error: e): panic(msg: "no JSON: " + text); };
+}
+
+fn string written(const ref JsonValue tree) {
+    Result<string, Owned<Error>> w = serializeJsonBuffer(v: tree);
+    return match (give w) { case Ok(value: s): give s; case Err(error: e): "?"; };
+}
+
+fn string lines(const ref LoadRefusals no) {
+    string all = "";
+    foreach (const ref string l in no.lines().iterConst()) { all = all + (all.isEmpty() ? "" : " | ") + l; }
+    return all;
+}
+
+fn void same(ref Tally t, const ref string name, const ref string got, const ref string want) {
+    t.verdict(name: name, why: got == want ? "" : "got `${got}`, want `${want}`");
+}
+
+// What a stack of the engine's `low` and the game's `high` reads as, each a records file's text.
+fn Content read(string low, string high, ref LoadRefusals no) {
+    LayerStack stack = LayerStack.make();
+    MemorySource engine = MemorySource.make(label: "engine");
+    engine.put(path: "base.records.json", text: low);
+    MemorySource game = MemorySource.make(label: "content");
+    game.put(path: "sound.records.json", text: high);
+    Owned<ContentSource> first = give engine;
+    Owned<ContentSource> second = give game;
+    stack.push(source: give first);
+    stack.push(source: give second);
+    return readContent(stack: stack, no: no);
+}
+
+// A section as `name: file tree, file tree; name: …`.
+fn string shown(const ref NamedRecords all) {
+    string made = "";
+    DynamicArray<string> names = all.names();
+    foreach (const ref string n in names.iterConst()) {
+        string trees = "";
+        foreach (const ref Subtree s in all.treesOf(name: n).iterConst()) {
+            trees = trees + (trees.isEmpty() ? "" : ", ") + s.subject() + " in " + s.file() + " " + written(tree: s.tree());
+        }
+        made = made + (made.isEmpty() ? "" : "; ") + n + ": " + trees;
+    }
+    return made;
+}
+
+fn void sectionCases(ref Tally t) {
+    LoadRefusals no = LoadRefusals.make();
+    Content c = read(low: "{ \"sounds\": { \"step\": { \"gain\": 0.5, \"note\": \"soft\" } }, \"buses\": { \"effects\": { \"gain\": 0.8 } } }",
+                     high: "{ \"sounds\": { \"shot\": { \"bus\": \"effects\" }, \"step\": { \"gain\": 0.25 } } }", no: no);
+    same(t: t, name: "Content: each sound is kept by its name, every layer's record of it, lowest first, without its `note`",
+         got: shown(all: c.sounds()) + lines(no: no),
+         want: "shot: sound `shot` in content/sound.records.json {\"bus\":\"effects\"}; step: sound `step` in engine/base.records.json {\"gain\":0.5}, sound `step` in content/sound.records.json {\"gain\":0.25}");
+    same(t: t, name: "Content: and each bus", got: shown(all: c.buses()),
+         want: "effects: bus `effects` in engine/base.records.json {\"gain\":0.8}");
+    same(t: t, name: "NamedRecords: a refusal of a value is named by the highest layer writing it, and of one no layer writes, by the highest layer",
+         got: c.sounds().fileOf(name: "step", key: "gain") + " " + c.sounds().fileOf(name: "shot", key: "gain") + " "
+              + c.buses().fileOf(name: "effects", key: "gain") + " " + c.sounds().fileOf(name: "gone", key: "gain") + ".",
+         want: "content/sound.records.json content/sound.records.json engine/base.records.json .");
+    Content none = Content.make();
+    isize sounds = none.sounds().count();
+    isize buses = none.buses().count();
+    same(t: t, name: "Content: a game that names no sound has none, and no bus", got: "${sounds} ${buses}", want: "0 0");
+}
+
+fn void sectionRefusals(ref Tally t) {
+    LoadRefusals no = LoadRefusals.make();
+    Content c = read(low: "{ }",
+                     high: "{ \"sounds\": { \"flat\": 3, \"\": { }, \"noted\": { \"note\": 3 }, \"good\": { } }, \"buses\": { \"loud\": \"yes\" } }",
+                     no: no);
+    same(t: t, name: "Content: a sound or a bus that is no object, one with no name, and a `note` that is no string are refused, and the rest kept",
+         got: lines(no: no) + " > " + shown(all: c.sounds()) + shown(all: c.buses()),
+         want: "content/sound.records.json: a sound has an empty name: a component names it by the key it is written under"
+               + " | content/sound.records.json: sound `flat` is 3, and a sound is written as an object of its settings"
+               + " | content/sound.records.json: sound `noted`: `note` is 3, and a note is a string"
+               + " | content/sound.records.json: bus `loud` is \"yes\", and a bus is written as an object of its settings"
+               + " > good: sound `good` in content/sound.records.json {}"
+               + "; noted: sound `noted` in content/sound.records.json {}");
+    LoadRefusals twice = LoadRefusals.make();
+    LayerStack stack = LayerStack.make();
+    MemorySource game = MemorySource.make(label: "content");
+    game.put(path: "a.records.json", text: "{ \"sounds\": { \"step\": { \"gain\": 1 } }, \"buses\": { \"effects\": { } } }");
+    game.put(path: "b.records.json", text: "{ \"sounds\": { \"step\": { \"gain\": 2 } }, \"buses\": { \"effects\": { } } }");
+    Owned<ContentSource> only = give game;
+    stack.push(source: give only);
+    Content d = readContent(stack: stack, no: twice);
+    same(t: t, name: "Content: a sound or a bus written twice in one content layer is refused, and the first kept",
+         got: lines(no: twice) + " > " + shown(all: d.sounds()),
+         want: "content/b.records.json: sound `step` is in content/a.records.json too: one content layer holds a key once"
+               + " | content/b.records.json: bus `effects` is in content/a.records.json too: one content layer holds a key once"
+               + " > step: sound `step` in content/a.records.json {\"gain\":1}");
+}
+
+fn Subtree heroTree(const ref string text) {
+    return Subtree.of(file: "content/hero.records.json", subject: "prefab `hero`", tree: parsed(text: text));
+}
+
+fn void liftCases(ref Tally t) {
+    DynamicArray<Subtree> trees = DynamicArray.empty();
+    trees.add(item: heroTree(text: "{ \"shot\": \"pop\", \"every\": 2 }"));
+    trees.add(item: heroTree(text: "{ \"every\": 3 }"));
+    trees.add(item: Subtree.of(file: "content/scenes/yard/zone.0.0.records.json", subject: "placement `boss`",
+                               tree: parsed(text: "{ \"shot\": \"boom\" }")));
+    LoadRefusals no = LoadRefusals.make();
+    LiftedName n = liftSound(trees: trees, key: "shot", component: "Trigger", whole: false, no: no);
+    same(t: t, name: "liftSound: a sound's name is the highest layer's that writes it, with that tree's file and its field as a refusal names it",
+         got: n.name() + ", " + n.said() + ", " + n.file(),
+         want: "boom, placement `boss`, `Trigger`: `shot`, content/scenes/yard/zone.0.0.records.json");
+    Trigger g = Trigger.make();
+    layOver::<Trigger>(into: g, trees: trees, component: "Trigger", no: no);
+    bool noSound = g.shot == SoundId.none();
+    t.verdict(name: "liftSound: the strict reader merges the rest, the field naming no sound",
+              why: noSound && g.every == 3 && !no.any() ? "" : "refused: " + lines(no: no));
+
+    DynamicArray<Subtree> whole = DynamicArray.empty();
+    whole.add(item: heroTree(text: "{ \"every\": 2 }"));
+    LiftedName none = liftSound(trees: whole, key: "shot", component: "Trigger", whole: true, no: no);
+    same(t: t, name: "liftSound: a component read whole holds none where its first record leaves the field out",
+         got: written(tree: whole[0].tree()) + (none.isNone() ? "" : none.name()), want: "{\"every\":2,\"shot\":{\"slot\":4294967295}}");
+}
+
+// What lifting `shot` out of `text` refuses.
+fn string liftedFrom(const ref string text) {
+    DynamicArray<Subtree> trees = DynamicArray.empty();
+    trees.add(item: heroTree(text: text));
+    LoadRefusals no = LoadRefusals.make();
+    LiftedName n = liftSound(trees: trees, key: "shot", component: "Trigger", whole: false, no: no);
+    return lines(no: no) + (n.isNone() ? "" : " lifted " + n.name());
+}
+
+fn void liftRefusals(ref Tally t) {
+    same(t: t, name: "liftSound: a value that is no name is refused, naming its file and subject, and lifts none",
+         got: liftedFrom(text: "{ \"shot\": 3 }"),
+         want: "content/hero.records.json: prefab `hero`, `Trigger`: `shot` holds a sound, written as its name in the records' `sounds`, and it is 3");
+    same(t: t, name: "liftSound: and a sound's slot, which a record never writes", got: liftedFrom(text: "{ \"shot\": { \"slot\": 2 } }"),
+         want: "content/hero.records.json: prefab `hero`, `Trigger`: `shot` holds a sound, written as its name in the records' `sounds`, and it is {\"slot\":2}");
+    same(t: t, name: "liftSound: an empty name is refused", got: liftedFrom(text: "{ \"shot\": \"\" }"),
+         want: "content/hero.records.json: prefab `hero`, `Trigger`: `shot` is an empty name, which names no sound: write a sound's name in the records' `sounds`, or leave the field out to name none");
+}
+
+// The slot `name` resolves to in a game with the sounds of `records`, and what is refused.
+fn string resolved(const ref string name, string records) {
+    LoadRefusals no = LoadRefusals.make();
+    Content c = read(low: "{ }", high: give records, no: no);
+    LiftedName lifted = name.isEmpty() ? LiftedName.none()
+        : LiftedName.of(name: copy name, file: "content/hero.records.json", subject: "prefab `hero`",
+                        said: "prefab `hero`, `Trigger`: `shot`");
+    uint32 slot = soundNamed(sounds: c.sounds(), lifted: lifted, no: no).slot();
+    return "${slot} " + lines(no: no);
+}
+
+fn void nameCases(ref Tally t) {
+    string three = "{ \"sounds\": { \"step\": { }, \"boom\": { }, \"pop\": { } } }";
+    same(t: t, name: "soundNamed: a sound's id is its place among the game's sounds, in the order of their names",
+         got: resolved(name: "boom", records: copy three) + resolved(name: "pop", records: copy three) + resolved(name: "step", records: copy three),
+         want: "0 1 2 ");
+    same(t: t, name: "soundNamed: a field no layer writes names no sound", got: resolved(name: "", records: copy three), want: "4294967295 ");
+    same(t: t, name: "soundNamed: a misspelt sound is refused where it was written, naming the game's",
+         got: resolved(name: "bom", records: copy three),
+         want: "4294967295 content/hero.records.json: prefab `hero`, `Trigger`: `shot` names `bom`, which is no sound of the game's: its sounds are `boom`, `pop` and `step`");
+    same(t: t, name: "soundNamed: and the one sound of a game with one", got: resolved(name: "bom", records: "{ \"sounds\": { \"boom\": { } } }"),
+         want: "4294967295 content/hero.records.json: prefab `hero`, `Trigger`: `shot` names `bom`, which is no sound of the game's: its one sound is `boom`");
+    same(t: t, name: "soundNamed: and in a game that names none, where a sound is described",
+         got: resolved(name: "boom", records: "{ }"),
+         want: "4294967295 content/hero.records.json: prefab `hero`, `Trigger`: `shot` names `boom`, and the game's records describe no sound: describe it under `sounds` in a records file");
+}
+
+// What naming the file `path` for a sound's variation gives.
+fn string fileNamed(const ref string path) {
+    LoadRefusals no = LoadRefusals.make();
+    Content c = read(low: "{ \"sounds\": { \"boom\": { \"variations\": [] } } }", high: "{ \"sounds\": { \"boom\": { \"gain\": 1 } } }", no: no);
+    LiftedName n = recordFile(records: c.sounds(), name: "boom", key: "variations", path: path, no: no);
+    return (n.isNone() ? "none" : n.name() + " from " + n.said() + " in " + n.file()) + (no.any() ? " " : "") + lines(no: no);
+}
+
+fn void fileCases(ref Tally t) {
+    same(t: t, name: "recordFile: a file a sound names is said as its record names it, in the file that names it",
+         got: fileNamed(path: "sounds/boom.wav"), want: "sounds/boom.wav from sound `boom`: `variations` in engine/base.records.json");
+    same(t: t, name: "recordFile: an empty path is refused", got: fileNamed(path: ""),
+         want: "none engine/base.records.json: sound `boom`: `variations` names an empty path, which names no file: write the path of a file inside the content folder (\"sounds/step.wav\")");
+    same(t: t, name: "recordFile: a path of the wrong form is refused in assetPathRefusal's words", got: fileNamed(path: "../boom.wav"),
+         want: "none engine/base.records.json: sound `boom`: `variations` names `../boom.wav`, which has a `.` or `..` folder: write the path itself");
+}
+
+fn void namedRecordsTests(ref Tally t) {
+    sectionCases(t: t);
+    sectionRefusals(t: t);
+    liftCases(t: t);
+    liftRefusals(t: t);
+    nameCases(t: t);
+    fileCases(t: t);
+}

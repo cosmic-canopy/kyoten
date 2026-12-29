@@ -4,7 +4,7 @@
 
 import { std::collections::DynamicArray, std::math::F32Vec3, std::math::F32Quat, Tally, kyoten::frame::Handle, kyoten::frame::SoundId,
          kyoten::frame::PlaySound, kyoten::frame::SoundQueue, kyoten::frame::AskedSound, kyoten::frame::SoundFrame,
-         kyoten::frame::SoundPlace, kyoten::frame::ListenerPlace, kyoten::frame::SoundSamples, kyoten::frame::WorldPlace,
+         kyoten::frame::SoundPlace, kyoten::frame::SoundFiles, kyoten::frame::ListenerPlace, kyoten::frame::SoundSamples, kyoten::frame::WorldPlace,
          kyoten::frame::RelativePlace, kyoten::frame::ZoneCoord, kyoten::frame::Pose };
 
 export { soundFrameTests };
@@ -132,7 +132,54 @@ fn string earsText(const ref ListenerPlace l) {
     return "${zone},${x} v${v}";
 }
 
+// A place's velocity as text, each axis.
+fn string moves(SoundPlace p) {
+    float32 x = p.velocity.x;
+    float32 y = p.velocity.y;
+    float32 z = p.velocity.z;
+    return placed(p: Optional::Some(value: SoundPlace.still(place: p.place))) + " at ${x} ${y} ${z}";
+}
+
+fn void movingCases(ref Tally t) {
+    WorldPlace before = WorldPlace.make(zone: ZoneCoord.of(x: 1000000, y: 5, z: -3),
+                                        own: RelativePlace.of(position: F32Vec3.of(x: 63.5, y: -1.0, z: 0.0), rotation: F32Quat.identity(), scale: F32Vec3.one()));
+    WorldPlace after = WorldPlace.make(zone: ZoneCoord.of(x: 1000001, y: 4, z: -3),
+                                       own: RelativePlace.of(position: F32Vec3.of(x: -64.0, y: 126.75, z: 0.5), rotation: F32Quat.identity(), scale: F32Vec3.one()));
+    same(t: t, name: "SoundPlace: one that moves is where it is, its velocity how far its step takes it, across zones, by the steps in a second",
+         got: moves(p: SoundPlace.moving(place: at(zone: 7, x: 2.0), before: before, after: after, metres: 128, rate: 60)), want: "7,2 at 30 -15 30");
+    same(t: t, name: "SoundPlace: and one its step leaves where it was has none",
+         got: moves(p: SoundPlace.moving(place: before, before: after, after: after, metres: 128, rate: 60)), want: "1000000,63.5 at 0 0 0");
+}
+
+// The files of sound `slot`, by their slots.
+fn string filesOf(const ref SoundFiles f, SoundId sound) {
+    DynamicArray<uint32> slots = f.of(sound: sound);
+    string made = "";
+    foreach (uint32 s in slots) { made = made + "${s} "; }
+    return made;
+}
+
+fn void filesCases(ref Tally t) {
+    SoundFiles f = SoundFiles.empty();
+    f.addSound();
+    f.addFile(slot: 7);
+    f.addFile(slot: 3);
+    f.addFile(slot: 7);
+    f.addSound();
+    f.addSound();
+    f.addFile(slot: 7);
+    isize count = f.sounds();
+    same(t: t, name: "SoundFiles: each sound's files, in the order its record lists them, one named twice once",
+         got: "${count}: " + filesOf(f: f, sound: id(slot: 0)) + "| " + filesOf(f: f, sound: id(slot: 1)) + "| " + filesOf(f: f, sound: id(slot: 2)),
+         want: "3: 7 3 | | 7 ");
+    SoundFiles none = SoundFiles.empty();
+    same(t: t, name: "SoundFiles: none for the id that names no sound, or for a sound the game has not",
+         got: filesOf(f: f, sound: SoundId.none()) + filesOf(f: f, sound: id(slot: 3)) + filesOf(f: none, sound: id(slot: 0)), want: "");
+}
+
 unsafe fn void soundFrameTests(ref Tally t) {
+    movingCases(t: t);
+    filesCases(t: t);
     askedCases(t: t);
     handedCases(t: t);
 }

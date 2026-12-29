@@ -24,6 +24,8 @@
 // - **The world record is laid over each world component layer by layer, field by field,** as a prefab is over an
 //   entity's components (rendering.md § Decided, 2026-12-04): `"world": { "Environment": { … } }`, by either spelling,
 //   `note` its own key. Which keys name a world component, the generated half says.
+// - **The sounds and the buses are laid over layer by layer, record by record and field by field,** by name (audio.md
+//   § Decided, 2026-12-28), so a content layer turns one bus down. Each is kept as its tree (`NamedRecords`).
 // - **The first scene** is the one `app.firstScene` names, else the only folder under `scenes/`. Its zone files hold its
 //   placements. Only the zone at the origin, one layer `main` and no layer groups are built yet (KYR-61), so anything
 //   else is refused, in the same words the `kyoten` tool uses at build.
@@ -33,9 +35,9 @@
 import { std::collections::DynamicArray, std::collections::SortedMap, std::io::IoError, std::memory::Owned,
          std::serialization::text::json::JsonValue, kyoten::records::BindingRecord, kyoten::records::InputRecord,
          kyoten::records::SceneRecord, kyoten::frame::FileReader, kyoten::frame::Appears, ContentSource, ContentFile,
-         ZoneFile, PlacementRecord, subtreeText, mergeText, readTree };
+         ZoneFile, PlacementRecord, NamedRecords, subtreeText, mergeText, readTree };
 
-export { LoadRefusals, LayerStack, Subtree, Placement, Content, readContent, readScene, addPrefab, notMainLayer,
+export { LoadRefusals, LayerStack, Subtree, Placement, Content, readContent, readScene, addPrefab, addSounds, nextSoundLayer, notMainLayer,
          appearsProblem, componentList, listed, subjectOf, parentOf, rootOf };
 
 // What a read refused, each as `<file>: <what>`. A line already there is not added again, so a refusal met once per
@@ -189,7 +191,11 @@ type resource Content {
     // The world record, every layer's keys and their values in reading order, lowest layer first.
     DynamicArray<string> worldKeys = DynamicArray.empty();
     DynamicArray<Subtree> worldValues = DynamicArray.empty();
+    NamedRecords soundSet = NamedRecords.of(kind: "sound");
+    NamedRecords busSet = NamedRecords.of(kind: "bus");
 
+    friend addSounds[soundSet, busSet];
+    friend nextSoundLayer[soundSet, busSet];
     friend readContent[titleSet, widthSet, heightSet, assetHostSet, assetTriesSet, assetApartSet, bindingsSet, inputSet, startSet, startFileSet, worldKeys, worldValues];
     friend addPrefab[prefabTrees, addChildren];
     friend fillScene[sceneName, placementList, zoneSizeSet, layerAppearsSet];
@@ -267,6 +273,10 @@ type resource Content {
     public const fn const ref SortedMap<string, BindingRecord> bindings() { return this.bindingsSet; }
     // The input record, every layer's laid over the ones below it, part by part.
     public const fn const ref InputRecord input() { return this.inputSet; }
+
+    // The game's sounds and its buses, each layer's records of each by its name.
+    public const fn const ref NamedRecords sounds() { return this.soundSet; }
+    public const fn const ref NamedRecords buses() { return this.busSet; }
 
     // The first scene, or "" when there is none.
     public const fn const ref string scene() { return this.sceneName; }
@@ -894,6 +904,17 @@ fn void addPrefab(ref Content into, const ref string prefab, const ref JsonValue
     into.addChildren(path: prefab, tree: tree, file: file, no: no);
 }
 
+// One content file's sounds and buses, laid above what the layers below its own wrote; and `nextSoundLayer`, called before
+// a layer's first file: what `readContent` does and the `kyoten` tool does at build, as `addPrefab`.
+fn void addSounds(ref Content into, const ref ContentFile from, const ref string file, ref LoadRefusals no) {
+    foreach (string s in from.sounds()) { into.soundSet.add(name: s, tree: from.sounds().getRef(key: s), file: file, no: no); }
+    foreach (string b in from.buses()) { into.busSet.add(name: b, tree: from.buses().getRef(key: b), file: file, no: no); }
+}
+fn void nextSoundLayer(ref Content into) {
+    into.soundSet.nextLayer();
+    into.busSet.nextLayer();
+}
+
 // Every content file of every layer, lowest first, and the first scene's placements.
 fn Content readContent(const ref LayerStack stack, ref LoadRefusals no) {
     Content c = Content.make();
@@ -906,6 +927,7 @@ fn Content readContent(const ref LayerStack stack, ref LoadRefusals no) {
         SortedMap<string, string> writtenHere = SortedMap.empty();
         SortedMap<string, string> boundHere = SortedMap.empty();
         SortedMap<string, string> worldHere = SortedMap.empty();
+        nextSoundLayer(into: c);
         foreach (const ref string path in files.iterConst()) {
             if (path.startsWith(prefix: "scenes/")) { continue; }
             string file = label + "/" + path;
@@ -1015,6 +1037,7 @@ fn Content readContent(const ref LayerStack stack, ref LoadRefusals no) {
                 writtenHere.put(key: copy p, value: copy file);
                 addPrefab(into: c, prefab: p, tree: cf.prefabs().getRef(key: p), file: file, no: no);
             }
+            addSounds(into: c, from: cf, file: file, no: no);
             foreach (string w in cf.world()) {
                 if (w == "note") { continue; }
                 if (worldHere.contains(key: w)) {

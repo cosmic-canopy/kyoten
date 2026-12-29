@@ -1,0 +1,131 @@
+// kyoten::audio::GameSounds read from a game's records (audio.md § Decided, 2026-12-28): each sound and bus laid layer over
+// layer through the package's own strict reader, a sound heard from its place unless its record says not; and what is wrong
+// between them, a bus that is not there, a circle of parents, a sound with no file, told as data for the loader and the
+// tool to refuse in the same words.
+
+import { Tally, kyoten::audio::GameSounds, kyoten::audio::SoundProblem, kyoten::frame::SoundFiles, kyoten::frame::SoundId, audiolib::sound::SoundOptions, std::collections::DynamicArray, std::memory::Owned,
+         std::serialization::text::json::JsonValue, std::serialization::text::json::deserializeJsonBuffer };
+
+export { gameSoundsTests };
+
+fn JsonValue parsed(const ref string text) {
+    Result<JsonValue, Owned<Error>> r = deserializeJsonBuffer::<JsonValue>(src: copy text, strict: true);
+    return match (give r) { case Ok(value: v): give v; case Err(error: e): panic(msg: "no JSON: " + text); };
+}
+
+fn void same(ref Tally t, const ref string name, const ref string got, const ref string want) {
+    t.verdict(name: name, why: got == want ? "" : "got `${got}`, want `${want}`");
+}
+
+// Sound `index` as its level, its bus, whether it is heard from its place, and its files by weight.
+fn string sound(const ref GameSounds g, isize index) {
+    SoundOptions o = match (g.soundAt(index: index).options()) { case Ok(value: x): x; case Err(error: e): panic(msg: "no options"); };
+    int32 gain = cast<int32>(o.gain * 100.0);
+    bool placed = o.placed;
+    string made = g.soundName(index: index) + " ${gain} on `" + g.soundAt(index: index).bus() + "`" + (placed ? " placed" : "");
+    isize i = 0;
+    while (i < g.soundAt(index: index).variations()) {
+        int32 w = cast<int32>(g.soundAt(index: index).variationWeight(index: i));
+        made = made + " " + g.soundAt(index: index).variationName(index: i) + "x${w}";
+        i = i + 1;
+    }
+    return made;
+}
+
+fn void laid(ref Tally t) {
+    GameSounds g = GameSounds.make();
+    string why = g.laySound(name: "boom", tree: parsed(text: "{ \"gain\": 0.5, \"bus\": \"effects\", \"variations\": [ { \"name\": \"a.wav\" }, { \"name\": \"b.wav\", \"weight\": 3 } ] }"));
+    why = why + g.laySound(name: "boom", tree: parsed(text: "{ \"gain\": 0.25 }"));
+    why = why + g.laySound(name: "click", tree: parsed(text: "{ \"placed\": false }"));
+    isize count = g.sounds();
+    same(t: t, name: "GameSounds: a layer's record of a sound is laid over the ones below it, setting what it writes",
+         got: "${count} " + sound(g: g, index: 0) + why, want: "2 boom 25 on `effects` placed a.wavx1 b.wavx3");
+    same(t: t, name: "GameSounds: a sound is heard from its place unless its record says not", got: sound(g: g, index: 1), want: "click 100 on ``");
+    string busWhy = g.layBus(name: "effects", tree: parsed(text: "{ \"gain\": 0.5, \"parent\": \"master\" }"));
+    busWhy = busWhy + g.layBus(name: "effects", tree: parsed(text: "{ \"gain\": 0.25 }"));
+    isize buses = g.buses();
+    int32 level = cast<int32>(g.busAt(index: 0).options().gain * 100.0);
+    same(t: t, name: "GameSounds: and a bus's", got: "${buses} " + g.busName(index: 0) + " ${level} into " + g.busAt(index: 0).parent() + busWhy,
+         want: "1 effects 25 into master");
+    string typo = g.laySound(name: "click", tree: parsed(text: "{ \"gian\": 1 }"));
+    string wrong = g.layBus(name: "effects", tree: parsed(text: "{ \"gain\": \"loud\" }"));
+    int32 kept = cast<int32>(g.busAt(index: 0).options().gain * 100.0);
+    same(t: t, name: "GameSounds: a setting misspelt, or of the wrong kind, is told in the strict reader's words, and what was laid is kept",
+         got: typo + "; " + wrong + "; ${kept}", want: "unknown field `gian`; type mismatch at `gain`; 25");
+}
+
+// A game's sounds and buses, `sounds` and `buses` each an object of records by name.
+fn GameSounds gameOf(const ref string sounds, const ref string buses) {
+    GameSounds g = GameSounds.make();
+    JsonValue s = parsed(text: sounds);
+    JsonValue b = parsed(text: buses);
+    match (s) { case Object(members: m): { foreach (string n in m) { string w = g.laySound(name: n, tree: m.getRef(key: n)); } } case _: { } };
+    match (b) { case Object(members: m): { foreach (string n in m) { string w = g.layBus(name: n, tree: m.getRef(key: n)); } } case _: { } };
+    return give g;
+}
+
+// What is wrong with a game's sounds and buses, each as `bus effects.parent: words`.
+fn string wrongWith(const ref string sounds, const ref string buses) {
+    GameSounds g = gameOf(sounds: sounds, buses: buses);
+    DynamicArray<SoundProblem> all = g.problems();
+    string made = "";
+    foreach (const ref SoundProblem p in all.iterConst()) {
+        made = made + (made.isEmpty() ? "" : " | ") + (p.ofBus() ? "bus " : "sound ") + p.name() + "." + p.key() + ": " + p.what();
+    }
+    return made;
+}
+
+comptime string FILE = "\"variations\": [ { \"name\": \"a.wav\" } ]";
+
+fn void problems(ref Tally t) {
+    same(t: t, name: "GameSounds: nothing is wrong with a sound on a bus going into another, or on the master, or with no bus",
+         got: wrongWith(sounds: "{ \"a\": { \"bus\": \"steps\", " + FILE + " }, \"b\": { \"bus\": \"master\", " + FILE + " }, \"c\": { " + FILE + " } }",
+                        buses: "{ \"effects\": { }, \"master\": { \"gain\": 0.5 }, \"steps\": { \"parent\": \"effects\" } }"), want: "");
+    same(t: t, name: "GameSounds: a sound on a bus the game has not is told, naming the ones it has",
+         got: wrongWith(sounds: "{ \"a\": { \"bus\": \"efects\", " + FILE + " } }", buses: "{ \"effects\": { }, \"music\": { } }"),
+         want: "sound a.bus: sound `a` goes to the bus `efects`, which is no bus of the game's: its buses are `effects`, `master` and `music`");
+    same(t: t, name: "GameSounds: and in a game that names no bus, where to name one",
+         got: wrongWith(sounds: "{ \"a\": { \"bus\": \"effects\", " + FILE + " } }", buses: "{ }"),
+         want: "sound a.bus: sound `a` goes to the bus `effects`, which is no bus of the game's: its one bus is `master`, and others are named under `buses` in a records file");
+    same(t: t, name: "GameSounds: a bus going into one the game has not is told",
+         got: wrongWith(sounds: "{ }", buses: "{ \"steps\": { \"parent\": \"efects\" }, \"effects\": { } }"),
+         want: "bus steps.parent: bus `steps` goes into the bus `efects`, which is no bus of the game's: its buses are `effects`, `master` and `steps`");
+    same(t: t, name: "GameSounds: a circle of buses is told once, naming each",
+         got: wrongWith(sounds: "{ }", buses: "{ \"a\": { \"parent\": \"c\" }, \"b\": { \"parent\": \"a\" }, \"c\": { \"parent\": \"b\" }, \"d\": { \"parent\": \"a\" } }"),
+         want: "bus a.parent: the buses `a`, `c` and `b` each go into the next and the last into the first, so none is heard: give one of them a parent nearer `master`");
+    same(t: t, name: "GameSounds: and a bus that goes into itself", got: wrongWith(sounds: "{ }", buses: "{ \"a\": { \"parent\": \"a\" } }"),
+         want: "bus a.parent: bus `a` goes into itself, so it is not heard: leave `parent` out for it to go into `master`");
+    same(t: t, name: "GameSounds: the master naming a parent is told", got: wrongWith(sounds: "{ }", buses: "{ \"effects\": { \"parent\": \"master\" }, \"master\": { \"parent\": \"effects\" } }"),
+         want: "bus master.parent: bus `master` goes into the bus `effects`, and `master` is the one every other ends in: leave its `parent` out");
+    same(t: t, name: "GameSounds: a sound that lists no file is told", got: wrongWith(sounds: "{ \"a\": { } }", buses: "{ }"),
+         want: "sound a.variations: sound `a` lists no `variations`, so it plays nothing: name each of its files, as `{ \"name\": \"sounds/step.wav\" }`");
+    same(t: t, name: "GameSounds: a curve by a game parameter is told, as none is built yet",
+         got: wrongWith(sounds: "{ \"a\": { " + FILE + ", \"gainCurves\": [ { \"parameter\": \"speed\", \"points\": [] } ] }, \"b\": { " + FILE + ", \"pitchCurves\": [ { \"parameter\": \"speed\", \"points\": [] } ] } }",
+                        buses: "{ }"),
+         want: "sound a.gainCurves: sound `a` has `gainCurves` by the game parameter `speed`, and game parameters are not built yet: leave `gainCurves` out"
+               + " | sound b.pitchCurves: sound `b` has `pitchCurves` by the game parameter `speed`, and game parameters are not built yet: leave `pitchCurves` out");
+}
+
+// Each sound's files' slots, as the world is handed them.
+fn void files(ref Tally t) {
+    GameSounds g = gameOf(sounds: "{ \"boom\": { \"variations\": [ { \"name\": \"b.wav\" }, { \"name\": \"a.wav\" }, { \"name\": \"b.wav\" } ] }, \"click\": { }, \"step\": { \"variations\": [ { \"name\": \"a.wav\" }, { \"name\": \"gone.wav\" } ] } }",
+                          buses: "{ }");
+    g.addFile(slot: 12, path: "a.wav");
+    g.addFile(slot: 40, path: "b.wav");
+    SoundFiles f = g.files();
+    string made = "";
+    isize n = 0;
+    while (n < f.sounds()) {
+        DynamicArray<uint32> slots = f.of(sound: SoundId.at(slot: cast<uint32>(n)));
+        foreach (uint32 s in slots) { made = made + "${s} "; }
+        made = made + "| ";
+        n = n + 1;
+    }
+    same(t: t, name: "GameSounds: each sound's files by its `SoundId`, for the world, each where the stack has it", got: made, want: "40 12 | | 12 | ");
+}
+
+fn void gameSoundsTests(ref Tally t) {
+    laid(t: t);
+    files(t: t);
+    problems(t: t);
+}

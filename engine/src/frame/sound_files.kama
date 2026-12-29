@@ -1,0 +1,51 @@
+// kyoten::frame::SoundFiles — which files each of a game's sounds plays (audio.md § Decided, 2026-12-28), as the world is
+// handed it: a row that names a sound needs that sound's files before it appears, as it needs a mesh's.
+//
+// - **By `SoundId`, each file by its slot** in the stack's asset table, in the order the sound's record lists them, one
+//   named twice once.
+// - **It names no audio library,** so the world, which reads it, links none: `kyoten::audio`'s `GameSounds` makes it from
+//   the records.
+
+import { std::collections::DynamicArray, SoundId };
+
+export { SoundFiles };
+
+type resource SoundFiles {
+    // Every sound's slots, one sound after another, and where each sound's begin.
+    DynamicArray<uint32> slots = DynamicArray.empty();
+    DynamicArray<isize> starts = DynamicArray.empty();
+
+    // Of a game with no sound.
+    public default ctor empty() { }
+
+    // The next `SoundId`'s sound, with no file yet.
+    public fn void addSound() { this.starts.add(item: this.slots.length()); }
+
+    // A file of the sound last added, at `slot`.
+    public fn void addFile(uint32 slot) {
+        assert(cond: this.starts.length() > 0, msg: "a file is added to a sound");
+        isize i = this.starts[this.starts.length() - 1];
+        while (i < this.slots.length()) {
+            if (this.slots[i] == slot) { return; }
+            i = i + 1;
+        }
+        this.slots.add(item: slot);
+    }
+
+    // How many sounds the game has.
+    public const fn isize sounds() { return this.starts.length(); }
+
+    // The slots of `sound`'s files: none for the id that names no sound.
+    public const fn DynamicArray<uint32> of(SoundId sound) {
+        DynamicArray<uint32> found = DynamicArray.empty();
+        if (cast<int64>(sound.slot()) >= cast<int64>(this.starts.length())) { return found; }
+        isize n = cast<isize>(sound.slot());
+        isize end = n + 1 < this.starts.length() ? this.starts[n + 1] : this.slots.length();
+        isize i = this.starts[n];
+        while (i < end) {
+            found.add(item: this.slots[i]);
+            i = i + 1;
+        }
+        return found;
+    }
+}

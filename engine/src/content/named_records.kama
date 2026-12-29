@@ -1,0 +1,141 @@
+// A game's sounds and its buses as its content names them (audio.md § Decided, 2026-12-28): the `sounds` and `buses` of its
+// records files, each record a JSON object by its name, every layer's laid over the ones below it field by field.
+//
+// - **What a record holds is the audio module's to read** (`kyoten::audio`'s `GameSounds`), so here each is kept as its
+//   tree, with its file for a refusal, as a prefab's is. The tool and the loader both read them through this, so the two
+//   refuse in the same words.
+// - **A sound's id is its place among the game's sounds in the order of their names,** `soundNamed`, the same on every
+//   run, peer and replay of one stack.
+// - **Within one layer a name is written once,** and `note` is a record's own key, as every record kind's is.
+
+import { std::collections::DynamicArray, std::collections::SortedMap, std::serialization::text::json::JsonValue,
+         kyoten::frame::SoundId, Subtree, LoadRefusals, LiftedName, assetPathRefusal, listed, subtreeText, without };
+
+export { NamedRecords, soundNamed, recordFile, refuseUnbuiltSounds };
+
+type resource NamedRecords {
+    // What a refusal calls one: "sound" or "bus".
+    string kindName;
+    SortedMap<string, DynamicArray<Subtree>> trees = SortedMap.empty();
+    // The file of each name the layer being read has written.
+    SortedMap<string, string> writtenHere = SortedMap.empty();
+
+    public ctor of(string kind) { this.kindName = give kind; }
+
+    // The layer above the last is read next.
+    public fn void nextLayer() { this.writtenHere = SortedMap.empty(); }
+
+    // The record `name` of this layer, in `file`, laid above what the layers below it wrote. Refused, and left out: one
+    // with no name, one this layer has written already, and one that is no object. A `note` is taken out of it.
+    public fn void add(const ref string name, const ref JsonValue tree, const ref string file, ref LoadRefusals no) {
+        if (name.isEmpty()) {
+            string kind = copy this.kindName;
+            no.add(where: file, what: "a ${kind} has an empty name: a component names it by the key it is written under");
+            return;
+        }
+        string subject = this.kindName + " `" + name + "`";
+        if (this.writtenHere.contains(key: name)) {
+            no.add(where: file, what: subject + " is in " + this.writtenHere.getRef(key: name) + " too: one content layer holds a key once");
+            return;
+        }
+        this.writtenHere.put(key: copy name, value: copy file);
+        bool shaped = match (tree) { case Object(members: m): true; case _: false; };
+        if (!shaped) {
+            no.add(where: file, what: subject + " is " + subtreeText(of: tree) + ", and a " + this.kindName + " is written as an object of its settings");
+            return;
+        }
+        Optional<JsonValue> note = tree.get(key: "note");
+        match (note) {
+            case Some(value: n): {
+                bool text = match (n) { case String(value: s): true; case _: false; };
+                if (!text) { no.add(where: file, what: subject + ": `note` is " + subtreeText(of: n) + ", and a note is a string"); }
+            }
+            case None: { }
+        };
+        if (!this.trees.contains(key: name)) { this.trees.put(key: copy name, value: DynamicArray.empty()); }
+        this.trees.getRefMut(key: name).add(item: Subtree.of(file: copy file, subject: give subject,
+                                                             tree: without(tree: tree, key: "note")));
+    }
+
+    public const fn isize count() { return this.trees.length(); }
+
+    // Every name some layer writes, sorted.
+    public const fn DynamicArray<string> names() {
+        DynamicArray<string> made = DynamicArray.empty();
+        foreach (string n in this.trees) { made.add(item: give n); }
+        return made;
+    }
+
+    // Each layer's record of a name some layer writes, lowest first.
+    public const fn const ref DynamicArray<Subtree> treesOf(const ref string name) { return this.trees.getRef(key: name); }
+
+    // The place of `name` among the names, sorted, or None for one no layer writes.
+    public const fn Optional<uint32> placeOf(const ref string name) {
+        uint32 at = 0;
+        foreach (string n in this.trees) {
+            if (n == name) { return Optional::Some(value: at); }
+            at = at + 1;
+        }
+        return Optional::None;
+    }
+
+    // The file a refusal of the `key` of `name` names: the highest layer's writing the key, else the highest writing the
+    // name, else "".
+    public const fn string fileOf(const ref string name, const ref string key) {
+        if (!this.trees.contains(key: name)) { return ""; }
+        string named = "";
+        string any = "";
+        foreach (const ref Subtree s in this.trees.getRef(key: name).iterConst()) {
+            any = copy s.file();
+            if (s.tree().get(key: key).isSome()) { named = copy s.file(); }
+        }
+        if (named.isEmpty()) { return any; }
+        return named;
+    }
+}
+
+// The sound a lifted name names, `none()` for no name. One that is no sound of the game's is refused where it was written.
+fn SoundId soundNamed(const ref NamedRecords sounds, const ref LiftedName lifted, ref LoadRefusals no) {
+    if (lifted.isNone()) { return SoundId.none(); }
+    match (sounds.placeOf(name: lifted.name())) {
+        case Some(value: at): { return SoundId.at(slot: at); }
+        case None: { }
+    };
+    string said = lifted.said() + " names `" + lifted.name() + "`, ";
+    DynamicArray<string> names = sounds.names();
+    if (names.length() == 0) {
+        no.add(where: lifted.file(), what: said + "and the game's records describe no sound: describe it under `sounds` in a records file");
+    } else {
+        no.add(where: lifted.file(), what: said + "which is no sound of the game's: "
+                                         + (names.length() == 1 ? "its one sound is " : "its sounds are ") + listed(items: names));
+    }
+    return SoundId.none();
+}
+
+// A game built when its records described no sound carries nothing to play one with, so one its content describes since is
+// refused, once, on the file describing the first.
+fn void refuseUnbuiltSounds(const ref NamedRecords sounds, ref LoadRefusals no) {
+    if (sounds.count() == 0) { return; }
+    DynamicArray<string> names = sounds.names();
+    no.add(where: sounds.fileOf(name: names[0], key: ""), what: "sound `" + names[0]
+           + "` is not in this build: the game's records described no sound when it was built, so it carries nothing to play one with: build it again");
+}
+
+// The file the `key` of the record `name` names, `path`, as `findFile` and `assetNamed` take one, said and refused where
+// the record writes it: none, refused, for an empty path or one of the wrong form.
+fn LiftedName recordFile(const ref NamedRecords records, const ref string name, const ref string key, const ref string path,
+                         ref LoadRefusals no) {
+    string file = records.fileOf(name: name, key: key);
+    string subject = copy records.treesOf(name: name)[0].subject();
+    string said = subject + ": `" + key + "`";
+    if (path.isEmpty()) {
+        no.add(where: file, what: said + " names an empty path, which names no file: write the path of a file inside the content folder (\"sounds/step.wav\")");
+        return LiftedName.none();
+    }
+    string wrong = assetPathRefusal(path: path);
+    if (!wrong.isEmpty()) {
+        no.add(where: file, what: said + " names `" + path + "`, " + wrong);
+        return LiftedName.none();
+    }
+    return LiftedName.of(name: copy path, file: give file, subject: give subject, said: give said);
+}

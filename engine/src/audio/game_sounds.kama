@@ -8,10 +8,17 @@
 //   slot its samples arrive at.
 // - **`master` is every game's bus,** the one the others end in: a record of that name sets the overall level, and names no
 //   parent. A sound or a bus may name it, which is what naming none means.
+// - **A sound of a game's records is placed** unless its record says `"placed": false`, where the package's own record is
+//   not: most of a world's sounds are heard from where they happen, and one asked for with no place is heard as it is.
+// - **What is wrong between the records is told as data,** `problems`, each with the record and the key it is in, since this
+//   module reads no content: the loader and the `kyoten` tool each refuse it on the file that wrote the key, in the same
+//   words. So a bus that is not there is refused at build, where a mixer would only find it as the sound is made.
 
-import { std::collections::DynamicArray, std::collections::SortedMap, audiolib::sound::SoundRecord, audiolib::sound::BusRecord };
+import { std::collections::DynamicArray, std::collections::SortedMap, std::memory::Owned,
+         std::serialization::text::json::JsonValue, kyoten::frame::SoundFiles, audiolib::sound::SoundOptions, audiolib::sound::SoundRecord,
+         audiolib::sound::BusRecord };
 
-export { GameSounds, MASTER };
+export { GameSounds, SoundProblem, MASTER };
 
 comptime string MASTER = "master";
 
@@ -26,6 +33,11 @@ type resource NamedSound {
 
     public const fn const ref string name() { return this.named; }
     public const fn const ref SoundRecord record() { return this.held; }
+    // `tree` laid over it: "" when it was, else the strict reader's words, and it is as it was.
+    public fn string lay(const ref JsonValue tree) {
+        Result<Unit, Owned<Error>> laid = this.held.mergeFrom(r: tree.reader(strict: true));
+        return match (laid) { case Ok(value: u): ""; case Err(error: e): e.message(); };
+    }
 }
 
 type resource NamedBus {
@@ -39,6 +51,31 @@ type resource NamedBus {
 
     public const fn const ref string name() { return this.named; }
     public const fn const ref BusRecord record() { return this.held; }
+    public fn string lay(const ref JsonValue tree) {
+        Result<Unit, Owned<Error>> laid = this.held.mergeFrom(r: tree.reader(strict: true));
+        return match (laid) { case Ok(value: u): ""; case Err(error: e): e.message(); };
+    }
+}
+
+// One thing wrong between a game's sounds and its buses: the record it is in, the key of it, and what a refusal says.
+type resource SoundProblem {
+    bool bus;
+    string recordName;
+    string keyName;
+    string said;
+
+    public ctor of(bool bus, string name, string key, string what) {
+        this.bus = bus;
+        this.recordName = give name;
+        this.keyName = give key;
+        this.said = give what;
+    }
+
+    // Whether the record is a bus's, or a sound's.
+    public const fn bool ofBus() { return this.bus; }
+    public const fn const ref string name() { return this.recordName; }
+    public const fn const ref string key() { return this.keyName; }
+    public const fn const ref string what() { return this.said; }
 }
 
 type resource GameSounds {
@@ -56,6 +93,28 @@ type resource GameSounds {
     public fn void addBus(string name, BusRecord record) {
         this.busList.add(item: NamedBus.of(name: give name, record: give record));
     }
+    // One layer's record of the sound `name`, laid over what was laid of it, or over a sound's settings by default for the
+    // first, which makes it the next `SoundId`'s: "" when it was, else the strict reader's words. Every layer of one sound
+    // is laid before the next sound's first.
+    public fn string laySound(const ref string name, const ref JsonValue tree) {
+        isize n = this.soundList.length();
+        if (n == 0 || this.soundList[n - 1].name() != name) {
+            SoundOptions placed = SoundOptions.make();
+            placed.placed = true;
+            this.addSound(name: copy name, record: SoundRecord.of(options: placed, bus: ""));
+            n = n + 1;
+        }
+        return this.soundList[n - 1].lay(tree: tree);
+    }
+    // And of the bus `name`.
+    public fn string layBus(const ref string name, const ref JsonValue tree) {
+        isize n = this.busList.length();
+        if (n == 0 || this.busList[n - 1].name() != name) {
+            this.addBus(name: copy name, record: BusRecord.make());
+            n = n + 1;
+        }
+        return this.busList[n - 1].lay(tree: tree);
+    }
     // The file a variation names by `path` is the one at `slot`.
     public fn void addFile(uint32 slot, string path) { this.paths.put(key: slot, value: give path); }
 
@@ -70,4 +129,134 @@ type resource GameSounds {
     // Whether a sound names the file at `slot`, and the path it names it by.
     public const fn bool namesFile(uint32 slot) { return this.paths.contains(key: slot); }
     public const fn const ref string pathAt(uint32 slot) { return this.paths.getRef(key: slot); }
+
+    // The files of each sound by `SoundId`, as the world is handed them: each variation's whose slot is known.
+    public const fn SoundFiles files() {
+        SortedMap<string, uint32> slots = SortedMap.empty();
+        foreach (uint32 slot in this.paths) {
+            string path = copy this.paths.getRef(key: slot);
+            slots.put(key: give path, value: slot);
+        }
+        SoundFiles all = SoundFiles.empty();
+        isize i = 0;
+        while (i < this.soundList.length()) {
+            all.addSound();
+            isize v = 0;
+            while (v < this.soundAt(index: i).variations()) {
+                string path = this.soundAt(index: i).variationName(index: v);
+                if (slots.contains(key: path)) { all.addFile(slot: slots.getRef(key: path)); }
+                v = v + 1;
+            }
+            i = i + 1;
+        }
+        return all;
+    }
+
+    // What is wrong between the records, the buses' first, each in the order of their names: a bus or a sound that goes to a
+    // bus the game has not, a parent of `master`'s, buses that go into each other, a sound that lists no file, and one with a
+    // curve by a game parameter, which kyoten does not have yet.
+    public const fn DynamicArray<SoundProblem> problems() {
+        DynamicArray<SoundProblem> all = DynamicArray.empty();
+        isize i = 0;
+        while (i < this.busList.length()) {
+            string why = this.wrongParent(index: i);
+            if (!why.isEmpty()) { all.add(item: SoundProblem.of(bus: true, name: copy this.busName(index: i), key: "parent", what: copy why)); }
+            i = i + 1;
+        }
+        i = 0;
+        while (i < this.soundList.length()) {
+            this.soundProblems(index: i, into: all);
+            i = i + 1;
+        }
+        return all;
+    }
+
+    const fn void soundProblems(isize index, ref DynamicArray<SoundProblem> into) {
+        string name = copy this.soundName(index: index);
+        string bus = this.soundAt(index: index).bus();
+        if (!bus.isEmpty() && !this.hasBus(name: bus)) {
+            into.add(item: SoundProblem.of(bus: false, name: copy name, key: "bus", what: "sound `${name}` goes to the bus `${bus}`, " + this.noSuchBus()));
+        }
+        if (this.soundAt(index: index).variations() == 0) {
+            into.add(item: SoundProblem.of(bus: false, name: copy name, key: "variations",
+                                           what: "sound `${name}` lists no `variations`, so it plays nothing: name each of its files, as `{ \"name\": \"sounds/step.wav\" }`"));
+        }
+        if (this.soundAt(index: index).gainCurves() > 0) {
+            string by = copy this.soundAt(index: index).gainCurveAt(index: 0).parameter();
+            into.add(item: SoundProblem.of(bus: false, name: copy name, key: "gainCurves", what: noParameters(sound: name, key: "gainCurves", parameter: by)));
+        }
+        if (this.soundAt(index: index).pitchCurves() > 0) {
+            string by = copy this.soundAt(index: index).pitchCurveAt(index: 0).parameter();
+            into.add(item: SoundProblem.of(bus: false, name: copy name, key: "pitchCurves", what: noParameters(sound: name, key: "pitchCurves", parameter: by)));
+        }
+    }
+
+    // What is wrong with where a bus goes, or "": a circle is told on the first of its buses by name, once.
+    const fn string wrongParent(isize index) {
+        string name = copy this.busName(index: index);
+        string parent = copy this.busAt(index: index).parent();
+        if (parent.isEmpty()) { return ""; }
+        if (name == MASTER) {
+            return "bus `master` goes into the bus `${parent}`, and `master` is the one every other ends in: leave its `parent` out";
+        }
+        if (!this.hasBus(name: parent)) { return "bus `${name}` goes into the bus `${parent}`, " + this.noSuchBus(); }
+        if (parent == name) { return "bus `${name}` goes into itself, so it is not heard: leave `parent` out for it to go into `master`"; }
+        // Up from it, until it ends, comes back to it, or comes to one of an earlier name, whose own turn tells it.
+        DynamicArray<string> round = DynamicArray.empty();
+        round.add(item: copy name);
+        string at = give parent;
+        while (at != name) {
+            if (at == MASTER) { return ""; }
+            isize next = this.busIndex(name: at);
+            if (next < index || round.contains(item: at)) { return ""; }
+            round.add(item: copy at);
+            at = copy this.busAt(index: next).parent();
+        }
+        return "the buses " + listOf(names: round) + " each go into the next and the last into the first, so none is heard: give one of them a parent nearer `master`";
+    }
+
+    // The bus `name`'s place among the records, or -1 for none, as `master` has where no record names it.
+    const fn isize busIndex(const ref string name) {
+        isize i = 0;
+        while (i < this.busList.length()) {
+            if (this.busList[i].name() == name) { return i; }
+            i = i + 1;
+        }
+        return -1;
+    }
+
+    const fn bool hasBus(const ref string name) { return name == MASTER || this.busIndex(name: name) >= 0; }
+
+    // The rest of a refusal of a bus the game has not.
+    const fn string noSuchBus() {
+        SortedMap<string, bool> named = SortedMap.empty();
+        named.put(key: copy MASTER, value: true);
+        isize i = 0;
+        while (i < this.busList.length()) {
+            named.put(key: copy this.busList[i].name(), value: true);
+            i = i + 1;
+        }
+        if (named.length() == 1) {
+            return "which is no bus of the game's: its one bus is `master`, and others are named under `buses` in a records file";
+        }
+        DynamicArray<string> names = DynamicArray.empty();
+        foreach (string n in named) { names.add(item: give n); }
+        return "which is no bus of the game's: its buses are " + listOf(names: names);
+    }
+}
+
+fn string noParameters(const ref string sound, const ref string key, const ref string parameter) {
+    return "sound `${sound}` has `${key}` by the game parameter `${parameter}`, and game parameters are not built yet: leave `${key}` out";
+}
+
+// `a`, `b` and `c`, each in backticks.
+fn string listOf(const ref DynamicArray<string> names) {
+    string made = "";
+    isize i = 0;
+    while (i < names.length()) {
+        if (i > 0) { made = made + (i == names.length() - 1 ? " and " : ", "); }
+        made = made + "`" + names[i] + "`";
+        i = i + 1;
+    }
+    return made;
 }

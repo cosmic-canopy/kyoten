@@ -34,7 +34,8 @@
                                   "std::digest::sha256", "std::encoding::hex", "std::encoding::utf8", "frame",
                                   "window", "gpu", "image", "image::png", "graphics"] },
     "audio": { "visibility": "public",
-               "importsOnly": ["std::memory", "std::collections", "std::math", "frame", "audiolib", "audiolib::sound"] }
+               "importsOnly": ["std::memory", "std::collections", "std::math", "std::serialization::text::json", "frame", "audiolib",
+                               "audiolib::sound"] }
   },
   "dependencies": {
     "@kama/window": { "version": "^0.1.0" },
