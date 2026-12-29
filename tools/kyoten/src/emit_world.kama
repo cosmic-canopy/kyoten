@@ -21,10 +21,13 @@
 
 import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::records::Phase, Family, Component,
          Schedule, Processor, Group, Param, Access, Index, AssetField, headerLine, typeCase, lastOf, heldAs,
-         worldTransform, childOf, relativeTransform, transformInterface, isTransformKind, colliderPath };
+         worldTransform, childOf, relativeTransform, transformInterface, isTransformKind, colliderPath, soundQueueField,
+         soundFilesField, askedSounds, soundsPass, heardPlace, heardAt, asksIn, soundPassImports, soundWorldImports, soundsKama,
+         soundWantLines, wantSoundKama, soundWorldFields, soundsMethod };
 
 export { tablesKama, passesKama, worldKama, worldTypeName, worldFieldsOf, worldTypeIn, addHooksIn, ImportSet, tablesFile, passesFile, worldFile,
-         familiesFor, readersOf };
+         familiesFor, readersOf, tableField, chunkType, columnOf, stampOf, previousColumn, handleColumn, gridField, storeField,
+         kindNumber, anyRelative };
 
 // The world type's name, which the fixtures and, at step 7, the generated `run` name.
 fn string worldTypeName() { return "GameWorld"; }
@@ -109,7 +112,7 @@ fn string wantLines(const ref Family f, const ref Index idx, const ref ImportSet
             t = t + wantedAs(handle: "prefab." + c.field() + "." + a.name(), kind: a.kind(), drawn: true, names: names, s: s);
         }
     }
-    return t;
+    return t + soundWantLines(f: f, idx: idx, s: s);
 }
 
 // The lines wanting the file `handle` names, of kind `kind`, from its store: kept for the loader to ask for when newly
@@ -527,6 +530,10 @@ fn string tablesKama(const ref string game, const ref DynamicArray<Family> famil
         imports.add(path: inRoot(game: game, name: placeAbove()));
         imports.add(path: inRoot(game: game, name: shownAbove()));
     }
+    if (s.namesSounds()) {
+        imports.add(path: inRoot(game: game, name: soundsPass()));
+        imports.add(path: inRoot(game: game, name: heardPlace()));
+    }
     foreach (const ref Family f in families.iterConst()) {
         foreach (const ref string reader in liveFunctionsOf(f: f, s: s).iterConst()) { imports.add(path: inRoot(game: game, name: reader)); }
     }
@@ -602,6 +609,10 @@ fn string tablesKama(const ref string game, const ref DynamicArray<Family> famil
             t = t + "    friend " + placePass() + "[chunks];\n";
             t = t + "    friend " + placeAbove() + "[chunks];\n";
             t = t + "    friend " + shownAbove() + "[chunks];\n";
+        }
+        if (s.namesSounds()) {
+            t = t + "    friend " + soundsPass() + "[chunks];\n";
+            t = t + "    friend " + heardPlace() + "[chunks];\n";
         }
         foreach (const ref string reader in liveFunctionsOf(f: f, s: s).iterConst()) { t = t + "    friend " + reader + "[chunks];\n"; }
         t = t + "\n    public ctor make(isize count) { this.chunks = " + fixed + ".make(size: count); }\n\n";
@@ -750,6 +761,8 @@ fn string hookCallOf(const ref Processor p, const ref Family f, const ref Import
             case AssetStore: "w." + storeField(names: worldNames, kind: a.path());
             // Refused in a hook: Output's processors alone read it.
             case LoadingState: "";
+            // Refused in a hook, which no phase's end follows.
+            case AskSound: "";
         };
         args = args.isEmpty() ? a.name() + ": " + value : args + ", " + a.name() + ": " + value;
     }
@@ -1138,6 +1151,7 @@ fn string callOf(const ref Processor p, const ref Family f, bool perRow, const r
             case SendTo: sentLocal(path: a.path());
             case AssetStore: "w." + storeField(names: worldNames, kind: a.path());
             case LoadingState: "w.loading";
+            case AskSound: askedSounds();
         };
         args = args.isEmpty() ? a.name() + ": " + value : args + ", " + a.name() + ": " + value;
     }
@@ -1198,12 +1212,17 @@ fn string worldHandOutsAt(const ref Processor p, const ref ImportSet worldNames,
 }
 
 // A processor's call as it sends: each component it sends has its queue told the sender, `sender`, and lent to the
-// call as `SendValue<C>`, in a block of its own, so the queue is borrowed for the call alone; the call as it is when it
-// sends nothing.
+// call as `SendValue<C>`, in a block of its own, so the queue is borrowed for the call alone, and so has the queue it asks
+// for sounds through, as `PlaySound`; the call as it is when it does neither.
 fn string sending(const ref Processor p, const ref ImportSet names, const ref string sender, string call) {
     string told = "";
     string lent = "";
     foreach (const ref Param a in p.params().iterConst()) {
+        if (a.access() == Access::AskSound) {
+            told = told + "w." + soundQueueField() + ".from(sender: " + sender + "); ";
+            lent = lent + names.nameOf(path: "kyoten::frame::PlaySound") + " " + askedSounds() + " = w." + soundQueueField() + "; ";
+            continue;
+        }
         if (a.access() != Access::SendTo) { continue; }
         told = told + "w." + sendField(path: a.path()) + ".from(sender: " + sender + "); ";
         lent = lent + names.nameOf(path: "kyoten::world::SendValue") + "<" + names.nameOf(path: a.path()) + "> "
@@ -1432,6 +1451,7 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
         }
         if (sums) { imports.add(path: "kyoten::world::Adder"); }
     }
+    soundPassImports(imports: imports, families: families, s: s);
     imports.add(path: "kyoten::frame::Rate");
     imports.add(path: "kyoten::frame::Time");
     imports.add(path: "kyoten::frame::Handoff");
@@ -1458,7 +1478,8 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
     foreach (const ref string f in liveFunctions(s: s).iterConst()) { readers = readers + ", " + f; }
     t = t + "export { pass_input, pass_update, pass_constraints, pass_output, " + requestsPass() + ", " + extractPass()
         + (gains ? ", " + addedPass() : "") + (removing ? ", " + removedPass() : "")
-        + (placing ? ", " + placePass() + ", " + placeAbove() + ", " + shownAbove() : "") + readers + " };\n";
+        + (placing ? ", " + placePass() + ", " + placeAbove() + ", " + shownAbove() : "")
+        + (s.namesSounds() ? ", " + soundsPass() + ", " + heardPlace() + ", " + heardAt() : "") + readers + " };\n";
     int32 counter = 0;
     foreach (Phase phase in phases()) {
         if (phase == Phase::Input) {
@@ -1512,6 +1533,10 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
         if (delivering.length() > 0) {
             t = t + "    // What this phase sent, delivered at its end.\n";
             foreach (const ref string c in delivering.iterConst()) { t = t + "    " + deliverFn(path: c) + "(w: w, step: time.step);\n"; }
+        }
+        if (asksIn(s: s, phase: phase)) {
+            t = t + "    // The sounds this phase asked for, in one order whatever order its rows ran in.\n";
+            t = t + "    w." + soundQueueField() + ".settle(step: time.step);\n";
         }
         if (phase == Phase::Constraints && placing) {
             t = t + "    // Each relative child's world place, where its chain moved this step, after every processor of the step.\n";
@@ -1694,6 +1719,7 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
         t = t + shownKama(families: families, s: s, imports: imports, world: world);
     }
     t = t + extractKama(families: families, s: s, imports: imports, worldNames: worldNames, world: world);
+    t = t + soundsKama(families: families, s: s, imports: imports, worldNames: worldNames, world: world);
     t = t + liveKama(families: families, s: s, imports: imports, world: world);
     t = t + deliverKama(families: families, s: s, imports: imports, worldNames: worldNames, world: world);
     return t;
@@ -2383,6 +2409,7 @@ fn ImportSet worldImports(const ref string game, const ref DynamicArray<Family> 
     imports.add(path: "kyoten::frame::Requests");
     imports.add(path: "kyoten::frame::RenderFrame");
     imports.add(path: "kyoten::frame::SoundFrame");
+    soundWorldImports(imports: imports, game: game, s: s);
     imports.add(path: "kyoten::frame::FrameTime");
     imports.add(path: "kyoten::world::ColumnStamp");
     imports.add(path: "kyoten::world::ZoneGrid");
@@ -2506,6 +2533,7 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
     }
     DynamicArray<string> sends = sentOf(s: s, phase: Phase::Input, all: true);
     foreach (const ref string c in sends.iterConst()) { fields = fields + ", " + sendField(path: c); }
+    if (s.asksForSounds()) { fields = fields + ", " + soundQueueField(); }
     foreach (const ref string k in s.stores().iterConst()) { fields = fields + ", " + storeField(names: imports, kind: k); }
     DynamicArray<string> emptyKinds = emptyStores(families: families, s: s);
     foreach (const ref string k in emptyKinds.iterConst()) { fields = fields + ", " + storeField(names: imports, kind: k); }
@@ -2571,6 +2599,7 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
         t = t + "    // The sends of `" + c + "` a phase makes, delivered at its end (components § Decided, 2026-12-12).\n";
         t = t + "    " + queue + "<" + imports.nameOf(path: c) + "> " + sendField(path: c) + " = " + queue + ".make();\n";
     }
+    t = t + soundWorldFields(s: s, names: imports);
     foreach (const ref string k in s.stores().iterConst()) {
         string assetsType = imports.nameOf(path: "kyoten::frame::Assets");
         t = t + "    // The store of `" + k + "`'s files, which the loader alone writes, as each arrives between frames, and a\n";
@@ -2620,6 +2649,11 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
     }
     t = t + "    friend " + requestsPass() + "[" + fields + "];\n";
     t = t + "    friend " + extractPass() + "[" + fields + (gathers(s: s) ? ", loading, " + lifetimeField() : "") + "];\n";
+    if (s.namesSounds()) {
+        t = t + "    friend " + soundsPass() + "[" + fields + "];\n";
+        t = t + "    friend " + heardPlace() + "[" + fields + ", lookup];\n";
+        t = t + "    friend " + heardAt() + "[" + gridField() + "];\n";
+    }
     bool gains = anyAdd(families: families, s: s);
     bool removing = anyRemove(families: families, s: s);
     if (gains) { t = t + "    friend " + addedPass() + "[" + fields + ", lookup];\n"; }
@@ -2644,9 +2678,14 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
         }
         worldOnly = (worldOnly.isEmpty() ? "" : worldOnly + ", ") + field;
     }
+    // The files each sound plays, which a row naming the sound wants, so they are handed in as the world is made.
+    if (s.namesSounds()) {
+        madeParams = ", " + imports.nameOf(path: "kyoten::frame::SoundFiles") + " soundFiles" + madeParams;
+        madeTaken = "        this." + soundFilesField() + " = give soundFiles;\n" + madeTaken;
+    }
     if (!worldOnly.isEmpty()) { t = t + "    friend startWorld[" + worldOnly + "];\n"; }
     t = t + "\n    // Its zones `zoneSize` metres across, the first scene's (`Content.zoneSize`)"
-        + (madeTaken.isEmpty() ? ".\n" : "; and each world component made before it.\n");
+        + (madeTaken.isEmpty() ? ".\n" : "; and what was made before it.\n");
     t = t + "    public ctor make(int32 zoneSize" + madeParams + ") {\n";
     t = t + "        this." + gridField() + " = " + gridType + ".of(size: zoneSize);\n";
     t = t + madeTaken;
@@ -2690,9 +2729,8 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
     string renderListType = imports.nameOf(path: "kyoten::frame::RenderFrame");
     t = t + "    public fn void extract(ref " + renderListType + " into, const ref " + frameTime + " at) { " + extractPass()
         + "(w: this, into: into, at: at); }\n";
-    // Empty until the tool reads a game's sounds (KYR-15): none names one yet.
-    t = t + "    // What is heard this frame: the game names no sound.\n";
-    t = t + "    public fn void sounds(ref " + imports.nameOf(path: "kyoten::frame::SoundFrame") + " into, const ref " + frameTime + " at) { }\n";
+    t = t + soundsMethod(s: s, names: imports);
+    t = t + wantSoundKama(s: s, names: imports);
     t = t + storeMethods(s: s, imports: imports);
     if (reserving.length() > 0) {
         t = t + "\n    // A handle for an entity whose row is made later, as a tree whose rows hold `Handle` fields reserves each of its\n";

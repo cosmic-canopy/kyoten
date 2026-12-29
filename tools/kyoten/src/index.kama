@@ -66,9 +66,9 @@ type resource TypeParamEntry {
     public const fn const ref DynamicArray<string> bounds() { return this.boundList; }
 }
 
-// A component's field of type `Handle` that its serialization reads (KR-520's `wire`, a `@skip`ped one left out): its
-// name, the key a record writes it under (`@field(name:)`, else its name), whether it is public, since the loader sets
-// it from the record's path, and the file that declares it.
+// A component's field of type `Handle`, or `SoundId`, that its serialization reads (KR-520's `wire`, a `@skip`ped one left
+// out): its name, the key a record writes it under (`@field(name:)`, else its name), whether it is public, since the
+// loader sets it from the record's path or name, and the file that declares it.
 @generate(Serializable, Deserializable)
 type resource HandleField {
     @field(name: "name") string fieldName = "";
@@ -163,6 +163,7 @@ type resource TypeEntry {
     @field(name: "implements", default) DynamicArray<string> implementedList = DynamicArray.empty();
     @field(name: "handles", default) DynamicArray<HandleField> handleList = DynamicArray.empty();
     @field(name: "assets", default) DynamicArray<AssetField> assetList = DynamicArray.empty();
+    @field(name: "sounds", default) DynamicArray<HandleField> soundList = DynamicArray.empty();
     @field(name: "fields", default) DynamicArray<FieldEntry> fieldList = DynamicArray.empty();
     @field(name: "constants", default) SortedMap<string, string> constantMap = SortedMap.empty();
 
@@ -198,6 +199,9 @@ type resource TypeEntry {
     // Its fields of type `Asset<K>` that its serialization reads, in declaration order; none for most types.
     public const fn const ref DynamicArray<AssetField> assets() { return this.assetList; }
     public fn void holdAssets(DynamicArray<AssetField> held) { this.assetList = give held; }
+    // Its `SoundId` fields its serialization reads (audio.md § Decided, 2026-12-28).
+    public const fn const ref DynamicArray<HandleField> sounds() { return this.soundList; }
+    public fn void holdSounds(DynamicArray<HandleField> held) { this.soundList = give held; }
     // Every field it declares, in declaration order.
     public const fn const ref DynamicArray<FieldEntry> fields() { return this.fieldList; }
     public fn void holdFields(DynamicArray<FieldEntry> held) { this.fieldList = give held; }
@@ -316,8 +320,9 @@ type resource StaticEntry {
 // KY-75 and KY-78); 6 a type's `Handle` fields (KR-520, closing KY-83); 7 every field of a type, with its type, whether it
 // is public and whether it is `@skip`ped (components § Decided, 2026-12-14); 8 a type's `Asset<K>` fields
 // (content-delivery-tool.md § Decided, 2026-12-19); 9 a type's `comptime` strings, which a kind's extensions are
-// (content-delivery-tool.md § Decided, 2026-12-22, item 6); before 1, none was written.
-fn int32 cacheFormat() { return 9; }
+// (content-delivery-tool.md § Decided, 2026-12-22, item 6); 10 a type's `SoundId` fields (audio.md § Decided,
+// 2026-12-28); before 1, none was written.
+fn int32 cacheFormat() { return 10; }
 
 // A dependency's answer, as cached.
 @generate(Serializable, Deserializable)
@@ -448,6 +453,12 @@ type resource Index {
     public const fn const ref DynamicArray<AssetField> assetsAt(const ref string path) {
         foreach (const ref TypeEntry e in this.entries.iterConst()) { if (e.path() == path) { return e.assets(); } }
         return this.noAssets;
+    }
+
+    // The `SoundId` fields of the type at this full path that its serialization reads; none when none is there.
+    public const fn const ref DynamicArray<HandleField> soundsAt(const ref string path) {
+        foreach (const ref TypeEntry e in this.entries.iterConst()) { if (e.path() == path) { return e.sounds(); } }
+        return this.noHandles;
     }
 
     // The value of the `comptime` string `name` of the type at this full path; None when it declares none so.
@@ -631,6 +642,7 @@ unsafe fn Optional<DynamicArray<TypeEntry>> ask(ref Kama kama, const ref Manifes
     SortedMap<string, bool> defaulted = SortedMap.empty();
     SortedMap<string, DynamicArray<HandleField>> handles = SortedMap.empty();
     SortedMap<string, DynamicArray<AssetField>> assets = SortedMap.empty();
+    SortedMap<string, DynamicArray<HandleField>> sounds = SortedMap.empty();
     SortedMap<string, DynamicArray<FieldEntry>> fields = SortedMap.empty();
     SortedMap<string, SortedMap<string, string>> constants = SortedMap.empty();
     Optional<JsonValue> results = doc.get(key: "results");
@@ -685,14 +697,20 @@ unsafe fn Optional<DynamicArray<TypeEntry>> ask(ref Kama kama, const ref Manifes
                                                                                        file: label + rel, kind: give assetKind));
                                 continue;
                             }
-                            if (unscoped(path: textAt(doc: x, key: "path")) != "kyoten::frame::Handle") { continue; }
+                            bool sounding = unscoped(path: textAt(doc: x, key: "path")) == "kyoten::frame::SoundId";
+                            if (!sounding && unscoped(path: textAt(doc: x, key: "path")) != "kyoten::frame::Handle") { continue; }
                             string key = wireKeyOf(doc: x);
                             if (key.isEmpty()) { continue; }
                             string owner = module + "::" + textAt(doc: x, key: "container");
+                            HandleField named = HandleField.make(name: give name, key: give key, open: flagAt(doc: x, key: "exported"),
+                                                                 file: label + rel);
+                            if (sounding) {
+                                if (!sounds.contains(key: owner)) { sounds.put(key: copy owner, value: DynamicArray.empty()); }
+                                sounds.getRefMut(key: owner).add(item: give named);
+                                continue;
+                            }
                             if (!handles.contains(key: owner)) { handles.put(key: copy owner, value: DynamicArray.empty()); }
-                            handles.getRefMut(key: owner).add(item: HandleField.make(name: give name, key: give key,
-                                                                                    open: flagAt(doc: x, key: "exported"),
-                                                                                    file: label + rel));
+                            handles.getRefMut(key: owner).add(item: give named);
                             continue;
                         }
                         if (isCtor) {
@@ -736,6 +754,8 @@ unsafe fn Optional<DynamicArray<TypeEntry>> ask(ref Kama kama, const ref Manifes
         match (give held) { case Some(value: hs): { e.holdHandles(held: give hs); } case None: { } };
         Optional<DynamicArray<AssetField>> named = assets.remove(key: e.path());
         match (give named) { case Some(value: xs): { e.holdAssets(held: give xs); } case None: { } };
+        Optional<DynamicArray<HandleField>> sounding = sounds.remove(key: e.path());
+        match (give sounding) { case Some(value: hs): { e.holdSounds(held: give hs); } case None: { } };
         Optional<DynamicArray<FieldEntry>> own = fields.remove(key: e.path());
         match (give own) { case Some(value: fs): { e.holdFields(held: give fs); } case None: { } };
         Optional<SortedMap<string, string>> stated = constants.remove(key: e.path());

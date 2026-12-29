@@ -559,3 +559,27 @@ stay kyoten's.
       a frame that begins a sound, it would start that one 64 m out of place for 10 ms (measured, silent). Past 8 zones
       it moves whatever is asked, as after a teleport.
     - **With no listener in the world** the last one is kept, else the origin.
+- **2026-12-28, built: the tool's half** (KYR-15). A game whose content records describe a sound plays it with nothing to
+  write but the records and a processor's `ref PlaySound`. The `sounding` fixture holds it, each frame's level worked out
+  by hand and heard on an output the test drives, and `misheard` what the build refuses.
+  - **One reader for the build and the load.** Both lay the records through `kyoten::content`'s `NamedRecords` and
+    `kyoten::audio`'s `GameSounds`, so a misspelt sound, bus, setting or file is refused in the same words by either.
+  - **What a game that sounds gains:** `openSounds`, which reads its sounds; a store its files wait in until the frame
+    that hands them to the player; the queue its processors ask through; and `World.sounds`, which says where each sound's
+    entity is as that frame draws it and how fast it moves, from where it is as its step begins and as the next does.
+    The tool hands kama `--define AUDIO_WAV` where a sound names a `.wav`. A game whose records describe none gains none
+    of it.
+  - **Settled in building it, told to the owner and not asked:**
+    - **A sound is heard from its place unless its record says `"placed": false`,** the other way round from the package's
+      own default, since most of a game's sounds are in its world and a menu's are few.
+    - **The listener is player 1's camera of the lowest view,** so a second view, as a mirror's or a map's, does not take
+      the ears with it.
+    - **A processor asks from any phase, Output's too,** as a menu's click is asked for as it draws, and one that runs
+      several times a step asks each time. A hook does not: no phase's end follows it to take what it asked for.
+    - **A sound no component names is checked at build, its files listed, and never loaded.** A `SoundId` a processor makes
+      from a number loads nothing either, so a sound is named by a component.
+    - **A sound's file is no asset a game's code holds:** an `Asset<SoundSamples>` field and an `Assets<SoundSamples>`
+      parameter are refused, naming `SoundId`, since its samples are moved to the player as they come in.
+    - **A game built with no sound refuses content that describes one since,** as a content layer added after the build may,
+      rather than playing nothing: it carries nothing to play one with.
+    - **Not built yet, and refused by name:** a `SoundId` in a world component, and a curve by a game parameter.

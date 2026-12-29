@@ -41,13 +41,14 @@ import { kyoten::records::Phase, kyoten::records::Store, kyoten::records::Blend,
          transformInterface, worldTransform, relativeTransform, isTransformKind, heldAs, childOf, colliderPath, bodyPath,
          bodyAbove, motionOf, kyoten::content::subjectOf, kyoten::content::parentOf, familiesFor };
 
-export { Access, Param, Processor, HookOn, Hook, Group, Schedule, buildSchedule, drawModels, checkSums, phaseName,
-         refuseMovingColliders, refuseShapelessBodies, refuseDynamicChildren, listed };
+export { Access, Param, Processor, HookOn, Hook, Group, Schedule, buildSchedule, drawModels, nameSounds, checkSums, phaseName,
+         refuseMovingColliders, refuseShapelessBodies, refuseDynamicChildren, listed, soundFileKind };
 
 // What a parameter is handed. `LiveRead` is another entity's component read live, `const ref CurrentValue<C>`, and
 // `SendTo` a queue of sends of a component to other entities, `ref SendValue<C>`, each with its path C's; `AssetStore` a
-// kind's store, `const ref Assets<K>`, with its path K's (content-delivery-tool.md § Decided, 2026-12-20).
-type enum Access { TableComponent, WorldComponent, EntityHandle, StepTime, Grid, LiveRead, SendTo, AssetStore, LoadingState }
+// kind's store, `const ref Assets<K>`, with its path K's (content-delivery-tool.md § Decided, 2026-12-20); and `AskSound`
+// the queue a sound is asked for through, `ref PlaySound` (audio.md § Decided, 2026-12-28).
+type enum Access { TableComponent, WorldComponent, EntityHandle, StepTime, Grid, LiveRead, SendTo, AssetStore, LoadingState, AskSound }
 
 type resource Param {
     string paramName = "";
@@ -65,8 +66,8 @@ type resource Param {
     public const fn const ref string name() { return this.paramName; }
     public const fn Access access() { return this.kind; }
     public const fn bool writes() { return this.writing; }
-    // The component's or world component's full path, or the one read live or sent; "" for a handle, the step's time
-    // or the scene's zone grid.
+    // The component's or world component's full path, or the one read live or sent; "" for a handle, the step's time,
+    // the scene's zone grid or the sounds' queue.
     public const fn const ref string path() { return this.fullPath; }
 }
 
@@ -116,6 +117,12 @@ type resource Processor {
             if (p.access() == Access::TableComponent) { found.add(item: copy p.path()); }
         }
         return found;
+    }
+
+    // Whether it asks for sounds, through a `ref PlaySound` (audio.md § Decided, 2026-12-28).
+    public const fn bool asksForSounds() {
+        foreach (const ref Param p in this.paramList.iterConst()) { if (p.access() == Access::AskSound) { return true; } }
+        return false;
     }
 
     // Whether it runs once per entity: it names a table component or the entity's handle.
@@ -214,10 +221,15 @@ type resource Schedule {
     // Whether a `Mesh` of the records draws a model's mesh, so the world keeps a store of models and the loader turns each
     // `Mesh`'s model to its file (content-delivery-tool.md § Decided, 2026-12-23, question 41).
     bool modelsDrawn = false;
+    // Whether the records describe a sound, so the world keeps a store of sound files and the generated `run` plays them
+    // (audio.md § Decided, 2026-12-28); a game whose records describe none carries no audio code.
+    bool soundsNamed = false;
 
     friend buildSchedule[baseRate, worldList, blendList, orders, backendList, settingsList, errorList, combineList,
                          storeList, readerList];
-    friend drawModels[modelsDrawn, storeList, readerList];
+    friend drawModels[modelsDrawn];
+    friend nameSounds[soundsNamed];
+    friend keepStore[storeList, readerList];
     friend checkSums[combineList, ownSumList, sumFieldList];
     friend ratesAndGroups[groupList];
     friend processorsOf[processorList];
@@ -251,6 +263,13 @@ type resource Schedule {
     public const fn const ref DynamicArray<string> stores() { return this.storeList; }
     // Whether a `Mesh` of the records draws a model's mesh; when none does, the game reads no model.
     public const fn bool drawsModels() { return this.modelsDrawn; }
+    // Whether the records describe a sound; when none does, the game plays none.
+    public const fn bool namesSounds() { return this.soundsNamed; }
+    // Whether a processor asks for sounds, so the world holds the queue they are asked for through.
+    public const fn bool asksForSounds() {
+        foreach (const ref Processor p in this.processorList.iterConst()) { if (p.asksForSounds()) { return true; } }
+        return false;
+    }
     // The type that reads the files of the kind at `kind`, by full path, which the world makes as it is made; "" for a
     // kind that reads itself from its bytes, a `kyoten::frame::ReadFromBytes`.
     public const fn string readerOf(const ref string kind) {
@@ -428,12 +447,23 @@ unsafe fn Optional<Param> classify(const ref ParamEntry p, const ref string game
     // A kind's store (content-delivery-tool.md § Decided, 2026-12-20, question 23's settled items): a field of the world
     // beside its world components, read as one is, and written by the loader alone, between frames.
     if (path == "kyoten::frame::Assets") {
+        if (argOf(written: p.path()) == soundFileKind()) {
+            no.add(where: file, what: "processor `${label}` takes `${shown}`: a sound file's samples are moved to what plays them, and the world keeps none: name a sound by a component's `SoundId`, and ask for it through `ref PlaySound`");
+            return Optional::None;
+        }
         if (mode == "const ref") {
             return Optional::Some(value: Param.make(name: copy p.name(), kind: Access::AssetStore, writes: false,
                                                     path: argOf(written: p.path())));
         }
         if (mode == "ref") { no.add(where: file, what: "processor `${label}` takes `ref ${written}`: a kind's store is written by the loader alone, as its files arrive between frames: write `const ref ${written}`"); }
         else { no.add(where: file, what: "processor `${label}` takes `${shown}`: a kind's store is handed in by reference: write `const ref ${written}`"); }
+        return Optional::None;
+    }
+    // The queue a sound is asked for through (audio.md § Decided, 2026-12-28): a field of the world, handed to a processor
+    // of any phase, each of whose adds is one play, whatever else asks at once.
+    if (path == "kyoten::frame::PlaySound") {
+        if (mode == "ref") { return Optional::Some(value: Param.make(name: copy p.name(), kind: Access::AskSound, writes: false, path: "")); }
+        no.add(where: file, what: "processor `${label}` takes `${shown}`: a sound is asked for by adding to it: write `ref ${written}`");
         return Optional::None;
     }
     // How each tree is loading (content-delivery-tool.md § Decided, 2026-12-21, question 29): a field of the world the
@@ -1324,6 +1354,12 @@ unsafe fn void hookOf(const ref string module, const ref string c, HookOn on, co
             no.add(where: code, what: "hook `${path}`, `${c}`'s `${event}`, takes `ref ${written}`: " + runs + ", " + never + ": send in a processor");
             ok = false;
         }
+        // A sound asked for is settled at its phase's end (audio.md § Decided, 2026-12-28), which a hook has none of, as a
+        // send is delivered there.
+        if (params[i].access() == Access::AskSound) {
+            no.add(where: code, what: "hook `${path}`, `${c}`'s `${event}`, takes `ref ${written}`: " + runs + ", where no phase's end takes a sound it asks for: ask for it in a processor");
+            ok = false;
+        }
         // An add hook runs as its row is made, once each file its tree names is in (content-delivery-tool.md § Decided,
         // 2026-12-21, question 28), so it may read a kind's store (physics.md § Decided, 2026-12-26). A row taken out may
         // take its files with it, and a value sent may name a file no row waited for.
@@ -1860,7 +1896,21 @@ unsafe fn Schedule buildSchedule(const ref Records r, const ref Index idx, const
 // the kinds, sorted, with its reader, unless an `Asset<Model>` field or a processor already has it keep one.
 fn void drawModels(ref Schedule s, const ref Index idx, const ref string file, ref Refusals no) {
     s.modelsDrawn = true;
-    string kind = "kyoten::frame::Model";
+    keepStore(s: s, idx: idx, kind: "kyoten::frame::Model", file: file, no: no);
+}
+
+// The kind of a sound's file (audio.md § Decided, 2026-12-28).
+fn string soundFileKind() { return "kyoten::frame::SoundSamples"; }
+
+// The records describe a sound, the first in `file` (audio.md § Decided, 2026-12-28): the world keeps a store of sound
+// files, where each waits, between its arrival and the next frame's end, to be moved to the player.
+fn void nameSounds(ref Schedule s, const ref Index idx, const ref string file, ref Refusals no) {
+    s.soundsNamed = true;
+    keepStore(s: s, idx: idx, kind: soundFileKind(), file: file, no: no);
+}
+
+// The world keeps a store of `kind`, which `file` was the first to name, in its place among the kinds, with its reader.
+fn void keepStore(ref Schedule s, const ref Index idx, const ref string kind, const ref string file, ref Refusals no) {
     if (s.storeList.contains(item: kind)) { return; }
     string reader = readerOfKind(kind: kind, file: file, idx: idx, no: no);
     if (!reader.isEmpty()) { s.readerList.put(key: copy kind, value: copy reader); }

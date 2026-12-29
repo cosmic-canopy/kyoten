@@ -1,0 +1,12 @@
+{ "groups": { "twice": { "phase": "Constraints", "iterations": 2 } },
+  "processors": {
+    "flies": { "phase": "Update" },
+    "rings": { "phase": "Update", "after": ["flies"] },
+    "chimes": { "phase": "Update", "after": ["flies"] },
+    "haunts": { "phase": "Update" },
+    "knocks": { "phase": "Update", "note": "runs once a step, on no entity" },
+    "tolls": { "phase": "Constraints" },
+    "rattles": { "group": "twice" },
+    "clicks": { "phase": "Output" } },
+  "components": {
+    "Panel": { "output": true, "note": "Output's own: which sound a press of it makes" } } }

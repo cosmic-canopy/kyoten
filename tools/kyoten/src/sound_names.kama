@@ -1,0 +1,142 @@
+// A game's sounds and buses as its content describes them, and the sounds its components name, checked at build with the
+// loader's own readers (audio.md § Decided, 2026-12-28), so the two refuse in the same words.
+//
+// - **Each sound and bus is laid** layer over layer through `kyoten::audio`'s `GameSounds`, as the generated `openSounds`
+//   lays it: a setting misspelt or of the wrong kind, a bus that is not there, buses that go into each other, a sound with no
+//   file. Each file a sound names is found through the content folders, as an `Asset` field's is, and listed in its source's
+//   manifest.
+// - **A component names a sound by its name,** `"Gun": { "shot": "gunshot" }`, in a `SoundId` field the loader sets to the
+//   sound's place. The build reads each as the loader will, variants, children and placements included, through
+//   kyoten::content's `liftSound` and `soundNamed`.
+// - **The package's codecs a game carries are the ones its files need,** each a flag of `@kama/audio`'s the tool hands kama,
+//   as it does `--webgpu`: `AUDIO_WAV` for a `.wav`.
+
+import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::audio::GameSounds, kyoten::audio::SoundProblem,
+         kyoten::content::LoadRefusals, kyoten::content::Subtree, kyoten::content::Placement, kyoten::content::NamedRecords,
+         kyoten::content::LiftedName, kyoten::content::liftSound, kyoten::content::soundNamed, kyoten::content::recordFile,
+         Records, Index, HandleField, Refusals, Family, Component, Schedule, AssetSources, NamedFiles, findFile, extensionsOr,
+         soundFileKind, spellingsOf, shownName, addOnce };
+
+export { checkSounds, checkSoundNames, checkPlacedSoundNames, refuseWorldSounds, soundFlags };
+
+// One record of a sound or a bus as `GameSounds` laid it, `why` its refusal, named where a layer wrote it.
+fn void refuseLaid(const ref Subtree tree, const ref string why, ref LoadRefusals found) {
+    if (!why.isEmpty()) { found.add(where: tree.file(), what: tree.subject() + ": " + why); }
+}
+
+// The game's sounds and buses, laid and checked, each file a sound names found into `named`: the first file describing a
+// sound, "" for a game whose records describe none.
+unsafe fn string checkSounds(const ref Records r, const ref Index idx, const ref AssetSources sources, ref NamedFiles named,
+                             ref Refusals no) {
+    LoadRefusals found = LoadRefusals.make();
+    GameSounds sounds = GameSounds.make();
+    DynamicArray<string> buses = r.content().buses().names();
+    foreach (const ref string name in buses.iterConst()) {
+        foreach (const ref Subtree s in r.content().buses().treesOf(name: name).iterConst()) {
+            refuseLaid(tree: s, why: sounds.layBus(name: name, tree: s.tree()), found: found);
+        }
+    }
+    DynamicArray<string> names = r.content().sounds().names();
+    foreach (const ref string name in names.iterConst()) {
+        foreach (const ref Subtree s in r.content().sounds().treesOf(name: name).iterConst()) {
+            refuseLaid(tree: s, why: sounds.laySound(name: name, tree: s.tree()), found: found);
+        }
+    }
+    DynamicArray<SoundProblem> problems = sounds.problems();
+    foreach (const ref SoundProblem p in problems.iterConst()) {
+        string where = p.ofBus() ? r.content().buses().fileOf(name: p.name(), key: p.key())
+                                 : r.content().sounds().fileOf(name: p.name(), key: p.key());
+        found.add(where: where, what: p.what());
+    }
+    string extensions = extensionsOr(idx: idx, kind: soundFileKind());
+    isize i = 0;
+    while (i < sounds.sounds()) {
+        isize v = 0;
+        while (v < sounds.soundAt(index: i).variations()) {
+            string path = sounds.soundAt(index: i).variationName(index: v);
+            LiftedName file = recordFile(records: r.content().sounds(), name: sounds.soundName(index: i), key: "variations", path: path,
+                                         no: found);
+            findFile(lifted: file, sources: sources, kind: soundFileKind(), extensions: extensions, named: named, found: found);
+            v = v + 1;
+        }
+        i = i + 1;
+    }
+    foreach (const ref string l in found.lines().iterConst()) { no.addLine(line: l); }
+    if (names.length() == 0) { return ""; }
+    return copy r.content().sounds().treesOf(name: names[0])[0].file();
+}
+
+// Whether `f` is a field the loader sets: public. One that is not is refused once, naming its file.
+fn bool settable(const ref HandleField f, const ref string shown, ref SortedMap<string, bool> said, ref Refusals no) {
+    if (f.isPublic()) { return true; }
+    string line = f.file() + ": `" + shown + "`'s `" + f.name()
+        + "` is a `SoundId` its serialization reads, which a record writes as a sound's name and the loader sets: make it `public`, or `@skip` it to keep it out of records";
+    if (!said.contains(key: line)) {
+        said.put(key: copy line, value: true);
+        no.addLine(line: line);
+    }
+    return false;
+}
+
+// The `SoundId` fields of every entity the content makes, its prefabs, their variants and their children, as records
+// write them, each name one of the game's sounds.
+unsafe fn void checkSoundNames(const ref Records r, const ref Index idx, const ref DynamicArray<Family> families,
+                               ref Refusals no) {
+    SortedMap<string, bool> said = SortedMap.empty();
+    foreach (const ref Family f in families.iterConst()) {
+        foreach (const ref Component c in f.components().iterConst()) {
+            string shown = shownName(c: c, idx: idx);
+            bool whole = !idx.defaultAt(path: c.path());
+            DynamicArray<string> spellings = spellingsOf(c: c, idx: idx);
+            foreach (const ref HandleField h in idx.soundsAt(path: c.path()).iterConst()) {
+                if (!settable(f: h, shown: shown, said: said, no: no)) { continue; }
+                foreach (const ref string e in f.members().iterConst()) {
+                    LoadRefusals quiet = LoadRefusals.make();
+                    DynamicArray<Subtree> trees = r.content().subtreesOf(prefab: e, spellings: spellings, no: quiet);
+                    LoadRefusals found = LoadRefusals.make();
+                    LiftedName lifted = liftSound(trees: trees, key: h.key(), component: shown, whole: whole, no: found);
+                    _ = soundNamed(sounds: r.content().sounds(), lifted: lifted, no: found);
+                    addOnce(found: found, said: said, no: no);
+                }
+            }
+        }
+    }
+}
+
+// The `SoundId` fields a placement's values set, read as the loader's `lay_` function reads them.
+unsafe fn void checkPlacedSoundNames(const ref Placement p, const ref Family f, const ref Records r, const ref Index idx,
+                                     ref LoadRefusals found) {
+    foreach (const ref Component c in f.components().iterConst()) {
+        string shown = shownName(c: c, idx: idx);
+        DynamicArray<string> spellings = spellingsOf(c: c, idx: idx);
+        foreach (const ref HandleField h in idx.soundsAt(path: c.path()).iterConst()) {
+            if (!h.isPublic()) { continue; }
+            DynamicArray<Subtree> trees = p.subtreesOf(spellings: spellings);
+            LiftedName lifted = liftSound(trees: trees, key: h.key(), component: shown, whole: false, no: found);
+            _ = soundNamed(sounds: r.content().sounds(), lifted: lifted, no: found);
+        }
+    }
+}
+
+// A world component naming a sound is refused: nothing sets it from the world record yet.
+fn void refuseWorldSounds(const ref Index idx, const ref Schedule s, ref Refusals no) {
+    foreach (const ref string w in s.worldComponents().iterConst()) {
+        foreach (const ref HandleField h in idx.soundsAt(path: w).iterConst()) {
+            no.add(where: h.file(), what: "world component `" + w + "`'s `" + h.name()
+                                          + "` is a `SoundId`, and a world component naming a sound is not built yet: name it on an entity's component, or `@skip` it");
+        }
+    }
+}
+
+// The flags the game's sound files ask of `@kama/audio`, as kama takes them on its command line, for the files `named`
+// holds: a codec no file of the game's needs is left out of it.
+fn DynamicArray<string> soundFlags(const ref NamedFiles named) {
+    DynamicArray<string> flags = DynamicArray.empty();
+    bool wav = false;
+    foreach (string path in named.files()) { if (path.toLower().endsWith(suffix: ".wav")) { wav = true; } }
+    if (wav) {
+        flags.add(item: "--define");
+        flags.add(item: "AUDIO_WAV");
+    }
+    return flags;
+}

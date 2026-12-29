@@ -1,0 +1,4 @@
+{ "place": {
+    "loud": { "prefab": "bell", "values": { "WorldTransform": { "position": { "x": 30, "z": -2 } }, "Rings": { "sound": "toll", "at": 3 } },
+              "note": "a placement re-points its sound" },
+    "same": { "prefab": "gong", "values": { "Rings": { "at": 7 } }, "note": "keeps its prefab's sound" } } }

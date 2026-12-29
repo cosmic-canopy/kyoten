@@ -3,7 +3,7 @@
 
 import { std::collections::DynamicArray };
 
-export { linesAfter, lastAfter };
+export { linesAfter, lastAfter, timesIn };
 
 // Every line `text` holds that starts with `prefix`, with the prefix cut off, in order.
 fn DynamicArray<string> linesAfter(const ref string text, const ref string prefix) {
@@ -20,4 +20,9 @@ fn string lastAfter(const ref string text, const ref string prefix) {
     DynamicArray<string> all = linesAfter(text: text, prefix: prefix);
     if (all.length() == 0) { return ""; }
     return copy all[all.length() - 1];
+}
+
+// How many times `text` holds `what`.
+fn isize timesIn(const ref string text, const ref string what) {
+    return (text.length() - text.replace(old: what, with: "").length()) / what.length();
 }

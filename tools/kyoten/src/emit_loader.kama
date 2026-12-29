@@ -33,13 +33,18 @@
 //   2026-12-17, questions 35 and 36): the matrix is made from the root records' rows, written here as code, the
 //   physics world takes it as it is made, and each prefab's and placement's `CollisionLayer` name is lifted from its
 //   trees (kyoten::content's `liftName`) and resolved in the build's words, the highest layer writing it winning.
+// - **A game whose records describe a sound opens its sounds** (audio.md § Decided, 2026-12-28), `openSounds`: they are laid
+//   and checked through `kyoten::audio`'s `GameSounds`, each `SoundId` field's name is lifted (`liftSound`) and set to its
+//   sound's place, and the loop is handed the audio module's player. Any other game names nothing of that module, so it
+//   carries no audio code, and one whose content came to describe a sound since it was built is refused.
 
 import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::content::parentOf, kyoten::content::rootOf,
          kyoten::records::CollisionMatrixRow,
          headerLine, typeCase, Family, Component, Index, HandleField, AssetField, ImportSet, Schedule, spellingsOf, worldSpellingsOf,
          shownName, worldTypeIn, addHooksIn, identOf, childOf, worldTransform, relativeTransform, heldHandles,
          handleTargets, treeOf, holdsCollisionLayer, collisionLayerPath, collisionLayerKey, physicsWorldPath, heldAs,
-         colliderPath, bodyPath, shapeOfPath, bodyAbove, meshPath, holdsMesh, holdsCollider };
+         colliderPath, bodyPath, shapeOfPath, bodyAbove, meshPath, holdsMesh, holdsCollider, publicSounds, heldSounds,
+         soundFileKind };
 
 export { loaderKama, loaderFile };
 
@@ -104,10 +109,91 @@ fn bool heldAssets(const ref Family f, const ref Index idx, const ref Schedule s
     return s.drawsModels() && (holdsMesh(f: f) || holdsCollider(f: f));
 }
 
-// Whether any family does, so the loader reads each source's asset manifest and hands its table down.
+// Whether a row of the family needs files before it appears: those it names, and those of the sounds it names (audio.md
+// § Decided, 2026-12-28).
+fn bool needsFiles(const ref Family f, const ref Index idx, const ref Schedule s) {
+    return heldAssets(f: f, idx: idx, s: s) || (s.namesSounds() && heldSounds(f: f, idx: idx));
+}
+
+// Whether any family does, or the records describe a sound, so the loader reads each source's asset manifest and hands its
+// table down.
 fn bool anyAssets(const ref DynamicArray<Family> families, const ref Index idx, const ref Schedule s) {
+    if (s.namesSounds()) { return true; }
     foreach (const ref Family f in families.iterConst()) { if (heldAssets(f: f, idx: idx, s: s)) { return true; } }
     return false;
+}
+
+// The lines that lift each `SoundId` field of `c` out of its trees, `trees_<field>`, before the strict reader reads them, the
+// id that names no sound laid in its place; `whole` when the component is read whole.
+fn string soundLifts(const ref Component c, const ref Index idx, const ref string shown, const ref string whole) {
+    string t = "";
+    foreach (const ref HandleField h in idx.soundsAt(path: c.path()).iterConst()) {
+        if (!h.isPublic()) { continue; }
+        t = t + "    LiftedName sound_" + c.field() + "_" + h.name() + " = liftSound(trees: trees_" + c.field() + ", key: "
+            + literal(s: h.key()) + ", component: " + literal(s: shown) + ", whole: " + whole + ", no: no);\n";
+    }
+    return t;
+}
+
+// The lines that set each `SoundId` field of `c`, in `into`, to the sound its name names; `placed` when only a name the
+// placement wrote sets it, its prefab's sound kept where it wrote none.
+fn string soundSets(const ref Component c, const ref Index idx, const ref string into, bool placed) {
+    string t = "";
+    foreach (const ref HandleField h in idx.soundsAt(path: c.path()).iterConst()) {
+        if (!h.isPublic()) { continue; }
+        string lifted = "sound_" + c.field() + "_" + h.name();
+        string set = into + "." + h.name() + " = soundNamed(sounds: content.sounds(), lifted: " + lifted + ", no: no);";
+        if (placed) { t = t + "    if (!" + lifted + ".isNone()) { " + set + " }\n"; } else { t = t + "    " + set + "\n"; }
+    }
+    return t;
+}
+
+// `openSounds`, the game's sounds and buses made from the records, for a game whose records describe one.
+fn string loaderSounds(const ref ImportSet names, const ref Schedule s) {
+    if (!s.namesSounds()) { return ""; }
+    string sounds = names.nameOf(path: "kyoten::audio::GameSounds");
+    string samples = names.nameOf(path: soundFileKind());
+    string t = "// The game's sounds and buses, from the records of every layer (audio.md § Decided, 2026-12-28): each laid through the\n";
+    t = t + "// audio module's own reader, what is wrong between them refused where a record wrote it, as the build refuses it, and\n";
+    t = t + "// each file a sound names at its slot in `assets`.\n";
+    t = t + "fn Result<" + sounds + ", LoadRefusals> openSounds(const ref Content content, const ref AssetTable assets) {\n";
+    t = t + "    LoadRefusals no = LoadRefusals.make();\n";
+    t = t + "    " + sounds + " sounds = " + sounds + ".make();\n";
+    t = t + laidRecords(kind: "buses", lay: "layBus");
+    t = t + laidRecords(kind: "sounds", lay: "laySound");
+    t = t + "    DynamicArray<" + names.nameOf(path: "kyoten::audio::SoundProblem") + "> problems = sounds.problems();\n";
+    t = t + "    foreach (const ref " + names.nameOf(path: "kyoten::audio::SoundProblem") + " p in problems.iterConst()) {\n";
+    t = t + "        string where = p.ofBus() ? content.buses().fileOf(name: p.name(), key: p.key()) : content.sounds().fileOf(name: p.name(), key: p.key());\n";
+    t = t + "        no.add(where: where, what: p.what());\n";
+    t = t + "    }\n";
+    t = t + "    isize i = 0;\n";
+    t = t + "    while (i < sounds.sounds()) {\n";
+    t = t + "        isize v = 0;\n";
+    t = t + "        while (v < sounds.soundAt(index: i).variations()) {\n";
+    t = t + "            string path = sounds.soundAt(index: i).variationName(index: v);\n";
+    t = t + "            LiftedName lifted = recordFile(records: content.sounds(), name: sounds.soundName(index: i), key: \"variations\", path: path, no: no);\n";
+    t = t + "            " + names.nameOf(path: "kyoten::frame::Asset") + "<" + samples + "> file = assetNamed::<" + samples + ">(table: assets, lifted: lifted, no: no);\n";
+    t = t + "            if (file != " + names.nameOf(path: "kyoten::frame::Asset") + "::<" + samples + ">.none()) { sounds.addFile(slot: file.slot(), path: copy path); }\n";
+    t = t + "            v = v + 1;\n";
+    t = t + "        }\n";
+    t = t + "        i = i + 1;\n";
+    t = t + "    }\n";
+    t = t + "    if (no.any()) { return Result::Err(error: give no); }\n";
+    t = t + "    return Result::Ok(value: give sounds);\n";
+    t = t + "}\n\n";
+    return t;
+}
+
+// The lines that lay every layer's record of each of the content's `kind` through `lay`.
+fn string laidRecords(const ref string kind, const ref string lay) {
+    string t = "    DynamicArray<string> " + kind + "Named = content." + kind + "().names();\n";
+    t = t + "    foreach (const ref string name in " + kind + "Named.iterConst()) {\n";
+    t = t + "        foreach (const ref Subtree layer in content." + kind + "().treesOf(name: name).iterConst()) {\n";
+    t = t + "            string why = sounds." + lay + "(name: name, tree: layer.tree());\n";
+    t = t + "            if (!why.isEmpty()) { no.add(where: layer.file(), what: layer.subject() + \": \" + why); }\n";
+    t = t + "        }\n";
+    t = t + "    }\n";
+    return t;
 }
 
 // The lines that lift a `Mesh`'s source, or the mesh a `Collider` is made from, out of its trees, `trees_<field>`, before the
@@ -273,7 +359,8 @@ fn string loaderKama(const ref string game, const ref DynamicArray<Family> famil
     matrixImports(names: names, families: families, worldFields: worldFields, s: s);
     bool holdsAssets = anyAssets(families: families, idx: idx, s: s);
     string t = loaderHead(names: names, game: game, contentDir: contentDir, engineDir: engineDir, assetsDir: assetsDir,
-                          holdsAssets: holdsAssets);
+                          holdsAssets: holdsAssets, sounds: s.namesSounds());
+    t = t + loaderSounds(names: names, s: s);
     t = t + loaderKeys(families: families, idx: idx, worldFields: worldFields);
     t = t + loaderMatrix(names: names, game: game, families: families, rows: rows, worldFields: worldFields, s: s);
     t = t + loaderWorldMakers(names: names, game: game, worldFields: worldFields, s: s);
@@ -396,7 +483,28 @@ fn bool loaderImports(ref ImportSet names, const ref string game, const ref Dyna
     names.add(path: "kyoten::content::subjectOf");
     names.add(path: "kyoten::platform::Platform");
     names.add(path: "kyoten::platform::OpenPlatform");
-    names.add(path: "kyoten::frame::SilentPlayer");
+    if (s.namesSounds()) {
+        names.declare(name: "openSounds");
+        names.add(path: "kyoten::audio::GameSounds");
+        names.add(path: "kyoten::audio::SoundProblem");
+        names.add(path: "kyoten::audio::MixerPlayer");
+        names.add(path: "kyoten::audio::soundOutput");
+        names.add(path: "kyoten::content::recordFile");
+        names.add(path: "kyoten::frame::Asset");
+        names.add(path: "kyoten::frame::SoundFiles");
+        names.add(path: soundFileKind());
+    } else {
+        names.add(path: "kyoten::frame::SilentPlayer");
+        names.add(path: "kyoten::content::refuseUnbuiltSounds");
+    }
+    bool anySounds = false;
+    foreach (const ref Family f in families.iterConst()) { if (heldSounds(f: f, idx: idx)) { anySounds = true; } }
+    if (anySounds) {
+        names.add(path: "kyoten::content::Subtree");
+        names.add(path: "kyoten::content::LiftedName");
+        names.add(path: "kyoten::content::liftSound");
+        names.add(path: "kyoten::content::soundNamed");
+    }
     names.add(path: "kyoten::platform::play");
     names.add(path: "kyoten::platform::runOptions");
     names.add(path: "kyoten::platform::RunOptions");
@@ -497,13 +605,14 @@ fn bool loaderImports(ref ImportSet names, const ref string game, const ref Dyna
 
 // The file's head, its imports, and `openContent`.
 fn string loaderHead(const ref ImportSet names, const ref string game, const ref string contentDir,
-                     const ref string engineDir, const ref string assetsDir, bool holdsAssets) {
+                     const ref string engineDir, const ref string assetsDir, bool holdsAssets, bool sounds) {
     string t = headerLine() + "\n";
     t = t + "// The loader's game-shaped half and the game's `run` (components § Decided, the loader's four questions of\n";
     t = t + "// 2026-11-09; target-platforms § Decided, 2026-11-20): the content opened at the platform's folders, each family's\n";
     t = t + "// prefabs laid from it through kyoten::content, the world started from it, and the loop.\n\n";
     t = t + names.block();
     string exported = holdsAssets ? "openContent, openAssets, loadPrefabs, startWorld, run" : "openContent, loadPrefabs, startWorld, run";
+    if (sounds) { exported = exported + ", openSounds"; }
     exported = exported + ", " + laidType() + ", makeAppearing";
     t = t + "export { " + exported + " };\n\n";
 
@@ -664,6 +773,12 @@ fn string loaderPrefabFns(const ref ImportSet names, const ref string game, cons
                 t = t + assetLifts(c: c, idx: idx, shown: shown, whole: idx.defaultAt(path: c.path()) ? "false" : "true");
                 trees = "trees_" + c.field();
             }
+            // Each `SoundId` field's name the same way, set to its sound's place.
+            if (publicSounds(c: c, idx: idx) > 0) {
+                if (trees != "trees_" + c.field()) { t = t + "    DynamicArray<Subtree> trees_" + c.field() + " = " + trees + ";\n"; }
+                t = t + soundLifts(c: c, idx: idx, shown: shown, whole: idx.defaultAt(path: c.path()) ? "false" : "true");
+                trees = "trees_" + c.field();
+            }
             // A collision layer's name, lifted out of its trees before the strict reader reads them, and resolved once
             // it has.
             if (c.path() == collisionLayerPath()) {
@@ -684,6 +799,7 @@ fn string loaderPrefabFns(const ref ImportSet names, const ref string game, cons
                 if (c.path() == collisionLayerPath()) { t = t + namedLine(field: c.field(), into: local); }
                 if (c.path() == meshPath()) { t = t + sourceLine(field: c.field(), into: local, s: s); }
                 t = t + assetSets(names: names, c: c, idx: idx, into: local, placed: false);
+                t = t + soundSets(c: c, idx: idx, into: local, placed: false);
                 args = args + (args.isEmpty() ? "" : ", ") + c.field() + ": " + local;
             } else {
                 t = t + "    Optional<" + cty + "> read_" + c.field() + " = readWhole::<" + cty + ">(trees: " + trees + ", component: "
@@ -697,6 +813,7 @@ fn string loaderPrefabFns(const ref ImportSet names, const ref string game, cons
             t = t + "    " + cty + " v_" + c.field() + " = match (read_" + c.field()
                 + ") { case Some(value: v): v; case None: { return Optional::None; } };\n";
             t = t + assetSets(names: names, c: c, idx: idx, into: "v_" + c.field(), placed: false);
+            t = t + soundSets(c: c, idx: idx, into: "v_" + c.field(), placed: false);
         }
         t = t + colliderLines(f: f, into: "v_", s: s);
         if (targeted) {
@@ -728,6 +845,7 @@ fn string loaderLoadPrefabs(const ref ImportSet names, const ref string game, co
     if (namesLayers(families: families, placed: false)) {
         t = t + "    " + names.nameOf(path: "kyoten::physics::CollisionMatrix") + " matrix = collisionMatrixOf(no: no);\n";
     }
+    if (!s.namesSounds()) { t = t + "    refuseUnbuiltSounds(sounds: content.sounds(), no: no);\n"; }
     t = t + "    DynamicArray<string> built = DynamicArray.empty();\n";
     foreach (const ref Family f in families.iterConst()) {
         foreach (const ref string m in f.members().iterConst()) { t = t + "    built.add(item: " + literal(s: m) + ");\n"; }
@@ -820,7 +938,7 @@ fn string loaderMakeAndPlace(const ref ImportSet names, const ref string game, c
         if (f.linked()) { continue; }
         t = t + "// A placement of `" + f.root() + "`'s family: its prefab's values, `start`, with its own laid over them.\n";
         bool targeted = heldHandles(f: f, idx: idx);
-        string content = targeted ? "const ref Content content, " : "";
+        string content = targeted || heldSounds(f: f, idx: idx) ? "const ref Content content, " : "";
         string matrixParam = holdsCollisionLayer(f: f)
             ? "const ref " + names.nameOf(path: "kyoten::physics::CollisionMatrix") + " matrix, " : "";
         string assetsParam = heldAssets(f: f, idx: idx, s: s) ? "const ref AssetTable assets, " : "";
@@ -857,6 +975,11 @@ fn string loaderMakeAndPlace(const ref ImportSet names, const ref string game, c
                 t = t + assetLifts(c: c, idx: idx, shown: shown, whole: "false");
                 trees = "trees_" + c.field();
             }
+            if (publicSounds(c: c, idx: idx) > 0) {
+                if (trees != "trees_" + c.field()) { t = t + "    DynamicArray<Subtree> trees_" + c.field() + " = " + trees + ";\n"; }
+                t = t + soundLifts(c: c, idx: idx, shown: shown, whole: "false");
+                trees = "trees_" + c.field();
+            }
             bool named = c.path() == collisionLayerPath();
             if (named) {
                 t = t + "    DynamicArray<Subtree> trees_" + c.field() + " = " + trees + ";\n";
@@ -874,6 +997,7 @@ fn string loaderMakeAndPlace(const ref ImportSet names, const ref string game, c
             if (named) { t = t + namedLine(field: c.field(), into: "row." + c.field()); }
             if (sourced) { t = t + sourceLine(field: c.field(), into: "row." + c.field(), s: s); }
             t = t + assetSets(names: names, c: c, idx: idx, into: "row." + c.field(), placed: true);
+            t = t + soundSets(c: c, idx: idx, into: "row." + c.field(), placed: true);
         }
         t = t + colliderLines(f: f, into: "row.", s: s);
         t = t + "    return row;\n";
@@ -1087,7 +1211,7 @@ fn string loaderLaid(const ref ImportSet names, const ref string game, const ref
         t = t + "    while (handles.length() < ${count}) { handles.add(item: world.reserve()); }\n";
         foreach (const ref string m in order.iterConst()) {
             isize mAt = familyIndexOf(families: families, entity: m);
-            if (mAt < 0 || !heldAssets(f: families[mAt], idx: idx, s: s)) { continue; }
+            if (mAt < 0 || !needsFiles(f: families[mAt], idx: idx, s: s)) { continue; }
             if (m == e) {
                 t = t + "    world.need_" + families[at].ident() + "(tree: tree, prefab: row, assets: assets);\n";
             } else {
@@ -1203,7 +1327,7 @@ fn string loaderStartWorld(const ref ImportSet names, const ref string game, con
         string idTy = names.nameOf(path: game + "::generated::" + typeCase(s: f.ident()) + "PrefabId");
         foreach (const ref string m in f.members().iterConst()) {
             t = t + chain + "if (p.prefab() == " + literal(s: m) + ") {\n";
-            string content = heldHandles(f: f, idx: idx) ? "content: content, " : "";
+            string content = heldHandles(f: f, idx: idx) || heldSounds(f: f, idx: idx) ? "content: content, " : "";
             string matrixArg = holdsCollisionLayer(f: f) ? "matrix: matrix, " : "";
             string assetsArg = heldAssets(f: f, idx: idx, s: s) ? "assets: assets, " : "";
             t = t + "            " + ty + " row = " + layFn(f: f) + "(start: laid.prefabs." + f.ident() + "(id: " + idTy + "." + identOf(path: m)
@@ -1265,6 +1389,11 @@ fn string loaderRun(const ref ImportSet names, const ref string game, const ref 
         t = t + "    if (unlistedFiles.any()) { refusedAtLoad(no: unlistedFiles); return 1; }\n";
         handedAssets = ", assets: assets";
     }
+    if (s.namesSounds()) {
+        string sounds = names.nameOf(path: "kyoten::audio::GameSounds");
+        t = t + "    Result<" + sounds + ", LoadRefusals> sounded = openSounds(content: content, assets: assets);\n";
+        t = t + "    " + sounds + " sounds = match (give sounded) { case Ok(value: g): give g; case Err(error: e): { refusedAtLoad(no: e); return 1; } };\n";
+    }
     t = t + "    Result<Prefabs, LoadRefusals> loaded = loadPrefabs(content: content" + handedAssets + ");\n";
     t = t + "    Prefabs prefabs = match (give loaded) { case Ok(value: p): give p; case Err(error: e): { refusedAtLoad(no: e); return 1; } };\n";
     // Each world component made before the world, then handed to it (physics.md § Decided, 2026-12-06, question 11).
@@ -1286,6 +1415,7 @@ fn string loaderRun(const ref ImportSet names, const ref string game, const ref 
             handed = handed + ", " + startParam(field: field) + ": give " + startParam(field: field);
         }
     }
+    if (s.namesSounds()) { handed = ", soundFiles: sounds.files()" + handed; }
     t = t + "    Owned<GameWorld> world = new GameWorld.make(zoneSize: content.zoneSize()" + handed + ");\n";
     t = t + "    Result<isize, LoadRefusals> placed = startWorld(world: world, prefabs: give prefabs, content: content" + handedAssets + ");\n";
     t = t + "    match (give placed) { case Ok(value: n): { } case Err(error: e): { refusedAtLoad(no: e); return 1; } };\n";
@@ -1317,7 +1447,9 @@ fn string loaderRun(const ref ImportSet names, const ref string game, const ref 
     t = t + "            return 1;\n";
     t = t + "        }\n";
     t = t + "    };\n";
-    t = t + "    return play(world: give world, platform: give platform, input: give input, player: SilentPlayer.make(),\n";
+    string player = s.namesSounds()
+        ? names.nameOf(path: "kyoten::audio::MixerPlayer") + ".make(sounds: give sounds, output: soundOutput())" : "SilentPlayer.make()";
+    t = t + "    return play(world: give world, platform: give platform, input: give input, player: " + player + ",\n";
     t = t + "                options: give options, hz: GameWorld::baseHz, title: give title, width: width, height: height);\n";
     t = t + "}\n";
     return t;

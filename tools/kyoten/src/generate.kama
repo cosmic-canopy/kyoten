@@ -8,7 +8,8 @@
 // 3. kama is asked which types and functions the game and its dependencies declare; a module `static` in the game is
 //    refused; each prefab's components resolve, and each processor record meets its function, whose parameters are
 //    classified (the schedule); each `Asset<K>` field's file is found through the stack's sources, and each source's
-//    asset manifest made, its files hashed (assets.kama).
+//    asset manifest made, its files hashed (assets.kama); and the game's sounds and buses are checked, with the names its
+//    components give them (sound_names.kama).
 // 4. The second pass writes the prefab types whole, then the tables, the passes and the world, and what this run did
 //    not write is deleted.
 //
@@ -21,7 +22,8 @@ import { core::println, core::eprintln, std::collections::DynamicArray, std::io:
          worldKama, tablesFile, passesFile, worldFile, generatedFiles, checkHeaders, checkFence, checkFlags, checkBehindBackends, writeIfChanged, removeFile, checkZones, loaderKama, loaderFile,
          actionListLines, viewNameLines, worldFieldsOf, moduleOfPath, Component, std::collections::SortedMap, childOf,
          collisionListing, AssetSources, NamedFiles, Manifests, ModelFiles, assetSources, checkAssets, makeManifests, writeManifests,
-         checkMeshSources, checkColliders, drawModels, readersOf, listed,
+         checkMeshSources, checkColliders, drawModels, readersOf, listed, checkSounds, checkSoundNames, refuseWorldSounds, nameSounds,
+         soundFlags,
          kyoten::content::subjectOf };
 
 export { generate, clean };
@@ -30,8 +32,9 @@ export { generate, clean };
 // reads it (`kyoten::platform`'s `OpenPlatform.assetManifest`, `/kyoten/assets/<source>.json`).
 fn string assetsPreload() { return "out/kyoten/assets@/kyoten/assets"; }
 
-// `list`: then print the game's collision matrix and what is in each collision layer, `kyoten collision-layers`.
-unsafe fn bool generate(ref Kama kama, const ref Manifest game, bool list) {
+// `list`: then print the game's collision matrix and what is in each collision layer, `kyoten collision-layers`. `flags`:
+// what the game's content asks kama for on its command line, each codec of `@kama/audio` a sound file needs.
+unsafe fn bool generate(ref Kama kama, const ref Manifest game, bool list, ref DynamicArray<string> flags) {
     Refusals no = Refusals.make();
     if (!game.lists(folder: "generated")) {
         no.add(where: "kama.json", what: "its `modules` list no \"generated\", the folder kyoten writes the game's generated kama to: add \"generated\": { \"visibility\": \"internal\", \"importsOnly\": [ … ] }, listing the modules its prefabs' components come from");
@@ -80,6 +83,8 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game, bool list) {
         checkMeshSources(r: records, idx: idx, families: families, sources: sources, models: models, named: named, no: no);
         checkColliders(r: records, idx: idx, families: families, no: no);
         checkCollisionLayers(r: records, idx: idx, families: families, no: no);
+        string soundsIn = checkSounds(r: records, idx: idx, sources: sources, named: named, no: no);
+        checkSoundNames(r: records, idx: idx, families: families, no: no);
         checkGeneratedImports(game: game, r: records, families: families, no: no);
         schedule = buildSchedule(r: records, idx: idx, game: game, families: families, warnings: warnings, no: no);
         checkSums(kama: kama, game: game, r: records, idx: idx, s: schedule, no: no);
@@ -91,6 +96,10 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game, bool list) {
         // A `Mesh` drawing a model's mesh, or a `Collider` made from one, has the world keep a store of models
         // (content-delivery-tool.md § Decided, 2026-12-23, question 41); a game naming none reads none.
         if (named.drawsModels()) { drawModels(s: schedule, idx: idx, file: named.firstModelFile(), no: no); }
+        // A game whose records describe a sound has the world keep a store of sound files and its `run` play them (audio.md
+        // § Decided, 2026-12-28); any other carries no audio code.
+        if (!soundsIn.isEmpty()) { nameSounds(s: schedule, idx: idx, file: soundsIn, no: no); }
+        refuseWorldSounds(idx: idx, s: schedule, no: no);
         // A web build reads each source's asset manifest where `preloadFiles` packed it with the records
         // (content-delivery-tool.md § Decided, 2026-12-20, question 24), so a game naming a file preloads the folder this
         // generator writes them to.
@@ -181,6 +190,7 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game, bool list) {
         }
     }
     if (list) { println(s: collisionListing(game: game, r: records, idx: idx, families: families)); }
+    if (schedule.namesSounds()) { flags = soundFlags(named: named); }
     return true;
 }
 

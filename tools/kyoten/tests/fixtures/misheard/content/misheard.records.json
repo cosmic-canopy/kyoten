@@ -1,0 +1,21 @@
+{ "app": { "start": ["fine"], "firstScene": "yard" },
+  "buses": {
+    "effects": { },
+    "music": { "parent": "strings" },
+    "strings": { "parent": "music", "note": "goes into the bus that goes into it" },
+    "voices": { "parent": "efects", "note": "a parent misspelt" } },
+  "sounds": {
+    "step": { "bus": "effects", "variations": [ { "name": "sounds/step.wav" } ] },
+    "astray": { "bus": "efects", "variations": [ { "name": "sounds/step.wav" } ], "note": "a bus misspelt" },
+    "lost": { "variations": [ { "name": "sounds/gone.wav" } ], "note": "a file no content folder holds" },
+    "noted": { "variations": [ { "name": "notes/a.txt" } ], "note": "a file that is no sound" },
+    "typo": { "gian": 0.5, "variations": [ { "name": "sounds/step.wav" } ], "note": "a setting misspelt" },
+    "mute": { "note": "no file" } },
+  "prefabs": {
+    "fine": { "WorldTransform": {}, "Steps": { "sound": "step" }, "note": "names a sound of the game's" },
+    "silent": { "WorldTransform": {}, "Steps": {}, "note": "names none" },
+    "misspelt": { "WorldTransform": {}, "Steps": { "sound": "stpe" } },
+    "again": { "from": "misspelt", "note": "a variant laid from it: its base's name is refused once" },
+    "numbered": { "WorldTransform": {}, "Steps": { "sound": 3 } },
+    "hidden": { "WorldTransform": {}, "Hidden": {}, "note": "a private field" },
+    "raw": { "WorldTransform": {}, "Raw": { "file": "sounds/step.wav" }, "note": "a sound's file named by a component" } } }

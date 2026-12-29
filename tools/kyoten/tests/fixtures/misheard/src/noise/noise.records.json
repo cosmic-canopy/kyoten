@@ -1,0 +1,5 @@
+{ "components": { "Weather": { "store": "World", "note": "a world component naming a sound" },
+                  "Steps": { "onAdd": "stepped", "note": "its add hook asks for a sound" } },
+  "processors": { "reads": { "phase": "Update", "note": "takes the sounds' queue to read it" },
+                  "takes": { "phase": "Update", "note": "takes it by value" },
+                  "listens": { "phase": "Output", "note": "takes the store of sound files" } } }

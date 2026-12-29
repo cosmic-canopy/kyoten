@@ -1,0 +1,278 @@
+// What a game that sounds adds to its generated world and passes (audio.md § Decided, 2026-12-28), beside emit_world.kama:
+//
+// - **The queue its processors ask through,** `ref PlaySound`: the pass names each row before its call and lends it, and
+//   settles it at the end of each phase that asks, as a queue of sends is.
+// - **The files each sound plays,** `SoundFiles`, which the world is made with: a row naming a sound wants and needs that
+//   sound's files, so its tree appears once they are in.
+// - **`pass_sounds`,** called after the extract, which fills the frame's `SoundFrame`: the zones' size, the sounds asked for,
+//   each sound file that came in, moved out of its store, where each entity a sound is on is at the frame's time and how
+//   fast it moves, and the listener, player 1's camera with the lowest view.
+// - **`heard_place`** finds an entity's world place at the frame's time, as it is drawn: its own transform's, a relative
+//   one's under its parent's, and one with none its parent's. **`heard_at`** gives its velocity too, from the same place at
+//   the step's start and at the next's.
+//
+// A game whose records describe no sound has none of this but the queue, where a processor asks through one, emptied each
+// frame.
+
+import { std::collections::DynamicArray, kyoten::records::Phase, Family, Component, Schedule, Processor, Index, HandleField,
+         ImportSet, tableField, chunkType, columnOf, stampOf, previousColumn, handleColumn, gridField, storeField, kindNumber,
+         worldTransform, relativeTransform, childOf, soundFileKind, anyRelative };
+
+export { soundQueueField, soundFilesField, askedSounds, soundsPass, heardPlace, heardAt, asksIn, publicSounds, heldSounds,
+         soundPassImports, soundWorldImports, soundsKama, soundWantLines, wantSoundKama, soundWorldFields, soundsMethod };
+
+// The world's queue of sounds asked for, its field for each sound's files, and the queue as a pass lends it.
+fn string soundQueueField() { return "sounds_asked"; }
+fn string soundFilesField() { return "sound_files"; }
+fn string askedSounds() { return "asked_sounds"; }
+fn string soundsPass() { return "pass_sounds"; }
+fn string heardPlace() { return "heard_place"; }
+fn string heardAt() { return "heard_at"; }
+
+// How many sounds the queue holds between two of the frame's taking them, the rest dropped and counted.
+fn int32 soundRoom() { return 256; }
+
+// Whether a processor of `phase` asks for sounds.
+fn bool asksIn(const ref Schedule s, Phase phase) {
+    foreach (const ref Processor p in s.processors().iterConst()) { if (p.phase() == phase && p.asksForSounds()) { return true; } }
+    return false;
+}
+
+// How many `SoundId` fields of a component the loader sets: the public ones its serialization reads, since a private one is
+// refused at build.
+fn isize publicSounds(const ref Component c, const ref Index idx) {
+    isize n = 0;
+    foreach (const ref HandleField h in idx.soundsAt(path: c.path()).iterConst()) { if (h.isPublic()) { n = n + 1; } }
+    return n;
+}
+
+// Whether a family's components hold one.
+fn bool heldSounds(const ref Family f, const ref Index idx) {
+    foreach (const ref Component c in f.components().iterConst()) { if (publicSounds(c: c, idx: idx) > 0) { return true; } }
+    return false;
+}
+
+// The lines that want the files of each sound a row of `f`'s family names, "" when its components name none.
+fn string soundWantLines(const ref Family f, const ref Index idx, const ref Schedule s) {
+    if (!s.namesSounds()) { return ""; }
+    string t = "";
+    foreach (const ref Component c in f.components().iterConst()) {
+        foreach (const ref HandleField h in idx.soundsAt(path: c.path()).iterConst()) {
+            if (h.isPublic()) { t = t + "        this.wantSound(sound: prefab." + c.field() + "." + h.name() + ", slots: ref slots);\n"; }
+        }
+    }
+    return t;
+}
+
+// The world's method each of those calls.
+fn string wantSoundKama(const ref Schedule s, const ref ImportSet names) {
+    if (!s.namesSounds()) { return ""; }
+    string arrayOf = names.nameOf(path: "std::collections::DynamicArray");
+    string kind = names.nameOf(path: soundFileKind());
+    string asset = names.nameOf(path: "kyoten::frame::Asset");
+    isize number = kindNumber(s: s, kind: soundFileKind());
+    string t = "\n    // The files of `sound`, each wanted from the store of sound files, a newly wanted one kept for the loader to ask for,\n";
+    t = t + "    // and its slot one the row's tree needs; none for the id that names no sound (audio.md § Decided, 2026-12-28).\n";
+    t = t + "    fn void wantSound(" + names.nameOf(path: "kyoten::frame::SoundId") + " sound, ref " + arrayOf + "<uint32> slots) {\n";
+    t = t + "        " + arrayOf + "<uint32> files = this." + soundFilesField() + ".of(sound: sound);\n";
+    t = t + "        foreach (uint32 slot in files) {\n";
+    t = t + "            " + asset + "<" + kind + "> file = " + asset + "::<" + kind + ">.at(slot: slot);\n";
+    t = t + "            if (this." + storeField(names: names, kind: soundFileKind()) + ".want(asset: file)) { this.wants.want(slot: slot, kind: ${number}); }\n";
+    t = t + "            slots.add(item: slot);\n";
+    t = t + "        }\n";
+    t = t + "    }\n";
+    return t;
+}
+
+// The world's fields for its sounds.
+fn string soundWorldFields(const ref Schedule s, const ref ImportSet names) {
+    string t = "";
+    if (s.asksForSounds()) {
+        string queue = names.nameOf(path: "kyoten::frame::SoundQueue");
+        int32 room = soundRoom();
+        t = t + "    // The sounds the processors ask for, kept until the frame takes them (audio.md § Decided, 2026-12-28).\n";
+        t = t + "    " + queue + " " + soundQueueField() + " = " + queue + ".make(capacity: ${room});\n";
+    }
+    if (s.namesSounds()) {
+        t = t + "    // The files each of the game's sounds plays, which a row naming the sound needs.\n";
+        t = t + "    " + names.nameOf(path: "kyoten::frame::SoundFiles") + " " + soundFilesField() + ";\n";
+    }
+    return t;
+}
+
+// The world's `sounds`, which the loop calls after its extract.
+fn string soundsMethod(const ref Schedule s, const ref ImportSet names) {
+    string head = "    public fn void sounds(ref " + names.nameOf(path: "kyoten::frame::SoundFrame") + " into, const ref "
+        + names.nameOf(path: "kyoten::frame::FrameTime") + " at) {";
+    if (s.namesSounds()) {
+        return "    // What is heard this frame.\n" + head + " " + soundsPass() + "(w: this, into: into, at: at); }\n";
+    }
+    if (s.asksForSounds()) {
+        return "    // What is heard this frame: the game's records describe no sound, so what was asked for is nothing.\n" + head
+            + " this." + soundQueueField() + ".clear(); }\n";
+    }
+    return "    // What is heard this frame: the game names no sound.\n" + head + " }\n";
+}
+
+// What the world's file imports for its sounds.
+fn void soundWorldImports(ref ImportSet imports, const ref string game, const ref Schedule s) {
+    if (s.asksForSounds()) { imports.add(path: "kyoten::frame::SoundQueue"); }
+    if (!s.namesSounds()) { return; }
+    imports.add(path: "kyoten::frame::SoundFiles");
+    imports.add(path: "kyoten::frame::SoundId");
+    imports.add(path: "kyoten::frame::Asset");
+    imports.add(path: game + "::" + soundsPass());
+    imports.add(path: game + "::" + heardPlace());
+    imports.add(path: game + "::" + heardAt());
+}
+
+// What the passes' file imports and declares for them.
+fn void soundPassImports(ref ImportSet imports, const ref DynamicArray<Family> families, const ref Schedule s) {
+    if (s.asksForSounds()) {
+        imports.add(path: "kyoten::frame::PlaySound");
+        imports.add(path: "kyoten::frame::Handle");
+    }
+    if (!s.namesSounds()) { return; }
+    imports.declare(name: soundsPass());
+    imports.declare(name: heardPlace());
+    imports.declare(name: heardAt());
+    imports.add(path: "kyoten::frame::SoundFrame");
+    imports.add(path: "kyoten::frame::SoundPlace");
+    imports.add(path: "kyoten::frame::ListenerPlace");
+    imports.add(path: "kyoten::frame::WorldPlace");
+    imports.add(path: "kyoten::frame::Pose");
+    imports.add(path: "kyoten::frame::FrameTime");
+    imports.add(path: "kyoten::frame::Asset");
+    imports.add(path: "kyoten::frame::Handle");
+    imports.add(path: "kyoten::world::Place");
+    imports.add(path: "std::collections::DynamicArray");
+    imports.add(path: soundFileKind());
+    imports.add(path: "kyoten::frame::blended");
+    imports.add(path: worldTransform());
+    if (anyRelative(families: families)) { imports.add(path: relativeTransform()); }
+}
+
+// A transform's column at the frame's time `at`, as it is drawn: blended between its two samples where its kind blends.
+fn string shownColumn(const ref Family f, const ref string kind, const ref Schedule s, const ref ImportSet imports) {
+    string table = "w." + tableField(f: f) + ".chunks[k]";
+    string column = columnOf(f: f, path: kind);
+    if (!s.blends(path: kind)) { return table + "." + column + "[i]"; }
+    return imports.nameOf(path: "kyoten::frame::blended") + "::<" + imports.nameOf(path: kind) + ">(from: " + table + "."
+        + previousColumn(field: column) + "[i], to: " + table + "." + column + "[i], at: " + table + "." + stampOf(field: column)
+        + ".blendAt(at: at), zoneSize: w." + gridField() + ".size())";
+}
+
+// `pass_sounds` and what it finds a place with.
+fn string soundsKama(const ref DynamicArray<Family> families, const ref Schedule s, const ref ImportSet imports,
+                     const ref ImportSet worldNames, const ref string world) {
+    if (!s.namesSounds()) { return ""; }
+    string handle = imports.nameOf(path: "kyoten::frame::Handle");
+    string place = imports.nameOf(path: "kyoten::frame::WorldPlace");
+    string frameTime = imports.nameOf(path: "kyoten::frame::FrameTime");
+    string soundPlace = imports.nameOf(path: "kyoten::frame::SoundPlace");
+    string t = "\n// Where the entity `who` is at the frame's time `at`, as it is drawn: its transform's place, a relative one's under\n";
+    t = t + "// its parent's, and its parent's where it has none. None for one that has left the world, or that no transform places.\n";
+    t = t + "fn Optional<" + place + "> " + heardPlace() + "(const ref " + world + " w, " + handle + " who, const ref " + frameTime + " at) {\n";
+    t = t + "    Optional<" + imports.nameOf(path: "kyoten::world::Place") + "> found = w.lookup.locate(who: who);\n";
+    t = t + "    match (found) {\n";
+    t = t + "        case Some(value: a): {\n";
+    t = t + "            isize k = cast<isize>(a.chunk);\n";
+    t = t + "            isize i = cast<isize>(a.row);\n";
+    isize n = 0;
+    foreach (const ref Family f in families.iterConst()) {
+        string parent = "w." + tableField(f: f) + ".chunks[k]." + columnOf(f: f, path: childOf()) + "[i].parent()";
+        if (!columnOf(f: f, path: worldTransform()).isEmpty()) {
+            t = t + "            if (a.table == ${n}) {\n";
+            t = t + "                " + imports.nameOf(path: worldTransform()) + " shown = " + shownColumn(f: f, kind: worldTransform(), s: s, imports: imports) + ";\n";
+            t = t + "                return Optional::Some(value: shown.world());\n";
+            t = t + "            }\n";
+        } else if (!columnOf(f: f, path: relativeTransform()).isEmpty()) {
+            t = t + "            if (a.table == ${n}) {\n";
+            t = t + "                Optional<" + place + "> above = " + heardPlace() + "(w: w, who: " + parent + ", at: at);\n";
+            t = t + "                " + place + " under = match (above) { case Some(value: p): p; case None: { return Optional::None; } };\n";
+            t = t + "                " + imports.nameOf(path: relativeTransform()) + " shown = " + shownColumn(f: f, kind: relativeTransform(), s: s, imports: imports) + ";\n";
+            t = t + "                return Optional::Some(value: under.then(child: shown.relative()));\n";
+            t = t + "            }\n";
+        } else if (f.linked()) {
+            t = t + "            if (a.table == ${n}) { return " + heardPlace() + "(w: w, who: " + parent + ", at: at); }\n";
+        }
+        n = n + 1;
+    }
+    t = t + "        }\n";
+    t = t + "        case None: { }\n";
+    t = t + "    };\n";
+    t = t + "    return Optional::None;\n";
+    t = t + "}\n";
+    t = t + "\n// The same, with how fast it moves: from where it is as its step begins to where it is as the next does.\n";
+    t = t + "fn Optional<" + soundPlace + "> " + heardAt() + "(const ref " + world + " w, " + handle + " who, const ref " + frameTime + " at) {\n";
+    t = t + "    Optional<" + place + "> now = " + heardPlace() + "(w: w, who: who, at: at);\n";
+    t = t + "    " + place + " here = match (now) { case Some(value: p): p; case None: { return Optional::None; } };\n";
+    t = t + "    Optional<" + place + "> began = " + heardPlace() + "(w: w, who: who, at: " + frameTime + ".of(step: at.step, fraction: 0.0));\n";
+    t = t + "    Optional<" + place + "> ended = " + heardPlace() + "(w: w, who: who, at: " + frameTime + ".of(step: at.step + 1, fraction: 0.0));\n";
+    t = t + "    " + place + " before = match (began) { case Some(value: p): p; case None: here; };\n";
+    t = t + "    " + place + " after = match (ended) { case Some(value: p): p; case None: here; };\n";
+    t = t + "    return Optional::Some(value: " + soundPlace + ".moving(place: here, before: before, after: after, metres: w." + gridField()
+        + ".size(), rate: " + world + "::baseHz));\n";
+    t = t + "}\n";
+    t = t + passKama(families: families, s: s, imports: imports, worldNames: worldNames, world: world);
+    return t;
+}
+
+fn string passKama(const ref DynamicArray<Family> families, const ref Schedule s, const ref ImportSet imports,
+                   const ref ImportSet worldNames, const ref string world) {
+    string handle = imports.nameOf(path: "kyoten::frame::Handle");
+    string place = imports.nameOf(path: "kyoten::frame::WorldPlace");
+    string soundPlace = imports.nameOf(path: "kyoten::frame::SoundPlace");
+    string kind = imports.nameOf(path: soundFileKind());
+    string asset = imports.nameOf(path: "kyoten::frame::Asset");
+    string store = "w." + storeField(names: worldNames, kind: soundFileKind());
+    string t = "\n// What is heard this frame, into `into`, at the frame's time `at` (audio.md § Decided, 2026-12-28): the sounds asked for\n";
+    t = t + "// since the last, each sound file that came in, its samples moved out of its store, where each entity a sound is on\n";
+    t = t + "// is, and the listener, player 1's camera with the lowest view.\n";
+    t = t + "fn void " + soundsPass() + "(ref " + world + " w, ref " + imports.nameOf(path: "kyoten::frame::SoundFrame") + " into, const ref "
+        + imports.nameOf(path: "kyoten::frame::FrameTime") + " at) {\n";
+    t = t + "    into.setZoneSize(metres: w." + gridField() + ".size());\n";
+    if (s.asksForSounds()) { t = t + "    into.takeAsked(queue: w." + soundQueueField() + ");\n"; }
+    t = t + "    " + imports.nameOf(path: "std::collections::DynamicArray") + "<uint32> came = " + store + ".takeArrived();\n";
+    t = t + "    foreach (uint32 slot in came) {\n";
+    t = t + "        " + asset + "<" + kind + "> file = " + asset + "::<" + kind + ">.at(slot: slot);\n";
+    t = t + "        into.addArrived(slot: slot, samples: " + store + ".exchange(asset: file, with: " + kind + ".none()));\n";
+    t = t + "    }\n";
+    t = t + "    isize n = 0;\n";
+    t = t + "    while (n < into.followedCount()) {\n";
+    t = t + "        Optional<" + soundPlace + "> here = " + heardAt() + "(w: w, who: into.followedEntity(index: n), at: at);\n";
+    t = t + "        match (here) { case Some(value: p): { into.place(index: n, at: p); } case None: { } };\n";
+    t = t + "        n = n + 1;\n";
+    t = t + "    }\n";
+    bool cameras = false;
+    foreach (const ref Family f in families.iterConst()) { if (!columnOf(f: f, path: "kyoten::frame::Camera").isEmpty()) { cameras = true; } }
+    if (!cameras) { return t + "}\n"; }
+    t = t + "    " + handle + " ears = " + handle + ".none();\n";
+    t = t + "    int32 lowest = 0;\n";
+    foreach (const ref Family f in families.iterConst()) {
+        string camera = columnOf(f: f, path: "kyoten::frame::Camera");
+        if (camera.isEmpty()) { continue; }
+        t = t + "    foreach (const ref " + chunkType(f: f) + " c in w." + tableField(f: f) + ".chunks.iterConst()) {\n";
+        t = t + "        isize i = 0;\n";
+        t = t + "        while (i < c." + handleColumn() + ".length()) {\n";
+        t = t + "            int32 view = c." + camera + "[i].view;\n";
+        t = t + "            if (c." + camera + "[i].player == 1 && (ears == " + handle + ".none() || view < lowest)) {\n";
+        t = t + "                lowest = view;\n";
+        t = t + "                ears = c." + handleColumn() + "[i];\n";
+        t = t + "            }\n";
+        t = t + "            i = i + 1;\n";
+        t = t + "        }\n";
+        t = t + "    }\n";
+    }
+    t = t + "    Optional<" + soundPlace + "> heard = " + heardAt() + "(w: w, who: ears, at: at);\n";
+    t = t + "    match (heard) {\n";
+    t = t + "        case Some(value: p): {\n";
+    t = t + "            " + place + " head = p.place;\n";
+    t = t + "            into.listenFrom(at: " + imports.nameOf(path: "kyoten::frame::ListenerPlace") + ".of(pose: " + imports.nameOf(path: "kyoten::frame::Pose")
+        + ".of(zone: head.zone(), position: head.position(), orientation: head.rotation()), velocity: p.velocity));\n";
+    t = t + "        }\n";
+    t = t + "        case None: { }\n";
+    t = t + "    };\n";
+    t = t + "}\n";
+    return t;
+}

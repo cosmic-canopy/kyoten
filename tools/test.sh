@@ -261,7 +261,7 @@ gateCase "a unit's folders are its fixture's own and each fixture it depends on 
 # none. A part of the gate (KYOTEN_GATE_PART, above) runs the groups it holds alone.
 #
 # The longest first, so none is left running alone at the end; any other follows in the program's order.
-LONGEST="browser:filed example:fps-page example:fps browser:meshed browser:spin browser:bare template:hello-cube content:filed content:modeled staged:staged worlds:worlds spin:spin physical:physical content:meshed schedule:schedule bare:bare fence:engine"
+LONGEST="browser:filed example:fps-page example:fps browser:meshed browser:spin browser:bare template:hello-cube content:filed content:modeled staged:staged worlds:worlds spin:spin physical:physical content:meshed content:sounding schedule:schedule bare:bare fence:engine"
 toolUnit() { "$toolProg" "${toolArgs[@]}" --only "$1"; }
 toolUnitStarted() { step "the kyoten tool's tests: $1, started beside others"; }
 toolUnitEnded() {
@@ -487,7 +487,7 @@ toolProgramCases() {
         "spin bare browser schedule worlds content refusal staged hooked physical fence template example" \
         "$("$prog" --groups | tr -d '\r' | tr '\n' ' ' | sed 's/ $//')"
     gateCase "the tool's tests name each group's fixtures, group:fixture, one a line, in the order they run" \
-        "spin:spin bare:bare browser:spin browser:bare browser:filed browser:meshed schedule:schedule worlds:worlds content:filed content:modeled content:meshed refusal:lostdep refusal:names refusal:components refusal:processors refusal:zones refusal:nogen refusal:nopreload refusal:nested refusal:kinship refusal:misaimed refusal:misfiled refusal:unpacked staged:staged staged:unstaged staged:miswired staged:misstaged staged:wrongstage staged:farstaged hooked:mishooked physical:physical fence:fence fence:flags fence:jolted fence:tiers fence:engine template:hello-cube example:fps example:fps-page" \
+        "spin:spin bare:bare browser:spin browser:bare browser:filed browser:meshed schedule:schedule worlds:worlds content:filed content:modeled content:meshed content:sounding refusal:lostdep refusal:names refusal:components refusal:processors refusal:zones refusal:nogen refusal:nopreload refusal:nested refusal:kinship refusal:misaimed refusal:misfiled refusal:misheard refusal:unpacked staged:staged staged:unstaged staged:miswired staged:misstaged staged:wrongstage staged:farstaged hooked:mishooked physical:physical fence:fence fence:flags fence:jolted fence:tiers fence:engine template:hello-cube example:fps example:fps-page" \
         "$("$prog" --fixtures | tr -d '\r' | tr '\n' ' ' | sed 's/ $//')"
     gateCase "the tool's tests refuse a lone argument that is neither --groups nor --fixtures" "exit 2" \
         "$("$prog" --group > /dev/null 2>&1; echo "exit $?")"

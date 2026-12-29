@@ -12,7 +12,8 @@
 //
 // `--kama <path>` names the compiler; without it, `$KAMA`, then `kama` on PATH. Every other flag goes to kama as it is,
 // after `--webgpu`, which the tool asks for every game, since a game draws through WebGPU and only its root manifest
-// could ask it (rendering.md § Decided, 2026-12-03). `run --target WASM` of a game that names files, given no
+// could ask it (rendering.md § Decided, 2026-12-03), and after the codecs of `@kama/audio` its sound files need, `--define
+// AUDIO_WAV` for a `.wav` (audio.md § Decided, 2026-12-28). `run --target WASM` of a game that names files, given no
 // `--asset-host` after `--`, serves them while kama runs the page, and hands the game that host (host.kama;
 // content-delivery-tool.md § Decided, 2026-12-20, question 25).
 // kama cannot run a generator before it analyzes a project (KY-28), so these commands run it first.
@@ -71,11 +72,12 @@ unsafe fn uint8 go() {
         case Some(value: k): give k;
         case None: { eprintln(s: "kyoten: ${why}"); return 2; }
     };
+    DynamicArray<string> flags = DynamicArray.empty();
     if (game.isLibrary()) {
         if (!checkLibrary(lib: game)) { return 1; }
     } else {
         bool list = command == "collision-layers";
-        if (!generate(kama: kama, game: game, list: list)) { return 1; }
+        if (!generate(kama: kama, game: game, list: list, flags: flags)) { return 1; }
         if (command == "generate" || list) { return 0; }
     }
     DynamicArray<string> argv = DynamicArray.empty();
@@ -84,6 +86,9 @@ unsafe fn uint8 go() {
     // A game draws through @kama/graphics on WebGPU, which only a root manifest may ask of kama (its docs/targets.md):
     // the tool asks it for every game, so a game's manifest names no graphics API (rendering.md § Decided, 2026-12-03).
     if (!game.isLibrary()) { argv.add(item: "--webgpu"); }
+    // Each codec a sound file of the game's needs is a flag of `@kama/audio`'s, which the tool turns on from the files the
+    // records name, as only a root manifest may (audio.md § Decided, 2026-12-28).
+    foreach (const ref string f in flags.iterConst()) { argv.add(item: copy f); }
     foreach (const ref string p in passed.iterConst()) { argv.add(item: copy p); }
     if (servesFiles(command: command, passed: passed)) {
         Optional<HostedFiles> hosted = hostedFiles(game: game);

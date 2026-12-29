@@ -1,0 +1,122 @@
+// The sounding fixture: a game that sounds (audio.md § Decided, 2026-12-28). Its records describe seven sounds and two
+// buses, its components name a sound by its name, and its processors ask for them through `ref PlaySound`: on an entity,
+// at a place and with none, in Update, in Constraints, twice a step, as Output draws, and with no entity of their own.
+// `kyoten generate` checks each name and lists each sound's files, `kyoten build` carries the codec they need, and the
+// fixture's own main steps the world and plays each frame on an output driven by hand, so what is heard is held to the
+// level worked out by hand: each file holds one steady level, `short` and `long` at 0.5 and `low` at 0.25 of full scale.
+// Then the build is run on records changed since, which its loader refuses in the build's own words (`misheard`, in
+// refusal_tests.kama).
+
+import { Tally, Setup, Ran, read, write, eraseDir, ranAs, none, install, clipped, timesIn, std::collections::DynamicArray };
+
+export { soundingTests };
+
+// The line `ran` printed for the display frame `at`, its step and how far past it: `1+0`.
+fn string frameLine(const ref Ran ran, const ref string at) {
+    string head = "frame " + at + ": ";
+    foreach (string line in ran.said().split(separator: "\n")) { if (line.startsWith(prefix: head)) { return copy line; } }
+    return "";
+}
+
+// "" when that frame's line says each of `a` and `b`, else the line.
+fn string framed(const ref Ran ran, const ref string at, const ref string a, const ref string b) {
+    string line = frameLine(ran: ran, at: at);
+    if (line.isEmpty()) { return "no frame " + at + ": " + clipped(text: ran.said(), most: 3000); }
+    return line.contains(substring: a) && line.contains(substring: b) ? "" : "want `" + a + "` and `" + b + "`, got `" + line + "`";
+}
+
+// What a run on records changed for it says and how it ends, the records put back: `old` in the fixture's `file` written as
+// `new`, refused at load with 1 and `says`.
+unsafe fn void refusedAtLoad(ref Tally t, ref Setup s, const ref string name, const ref string file, const ref string old,
+                             const ref string new_, const ref string want) {
+    string path = s.fixture(at: "sounding/content/" + file);
+    string was = read(path: path);
+    DynamicArray<string> played = DynamicArray.empty();
+    played.add(item: "--run");
+    played.add(item: "--no-window");
+    played.add(item: "--no-draw");
+    played.add(item: "--quit-after");
+    played.add(item: "2");
+    write(path: path, text: was.replace(old: old, with: new_));
+    Ran ran = s.play(game: "sounding", name: "debug", options: played);
+    write(path: path, text: was);
+    ranAs(t: t, name: name, r: ran, want: was.contains(substring: old) ? 1 : -1, says: "kyoten: refused at load: content/" + file + ": " + want);
+}
+
+unsafe fn void soundingTests(ref Tally t, ref Setup s) {
+    install(t: t, s: s, game: "sounding");
+    eraseDir(path: s.fixture(at: "sounding/src/generated"));
+    eraseDir(path: s.fixture(at: "sounding/out/kyoten/assets"));
+    Ran built = s.buildToPlay(game: "sounding", name: "debug", release: false);
+    ranAs(t: t, name: "sounding: `kyoten build` builds a game that sounds, the files its sounds name named beside its components'",
+          r: built, want: 0, says: "kyoten: 4 asset files named, ");
+    string manifest = read(path: s.fixture(at: "sounding/out/kyoten/assets/sounding.json"));
+    t.verdict(name: "sounding: the game's manifest lists each file a sound names, one no component names among them",
+              why: manifest.contains(substring: "\"sounds/short.wav\":{") && manifest.contains(substring: "\"sounds/unheard.wav\":{")
+                   ? "" : "wrote " + manifest);
+
+    Ran ran = s.play(game: "sounding", name: "debug", options: none());
+    ranAs(t: t, name: "sounding: its run loads the files of the sounds its rows name, one that two sounds share once, and none of a sound no row names",
+          r: ran, want: 0, says: "sounding: asked for 3 files");
+    t.verdict(name: "sounding: and hands each to the player once, as it comes in",
+              why: framed(ran: ran, at: "1+0", a: ": files 3; ", b: "") + (timesIn(text: ran.said(), what: "files 3; ") == 1 ? "" : ran.said()));
+    t.verdict(name: "sounding: a sound a component names is heard on its entity, at its record's level through its bus",
+              why: framed(ran: ran, at: "1+0", a: "bell asked in 1 on 4; on 4 is 0:31,0,0 at 0 m/s; ", b: "heard 0|250"));
+    t.verdict(name: "sounding: heard from player 1's camera of the lowest view, whichever comes first",
+              why: framed(ran: ran, at: "1+0", a: "; from 0:30,0,0; ", b: ""));
+    t.verdict(name: "sounding: a variant re-points its sound, heard through both buses on its way",
+              why: framed(ran: ran, at: "2+0", a: "gong asked in 2 on 5; ", b: "on 5 is 0:29,0,0 at 0 m/s; ") + framed(ran: ran, at: "2+0", a: "heard 63|0", b: ""));
+    t.verdict(name: "sounding: a placement re-points its sound", why: framed(ran: ran, at: "3+0", a: "toll asked in 3 on 14; ", b: "heard 141|141"));
+    t.verdict(name: "sounding: a component read whole names its sound under a key of its own, asked for at a place",
+              why: framed(ran: ran, at: "4+0", a: "bell asked in 4 0:32,0,0; ", b: "heard 0|125"));
+    t.verdict(name: "sounding: a processor in Output asks for a sound as it draws, heard the same frame",
+              why: framed(ran: ran, at: "5+0", a: "click asked in 5 nowhere; ", b: "heard 500|500"));
+    t.verdict(name: "sounding: one that runs twice a step asks twice, and a sound of two files plays one after the other",
+              why: framed(ran: ran, at: "6+0", a: "tick asked in 6 nowhere; tick asked in 6 nowhere; ", b: "heard 300|300"));
+    t.verdict(name: "sounding: a step's sounds are in its phases' order, whichever entity asked, a placement keeping its prefab's",
+              why: framed(ran: ran, at: "7+0", a: "gong asked in 7 on 15; bell asked in 7 on 12; ", b: "heard 63|250"));
+    t.verdict(name: "sounding: one asked for on an entity the world does not hold is not heard",
+              why: framed(ran: ran, at: "8+0", a: "bell asked in 8 on 60000; ", b: "on 60000 is gone; ") + framed(ran: ran, at: "8+0", a: "heard 0|0", b: ""));
+    t.verdict(name: "sounding: a processor with no entity asks for one", why: framed(ran: ran, at: "9+0", a: "click asked in 9 nowhere; ", b: "heard 500|500"));
+    // The drone is at 21 m and moves 1 m a step, drawn a step behind; its horn is 1 m on, and its reed is where the horn is.
+    t.verdict(name: "sounding: a sound on a child with no transform is where its parent is drawn, moving as its root does",
+              why: framed(ran: ran, at: "10+0", a: "hum asked in 10 on 9; ", b: "on 9 is 0:31,0,0 at 60 m/s; ") + framed(ran: ran, at: "10+0", a: "heard 0|500", b: ""));
+    t.verdict(name: "sounding: and follows it into the next zone, no faster for the crossing",
+              why: framed(ran: ran, at: "11+0", a: "on 9 is 1:-32,0,0 at 60 m/s; ", b: "heard 0|250"));
+    t.verdict(name: "sounding: and between two steps, where that frame draws it",
+              why: framed(ran: ran, at: "11+0.5", a: "on 9 is 1:-31.5,0,0 at 60 m/s; ", b: "heard 0|200"));
+    t.verdict(name: "sounding: and in the step after", why: framed(ran: ran, at: "12+0", a: "on 9 is 1:-31,0,0 at 60 m/s; ", b: "heard 0|167"));
+    t.verdict(name: "sounding: and nothing asked for goes unplayed with a notice", why: ran.code() != 0 || ran.says(what: "said: ") ? "exit or notice: " + ran.said() : "");
+
+    // The game's generated `run`, which opens no output under `--no-window`.
+    DynamicArray<string> played = DynamicArray.empty();
+    played.add(item: "--run");
+    played.add(item: "--no-window");
+    played.add(item: "--no-draw");
+    played.add(item: "--quit-after");
+    played.add(item: "2");
+    Ran byRun = s.play(game: "sounding", name: "debug", options: played);
+    ranAs(t: t, name: "sounding: its generated `run` plays its sounds, silently with no window", r: byRun, want: 0, says: "");
+    t.verdict(name: "sounding: and says nothing of an output it did not open", why: byRun.code() != 0 || byRun.says(what: "sound") ? "exit or notice: " + byRun.said() : "");
+
+    // Records changed since the build.
+    string records = "sounding.records.json";
+    refusedAtLoad(t: t, s: s, name: "sounding: a prefab's misspelt sound is refused at load in the build's words", file: records,
+                  old: "\"Rings\": { \"sound\": \"gong\"", new_: "\"Rings\": { \"sound\": \"gnog\"",
+                  want: "prefab `gong`, `Rings`: `sound` names `gnog`, which is no sound of the game's: its sounds are `bell`, `click`, `gong`, `hum`, `tick`, `toll` and `unheard`");
+    refusedAtLoad(t: t, s: s, name: "sounding: a component's read whole too, under its key", file: records,
+                  old: "\"tone\": \"bell\"", new_: "\"tone\": \"bel\"", want: "prefab `chime`, `Chimes`: `tone` names `bel`, which is no sound of the game's: ");
+    refusedAtLoad(t: t, s: s, name: "sounding: a placement's too", file: "scenes/yard/zone.0.0.records.json",
+                  old: "\"sound\": \"toll\"", new_: "\"sound\": \"tol\"", want: "placement `loud`, `Rings`: `sound` names `tol`, which is no sound of the game's: ");
+    refusedAtLoad(t: t, s: s, name: "sounding: a sound's misspelt bus is refused at load, naming the game's", file: records,
+                  old: "\"bell\": { \"bus\": \"effects\"", new_: "\"bell\": { \"bus\": \"efects\"",
+                  want: "sound `bell` goes to the bus `efects`, which is no bus of the game's: its buses are `effects`, `master` and `steps`");
+    refusedAtLoad(t: t, s: s, name: "sounding: buses that go into each other are refused at load", file: records,
+                  old: "\"effects\": { \"gain\": 0.5", new_: "\"effects\": { \"parent\": \"steps\", \"gain\": 0.5",
+                  want: "the buses `effects` and `steps` each go into the next and the last into the first, so none is heard: ");
+    refusedAtLoad(t: t, s: s, name: "sounding: a sound's setting misspelt is refused at load", file: records,
+                  old: "\"toll\": { \"gain\"", new_: "\"toll\": { \"gian\"", want: "sound `toll`: unknown field `gian`");
+    refusedAtLoad(t: t, s: s, name: "sounding: a sound's file the build did not list is refused at load, naming `kyoten generate`", file: records,
+                  old: "\"unheard\": { \"variations\": [ { \"name\": \"sounds/unheard.wav\"", new_: "\"unheard\": { \"variations\": [ { \"name\": \"sounds/later.wav\"",
+                  want: "sound `unheard`: `variations` names `sounds/later.wav`, which the asset manifest does not list: run `kyoten generate`");
+}

@@ -38,7 +38,7 @@ import { core::println, std::collections::DynamicArray, std::collections::Sorted
          kyoten::content::LiftedName, kyoten::content::liftAsset, kyoten::content::FolderSource,
          kyoten::content::ContentSource, kyoten::content::AssetManifest, kyoten::content::ManifestEntry,
          kyoten::content::subjectOf, Manifest, Dependency, Records, Index, AssetField, Refusals, Family, Component,
-         spellingsOf, shownName, addOnce, writeIfChanged, removeFile, modelPath };
+         spellingsOf, shownName, addOnce, writeIfChanged, removeFile, modelPath, soundFileKind };
 
 export { BuildSource, AssetSources, NamedFiles, Manifests, ModelFiles, assetSources, checkAssets, checkPlacedAssets, findFile,
          extensionsOr, makeManifests, writeManifests, manifestFile };
@@ -204,6 +204,8 @@ fn bool readable(const ref AssetField a, const ref Index idx, const ref string s
     string line = "";
     if (!a.isPublic()) {
         line = a.file() + ": `" + shown + "`'s `" + a.name() + "` is an `Asset` its serialization reads, which a record writes as a file's path and the loader sets: make it `public`, or `@skip` it to keep it out of records";
+    } else if (a.kind() == soundFileKind()) {
+        line = a.file() + ": `" + shown + "`'s `" + a.name() + "` is an `Asset` of a sound file, whose samples are moved to what plays them: name a sound of the records' `sounds` by a `SoundId` instead, whose files load with what names it";
     } else if (extensionsOf(idx: idx, kind: a.kind()).isNone()) {
         line = a.file() + ": `" + shown + "`'s `" + a.name() + "` is an `Asset` of `" + a.kind() + "`, which states no `extensions`: a kind implements `kyoten::frame::AssetKind`, whose `comptime string extensions` names the files it reads";
     }

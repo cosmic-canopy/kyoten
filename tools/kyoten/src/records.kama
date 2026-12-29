@@ -9,7 +9,8 @@
 import { kyoten::records::ModuleRecord, kyoten::records::ActionRecord, kyoten::records::ActionKind,
          kyoten::records::CollisionMatrixRow, kyoten::physics::CollisionMatrix,
          kyoten::content::ContentFile, kyoten::content::notMainLayer, kyoten::content::appearsProblem, kyoten::content::Content,
-         kyoten::content::LoadRefusals, kyoten::content::Subtree, kyoten::content::addPrefab, kyoten::content::subjectOf,
+         kyoten::content::LoadRefusals, kyoten::content::Subtree, kyoten::content::addPrefab, kyoten::content::addSounds,
+         kyoten::content::nextSoundLayer, kyoten::content::subjectOf,
          kyoten::content::parentOf, kyoten::content::FolderSource, std::collections::DynamicArray,
          std::collections::SortedMap, std::io::IoError, std::memory::Owned, std::fs::readText,
          std::serialization::text::json::JsonDeserializer, std::serialization::text::json::JsonValue,
@@ -220,9 +221,11 @@ type resource Records {
         this.inputFile = "";
         this.layerBindings = SortedMap.empty();
         this.layerPrefabs = SortedMap.empty();
+        nextSoundLayer(into: this.contentRead);
     }
 
     unsafe fn void addContent(const ref ContentFile c, const ref string file, ref Refusals no) {
+        addSounds(into: this.contentRead, from: c, file: file, no: this.readRefused);
         if (c.hasInput()) {
             if (!this.inputFile.isEmpty()) {
                 no.add(where: file, what: "the `input` record is in ${this.inputFile} too: one content layer holds one");

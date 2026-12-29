@@ -1,0 +1,178 @@
+// The sounding fixture's main: the game's sounds opened and its world started as `run` starts them, its files read, then
+// a display frame at a time, the world stepped, what is heard this frame shown, and played on an output driven by hand,
+// whose last sample of each frame is shown in thousandths, left and right. Given `--run`, the game's generated `run`
+// instead, with the rest of the run's options.
+
+import { core::println, core::env::args, std::collections::Deque, std::collections::DynamicArray, std::memory::Owned,
+         std::time::sleep, std::time::Duration, sounding::generated::Prefabs, kyoten::content::LayerStack, kyoten::content::Content,
+         kyoten::content::LoadRefusals, kyoten::content::readContent, kyoten::content::AssetTable, kyoten::frame::AskedSound,
+         kyoten::frame::FileArrival, kyoten::frame::FileAsk, kyoten::frame::FrameTime, kyoten::frame::Handle, kyoten::frame::Handoff,
+         kyoten::frame::ListenerPlace, kyoten::frame::Rate, kyoten::frame::SoundAt, kyoten::frame::SoundFrame, kyoten::frame::SoundPlace,
+         kyoten::frame::ZoneCoord, kyoten::audio::GameSounds, kyoten::audio::MixerPlayer, kyoten::platform::OpenPlatform,
+         std::math::F32Vec3, audiolib::AudioDevice, audiolib::AudioMemory, audiolib::boxDevice, audiolib::DeviceError,
+         audiolib::ManualDevice, audiolib::ManualDeviceOptions, GameWorld, openContent, openAssets, openSounds, loadPrefabs,
+         startWorld, run };
+
+fn void refused(const ref LoadRefusals no) {
+    foreach (const ref string l in no.lines().iterConst()) { println(s: "sounding refused: " + l); }
+}
+
+fn string spot(ZoneCoord zone, F32Vec3 p) {
+    int32 z = zone.x;
+    float32 x = p.x;
+    float32 y = p.y;
+    float32 ahead = p.z;
+    return "${z}:${x},${y},${ahead}";
+}
+
+fn string placed(const ref SoundPlace p) {
+    float32 fast = p.velocity.x;
+    return spot(zone: p.place.zone(), p: p.place.position()) + " at ${fast} m/s";
+}
+
+// What the world says is heard this frame: each file that came in, each sound asked for with its step and where, each
+// entity a sound is on and where it is, and the listener.
+fn string frameSaid(const ref SoundFrame f, const ref DynamicArray<string> names) {
+    isize came = f.arrivedCount();
+    string said = came == 0 ? "" : "files ${came}; ";
+    isize i = 0;
+    while (i < f.askedCount()) {
+        AskedSound a = f.askedAt(index: i);
+        int64 step = a.step;
+        string where = match (a.at) {
+            case Unplaced: "nowhere";
+            case Place(place: p): spot(zone: p.zone(), p: p.position());
+            case Entity(entity: e): entity(e: e);
+        };
+        said = said + names[cast<isize>(a.sound.slot())] + " asked in ${step} " + where + "; ";
+        i = i + 1;
+    }
+    isize n = 0;
+    while (n < f.followedCount()) {
+        Optional<SoundPlace> at = f.followedAt(index: n);
+        said = said + entity(e: f.followedEntity(index: n)) + " is " + match (at) { case Some(value: p): placed(p: p); case None: "gone"; } + "; ";
+        n = n + 1;
+    }
+    Optional<ListenerPlace> ears = f.listener();
+    return said + "from " + match (ears) { case Some(value: l): spot(zone: l.pose.zone, p: l.pose.position); case None: "nowhere"; };
+}
+
+fn string entity(Handle e) {
+    uint32 slot = e.slot();
+    return "on ${slot}";
+}
+
+fn int32 thousandths(float32 x) { return cast<int32>(x * 1000.0 + (x < 0.0 ? -0.5 : 0.5)); }
+
+fn int32 level(const ref ManualDevice d, int32 channel) {
+    return thousandths(x: match (d.sampleAt(channel: channel, frame: 799)) { case Some(value: x): x; case None: 0.0; });
+}
+
+// The display frame at `at`: what is heard, then 800 samples of it, a sixtieth of a second at 48 kHz.
+fn void hear(ref GameWorld world, ref MixerPlayer player, ref ManualDevice device, ref SoundFrame frame, FrameTime at,
+             const ref DynamicArray<string> names) {
+    frame.begin();
+    player.follow(into: frame);
+    world.sounds(into: frame, at: at);
+    string said = frameSaid(f: frame, names: names);
+    player.play(frame: frame);
+    bool ran = device.render(frames: 800);
+    int64 step = at.step;
+    float32 past = at.fraction;
+    int32 left = level(d: device, channel: 0);
+    int32 right = level(d: device, channel: 1);
+    println(s: "frame ${step}+${past}: " + said + "; heard ${left}|${right}");
+    DynamicArray<string> notices = DynamicArray.empty();
+    player.notices(into: notices);
+    foreach (const ref string l in notices.iterConst()) { println(s: "said: " + l); }
+}
+
+fn uint8 main() {
+    foreach (string a in args()) { if (a == "--run") { return run(); } }
+    OpenPlatform platform = OpenPlatform.make();
+    Result<LayerStack, LoadRefusals> opened = openContent(platform: platform);
+    LayerStack stack = LayerStack.make();
+    match (give opened) { case Ok(value: s): { stack = give s; } case Err(error: e): { refused(no: e); return 1; } };
+    LoadRefusals no = LoadRefusals.make();
+    Content content = readContent(stack: stack, no: no);
+    if (no.any()) { refused(no: no); return 1; }
+    Result<AssetTable, LoadRefusals> tabled = openAssets(platform: platform, stack: stack);
+    AssetTable assets = match (give tabled) { case Ok(value: a): give a; case Err(error: e): { refused(no: e); return 1; } };
+    Result<GameSounds, LoadRefusals> read = openSounds(content: content, assets: assets);
+    GameSounds sounds = match (give read) { case Ok(value: s): give s; case Err(error: e): { refused(no: e); return 1; } };
+    Result<Prefabs, LoadRefusals> loaded = loadPrefabs(content: content, assets: assets);
+    Prefabs prefabs = match (give loaded) { case Ok(value: p): give p; case Err(error: e): { refused(no: e); return 1; } };
+    GameWorld world = GameWorld.make(zoneSize: content.zoneSize(), soundFiles: sounds.files());
+    Result<isize, LoadRefusals> started = startWorld(world: world, prefabs: give prefabs, content: content, assets: assets);
+    match (give started) {
+        case Ok(value: n): { println(s: "sounding: made ${n}"); }
+        case Err(error: e): { refused(no: e); return 1; }
+    };
+    DynamicArray<string> names = DynamicArray.empty();
+    isize i = 0;
+    while (i < sounds.sounds()) {
+        names.add(item: copy sounds.soundName(index: i));
+        i = i + 1;
+    }
+
+    platform.readThrough(readers: stack.readers(), reads: world.reads(), assetHost: content.assetHost(),
+                         tries: content.assetTries(), apart: content.assetTriesApart());
+    world.keepTable(assets: give assets);
+    Deque<FileAsk> asks = Deque.empty();
+    world.asks(into: ref asks);
+    isize asked = asks.length();
+    while (true) {
+        Optional<FileAsk> next = asks.popFront();
+        FileAsk file = match (give next) { case Some(value: f): give f; case None: { break; } };
+        platform.ask(file: give file);
+    }
+    println(s: "sounding: asked for ${asked} files");
+    isize polls = 0;
+    while (world.waiting()) {
+        if (polls == 10000) { println(s: "sounding: a file asked for did not arrive in 10 s"); return 1; }
+        Deque<FileArrival> came = Deque.empty();
+        platform.arrivals(into: came);
+        while (came.length() > 0) {
+            Optional<FileArrival> next = came.popFront();
+            FileArrival a = match (give next) { case Some(value: x): give x; case None: { break; } };
+            match (give a) {
+                case Arrived(slot: slot, where: where, reads: reads): {
+                    DynamicArray<string> notices = DynamicArray.empty();
+                    DynamicArray<string> refusals = DynamicArray.empty();
+                    world.arrived(slot: slot, reads: give reads, notices: ref notices, refusals: ref refusals);
+                    if (refusals.length() > 0) { println(s: "sounding refused: " + where + ": " + refusals[0]); return 1; }
+                }
+                case Took(slot: slot, bytes: n): { world.took(slot: slot, bytes: n); }
+                case Refused(slot: slot, where: where, what: what): { println(s: "sounding refused: " + where + ": " + what); return 1; }
+            };
+        }
+        DynamicArray<string> unmade = world.appear();
+        if (unmade.length() > 0) { println(s: "sounding refused: " + unmade[0]); return 1; }
+        sleep(d: Duration.fromMillis(ms: 1));
+        polls = polls + 1;
+    }
+
+    Result<ManualDevice, DeviceError> made = ManualDevice.make(options: ManualDeviceOptions.make());
+    ManualDevice device = match (give made) { case Ok(value: d): give d; case Err(error: e): { println(s: "sounding: no device"); return 1; } };
+    Optional<Owned<AudioDevice, AudioMemory>> boxed = boxDevice(memory: AudioMemory.global(), device: copy device);
+    Owned<AudioDevice, AudioMemory> output = match (give boxed) { case Some(value: b): give b; case None: { println(s: "sounding: no room"); return 1; } };
+    MixerPlayer player = MixerPlayer.make(sounds: give sounds, output: Result::Ok(value: give output));
+    player.begin();
+    SoundFrame frame = SoundFrame.make();
+    int32 baseHz = GameWorld::baseHz;
+    Rate clock = Rate.of(hz: baseHz, over: baseHz);
+    Handoff none = Handoff.make(players: GameWorld::players, actions: GameWorld::actions());
+    int64 step = 1;
+    while (step <= 12) {
+        world.input(time: clock.at(step: step), handoff: none);
+        world.update(time: clock.at(step: step));
+        world.constraints(time: clock.at(step: step));
+        world.output(time: clock.at(step: step), newest: none, at: FrameTime.of(step: step, fraction: 0.0));
+        hear(world: world, player: player, device: device, frame: frame, at: FrameTime.of(step: step, fraction: 0.0), names: names);
+        // Two display frames in step 11, the second half way to the next.
+        if (step == 11) { hear(world: world, player: player, device: device, frame: frame, at: FrameTime.of(step: step, fraction: 0.5), names: names); }
+        step = step + 1;
+    }
+    println(s: "sounding: done");
+    return 0;
+}

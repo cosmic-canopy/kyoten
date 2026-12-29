@@ -1,0 +1,102 @@
+// What sounds (audio.md § Decided, 2026-12-28): a component names one of the game's sounds, and a processor asks for it
+// through `ref PlaySound`, on its entity, at a place or with none, in Update, in Constraints, twice a step in a group that
+// runs twice, as Output draws, and with no entity of its own. Each asks once, in the step its component says.
+
+import { kyoten::frame::Handle, kyoten::frame::PlaySound, kyoten::frame::SoundId, kyoten::frame::Time,
+         kyoten::world::WorldTransform, kyoten::world::ZoneGrid };
+
+export { Rings, Chimes, Tolls, Rattles, Haunts, Panel, Flies, rings, chimes, tolls, rattles, haunts, knocks, clicks, flies };
+
+// A sound its entity makes, heard on it.
+@generate(Serializable, Deserializable)
+type value Rings {
+    @field public SoundId sound;
+    @field public int64 at = 0;
+    public default ctor make() { this.sound = SoundId.none(); }
+}
+
+// One with no `default ctor`, so a prefab's is read whole, its sound under a key of its own.
+@generate(Serializable, Deserializable)
+type value Chimes {
+    @field(name: "tone") public SoundId sound;
+    @field public int64 at;
+    public ctor of(SoundId sound, int64 at) {
+        this.sound = sound;
+        this.at = at;
+    }
+}
+
+@generate(Serializable, Deserializable)
+type value Tolls {
+    @field public SoundId sound;
+    @field public int64 at = 0;
+    public default ctor make() { this.sound = SoundId.none(); }
+}
+
+@generate(Serializable, Deserializable)
+type value Rattles {
+    @field public SoundId sound;
+    @field public int64 at = 0;
+    public default ctor make() { this.sound = SoundId.none(); }
+}
+
+@generate(Serializable, Deserializable)
+type value Haunts {
+    @field public SoundId sound;
+    @field public int64 at = 0;
+    public default ctor make() { this.sound = SoundId.none(); }
+}
+
+@generate(Serializable, Deserializable)
+type value Panel {
+    @field public SoundId click;
+    @field public int64 at = 0;
+    public default ctor make() { this.click = SoundId.none(); }
+}
+
+// How far its entity moves a step along x, in metres.
+@generate(Serializable, Deserializable)
+type value Flies {
+    @field public float32 by = 0.0;
+    public default ctor make() { }
+}
+
+// Past its zone's edge it is in the next one, with no cut: the same place, measured from there.
+fn void flies(ref WorldTransform t, const ref Flies f, const ref ZoneGrid grid) {
+    float32 across = cast<float32>(grid.size());
+    t.position.x = t.position.x + f.by;
+    if (t.position.x >= across / 2.0) {
+        t.position.x = t.position.x - across;
+        t.zone.x = t.zone.x + 1;
+    }
+}
+
+fn void rings(const ref Rings r, const ref Time time, ref PlaySound sounds, Handle me) {
+    if (time.step == r.at) { sounds.addOn(sound: r.sound, entity: me); }
+}
+
+fn void chimes(const ref Chimes c, const ref WorldTransform t, const ref Time time, ref PlaySound sounds) {
+    if (time.step == c.at) { sounds.add(sound: c.sound, at: t.world()); }
+}
+
+fn void tolls(const ref Tolls b, const ref Time time, ref PlaySound sounds, Handle me) {
+    if (time.step == b.at) { sounds.addOn(sound: b.sound, entity: me); }
+}
+
+fn void rattles(const ref Rattles r, const ref Time time, ref PlaySound sounds) {
+    if (time.step == r.at) { sounds.addUnplaced(sound: r.sound); }
+}
+
+// An entity the world never held.
+fn void haunts(const ref Haunts h, const ref Time time, ref PlaySound sounds) {
+    if (time.step == h.at) { sounds.addOn(sound: h.sound, entity: Handle.of(slot: 60000, generation: 0)); }
+}
+
+// The game's second sound by name, `click`, asked for by no entity.
+fn void knocks(const ref Time time, ref PlaySound sounds) {
+    if (time.step == 9) { sounds.addUnplaced(sound: SoundId.at(slot: 1)); }
+}
+
+fn void clicks(const ref Panel p, const ref Time time, ref PlaySound sounds) {
+    if (time.step == p.at) { sounds.addUnplaced(sound: p.click); }
+}

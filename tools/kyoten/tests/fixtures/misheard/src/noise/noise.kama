@@ -1,0 +1,41 @@
+// The sounds `kyoten generate` refuses (audio.md § Decided, 2026-12-28): a component whose records name no sound of the
+// game's, a private field its serialization reads, a sound's file named as an asset, a world component naming a sound; and
+// processors that take the queue a sound is asked for through to read it or by value, or the store of sound files, and an
+// add hook that asks for a sound.
+
+import { kyoten::frame::Asset, kyoten::frame::Assets, kyoten::frame::PlaySound, kyoten::frame::SoundId, kyoten::frame::SoundSamples };
+
+export { Steps, Hidden, Raw, Weather, stepped, reads, takes, listens };
+
+@generate(Serializable, Deserializable)
+type value Steps {
+    @field public SoundId sound;
+    public default ctor make() { this.sound = SoundId.none(); }
+}
+
+// A sound in a field the loader could not set.
+@generate(Serializable, Deserializable)
+type value Hidden {
+    @field SoundId sound;
+    public default ctor make() { this.sound = SoundId.none(); }
+}
+
+@generate(Serializable, Deserializable)
+type value Raw {
+    @field public Asset<SoundSamples> file;
+    public default ctor make() { this.file = Asset::<SoundSamples>.none(); }
+}
+
+@generate(Serializable, Deserializable)
+type value Weather {
+    @field public SoundId rain;
+    public default ctor make() { this.rain = SoundId.none(); }
+}
+
+fn void stepped(const ref Steps s, ref PlaySound sounds) { sounds.addUnplaced(sound: s.sound); }
+
+fn void reads(const ref Steps s, const ref PlaySound sounds) { }
+
+fn void takes(const ref Steps s, PlaySound sounds) { }
+
+fn void listens(const ref Steps s, const ref Assets<SoundSamples> files) { }

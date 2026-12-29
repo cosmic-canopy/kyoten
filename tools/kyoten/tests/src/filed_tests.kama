@@ -8,7 +8,7 @@
 // hashing again only a file written since. At load the generated loader reads each manifest and sets each field to its
 // file's slot.
 
-import { Tally, Setup, Ran, has, read, write, erase, eraseDir, ranAs, check, none, install, toTheGame, clipped,
+import { Tally, Setup, Ran, has, read, write, erase, eraseDir, ranAs, check, none, install, toTheGame, clipped, timesIn,
          closured, releaseWeb, std::collections::DynamicArray, std::io::IoError, std::fs::readFile,
          std::fs::writeFile, std::digest::sha256::Sha256, std::encoding::hex::encode };
 
@@ -119,13 +119,6 @@ unsafe fn string entryOf(const ref Setup s, const ref string path) {
 
 // "" when `ran` printed `line`, else what it printed.
 fn string printed(const ref Ran ran, const ref string line) { return ran.says(what: line) ? "" : copy ran.said(); }
-
-// How many times the run printed `line`.
-fn isize timesSaid(const ref Ran ran, const ref string line) {
-    string all = copy ran.said();
-    isize without = all.replace(old: line, with: "").length();
-    return (all.length() - without) / line.length();
-}
 
 // "" when `ran` printed `first` before `later`, else what it printed.
 fn string inOrder(const ref Ran ran, const ref string first, const ref string later) {
@@ -318,7 +311,7 @@ unsafe fn void filedTests(ref Tally t, ref Setup s) {
     string lateLine = "kyoten: refused at load: content/voices/late.ogg: is 9 B, and the asset manifest says 10 B: run `kyoten generate`";
     ranAs(t: t, name: "filed: a refused file of a tree that appears alone fails that tree alone, and the run goes on",
           r: lateRefused, want: 0, says: lateLine);
-    isize lateTimes = timesSaid(ran: lateRefused, line: lateLine);
+    isize lateTimes = timesIn(text: lateRefused.said(), what: lateLine);
     t.verdict(name: "filed: and the refusal is printed once", why: lateTimes == 1 ? "" : "${lateTimes} times");
     t.verdict(name: "filed: and the tree is never made",
               why: lateRefused.says(what: "heard: slot 0 ") ? clipped(text: lateRefused.said(), most: 2000) : "");
@@ -340,6 +333,15 @@ unsafe fn void filedTests(ref Tally t, ref Setup s) {
     ranAs(t: t, name: "filed: a file whose SHA-256 is not its manifest's is refused before the first step, naming `kyoten generate`",
           r: rehashed, want: 1, says: "filed refused: content/sounds/step.ogg: has SHA-256 " + stepSha + ", and the asset manifest says "
                                       + zeros + ": run `kyoten generate`");
+
+    // Sounds described since the build, whose records described none, so it carries nothing to play one with (audio.md
+    // § Decided, 2026-12-28): refused at load rather than silent.
+    write(path: manifest, text: listed);
+    write(path: lateRecords, text: lateRecordsWere.replace(old: "  \"prefabs\": {", with: "  \"sounds\": { \"step\": { \"variations\": [ { \"name\": \"sounds/step.ogg\" } ] } },\n  \"prefabs\": {"));
+    Ran sounding = s.runProgram(program: program, argv: played);
+    write(path: lateRecords, text: lateRecordsWere);
+    ranAs(t: t, name: "filed: a sound described since the build, of a game built with none, is refused at load",
+          r: sounding, want: 1, says: "kyoten: refused at load: content/filed.records.json: sound `step` is not in this build: the game's records described no sound when it was built, so it carries nothing to play one with: build it again");
 
     // A manifest that lacks a path a record names, as one written before the record was, refused at load.
     write(path: manifest, text: "{\"format\":3,\"source\":\"filed\",\"files\":{}}\n");
@@ -373,7 +375,7 @@ unsafe fn void filedTests(ref Tally t, ref Setup s) {
     string sealLine = "kyoten: refused at load: content/filed.records.json: `sealedTardy` in `app.start`, child `sealedTardy/lid`: `Seal`'s add hook `filed::sound::sealed` refused it: its seal refuses it, as its record asks";
     ranAs(t: t, name: "filed: a tree that appears alone, refused by a gain hook between frames, fails alone, and the run goes on",
           r: sealedRun, want: 0, says: sealLine);
-    isize sealTimes = timesSaid(ran: sealedRun, line: sealLine);
+    isize sealTimes = timesIn(text: sealedRun.said(), what: sealLine);
     t.verdict(name: "filed: and the gain hook's refusal is printed once", why: sealTimes == 1 ? "" : "${sealTimes} times");
     t.verdict(name: "filed: and the tree is taken back out, its root's remove hook run",
               why: printed(ran: sealedRun, line: "unsealed: 0"));

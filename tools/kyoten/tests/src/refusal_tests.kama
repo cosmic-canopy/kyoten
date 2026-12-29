@@ -1,7 +1,7 @@
 // What the generator refuses, each naming the record and the fix (components § Decided: the naming rule of
 // 2026-11-07, a create queue's family, and step 5.3's questions of 2026-11-09). A refusal writes nothing.
 
-import { Tally, Setup, Pick, Ran, has, erase, eraseDir, ranAs, none, check, std::collections::DynamicArray };
+import { Tally, Setup, Pick, Ran, has, erase, eraseDir, ranAs, none, check, timesIn, std::collections::DynamicArray };
 
 export { refusalTests, says, allOf, install };
 
@@ -61,6 +61,7 @@ unsafe fn void refusalTests(ref Tally t, ref Setup s, ref Pick p) {
     if (p.fixture(name: "kinship")) { kinshipFixture(t: t, s: s); }
     if (p.fixture(name: "misaimed")) { misaimedFixture(t: t, s: s); }
     if (p.fixture(name: "misfiled")) { misfiledFixture(t: t, s: s); }
+    if (p.fixture(name: "misheard")) { misheardFixture(t: t, s: s); }
     if (p.fixture(name: "unpacked")) { unpackedFixture(t: t, s: s); }
 }
 
@@ -601,6 +602,59 @@ unsafe fn void nopreloadFixture(ref Tally t, ref Setup s) {
     Ran pre = s.kyoten(command: "generate", game: "nopreload", more: none());
     ranAs(t: t, name: "nopreload: a game whose manifest does not preload its content is refused, naming the line to add",
           r: pre, want: 1, says: "add \"preloadFiles\": [\"content@/nopreload/content\"]");
+}
+
+unsafe fn void misheardFixture(ref Tally t, ref Setup s) {
+    // The game's sounds, refused at build in the loader's own words, variants, placements and content layers applied
+    // (audio.md § Decided, 2026-12-28).
+    install(t: t, s: s, game: "misheard");
+    eraseDir(path: s.fixture(at: "misheard/src/generated"));
+    erase(path: s.fixture(at: "misheard/src/misheard.generated.kama"));
+    eraseDir(path: s.fixture(at: "misheard/out/kyoten/assets"));
+    Ran m = s.kyoten(command: "generate", game: "misheard", more: none());
+    ranAs(t: t, name: "misheard: refused", r: m, want: 1, says: "");
+    string content = "content/misheard.records.json: ";
+    string sounds = "which is no sound of the game's: its sounds are `astray`, `lost`, `mute`, `noted`, `step` and `typo`";
+    says(t: t, name: "misheard: a component naming no sound of the game's is refused, naming the game's", r: m,
+         words: allOf(a: content + "prefab `misspelt`, `Steps`: `sound` names `stpe`, " + sounds, b: "", c: ""));
+    t.verdict(name: "misheard: once, for its prefab and the variant laid from it",
+              why: timesIn(text: m.said(), what: "`stpe`") == 1 ? "" : m.said());
+    says(t: t, name: "misheard: a placement's is refused at build", r: m,
+         words: allOf(a: "content/scenes/yard/zone.0.0.records.json: placement `far`, `Steps`: `sound` names `sept`, " + sounds, b: "", c: ""));
+    says(t: t, name: "misheard: a sound written as anything but its name is refused", r: m,
+         words: allOf(a: content + "prefab `numbered`, `Steps`: `sound` holds a sound, written as its name in the records' `sounds`, and it is 3", b: "", c: ""));
+    t.verdict(name: "misheard: a component naming a sound of the game's, or none, passes",
+              why: m.said().contains(substring: "prefab `fine`") || m.said().contains(substring: "prefab `silent`") ? m.said() : "");
+    says(t: t, name: "misheard: a sound's misspelt bus is refused, naming the game's", r: m,
+         words: allOf(a: content + "sound `astray` goes to the bus `efects`, which is no bus of the game's: its buses are `effects`, `master`, `music`, `strings` and `voices`", b: "", c: ""));
+    says(t: t, name: "misheard: and a bus's misspelt parent", r: m,
+         words: allOf(a: content + "bus `voices` goes into the bus `efects`, which is no bus of the game's: ", b: "", c: ""));
+    says(t: t, name: "misheard: buses that go into each other are refused", r: m,
+         words: allOf(a: content + "the buses `music` and `strings` each go into the next and the last into the first, so none is heard: ", b: "", c: ""));
+    says(t: t, name: "misheard: a sound's file no content folder holds is refused", r: m,
+         words: allOf(a: content + "sound `lost`: `variations` names `sounds/gone.wav`, which no content folder holds as a file", b: "", c: ""));
+    says(t: t, name: "misheard: a file that is no sound is refused, naming what a sound's file is", r: m,
+         words: allOf(a: content + "sound `noted`: `variations` names `notes/a.txt`, which its kind `kyoten::frame::SoundSamples` does not read: it reads `wav`", b: "", c: ""));
+    says(t: t, name: "misheard: a sound's setting misspelt is refused", r: m,
+         words: allOf(a: content + "sound `typo`: unknown field `gian`", b: "", c: ""));
+    says(t: t, name: "misheard: a sound naming no file is refused", r: m,
+         words: allOf(a: content + "sound `mute` lists no `variations`, so it plays nothing: ", b: "", c: ""));
+    // What the code names.
+    string code = "src/noise/noise.kama: ";
+    says(t: t, name: "misheard: a private `SoundId` field its serialization reads is refused, naming its file", r: m,
+         words: allOf(a: code + "`Hidden`'s `sound` is a `SoundId` its serialization reads, which a record writes as a sound's name and the loader sets: make it `public`, or `@skip` it to keep it out of records", b: "", c: ""));
+    says(t: t, name: "misheard: a sound's file held as an `Asset` is refused, naming `SoundId`", r: m,
+         words: allOf(a: code + "`Raw`'s `file` is an `Asset` of a sound file, whose samples are moved to what plays them: name a sound of the records' `sounds` by a `SoundId` instead, whose files load with what names it", b: "", c: ""));
+    says(t: t, name: "misheard: a world component naming a sound is refused, since none is set from the world record yet", r: m,
+         words: allOf(a: code + "world component `misheard::noise::Weather`'s `rain` is a `SoundId`, and a world component naming a sound is not built yet: name it on an entity's component, or `@skip` it", b: "", c: ""));
+    says(t: t, name: "misheard: a processor taking `PlaySound` to read it is refused, naming `ref`", r: m,
+         words: allOf(a: code + "processor `misheard::noise::reads` takes `const ref PlaySound`: a sound is asked for by adding to it: write `ref PlaySound`", b: "", c: ""));
+    says(t: t, name: "misheard: and one taking it by value", r: m,
+         words: allOf(a: code + "processor `misheard::noise::takes` takes `PlaySound`: a sound is asked for by adding to it: write `ref PlaySound`", b: "", c: ""));
+    says(t: t, name: "misheard: a processor taking the store of sound files is refused, naming what plays one", r: m,
+         words: allOf(a: code + "processor `misheard::noise::listens` takes `const ref Assets<SoundSamples>`: a sound file's samples are moved to what plays them, and the world keeps none: ", b: "", c: ""));
+    says(t: t, name: "misheard: a hook asking for a sound is refused: no phase's end takes it", r: m,
+         words: allOf(a: code + "hook `misheard::noise::stepped`, `Steps`'s `onAdd`, takes `ref PlaySound`: a hook runs as a row is made or removed, outside a step, where no phase's end takes a sound it asks for: ask for it in a processor", b: "", c: ""));
 }
 
 unsafe fn void unpackedFixture(ref Tally t, ref Setup s) {
