@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-28, the 108th session's end)
+## Where it stands (2026-12-29, the 109th session's end)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -1354,18 +1354,62 @@ laid out c5:
   to an FPS that is played, nearer the high end. The outlook given before the hello cube said 10 to 20 for the level and
   slice B, and 46 sessions on the level is not finished.
 
+**The 109th session** built KYR-10's part 4, its first step: a model placed whole.
+- **Two decisions of the owner's,** recorded first: a table is as large as what the records place, counted at build, the
+  budget record's `max` coming later with `Create<P>` on top of it (question 58; components.md § Decided, 2026-12-28);
+  and fps's first weapon and targets come right after textures, before slice B (design/examples.md § Decided,
+  2026-12-28).
+- **A model placed whole is built** (components.md § Decided, 2026-12-28, its built entry, with what was settled as it
+  was built for the owner to object to): `"model": "models/house.glb"` on a prefab, a child or a placement, its scene
+  named by `scene`. A record lays over a part by its name, `door#2` where two share one and `#2` for one with none, and
+  that part has a family of its own. Every other part is a row of one of two families, made from the file's list, so a
+  file of thousands is no code of its own. The build and the loader refuse in the same words.
+- **`@kama/graphics`' GFX-26 is built:** `GLTFDocument.lights()` and `cameras()`, read with no GPU, for the next step.
+  Each light gives its kind, its cone, its color, its intensity and its range, and each camera its lens, with glTF's
+  defaults, held against what `parse` builds over the whole corpus (kama-graphics `016494b`, on the Linux box's
+  culling).
+- **It was laid on the sound session's commits** (`6b9eb3d` to `fdfd0c1`), which had reached `main` while its cases ran
+  here and change the same emitters, then on the Mac's mends of CI's two reds, `a63c182` and `6dc8b00`, which this
+  session had found too and dropped its own for. **CI's annotation** of a FAIL line that nothing follows now carries
+  what was printed before it, so a command the gate holds to pass says why it failed (`.github/annotate.awk`).
+- **KY-106 was filed:** a name shared with a private function of a sibling file, a local variable's too, brings that
+  file and all it imports into a program. It had brought the GPU into a tool that has none.
+- **Scale:** a street of 5,000 parts, on this machine. Its manifest is 185 KB, `generate` takes about 1 s once kama has
+  answered of the engine, and a release run of one step with nothing drawn takes 235 ms, start to end. Sliding the
+  street places its 5,000 parts again each step in about 0.19 ms.
+- **Web code:** the hello cube 434,358 B, 11,089 B more, and fps 1,105,191 B, 13,438 B more (fps `eb991a6`), though
+  neither places a model: 37 KB before compression, of which about a third says why a name is no part's
+  (`Content.nearly`) and what a file gives a part (`subtreesOf`), code that runs only once a model is placed. Held
+  behind a contract `placeModels` makes, it would leave a game that places none. The lights and cameras grow the same
+  code, so look at it there.
+- **Checked here before the push:** natively in debug, the engine's 2,152 cases, `physics_jolt`'s 72 and the tool's
+  tests, all 36 fixtures, none failed; `kyoten check` on the engine; and `meshed`'s page, 33 cases, in both pinned
+  browsers, debug and release. They ran on `fdfd0c1`, but for the tool's fixtures, which ran two commits earlier, the
+  two that changed since run again. The four commits below it since, `a63c182` to `03a3cff`, change the gate, the
+  browser fixtures' installs and docs.
+- **Mutations:** **not run yet,** 72 of the engine's half and 12 of the tool's, each checked to be placed exactly once.
+  They are the next session's first work while CI runs (Next). This machine was restarted during the session for being
+  slow, so no long run was left on it.
+
 **Next:**
-- **First, CI's 52449269123 on `c6fc253`,** the 108th session's push with the Mac's audio on it: the 108th's own run,
-  52439011660, was cancelled by that push with nothing failed. A red one is fixed first.
-- **The two questions held for the owner here are answered.** fps's first weapon and targets come right after textures
-  (design/examples.md § Decided, 2026-12-28). The Linux box has begun step 15's half in the packages, a geometry's
-  bounds and frustum culling on the CPU first, built, then instancing, then `@kama/gpu`'s GPU-6 and GPU-7 (its session
-  of 2026-12-29, § The Linux box; rendering.md § Decided, 2026-12-28, GFX-2's third part and its order).
-- **macOS's parts 1 and 2 have still to run as the gate is now:** GitHub has given part 1 no runner since the gate was
-  shortened, and part 2 none since fps's page became a unit of its own. Part 3 was green once, in 75 minutes, and was
-  dropped with them on KYR-94's run. The next push that is not docs alone runs them, or the owner's Mac does,
-  `KYOTEN_GATE_PART=macos-arm64/1 tools/test.sh` and then `/2`. A red one is fixed first. A macOS job GitHub drops for
-  want of a runner is no failure: its browser legs run here instead, in each pinned browser. On the Windows box
+- **First, CI's run on the 109th session's push.** Read each job, and fix a red one first. `6dc8b00`'s, 52515174019, the
+  last one before it, is green on Linux's three parts and Windows' four, its release link among them, and GitHub dropped
+  macOS's three for want of a runner.
+- **While it runs, the 109th session's mutations,** none run yet: 72 of the engine's half and 12 of the tool's, on a
+  worktree at the pushed commit, installed (`kama pkg install kama_workspace.json`). From a UCRT64 login shell on the
+  Windows box, `KAMA` naming the pin: `python .scratch/mut109/drive.py <worktree> 0 72`, then
+  `python .scratch/mut109/tool.py <worktree>`. One at a time, so the machine stays free for the owner. A survivor is
+  shown equivalent or its case sharpened, and the count goes in the built entry (components.md § Decided, 2026-12-28).
+- **Step 15's half in the packages has begun** on the Linux box (its session of 2026-12-29, § The Linux box;
+  rendering.md § Decided, 2026-12-28, GFX-2's third part and its order): a geometry's bounds and frustum culling on the
+  CPU are built, then instancing, then `@kama/gpu`'s GPU-6 and GPU-7.
+- **Then textures, step 14, and right after them fps's first weapon and targets,** before slice B (design/examples.md
+  § Decided, 2026-12-28), once part 4 below is done.
+- **macOS's three parts have each run as the gate is now** (52476675903 on `fdfd0c1`, 2026-12-29): part 1 in 172
+  minutes, red on the lent answer alone, which `a63c182` mends and no macOS runner has yet confirmed; part 2 in 125 and
+  part 3 in 144, green. A macOS job GitHub drops for want of a runner is no failure: its browser legs run here instead,
+  in each pinned browser, or the owner's Mac runs the part, `KYOTEN_GATE_PART=macos-arm64/1 tools/test.sh`. On the
+  Windows box
   `python .scratch/steps.py <run> [<an earlier run>]` prints each job's step times.
 - **Then macOS's parts dealt again** from those times (`tools/gate-parts.txt`), as Linux's and Windows' were, a job fewer
   there where they allow it. The engine's tests, 41 to 54 minutes on Windows and 39 to 53 on Linux, run one after another
@@ -1379,26 +1423,21 @@ laid out c5:
   `children`, `aimed`, `live` and `drawn` under `tools/kyoten/tests/fixtures/`, can go, for their disk space alone:
   the workspace's install passes over a folder with no `kama.json` (tried on 2026-12-27). Delete each one's links in
   `.kama/deps` first, since they lead to the engine and the packages.
-- **KYR-10's part 4,** a model placed whole: `"model": <path>`, its nodes that entity's children, laid over by name, and
-  records saying its collision (`collide`; components.md and physics.md § Decided, 2026-12-19 and 2026-12-28). Edge
-  removal and the nodes read with no GPU are built. **In this order:**
-  1. **the engine's half and the tool's,** `door#2` with them, on `GLTFDocument.nodes()`, held with its cases to a file
-     whose parts repeat a name, have none and hold a `/`. A part a record adds to is held by `Content.checkChildren`
-     (`engine/src/content/stack.kama`), as a prefab's child is since the 108th session;
+- **KYR-10's part 4,** a model placed whole (components.md, its built entry), **in this order:**
+  1. **its lights and its cameras,** on `@kama/graphics`' GFX-26. It wants `.siblings` moved to a kama-graphics commit
+     that has it, which brings normal maps, geometric roughness and frustum culling with it, so frames and web sizes
+     move: that bump is a commit of its own, with the smoke, each record measured again. As laid out in the 109th
+     session:
+     - `ModelParts` lists the file's directional lights (the part, the linear color, the intensity) and its perspective
+       cameras (the part, the field of view in degrees, the near and far planes), beside each part's mesh;
+     - the parts no record names share four families, by whether they draw and whether they light, and a part a record
+       names whose file gives it a light lists `Light`;
+     - a camera's part is only placed, until a record adds `"Camera": {}` to it, which starts from the file's lens; a
+       lens with no far plane keeps kyoten's 1,000 m, and `"Camera"` on an orthographic camera's part is refused, naming
+       GFX-7;
+     - a light at load where the build's file had none is refused, as a mesh is. A point or spot light is already named
+       at run by the loader's notice;
   2. **its collision,** `collide`, one body with a shape a part (physics.md § Decided, 2026-12-28, question 55).
-- **What the code said of part 4:**
-  - a record's child is a lowerCamel identifier (`tools/kyoten/src/records.kama`'s `expand`), and a part's name
-    (`Crate.001`, `Left wheel`, `door#2`) is not, so a child beside `model` is held to the file's names instead;
-  - the build refuses a part the file no longer holds, so it needs the node tree with no GPU, and `@kama/graphics`'
-    `GLTFDocument` gives the meshes' names and the files alone: the nodes and the scenes are added to it first, as
-    GFX-24's `files()` was from here;
-  - `GLTF.scene()`'s names are three.js's, cleaned and numbered (`Crate.001` is `Crate001`), so a part's own name is read
-    by its node's index (`GLTF.nodeIndexOf`);
-  - the tool makes a family for each child's path, so a file of hundreds of nodes wants its parts grouped by the
-    components they hold, one laid over by a record alone having a family of its own;
-  - and `loaderTrees` (`tools/kyoten/src/emit_loader.kama`) writes a function for each child, which calls each of its own
-    children's, so a file's parts want one function over a table of them, each part its parent's place in it, its
-    family's row and its handle, and only one a record lays over a function of its own.
 - **`@kama/jolt` 0.1.2 is published** (kama-jolt `4476420`, its tag `v0.1.2`, docs alone past `a897e0c`, which
   `.siblings` records), with `Shape.scaled`; physics_jolt's two locks and fps's name it (2026-12-27).
 - **kyoten's pin stays 0.9.1232 until KR-532's arc ends,** then moves once past all of it: on kama's `dev` at 0.9.1323

@@ -377,9 +377,12 @@ its library row.
 
 - **Not yet:** streaming sources, audio, UI and network components arrive with their rows. Parent and child
   (the transform hierarchy) is KYR-62, done 2026-12-13, first for the first-person camera, which sits on the player's
-  head, a child at eye height (components § Decided, 2026-12-07). *Decided, not yet built* (components § Decided,
-  2026-12-19): a record places a **model**, a glTF or GLB file and never a prefab, with `"model": <path>`, its nodes
-  becoming that entity's children, each laid over by its name as a child is.
+  head, a child at eye height (components § Decided, 2026-12-07). *Built* (components § Decided, 2026-12-19 and
+  2026-12-28): a prefab, a child or a placement places a **model**, a glTF or GLB file and never a prefab, with `"model":
+  <path>`, and `"scene": <name>` for one of its scenes other than its default. Its nodes, the model's **parts**, become
+  that entity's children, each laid over by its name as a child is: `"door"`, `"door#2"` for the second of a repeated
+  name and `"#2"` for one with none. A part no record names is an entity all the same, in a table such parts share. *Not
+  yet built:* its lights, its cameras, and its collision, `collide`.
   *Decided for it, not yet built* (components § Decided, 2026-12-07, KYR-62's own questions): a child drawn by blending
   each level and composing its chain; a processor still sees its own entity, and reaches another, a child included,
   through `CurrentValue<C>` and `SendValue<C>`; and a slot drives a held thing's `WorldTransform` (KYR-83).
@@ -765,8 +768,10 @@ Whether the simulation is also bit-identical across platforms is
   built against every engine change.
 
 **How memory is bounded** (*decided*, components question 6):
-- **Every store has a ceiling from a budget record.** By default it is reserved when its zone or world is created; a
-  table may instead commit chunks one at a time up to its ceiling, at the end of a phase, never moving earlier ones.
+- **Every store has a ceiling from a budget record.** With none written, a table's is as many chunks as the rows the
+  game's records place fill, at least one, counted at build (components question 58, 2026-12-28). By default it is
+  reserved when its zone or world is created; a table may instead commit chunks one at a time up to its ceiling, at the
+  end of a phase, never moving earlier ones.
 - **A full budget refuses by default,** and the spawning processor sees the refusal. Evicting (oldest spawn step, then
   handle) is an opt-in per budget, and development reports every refusal but behaves as release does.
 - **The footprint is computed:** the generator sums every ceiling per scope, snapshots, staging and command buffers

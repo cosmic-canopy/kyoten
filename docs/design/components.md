@@ -4148,6 +4148,36 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
     table's data (`flecs_table_grow_data`, `table.c`). Unreal's MassEntity page does not say. kyoten keeps its ceiling,
     question 6's reason: a spawn that succeeds on one machine and fails on another breaks a match.
   - **Rejected:** the budget record alone, now, a number a person keeps in step with a file an artist re-exports.
+- **Built, a model placed whole** (the 109th session; KYR-10's part 4, its first step): questions 1 (2026-12-19), 53, 54's
+  scenes, 56, 57 and 58 (2026-12-28), for a prefab, a child and a placement. A file's lights and cameras come next, on
+  `@kama/graphics`' GFX-26, and `collide` after them.
+  - **How it goes.** The build reads each placed model with no GPU and keeps its parts in the model's asset manifest entry,
+    so the loader makes every entity before the file itself is in. `Content.placeModels` holds what the records say to
+    those parts, for the build and the loader alike, so the two refuse in the same words.
+    - **A part a record names is an entity of its own,** with a family by its path, `house/door`, starting from what the
+      file gives it: its `RelativeTransform`, and its `Mesh` where it draws.
+    - **Every other part is a row of one of two families,** `placedModel/drawnPart` and `placedModel/part`, made by one
+      function over a list of them. A file of thousands of parts is two tables, and no code of its own.
+    - **The world places those parents first by depth:** a chunk of theirs holds parts of one depth, and nothing is walked
+      while nothing above them moved.
+  - **Settled as it was built, for the owner to object to:**
+    - **The parts are in the asset manifest,** every scene's, and only for a model a record places whole.
+    - **`model` and `scene` are read as one:** the last layer that writes `model` writes both, and a `scene` alone is laid
+      over the model it inherits. A `model` that is no string, is empty or is `null` is refused.
+    - **A part a record names may itself hold `from` or `model`,** and two children of one name under an entity, one the
+      file's and one the prefab's, are refused.
+    - **A variant naming another file** has its base's edits and drops held to that file, and a part it lacks is refused.
+    - **A placement writes `model` in place of `prefab`,** and no `children`: laying over a part is a prefab's. It is made
+      from a prefab of the engine's named `placedModel`, a name no game's prefab may take, and its values may set its
+      `WorldTransform` alone.
+    - **A root placing a model has a `WorldTransform` with none written.** A child under an entity with a transform names
+      its kind, as one with a `Mesh` does, since both fit there.
+    - **The parts records name are made first, by name, then the others in the file's order.**
+    - **A `Handle` reaches a part once a record names it,** since the others have no name in the game's code.
+    - **A name ambiguous or unwritable is refused with the names as a record would write them,** 40 of them at most.
+    - **A mod is held to the tables this build made:** one placing a model where the build placed none is refused at load,
+      and so is a file whose named part draws where the build's did not, or the other way.
+    - **A file refused stops the generation there,** since what hangs under it is not known.
 - **2026-12-19, the owner: each level of the world reports its loading, and each layer says where its entities appear**
   ([content-delivery-tool.md](content-delivery-tool.md) § Decided, 2026-12-19, question 14, the asynchronous load's,
   with its reasons and peers). This adds to 2026-11-06's scenes, zones and layers:
