@@ -537,10 +537,8 @@ fn string given(ref Physics<FakeBackend> p, const ref Assets<Model> models, uint
                                     collider: collider, collisionLayer: CollisionLayer.make(), shapeOf: ShapeOf.none(), transform: at));
 }
 
-// An entity turned an eighth about Z under one twice as wide, or as wide and mirrored, or `even`, twice its size each
-// way.
-fn WorldPlace turnedUnder(float32 wide, bool even) {
-    F32Vec3 scale = even ? F32Vec3.of(x: wide, y: wide, z: wide) : F32Vec3.of(x: wide, y: 1.0, z: 1.0);
+// An entity turned an eighth about Z under one of `scale`.
+fn WorldPlace turnedUnder(F32Vec3 scale) {
     WorldPlace above = WorldPlace.make(zone: ZoneCoord.origin(), own: RelativePlace.of(position: F32Vec3.of(x: 3.0, y: 0.0, z: 0.0),
                                                                                        rotation: F32Quat.identity(), scale: scale));
     return above.then(child: RelativePlace.of(position: F32Vec3.of(x: 1.0, y: 2.0, z: 0.0),
@@ -580,7 +578,7 @@ fn string drawnAt(const ref Physics<FakeBackend> p, const ref WorldPlace place) 
 fn void shearedColliders(ref Tally t) {
     Assets<Model> models = kit();
     Physics<FakeBackend> p = world();
-    WorldPlace sheared = turnedUnder(wide: 2.0, even: false);
+    WorldPlace sheared = turnedUnder(scale: F32Vec3.of(x: 2.0, y: 1.0, z: 1.0));
     string why = givenAt(p: ref p, models: models, me: 1, collider: drawn(shape: ColliderShape::ConvexHull, slot: 7, mesh: 0), place: sheared);
     if (why.isEmpty()) { why = drawnAt(p: p, place: sheared); }
     if (why.isEmpty() && p.solver().lastShape().scale != F32Vec3.one()) { why = "scaled again, by " + shown(v: p.solver().lastShape().scale); }
@@ -588,22 +586,34 @@ fn void shearedColliders(ref Tally t) {
     t.verdict(name: "physics: a hull on an entity turned under one scaled unevenly is made of its mesh's points where they are drawn", why: why);
 
     string whyShared = givenAt(p: ref p, models: models, me: 2, collider: drawn(shape: ColliderShape::ConvexHull, slot: 7, mesh: 0), place: sheared);
-    if (whyShared.isEmpty()) { whyShared = givenAt(p: ref p, models: models, me: 3, collider: drawn(shape: ColliderShape::ConvexHull, slot: 7, mesh: 0), place: turnedUnder(wide: 2.0, even: true)); }
-    if (whyShared.isEmpty()) { whyShared = drawnAt(p: p, place: turnedUnder(wide: 2.0, even: true)); }
+    if (whyShared.isEmpty()) { whyShared = givenAt(p: ref p, models: models, me: 3, collider: drawn(shape: ColliderShape::ConvexHull, slot: 7, mesh: 0), place: turnedUnder(scale: F32Vec3.of(x: 2.0, y: 2.0, z: 2.0))); }
+    if (whyShared.isEmpty()) { whyShared = drawnAt(p: p, place: turnedUnder(scale: F32Vec3.of(x: 2.0, y: 2.0, z: 2.0))); }
     if (whyShared.isEmpty()) { whyShared = givenAt(p: ref p, models: models, me: 4, collider: drawn(shape: ColliderShape::ConvexHull, slot: 7, mesh: 0), place: WorldPlace.identity()); }
-    if (whyShared.isEmpty()) { whyShared = givenAt(p: ref p, models: models, me: 5, collider: drawn(shape: ColliderShape::ConvexHull, slot: 7, mesh: 0), place: turnedUnder(wide: 3.0, even: false)); }
+    if (whyShared.isEmpty()) { whyShared = givenAt(p: ref p, models: models, me: 5, collider: drawn(shape: ColliderShape::ConvexHull, slot: 7, mesh: 0), place: turnedUnder(scale: F32Vec3.of(x: 3.0, y: 1.0, z: 1.0))); }
     string all = p.solver().said();
     string wantAll = "hull 1 of 7 points, static 1, static 2, hull 2 of 7 points, static 3, static 4, hull 3 of 7 points, static 5";
     if (whyShared.isEmpty() && all != wantAll) { whyShared = "asked `${all}`"; }
     t.verdict(name: "physics: two of one mesh sheared the same share its shape, one sheared otherwise has its own, and one turned under an even scale shares the mesh's own",
               why: whyShared);
 
+    // Sheared across Z alone, and as deep along it as each of eight: some come to the same numbers across it, bit for bit.
+    Physics<FakeBackend> d = world();
+    string whyDeep = "";
+    for (uint32 k = 1; k <= 8 && whyDeep.isEmpty(); k = k + 1) {
+        WorldPlace deep = turnedUnder(scale: F32Vec3.of(x: 2.0, y: 1.0, z: cast<float32>(k)));
+        whyDeep = givenAt(p: ref d, models: models, me: k, collider: drawn(shape: ColliderShape::ConvexHull, slot: 7, mesh: 0), place: deep);
+        if (whyDeep.isEmpty()) { whyDeep = drawnAt(p: d, place: deep); }
+        uint64 made = d.solver().lastShape().shared.raw();
+        if (whyDeep.isEmpty() && made != cast<uint64>(k)) { whyDeep = "the one ${k} deep is of shared shape ${made}"; }
+    }
+    t.verdict(name: "physics: of one mesh sheared alike and deeper along the axis the shear leaves alone, each has a shape of its own", why: whyDeep);
+
     Physics<FakeBackend> q = world();
     string whyTriangles = givenAt(p: ref q, models: models, me: 1, collider: drawn(shape: ColliderShape::TriangleMesh, slot: 7, mesh: 0), place: sheared);
     if (whyTriangles.isEmpty()) { whyTriangles = drawnAt(p: q, place: sheared); }
     string front = "";
     foreach (uint32 i in q.solver().lastIndices()) { front = front + "${i} "; }
-    WorldPlace mirrored = turnedUnder(wide: -2.0, even: false);
+    WorldPlace mirrored = turnedUnder(scale: F32Vec3.of(x: -2.0, y: 1.0, z: 1.0));
     if (whyTriangles.isEmpty()) { whyTriangles = givenAt(p: ref q, models: models, me: 2, collider: drawn(shape: ColliderShape::TriangleMesh, slot: 7, mesh: 0), place: mirrored); }
     if (whyTriangles.isEmpty()) { whyTriangles = drawnAt(p: q, place: mirrored); }
     string back = "";
@@ -611,6 +621,21 @@ fn void shearedColliders(ref Tally t) {
     if (whyTriangles.isEmpty() && !(front == "0 1 2 0 2 3 4 5 6 " && back == "0 2 1 0 3 2 4 6 5 ")) { whyTriangles = "joined ${front}, and mirrored ${back}"; }
     t.verdict(name: "physics: triangles under a shear are where they are drawn, seen from the side they were, one that mirrors them turning each over",
               why: whyTriangles);
+
+    // Turned under one flattened to nothing along X, so no rotation is in its place, though its nearest scale is not 0.
+    Physics<FakeBackend> f = world();
+    WorldPlace flat = turnedUnder(scale: F32Vec3.of(x: 0.0, y: 1.0, z: 1.0));
+    string wanted = "refused: " + PhysicsRefused::Shape.message();
+    ZoneGrid grid = ZoneGrid.of(size: 64);
+    string box = givenAt(p: ref f, models: models, me: 1, collider: Collider.make(), place: flat);
+    string hull = givenAt(p: ref f, models: models, me: 2, collider: drawn(shape: ColliderShape::ConvexHull, slot: 7, mesh: 0), place: flat);
+    string still = refusedAs(r: f.addStaticBody(grid: grid, who: Handle.of(slot: 3, generation: 1), collisionLayer: CollisionLayer.make(), place: flat));
+    string moves = refusedAs(r: f.addBody(grid: grid, who: Handle.of(slot: 4, generation: 1), body: Body.make(), collisionLayer: CollisionLayer.make(), place: flat, cuts: 0));
+    string asked = f.solver().said();
+    string whyFlat = box == wanted && hull == wanted && still == wanted && moves == wanted ? "" : "a box: `${box}`, a hull: `${hull}`, a static body: `${still}`, one that moves: `${moves}`";
+    if (whyFlat.isEmpty() && !(asked.isEmpty() && f.bodies() == 0)) { whyFlat = "its backend was asked `${asked}`"; }
+    t.verdict(name: "physics: a collider or a body whose place is flattened to nothing, so it has no rotation, is refused before its backend is asked for anything",
+              why: whyFlat);
 }
 
 // Colliders made from a mesh (physics.md § Decided, 2026-12-26, questions 39 to 41).

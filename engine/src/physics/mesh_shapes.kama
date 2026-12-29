@@ -104,8 +104,7 @@ fn Shear shearOf(const ref WorldPlace place) {
     if (y.lengthSq() > longest) { longest = y.lengthSq(); }
     if (z.lengthSq() > longest) { longest = z.lengthSq(); }
     float32 off = x.y * x.y + x.z * x.z + y.x * y.x + y.z * y.z + z.x * z.x + z.y * z.y;
-    // One flattened to nothing has no rotation to be sheared from, and is left for the backend to refuse by its scale.
-    if (off > longest * 0.00000001 && part.determinant() != 0.0) { return Shear.of(x: x, y: y, z: z); }
+    if (off > longest * 0.00000001) { return Shear.of(x: x, y: y, z: z); }
     return Shear.none();
 }
 

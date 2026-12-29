@@ -179,6 +179,7 @@ type resource Physics<B: PhysicsBackend<B>> {
                                                        const ref CollisionLayer collisionLayer, const ref ShapeOf shapeOf,
                                                        const ref WorldPlace place) {
         assert(cond: !this.bodyOf.contains(key: who) && !this.partOf.contains(key: who), msg: "an entity gains its collider once");
+        if (isFlat(place: place)) { return Result::Err(error: PhysicsRefused::Shape); }
         Result<BodyShape, PhysicsRefused> made = this.shapeOf(models: models, collider: collider, place: place);
         BodyShape shape = BodyShape.box(halfExtent: F32Vec3.zero());
         match (made) {
@@ -311,6 +312,7 @@ type resource Physics<B: PhysicsBackend<B>> {
     public fn Result<Unit, PhysicsRefused> addStaticBody(const ref ZoneGrid grid, Handle who, const ref CollisionLayer collisionLayer,
                                                          const ref WorldPlace place) {
         if (this.joinedOf.contains(key: who)) { return Result::Ok(value: Unit::Unit); }
+        if (isFlat(place: place)) { return Result::Err(error: PhysicsRefused::Shape); }
         if (!this.collisionMatrix.holds(layer: collisionLayer)) { return Result::Err(error: PhysicsRefused::CollisionLayer); }
         F32Vec3 at = this.placeInFrame(grid: grid, place: place);
         F32Quat turn = place.rotation();
@@ -334,6 +336,7 @@ type resource Physics<B: PhysicsBackend<B>> {
                                                    uint32 cuts) {
         assert(cond: !this.joinedOf.contains(key: who) && !this.bodyOf.contains(key: who),
                msg: "an entity gains its body once, before its own collider: `kyoten::physics::Body`'s hook runs first");
+        if (isFlat(place: place)) { return Result::Err(error: PhysicsRefused::Shape); }
         if (!this.collisionMatrix.holds(layer: collisionLayer)) { return Result::Err(error: PhysicsRefused::CollisionLayer); }
         F32Vec3 at = this.placeInFrame(grid: grid, place: place);
         F32Quat turn = place.rotation();
@@ -549,6 +552,13 @@ fn F32Quat mirrorTurn(F32Vec3 scale) {
     if (z) { return F32Quat.of(x: 0.0, y: 1.0, z: 0.0, w: 0.0); }
     if (y) { return F32Quat.of(x: 0.0, y: 0.0, z: 1.0, w: 0.0); }
     return F32Quat.identity();
+}
+
+// Whether `place` is flattened to nothing along some direction, or is not finite: it has no rotation then
+// (`WorldPlace.rotation`), so nothing can be placed at it.
+fn bool isFlat(const ref WorldPlace place) {
+    float32 volume = place.part().determinant();
+    return !(volume < 0.0 || volume > 0.0) || volume - volume != 0.0;
 }
 
 // `v` with each component made non-negative: a mirrored scale sizes a box as the unmirrored one does.
