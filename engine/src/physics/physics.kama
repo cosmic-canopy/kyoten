@@ -29,7 +29,7 @@
 //   hook calling `moveCollisionLayer`, and one unchanged moves none.
 
 import {
-    kyoten::frame::Asset, kyoten::frame::Assets, kyoten::frame::Model, MeshKey, MeshTriangles, pointsOf, trianglesOf,
+    kyoten::frame::Asset, kyoten::frame::Assets, kyoten::frame::Model, MeshKey, MeshTriangles, Shear, shearOf, pointsOf, trianglesOf,
     std::math::F32Vec3, std::math::F32Quat, std::collections::SortedMap, std::collections::DynamicArray, kyoten::frame::Handle, kyoten::frame::ZoneCoord,
     kyoten::frame::WorldPlace,
     kyoten::world::WorldTransform, kyoten::world::ZoneGrid,
@@ -171,14 +171,15 @@ type resource Physics<B: PhysicsBackend<B>> {
     //   it holds, made here first if it is not yet; else of the body `shapeOf` names above it, placed where it sits
     //   relative to that body (2026-12-18, questions 37 and 38; 2026-12-29, question 60). Its collision layer is its body's.
     // - Else a static body, in `collisionLayer`, refused when the matrix holds no such collision layer.
-    // - A hull or triangles are its mesh's, read from `models` and made the first time a collider needs them, then shared
-    //   by every collider of that mesh, each scaled, and mirrored, as its entity is (2026-12-26, questions 39 and 40).
+    // - A hull or triangles are its mesh's, read from `models` and made the first time a collider needs them, then
+    //   shared by every collider of that mesh, each scaled, and mirrored, as its entity is (2026-12-26, questions 39
+    //   and 40). Under a shear, which no scale is, they are made of the mesh's points where it draws them (2026-12-29).
     public fn Result<Unit, PhysicsRefused> addCollider(const ref ZoneGrid grid, const ref Assets<Model> models, Handle who,
                                                        const ref Collider collider,
                                                        const ref CollisionLayer collisionLayer, const ref ShapeOf shapeOf,
                                                        const ref WorldPlace place) {
         assert(cond: !this.bodyOf.contains(key: who) && !this.partOf.contains(key: who), msg: "an entity gains its collider once");
-        Result<BodyShape, PhysicsRefused> made = this.shapeOf(models: models, collider: collider, scale: place.scale());
+        Result<BodyShape, PhysicsRefused> made = this.shapeOf(models: models, collider: collider, place: place);
         BodyShape shape = BodyShape.box(halfExtent: F32Vec3.zero());
         match (made) {
             case Ok(value: s): { shape = s; }
@@ -214,29 +215,33 @@ type resource Physics<B: PhysicsBackend<B>> {
         };
     }
 
-    // The shape `collider` asks for at `scale`: a box sized by its magnitudes, or its mesh's hull or triangles at it.
-    fn Result<BodyShape, PhysicsRefused> shapeOf(const ref Assets<Model> models, const ref Collider collider, F32Vec3 scale) {
+    // The shape `collider` asks for at `place`: a box sized by its scale's magnitudes, or its mesh's hull or triangles
+    // at that scale, or, where it is sheared, made of the mesh as it is drawn there.
+    fn Result<BodyShape, PhysicsRefused> shapeOf(const ref Assets<Model> models, const ref Collider collider, const ref WorldPlace place) {
+        F32Vec3 scale = place.scale();
         if (collider.shape == ColliderShape::Box) {
             return Result::Ok(value: BodyShape.box(halfExtent: magnitudes(v: scale) * 0.5));
         }
-        Result<SharedShapeId, PhysicsRefused> shared = this.sharedShape(models: models, collider: collider);
+        Shear shear = shearOf(place: place);
+        if (!shear.isNone()) { scale = F32Vec3.one(); }
+        Result<SharedShapeId, PhysicsRefused> shared = this.sharedShape(models: models, collider: collider, shear: shear);
         match (shared) {
             case Ok(value: id): { return Result::Ok(value: BodyShape.ofMesh(kind: collider.shape, shared: id, scale: scale)); }
             case Err(error: e): { return Result::Err(error: e); }
         };
     }
 
-    // The hull or the triangles of `collider`'s mesh, made by the backend the first time and kept as long as this world
-    // is. Refused when it names no mesh `models` holds, when the shape is not made and the mesh's vertices were let go, as a
-    // model's are once every placed tree waiting for it is made (content-delivery-tool.md § Decided, 2026-12-27, question
-    // 52), and as the backend refuses the mesh.
-    fn Result<SharedShapeId, PhysicsRefused> sharedShape(const ref Assets<Model> models, const ref Collider collider) {
+    // The hull or the triangles of `collider`'s mesh, sheared by `shear`, made by the backend the first time and kept
+    // as long as this world is. Refused when it names no mesh `models` holds, when the shape is not made and the mesh's
+    // vertices were let go, as a model's are once every placed tree waiting for it is made (content-delivery-tool.md §
+    // Decided, 2026-12-27, question 52), and as the backend refuses the mesh.
+    fn Result<SharedShapeId, PhysicsRefused> sharedShape(const ref Assets<Model> models, const ref Collider collider, const ref Shear shear) {
         Asset<Model> file = collider.model();
         isize mesh = cast<isize>(collider.mesh());
         if (!models.has(asset: file) || mesh >= models.getRef(asset: file).meshes().length()) {
             return Result::Err(error: PhysicsRefused::NoMesh);
         }
-        MeshKey key = MeshKey.of(slot: file.slot(), mesh: collider.mesh(), shape: collider.shape);
+        MeshKey key = MeshKey.of(slot: file.slot(), mesh: collider.mesh(), shape: collider.shape, shear: shear);
         Optional<SharedShapeId> kept = this.sharedOf.get(key: key);
         match (kept) {
             case Some(value: id): { return Result::Ok(value: id); }
@@ -246,9 +251,11 @@ type resource Physics<B: PhysicsBackend<B>> {
         Result<SharedShapeId, PhysicsRefused> made = Result::Err(error: PhysicsRefused::Mesh);
         if (collider.shape == ColliderShape::ConvexHull) {
             DynamicArray<F32Vec3> points = pointsOf(mesh: models.getRef(asset: file).meshes()[mesh]);
+            if (!shear.isNone()) { shear.put(points: points); }
             made = this.backend.makeHull(points: points.view());
         } else {
             MeshTriangles triangles = trianglesOf(mesh: models.getRef(asset: file).meshes()[mesh]);
+            if (!shear.isNone()) { triangles.put(shear: shear); }
             made = this.backend.makeTriangles(vertices: triangles.vertices().view(), indices: triangles.indices().view());
         }
         match (made) {

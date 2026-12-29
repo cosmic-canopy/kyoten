@@ -11,11 +11,16 @@
 // share: on Jolt a crate slid over a flat floor of split triangles stops in half the distance, thrown up off its edges. So
 // each place is one vertex, however many of the file's are there, matched exactly, since a model may be made small and
 // scaled up by its entity.
+//
+// An entity turned under one scaled unevenly is drawn sheared, its corners no longer square, and a solver scales a
+// shape along its own axes alone. So its shape is made of its mesh's points taken where the shear puts them
+// (`shearOf`), as Unity bakes a mesh collider under such a transform again, and every collider of that mesh sheared the
+// same shares it.
 
-import { std::math::F32Vec3, std::collections::DynamicArray, std::collections::SortedMap, kyoten::frame::ModelMesh, kyoten::frame::ModelPrimitive,
+import { std::math::F32Vec3, std::math::F32Mat3, kyoten::frame::WorldPlace, std::collections::DynamicArray, std::collections::SortedMap, kyoten::frame::ModelMesh, kyoten::frame::ModelPrimitive,
          kyoten::frame::ModelTopology, kyoten::frame::ModelAttribute, ColliderShape };
 
-export { MeshTriangles, MeshKey, pointsOf, trianglesOf };
+export { MeshTriangles, MeshKey, Shear, shearOf, pointsOf, trianglesOf };
 
 // Triangles, each three of `indices` naming three of `vertices`, wound counter-clockwise seen from the front.
 type resource MeshTriangles {
@@ -26,31 +31,107 @@ type resource MeshTriangles {
 
     public ctor empty() { }
 
+    // Each vertex where `shear` puts it, and each triangle seen from the side it was, turned over where that mirrors
+    // it.
+    public fn void put(const ref Shear shear) {
+        shear.put(points: this.vertexList);
+        if (!shear.mirrors()) { return; }
+        for (isize i = 0; i + 2 < this.indexList.length(); i = i + 3) {
+            uint32 second = this.indexList[i + 1];
+            this.indexList[i + 1] = this.indexList[i + 2];
+            this.indexList[i + 2] = second;
+        }
+    }
+
     public const fn const ref DynamicArray<F32Vec3> vertices() { return this.vertexList; }
     public const fn const ref DynamicArray<uint32> indices() { return this.indexList; }
 }
 
-// Which shape: a model's slot, the mesh's place in its meshes, and whether it is the hull or the triangles.
+// How a mesh sits in its shape's own frame, turned as its entity is: for a sheared one, where each of its points goes.
+type value Shear implements Equatable<This>, Comparable<This> {
+    bool sheared;
+    F32Vec3 x;
+    F32Vec3 y;
+    F32Vec3 z;
+
+    // No shear: the mesh's points as they are, its body's shape scaled as its entity is.
+    public default ctor none() {
+        this.sheared = false;
+        this.x = F32Vec3.zero();
+        this.y = F32Vec3.zero();
+        this.z = F32Vec3.zero();
+    }
+    // One axis of the mesh goes to each of these.
+    public ctor of(F32Vec3 x, F32Vec3 y, F32Vec3 z) {
+        this.sheared = true;
+        this.x = x;
+        this.y = y;
+        this.z = z;
+    }
+
+    public const fn bool isNone() { return !this.sheared; }
+    public const fn bool mirrors() { return this.sheared && F32Mat3.fromCols(c0: this.x, c1: this.y, c2: this.z).determinant() < 0.0; }
+    // Each of `points` put where it goes.
+    public const fn void put(ref DynamicArray<F32Vec3> points) {
+        for (isize i = 0; i < points.length(); i = i + 1) {
+            F32Vec3 p = points[i];
+            points[i] = this.x * p.x + this.y * p.y + this.z * p.z;
+        }
+    }
+
+    public const fn bool equals(const ref Shear other) {
+        return this.sheared == other.sheared && this.x == other.x && this.y == other.y && this.z == other.z;
+    }
+    public const fn Ordering compareTo(const ref Shear other) {
+        if (this.sheared != other.sheared) { return other.sheared ? Ordering::Less : Ordering::Greater; }
+        Ordering first = Place.of(at: this.x).compareTo(other: Place.of(at: other.x));
+        if (first != Ordering::Equal) { return first; }
+        Ordering second = Place.of(at: this.y).compareTo(other: Place.of(at: other.y));
+        if (second != Ordering::Equal) { return second; }
+        return Place.of(at: this.z).compareTo(other: Place.of(at: other.z));
+    }
+}
+
+// The shear of an entity at `place`, in the frame its shape is placed in, turned by the place's nearest rotation: none
+// where that rotation and the place's scale say all of it, to a ten-thousandth of its longest axis, a centimetre in a
+// hundred metres, which the rounding of a long chain stays well inside.
+fn Shear shearOf(const ref WorldPlace place) {
+    F32Mat3 part = place.rotation().conjugate().toMat3() * place.part();
+    F32Vec3 x = part.cols[0];
+    F32Vec3 y = part.cols[1];
+    F32Vec3 z = part.cols[2];
+    float32 longest = x.lengthSq();
+    if (y.lengthSq() > longest) { longest = y.lengthSq(); }
+    if (z.lengthSq() > longest) { longest = z.lengthSq(); }
+    float32 off = x.y * x.y + x.z * x.z + y.x * y.x + y.z * y.z + z.x * z.x + z.y * z.y;
+    // One flattened to nothing has no rotation to be sheared from, and is left for the backend to refuse by its scale.
+    if (off > longest * 0.00000001 && part.determinant() != 0.0) { return Shear.of(x: x, y: y, z: z); }
+    return Shear.none();
+}
+
+// Which shape: a model's slot, the mesh's place in its meshes, whether it is the hull or the triangles, and its shear.
 type value MeshKey implements Equatable<This>, Comparable<This> {
     uint32 slot;
     uint32 mesh;
     bool hull;
+    Shear shear;
 
-    public ctor of(uint32 slot, uint32 mesh, ColliderShape shape) {
+    public ctor of(uint32 slot, uint32 mesh, ColliderShape shape, Shear shear) {
         this.slot = slot;
         this.mesh = mesh;
         this.hull = shape == ColliderShape::ConvexHull;
+        this.shear = shear;
     }
 
     public const fn bool equals(const ref MeshKey other) {
-        return this.slot == other.slot && this.mesh == other.mesh && this.hull == other.hull;
+        return this.slot == other.slot && this.mesh == other.mesh && this.hull == other.hull && this.shear.equals(other: other.shear);
     }
 
     public const fn Ordering compareTo(const ref MeshKey other) {
         if (this.slot != other.slot) { return this.slot < other.slot ? Ordering::Less : Ordering::Greater; }
         if (this.mesh != other.mesh) { return this.mesh < other.mesh ? Ordering::Less : Ordering::Greater; }
         if (this.hull != other.hull) { return other.hull ? Ordering::Less : Ordering::Greater; }
-        return Ordering::Equal;
+        return this.shear.compareTo(other: other.shear);
     }
 }
 
