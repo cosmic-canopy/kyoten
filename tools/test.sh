@@ -92,7 +92,7 @@ step() { echo; echo "== $* (at $SECONDS s)"; }
 # Every failure the gate meets is a FAIL line, which CI annotates as it is printed: kama's own errors, a build's log
 # and a program's crash print none. `must` runs a command the gate holds to pass and names it when it does not;
 # `logged` does that for a program whose output the gate reads after, printing it as it comes and keeping it in a log;
-# `buildFailed` shows a failed build's last lines, then names it.
+# `buildFailed` names a failed build, then shows its last lines, which CI's annotation of the FAIL line carries.
 must() {
     local what="$1"; shift
     "$@" && return 0
@@ -108,8 +108,8 @@ logged() {
 quiet() { "$@" > /dev/null; }
 buildFailed() {
     local what="$1" log="$2"
-    tail -n 20 "$log"
     echo "FAIL $what did not build: its log is $log"
+    tail -n 20 "$log"
     failed=1
 }
 # `inDir` runs a program in its own folder, the gate staying where it was.
@@ -162,8 +162,8 @@ gateCase "a logged program that fails is named with its own exit status, after i
     "$(failed=0; logged "a crash" "$OUT/crafted-run.log" sh -c 'echo said; exit 134'
        cat "$OUT/crafted-run.log"; echo "failed=$failed")"
 printf 'line %s\n' 1 2 3 > "$OUT/crafted-build.log"
-gateCase "a failed build shows its log's end, then is named, and the gate goes on" \
-    $'line 1\nline 2\nline 3\n'"FAIL the crafted program did not build: its log is $OUT/crafted-build.log"$'\n'"failed=1" \
+gateCase "a failed build is named, then shows its log's end, which CI's annotation carries, and the gate goes on" \
+    "FAIL the crafted program did not build: its log is $OUT/crafted-build.log"$'\nline 1\nline 2\nline 3\n'"failed=1" \
     "$(failed=0; buildFailed "the crafted program" "$OUT/crafted-build.log"; echo "failed=$failed")"
 # CI's annotations (.github/annotate.awk): each FAIL line carries the lines after it, a failed run's own output.
 annotated() { awk -v title=t -f .github/annotate.awk; }
@@ -654,12 +654,20 @@ if runs engine; then
     must "kama pkg install $TESTS/kama.json" quiet "$KAMA" pkg install "$TESTS/kama.json"
     [ "$wasm" = 1 ] || must "kama check $TESTS/kama.json" "$KAMA" check "$TESTS/kama.json"
 
+    # On Windows the release build leaves kama's `-ffunction-sections` out, through clang's own CCC_OVERRIDE_OPTIONS: a
+    # release is one C file, each function three sections of its object, and msys2's GNU ld misreads every section past
+    # the 32,767th (KY-105). A manifest's `cflags` come before kama's flag, so none can turn it off. A stopgap: it goes
+    # once msys2 ships a binutils newer than 2.47, whose ld reads them, or kama keeps under the limit itself.
     for mode in debug release; do
         step "engine tests, native, $mode"
         flag=""
-        [ "$mode" = release ] && flag="--release"
+        clangLess=()
+        if [ "$mode" = release ]; then
+            flag="--release"
+            [ -n "$EXE" ] && clangLess=(env "CCC_OVERRIDE_OPTIONS=#x-ffunction-sections")
+        fi
         exe="$OUT/native-$mode/kyotentests$EXE"
-        if "$KAMA" build "$TESTS/kama.json" $flag -o "$exe" > "$OUT/build-$mode.log" 2>&1; then
+        if ${clangLess[@]+"${clangLess[@]}"} "$KAMA" build "$TESTS/kama.json" $flag -o "$exe" > "$OUT/build-$mode.log" 2>&1; then
             must "engine tests, native, $mode" "$exe"
         else
             buildFailed "engine tests, native, $mode" "$OUT/build-$mode.log"
@@ -751,8 +759,8 @@ if runs engine; then
         elif [ "$want" = refused ] && grep -q "frame-larger-than" "$log" && ! grep -q "\.cpp:.*frame-larger-than" "$log"; then
             echo "ok   frame guard, $label: a 68 KB frame is refused"
         else
-            tail -n 20 "$log"
             echo "FAIL frame guard, $label: the build failed, but not by the guard"
+            tail -n 20 "$log"
             failed=1
         fi
     }

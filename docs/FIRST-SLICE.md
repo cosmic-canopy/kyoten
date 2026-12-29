@@ -3232,6 +3232,18 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
     describes one since;
   - not built, and refused by name: a `SoundId` in a world component, a curve by a game parameter, and a sound asked for
     in a hook.
+- **CI's first whole run on it, `fdfd0c1`: eight jobs of ten green, macOS's three given runners again, and two causes,
+  each mended the same day.**
+  - *macOS, part 1:* the browser fixtures `spin`, `meshed` and `filed` had kama asked about the engine again. Each
+    fixture's cases are a process of their own since 2026-12-27, and the browser group alone never installed its game,
+    which is what lends it kama's answer. macOS alone runs that group on CI, and had been given no runner since. Each
+    installs its game now: with no answer of its own `bare` had kama asked before, and does not after.
+  - *Windows, part 2:* the engine's tests do not link in release, since the audio module took their one object past the
+    32,767 sections msys2's GNU ld can read (KAMA_GAPS KY-105, found and reproduced on the Mac, and for the owner to
+    relay). The gate builds that one leg without kama's `-ffunction-sections`, a stopgap that goes with the next
+    binutils or a fix of kama's. The FPS demo stands at 22,010.
+  - *A failed build's last lines* now follow its FAIL line, so CI's annotation carries them: Windows's reason could not
+    be read without signing in.
 - **Not heard aloud yet.** Every level was checked on an output the tests drive by hand. Played once on this Mac, it waits
   for the owner's word on a good moment.
 - **The next session starts here: a page that is not isolated,** which today plays a game in silence, since it shares no
