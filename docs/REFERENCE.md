@@ -381,8 +381,9 @@ its library row.
   2026-12-28): a prefab, a child or a placement places a **model**, a glTF or GLB file and never a prefab, with `"model":
   <path>`, and `"scene": <name>` for one of its scenes other than its default. Its nodes, the model's **parts**, become
   that entity's children, each laid over by its name as a child is: `"door"`, `"door#2"` for the second of a repeated
-  name and `"#2"` for one with none. A part no record names is an entity all the same, in a table such parts share. *Not
-  yet built:* its lights, its cameras, and its collision, `collide`.
+  name and `"#2"` for one with none. A part no record names is an entity all the same, in a table such parts share. A
+  directional light in the file is its part's `Light`. A camera's part is only placed, and is a view once a record adds
+  `"Camera": {}` to it, starting from the file's lens. *Not yet built:* its collision, `collide`.
   *Decided for it, not yet built* (components § Decided, 2026-12-07, KYR-62's own questions): a child drawn by blending
   each level and composing its chain; a processor still sees its own entity, and reaches another, a child included,
   through `CurrentValue<C>` and `SendValue<C>`; and a slot drives a held thing's `WorldTransform` (KYR-83).

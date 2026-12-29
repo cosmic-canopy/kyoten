@@ -540,6 +540,15 @@
       "js": 22291,
       "code": 434358,
       "why": "KYR-10's part 4 (docs/design/components.md § Decided, 2026-12-28, a model placed whole, its built entry): 11,089 B more, 37 KB before compression. The content reader takes model and scene on a prefab, a child and a placement, holds children to a model's parts and says why a name is none of them, and reads each scene's parts from the asset manifest. This game places no model, so it carries the reader alone: the loader's own half, placeModels and the parts' two families, is in a game that places one."
+    },
+    {
+      "date": "2026-12-29",
+      "kama": "0.9.1232+g94f35abb",
+      "emcc": "7.0.4",
+      "wasm": 416798,
+      "js": 22256,
+      "code": 439054,
+      "why": "The bump to @kama/graphics 016494b (kyoten 44aa6e0): 4,696 B more than the last record, and 10,445 more than just before it. It brings normal maps with their tangents, geometric roughness and frustum culling on each geometry's bounds. What a placed model's files give, now behind a contract placeModels alone makes (e7b2949), had taken 5,664 B off first. A placed model's lights and cameras (07712ce) add nothing here: 85 B less, since this game places no model."
     }
   ]
 }

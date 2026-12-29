@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-29, the 109th session's end)
+## Where it stands (2026-12-29, the 110th session's end)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -1391,15 +1391,45 @@ laid out c5:
   They are the next session's first work while CI runs (Next). This machine was restarted during the session for being
   slow, so no long run was left on it.
 
+**The 110th session** built part 4's second step, a placed model's lights and cameras.
+- **A file's sun shines where its part is, and a camera's part made a view sees through the file's lens**
+  (components.md § Decided, 2026-12-28, its own built entry, with what was settled as it was built for the owner to
+  object to). A directional light in the file is its part's `Light`, laid over or dropped by a record. A camera's part is
+  only placed until a record adds `"Camera": {}`. The parts no record names share four families.
+- **A game that places no model carries less of that code,** the 109th session's question: what the files gave is behind
+  a contract that `placeModels` alone makes (`3670ba7`). It took 5,664 B of the hello cube's 11,089 back, and 2,708 of
+  fps's 13,438.
+- **Three faults of the 109th session's, found by the cases its mutations asked for, are mended:** a variant naming
+  another file could write a part of its base's that the file lacks, unheard; it could not drop such a part with `null`;
+  and two children of one name were refused naming no prefab. A `scene` with no `model` is now refused in a game whose
+  build placed none too.
+- **`@kama/graphics` is at `016494b`,** with normal maps, geometric roughness and frustum culling. kyoten's code needed no
+  change, and no frame moved in the fixtures run here. **Its own CI is red on macOS on one stale golden:** the cube's
+  `swiftshader-arm64.png` is one step of blue off at (510, 418), the texel `de1efc9` redrew x64's for. It takes one run
+  of its `tools/update-goldens.sh` on the Mac.
+- **Web code:** the hello cube 439,054 B, 4,696 more than its last record, and fps 1,128,920, 23,729 more (fps `1ff61cf`). **The bump is the
+  hello cube's whole growth,** 10,445 B measured alone, and the lights and cameras take 85 off it; fps's 26,437 past
+  `3670ba7` was measured with both in, most of it `@kama/graphics`' own code, its normal maps' tangents among it.
+- **Checked here before the push:** natively in debug, the engine's 2,191 cases, `physics_jolt`'s 72, and 22 of the tool's 36
+  fixtures, 725 cases, `meshed`, `modeled`, `filed`, `spin` and `worlds` among them, none failed. **Left to CI,** at the
+  owner's word to wrap up: the other 14 (`physical`, `mishooked`, the five fences, five of `staged`'s, the hello cube
+  and fps), `kyoten check` on the engine, vr's check, and every page. If GitHub gives macOS no runner again, its browser
+  legs run on the Windows box.
+- **Mutations:** the engine's half of the 109th's, 72, ran: 49 caught, one with no effect but time, one kama refused, and 21
+  not caught, which found the three faults above and have their cases since. Those, the tool's 12 and this session's
+  own 58 are **not run yet** (Next).
+
 **Next:**
-- **First, CI's run on the 109th session's push.** Read each job, and fix a red one first. `6dc8b00`'s, 52515174019, the
-  last one before it, is green on Linux's three parts and Windows' four, its release link among them, and GitHub dropped
-  macOS's three for want of a runner.
-- **While it runs, the 109th session's mutations,** none run yet: 72 of the engine's half and 12 of the tool's, on a
-  worktree at the pushed commit, installed (`kama pkg install kama_workspace.json`). From a UCRT64 login shell on the
-  Windows box, `KAMA` naming the pin: `python .scratch/mut109/drive.py <worktree> 0 72`, then
-  `python .scratch/mut109/tool.py <worktree>`. One at a time, so the machine stays free for the owner. A survivor is
-  shown equivalent or its case sharpened, and the count goes in the built entry (components.md § Decided, 2026-12-28).
+- **First, CI's run on the 110th session's push.** Read each job, and fix a red one first. The 109th's,
+  52564255480, ended green on Linux's three parts and Windows' four, and GitHub gave macOS's three no runner.
+- **While it runs, the mutations owed,** 92, on the worktree `.scratch/wtm` of the Windows box, at the pushed code and
+  installed. From a UCRT64 login shell, `KAMA` naming the pin and `KAMA_BUILD_JOBS=5`, one at a time:
+  - `python .scratch/mut110/drive.py .scratch/wtm 0 72`, the engine's half, about 20 s each: the 21 of the 109th's not
+    caught and the one kama refused, then 9 of `3670ba7`'s and 41 of the lights' and cameras';
+  - `python .scratch/mut110/tool5.py .scratch/wtm 0 20`, the tool's, 12 of the 109th's and 8 new, some minutes each,
+    since each builds the tool and `meshed`. It stops at a mutation's first failing case.
+  - A survivor is shown equivalent or its case sharpened, and the counts go in the two built entries (components.md
+    § Decided, 2026-12-28).
 - **Step 15's half in the packages has begun** on the Linux box (its session of 2026-12-29, § The Linux box;
   rendering.md § Decided, 2026-12-28, GFX-2's third part and its order): a geometry's bounds and frustum culling on the
   CPU are built, then instancing, then `@kama/gpu`'s GPU-6 and GPU-7.
@@ -1423,21 +1453,8 @@ laid out c5:
   `children`, `aimed`, `live` and `drawn` under `tools/kyoten/tests/fixtures/`, can go, for their disk space alone:
   the workspace's install passes over a folder with no `kama.json` (tried on 2026-12-27). Delete each one's links in
   `.kama/deps` first, since they lead to the engine and the packages.
-- **KYR-10's part 4,** a model placed whole (components.md, its built entry), **in this order:**
-  1. **its lights and its cameras,** on `@kama/graphics`' GFX-26. It wants `.siblings` moved to a kama-graphics commit
-     that has it, which brings normal maps, geometric roughness and frustum culling with it, so frames and web sizes
-     move: that bump is a commit of its own, with the smoke, each record measured again. As laid out in the 109th
-     session:
-     - `ModelParts` lists the file's directional lights (the part, the linear color, the intensity) and its perspective
-       cameras (the part, the field of view in degrees, the near and far planes), beside each part's mesh;
-     - the parts no record names share four families, by whether they draw and whether they light, and a part a record
-       names whose file gives it a light lists `Light`;
-     - a camera's part is only placed, until a record adds `"Camera": {}` to it, which starts from the file's lens; a
-       lens with no far plane keeps kyoten's 1,000 m, and `"Camera"` on an orthographic camera's part is refused, naming
-       GFX-7;
-     - a light at load where the build's file had none is refused, as a mesh is. A point or spot light is already named
-       at run by the loader's notice;
-  2. **its collision,** `collide`, one body with a shape a part (physics.md § Decided, 2026-12-28, question 55).
+- **KYR-10's part 4,** a model placed whole (components.md, its two built entries), **has one step left: its
+  collision,** `collide`, one body with a shape a part (physics.md § Decided, 2026-12-28, question 55).
 - **`@kama/jolt` 0.1.2 is published** (kama-jolt `4476420`, its tag `v0.1.2`, docs alone past `a897e0c`, which
   `.siblings` records), with `Shape.scaled`; physics_jolt's two locks and fps's name it (2026-12-27).
 - **kyoten's pin stays 0.9.1232 until KR-532's arc ends,** then moves once past all of it: on kama's `dev` at 0.9.1323
@@ -3297,8 +3314,8 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
     - Run `52564255480`, on `1b5f3a6`, is the first with this session's sound and the Windows box's models placed whole
       (2026-12-28) together. Left with Linux's parts 2 and 3 and Windows's part 3 green, four jobs running, and macOS
       given no runner. On the Mac, natively in debug, the merged code passed the engine's 2,152 cases and `sounding`'s 35.
-    - `.siblings` is behind `@kama/audio` (`1b89d32`, its tests and docs alone), `@kama/gpu` (`531e093`), `@kama/window`
-      (`9589f67`) and `@kama/jolt` (`70ede1b`): record them in the next commit that is not docs alone.
+    - `.siblings` has `@kama/audio` `1b89d32`, `@kama/gpu` `531e093`, `@kama/window` `9589f67` and `@kama/jolt`
+      `70ede1b` since the 110th session (`290ccf2`).
   - *Then, each test-first and pushed by itself:*
     1. **The tool writes a sounding game's second build,** the package's target adopted, `"AUDIO_WORKLET_INSTANCE":
        { "from": "@kama/audio" }`, and what leaves the game's `main` and its window out of it. Ask first how much of it a
