@@ -1,0 +1,61 @@
+// What a world starts with that a player has one of, each claimed as it is made, so a second is refused at load, naming
+// both: the camera that draws one of their views (rendering.md § Decided, 2026-12-04, the default prefabs' settled item 5),
+// the default view -1 counted as one; and the listener they hear from (audio.md § Decided, 2026-12-28). One made for no
+// player (`player` below 1) draws nothing, or hears for no one, and claims nothing. The generated loader claims each it
+// makes, from the start list and the first scene's placements alike.
+
+import { std::collections::DynamicArray, LoadRefusals };
+
+export { PlayerClaims };
+
+// A player's one of something: for a camera their view, for a listener 0; and what made it, in which file.
+type resource Claim {
+    int32 player;
+    int32 view;
+    string what;
+    string file;
+
+    friend claimIn[player, view, what, file];
+
+    public ctor of(int32 player, int32 view, string what, string file) {
+        this.player = player;
+        this.view = view;
+        this.what = give what;
+        this.file = give file;
+    }
+}
+
+type resource PlayerClaims {
+    DynamicArray<Claim> cameras = DynamicArray.empty();
+    DynamicArray<Claim> listeners = DynamicArray.empty();
+
+    public ctor make() { }
+
+    // A camera made for `player`'s `view`: `what` names what made it as a refusal says it ("placement `twin`",
+    // "`camera` in `app.start`"), and `file` is the file that wrote it.
+    public fn void camera(int32 player, int32 view, const ref string what, const ref string file, ref LoadRefusals no) {
+        string first = claimIn(claims: this.cameras, player: player, view: view, what: what, file: file);
+        if (first.isEmpty()) { return; }
+        no.add(where: file, what: "two cameras draw player ${player}'s view ${view}: " + first + " and " + what
+                                  + ": one camera draws a player's view, so give one of them another `player` or `view`");
+    }
+
+    // A listener made for `player`, named as a camera is.
+    public fn void listener(int32 player, const ref string what, const ref string file, ref LoadRefusals no) {
+        string first = claimIn(claims: this.listeners, player: player, view: 0, what: what, file: file);
+        if (first.isEmpty()) { return; }
+        no.add(where: file, what: "two listeners hear for player ${player}: " + first + " and " + what
+                                  + ": one listener hears for a player, so give one of them another `player`, 0 for no one's");
+    }
+}
+
+// The claim of `player`'s `view` made in `claims`: "" once it is, or for no player; or the one that holds it already, with
+// its file.
+fn string claimIn(ref DynamicArray<Claim> claims, int32 player, int32 view, const ref string what, const ref string file) {
+    if (player < 1) { return ""; }
+    foreach (const ref Claim c in claims.iterConst()) {
+        if (c.player == player && c.view == view) { return c.what + " (" + c.file + ")"; }
+    }
+    claims.add(item: Claim.of(player: player, view: view, what: copy what, file: copy file));
+    return "";
+}

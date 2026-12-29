@@ -573,7 +573,7 @@ stay kyoten's.
     - **A sound is heard from its place unless its record says `"placed": false`,** the other way round from the package's
       own default, since most of a game's sounds are in its world and a menu's are few.
     - **The listener is player 1's camera of the lowest view,** so a second view, as a mirror's or a map's, does not take
-      the ears with it.
+      the ears with it. Their `Listener`, where the world holds one, comes before every camera (below).
     - **A processor asks from any phase, Output's too,** as a menu's click is asked for as it draws, and one that runs
       several times a step asks each time. A hook does not: no phase's end follows it to take what it asked for.
     - **A sound no component names is checked at build, its files listed, and never loaded.** A `SoundId` a processor makes
@@ -583,3 +583,22 @@ stay kyoten's.
     - **A game built with no sound refuses content that describes one since,** as a content layer added after the build may,
       rather than playing nothing: it carries nothing to play one with.
     - **Not built yet, and refused by name:** a `SoundId` in a world component, and a curve by a game parameter.
+- **2026-12-28, built: `SoundSource` and `Listener`,** two components of `kyoten::frame` (KYR-15).
+  - **`SoundSource { sound, playing }` is what the world is, not an order given.** Each display frame `World.sounds`
+    lists the entities whose source is playing, each with its sound and its place, and the player begins, moves and
+    stops its sounds to match. So a source written off and on again within one frame goes on, a loaded or replayed world
+    sounds right with nothing kept beside it, and a headless server runs the same with nothing listening.
+  - **`Listener { player }` hears for a player in place of their camera,** a third-person game's on its character.
+  - **Settled in building it, told to the owner and not asked:**
+    - **A source stops as its sound fades** (the record's `fade`, 10 ms unless it says otherwise) once it is off, names
+      another sound, which begins as the last fades, or its entity leaves the world. A one-off sound is heard out when
+      its entity leaves, and a source is not, since a hum has no end of its own.
+    - **One that cannot begin is asked for again each frame:** its files not in yet, the output not running, as a web
+      page's is before its first gesture, or its sound's `voiceLimit` full. So a level's hum is heard from the first
+      gesture, where a one-off sound of before it is not.
+    - **A sound that does not loop is heard once through,** and again once its source has been off for a frame.
+    - **A second `Listener` for one player is refused at load,** as a second camera of one view is, and `player` 0 is no
+      one's, so a game hands the ears back to the camera by writing it. Where a processor's write leaves two, the lowest
+      handle's hears.
+    - **No level or pitch of its own yet:** an engine's hum rising with its speed is the package's curve by a game
+      parameter, which kyoten does not hand over yet.

@@ -1,0 +1,18 @@
+// kyoten::frame::Listener — where a player hears from, in place of their camera (audio.md § Decided, 2026-12-28): a
+// third-person game puts one on its character, so a sound beside the character is heard beside the player, whatever the
+// camera behind it does. It hears where its entity is, facing along its own −Z, y up, as a camera looks. Its records
+// require a `Transform`.
+//
+// - **`player`** is whose ears it is, numbered from 1, and below 1 no one's: a game gives the ears back to the camera by
+//   writing 0. One listener hears for a player, so a second is refused at load.
+// - **What is heard is player 1's** until the package mixes for several (its AUD-30, step 7).
+
+export { Listener };
+
+@generate(Serializable, Deserializable)
+type value Listener {
+    @field public int32 player = 1;
+
+    // Player 1's.
+    public default ctor make() { }
+}

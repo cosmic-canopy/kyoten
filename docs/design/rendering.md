@@ -3315,7 +3315,7 @@ the chat that day.
      loads them.
   2. **kyoten::content** reads `app.start`, the highest layer's list replaced whole, refusing a name no content file
      declares; the `world` record, by world component, laid layer by layer, a key twice in one layer refused, and one
-     naming no world component of the game refused (`checkWorld`); and `CameraClaims`, which refuses a second camera of
+     naming no world component of the game refused (`checkWorld`); and `CameraClaims` (`PlayerClaims` since 2026-12-28), which refuses a second camera of
      one player and view number, naming both, a camera drawn for no player claiming nothing.
   3. **The `kyoten` tool reads the engine's content as the lowest layer,** as `openContent` stacks it, so every game
      builds `camera` and `sun`, a family each. A game's prefab of the same name lays its keys over the engine's, its

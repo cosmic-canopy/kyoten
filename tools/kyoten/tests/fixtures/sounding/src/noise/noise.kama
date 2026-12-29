@@ -1,11 +1,13 @@
 // What sounds (audio.md § Decided, 2026-12-28): a component names one of the game's sounds, and a processor asks for it
 // through `ref PlaySound`, on its entity, at a place or with none, in Update, in Constraints, twice a step in a group that
-// runs twice, as Output draws, and with no entity of its own. Each asks once, in the step its component says.
+// runs twice, as Output draws, and with no entity of its own. Each asks once, in the step its component says. A `SoundSource`
+// is switched on and off, and a `Listener` put on.
 
-import { kyoten::frame::Handle, kyoten::frame::PlaySound, kyoten::frame::SoundId, kyoten::frame::Time,
+import { kyoten::frame::Handle, kyoten::frame::Listener, kyoten::frame::PlaySound, kyoten::frame::SoundId, kyoten::frame::SoundSource, kyoten::frame::Time,
          kyoten::world::WorldTransform, kyoten::world::ZoneGrid };
 
-export { Rings, Chimes, Tolls, Rattles, Haunts, Panel, Flies, rings, chimes, tolls, rattles, haunts, knocks, clicks, flies };
+export { Rings, Chimes, Tolls, Rattles, Haunts, Panel, Flies, rings, chimes, tolls, rattles, haunts, knocks, clicks, flies, Runs, Dons, runs,
+         dons };
 
 // A sound its entity makes, heard on it.
 @generate(Serializable, Deserializable)
@@ -54,6 +56,21 @@ type value Panel {
     public default ctor make() { this.click = SoundId.none(); }
 }
 
+// The steps its entity's sound is on for: from `from`, until `until`.
+@generate(Serializable, Deserializable)
+type value Runs {
+    @field public int64 from = 0;
+    @field public int64 until = 0;
+    public default ctor make() { }
+}
+
+// The step its entity's listener becomes player 1's.
+@generate(Serializable, Deserializable)
+type value Dons {
+    @field public int64 at = 0;
+    public default ctor make() { }
+}
+
 // How far its entity moves a step along x, in metres.
 @generate(Serializable, Deserializable)
 type value Flies {
@@ -100,3 +117,7 @@ fn void knocks(const ref Time time, ref PlaySound sounds) {
 fn void clicks(const ref Panel p, const ref Time time, ref PlaySound sounds) {
     if (time.step == p.at) { sounds.addUnplaced(sound: p.click); }
 }
+
+fn void runs(ref SoundSource s, const ref Runs r, const ref Time time) { s.playing = time.step >= r.from && time.step < r.until; }
+
+fn void dons(ref Listener l, const ref Dons d, const ref Time time) { if (time.step == d.at) { l.player = 1; } }

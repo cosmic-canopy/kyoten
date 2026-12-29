@@ -12,16 +12,18 @@
 //   world leaves unplaced has left it.
 // - **A place comes with its velocity,** in metres a second along the world's axes, which the world works out from its
 //   steps, a teleport's none, so a sound's pitch and level may follow how fast it passes.
+// - **A sound a component keeps making is listed whole each frame** (`addSource`): every `SoundSource` that is playing, its
+//   entity, its sound and where it is, so the player begins, moves and stops its sounds to match.
 // - **Places keep their zones,** and the player measures each from one near the listener's, as each view does from its
 //   camera's, so a sound far from the origin keeps float32's precision. The frame carries the world's zone size, which
 //   the world writes each frame, as the render list does.
 // - **A sound file is handed over once,** its samples moved, not copied, at its file's slot, with the first frame after it
 //   came in; the world keeps none of them.
 
-import { std::collections::DynamicArray, std::memory::replace, std::math::F32Vec3, Handle, Pose, WorldPlace, ZoneCoord, AskedSound, SoundAt,
+import { std::collections::DynamicArray, std::memory::replace, std::math::F32Vec3, Handle, Pose, WorldPlace, ZoneCoord, AskedSound, SoundAt, SoundId,
          SoundQueue, SoundSamples };
 
-export { SoundFrame, SoundPlace, ListenerPlace, ArrivedSound };
+export { SoundFrame, SoundPlace, ListenerPlace, HeardSource, ArrivedSound };
 
 // Where a thing that sounds is this frame, and how fast it moves.
 type value SoundPlace {
@@ -97,11 +99,25 @@ type resource ArrivedSound implements Sendable {
     public const fn const ref SoundSamples samples() { return this.held; }
 }
 
+// A `SoundSource` that is playing: the entity it is on, the sound it makes and where it is.
+type value HeardSource {
+    public Handle entity;
+    public SoundId sound;
+    public SoundPlace at;
+
+    public ctor of(Handle entity, SoundId sound, SoundPlace at) {
+        this.entity = entity;
+        this.sound = sound;
+        this.at = at;
+    }
+}
+
 type resource SoundFrame {
     DynamicArray<AskedSound> askedList = DynamicArray.empty();
     // For each sound asked for, where the entity it is on is in `followedList`, or -1 for one on none.
     DynamicArray<isize> askedOn = DynamicArray.empty();
     DynamicArray<Followed> followedList = DynamicArray.empty();
+    DynamicArray<HeardSource> sourceList = DynamicArray.empty();
     DynamicArray<ArrivedSound> arrivedList = DynamicArray.empty();
     Optional<ListenerPlace> ears = Optional::None;
     int32 zoneMetres = 0;
@@ -114,6 +130,7 @@ type resource SoundFrame {
         this.askedList.clear();
         this.askedOn.clear();
         this.followedList.clear();
+        this.sourceList.clear();
         this.arrivedList.clear();
         this.ears = Optional::None;
         this.lost = 0;
@@ -142,6 +159,10 @@ type resource SoundFrame {
 
     // The world's: the entity at `index` of the followed is `at`.
     public fn void place(isize index, SoundPlace at) { this.followedList[index].at = Optional::Some(value: at); }
+    // The world's: the source on `entity` is playing `sound`, `at`.
+    public fn void addSource(Handle entity, SoundId sound, SoundPlace at) {
+        this.sourceList.add(item: HeardSource.of(entity: entity, sound: sound, at: at));
+    }
     // The world's: its zones are `metres` across.
     public fn void setZoneSize(int32 metres) { this.zoneMetres = metres; }
     // The world's: the listener is `at`.
@@ -169,6 +190,10 @@ type resource SoundFrame {
             case Unplaced: Optional::None;
         };
     }
+
+    // Every source that is playing.
+    public const fn isize sourceCount() { return this.sourceList.length(); }
+    public const fn HeardSource sourceAt(isize index) { return this.sourceList[index]; }
 
     // How many metres across a zone is, 0 until the world has said.
     public const fn int32 zoneSize() { return this.zoneMetres; }

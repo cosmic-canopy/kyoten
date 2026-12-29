@@ -7,4 +7,6 @@
                   "Material": { "note": "how a drawn entity's surface looks, the standard lit material: white, not metallic, half rough by default; written `{}` for that, `\"unlit\": true` for its colour alone, whatever lights it, and over a model's mesh it replaces the file's materials" },
                   "Camera": { "requires": ["kyoten::world::Transform"], "note": "a view of the world drawn for a player, looking along its entity's -Z" },
                   "Light": { "requires": ["kyoten::world::Transform"], "note": "a directional light, shining along its entity's -Z" },
+                  "SoundSource": { "requires": ["kyoten::world::Transform"], "note": "a sound an entity keeps making, one of the records' `sounds` by its name, heard on it while it is `playing`: a sound made once is a processor's `PlaySound`" },
+                  "Listener": { "requires": ["kyoten::world::Transform"], "note": "where a player hears from, in place of their camera, facing along its entity's -Z" },
                   "Environment": { "store": "World", "note": "the world's ambient light and background" } } }

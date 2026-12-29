@@ -4,6 +4,8 @@
     "rings": { "phase": "Update", "after": ["flies"] },
     "chimes": { "phase": "Update", "after": ["flies"] },
     "haunts": { "phase": "Update" },
+    "runs": { "phase": "Update" },
+    "dons": { "phase": "Update" },
     "knocks": { "phase": "Update", "note": "runs once a step, on no entity" },
     "tolls": { "phase": "Constraints" },
     "rattles": { "group": "twice" },

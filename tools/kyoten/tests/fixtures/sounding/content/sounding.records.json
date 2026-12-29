@@ -1,4 +1,4 @@
-{ "app": { "start": ["attic", "colleague", "ears", "mirror", "bell", "gong", "chime", "drone", "panel", "rattle", "toller", "ghost"], "firstScene": "yard" },
+{ "app": { "start": ["attic", "colleague", "ears", "mirror", "bell", "gong", "chime", "drone", "panel", "rattle", "toller", "ghost", "fan", "wearer", "shadow"], "firstScene": "yard" },
   "buses": {
     "effects": { "gain": 0.5, "note": "what happens in the world, at half" },
     "steps": { "parent": "effects", "gain": 0.5 } },
@@ -10,7 +10,8 @@
     "tick": { "placed": false, "gain": 0.4, "pick": "Sequential", "variations": [ { "name": "sounds/short.wav" }, { "name": "sounds/low.wav" } ],
               "note": "of two files, one after the other" },
     "toll": { "gain": 0.8, "variations": [ { "name": "sounds/short.wav" } ] },
-    "unheard": { "variations": [ { "name": "sounds/unheard.wav" } ], "note": "no component names it, so its file is listed and never loaded" } },
+    "unheard": { "variations": [ { "name": "sounds/unheard.wav" } ], "note": "no component names it, so its file is listed and never loaded" },
+    "whirr": { "loop": true, "variations": [ { "name": "sounds/low.wav" } ] } },
   "prefabs": {
     "attic": { "WorldTransform": { "position": { "x": 30, "y": 40 } }, "Camera": { "view": 1 },
                "note": "player 1's cameras are heard from where the one of the lowest view is, whichever comes first: this one is not" },
@@ -29,4 +30,11 @@
     "panel": { "Panel": { "click": "click", "at": 5 }, "note": "asks as it is drawn" },
     "rattle": { "Rattles": { "sound": "tick", "at": 6 }, "note": "its group runs twice a step, so it plays twice" },
     "toller": { "WorldTransform": { "position": { "x": 31 } }, "Tolls": { "sound": "bell", "at": 7 }, "note": "asks in Constraints" },
-    "ghost": { "Haunts": { "sound": "bell", "at": 8 }, "note": "asks on an entity the world does not hold" } } }
+    "ghost": { "Haunts": { "sound": "bell", "at": 8 }, "note": "asks on an entity the world does not hold" },
+    "fan": { "WorldTransform": { "position": { "x": 31 } }, "SoundSource": { "sound": "whirr", "playing": false }, "Runs": { "from": 13, "until": 15 },
+             "note": "a sound it keeps making while it runs, past its file's end" },
+    "wearer": { "WorldTransform": { "position": { "x": 31, "z": 2 }, "rotation": { "y": 0.70710677, "w": 0.70710677 } },
+                "Listener": { "player": 0 }, "Dons": { "at": 14 },
+                "note": "hears for no one until it puts player 1's ears on, turned to face along -X" },
+    "shadow": { "WorldTransform": { "position": { "x": 31, "z": -2 } }, "Listener": { "player": 0 }, "Dons": { "at": 14 },
+                "note": "puts them on in the same step, made after the wearer, so it is not heard from" } } }

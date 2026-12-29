@@ -4,7 +4,7 @@
 
 import { std::collections::DynamicArray, std::math::F32Vec3, std::math::F32Quat, Tally, kyoten::frame::Handle, kyoten::frame::SoundId,
          kyoten::frame::PlaySound, kyoten::frame::SoundQueue, kyoten::frame::AskedSound, kyoten::frame::SoundFrame,
-         kyoten::frame::SoundPlace, kyoten::frame::SoundFiles, kyoten::frame::ListenerPlace, kyoten::frame::SoundSamples, kyoten::frame::WorldPlace,
+         kyoten::frame::SoundPlace, kyoten::frame::HeardSource, kyoten::frame::SoundFiles, kyoten::frame::ListenerPlace, kyoten::frame::SoundSamples, kyoten::frame::WorldPlace,
          kyoten::frame::RelativePlace, kyoten::frame::ZoneCoord, kyoten::frame::Pose };
 
 export { soundFrameTests };
@@ -177,7 +177,33 @@ fn void filesCases(ref Tally t) {
          got: filesOf(f: f, sound: SoundId.none()) + filesOf(f: f, sound: id(slot: 3)) + filesOf(f: none, sound: id(slot: 0)), want: "");
 }
 
+fn string sources(const ref SoundFrame f) {
+    string made = "";
+    isize i = 0;
+    while (i < f.sourceCount()) {
+        HeardSource s = f.sourceAt(index: i);
+        uint32 entity = s.entity.slot();
+        uint32 sound = s.sound.slot();
+        made = made + "${entity} plays ${sound}@" + placed(p: Optional::Some(value: s.at)) + "; ";
+        i = i + 1;
+    }
+    return made;
+}
+
+fn void sourceCases(ref Tally t) {
+    SoundFrame f = SoundFrame.make();
+    f.begin();
+    f.addSource(entity: h(slot: 4), sound: id(slot: 2), at: SoundPlace.of(place: at(zone: 1, x: 3.0), velocity: F32Vec3.of(x: 2.0, y: 0.0, z: 0.0)));
+    f.addSource(entity: h(slot: 3), sound: id(slot: 2), at: SoundPlace.still(place: at(zone: 0, x: 1.0)));
+    string listed = sources(f: f);
+    isize followed = f.followedCount();
+    f.begin();
+    same(t: t, name: "SoundFrame: each source playing is listed with its entity, its sound and its place, and none of them in the next frame",
+         got: listed + "${followed} then " + sources(f: f), want: "4 plays 2@1,3+2; 3 plays 2@0,1; 0 then ");
+}
+
 unsafe fn void soundFrameTests(ref Tally t) {
+    sourceCases(t: t);
     movingCases(t: t);
     filesCases(t: t);
     askedCases(t: t);

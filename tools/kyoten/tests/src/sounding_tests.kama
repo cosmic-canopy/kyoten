@@ -1,4 +1,4 @@
-// The sounding fixture: a game that sounds (audio.md § Decided, 2026-12-28). Its records describe seven sounds and two
+// The sounding fixture: a game that sounds (audio.md § Decided, 2026-12-28). Its records describe eight sounds and two
 // buses, its components name a sound by its name, and its processors ask for them through `ref PlaySound`: on an entity,
 // at a place and with none, in Update, in Constraints, twice a step, as Output draws, and with no entity of their own.
 // `kyoten generate` checks each name and lists each sound's files, `kyoten build` carries the codec they need, and the
@@ -66,7 +66,7 @@ unsafe fn void soundingTests(ref Tally t, ref Setup s) {
               why: framed(ran: ran, at: "1+0", a: "; from 0:30,0,0; ", b: ""));
     t.verdict(name: "sounding: a variant re-points its sound, heard through both buses on its way",
               why: framed(ran: ran, at: "2+0", a: "gong asked in 2 on 5; ", b: "on 5 is 0:29,0,0 at 0 m/s; ") + framed(ran: ran, at: "2+0", a: "heard 63|0", b: ""));
-    t.verdict(name: "sounding: a placement re-points its sound", why: framed(ran: ran, at: "3+0", a: "toll asked in 3 on 14; ", b: "heard 141|141"));
+    t.verdict(name: "sounding: a placement re-points its sound", why: framed(ran: ran, at: "3+0", a: "toll asked in 3 on 17; ", b: "heard 141|141"));
     t.verdict(name: "sounding: a component read whole names its sound under a key of its own, asked for at a place",
               why: framed(ran: ran, at: "4+0", a: "bell asked in 4 0:32,0,0; ", b: "heard 0|125"));
     t.verdict(name: "sounding: a processor in Output asks for a sound as it draws, heard the same frame",
@@ -74,7 +74,7 @@ unsafe fn void soundingTests(ref Tally t, ref Setup s) {
     t.verdict(name: "sounding: one that runs twice a step asks twice, and a sound of two files plays one after the other",
               why: framed(ran: ran, at: "6+0", a: "tick asked in 6 nowhere; tick asked in 6 nowhere; ", b: "heard 300|300"));
     t.verdict(name: "sounding: a step's sounds are in its phases' order, whichever entity asked, a placement keeping its prefab's",
-              why: framed(ran: ran, at: "7+0", a: "gong asked in 7 on 15; bell asked in 7 on 12; ", b: "heard 63|250"));
+              why: framed(ran: ran, at: "7+0", a: "gong asked in 7 on 18; bell asked in 7 on 12; ", b: "heard 63|250"));
     t.verdict(name: "sounding: one asked for on an entity the world does not hold is not heard",
               why: framed(ran: ran, at: "8+0", a: "bell asked in 8 on 60000; ", b: "on 60000 is gone; ") + framed(ran: ran, at: "8+0", a: "heard 0|0", b: ""));
     t.verdict(name: "sounding: a processor with no entity asks for one", why: framed(ran: ran, at: "9+0", a: "click asked in 9 nowhere; ", b: "heard 500|500"));
@@ -86,6 +86,13 @@ unsafe fn void soundingTests(ref Tally t, ref Setup s) {
     t.verdict(name: "sounding: and between two steps, where that frame draws it",
               why: framed(ran: ran, at: "11+0.5", a: "on 9 is 1:-31.5,0,0 at 60 m/s; ", b: "heard 0|200"));
     t.verdict(name: "sounding: and in the step after", why: framed(ran: ran, at: "12+0", a: "on 9 is 1:-31,0,0 at 60 m/s; ", b: "heard 0|167"));
+    // The fan's source is on in steps 13 and 14. In 14 two listeners become player 1's, the wearer's and the shadow's: the
+    // wearer's hears, made first, and it faces along -X, so what is 2 m along -Z of it is at its right.
+    t.verdict(name: "sounding: a source that is off is not listed", why: timesIn(text: ran.said(), what: "whirr kept") == 2 ? "" : ran.said());
+    t.verdict(name: "sounding: one that is on is heard on its entity", why: framed(ran: ran, at: "13+0", a: "whirr kept on 14, 0:31,0,0 at 0 m/s; from 0:30,0,0; ", b: "heard 0|250"));
+    t.verdict(name: "sounding: past its file's end, from player 1's `Listener` once there is one, over any camera, the first made of two, the way it faces",
+              why: framed(ran: ran, at: "14+0", a: "whirr kept on 14, 0:31,0,0 at 0 m/s; from 0:31,0,2; ", b: "heard 0|125"));
+    t.verdict(name: "sounding: and until it is off", why: framed(ran: ran, at: "15+0", a: "from 0:31,0,2; ", b: "heard 0|0"));
     t.verdict(name: "sounding: and nothing asked for goes unplayed with a notice", why: ran.code() != 0 || ran.says(what: "said: ") ? "exit or notice: " + ran.said() : "");
 
     // The game's generated `run`, which opens no output under `--no-window`.
@@ -103,11 +110,14 @@ unsafe fn void soundingTests(ref Tally t, ref Setup s) {
     string records = "sounding.records.json";
     refusedAtLoad(t: t, s: s, name: "sounding: a prefab's misspelt sound is refused at load in the build's words", file: records,
                   old: "\"Rings\": { \"sound\": \"gong\"", new_: "\"Rings\": { \"sound\": \"gnog\"",
-                  want: "prefab `gong`, `Rings`: `sound` names `gnog`, which is no sound of the game's: its sounds are `bell`, `click`, `gong`, `hum`, `tick`, `toll` and `unheard`");
+                  want: "prefab `gong`, `Rings`: `sound` names `gnog`, which is no sound of the game's: its sounds are `bell`, `click`, `gong`, `hum`, `tick`, `toll`, `unheard` and `whirr`");
     refusedAtLoad(t: t, s: s, name: "sounding: a component's read whole too, under its key", file: records,
                   old: "\"tone\": \"bell\"", new_: "\"tone\": \"bel\"", want: "prefab `chime`, `Chimes`: `tone` names `bel`, which is no sound of the game's: ");
     refusedAtLoad(t: t, s: s, name: "sounding: a placement's too", file: "scenes/yard/zone.0.0.records.json",
                   old: "\"sound\": \"toll\"", new_: "\"sound\": \"tol\"", want: "placement `loud`, `Rings`: `sound` names `tol`, which is no sound of the game's: ");
+    refusedAtLoad(t: t, s: s, name: "sounding: a second listener of one player's is refused at load, naming both", file: "scenes/yard/zone.0.0.records.json",
+                  old: "\"place\": {", new_: "\"place\": {\n    \"a\": { \"prefab\": \"wearer\", \"values\": { \"Listener\": { \"player\": 1 } } },\n    \"b\": { \"prefab\": \"wearer\", \"values\": { \"Listener\": { \"player\": 1 } } },",
+                  want: "two listeners hear for player 1: placement `a` (content/scenes/yard/zone.0.0.records.json) and placement `b`: one listener hears for a player");
     refusedAtLoad(t: t, s: s, name: "sounding: a sound's misspelt bus is refused at load, naming the game's", file: records,
                   old: "\"bell\": { \"bus\": \"effects\"", new_: "\"bell\": { \"bus\": \"efects\"",
                   want: "sound `bell` goes to the bus `efects`, which is no bus of the game's: its buses are `effects`, `master` and `steps`");

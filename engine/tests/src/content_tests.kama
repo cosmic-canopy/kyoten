@@ -5,7 +5,7 @@
 
 import { Tally, kyoten::content::ContentSource, kyoten::content::FolderSource, kyoten::content::LayerStack,
          kyoten::content::Content, kyoten::content::Placement, kyoten::content::Subtree,
-         kyoten::content::LoadRefusals, kyoten::content::CameraClaims, kyoten::content::readContent, kyoten::content::readScene, kyoten::content::layOver,
+         kyoten::content::LoadRefusals, kyoten::content::PlayerClaims, kyoten::content::readContent, kyoten::content::readScene, kyoten::content::layOver,
          kyoten::content::readWhole, kyoten::content::mergeTree, kyoten::content::readTree,
          kyoten::world::WorldTransform, kyoten::frame::Camera, kyoten::frame::Light, kyoten::frame::Environment, kyoten::frame::Appears,
          std::math::F32Vec3, kyoten::records::BindingRecord, kyoten::records::ControlEntry,
@@ -722,31 +722,45 @@ fn void worldRecord(ref Tally t) {
 // for no player is not.
 fn void cameraClaims(ref Tally t) {
     LoadRefusals a = LoadRefusals.make();
-    CameraClaims two = CameraClaims.make();
-    two.claim(player: 1, view: -1, what: "`camera` in `app.start`", file: "kyoten/content/app.records.json", no: a);
-    two.claim(player: 1, view: -1, what: "placement `twin`", file: "mod/scenes/hello/zone.0.0.records.json", no: a);
-    t.verdict(name: "CameraClaims: two cameras of one player's view are refused, naming both and the second's file",
+    PlayerClaims two = PlayerClaims.make();
+    two.camera(player: 1, view: -1, what: "`camera` in `app.start`", file: "kyoten/content/app.records.json", no: a);
+    two.camera(player: 1, view: -1, what: "placement `twin`", file: "mod/scenes/hello/zone.0.0.records.json", no: a);
+    t.verdict(name: "PlayerClaims: two cameras of one player's view are refused, naming both and the second's file",
               why: a.count() == 1 ? said(no: a, line: "mod/scenes/hello/zone.0.0.records.json: two cameras draw player 1's view -1: `camera` in `app.start` (kyoten/content/app.records.json) and placement `twin`: one camera draws a player's view, so give one of them another `player` or `view`")
                                   : all(no: a));
     LoadRefusals b = LoadRefusals.make();
-    CameraClaims apart = CameraClaims.make();
-    apart.claim(player: 1, view: -1, what: "placement `a`", file: "content/scenes/s/zone.0.0.records.json", no: b);
-    apart.claim(player: 1, view: 0, what: "placement `b`", file: "content/scenes/s/zone.0.0.records.json", no: b);
-    apart.claim(player: 2, view: -1, what: "placement `c`", file: "content/scenes/s/zone.0.0.records.json", no: b);
-    apart.claim(player: 0, view: -1, what: "placement `d`", file: "content/scenes/s/zone.0.0.records.json", no: b);
-    apart.claim(player: 0, view: -1, what: "placement `e`", file: "content/scenes/s/zone.0.0.records.json", no: b);
-    t.verdict(name: "CameraClaims: another view, another player, and cameras drawn for no player are not refused",
+    PlayerClaims apart = PlayerClaims.make();
+    apart.camera(player: 1, view: -1, what: "placement `a`", file: "content/scenes/s/zone.0.0.records.json", no: b);
+    apart.camera(player: 1, view: 0, what: "placement `b`", file: "content/scenes/s/zone.0.0.records.json", no: b);
+    apart.camera(player: 2, view: -1, what: "placement `c`", file: "content/scenes/s/zone.0.0.records.json", no: b);
+    apart.camera(player: 0, view: -1, what: "placement `d`", file: "content/scenes/s/zone.0.0.records.json", no: b);
+    apart.camera(player: 0, view: -1, what: "placement `e`", file: "content/scenes/s/zone.0.0.records.json", no: b);
+    t.verdict(name: "PlayerClaims: another view, another player, and cameras drawn for no player are not refused",
               why: b.any() ? all(no: b) : "");
     LoadRefusals c = LoadRefusals.make();
-    CameraClaims three = CameraClaims.make();
-    three.claim(player: 2, view: 1, what: "placement `x`", file: "content/scenes/s/zone.0.0.records.json", no: c);
-    three.claim(player: 2, view: 1, what: "placement `y`", file: "content/scenes/s/zone.0.0.records.json", no: c);
-    three.claim(player: 2, view: 1, what: "placement `z`", file: "content/scenes/s/zone.0.0.records.json", no: c);
+    PlayerClaims three = PlayerClaims.make();
+    three.camera(player: 2, view: 1, what: "placement `x`", file: "content/scenes/s/zone.0.0.records.json", no: c);
+    three.camera(player: 2, view: 1, what: "placement `y`", file: "content/scenes/s/zone.0.0.records.json", no: c);
+    three.camera(player: 2, view: 1, what: "placement `z`", file: "content/scenes/s/zone.0.0.records.json", no: c);
     bool both = c.count() == 2
         && c.says(what: "content/scenes/s/zone.0.0.records.json: two cameras draw player 2's view 1: placement `x` (content/scenes/s/zone.0.0.records.json) and placement `y`: one camera draws a player's view, so give one of them another `player` or `view`")
         && c.says(what: "content/scenes/s/zone.0.0.records.json: two cameras draw player 2's view 1: placement `x` (content/scenes/s/zone.0.0.records.json) and placement `z`: one camera draws a player's view, so give one of them another `player` or `view`");
-    t.verdict(name: "CameraClaims: a third camera of the view is refused against the first, each one named once",
+    t.verdict(name: "PlayerClaims: a third camera of the view is refused against the first, each one named once",
               why: both ? "" : all(no: c));
+
+    // The listener a player hears from (audio.md § Decided, 2026-12-28), apart from their cameras.
+    LoadRefusals d = LoadRefusals.make();
+    PlayerClaims ears = PlayerClaims.make();
+    ears.camera(player: 1, view: 0, what: "`camera` in `app.start`", file: "content/hero.records.json", no: d);
+    ears.listener(player: 1, what: "`hero` in `app.start`", file: "content/hero.records.json", no: d);
+    ears.listener(player: 2, what: "placement `other`", file: "content/scenes/s/zone.0.0.records.json", no: d);
+    ears.listener(player: 0, what: "placement `off`", file: "content/scenes/s/zone.0.0.records.json", no: d);
+    ears.listener(player: 0, what: "placement `off too`", file: "content/scenes/s/zone.0.0.records.json", no: d);
+    t.verdict(name: "PlayerClaims: a listener beside a camera, another player's, and any for no player are not refused", why: d.any() ? all(no: d) : "");
+    ears.listener(player: 1, what: "placement `twin`", file: "content/scenes/s/zone.0.0.records.json", no: d);
+    t.verdict(name: "PlayerClaims: a player's second listener is refused, naming both and the second's file",
+              why: d.count() == 1 ? said(no: d, line: "content/scenes/s/zone.0.0.records.json: two listeners hear for player 1: `hero` in `app.start` (content/hero.records.json) and placement `twin`: one listener hears for a player, so give one of them another `player`, 0 for no one's")
+                                  : all(no: d));
 }
 
 // A device's entry as text: its names joined by commas, "none" when absent.

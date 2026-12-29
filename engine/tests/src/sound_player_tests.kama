@@ -5,12 +5,12 @@
 
 import { std::collections::DynamicArray, std::memory::Owned, std::math::F32Vec3, std::math::F32Quat, Tally,
          kyoten::frame::Handle, kyoten::frame::SoundId, kyoten::frame::PlaySound, kyoten::frame::SoundQueue, kyoten::frame::SoundFrame,
-         kyoten::frame::SoundPlace, kyoten::frame::ListenerPlace, kyoten::frame::SoundSamples, kyoten::frame::WorldPlace,
+         kyoten::frame::SoundPlace, kyoten::frame::HeardSource, kyoten::frame::ListenerPlace, kyoten::frame::SoundSamples, kyoten::frame::WorldPlace,
          kyoten::frame::RelativePlace, kyoten::frame::ZoneCoord, kyoten::frame::Pose, kyoten::frame::FilesNamed, kyoten::frame::SoundPlayer,
          kyoten::audio::GameSounds, kyoten::audio::MixerPlayer, kyoten::audio::SoundReader,
          audiolib::AudioDevice, audiolib::AudioError, audiolib::AudioMemory, audiolib::boxDevice, audiolib::DeviceError, audiolib::ManualDevice,
          audiolib::ManualDeviceOptions, audiolib::sound::BusOptions, audiolib::sound::BusRecord, audiolib::sound::SoundOptions,
-         audiolib::sound::SoundRecord };
+         audiolib::sound::SoundRecord, audiolib::sound::StealRule };
 
 export { soundPlayerTests };
 
@@ -70,6 +70,7 @@ type resource Room {
     ListenerPlace ear = ears(zone: 0, position: F32Vec3.zero(), turned: 0.0);
     DynamicArray<Came> arrivals = DynamicArray.empty();
     Optional<SoundPlace> where = Optional::None;    // where every entity is, or none for gone
+    DynamicArray<HeardSource> sources = DynamicArray.empty();   // the sources playing, as the world lists them each frame
 
     // The game's sounds in `sounds`, its output opened.
     public ctor of(GameSounds sounds) {
@@ -85,6 +86,13 @@ type resource Room {
     public fn void hearFrom(ListenerPlace place) { this.ear = place; }
     public fn void entityAt(Optional<SoundPlace> place) { this.where = place; }
     public fn void bring(uint32 slot, SoundSamples samples) { this.arrivals.add(item: Came.of(slot: slot, samples: give samples)); }
+
+    // The sources playing from the next frame on: `sound` on `entity`, `x` metres to the right of zone 0's centre.
+    public fn void sourceOn(Handle entity, SoundId sound, float32 x) {
+        this.sources.add(item: HeardSource.of(entity: entity, sound: sound,
+                                              at: SoundPlace.still(place: spot(zone: 0, position: v(x: x, y: 0.0, z: 0.0)))));
+    }
+    public fn void noSources() { this.sources.clear(); }
 
     public fn void ask(SoundId sound, WorldPlace place) { PlaySound s = this.queue; s.add(sound: sound, at: place); }
     public fn void askOn(SoundId sound, Handle entity) { PlaySound s = this.queue; s.addOn(sound: sound, entity: entity); }
@@ -103,6 +111,7 @@ type resource Room {
             match (this.where) { case Some(value: p): { this.frame.place(index: i, at: p); } case None: { } };
             i = i + 1;
         }
+        foreach (const ref HeardSource s in this.sources.iterConst()) { this.frame.addSource(entity: s.entity, sound: s.sound, at: s.at); }
         while (this.arrivals.length() > 0) {
             Came c = this.arrivals.remove(index: 0);
             this.frame.addArrived(slot: c.slot(), samples: c.takeSamples());
@@ -379,6 +388,124 @@ fn void lifeCases(ref Tally t) {
          got: playing + " " + s.heard(), want: "500|500 1000|1000");
 }
 
+// `hum`, 0, that loops; `call`, 1, that does not; `solo`, 2, one at a time, the first kept; and `late`, 3, of a file not in
+// yet. Each a steady 0.5 for 1,000 frames, a display frame and a quarter.
+fn Room sourceRoom() {
+    GameSounds g = GameSounds.make();
+    g.addSound(name: "hum", record: recordOf(file: "a.wav", gain: 1.0, bus: "", loop: true));
+    g.addSound(name: "call", record: recordOf(file: "a.wav", gain: 0.5, bus: "", loop: false));
+    SoundOptions o = SoundOptions.make();
+    o.placed = true;
+    o.voiceLimit = 1;
+    o.steal = StealRule::RefuseNew;
+    SoundRecord solo = SoundRecord.of(options: o, bus: "");
+    solo.addVariation(name: "a.wav", weight: 1.0);
+    g.addSound(name: "solo", record: give solo);
+    g.addSound(name: "late", record: recordOf(file: "b.wav", gain: 1.0, bus: "", loop: true));
+    g.addFile(slot: 1, path: "a.wav");
+    g.addFile(slot: 2, path: "b.wav");
+    Room r = Room.of(sounds: give g);
+    r.bring(slot: 1, samples: steady(frames: 1000, level: 0.5));
+    r.run(samples: FRAME);
+    return give r;
+}
+
+fn string heardAfter(ref Room r) { r.run(samples: FRAME); return r.heard(); }
+
+fn void sourceCases(ref Tally t) {
+    Room r = sourceRoom();
+    r.sourceOn(entity: h(slot: 4), sound: id(slot: 0), x: 1.0);
+    string first = heardAfter(r: r);
+    string second = heardAfter(r: r);
+    same(t: t, name: "MixerPlayer: a source's sound is heard from the first frame that lists it, one that loops past its file's end",
+         got: first + " " + second + " " + heardAfter(r: r), want: "0|500 0|500 0|500");
+    r.noSources();
+    r.sourceOn(entity: h(slot: 4), sound: id(slot: 0), x: -2.0);
+    same(t: t, name: "MixerPlayer: and follows where each frame has it", got: heardAfter(r: r), want: "250|0");
+    r.noSources();
+    r.sourceOn(entity: h(slot: 4), sound: id(slot: 1), x: 1.0);
+    r.sourceOn(entity: h(slot: 5), sound: id(slot: 0), x: -1.0);
+    same(t: t, name: "MixerPlayer: one that lists another sound stops the last and begins that, beside another entity's", got: heardAfter(r: r),
+         want: "500|250");
+    r.noSources();
+    r.sourceOn(entity: h(slot: 4), sound: id(slot: 1), x: 1.0);
+    string gone = heardAfter(r: r);
+    same(t: t, name: "MixerPlayer: one no longer listed stops, and one that does not loop is heard once through",
+         got: gone + " " + heardAfter(r: r), want: "0|0 0|0");
+    r.noSources();
+    r.run(samples: FRAME);
+    r.sourceOn(entity: h(slot: 4), sound: id(slot: 1), x: 1.0);
+    same(t: t, name: "MixerPlayer: and once more after a frame that did not list it", got: heardAfter(r: r), want: "0|250");
+
+    // The fade: 10 ms, 480 frames in a straight line, from the quantum of 128 that the stop lands in, here the 64th of the
+    // frame that dropped it, so half way at the 304th.
+    Room f = sourceRoom();
+    f.sourceOn(entity: h(slot: 4), sound: id(slot: 0), x: 1.0);
+    f.run(samples: FRAME);
+    f.noSources();
+    f.run(samples: FRAME);
+    int32 half = thousandths(x: f.sample(channel: 1, n: 304));
+    same(t: t, name: "MixerPlayer: a source stops as its sound fades, not at once", got: "${half} " + f.heard(), want: "250 0|0");
+
+    // Its limit has room for one: the second is heard from the frame the first is gone.
+    Room s = sourceRoom();
+    s.sourceOn(entity: h(slot: 4), sound: id(slot: 2), x: 1.0);
+    s.sourceOn(entity: h(slot: 5), sound: id(slot: 2), x: -1.0);
+    string one = heardAfter(r: s);
+    s.run(samples: FRAME);
+    s.run(samples: FRAME);
+    same(t: t, name: "MixerPlayer: a source its sound's limit refuses is tried again, and begins once there is room",
+         got: one + " " + heardAfter(r: s), want: "0|500 500|0");
+
+    Room w = sourceRoom();
+    w.sourceOn(entity: h(slot: 4), sound: id(slot: 3), x: 1.0);
+    w.sourceOn(entity: h(slot: 6), sound: id(slot: 9), x: 1.0);
+    w.run(samples: FRAME);
+    string before = heardAfter(r: w) + " " + w.said();
+    w.bring(slot: 2, samples: steady(frames: 1000, level: 0.25));
+    same(t: t, name: "MixerPlayer: a source whose files are not in is said once, and begins with the frame they come in",
+         got: before + " " + heardAfter(r: w),
+         want: "0|0 the sound `late` is a source's, and its files are not in, so it is not heard until they are; 0|250");
+
+    Room q = sourceRoom();
+    q.suspend();
+    q.run(samples: FRAME);
+    q.sourceOn(entity: h(slot: 4), sound: id(slot: 1), x: 1.0);
+    q.run(samples: FRAME);
+    q.run(samples: FRAME);
+    q.resume();
+    same(t: t, name: "MixerPlayer: a source listed while the output is suspended begins with the first frame it runs", got: heardAfter(r: q),
+         want: "0|250");
+
+    // The listener crosses into zone 1 in the frame a source begins, a metre to its right: heard there from its first sample.
+    Room z = sourceRoom();
+    z.hearFrom(place: ears(zone: 0, position: v(x: 31.0, y: 0.0, z: 0.0), turned: 0.0));
+    z.run(samples: FRAME);
+    z.run(samples: FRAME);
+    z.hearFrom(place: ears(zone: 1, position: v(x: -33.0, y: 0.0, z: 0.0), turned: 0.0));
+    z.sourceOn(entity: h(slot: 4), sound: id(slot: 0), x: 32.0);
+    z.run(samples: FRAME);
+    int32 begun = off(r: z, from: 128);
+    z.run(samples: FRAME);
+    int32 after = off(r: z, from: 0);
+    same(t: t, name: "MixerPlayer: a source that begins as the listener crosses a zone is heard in its place, and as the anchor then follows",
+         got: "${begun} ${after}", want: "0 0");
+}
+
+// More sources than a mixer has emitters, each begun and stopped, so a stopped one's is used again.
+fn void sourceLifeCases(ref Tally t) {
+    Room r = sourceRoom();
+    uint32 i = 0;
+    while (i < 1100) {
+        r.noSources();
+        r.sourceOn(entity: h(slot: i), sound: id(slot: 0), x: 1.0);
+        r.run(samples: 256);
+        i = i + 1;
+    }
+    r.run(samples: FRAME);
+    same(t: t, name: "MixerPlayer: a source's emitter is used again once it stops, past as many as the mixer has", got: r.heard(), want: "0|500");
+}
+
 fn void silentCases(ref Tally t) {
     GameSounds g = GameSounds.make();
     MixerPlayer none = MixerPlayer.make(sounds: give g, output: Result::Err(error: DeviceError::NoOutput));
@@ -453,5 +580,7 @@ fn void soundPlayerTests(ref Tally t) {
     zoneCases(t: t);
     fileCases(t: t);
     lifeCases(t: t);
+    sourceCases(t: t);
+    sourceLifeCases(t: t);
     silentCases(t: t);
 }

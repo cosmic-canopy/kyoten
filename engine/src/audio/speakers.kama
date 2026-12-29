@@ -13,10 +13,14 @@
 //   every emitter then glide by the same amount over the same 10 ms, so nothing playing is heard to move, where a sound
 //   that began in that frame would start out of place. Past `FAR` zones it moves whatever is asked.
 // - **An entity that leaves the world leaves its sound playing** where it last was.
+// - **A source's sound is kept to what the frame lists:** begun with the first frame that lists it and can, moved with each,
+//   and stopped, fading, with the first that does not or that lists another sound for it. One the sound's own limits refuse
+//   is tried again each frame; one they ended, or that played to its end, is not begun again until its source has been off.
 
 import { std::collections::DynamicArray, std::math::F32Vec3, std::math::F32Quat, kyoten::frame::Handle, kyoten::frame::ZoneCoord,
          kyoten::frame::Pose, kyoten::frame::SoundFrame, kyoten::frame::SoundPlace, kyoten::frame::ListenerPlace,
-         kyoten::frame::AskedSound, kyoten::frame::SoundAt, kyoten::frame::SoundSamples, GameSounds, MASTER,
+         kyoten::frame::AskedSound, kyoten::frame::HeardSource, kyoten::frame::SoundAt, kyoten::frame::SoundId, kyoten::frame::SoundSamples,
+         GameSounds, MASTER, std::memory::replace,
          audiolib::AudioBuffer, audiolib::AudioContext, audiolib::AudioContextState, audiolib::AudioError, audiolib::AudioMemory,
          audiolib::AudioSamples, audiolib::sound::Bus, audiolib::sound::Emitter, audiolib::sound::EmitterOptions,
          audiolib::sound::GameParameter, audiolib::sound::Mixer, audiolib::sound::MixerOptions, audiolib::sound::Refusal,
@@ -112,8 +116,24 @@ type resource Playing {
         this.listed = -1;
     }
 
+    // It is now where a frame's source is.
+    public fn void goTo(SoundPlace at) { this.last = at; }
+
     // Its emitter moved to `at`, measured from the anchor.
     public fn void moveTo(F32Vec3 at) { putAt(emitter: this.emitter, at: at, velocity: this.last.velocity); }
+}
+
+// A source as it is heard: its sound, that sound's voice once it has begun and until it ends, and the frame that last
+// listed it.
+type resource Sourced {
+    SoundId sound;
+    Optional<Playing> voice = Optional::None;
+    bool begun = false;
+    int64 listed = 0;
+
+    friend Speakers[sound, voice, begun, listed];
+
+    public ctor of(SoundId sound) { this.sound = sound; }
 }
 
 // `emitter` at `at`, moving at `velocity`. A place that is no number is refused, and the emitter left where it was.
@@ -138,6 +158,9 @@ type resource Speakers {
     Shelf shelf = Shelf.make();
     DynamicArray<Kept> kept = DynamicArray.empty();
     DynamicArray<Playing> playing = DynamicArray.empty();
+    // Each source the last frame listed, by its entity; and how many frames have been played.
+    SortedMap<Handle, Sourced> sources = SortedMap.empty();
+    int64 frames = 0;
     DynamicArray<Emitter> spare = DynamicArray.empty();
     ZoneCoord anchor = ZoneCoord.origin();
     bool saidDropped = false;
@@ -211,12 +234,13 @@ type resource Speakers {
     }
 
     // The frame played: the files that came in taken, the listener and what is playing moved, the sounds asked for begun,
-    // and the mixer's own frame, which sends it all.
+    // each source's sound kept to what the frame lists, and the mixer's own frame, which sends it all.
     public fn void play(ref SoundFrame frame, ref DynamicArray<string> said) {
         this.takeFiles(frame: frame, said: said);
-        this.hearFrom(frame: frame);
+        this.hearFrom(frame: frame, begins: frame.askedCount() > 0 || this.sourceBegins(frame: frame));
         this.moveAll(frame: frame);
         this.beginAll(frame: frame, said: said);
+        this.keepSources(frame: frame, said: said);
         if (frame.dropped() > 0 && !this.saidDropped) {
             this.saidDropped = true;
             int32 n = frame.dropped();
@@ -283,12 +307,12 @@ type resource Speakers {
         return true;
     }
 
-    // The listener where the frame has it, or left where it was; and the anchor moved to its zone, in a frame that asks
-    // for no sound or once it is far.
-    fn void hearFrom(const ref SoundFrame frame) {
+    // The listener where the frame has it, or left where it was; and the anchor moved to its zone, in a frame that begins
+    // no sound or once it is far.
+    fn void hearFrom(const ref SoundFrame frame, bool begins) {
         match (frame.listener()) {
             case Some(value: l): {
-                if (frame.askedCount() == 0 || farApart(a: l.pose.zone, b: this.anchor)) { this.anchor = l.pose.zone; }
+                if (!begins || farApart(a: l.pose.zone, b: this.anchor)) { this.anchor = l.pose.zone; }
                 F32Vec3 at = this.fromAnchor(zone: l.pose.zone, position: l.pose.position, metres: frame.zoneSize());
                 F32Vec3 ahead = l.pose.orientation.rotate(v: F32Vec3.of(x: 0.0, y: 0.0, z: -1.0));
                 F32Vec3 up = l.pose.orientation.rotate(v: F32Vec3.of(x: 0.0, y: 1.0, z: 0.0));
@@ -328,26 +352,39 @@ type resource Speakers {
         }
     }
 
+    fn bool running() {
+        return match (this.mixer.context().state()) { case Running: true; case Suspended: false; case Closed: false; };
+    }
+
+    // The place of `sound` among the game's, or -1 for one that is none of them.
+    const fn isize indexOf(SoundId sound) {
+        Optional<isize> slot = try cast<isize>(sound.slot());
+        isize index = match (slot) { case Some(value: n): n; case None: -1; };
+        return index < this.kept.length() ? index : -1;
+    }
+
     // Each sound the frame asked for begun, in its order: none while the output is suspended, and none on an entity that
     // has left.
     unsafe fn void beginAll(const ref SoundFrame frame, ref DynamicArray<string> said) {
-        bool heard = match (this.mixer.context().state()) { case Running: true; case Suspended: false; case Closed: false; };
-        if (!heard) { return; }
+        if (!this.running()) { return; }
         isize i = 0;
         while (i < frame.askedCount()) {
             AskedSound a = frame.askedAt(index: i);
-            Optional<isize> slot = try cast<isize>(a.sound.slot());
-            isize index = match (slot) { case Some(value: n): n; case None: -1; };
-            if (index >= 0 && index < this.kept.length() && this.playable(index: index, said: said)) {
+            isize index = this.indexOf(sound: a.sound);
+            if (index >= 0 && this.playable(index: index, said: said)) {
                 match (a.at) {
                     case Unplaced: { this.beginUnplaced(index: index); }
                     case Place(place: p): {
-                        this.beginAt(index: index, at: SoundPlace.still(place: p), entity: Optional::None, metres: frame.zoneSize());
+                        Optional<Playing> begun = this.beginAt(index: index, at: SoundPlace.still(place: p), entity: Optional::None,
+                                                               metres: frame.zoneSize());
+                        this.keep(begun: give begun);
                     }
                     case Entity(entity: e): {
                         match (frame.placeOf(index: i)) {
                             case Some(value: at): {
-                                this.beginAt(index: index, at: at, entity: Optional::Some(value: e), metres: frame.zoneSize());
+                                Optional<Playing> begun = this.beginAt(index: index, at: at, entity: Optional::Some(value: e),
+                                                                       metres: frame.zoneSize());
+                                this.keep(begun: give begun);
                             }
                             case None: { }
                         };
@@ -356,6 +393,87 @@ type resource Speakers {
             }
             i = i + 1;
         }
+    }
+
+    fn void keep(Optional<Playing> begun) {
+        match (give begun) { case Some(value: p): { this.playing.add(item: give p); } case None: { } };
+    }
+
+    // Whether the frame lists a source whose sound has not begun, or that makes another than it did.
+    fn bool sourceBegins(const ref SoundFrame frame) {
+        isize i = 0;
+        while (i < frame.sourceCount()) {
+            HeardSource s = frame.sourceAt(index: i);
+            if (!this.sources.contains(key: s.entity)) { return true; }
+            if (!this.sources.getRef(key: s.entity).begun || this.sources.getRef(key: s.entity).sound != s.sound) { return true; }
+            i = i + 1;
+        }
+        return false;
+    }
+
+    // Each source's sound as the frame lists it: begun once it can be, moved, or let go once it has ended; and one the frame
+    // lists no more, or lists with another sound, stopped.
+    unsafe fn void keepSources(const ref SoundFrame frame, ref DynamicArray<string> said) {
+        this.frames = this.frames + 1;
+        bool heard = this.running();
+        isize i = 0;
+        while (i < frame.sourceCount()) {
+            HeardSource s = frame.sourceAt(index: i);
+            if (this.sources.contains(key: s.entity) && this.sources.getRef(key: s.entity).sound != s.sound) { this.stopSource(entity: s.entity); }
+            if (!this.sources.contains(key: s.entity)) { this.sources.put(key: s.entity, value: Sourced.of(sound: s.sound)); }
+            this.sources.getRefMut(key: s.entity).listed = this.frames;
+            if (this.sources.getRef(key: s.entity).begun) {
+                this.moveSource(source: s, metres: frame.zoneSize());
+            } else if (heard) {
+                this.beginSource(source: s, metres: frame.zoneSize(), said: said);
+            }
+            i = i + 1;
+        }
+        if (this.sources.length() == frame.sourceCount()) { return; }
+        DynamicArray<Handle> gone = DynamicArray.empty();
+        foreach (Handle e in this.sources) { if (this.sources.getRef(key: e).listed != this.frames) { gone.add(item: e); } }
+        foreach (Handle e in gone) { this.stopSource(entity: e); }
+    }
+
+    unsafe fn void beginSource(HeardSource source, int32 metres, ref DynamicArray<string> said) {
+        isize index = this.indexOf(sound: source.sound);
+        if (index < 0) { return; }
+        if (!this.kept[index].isMade()) {
+            if (this.kept[index].sayOnce()) {
+                said.add(item: "the sound `" + this.sounds.soundName(index: index)
+                               + "` is a source's, and its files are not in, so it is not heard until they are");
+            }
+            return;
+        }
+        Optional<Playing> begun = this.beginAt(index: index, at: source.at, entity: Optional::None, metres: metres);
+        if (begun.isNone()) { return; }
+        this.sources.getRefMut(key: source.entity).voice = give begun;
+        this.sources.getRefMut(key: source.entity).begun = true;
+    }
+
+    fn void moveSource(HeardSource source, int32 metres) {
+        Optional<Playing> held = replace(place: ref this.sources.getRefMut(key: source.entity).voice, with: Optional::None);
+        Playing p = match (give held) { case Some(value: x): give x; case None: { return; } };
+        if (!this.mixer.playing(voice: p.id())) {
+            this.spare.add(item: p.emitterCopy());
+            return;
+        }
+        p.goTo(at: source.at);
+        p.moveTo(at: this.fromAnchor(zone: source.at.place.zone(), position: source.at.place.position(), metres: metres));
+        this.sources.getRefMut(key: source.entity).voice = Optional::Some(value: give p);
+    }
+
+    // The source on `entity` stopped, its sound fading where it is, and forgotten.
+    fn void stopSource(Handle entity) {
+        Optional<Sourced> had = this.sources.remove(key: entity);
+        Sourced s = match (give had) { case Some(value: x): give x; case None: { return; } };
+        match (s.voice) {
+            case Some(value: p): {
+                Result<Unit, AudioError> stopped = this.mixer.stop(voice: p.id());
+                this.spare.add(item: p.emitterCopy());
+            }
+            case None: { }
+        };
     }
 
     // Whether sound `index` can be played once, and if not, why, said the first time.
@@ -389,9 +507,10 @@ type resource Speakers {
         };
     }
 
-    unsafe fn void beginAt(isize index, SoundPlace at, Optional<Handle> entity, int32 metres) {
+    // Sound `index` begun at a place, or none with no room for it.
+    unsafe fn Optional<Playing> beginAt(isize index, SoundPlace at, Optional<Handle> entity, int32 metres) {
         Optional<Emitter> free = this.emitterFor();
-        Emitter emitter = match (give free) { case Some(value: e): give e; case None: { return; } };
+        Emitter emitter = match (give free) { case Some(value: e): give e; case None: { return Optional::None; } };
         F32Vec3 there = this.fromAnchor(zone: at.place.zone(), position: at.place.position(), metres: metres);
         putAt(emitter: emitter, at: there, velocity: at.velocity);
         Result<Voice, AudioError> played = match (this.kept[index].made) {
@@ -399,8 +518,8 @@ type resource Speakers {
             case None: Result::Err(error: AudioError::NotFound);
         };
         match (played) {
-            case Ok(value: v): { this.playing.add(item: Playing.of(voice: v, emitter: give emitter, entity: entity, at: at)); }
-            case Err(error: e): { this.spare.add(item: give emitter); }
+            case Ok(value: v): { return Optional::Some(value: Playing.of(voice: v, emitter: give emitter, entity: entity, at: at)); }
+            case Err(error: e): { this.spare.add(item: give emitter); return Optional::None; }
         };
     }
 

@@ -44,7 +44,7 @@ import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::co
          shownName, worldTypeIn, addHooksIn, identOf, childOf, worldTransform, relativeTransform, heldHandles,
          handleTargets, treeOf, holdsCollisionLayer, collisionLayerPath, collisionLayerKey, physicsWorldPath, heldAs,
          colliderPath, bodyPath, shapeOfPath, bodyAbove, meshPath, holdsMesh, holdsCollider, publicSounds, heldSounds,
-         soundFileKind };
+         cameraPath, listenerPath, soundFileKind };
 
 export { loaderKama, loaderFile };
 
@@ -321,9 +321,6 @@ fn string makeWorldFn(const ref string field) { return "make_" + field; }
 fn string madeLocal(const ref string field) { return "made_" + field; }
 fn string startParam(const ref string field) { return "start_" + field; }
 
-// A component of the engine's that a camera is: a family holding it claims its player's view as it is made.
-fn string cameraPath() { return "kyoten::frame::Camera"; }
-
 // A world component as the loader names it in a refusal: a `Component` with no field, for `shownName`.
 fn Component worldComponent(const ref string path, const ref Index idx) {
     return Component.make(path: copy path, name: idx.nameAt(path: path), field: "", requiredBy: "");
@@ -523,7 +520,7 @@ fn bool loaderImports(ref ImportSet names, const ref string game, const ref Dyna
     names.declare(name: "makeAppearing");
     names.add(path: "kyoten::frame::Handle");
     names.add(path: "kyoten::frame::Appears");
-    names.add(path: "kyoten::content::CameraClaims");
+    names.add(path: "kyoten::content::PlayerClaims");
     foreach (const ref string e in rootsIn(families: families, entities: entities).iterConst()) {
         names.declare(name: layTreeFn(entity: e));
     }
@@ -890,13 +887,16 @@ fn string loaderMakeAndPlace(const ref ImportSet names, const ref string game, c
         string ty = names.nameOf(path: game + "::generated::" + typeCase(s: f.ident()) + "Prefab");
         string handle = names.nameOf(path: "kyoten::frame::Handle");
         string camera = "";
+        string listener = "";
         foreach (const ref Component c in f.components().iterConst()) {
             if (c.path() == cameraPath()) { camera = copy c.field(); }
+            if (c.path() == listenerPath()) { listener = copy c.field(); }
         }
         string full = addHooksIn(f: f, s: s).length() > 0 ? "its table is full or an add hook refuses it" : "its table is full";
         t = t + "// An entity of `" + f.root() + "`'s family made from `row`" + (f.linked() ? ", its link `parent`'s handle," : "")
             + " or none when " + full + ". `what`\n";
-        t = t + "// names what made it, as a refusal says it, and `file` the file that wrote it" + (camera.isEmpty() ? ".\n" : "; a camera, it claims its player's view.\n");
+        t = t + "// names what made it, as a refusal says it, and `file` the file that wrote it" + (camera.isEmpty() ? "" : "; a camera, it claims its player's view")
+            + (listener.isEmpty() ? ".\n" : "; a listener, it claims its player's ears.\n");
         string parent = f.linked() ? handle + " parent, " : "";
         bool placing = reserving.contains(key: f.root());
         if (placing) {
@@ -904,11 +904,12 @@ fn string loaderMakeAndPlace(const ref ImportSet names, const ref string game, c
             parent = handle + " who, " + parent;
         }
         t = t + "fn Optional<" + handle + "> " + makeFn(f: f) + "(ref GameWorld world, " + ty + " row, " + parent
-            + "const ref string what, const ref string file, ref CameraClaims cameras, ref LoadRefusals no) {\n";
+            + "const ref string what, const ref string file, ref PlayerClaims claims, ref LoadRefusals no) {\n";
         if (!camera.isEmpty()) {
             t = t + "    int32 player = row." + camera + ".player;\n";
             t = t + "    int32 view = row." + camera + ".view;\n";
         }
+        if (!listener.isEmpty()) { t = t + "    int32 hears = row." + listener + ".player;\n"; }
         string link = f.linked() ? ", link: " + names.nameOf(path: childOf()) + ".of(parent: parent)" : "";
         if (placing) {
             t = t + "    Optional<" + handle + "> made = world.place_" + f.ident() + "(who: who, prefab: row" + link + ");\n";
@@ -921,7 +922,8 @@ fn string loaderMakeAndPlace(const ref ImportSet names, const ref string game, c
         string added = hooked
             ? "DynamicArray<string> refused = world.added(who: h); foreach (const ref string r in refused.iterConst()) { no.add(where: file, what: what + \": \" + r); } "
             : "";
-        string claim = camera.isEmpty() ? "" : "cameras.claim(player: player, view: view, what: what, file: file, no: no); ";
+        string claim = (camera.isEmpty() ? "" : "claims.camera(player: player, view: view, what: what, file: file, no: no); ")
+            + (listener.isEmpty() ? "" : "claims.listener(player: hears, what: what, file: file, no: no); ");
         // A row a hook refused, its own hooks' work undone (`added`), comes off its table at once
         // (content-delivery-tool.md § Decided, 2026-12-21, question 32).
         string took = hooked ? "if (refused.length() > 0) { world.unmake(who: h); return Optional::None; } return Optional::Some(value: h);"
@@ -1053,7 +1055,7 @@ fn string loaderTrees(const ref ImportSet names, const ref string game, const re
         if (child) { params = params + "ref " + rowList + " madeRows, "; }
         t = t + "// `" + e + "`" + (child ? ", `" + parentOf(path: e) + "`'s child," : "") + " and its children.\n";
         t = t + "fn isize " + treeFn(entity: e) + "(ref GameWorld world, const ref Prefabs prefabs, " + params
-            + "const ref string what, const ref string file, ref CameraClaims cameras, ref LoadRefusals no) {\n";
+            + "const ref string what, const ref string file, ref PlayerClaims claims, ref LoadRefusals no) {\n";
         if (child) {
             t = t + "    " + ty + " row = prefabs." + families[at].ident() + "(id: " + idTy + "." + identOf(path: e) + "());\n";
             if (!relative.isEmpty()) { t = t + "    placeChild(child: row." + relative + ", under: under, cuts: 0);\n"; }
@@ -1087,8 +1089,8 @@ fn string loaderTrees(const ref ImportSet names, const ref string game, const re
             who = "who: who, ";
         }
         string made = child
-            ? makeFn(f: families[at]) + "(world: world, row: row, " + who + "parent: up, what: what + \", child `" + e + "`\", file: file, cameras: cameras, no: no)"
-            : makeFn(f: families[at]) + "(world: world, row: row, " + who + "what: what, file: file, cameras: cameras, no: no)";
+            ? makeFn(f: families[at]) + "(world: world, row: row, " + who + "parent: up, what: what + \", child `" + e + "`\", file: file, claims: claims, no: no)"
+            : makeFn(f: families[at]) + "(world: world, row: row, " + who + "what: what, file: file, claims: claims, no: no)";
         if (kids.length() == 0 && !child) {
             // A tree of one entity: its row, which `make_` takes back out itself when a hook refuses it.
             t = t + "    Optional<" + handle + "> made = " + made + ";\n";
@@ -1121,7 +1123,7 @@ fn string loaderTrees(const ref ImportSet names, const ref string game, const re
             string kidBody = "";
             if (!bodyAbove(families: families, entity: k).isEmpty()) { kidBody = ownBody ? "bodyUp: h, " : "bodyUp: bodyUp, "; }
             t = t + "            n = n + " + treeFn(entity: k) + "(world: world, prefabs: prefabs, up: h, " + under + kidTree + kidBody
-                + "madeRows: madeRows, what: what, file: file, cameras: cameras, no: no);\n";
+                + "madeRows: madeRows, what: what, file: file, claims: claims, no: no);\n";
         }
         if (child) {
             t = t + "            return n;\n";
@@ -1165,7 +1167,7 @@ fn string loaderLaid(const ref ImportSet names, const ref string game, const ref
     string arrayOf = names.nameOf(path: "std::collections::DynamicArray");
     DynamicArray<string> roots = rootsIn(families: families, entities: entities);
     // The fields `makeTree` and each `layTree_` reach.
-    string fields = "prefabs, cameras, entityOf, rowOf, handlesOf, whatOf, fileOf";
+    string fields = "prefabs, claims, entityOf, rowOf, handlesOf, whatOf, fileOf";
     foreach (const ref Family f in families.iterConst()) {
         if (!f.linked()) { fields = fields + ", " + laidRows(f: f); }
     }
@@ -1175,7 +1177,7 @@ fn string loaderLaid(const ref ImportSet names, const ref string game, const ref
     t = t + "// making them reads, the prefabs and each camera's claim so far.\n";
     t = t + "type resource " + laidType() + " {\n";
     t = t + "    Prefabs prefabs;\n";
-    t = t + "    CameraClaims cameras = CameraClaims.make();\n";
+    t = t + "    PlayerClaims claims = PlayerClaims.make();\n";
     t = t + "    " + arrayOf + "<int32> entityOf = " + arrayOf + ".empty();\n";
     t = t + "    " + arrayOf + "<isize> rowOf = " + arrayOf + ".empty();\n";
     t = t + "    " + arrayOf + "<" + arrayOf + "<" + handle + ">> handlesOf = " + arrayOf + ".empty();\n";
@@ -1241,7 +1243,7 @@ fn string loaderLaid(const ref ImportSet names, const ref string game, const ref
         isize at = familyIndexOf(families: families, entity: e);
         t = t + "    if (entity == ${code}) {\n";
         t = t + "        return " + treeFn(entity: e) + "(world: world, prefabs: laid.prefabs, row: laid." + laidRows(f: families[at])
-            + "[at], tree: laid.handlesOf[tree], what: laid.whatOf[tree], file: laid.fileOf[tree], cameras: laid.cameras, no: no);\n";
+            + "[at], tree: laid.handlesOf[tree], what: laid.whatOf[tree], file: laid.fileOf[tree], claims: laid.claims, no: no);\n";
         t = t + "    }\n";
         code = code + 1;
     }

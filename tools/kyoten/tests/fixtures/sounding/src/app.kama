@@ -6,7 +6,7 @@
 import { core::println, core::env::args, std::collections::Deque, std::collections::DynamicArray, std::memory::Owned,
          std::time::sleep, std::time::Duration, sounding::generated::Prefabs, kyoten::content::LayerStack, kyoten::content::Content,
          kyoten::content::LoadRefusals, kyoten::content::readContent, kyoten::content::AssetTable, kyoten::frame::AskedSound,
-         kyoten::frame::FileArrival, kyoten::frame::FileAsk, kyoten::frame::FrameTime, kyoten::frame::Handle, kyoten::frame::Handoff,
+         kyoten::frame::FileArrival, kyoten::frame::FileAsk, kyoten::frame::FrameTime, kyoten::frame::Handle, kyoten::frame::Handoff, kyoten::frame::HeardSource,
          kyoten::frame::ListenerPlace, kyoten::frame::Rate, kyoten::frame::SoundAt, kyoten::frame::SoundFrame, kyoten::frame::SoundPlace,
          kyoten::frame::ZoneCoord, kyoten::audio::GameSounds, kyoten::audio::MixerPlayer, kyoten::platform::OpenPlatform,
          std::math::F32Vec3, audiolib::AudioDevice, audiolib::AudioMemory, audiolib::boxDevice, audiolib::DeviceError,
@@ -31,7 +31,7 @@ fn string placed(const ref SoundPlace p) {
 }
 
 // What the world says is heard this frame: each file that came in, each sound asked for with its step and where, each
-// entity a sound is on and where it is, and the listener.
+// entity a sound is on and where it is, each source that is playing, and the listener.
 fn string frameSaid(const ref SoundFrame f, const ref DynamicArray<string> names) {
     isize came = f.arrivedCount();
     string said = came == 0 ? "" : "files ${came}; ";
@@ -52,6 +52,12 @@ fn string frameSaid(const ref SoundFrame f, const ref DynamicArray<string> names
         Optional<SoundPlace> at = f.followedAt(index: n);
         said = said + entity(e: f.followedEntity(index: n)) + " is " + match (at) { case Some(value: p): placed(p: p); case None: "gone"; } + "; ";
         n = n + 1;
+    }
+    isize k = 0;
+    while (k < f.sourceCount()) {
+        HeardSource s = f.sourceAt(index: k);
+        said = said + names[cast<isize>(s.sound.slot())] + " kept " + entity(e: s.entity) + ", " + placed(p: s.at) + "; ";
+        k = k + 1;
     }
     Optional<ListenerPlace> ears = f.listener();
     return said + "from " + match (ears) { case Some(value: l): spot(zone: l.pose.zone, p: l.pose.position); case None: "nowhere"; };
@@ -163,7 +169,7 @@ fn uint8 main() {
     Rate clock = Rate.of(hz: baseHz, over: baseHz);
     Handoff none = Handoff.make(players: GameWorld::players, actions: GameWorld::actions());
     int64 step = 1;
-    while (step <= 12) {
+    while (step <= 15) {
         world.input(time: clock.at(step: step), handoff: none);
         world.update(time: clock.at(step: step));
         world.constraints(time: clock.at(step: step));

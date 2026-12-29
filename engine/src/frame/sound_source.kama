@@ -1,0 +1,29 @@
+// kyoten::frame::SoundSource — a sound an entity keeps making, as an engine's hum or a radio's music (audio.md § Decided,
+// 2026-12-28): one of the game's sounds, by its name in records, heard on its entity for as long as it is `playing`. A sound
+// made once, where something happens, is a processor's `PlaySound`. Its records require a `Transform`.
+//
+// - **It is what the world is, not an order given:** each display frame the player is told every source that is playing, and
+//   begins, moves and stops its sounds to match, so a source written off and on again between two frames goes on, and a
+//   replay or a headless server runs the same with nothing listening.
+// - **It begins as soon as it can,** with the first frame that lists it: once its files are in, the output is running, a web
+//   page's from its first gesture, and the sound's own limits have room for it.
+// - **It stops as its sound fades,** once it is off, names another sound, which begins as the last one fades, or its entity
+//   leaves the world.
+// - **A sound that loops goes on until then.** One that does not is heard once through, and again once the source has been
+//   off for a frame.
+//
+// Its own level and pitch come with the game parameters the package's curves read (audio.md § Decided, 2026-12-28).
+
+import { SoundId };
+
+export { SoundSource };
+
+@generate(Serializable, Deserializable)
+type value SoundSource {
+    // The sound it makes; none at first.
+    @field public SoundId sound;
+    @field public bool playing = true;
+
+    // Playing no sound.
+    public default ctor make() { this.sound = SoundId.none(); }
+}

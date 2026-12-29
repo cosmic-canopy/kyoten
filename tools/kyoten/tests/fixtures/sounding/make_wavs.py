@@ -3,12 +3,12 @@
     python3 -I make_wavs.py <sounds folder>
 
 Each is a mono 16-bit PCM WAV at 48 kHz, `level` of full scale for `frames` frames: 800 frames are one display frame at
-60 Hz, so `short` and `low` end half way through the frame after the one they begin in.
+60 Hz, so `short` and `low` end half way through the frame after the one they begin in, and `long` half way through its fifth.
 """
 import struct
 import sys
 
-SOUNDS = {"short": (0.5, 1200), "low": (0.25, 1200), "long": (0.5, 9600), "unheard": (0.5, 1200)}
+SOUNDS = {"short": (0.5, 1200), "low": (0.25, 1200), "long": (0.5, 3600), "unheard": (0.5, 1200)}
 
 
 def wav(level, frames):
