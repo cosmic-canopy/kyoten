@@ -1355,8 +1355,9 @@ laid out c5:
   slice B, and 46 sessions on the level is not finished.
 
 **Next:**
-- **First, CI's runs on the 108th session's pushes:** kyoten's, and kama-graphics' on `1955725`, whose Windows job is
-  the first with msys2's `perl`. A red one is fixed first.
+- **First, CI's 52439011660 on the 108th session's push,** `992783b`. A red one is fixed first. kama-graphics'
+  52427627790 on `1955725` is green on all three, its macOS job in 74 minutes and its Windows one, with msys2's `perl`,
+  in 63.
 - **Then two questions for the owner,** asked in full, each a way to a playable FPS sooner. Neither is decided, and part
   4 waits on neither:
   - **step 15's half in the packages begun now by the Linux box,** beside part 4 and step 14 here: `@kama/gpu`'s GPU-6
@@ -8450,7 +8451,8 @@ commit:
      - **Read by the Windows box** (the 108th session): macOS green, its gate whole in 78 minutes and no leg stopped at
        its bound, so `70d0af8`'s 330 minutes can go back to 180, with `ci.yml`'s comment held here. Linux green in 49.
        Windows red in three of `boundedFor`'s own cases, fixed by msys2's `perl` in CI's list (`1955725`), which the
-       same cases want in the other three packages' CI (2, below).
+       same cases want in the other three packages' CI (2, below). On `1955725` all three are green, macOS's job in 74
+       minutes. The two commits held here are rebased onto it first.
      - **Held on this machine, to be pushed:** kyoten's one commit, this record, which the owner left to this session's
        first push, docs alone; and kama-graphics' two above `7bbc239`, for the next push there that is not docs alone,
        since a workflow's change starts a run: `ci.yml`'s comment without its wrong reason, and in CHANGELOG what a
