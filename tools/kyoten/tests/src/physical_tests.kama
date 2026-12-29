@@ -799,6 +799,10 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
     write(path: root, text: layeredRoot());
     write(path: record, text: layeredRecord());
     write(path: scene, text: layeredScene());
+    write(path: record, text: layeredRecord().replace(old: "\"fence\": { \"from\": \"wall\" }",
+        with: "\"fence\": { \"from\": \"wall\" },\n"
+            + "               \"terrace\": { \"StaticBody\": {}, \"CollisionLayer\": { \"name\": \"Glass\" }, \"children\": {\n"
+            + "                   \"step\": { \"RelativeTransform\": {}, \"Collider\": {} } } }"));
     Ran listed = s.kyoten(command: "collision-layers", game: "physical", more: none());
     // Each misuse refused at build, in the loader's words: a prefab's name misspelt, a variant's written as a number,
     // and a placement's misspelt.
@@ -834,6 +838,8 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
     listing.add(item: "    placement `south`, content/scenes/hello/zone.0.0.records.json: named by prefab `wall`, content/physical.records.json");
     listing.add(item: "  Glass, meeting Player:");
     listing.add(item: "    prefab `glass`, content/physical.records.json");
+    listing.add(item: "    prefab `terrace`, content/physical.records.json");
+    listing.add(item: "    child `terrace/step`, content/physical.records.json: a shape of `terrace`");
     listing.add(item: "    placement `north`, content/scenes/hello/zone.0.0.records.json: named by prefab `glass`, content/physical.records.json");
     listing.add(item: "  Ghost, meeting none:");
     listing.add(item: "    placement `floor`, content/scenes/hello/zone.0.0.records.json");

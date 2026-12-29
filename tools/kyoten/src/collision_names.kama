@@ -104,7 +104,8 @@ fn isize layerOfName(const ref LiftedName lifted, const ref CollisionMatrix matr
 // § Decided, 2026-12-16, question 31's condition, and 2026-12-17, questions 35 and 36): each collision layer in the
 // matrix's order, `Default` first, with the collision layers it meets, then each prefab, variant and child holding a
 // collision layer in it, by path, and each placement of the first scene, by its placed name, each with its file, and
-// with what names its collision layer when its own record does not. Its lines end in no newline.
+// with what names its collision layer when its own record does not. A shape of a body above it is in its body's, and
+// says which body. Its lines end in no newline.
 unsafe fn string collisionListing(const ref Manifest game, const ref Records r, const ref Index idx,
                                   const ref DynamicArray<Family> families) {
     isize count = r.collisionMatrix().layerCount();
@@ -116,11 +117,14 @@ unsafe fn string collisionListing(const ref Manifest game, const ref Records r, 
     // from it.
     SortedMap<string, isize> layerOf = SortedMap.empty();
     SortedMap<string, string> namerOf = SortedMap.empty();
+    // Each shape of a body above it, by its path, and that body, whose collision layer it is in.
+    SortedMap<string, string> shapeOf = SortedMap.empty();
     foreach (const ref Family f in families.iterConst()) {
         foreach (const ref Component c in f.components().iterConst()) {
             if (c.path() != collisionLayerPath()) { continue; }
             DynamicArray<string> spellings = spellingsOf(c: c, idx: idx);
             string shown = shownName(c: c, idx: idx);
+            bool shape = !heldAs(fam: f, path: colliderPath()).isEmpty() && bodyIn(fam: f).isEmpty();
             foreach (const ref string e in f.members().iterConst()) {
                 LoadRefusals quiet = LoadRefusals.make();
                 DynamicArray<Subtree> trees = r.content().subtreesOf(prefab: e, spellings: spellings, no: quiet);
@@ -129,12 +133,22 @@ unsafe fn string collisionListing(const ref Manifest game, const ref Records r, 
                 if (at < 0) { continue; }
                 string own = subjectOf(path: e);
                 string file = r.content().fileOf(prefab: e);
+                string body = shape ? bodyAbove(families: families, entity: e) : "";
+                if (!body.isEmpty()) {
+                    entityLines.put(key: copy e, value: own + ", " + file + ": a shape of `" + body + "`");
+                    shapeOf.put(key: copy e, value: give body);
+                    continue;
+                }
                 string by = namedBy(own: own, lifted: lifted);
                 entityLines.put(key: copy e, value: own + ", " + file + by);
                 layerOf.put(key: copy e, value: at);
                 namerOf.put(key: copy e, value: lifted.isNone() ? ": names none" : ": named by " + lifted.subject() + ", " + lifted.file());
             }
         }
+    }
+    foreach (string e in shapeOf) {
+        string body = copy shapeOf.getRef(key: e);
+        if (layerOf.contains(key: body)) { isize at = layerOf.getRef(key: body); layerOf.put(key: copy e, value: at); } else { entityLines.remove(key: e); }
     }
     // Each placement of the first scene, its own name over its prefab's.
     string root = game.root() + "/content";
