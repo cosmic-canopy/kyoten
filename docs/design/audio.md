@@ -398,6 +398,7 @@ stay kyoten's.
   events and the snapshot's changes after every quantum (about 0.3 % of the audio thread, measured); a buffer's samples
   ride in the flush and are copied in at most 1 MiB a quantum, the flush landing whole once they have. It binds
   kyoten's audio module (KYR-15) in two ways:
+  - *Amended 2026-12-29 (below): the second build is a project of the tool's own, not the game built again.*
   - **a game's single-threaded web build** (web-and-native.md § Decided, item 5, the loader picking it on a page that
     is not isolated) **is the program twice:** its page build, and the template's worklet build of the same game, with
     `ENVIRONMENT` `worklet` and a flag that keeps the game's `main` and page code out, since emscripten's HTML5 library
@@ -604,3 +605,34 @@ stay kyoten's.
       handle's hears.
     - **No level or pitch of its own yet:** an engine's hum rising with its speed is the package's curve by a game
       parameter, which kyoten does not hand over yet.
+- **2026-12-29, the owner: the tool builds the audio thread's program, and a game states nothing for it; the
+  single-threaded build is the one that sounds on every page until the threaded build** (KYR-15's web, two questions
+  asked in full in the chat; the owner to each: "what is the production answer?", then the plan that takes both,
+  approved whole).
+  - **The problem.** A browser plays sound on a thread of its own, whatever the program does. `@kama/audio` mixes on that
+    thread, so a long frame never breaks the sound. A single-threaded page's memory is its own, so the mixer there is a
+    second, small program (2026-12-08, above). kama takes a package's target only from a package the project itself lists,
+    and refuses a package that adopts one in turn, so the engine cannot adopt it for its games.
+  - **The tool writes and builds it** ("the production answer"): a project of one empty `main` under the game's
+    `out/kyoten/`, depending on the `@kama/audio` the game's own install resolved, so the two are always one version. The
+    package's mixer is all it holds, the same for every game. **Considered:** each game listing `@kama/audio`, adopting
+    the target and gating its `main` (2026-12-08's shape), the same lines in every game that sounds, the engine's page
+    code gated out of that build too, and the whole game compiled twice.
+    - **Proven first** (2026-12-29, kama 0.9.1232, emcc 7.0.4, the Mac): under the hello cube, which names
+      `@kama/audio` only through the engine, it installs with no network, builds in 8 s in debug and 6 s in release, and
+      is 209,028 B, 62,631 B after brotli. Put in place of the package's own, all 18 of its page cases pass on it in
+      Firefox and Chrome for Testing. Its `main`'s file imports one of the package's names, unused: adopting a target
+      brings a package's C into a build and not its kama, and with no import the build holds no far side and says nothing.
+    - **Its limit:** a game's own audio processor (the package's decision 13) has to be in both programs. kyoten offers
+      none yet. When it does, the tool's project takes the module that holds them, or kama builds the second artifact
+      itself (the package's KAUD-5).
+  - **One build sounds on every page, and shared memory comes with the threaded build** (KYR-8; "the production answer").
+    A page served with COOP and COEP could share its memory with the audio thread, which saves the second program's
+    62,631 B, a second copy of each loaded sound, and about 0.3 % of the audio thread. A threaded build shares its memory
+    anyway, and ships beside the single-threaded one, the page picking (web-and-native.md § Decided, item 5). **Considered:**
+    a shared-memory build of a single-threaded game, whose settings kama reads from a manifest alone, so each game would
+    state them, and ship two whole builds to save what is above.
+  - **The peer the owner asked about:** friendly-fire-department sounds on a single-threaded page with no second program,
+    since its frame loop mixes on the page's own thread, at most 40 ms ahead (its `audio/src/ffd_audio_web.js`). A frame
+    longer than that leaves a gap, which it counts as an underrun. Godot found the same of its own mixing there, and
+    plays through the browser's nodes without threads, with no effects (`@kama/audio`'s RESEARCH.md § 3).
