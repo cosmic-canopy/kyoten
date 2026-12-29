@@ -7,7 +7,7 @@
 import { Tally, kyoten::frame::Asset, kyoten::frame::Assets, kyoten::frame::Model, kyoten::frame::ModelMesh,
          kyoten::frame::ModelPrimitive, kyoten::frame::ModelAttribute, kyoten::frame::ModelTopology,
          kyoten::frame::Material, kyoten::frame::ModelLifetime, kyoten::frame::Loading, kyoten::frame::Appears,
-         kyoten::frame::ZoneCoord, kyoten::frame::RenderFrame, kyoten::frame::SoundFrame, kyoten::frame::DrawnMesh, kyoten::frame::Mesh,
+         kyoten::frame::ZoneCoord, kyoten::frame::RenderFrame, kyoten::frame::SoundFrame, kyoten::frame::SilentPlayer, kyoten::frame::DrawnMesh, kyoten::frame::Mesh,
          kyoten::frame::MeshSource, kyoten::frame::Handle, kyoten::frame::WorldPlace, kyoten::frame::World,
          kyoten::frame::Time, kyoten::frame::Handoff, kyoten::frame::FrameTime, kyoten::frame::Requests,
          kyoten::frame::FileRead, kyoten::frame::FileAsk, kyoten::frame::FileWant, kyoten::frame::FileArrival,
@@ -451,9 +451,9 @@ unsafe fn void deviceMadeAgain(ref Tally t) {
     Shared<Ending> ending = new Ending.make();
     Result<RunOptions, RunOptionError> none = RunOptions.fromArguments(args: DynamicArray.empty());
     RunOptions options = match (give none) { case Ok(value: o): give o; case Err(error: e): { t.verdict(name: "ModelLifetime: the loop's options", why: e.message()); return; } };
-    Play<KitWorld, DrawingPlatform, NoInput> p = Play::<KitWorld, DrawingPlatform, NoInput>.make(
-        world: KitWorld.make(), platform: DrawingPlatform.make(seen: copy seen), input: NoInput.make(), options: give options,
-        hz: 60, title: "kit", width: 64, height: 64, ending: give ending);
+    Play<KitWorld, DrawingPlatform, NoInput, SilentPlayer> p = Play::<KitWorld, DrawingPlatform, NoInput, SilentPlayer>.make(
+        world: KitWorld.make(), platform: DrawingPlatform.make(seen: copy seen), input: NoInput.make(),
+        player: SilentPlayer.make(), options: give options, hz: 60, title: "kit", width: 64, height: 64, ending: give ending);
     p.lifecycle(event: Lifecycle::SurfaceReady);
     p.tick();
     p.tick();

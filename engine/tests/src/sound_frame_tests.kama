@@ -90,8 +90,7 @@ fn void askedCases(ref Tally t) {
     same(t: t, name: "SoundFrame: begun again it holds the new frame's alone, and a sound on an entity the world does not place has none",
          got: plays(f: f), want: "4@-#9 ");
     int32 again = f.dropped();
-    bool deaf = f.listener().isNone();
-    t.verdict(name: "SoundFrame: begun again, no drop is counted and there is no listener until the world says where", why: again == 0 && deaf ? "" : "${again} drops");
+    t.verdict(name: "SoundFrame: begun again, no drop is counted", why: again == 0 ? "" : "${again} drops");
 }
 
 unsafe fn void handedCases(ref Tally t) {
@@ -117,8 +116,13 @@ unsafe fn void handedCases(ref Tally t) {
     isize left = f.arrivedAt(index: 0).frames() + taken.frames();
     bool moved = its.dataPtr() == first && its.length() == 6 && left == 0;
     t.verdict(name: "SoundFrame: a sound file's samples are taken once, moved and never copied", why: moved ? "" : "copied, or some were left");
+    isize on = f.follow(entity: h(slot: 2));
     f.begin();
-    t.verdict(name: "SoundFrame: begun again, no file is left in it", why: f.arrivedCount() == 0 ? "" : "one is");
+    isize files = f.arrivedCount();
+    isize followed = f.followedCount();
+    bool deaf = f.listener().isNone();
+    t.verdict(name: "SoundFrame: begun again, no file, no entity followed and no listener is left in it",
+              why: files == 0 && followed == 0 && deaf ? "" : "${files} files, ${followed} followed, no listener ${deaf}");
 }
 
 fn string earsText(const ref ListenerPlace l) {

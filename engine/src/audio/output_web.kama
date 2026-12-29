@@ -1,0 +1,24 @@
+// kyoten::audio's `soundOutput()` on the web: the page's own output, a Wasm Audio Worklet's, suspended until the page's
+// first gesture. The engine's audio runs in the worklet over the program's own memory, which a page served isolated
+// (COOP and COEP) has. A page that is not answers `NotSupported` when it is opened, and the game plays in silence, until
+// the tool builds the worklet a second instance of the game for it to name here (audio.md § Decided, 2026-12-08).
+file @compileFor(ARCH_WASM32);
+
+import { std::memory::Owned, audiolib::AudioDevice, audiolib::AudioMemory, audiolib::DeviceError, audiolib::WebAudioDevice,
+         audiolib::WebAudioDeviceOptions, audiolib::boxDevice };
+
+export { soundOutput };
+
+// The page's sound output for `MixerPlayer`, or why there is none.
+unsafe fn Result<Owned<AudioDevice, AudioMemory>, DeviceError> soundOutput() {
+    Result<WebAudioDevice, DeviceError> made = WebAudioDevice.make(options: WebAudioDeviceOptions.make(), module: "");
+    WebAudioDevice device = match (give made) {
+        case Ok(value: d): give d;
+        case Err(error: e): { return Result::Err(error: e); }
+    };
+    Optional<Owned<AudioDevice, AudioMemory>> boxed = boxDevice(memory: AudioMemory.global(), device: give device);
+    return match (give boxed) {
+        case Some(value: b): Result::Ok(value: give b);
+        case None: Result::Err(error: DeviceError::OutOfMemory);
+    };
+}

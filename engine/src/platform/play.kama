@@ -33,6 +33,12 @@
 //   to the platform. The first list is whole, and a later one whole when the platform asked. Each camera's view the
 //   platform drew joins the world's own views before they go to the input source, what was drawn winning where both
 //   name one player's view.
+// - **What the frame plays** (audio.md § Decided, 2026-12-28): the sound player is injected as the platform is, `play`'s
+//   last argument, a silent one for a game with no sound. It begins with the window, but not under `--no-window`, which
+//   sounds nothing. Each frame, once the render list is extracted, the player lists the entities its sounds are on, the
+//   world says where each is and what was asked for since the last frame, and the player plays it; then what it has to
+//   say is printed. It is silent while the game is out of sight, and from the run's end on, since a web page outlives
+//   its run.
 // - **The files the world asks for** (content-delivery-tool.md § Decided, 2026-12-20, question 23, and 2026-12-21,
 //   questions 28 to 32): each tick, before the frame, what came back is handed to the world: the bytes taken of each
 //   file, which its levels' progress counts, each file whole and read, which it holds in its stores, and each refused, by
@@ -54,7 +60,7 @@ import { core::println, std::app::App, std::app::Lifecycle, std::app::Pace, std:
          kyoten::frame::Clock,
          kyoten::frame::Owed, kyoten::frame::frame, kyoten::frame::waitingFrame, kyoten::frame::InputSource, kyoten::frame::Sample,
          kyoten::frame::Requests, kyoten::frame::DrawnView, kyoten::frame::CursorMode, kyoten::frame::RenderFrame,
-         kyoten::frame::FrameTime, kyoten::frame::FileArrival, kyoten::frame::FileAsk, Platform, Presented, FrameWrite,
+         kyoten::frame::SoundPlayer, kyoten::frame::SoundFrame, kyoten::frame::FrameTime, kyoten::frame::FileArrival, kyoten::frame::FileAsk, Platform, Presented, FrameWrite,
          RunOptions, RunOptionError };
 
 export { Ending, Play, play, runOptions, fixedTimestamp };
@@ -90,12 +96,13 @@ fn int64 fixedTimestamp(int64 index, int32 fps) {
     return whole + (part + f - 1) / f;
 }
 
-// The loop, a std::app `App`: the world, the platform and the input source, the clock the world's base rate sets, and
-// the window's ask.
-type resource Play<W: World, P: Platform, S: InputSource> implements App {
+// The loop, a std::app `App`: the world, the platform, the input source and the sound player, the clock the world's base
+// rate sets, and the window's ask.
+type resource Play<W: World, P: Platform, S: InputSource, A: SoundPlayer> implements App {
     W world;
     P platform;
     S input;
+    A player;
     Clock clock;
     DynamicArray<Sample> samples = DynamicArray.empty();
     // What the world asked after this frame, and what was handed on before it.
@@ -105,6 +112,8 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
     RenderFrame rendered = RenderFrame.make();
     bool wholeNext = true;
     DynamicArray<DrawnView> drawnViews = DynamicArray.empty();
+    // The frame's sounds, reused each frame.
+    SoundFrame sounded = SoundFrame.make();
     // The files the world wants, on their way to the platform.
     Deque<FileAsk> asking = Deque.empty();
     RunOptions options;
@@ -126,11 +135,12 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
 
     // `hz` is the world's base rate (the generated world's `baseHz`); `title`, `width` and `height` the window's, from
     // the app record.
-    public ctor make(W world, P platform, S input, RunOptions options, int32 hz, string title, int32 width, int32 height,
-                     Shared<Ending> ending) {
+    public ctor make(W world, P platform, S input, A player, RunOptions options, int32 hz, string title, int32 width,
+                     int32 height, Shared<Ending> ending) {
         this.world = give world;
         this.platform = give platform;
         this.input = give input;
+        this.player = give player;
         this.clock = Clock.make(hz: hz, maxSteps: Clock::DefaultMaxSteps);
         this.options = give options;
         this.title = give title;
@@ -149,13 +159,18 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
                     this.refused = !this.platform.openWindow(title: this.title, width: this.width, height: this.height,
                                                              noWindow: this.options.noWindow(),
                                                              noDraw: this.options.noDraw(), focused: focused);
+                    if (!this.options.noWindow()) { this.player.begin(); }
                 }
             }
-            case Suspended: { this.away = true; }
+            case Suspended: {
+                this.away = true;
+                this.player.suspend();
+            }
             case Resumed: {
                 if (this.away) {
                     this.away = false;
                     this.clock.resetBaseline();
+                    this.player.resume();
                 }
             }
             case _: { }
@@ -300,6 +315,7 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
     fn Presented draw(const ref FrameTime at) {
         this.rendered.begin(whole: this.wholeNext);
         this.world.extract(into: this.rendered, at: at);
+        this.sound(at: at);
         this.drawnViews.clear();
         Presented answered = this.platform.present(list: ref this.rendered, views: this.drawnViews);
         bool whole = match (answered) { case WholeNext: true; case _: false; };
@@ -311,6 +327,17 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
         }
         this.askNow();
         return answered;
+    }
+
+    // The frame's sounds at `at` played, and what the player has to say printed.
+    fn void sound(const ref FrameTime at) {
+        this.sounded.begin();
+        this.player.follow(into: this.sounded);
+        this.world.sounds(into: this.sounded, at: at);
+        this.player.play(frame: this.sounded);
+        DynamicArray<string> notices = DynamicArray.empty();
+        this.player.notices(into: notices);
+        foreach (const ref string l in notices.iterConst()) { println(s: "kyoten: " + l); }
     }
 
     // The files the world came to want since it was last asked, handed to the platform to read.
@@ -359,6 +386,7 @@ type resource Play<W: World, P: Platform, S: InputSource> implements App {
 
     fn bool end(uint8 code) {
         this.ending.derefMut().endWith(code: code);
+        this.player.suspend();
         this.platform.ended(code: code);
         return false;
     }
@@ -379,17 +407,18 @@ fn Optional<RunOptions> runOptions<P: Platform>(const ref P platform) {
     };
 }
 
-// Runs `world` on `platform` until the window closes or the run's options end it, its input from `input`, `options`
-// as `runOptions` read them, `hz` the world's base rate and the window `width` × `height`, titled `title`. Natively
-// it returns the status the run ended with; on the web std::app's `run` never returns, and the platform ends the
+// Runs `world` on `platform` until the window closes or the run's options end it, its input from `input` and its sounds
+// played by `player`, `options` as `runOptions` read them, `hz` the world's base rate and the window `width` ×
+// `height`, titled `title`. Natively it returns the status the run ended with; on the web std::app's `run` never returns, and the platform ends the
 // program.
-fn uint8 play<W: World, P: Platform, S: InputSource>(W world, P platform, S input, RunOptions options, int32 hz,
-                                                    string title, int32 width, int32 height) {
+fn uint8 play<W: World, P: Platform, S: InputSource, A: SoundPlayer>(W world, P platform, S input, A player,
+                                                                    RunOptions options, int32 hz, string title, int32 width,
+                                                                    int32 height) {
     Shared<Ending> ending = new Ending.make();
     Shared<Ending> held = copy ending;
-    Owned<App> app = new Play<W, P, S>.make(world: give world, platform: give platform, input: give input,
-                                            options: give options, hz: hz, title: give title, width: width, height: height,
-                                            ending: give held);
+    Owned<App> app = new Play<W, P, S, A>.make(world: give world, platform: give platform, input: give input,
+                                               player: give player, options: give options, hz: hz, title: give title,
+                                               width: width, height: height, ending: give held);
     run(app: give app, pace: Pace::EveryRefresh);
     return ending.deref().code();
 }

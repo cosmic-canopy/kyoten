@@ -21,14 +21,18 @@ comptime int64 FRAME = 800;     // a display frame's samples, at 60 Hz
 fn Handle h(uint32 slot) { return Handle.of(slot: slot, generation: 0); }
 fn SoundId id(uint32 slot) { return SoundId.at(slot: slot); }
 fn F32Vec3 v(float32 x, float32 y, float32 z) { return F32Vec3.of(x: x, y: y, z: z); }
-fn WorldPlace spot(int32 zone, F32Vec3 position) {
-    return WorldPlace.make(zone: ZoneCoord.of(x: zone, y: 0, z: 0),
+fn WorldPlace spotIn(ZoneCoord zone, F32Vec3 position) {
+    return WorldPlace.make(zone: zone,
                            own: RelativePlace.of(position: position, rotation: F32Quat.identity(), scale: F32Vec3.one()));
 }
-fn ListenerPlace ears(int32 zone, F32Vec3 position, float32 turned) {
-    return ListenerPlace.of(pose: Pose.of(zone: ZoneCoord.of(x: zone, y: 0, z: 0), position: position,
+fn WorldPlace spot(int32 zone, F32Vec3 position) { return spotIn(zone: ZoneCoord.of(x: zone, y: 0, z: 0), position: position); }
+fn ListenerPlace earsIn(ZoneCoord zone, F32Vec3 position, float32 turned) {
+    return ListenerPlace.of(pose: Pose.of(zone: zone, position: position,
                                           orientation: F32Quat.fromAxisAngle(axis: v(x: 0.0, y: 1.0, z: 0.0), rad: turned)),
                             velocity: F32Vec3.zero());
+}
+fn ListenerPlace ears(int32 zone, F32Vec3 position, float32 turned) {
+    return earsIn(zone: ZoneCoord.of(x: zone, y: 0, z: 0), position: position, turned: turned);
 }
 
 // `frames` frames of `level`, mono at 48 kHz.
@@ -110,6 +114,8 @@ type resource Room {
 
     public fn void suspend() { this.player.suspend(); }
     public fn void resume() { this.player.resume(); }
+    // How many entities the last frame listed for the world to place.
+    public const fn isize sought() { return this.frame.followedCount(); }
     public const fn isize placed() { return this.player.placedCount(); }
 
     // The sample `n` frames into the last run, on `channel`.
@@ -176,7 +182,9 @@ fn void levelCases(ref Tally t) {
     g.addSound(name: "plain", record: recordOf(file: "a.wav", gain: 0.5, bus: "", loop: false));
     g.addSound(name: "step", record: recordOf(file: "a.wav", gain: 1.0, bus: "steps", loop: false));
     g.addSound(name: "lost", record: recordOf(file: "a.wav", gain: 1.0, bus: "nowhere", loop: false));
+    g.addSound(name: "late", record: recordOf(file: "b.wav", gain: 1.0, bus: "", loop: false));
     g.addFile(slot: 7, path: "a.wav");
+    g.addFile(slot: 8, path: "b.wav");
     Room r = Room.of(sounds: give g);
     r.bring(slot: 7, samples: steady(frames: 1600, level: 0.5));
     r.askUnplaced(sound: id(slot: 0));
@@ -189,6 +197,7 @@ fn void levelCases(ref Tally t) {
     same(t: t, name: "MixerPlayer: and through each bus on its way, whichever record came first", got: r.heard(), want: "100|100");
     r.run(samples: FRAME); r.run(samples: FRAME); r.run(samples: FRAME);
     r.askUnplaced(sound: id(slot: 2));
+    r.bring(slot: 8, samples: steady(frames: 64, level: 0.5));
     r.run(samples: FRAME);
     same(t: t, name: "MixerPlayer: a sound that cannot be made is silent, and said once",
          got: r.heard() + " " + r.said(), want: "0|0 the sound `lost` cannot be played: " + AudioError::NotFound.message() + ";");
@@ -218,7 +227,9 @@ fn void placeCases(ref Tally t) {
     e.run(samples: FRAME);
     e.hearFrom(place: ears(zone: 0, position: v(x: -1.0, y: 0.0, z: 0.0), turned: 0.0));
     e.run(samples: FRAME);
-    same(t: t, name: "MixerPlayer: and plays on where it last was once the entity has left the world", got: e.heard(), want: "500|0");
+    isize sought = e.sought();
+    same(t: t, name: "MixerPlayer: and plays on where it last was once the entity has left the world, which it is sought in no more",
+         got: e.heard() + " ${sought}", want: "500|0 0");
     e.askOn(sound: id(slot: 0), entity: h(slot: 5));
     e.run(samples: FRAME);
     isize n = e.placed();
@@ -264,12 +275,23 @@ fn void zoneCases(ref Tally t) {
     int32 begun = off(r: b, from: 128);
     same(t: t, name: "MixerPlayer: and one that begins as it crosses is heard in its place from its first sample", got: "${begun}", want: "0");
 
-    // Far from the origin, where a float32 of metres counts in fours of them.
+    // Up and ahead, a zone off along each, from a listener zones away from the origin along both: heard as the same
+    // place in the listener's own zone would be.
+    Room u = oneSound(frames: 48000);
+    u.hearFrom(place: earsIn(zone: ZoneCoord.of(x: 0, y: 5, z: -5), position: v(x: 0.0, y: 31.0, z: -31.0), turned: 0.0));
+    u.run(samples: FRAME);
+    u.ask(sound: id(slot: 0), place: spotIn(zone: ZoneCoord.of(x: 0, y: 6, z: -6), position: v(x: 3.0, y: -33.0, z: 33.0)));
+    u.run(samples: FRAME);
+    same(t: t, name: "MixerPlayer: a sound in a zone above and ahead is measured from there", got: u.heard(), want: "0|167");
+
+    // Far from the origin along every axis, where a float32 of metres counts in fours of them: a sound 1 m to the
+    // right, 2 up and 2 ahead, so 3 m away and 27 degrees to the right.
     Room f = oneSound(frames: 48000);
-    f.hearFrom(place: ears(zone: 1000000, position: v(x: 3.25, y: 0.0, z: 0.0), turned: 0.0));
-    f.ask(sound: id(slot: 0), place: spot(zone: 1000000, position: v(x: 4.25, y: 0.0, z: 0.0)));
+    ZoneCoord far = ZoneCoord.of(x: 1000000, y: 1000000, z: -1000000);
+    f.hearFrom(place: earsIn(zone: far, position: v(x: 3.25, y: 1.25, z: 5.25), turned: 0.0));
+    f.ask(sound: id(slot: 0), place: spotIn(zone: far, position: v(x: 4.25, y: 3.25, z: 3.25)));
     f.run(samples: FRAME);
-    same(t: t, name: "MixerPlayer: a sound 64,000 km from the origin is heard as one beside it is", got: f.heard(), want: "0|500");
+    same(t: t, name: "MixerPlayer: a sound 64,000 km from the origin along each axis is heard as one beside it is", got: f.heard(), want: "88|142");
 }
 
 fn void fileCases(ref Tally t) {
@@ -351,17 +373,15 @@ fn void lifeCases(ref Tally t) {
     s.askUnplaced(sound: id(slot: 0));
     s.run(samples: FRAME);
     s.resume();
-    s.run(samples: FRAME);
-    string back = s.heard();
     s.askUnplaced(sound: id(slot: 0));
     s.run(samples: FRAME);
-    same(t: t, name: "MixerPlayer: a sound playing goes on after the game was out of sight, one asked for meanwhile is not played, and one after is",
-         got: playing + " " + back + " " + s.heard(), want: "500|500 500|500 1000|1000");
+    same(t: t, name: "MixerPlayer: a sound playing goes on after the game was out of sight, one asked for meanwhile is not played, and one in the first frame back is",
+         got: playing + " " + s.heard(), want: "500|500 1000|1000");
 }
 
 fn void silentCases(ref Tally t) {
     GameSounds g = GameSounds.make();
-    MixerPlayer none = MixerPlayer.make(sounds: give g, output: Result::Err(error: AudioError::NoOutput));
+    MixerPlayer none = MixerPlayer.make(sounds: give g, output: Result::Err(error: DeviceError::NoOutput));
     DynamicArray<string> lines = DynamicArray.empty();
     none.notices(into: lines);
     isize early = lines.length();
@@ -383,13 +403,13 @@ fn void silentCases(ref Tally t) {
     same(t: t, name: "MixerPlayer: with no output the game plays on, and says so once", got: all,
          want: "0 no sound output was found, so the game plays in silence;");
 
-    MixerPlayer bad = MixerPlayer.make(sounds: GameSounds.make(), output: Result::Err(error: AudioError::OutOfMemory));
+    MixerPlayer bad = MixerPlayer.make(sounds: GameSounds.make(), output: Result::Err(error: DeviceError::OutOfMemory));
     bad.begin();
     DynamicArray<string> why = DynamicArray.empty();
     bad.notices(into: why);
     string line = why.length() == 1 ? copy why[0] : "";
     same(t: t, name: "MixerPlayer: and one that could not be opened says why", got: line,
-         want: "the sound output could not be opened, so the game plays in silence: " + AudioError::OutOfMemory.message());
+         want: "the sound output could not be opened, so the game plays in silence: " + DeviceError::OutOfMemory.message());
 }
 
 // A 16-bit WAV of two channels at 22,050 Hz, two frames: left 0.5 then -0.5, right 0.25 then 1/32768.

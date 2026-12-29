@@ -395,6 +395,7 @@ fn bool loaderImports(ref ImportSet names, const ref string game, const ref Dyna
     names.add(path: "kyoten::content::subjectOf");
     names.add(path: "kyoten::platform::Platform");
     names.add(path: "kyoten::platform::OpenPlatform");
+    names.add(path: "kyoten::frame::SilentPlayer");
     names.add(path: "kyoten::platform::play");
     names.add(path: "kyoten::platform::runOptions");
     names.add(path: "kyoten::platform::RunOptions");
@@ -1316,8 +1317,8 @@ fn string loaderRun(const ref ImportSet names, const ref string game, const ref 
     t = t + "            return 1;\n";
     t = t + "        }\n";
     t = t + "    };\n";
-    t = t + "    return play(world: give world, platform: give platform, input: give input, options: give options,\n";
-    t = t + "                hz: GameWorld::baseHz, title: give title, width: width, height: height);\n";
+    t = t + "    return play(world: give world, platform: give platform, input: give input, player: SilentPlayer.make(),\n";
+    t = t + "                options: give options, hz: GameWorld::baseHz, title: give title, width: width, height: height);\n";
     t = t + "}\n";
     return t;
 }

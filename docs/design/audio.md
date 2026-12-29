@@ -533,3 +533,29 @@ stay kyoten's.
     and 22,319 B of JS after brotli, to the byte what they were; natively 1,941,120 B before and after, with no symbol of
     miniaudio's or of the package's and no audio framework linked. So nothing has to be left out by hand for a silent
     game as long as its code names nothing of `kyoten::audio`.
+- **2026-12-28, built: the engine's half** (KYR-15). What a game's world asks for is played, tested through an output a
+  test drives by hand, with no sound on the machine. The tool does not fill it in yet: a game's `run` passes the silent
+  player.
+  - **`SoundFrame`, in `kyoten::frame`,** is plain data between the world and the player, as `RenderFrame` is between the
+    world and the screen, and names no audio library. Each display frame the loop empties it, the player lists the
+    entities its sounds are on, `World.sounds` says where each is, where the listener is and what was asked for since the
+    last frame, and the player plays it. A sound file is handed over in it once, its samples moved.
+  - **`SoundPlayer` is the contract the loop is handed,** as it is handed its platform. `SilentPlayer` is a silent game's,
+    and `kyoten::audio`'s `MixerPlayer` plays through the package's `Mixer`, on the output `soundOutput()` gives, so only
+    a game that names `kyoten::audio` carries it. The module is marked a platform's, since that one function differs by
+    platform.
+  - **When it plays:** it begins with the window, and never under `--no-window`. It is silent while the game is out of
+    sight, and from the run's end on, since a web page outlives its run.
+  - **Settled in building it, told to the owner and not asked:**
+    - **A one-off sound is heard when it happens or not at all.** None is played while the output is suspended, as a web
+      page's is until its first gesture; Web Audio alone would play every one of them at once at that gesture.
+    - **An entity that leaves the world leaves its sound playing** where it last was, so an explosion is heard out though
+      what exploded is gone. A sound asked for on an entity already gone is not played.
+    - **A sound asked for before its files are in is not played,** and is said once, as is one the package refuses.
+    - **A looping sound asked for through `PlaySound` is not played,** and is said once, since nothing would end it. It
+      belongs to a `SoundSource`.
+    - **Places are measured from a zone near the listener's,** which moves to the listener's own in a frame that asks for
+      no sound. The listener and every playing sound then glide by the same amount, so a crossing is not heard; moved in
+      a frame that begins a sound, it would start that one 64 m out of place for 10 ms (measured, silent). Past 8 zones
+      it moves whatever is asked, as after a teleport.
+    - **With no listener in the world** the last one is kept, else the origin.

@@ -1,0 +1,22 @@
+// kyoten::audio's `soundOutput()` natively: the system's default output, through the package's device layer. Made here
+// and opened when the run begins, so a machine with none is told apart from one whose output will not open.
+file @compileFor(!ARCH_WASM32);
+
+import { std::memory::Owned, audiolib::AudioDevice, audiolib::AudioMemory, audiolib::DeviceError, audiolib::MiniaudioDevice,
+         audiolib::MiniaudioDeviceOptions, audiolib::boxDevice };
+
+export { soundOutput };
+
+// The machine's sound output for `MixerPlayer`, or why there is none.
+unsafe fn Result<Owned<AudioDevice, AudioMemory>, DeviceError> soundOutput() {
+    Result<MiniaudioDevice, DeviceError> made = MiniaudioDevice.make(options: MiniaudioDeviceOptions.make());
+    MiniaudioDevice device = match (give made) {
+        case Ok(value: d): give d;
+        case Err(error: e): { return Result::Err(error: e); }
+    };
+    Optional<Owned<AudioDevice, AudioMemory>> boxed = boxDevice(memory: AudioMemory.global(), device: give device);
+    return match (give boxed) {
+        case Some(value: b): Result::Ok(value: give b);
+        case None: Result::Err(error: DeviceError::OutOfMemory);
+    };
+}

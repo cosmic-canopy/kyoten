@@ -169,7 +169,8 @@ type resource Speakers {
         return Result::Ok(value: this);
     }
 
-    // Each bus once the one it goes into is there. The records are checked as they are read, so none is left over.
+    // Each bus once the one it goes into is there, whichever record comes first: each still to be made is tried until a
+    // pass makes none. The records are checked as they are read, so none is left over.
     unsafe fn void makeBuses(ref DynamicArray<string> said) {
         this.shelf.addBus(name: copy MASTER, bus: this.mixer.master());
         bool more = true;
@@ -177,7 +178,7 @@ type resource Speakers {
             more = false;
             isize i = 0;
             while (i < this.sounds.buses()) {
-                if (this.busReady(index: i)) {
+                if (!this.shelf.holdsBus(name: this.sounds.busName(index: i))) {
                     Result<Bus, AudioError> made =
                         Bus.fromRecord(mixer: this.mixer, record: this.sounds.busAt(index: i), assets: this.shelf);
                     match (give made) {
@@ -199,12 +200,6 @@ type resource Speakers {
             }
             i = i + 1;
         }
-    }
-
-    // Whether bus `index` is still to be made, and the one it goes into is there.
-    const fn bool busReady(isize index) {
-        if (this.shelf.holdsBus(name: this.sounds.busName(index: index))) { return false; }
-        return this.sounds.busAt(index: index).parent().isEmpty() || this.shelf.holdsBus(name: this.sounds.busAt(index: index).parent());
     }
 
     // How many sounds are playing at a place.

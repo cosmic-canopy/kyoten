@@ -17,7 +17,8 @@ import { Tally, std::app::Lifecycle, std::collections::DynamicArray, std::memory
          window::PadAxis, window::Gamepad, kyoten::frame::Requests, kyoten::frame::DrawnView, std::math::F32Vec3, window::Size,
          kyoten::frame::CursorMode, kyoten::platform::CursorAsk, kyoten::platform::askCursor, kyoten::platform::windowMode,
          window::CursorMode as WindowCursor, modeWord, kyoten::input::Binder, binderFor, spelled, kyoten::frame::Digital,
-         kyoten::frame::RenderFrame, kyoten::frame::SoundFrame, kyoten::frame::FrameTime, kyoten::frame::DrawnLight, kyoten::frame::Handle,
+         kyoten::frame::RenderFrame, kyoten::frame::SoundFrame, kyoten::frame::SoundPlace,
+         kyoten::frame::SoundPlayer, kyoten::frame::SilentPlayer, kyoten::frame::WorldPlace, kyoten::frame::FrameTime, kyoten::frame::DrawnLight, kyoten::frame::Handle,
          kyoten::frame::Pose, kyoten::frame::Light, kyoten::frame::FileArrival, kyoten::frame::FileAsk, kyoten::frame::FileRead,
          kyoten::frame::AnswerReader, kyoten::frame::FileReader, kyoten::frame::FileWant, std::collections::SortedMap, std::collections::Deque, std::memory::Owned, std::memory::replace };
 
@@ -75,6 +76,7 @@ type resource Log {
     bool appearStops = false;                             // and whether it means the world cannot start
     DynamicArray<uint32> wantedSlots = DynamicArray.empty();  // the files the world comes to want, each asked for once
     DynamicArray<uint32> lackingSlots = DynamicArray.empty(); // the models the platform lacks at its next present
+    string soundSteps = "";                               // what the frame's sounds had done (`sounds`)
     string asks = "";                                     // each file the platform was asked for: `<slot>`, `<slot>w` where
                                                           // no window was asked for yet
 
@@ -259,6 +261,12 @@ type resource Log {
     }
     public const fn string arrivedSeen() { return copy this.arrivedFiles; }
 
+    // What the loop had the world and the player do for the frame's sounds, in order, with the world's list and Output:
+    // `b` begun, `E` the render list extracted, `f` the followed listed, `w` the world's sounds, `p` played, `n` asked
+    // what it says, `s` suspended, `r` resumed.
+    public fn void sounds(const ref string what) { this.soundSteps = this.soundSteps + what; }
+    public const fn string soundsSeen() { return copy this.soundSteps; }
+
     public const fn int64 openings() { return cast<int64>(this.openCount); }
     public const fn string opened() { return copy this.openedAs; }
     public const fn int64 pumps() { return cast<int64>(this.pumpCount); }
@@ -266,6 +274,28 @@ type resource Log {
     public const fn int64 endings() { return cast<int64>(this.endCount); }
     public const fn int64 endedWith() { return cast<int64>(this.endCode); }
     public const fn int64 outputs() { return this.outputCount; }
+}
+
+type resource FakePlayer implements SoundPlayer {
+    Shared<Log> log;
+
+    public ctor make(Shared<Log> log) { this.log = give log; }
+
+    public fn void begin() { this.log.derefMut().sounds(what: "b"); }
+    // It has a sound of its own on entity 7.
+    public fn void follow(ref SoundFrame into) {
+        this.log.derefMut().sounds(what: "f");
+        isize at = into.follow(entity: Handle.of(slot: 7, generation: 0));
+    }
+    // The first followed is its own, whom the world placed, and nothing is left of the frame before.
+    public fn void play(ref SoundFrame frame) {
+        isize n = frame.followedCount();
+        bool placed = n == 1 && frame.followedAt(index: 0).isSome();
+        this.log.derefMut().sounds(what: placed ? "p" : "?${n}");
+    }
+    public fn void suspend() { this.log.derefMut().sounds(what: "s"); }
+    public fn void resume() { this.log.derefMut().sounds(what: "r"); }
+    public fn void notices(ref DynamicArray<string> into) { this.log.derefMut().sounds(what: "n"); }
 }
 
 type resource FakePlatform implements Platform {
@@ -380,10 +410,18 @@ type resource Counter implements World {
     // Logs the frame time and whether the list is whole, and lists one light.
     public fn void extract(ref RenderFrame into, const ref FrameTime at) {
         this.log.derefMut().listed(step: at.step, fraction: at.fraction, whole: into.whole());
+        this.log.derefMut().sounds(what: "E");
         into.addLight(entry: DrawnLight.of(entity: Handle.of(slot: 0, generation: 0), pose: Pose.identity(),
                                            light: Light.default(), entered: true));
     }
-    public fn void sounds(ref SoundFrame into, const ref FrameTime at) { }
+    public fn void sounds(ref SoundFrame into, const ref FrameTime at) {
+        this.log.derefMut().sounds(what: "w");
+        isize i = 0;
+        while (i < into.followedCount()) {
+            into.place(index: i, at: SoundPlace.still(place: WorldPlace.identity()));
+            i = i + 1;
+        }
+    }
 }
 
 // Records the samples the loop hands it into the log; its hand-offs are empty.
@@ -582,28 +620,30 @@ fn void timestampCases(ref Tally t) {
 }
 
 // A loop on the test's world and platform, as `play` makes it, the options read from `line`.
-fn Play<Counter, FakePlatform, Taker> loopOn(Shared<Log> log, const ref string line) {
+fn Play<Counter, FakePlatform, Taker, FakePlayer> loopOn(Shared<Log> log, const ref string line) {
     Result<RunOptions, RunOptionError> r = RunOptions.fromArguments(args: argsOf(line: line));
     RunOptions o = RunOptions.empty();
     match (give r) { case Ok(value: v): { o = give v; } case Err(error: e): { } };
     Shared<Log> forWorld = copy log;
     Shared<Log> forInput = copy log;
+    Shared<Log> forPlayer = copy log;
     Shared<Log> forPlatform = give log;
     Shared<Ending> ending = new Ending.make();
     return Play.make(world: Counter.make(log: give forWorld),
                      platform: FakePlatform.make(log: give forPlatform), input: Taker.make(log: give forInput),
-                     options: o, hz: 60, title: "probe", width: 640, height: 400, ending: give ending);
+                     player: FakePlayer.make(log: give forPlayer), options: o, hz: 60, title: "probe", width: 640,
+                     height: 400, ending: give ending);
 }
 
 // The host's start, as every host says it before the first tick.
-fn void hostStarts(ref Play<Counter, FakePlatform, Taker> p) {
+fn void hostStarts(ref Play<Counter, FakePlatform, Taker, FakePlayer> p) {
     p.lifecycle(event: Lifecycle::Resumed);
     p.lifecycle(event: Lifecycle::SurfaceReady);
 }
 
 fn void windowCases(ref Tally t) {
     Shared<Log> log = new Log.make();
-    Play<Counter, FakePlatform, Taker> p = loopOn(log: copy log, line: "");
+    Play<Counter, FakePlatform, Taker, FakePlayer> p = loopOn(log: copy log, line: "");
     expectCount(t: t, name: "loop: no window is asked for before the host says surfaces may be made",
                 got: log.deref().openings(), want: 0);
     hostStarts(p: p);
@@ -614,19 +654,19 @@ fn void windowCases(ref Tally t) {
               why: opened == "probe 640x400 windowed drawn focused" ? "" : "asked for `${opened}`");
 
     Shared<Log> quiet = new Log.make();
-    Play<Counter, FakePlatform, Taker> q = loopOn(log: copy quiet, line: "--no-window --no-draw --quit-after 5");
+    Play<Counter, FakePlatform, Taker, FakePlayer> q = loopOn(log: copy quiet, line: "--no-window --no-draw --quit-after 5");
     hostStarts(p: q);
     string asked = quiet.deref().opened();
     t.verdict(name: "loop: under `--no-window --no-draw --quit-after`, the platform is asked for both and no focus",
               why: asked == "probe 640x400 no-window no-draw unfocused" ? "" : "asked for `${asked}`");
     Shared<Log> undrawn = new Log.make();
-    Play<Counter, FakePlatform, Taker> nd = loopOn(log: copy undrawn, line: "--no-draw");
+    Play<Counter, FakePlatform, Taker, FakePlayer> nd = loopOn(log: copy undrawn, line: "--no-draw");
     hostStarts(p: nd);
     string undrawnAsked = undrawn.deref().opened();
     t.verdict(name: "loop: under `--no-draw` alone, a window that takes the focus, asked to draw nothing",
               why: undrawnAsked == "probe 640x400 windowed no-draw focused" ? "" : "asked for `${undrawnAsked}`");
     Shared<Log> unfocused = new Log.make();
-    Play<Counter, FakePlatform, Taker> u = loopOn(log: copy unfocused, line: "--quit-after 5");
+    Play<Counter, FakePlatform, Taker, FakePlayer> u = loopOn(log: copy unfocused, line: "--quit-after 5");
     hostStarts(p: u);
     string shown = unfocused.deref().opened();
     t.verdict(name: "loop: under `--quit-after` alone, a system window that takes no focus",
@@ -665,7 +705,7 @@ fn void askCases(ref Tally t) {
     log.derefMut().takeTimes(times: stepTimes(n: 5));
     log.derefMut().wantFile(slot: 4);
     log.derefMut().wantFile(slot: 2);
-    Play<Counter, FakePlatform, Taker> p = loopOn(log: copy log, line: "");
+    Play<Counter, FakePlatform, Taker, FakePlayer> p = loopOn(log: copy log, line: "");
     hostStarts(p: p);
     string start = log.deref().asksSeen();
     t.verdict(name: "loop: the files the start wants are asked for once each, before the window opens",
@@ -698,7 +738,7 @@ fn void waitCases(ref Tally t) {
     log.derefMut().takeTimes(times: stepTimes(n: 5));
     log.derefMut().waitFor(files: 1);
     log.derefMut().arriveAt(pump: 3, a: FileArrival::Arrived(slot: 7, where: "content/a.bin", reads: twoReads()));
-    Play<Counter, FakePlatform, Taker> p = loopOn(log: copy log, line: "");
+    Play<Counter, FakePlatform, Taker, FakePlayer> p = loopOn(log: copy log, line: "");
     hostStarts(p: p);
     bool going = p.tick() && p.tick();
     t.verdict(name: "loop: a frame goes on while the world waits for the start's files", why: going ? "" : "a tick ended the run");
@@ -731,7 +771,7 @@ fn void waitCases(ref Tally t) {
     Shared<Log> dark = new Log.make();
     dark.derefMut().waitFor(files: 1);
     dark.derefMut().refusePresent();
-    Play<Counter, FakePlatform, Taker> d = loopOn(log: copy dark, line: "");
+    Play<Counter, FakePlatform, Taker, FakePlayer> d = loopOn(log: copy dark, line: "");
     hostStarts(p: d);
     bool darkGoes = d.tick();
     int64 darkCode = dark.deref().endedWith();
@@ -741,7 +781,7 @@ fn void waitCases(ref Tally t) {
     Shared<Log> pressed = new Log.make();
     pressed.derefMut().waitFor(files: 1);
     pressed.derefMut().arriveAt(pump: 3, a: FileArrival::Arrived(slot: 7, where: "content/a.bin", reads: twoReads()));
-    Play<Counter, FakePlatform, Taker> w = loopOn(log: copy pressed, line: "");
+    Play<Counter, FakePlatform, Taker, FakePlayer> w = loopOn(log: copy pressed, line: "");
     hostStarts(p: w);
     pressed.derefMut().pumpNext(s: Sample.make(device: Device::Keyboard, slot: 0, control: 82, value: 1.0, at: T0 - 5));
     bool waits = w.tick();
@@ -752,7 +792,7 @@ fn void waitCases(ref Tally t) {
     Shared<Log> counted = new Log.make();
     counted.derefMut().waitFor(files: 1);
     counted.derefMut().arriveAt(pump: 3, a: FileArrival::Arrived(slot: 7, where: "content/a.bin", reads: twoReads()));
-    Play<Counter, FakePlatform, Taker> q = loopOn(log: copy counted, line: "--quit-after 2");
+    Play<Counter, FakePlatform, Taker, FakePlayer> q = loopOn(log: copy counted, line: "--quit-after 2");
     hostStarts(p: q);
     bool ran = q.tick() && q.tick() && q.tick();
     bool lastEnds = !q.tick();
@@ -765,7 +805,7 @@ fn void waitCases(ref Tally t) {
     refused.derefMut().stopOnRefusal();
     refused.derefMut().arriveAt(pump: 1, a: FileArrival::Refused(slot: 2, where: "content/a.bin",
                                                                   what: "is 2 B, and the asset manifest says 3 B: run `kyoten generate`"));
-    Play<Counter, FakePlatform, Taker> r = loopOn(log: copy refused, line: "");
+    Play<Counter, FakePlatform, Taker, FakePlayer> r = loopOn(log: copy refused, line: "");
     hostStarts(p: r);
     bool refusedGoes = r.tick();
     int64 refusedCode = refused.deref().endedWith();
@@ -779,7 +819,7 @@ fn void waitCases(ref Tally t) {
     early.derefMut().waitFor(files: 1);
     early.derefMut().arriveAt(pump: 1, a: FileArrival::Refused(slot: 2, where: "content/a.bin",
                                                                 what: "cannot be read: the asset host answered 404 Not Found"));
-    Play<Counter, FakePlatform, Taker> e = loopOn(log: copy early, line: "");
+    Play<Counter, FakePlatform, Taker, FakePlayer> e = loopOn(log: copy early, line: "");
     hostStarts(p: e);
     bool earlyGoes = e.tick();
     string earlySeen = early.deref().eventsSeen();
@@ -793,7 +833,7 @@ fn void waitCases(ref Tally t) {
     kind.derefMut().stopOnRefusal();
     kind.derefMut().refuseKind(why: "cannot be read as `Clip`: no clip");
     kind.derefMut().arriveAt(pump: 1, a: FileArrival::Arrived(slot: 7, where: "content/a.bin", reads: twoReads()));
-    Play<Counter, FakePlatform, Taker> k = loopOn(log: copy kind, line: "");
+    Play<Counter, FakePlatform, Taker, FakePlayer> k = loopOn(log: copy kind, line: "");
     hostStarts(p: k);
     bool kindGoes = k.tick();
     int64 kindCode = kind.deref().endedWith();
@@ -809,7 +849,7 @@ fn void loadingLoopCases(ref Tally t) {
     Shared<Log> taking = new Log.make();
     taking.derefMut().waitFor(files: 1);
     taking.derefMut().arriveAt(pump: 1, a: FileArrival::Took(slot: 7, bytes: 2));
-    Play<Counter, FakePlatform, Taker> k = loopOn(log: copy taking, line: "");
+    Play<Counter, FakePlatform, Taker, FakePlayer> k = loopOn(log: copy taking, line: "");
     hostStarts(p: k);
     bool goes = k.tick();
     string took = taking.deref().eventsSeen();
@@ -819,7 +859,7 @@ fn void loadingLoopCases(ref Tally t) {
     Shared<Log> timed = new Log.make();
     timed.derefMut().takeTimes(times: stepTimes(n: 5));
     timed.derefMut().waitFor(files: 1);
-    Play<Counter, FakePlatform, Taker> d = loopOn(log: copy timed, line: "");
+    Play<Counter, FakePlatform, Taker, FakePlayer> d = loopOn(log: copy timed, line: "");
     hostStarts(p: d);
     d.tick();
     d.tick();
@@ -833,7 +873,7 @@ fn void loadingLoopCases(ref Tally t) {
     typing.derefMut().takeTimes(times: stepTimes(n: 5));
     typing.derefMut().waitFor(files: 1);
     typing.derefMut().askTyping(on: true);
-    Play<Counter, FakePlatform, Taker> y = loopOn(log: copy typing, line: "");
+    Play<Counter, FakePlatform, Taker, FakePlayer> y = loopOn(log: copy typing, line: "");
     hostStarts(p: y);
     y.tick();
     string asked = typing.deref().entriesSeen();
@@ -842,7 +882,7 @@ fn void loadingLoopCases(ref Tally t) {
 
     Shared<Log> stops = new Log.make();
     stops.derefMut().appearWillSay(line: "content/scenes/hello/zone.0.0.records.json: placement `a`: `Collider`'s add hook `kyoten::physics::addCollider` refused it: its shape is empty", stops: true);
-    Play<Counter, FakePlatform, Taker> s = loopOn(log: copy stops, line: "");
+    Play<Counter, FakePlatform, Taker, FakePlayer> s = loopOn(log: copy stops, line: "");
     hostStarts(p: s);
     bool stopsGoes = s.tick();
     int64 stopsCode = stops.deref().endedWith();
@@ -851,7 +891,7 @@ fn void loadingLoopCases(ref Tally t) {
 
     Shared<Log> alone = new Log.make();
     alone.derefMut().appearWillSay(line: "content/scenes/hello/zone.0.0.records.json: placement `a`: `Collider`'s add hook `kyoten::physics::addCollider` refused it: its shape is empty", stops: false);
-    Play<Counter, FakePlatform, Taker> a = loopOn(log: copy alone, line: "");
+    Play<Counter, FakePlatform, Taker, FakePlayer> a = loopOn(log: copy alone, line: "");
     hostStarts(p: a);
     bool aloneGoes = a.tick();
     t.verdict(name: "loop: and goes on when it can still start",
@@ -862,7 +902,7 @@ fn void loadingLoopCases(ref Tally t) {
     later.derefMut().stopOnRefusal();
     later.derefMut().arriveAt(pump: 3, a: FileArrival::Refused(slot: 4, where: "content/b.bin",
                                                                 what: "cannot be read: the asset host answered 404 Not Found"));
-    Play<Counter, FakePlatform, Taker> l = loopOn(log: copy later, line: "");
+    Play<Counter, FakePlatform, Taker, FakePlayer> l = loopOn(log: copy later, line: "");
     hostStarts(p: l);
     bool ran = l.tick() && l.tick() && l.tick();
     string laterSeen = later.deref().eventsSeen();
@@ -879,7 +919,7 @@ fn void phaseCases(ref Tally t) {
     times.add(item: T0 + STEP);
     times.add(item: T0 + 3 * STEP);
     log.derefMut().takeTimes(times: give times);
-    Play<Counter, FakePlatform, Taker> p = loopOn(log: copy log, line: "");
+    Play<Counter, FakePlatform, Taker, FakePlayer> p = loopOn(log: copy log, line: "");
     hostStarts(p: p);
     bool going = p.tick() && p.tick() && p.tick();
     t.verdict(name: "loop: a tick goes on while the window is open", why: going ? "" : "a tick ended the run");
@@ -898,7 +938,7 @@ fn void lifecycleCases(ref Tally t) {
     times.add(item: T0 + 10000000000);
     times.add(item: T0 + 10000000000 + STEP);
     log.derefMut().takeTimes(times: give times);
-    Play<Counter, FakePlatform, Taker> p = loopOn(log: copy log, line: "");
+    Play<Counter, FakePlatform, Taker, FakePlayer> p = loopOn(log: copy log, line: "");
     hostStarts(p: p);
     p.tick();
     p.tick();
@@ -915,7 +955,7 @@ fn void lifecycleCases(ref Tally t) {
     gap.add(item: T0 + STEP);
     gap.add(item: T0 + 10000000000);
     plain.derefMut().takeTimes(times: give gap);
-    Play<Counter, FakePlatform, Taker> r = loopOn(log: copy plain, line: "");
+    Play<Counter, FakePlatform, Taker, FakePlayer> r = loopOn(log: copy plain, line: "");
     hostStarts(p: r);
     r.tick();
     r.tick();
@@ -925,10 +965,42 @@ fn void lifecycleCases(ref Tally t) {
                 got: r.stepsSettled(), want: 6);
 }
 
+fn void soundLoopCases(ref Tally t) {
+    Shared<Log> log = new Log.make();
+    Play<Counter, FakePlatform, Taker, FakePlayer> p = loopOn(log: copy log, line: "--quit-after 2");
+    p.lifecycle(event: Lifecycle::Resumed);
+    string early = log.deref().soundsSeen();
+    p.lifecycle(event: Lifecycle::SurfaceReady);
+    p.lifecycle(event: Lifecycle::SurfaceReady);
+    p.tick();
+    p.lifecycle(event: Lifecycle::Suspended);
+    p.lifecycle(event: Lifecycle::Resumed);
+    p.tick();
+    string steps = log.deref().soundsSeen();
+    t.verdict(name: "loop: the player begins with the window, plays each frame once the world has said where its sounds are, is silent while the game is out of sight, and from the run's end on",
+              why: early == "" && steps == "bEfwpnsrEfwpns" ? "" : "before the window `${early}`, then `${steps}`");
+
+    Shared<Log> quiet = new Log.make();
+    Play<Counter, FakePlatform, Taker, FakePlayer> q = loopOn(log: copy quiet, line: "--no-window");
+    hostStarts(p: q);
+    q.tick();
+    string none = quiet.deref().soundsSeen();
+    t.verdict(name: "loop: under `--no-window` the player never begins, and the world's sounds are taken all the same",
+              why: none == "Efwpn" ? "" : "`${none}`");
+
+    Shared<Log> held = new Log.make();
+    held.derefMut().waitFor(files: 1);
+    Play<Counter, FakePlatform, Taker, FakePlayer> w = loopOn(log: copy held, line: "");
+    hostStarts(p: w);
+    w.tick();
+    string waits = held.deref().soundsSeen();
+    t.verdict(name: "loop: a frame before the first step is played too", why: waits == "bEfwpn" ? "" : "`${waits}`");
+}
+
 fn void endCases(ref Tally t) {
     Shared<Log> log = new Log.make();
     log.derefMut().closeOnPump(at: 3);
-    Play<Counter, FakePlatform, Taker> p = loopOn(log: copy log, line: "");
+    Play<Counter, FakePlatform, Taker, FakePlayer> p = loopOn(log: copy log, line: "");
     hostStarts(p: p);
     bool one = p.tick();
     bool two = p.tick();
@@ -940,7 +1012,7 @@ fn void endCases(ref Tally t) {
 
     Shared<Log> refused = new Log.make();
     refused.derefMut().refuseWindow();
-    Play<Counter, FakePlatform, Taker> r = loopOn(log: copy refused, line: "");
+    Play<Counter, FakePlatform, Taker, FakePlayer> r = loopOn(log: copy refused, line: "");
     hostStarts(p: r);
     bool ran = r.tick();
     t.verdict(name: "loop: a window that could not be opened ends the run at the first tick",
@@ -949,7 +1021,7 @@ fn void endCases(ref Tally t) {
     expectCount(t: t, name: "loop: and runs no frame", got: refused.deref().outputs(), want: 0);
 
     Shared<Log> counted = new Log.make();
-    Play<Counter, FakePlatform, Taker> c = loopOn(log: copy counted, line: "--quit-after 3");
+    Play<Counter, FakePlatform, Taker, FakePlayer> c = loopOn(log: copy counted, line: "--quit-after 3");
     hostStarts(p: c);
     bool a = c.tick();
     bool b = c.tick();
@@ -963,7 +1035,7 @@ fn void endCases(ref Tally t) {
 
 fn void fixedCases(ref Tally t) {
     Shared<Log> log = new Log.make();
-    Play<Counter, FakePlatform, Taker> p = loopOn(log: copy log, line: "--no-window --no-draw --fixed-fps 60 --quit-after 30");
+    Play<Counter, FakePlatform, Taker, FakePlayer> p = loopOn(log: copy log, line: "--no-window --no-draw --fixed-fps 60 --quit-after 30");
     hostStarts(p: p);
     while (p.tick()) { }
     expectCount(t: t, name: "loop: under `--fixed-fps 60 --quit-after 30`, 30 frames run", got: log.deref().outputs(), want: 30);
@@ -972,7 +1044,7 @@ fn void fixedCases(ref Tally t) {
     expectCount(t: t, name: "loop: and reading no host clock", got: log.deref().nows(), want: 0);
 
     Shared<Log> half = new Log.make();
-    Play<Counter, FakePlatform, Taker> h = loopOn(log: copy half, line: "--fixed-fps 30 --quit-after 11");
+    Play<Counter, FakePlatform, Taker, FakePlayer> h = loopOn(log: copy half, line: "--fixed-fps 30 --quit-after 11");
     hostStarts(p: h);
     while (h.tick()) { }
     expectCount(t: t, name: "loop: under `--fixed-fps 30`, each frame owes two 60 Hz steps", got: h.stepsSettled(), want: 20);
@@ -1041,7 +1113,7 @@ fn void inputCases(ref Tally t) {
     times.add(item: T0);
     times.add(item: T0 + STEP);
     log.derefMut().takeTimes(times: give times);
-    Play<Counter, FakePlatform, Taker> p = loopOn(log: copy log, line: "");
+    Play<Counter, FakePlatform, Taker, FakePlayer> p = loopOn(log: copy log, line: "");
     hostStarts(p: p);
     log.derefMut().pumpNext(s: Sample.make(device: Device::Keyboard, slot: 0, control: 82, value: 1.0, at: T0 - 5));
     p.tick();
@@ -1053,7 +1125,7 @@ fn void inputCases(ref Tally t) {
               why: taken == "4999999995 5000000007 5000000009 " ? "" : "took `${taken}`");
 
     Shared<Log> fixed = new Log.make();
-    Play<Counter, FakePlatform, Taker> f = loopOn(log: copy fixed, line: "--fixed-fps 60 --quit-after 5");
+    Play<Counter, FakePlatform, Taker, FakePlayer> f = loopOn(log: copy fixed, line: "--fixed-fps 60 --quit-after 5");
     hostStarts(p: f);
     f.tick();
     fixed.derefMut().pumpNext(s: Sample.make(device: Device::Keyboard, slot: 0, control: 82, value: 1.0, at: 12345));
@@ -1124,7 +1196,7 @@ fn void scriptOptionCases(ref Tally t) {
 // A loop on `line`, ticked `ticks` times from the host's start: each sample its source took, spelled.
 fn string scriptedRun(const ref string line, int32 ticks) {
     Shared<Log> log = new Log.make();
-    Play<Counter, FakePlatform, Taker> p = loopOn(log: copy log, line: line);
+    Play<Counter, FakePlatform, Taker, FakePlayer> p = loopOn(log: copy log, line: line);
     hostStarts(p: p);
     int32 i = 0;
     while (i < ticks) { p.tick(); i = i + 1; }
@@ -1155,7 +1227,7 @@ fn void scriptLoopCases(ref Tally t) {
     times.add(item: T0);
     times.add(item: T0 + STEP);
     log.derefMut().takeTimes(times: give times);
-    Play<Counter, FakePlatform, Taker> p = loopOn(log: copy log, line: "--input 2:keyboard.KeyW=1");
+    Play<Counter, FakePlatform, Taker, FakePlayer> p = loopOn(log: copy log, line: "--input 2:keyboard.KeyW=1");
     hostStarts(p: p);
     p.tick();
     log.derefMut().pumpNext(s: Sample.make(device: Device::Keyboard, slot: 0, control: 82, value: 1.0, at: T0 + 7));
@@ -1178,7 +1250,7 @@ fn void requestLoopCases(ref Tally t) {
     times.add(item: T0 + 2 * STEP);
     times.add(item: T0 + 3 * STEP);
     log.derefMut().takeTimes(times: give times);
-    Play<Counter, FakePlatform, Taker> p = loopOn(log: copy log, line: "");
+    Play<Counter, FakePlatform, Taker, FakePlayer> p = loopOn(log: copy log, line: "");
     hostStarts(p: p);
     p.tick();
     string quiet = log.deref().entriesSeen();
@@ -1204,7 +1276,7 @@ fn void viewLoopCases(ref Tally t) {
     times.add(item: T0 + 3 * STEP);
     times.add(item: T0 + 4 * STEP);
     log.derefMut().takeTimes(times: give times);
-    Play<Counter, FakePlatform, Taker> p = loopOn(log: copy log, line: "");
+    Play<Counter, FakePlatform, Taker, FakePlayer> p = loopOn(log: copy log, line: "");
     hostStarts(p: p);
     p.tick();
     string quiet = log.deref().entriesSeen();
@@ -1231,7 +1303,7 @@ fn void listLoopCases(ref Tally t) {
     times.add(item: T0 + STEP + 8333333);
     times.add(item: T0 + 2 * STEP);
     log.derefMut().takeTimes(times: give times);
-    Play<Counter, FakePlatform, Taker> p = loopOn(log: copy log, line: "");
+    Play<Counter, FakePlatform, Taker, FakePlayer> p = loopOn(log: copy log, line: "");
     hostStarts(p: p);
     p.tick();
     log.derefMut().askWhole(on: true);
@@ -1254,7 +1326,7 @@ fn void listLoopCases(ref Tally t) {
 fn void writeLoopCases(ref Tally t) {
     Shared<Log> log = new Log.make();
     log.derefMut().answerWrites(pending: 2, then: FrameWrite::Written);
-    Play<Counter, FakePlatform, Taker> p = loopOn(log: copy log, line: "--no-window --fixed-fps 60 --quit-after 3 --write-frame out/last.png");
+    Play<Counter, FakePlatform, Taker, FakePlayer> p = loopOn(log: copy log, line: "--no-window --fixed-fps 60 --quit-after 3 --write-frame out/last.png");
     hostStarts(p: p);
     bool a = p.tick();
     bool b = p.tick();
@@ -1273,13 +1345,13 @@ fn void writeLoopCases(ref Tally t) {
 
     Shared<Log> failing = new Log.make();
     failing.derefMut().answerWrites(pending: 1, then: FrameWrite::Failed);
-    Play<Counter, FakePlatform, Taker> f = loopOn(log: copy failing, line: "--fixed-fps 60 --quit-after 2 --write-frame last.png");
+    Play<Counter, FakePlatform, Taker, FakePlayer> f = loopOn(log: copy failing, line: "--fixed-fps 60 --quit-after 2 --write-frame last.png");
     hostStarts(p: f);
     while (f.tick()) { }
     expectCount(t: t, name: "loop: a frame that could not be written ends the run with 1", got: failing.deref().endedWith(), want: 1);
 
     Shared<Log> plain = new Log.make();
-    Play<Counter, FakePlatform, Taker> q = loopOn(log: copy plain, line: "--fixed-fps 60 --quit-after 2");
+    Play<Counter, FakePlatform, Taker, FakePlayer> q = loopOn(log: copy plain, line: "--fixed-fps 60 --quit-after 2");
     hostStarts(p: q);
     while (q.tick()) { }
     expectCount(t: t, name: "loop: with no `--write-frame`, no write is asked about", got: plain.deref().writesPolled(), want: 0);
@@ -1296,7 +1368,7 @@ fn void writeLoopCases(ref Tally t) {
     later.add(item: T0 + 60000000000);
     later.add(item: T0 + 60000000001);
     stuck.derefMut().takeTimes(times: give later);
-    Play<Counter, FakePlatform, Taker> st = loopOn(log: copy stuck, line: "--fixed-fps 60 --quit-after 1 --write-frame never.png");
+    Play<Counter, FakePlatform, Taker, FakePlayer> st = loopOn(log: copy stuck, line: "--fixed-fps 60 --quit-after 1 --write-frame never.png");
     hostStarts(p: st);
     bool s1 = st.tick();
     bool s2 = st.tick();
@@ -1307,7 +1379,7 @@ fn void writeLoopCases(ref Tally t) {
     expectCount(t: t, name: "loop: ...with status 1", got: stuck.deref().endedWith(), want: 1);
 
     Shared<Log> refusing = new Log.make();
-    Play<Counter, FakePlatform, Taker> r = loopOn(log: copy refusing, line: "");
+    Play<Counter, FakePlatform, Taker, FakePlayer> r = loopOn(log: copy refusing, line: "");
     hostStarts(p: r);
     bool first = r.tick();
     refusing.derefMut().refusePresent();
@@ -1325,7 +1397,7 @@ fn void drawnViewLoopCases(ref Tally t) {
     times.add(item: T0);
     times.add(item: T0 + STEP);
     log.derefMut().takeTimes(times: give times);
-    Play<Counter, FakePlatform, Taker> p = loopOn(log: copy log, line: "");
+    Play<Counter, FakePlatform, Taker, FakePlayer> p = loopOn(log: copy log, line: "");
     hostStarts(p: p);
     log.derefMut().drawView(x: 1.0, second: false);
     log.derefMut().handViews(on: true);
@@ -1355,7 +1427,7 @@ fn void cursorLoopCases(ref Tally t) {
     times.add(item: T0 + 3 * STEP);
     times.add(item: T0 + 4 * STEP);
     log.derefMut().takeTimes(times: give times);
-    Play<Counter, FakePlatform, Taker> p = loopOn(log: copy log, line: "");
+    Play<Counter, FakePlatform, Taker, FakePlayer> p = loopOn(log: copy log, line: "");
     hostStarts(p: p);
     p.tick();
     string quiet = log.deref().entriesSeen();
@@ -1384,9 +1456,10 @@ fn void unlockedLoopCases(ref Tally t) {
     Shared<Log> forWorld = copy log;
     Shared<Log> forPlatform = copy log;
     Shared<Ending> ending = new Ending.make();
-    Play<Recorder, FakePlatform, Binder> p = Play.make(world: Recorder.make(log: give forWorld),
+    Play<Recorder, FakePlatform, Binder, SilentPlayer> p = Play.make(world: Recorder.make(log: give forWorld),
         platform: FakePlatform.make(log: give forPlatform), input: binderFor(json: "{ \"faster\": { \"mouse\": \"Unlocked\" } }"),
-        options: RunOptions.empty(), hz: 60, title: "probe", width: 640, height: 400, ending: give ending);
+        player: SilentPlayer.make(), options: RunOptions.empty(), hz: 60, title: "probe", width: 640, height: 400,
+        ending: give ending);
     p.lifecycle(event: Lifecycle::Resumed);
     p.lifecycle(event: Lifecycle::SurfaceReady);
     log.derefMut().askCursor(player: 1, mode: CursorMode::Locked);
@@ -1416,7 +1489,7 @@ fn void letGoLoopCases(ref Tally t) {
     times.add(item: T0 + 2 * STEP);
     times.add(item: T0 + 3 * STEP);
     log.derefMut().takeTimes(times: give times);
-    Play<Counter, FakePlatform, Taker> p = loopOn(log: copy log, line: "");
+    Play<Counter, FakePlatform, Taker, FakePlayer> p = loopOn(log: copy log, line: "");
     hostStarts(p: p);
     p.tick();
     string quiet = log.deref().entriesSeen();
@@ -1743,6 +1816,7 @@ fn void platformTests(ref Tally t) {
     loadingLoopCases(t: t);
     phaseCases(t: t);
     lifecycleCases(t: t);
+    soundLoopCases(t: t);
     endCases(t: t);
     fixedCases(t: t);
     playCases(t: t);

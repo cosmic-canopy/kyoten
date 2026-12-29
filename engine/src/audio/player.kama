@@ -2,7 +2,7 @@
 // `SoundPlayer` on the package's mixer, over the output the program was handed.
 //
 // - **Its output is injected,** a boxed `AudioDevice` or why there is none, so a test plays through a device it drives by
-//   hand, and nothing here names a platform's.
+//   hand, and nothing here names a platform's. `soundOutput()` is the platform's.
 // - **The output is opened when the run begins** (`begin`), as the window is, and started at once: on the web it stays
 //   suspended until the page's first gesture.
 // - **With no output the game plays on in silence,** which is said once, and nothing is mixed: its frames are taken and
@@ -11,19 +11,19 @@
 
 import { std::collections::DynamicArray, std::memory::Owned, std::memory::replace, kyoten::frame::SoundPlayer,
          kyoten::frame::SoundFrame, GameSounds, Speakers, audiolib::AudioContext, audiolib::AudioContextOptions, audiolib::AudioDevice, audiolib::AudioError,
-         audiolib::AudioMemory };
+         audiolib::AudioMemory, audiolib::DeviceError };
 
 export { MixerPlayer };
 
 type resource MixerPlayer implements SoundPlayer {
     GameSounds sounds;
     // The output handed in, until the run begins.
-    Optional<Result<Owned<AudioDevice, AudioMemory>, AudioError>> output;
+    Optional<Result<Owned<AudioDevice, AudioMemory>, DeviceError>> output;
     Optional<Speakers> speakers = Optional::None;
     DynamicArray<string> said = DynamicArray.empty();
 
     // A player of `sounds` on `output`, opened when the run begins.
-    public ctor make(GameSounds sounds, Result<Owned<AudioDevice, AudioMemory>, AudioError> output) {
+    public ctor make(GameSounds sounds, Result<Owned<AudioDevice, AudioMemory>, DeviceError> output) {
         this.sounds = give sounds;
         this.output = Optional::Some(value: give output);
     }
@@ -34,35 +34,33 @@ type resource MixerPlayer implements SoundPlayer {
     }
 
     public fn void begin() {
-        Optional<Result<Owned<AudioDevice, AudioMemory>, AudioError>> handed =
+        Optional<Result<Owned<AudioDevice, AudioMemory>, DeviceError>> handed =
             replace(place: ref this.output, with: Optional::None);
-        Result<Owned<AudioDevice, AudioMemory>, AudioError> found = match (give handed) {
+        Result<Owned<AudioDevice, AudioMemory>, DeviceError> found = match (give handed) {
             case Some(value: o): give o;
             case None: { return; }
         };
         Owned<AudioDevice, AudioMemory> device = match (give found) {
             case Ok(value: d): give d;
-            case Err(error: e): { this.silent(why: e); return; }
+            case Err(error: e): { this.silent(none: e == DeviceError::NoOutput, why: e.message()); return; }
         };
         Result<AudioContext, AudioError> opened = AudioContext.make(options: AudioContextOptions.make(), device: give device);
         AudioContext context = match (give opened) {
             case Ok(value: c): give c;
-            case Err(error: e): { this.silent(why: e); return; }
+            case Err(error: e): { this.silent(none: e == AudioError::NoOutput, why: e.message()); return; }
         };
         GameSounds named = replace(place: ref this.sounds, with: GameSounds.make());
         Result<Speakers, AudioError> made = Speakers.make(sounds: give named, context: give context, said: this.said);
         match (give made) {
             case Ok(value: s): { this.speakers = Optional::Some(value: give s); }
-            case Err(error: e): { this.silent(why: e); }
+            case Err(error: e): { this.silent(none: e == AudioError::NoOutput, why: e.message()); }
         };
     }
 
-    // The game goes on in silence, which is said.
-    fn void silent(AudioError why) {
-        this.said.add(item: match (why) {
-            case NoOutput: "no sound output was found, so the game plays in silence";
-            case _: "the sound output could not be opened, so the game plays in silence: " + why.message();
-        });
+    // The game goes on in silence, which is said: no output was found (`none`), or it could not be opened, for `why`.
+    fn void silent(bool none, const ref string why) {
+        this.said.add(item: none ? "no sound output was found, so the game plays in silence"
+                                 : "the sound output could not be opened, so the game plays in silence: " + why);
     }
 
     public fn void follow(ref SoundFrame into) {
