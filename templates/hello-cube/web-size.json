@@ -522,6 +522,15 @@
       "js": 22276,
       "code": 420811,
       "why": "KYR-15 (docs/design/audio.md § Decided, 2026-12-28): the loop takes a sound player, and a silent game's does nothing: 39 B more, its calls each frame and as the game goes out of sight and back, measured on e855cf2. None of @kama/audio is in it."
+    },
+    {
+      "date": "2026-12-29",
+      "kama": "0.9.1232+g94f35abb",
+      "emcc": "7.0.4",
+      "wasm": 401035,
+      "js": 22234,
+      "code": 423269,
+      "why": "KYR-15 (docs/design/audio.md § Decided, 2026-12-28, the tool's half): 2,458 B more. Content files gain a sounds and a buses section, laid by name over each layer's, with its refusals (NamedRecords, about 11 KB before compression with what readContent gains), and a game built with no sound refuses content that describes one. The world on the heap in the generated run (components.md § Decided, 2026-12-28) is in the same measure. None of @kama/audio is in it."
     }
   ]
 }
