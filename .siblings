@@ -8,8 +8,8 @@
 # 2026-12-13), kama-gpu's third_party/ holding the wgpu-native and DXC a native build takes:
 ../kama-window cosmic-canopy/kama-window 1b1608ab1566ad5027e2663191c2459f388ad0f1
 ../kama-gpu cosmic-canopy/kama-gpu 62e12598ee5cdb1ec1b77496039a775009e8c967
-../kama-graphics cosmic-canopy/kama-graphics 90cba3f4e49106ac8fde06b39a1b2fc45b9f84eb
+../kama-graphics cosmic-canopy/kama-graphics 7bbc2394687d7b58fd0abcf364780b67d35d4dc1
 ../kama-jolt cosmic-canopy/kama-jolt d8eff95c4b6334fd67f4732271e3e5ba69ff3a23
 # The example games, each its own repository, which the gate builds and plays where they are cloned:
-examples/games/fps cosmic-canopy/kyoten-example-fps 54926aa7f93310c105e179e39d71c6fe4da63c3e
+examples/games/fps cosmic-canopy/kyoten-example-fps a7be61ee8ee042c446b6903abc0aa23bff21d51b
 examples/games/vr cosmic-canopy/kyoten-example-vr 394c4c240d6095c219ac415667f3d88b321b893b

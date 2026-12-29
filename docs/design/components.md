@@ -4105,7 +4105,7 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
 
   - **Rejected:** (B) a list of its own, `"added"`, which puts a thing's children in two places at every level; and (C)
     the bigger prefab alone, under which nothing hangs from a part that moves.
-  - **Built** (the 108th session, `719fe61`, the engine's half, and `d4c5ce3`, the tool's), for prefabs and content
+  - **Built** (the 108th session, `bdcd81e`, the engine's half, and `59defe6`, the tool's), for prefabs and content
     layers; a model's parts come with part 4's own reading. `Content.checkChildren` is a pass of its own once every
     record is read, since a base may be read after its variant: `readContent`'s end, and the tool's as it reads the same
     records, so a build and a load refuse in the same words. Each refusal names what is there and where it is from:

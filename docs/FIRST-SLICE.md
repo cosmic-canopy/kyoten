@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-28, the 107th session's end)
+## Where it stands (2026-12-28, the 108th session's end)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -1307,9 +1307,10 @@ laid out c5:
   on, a model, a prefab it starts `from` or a lower content layer, holds `"new": true`. It is not built.
 - **The bump of `@kama/graphics` waits:** its CI on `482d423` (run 84, 52330446928) is green on Linux and Windows, and
   its macOS job met its 180 minutes on its last browser run with no case failed, where `90cba3f`'s took 64. Windows'
-  went from 42 minutes to 48 and Linux's from 25 to 43. **Why macOS's tripled is not known,** its log wanting a
-  sign-in. It is not Basis Universal's transcoder, which `@kama/image` 0.1.4 brings and which was the reason first given
-  here and in `70d0af8`: it compiles for the web in 1.7 s in debug and 2.3 in release (`.scratch/s107-basis.sh`).
+  went from 42 minutes to 48 and Linux's from 25 to 43. **macOS's never finished,** so how long it would have taken, and
+  whether it was slow or stuck, is not known, its log wanting a sign-in (the 108th session, below). It is not Basis
+  Universal's transcoder, which `@kama/image` 0.1.4 brings and which was the reason first given here and in `70d0af8`:
+  it compiles for the web in 1.7 s in debug and 2.3 in release (`.scratch/s107-basis.sh`).
   Its macOS job is given 330 minutes at the owner's word (`70d0af8`). On that push, run 52365779854, Linux is green in
   40 minutes and Windows in 64, and GitHub dropped macOS's for want of a runner.
 - **Checked here before the push:** the engine's 1,883 cases natively, physics_jolt's 72 natively in debug and on wasm in
@@ -1321,9 +1322,26 @@ laid out c5:
   of KR-767's front end speed-up (KY-100), and KY-102, a web build's C compiled one file after another and none kept,
   filed as its KR-782.
 
+**The 108th session** settled `@kama/graphics`' slow macOS job, then built part 4's first two steps:
+- **The macOS job was most likely stuck, not slow.** Run 84 met its 180 minutes and never finished. On the Linux box's
+  `6abb67d`, which stops a run past its bound there, run 52386482622's macOS job is green, its gate whole in 78 minutes
+  where `90cba3f`'s took 62. No leg met its bound, so what held run 84 was not seen again.
+- **That run is red on Windows** in three gate cases of the bound itself, for a run with no `timeout`: msys2's git no
+  longer brings perl, so CI's found a native Windows one, which has no `setpgrp`. No leg is changed, since Windows has
+  `timeout`. CI's list now names msys2's `perl`, with which the four cases pass here (kama-graphics `1955725`).
+- **`"new": true` on a child a record adds to something it builds on is built** (question 57; components.md § Decided,
+  2026-12-28, its built entry, with four things settled as it was built for the owner to object to). A misspelled child
+  is refused at build and at load, in one set of words, naming the children that are there.
+- **`@kama/graphics` is at its 0.2.0,** `7bbc239`, which has GFX-25's node tree. kyoten's code needed no change.
+- **Web code:** the hello cube's is 420,319 B, 4,351 B of its growth the check and 5,825 the bump. fps's is 1,089,638 B,
+  4,063 B the check and 113,704 the bump: the loader reads KTX2 since 0.2.0 and links its transcoder, 97 KB
+  (rendering.md § Decided, 2026-12-27), which fps carries unused until step 14 draws textures.
+- **Checked here before the push,** natively in debug, on the bump: the engine's 1,918 cases, physics_jolt's 72, every
+  native fixture of the tool's, 943 cases (`worlds`' run again alone, kama having run out of memory building it beside
+  another), `kyoten check` on the engine, and vr's check. The browser and release legs are CI's.
+
 **Next:**
-- **First, CI's run on the 107th session's push, 52373438377** on `319b56a`. A red one is fixed first. At the session's
-  end it was running, nothing failed, macOS's parts 1 and 2 dropped for want of a runner and its part 3 running.
+- **First, CI's run on the 108th session's push.** A red one is fixed first.
 - **macOS's parts 1 and 2 have still to run as the gate is now:** GitHub has given part 1 no runner since the gate was
   shortened, and part 2 none since fps's page became a unit of its own. Part 3 was green once, in 75 minutes, and was
   dropped with them on KYR-94's run. The next push that is not docs alone runs them, or the owner's Mac does,
@@ -1345,19 +1363,10 @@ laid out c5:
 - **KYR-10's part 4,** a model placed whole: `"model": <path>`, its nodes that entity's children, laid over by name, and
   records saying its collision (`collide`; components.md and physics.md § Decided, 2026-12-19 and 2026-12-28). Edge
   removal and the nodes read with no GPU are built. **In this order:**
-  1. **`"new": true` on a child a record adds to something** (question 57, components.md § Decided, 2026-12-28), which a
-     variant's and a higher layer's children need with no model: the content layer's reading
-     (`engine/src/content/stack.kama`) and the tool's (`tools/kyoten/src/records.kama`'s `expand`), each refusal red
-     first. A child is held to what is underneath once every record is read, since its base may be read after it, so the
-     check is a pass of its own and not `addChildren`'s. The engine's case "a variant adds a child of its own" gains the
-     mark;
-  2. **`@kama/graphics` moved to `70d0af8`** or later, which has its GFX-25: `.siblings`, the locks (`@kama/image` 0.1.4
-     comes with it), and the hello cube's and fps's web sizes. Nothing holds it now: its CI is green on Linux and
-     Windows, and its browser legs ran here whole at `3c96c60`. Its CI file's comment gives the transcoder as the reason
-     for macOS's longer limit, which is wrong, and is put right with the next push there;
-  3. **the engine's half and the tool's,** `door#2` with them, on `GLTFDocument.nodes()`, held with its cases to a file
-     whose parts repeat a name, have none and hold a `/`;
-  4. **its collision,** `collide`, one body with a shape a part (physics.md § Decided, 2026-12-28, question 55).
+  1. **the engine's half and the tool's,** `door#2` with them, on `GLTFDocument.nodes()`, held with its cases to a file
+     whose parts repeat a name, have none and hold a `/`. A part a record adds to is held by `Content.checkChildren`
+     (`engine/src/content/stack.kama`), as a prefab's child is since the 108th session;
+  2. **its collision,** `collide`, one body with a shape a part (physics.md § Decided, 2026-12-28, question 55).
 - **What the code said of part 4:**
   - a record's child is a lowerCamel identifier (`tools/kyoten/src/records.kama`'s `expand`), and a part's name
     (`Crate.001`, `Left wheel`, `door#2`) is not, so a child beside `model` is held to the file's names instead;
@@ -8417,8 +8426,10 @@ commit:
 - **Next here,** each the owner's first where it is a decision:
   1. **CI's 52386482622 on kama-graphics `6abb67d`,** the first bounded run on macOS, which had a machine for it. **Read
      each job, not the run:** GitHub drops a macOS job 15 minutes in while the run still says in progress.
-     - Its macOS job's length and the seconds each page took say whether `70d0af8`'s 330 minutes can go back to 180. A
-       leg stopped at its bound (status 124) was stuck: its last lines say where, and a Mac repeats it.
+     - **Read by the Windows box** (the 108th session): macOS green, its gate whole in 78 minutes and no leg stopped at
+       its bound, so `70d0af8`'s 330 minutes can go back to 180, with `ci.yml`'s comment held here. Linux green in 49.
+       Windows red in three of `boundedFor`'s own cases, fixed by msys2's `perl` in CI's list (`1955725`), which the
+       same cases want in the other three packages' CI (2, below).
      - **Held on this machine, to be pushed:** kyoten's one commit, this record, which the owner left to this session's
        first push, docs alone; and kama-graphics' two above `7bbc239`, for the next push there that is not docs alone,
        since a workflow's change starts a run: `ci.yml`'s comment without its wrong reason, and in CHANGELOG what a
