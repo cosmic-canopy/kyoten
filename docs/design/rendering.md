@@ -8368,3 +8368,128 @@ the chat that day.
     - The cube's web code is 2,851 B more. The window's frame at a new size runs natively on Windows alone.
     - Of 33 mutations 31 are caught, three of them after the cases were sharpened, the last by the window's textures
       held to the byte on the web; the other two change nothing a count of what is held can see.
+- **2026-12-28, the owner: GFX-2's third part, the scale, and its order** ("Bounds, then culling (Recommended)"; asked
+  as the Linux box's next session began, the first of the two questions FIRST-SLICE's Next held for the owner). A flat
+  scene's instances are each drawn by a draw of their own, in their slots' order, with nothing left out, sorted or
+  merged: 10,000 instances of one box are 20,000 draws, 11 to 12 ms a frame, about 10 of it the CPU's (2026-12-03,
+  GFX-21's part 5).
+  - **Decided:** the Linux box begins step 15's half in the packages now, beside the Windows box's part 4 and step 14,
+    in this order:
+    1. a geometry's bounds, then frustum culling on the CPU;
+    2. automatic instancing, the draws sorted and a geometry and a material in common drawn as one, with
+       `InstancedMesh`;
+    3. `@kama/gpu`'s GPU-6 and GPU-7, recommended as one release, asked when it is reached;
+    4. GPU time per pass and the renderer's statistics;
+    5. `BatchedMesh` and render bundles.
+  - **Why:** the first two need `@kama/graphics` alone. kama-graphics' CI takes `@kama/gpu` from the registry, so a
+    commit built on GPU-6 or GPU-7 is red there until the owner publishes from the Mac, and both rows in one release
+    are one publish. The first two also follow the order a frame runs in, what is gathered, then left out, then sorted,
+    then merged, so each step's cases stand on the one before.
+  - **What it gives up:** instancing is what moves the measured number, and it comes second. Culling leaves that probe
+    as it is, all 10,000 boxes being in view. What bundles and `BatchedMesh` save is measured once instancing has
+    merged what repeats.
+  - **Set aside:** instancing first; GPU time per pass first, the measurement before what it measures; bundles and
+    `BatchedMesh` first.
+- **2026-12-28, the owner: what a view tests to tell whether an instance is in view** ("sounds like option 1 but we may
+  need to test this out later to make sure it is the optimal option?", option 1 being the world box and then the mesh's
+  own; asked before any code, GFX-2's third part). To leave out what a camera cannot see, a renderer tests a simple
+  shape round each mesh against the six planes of the camera's view. A looser shape is cheaper to test and draws more
+  that is out of view. A wall 50 m long and 0.2 m thick shows the three: a sphere round it is 50 m across; a box lined
+  up with the world's axes is tight while the wall runs along one and about 35 m by 35 m once it is turned 45°; and the
+  mesh's own box, turned with it, stays 50 m by 0.2 m.
+  - **Decided:** two tests in turn, on the CPU.
+    1. **A box lined up with the world's axes, kept for each instance** in an array of its own, made again when the
+       instance moves or its geometry's bounds change, and tested for every instance.
+    2. **The mesh's own box turned by the instance's matrix,** tested for those the first leaves.
+  - **The shape is the renderer's own:** no API names it, so it changes with no break. **Both tests are measured as
+    they are built,** at 10⁴ and 10⁵ instances, and the second stays only if it saves more than it costs (the owner's
+    "we may need to test this out").
+  - **Why the first:** it is how the engines read run the test. The test reads 24 bytes an instance, where a test
+    worked from each instance's matrix reads its 192-byte record and the geometry behind it.
+    - Godot `b729a56` keeps `InstanceBounds`, six numbers an instance: "Efficiently store instance bounds. Because
+      bounds checking is performed first, keep it separated from data." Its test: "This is not a full SAT check and the
+      possibility of false positives exist, but the tradeoff vs performance is still very good"
+      (`servers/rendering/renderer_scene_cull.h:202-220`). The box is made when the instance is updated,
+      `p_instance->transformed_aabb = new_aabb` (`renderer_scene_cull.cpp:1736-1737`).
+    - Filament `e617d5e` keeps each renderable's `WORLD_AABB_CENTER` and `WORLD_AABB_EXTENT` in arrays, the extent
+      `abs(shaderWorldRotation) * aabb.halfExtent` (`filament/src/details/Scene.cpp:279-280, 323-329`), and its culler
+      tests several at once against the six planes (`filament/src/Culler.cpp:44-178`).
+    - Unity's `Renderer.bounds` is "the axis-aligned bounding box fully enclosing the object in world space"
+      (docs.unity.com, 6000.7's script reference).
+  - **Why the second:** an instance the first test leaves costs two draws, about 1 µs of the CPU by this library's own
+    measurement, and the second test is estimated at tens of nanoseconds, to be measured. It is also the shape the
+    rungs above test, so a scene draws the same on every rung: Bevy `0c53517`'s compute pass reads each mesh's
+    `aabb_center` and `aabb_half_extents` and its matrix, "Do an OBB-based frustum cull"
+    (`crates/bevy_pbr/src/render/mesh_preprocess.wesl:204-209`), with no sphere.
+  - **The two together are this library's:** the first is Godot's and Filament's, the second Bevy's, and no engine
+    read does both on the CPU.
+  - **What was first recommended, and why not:** the sphere and then the mesh's own box, nothing kept for an instance,
+    as Bevy's CPU path, which makes the sphere from the box and the matrix each frame, "Do quick sphere-based frustum
+    culling", then "Do aabb-based frustum culling" (`crates/bevy_camera/src/visibility/mod.rs:832-845`). The owner
+    asked: "what is the state of the art best production answer? ... Is A the best answer?" It is not, as it was put:
+    it reads every instance's whole record each frame for each view, where the engines above test an array kept for
+    the purpose.
+  - **Rejected:**
+    - the world box alone, as Godot, Filament and Unity: the simplest, and proven. A long mesh turned off the axes is
+      drawn while out of view. It is what remains if the second test does not pay;
+    - the sphere alone, as three.js r187 `7e89746`: the geometry's sphere moved by the object's matrix, its radius
+      times the largest of the matrix's three scales (`src/math/Frustum.js:146-164`, `src/math/Sphere.js:264-267`).
+  - **The sphere is not used to cull.** A geometry offers one beside its box all the same, as three.js's does, for a
+    program to read.
+  - **The rungs above stay as planned** (the owner: "are we planning on offering the GPU solution in the future as
+    well?"). Area 4's ladder of 2026-11-11 holds: two-phase occlusion on a depth pyramid in compute, then frustum
+    culling in compute, then frustum culling on the CPU. This is the last, the one every device takes, and what it
+    measures is what the two above are measured against. They come with the GPU-driven draws (`@kama/graphics`' GFX-7
+    and GFX-11).
+  - **Settled with it, for the owner to object to:**
+    - **Each instance has a switch, on by default,** `frustumCulled`, three.js's name: "When set to `true`, the 3D
+      object is honored by view frustum culling" (`src/core/Object3D.js:310-315`). Bevy has `NoFrustumCulling`, Godot
+      `instance_set_ignore_culling`, and Filament `culling(bool)`, "Controls frustum culling, true by default"
+      (`filament/include/filament/RenderableManager.h:388-393`).
+    - **An instance out of view is uploaded and compiled all the same,** so turning the camera stalls nothing.
+    - **The far plane is tested where a view has one.** A view made `withInfiniteFar` has five planes.
+    - **A view tests in its own cell's space,** as its shader's world space is, so an instance far from the origin is
+      left out as exactly as one near it.
+  - **Unreal was not read:** its source is not public.
+- **2026-12-28, the owner: a geometry's bounds are kept right by the library** ("is option 1 the production answer?
+  sounds good from what I can tell so far", option 1 being automatic; it is, as below). A geometry's bounds are made
+  from its positions. Where a program changes the positions and the bounds stay as they were, a mesh is left out while
+  it is in view, with no error.
+  - **Decided:** a geometry's bounds are made the first time something asks for them, and made again after its
+    positions change, which the geometry already counts. A program may set its own, which then stay until it clears
+    them, for a material that moves the vertices in its shader.
+  - What the peers do, each read at source:
+    - **Kept right by the engine.** Bevy `0c53517`: `calculate_bounds` "Computes and adds an [`Aabb`] component to
+      entities with a [`Mesh3d`] component and without a [`NoFrustumCulling`] component", and makes it again where the
+      mesh changed, `Or<(AssetChanged<Mesh3d>, Changed<Mesh3d>)>`; `NoAutoAabb` keeps a program's own: "Add this
+      component to an entity to prevent its `AABB` from being automatically recomputed"
+      (`crates/bevy_camera/src/visibility/mod.rs:551-600`). Godot `b729a56` reads the mesh's box from its storage
+      whenever the instance is updated, `mesh_get_aabb`, or the instance's `custom_aabb` where it has one, grown by its
+      `extra_margin` (`servers/rendering/renderer_scene_cull.cpp:2029-2090`).
+    - **Left to the program after an edit.** three.js r187: "The bounding box is not computed by the engine; it must be
+      computed by your app. You may need to recompute the bounding box if the geometry vertices are modified", and of
+      the sphere, "The engine automatically computes the bounding sphere when it is needed, e.g., for ray casting or
+      view frustum culling. You may need to recompute the bounding sphere if the geometry vertices are modified"
+      (`src/core/BufferGeometry.js:639-641, 714-716`). Unity's `Mesh.RecalculateBounds`: "After modifying vertices you
+      should call this function to ensure the bounding volume is correct", though assigning `triangles` "automatically
+      recalculates the bounding volume". Unity's renderer takes a program's own: "You can override the default bounding
+      box by setting your own world space bounding box. This is mostly useful when the renderer uses a shader that does
+      custom vertex deformations".
+    - **The program's alone.** Filament `e617d5e`: "This is an object-space AABB used for frustum culling. For skinning
+      and morphing, this should encompass all possible vertex positions. It is mandatory unless culling is disabled for
+      the renderable" (`filament/include/filament/RenderableManager.h:314-322`).
+  - **Why:** every property pair of this library marks its owner changed, so bounds that lag their positions cannot be
+    written. The other way fails with no word: a mesh that is not there.
+  - **Rejected:** made once and made again only when the program asks, as three.js and Unity.
+  - **Settled with it, for the owner to object to:**
+    - **A glTF geometry's bounds are made from its positions as loaded,** not from the file's `min` and `max`, which a
+      file may have wrong: the loader already names one that does, `ACCESSOR_MIN_MISMATCH` and
+      `ACCESSOR_MAX_MISMATCH`. The loaders read take the file's: three.js r187's `computeBounds`,
+      `const min = accessor.min` (`examples/jsm/loaders/GLTFLoader.js:4825-4826`); Bevy's `position_bounds`, "The
+      primitive's `POSITION` bounds in the units of its loaded positions", through gltf-rs's `bounding_box()`, which
+      was not read (`crates/bevy_gltf/src/vertex_attributes.rs:424-443`); and Filament's gltfio, "Per the spec, glTF
+      models must have valid mix / max annotations for position attributes. If desired, clients can call
+      \"recomputeBoundingBoxes()\"" (`libs/gltfio/src/AssetLoader.cpp:1046-1056`).
+    - **A program's own bounds are the geometry's,** as three.js's are. A margin for one instance, as Godot's
+      `extra_cull_margin`, joins when a program asks.
+    - **The names are three.js's,** `boundingBox()` and `boundingSphere()`.
