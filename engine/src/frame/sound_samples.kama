@@ -1,0 +1,43 @@
+// kyoten::frame::SoundSamples — a sound file read: its samples, as plain data the frame hands the player (audio.md
+// § Decided, 2026-12-28). A sound's record names its files by path, and each is this kind.
+//
+// - **Read outside the simulation's fence,** on the loader's thread natively, by `kyoten::audio`'s reader through the
+//   package's decoder, and moved from there to the player's buffer with no copy: the world hands it over once
+//   (`SoundFrame`), and keeps none of it, since no processor reads a sound's samples.
+// - **At the file's own rate,** converted as it plays: a sound recorded at 44,100 Hz is held as it was written.
+// - **Channel after channel,** each channel's frames together, as Web Audio's `AudioBuffer` and the package hold them.
+
+import { AssetKind, std::collections::DynamicArray, std::memory::replace };
+
+export { SoundSamples };
+
+type resource SoundSamples implements AssetKind<This>, Sendable {
+    int32 channelCount = 0;
+    float32 rate = 0.0;
+    DynamicArray<float32> planes = DynamicArray.empty();
+
+    // The files it reads: a WAV, the package's first decoder.
+    public comptime string extensions = "wav";
+
+    // `channels` channels at `sampleRate` frames a second, their samples in `samples`, channel after channel.
+    public ctor of(DynamicArray<float32> samples, int32 channels, float32 sampleRate) {
+        this.planes = give samples;
+        this.channelCount = channels;
+        this.rate = sampleRate;
+    }
+
+    // No samples: what is left where they were taken from.
+    public ctor none() { }
+
+    public const fn int32 channels() { return this.channelCount; }
+    public const fn float32 sampleRate() { return this.rate; }
+    // How long it is, in frames: each channel's samples.
+    public const fn isize frames() { return this.channelCount > 0 ? this.planes.length() / cast<isize>(this.channelCount) : 0; }
+    // Every channel's samples, channel after channel.
+    public const fn const ref DynamicArray<float32> samples() { return this.planes; }
+    // Its samples taken out, none left.
+    public fn DynamicArray<float32> takeSamples() {
+        DynamicArray<float32> none = DynamicArray.empty();
+        return replace(place: ref this.planes, with: give none);
+    }
+}

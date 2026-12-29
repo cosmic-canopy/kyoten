@@ -1,0 +1,170 @@
+// kyoten::frame::SoundFrame — what is heard this frame (audio.md § Decided, 2026-12-28): the sounds asked for since the
+// last, where each thing that sounds is, where the listener is, and the sound files that came in. The loop owns one and
+// reuses it, as it does the `RenderFrame`: the player lists the entities its sounds follow, the world fills in the rest
+// after its extract, and the player plays it.
+//
+// - **It is plain data that names no audio library,** so a game with no sound links none, and a test reads what a frame
+//   would play with nothing to play it on.
+// - **Each sound asked for comes once, in the queue's order** (`takeAsked`), from every step the frame ran, and none from
+//   a frame that ran none.
+// - **A sound on an entity follows it.** The player lists each entity a sound of its own is on (`follow`), `takeAsked`
+//   lists each one a sound was asked for on, and the world answers for each where it is this frame (`place`). One the
+//   world leaves unplaced has left it.
+// - **A place comes with its velocity,** in metres a second along the world's axes, which the world works out from its
+//   steps, a teleport's none, so a sound's pitch and level may follow how fast it passes.
+// - **Places keep their zones,** and the player measures each from one near the listener's, as each view does from its
+//   camera's, so a sound far from the origin keeps float32's precision. The frame carries the world's zone size, which
+//   the world writes each frame, as the render list does.
+// - **A sound file is handed over once,** its samples moved, not copied, at its file's slot, with the first frame after it
+//   came in; the world keeps none of them.
+
+import { std::collections::DynamicArray, std::memory::replace, std::math::F32Vec3, Handle, Pose, WorldPlace, AskedSound, SoundAt,
+         SoundQueue, SoundSamples };
+
+export { SoundFrame, SoundPlace, ListenerPlace, ArrivedSound };
+
+// Where a thing that sounds is this frame, and how fast it moves.
+type value SoundPlace {
+    public WorldPlace place;
+    public F32Vec3 velocity;
+
+    public ctor of(WorldPlace place, F32Vec3 velocity) {
+        this.place = place;
+        this.velocity = velocity;
+    }
+
+    // At `place`, not moving.
+    public ctor still(WorldPlace place) {
+        this.place = place;
+        this.velocity = F32Vec3.zero();
+    }
+}
+
+// Where the listener is this frame and which way it faces, along its -Z with its head along its +Y, and how fast it
+// moves.
+type value ListenerPlace {
+    public Pose pose;
+    public F32Vec3 velocity;
+
+    public ctor of(Pose pose, F32Vec3 velocity) {
+        this.pose = pose;
+        this.velocity = velocity;
+    }
+}
+
+// An entity a sound is on, and where the world says it is, or none for one that has left.
+type value Followed {
+    public Handle entity;
+    public Optional<SoundPlace> at;
+
+    public ctor of(Handle entity) {
+        this.entity = entity;
+        this.at = Optional::None;
+    }
+}
+
+// A sound file for the player to take, at its slot.
+type resource ArrivedSound implements Sendable {
+    uint32 at = 0;
+    SoundSamples held;
+
+    friend SoundFrame[held];
+
+    public ctor of(uint32 slot, SoundSamples samples) {
+        this.at = slot;
+        this.held = give samples;
+    }
+
+    public const fn uint32 slot() { return this.at; }
+    public const fn const ref SoundSamples samples() { return this.held; }
+}
+
+type resource SoundFrame {
+    DynamicArray<AskedSound> askedList = DynamicArray.empty();
+    // For each sound asked for, where the entity it is on is in `followedList`, or -1 for one on none.
+    DynamicArray<isize> askedOn = DynamicArray.empty();
+    DynamicArray<Followed> followedList = DynamicArray.empty();
+    DynamicArray<ArrivedSound> arrivedList = DynamicArray.empty();
+    Optional<ListenerPlace> ears = Optional::None;
+    int32 zoneMetres = 0;
+    int32 lost = 0;
+
+    public ctor make() { }
+
+    // Emptied for this frame, its lists' buffers kept.
+    public fn void begin() {
+        this.askedList.clear();
+        this.askedOn.clear();
+        this.followedList.clear();
+        this.arrivedList.clear();
+        this.ears = Optional::None;
+        this.lost = 0;
+    }
+
+    // The player's: a sound of its own is on `entity`, which the world places. It answers where in the list, for
+    // `followedAt` once the world has.
+    public fn isize follow(Handle entity) {
+        this.followedList.add(item: Followed.of(entity: entity));
+        return this.followedList.length() - 1;
+    }
+
+    // The world's: every sound `queue` settled since a frame last took them, in its order, and the queue left empty.
+    public fn void takeAsked(ref SoundQueue queue) {
+        isize i = 0;
+        while (i < queue.count()) {
+            AskedSound a = queue.soundAt(index: i);
+            isize on = match (a.at) { case Entity(entity: e): this.follow(entity: e); case _: -1; };
+            this.askedList.add(item: a);
+            this.askedOn.add(item: on);
+            i = i + 1;
+        }
+        this.lost = this.lost + queue.dropped();
+        queue.clear();
+    }
+
+    // The world's: the entity at `index` of the followed is `at`.
+    public fn void place(isize index, SoundPlace at) { this.followedList[index].at = Optional::Some(value: at); }
+    // The world's: its zones are `metres` across.
+    public fn void setZoneSize(int32 metres) { this.zoneMetres = metres; }
+    // The world's: the listener is `at`.
+    public fn void listenFrom(ListenerPlace at) { this.ears = Optional::Some(value: at); }
+    // The world's: a sound file for the player to take, at its slot.
+    public fn void addArrived(uint32 slot, SoundSamples samples) {
+        this.arrivedList.add(item: ArrivedSound.of(slot: slot, samples: give samples));
+    }
+
+    public const fn isize followedCount() { return this.followedList.length(); }
+    public const fn Handle followedEntity(isize index) { return this.followedList[index].entity; }
+    // Where the entity at `index` of the followed is, or none for one that has left the world.
+    public const fn Optional<SoundPlace> followedAt(isize index) { return this.followedList[index].at; }
+
+    public const fn isize askedCount() { return this.askedList.length(); }
+    // Sound `index` asked for: which, where and in which step.
+    public const fn AskedSound askedAt(isize index) { return this.askedList[index]; }
+    // Where sound `index` is played: the place it was asked for at, not moving, or where the entity it is on is. None for
+    // one with no place, and for one whose entity has left the world.
+    public const fn Optional<SoundPlace> placeOf(isize index) {
+        AskedSound a = this.askedList[index];
+        return match (a.at) {
+            case Place(place: p): Optional::Some(value: SoundPlace.still(place: p));
+            case Entity(entity: _): this.followedAt(index: this.askedOn[index]);
+            case Unplaced: Optional::None;
+        };
+    }
+
+    // How many metres across a zone is, 0 until the world has said.
+    public const fn int32 zoneSize() { return this.zoneMetres; }
+    // The listener, or none in a world with nothing to hear from.
+    public const fn Optional<ListenerPlace> listener() { return this.ears; }
+
+    public const fn isize arrivedCount() { return this.arrivedList.length(); }
+    public const fn uint32 arrivedSlotAt(isize index) { return this.arrivedList[index].slot(); }
+    public const fn const ref SoundSamples arrivedAt(isize index) { return this.arrivedList[index].samples(); }
+    // The file at `index` taken out, none of its samples left, so they move on with no copy.
+    public fn SoundSamples takeArrived(isize index) {
+        return replace(place: ref this.arrivedList[index].held, with: SoundSamples.none());
+    }
+
+    // How many sounds asked for since the last frame found no room in the queue.
+    public const fn int32 dropped() { return this.lost; }
+}

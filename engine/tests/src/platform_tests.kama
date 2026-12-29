@@ -17,7 +17,7 @@ import { Tally, std::app::Lifecycle, std::collections::DynamicArray, std::memory
          window::PadAxis, window::Gamepad, kyoten::frame::Requests, kyoten::frame::DrawnView, std::math::F32Vec3, window::Size,
          kyoten::frame::CursorMode, kyoten::platform::CursorAsk, kyoten::platform::askCursor, kyoten::platform::windowMode,
          window::CursorMode as WindowCursor, modeWord, kyoten::input::Binder, binderFor, spelled, kyoten::frame::Digital,
-         kyoten::frame::RenderFrame, kyoten::frame::FrameTime, kyoten::frame::DrawnLight, kyoten::frame::Handle,
+         kyoten::frame::RenderFrame, kyoten::frame::SoundFrame, kyoten::frame::FrameTime, kyoten::frame::DrawnLight, kyoten::frame::Handle,
          kyoten::frame::Pose, kyoten::frame::Light, kyoten::frame::FileArrival, kyoten::frame::FileAsk, kyoten::frame::FileRead,
          kyoten::frame::AnswerReader, kyoten::frame::FileReader, kyoten::frame::FileWant, std::collections::SortedMap, std::collections::Deque, std::memory::Owned, std::memory::replace };
 
@@ -383,6 +383,7 @@ type resource Counter implements World {
         into.addLight(entry: DrawnLight.of(entity: Handle.of(slot: 0, generation: 0), pose: Pose.identity(),
                                            light: Light.default(), entered: true));
     }
+    public fn void sounds(ref SoundFrame into, const ref FrameTime at) { }
 }
 
 // Records the samples the loop hands it into the log; its hand-offs are empty.
@@ -445,6 +446,7 @@ type resource Recorder implements World {
         into.askCursor(player: 1, mode: this.log.deref().cursorOf(player: 1));
     }
     public fn void extract(ref RenderFrame into, const ref FrameTime at) { }
+    public fn void sounds(ref SoundFrame into, const ref FrameTime at) { }
 }
 
 fn void expectCount(ref Tally t, const ref string name, int64 got, int64 want) {

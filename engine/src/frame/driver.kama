@@ -29,7 +29,7 @@
 //   render time").
 
 import { std::collections::Deque, std::collections::DynamicArray, std::memory::Owned, FileRead, Time, Clock, Owed, Handoff, Sample, Requests, DrawnView, CursorMode,
-         RenderFrame, FrameTime, FileAsk };
+         RenderFrame, SoundFrame, FrameTime, FileAsk };
 
 export { World, InputSource, step, frame, waitingFrame };
 
@@ -49,6 +49,11 @@ type contract World for value, resource {
     // `into` is whole, each placed as blended at `at`, and the `Environment` when it changed. The loop calls it after
     // Output, and hands the list to the platform.
     fn void extract(ref RenderFrame into, const ref FrameTime at);
+    // What is heard this frame, into `into`, at the frame's time `at` (audio.md § Decided, 2026-12-28): each sound asked
+    // for since the last, where each entity it lists is, blended at `at`, one that has left the world not placed, where
+    // the listener is, and each sound file that came in, handed over once. The loop calls it after `extract`, the
+    // player's own entities listed already, and hands the frame to the player.
+    fn void sounds(ref SoundFrame into, const ref FrameTime at);
     // A file the platform checked and read, at `slot`, handed in between frames (content-delivery-tool.md § Decided,
     // 2026-12-20, question 23): each of `reads`, one for each kind that wanted it, landed and held in its kind's store,
     // and none for a file only others name (2026-12-26, question 51). What each read read past goes into `notices`, and

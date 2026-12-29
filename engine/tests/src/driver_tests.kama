@@ -9,7 +9,7 @@ import {
     kyoten::frame::World, kyoten::frame::Time, kyoten::frame::Clock, kyoten::frame::Owed, kyoten::frame::TimeScale,
     kyoten::frame::step, kyoten::frame::frame, kyoten::frame::waitingFrame, kyoten::frame::InputSource, kyoten::frame::Handoff, kyoten::frame::Sample,
     kyoten::frame::ActionList, kyoten::frame::FileRead, std::memory::Owned,
-    kyoten::frame::Requests, kyoten::frame::DrawnView, kyoten::frame::CursorMode, kyoten::frame::RenderFrame,
+    kyoten::frame::Requests, kyoten::frame::DrawnView, kyoten::frame::CursorMode, kyoten::frame::RenderFrame, kyoten::frame::SoundFrame,
     kyoten::frame::FrameTime, kyoten::frame::FileAsk, std::collections::Deque,
 };
 
@@ -68,6 +68,7 @@ type resource Recorder implements World {
     // It asks nothing of its devices.
     public fn void requests(ref Requests into) { into.reset(players: 1); }
     public fn void extract(ref RenderFrame into, const ref FrameTime at) { }
+    public fn void sounds(ref SoundFrame into, const ref FrameTime at) { }
     // It names no file, and makes no tree.
     public fn void arrived(uint32 slot, DynamicArray<Owned<FileRead>> reads, ref DynamicArray<string> notices,
                            ref DynamicArray<string> refusals) { }

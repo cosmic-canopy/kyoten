@@ -2382,6 +2382,7 @@ fn ImportSet worldImports(const ref string game, const ref DynamicArray<Family> 
     imports.add(path: inRoot(game: game, name: extractPass()));
     imports.add(path: "kyoten::frame::Requests");
     imports.add(path: "kyoten::frame::RenderFrame");
+    imports.add(path: "kyoten::frame::SoundFrame");
     imports.add(path: "kyoten::frame::FrameTime");
     imports.add(path: "kyoten::world::ColumnStamp");
     imports.add(path: "kyoten::world::ZoneGrid");
@@ -2689,6 +2690,9 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
     string renderListType = imports.nameOf(path: "kyoten::frame::RenderFrame");
     t = t + "    public fn void extract(ref " + renderListType + " into, const ref " + frameTime + " at) { " + extractPass()
         + "(w: this, into: into, at: at); }\n";
+    // Empty until the tool reads a game's sounds (KYR-15): none names one yet.
+    t = t + "    // What is heard this frame: the game names no sound.\n";
+    t = t + "    public fn void sounds(ref " + imports.nameOf(path: "kyoten::frame::SoundFrame") + " into, const ref " + frameTime + " at) { }\n";
     t = t + storeMethods(s: s, imports: imports);
     if (reserving.length() > 0) {
         t = t + "\n    // A handle for an entity whose row is made later, as a tree whose rows hold `Handle` fields reserves each of its\n";

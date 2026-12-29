@@ -1,0 +1,134 @@
+// kyoten::frame's `SoundFrame` (audio.md § Decided, 2026-12-28): each sound asked for once, in the queue's order; an entity
+// a sound is on listed for the world to place, one it leaves unplaced having left; the listener; and each sound file
+// handed over once, its samples moved.
+
+import { std::collections::DynamicArray, std::math::F32Vec3, std::math::F32Quat, Tally, kyoten::frame::Handle, kyoten::frame::SoundId,
+         kyoten::frame::PlaySound, kyoten::frame::SoundQueue, kyoten::frame::AskedSound, kyoten::frame::SoundFrame,
+         kyoten::frame::SoundPlace, kyoten::frame::ListenerPlace, kyoten::frame::SoundSamples, kyoten::frame::WorldPlace,
+         kyoten::frame::RelativePlace, kyoten::frame::ZoneCoord, kyoten::frame::Pose };
+
+export { soundFrameTests };
+
+fn Handle h(uint32 slot) { return Handle.of(slot: slot, generation: 0); }
+fn SoundId id(uint32 slot) { return SoundId.at(slot: slot); }
+fn WorldPlace at(int32 zone, float32 x) {
+    return WorldPlace.make(zone: ZoneCoord.of(x: zone, y: 0, z: 0),
+                           own: RelativePlace.of(position: F32Vec3.of(x: x, y: 0.0, z: 0.0), rotation: F32Quat.identity(), scale: F32Vec3.one()));
+}
+
+// A place as text, `zone,x`, with its velocity along x where it moves, `zone,x+v`, or `-` for none.
+fn string placed(Optional<SoundPlace> p) {
+    match (p) {
+        case Some(value: s): {
+            int32 zone = s.place.zone().x;
+            float32 x = s.place.position().x;
+            float32 v = s.velocity.x;
+            return v == 0.0 ? "${zone},${x}" : "${zone},${x}+${v}";
+        }
+        case None: { return "-"; }
+    };
+}
+
+// The sounds a frame plays, `slot@place#step`.
+fn string plays(const ref SoundFrame f) {
+    string made = "";
+    isize i = 0;
+    while (i < f.askedCount()) {
+        AskedSound a = f.askedAt(index: i);
+        uint32 slot = a.sound.slot();
+        int64 step = a.step;
+        string where = placed(p: f.placeOf(index: i));
+        made = made + "${slot}@${where}#${step} ";
+        i = i + 1;
+    }
+    return made;
+}
+
+fn void same(ref Tally t, const ref string name, const ref string got, const ref string want) {
+    t.verdict(name: name, why: got == want ? "" : "got `${got}`, want `${want}`");
+}
+
+fn void askedCases(ref Tally t) {
+    SoundQueue q = SoundQueue.make(capacity: 3);
+    q.from(sender: h(slot: 1));
+    { PlaySound s = q; s.addOn(sound: id(slot: 4), entity: h(slot: 9)); s.add(sound: id(slot: 3), at: at(zone: 2, x: 1.5)); }
+    q.settle(step: 7);
+    q.from(sender: h(slot: 1));
+    { PlaySound s = q; s.addUnplaced(sound: id(slot: 6)); s.addOn(sound: id(slot: 5), entity: h(slot: 8)); }
+    q.settle(step: 8);
+
+    SoundFrame f = SoundFrame.make();
+    f.begin();
+    isize own = f.follow(entity: h(slot: 2));
+    f.takeAsked(queue: q);
+    string follows = "";
+    isize i = 0;
+    while (i < f.followedCount()) {
+        uint32 slot = f.followedEntity(index: i).slot();
+        follows = follows + "${slot} ";
+        i = i + 1;
+    }
+    same(t: t, name: "SoundFrame: the entities the player's sounds are on, then those a sound was asked for on, are listed for the world to place",
+         got: follows, want: "2 9 ");
+    f.place(index: 0, at: SoundPlace.still(place: at(zone: 0, x: 4.0)));
+    f.place(index: 1, at: SoundPlace.of(place: at(zone: 1, x: 2.5), velocity: F32Vec3.of(x: 3.0, y: 0.0, z: 0.0)));
+    same(t: t, name: "SoundFrame: each sound asked for comes in the queue's order, one on an entity where the world says it is, moving as it does",
+         got: plays(f: f), want: "4@1,2.5+3#7 3@2,1.5#7 6@-#8 ");
+    same(t: t, name: "SoundFrame: the player's own is answered where it listed it", got: placed(p: f.followedAt(index: own)), want: "0,4");
+    int32 lost = f.dropped();
+    isize left = q.count();
+    int32 owed = q.dropped();
+    t.verdict(name: "SoundFrame: the queue is left empty, and a sound it had no room for is counted in the frame",
+              why: lost == 1 && left == 0 && owed == 0 ? "" : "${lost} lost, ${left} left in the queue, ${owed} still counted there");
+
+    // The next frame: a step asked for one on an entity that has left, and nothing else is left over.
+    f.begin();
+    q.from(sender: h(slot: 1));
+    { PlaySound s = q; s.addOn(sound: id(slot: 4), entity: h(slot: 9)); }
+    q.settle(step: 9);
+    f.takeAsked(queue: q);
+    same(t: t, name: "SoundFrame: begun again it holds the new frame's alone, and a sound on an entity the world does not place has none",
+         got: plays(f: f), want: "4@-#9 ");
+    int32 again = f.dropped();
+    bool deaf = f.listener().isNone();
+    t.verdict(name: "SoundFrame: begun again, no drop is counted and there is no listener until the world says where", why: again == 0 && deaf ? "" : "${again} drops");
+}
+
+unsafe fn void handedCases(ref Tally t) {
+    SoundFrame f = SoundFrame.make();
+    f.listenFrom(at: ListenerPlace.of(pose: Pose.of(zone: ZoneCoord.of(x: 3, y: 0, z: 0), position: F32Vec3.of(x: 1.0, y: 0.0, z: 0.0),
+                                                    orientation: F32Quat.identity()), velocity: F32Vec3.of(x: 0.0, y: 0.0, z: -2.0)));
+    string ears = match (f.listener()) { case Some(value: l): earsText(l: l); case None: "none"; };
+    same(t: t, name: "SoundFrame: the listener is where the world says, facing and moving as it does", got: ears, want: "3,1 v-2");
+
+    DynamicArray<float32> planes = DynamicArray.empty();
+    planes.add(item: 0.1); planes.add(item: 0.2); planes.add(item: 0.3); planes.add(item: 0.4); planes.add(item: 0.5); planes.add(item: 0.6);
+    UnsafeConstPtr<float32> first = planes.dataPtr();
+    f.addArrived(slot: 5, samples: SoundSamples.of(samples: give planes, channels: 2, sampleRate: 44100.0));
+    isize count = f.arrivedCount();
+    uint32 slot = f.arrivedSlotAt(index: 0);
+    isize frames = f.arrivedAt(index: 0).frames();
+    int32 channels = f.arrivedAt(index: 0).channels();
+    float32 rate = f.arrivedAt(index: 0).sampleRate();
+    same(t: t, name: "SoundFrame: a sound file comes at its slot, its frames counted a channel", got: "${count}: ${slot}, ${frames} x ${channels} at ${rate}",
+         want: "1: 5, 3 x 2 at 44100");
+    SoundSamples taken = f.takeArrived(index: 0);
+    DynamicArray<float32> its = taken.takeSamples();
+    isize left = f.arrivedAt(index: 0).frames() + taken.frames();
+    bool moved = its.dataPtr() == first && its.length() == 6 && left == 0;
+    t.verdict(name: "SoundFrame: a sound file's samples are taken once, moved and never copied", why: moved ? "" : "copied, or some were left");
+    f.begin();
+    t.verdict(name: "SoundFrame: begun again, no file is left in it", why: f.arrivedCount() == 0 ? "" : "one is");
+}
+
+fn string earsText(const ref ListenerPlace l) {
+    int32 zone = l.pose.zone.x;
+    float32 x = l.pose.position.x;
+    float32 v = l.velocity.z;
+    return "${zone},${x} v${v}";
+}
+
+unsafe fn void soundFrameTests(ref Tally t) {
+    askedCases(t: t);
+    handedCases(t: t);
+}

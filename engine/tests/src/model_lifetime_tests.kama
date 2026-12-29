@@ -7,7 +7,7 @@
 import { Tally, kyoten::frame::Asset, kyoten::frame::Assets, kyoten::frame::Model, kyoten::frame::ModelMesh,
          kyoten::frame::ModelPrimitive, kyoten::frame::ModelAttribute, kyoten::frame::ModelTopology,
          kyoten::frame::Material, kyoten::frame::ModelLifetime, kyoten::frame::Loading, kyoten::frame::Appears,
-         kyoten::frame::ZoneCoord, kyoten::frame::RenderFrame, kyoten::frame::DrawnMesh, kyoten::frame::Mesh,
+         kyoten::frame::ZoneCoord, kyoten::frame::RenderFrame, kyoten::frame::SoundFrame, kyoten::frame::DrawnMesh, kyoten::frame::Mesh,
          kyoten::frame::MeshSource, kyoten::frame::Handle, kyoten::frame::WorldPlace, kyoten::frame::World,
          kyoten::frame::Time, kyoten::frame::Handoff, kyoten::frame::FrameTime, kyoten::frame::Requests,
          kyoten::frame::FileRead, kyoten::frame::FileAsk, kyoten::frame::FileWant, kyoten::frame::FileArrival,
@@ -406,6 +406,7 @@ type resource KitWorld implements World {
         }
         this.life.list(store: this.store, loading: this.loading, into: into);
     }
+    public fn void sounds(ref SoundFrame into, const ref FrameTime at) { }
     public fn void arrived(uint32 slot, DynamicArray<Owned<FileRead>> reads, ref DynamicArray<string> notices,
                            ref DynamicArray<string> refusals) {
         this.store.hold(asset: modelAt(slot: slot), file: crateAt(x: 0.0));
