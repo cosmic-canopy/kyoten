@@ -58,6 +58,13 @@ type value Collider {
     // A unit box.
     public default ctor make() { }
 
+    // The hull of the mesh `drawn` names, or its triangles: what a part of a model placed with `collide` is made with
+    // where no record names it (2026-12-29, question 59).
+    public ctor ofDrawn(MeshSource drawn, bool hull) {
+        this.shape = hull ? ColliderShape::ConvexHull : ColliderShape::TriangleMesh;
+        this.source = match (drawn) { case Model(model: m, mesh: i): ColliderSource::Drawn(model: m, mesh: i); case _: ColliderSource::None; };
+    }
+
     // The model a hull or triangles are made from a mesh of, or the handle that names no file for a box, which reads none.
     public const fn Asset<Model> model() {
         if (this.shape == ColliderShape::Box) { return Asset::<Model>.none(); }

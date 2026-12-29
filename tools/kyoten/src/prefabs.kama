@@ -8,14 +8,17 @@
 //   lacks and never overwrites what it lists; one whose type elects no `default ctor` must be listed; and a prefab may
 //   not drop what its other components require.
 // - A model's part a record lays over (components § Decided, 2026-12-19, question 1) lists what its file gives it, its
-//   `RelativeTransform`, the `Mesh` it draws and the `Light` it shines, before what its records do; and an entity placing
-//   a model whole needs a transform, which its parts are placed under.
+//   `RelativeTransform`, the `Mesh` it draws and the `Light` it shines, before what its records do; and an entity
+//   placing a model whole needs a transform, which its parts are placed under. A part `collide` covers lists a
+//   `Collider` too, and the entity placing its model holds the `StaticBody` they are the shapes of (physics.md §
+//   Decided, 2026-12-29, questions 59 and 60).
 // - A family is a base prefab and every variant with the same components, directly or through a chain, and it has
 //   one generated type. A variant that adds or drops a component has its own.
 //
-// - The parts of a placed model that no record names share four families by what they hold, whether each draws and whether
-//   it shines a light (components § Decided, 2026-12-19, question 1, and 2026-12-28, question 54), each made where a part is
-//   of it, so a file of thousands is four tables at most and no code of its own.
+// - The parts of a placed model that no record names share six families by what they hold, whether each draws, whether
+//   one that draws collides, and whether it shines a light (components § Decided, 2026-12-19, question 1, and
+//   2026-12-28, question 54), each made where a part is of it, so a file of thousands is six tables at most and no code
+//   of its own.
 //
 // Requirements come from the game's own component records and its dependencies' alike, the engine's included: its `Mesh`
 // requires a `Transform` and a `Material` (rendering.md § Decided, 2026-11-27, step 9's kyoten half).
@@ -25,7 +28,7 @@ import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::re
          kyoten::content::subjectOf, Records, PrefabDecl, CodeFile, Index, Refusals, fieldCase, isReserved, inModule,
          lastOf, moduleOfPath, identOf, meshPath, kyoten::content::lightPath };
 
-export { Component, Family, resolveFamilies, partsRoot, familyFile, familySubject, spellingsOf, worldSpellingsOf, shownName, transformInterface, worldTransform,
+export { Component, Family, resolveFamilies, PART_KINDS, partsRoot, familyFile, familySubject, spellingsOf, worldSpellingsOf, shownName, transformInterface, worldTransform,
          relativeTransform, isTransformKind, heldAs, childOf, colliderPath, bodyPath, staticBodyPath, shapeOfPath, bodyIn, bodyKindOf, bodyAbove };
 
 // A component as a prefab type holds it: its full path, its bare name, its field, and the component whose
@@ -91,10 +94,15 @@ type resource Family {
     }
 }
 
-// The family of the parts no record names that draw a mesh or not and shine a light or not, by its root. Under the prefab a
-// placement of a model is made from, whose name no game's prefab takes, so none is any entity's path.
-fn string partsRoot(bool draws, bool shines) {
+// How many families the parts no record names may be of.
+comptime int32 PART_KINDS = 6;
+
+// The family of the parts no record names that draw a mesh or not, shine a light or not, and, drawing one, collide as
+// it or not, by its root. Under the prefab a placement of a model is made from, whose name no game's prefab takes, so
+// none is any entity's path.
+fn string partsRoot(bool draws, bool shines, bool collides) {
     string named = shines ? (draws ? "drawnLightPart" : "lightPart") : (draws ? "drawnPart" : "part");
+    if (collides) { named = shines ? "collidingLightPart" : "collidingPart"; }
     return placedModelName() + "/" + named;
 }
 
@@ -527,6 +535,43 @@ unsafe fn Family partsFamily(const ref string root, const ref DynamicArray<strin
     return Family.ofParts(origin: copy root, holders: copy holders, parts: give parts);
 }
 
+// The entities whose `StaticBody` `collide` gives them (physics.md § Decided, 2026-12-29, question 60): for each part
+// it covers that collides, one a record names or one listed under an entity, the highest entity above it that places a
+// model, or itself, unless one of them holds a body, whose shape it is then. None in a game with no `collide`.
+unsafe fn SortedMap<string, bool> givenBodies(const ref Records r, const ref DynamicArray<string> names, const ref PartHolders holders,
+                                              const ref SortedMap<string, DynamicArray<string>> added,
+                                              const ref SortedMap<string, DynamicArray<string>> dropped,
+                                              const ref SortedMap<string, DynamicArray<string>> requires,
+                                              ref SortedMap<string, DynamicArray<string>> memo) {
+    SortedMap<string, bool> given = SortedMap.empty();
+    DynamicArray<string> colliding = DynamicArray.empty();
+    foreach (const ref string p in names.iterConst()) {
+        bool named = r.content().partComponents(entity: p).contains(item: colliderPath())
+            && listedOf(p: p, r: r, added: added, dropped: dropped, memo: memo).contains(item: colliderPath());
+        if (named || holders.collides(entity: p)) { colliding.add(item: copy p); }
+    }
+    SortedMap<string, bool> bodied = SortedMap.empty();
+    foreach (const ref string c in colliding.iterConst()) {
+        string giver = "";
+        bool held = false;
+        string e = copy c;
+        while (!e.isEmpty()) {
+            if (!bodied.contains(key: e)) {
+                SortedMap<string, string> by = SortedMap.empty();
+                string unmet = "";
+                DynamicArray<string> all = closed(listed: listedOf(p: e, r: r, added: added, dropped: dropped, memo: memo), requires: requires,
+                                                  places: false, placedAbove: "", requiredBy: by, unmet: unmet);
+                bodied.put(key: copy e, value: all.contains(item: bodyPath()) || all.contains(item: staticBodyPath()));
+            }
+            if (bodied.getRef(key: e)) { held = true; }
+            if (r.content().saysModel(entity: e)) { giver = copy e; }
+            e = parentOf(path: e);
+        }
+        if (!held && !giver.isEmpty()) { given.put(key: copy giver, value: true); }
+    }
+    return given;
+}
+
 // The families the content's entities make, its prefabs and their children, and those of the parts no record names under
 // `holders`, refusing what does not resolve. A key that
 // does not resolve is left out and the rest go on, so one run names every problem; a refused run's families are not
@@ -541,13 +586,17 @@ unsafe fn DynamicArray<Family> resolveFamilies(const ref Records r, const ref In
     SortedMap<string, DynamicArray<string>> sets = SortedMap.empty();
     SortedMap<string, SortedMap<string, string>> requirers = SortedMap.empty();
     DynamicArray<string> names = copy r.entityNames();
+    SortedMap<string, bool> given = givenBodies(r: r, names: names, holders: holders, added: added, dropped: dropped, requires: requires,
+                                                memo: listedSets);
     foreach (const ref string p in names.iterConst()) {
         DynamicArray<string> listed = listedOf(p: p, r: r, added: added, dropped: dropped, memo: listedSets);
+        if (given.contains(key: p)) { listed.add(item: staticBodyPath()); }
         SortedMap<string, string> by = SortedMap.empty();
         string above = placedAncestor(entity: p, sets: sets);
         string unmet = "";
         DynamicArray<string> all = closed(listed: listed, requires: requires, places: r.content().saysModel(entity: p),
                                           placedAbove: above, requiredBy: by, unmet: unmet);
+        if (given.contains(key: p)) { by.put(key: staticBodyPath(), value: "collide"); }
         string file = copy r.declOf(entity: p).where();
         string subject = subjectOf(path: p);
         // A `null` drops nothing a remaining component requires (step 5.5's question 2).
@@ -611,15 +660,17 @@ unsafe fn DynamicArray<Family> resolveFamilies(const ref Records r, const ref In
                                                      file: file, idx: idx, no: no);
         families.add(item: Family.make(origin: copy root, members: copy membersOf.getRef(key: root), parts: give parts));
     }
-    for (int32 kind = 0; kind < 4; kind = kind + 1) {
-        bool draws = kind % 2 == 1;
-        bool shines = kind >= 2;
-        string root = partsRoot(draws: draws, shines: shines);
+    for (int32 kind = 0; kind < PART_KINDS; kind = kind + 1) {
+        bool collides = kind >= 4;
+        bool draws = collides || kind % 2 == 1;
+        bool shines = kind == 2 || kind == 3 || kind == 5;
+        string root = partsRoot(draws: draws, shines: shines, collides: collides);
         if (holders.of(root: root).length() == 0) { continue; }
         DynamicArray<string> held = DynamicArray.empty();
         held.add(item: relativeTransform());
         if (draws) { held.add(item: meshPath()); }
         if (shines) { held.add(item: lightPath()); }
+        if (collides) { held.add(item: colliderPath()); }
         families.add(item: partsFamily(root: root, holders: holders.of(root: root), held: held, requires: requires, r: r, idx: idx, no: no));
     }
     return families;

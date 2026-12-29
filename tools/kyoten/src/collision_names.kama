@@ -11,7 +11,7 @@ import { std::collections::DynamicArray, std::collections::SortedMap, std::io::I
          kyoten::content::ContentSource, kyoten::content::FolderSource, kyoten::content::LayerStack,
          kyoten::content::Content, kyoten::content::readScene, kyoten::physics::CollisionMatrix,
          kyoten::physics::CollisionLayer, Manifest, Records, Index, Refusals, Family, Component, spellingsOf, shownName,
-         addOnce, rootRecordsFile, heldAs, colliderPath, bodyIn, bodyKindOf, bodyAbove };
+         kyoten::content::isPlacedModel, addOnce, rootRecordsFile, heldAs, colliderPath, bodyIn, bodyKindOf, bodyAbove };
 
 export { collisionLayerPath, collisionLayerKey, holdsCollisionLayer, checkCollisionLayers, checkPlacedCollisionLayers,
          collisionListing };
@@ -140,7 +140,8 @@ unsafe fn string collisionListing(const ref Manifest game, const ref Records r, 
                     continue;
                 }
                 string by = namedBy(own: own, lifted: lifted);
-                entityLines.put(key: copy e, value: own + ", " + file + by);
+                // The engine's own, which a placed model that collides is made from, is said by its placements.
+                if (!isPlacedModel(prefab: e)) { entityLines.put(key: copy e, value: own + ", " + file + by); }
                 layerOf.put(key: copy e, value: at);
                 namerOf.put(key: copy e, value: lifted.isNone() ? ": names none" : ": named by " + lifted.subject() + ", " + lifted.file());
             }

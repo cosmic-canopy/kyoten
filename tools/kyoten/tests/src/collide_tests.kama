@@ -1,0 +1,196 @@
+// `collide`, what the parts of a model placed whole collide as (physics.md § Decided, 2026-12-29, questions 59 and 60),
+// through the tool, run on `physical`, whose fake backend prints each body, shape and mesh it is asked for. Its records
+// are written over for a run, then put back:
+//
+// - each part that draws, one a record names or none does, is a shape of the one `StaticBody` the build gives the
+//   entity placing the model, made from the mesh the part draws, and each mesh's shape once; a branch turned off is
+//   none; a part whose records drop its mesh collides all the same; and a part with a `Body` of its own is that body's,
+//   with those under it;
+// - a placement of a model says it too, and a model nested under a body joins that body;
+// - `kyoten generate` refuses what no body could hold, each naming its fix: triangles under a dynamic body, parts a
+//   processor moves, or moves away from their body, and a body dropped that `collide` needs;
+// - and a content file edited after the build is refused at load where it has a part collide in a build made for none.
+
+import { std::collections::DynamicArray, Tally, Setup, Ran, read, write, linesAfter, ranAs, check, says, allOf, none };
+
+export { collidePrefabs, collidePlaced, collideRuns, collideTests };
+
+// `yard`, `house.glb`'s day scene colliding as its triangles, in the collision layer `Wall`: its second wall draws
+// nothing, its unnamed group is turned off, and its door has a body of its own, colliding as a hull with its handle.
+// `hut`, the same file's night, as hulls; `lane`, a static body with a slab of its own, a hut on it; and `folly`, a
+// night none of whose parts collides: prefabs of the one build `physical_tests.kama` makes of every run's.
+fn string collidePrefabs() {
+    return "    \"yard\": { \"model\": \"models/house.glb\", \"collide\": \"TriangleMesh\", \"CollisionLayer\": { \"name\": \"Wall\" }, \"children\": {\n"
+        + "        \"wall#2\": { \"Mesh\": null }, \"#1\": { \"collide\": null },\n"
+        + "        \"door\": { \"Body\": { \"motion\": \"Kinematic\" }, \"collide\": \"ConvexHull\" } } },\n"
+        + "    \"hut\": { \"model\": \"models/house.glb\", \"scene\": \"Night\", \"collide\": \"ConvexHull\" },\n"
+        + "    \"lane\": { \"StaticBody\": {}, \"Collider\": {}, \"children\": {\n"
+        + "        \"hut\": { \"from\": \"hut\", \"RelativeTransform\": { \"position\": { \"x\": 5 } } } } },\n"
+        + "    \"folly\": { \"model\": \"models/house.glb\", \"scene\": \"Night\" }";
+}
+
+fn DynamicArray<string> collideOptions() {
+    DynamicArray<string> o = DynamicArray.empty();
+    o.add(item: "--no-window");
+    o.add(item: "--no-draw");
+    o.add(item: "--fixed-fps");
+    o.add(item: "60");
+    o.add(item: "--quit-after");
+    o.add(item: "2");
+    return o;
+}
+
+// The yard at the origin; the night placed as a model by itself, 2 m up; a lane 4 m along Z; and a folly. The build's
+// own scene places them too, since a table holds what a game's records placed as it was built.
+fn string collidePlaced() {
+    return "    \"a\": { \"prefab\": \"yard\" },\n"
+        + "    \"b\": { \"model\": \"models/house.glb\", \"scene\": \"Night\", \"collide\": \"TriangleMesh\", \"values\": { \"WorldTransform\": { \"position\": { \"y\": 2 } } } },\n"
+        + "    \"c\": { \"prefab\": \"lane\", \"values\": { \"WorldTransform\": { \"position\": { \"z\": 4 } } } }, \"d\": { \"prefab\": \"folly\" }";
+}
+
+fn string collideScene() { return "{ \"place\": {\n" + collidePlaced() + " } }\n"; }
+
+fn string joined(const ref DynamicArray<string> lines) {
+    string all = "";
+    foreach (const ref string l in lines.iterConst()) { all = all + l + "; "; }
+    return all;
+}
+
+// The number a line the fake prints of a body starts with, "" for none.
+fn string idOf(const ref string line) {
+    Optional<isize> space = line.find(substring: " ");
+    return match (space) { case Some(value: at): line.substring(start: 0, end: at); case None: ""; };
+}
+
+// Each mesh's shape the body `id` was given, as `<hull or triangles> <where it sits>`, in the order made.
+fn string shapesOf(const ref string text, const ref string id) {
+    string all = "";
+    foreach (const ref string l in linesAfter(text: text, prefix: "shape of a mesh: ").iterConst()) {
+        string of = " of body " + id + " at ";
+        Optional<isize> found = l.find(substring: of);
+        match (found) {
+            case Some(value: at): {
+                string kind = l.startsWith(prefix: "hull") ? "hull " : "triangles ";
+                all = all + kind + l.substring(start: at + of.length(), end: l.length()).replace(old: " scale 100 100 100", with: "") + "; ";
+            }
+            case None: { }
+        };
+    }
+    return all;
+}
+
+// The scene of models that collide, run on the build and the content record the caller holds; then again, its records
+// edited after the build.
+unsafe fn void collideRuns(ref Tally t, ref Setup s, const ref string record) {
+    string content = s.fixture(at: "physical/content/physical.records.json");
+    write(path: s.fixture(at: "physical/content/scenes/hello/zone.0.0.records.json"), text: collideScene());
+    Ran r = s.play(game: "physical", name: "every", options: collideOptions());
+    ranAs(t: t, name: "physical, models that collide: natively, debug: the run ends with 0", r: r, want: 0, says: "");
+    DynamicArray<string> made = linesAfter(text: r.said(), prefix: "static body: ");
+    string all = joined(lines: made);
+    bool three = made.length() == 3;
+    string yard = three ? idOf(line: made[0]) : "";
+    string night = three ? idOf(line: made[1]) : "";
+    string lane = three ? idOf(line: made[2]) : "";
+    check(t: t, name: "physical: a model placed with `collide` is one static body, a prefab's in the collision layer it names and a placement's own, and a model under a static body is none",
+          ok: three && made[0] == yard + " at 0 0 0 in 2 meets 1" && made[1].startsWith(prefix: night + " at 0 200 0 in 0 ")
+              && made[2].startsWith(prefix: lane + " at 0 0 400 in 0 "),
+          why: "made: " + all + "in: " + r.said());
+    string ofYard = shapesOf(text: r.said(), id: yard);
+    check(t: t, name: "physical: each part that draws collides as its triangles where it sits, one a record names whose mesh it drops too, and none of a branch turned off, or a lamp's",
+          ok: ofYard == "triangles 80 0 0; triangles -80 0 0; triangles 0 65 0; ", why: "the yard's: " + ofYard + "in: " + r.said());
+    string ofNight = shapesOf(text: r.said(), id: night);
+    check(t: t, name: "physical: a placement's `collide` has its model's parts collide, each where its chain puts it",
+          ok: ofNight == "triangles 0 100 0; triangles 0 300 0; ", why: "the night's: " + ofNight);
+    string ofLane = shapesOf(text: r.said(), id: lane);
+    check(t: t, name: "physical: a model nested under a static body collides as shapes of that one",
+          ok: ofLane == "hull 500 100 0; hull 500 300 0; ", why: "the lane's: " + ofLane);
+    string ofDoor = "";
+    foreach (const ref string l in linesAfter(text: r.said(), prefix: "shape of a mesh: ").iterConst()) {
+        if (l.contains(substring: " at 20 0 10 ")) { ofDoor = copy l; }
+    }
+    check(t: t, name: "physical: a part with a `Body` of its own is that body's, as the hull `collide` on it says, and so is each part under it",
+          ok: joined(lines: linesAfter(text: r.said(), prefix: "kinematic: at ")) == "0 -15 0; " && ofDoor.startsWith(prefix: "hull "),
+          why: "its handle: " + ofDoor + " in: " + r.said());
+    check(t: t, name: "physical: no part of a model is a static body of its own", ok: linesAfter(text: r.said(), prefix: "static: at ").length() == 0,
+          why: r.said());
+
+    // Edited after the build, as a mod may write: a part this build made collide has none by its records, and a model
+    // this build gave no body collides.
+    write(path: content, text: record.replace(old: "\"models/house.glb\", \"collide\": \"TriangleMesh\"", with: "\"models/house.glb\""));
+    Ran less = s.play(game: "physical", name: "every", options: collideOptions());
+    ranAs(t: t, name: "physical: a content file edited after the build so that a part collides no more is refused at load", r: less, want: 1,
+          says: "child `yard/wall#2` collides in this build, and as nothing by its records and `models/house.glb`: a build decides what each entity holds, so build it again with this file");
+    write(path: content, text: record.replace(old: "\"folly\": { \"model\": \"models/house.glb\",", with: "\"folly\": { \"model\": \"models/house.glb\", \"collide\": \"ConvexHull\","));
+    Ran more = s.play(game: "physical", name: "every", options: collideOptions());
+    write(path: content, text: record);
+    ranAs(t: t, name: "physical: a content file edited after the build so that a model with no body collides is refused at load, its tree made of none",
+          r: more, want: 1,
+          says: "placement `d`, a part of its model that no record names collides, and no entity above it holds the body its shape would be of, which this build decides: build it again with this file");
+}
+
+// Models whose parts could not collide as they say, each refused at build, and beside them ones that are not: `shelf`,
+// whose body the game moves with its parts, and `door`, a part of `hall` that slides with a body of its own.
+fn string wrongRecord() {
+    string night = "\"model\": \"models/house.glb\", \"scene\": \"Night\"";
+    string slides = "\"RelativeTransform\": null, \"WorldTransform\": {}, \"Door\": {}";
+    return "{ \"prefabs\": {\n"
+        + "    \"cart\": { \"Body\": {}, " + night + ", \"collide\": \"TriangleMesh\" },\n"
+        + "    \"slid\": { \"Door\": {}, " + night + ", \"collide\": \"ConvexHull\" },\n"
+        + "    \"bare\": { \"StaticBody\": null, " + night + ", \"collide\": \"ConvexHull\" },\n"
+        + "    \"lift\": { \"Body\": { \"motion\": \"Kinematic\" }, " + night + ", \"collide\": \"ConvexHull\", \"children\": { \"moon\": { " + slides + " } } },\n"
+        + "    \"tower\": { " + night + ", \"collide\": \"ConvexHull\", \"children\": { \"moon\": { " + slides + " } } },\n"
+        + "    \"shelf\": { \"Body\": { \"motion\": \"Kinematic\" }, \"Door\": {}, " + night + ", \"collide\": \"TriangleMesh\" },\n"
+        + "    \"hall\": { \"model\": \"models/house.glb\", \"collide\": \"ConvexHull\", \"children\": {\n"
+        + "        \"door\": { " + slides + ", \"Body\": { \"motion\": \"Kinematic\" } } } } },\n"
+        + "  \"world\": { \"Physics\": { \"bodies\": 16 } } }\n";
+}
+
+// What `kyoten generate` refuses of them, and of a processor that sends a transform any part may be sent, `sending` the
+// sim's records with one; the records written over are put back.
+unsafe fn void collideTests(ref Tally t, ref Setup s, const ref string sending) {
+    string record = s.fixture(at: "physical/content/physical.records.json");
+    string scene = s.fixture(at: "physical/content/scenes/hello/zone.0.0.records.json");
+    string sim = s.fixture(at: "physical/src/sim/sim.records.json");
+    string records = read(path: record);
+    string places = read(path: scene);
+    string simRecords = read(path: sim);
+    string at = "content/physical.records.json: ";
+    write(path: record, text: wrongRecord());
+    write(path: scene, text: "{ \"place\": { \"m\": { \"prefab\": \"shelf\", \"values\": { \"Body\": { \"motion\": \"Dynamic\" } } } } }\n");
+    Ran wrong = s.kyoten(command: "generate", game: "physical", more: none());
+    ranAs(t: t, name: "physical: models whose parts cannot collide as they say are refused at build", r: wrong, want: 1, says: "");
+    string volume = "`, whose `Body` is dynamic: triangles have no volume, so no mass: write `\"collide\": \"ConvexHull\"`, or make the body kinematic, `\"Body\": { \"motion\": \"Kinematic\" }`";
+    says(t: t, name: "physical: a model's triangles under a dynamic body are refused, its prefab's and one a placement makes dynamic, naming both fixes", r: wrong,
+         words: allOf(a: at + "prefab `cart`: `collide` has each part no record names under `cart` collide as its triangles, under `cart" + volume,
+                      b: "content/scenes/hello/zone.0.0.records.json: placement `m`: `collide` has each part no record names under `shelf` collide as its triangles, under `shelf" + volume, c: ""));
+    says(t: t, name: "physical: a model that collides and that a processor moves is refused, naming a kinematic `Body` in the place of the static one it was given", r: wrong,
+         words: allOf(a: at + "prefab `slid` holds `StaticBody`, and processor `physical::sim::slide` writes its transform: a static body never follows it: give it a body that moves, `\"Body\": { \"motion\": \"Kinematic\" }` in place of `StaticBody`, which follows the place the game gives it",
+                      b: "", c: ""));
+    says(t: t, name: "physical: dropping the static body `collide` needs is refused, naming both", r: wrong,
+         words: allOf(a: at + "prefab `bare` drops `kyoten::physics::StaticBody`, but `collide` requires it: drop `collide` too, or keep `kyoten::physics::StaticBody`", b: "", c: ""));
+    string held = ": `collide` has each part no record names under it hold `Collider`";
+    says(t: t, name: "physical: parts no record names that move away from their body with one that is named are refused, under either kind of body, naming a body for the one that moves", r: wrong,
+         words: allOf(a: at + "child `tower/moon`" + held + ", and moves with `tower/moon`, whose transform processor `physical::sim::slide` writes: a static body never follows it: give `tower/moon` a body that moves, `\"Body\": { \"motion\": \"Kinematic\" }`, whose shapes they then are",
+                      b: at + "child `lift/moon`" + held + " under `lift`, which holds `Body`, so it is a shape of that body, and moves with `lift/moon`, whose transform processor `physical::sim::slide` writes", c: ""));
+    check(t: t, name: "physical: a model the game moves with a body, and a sliding part with a body of its own, are not refused",
+          ok: wrong.says(what: "prefab `cart`") && !wrong.says(what: "prefab `shelf`") && !wrong.says(what: "prefab `hall`") && !wrong.says(what: "hall/door"),
+          why: wrong.said());
+
+    write(path: record, text: "{ \"prefabs\": { \"hut\": { \"model\": \"models/house.glb\", \"scene\": \"Night\", \"collide\": \"ConvexHull\" } }, \"world\": { \"Physics\": { \"bodies\": 16 } } }\n");
+    write(path: scene, text: "{ \"place\": {} }\n");
+    write(path: sim, text: sending);
+    Ran sent = s.kyoten(command: "generate", game: "physical", more: none());
+    write(path: sim, text: simRecords);
+    ranAs(t: t, name: "physical: a processor that may move the parts of a model that collide is refused, naming it", r: sent, want: 1,
+          says: at + "prefab `hut`" + held + ", and processor `physical::sim::shove` sends `RelativeTransform`, which may be delivered to them: a shape moving within its body is not built yet, so have it move none of a model's parts but those a record names, or turn them off, `\"collide\": null`");
+
+    write(path: record, text: "{ \"prefabs\": { \"crate\": { \"Collider\": {}, \"collide\": \"ConvexHull\" }, \"hut\": { \"model\": \"models/house.glb\", \"collide\": \"Box\" } } }\n");
+    Ran misfit = s.kyoten(command: "generate", game: "physical", more: none());
+    write(path: scene, text: places);
+    write(path: record, text: records);
+    ranAs(t: t, name: "physical: a `collide` that is no shape, and one with no model, are refused at build in the loader's words", r: misfit, want: 1, says: "");
+    says(t: t, name: "physical: a `collide` that is no shape, and one with no model, each name the fix", r: misfit,
+         words: allOf(a: at + "prefab `crate`: `collide` says what a model's parts collide as, and it places no model and is no part of one",
+                      b: at + "prefab `hut`: `collide` is `\"Box\"`: a model's parts collide as `\"ConvexHull\"`", c: ""));
+}

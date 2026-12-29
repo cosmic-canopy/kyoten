@@ -10,14 +10,41 @@
 //   may go where the world keeps it, and a tree may be made between frames, once its files are in.
 // - **A part is listed under the entity it hangs from,** those of one entity together, each before its own children, in
 //   the file's order; its parent is that entity or another of the list.
+// - **What `collide` covers** (physics.md § Decided, 2026-12-29, question 59): the parts under the entity that says it,
+//   and that entity's own mesh where it is a part, but those under a nearer one that says it too. Each that has a mesh
+//   collides as that mesh's hull or its triangles, and `null` as nothing.
 
 import { std::collections::DynamicArray, std::collections::SortedMap, std::collections::OrderedMap, std::math::F32Vec3, std::math::F32Quat,
          std::serialization::text::json::JsonValue, std::serialization::text::json::JsonNumber, kyoten::frame::RelativePlace,
          kyoten::frame::Asset, kyoten::frame::Mesh, kyoten::frame::MeshSource, kyoten::frame::Model, kyoten::frame::Light,
          PartLight, PartCamera, ModelParts, ModelScenes, NameMeans, nameMeans, notNamed };
 
-export { PartsSource, PartsUnder, PlacedEntity, SiblingNames, TreeParts, PlacedParts, ModelSaid, relativeTransformPath, meshPath,
-         lightPath, cameraPath, worldTransformPath, placedModelName, partMesh, meshOf, partNotBuilt };
+export { PartShape, PartsSource, PartsUnder, PlacedEntity, SiblingNames, TreeParts, PlacedParts, ModelSaid, relativeTransformPath,
+         meshPath, lightPath, cameraPath, colliderPath, staticBodyPath, worldTransformPath, placedModelName, collidingModelName,
+         isPlacedModel, collideRead, partMesh, meshOf, partNotBuilt };
+
+// What the parts of a placed model collide as, as `collide` says it: nothing, each its mesh's hull, or its triangles.
+type enum PartShape { Nothing, ConvexHull, TriangleMesh }
+
+// What `value`, a `collide` as a record writes it, says: `null` is nothing. One that names no shape is None, and `why`
+// how to write one.
+fn Optional<PartShape> collideRead(const ref JsonValue value, ref string why) {
+    match (value) {
+        case Null: { return Optional::Some(value: PartShape::Nothing); }
+        case String(value: s): {
+            if (s == "ConvexHull") { return Optional::Some(value: PartShape::ConvexHull); }
+            if (s == "TriangleMesh") { return Optional::Some(value: PartShape::TriangleMesh); }
+        }
+        case _: { }
+    };
+    why = "a model's parts collide as `\"ConvexHull\"`, each as its mesh's hull, or as `\"TriangleMesh\"`, its triangles, and `null` for nothing";
+    return Optional::None;
+}
+
+// A shape as a `Collider`'s record writes it, "" for nothing.
+fn string shapeWritten(PartShape shape) {
+    return match (shape) { case Nothing: ""; case ConvexHull: "ConvexHull"; case TriangleMesh: "TriangleMesh"; };
+}
 
 // What the parts of a placed model are read from: the files the content holds, each at its slot, and the scenes of each.
 type contract PartsSource for resource {
@@ -29,17 +56,25 @@ type contract PartsSource for resource {
 
 // The components a file gives its parts, by their full paths, which every family names them by: where each is, what one that
 // draws draws, the light one shines, and the lens of one that is a camera, which is a view only once a record says it holds
-// a `Camera` (question 54).
+// a `Camera` (question 54); and what `collide` gives those it covers, and the entity whose model's they are.
 fn string relativeTransformPath() { return "kyoten::world::RelativeTransform"; }
 fn string worldTransformPath() { return "kyoten::world::WorldTransform"; }
 fn string meshPath() { return "kyoten::frame::Mesh"; }
 fn string lightPath() { return "kyoten::frame::Light"; }
 fn string cameraPath() { return "kyoten::frame::Camera"; }
+fn string colliderPath() { return "kyoten::physics::Collider"; }
+fn string staticBodyPath() { return "kyoten::physics::StaticBody"; }
 
 // The prefab a placement naming a model in place of a prefab is made from: a `WorldTransform` alone, which holds the
 // model's parts, and what its values may set. The content holds it wherever a placement names one
 // (`addPlacedModel`), so it is built and laid as a game's own is. No game's prefab may take the name.
 fn string placedModelName() { return "placedModel"; }
+
+// The prefab one with `collide` beside its model is made from: that, and a `StaticBody` its parts are the shapes of.
+fn string collidingModelName() { return "placedCollidingModel"; }
+
+// Whether a prefab is one of those two.
+fn bool isPlacedModel(const ref string prefab) { return prefab == placedModelName() || prefab == collidingModelName(); }
 
 // Parts of a file under an entity: those under `part` of the scene at `scene`, or, for -1, those the scene holds itself.
 // `names` is the place of their names among the ones gathered.
@@ -111,6 +146,9 @@ type resource PlacedEntity {
     RelativePlace placeValue = RelativePlace.identity();
     Optional<Light> lightValue = Optional::None;
     Optional<PartCamera> cameraValue = Optional::None;
+    // What `collide` has it collide as, a part whose file gives it a mesh, and whether its records drop that mesh.
+    PartShape shapeValue = PartShape::Nothing;
+    bool undrawn = false;
     // Its own file's parts first, then those of the model it places: none, one or both.
     DynamicArray<PartsUnder> underList = DynamicArray.empty();
 
@@ -128,6 +166,7 @@ type resource PlacedEntity {
         this.lightValue = parts.lightAt(part: i);
         this.cameraValue = parts.cameraAt(part: i);
     }
+    public fn void cover(PartShape shape, bool undrawn) { this.shapeValue = shape; this.undrawn = undrawn; }
     public fn void lose() { this.unknown = true; }
     public fn void hang(PartsUnder parts) { this.underList.add(item: parts); }
 
@@ -142,6 +181,9 @@ type resource PlacedEntity {
     // Whether its file has it shine, and whether its camera there is an orthographic one.
     public const fn bool shines() { return this.lightValue.isSome(); }
     public const fn bool isFlatCamera() { return match (this.cameraValue) { case Some(value: c): c.orthographic; case None: false; }; }
+
+    // Whether it collides as its own mesh.
+    public const fn bool collides() { return this.shapeValue != PartShape::Nothing; }
 
     // The component at `path` as a record would write what its file gives it, or None for one it gives none. A mesh is
     // written by its place in the file, which no record may, since its name may be one no record can write.
@@ -164,6 +206,17 @@ type resource PlacedEntity {
             drawn.put(key: "model", value: JsonValue::String(value: copy this.fileName));
             drawn.put(key: "mesh", value: JsonValue::Number(value: JsonNumber.fromInt64(v: cast<int64>(this.meshPlace))));
             return Optional::Some(value: JsonValue::Object(members: give drawn));
+        }
+        // Made from the mesh it draws, whichever a record lays over its file's; and from its file's own once a record
+        // drops that.
+        if (path == colliderPath() && this.collides()) {
+            OrderedMap<string, JsonValue> hits = OrderedMap.empty();
+            hits.put(key: "shape", value: JsonValue::String(value: shapeWritten(shape: this.shapeValue)));
+            if (this.undrawn) {
+                hits.put(key: "model", value: JsonValue::String(value: copy this.fileName));
+                hits.put(key: "mesh", value: JsonValue::Number(value: JsonNumber.fromInt64(v: cast<int64>(this.meshPlace))));
+            }
+            return Optional::Some(value: JsonValue::Object(members: give hits));
         }
         if (path == lightPath()) {
             match (this.lightValue) {
@@ -212,14 +265,17 @@ unsafe fn JsonValue vectorOf(F32Vec3 v) {
 }
 
 // The model an entity or a placement places, as records say it: `model` and `scene` as written, the last layer writing
-// `model` writing both.
+// `model` writing both; and `collide`, which stays whichever model a layer above places.
 type resource ModelSaid {
     Optional<JsonValue> modelValue = Optional::None;
     Optional<JsonValue> sceneValue = Optional::None;
+    Optional<JsonValue> collideValue = Optional::None;
     string modelFile = "";
     string sceneFile = "";
+    string collideFile = "";
     bool modelOwn = false;
     bool sceneOwn = false;
+    bool collideOwn = false;
 
     public ctor none() { }
     public ctor ofPlacement(const ref string model, const ref string scene, const ref string file) {
@@ -245,6 +301,11 @@ type resource ModelSaid {
             this.sceneFile = copy file;
             this.sceneOwn = own;
         }
+        if (tree.has(key: "collide")) {
+            this.collideValue = tree.get(key: "collide");
+            this.collideFile = copy file;
+            this.collideOwn = own;
+        }
     }
 
     // Whether anything names a model, and a scene.
@@ -252,6 +313,7 @@ type resource ModelSaid {
     public const fn bool names() { return this.sceneValue.isSome(); }
     public const fn const ref Optional<JsonValue> model() { return this.modelValue; }
     public const fn const ref Optional<JsonValue> scene() { return this.sceneValue; }
+    public const fn const ref Optional<JsonValue> collide() { return this.collideValue; }
     // The model's path, "" for one that is no string.
     public const fn string path() {
         return match (this.modelValue) { case Some(value: v): match (v) { case String(value: s): copy s; case _: ""; }; case None: ""; };
@@ -259,8 +321,10 @@ type resource ModelSaid {
     // The files that wrote them, and whether each is the entity's own, whose mistake is then said there.
     public const fn const ref string file() { return this.modelFile; }
     public const fn const ref string fileOfScene() { return this.sceneFile; }
+    public const fn const ref string fileOfCollide() { return this.collideFile; }
     public const fn bool isOwn() { return this.modelOwn; }
     public const fn bool isOwnScene() { return this.sceneOwn; }
+    public const fn bool isOwnCollide() { return this.collideOwn; }
 }
 
 // The parts of one tree's models that its records name none of, in the order they are made.
@@ -275,13 +339,17 @@ type resource TreeParts {
     DynamicArray<int32> lightList = DynamicArray.empty();
     DynamicArray<Light> lights = DynamicArray.empty();
     DynamicArray<RelativePlace> placeList = DynamicArray.empty();
+    // What each part collides as, one that draws a mesh and is covered by a `collide`.
+    DynamicArray<PartShape> shapeList = DynamicArray.empty();
     isize drawnCount = 0;
 
     public ctor empty() { this.starts.add(item: 0); }
 
-    // Each part of `all`, in the file at `slot`, under `part`, -1 for the scene's own, but those of `named` directly under
-    // it with all below them, listed for the entity being gathered.
-    public fn void add(const ref ModelParts all, int32 part, uint32 slot, const ref SortedMap<int32, bool> named) {
+    // Each part of `all`, in the file at `slot`, under `part`, -1 for the scene's own, but those of `named` directly
+    // under it with all below them, listed for the entity being gathered, each that draws a mesh colliding as `shape`:
+    // whether one draws.
+    public fn bool add(const ref ModelParts all, int32 part, uint32 slot, const ref SortedMap<int32, bool> named, PartShape shape) {
+        isize drewBefore = this.drawnCount;
         DynamicArray<int32> at = DynamicArray.empty();
         isize nextLight = 0;
         for (isize i = 0; i < all.length(); i = i + 1) {
@@ -301,8 +369,10 @@ type resource TreeParts {
             this.placeList.add(item: all.placeAt(part: i));
             this.lightList.add(item: shines ? cast<int32>(this.lights.length()) : -1);
             if (shines) { this.lights.add(item: all.lights()[nextLight - 1].light); }
+            this.shapeList.add(item: all.meshAt(part: i) >= 0 ? shape : PartShape::Nothing);
             if (all.meshAt(part: i) >= 0) { this.drawnCount = this.drawnCount + 1; }
         }
+        return this.drawnCount > drewBefore;
     }
     // The entity being gathered has all its parts: the next one's follow.
     public fn void next() { this.starts.add(item: cast<int32>(this.parentList.length())); }
@@ -324,6 +394,9 @@ type resource TreeParts {
     // Whether it shines a light, and, for one that does, which.
     public const fn bool shines(isize part) { return this.lightList[part] >= 0; }
     public const fn Light lightAt(isize part) { return this.lights[cast<isize>(this.lightList[part])]; }
+    // Whether it collides, and as its mesh's hull.
+    public const fn bool isHull(isize part) { return this.shapeList[part] == PartShape::ConvexHull; }
+    public const fn bool collides(isize part) { return this.shapeList[part] != PartShape::Nothing; }
     // How many parts deep it is below its entity, counted from 1: what the world places a tree's parts by, parents first.
     public const fn int32 depthAt(isize part) { return this.depthList[part]; }
     // How many parts deep the deepest is below its entity, 0 for none.
@@ -379,10 +452,12 @@ fn Mesh partMesh(const ref TreeParts parts, isize part) {
     return meshOf(slot: parts.slotAt(part: part), mesh: cast<uint32>(parts.meshAt(part: part)));
 }
 
-// Why a listed part is not made: this build made no part that draws and shines as it does, so no table holds one.
+// Why a listed part is not made: this build made no part that draws, shines and collides as it does, so no table holds
+// one.
 fn string partNotBuilt(const ref TreeParts parts, isize part) {
     string draws = parts.meshAt(part: part) >= 0 ? "draws a mesh" : "draws nothing";
-    return draws + " and " + (parts.shines(part: part) ? "shines a light" : "shines no light")
+    string collides = parts.collides(part: part) ? ", collides as it" : "";
+    return draws + collides + " and " + (parts.shines(part: part) ? "shines a light" : "shines no light")
         + ", as no part did when this game was built, which decides what its tables hold: build it again with this file";
 }
 

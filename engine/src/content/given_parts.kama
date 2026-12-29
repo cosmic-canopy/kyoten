@@ -7,8 +7,8 @@
 //   cube's web code while `Content` held it by its own type.
 
 import { std::collections::DynamicArray, std::collections::SortedMap, std::memory::replace,
-         std::serialization::text::json::JsonValue, Content, Subtree, LoadRefusals, PartsSource, PartsUnder, PlacedEntity,
-         SiblingNames, relativeTransformPath, meshPath, lightPath, subjectOf, leafOf };
+         std::serialization::text::json::JsonValue, Content, Subtree, LoadRefusals, PartsSource, PartsUnder, PartShape, PlacedEntity,
+         SiblingNames, relativeTransformPath, meshPath, lightPath, colliderPath, subjectOf, leafOf };
 
 export { PartNames, NoPartNames, PartsReading, PartsGiven, GivenParts };
 
@@ -40,8 +40,36 @@ type resource PartsReading implements PartNames {
     SortedMap<string, PlacedEntity> entities = SortedMap.empty();
     DynamicArray<SiblingNames> lists = DynamicArray.empty();
     SortedMap<string, int32> gathered = SortedMap.empty();
+    // The entity whose `collide` covers each, itself or the nearest above it that says it, by its path; and those with
+    // a mesh under them, or a file that could not be read, so what is under them is not known.
+    SortedMap<string, string> coveredBy = SortedMap.empty();
+    SortedMap<string, bool> meets = SortedMap.empty();
+    SortedMap<string, PartShape> shapes = SortedMap.empty();
 
     public ctor make() { }
+
+    // `entity` says `collide`, that it and what is under it collide as `shape`.
+    public fn void covers(const ref string entity, PartShape shape) {
+        this.coveredBy.put(key: copy entity, value: copy entity);
+        this.shapes.put(key: copy entity, value: shape);
+    }
+    // `entity` says none, and is covered as its parent is.
+    public fn void coveredAs(const ref string entity, const ref string parent) {
+        if (!this.coveredBy.contains(key: parent)) { return; }
+        this.coveredBy.put(key: copy entity, value: copy this.coveredBy.getRef(key: parent));
+    }
+    public const fn PartShape shapeOf(const ref string entity) {
+        return this.coveredBy.contains(key: entity) ? this.shapes.getRef(key: this.coveredBy.getRef(key: entity)) : PartShape::Nothing;
+    }
+    // What covers `entity`, if anything, has a mesh to collide as.
+    public fn void meet(const ref string entity) {
+        if (this.coveredBy.contains(key: entity)) { this.meets.put(key: copy this.coveredBy.getRef(key: entity), value: true); }
+    }
+    // Whether what `entity` says covers no mesh.
+    public const fn bool coversNone(const ref string entity) {
+        return this.coveredBy.contains(key: entity) && this.coveredBy.getRef(key: entity) == entity
+            && this.shapes.getRef(key: entity) != PartShape::Nothing && !this.meets.contains(key: entity);
+    }
 
     public const fn bool has(const ref string entity) { return this.entities.contains(key: entity); }
     public const fn const ref PlacedEntity at(const ref string entity) { return this.entities.getRef(key: entity); }
@@ -135,6 +163,7 @@ type resource GivenParts implements PartsGiven {
         made.add(item: relativeTransformPath());
         if (this.entities.getRef(key: entity).mesh() >= 0) { made.add(item: meshPath()); }
         if (this.entities.getRef(key: entity).shines()) { made.add(item: lightPath()); }
+        if (this.entities.getRef(key: entity).collides()) { made.add(item: colliderPath()); }
         return made;
     }
 
@@ -158,6 +187,13 @@ type resource GivenParts implements PartsGiven {
                       name: "Mesh", path: meshPath(), does: "draws", what: "mesh", no: no);
         this.checkOne(content: content, entity: entity, gives: this.entities.getRef(key: entity).shines(), holds: spellings.contains(item: lightPath()),
                       name: "Light", path: lightPath(), does: "shines", what: "light", no: no);
+        bool gives = this.entities.getRef(key: entity).collides();
+        bool holds = spellings.contains(item: colliderPath());
+        if (gives == holds || content.saysOf(entity: entity, name: "Collider", path: colliderPath()).isSome()) { return; }
+        string file = copy this.entities.getRef(key: entity).file();
+        string said = holds ? "collides in this build, and as nothing by its records and `${file}`"
+                            : "collides as nothing in this build, and as its mesh in `${file}` by its records";
+        no.add(where: content.fileOf(prefab: entity), what: subjectOf(path: entity) + " " + said + ": a build decides what each entity holds, so build it again with this file");
     }
     // One component of a part, which its file `gives` it or not and its family `holds` or not.
     const fn void checkOne(const ref Content content, const ref string entity, bool gives, bool holds, const ref string name,

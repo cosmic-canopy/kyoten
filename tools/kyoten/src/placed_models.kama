@@ -1,5 +1,5 @@
 // What a build makes of the models its records place whole (components § Decided, 2026-12-19, question 1, and 2026-12-28,
-// questions 53 to 58): the entities each model's unnamed parts hang under, which the four families of those parts are made
+// questions 53 to 58): the entities each model's unnamed parts hang under, which the families of those parts are made
 // for (prefabs.kama), and how many rows each family's table holds.
 //
 // - **A table is as large as what the records place** (question 58): each prefab the start list or the first scene places
@@ -9,14 +9,14 @@
 //   depth alone, which is how the world places them parents first (emit_world.kama).
 
 import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::content::Content, kyoten::content::Placement,
-         kyoten::content::PlacedParts, kyoten::content::TreeParts, kyoten::content::placedModelName, Records, Family, treeOf,
-         partsRoot };
+         kyoten::content::PlacedParts, kyoten::content::TreeParts, Records, Family, treeOf, partsRoot };
 
 export { PartHolders, TableRows, partHolders, tableRows };
 
 // The root of the family a part no record names is a row of.
 fn string rootOfPart(const ref TreeParts parts, isize part) {
-    return partsRoot(draws: parts.meshAt(part: part) >= 0, shines: parts.shines(part: part));
+    return partsRoot(draws: parts.meshAt(part: part) >= 0, shines: parts.shines(part: part),
+                     collides: parts.collides(part: part));
 }
 
 // The entities the parts no record names hang under, by their paths, in the content's order: for each family of such parts,
@@ -24,8 +24,15 @@ fn string rootOfPart(const ref TreeParts parts, isize part) {
 type resource PartHolders {
     SortedMap<string, DynamicArray<string>> under = SortedMap.empty();
     DynamicArray<string> nothing = DynamicArray.empty();
+    // Those with a part that collides, as anything, and as its triangles.
+    SortedMap<string, bool> colliding = SortedMap.empty();
+    SortedMap<string, bool> triangles = SortedMap.empty();
 
     public default ctor none() { }
+
+    // Whether a part under `entity` that no record names collides, and whether one does as its triangles.
+    public const fn bool collides(const ref string entity) { return this.colliding.contains(key: entity); }
+    public const fn bool hasTriangles(const ref string entity) { return this.triangles.contains(key: entity); }
 
     public const fn const ref DynamicArray<string> of(const ref string root) {
         if (!this.under.contains(key: root)) { return this.nothing; }
@@ -38,6 +45,8 @@ type resource PartHolders {
             for (isize p = parts.firstOf(entity: e); p < parts.endOf(entity: e); p = p + 1) {
                 string root = rootOfPart(parts: parts, part: p);
                 if (!this.under.contains(key: root)) { this.under.put(key: copy root, value: DynamicArray.empty()); }
+                if (parts.collides(part: p)) { this.colliding.put(key: copy tree[e], value: true); }
+                if (parts.collides(part: p) && !parts.isHull(part: p)) { this.triangles.put(key: copy tree[e], value: true); }
                 if (!this.under.getRef(key: root).contains(item: tree[e])) { this.under.getRefMut(key: root).add(item: copy tree[e]); }
             }
         }
@@ -53,10 +62,10 @@ fn PartHolders partHolders(const ref Records r, const ref PlacedParts parts, con
         if (!parts.has(root: p)) { continue; }
         made.add(parts: parts.of(root: p), tree: treeOf(entities: r.entityNames(), root: p));
     }
-    DynamicArray<string> own = DynamicArray.empty();
-    own.add(item: placedModelName());
     foreach (const ref Placement p in scene.placements().iterConst()) {
         if (p.model().isEmpty() || !placedParts.has(root: p.tree())) { continue; }
+        DynamicArray<string> own = DynamicArray.empty();
+        own.add(item: copy p.prefab());
         made.add(parts: placedParts.of(root: p.tree()), tree: own);
     }
     return made;

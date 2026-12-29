@@ -2064,6 +2064,8 @@ fn string conflict(const ref Processor a, const ref Processor b) {
 //   is refused when it would not (`refuseLooseShape`).
 // - A `StaticBody` whose own chain moves is refused the same way, naming `Body` in its place, and a shape of it that
 //   moves within it as a collider of no body is (2026-12-29, question 60).
+// - The parts of a placed model that no record names, where `collide` covers them, are held the same way, said once for
+//   each entity they hang under, and are refused where a processor moves them themselves (2026-12-29, question 59).
 fn void refuseMovingColliders(const ref Records r, const ref DynamicArray<Family> families, const ref Schedule s,
                               ref Refusals no) {
     // The processor that writes each family's transform, the first the schedule holds, by the family's root; then for a
@@ -2103,14 +2105,20 @@ fn void refuseMovingColliders(const ref Records r, const ref DynamicArray<Family
     }
     f = 0;
     while (f < families.length()) {
+        if (families[f].isParts() && families[f].holds(path: colliderPath())) {
+            foreach (const ref string h in families[f].holders().iterConst()) {
+                refuseMovingParts(r: r, entity: h, root: families[f].root(), families: families, familyOf: familyOf, mover: mover, sent: sent,
+                                  no: no);
+            }
+        }
         bool still = bodyIn(fam: families[f]) == staticBodyPath();
         if (still || (!heldAs(fam: families[f], path: colliderPath()).isEmpty() && bodyIn(fam: families[f]).isEmpty())) {
             foreach (const ref string m in families[f].members().iterConst()) {
                 string body = still ? "" : bodyAbove(families: families, entity: m);
                 bool under = !body.isEmpty() && bodyKindOf(families: families, entity: body) == "StaticBody";
                 if (!body.isEmpty() && !under) {
-                    refuseLooseShape(r: r, entity: m, body: body, families: families, familyOf: familyOf, mover: mover, sent: sent,
-                                     no: no);
+                    refuseLooseShape(r: r, entity: m, parts: false, body: body, families: families, familyOf: familyOf, mover: mover,
+                                     sent: sent, no: no);
                     continue;
                 }
                 string moved = movedIn(entity: m, families: families, familyOf: familyOf, mover: mover);
@@ -2144,17 +2152,54 @@ fn void refuseMovingColliders(const ref Records r, const ref DynamicArray<Family
     }
 }
 
-// A collider on `entity`, under `body`, which holds `Body`, is a shape of that body (physics.md § Decided, 2026-12-18,
-// question 37), placed in it as it is made, so it must move with its body alone. Walking up from it to its body, as
-// `movedIn` walks: one a processor moves, or one between it and its body, would move within its body, which is not built
-// yet (the stopgap of 2026-12-13, which KYR-86 weighs replacing), and is refused naming a body of its own as the fix,
-// which follows the place its chain composes each step; and one on a world transform, or placed relative to one below
-// its body, stays where it is placed while its body moves it, and is refused naming the entity to place relative.
-fn void refuseLooseShape(const ref Records r, const ref string entity, const ref string body,
+// The parts under `entity` that no record names and `collide` covers, of the family at `root`, are shapes of the body
+// it holds or the nearest above it, so each must stay where it is in that body: refused where a processor moves them,
+// or an entity between them and their body. What moves a static body itself is said of that body.
+fn void refuseMovingParts(const ref Records r, const ref string entity, const ref string root, const ref DynamicArray<Family> families,
+                          const ref SortedMap<string, isize> familyOf, const ref SortedMap<string, string> mover,
+                          const ref SortedMap<string, string> sent, ref Refusals no) {
+    string where = copy r.declOf(entity: entity).where();
+    if (mover.contains(key: root)) {
+        string who = copy mover.getRef(key: root);
+        string does = sent.contains(key: root) ? "sends `" + sent.getRef(key: root) + "`, which may be delivered to them" : "writes their transforms";
+        no.add(where: where, what: partsHeld(entity: entity) + ", and processor `${who}` " + does
+               + ": a shape moving within its body is not built yet, so have it move none of a model's parts but those a record names, or turn them off, `\"collide\": null`");
+        return;
+    }
+    string body = bodyIn(fam: families[familyOf.getRef(key: entity)]).isEmpty() ? bodyAbove(families: families, entity: entity) : copy entity;
+    if (body.isEmpty() || body == entity) { return; }
+    if (bodyKindOf(families: families, entity: body) == "Body") {
+        refuseLooseShape(r: r, entity: entity, parts: true, body: body, families: families, familyOf: familyOf, mover: mover, sent: sent, no: no);
+        return;
+    }
+    string moved = movedIn(entity: entity, families: families, familyOf: familyOf, mover: mover);
+    if (moved.isEmpty() || !moved.startsWith(prefix: body + "/")) { return; }
+    isize mi = familyOf.getRef(key: moved);
+    string who = copy mover.getRef(key: families[mi].root());
+    bool sends = sent.contains(key: families[mi].root());
+    string moves = sends ? ", to which processor `${who}` sends `" + sent.getRef(key: families[mi].root()) + "`" : ", whose transform processor `${who}` writes";
+    no.add(where: where, what: partsHeld(entity: entity) + ", and moves with `${moved}`" + moves
+           + ": a static body never follows it: give `${moved}` a body that moves, `\"Body\": { \"motion\": \"Kinematic\" }`, whose shapes they then are");
+}
+
+// How a refusal names the parts under `entity` that no record names, as what `collide` has them be.
+fn string partsHeld(const ref string entity) {
+    return subjectOf(path: entity) + ": `collide` has each part no record names under it hold `Collider`";
+}
+
+// A collider on `entity`, or, for `parts`, on each part under it that no record names, under `body`, which holds
+// `Body`, is a shape of that body (physics.md § Decided, 2026-12-18, question 37), placed in it as it is made, so it
+// must move with its body alone. Walking up from it to its body, as `movedIn` walks: one a processor moves, or one
+// between it and its body, would move within its body, which is not built yet (the stopgap of 2026-12-13, which KYR-86
+// weighs replacing), and is refused naming a body of its own as the fix, which follows the place its chain composes
+// each step; and one on a world transform, or placed relative to one below its body, stays where it is placed while its
+// body moves it, and is refused naming the entity to place relative.
+fn void refuseLooseShape(const ref Records r, const ref string entity, bool parts, const ref string body,
                          const ref DynamicArray<Family> families, const ref SortedMap<string, isize> familyOf,
                          const ref SortedMap<string, string> mover, const ref SortedMap<string, string> sent, ref Refusals no) {
     string where = copy r.declOf(entity: entity).where();
-    string shape = subjectOf(path: entity) + " holds `Collider` under `" + body + "`, which holds `Body`, so it is a shape of that body";
+    string shape = (parts ? partsHeld(entity: entity) : subjectOf(path: entity) + " holds `Collider`") + " under `" + body
+        + "`, which holds `Body`, so it is a shape of that body";
     string within = ": a shape moving within its body is not built yet, so give it a body of its own, `\"Body\": { \"motion\": \"Kinematic\" }`, which follows the place its chain composes each step";
     string e = copy entity;
     while (!e.isEmpty() && e != body && familyOf.contains(key: e)) {
@@ -2163,9 +2208,9 @@ fn void refuseLooseShape(const ref Records r, const ref string entity, const ref
             string who = copy mover.getRef(key: families[fi].root());
             bool sends = sent.contains(key: families[fi].root());
             string kind = sends ? copy sent.getRef(key: families[fi].root()) : "";
-            if (e == entity && sends) {
+            if (e == entity && !parts && sends) {
                 no.add(where: where, what: shape + ", and processor `${who}` sends `${kind}`, which may be delivered to it" + within);
-            } else if (e == entity) {
+            } else if (e == entity && !parts) {
                 no.add(where: where, what: shape + ", and processor `${who}` writes its transform" + within);
             } else if (sends) {
                 no.add(where: where, what: shape + ", and moves with `${e}`, to which processor `${who}` sends `${kind}`" + within);
@@ -2175,7 +2220,7 @@ fn void refuseLooseShape(const ref Records r, const ref string entity, const ref
             return;
         }
         if (heldAs(fam: families[fi], path: relativeTransform()).isEmpty()) {
-            if (e == entity) {
+            if (e == entity && !parts) {
                 no.add(where: where, what: shape + ", which moves it, and its `WorldTransform` stays where it is placed: place it relative to its body, `RelativeTransform` in place of `WorldTransform`");
             } else {
                 no.add(where: where, what: shape + ", which moves it, and it is placed relative to `${e}`, whose `WorldTransform` stays where it is placed: place `${e}` relative to its parent, `RelativeTransform` in place of `WorldTransform`");
@@ -2201,6 +2246,11 @@ fn void refuseShapelessBodies(const ref Records r, const ref DynamicArray<Family
         bool own = !bodyIn(fam: fam).isEmpty();
         foreach (const ref string m in fam.members().iterConst()) {
             string body = own ? copy m : bodyAbove(families: families, entity: m);
+            if (!body.isEmpty()) { shaped.put(key: copy body, value: true); }
+        }
+        // The parts no record names that `collide` covers are the shapes of the body of the entity they hang under.
+        foreach (const ref string h in fam.holders().iterConst()) {
+            string body = bodyKindOf(families: families, entity: h).isEmpty() ? bodyAbove(families: families, entity: h) : copy h;
             if (!body.isEmpty()) { shaped.put(key: copy body, value: true); }
         }
     }

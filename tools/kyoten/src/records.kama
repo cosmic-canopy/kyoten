@@ -12,7 +12,8 @@ import { kyoten::records::ModuleRecord, kyoten::records::ActionRecord, kyoten::r
          kyoten::content::LoadRefusals, kyoten::content::Subtree, kyoten::content::addPrefab, kyoten::content::addSounds,
          kyoten::content::nextSoundLayer, kyoten::content::subjectOf,
          kyoten::content::parentOf, kyoten::content::FolderSource, kyoten::content::PlacedParts, kyoten::content::PartsSource,
-         kyoten::content::addPlacedModel, kyoten::content::placedModelName, kyoten::content::worldTransformPath, std::collections::DynamicArray,
+         kyoten::content::addPlacedModel, kyoten::content::placedModelName, kyoten::content::collidingModelName,
+         kyoten::content::isPlacedModel, kyoten::content::staticBodyPath, kyoten::content::worldTransformPath, std::collections::DynamicArray,
          std::collections::SortedMap, std::io::IoError, std::memory::Owned, std::fs::readText,
          std::serialization::text::json::JsonDeserializer, std::serialization::text::json::JsonValue,
          Manifest, Dependency, readManifest, Refusals, filesUnder, dirOf, nameProblem, isIdentifier, suggestIdentifier };
@@ -175,13 +176,15 @@ type resource Records {
         return this.contentRead.placeModels(files: files, no: no);
     }
     // Hold the prefab a placement of a model is made from, as the scene's reading does, `file` the first such placement's: a
-    // prefab like any other from here on.
-    public fn void holdPlacedModel(const ref string file, ref LoadRefusals no) {
-        if (this.prefabDecls.contains(key: placedModelName())) { return; }
-        addPlacedModel(into: this.contentRead, file: file, no: no);
+    // prefab like any other from here on. One `collides` where its placement has the model's parts collide.
+    public fn void holdPlacedModel(const ref string file, bool collides, ref LoadRefusals no) {
+        string prefab = collides ? collidingModelName() : placedModelName();
+        if (this.prefabDecls.contains(key: prefab)) { return; }
+        addPlacedModel(into: this.contentRead, file: file, collides: collides, no: no);
         DynamicArray<string> keys = DynamicArray.empty();
+        if (collides) { keys.add(item: staticBodyPath()); }
         keys.add(item: worldTransformPath());
-        this.prefabDecls.put(key: placedModelName(), value: PrefabDecl.make(file: copy file, origin: "", keys: give keys, nulls: DynamicArray.empty()));
+        this.prefabDecls.put(key: give prefab, value: PrefabDecl.make(file: copy file, origin: "", keys: give keys, nulls: DynamicArray.empty()));
         this.entityList = this.contentRead.entityNames(no: no);
     }
     // An entity as its records write it, a prefab or a child by its path, which `entityNames()` lists.
@@ -201,7 +204,7 @@ type resource Records {
     public const fn DynamicArray<string> hangers() {
         DynamicArray<string> found = DynamicArray.empty();
         foreach (const ref string e in this.entityList.iterConst()) {
-            if (e == placedModelName() || this.contentRead.hangsParts(entity: e)) { found.add(item: copy e); }
+            if (isPlacedModel(prefab: e) || this.contentRead.hangsParts(entity: e)) { found.add(item: copy e); }
         }
         return found;
     }
@@ -303,7 +306,7 @@ type resource Records {
             }
             string problem = nameProblem(name: p, taken: prefabMembers(), owner: "a prefab's generated id or `Prefabs`");
             if (!problem.isEmpty()) { no.add(where: file, what: "prefab " + problem); }
-            if (p == placedModelName()) {
+            if (isPlacedModel(prefab: p)) {
                 no.add(where: file, what: "prefab `${p}` has the name of what a placement's `model` is made from: choose another");
             }
             this.prefabDecls.put(key: copy p, value: give d);
@@ -403,11 +406,10 @@ type resource Records {
     }
 }
 
-// An entity's record, a prefab's or a child's by its path, read by its keys: `from`, `new`, `model`, `scene`, `layer`,
-// `appears`, `note` and `children` are its own fields, and every other key names a component, whose value is an object, or
-// `null` to drop it from a variant.
-// Its children, what `new` says of one, and the model it places whole are the loader's reader's to read
-// (`Records.expand` and `placeModels`).
+// An entity's record, a prefab's or a child's by its path, read by its keys: `from`, `new`, `model`, `scene`,
+// `collide`, `layer`, `appears`, `note` and `children` are its own fields, and every other key names a component, whose
+// value is an object, or `null` to drop it from a variant. Its children, what `new` says of one, and the model it
+// places whole are the loader's reader's to read (`Records.expand` and `placeModels`).
 unsafe fn PrefabDecl declare(const ref string name, const ref JsonValue value, const ref string file, ref Refusals no) {
     string subject = subjectOf(path: name);
     string origin = "";
@@ -416,7 +418,7 @@ unsafe fn PrefabDecl declare(const ref string name, const ref JsonValue value, c
     match (value) {
         case Object(members: m): {
             foreach (string k in m) {
-                if (k == "new" || k == "note" || k == "children" || k == "model" || k == "scene") { continue; }
+                if (k == "new" || k == "note" || k == "children" || k == "model" || k == "scene" || k == "collide") { continue; }
                 if (k == "layer") {
                     // Only `main` is built yet (KYR-61), refused in the loader's words.
                     string named = match (m.getRef(key: k)) { case String(value: s): copy s; case _: "?"; };

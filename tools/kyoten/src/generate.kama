@@ -105,7 +105,7 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game, bool list, ref B
         // under it unknown, so the generation stops there with what is known.
         LoadRefusals unplaced = LoadRefusals.make();
         foreach (const ref Placement p in scene.placements().iterConst()) {
-            if (!p.model().isEmpty()) { records.holdPlacedModel(file: p.file(), no: unplaced); }
+            if (!p.model().isEmpty()) { records.holdPlacedModel(file: p.file(), collides: p.collides(), no: unplaced); }
         }
         BuildParts files = BuildParts.none();
         readPlacedModels(placed: records.content().modelsNamed(), idx: idx, sources: sources, models: models, named: named,
@@ -128,7 +128,7 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game, bool list, ref B
         checkHandles(r: records, idx: idx, families: families, no: no);
         checkAssets(r: records, idx: idx, families: families, sources: sources, models: models, named: named, no: no);
         checkMeshSources(r: records, idx: idx, families: families, sources: sources, models: models, named: named, no: no);
-        checkColliders(r: records, idx: idx, families: families, no: no);
+        checkColliders(r: records, idx: idx, families: families, holders: holders, no: no);
         checkCollisionLayers(r: records, idx: idx, families: families, no: no);
         string soundsIn = checkSounds(r: records, idx: idx, sources: sources, named: named, no: no);
         checkSoundNames(r: records, idx: idx, families: families, no: no);
@@ -138,7 +138,7 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game, bool list, ref B
         refuseMovingColliders(r: records, families: families, s: schedule, no: no);
         refuseShapelessBodies(r: records, families: families, no: no);
         refuseDynamicChildren(r: records, families: families, idx: idx, no: no);
-        checkZones(scene: scene, r: records, families: families, idx: idx, sources: sources, models: models, named: named,
+        checkZones(scene: scene, r: records, families: families, holders: holders, idx: idx, sources: sources, models: models, named: named,
                    found: inScene, no: no);
         // A `Mesh` drawing a model's mesh, or a `Collider` made from one, has the world keep a store of models
         // (content-delivery-tool.md § Decided, 2026-12-23, question 41); a game naming none reads none.

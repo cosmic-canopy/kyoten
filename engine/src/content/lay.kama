@@ -566,6 +566,19 @@ unsafe fn LiftedSource liftColliderMesh(ref DynamicArray<Subtree> trees, const r
     LiftedSource lifted = LiftedSource.none();
     isize i = 0;
     while (i < trees.length()) {
+        // What `collide` has a model's part collide as: the mesh its entity draws, or, where its records drop that, its
+        // file's by its place, which no record writes.
+        if (trees[i].isPart()) {
+            bool own = trees[i].tree().get(key: "mesh").isNone();
+            lifted = own ? LiftedSource.own() : partMeshOf(tree: trees[i], component: component);
+            JsonValue bare = without(tree: trees[i].tree(), key: "model");
+            bare = without(tree: bare, key: "mesh");
+            string partFile = copy trees[i].file();
+            string part = copy trees[i].subject();
+            trees[i] = Subtree.ofPart(file: give partFile, subject: give part, tree: give bare);
+            i = i + 1;
+            continue;
+        }
         Optional<JsonValue> shape = trees[i].tree().get(key: "shape");
         Optional<JsonValue> model = trees[i].tree().get(key: "model");
         Optional<JsonValue> mesh = trees[i].tree().get(key: "mesh");

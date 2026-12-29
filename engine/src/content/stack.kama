@@ -40,7 +40,8 @@ import { std::collections::DynamicArray, std::collections::SortedMap, std::colle
          std::serialization::text::json::JsonValue, kyoten::records::BindingRecord, kyoten::records::InputRecord,
          kyoten::records::SceneRecord, kyoten::frame::FileReader, kyoten::frame::Appears, ContentSource, ContentFile,
          ZoneFile, PlacementRecord, NamedRecords, subtreeText, mergeText, readTree, assetPathRefusal, listedUpTo, LiftedName, ModelScenes,
-         PartsSource, PartsUnder, PlacedEntity, TreeParts, PlacedParts, ModelSaid, worldTransformPath, placedModelName, PartNames,
+         PartsSource, PartsUnder, PartShape, PlacedEntity, TreeParts, PlacedParts, ModelSaid, worldTransformPath, meshPath, staticBodyPath,
+         placedModelName, collidingModelName, collideRead, PartNames,
          NoPartNames, PartsReading, PartsGiven, GivenParts, cameraPath };
 
 export { LoadRefusals, LayerStack, Subtree, Placement, Content, readContent, readScene, addPrefab, addPlacedModel, addSounds,
@@ -139,10 +140,11 @@ type resource Placement {
     string prefabName = "";
     string modelPath = "";
     string modelScene = "";
+    PartShape shapeSet = PartShape::Nothing;
     Optional<Appears> appearsSet = Optional::None;
     SortedMap<string, DynamicArray<Subtree>> valueTrees = SortedMap.empty();
 
-    friend fillScene[fileName, prefabName, modelPath, modelScene, appearsSet, valueTrees];
+    friend fillScene[fileName, prefabName, modelPath, modelScene, shapeSet, appearsSet, valueTrees];
 
     public ctor of(string file, string placed, string prefab) {
         this.fileName = give file;
@@ -156,9 +158,15 @@ type resource Placement {
     // The model it places, by its path, and the scene it names of it: each "" for none.
     public const fn const ref string model() { return this.modelPath; }
     public const fn const ref string scene() { return this.modelScene; }
-    // What the tree it makes is kept under among the placed models' (`PlacedParts`): its prefab, or its model and scene.
+    // What its model's parts collide as.
+    public const fn PartShape shape() { return this.shapeSet; }
+    public const fn bool collides() { return this.shapeSet != PartShape::Nothing; }
+    // What the tree it makes is kept under among the placed models' (`PlacedParts`): its prefab, or its model and
+    // scene, with what its parts collide as.
     public const fn string tree() {
-        return this.modelPath.isEmpty() ? copy this.prefabName : this.modelPath + " " + this.modelScene;
+        if (this.modelPath.isEmpty()) { return copy this.prefabName; }
+        string shaped = match (this.shapeSet) { case Nothing: ""; case ConvexHull: "hulls "; case TriangleMesh: "triangles "; };
+        return shaped + this.modelPath + " " + this.modelScene;
     }
     // How it says it appears as its files arrive, the highest layer's that says, or None, its prefab's then.
     public const fn Optional<Appears> appears() { return this.appearsSet; }
@@ -359,7 +367,7 @@ type resource Content {
     // declares `path`, its lowest: a higher layer lays its values over a lower one's and drops none of its children.
     // The tree is `path`'s newest, the layers below it already read.
     fn void addChildren(const ref string path, const ref JsonValue tree, const ref string file, ref LoadRefusals no) {
-        if (tree.has(key: "model") || tree.has(key: "scene")) { this.placing = true; }
+        if (tree.has(key: "model") || tree.has(key: "scene") || tree.has(key: "collide")) { this.placing = true; }
         Optional<JsonValue> kids = tree.get(key: "children");
         match (give kids) {
             case Some(value: k): {
@@ -779,13 +787,13 @@ type resource Content {
 
     // Refuse what an entity's keys say that its family cannot hold: a key naming none of its components (whose
     // spellings the generated half hands in), a layer other than `main`, an `appears` on a child or naming none of the
-    // three (`appearsProblem`), a model where this build places none, and a `null` on a component it has. `from`, `new`,
-    // `model`, `scene`, `layer`, `appears`, `note` and `children` are an entity's own keys, and what `new` says is
-    // `checkChildren`'s. A placed model's part whose file gives it a mesh where its family holds none, or none where it
-    // holds one, as a file laid over the build's may, is refused too. A `null` in the layer that declares
+    // three (`appearsProblem`), a model where this build places none, and a `null` on a component it has. `from`,
+    // `new`, `model`, `scene`, `collide`, `layer`, `appears`, `note` and `children` are an entity's own keys, and what
+    // `new` says is `checkChildren`'s. A placed model's part whose file gives it a mesh where its family holds none, or
+    // none where it holds one, as a file laid over the build's may, is refused too. A `null` in the layer that declares
     // the entity, its lowest, on a component its family does not hold is a variant's drop, which the build resolved and
-    // built the family without; a higher layer's `null` is refused, as the generator refuses one in a game's own layers.
-    // A higher layer's `null` for a child is refused as it is read (`addChildren`).
+    // built the family without; a higher layer's `null` is refused, as the generator refuses one in a game's own
+    // layers. A higher layer's `null` for a child is refused as it is read (`addChildren`).
     public const fn void checkPrefab(const ref string prefab, const ref DynamicArray<string> spellings, ref LoadRefusals no) {
         string family = componentList(spellings: spellings);
         string subject = subjectOf(path: prefab);
@@ -807,13 +815,14 @@ type resource Content {
                         Optional<JsonValue> v = layer.tree().get(key: k);
                         JsonValue value = match (give v) { case Some(value: j): give j; case None: JsonValue::Null; };
                         if (k == "children") { continue; }
-                        if (k == "model" || k == "scene") {
+                        if (k == "model" || k == "scene" || k == "collide") {
                             if (this.modelsRead) { continue; }
                             if (k == "model") {
                                 string named = match (value) { case String(value: s): copy s; case _: subtreeText(of: value); };
                                 no.add(where: layer.file(), what: subject + " places `" + named + "` whole, " + noModelsPlaced());
                             } else if (!layer.tree().has(key: "model")) {
-                                no.add(where: layer.file(), what: subject + ": `scene` names one of a model's scenes, " + noModelsPlaced());
+                                string says = k == "scene" ? "names one of a model's scenes, " : "says what a model's parts collide as, ";
+                                no.add(where: layer.file(), what: subject + ": `${k}` " + says + noModelsPlaced());
                             }
                             continue;
                         }
@@ -911,10 +920,15 @@ type resource Content {
                                                                                        model: this.modelNamedBy(entity: entities[e], layers: this.treesOf(entity: entities[e]).length()).path()));
             }
         }
-        if (built.contains(item: placedModelName())) { return; }
         foreach (const ref Placement p in this.placementList.iterConst()) {
-            if (p.model().isEmpty()) { continue; }
-            no.add(where: p.file(), what: noModelPlacedHere(subject: "placement `" + p.placed() + "`", model: p.model()));
+            if (p.model().isEmpty() || built.contains(item: p.prefab())) { continue; }
+            string subject = "placement `" + p.placed() + "`";
+            if (built.contains(item: p.collides() ? placedModelName() : collidingModelName())) {
+                string how = p.collides() ? "with `collide`, and no placement did" : "with no `collide`, and each placement of a model had one";
+                no.add(where: p.file(), what: subject + " places `" + p.model() + "` " + how + " as this game was built, which decides what its tables hold: place one so there, and build it again");
+                continue;
+            }
+            no.add(where: p.file(), what: noModelPlacedHere(subject: subject, model: p.model()));
         }
     }
 
@@ -965,10 +979,11 @@ type resource Content {
     // at a time. Called once, after the records are read and before an entity's trees are: the build and the loader refuse
     // by it in the same words.
     //
-    // - **Refused:** a path that is no file's, or a scene the file lacks; a part the file does not hold, or holds more than
-    //   once by the name written, a `null` for one among them; a new child whose name a part has; a part a prefab's records
-    //   name that the file a variant places in its place lacks; and two children of one name under an entity, one a
-    //   prefab's and one a file's.
+    // - **Refused:** a path that is no file's, or a scene the file lacks; a part the file does not hold, or holds more
+    //   than once by the name written, a `null` for one among them; a new child whose name a part has; a part a
+    //   prefab's records name that the file a variant places in its place lacks; and two children of one name under an
+    //   entity, one a prefab's and one a file's; and a `collide` that is no shape, on an entity with no model's parts,
+    //   or covering no mesh.
     // - **One mistake is named once:** nothing under a file that could not be read is refused.
     public fn PlacedParts placeModels(PartsSource files, ref LoadRefusals no) {
         this.modelsRead = true;
@@ -990,6 +1005,7 @@ type resource Content {
                 this.checkView(entity: e, read: read, no: no);
             }
             foreach (string p in this.prefabTrees) { made.put(root: p, parts: this.partsOf(root: p, files: files, read: read)); }
+            foreach (const ref string e in entities.iterConst()) { this.checkCovers(entity: e, read: read, no: no); }
         }
         for (isize i = 0; i < this.placementList.length(); i = i + 1) {
             if (this.placementList[i].model().isEmpty()) { continue; }
@@ -1003,7 +1019,9 @@ type resource Content {
                 case Some(value: u): {
                     TreeParts parts = TreeParts.empty();
                     SortedMap<int32, bool> none = SortedMap.empty();
-                    parts.add(all: files.scenesAt(slot: u.slot).at(scene: cast<isize>(u.scene)), part: -1, slot: u.slot, named: none);
+                    PartShape shape = this.placementList[i].shape();
+                    bool draws = parts.add(all: files.scenesAt(slot: u.slot).at(scene: cast<isize>(u.scene)), part: -1, slot: u.slot, named: none, shape: shape);
+                    if (!draws && shape != PartShape::Nothing) { no.add(where: this.placementList[i].file(), what: subject + coversNoMesh(file: said.path())); }
                     parts.next();
                     made.put(root: root, parts: give parts);
                 }
@@ -1034,14 +1052,57 @@ type resource Content {
             if (!p.isPart()) { p.lose(); }
         }
         ModelSaid said = this.modelNamedBy(entity: entity, layers: this.treesOf(entity: entity).length());
+        this.coverEntity(entity: entity, parent: parent, said: said, isPart: p.isPart() || p.lost(), read: read, no: no);
+        if (p.isPart()) {
+            PartShape shape = read.shapeOf(entity: entity);
+            if (shape != PartShape::Nothing && p.mesh() >= 0) {
+                Optional<bool> drawn = this.saysOf(entity: entity, name: "Mesh", path: meshPath());
+                p.cover(shape: shape, undrawn: match (drawn) { case Some(value: v): !v; case None: false; });
+                read.meet(entity: entity);
+            }
+        }
         if (said.any()) {
             Optional<PartsUnder> found = this.sceneSaid(said: said, subject: subjectOf(path: entity), files: files, read: read, no: no);
             match (found) { case Some(value: u): { p.hang(parts: u); } case None: { p.lose(); } };
         } else if (said.names() && said.isOwnScene()) {
             no.add(where: said.fileOfScene(), what: sceneAlone(subject: subjectOf(path: entity)));
         }
+        if (p.lost()) { read.meet(entity: entity); }
         if (!p.isPart() && !p.lost() && p.under().length() == 0) { return; }
         read.put(entity: entity, is: give p);
+    }
+
+    // What an entity and the parts under it collide as (physics.md § Decided, 2026-12-29, question 59): as its own
+    // `collide` says, or that of what it starts from, else as its parent does. `isPart` says it is a model's part.
+    // Refused where its own records say one that is no shape, or say it where it has no model's parts.
+    const fn void coverEntity(const ref string entity, const ref string parent, const ref ModelSaid said, bool isPart,
+                              ref PartsReading read, ref LoadRefusals no) {
+        match (said.collide()) {
+            case None: { read.coveredAs(entity: entity, parent: parent); }
+            case Some(value: v): {
+                if (!isPart && !said.any()) {
+                    if (said.isOwnCollide()) { no.add(where: said.fileOfCollide(), what: collideAlone(subject: subjectOf(path: entity))); }
+                    return;
+                }
+                string why = "";
+                Optional<PartShape> shape = collideRead(value: v, why: why);
+                match (shape) {
+                    case Some(value: s): { read.covers(entity: entity, shape: s); }
+                    case None: {
+                        if (said.isOwnCollide()) { no.add(where: said.fileOfCollide(), what: subjectOf(path: entity) + ": `collide` is `" + subtreeText(of: v) + "`: " + why); }
+                    }
+                };
+            }
+        };
+    }
+
+    // Refuse a `collide` of an entity's own that covers no mesh, so its parts collide as nothing however it is written.
+    const fn void checkCovers(const ref string entity, const ref PartsReading read, ref LoadRefusals no) {
+        if (!read.coversNone(entity: entity) || !read.has(entity: entity)) { return; }
+        ModelSaid said = this.modelNamedBy(entity: entity, layers: this.treesOf(entity: entity).length());
+        if (!said.isOwnCollide()) { return; }
+        string file = said.any() ? said.path() : copy read.at(entity: entity).file();
+        no.add(where: said.fileOfCollide(), what: subjectOf(path: entity) + coversNoMesh(file: file));
     }
 
     // The scene a model said names, its own parts' names gathered: None, and refused where the entity itself said it, for a
@@ -1191,7 +1252,7 @@ type resource Content {
     }
 
     // The parts no record names in the tree a prefab makes, each under the entity it hangs from.
-    const fn TreeParts partsOf(const ref string root, PartsSource files, const ref PartsReading read) {
+    const fn TreeParts partsOf(const ref string root, PartsSource files, ref PartsReading read) {
         TreeParts made = TreeParts.empty();
         LoadRefusals quiet = LoadRefusals.make();
         DynamicArray<string> entities = this.entitiesOf(prefab: root, no: quiet);
@@ -1199,14 +1260,17 @@ type resource Content {
             if (read.has(entity: e) && !read.lost(entity: e)) {
                 DynamicArray<string> names = this.childNamesOf(entity: e);
                 foreach (string n in this.droppedIn(entity: e)) { names.add(item: give n); }
+                PartShape shape = read.shapeOf(entity: e);
+                bool draws = false;
                 foreach (const ref PartsUnder u in read.at(entity: e).under().iterConst()) {
                     SortedMap<int32, bool> named = SortedMap.empty();
                     foreach (const ref string n in names.iterConst()) {
                         int32 at = read.partIn(under: u, written: n);
                         if (at >= 0) { named.put(key: at, value: true); }
                     }
-                    made.add(all: files.scenesAt(slot: u.slot).at(scene: cast<isize>(u.scene)), part: u.part, slot: u.slot, named: named);
+                    if (made.add(all: files.scenesAt(slot: u.slot).at(scene: cast<isize>(u.scene)), part: u.part, slot: u.slot, named: named, shape: shape)) { draws = true; }
                 }
+                if (draws) { read.meet(entity: e); }
             }
             made.next();
         }
@@ -1256,6 +1320,16 @@ fn void addNamed(const ref ModelSaid said, const ref string subject, ref Dynamic
 // What a refusal says of a `scene` beside no `model`, an entity's or a placement's.
 fn string sceneAlone(const ref string subject) {
     return subject + ": `scene` names one of a model's scenes, and it places no model: write `model` beside it";
+}
+
+// What a refusal says of a `collide` where there is no model's part, an entity's.
+fn string collideAlone(const ref string subject) {
+    return subject + ": `collide` says what a model's parts collide as, and it places no model and is no part of one: write `model` beside it, or give it a `Collider` of its own";
+}
+
+// What a refusal says, after its subject, of a `collide` with no mesh under it, `file` the model's.
+fn string coversNoMesh(const ref string file) {
+    return ": `collide` covers no mesh, since no part of `" + file + "` under it that no nearer `collide` covers draws one: leave it out, or write it where a mesh is";
 }
 
 // What a refusal says of a model placed whole, or one of its scenes named, in a game whose build placed none, as a mod's
@@ -1402,12 +1476,15 @@ fn void nextSoundLayer(ref Content into) {
 
 // The prefab a placement naming a model is made from (`placedModelName`), into the content, as `file`'s, the first such
 // placement's: what the scene's reading does where one names a model, and what the `kyoten` tool does as it builds the
-// game, so its family is a prefab's like any other. Once.
-fn void addPlacedModel(ref Content into, const ref string file, ref LoadRefusals no) {
-    if (into.prefabTrees.contains(key: placedModelName())) { return; }
+// game, so its family is a prefab's like any other. Once. One whose parts collide holds the body they are the shapes of
+// (`collidingModelName`).
+fn void addPlacedModel(ref Content into, const ref string file, bool collides, ref LoadRefusals no) {
+    string prefab = collides ? collidingModelName() : placedModelName();
+    if (into.prefabTrees.contains(key: prefab)) { return; }
     OrderedMap<string, JsonValue> holds = OrderedMap.empty();
     holds.put(key: worldTransformPath(), value: JsonValue::Object(members: OrderedMap.empty()));
-    addPrefab(into: into, prefab: placedModelName(), tree: JsonValue::Object(members: give holds), file: file, no: no);
+    if (collides) { holds.put(key: staticBodyPath(), value: JsonValue::Object(members: OrderedMap.empty())); }
+    addPrefab(into: into, prefab: prefab, tree: JsonValue::Object(members: give holds), file: file, no: no);
 }
 
 // Every content file of every layer, lowest first, and the first scene's placements.
@@ -1653,6 +1730,25 @@ fn void fillScene(const ref LayerStack stack, ref Content c, const ref DynamicAr
                 string prefab = copy rec.prefab();
                 string model = match (rec.model()) { case Some(value: m): copy m; case None: ""; };
                 string scene = match (rec.scene()) { case Some(value: s): copy s; case None: ""; };
+                PartShape shape = PartShape::Nothing;
+                match (rec.collide()) {
+                    case Some(value: written): {
+                        string form = "";
+                        Optional<PartShape> meant = collideRead(value: JsonValue::String(value: copy written), why: form);
+                        match (meant) {
+                            case Some(value: s): { shape = s; }
+                            case None: {
+                                no.add(where: file, what: "placement `${k}`: `collide` is `\"${written}\"`: ${form}");
+                                ok = false;
+                            }
+                        };
+                        if (rec.model().isNone()) {
+                            no.add(where: file, what: "placement `${k}`: `collide` says what the parts of the model it places collide as, and it places no model: write it beside the `model` of its prefab's records, or a `model` here in the prefab's place");
+                            ok = false;
+                        }
+                    }
+                    case None: { }
+                };
                 if (rec.model().isSome()) {
                     if (!prefab.isEmpty()) {
                         no.add(where: file, what: "placement `${k}` names prefab `${prefab}` and model `${model}`, and places one or the other: write the prefab alone, whose own `model` may name the file, or the model alone");
@@ -1664,7 +1760,7 @@ fn void fillScene(const ref LayerStack stack, ref Content c, const ref DynamicAr
                         no.add(where: file, what: "placement `" + k + "`: " + modelPathRefusal(said: said, path: model));
                         ok = false;
                     }
-                    prefab = placedModelName();
+                    prefab = shape == PartShape::Nothing ? placedModelName() : collidingModelName();
                 } else if (rec.scene().isSome()) {
                     no.add(where: file, what: sceneAlone(subject: "placement `" + k + "`"));
                     ok = false;
@@ -1691,6 +1787,7 @@ fn void fillScene(const ref LayerStack stack, ref Content c, const ref DynamicAr
                 p.prefabName = copy prefab;
                 p.modelPath = copy model;
                 p.modelScene = copy scene;
+                p.shapeSet = shape;
                 Optional<Appears> own = rec.appears();
                 if (own.isSome()) { p.appearsSet = own; }
                 foreach (string comp in rec.values()) {
@@ -1713,7 +1810,7 @@ fn void fillScene(const ref LayerStack stack, ref Content c, const ref DynamicAr
         Optional<Placement> taken = placed.remove(key: k);
         match (give taken) {
             case Some(value: p): {
-                if (!p.model().isEmpty()) { addPlacedModel(into: c, file: p.file(), no: no); }
+                if (!p.model().isEmpty()) { addPlacedModel(into: c, file: p.file(), collides: p.collides(), no: no); }
                 c.placementList.add(item: give p);
             }
             case None: { }

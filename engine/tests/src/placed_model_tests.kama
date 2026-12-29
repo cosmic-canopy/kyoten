@@ -8,6 +8,8 @@ import { Tally, MemorySource, kyoten::content::ContentSource, kyoten::content::L
          kyoten::content::AssetTable, kyoten::content::AssetManifest, kyoten::content::ManifestEntry, kyoten::content::PlacedParts,
          kyoten::content::TreeParts, kyoten::content::Subtree, kyoten::content::LiftedSource, kyoten::content::LiftedName,
          kyoten::content::layOver, kyoten::content::liftMeshSource, kyoten::content::meshSourceOf, kyoten::content::Placement,
+         kyoten::content::liftColliderMesh, kyoten::content::modelMeshNamed,
+         kyoten::physics::Collider, kyoten::physics::ColliderShape, kyoten::physics::ColliderSource,
          kyoten::content::partMesh, kyoten::content::PartCamera, kyoten::content::partNotBuilt, kyoten::frame::Light, kyoten::frame::Camera,
          kyoten::frame::Color,
          kyoten::world::RelativeTransform, kyoten::frame::Mesh, kyoten::frame::MeshSource, kyoten::frame::RelativePlace,
@@ -135,8 +137,9 @@ fn string joined(const ref DynamicArray<string> items) {
     return all;
 }
 
-// A tree's listed parts: `<entity>:` for each entity that has some, then each part as `<x of its place>^<its parent>` and,
-// for one that draws, `*<its mesh's place>`, and for one that shines, `!<its light's intensity>`.
+// A tree's listed parts: `<entity>:` for each entity that has some, then each part as `<x of its place>^<its parent>`
+// and, for one that draws, `*<its mesh's place>`, with `h` where it collides as its hull and `t` as its triangles, and
+// for one that shines, `!<its light's intensity>`.
 fn string shown(const ref TreeParts p) {
     string all = "";
     for (isize e = 0; e < p.entities(); e = e + 1) {
@@ -148,6 +151,7 @@ fn string shown(const ref TreeParts p) {
             int32 parent = p.parentAt(part: i);
             int32 mesh = p.meshAt(part: i);
             all = all + " ${x}^${parent}" + (mesh < 0 ? "" : "*${mesh}");
+            all = all + (p.isHull(part: i) ? "h" : (p.collides(part: i) ? "t" : ""));
             if (!p.shines(part: i)) { continue; }
             float32 intensity = p.lightAt(part: i).intensity;
             all = all + "!${intensity}";
@@ -410,6 +414,111 @@ unsafe fn void litCases(ref Tally t) {
           got: checked(prefabs: sky, entity: "sky/eye", held: placeHeld + " Light kyoten::frame::Light", placing: true), want: "");
 }
 
+// `entity`'s `Collider`, as the loader lays it from its trees, with the components its file gives it.
+unsafe fn string laidCollider(const ref string prefabs, const ref string entity) {
+    LoadRefusals no = LoadRefusals.make();
+    Content c = contentOf(low: prefabs, high: "", zone: "", no: no);
+    AssetTable table = files();
+    PlacedParts parts = c.placeModels(files: table, no: no);
+    DynamicArray<string> meshKeys = DynamicArray.empty();
+    meshKeys.add(item: "Mesh");
+    meshKeys.add(item: "kyoten::frame::Mesh");
+    DynamicArray<Subtree> drawing = c.subtreesOf(prefab: entity, spellings: meshKeys, no: no);
+    bool draws = drawing.length() > 0;
+    LiftedSource drawn = liftMeshSource(trees: drawing, component: "Mesh", no: no);
+    Mesh mesh = meshSourceOf(lifted: drawn, table: table, laid: Mesh.default(), no: no);
+    DynamicArray<string> keys = DynamicArray.empty();
+    keys.add(item: "Collider");
+    keys.add(item: "kyoten::physics::Collider");
+    DynamicArray<Subtree> trees = c.subtreesOf(prefab: entity, spellings: keys, no: no);
+    isize layers = trees.length();
+    LiftedSource source = liftColliderMesh(trees: trees, component: "Collider", no: no);
+    Collider laid = Collider.make();
+    layOver::<Collider>(into: laid, trees: trees, component: "Collider", no: no);
+    Optional<MeshSource> own = Optional::None;
+    if (draws) { own = Optional::Some(value: mesh.source); }
+    laid = laid.madeFrom(written: !source.isNone(), named: modelMeshNamed(lifted: source, table: table, no: no), drawn: own);
+    if (no.any()) { return no.message(); }
+    string shape = match (laid.shape) { case Box: "Box"; case ConvexHull: "ConvexHull"; case TriangleMesh: "TriangleMesh"; };
+    string from = match (laid.source) { case None: "none"; case Drawn(model: m, mesh: i): "drawn ${i}"; case Named(model: m, mesh: i): "named ${i}"; };
+    float32 density = laid.density;
+    string held = "";
+    foreach (const ref string p in c.partComponents(entity: entity).iterConst()) { held = held + (p == "kyoten::physics::Collider" ? ", given" : ""); }
+    return layers == 0 ? "none" + held : shape + " " + from + " ${density}" + held;
+}
+
+// What `collide` covers (physics.md § Decided, 2026-12-29, question 59).
+unsafe fn void collideCases(ref Tally t) {
+    string at = "content/a.records.json: ";
+    string solid = "\"house\": {\"model\": \"models/house.glb\", \"collide\": \"TriangleMesh\"";
+    equal(t: t, name: "collide: beside a model, each of its parts that draws collides, and one that draws nothing does not",
+          got: tree(prefabs: solid + "}", root: "house"), want: "house | 0: 1^-1*0t 2^0*1t 3^-1*2t 4^-1*3t 5^-1 6^4*0t 7^-1");
+    equal(t: t, name: "collide: on a part, it covers that part and all under it, and the nearest one above a part wins",
+          got: tree(prefabs: solid + ", \"children\": {\"door\": {\"collide\": \"ConvexHull\"}, \"#1\": {\"collide\": null}}}", root: "house"),
+          want: "house house/#1 house/door | 0: 3^-1*2t 4^-1*3t 7^-1 1: 6^-1*0 2: 2^-1*1h");
+    equal(t: t, name: "collide: a part none of whose own records say it is covered by the nearest above it that does",
+          got: tree(prefabs: solid + ", \"children\": {\"#1\": {\"collide\": null, \"children\": {\"Lock.01\": {\"collide\": \"ConvexHull\"}}}, \"door\": {}}}", root: "house") + "; "
+               + laidCollider(prefabs: solid + ", \"children\": {\"#1\": {\"collide\": null, \"children\": {\"Lock.01\": {\"collide\": \"ConvexHull\"}}}}}", entity: "house/#1/Lock.01"),
+          want: "house house/#1 house/#1/Lock.01 house/door | 0: 3^-1*2t 4^-1*3t 7^-1 3: 2^-1*1t; ConvexHull drawn 0 1000, given");
+    equal(t: t, name: "collide: on a part alone, with none beside the model",
+          got: tree(prefabs: "\"house\": {\"model\": \"models/house.glb\", \"children\": {\"door\": {\"collide\": \"ConvexHull\"}}}", root: "house"),
+          want: "house house/door | 0: 3^-1*2 4^-1*3 5^-1 6^2*0 7^-1 1: 2^-1*1h");
+    equal(t: t, name: "collide: a model placed on a part, and one a new child places, are covered from above",
+          got: tree(prefabs: solid + ", \"children\": {\"#1\": null, \"door\": {\"model\": \"models/bulb.glb\"}, \"flag\": {\"new\": true, \"model\": \"models/barn.glb\", \"children\": {\"door\": {}}}}}", root: "house"),
+          want: "house house/door house/flag house/flag/door | 0: 3^-1*2t 4^-1*3t 7^-1 1: 2^-1*1t 12^-1*0t 13^4*0t 2: 11^-1*0t 3: 10^-1*0t");
+    string nested = solid + "}, \"street\": {\"children\": {\"a\": {\"from\": \"house\"}, \"b\": {\"from\": \"house\", \"collide\": null}, \"c\": {\"model\": \"models/bulb.glb\"}}}";
+    equal(t: t, name: "collide: a nested prefab's own is kept where it is nested, and dropped there with `null`",
+          got: tree(prefabs: nested, root: "street"),
+          want: "street street/a street/b street/c | 1: 1^-1*0t 2^0*1t 3^-1*2t 4^-1*3t 5^-1 6^4*0t 7^-1 2: 1^-1*0 2^7*1 3^-1*2 4^-1*3 5^-1 6^11*0 7^-1 3: 12^-1*0 13^14*0");
+    equal(t: t, name: "collide: a variant keeps its base's whichever model it places, and writes another",
+          got: tree(prefabs: solid + "}, \"bulb\": {\"from\": \"house\", \"model\": \"models/bulb.glb\"}", root: "bulb") + "; "
+               + tree(prefabs: solid + "}, \"night\": {\"from\": \"house\", \"scene\": \"Night\", \"collide\": \"ConvexHull\"}", root: "night"),
+          want: "bulb | 0: 12^-1*0t 13^0*0t; night | 0: 8^-1*0h");
+    equal(t: t, name: "collide: a higher layer writes it over a lower one's",
+          got: treeOver(low: solid + ", \"children\": {\"#1\": null, \"wall#1\": null, \"wall#2\": null}}", high: "\"house\": {\"collide\": \"ConvexHull\"}", root: "house"),
+          want: "house | 0: 1^-1*0h 2^0*1h 7^-1");
+
+    equal(t: t, name: "collide: a covered part's file gives it a `Collider`, made from the mesh it draws",
+          got: laidCollider(prefabs: solid + ", \"children\": {\"door\": {}}}", entity: "house/door"), want: "TriangleMesh drawn 0 1000, given");
+    equal(t: t, name: "collide: a record drawing another mesh for a part collides as that one",
+          got: laidCollider(prefabs: solid + ", \"children\": {\"door\": {\"Mesh\": {\"model\": \"models/house.glb\", \"mesh\": \"slab\"}}, \"wall#1\": {\"Mesh\": {\"model\": \"models/house.glb\", \"mesh\": \"slab\"}}}}", entity: "house/wall#1"),
+          want: "TriangleMesh drawn 0 1000, given");
+    equal(t: t, name: "collide: a part whose records drop its mesh collides as the one its file gives it",
+          got: laidCollider(prefabs: solid + ", \"children\": {\"wall#2\": {\"Mesh\": null}}}", entity: "house/wall#2"), want: "TriangleMesh named 3 1000, given");
+    equal(t: t, name: "collide: a part's own `Collider` is laid over what it is given, changing what it writes",
+          got: laidCollider(prefabs: solid + ", \"children\": {\"door\": {\"Collider\": {\"density\": 50}}}}", entity: "house/door") + "; "
+               + laidCollider(prefabs: solid + ", \"children\": {\"door\": {\"Collider\": {\"shape\": \"Box\"}, \"Mesh\": null}}}", entity: "house/door") + "; "
+               + laidCollider(prefabs: solid + ", \"children\": {\"door\": {\"Collider\": {\"shape\": \"ConvexHull\", \"model\": \"models/house.glb\", \"mesh\": \"slab\"}}}}", entity: "house/door"),
+          want: "TriangleMesh drawn 0 50, given; Box none 1000, given; ConvexHull named 0 1000, given");
+    equal(t: t, name: "collide: a part's own `Collider` changes that part alone, not those under it",
+          got: laidCollider(prefabs: solid + ", \"children\": {\"door\": {\"Collider\": {\"shape\": \"ConvexHull\"}, \"children\": {\"handle\": {}}}}}", entity: "house/door/handle"),
+          want: "TriangleMesh drawn 1 1000, given");
+    equal(t: t, name: "collide: a part that draws nothing in its file, one of a branch turned off, and one whose records drop its `Collider` hold none",
+          got: laidCollider(prefabs: solid + ", \"children\": {\"lamp\": {}}}", entity: "house/lamp") + "; "
+               + laidCollider(prefabs: solid + ", \"children\": {\"#1\": {\"collide\": null, \"children\": {\"Lock.01\": {}}}}}", entity: "house/#1/Lock.01") + "; "
+               + laidCollider(prefabs: solid + ", \"children\": {\"door\": {\"Collider\": null}}}", entity: "house/door"),
+          want: "none; none; none, given");
+    equal(t: t, name: "collide: a new child under a model draws and collides as its own records say",
+          got: laidCollider(prefabs: solid + ", \"children\": {\"flag\": {\"new\": true, \"Mesh\": {\"shape\": \"Box\"}}}}", entity: "house/flag"), want: "none");
+
+    string how = ": a model's parts collide as `\"ConvexHull\"`, each as its mesh's hull, or as `\"TriangleMesh\"`, its triangles, and `null` for nothing";
+    equal(t: t, name: "collide: what is no shape is refused, once, and not again by a variant",
+          got: refused(prefabs: "\"a\": {\"model\": \"models/bulb.glb\", \"collide\": \"Box\"}, \"b\": {\"from\": \"a\"}, \"c\": {\"model\": \"models/bulb.glb\", \"collide\": true}"),
+          want: at + "prefab `a`: `collide` is `\"Box\"`" + how + "\n" + at + "prefab `c`: `collide` is `true`" + how);
+    string alone = ": `collide` says what a model's parts collide as, and it places no model and is no part of one: write `model` beside it, or give it a `Collider` of its own";
+    equal(t: t, name: "collide: on an entity that places no model and is no part of one is refused, once",
+          got: refused(prefabs: "\"crate\": {\"collide\": \"ConvexHull\"}, \"box\": {\"from\": \"crate\"}, \"house\": {\"model\": \"models/house.glb\", \"children\": {\"flag\": {\"new\": true, \"collide\": null}}}"),
+          want: at + "prefab `crate`" + alone + "\n" + at + "child `house/flag`" + alone);
+    string bare = ": `collide` covers no mesh, since no part of `models/house.glb` under it that no nearer `collide` covers draws one: leave it out, or write it where a mesh is";
+    equal(t: t, name: "collide: one covering no mesh is refused, once, a part's and one whose every mesh a nearer one covers",
+          got: refused(prefabs: "\"house\": {\"model\": \"models/house.glb\", \"children\": {\"lamp\": {\"collide\": \"ConvexHull\"}, \"door\": {\"collide\": null}}}, \"shed\": {\"from\": \"house\"}, "
+                            + "\"night\": {\"model\": \"models/house.glb\", \"scene\": \"Night\", \"collide\": \"TriangleMesh\", \"children\": {\"lamp\": {\"collide\": null}}}"),
+          want: at + "child `house/lamp`" + bare + "\n" + at + "prefab `night`" + bare);
+    equal(t: t, name: "collide: with a file that could not be read, that alone is refused",
+          got: refused(prefabs: "\"a\": {\"model\": \"models/hut.glb\", \"collide\": \"ConvexHull\", \"children\": {\"door\": {\"collide\": \"ConvexHull\"}}}"),
+          want: at + "prefab `a`: `model` names `models/hut.glb`, which the asset manifest does not list: run `kyoten generate`");
+}
+
 unsafe fn void refusedCases(ref Tally t) {
     string at = "content/a.records.json: ";
     equal(t: t, name: "a part named wrongly: one the file does not hold, naming those it holds",
@@ -542,6 +651,21 @@ unsafe fn void familyCases(ref Tally t) {
     equal(t: t, name: "a placed model's family: a part that draws in its file and not in this build",
           got: checked(prefabs: house, entity: "house/door", held: "RelativeTransform kyoten::world::RelativeTransform", placing: true),
           want: "content/a.records.json: child `house/door` draws no mesh in this build, and `models/house.glb` gives it one: a build decides what each entity holds, so build it again with this file");
+    string solid = "\"house\": {\"model\": \"models/house.glb\", \"collide\": \"ConvexHull\", \"children\": {\"door\": {}, \"lamp\": {}, \"wall#1\": {\"Collider\": null}}}";
+    string drawing = "RelativeTransform kyoten::world::RelativeTransform Mesh kyoten::frame::Mesh";
+    string end = ": a build decides what each entity holds, so build it again with this file";
+    equal(t: t, name: "a placed model's family: `collide` is an entity's own key, and a part it covers collides in this build as by its records",
+          got: checked(prefabs: solid, entity: "house", held: "WorldTransform kyoten::world::WorldTransform", placing: true)
+               + checked(prefabs: solid, entity: "house/door", held: drawing + " Collider kyoten::physics::Collider", placing: true)
+               + checked(prefabs: solid, entity: "house/wall#1", held: drawing, placing: true), want: "");
+    equal(t: t, name: "a placed model's family: a part that collides in this build alone, or by its records alone, is refused",
+          got: checked(prefabs: solid, entity: "house/lamp", held: "RelativeTransform kyoten::world::RelativeTransform Collider kyoten::physics::Collider", placing: true) + "\n"
+               + checked(prefabs: solid, entity: "house/door", held: drawing, placing: true),
+          want: "content/a.records.json: child `house/lamp` collides in this build, and as nothing by its records and `models/house.glb`" + end
+                + "\ncontent/a.records.json: child `house/door` collides as nothing in this build, and as its mesh in `models/house.glb` by its records" + end);
+    equal(t: t, name: "a placed model's family: a build that placed none refuses a `collide` with no model beside it",
+          got: checked(prefabs: "\"shed\": {\"collide\": \"ConvexHull\"}", entity: "shed", held: "WorldTransform kyoten::world::WorldTransform", placing: false),
+          want: "content/a.records.json: prefab `shed`: `collide` says what a model's parts collide as, and this build places none, since none of its own records did as it was built: place a model in its records, and build it again");
     equal(t: t, name: "a placed model's family: a part whose mesh its records drop",
           got: checked(prefabs: house, entity: "house/wall#1", held: "RelativeTransform kyoten::world::RelativeTransform", placing: true), want: "");
     equal(t: t, name: "a placed model's family: a mesh its records write stands where its file gives none",
@@ -582,6 +706,17 @@ unsafe fn void placementCases(ref Tally t) {
                 + at + "placement `b` names nothing to place: write `prefab`, one of the content's, or `model`, a model's path inside the content folder\n"
                 + at + "placement `c`: `scene` names one of a model's scenes, and it places no model: write `model` beside it\n"
                 + at + "placement `d`: `model` is an empty path, which names no file: write the path of a model inside the content folder (\"models/house.glb\")");
+    equal(t: t, name: "a placement of a model: with `collide`, its parts collide and it is made from the prefab that holds their body",
+          got: placed(zone: "\"a\": {\"model\": \"models/bulb.glb\", \"collide\": \"ConvexHull\"}, \"b\": {\"model\": \"models/bulb.glb\", \"collide\": \"TriangleMesh\"}, \"c\": {\"model\": \"models/bulb.glb\", \"collide\": null}"),
+          want: "a placedCollidingModel models/bulb.glb  | 0: 12^-1*0h 13^0*0h\nb placedCollidingModel models/bulb.glb  | 0: 12^-1*0t 13^0*0t\nc placedModel models/bulb.glb  | 0: 12^-1*0 13^0*0");
+    equal(t: t, name: "a placement of a model: one that draws nothing, with no `collide`, is placed",
+          got: placed(zone: "\"a\": {\"model\": \"models/map.glb\"}"), want: "a placedModel models/map.glb  | 0: 19^-1");
+    equal(t: t, name: "a placement of a model: a `collide` that is no shape, beside no model, or covering no mesh is refused",
+          got: placed(zone: "\"a\": {\"model\": \"models/bulb.glb\", \"collide\": \"Box\"}, \"b\": {\"prefab\": \"house\", \"collide\": \"ConvexHull\"}, \"c\": {\"model\": \"models/map.glb\", \"collide\": \"ConvexHull\"}"),
+          want: "c placedCollidingModel models/map.glb  | 0: 19^-1\n"
+                + at + "placement `a`: `collide` is `\"Box\"`: a model's parts collide as `\"ConvexHull\"`, each as its mesh's hull, or as `\"TriangleMesh\"`, its triangles, and `null` for nothing\n"
+                + at + "placement `b`: `collide` says what the parts of the model it places collide as, and it places no model: write it beside the `model` of its prefab's records, or a `model` here in the prefab's place\n"
+                + at + "placement `c`: `collide` covers no mesh, since no part of `models/map.glb` under it that no nearer `collide` covers draws one: leave it out, or write it where a mesh is");
     equal(t: t, name: "a placement of a model: a file, a path or a scene that is not one is refused",
           got: placed(zone: "\"a\": {\"model\": \"models/hut.glb\"}, \"b\": {\"model\": \"../house.glb\"}, \"c\": {\"model\": \"models/barn.glb\", \"scene\": \"Dusk\"}"),
           want: "a placedModel models/hut.glb  | none\nb placedModel ../house.glb  | none\nc placedModel models/barn.glb Dusk | none\n"
@@ -615,9 +750,24 @@ unsafe fn void madeCases(ref Tally t) {
               got: partNotBuilt(parts: p, part: 0) + "\n" + partNotBuilt(parts: p, part: 1) + "\n" + partNotBuilt(parts: p, part: 2) + "\n" + partNotBuilt(parts: p, part: 4),
               want: "draws nothing and shines a light" + end + "\ndraws a mesh and shines a light" + end + "\ndraws nothing and shines no light" + end + "\ndraws a mesh and shines no light" + end);
     }
+    Content hit = contentOf(low: "\"sky\": {\"model\": \"models/sky.glb\", \"collide\": \"ConvexHull\"}", high: "", zone: "\"a\": {\"model\": \"models/bulb.glb\", \"collide\": \"ConvexHull\"}", no: no);
+    PlacedParts hits = hit.placeModels(files: table, no: no);
+    borrow hits.of(root: "sky") as p {
+        string end = ", as no part did when this game was built, which decides what its tables hold: build it again with this file";
+        equal(t: t, name: "a listed part: one of a kind the build made none of, that collides",
+              got: partNotBuilt(parts: p, part: 1) + "\n" + partNotBuilt(parts: p, part: 4),
+              want: "draws a mesh, collides as it and shines a light" + end + "\ndraws a mesh, collides as it and shines no light" + end);
+    }
+    DynamicArray<string> bodies = DynamicArray.empty();
+    bodies.add(item: "kyoten::physics::StaticBody");
+    isize bodied = hit.subtreesOf(prefab: "placedCollidingModel", spellings: bodies, no: no).length();
+    t.verdict(name: "a placement of a model: the prefab one with `collide` is made from holds a `StaticBody`, and the content holds no other",
+              why: bodied == 1 && !hit.hasEntity(entity: "placedModel") && !no.any() ? "" : "${bodied}, " + no.message());
     DynamicArray<string> keys = DynamicArray.empty();
     keys.add(item: "kyoten::world::WorldTransform");
     isize trees = c.subtreesOf(prefab: "placedModel", spellings: keys, no: no).length();
+    isize still = c.subtreesOf(prefab: "placedModel", spellings: bodies, no: no).length();
+    t.verdict(name: "a placement of a model: the prefab one with no `collide` is made from holds no body", why: still == 0 ? "" : "${still}");
     string held = trees == 1 && c.hasEntity(entity: "placedModel") && !no.any() ? c.fileOf(prefab: "placedModel") : no.message();
     equal(t: t, name: "a placement of a model: the prefab it is made from is the content's, as the placement's file's",
           got: held, want: "content/scenes/yard/zone.0.0.records.json");
@@ -648,6 +798,15 @@ unsafe fn void builtCases(ref Tally t) {
           got: placedOver(low: low, high: over, zone: zone, built: "house house/door"),
           want: "mod/a.records.json: prefab `crate` places `models/bulb.glb`" + tail + "\nmod/a.records.json: child `house/flag` places `models/bulb.glb`" + tail
                 + "\ncontent/scenes/yard/zone.0.0.records.json: placement `b` places `models/bulb.glb`" + tail);
+    string hits = "\"b\": {\"model\": \"models/bulb.glb\", \"collide\": \"ConvexHull\"}";
+    equal(t: t, name: "a placement of a model with `collide`, where the build made none, by a mod's records: refused, whether or not it placed another",
+          got: placedOver(low: low, high: "", zone: hits, built: "house house/door placedModel") + "\n" + placedOver(low: low, high: "", zone: hits, built: "house house/door")
+               + placedOver(low: low, high: "", zone: hits, built: "house house/door placedCollidingModel"),
+          want: "content/scenes/yard/zone.0.0.records.json: placement `b` places `models/bulb.glb` with `collide`, and no placement did as this game was built, which decides what its tables hold: place one so there, and build it again"
+                + "\ncontent/scenes/yard/zone.0.0.records.json: placement `b` places `models/bulb.glb`" + tail);
+    equal(t: t, name: "a placement of a model with no `collide`, where the build's all had one: refused, saying so",
+          got: placedOver(low: low, high: "", zone: zone, built: "house house/door placedCollidingModel"),
+          want: "content/scenes/yard/zone.0.0.records.json: placement `b` places `models/bulb.glb` with no `collide`, and each placement of a model had one as this game was built, which decides what its tables hold: place one so there, and build it again");
     LoadRefusals no = LoadRefusals.make();
     Content c = contentOf(low: low, high: "", zone: "", no: no);
     bool before = c.hangsParts(entity: "house");
@@ -688,6 +847,7 @@ unsafe fn void placedModelTests(ref Tally t) {
     treeCases(t: t);
     laidCases(t: t);
     litCases(t: t);
+    collideCases(t: t);
     refusedCases(t: t);
     familyCases(t: t);
     placementCases(t: t);

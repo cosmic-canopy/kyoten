@@ -12,7 +12,7 @@
 
 import { std::collections::DynamicArray, std::serialization::text::json::JsonValue, kyoten::content::LoadRefusals,
          kyoten::content::Subtree, kyoten::content::Placement, kyoten::content::LiftedSource, kyoten::content::rootOf, Records,
-         kyoten::content::subjectOf, Index, Refusals, Family, Component, spellingsOf, heldAs, colliderPath, bodyPath, bodyIn, bodyAbove, meshPath,
+         kyoten::content::subjectOf, PartHolders, Index, Refusals, Family, Component, spellingsOf, heldAs, colliderPath, bodyPath, bodyIn, bodyAbove, meshPath,
          sourceLifted };
 
 export { checkColliders, checkPlacedColliders, motionOf };
@@ -120,9 +120,33 @@ unsafe fn string colliderWrong(const ref Records r, const ref DynamicArray<Famil
     return "";
 }
 
-// The `Collider` of every entity the content makes, its prefabs, their variants and their children.
-unsafe fn void checkColliders(const ref Records r, const ref Index idx, const ref DynamicArray<Family> families, ref Refusals no) {
+// What is wrong with the parts under `entity` that no record names and `collide` covers, or "": triangles, as a file's
+// parts may be, under a dynamic body, `entity`'s own or the one above it.
+unsafe fn string partsWrong(const ref Records r, const ref DynamicArray<Family> families, const ref Index idx, const ref string entity,
+                            const ref PartHolders holders, const ref Placed placed) {
+    if (!holders.hasTriangles(entity: entity)) { return ""; }
+    foreach (const ref Family f in families.iterConst()) {
+        if (!f.members().contains(item: entity)) { continue; }
+        string body = bodyIn(fam: f).isEmpty() ? bodyAbove(families: families, entity: entity) : copy entity;
+        foreach (const ref Family b in families.iterConst()) {
+            if (body.isEmpty() || !b.members().contains(item: body) || bodyIn(fam: b) != bodyPath()) { continue; }
+            if (motionIn(r: r, f: b, idx: idx, entity: body, placed: placed) != "Dynamic") { continue; }
+            return "`collide` has each part no record names under `" + entity + "` collide as its triangles, under `" + body
+                + "`, whose `Body` is dynamic: triangles have no volume, so no mass: write `\"collide\": \"ConvexHull\"`, or make the body kinematic, `\"Body\": { \"motion\": \"Kinematic\" }`";
+        }
+    }
+    return "";
+}
+
+// The `Collider` of every entity the content makes, its prefabs, their variants and their children, and of the parts
+// under each that no record names.
+unsafe fn void checkColliders(const ref Records r, const ref Index idx, const ref DynamicArray<Family> families, const ref PartHolders holders,
+                              ref Refusals no) {
     Placed none = Placed.none();
+    foreach (const ref string e in r.entityNames().iterConst()) {
+        string wrong = partsWrong(r: r, families: families, idx: idx, entity: e, holders: holders, placed: none);
+        if (!wrong.isEmpty()) { no.add(where: r.declOf(entity: e).where(), what: subjectOf(path: e) + ": " + wrong); }
+    }
     foreach (const ref Family f in families.iterConst()) {
         if (heldAs(fam: f, path: colliderPath()).isEmpty()) { continue; }
         foreach (const ref string m in f.members().iterConst()) {
@@ -135,12 +159,18 @@ unsafe fn void checkColliders(const ref Records r, const ref Index idx, const re
 // Each `Collider` of the tree `p` places, its values laid over its prefab's, of family `of`: one its prefab's own records
 // have wrong is said there, not again for each placement.
 unsafe fn void checkPlacedColliders(const ref Placement p, const ref Family of, const ref Records r, const ref Index idx,
-                                    const ref DynamicArray<Family> families, ref LoadRefusals found) {
+                                    const ref DynamicArray<Family> families, const ref PartHolders holders, ref LoadRefusals found) {
     Placed none = Placed.none();
     Placed placed = Placed.over(entity: copy p.prefab(), mesh: p.subtreesOf(spellings: spelled(f: of, path: meshPath(), idx: idx)),
                               collider: p.subtreesOf(spellings: spelled(f: of, path: colliderPath(), idx: idx)),
                               body: p.subtreesOf(spellings: spelled(f: of, path: bodyPath(), idx: idx)));
     if (placed.isEmpty()) { return; }
+    foreach (const ref string e in r.entityNames().iterConst()) {
+        if (rootOf(path: e) != p.prefab()) { continue; }
+        string wrong = partsWrong(r: r, families: families, idx: idx, entity: e, holders: holders, placed: placed);
+        if (wrong.isEmpty() || !partsWrong(r: r, families: families, idx: idx, entity: e, holders: holders, placed: none).isEmpty()) { continue; }
+        found.add(where: p.file(), what: "placement `" + p.placed() + "`: " + wrong);
+    }
     foreach (const ref Family f in families.iterConst()) {
         if (heldAs(fam: f, path: colliderPath()).isEmpty()) { continue; }
         foreach (const ref string m in f.members().iterConst()) {
