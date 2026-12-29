@@ -80,7 +80,9 @@ unsafe fn void soundingTests(ref Tally t, ref Setup s) {
     t.verdict(name: "sounding: a processor with no entity asks for one", why: framed(ran: ran, at: "9+0", a: "click asked in 9 nowhere; ", b: "heard 500|500"));
     // The drone is at 21 m and moves 1 m a step, drawn a step behind; its horn is 1 m on, and its reed is where the horn is.
     t.verdict(name: "sounding: a sound on a child with no transform is where its parent is drawn, moving as its root does",
-              why: framed(ran: ran, at: "10+0", a: "hum asked in 10 on 9; ", b: "on 9 is 0:31,0,0 at 60 m/s; ") + framed(ran: ran, at: "10+0", a: "heard 0|500", b: ""));
+              why: framed(ran: ran, at: "10+0", a: "hum asked in 10 on 9; ", b: "on 9 is 0:31,0,0 at 60 m/s; ") + framed(ran: ran, at: "10+0", a: "heard 63|500", b: ""));
+    t.verdict(name: "sounding: a phase's sounds are in the order of the entities that asked, whichever table holds each",
+              why: framed(ran: ran, at: "10+0", a: "hum asked in 10 on 9; gong asked in 10 on 19; ", b: ""));
     t.verdict(name: "sounding: and follows it into the next zone, no faster for the crossing",
               why: framed(ran: ran, at: "11+0", a: "on 9 is 1:-32,0,0 at 60 m/s; ", b: "heard 0|250"));
     t.verdict(name: "sounding: and between two steps, where that frame draws it",

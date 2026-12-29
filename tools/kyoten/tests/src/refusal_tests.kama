@@ -637,6 +637,7 @@ unsafe fn void misheardFixture(ref Tally t, ref Setup s) {
          words: allOf(a: content + "sound `noted`: `variations` names `notes/a.txt`, which its kind `kyoten::frame::SoundSamples` does not read: it reads `wav`", b: "", c: ""));
     says(t: t, name: "misheard: a sound's setting misspelt is refused", r: m,
          words: allOf(a: content + "sound `typo`: unknown field `gian`", b: "", c: ""));
+    says(t: t, name: "misheard: and a bus's", r: m, words: allOf(a: content + "bus `effects`: unknown field `gian`", b: "", c: ""));
     says(t: t, name: "misheard: a sound naming no file is refused", r: m,
          words: allOf(a: content + "sound `mute` lists no `variations`, so it plays nothing: ", b: "", c: ""));
     // What the code names.

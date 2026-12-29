@@ -1,6 +1,6 @@
 { "app": { "start": ["fine"], "firstScene": "yard" },
   "buses": {
-    "effects": { },
+    "effects": { "gian": 0.5, "note": "a setting misspelt" },
     "music": { "parent": "strings" },
     "strings": { "parent": "music", "note": "goes into the bus that goes into it" },
     "voices": { "parent": "efects", "note": "a parent misspelt" } },
