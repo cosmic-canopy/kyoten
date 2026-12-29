@@ -145,7 +145,7 @@ unsafe fn void filedTests(ref Tally t, ref Setup s) {
     ranAs(t: t, name: "filed: `kyoten generate`, components holding `Asset` fields written as paths, generated, each file named hashed",
           r: first, want: 0, says: "kyoten: 6 asset files named, 6 hashed");
     string game = read(path: s.fixture(at: "filed/out/kyoten/assets/filed.json"));
-    string want = "{\"format\":4,\"source\":\"filed\",\"files\":{" + entryOf(s: s, path: "data/loud.bin") + ","
+    string want = "{\"format\":5,\"source\":\"filed\",\"files\":{" + entryOf(s: s, path: "data/loud.bin") + ","
         + entryOf(s: s, path: "data/under.bin") + "," + entryOf(s: s, path: "sounds/Echo.wav") + ","
         + entryOf(s: s, path: "sounds/quiet.ogg") + "," + entryOf(s: s, path: "sounds/step.ogg") + ","
         + entryOf(s: s, path: "voices/late.ogg") + "}}\n";
@@ -153,7 +153,7 @@ unsafe fn void filedTests(ref Tally t, ref Setup s) {
               why: game == want ? "" : "wrote " + game + " where " + want);
     string engine = read(path: s.fixture(at: "filed/out/kyoten/assets/kyoten.json"));
     t.verdict(name: "filed: the engine's content folder has a manifest of its own, listing no file, since no record names one of its",
-              why: engine == "{\"format\":4,\"source\":\"kyoten\",\"files\":{}}\n" ? "" : "wrote " + engine);
+              why: engine == "{\"format\":5,\"source\":\"kyoten\",\"files\":{}}\n" ? "" : "wrote " + engine);
     t.verdict(name: "filed: a manifest of a source the stack does not hold is removed",
               why: has(path: s.fixture(at: "filed/out/kyoten/assets/gone.json")) ? "kept gone.json" : "");
     t.verdict(name: "filed: each file's hash is kept in out/kyoten/hashes.json",
@@ -344,7 +344,7 @@ unsafe fn void filedTests(ref Tally t, ref Setup s) {
           r: sounding, want: 1, says: "kyoten: refused at load: content/filed.records.json: sound `step` is not in this build: the game's records described no sound when it was built, so it carries nothing to play one with: build it again");
 
     // A manifest that lacks a path a record names, as one written before the record was, refused at load.
-    write(path: manifest, text: "{\"format\":4,\"source\":\"filed\",\"files\":{}}\n");
+    write(path: manifest, text: "{\"format\":5,\"source\":\"filed\",\"files\":{}}\n");
     Ran stale = s.runProgram(program: program, argv: nothing);
     ranAs(t: t, name: "filed: a path its source's manifest does not list is refused at load, naming `kyoten generate`", r: stale,
           want: 1, says: "names `sounds/step.ogg`, which the asset manifest does not list: run `kyoten generate`");

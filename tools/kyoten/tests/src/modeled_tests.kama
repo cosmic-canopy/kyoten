@@ -400,6 +400,14 @@ unsafe fn void placedCases(ref Tally t, ref Setup s, const ref string world, con
     t.verdict(name: "meshed: a `Handle` reaches a part a record names",
               why: timesSaid(run: run, line: "meshed: the door is 0") + timesSaid(run: run, line: "meshed: the door is 1") == 2 ? "" : run.said());
 
+    // The file's own lights and lens: `dusk`'s sun shines and draws nothing, and its lantern does both.
+    t.verdict(name: "meshed: the parts no record names that shine a light share a table of those that draw and one of those that do not",
+              why: world.contains(substring: "PlacedModel_lightPartTable.make(count: 1);")
+                   && world.contains(substring: "PlacedModel_drawnLightPartTable.make(count: 1);") ? "" : "the tables are not");
+    t.verdict(name: "meshed: a part a record makes a view has a prefab of its own, and one whose light a record drops holds none",
+              why: prefabs.contains(substring: "type value Dusk_NViewPrefab {") && prefabs.contains(substring: "type value Dark_NSunPrefab {")
+                   && !prefabs.contains(substring: "Dusk_NSunPrefab") ? "" : "the prefabs are not");
+
     // The same slid from step to step, its door turned on its latch: what hangs under each moves with it.
     string own = read(path: meshedApp(s: s));
     write(path: meshedApp(s: s), text: "{ \"app\": { \"start\": [\"camera\", \"sun\", \"cottage\"] } }\n");
@@ -417,6 +425,36 @@ unsafe fn void placedCases(ref Tally t, ref Setup s, const ref string world, con
     t.verdict(name: "meshed: it is drawn whole, and slid, every part of it drawn as far along, so its outline is as wide",
               why: before.read && after.read && wide > 200 && moved > 60 && wide - now <= 2 && now - wide <= 2 && after.magenta == 0
                    ? "" : "${wide} pixels across, then ${now}, ${moved} along");
+    litFrame(t: t, s: s, leg: "natively, debug", mode: "debug");
+}
+
+// A file's light and lens (components § Decided, 2026-12-28, question 54): `dusk` started alone, whose board its own green
+// sun lights and its own camera sees, and `dark`, the same with the sun's light dropped by a record.
+unsafe fn void litFrame(ref Tally t, ref Setup s, const ref string leg, const ref string mode) {
+    string own = read(path: meshedApp(s: s));
+    write(path: meshedApp(s: s), text: "{ \"app\": { \"start\": [\"dusk\"] } }\n");
+    Ran lit = s.play(game: "meshed", name: mode, options: framed(s: s, frame: "dusk-" + mode, steps: 1));
+    write(path: meshedApp(s: s), text: "{ \"app\": { \"start\": [\"dark\"] } }\n");
+    Ran unlit = s.play(game: "meshed", name: mode, options: framed(s: s, frame: "dark-" + mode, steps: 1));
+    write(path: meshedApp(s: s), text: own);
+    ranAs(t: t, name: "meshed: ${leg}: a file's scene with its own sun and camera starts alone", r: lit, want: 0, says: "");
+    ranAs(t: t, name: "meshed: ${leg}: and with its sun's light dropped", r: unlit, want: 0, says: "");
+    heldLit(t: t, leg: leg, lit: s.fixture(at: "meshed/out/frames/dusk-" + mode + ".png"), unlit: s.fixture(at: "meshed/out/frames/dark-" + mode + ".png"));
+}
+
+// The board, 1.8 m by 0.4 m and its face 2.95 m off, through a lens 0.8 rad tall: 520 pixels by 115 of the frame's 1280 by
+// 720, 645 basis points. The engine's own lens, 60 degrees, would show it 380 across.
+fn void heldLit(ref Tally t, const ref string leg, const ref string lit, const ref string unlit) {
+    Tint on = tintAt(path: lit);
+    Tint off = tintAt(path: unlit);
+    int64 green = on.greenBasisPoints();
+    int64 without = off.greenBasisPoints();
+    t.verdict(name: "meshed: ${leg}: a file's sun lights what it shines on, in its colour, and dropped by a record it does not",
+              why: on.read && off.read && green >= 400 && without == 0 ? "" : "${green} basis points green, and ${without} without it");
+    Silhouette seen = silhouetteAt(path: lit);
+    int64 across = seen.across() * 1280 / (on.width == 0 ? 1 : on.width);
+    t.verdict(name: "meshed: ${leg}: a file's camera a record makes a view sees through the file's lens",
+              why: across >= 500 && across <= 540 ? "" : "the board is ${across} pixels across");
 }
 
 // A run of `steps`, its last frame written to `out/frames/<frame>.png`.
@@ -432,6 +470,16 @@ unsafe fn DynamicArray<string> framed(const ref Setup s, const ref string frame,
     o.add(item: "--write-frame");
     o.add(item: give at);
     return o;
+}
+
+// meshed's records without `dusk` and `dark`, the prefabs of the file's lit scene.
+fn string withoutLit(const ref string records) {
+    Optional<isize> from = records.find(substring: ",\n    \"dusk\":");
+    Optional<isize> to = records.find(substring: " },\n  \"world\":");
+    isize a = match (from) { case Some(value: i): i; case None: -1; };
+    isize b = match (to) { case Some(value: i): i; case None: -1; };
+    if (a < 0 || b < a) { return "meshed's records are not as this case reads them"; }
+    return records.substring(start: 0, end: a) + records.substring(start: b, end: records.length());
 }
 
 // What is refused of a model placed whole, by the build and by the loader, in one's words: a part its file does not hold,
@@ -457,6 +505,21 @@ unsafe fn void placedRefusals(ref Tally t, ref Setup s) {
     Ran unsaid = s.kyoten(command: "generate", game: "meshed", more: none());
     ranAs(t: t, name: "meshed: a child placing a model under one with a transform is to say which kind it has", r: unsaid, want: 1,
           says: "child `house/shed` places a model whole, whose parts are placed under it, so it needs a transform, and two kinds fit: list `RelativeTransform` to move with `house`, or `WorldTransform` to stay where it is placed");
+    // A camera the file makes orthographic, which no view is made from yet, in one's words as well.
+    write(path: meshedPrefabs(s: s), text: own.replace(old: "\"View\": { \"Camera\": {} }", with: "\"Plan\": { \"Camera\": {} }"));
+    Ran flat = s.kyoten(command: "generate", game: "meshed", more: none());
+    Ran flatAtLoad = s.play(game: "meshed", name: "debug", options: quietTwoSteps());
+    string flatSaid = "content/meshed.records.json: child `dusk/Plan` holds a `Camera`, and `models/house.glb` has an orthographic camera there, which kyoten does not draw yet";
+    ranAs(t: t, name: "meshed: a part whose camera is an orthographic one made a view is refused at build", r: flat, want: 1, says: flatSaid);
+    ranAs(t: t, name: "meshed: and by the loader, in the same words", r: flatAtLoad, want: 1, says: flatSaid);
+    // Without the two that place its lit scene, no part shines, so no table is for one and the loader says why.
+    write(path: meshedPrefabs(s: s), text: withoutLit(records: own));
+    Ran unlit = s.kyoten(command: "generate", game: "meshed", more: none());
+    string loader = read(path: s.fixture(at: "meshed/src/meshed.generated.kama"));
+    string tables = read(path: s.fixture(at: "meshed/src/meshed.tables.generated.kama"));
+    t.verdict(name: "meshed: a game none of whose parts shines has no table for one, and its loader refuses one a file brings",
+              why: unlit.code() == 0 && !tables.contains(substring: "ightPart") && loader.contains(substring: "partNotBuilt(parts: parts, part: p)")
+                   ? "" : "it does not: " + unlit.said());
     // The scene placing `house` too, generated alone: each of its parts' rows is counted for each time it is placed.
     write(path: meshedPrefabs(s: s), text: own);
     string zone = s.fixture(at: "meshed/content/scenes/yard/zone.0.0.records.json");

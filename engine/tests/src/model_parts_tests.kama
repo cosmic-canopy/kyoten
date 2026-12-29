@@ -1,11 +1,13 @@
 // A model's parts, read at build with no GPU and kept in its manifest entry (components § Decided, 2026-12-19, question 1,
 // and 2026-12-28, questions 53, 54 and 56): the nodes of one of its file's scenes, in the file's order, each its name, its
-// parent, its place and the mesh it draws; the scene the file's default, else its first, or the one a record names; a part
-// named by a path of names as records write them; and a manifest whose lists are no parts refused.
+// parent, its place, the mesh it draws, and the light or the camera the file puts on it; the scene the file's default, else
+// its first, or the one a record names; a part named by a path of names as records write them; and a manifest whose lists
+// are no parts refused.
 
 import { Tally, kyoten::content::ModelParts, kyoten::content::ModelScenes, kyoten::content::ModelRead, kyoten::content::modelReadOf,
          kyoten::content::AssetManifest, kyoten::content::ManifestEntry, kyoten::content::AssetTable, kyoten::content::manifestOf,
-         kyoten::content::LoadRefusals, kyoten::frame::RelativePlace, std::collections::DynamicArray, std::collections::SortedMap,
+         kyoten::content::LoadRefusals, kyoten::content::PartLight, kyoten::content::PartCamera, kyoten::frame::RelativePlace,
+         std::collections::DynamicArray, std::collections::SortedMap,
          std::memory::Owned, std::serialization::text::json::serializeJsonBuffer };
 
 export { modelPartsTests };
@@ -93,6 +95,103 @@ unsafe fn void readCases(ref Tally t) {
     int32 nothing = bare.scenes().first();
     isize count = bare.scenes().length();
     equal(t: t, name: "modelReadOf: a file with no scene has none to place", got: bare.why() + "${nothing} ${count}", want: "-1 0");
+}
+
+// A sky: a sun, a lamp of a point light, a slab that shines as it draws, and cameras of each kind, one whose near plane is
+// past where kyoten's own camera sees to.
+fn DynamicArray<uint8> sky() {
+    string light = "\"extensions\":{\"KHR_lights_punctual\":{\"light\":";
+    string nodes = "{\"name\":\"sky\",\"children\":[1,2,3,4,5,6,7]},{\"name\":\"sun\"," + light + "0}}},{\"name\":\"lamp\"," + light + "1}}},"
+        + "{\"name\":\"slab\",\"mesh\":0," + light + "2}}},{\"name\":\"eye\",\"camera\":0},{\"name\":\"far\",\"camera\":1},"
+        + "{\"name\":\"plan\",\"camera\":2},{\"name\":\"moonshot\",\"camera\":3}";
+    string lights = "{\"type\":\"directional\",\"color\":[0.5,1,0],\"intensity\":3},{\"type\":\"point\",\"intensity\":40},{\"type\":\"directional\"}";
+    string cameras = "{\"type\":\"perspective\",\"perspective\":{\"yfov\":1.0,\"znear\":0.5,\"zfar\":50}},"
+        + "{\"type\":\"perspective\",\"perspective\":{\"yfov\":0.5,\"znear\":0.1}},"
+        + "{\"type\":\"orthographic\",\"orthographic\":{\"xmag\":2,\"ymag\":1,\"znear\":0.1,\"zfar\":10}},"
+        + "{\"type\":\"perspective\",\"perspective\":{\"yfov\":0.5,\"znear\":2000}}";
+    return gltfOf(nodes: nodes, rest: ",\"scenes\":[{\"nodes\":[0]}],\"extensionsUsed\":[\"KHR_lights_punctual\"],\"extensions\":{\"KHR_lights_punctual\":{\"lights\":["
+                                      + lights + "]}},\"cameras\":[" + cameras + "]");
+}
+
+// To the nearest thousandth, as a whole number of them.
+fn int32 thousandths(float32 v) { return cast<int32>(v * 1000.0 + 0.5); }
+
+// Each light as `<its part>:<its colour in thousandths>*<its intensity>`.
+fn string lightsShown(const ref ModelParts p) {
+    string all = "";
+    foreach (PartLight l in p.lights()) {
+        int32 part = l.part;
+        int32 r = thousandths(v: l.light.color.r);
+        int32 g = thousandths(v: l.light.color.g);
+        int32 b = thousandths(v: l.light.color.b);
+        float32 intensity = l.light.intensity;
+        all = all + (all.isEmpty() ? "" : " ") + "${part}:${r}/${g}/${b}*${intensity}";
+    }
+    return all;
+}
+
+// Each part's camera as `<the part>:<its field of view in thousandths of a degree> <near in thousandths>..<far>`, or `flat`.
+fn string camerasShown(const ref ModelParts p) {
+    string all = "";
+    for (isize i = 0; i < p.length(); i = i + 1) {
+        match (p.cameraAt(part: i)) {
+            case Some(value: c): {
+                int32 fov = thousandths(v: c.fov);
+                int32 near = thousandths(v: c.near);
+                float32 far = c.far;
+                all = all + (all.isEmpty() ? "" : ", ") + "${i}:" + (c.orthographic ? "flat" : "${fov} ${near}..${far}");
+            }
+            case None: { }
+        };
+    }
+    return all;
+}
+
+fn string skyLights() { return "1:735/1000/0*3 3:1000/1000/1000*1"; }
+fn string skyCameras() { return "4:57296 500..50, 5:28648 100..1000, 6:flat, 7:28648 2000000..20000"; }
+
+unsafe fn void litCases(ref Tally t) {
+    ModelRead read = readOf(bytes: sky());
+    if (!read.why().isEmpty() || read.scenes().length() != 1) { t.verdict(name: "modelReadOf: the sky is read", why: "not: " + read.why()); return; }
+    ModelParts p = copy read.scenes().at(scene: 0);
+    equal(t: t, name: "modelReadOf: a directional light is its part's, its colour in sRGB as a record writes one, and a point light is none",
+          got: lightsShown(p: p), want: skyLights());
+    equal(t: t, name: "modelReadOf: a camera's lens in degrees and metres, one that sees to infinity as far as kyoten's own, and an orthographic one as one",
+          got: camerasShown(p: p), want: skyCameras());
+
+    SortedMap<string, ManifestEntry> files = SortedMap.empty();
+    files.put(key: "models/sky.gltf", value: ManifestEntry.ofPlaced(sha256: "h", size: 9, meshes: copy read.meshes(), files: SortedMap.empty(),
+                                                                     scenes: copy read.scenes()));
+    Result<string, Owned<Error>> written = serializeJsonBuffer(v: AssetManifest.of(source: "hello", files: give files));
+    string text = match (give written) { case Ok(value: s): give s; case Err(error: e): "?"; };
+    LoadRefusals no = LoadRefusals.make();
+    Optional<AssetManifest> back = manifestOf(text: text, file: "out/kyoten/assets/hello.json", no: no);
+    match (give back) {
+        case Some(value: m): {
+            DynamicArray<AssetManifest> one = DynamicArray.empty();
+            one.add(item: give m);
+            DynamicArray<string> names = DynamicArray.empty();
+            names.add(item: "content");
+            AssetTable table = AssetTable.of(manifests: one, sources: give names);
+            bool has = table.scenesAt(slot: 0).length() == 1;
+            equal(t: t, name: "AssetTable: a model's lights and cameras, read back from its manifest as the build wrote them",
+                  got: has ? lightsShown(p: table.scenesAt(slot: 0).at(scene: 0)) + " | " + camerasShown(p: table.scenesAt(slot: 0).at(scene: 0)) : "no scene",
+                  want: skyLights() + " | " + skyCameras());
+        }
+        case None: { t.verdict(name: "AssetTable: a model's lights and cameras, read back from its manifest as the build wrote them", why: manifestLines(no: no)); }
+    };
+    string at = "out/kyoten/assets/hello.json: lists `models/sky.gltf` with ";
+    string end = ": run `kyoten generate`";
+    string light = "a light on a part it does not hold, or out of their order";
+    string camera = "a camera on a part it does not hold, or out of their order";
+    equal(t: t, name: "manifestOf: a light on a part there is none of is refused",
+          got: manifestRefusal(text: text.replace(old: "\"lights\":[{\"part\":1,", with: "\"lights\":[{\"part\":8,")), want: at + light + end);
+    equal(t: t, name: "manifestOf: a light on the part before the last one's is refused",
+          got: manifestRefusal(text: text.replace(old: "\"lights\":[{\"part\":1,", with: "\"lights\":[{\"part\":3,")), want: at + light + end);
+    equal(t: t, name: "manifestOf: a camera on a part there is none of is refused",
+          got: manifestRefusal(text: text.replace(old: "\"cameras\":[{\"part\":4,", with: "\"cameras\":[{\"part\":-1,")), want: at + camera + end);
+    equal(t: t, name: "manifestOf: a camera out of the parts' order is refused",
+          got: manifestRefusal(text: text.replace(old: "\"cameras\":[{\"part\":4,", with: "\"cameras\":[{\"part\":5,")), want: at + camera + end);
 }
 
 // The part at `path`, and what is said where there is none.
@@ -186,4 +285,5 @@ unsafe fn void modelPartsTests(ref Tally t) {
     readCases(t: t);
     namedCases(t: t);
     manifestCases(t: t);
+    litCases(t: t);
 }

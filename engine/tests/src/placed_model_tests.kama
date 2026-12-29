@@ -8,13 +8,21 @@ import { Tally, MemorySource, kyoten::content::ContentSource, kyoten::content::L
          kyoten::content::AssetTable, kyoten::content::AssetManifest, kyoten::content::ManifestEntry, kyoten::content::PlacedParts,
          kyoten::content::TreeParts, kyoten::content::Subtree, kyoten::content::LiftedSource, kyoten::content::LiftedName,
          kyoten::content::layOver, kyoten::content::liftMeshSource, kyoten::content::meshSourceOf, kyoten::content::Placement,
-         kyoten::content::partMesh,
+         kyoten::content::partMesh, kyoten::content::PartCamera, kyoten::content::partNotBuilt, kyoten::frame::Light, kyoten::frame::Camera,
+         kyoten::frame::Color,
          kyoten::world::RelativeTransform, kyoten::frame::Mesh, kyoten::frame::MeshSource, kyoten::frame::RelativePlace,
          std::math::F32Vec3, std::math::F32Quat, std::memory::Owned, std::collections::DynamicArray, std::collections::SortedMap };
 
 export { placedModelTests };
 
 fn RelativePlace atX(float32 x) { return RelativePlace.of(position: F32Vec3.of(x: x, y: 0, z: 0), rotation: F32Quat.identity(), scale: F32Vec3.one()); }
+
+fn Light lightOf(float32 r, float32 intensity) {
+    Light made = Light.make();
+    made.color = Color.of(red: r, green: 1.0, blue: 1.0);
+    made.intensity = intensity;
+    return made;
+}
 
 fn ManifestEntry entryOf(DynamicArray<ModelParts> scenes, int32 first) {
     DynamicArray<string> meshes = DynamicArray.empty();
@@ -28,6 +36,8 @@ fn ManifestEntry entryOf(DynamicArray<ModelParts> scenes, int32 first) {
 // The files the cases place. `models/house.glb` holds, by day, a door with a handle, two walls, one whose name holds a `/`,
 // which holds a `Lock.01`, and a lamp; by night, a lamp alone. `models/barn.glb` holds a door that draws nothing, with a
 // latch, and a roof. `models/bulb.glb` holds a bulb and a shade. `models/turned.glb` holds an arm, turned and stretched.
+// `models/sky.glb` holds a sun, a lantern that shines as it draws, an eye, a plan, whose camera is an orthographic one, and a
+// cloud.
 unsafe fn AssetTable files() {
     ModelParts day = ModelParts.of(scene: "Day");
     day.add(name: "door", parent: -1, mesh: 0, at: atX(x: 1));
@@ -58,7 +68,20 @@ unsafe fn AssetTable files() {
                     at: RelativePlace.of(position: F32Vec3.of(x: 1, y: 2, z: 3), rotation: F32Quat.of(x: 0.5, y: -0.5, z: 0.125, w: 0.75), scale: F32Vec3.of(x: 2, y: 3, z: 4)));
     DynamicArray<ModelParts> turned = DynamicArray.empty();
     turned.add(item: give turnedParts);
+    ModelParts skyParts = ModelParts.of(scene: "");
+    skyParts.add(name: "sun", parent: -1, mesh: -1, at: atX(x: 14));
+    skyParts.addLight(light: lightOf(r: 0.25, intensity: 3.0));
+    skyParts.add(name: "lantern", parent: 0, mesh: 0, at: atX(x: 15));
+    skyParts.addLight(light: lightOf(r: 0.5, intensity: 5.0));
+    skyParts.add(name: "eye", parent: -1, mesh: -1, at: atX(x: 16));
+    skyParts.addCamera(camera: PartCamera.perspective(part: 2, fov: 40.0, near: 0.5, far: 80.0));
+    skyParts.add(name: "plan", parent: -1, mesh: -1, at: atX(x: 17));
+    skyParts.addCamera(camera: PartCamera.flat(part: 3));
+    skyParts.add(name: "cloud", parent: -1, mesh: 0, at: atX(x: 18));
+    DynamicArray<ModelParts> sky = DynamicArray.empty();
+    sky.add(item: give skyParts);
     SortedMap<string, ManifestEntry> entries = SortedMap.empty();
+    entries.put(key: "models/sky.glb", value: entryOf(scenes: give sky, first: 0));
     entries.put(key: "models/turned.glb", value: entryOf(scenes: give turned, first: 0));
     entries.put(key: "models/barn.glb", value: entryOf(scenes: give barn, first: 0));
     entries.put(key: "models/bulb.glb", value: entryOf(scenes: give bulb, first: 0));
@@ -107,7 +130,7 @@ fn string joined(const ref DynamicArray<string> items) {
 }
 
 // A tree's listed parts: `<entity>:` for each entity that has some, then each part as `<x of its place>^<its parent>` and,
-// for one that draws, `*<its mesh's place>`.
+// for one that draws, `*<its mesh's place>`, and for one that shines, `!<its light's intensity>`.
 fn string shown(const ref TreeParts p) {
     string all = "";
     for (isize e = 0; e < p.entities(); e = e + 1) {
@@ -119,6 +142,9 @@ fn string shown(const ref TreeParts p) {
             int32 parent = p.parentAt(part: i);
             int32 mesh = p.meshAt(part: i);
             all = all + " ${x}^${parent}" + (mesh < 0 ? "" : "*${mesh}");
+            if (!p.shines(part: i)) { continue; }
+            float32 intensity = p.lightAt(part: i).intensity;
+            all = all + "!${intensity}";
         }
     }
     return all;
@@ -183,6 +209,10 @@ unsafe fn void treeCases(ref Tally t) {
     equal(t: t, name: "a model placed whole: a higher layer lays over a part, and over one a lower layer names",
           got: treeOver(low: house, high: "\"house\": {\"children\": {\"door\": {\"Spin\": {}}, \"wall#2\": {}}}", root: "house"),
           want: "house house/door house/wall#2 | 0: 3^-1*2 5^-1 6^1*0 1: 2^-1*1");
+    equal(t: t, name: "a model placed whole: each part its file has shine is listed with its light, one that draws too",
+          got: tree(prefabs: "\"sky\": {\"model\": \"models/sky.glb\"}", root: "sky"), want: "sky | 0: 14^-1!3 15^0*0!5 16^-1 17^-1 18^-1*0");
+    equal(t: t, name: "a model placed whole: a light a record names or drops is not listed, and the next keeps its own",
+          got: tree(prefabs: "\"sky\": {\"model\": \"models/sky.glb\", \"children\": {\"sun\": {}}}", root: "sky"), want: "sky sky/sun | 0: 16^-1 17^-1 18^-1*0 1: 15^-1*0!5");
 
     LoadRefusals no = LoadRefusals.make();
     Content c = contentOf(low: "\"house\": {\"model\": \"models/house.glb\", \"children\": {\"door\": {}}}, \"far\": {\"children\": {\"a\": {\"children\": {\"b\": {\"from\": \"house\"}}}}}",
@@ -289,6 +319,80 @@ unsafe fn void laidCases(ref Tally t) {
           want: "0 5, 0" + both);
     equal(t: t, name: "a part laid over: the entity placing the model takes nothing from the file",
           got: laidDoor(prefabs: "\"house\": {\"model\": \"models/house.glb\"}", entity: "house"), want: "0 0, a shape,");
+}
+
+// An entity's `Light` and `Camera`, as the loader lays them from its trees, and the components its file gives it.
+unsafe fn string laidLit(const ref string prefabs, const ref string entity) {
+    LoadRefusals no = LoadRefusals.make();
+    Content c = contentOf(low: prefabs, high: "", zone: "", no: no);
+    AssetTable table = files();
+    PlacedParts parts = c.placeModels(files: table, no: no);
+    DynamicArray<string> lightKeys = DynamicArray.empty();
+    lightKeys.add(item: "Light");
+    lightKeys.add(item: "kyoten::frame::Light");
+    Light light = Light.default();
+    layOver::<Light>(into: light, trees: c.subtreesOf(prefab: entity, spellings: lightKeys, no: no), component: "Light", no: no);
+    DynamicArray<string> cameraKeys = DynamicArray.empty();
+    cameraKeys.add(item: "Camera");
+    cameraKeys.add(item: "kyoten::frame::Camera");
+    Camera camera = Camera.default();
+    layOver::<Camera>(into: camera, trees: c.subtreesOf(prefab: entity, spellings: cameraKeys, no: no), component: "Camera", no: no);
+    if (no.any()) { return no.message(); }
+    float32 r = light.color.r;
+    float32 intensity = light.intensity;
+    float32 fov = camera.fov;
+    float32 near = camera.near;
+    float32 far = camera.far;
+    string held = "";
+    foreach (const ref string p in c.partComponents(entity: entity).iterConst()) { held = held + " " + p; }
+    return "${r}*${intensity}, ${fov} ${near}..${far}," + held;
+}
+
+unsafe fn void litCases(ref Tally t) {
+    string place = " kyoten::world::RelativeTransform";
+    Light light = Light.default();
+    Camera camera = Camera.default();
+    float32 r = light.color.r;
+    float32 intensity = light.intensity;
+    float32 fov = camera.fov;
+    float32 near = camera.near;
+    float32 far = camera.far;
+    string ownLight = "${r}*${intensity}, ";
+    string ownLens = "${fov} ${near}..${far},";
+    equal(t: t, name: "a part laid over: it shines the light its file gives it, and holds one",
+          got: laidLit(prefabs: "\"sky\": {\"model\": \"models/sky.glb\", \"children\": {\"sun\": {}}}", entity: "sky/sun"),
+          want: "0.25*3, " + ownLens + place + " kyoten::frame::Light");
+    equal(t: t, name: "a part laid over: a record changes its light's intensity and keeps its colour, beside the mesh it draws",
+          got: laidLit(prefabs: "\"sky\": {\"model\": \"models/sky.glb\", \"children\": {\"sun\": {\"children\": {\"lantern\": {\"Light\": {\"intensity\": 7}}}}}}", entity: "sky/sun/lantern"),
+          want: "0.5*7, " + ownLens + place + " kyoten::frame::Mesh kyoten::frame::Light");
+    equal(t: t, name: "a part laid over: a camera starts from its file's lens, and holds none its records do not add",
+          got: laidLit(prefabs: "\"sky\": {\"model\": \"models/sky.glb\", \"children\": {\"eye\": {\"Camera\": {\"fov\": 50}}}}", entity: "sky/eye"),
+          want: ownLight + "50 0.5..80," + place);
+    equal(t: t, name: "a part laid over: one that is neither starts from the engine's own light and lens",
+          got: laidLit(prefabs: "\"sky\": {\"model\": \"models/sky.glb\", \"children\": {\"cloud\": {}}}", entity: "sky/cloud"),
+          want: ownLight + ownLens + place + " kyoten::frame::Mesh");
+
+    string flat = "content/a.records.json: child `sky/plan` holds a `Camera`, and `models/sky.glb` has an orthographic camera there, which kyoten does not draw yet (`@kama/graphics`' GFX-7): make it a perspective one in the file, or leave `Camera` out";
+    equal(t: t, name: "an orthographic camera: a part its records make a camera is refused",
+          got: refused(prefabs: "\"sky\": {\"model\": \"models/sky.glb\", \"children\": {\"plan\": {\"Camera\": {}}}}"), want: flat);
+    equal(t: t, name: "an orthographic camera: said of the prefab that makes it a view, and not again of its variants",
+          got: refused(prefabs: "\"sky\": {\"model\": \"models/sky.glb\", \"children\": {\"plan\": {\"kyoten::frame::Camera\": {}}}}, \"dusk\": {\"from\": \"sky\"}, \"dawn\": {\"from\": \"sky\", \"children\": {\"plan\": {\"Camera\": null}}}"), want: flat);
+    equal(t: t, name: "an orthographic camera: one placed alone, or whose records drop the component, is not",
+          got: refused(prefabs: "\"sky\": {\"model\": \"models/sky.glb\", \"children\": {\"plan\": {}}}, \"dusk\": {\"model\": \"models/sky.glb\", \"children\": {\"plan\": {\"Camera\": null}}}"), want: "");
+
+    string sky = "\"sky\": {\"model\": \"models/sky.glb\", \"children\": {\"sun\": {}, \"cloud\": {}, \"eye\": {\"Light\": {}}}}";
+    string placeHeld = "RelativeTransform kyoten::world::RelativeTransform";
+    string end = ": a build decides what each entity holds, so build it again with this file";
+    equal(t: t, name: "a placed model's family: a part that shines in this build and in its file",
+          got: checked(prefabs: sky, entity: "sky/sun", held: placeHeld + " Light kyoten::frame::Light", placing: true), want: "");
+    equal(t: t, name: "a placed model's family: a part that shines in its file and not in this build",
+          got: checked(prefabs: sky, entity: "sky/sun", held: placeHeld, placing: true),
+          want: "content/a.records.json: child `sky/sun` shines no light in this build, and `models/sky.glb` gives it one" + end);
+    equal(t: t, name: "a placed model's family: a part that shines in this build and not in its file",
+          got: checked(prefabs: sky, entity: "sky/cloud", held: placeHeld + " Mesh kyoten::frame::Mesh Light kyoten::frame::Light", placing: true),
+          want: "content/a.records.json: child `sky/cloud` shines a light in this build, and `models/sky.glb` gives it none" + end);
+    equal(t: t, name: "a placed model's family: a light its records write stands where its file gives none",
+          got: checked(prefabs: sky, entity: "sky/eye", held: placeHeld + " Light kyoten::frame::Light", placing: true), want: "");
 }
 
 unsafe fn void refusedCases(ref Tally t) {
@@ -484,6 +588,14 @@ unsafe fn void madeCases(ref Tally t) {
         };
         equal(t: t, name: "a listed part: the mesh its file has it draw", got: drawn, want: "its file's second");
     }
+    Content lit = contentOf(low: "\"sky\": {\"model\": \"models/sky.glb\"}", high: "", zone: "", no: no);
+    PlacedParts skies = lit.placeModels(files: table, no: no);
+    borrow skies.of(root: "sky") as p {
+        string end = ", as no part did when this game was built, which decides what its tables hold: build it again with this file";
+        equal(t: t, name: "a listed part: one of a kind the build made none of, said by what it draws and shines",
+              got: partNotBuilt(parts: p, part: 0) + "\n" + partNotBuilt(parts: p, part: 1) + "\n" + partNotBuilt(parts: p, part: 2) + "\n" + partNotBuilt(parts: p, part: 4),
+              want: "draws nothing and shines a light" + end + "\ndraws a mesh and shines a light" + end + "\ndraws nothing and shines no light" + end + "\ndraws a mesh and shines no light" + end);
+    }
     DynamicArray<string> keys = DynamicArray.empty();
     keys.add(item: "kyoten::world::WorldTransform");
     isize trees = c.subtreesOf(prefab: "placedModel", spellings: keys, no: no).length();
@@ -556,6 +668,7 @@ unsafe fn void placedModelTests(ref Tally t) {
     builtCases(t: t);
     treeCases(t: t);
     laidCases(t: t);
+    litCases(t: t);
     refusedCases(t: t);
     familyCases(t: t);
     placementCases(t: t);

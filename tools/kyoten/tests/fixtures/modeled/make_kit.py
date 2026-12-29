@@ -14,7 +14,9 @@
   question 37);
 - with --house, a house in place of the kit, whose nodes are a tree: two parts of one name, `wall`; a `door` with a `handle`
   under it; one with no name holding a `Lock.01`; one whose name holds a `/`; a lamp's and a camera's, which draw nothing;
-  and a second scene, `Night`, a `moon` with a `socket` under it that draws nothing, and a `star` under that;
+  a second scene, `Night`, a `moon` with a `socket` under it that draws nothing, and a `star` under that; and a third,
+  `Dusk`, a `board` facing +z, a `Sun`, a green directional light shining along -z, a `Lantern` that draws a knob and shines a
+  faint red one, a `Plan`, an orthographic camera's, and a `View`, a camera's 3 m in front of the board;
 - with --twice, names the plank `crate` too, a mesh name the file holds twice, which a record cannot place.
 
 Positions and normals are float32, indices uint32. Each mesh has a node of its own name in scene 0.
@@ -157,8 +159,12 @@ def main():
     }
     if "--house" in args:
         doc["extensionsUsed"] = ["KHR_lights_punctual"]
-        doc["extensions"] = {"KHR_lights_punctual": {"lights": [{"type": "point", "intensity": 40.0}]}}
-        doc["cameras"] = [{"type": "perspective", "perspective": {"yfov": 0.8, "znear": 0.1}}]
+        doc["extensions"] = {"KHR_lights_punctual": {"lights": [
+            {"type": "point", "intensity": 40.0},
+            {"type": "directional", "color": [0.0, 1.0, 0.0], "intensity": 4.0},
+            {"type": "directional", "color": [1.0, 0.0, 0.0], "intensity": 0.25}]}}
+        doc["cameras"] = [{"type": "perspective", "perspective": {"yfov": 0.8, "znear": 0.1}},
+                          {"type": "orthographic", "orthographic": {"xmag": 2.0, "ymag": 1.0, "znear": 0.1, "zfar": 10.0}}]
         doc["nodes"] = [
             {"name": "wall", "mesh": 0, "translation": [-0.8, 0.0, 0.0]},
             {"name": "wall", "mesh": 0, "translation": [0.8, 0.0, 0.0]},
@@ -172,8 +178,14 @@ def main():
             {"name": "moon", "mesh": 2, "translation": [0.0, 1.0, 0.0], "children": [10]},
             {"name": "socket", "translation": [0.0, 1.0, 0.0], "children": [11]},
             {"name": "star", "mesh": 2, "translation": [0.0, 1.0, 0.0]},
+            {"name": "board", "mesh": 3, "rotation": [0.70710678, 0.0, 0.0, 0.70710678]},
+            {"name": "Sun", "translation": [0.0, 0.0, 5.0], "extensions": {"KHR_lights_punctual": {"light": 1}}},
+            {"name": "Lantern", "mesh": 2, "translation": [0.0, -0.6, 0.0], "extensions": {"KHR_lights_punctual": {"light": 2}}},
+            {"name": "Plan", "translation": [0.0, 4.0, 0.0], "camera": 1},
+            {"name": "View", "translation": [0.0, 0.0, 3.0], "camera": 0},
         ]
-        doc["scenes"] = [{"name": "Day", "nodes": [0, 1, 2, 4, 6, 7, 8]}, {"name": "Night", "nodes": [9]}]
+        doc["scenes"] = [{"name": "Day", "nodes": [0, 1, 2, 4, 6, 7, 8]}, {"name": "Night", "nodes": [9]},
+                         {"name": "Dusk", "nodes": [12, 13, 14, 15, 16]}]
     if as_gltf:
         stem = out[:-5] if out.endswith(".gltf") else out
         name = stem.replace("\\", "/").split("/")[-1] + ".bin"

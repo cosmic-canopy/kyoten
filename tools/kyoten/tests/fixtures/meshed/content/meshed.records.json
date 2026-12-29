@@ -10,6 +10,11 @@
                   "wall#2": null,
                   "#1":     { "children": { "flag": { "new": true, "RelativeTransform": { "position": { "y": 0.3 } }, "Mesh": { "shape": "Box" }, "Material": {} } } } } },
     "cottage": { "from": "house", "WorldTransform": { "position": { "z": 0 } }, "Slide": { "dx": 0.02 },
-                 "note": "a variant in front of the camera, sliding 0.02 m a step: its parts slide with it" } },
+                 "note": "a variant in front of the camera, sliding 0.02 m a step: its parts slide with it" },
+    "dusk":   { "WorldTransform": {}, "model": "models/house.glb", "scene": "Dusk",
+                "note": "the file's own light and lens (components, question 54), started alone, so nothing of the engine's makeup but its ambient light is there: its board lit by its green sun and its lantern's faint red, seen by its `View`, which this record makes a view and whose lens is the file's, 0.8 rad tall",
+                "children": { "View": { "Camera": {} } } },
+    "dark":   { "from": "dusk", "note": "the same with its sun's light dropped, the part still there",
+                "children": { "Sun": { "Light": null } } } },
   "world": { "Environment": { "background": { "r": 0.1, "g": 0.3, "b": 0.7 } },
              "note": "a background of the world's own, so the frame's outline is what differs from it" } }

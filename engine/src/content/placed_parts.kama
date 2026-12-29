@@ -13,11 +13,11 @@
 
 import { std::collections::DynamicArray, std::collections::SortedMap, std::collections::OrderedMap, std::math::F32Vec3, std::math::F32Quat,
          std::serialization::text::json::JsonValue, std::serialization::text::json::JsonNumber, kyoten::frame::RelativePlace,
-         kyoten::frame::Asset, kyoten::frame::Mesh, kyoten::frame::MeshSource, kyoten::frame::Model,
-         ModelParts, ModelScenes, NameMeans, nameMeans, notNamed };
+         kyoten::frame::Asset, kyoten::frame::Mesh, kyoten::frame::MeshSource, kyoten::frame::Model, kyoten::frame::Light,
+         PartLight, PartCamera, ModelParts, ModelScenes, NameMeans, nameMeans, notNamed };
 
 export { PartsSource, PartsUnder, PlacedEntity, SiblingNames, TreeParts, PlacedParts, ModelSaid, relativeTransformPath, meshPath,
-         worldTransformPath, placedModelName, partMesh, meshOf };
+         lightPath, cameraPath, worldTransformPath, placedModelName, partMesh, meshOf, partNotBuilt };
 
 // What the parts of a placed model are read from: the files the content holds, each at its slot, and the scenes of each.
 type contract PartsSource for resource {
@@ -27,11 +27,14 @@ type contract PartsSource for resource {
     const fn const ref ModelScenes scenesAt(uint32 slot);
 }
 
-// The components a file gives its parts, by their full paths, which every family names them by: where each is, and what one
-// that draws draws.
+// The components a file gives its parts, by their full paths, which every family names them by: where each is, what one that
+// draws draws, the light one shines, and the lens of one that is a camera, which is a view only once a record says it holds
+// a `Camera` (question 54).
 fn string relativeTransformPath() { return "kyoten::world::RelativeTransform"; }
 fn string worldTransformPath() { return "kyoten::world::WorldTransform"; }
 fn string meshPath() { return "kyoten::frame::Mesh"; }
+fn string lightPath() { return "kyoten::frame::Light"; }
+fn string cameraPath() { return "kyoten::frame::Camera"; }
 
 // The prefab a placement naming a model in place of a prefab is made from: a `WorldTransform` alone, which holds the
 // model's parts, and what its values may set. The content holds it wherever a placement names one
@@ -106,6 +109,8 @@ type resource PlacedEntity {
     int32 partPlace = -1;
     int32 meshPlace = -1;
     RelativePlace placeValue = RelativePlace.identity();
+    Optional<Light> lightValue = Optional::None;
+    Optional<PartCamera> cameraValue = Optional::None;
     // Its own file's parts first, then those of the model it places: none, one or both.
     DynamicArray<PartsUnder> underList = DynamicArray.empty();
 
@@ -120,6 +125,8 @@ type resource PlacedEntity {
         this.partPlace = at;
         this.meshPlace = parts.meshAt(part: i);
         this.placeValue = parts.placeAt(part: i);
+        this.lightValue = parts.lightAt(part: i);
+        this.cameraValue = parts.cameraAt(part: i);
     }
     public fn void lose() { this.unknown = true; }
     public fn void hang(PartsUnder parts) { this.underList.add(item: parts); }
@@ -132,6 +139,9 @@ type resource PlacedEntity {
     public const fn int32 part() { return this.partPlace; }
     // The place in its file of the mesh it draws, -1 for none.
     public const fn int32 mesh() { return this.meshPlace; }
+    // Whether its file has it shine, and whether its camera there is an orthographic one.
+    public const fn bool shines() { return this.lightValue.isSome(); }
+    public const fn bool isFlatCamera() { return match (this.cameraValue) { case Some(value: c): c.orthographic; case None: false; }; }
 
     // The component at `path` as a record would write what its file gives it, or None for one it gives none. A mesh is
     // written by its place in the file, which no record may, since its name may be one no record can write.
@@ -154,6 +164,34 @@ type resource PlacedEntity {
             drawn.put(key: "model", value: JsonValue::String(value: copy this.fileName));
             drawn.put(key: "mesh", value: JsonValue::Number(value: JsonNumber.fromInt64(v: cast<int64>(this.meshPlace))));
             return Optional::Some(value: JsonValue::Object(members: give drawn));
+        }
+        if (path == lightPath()) {
+            match (this.lightValue) {
+                case Some(value: l): {
+                    OrderedMap<string, JsonValue> color = OrderedMap.empty();
+                    color.put(key: "r", value: numberOf(v: l.color.r));
+                    color.put(key: "g", value: numberOf(v: l.color.g));
+                    color.put(key: "b", value: numberOf(v: l.color.b));
+                    OrderedMap<string, JsonValue> shining = OrderedMap.empty();
+                    shining.put(key: "color", value: JsonValue::Object(members: give color));
+                    shining.put(key: "intensity", value: numberOf(v: l.intensity));
+                    return Optional::Some(value: JsonValue::Object(members: give shining));
+                }
+                case None: { }
+            };
+        }
+        if (path == cameraPath()) {
+            match (this.cameraValue) {
+                case Some(value: c): {
+                    if (c.orthographic) { return Optional::None; }
+                    OrderedMap<string, JsonValue> lens = OrderedMap.empty();
+                    lens.put(key: "fov", value: numberOf(v: c.fov));
+                    lens.put(key: "near", value: numberOf(v: c.near));
+                    lens.put(key: "far", value: numberOf(v: c.far));
+                    return Optional::Some(value: JsonValue::Object(members: give lens));
+                }
+                case None: { }
+            };
         }
         return Optional::None;
     }
@@ -233,6 +271,9 @@ type resource TreeParts {
     DynamicArray<int32> depthList = DynamicArray.empty();
     DynamicArray<uint32> slotList = DynamicArray.empty();
     DynamicArray<int32> meshList = DynamicArray.empty();
+    // Each part's light's place among `lights`, -1 for one that shines none, since few do.
+    DynamicArray<int32> lightList = DynamicArray.empty();
+    DynamicArray<Light> lights = DynamicArray.empty();
     DynamicArray<RelativePlace> placeList = DynamicArray.empty();
     isize drawnCount = 0;
 
@@ -242,7 +283,11 @@ type resource TreeParts {
     // it with all below them, listed for the entity being gathered.
     public fn void add(const ref ModelParts all, int32 part, uint32 slot, const ref SortedMap<int32, bool> named) {
         DynamicArray<int32> at = DynamicArray.empty();
+        isize nextLight = 0;
         for (isize i = 0; i < all.length(); i = i + 1) {
+            // The file's lights are in its parts' order.
+            bool shines = nextLight < all.lights().length() && cast<isize>(all.lights()[nextLight].part) == i;
+            if (shines) { nextLight = nextLight + 1; }
             int32 parent = all.parentAt(part: i);
             bool direct = parent == part;
             bool here = direct ? !named.contains(key: cast<int32>(i)) : parent >= 0 && at[cast<isize>(parent)] >= 0;
@@ -254,6 +299,8 @@ type resource TreeParts {
             this.slotList.add(item: slot);
             this.meshList.add(item: all.meshAt(part: i));
             this.placeList.add(item: all.placeAt(part: i));
+            this.lightList.add(item: shines ? cast<int32>(this.lights.length()) : -1);
+            if (shines) { this.lights.add(item: all.lights()[nextLight - 1].light); }
             if (all.meshAt(part: i) >= 0) { this.drawnCount = this.drawnCount + 1; }
         }
     }
@@ -274,6 +321,9 @@ type resource TreeParts {
     // The slot of its file, and the place there of the mesh it draws, -1 for none.
     public const fn uint32 slotAt(isize part) { return this.slotList[part]; }
     public const fn int32 meshAt(isize part) { return this.meshList[part]; }
+    // Whether it shines a light, and, for one that does, which.
+    public const fn bool shines(isize part) { return this.lightList[part] >= 0; }
+    public const fn Light lightAt(isize part) { return this.lights[cast<isize>(this.lightList[part])]; }
     // How many parts deep it is below its entity, counted from 1: what the world places a tree's parts by, parents first.
     public const fn int32 depthAt(isize part) { return this.depthList[part]; }
     // How many parts deep the deepest is below its entity, 0 for none.
@@ -327,6 +377,13 @@ type resource PlacedParts {
 // materials.
 fn Mesh partMesh(const ref TreeParts parts, isize part) {
     return meshOf(slot: parts.slotAt(part: part), mesh: cast<uint32>(parts.meshAt(part: part)));
+}
+
+// Why a listed part is not made: this build made no part that draws and shines as it does, so no table holds one.
+fn string partNotBuilt(const ref TreeParts parts, isize part) {
+    string draws = parts.meshAt(part: part) >= 0 ? "draws a mesh" : "draws nothing";
+    return draws + " and " + (parts.shines(part: part) ? "shines a light" : "shines no light")
+        + ", as no part did when this game was built, which decides what its tables hold: build it again with this file";
 }
 
 // The mesh at the place `mesh` of the model whose file is at `slot`.

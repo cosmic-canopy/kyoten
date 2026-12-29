@@ -41,7 +41,7 @@ import { std::collections::DynamicArray, std::collections::SortedMap, std::colle
          kyoten::records::SceneRecord, kyoten::frame::FileReader, kyoten::frame::Appears, ContentSource, ContentFile,
          ZoneFile, PlacementRecord, NamedRecords, subtreeText, mergeText, readTree, assetPathRefusal, listedUpTo, LiftedName, ModelScenes,
          PartsSource, PartsUnder, PlacedEntity, TreeParts, PlacedParts, ModelSaid, worldTransformPath, placedModelName, PartNames,
-         NoPartNames, PartsReading, PartsGiven, GivenParts };
+         NoPartNames, PartsReading, PartsGiven, GivenParts, cameraPath };
 
 export { LoadRefusals, LayerStack, Subtree, Placement, Content, readContent, readScene, addPrefab, addPlacedModel, addSounds,
          nextSoundLayer, notMainLayer,
@@ -985,7 +985,10 @@ type resource Content {
             foreach (string c in this.childTrees) {
                 if (this.underModel(entity: c)) { this.checkChildrenOf(entity: c, parts: read, wrong: wrong, no: no); }
             }
-            foreach (const ref string e in entities.iterConst()) { this.checkPartsKept(entity: e, read: read, no: no); }
+            foreach (const ref string e in entities.iterConst()) {
+                this.checkPartsKept(entity: e, read: read, no: no);
+                this.checkView(entity: e, read: read, no: no);
+            }
             foreach (string p in this.prefabTrees) { made.put(root: p, parts: this.partsOf(root: p, files: files, read: read)); }
         }
         for (isize i = 0; i < this.placementList.length(); i = i + 1) {
@@ -1112,6 +1115,22 @@ type resource Content {
         return made;
     }
 
+    // Whether an entity's records make it a view of an orthographic camera its file has there.
+    const fn bool isFlatView(const ref string entity, const ref PartsReading read) {
+        if (!read.has(entity: entity) || !read.at(entity: entity).isFlatCamera()) { return false; }
+        Optional<bool> viewed = this.saysOf(entity: entity, name: "Camera", path: cameraPath());
+        return match (viewed) { case Some(value: v): v; case None: false; };
+    }
+
+    // Refuse one, which kyoten does not draw yet, once: not again for each variant of it.
+    const fn void checkView(const ref string entity, const ref PartsReading read, ref LoadRefusals no) {
+        if (!this.isFlatView(entity: entity, read: read)) { return; }
+        string origin = this.originOf(entity: entity);
+        if (!origin.isEmpty() && this.isFlatView(entity: origin, read: read)) { return; }
+        no.add(where: this.fileOf(prefab: entity), what: subjectOf(path: entity) + " holds a `Camera`, and `" + read.at(entity: entity).file()
+                                                         + "` has an orthographic camera there, which kyoten does not draw yet (`@kama/graphics`' GFX-7): make it a perspective one in the file, or leave `Camera` out");
+    }
+
     // Refuse each part the records an entity starts from name that the file it places in its base's place lacks; and two
     // children of one name under it, a prefab's and a file's, or two files'.
     const fn void checkPartsKept(const ref string entity, const ref PartsReading read, ref LoadRefusals no) {
@@ -1194,17 +1213,22 @@ type resource Content {
         return made;
     }
 
-    // Whether a record writes a component of an entity, by its bare name or its full path, the entity's own or one of what it
-    // starts from.
-    public const fn bool writes(const ref string entity, const ref string name, const ref string path) {
+    // What an entity's records say of a component, by its bare name or its full path, its own or those of what it starts from:
+    // that it holds it, or, for a `null` nothing writes over, that it does not; None where none says.
+    public const fn Optional<bool> saysOf(const ref string entity, const ref string name, const ref string path) {
+        Optional<bool> said = Optional::None;
         LoadRefusals quiet = LoadRefusals.make();
         DynamicArray<string> chain = this.chainOf(prefab: entity, no: quiet);
         foreach (const ref string p in chain.iterConst()) {
             foreach (const ref Subtree layer in this.treesOf(entity: p).iterConst()) {
-                if (layer.tree().has(key: name) || layer.tree().has(key: path)) { return true; }
+                Optional<JsonValue> value = layer.tree().get(key: layer.tree().has(key: name) ? name : path);
+                match (value) {
+                    case Some(value: v): { said = Optional::Some(value: match (v) { case Null: false; case _: true; }); }
+                    case None: { }
+                };
             }
         }
-        return false;
+        return said;
     }
 }
 

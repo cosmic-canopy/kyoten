@@ -1,0 +1,12 @@
+// kyoten::content::srgbOf — a linear channel in sRGB, as three.js's `LinearToSRGB`: what glTF gives a colour in, as a record
+// writes one (`kyoten::frame::Color`). Its own file, so the build's read of a model takes it with no GPU code.
+
+import { std::math::pow };
+
+export { srgbOf };
+
+fn float32 srgbOf(float32 c) {
+    float64 x = cast<float64>(c);
+    if (x < 0.0031308) { return cast<float32>(x * 12.92); }
+    return cast<float32>(1.055 * pow(x: x, y: 0.41666) - 0.055);
+}

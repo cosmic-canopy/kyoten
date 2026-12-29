@@ -86,9 +86,10 @@ type resource ManifestEntry {
     public const fn const ref ModelScenes scenes() { return this.sceneList; }
 }
 
-// The manifest's format, which a manifest of another is refused for: 4 since a model's entry holds its parts, 3 since a model's entry holds the files it names, 2
-// since a file's entry holds its mesh names.
-fn int64 manifestFormat() { return 4; }
+// The manifest's format, which a manifest of another is refused for: 5 since a model's parts hold their lights and their
+// cameras, 4 since a model's entry holds its parts, 3 since it holds the files it names, 2 since a file's entry holds its
+// mesh names.
+fn int64 manifestFormat() { return 5; }
 
 // One source's asset manifest: its format, the source's name, and each file of its own a record names, by its path.
 @generate(Serializable, Deserializable)

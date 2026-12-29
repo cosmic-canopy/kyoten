@@ -15,7 +15,7 @@
 // and may change in any release (rule 5).
 
 import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::records::ActionKind, Records, Family,
-         Component, Index, HandleField, typeCase, headerLine, identOf, childOf, heldHandles, handleTargets, drawnPartsRoot };
+         Component, Index, HandleField, typeCase, headerLine, identOf, childOf, heldHandles, handleTargets, meshPath, kyoten::content::lightPath };
 
 export { actionsKama, prefabsStub, prefabsKama, actionListLines, viewNameLines };
 
@@ -277,8 +277,8 @@ fn string prefabsKama(const ref string game, const ref DynamicArray<Family> fami
             t = t + "}\n";
         }
         if (f.isParts()) {
-            t = t + "\n// The parts of the models placed whole that no record names and that " + (f.root() == drawnPartsRoot() ? "draw a mesh" : "draw nothing")
-                + ": a row the loader makes from a file's,\n// and no prefab of the game's (components § Decided, 2026-12-19, question 1).\n";
+            t = t + "\n// The parts of the models placed whole that no record names and that " + (f.holds(path: meshPath()) ? "draw a mesh" : "draw nothing")
+                + (f.holds(path: lightPath()) ? " and shine a light" : "") + ": a row the loader makes from a file's,\n// and no prefab of the game's (components § Decided, 2026-12-19, question 1).\n";
         } else {
             t = t + "\n// `" + f.root() + "`'s family: " + members + ".\n";
         }

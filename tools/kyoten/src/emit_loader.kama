@@ -44,7 +44,7 @@ import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::co
          shownName, worldTypeIn, addHooksIn, identOf, childOf, worldTransform, relativeTransform, heldHandles,
          handleTargets, treeOf, holdsCollisionLayer, collisionLayerPath, collisionLayerKey, physicsWorldPath, heldAs,
          colliderPath, bodyPath, shapeOfPath, bodyAbove, meshPath, holdsMesh, holdsCollider, publicSounds, heldSounds,
-         cameraPath, listenerPath, soundFileKind, drawnPartsRoot, plainPartsRoot, kyoten::content::placedModelName };
+         cameraPath, listenerPath, soundFileKind, partsRoot, kyoten::content::placedModelName, kyoten::content::lightPath };
 
 export { loaderKama, loaderFile };
 
@@ -472,12 +472,17 @@ fn void partImports(ref ImportSet names, const ref DynamicArray<Family> families
     names.add(path: "kyoten::frame::WorldPlace");
     names.add(path: "kyoten::world::placeChild");
     names.add(path: relativeTransform());
+    int32 kinds = 0;
     foreach (const ref Family f in families.iterConst()) {
-        if (f.root() != drawnPartsRoot()) { continue; }
+        if (!f.isParts()) { continue; }
+        kinds = kinds + 1;
+        if (f.holds(path: lightPath())) { names.add(path: lightPath()); }
+        if (!f.holds(path: meshPath())) { continue; }
         names.add(path: "kyoten::content::partMesh");
         names.add(path: "kyoten::content::meshOf");
         names.add(path: meshPath());
     }
+    if (kinds < 4) { names.add(path: "kyoten::content::partNotBuilt"); }
 }
 
 // The names the loader's file imports and declares; whether any world component is made before the world.
@@ -1210,15 +1215,17 @@ fn SortedMap<string, bool> partedTrees(const ref DynamicArray<string> hangers) {
     return found;
 }
 
-// A row of a family of the parts no record names: `place` where its file has it, `mesh` what it draws, and any other
-// component, one those require, from its default.
-fn string partRow(const ref ImportSet names, const ref string game, const ref Family f, const ref string place, const ref string mesh) {
+// A row of a family of the parts no record names: `place` where its file has it, `mesh` what it draws, `light` what it
+// shines, and any other component, one those require, from its default.
+fn string partRow(const ref ImportSet names, const ref string game, const ref Family f, const ref string place, const ref string mesh,
+                  const ref string light) {
     string t = "";
     foreach (const ref Component c in f.components().iterConst()) {
         if (c.path() == childOf()) { continue; }
         string value = names.nameOf(path: c.path()) + ".default()";
         if (c.path() == relativeTransform()) { value = copy place; }
         if (c.path() == meshPath()) { value = copy mesh; }
+        if (c.path() == lightPath()) { value = copy light; }
         t = t + (t.isEmpty() ? "" : ", ") + c.field() + ": " + value;
     }
     return names.nameOf(path: game + "::generated::" + typeCase(s: f.ident()) + "Prefab") + ".of(" + t + ")";
@@ -1255,28 +1262,22 @@ fn string loaderParts(const ref ImportSet names, const ref string game, const re
     t = t + "        placeChild(child: at, under: above < 0 ? under : placed[cast<isize>(above) - first], cuts: 0);\n";
     t = t + "        placed.add(item: at.world());\n";
     t = t + "        Optional<" + handle + "> made = Optional::None;\n";
+    t = t + "        bool draws = parts.meshAt(part: p) >= 0;\n";
+    t = t + "        bool shines = parts.shines(part: p);\n";
     string chain = "        ";
-    DynamicArray<bool> draws = DynamicArray.empty();
-    draws.add(item: true);
-    draws.add(item: false);
-    foreach (bool drawn in draws) {
-        string root = drawn ? drawnPartsRoot() : plainPartsRoot();
-        t = t + chain + (drawn ? "if (parts.meshAt(part: p) >= 0) {\n" : "{\n");
-        bool built = false;
-        foreach (const ref Family f in families.iterConst()) {
-            if (f.root() != root) { continue; }
-            built = true;
-            t = t + "            made = " + makeFn(f: f) + "(world: world, row: "
-                + partRow(names: names, game: game, f: f, place: "at", mesh: "partMesh(parts: parts, part: p)")
-                + ", depth: parts.depthAt(part: p), who: tree[parts.entities() + p], parent: up, what: shown, file: file, claims: claims, no: no);\n";
-        }
-        if (!built) {
-            t = t + "            no.add(where: file, what: shown + \" " + (drawn ? "draws a mesh, and none did" : "draws nothing, and every one drew")
-                + " as this game was built, which decides what its tables hold: build it again with this file\");\n";
-        }
+    int32 kinds = 0;
+    foreach (const ref Family f in families.iterConst()) {
+        if (!f.isParts()) { continue; }
+        kinds = kinds + 1;
+        t = t + chain + "if (" + (f.holds(path: meshPath()) ? "" : "!") + "draws && " + (f.holds(path: lightPath()) ? "" : "!") + "shines) {\n";
+        t = t + "            made = " + makeFn(f: f) + "(world: world, row: "
+            + partRow(names: names, game: game, f: f, place: "at", mesh: "partMesh(parts: parts, part: p)", light: "parts.lightAt(part: p)")
+            + ", depth: parts.depthAt(part: p), who: tree[parts.entities() + p], parent: up, what: shown, file: file, claims: claims, no: no);\n";
         t = t + "        }\n";
         chain = "        else ";
     }
+    // One of a kind this build made none of, as a file laid over the build's may hold.
+    if (kinds < 4) { t = t + chain + "{ no.add(where: file, what: shown + \" \" + partNotBuilt(parts: parts, part: p)); }\n"; }
     t = t + "        match (made) {\n";
     t = t + "            case Some(value: h): { madeRows.add(item: h); n = n + 1; }\n";
     t = t + "            case None: { return n; }\n";
@@ -1382,15 +1383,17 @@ fn string loaderLaid(const ref ImportSet names, const ref string game, const ref
             }
         }
         if (inParted) {
+            // One family's rows ask for them all, since a file is needed once whichever draws it.
             foreach (const ref Family f in families.iterConst()) {
-                if (f.root() != drawnPartsRoot()) { continue; }
+                if (!f.isParts() || !f.holds(path: meshPath())) { continue; }
                 t = t + "    // Each file a part no record names draws, needed once however many draw it.\n";
                 t = t + "    " + arrayOf + "<uint32> drawn = laid.parts.of(root: " + key + ").slots();\n";
                 t = t + "    foreach (uint32 slot in drawn) {\n";
                 t = t + "        world.need_" + f.ident() + "(tree: tree, prefab: "
                     + partRow(names: names, game: game, f: f, place: names.nameOf(path: relativeTransform()) + ".identity()",
-                              mesh: "meshOf(slot: slot, mesh: 0)") + ", assets: assets);\n";
+                              mesh: "meshOf(slot: slot, mesh: 0)", light: names.nameOf(path: lightPath()) + ".default()") + ", assets: assets);\n";
                 t = t + "    }\n";
+                break;
             }
         }
         if (places) {

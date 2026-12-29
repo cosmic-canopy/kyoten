@@ -1,20 +1,62 @@
 // kyoten::content::ModelParts and ModelScenes — a model's parts, as a record placing the model whole makes each an entity
 // (components § Decided, 2026-12-19, question 1, and 2026-12-28, questions 53, 54 and 56): the nodes of one of its file's
-// scenes, each its name as the file writes it, its parent, its place relative to that parent, and the mesh it draws. The
+// scenes, each its name as the file writes it, its parent, its place relative to that parent, the mesh it draws, and the
+// light or the camera the file puts on it (question 54). The
 // build reads them with no GPU (`modelReadOf`) into the model's entry in the asset manifest, so the loader makes the
 // entities before the file itself is in.
 //
 // - **They are in the file's order,** each before its children and a parent's children together with theirs, as the scene
 //   lists its nodes and a node its children. A part's place in the list is what else names it.
-// - **They are columns,** one list a field, since a file may hold thousands and the manifest is read at each start.
+// - **They are columns,** one list a field, since a file may hold thousands and the manifest is read at each start. Its
+//   lights and its cameras are few, so each is listed with its part. A light is kept as a record writes one, its colour in
+//   sRGB, and so is a camera's lens.
+// - **A light is a directional one,** what kyoten draws. A point or a spot light is no light here, and the loader's reading
+//   says so at each start (`@kama/graphics`' GFX-4). **An orthographic camera is kept as one,** so a record asking for it is
+//   refused by its part (its GFX-7).
 // - **A scene is the file's default, else its first,** and `"scene": "<name>"` names another, a repeated name by its
 //   number, as a mesh's is.
 // - A place turned through a matrix is taken apart as `@kama/graphics` places the object it builds from the node.
 
-import { std::collections::DynamicArray, std::math::F32Vec3, std::math::F32Quat, kyoten::frame::RelativePlace, NameMeans,
+import { std::collections::DynamicArray, std::math::F32Vec3, std::math::F32Quat, kyoten::frame::RelativePlace, kyoten::frame::Light, NameMeans,
          nameMeans, writtenNames, notNamed };
 
-export { ModelParts, ModelScenes };
+export { ModelParts, ModelScenes, PartLight, PartCamera };
+
+// A directional light the file puts on a part.
+@generate(Serializable, Deserializable)
+type value PartLight {
+    @field public int32 part = -1;
+    @field public Light light = Light.make();
+
+    public default ctor make() { }
+    public ctor of(int32 part, Light light) {
+        this.part = part;
+        this.light = light;
+    }
+}
+
+// A camera the file puts on a part: a perspective one's vertical field of view in degrees and its planes in metres, or an
+// orthographic one.
+@generate(Serializable, Deserializable)
+type value PartCamera {
+    @field public int32 part = -1;
+    @field public bool orthographic = false;
+    @field public float32 fov = 0.0;
+    @field public float32 near = 0.0;
+    @field public float32 far = 0.0;
+
+    public default ctor make() { }
+    public ctor perspective(int32 part, float32 fov, float32 near, float32 far) {
+        this.part = part;
+        this.fov = fov;
+        this.near = near;
+        this.far = far;
+    }
+    public ctor flat(int32 part) {
+        this.part = part;
+        this.orthographic = true;
+    }
+}
 
 // The parts of one scene of a model's file.
 @generate(Serializable, Deserializable)
@@ -25,6 +67,9 @@ type resource ModelParts implements Copyable<This>(bare: copy) {
     @field(name: "meshes") DynamicArray<int32> meshList = DynamicArray.empty();
     // Ten a part: its position, its rotation as x, y, z and w, and its scale.
     @field(name: "places") DynamicArray<float32> placeList = DynamicArray.empty();
+    // Each in the parts' order, one a part.
+    @field(name: "lights") DynamicArray<PartLight> lightList = DynamicArray.empty();
+    @field(name: "cameras") DynamicArray<PartCamera> cameraList = DynamicArray.empty();
 
     public default ctor empty() { }
     public ctor of(string scene) { this.sceneName = give scene; }
@@ -34,6 +79,8 @@ type resource ModelParts implements Copyable<This>(bare: copy) {
         this.parentList = copy source.parentList;
         this.meshList = copy source.meshList;
         this.placeList = copy source.placeList;
+        this.lightList = copy source.lightList;
+        this.cameraList = copy source.cameraList;
     }
 
     // A part after those there: the name its file gives it, "" for none; its parent's place in the list, -1 for one the
@@ -54,6 +101,10 @@ type resource ModelParts implements Copyable<This>(bare: copy) {
         this.placeList.add(item: at.scale.z);
     }
 
+    // The light and the camera of the part last added, one of each at most.
+    public fn void addLight(Light light) { this.lightList.add(item: PartLight.of(part: cast<int32>(this.length() - 1), light: light)); }
+    public fn void addCamera(PartCamera camera) { this.cameraList.add(item: camera); }
+
     // The scene's name as the file writes it, "" for none.
     public const fn const ref string scene() { return this.sceneName; }
     public const fn isize length() { return this.nameList.length(); }
@@ -68,8 +119,19 @@ type resource ModelParts implements Copyable<This>(bare: copy) {
                                 scale: F32Vec3.of(x: this.placeList[i + 7], y: this.placeList[i + 8], z: this.placeList[i + 9]));
     }
 
+    public const fn const ref DynamicArray<PartLight> lights() { return this.lightList; }
+    // The light a part shines, and the camera it is, None for neither.
+    public const fn Optional<Light> lightAt(isize part) {
+        foreach (PartLight l in this.lightList) { if (cast<isize>(l.part) == part) { return Optional::Some(value: l.light); } }
+        return Optional::None;
+    }
+    public const fn Optional<PartCamera> cameraAt(isize part) {
+        foreach (PartCamera c in this.cameraList) { if (cast<isize>(c.part) == part) { return Optional::Some(value: c); } }
+        return Optional::None;
+    }
+
     // Why the lists are no parts, as those of a manifest no build wrote may be, "" where they are: a list of another
-    // length, a parent that is not before its child, or a mesh's place below -1.
+    // length, a parent that is not before its child, a mesh's place below -1, or a light or a camera out of the parts' order.
     public const fn string flaw() {
         isize n = this.nameList.length();
         if (this.parentList.length() != n || this.meshList.length() != n || this.placeList.length() != n * 10) {
@@ -79,6 +141,18 @@ type resource ModelParts implements Copyable<This>(bare: copy) {
             isize parent = cast<isize>(this.parentList[i]);
             if (parent < -1 || parent >= i) { return "a part whose parent is not before it"; }
             if (this.meshList[i] < -1) { return "a part whose mesh is at no place"; }
+        }
+        isize last = -1;
+        foreach (PartLight l in this.lightList) {
+            isize part = cast<isize>(l.part);
+            if (part <= last || part >= n) { return "a light on a part it does not hold, or out of their order"; }
+            last = part;
+        }
+        last = -1;
+        foreach (PartCamera c in this.cameraList) {
+            isize part = cast<isize>(c.part);
+            if (part <= last || part >= n) { return "a camera on a part it does not hold, or out of their order"; }
+            last = part;
         }
         return "";
     }

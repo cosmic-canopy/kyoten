@@ -18,8 +18,10 @@
 
 import { std::collections::DynamicArray, std::io::IoError, std::io::IoErrorKind, std::fs::readFile, std::memory::replace,
          graphics::loaders::GLTFDocument, graphics::loaders::GLTFError, graphics::loaders::Resolver,
-         graphics::loaders::resolveBeside, graphics::loaders::GLTFNode, graphics::loaders::GLTFScene, kyoten::frame::RelativePlace,
-         heldUnder, assetPathRefusal, ModelParts, ModelScenes };
+         graphics::loaders::resolveBeside, graphics::loaders::GLTFNode, graphics::loaders::GLTFScene, graphics::loaders::GLTFLight,
+         graphics::loaders::GLTFLightKind, graphics::loaders::GLTFCamera, graphics::loaders::GLTFProjection, graphics::loaders::GLTFPerspective,
+         graphics::loaders::GLTFOrthographic, std::math::degrees, kyoten::frame::RelativePlace, kyoten::frame::Light, kyoten::frame::Camera, kyoten::frame::Color,
+         heldUnder, assetPathRefusal, ModelParts, ModelScenes, PartCamera, srgbOf };
 
 export { ModelFile, ModelRead, modelReadOf };
 
@@ -151,6 +153,30 @@ type resource StackFiles implements Resolver {
 // The place of what a node names, -1 where it names none.
 fn int32 placeOr(Optional<isize> at) { return match (at) { case Some(value: i): cast<int32>(i); case None: -1; }; }
 
+// A file's light as a record writes one, None for a point or a spot light, which kyoten does not draw yet.
+fn Optional<Light> lightOf(const ref GLTFLight light) {
+    bool directional = match (light.kind()) { case Directional: true; case _: false; };
+    if (!directional) { return Optional::None; }
+    Light made = Light.make();
+    made.color = Color.of(red: srgbOf(c: light.color().linearR()), green: srgbOf(c: light.color().linearG()), blue: srgbOf(c: light.color().linearB()));
+    made.intensity = light.intensity();
+    return Optional::Some(value: made);
+}
+
+// The camera on part `part` as a record writes its lens. One that sees to infinity sees as far as kyoten's own camera does,
+// 1,000 m, or ten times its near plane where that is past it, so its planes are in order. Its width over height is the
+// view's it is drawn in.
+fn PartCamera cameraOf(const ref GLTFCamera camera, int32 part) {
+    return match (camera.projection()) {
+        case Perspective(lens: p): PartCamera.perspective(part: part, fov: degrees(rad: p.yfov), near: p.znear, far: farOf(lens: p));
+        case Orthographic(lens: o): PartCamera.flat(part: part);
+    };
+}
+fn float32 farOf(const ref GLTFPerspective lens) {
+    float32 most = Camera.make().far;
+    return match (lens.zfar) { case Some(value: z): z; case None: lens.znear < most ? most : lens.znear * 10.0; };
+}
+
 // The parts of one scene: its nodes and theirs, each before its children, in the order the scene and each node list them.
 // The nodes to come are kept in a list and not on the stack, since a file may chain them deep.
 fn ModelParts partsOf(const ref GLTFDocument document, const ref GLTFScene scene) {
@@ -172,6 +198,14 @@ fn ModelParts partsOf(const ref GLTFDocument document, const ref GLTFScene scene
         borrow document.nodes()[at] as node {
             RelativePlace place = RelativePlace.of(position: node.position(), rotation: node.quaternion(), scale: node.scale());
             made.add(name: node.name(), parent: parent, mesh: placeOr(at: node.mesh()), at: place);
+            match (node.light()) {
+                case Some(value: l): {
+                    Optional<Light> shines = lightOf(light: document.lights()[l]);
+                    match (shines) { case Some(value: s): { made.addLight(light: s); } case None: { } };
+                }
+                case None: { }
+            };
+            match (node.camera()) { case Some(value: c): { made.addCamera(camera: cameraOf(camera: document.cameras()[c], part: part)); } case None: { } };
             for (isize i = node.children().length() - 1; i >= 0; i = i - 1) {
                 nodes.add(item: node.children()[i]);
                 parents.add(item: part);

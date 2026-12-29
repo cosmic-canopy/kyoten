@@ -29,7 +29,7 @@
 import { kyoten::frame::AssetReader, kyoten::frame::Model, kyoten::frame::ModelMesh, kyoten::frame::ModelPrimitive,
          kyoten::frame::ModelAttribute, kyoten::frame::ModelTopology, kyoten::frame::Material, kyoten::frame::Color,
          kyoten::frame::Side as FrameSide, graphics::Side,
-         std::collections::DynamicArray, std::memory::Owned, std::memory::Shared, std::math::pow,
+         std::collections::DynamicArray, std::memory::Owned, std::memory::Shared, srgbOf,
          graphics::BufferGeometry, graphics::BufferAttribute, graphics::AttributeArray, graphics::MeshStandardMaterial,
          graphics::MeshBasicMaterial, graphics::loaders::GLTFLoader, graphics::loaders::GLTF, graphics::loaders::GLTFError,
          graphics::loaders::GLTFMesh, graphics::loaders::GLTFPrimitive, graphics::loaders::GLTFMode,
@@ -143,13 +143,6 @@ fn ModelTopology topologyOf(GLTFMode mode) {
         case TriangleStrip: ModelTopology::Triangles;
         case TriangleFan: ModelTopology::Triangles;
     };
-}
-
-// A linear channel in sRGB, as three.js's `LinearToSRGB`.
-fn float32 srgbOf(float32 c) {
-    float64 x = cast<float64>(c);
-    if (x < 0.0031308) { return cast<float32>(x * 12.92); }
-    return cast<float32>(1.055 * pow(x: x, y: 0.41666) - 0.055);
 }
 
 // A file's material as kyoten's: a standard one's colours and factors, or an unlit one, glTF's `KHR_materials_unlit`,

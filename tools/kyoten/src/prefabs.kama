@@ -8,13 +8,14 @@
 //   lacks and never overwrites what it lists; one whose type elects no `default ctor` must be listed; and a prefab may
 //   not drop what its other components require.
 // - A model's part a record lays over (components § Decided, 2026-12-19, question 1) lists what its file gives it, its
-//   `RelativeTransform` and the `Mesh` it draws, before what its records do; and an entity placing a model whole needs a
-//   transform, which its parts are placed under.
+//   `RelativeTransform`, the `Mesh` it draws and the `Light` it shines, before what its records do; and an entity placing
+//   a model whole needs a transform, which its parts are placed under.
 // - A family is a base prefab and every variant with the same components, directly or through a chain, and it has
 //   one generated type. A variant that adds or drops a component has its own.
 //
-// - The parts of a placed model that no record names share two families by what they hold, one that draws and one that does
-//   not (components § Decided, 2026-12-19, question 1), so a file of thousands is two tables and no code of its own.
+// - The parts of a placed model that no record names share four families by what they hold, whether each draws and whether
+//   it shines a light (components § Decided, 2026-12-19, question 1, and 2026-12-28, question 54), each made where a part is
+//   of it, so a file of thousands is four tables at most and no code of its own.
 //
 // Requirements come from the game's own component records and its dependencies' alike, the engine's included: its `Mesh`
 // requires a `Transform` and a `Material` (rendering.md § Decided, 2026-11-27, step 9's kyoten half).
@@ -22,9 +23,9 @@
 import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::records::Store, kyoten::content::parentOf,
          kyoten::content::placedModelName, PartHolders,
          kyoten::content::subjectOf, Records, PrefabDecl, CodeFile, Index, Refusals, fieldCase, isReserved, inModule,
-         lastOf, moduleOfPath, identOf, meshPath };
+         lastOf, moduleOfPath, identOf, meshPath, kyoten::content::lightPath };
 
-export { Component, Family, resolveFamilies, drawnPartsRoot, plainPartsRoot, familyFile, familySubject, spellingsOf, worldSpellingsOf, shownName, transformInterface, worldTransform,
+export { Component, Family, resolveFamilies, partsRoot, familyFile, familySubject, spellingsOf, worldSpellingsOf, shownName, transformInterface, worldTransform,
          relativeTransform, isTransformKind, heldAs, childOf, colliderPath, bodyPath, shapeOfPath, bodyAbove };
 
 // A component as a prefab type holds it: its full path, its bare name, its field, and the component whose
@@ -78,6 +79,11 @@ type resource Family {
     public const fn string ident() { return identOf(path: this.origin); }
     public const fn const ref DynamicArray<string> members() { return this.memberNames; }
     public const fn const ref DynamicArray<Component> components() { return this.parts; }
+    // Whether it holds the component at `path`.
+    public const fn bool holds(const ref string path) {
+        foreach (const ref Component c in this.parts.iterConst()) { if (c.path() == path) { return true; } }
+        return false;
+    }
     // Whether its members are children, each with its link to its parent.
     public const fn bool linked() {
         foreach (const ref Component c in this.parts.iterConst()) { if (c.path() == childOf()) { return true; } }
@@ -85,10 +91,12 @@ type resource Family {
     }
 }
 
-// The two families of the parts no record names, by their roots: those that draw, and those that do not. Under the prefab a
-// placement of a model is made from, whose name no game's prefab takes, so neither is any entity's path.
-fn string drawnPartsRoot() { return placedModelName() + "/drawnPart"; }
-fn string plainPartsRoot() { return placedModelName() + "/part"; }
+// The family of the parts no record names that draw a mesh or not and shine a light or not, by its root. Under the prefab a
+// placement of a model is made from, whose name no game's prefab takes, so none is any entity's path.
+fn string partsRoot(bool draws, bool shines) {
+    string named = shines ? (draws ? "drawnLightPart" : "lightPart") : (draws ? "drawnPart" : "part");
+    return placedModelName() + "/" + named;
+}
 
 // The file and the subject a refusal of what a family holds names: its base's, or for the parts no record names, that of the
 // first entity they hang under.
@@ -585,14 +593,16 @@ unsafe fn DynamicArray<Family> resolveFamilies(const ref Records r, const ref In
                                                      file: file, idx: idx, no: no);
         families.add(item: Family.make(origin: copy root, members: copy membersOf.getRef(key: root), parts: give parts));
     }
-    DynamicArray<string> held = DynamicArray.empty();
-    held.add(item: relativeTransform());
-    if (holders.plain().length() > 0) {
-        families.add(item: partsFamily(root: plainPartsRoot(), holders: holders.plain(), held: held, requires: requires, r: r, idx: idx, no: no));
-    }
-    if (holders.drawn().length() > 0) {
-        held.add(item: meshPath());
-        families.add(item: partsFamily(root: drawnPartsRoot(), holders: holders.drawn(), held: held, requires: requires, r: r, idx: idx, no: no));
+    for (int32 kind = 0; kind < 4; kind = kind + 1) {
+        bool draws = kind % 2 == 1;
+        bool shines = kind >= 2;
+        string root = partsRoot(draws: draws, shines: shines);
+        if (holders.of(root: root).length() == 0) { continue; }
+        DynamicArray<string> held = DynamicArray.empty();
+        held.add(item: relativeTransform());
+        if (draws) { held.add(item: meshPath()); }
+        if (shines) { held.add(item: lightPath()); }
+        families.add(item: partsFamily(root: root, holders: holders.of(root: root), held: held, requires: requires, r: r, idx: idx, no: no));
     }
     return families;
 }

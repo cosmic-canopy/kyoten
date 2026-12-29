@@ -341,9 +341,10 @@ type resource HashedFile {
     }
 }
 
-// The cache's format, raised whenever what it keeps changes, so a cache of another is read as empty: 4 since it keeps a
-// model's scenes, each with its parts; 3 since it keeps the files a model names, and keeps a model's mesh names whatever names it; 2 since it keeps a `Mesh`'s model's mesh names.
-fn int32 hashCacheFormat() { return 4; }
+// The cache's format, raised whenever what it keeps changes, so a cache of another is read as empty: 5 since a model's
+// parts hold their lights and their cameras; 4 since it keeps a model's scenes, each with its parts; 3 since it keeps the
+// files a model names, and keeps a model's mesh names whatever names it; 2 since it keeps a `Mesh`'s model's mesh names.
+fn int32 hashCacheFormat() { return 5; }
 
 // `out/kyoten/hashes.json`: each file hashed, by its full path.
 @generate(Serializable, Deserializable)

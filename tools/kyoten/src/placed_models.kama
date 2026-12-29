@@ -1,5 +1,5 @@
 // What a build makes of the models its records place whole (components § Decided, 2026-12-19, question 1, and 2026-12-28,
-// questions 53 to 58): the entities each model's unnamed parts hang under, which the two families of those parts are made
+// questions 53 to 58): the entities each model's unnamed parts hang under, which the four families of those parts are made
 // for (prefabs.kama), and how many rows each family's table holds.
 //
 // - **A table is as large as what the records place** (question 58): each prefab the start list or the first scene places
@@ -10,31 +10,36 @@
 
 import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::content::Content, kyoten::content::Placement,
          kyoten::content::PlacedParts, kyoten::content::TreeParts, kyoten::content::placedModelName, Records, Family, treeOf,
-         drawnPartsRoot, plainPartsRoot };
+         partsRoot };
 
 export { PartHolders, TableRows, partHolders, tableRows };
 
-// The entities the parts no record names hang under, by their paths, in the content's order: those with one that draws, and
-// those with one that does not.
+// The root of the family a part no record names is a row of.
+fn string rootOfPart(const ref TreeParts parts, isize part) {
+    return partsRoot(draws: parts.meshAt(part: part) >= 0, shines: parts.shines(part: part));
+}
+
+// The entities the parts no record names hang under, by their paths, in the content's order: for each family of such parts,
+// by its root, those with a part of it.
 type resource PartHolders {
-    DynamicArray<string> drawnUnder = DynamicArray.empty();
-    DynamicArray<string> plainUnder = DynamicArray.empty();
+    SortedMap<string, DynamicArray<string>> under = SortedMap.empty();
+    DynamicArray<string> nothing = DynamicArray.empty();
 
     public default ctor none() { }
 
-    public const fn const ref DynamicArray<string> drawn() { return this.drawnUnder; }
-    public const fn const ref DynamicArray<string> plain() { return this.plainUnder; }
+    public const fn const ref DynamicArray<string> of(const ref string root) {
+        if (!this.under.contains(key: root)) { return this.nothing; }
+        return this.under.getRef(key: root);
+    }
 
     // The parts of one tree, whose entities are `tree`.
     public fn void add(const ref TreeParts parts, const ref DynamicArray<string> tree) {
         for (isize e = 0; e < tree.length(); e = e + 1) {
-            bool draws = false;
-            bool plain = false;
             for (isize p = parts.firstOf(entity: e); p < parts.endOf(entity: e); p = p + 1) {
-                if (parts.meshAt(part: p) >= 0) { draws = true; } else { plain = true; }
+                string root = rootOfPart(parts: parts, part: p);
+                if (!this.under.contains(key: root)) { this.under.put(key: copy root, value: DynamicArray.empty()); }
+                if (!this.under.getRef(key: root).contains(item: tree[e])) { this.under.getRefMut(key: root).add(item: copy tree[e]); }
             }
-            if (draws && !this.drawnUnder.contains(item: tree[e])) { this.drawnUnder.add(item: copy tree[e]); }
-            if (plain && !this.plainUnder.contains(item: tree[e])) { this.plainUnder.add(item: copy tree[e]); }
         }
     }
 }
@@ -78,8 +83,7 @@ type resource TableRows {
     // A tree's unnamed parts, each a row of the family it is of, for each of the `times` the tree is placed.
     public fn void addParts(const ref TreeParts parts, isize times) {
         for (isize p = 0; p < parts.length(); p = p + 1) {
-            string root = parts.meshAt(part: p) >= 0 ? drawnPartsRoot() : plainPartsRoot();
-            this.add(root: root, depth: cast<isize>(parts.depthAt(part: p)), n: times);
+            this.add(root: rootOfPart(parts: parts, part: p), depth: cast<isize>(parts.depthAt(part: p)), n: times);
         }
     }
 }

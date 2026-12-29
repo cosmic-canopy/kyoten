@@ -8,7 +8,7 @@
 
 import { std::collections::DynamicArray, std::collections::SortedMap, std::memory::replace,
          std::serialization::text::json::JsonValue, Content, Subtree, LoadRefusals, PartsSource, PartsUnder, PlacedEntity,
-         SiblingNames, relativeTransformPath, meshPath, subjectOf, leafOf };
+         SiblingNames, relativeTransformPath, meshPath, lightPath, subjectOf, leafOf };
 
 export { PartNames, NoPartNames, PartsReading, PartsGiven, GivenParts };
 
@@ -134,6 +134,7 @@ type resource GivenParts implements PartsGiven {
         if (!this.isPart(entity: entity)) { return made; }
         made.add(item: relativeTransformPath());
         if (this.entities.getRef(key: entity).mesh() >= 0) { made.add(item: meshPath()); }
+        if (this.entities.getRef(key: entity).shines()) { made.add(item: lightPath()); }
         return made;
     }
 
@@ -153,11 +154,17 @@ type resource GivenParts implements PartsGiven {
     public const fn void check(const ref Content content, const ref string entity, const ref DynamicArray<string> spellings,
                                ref LoadRefusals no) {
         if (!this.isPart(entity: entity)) { return; }
-        bool draws = this.entities.getRef(key: entity).mesh() >= 0;
-        bool holds = spellings.contains(item: meshPath());
-        if (draws == holds || content.writes(entity: entity, name: "Mesh", path: meshPath())) { return; }
+        this.checkOne(content: content, entity: entity, gives: this.entities.getRef(key: entity).mesh() >= 0, holds: spellings.contains(item: meshPath()),
+                      name: "Mesh", path: meshPath(), does: "draws", what: "mesh", no: no);
+        this.checkOne(content: content, entity: entity, gives: this.entities.getRef(key: entity).shines(), holds: spellings.contains(item: lightPath()),
+                      name: "Light", path: lightPath(), does: "shines", what: "light", no: no);
+    }
+    // One component of a part, which its file `gives` it or not and its family `holds` or not.
+    const fn void checkOne(const ref Content content, const ref string entity, bool gives, bool holds, const ref string name,
+                           const ref string path, const ref string does, const ref string what, ref LoadRefusals no) {
+        if (gives == holds || content.saysOf(entity: entity, name: name, path: path).isSome()) { return; }
         string file = copy this.entities.getRef(key: entity).file();
-        string said = holds ? "draws a mesh in this build, and `${file}` gives it none" : "draws no mesh in this build, and `${file}` gives it one";
+        string said = holds ? does + " a " + what + " in this build, and `${file}` gives it none" : does + " no " + what + " in this build, and `${file}` gives it one";
         no.add(where: content.fileOf(prefab: entity), what: subjectOf(path: entity) + " " + said + ": a build decides what each entity holds, so build it again with this file");
     }
 
