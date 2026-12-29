@@ -1,0 +1,40 @@
+// kyoten::frame::SoundPlayer — what plays a frame's sounds (audio.md § Decided, 2026-12-28), which the loop is handed as
+// it is its platform: `kyoten::audio`'s player for a game that sounds, `SilentPlayer` for one that does not, and a
+// test's own.
+//
+// - **It is the frame tier's,** which names no audio library, so the loop names none, and a game with no sound carries no
+//   audio code.
+// - **Each frame, after the world's extract,** the loop empties the `SoundFrame`, has the player list the entities its
+//   sounds are on (`follow`), the world fill in the rest, and the player play it (`play`).
+// - **It never stops a game.** One that cannot play, on a machine with no output, says so once in `notices`, which the
+//   loop prints, and plays nothing from then on.
+
+import { std::collections::DynamicArray, SoundFrame };
+
+export { SoundPlayer, SilentPlayer };
+
+type contract SoundPlayer for resource {
+    // The run begins: called once, before its first frame, when the host first lets a game open what it needs.
+    fn void begin();
+    // Each entity a sound of its own is on, listed in `into` for the world to place.
+    fn void follow(ref SoundFrame into);
+    // The frame's sounds played, and what is playing moved to where the world says it is.
+    fn void play(ref SoundFrame frame);
+    // The game went out of sight, and came back: nothing sounds between.
+    fn void suspend();
+    fn void resume();
+    // What it has to say since last asked, a line each, added to `into`.
+    fn void notices(ref DynamicArray<string> into);
+}
+
+// Plays nothing and says nothing: a game's whose records name no sound.
+type resource SilentPlayer implements SoundPlayer {
+    public ctor make() { }
+
+    public fn void begin() { }
+    public fn void follow(ref SoundFrame into) { }
+    public fn void play(ref SoundFrame frame) { }
+    public fn void suspend() { }
+    public fn void resume() { }
+    public fn void notices(ref DynamicArray<string> into) { }
+}

@@ -1,0 +1,89 @@
+// kyoten::audio::MixerPlayer — the loop's player for a game that sounds (audio.md § Decided, 2026-12-28): the frame tier's
+// `SoundPlayer` on the package's mixer, over the output the program was handed.
+//
+// - **Its output is injected,** a boxed `AudioDevice` or why there is none, so a test plays through a device it drives by
+//   hand, and nothing here names a platform's.
+// - **The output is opened when the run begins** (`begin`), as the window is, and started at once: on the web it stays
+//   suspended until the page's first gesture.
+// - **With no output the game plays on in silence,** which is said once, and nothing is mixed: its frames are taken and
+//   dropped, so a sound's file is let go as it comes in. A stopgap: speakers plugged in later are heard from the next
+//   start, until the package can choose an output and follow it.
+
+import { std::collections::DynamicArray, std::memory::Owned, std::memory::replace, kyoten::frame::SoundPlayer,
+         kyoten::frame::SoundFrame, GameSounds, Speakers, audiolib::AudioContext, audiolib::AudioContextOptions, audiolib::AudioDevice, audiolib::AudioError,
+         audiolib::AudioMemory };
+
+export { MixerPlayer };
+
+type resource MixerPlayer implements SoundPlayer {
+    GameSounds sounds;
+    // The output handed in, until the run begins.
+    Optional<Result<Owned<AudioDevice, AudioMemory>, AudioError>> output;
+    Optional<Speakers> speakers = Optional::None;
+    DynamicArray<string> said = DynamicArray.empty();
+
+    // A player of `sounds` on `output`, opened when the run begins.
+    public ctor make(GameSounds sounds, Result<Owned<AudioDevice, AudioMemory>, AudioError> output) {
+        this.sounds = give sounds;
+        this.output = Optional::Some(value: give output);
+    }
+
+    // How many sounds are playing at a place.
+    public const fn isize placedCount() {
+        return match (this.speakers) { case Some(value: s): s.placedCount(); case None: 0; };
+    }
+
+    public fn void begin() {
+        Optional<Result<Owned<AudioDevice, AudioMemory>, AudioError>> handed =
+            replace(place: ref this.output, with: Optional::None);
+        Result<Owned<AudioDevice, AudioMemory>, AudioError> found = match (give handed) {
+            case Some(value: o): give o;
+            case None: { return; }
+        };
+        Owned<AudioDevice, AudioMemory> device = match (give found) {
+            case Ok(value: d): give d;
+            case Err(error: e): { this.silent(why: e); return; }
+        };
+        Result<AudioContext, AudioError> opened = AudioContext.make(options: AudioContextOptions.make(), device: give device);
+        AudioContext context = match (give opened) {
+            case Ok(value: c): give c;
+            case Err(error: e): { this.silent(why: e); return; }
+        };
+        GameSounds named = replace(place: ref this.sounds, with: GameSounds.make());
+        Result<Speakers, AudioError> made = Speakers.make(sounds: give named, context: give context, said: this.said);
+        match (give made) {
+            case Ok(value: s): { this.speakers = Optional::Some(value: give s); }
+            case Err(error: e): { this.silent(why: e); }
+        };
+    }
+
+    // The game goes on in silence, which is said.
+    fn void silent(AudioError why) {
+        this.said.add(item: match (why) {
+            case NoOutput: "no sound output was found, so the game plays in silence";
+            case _: "the sound output could not be opened, so the game plays in silence: " + why.message();
+        });
+    }
+
+    public fn void follow(ref SoundFrame into) {
+        match (this.speakers) { case Some(value: s): { s.follow(into: into); } case None: { } };
+    }
+
+    public fn void play(ref SoundFrame frame) {
+        match (this.speakers) { case Some(value: s): { s.play(frame: frame, said: this.said); } case None: { } };
+    }
+
+    public fn void suspend() {
+        match (this.speakers) { case Some(value: s): { s.suspend(); } case None: { } };
+    }
+
+    public fn void resume() {
+        match (this.speakers) { case Some(value: s): { s.resume(); } case None: { } };
+    }
+
+    public fn void notices(ref DynamicArray<string> into) {
+        DynamicArray<string> none = DynamicArray.empty();
+        DynamicArray<string> now = replace(place: ref this.said, with: give none);
+        foreach (const ref string l in now.iterConst()) { into.add(item: copy l); }
+    }
+}

@@ -1,0 +1,73 @@
+// kyoten::audio::GameSounds — a game's sounds and buses as its records describe them (audio.md § Decided, 2026-12-28), as
+// the loader hands them to the player.
+//
+// - **A sound is a `SoundRecord`** by its name, a bus a `BusRecord`, the package's own, so every setting the package has is
+//   one a game's records may write.
+// - **A `SoundId` is a sound's place here,** so the loader adds them in the order of their names, as it hands out the ids.
+// - **A variation names its file by path,** and the loader says which slot of the stack's asset table each path is, the
+//   slot its samples arrive at.
+// - **`master` is every game's bus,** the one the others end in: a record of that name sets the overall level, and names no
+//   parent. A sound or a bus may name it, which is what naming none means.
+
+import { std::collections::DynamicArray, std::collections::SortedMap, audiolib::sound::SoundRecord, audiolib::sound::BusRecord };
+
+export { GameSounds, MASTER };
+
+comptime string MASTER = "master";
+
+type resource NamedSound {
+    string named;
+    SoundRecord held;
+
+    public ctor of(string name, SoundRecord record) {
+        this.named = give name;
+        this.held = give record;
+    }
+
+    public const fn const ref string name() { return this.named; }
+    public const fn const ref SoundRecord record() { return this.held; }
+}
+
+type resource NamedBus {
+    string named;
+    BusRecord held;
+
+    public ctor of(string name, BusRecord record) {
+        this.named = give name;
+        this.held = give record;
+    }
+
+    public const fn const ref string name() { return this.named; }
+    public const fn const ref BusRecord record() { return this.held; }
+}
+
+type resource GameSounds {
+    DynamicArray<NamedSound> soundList = DynamicArray.empty();
+    DynamicArray<NamedBus> busList = DynamicArray.empty();
+    // The path of each sound file, by its slot in the stack's asset table.
+    SortedMap<uint32, string> paths = SortedMap.empty();
+
+    public ctor make() { }
+
+    // The next `SoundId`'s sound.
+    public fn void addSound(string name, SoundRecord record) {
+        this.soundList.add(item: NamedSound.of(name: give name, record: give record));
+    }
+    public fn void addBus(string name, BusRecord record) {
+        this.busList.add(item: NamedBus.of(name: give name, record: give record));
+    }
+    // The file a variation names by `path` is the one at `slot`.
+    public fn void addFile(uint32 slot, string path) { this.paths.put(key: slot, value: give path); }
+
+    public const fn isize sounds() { return this.soundList.length(); }
+    public const fn const ref string soundName(isize index) { return this.soundList[index].name(); }
+    public const fn const ref SoundRecord soundAt(isize index) { return this.soundList[index].record(); }
+
+    public const fn isize buses() { return this.busList.length(); }
+    public const fn const ref string busName(isize index) { return this.busList[index].name(); }
+    public const fn const ref BusRecord busAt(isize index) { return this.busList[index].record(); }
+
+    // Whether a sound names the file at `slot`, and the path it names it by.
+    public const fn bool namesFile(uint32 slot) { return this.paths.contains(key: slot); }
+    public const fn const ref string pathAt(uint32 slot) { return this.paths.getRef(key: slot); }
+}

@@ -1,0 +1,437 @@
+// kyoten::audio (audio.md § Decided, 2026-12-28): its reader decodes a WAV into the frame's samples, and its player plays
+// what the frame says through the package's mixer, on an output the test drives by hand and listens to: at its record's
+// level through its buses, from where it happened or on what it follows, across zones, once its files are in; and with no
+// output it says so once and plays nothing.
+
+import { std::collections::DynamicArray, std::memory::Owned, std::math::F32Vec3, std::math::F32Quat, Tally,
+         kyoten::frame::Handle, kyoten::frame::SoundId, kyoten::frame::PlaySound, kyoten::frame::SoundQueue, kyoten::frame::SoundFrame,
+         kyoten::frame::SoundPlace, kyoten::frame::ListenerPlace, kyoten::frame::SoundSamples, kyoten::frame::WorldPlace,
+         kyoten::frame::RelativePlace, kyoten::frame::ZoneCoord, kyoten::frame::Pose, kyoten::frame::FilesNamed, kyoten::frame::SoundPlayer,
+         kyoten::audio::GameSounds, kyoten::audio::MixerPlayer, kyoten::audio::SoundReader,
+         audiolib::AudioDevice, audiolib::AudioError, audiolib::AudioMemory, audiolib::boxDevice, audiolib::DeviceError, audiolib::ManualDevice,
+         audiolib::ManualDeviceOptions, audiolib::sound::BusOptions, audiolib::sound::BusRecord, audiolib::sound::SoundOptions,
+         audiolib::sound::SoundRecord };
+
+export { soundPlayerTests };
+
+comptime int32 ZONE = 64;       // metres across
+comptime float32 HALF_TURN = 3.14159265;
+comptime int64 FRAME = 800;     // a display frame's samples, at 60 Hz
+
+fn Handle h(uint32 slot) { return Handle.of(slot: slot, generation: 0); }
+fn SoundId id(uint32 slot) { return SoundId.at(slot: slot); }
+fn F32Vec3 v(float32 x, float32 y, float32 z) { return F32Vec3.of(x: x, y: y, z: z); }
+fn WorldPlace spot(int32 zone, F32Vec3 position) {
+    return WorldPlace.make(zone: ZoneCoord.of(x: zone, y: 0, z: 0),
+                           own: RelativePlace.of(position: position, rotation: F32Quat.identity(), scale: F32Vec3.one()));
+}
+fn ListenerPlace ears(int32 zone, F32Vec3 position, float32 turned) {
+    return ListenerPlace.of(pose: Pose.of(zone: ZoneCoord.of(x: zone, y: 0, z: 0), position: position,
+                                          orientation: F32Quat.fromAxisAngle(axis: v(x: 0.0, y: 1.0, z: 0.0), rad: turned)),
+                            velocity: F32Vec3.zero());
+}
+
+// `frames` frames of `level`, mono at 48 kHz.
+fn SoundSamples steady(isize frames, float32 level) {
+    DynamicArray<float32> s = DynamicArray.empty();
+    isize i = 0;
+    while (i < frames) { s.add(item: level); i = i + 1; }
+    return SoundSamples.of(samples: give s, channels: 1, sampleRate: 48000.0);
+}
+
+// A sound of the file `file`, placed, at `gain`, on the bus `bus`.
+fn SoundRecord recordOf(string file, float32 gain, string bus, bool loop) {
+    SoundOptions o = SoundOptions.make();
+    o.gain = gain;
+    o.placed = true;
+    o.loop = loop;
+    SoundRecord r = SoundRecord.of(options: o, bus: give bus);
+    r.addVariation(name: give file, weight: 1.0);
+    return give r;
+}
+
+fn BusRecord busOf(float32 gain, string parent) {
+    BusOptions o = BusOptions.make();
+    o.gain = gain;
+    return BusRecord.of(options: o, parent: give parent);
+}
+
+// A player on an output the test drives, its frame and the queue its sounds are asked through.
+type resource Room {
+    ManualDevice device;
+    MixerPlayer player;
+    SoundFrame frame = SoundFrame.make();
+    SoundQueue queue = SoundQueue.make(capacity: 8);
+    DynamicArray<string> lines = DynamicArray.empty();
+    ListenerPlace ear = ears(zone: 0, position: F32Vec3.zero(), turned: 0.0);
+    DynamicArray<Came> arrivals = DynamicArray.empty();
+    Optional<SoundPlace> where = Optional::None;    // where every entity is, or none for gone
+
+    // The game's sounds in `sounds`, its output opened.
+    public ctor of(GameSounds sounds) {
+        Result<ManualDevice, DeviceError> made = ManualDevice.make(options: ManualDeviceOptions.make());
+        this.device = match (give made) { case Ok(value: d): give d; case Err(error: e): panic(msg: "no manual device"); };
+        Optional<Owned<AudioDevice, AudioMemory>> boxed = boxDevice(memory: AudioMemory.global(), device: copy this.device);
+        Owned<AudioDevice, AudioMemory> output = match (give boxed) { case Some(value: b): give b; case None: panic(msg: "no room"); };
+        this.player = MixerPlayer.make(sounds: give sounds, output: Result::Ok(value: give output));
+        this.player.begin();
+        this.frame.begin();
+    }
+
+    public fn void hearFrom(ListenerPlace place) { this.ear = place; }
+    public fn void entityAt(Optional<SoundPlace> place) { this.where = place; }
+    public fn void bring(uint32 slot, SoundSamples samples) { this.arrivals.add(item: Came.of(slot: slot, samples: give samples)); }
+
+    public fn void ask(SoundId sound, WorldPlace place) { PlaySound s = this.queue; s.add(sound: sound, at: place); }
+    public fn void askOn(SoundId sound, Handle entity) { PlaySound s = this.queue; s.addOn(sound: sound, entity: entity); }
+    public fn void askUnplaced(SoundId sound) { PlaySound s = this.queue; s.addUnplaced(sound: sound); }
+
+    // A display frame: the step's sounds settled, the world's half filled in, the frame played, and `samples` of it heard.
+    public fn void run(int64 samples) {
+        this.queue.settle(step: 0);
+        this.frame.begin();
+        this.player.follow(into: this.frame);
+        this.frame.setZoneSize(metres: ZONE);
+        this.frame.takeAsked(queue: this.queue);
+        this.frame.listenFrom(at: this.ear);
+        isize i = 0;
+        while (i < this.frame.followedCount()) {
+            match (this.where) { case Some(value: p): { this.frame.place(index: i, at: p); } case None: { } };
+            i = i + 1;
+        }
+        while (this.arrivals.length() > 0) {
+            Came c = this.arrivals.remove(index: 0);
+            this.frame.addArrived(slot: c.slot(), samples: c.takeSamples());
+        }
+        this.player.play(frame: this.frame);
+        this.player.notices(into: this.lines);
+        bool ran = this.device.render(frames: samples);
+    }
+
+    public fn void suspend() { this.player.suspend(); }
+    public fn void resume() { this.player.resume(); }
+    public const fn isize placed() { return this.player.placedCount(); }
+
+    // The sample `n` frames into the last run, on `channel`.
+    public const fn float32 sample(int32 channel, int64 n) {
+        return match (this.device.sampleAt(channel: channel, frame: n)) { case Some(value: x): x; case None: 0.0; };
+    }
+
+    // What the last run ended at, left and right, in thousandths: `354|354`.
+    public const fn string heard() {
+        int32 l = thousandths(x: this.sample(channel: 0, n: FRAME - 1));
+        int32 r = thousandths(x: this.sample(channel: 1, n: FRAME - 1));
+        return "${l}|${r}";
+    }
+
+    // Every line said so far, each ended with `;`.
+    public const fn string said() {
+        string all = "";
+        foreach (const ref string l in this.lines.iterConst()) { all = all + l + ";"; }
+        return all;
+    }
+}
+
+// A file that came in.
+type resource Came {
+    uint32 file;
+    SoundSamples held;
+
+    public ctor of(uint32 slot, SoundSamples samples) {
+        this.file = slot;
+        this.held = give samples;
+    }
+
+    public const fn uint32 slot() { return this.file; }
+    public fn SoundSamples takeSamples() {
+        int32 channels = this.held.channels();
+        float32 rate = this.held.sampleRate();
+        return SoundSamples.of(samples: this.held.takeSamples(), channels: channels, sampleRate: rate);
+    }
+}
+
+fn int32 thousandths(float32 x) { return cast<int32>(x * 1000.0 + (x < 0.0 ? -0.5 : 0.5)); }
+
+fn void same(ref Tally t, const ref string name, const ref string got, const ref string want) {
+    t.verdict(name: name, why: got == want ? "" : "got `${got}`, want `${want}`");
+}
+
+// One sound, 0, `hum.wav` at slot 3, a steady 0.5 for `frames` frames at full level, in, and one frame run.
+fn Room oneSound(isize frames) {
+    GameSounds g = GameSounds.make();
+    g.addSound(name: "hum", record: recordOf(file: "hum.wav", gain: 1.0, bus: "", loop: false));
+    g.addFile(slot: 3, path: "hum.wav");
+    Room r = Room.of(sounds: give g);
+    r.bring(slot: 3, samples: steady(frames: frames, level: 0.5));
+    r.run(samples: FRAME);
+    return give r;
+}
+
+fn void levelCases(ref Tally t) {
+    GameSounds g = GameSounds.make();
+    // Each bus's record is before the one it goes into.
+    g.addBus(name: "steps", record: busOf(gain: 0.5, parent: "effects"));
+    g.addBus(name: "effects", record: busOf(gain: 0.5, parent: "master"));
+    g.addBus(name: "master", record: busOf(gain: 0.8, parent: ""));
+    g.addSound(name: "plain", record: recordOf(file: "a.wav", gain: 0.5, bus: "", loop: false));
+    g.addSound(name: "step", record: recordOf(file: "a.wav", gain: 1.0, bus: "steps", loop: false));
+    g.addSound(name: "lost", record: recordOf(file: "a.wav", gain: 1.0, bus: "nowhere", loop: false));
+    g.addFile(slot: 7, path: "a.wav");
+    Room r = Room.of(sounds: give g);
+    r.bring(slot: 7, samples: steady(frames: 1600, level: 0.5));
+    r.askUnplaced(sound: id(slot: 0));
+    r.run(samples: FRAME);
+    same(t: t, name: "MixerPlayer: a sound with no place is heard alike on both sides, at its record's level and the master's",
+         got: r.heard(), want: "200|200");
+    r.run(samples: FRAME); r.run(samples: FRAME); r.run(samples: FRAME);
+    r.askUnplaced(sound: id(slot: 1));
+    r.run(samples: FRAME);
+    same(t: t, name: "MixerPlayer: and through each bus on its way, whichever record came first", got: r.heard(), want: "100|100");
+    r.run(samples: FRAME); r.run(samples: FRAME); r.run(samples: FRAME);
+    r.askUnplaced(sound: id(slot: 2));
+    r.run(samples: FRAME);
+    same(t: t, name: "MixerPlayer: a sound that cannot be made is silent, and said once",
+         got: r.heard() + " " + r.said(), want: "0|0 the sound `lost` cannot be played: " + AudioError::NotFound.message() + ";");
+}
+
+fn void placeCases(ref Tally t) {
+    Room r = oneSound(frames: 48000);
+    r.ask(sound: id(slot: 0), place: spot(zone: 0, position: v(x: 1.0, y: 0.0, z: 0.0)));
+    r.run(samples: FRAME);
+    same(t: t, name: "MixerPlayer: a sound a metre to the listener's right is heard there", got: r.heard(), want: "0|500");
+    r.hearFrom(place: ears(zone: 0, position: F32Vec3.zero(), turned: HALF_TURN));
+    r.run(samples: FRAME);
+    same(t: t, name: "MixerPlayer: and on the left once the listener has turned round", got: r.heard(), want: "500|0");
+    r.hearFrom(place: ears(zone: 0, position: v(x: -1.0, y: 0.0, z: 0.0), turned: 0.0));
+    r.run(samples: FRAME);
+    same(t: t, name: "MixerPlayer: and half as loud from twice as far", got: r.heard(), want: "0|250");
+
+    Room e = oneSound(frames: 48000);
+    e.entityAt(place: Optional::Some(value: SoundPlace.still(place: spot(zone: 0, position: v(x: 1.0, y: 0.0, z: 0.0)))));
+    e.askOn(sound: id(slot: 0), entity: h(slot: 5));
+    e.run(samples: FRAME);
+    string first = e.heard();
+    e.entityAt(place: Optional::Some(value: SoundPlace.still(place: spot(zone: 0, position: v(x: -2.0, y: 0.0, z: 0.0)))));
+    e.run(samples: FRAME);
+    same(t: t, name: "MixerPlayer: a sound on an entity follows it", got: first + " " + e.heard(), want: "0|500 250|0");
+    e.entityAt(place: Optional::None);
+    e.run(samples: FRAME);
+    e.hearFrom(place: ears(zone: 0, position: v(x: -1.0, y: 0.0, z: 0.0), turned: 0.0));
+    e.run(samples: FRAME);
+    same(t: t, name: "MixerPlayer: and plays on where it last was once the entity has left the world", got: e.heard(), want: "500|0");
+    e.askOn(sound: id(slot: 0), entity: h(slot: 5));
+    e.run(samples: FRAME);
+    isize n = e.placed();
+    same(t: t, name: "MixerPlayer: a sound asked for on an entity that has left is not played", got: "${n}", want: "1");
+}
+
+// The most a run's samples on the right differ from 0.5, in thousandths, from frame `from`.
+fn int32 off(const ref Room r, int64 from) {
+    float32 most = 0.0;
+    int64 i = from;
+    while (i < FRAME) {
+        float32 d = r.sample(channel: 1, n: i) - 0.5;
+        if (d < 0.0) { d = -d; }
+        if (d > most) { most = d; }
+        i = i + 1;
+    }
+    return thousandths(x: most);
+}
+
+fn void zoneCases(ref Tally t) {
+    // The listener walks out of zone 0 into zone 1, the sound a metre to its right all the while.
+    Room r = oneSound(frames: 48000);
+    r.hearFrom(place: ears(zone: 0, position: v(x: 31.0, y: 0.0, z: 0.0), turned: 0.0));
+    r.run(samples: FRAME);
+    r.ask(sound: id(slot: 0), place: spot(zone: 0, position: v(x: 32.0, y: 0.0, z: 0.0)));
+    r.run(samples: FRAME);
+    r.run(samples: FRAME);
+    string before = r.heard();
+    r.hearFrom(place: ears(zone: 1, position: v(x: -33.0, y: 0.0, z: 0.0), turned: 0.0));
+    r.run(samples: FRAME);
+    int32 worst = off(r: r, from: 0);
+    same(t: t, name: "MixerPlayer: a sound playing as the listener crosses a zone is heard where it was, every sample of the crossing",
+         got: before + " ${worst} " + r.heard(), want: "0|500 0 0|500");
+
+    // One that begins in the frame the listener crosses.
+    Room b = oneSound(frames: 48000);
+    b.hearFrom(place: ears(zone: 0, position: v(x: 31.0, y: 0.0, z: 0.0), turned: 0.0));
+    b.run(samples: FRAME);
+    b.run(samples: FRAME);
+    b.hearFrom(place: ears(zone: 1, position: v(x: -33.0, y: 0.0, z: 0.0), turned: 0.0));
+    b.ask(sound: id(slot: 0), place: spot(zone: 1, position: v(x: -32.0, y: 0.0, z: 0.0)));
+    b.run(samples: FRAME);
+    int32 begun = off(r: b, from: 128);
+    same(t: t, name: "MixerPlayer: and one that begins as it crosses is heard in its place from its first sample", got: "${begun}", want: "0");
+
+    // Far from the origin, where a float32 of metres counts in fours of them.
+    Room f = oneSound(frames: 48000);
+    f.hearFrom(place: ears(zone: 1000000, position: v(x: 3.25, y: 0.0, z: 0.0), turned: 0.0));
+    f.ask(sound: id(slot: 0), place: spot(zone: 1000000, position: v(x: 4.25, y: 0.0, z: 0.0)));
+    f.run(samples: FRAME);
+    same(t: t, name: "MixerPlayer: a sound 64,000 km from the origin is heard as one beside it is", got: f.heard(), want: "0|500");
+}
+
+fn void fileCases(ref Tally t) {
+    GameSounds g = GameSounds.make();
+    SoundRecord two = recordOf(file: "a.wav", gain: 1.0, bus: "", loop: false);
+    two.addVariation(name: "b.wav", weight: 1.0);
+    g.addSound(name: "two", record: give two);
+    g.addSound(name: "engine", record: recordOf(file: "a.wav", gain: 1.0, bus: "", loop: true));
+    g.addFile(slot: 1, path: "a.wav");
+    g.addFile(slot: 2, path: "b.wav");
+    Room r = Room.of(sounds: give g);
+    r.bring(slot: 1, samples: steady(frames: 4800, level: 0.5));
+    r.askUnplaced(sound: id(slot: 0));
+    r.run(samples: FRAME);
+    r.askUnplaced(sound: id(slot: 0));
+    r.run(samples: FRAME);
+    same(t: t, name: "MixerPlayer: a sound asked for before every file it names is in is not played, which is said once",
+         got: r.heard() + " " + r.said(), want: "0|0 the sound `two` was asked for before its files were in, and was not played;");
+    r.bring(slot: 2, samples: steady(frames: 4800, level: 0.5));
+    r.askUnplaced(sound: id(slot: 0));
+    r.run(samples: FRAME);
+    same(t: t, name: "MixerPlayer: and is played from the frame its last file comes in", got: r.heard(), want: "500|500");
+
+    Room l = Room.of(sounds: loopOnly());
+    l.bring(slot: 1, samples: steady(frames: 4800, level: 0.5));
+    l.askUnplaced(sound: id(slot: 0));
+    l.askUnplaced(sound: id(slot: 9));
+    l.run(samples: FRAME);
+    l.askUnplaced(sound: id(slot: 0));
+    l.run(samples: FRAME);
+    same(t: t, name: "MixerPlayer: a sound that loops is not played for the asking, since nothing would end it, which is said once",
+         got: l.heard() + " " + l.said(),
+         want: "0|0 the sound `engine` loops, so a processor's `PlaySound` does not play it, as nothing would end it;");
+}
+
+fn GameSounds loopOnly() {
+    GameSounds g = GameSounds.make();
+    g.addSound(name: "engine", record: recordOf(file: "a.wav", gain: 1.0, bus: "", loop: true));
+    g.addFile(slot: 1, path: "a.wav");
+    return give g;
+}
+
+fn void lifeCases(ref Tally t) {
+    Room r = oneSound(frames: 64);
+    int32 i = 0;
+    isize most = 0;
+    while (i < 1100) {
+        r.ask(sound: id(slot: 0), place: spot(zone: 0, position: v(x: 1.0, y: 0.0, z: 0.0)));
+        r.run(samples: 256);
+        isize n = r.placed();
+        if (n > most) { most = n; }
+        i = i + 1;
+    }
+    isize had = most;
+    r.run(samples: FRAME); r.run(samples: FRAME); r.run(samples: FRAME); r.run(samples: FRAME);
+    isize left = r.placed();
+    r.ask(sound: id(slot: 0), place: spot(zone: 0, position: v(x: 1.0, y: 0.0, z: 0.0)));
+    r.run(samples: 256);
+    isize again = r.placed();
+    bool few = had > 0 && had < 8;
+    same(t: t, name: "MixerPlayer: a sound that has ended is let go, and its emitter used again, past as many plays as the mixer has emitters",
+         got: "${few} ${left} ${again}", want: "true 0 1");
+
+    int32 k = 0;
+    Room d = oneSound(frames: 64);
+    while (k < 10) { d.askUnplaced(sound: id(slot: 0)); k = k + 1; }
+    d.run(samples: FRAME);
+    while (k < 20) { d.askUnplaced(sound: id(slot: 0)); k = k + 1; }
+    d.run(samples: FRAME);
+    same(t: t, name: "MixerPlayer: sounds the queue had no room for are said once", got: d.said(),
+         want: "2 sounds asked for in one frame found no room in the queue, and were not played;");
+
+    Room s = oneSound(frames: 48000);
+    s.askUnplaced(sound: id(slot: 0));
+    s.run(samples: FRAME);
+    string playing = s.heard();
+    s.suspend();
+    s.run(samples: FRAME);
+    s.askUnplaced(sound: id(slot: 0));
+    s.run(samples: FRAME);
+    s.resume();
+    s.run(samples: FRAME);
+    string back = s.heard();
+    s.askUnplaced(sound: id(slot: 0));
+    s.run(samples: FRAME);
+    same(t: t, name: "MixerPlayer: a sound playing goes on after the game was out of sight, one asked for meanwhile is not played, and one after is",
+         got: playing + " " + back + " " + s.heard(), want: "500|500 500|500 1000|1000");
+}
+
+fn void silentCases(ref Tally t) {
+    GameSounds g = GameSounds.make();
+    MixerPlayer none = MixerPlayer.make(sounds: give g, output: Result::Err(error: AudioError::NoOutput));
+    DynamicArray<string> lines = DynamicArray.empty();
+    none.notices(into: lines);
+    isize early = lines.length();
+    none.begin();
+    SoundFrame f = SoundFrame.make();
+    SoundQueue q = SoundQueue.make(capacity: 4);
+    { PlaySound s = q; s.addUnplaced(sound: id(slot: 0)); }
+    q.settle(step: 0);
+    f.begin();
+    none.follow(into: f);
+    f.takeAsked(queue: q);
+    none.play(frame: f);
+    none.suspend();
+    none.resume();
+    none.begin();
+    none.notices(into: lines);
+    string all = "${early} ";
+    foreach (const ref string l in lines.iterConst()) { all = all + l + ";"; }
+    same(t: t, name: "MixerPlayer: with no output the game plays on, and says so once", got: all,
+         want: "0 no sound output was found, so the game plays in silence;");
+
+    MixerPlayer bad = MixerPlayer.make(sounds: GameSounds.make(), output: Result::Err(error: AudioError::OutOfMemory));
+    bad.begin();
+    DynamicArray<string> why = DynamicArray.empty();
+    bad.notices(into: why);
+    string line = why.length() == 1 ? copy why[0] : "";
+    same(t: t, name: "MixerPlayer: and one that could not be opened says why", got: line,
+         want: "the sound output could not be opened, so the game plays in silence: " + AudioError::OutOfMemory.message());
+}
+
+// A 16-bit WAV of two channels at 22,050 Hz, two frames: left 0.5 then -0.5, right 0.25 then 1/32768.
+fn DynamicArray<uint8> wav() {
+    InlineArray<uint8>#(52) b = [82, 73, 70, 70, 44, 0, 0, 0, 87, 65, 86, 69, 102, 109, 116, 32, 16, 0, 0, 0, 1, 0, 2, 0, 34, 86, 0, 0,
+                                 136, 88, 1, 0, 4, 0, 16, 0, 100, 97, 116, 97, 8, 0, 0, 0, 0, 64, 0, 32, 0, 192, 1, 0];
+    DynamicArray<uint8> all = DynamicArray.empty();
+    foreach (uint8 x in b) { all.add(item: x); }
+    return give all;
+}
+
+fn void readerCases(ref Tally t) {
+    SoundReader reader = SoundReader.make();
+    DynamicArray<string> notices = DynamicArray.empty();
+    Result<SoundSamples, Owned<Error>> read = reader.read(bytes: wav(), files: FilesNamed.none(), notices: notices);
+    string got = "";
+    match (give read) {
+        case Ok(value: s): {
+            int32 channels = s.channels();
+            float32 rate = s.sampleRate();
+            isize frames = s.frames();
+            got = "${channels} ${rate} ${frames}:";
+            foreach (float32 x in s.samples()) { got = got + " ${x}"; }
+        }
+        case Err(error: e): { got = e.message(); }
+    };
+    same(t: t, name: "SoundReader: a WAV is its samples at its own rate, one channel after another", got: got,
+         want: "2 22050 2: 0.5 -0.5 0.25 3.0517578e-05");
+
+    DynamicArray<uint8> noise = DynamicArray.empty();
+    noise.add(item: 1);
+    Result<SoundSamples, Owned<Error>> bad = reader.read(bytes: give noise, files: FilesNamed.none(), notices: notices);
+    string why = match (give bad) { case Ok(value: s): "read"; case Err(error: e): e.message(); };
+    same(t: t, name: "SoundReader: and a file no codec the game has reads is refused", got: why, want: AudioError::Encoding.message());
+}
+
+fn void soundPlayerTests(ref Tally t) {
+    readerCases(t: t);
+    levelCases(t: t);
+    placeCases(t: t);
+    zoneCases(t: t);
+    fileCases(t: t);
+    lifeCases(t: t);
+    silentCases(t: t);
+}

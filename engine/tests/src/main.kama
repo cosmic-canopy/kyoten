@@ -7,7 +7,7 @@ import { core::println, Tally, timeTests, rateTests, clockTests, driverTests, wo
          transformReadTests, relativeTests, screenTests, sendTests, handleFieldTests, liftNameTests, collisionLayersTests,
          assetTests, modelTests, contentAssetTests, meshSourceTests, loaderTests, fetchTests, loadingTests,
          gatheringTests, fileReadingTests, modelLifetimeTests, playSoundTests,
-         soundFrameTests };
+         soundFrameTests, soundPlayerTests };
 
 fn uint8 main() {
     Tally t = Tally.make();
@@ -23,6 +23,7 @@ fn uint8 main() {
     sendTests(t: t);
     playSoundTests(t: t);
     soundFrameTests(t: t);
+    soundPlayerTests(t: t);
     handleFieldTests(t: t);
     assetTests(t: t);
     modelTests(t: t);

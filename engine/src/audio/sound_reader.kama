@@ -1,0 +1,34 @@
+// kyoten::audio's reader of a sound file (audio.md § Decided, 2026-12-28): a `SoundSamples` decoded by the package, on
+// the loader's thread natively and on the page's on the web, its samples then moved to the player with no copy.
+//
+// - **It reads the codecs the game turned on,** each a flag of the package's (audio.md § Decided, 2026-12-12), which the
+//   tool turns on from the files the records name: `AUDIO_WAV` for a `.wav`. A file of any other is refused.
+
+import { std::collections::DynamicArray, std::memory::Owned, kyoten::frame::AssetReader, kyoten::frame::FilesNamed,
+         kyoten::frame::SoundSamples, audiolib::AudioSamples, audiolib::AudioError, audiolib::decodeSamples };
+
+export { SoundReader };
+
+type resource SoundReader implements AssetReader<SoundSamples>, Sendable {
+    public ctor make() { }
+
+    public fn Result<SoundSamples, Owned<Error>> read(DynamicArray<uint8> bytes, FilesNamed files,
+                                                      ref DynamicArray<string> notices) {
+        return samplesOf(bytes: bytes);
+    }
+}
+
+unsafe fn Result<SoundSamples, Owned<Error>> samplesOf(const ref DynamicArray<uint8> bytes) {
+    Result<AudioSamples, AudioError> decoded = decodeSamples(audioData: bytes.view());
+    match (give decoded) {
+        case Ok(value: s): {
+            int32 channels = s.numberOfChannels();
+            float32 rate = s.sampleRate();
+            return Result::Ok(value: SoundSamples.of(samples: s.take(), channels: channels, sampleRate: rate));
+        }
+        case Err(error: e): {
+            Owned<Error> why = e;
+            return Result::Err(error: give why);
+        }
+    };
+}

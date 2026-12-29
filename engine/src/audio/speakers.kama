@@ -1,0 +1,429 @@
+// kyoten::audio::Speakers — an open sound output and what plays on it: the package's mixer over a real-time context, the
+// game's buses and sounds made in it, and each placed sound's place followed. `MixerPlayer` holds one once its output
+// has opened.
+//
+// - **A sound is made once every file it names is in,** and played by its `SoundId` from then on. One asked for before is
+//   not played, and said once, as is one that could not be made.
+// - **A one-off sound is heard when it happens or not at all:** none is played while the output is suspended, as a web
+//   page's is until its first gesture, rather than all of them at once when it starts.
+// - **Every placed sound plays on an emitter of its own,** at a fixed place too, since a place is measured from a zone, and
+//   that zone moves. Its emitter goes back to the spares when it ends.
+// - **Places are measured from one zone, the anchor,** the listener's or one near it, so far from the origin a sound keeps
+//   float32's precision. The anchor moves to the listener's zone in a frame that asks for no sound: the listener and
+//   every emitter then glide by the same amount over the same 10 ms, so nothing playing is heard to move, where a sound
+//   that began in that frame would start out of place. Past `FAR` zones it moves whatever is asked.
+// - **An entity that leaves the world leaves its sound playing** where it last was.
+
+import { std::collections::DynamicArray, std::math::F32Vec3, std::math::F32Quat, kyoten::frame::Handle, kyoten::frame::ZoneCoord,
+         kyoten::frame::Pose, kyoten::frame::SoundFrame, kyoten::frame::SoundPlace, kyoten::frame::ListenerPlace,
+         kyoten::frame::AskedSound, kyoten::frame::SoundAt, kyoten::frame::SoundSamples, GameSounds, MASTER,
+         audiolib::AudioBuffer, audiolib::AudioContext, audiolib::AudioContextState, audiolib::AudioError, audiolib::AudioMemory,
+         audiolib::AudioSamples, audiolib::sound::Bus, audiolib::sound::Emitter, audiolib::sound::EmitterOptions,
+         audiolib::sound::GameParameter, audiolib::sound::Mixer, audiolib::sound::MixerOptions, audiolib::sound::Refusal,
+         audiolib::sound::Sound, audiolib::sound::SoundAssets, audiolib::sound::Voice, std::collections::SortedMap };
+
+export { Speakers };
+
+// How many zones, along any axis, the anchor may be behind the listener while sounds begin every frame: a kilometre or
+// so of a zone's 128 m, where a float32 still counts in hundredths of a millimetre.
+comptime int64 FAR = 8;
+
+// What the records' names stand for: each sound file's samples by its path, and each bus by its name.
+type resource Shelf implements SoundAssets {
+    SortedMap<string, AudioBuffer> buffers = SortedMap.empty();
+    SortedMap<string, Bus> buses = SortedMap.empty();
+
+    public ctor make() { }
+
+    public fn void addBuffer(string path, AudioBuffer buffer) { this.buffers.put(key: give path, value: give buffer); }
+    public fn void addBus(string name, Bus bus) { this.buses.put(key: give name, value: give bus); }
+
+    public const fn bool holdsBuffer(const ref string path) { return this.buffers.contains(key: path); }
+    public const fn bool holdsBus(const ref string name) { return this.buses.contains(key: name); }
+
+    public fn Optional<AudioBuffer> bufferNamed(const ref string name) { return this.buffers.get(key: name); }
+    public fn Optional<Bus> busNamed(const ref string name) { return this.buses.get(key: name); }
+    // kyoten's records name no game parameter yet.
+    public fn Optional<GameParameter> parameterNamed(const ref string name) { return Optional::None; }
+}
+
+// One of the game's sounds: made once its files are in, or refused; and whether its silence was said.
+type resource Kept {
+    Optional<Sound> made = Optional::None;
+    bool refused = false;
+    bool said = false;
+
+    friend Speakers[made];
+
+    public ctor make() { }
+
+    // Whether it still waits for a file.
+    public const fn bool waits() { return this.made.isNone() && !this.refused; }
+    public const fn bool isMade() { return this.made.isSome(); }
+    public fn void take(Sound sound) { this.made = Optional::Some(value: give sound); }
+    // It cannot be played, which has been said.
+    public fn void refuse() {
+        this.refused = true;
+        this.said = true;
+    }
+    // Whether its silence is to be said now: the first time it is asked.
+    public fn bool sayOnce() {
+        bool first = !this.said;
+        this.said = true;
+        return first;
+    }
+}
+
+// A sound playing at a place: its voice, the emitter it is heard at, the entity it is on, if any, where in the frame's
+// list that entity is, and where it last was.
+type resource Playing {
+    Voice voice;
+    Emitter emitter;
+    Optional<Handle> entity;
+    isize listed = -1;
+    SoundPlace last;
+
+    public ctor of(Voice voice, Emitter emitter, Optional<Handle> entity, SoundPlace at) {
+        this.voice = voice;
+        this.emitter = give emitter;
+        this.entity = entity;
+        this.last = at;
+    }
+
+    public const fn Voice id() { return this.voice; }
+    public const fn SoundPlace at() { return this.last; }
+    public fn Emitter emitterCopy() { return copy this.emitter; }
+
+    // Its entity listed in `into` for the world to place.
+    public fn void list(ref SoundFrame into) {
+        this.listed = match (this.entity) { case Some(value: e): into.follow(entity: e); case None: -1; };
+    }
+
+    // Where the world says its entity is this frame; one that has left leaves it where it last was, still.
+    public fn void find(const ref SoundFrame frame) {
+        if (this.listed < 0) { return; }
+        match (frame.followedAt(index: this.listed)) {
+            case Some(value: p): { this.last = p; }
+            case None: {
+                this.entity = Optional::None;
+                this.last = SoundPlace.still(place: this.last.place);
+            }
+        };
+        this.listed = -1;
+    }
+
+    // Its emitter moved to `at`, measured from the anchor.
+    public fn void moveTo(F32Vec3 at) { putAt(emitter: this.emitter, at: at, velocity: this.last.velocity); }
+}
+
+// `emitter` at `at`, moving at `velocity`. A place that is no number is refused, and the emitter left where it was.
+fn void putAt(ref Emitter emitter, F32Vec3 at, F32Vec3 velocity) {
+    Result<Unit, AudioError> moved = emitter.setPosition(x: at.x, y: at.y, z: at.z);
+    Result<Unit, AudioError> sped = emitter.setVelocity(x: velocity.x, y: velocity.y, z: velocity.z);
+}
+
+// Whether two zones are more than `FAR` apart along an axis.
+fn bool farApart(ZoneCoord a, ZoneCoord b) {
+    return apart(a: a.x, b: b.x) > FAR || apart(a: a.y, b: b.y) > FAR || apart(a: a.z, b: b.z) > FAR;
+}
+
+fn int64 apart(int32 a, int32 b) {
+    int64 d = cast<int64>(a) - cast<int64>(b);
+    return d < 0 ? -d : d;
+}
+
+type resource Speakers {
+    GameSounds sounds;
+    Mixer<AudioContext> mixer;
+    Shelf shelf = Shelf.make();
+    DynamicArray<Kept> kept = DynamicArray.empty();
+    DynamicArray<Playing> playing = DynamicArray.empty();
+    DynamicArray<Emitter> spare = DynamicArray.empty();
+    ZoneCoord anchor = ZoneCoord.origin();
+    bool saidDropped = false;
+
+    // On `context`, the game's buses made and each sound waiting for its files. What could not be made is said in `said`,
+    // and a mixer the context refuses is an error, the context gone.
+    public ctor Result<Speakers, AudioError> make(GameSounds sounds, AudioContext context, ref DynamicArray<string> said) {
+        MixerOptions options = MixerOptions.make();
+        options.busCapacity = sounds.buses();
+        options.soundCapacity = sounds.sounds() > 0 ? sounds.sounds() : 1;
+        isize i = 0;
+        while (i < sounds.buses()) {
+            if (sounds.busName(index: i) == MASTER) { options.master = sounds.busAt(index: i).options(); }
+            i = i + 1;
+        }
+        Result<Mixer<AudioContext>, Refusal<AudioContext>> made =
+            Mixer::<AudioContext>.make(context: give context, options: options);
+        match (give made) {
+            case Ok(value: m): { this.mixer = give m; }
+            case Err(error: r): { return Result::Err(error: r.error()); }
+        };
+        this.sounds = give sounds;
+        i = 0;
+        while (i < this.sounds.sounds()) {
+            this.kept.add(item: Kept.make());
+            i = i + 1;
+        }
+        this.makeBuses(said: said);
+        return Result::Ok(value: this);
+    }
+
+    // Each bus once the one it goes into is there. The records are checked as they are read, so none is left over.
+    unsafe fn void makeBuses(ref DynamicArray<string> said) {
+        this.shelf.addBus(name: copy MASTER, bus: this.mixer.master());
+        bool more = true;
+        while (more) {
+            more = false;
+            isize i = 0;
+            while (i < this.sounds.buses()) {
+                if (this.busReady(index: i)) {
+                    Result<Bus, AudioError> made =
+                        Bus.fromRecord(mixer: this.mixer, record: this.sounds.busAt(index: i), assets: this.shelf);
+                    match (give made) {
+                        case Ok(value: b): {
+                            this.shelf.addBus(name: copy this.sounds.busName(index: i), bus: give b);
+                            more = true;
+                        }
+                        case Err(error: e): { }
+                    };
+                }
+                i = i + 1;
+            }
+        }
+        isize i = 0;
+        while (i < this.sounds.buses()) {
+            string name = copy this.sounds.busName(index: i);
+            if (!this.shelf.holdsBus(name: name)) {
+                said.add(item: "the bus `${name}` could not be made, so no sound that goes to it is heard");
+            }
+            i = i + 1;
+        }
+    }
+
+    // Whether bus `index` is still to be made, and the one it goes into is there.
+    const fn bool busReady(isize index) {
+        if (this.shelf.holdsBus(name: this.sounds.busName(index: index))) { return false; }
+        return this.sounds.busAt(index: index).parent().isEmpty() || this.shelf.holdsBus(name: this.sounds.busAt(index: index).parent());
+    }
+
+    // How many sounds are playing at a place.
+    public const fn isize placedCount() { return this.playing.length(); }
+
+    // Each entity a sound is on, listed for the world to place.
+    public fn void follow(ref SoundFrame into) {
+        foreach (ref Playing p in this.playing.iterMut()) { p.list(into: into); }
+    }
+
+    // The frame played: the files that came in taken, the listener and what is playing moved, the sounds asked for begun,
+    // and the mixer's own frame, which sends it all.
+    public fn void play(ref SoundFrame frame, ref DynamicArray<string> said) {
+        this.takeFiles(frame: frame, said: said);
+        this.hearFrom(frame: frame);
+        this.moveAll(frame: frame);
+        this.beginAll(frame: frame, said: said);
+        if (frame.dropped() > 0 && !this.saidDropped) {
+            this.saidDropped = true;
+            int32 n = frame.dropped();
+            said.add(item: "${n} sounds asked for in one frame found no room in the queue, and were not played");
+        }
+        this.mixer.update();
+    }
+
+    // Nothing is heard until `resume`: the output stopped, every voice kept where it is.
+    public fn void suspend() { Result<Unit, AudioError> r = this.mixer.context().suspend(); }
+
+    // Heard again from where it stopped, the mixer updated so the next frame's sounds find the output running.
+    public fn void resume() {
+        Result<Unit, AudioError> r = this.mixer.context().resume();
+        this.mixer.update();
+    }
+
+    // The frame's sound files, each a buffer of its samples, and each sound whose files are now all in made.
+    unsafe fn void takeFiles(ref SoundFrame frame, ref DynamicArray<string> said) {
+        isize i = 0;
+        bool any = false;
+        while (i < frame.arrivedCount()) {
+            uint32 slot = frame.arrivedSlotAt(index: i);
+            if (this.sounds.namesFile(slot: slot)) {
+                any = true;
+                SoundSamples samples = frame.takeArrived(index: i);
+                match (bufferOf(samples: samples)) {
+                    case Ok(value: b): { this.shelf.addBuffer(path: copy this.sounds.pathAt(slot: slot), buffer: give b); }
+                    case Err(error: e): {
+                        said.add(item: "the sound file `" + this.sounds.pathAt(slot: slot) + "` cannot be played: " + e.message());
+                    }
+                };
+            }
+            i = i + 1;
+        }
+        if (any) { this.makeSounds(said: said); }
+    }
+
+    unsafe fn void makeSounds(ref DynamicArray<string> said) {
+        isize i = 0;
+        while (i < this.sounds.sounds()) {
+            if (this.kept[i].waits() && this.filesIn(index: i)) {
+                Result<Sound, AudioError> made =
+                    Sound.fromRecord(mixer: this.mixer, record: this.sounds.soundAt(index: i), assets: this.shelf);
+                match (give made) {
+                    case Ok(value: x): { this.kept[i].take(sound: give x); }
+                    case Err(error: e): {
+                        said.add(item: "the sound `" + this.sounds.soundName(index: i) + "` cannot be played: " + e.message());
+                        this.kept[i].refuse();
+                    }
+                };
+            }
+            i = i + 1;
+        }
+    }
+
+    // Whether every file sound `index` names is in.
+    const fn bool filesIn(isize index) {
+        isize v = 0;
+        while (v < this.sounds.soundAt(index: index).variations()) {
+            if (!this.shelf.holdsBuffer(path: this.sounds.soundAt(index: index).variationName(index: v))) { return false; }
+            v = v + 1;
+        }
+        return true;
+    }
+
+    // The listener where the frame has it, or left where it was; and the anchor moved to its zone, in a frame that asks
+    // for no sound or once it is far.
+    fn void hearFrom(const ref SoundFrame frame) {
+        match (frame.listener()) {
+            case Some(value: l): {
+                if (frame.askedCount() == 0 || farApart(a: l.pose.zone, b: this.anchor)) { this.anchor = l.pose.zone; }
+                F32Vec3 at = this.fromAnchor(zone: l.pose.zone, position: l.pose.position, metres: frame.zoneSize());
+                F32Vec3 ahead = l.pose.orientation.rotate(v: F32Vec3.of(x: 0.0, y: 0.0, z: -1.0));
+                F32Vec3 up = l.pose.orientation.rotate(v: F32Vec3.of(x: 0.0, y: 1.0, z: 0.0));
+                Result<Unit, AudioError> moved = this.mixer.setListenerPosition(x: at.x, y: at.y, z: at.z);
+                Result<Unit, AudioError> turned =
+                    this.mixer.setListenerOrientation(forwardX: ahead.x, forwardY: ahead.y, forwardZ: ahead.z, upX: up.x, upY: up.y,
+                                                      upZ: up.z);
+                Result<Unit, AudioError> sped = this.mixer.setListenerVelocity(x: l.velocity.x, y: l.velocity.y, z: l.velocity.z);
+            }
+            case None: { }
+        };
+    }
+
+    // `position` in `zone`, from the anchor's centre, each zone `metres` across.
+    const fn F32Vec3 fromAnchor(ZoneCoord zone, F32Vec3 position, int32 metres) {
+        int64 across = cast<int64>(metres);
+        return F32Vec3.of(x: cast<float32>((cast<int64>(zone.x) - cast<int64>(this.anchor.x)) * across) + position.x,
+                          y: cast<float32>((cast<int64>(zone.y) - cast<int64>(this.anchor.y)) * across) + position.y,
+                          z: cast<float32>((cast<int64>(zone.z) - cast<int64>(this.anchor.z)) * across) + position.z);
+    }
+
+    // Each sound playing at a place moved to where the frame has it, and each that has ended let go.
+    fn void moveAll(const ref SoundFrame frame) {
+        isize i = 0;
+        while (i < this.playing.length()) {
+            if (this.mixer.playing(voice: this.playing[i].id())) {
+                this.playing[i].find(frame: frame);
+                SoundPlace at = this.playing[i].at();
+                F32Vec3 there = this.fromAnchor(zone: at.place.zone(), position: at.place.position(), metres: frame.zoneSize());
+                this.playing[i].moveTo(at: there);
+                i = i + 1;
+            } else {
+                this.spare.add(item: this.playing[i].emitterCopy());
+                this.playing.swap(i: i, j: this.playing.length() - 1);
+                Optional<Playing> gone = this.playing.pop();
+            }
+        }
+    }
+
+    // Each sound the frame asked for begun, in its order: none while the output is suspended, and none on an entity that
+    // has left.
+    unsafe fn void beginAll(const ref SoundFrame frame, ref DynamicArray<string> said) {
+        bool heard = match (this.mixer.context().state()) { case Running: true; case Suspended: false; case Closed: false; };
+        if (!heard) { return; }
+        isize i = 0;
+        while (i < frame.askedCount()) {
+            AskedSound a = frame.askedAt(index: i);
+            Optional<isize> slot = try cast<isize>(a.sound.slot());
+            isize index = match (slot) { case Some(value: n): n; case None: -1; };
+            if (index >= 0 && index < this.kept.length() && this.playable(index: index, said: said)) {
+                match (a.at) {
+                    case Unplaced: { this.beginUnplaced(index: index); }
+                    case Place(place: p): {
+                        this.beginAt(index: index, at: SoundPlace.still(place: p), entity: Optional::None, metres: frame.zoneSize());
+                    }
+                    case Entity(entity: e): {
+                        match (frame.placeOf(index: i)) {
+                            case Some(value: at): {
+                                this.beginAt(index: index, at: at, entity: Optional::Some(value: e), metres: frame.zoneSize());
+                            }
+                            case None: { }
+                        };
+                    }
+                };
+            }
+            i = i + 1;
+        }
+    }
+
+    // Whether sound `index` can be played once, and if not, why, said the first time.
+    fn bool playable(isize index, ref DynamicArray<string> said) {
+        if (!this.kept[index].isMade()) {
+            if (this.kept[index].sayOnce()) {
+                said.add(item: "the sound `" + this.sounds.soundName(index: index)
+                               + "` was asked for before its files were in, and was not played");
+            }
+            return false;
+        }
+        if (this.loops(index: index)) {
+            if (this.kept[index].sayOnce()) {
+                said.add(item: "the sound `" + this.sounds.soundName(index: index)
+                               + "` loops, so a processor's `PlaySound` does not play it, as nothing would end it");
+            }
+            return false;
+        }
+        return true;
+    }
+
+    const fn bool loops(isize index) {
+        return match (this.kept[index].made) { case Some(value: x): x.loop(); case None: false; };
+    }
+
+    // A play with no room, or too soon after the last, is the sound's own limits at work, and goes unsaid.
+    unsafe fn void beginUnplaced(isize index) {
+        match (this.kept[index].made) {
+            case Some(value: x): { Result<Voice, AudioError> played = this.mixer.play(sound: x); }
+            case None: { }
+        };
+    }
+
+    unsafe fn void beginAt(isize index, SoundPlace at, Optional<Handle> entity, int32 metres) {
+        Optional<Emitter> free = this.emitterFor();
+        Emitter emitter = match (give free) { case Some(value: e): give e; case None: { return; } };
+        F32Vec3 there = this.fromAnchor(zone: at.place.zone(), position: at.place.position(), metres: metres);
+        putAt(emitter: emitter, at: there, velocity: at.velocity);
+        Result<Voice, AudioError> played = match (this.kept[index].made) {
+            case Some(value: x): this.mixer.playAt(sound: x, emitter: emitter);
+            case None: Result::Err(error: AudioError::NotFound);
+        };
+        match (played) {
+            case Ok(value: v): { this.playing.add(item: Playing.of(voice: v, emitter: give emitter, entity: entity, at: at)); }
+            case Err(error: e): { this.spare.add(item: give emitter); }
+        };
+    }
+
+    // A spare emitter, or one made; none with every one the mixer holds in use.
+    fn Optional<Emitter> emitterFor() {
+        Optional<Emitter> had = this.spare.pop();
+        if (had.isSome()) { return give had; }
+        Result<Emitter, AudioError> made = Emitter.make(mixer: this.mixer, options: EmitterOptions.make());
+        return match (give made) { case Ok(value: e): Optional::Some(value: give e); case Err(error: e): Optional::None; };
+    }
+}
+
+// A sound file's samples as the package plays them, moved and not copied.
+unsafe fn Result<AudioBuffer, AudioError> bufferOf(ref SoundSamples samples) {
+    Result<AudioSamples, AudioError> made = AudioSamples.make(samples: samples.takeSamples(), numberOfChannels: samples.channels(),
+                                                              sampleRate: samples.sampleRate());
+    return match (give made) {
+        case Ok(value: s): AudioBuffer.fromSamples(samples: give s, memory: AudioMemory.global());
+        case Err(error: e): Result::Err(error: e);
+    };
+}
