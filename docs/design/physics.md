@@ -1992,6 +1992,38 @@ from the code; decided the same day: § Decided, 2026-12-18, questions 37 and 38
     - **Jolt numbers a body's shape and the triangle in it in 32 bits together.** A mesh of 100,352 triangles takes 21, so
       2,048 shapes fit in a body with it, one of 204,800 leaves 512, and one of a million 128. A shape past it is refused
       at load, and the fix is a line: the part with the most triangles takes a `StaticBody` of its own.
+- **2026-12-29, built: questions 59 and 60, a placed model's collision** (the 111th session; KYR-10's part 4, its last
+  step), test-first. What was settled while building, by the rules, is here for the owner to object to.
+  - **How it goes.** The reader gives each part `collide` covers a `Collider` as it gives a part its `Mesh`, so a record
+    lays over it or drops it by the rules every component has, and the build and the loader refuse in the same words. The
+    highest entity placing the model gets the `StaticBody`, unless it or one below it, above the part, holds a body.
+  - **Settled while building:**
+    - **A part whose records drop its `Mesh` still collides as its file's mesh:** drawn as nothing and solid is what a
+      level's blocking pieces are.
+    - **A `collide` covering no mesh is refused,** and so is one where no model is placed, each naming its fix.
+    - **A shape names no collision layer of its own:** it is in its body's, so a part in another layer takes a body.
+      `kyoten collision-layers` lists each shape in its body's, naming the body.
+    - **A listed part is held as a named one is:** a `StaticBody` or a shape of one that a processor moves is refused at
+      build, and so are triangles under a dynamic body.
+    - **A file whose parts collide otherwise than the build's is refused at load,** as one whose meshes differ is.
+    - **A placement's `collide` stands beside its own `model` alone;** one naming a prefab takes the prefab's. A mod's
+      placement that collides, in a game none of whose did as it was built, is refused at load, and so is the reverse.
+  - **A sheared part collides as it is drawn.** A part turned under one scaled unevenly has no square corners, and a solver
+    scales a shape along its own axes alone, so its hull or triangles are made of its points where the shear puts them, as
+    Unity bakes a mesh collider there again, shared by every collider of that mesh sheared the same. A box stays the
+    nearest fit ([components.md](components.md) § Decided, 2026-12-07).
+  - **A place flattened to nothing is refused,** a collider's or a body's. It has no rotation, and one turned under a
+    parent scaled to 0 kept a nearest scale above 0, so it reached the backend with a rotation that was no number. A
+    mutation of the sheared shapes found it.
+  - **A scene edited after the build to place no model loads,** where it was refused, naming the engine's own prefab: a
+    fault of the 109th session's, with or without `collide`.
+  - **Its shapes are made at load,** the stopgap question 40 names, until KYR-99 makes them at build.
+  - **Held by** 30 of the engine's cases of the reader, 10 of its physics cases, 8 of Jolt's adapter's, and `physical`, which
+    places `house.glb` as triangles and as hulls, with a branch turned off and a kinematic door, and checks each body and
+    shape its fake backend is asked for, then two content files edited after the build.
+  - **Its mutations:** the engine's 71, 40 of the reader's half, 21 of the physics' and 10 of the adapter's, are each caught.
+    Five of the reader's were not at first: two showed a check made twice, one test now, and three cases were added or
+    sharpened, as two of the physics' were. The tool's 24 are not run yet.
 - **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
   [examples.md](examples.md) § Decided, 2026-12-07, its built entry, has the game, its cases and its mutations). What
   it showed of the module:

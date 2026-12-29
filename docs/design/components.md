@@ -4150,7 +4150,7 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
   - **Rejected:** the budget record alone, now, a number a person keeps in step with a file an artist re-exports.
 - **Built, a model placed whole** (the 109th session; KYR-10's part 4, its first step): questions 1 (2026-12-19), 53, 54's
   scenes, 56, 57 and 58 (2026-12-28), for a prefab, a child and a placement. A file's lights and cameras are the entry
-  below, and `collide` comes next.
+  below, and its collision, `collide`, is [physics.md](physics.md)'s built entry of 2026-12-29.
   - **How it goes.** The build reads each placed model with no GPU and keeps its parts in the model's asset manifest entry,
     so the loader makes every entity before the file itself is in. `Content.placeModels` holds what the records say to
     those parts, for the build and the loader alike, so the two refuse in the same words.
@@ -4188,8 +4188,9 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
   - **Its mutations** (the 110th session): of the engine's 72, 49 were caught, one changes nothing but
     its own time (a model two placements name listed again, to the same list), one kama refused, and 21 were not caught. Six
     of those 21 are held by `part_names_tests`, which the run had left out, and each of the others has a case since; writing
-    them found three faults, mended in `e7b2949` (FIRST-SLICE, the 110th session). **They are not run again yet, nor the
-    tool's 12:** the next session's first work.
+    them found three faults, mended in `e7b2949` (FIRST-SLICE, the 110th session). **Run again by the 111th
+    session, the 21 and `e7b2949`'s nine are each caught,** two of them by a case sharpened for it: a control character in a
+    part's name, and a child a lower layer dropped.
 - **Built, a placed model's lights and cameras** (the 110th session; KYR-10's part 4, its second step): question 54
   (2026-12-28), on `@kama/graphics`' GFX-26.
   - **A directional light in the file is its part's `Light`,** in its colour and its lux, shining along the part's own −Z as
