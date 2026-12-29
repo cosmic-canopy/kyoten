@@ -172,6 +172,11 @@ gateCase "CI annotates a FAIL line with the lines after it, up to the next verdi
     "$(printf 'ok   a\nFAIL b: exit 1\nsaid 50%%\n== next\n' | annotated)"
 gateCase "CI annotates the last FAIL line at the output's end, each line's carriage return dropped" \
     "::error title=t::FAIL c%0Ax%0Ay" "$(printf 'FAIL c\nx\r\ny\n' | annotated | grep '^::error')"
+gateCase "CI annotates a FAIL line that nothing follows with the lines before it, back to the last verdict: a failed command's own errors" \
+    "::error title=t::FAIL b: exit 1%0Aprinted before it:%0Aa.c:1: error%0Acc: exit 1" \
+    "$(printf 'said\nok   a\na.c:1: error\ncc: exit 1\nFAIL b: exit 1\n\n== next\nsaid\n' | annotated | grep '^::error')"
+gateCase "CI's annotation of a second FAIL line carries none of the first one's lines" \
+    $'::error title=t::FAIL b%0Aprinted before it:%0Ax\n::error title=t::FAIL c' "$(printf 'x\nFAIL b\nFAIL c\n' | annotated | grep '^::error')"
 gateCase "CI's annotation keeps a FAIL line's last 24 lines, each cut to 150 characters" \
     "::error title=t::FAIL d$(for i in $(seq 8 30); do printf '%%0Al%s' "$i"; done)%0A$(printf '%150s' '' | tr ' ' y)" \
     "$({ echo "FAIL d"; seq 1 30 | sed 's/^/l/'; printf '%200s\n' '' | tr ' ' y; } | annotated | grep '^::error')"
