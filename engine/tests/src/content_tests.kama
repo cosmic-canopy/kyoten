@@ -1350,6 +1350,51 @@ fn void newChildren(ref Tally t) {
               why: held.any() ? all(no: held) : "");
 }
 
+// Where the check meets another rule, and three layers: a `null` where nothing is underneath; a child that is no object
+// and a higher layer's `null`, each refused by its own rule and not here again; a grandchild under a `from` naming no
+// prefab; what is under a child the lower layer dropped and this one makes; and which layers a refusal names.
+fn void newChildEdges(ref Tally t) {
+    MemorySource game = MemorySource.make(label: "content");
+    game.put(path: "kin.records.json", text: "{\"prefabs\": {\"player\": {\"Spin\": {}, \"children\": {\"head\": {\"Spin\": {}}, \"hand\": {\"Spin\": {}}}}, \"plain\": {\"Spin\": {}, \"children\": {\"gone\": null}}, \"actor\": {\"from\": \"player\", \"children\": {\"hat\": 3}}, \"lost\": {\"from\": \"nowhere\", \"children\": {\"arm\": {\"Spin\": {}, \"children\": {\"finger\": {\"Spin\": {}}}}}}, \"armless\": {\"from\": \"player\", \"children\": {\"hand\": null}}}}");
+    MemorySource over = MemorySource.make(label: "mod");
+    over.put(path: "kin.records.json", text: "{\"prefabs\": {\"player\": {\"children\": {\"tail\": null}}, \"lost\": {\"children\": {\"arm\": {\"children\": {\"fingr\": {\"Spin\": {}}}}}}, \"armless\": {\"children\": {\"hand\": {\"new\": true, \"Spin\": {}, \"children\": {\"ring\": {\"Spin\": {}}}}}}}}");
+    LoadRefusals no = LoadRefusals.make();
+    Content c = readContent(stack: stackOf(low: give game, high: Optional::Some(value: give over)), no: no);
+    t.verdict(name: "new children: a `null` in a prefab that starts from nothing drops nothing, and is refused saying so",
+              why: said(no: no, line: "content/kin.records.json: child `plain/gone` is not there to drop with `null`: `plain` starts from nothing"));
+    t.verdict(name: "new children: a child that is no object, and a higher layer's `null`, are each refused once, by their own rules",
+              why: no.count() == 4 ? "" : all(no: no));
+    bool quiet = true;
+    foreach (const ref string line in no.lines().iterConst()) { if (line.contains(substring: "/finger`") || line.contains(substring: "/ring`")) { quiet = false; } }
+    string armless = namesText(names: c.entitiesOf(prefab: "armless", no: no));
+    t.verdict(name: "new children: nothing is refused under a `from` naming no prefab, nor in a child made again where a lower layer dropped it",
+              why: !quiet ? all(no: no) : (armless == "armless, armless/hand, armless/hand/ring, armless/head" ? "" : "got `" + armless + "`"));
+
+    t.verdict(name: "new children: a mistake of its own below a `from` naming no prefab is refused, held to the lower layer's",
+              why: said(no: no, line: "mod/kin.records.json: child `lost/arm/fingr` is not there to lay over: `lost/arm` has `finger` from a lower layer (content/kin.records.json), so write one of those, or `\"new\": true` on it for a child of its own"));
+
+    LayerStack three = LayerStack.make();
+    MemorySource engine = MemorySource.make(label: "engine");
+    engine.put(path: "kin.records.json", text: "{\"prefabs\": {\"cup\": {\"Spin\": {}}, \"box\": {\"Spin\": {}, \"children\": {\"rim\": {\"Spin\": {}}}}}}");
+    MemorySource middle = MemorySource.make(label: "content");
+    middle.put(path: "kin.records.json", text: "{\"prefabs\": {\"cup\": {\"children\": {\"lid\": {\"new\": true, \"Spin\": {}}}}, \"box\": {\"children\": {\"lid\": {\"new\": true, \"Spin\": {}}}}}}");
+    MemorySource top = MemorySource.make(label: "mod");
+    top.put(path: "kin.records.json", text: "{\"prefabs\": {\"cup\": {\"children\": {\"lib\": {\"Spin\": {}}, \"lid\": {\"Spin\": {\"rate\": 2}}}}, \"box\": {\"children\": {\"lib\": {\"Spin\": {}}}}}}");
+    Owned<ContentSource> a = give engine;
+    Owned<ContentSource> b = give middle;
+    Owned<ContentSource> d = give top;
+    three.push(source: give a);
+    three.push(source: give b);
+    three.push(source: give d);
+    LoadRefusals said3 = LoadRefusals.make();
+    Content k = readContent(stack: three, no: said3);
+    t.verdict(name: "new children: over three layers, a refusal names the layer the children there are from, not the one below it",
+              why: said(no: said3, line: "mod/kin.records.json: child `cup/lib` is not there to lay over: `cup` has `lid` from a lower layer (content/kin.records.json), so write one of those, or `\"new\": true` on it for a child of its own"));
+    t.verdict(name: "new children: over three layers, children from two are told with both",
+              why: said(no: said3, line: "mod/kin.records.json: child `box/lib` is not there to lay over: `box` has `lid` and `rim` from lower layers (content/kin.records.json and engine/kin.records.json), so write one of those, or `\"new\": true` on it for a child of its own"));
+    t.verdict(name: "new children: a third layer lays over the second's child, nothing else refused", why: said3.count() == 2 ? "" : all(no: said3));
+}
+
 // What a prefab's children may not be: `children` that is no object, a child that is no object or `null`, a child's
 // key naming no component, a child `from` no prefab, and a prefab that contains itself through its children, directly,
 // through a variant or through a nested prefab, each refused once with its file and its path.
@@ -1401,6 +1446,7 @@ unsafe fn void contentTests(ref Tally t) {
     childEdges(t: t);
     childRefusals(t: t);
     newChildren(t: t);
+    newChildEdges(t: t);
     inputLayers(t: t);
     engineInput(t: t);
     engineDefaults(t: t);

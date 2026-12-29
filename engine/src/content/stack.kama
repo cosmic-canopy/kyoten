@@ -573,7 +573,7 @@ type resource Content {
     // underneath, where each child is new; and a mark on a prefab, or other than `true`. A pass of its own, once every
     // record is read: `readContent`'s end, and the `kyoten` tool's as it reads the same records.
     public const fn void checkChildren(ref LoadRefusals no) {
-        // The children refused, and the entities `from` no prefab: nothing below one is refused for the same mistake.
+        // The children refused: nothing below one is refused for the same mistake.
         DynamicArray<string> wrong = DynamicArray.empty();
         foreach (string p in this.prefabTrees) {
             foreach (const ref Subtree layer in this.treesOf(entity: p).iterConst()) {
@@ -619,11 +619,8 @@ type resource Content {
                 DynamicArray<string> visiting = DynamicArray.empty();
                 origin = this.inheritedIn(entity: entity, visiting: visiting);
             }
-            // A `from` no layer declares is refused where the chain is read.
-            if (!origin.isEmpty() && parentOf(path: origin).isEmpty() && !this.hasPrefab(prefab: origin)) {
-                wrong.add(item: copy entity);
-                return;
-            }
+            // A `from` no layer declares is refused where the chain is read, and what it would give is not known.
+            if (!origin.isEmpty() && parentOf(path: origin).isEmpty() && !this.hasPrefab(prefab: origin)) { return; }
             // What is there, each with where it is from, and all of it in a refusal's words.
             SortedMap<string, string> there = SortedMap.empty();
             string under = "";
@@ -635,8 +632,20 @@ type resource Content {
                     there.put(key: copy n, value: under + " (" + this.fileOf(prefab: origin + "/" + n) + ")");
                 }
             }
-            foreach (string n in own) { there.put(key: copy n, value: "a lower layer (" + own.getRef(key: n) + ")"); }
-            if (!declared.isEmpty()) { under = (under.isEmpty() ? "" : under + " and ") + "a lower layer (" + declared + ")"; }
+            // The files the lower layers' children are in, or with none there, the one that declares the entity.
+            DynamicArray<string> files = DynamicArray.empty();
+            foreach (string n in own) {
+                string at = copy own.getRef(key: n);
+                there.put(key: copy n, value: "a lower layer (" + at + ")");
+                if (files.contains(item: at)) { continue; }
+                files.add(item: give at);
+            }
+            if (!declared.isEmpty()) {
+                string named = files.length() == 0 ? copy declared : copy files[0];
+                isize f = 1;
+                while (f < files.length()) { named = named + " and " + files[f]; f = f + 1; }
+                under = (under.isEmpty() ? "" : under + " and ") + (files.length() < 2 ? "a lower layer (" : "lower layers (") + named + ")";
+            }
             DynamicArray<string> thereNames = DynamicArray.empty();
             foreach (string n in there) { thereNames.add(item: give n); }
             string has = "`" + entity + "` " + (thereNames.length() == 0 ? "has no children" : "has " + listed(items: thereNames)) + " from " + under;

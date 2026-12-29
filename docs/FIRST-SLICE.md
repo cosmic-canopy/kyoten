@@ -1328,20 +1328,41 @@ laid out c5:
   where `90cba3f`'s took 62. No leg met its bound, so what held run 84 was not seen again.
 - **That run is red on Windows** in three gate cases of the bound itself, for a run with no `timeout`: msys2's git no
   longer brings perl, so CI's found a native Windows one, which has no `setpgrp`. No leg is changed, since Windows has
-  `timeout`. CI's list now names msys2's `perl`, with which the four cases pass here (kama-graphics `1955725`).
+  `timeout`. CI's list now names msys2's `perl`, with which the four cases pass here (kama-graphics `1955725`, pushed
+  at the owner's word).
 - **`"new": true` on a child a record adds to something it builds on is built** (question 57; components.md § Decided,
   2026-12-28, its built entry, with four things settled as it was built for the owner to object to). A misspelled child
-  is refused at build and at load, in one set of words, naming the children that are there.
+  is refused at build and at load, in one set of words, naming the children that are there. Its 33 mutations found
+  a refusal over three layers naming the wrong file, fixed, and a line that did nothing, dropped; 31 are caught, and
+  one changes nothing but a wording.
 - **`@kama/graphics` is at its 0.2.0,** `7bbc239`, which has GFX-25's node tree. kyoten's code needed no change.
-- **Web code:** the hello cube's is 420,319 B, 4,351 B of its growth the check and 5,825 the bump. fps's is 1,089,638 B,
-  4,063 B the check and 113,704 the bump: the loader reads KTX2 since 0.2.0 and links its transcoder, 97 KB
-  (rendering.md § Decided, 2026-12-27), which fps carries unused until step 14 draws textures.
+- **Web code:** the hello cube's is 420,772 B, 4,804 B of its growth the check and 5,825 the bump. fps's is 1,089,466 B,
+  172 under its record, 3,891 B the check and 113,704 the bump: the loader reads KTX2 since 0.2.0 and links its
+  transcoder, 97 KB (rendering.md § Decided, 2026-12-27), which fps carries unused until step 14 draws textures.
 - **Checked here before the push,** natively in debug, on the bump: the engine's 1,918 cases, physics_jolt's 72, every
   native fixture of the tool's, 943 cases (`worlds`' run again alone, kama having run out of memory building it beside
-  another), `kyoten check` on the engine, and vr's check. The browser and release legs are CI's.
+  another), `kyoten check` on the engine, and vr's check. After the mutations' fix, the engine's 1,925 and the four
+  fixtures that hold a child's refusals or build children, `nested`, `kinship`, `misaimed` and `worlds`. The browser and
+  release legs are CI's.
+- **Two build lanes at once most likely froze the owner's editor.** VS Code's Claude panel would not scroll or take
+  typing, its log holding stalls to 43 s from 16:10 to 17:10, while two lanes of the native suite ran in this machine's
+  11.6 GB. The minutes before the owner restarted Windows, 17:20 to 17:33, hold almost none, so that freeze is not
+  explained. One build runs at a time here now, `nice -n 10` and `KAMA_BUILD_JOBS=6`, started with 3 GB free, unless the
+  owner says the machine is free. "Developer: Reload Window" should free the panel with no restart of Windows.
+- **The outlook given the owner,** from step 13's 19 sessions in 11 days: 10 to 16 sessions to the textured level, held
+  at the display's rate (steps 13 to 15), 5 to 10 for slice B, and 15 to 25 for the playable arena (KYR-65), so 30 to 50
+  to an FPS that is played, nearer the high end. The outlook given before the hello cube said 10 to 20 for the level and
+  slice B, and 46 sessions on the level is not finished.
 
 **Next:**
-- **First, CI's run on the 108th session's push.** A red one is fixed first.
+- **First, CI's runs on the 108th session's pushes:** kyoten's, and kama-graphics' on `1955725`, whose Windows job is
+  the first with msys2's `perl`. A red one is fixed first.
+- **Then two questions for the owner,** asked in full, each a way to a playable FPS sooner. Neither is decided, and part
+  4 waits on neither:
+  - **step 15's half in the packages begun now by the Linux box,** beside part 4 and step 14 here: `@kama/gpu`'s GPU-6
+    and GPU-7, then GFX-2's instancing and culling. Recommended: it needs nothing from this machine;
+  - **a first weapon and targets right after textures,** before slice B, where KYR-65 comes after it. Recommended: the
+    arena needs both, and there is something to play much earlier.
 - **macOS's parts 1 and 2 have still to run as the gate is now:** GitHub has given part 1 no runner since the gate was
   shortened, and part 2 none since fps's page became a unit of its own. Part 3 was green once, in 75 minutes, and was
   dropped with them on KYR-94's run. The next push that is not docs alone runs them, or the owner's Mac does,

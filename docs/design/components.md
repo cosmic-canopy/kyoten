@@ -4105,7 +4105,7 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
 
   - **Rejected:** (B) a list of its own, `"added"`, which puts a thing's children in two places at every level; and (C)
     the bigger prefab alone, under which nothing hangs from a part that moves.
-  - **Built** (the 108th session, `bdcd81e`, the engine's half, and `59defe6`, the tool's), for prefabs and content
+  - **Built** (the 108th session, `d446dd7`, the engine's half, and `5b0899e`, the tool's), for prefabs and content
     layers; a model's parts come with part 4's own reading. `Content.checkChildren` is a pass of its own once every
     record is read, since a base may be read after its variant: `readContent`'s end, and the tool's as it reads the same
     records, so a build and a load refuse in the same words. Each refusal names what is there and where it is from:
@@ -4123,6 +4123,10 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
       refuses none of the children the game wrote before it had one;
     - **one mistake is named once:** nothing below a refused child is refused for it, nor over a `from` naming no
       prefab.
+  - **Its mutations,** 33 of them, found one fault: over three layers a refusal named the lowest, the engine's file for a
+    child the game's holds. It names the file each child there is in now. 31 are caught; one showed a line that
+    did nothing but hide a second mistake, and it is dropped; and one changes a refusal's wording only where every child
+    below was refused already.
 - **2026-12-19, the owner: each level of the world reports its loading, and each layer says where its entities appear**
   ([content-delivery-tool.md](content-delivery-tool.md) § Decided, 2026-12-19, question 14, the asynchronous load's,
   with its reasons and peers). This adds to 2026-11-06's scenes, zones and layers:

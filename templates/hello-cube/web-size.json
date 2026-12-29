@@ -504,6 +504,15 @@
       "js": 22306,
       "code": 420319,
       "why": "The bump to @kama/graphics 0.2.0 (kama-graphics 7bbc239, from 90cba3f), which part 4 needs for a model's nodes read with no GPU: 5,825 B more. The cube loads no file and draws no texture; what it links of the change is the renderer's, a texture whose image is still on its way and textures in a GPU's own compressed formats."
+    },
+    {
+      "date": "2026-12-28",
+      "kama": "0.9.1232+g94f35abb",
+      "emcc": "7.0.4",
+      "wasm": 398496,
+      "js": 22276,
+      "code": 420772,
+      "why": "KYR-10, part 4's first step (the 108th session; docs/design/components.md § Decided, 2026-12-28, question 57, its mutations): 453 B more, a refusal of a child that is not there naming the file each child there is in, over three layers too. fps's code is 172 B under its record."
     }
   ]
 }
