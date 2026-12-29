@@ -8445,57 +8445,72 @@ commit:
     `../ki-mut` to `../ki-mut4` at kama-image `cc62a74`, each clean, and `.scratch/kama-dev-src` is built at `b3631af`.
     Every tree is clean and level with its origin but for the commits held, item 1 below. `.scratch/kg-tools/README.md`
     says what this session added.
+- **Its session of 2026-12-28: what a renderer holds on the GPU, and the normal map, GFX-2.** The owner answered three
+  questions: a renderer's GPU memory is counted per kind; a normal map is drawn on MikkTSpace tangents, made as a glTF
+  loads where it gives none, and by three.js's estimate over a program's own geometry with none; and meshoptimizer's
+  generator makes them (rendering.md § Decided, 2026-12-28, those entries and their built ones).
+  - **CI's 52386482622 on kama-graphics `6abb67d`** (item 1 before): macOS green in 80 minutes, so the run cut off at
+    180 had most likely stuck, and the limit is back at 180 (`664c904`). Linux was green. Windows was red on three of
+    the gate's own new cases, since a runner's perl there has no `setpgrp`: the Windows box had CI install msys2's
+    (`1955725`), and the cases run there still. CI's 52427627790 on `1955725` is green on all three.
+  - **A browser run is bounded on macOS in the other three packages too** (item 2 before), pushed: `@kama/gpu`
+    `531e093`, `@kama/window` `9589f67` and `@kama/image` `6ef9b58`. CI is green on Linux and Windows for all three, and
+    on macOS for `@kama/image`; GitHub dropped the other two's macOS jobs for want of a runner.
+  - **`renderer.memory()`** (item 4 before): a count and bytes for each kind, and a total.
+  - **The normal map** (item 5 before): with it `MeshStandardMaterial`'s geometric roughness, a geometry's tangents, and
+    `computeMikkTSpaceTangents`. All the maps glTF's core defines are drawn now.
+  - **The whole gate passes** at kama-graphics `de1efc9` on the pin, 0.9.1232: 1,962 cases natively, 2,009 in Firefox
+    and 2,049 in Chrome for Testing, debug and release. Its first run was red on the cube's golden, by two texels of one
+    level each: the geometric roughness is a rounding step on a flat face, not 0, and the golden is redrawn with that
+    reason (rendering.md § Decided, 2026-12-28, the drawing half's entry). On kama's newest compiler, 0.9.1386
+    (`7b70d1d`; `a4cb806` changes no compiler code), every case passes the same, and the cube's web code is 7,805 B over
+    the pin's record, as it was over it at 0.2.0. Its browser half ran at `c50c9d1`, this work before the golden, and
+    the cube alone again at `de1efc9`. kyoten's engine, its tests and Jolt's adapter check OK against the tree.
+  - **Held on this machine, to be pushed at the owner's word:** kama-graphics' 10 commits above `1955725`.
+  - **The readying:** nothing is running here. `../kg-mut` to `../kg-mut5` are detached at kama-graphics `de1efc9` and
+    `../ki-mut` to `../ki-mut4` at kama-image `cc62a74`, each clean, and `.scratch/kama-dev-src` is built at `7b70d1d`.
+    Every tree is clean and level with its origin but for the commits held. `.scratch/kg-tools/README.md` says what this
+    session added.
 - **Next here,** each the owner's first where it is a decision:
-  1. **CI's 52386482622 on kama-graphics `6abb67d`,** the first bounded run on macOS, which had a machine for it. **Read
-     each job, not the run:** GitHub drops a macOS job 15 minutes in while the run still says in progress.
-     - **Read by the Windows box** (the 108th session): macOS green, its gate whole in 78 minutes and no leg stopped at
-       its bound, so `70d0af8`'s 330 minutes can go back to 180, with `ci.yml`'s comment held here. Linux green in 49.
-       Windows red in three of `boundedFor`'s own cases, fixed by msys2's `perl` in CI's list (`1955725`), which the
-       same cases want in the other three packages' CI (2, below). On `1955725` all three are green, macOS's job in 74
-       minutes. The two commits held here are rebased onto it first.
-     - **Held on this machine, to be pushed:** kyoten's one commit, this record, which the owner left to this session's
-       first push, docs alone; and kama-graphics' two above `7bbc239`, for the next push there that is not docs alone,
-       since a workflow's change starts a run: `ci.yml`'s comment without its wrong reason, and in CHANGELOG what a
-       program written on 0.1.0 changes for 0.2.0.
-     - **Then the kama-graphics rows here,** `RenderInfo`'s counts and the normal map (4 and 5), are what is left of
-       this machine's own work, 0.2.0 being out;
-  2. **`boundedFor` in the other three packages:** `@kama/gpu`'s, `@kama/window`'s and `@kama/image`'s gates bound a
-     browser run with `timeout` alone, so on macOS not at all, as kama-graphics' did. Its function and its four cases
-     are copied to each, a push each at the owner's word. **On the Mac beside the next publish, Safari's run** of
-     kama-image's `imagetests --page`: it has no headless mode, and Apple's own library decodes a JPEG there, so a sound
-     file's pixels may differ by a little, which is then a question for the owner;
-  3. **part 2's rest, the members glTF does not define,** named by default, a Warning, once kama's reader can hand back
-     each key it skipped (the owner, 2026-12-17; KAMA_GAPS KY-90, kama's KR-595), and nothing until then: kama's `dev`
-     at `b3631af` has neither KR-595 nor KR-532's step 2, and the pin stays 0.9.1232. Its 0.9.1377 writes a generic's
-     body once something reaches it (KR-767, KY-100), to be measured at the next bump;
-  4. **`RenderInfo`'s memory counts,** whether it gains three.js r187's `info.memory` (`Info.js:113-114`, every count
-     it keeps, its active uniform buffers among them), which would catch one of `86f922f`'s three mutations not
-     caught: the owner's, laid out with Godot's, Bevy's and Unity's read at source first;
-  5. **the normal map,** the last of the maps glTF defines, its questions asked as it starts (below);
-  6. **the other 92, once kama-graphics' `src/` moves past `6abb67d`,** `node .scratch/kg-tools/corpus/run92.mjs` once
-     `kg-probe` is rebuilt on the tree, its tally held to 139 SAME and 53 DEPARTS or each change answered;
-  7. **kyoten's CI,** the Windows box's, read as the work goes: 52373438377 on `319b56a` passed in its eight jobs that
-     had a machine, macOS's part 3 among them, and GitHub dropped macOS's parts 1 and 2, which the next push that is not
-     docs alone runs, or a Mac. No push lands while a run it would cancel is in progress; docs alone start none and
-     cancel none. A leg red for want of anisotropy goes to the owner before its case is skipped by name with a guard.
-     One red on a threshold alone is fixed by a push, each far row's spread read from its annotation.
+  1. **kama-graphics' CI, once its commits are pushed.** Read each job, not the run: GitHub drops a macOS job 15 minutes
+     in while the run still says in progress, and a Mac then runs the gate in its place, as for `@kama/gpu` `531e093`
+     and `@kama/window` `9589f67`, whose macOS jobs were dropped. **The cube's goldens for WARP and for Apple silicon**
+     may have moved by a texel, as x86-64 SwiftShader's did: a leg that differs prints its frame, `golden-png cube
+     <gpu>`, and the frame is reviewed and written to `examples/cube/goldens/`;
+  2. **GFX-2's third part** (kama-graphics' ROADMAP_DETAIL, "What it builds"): bounds and CPU frustum culling, automatic
+     instancing with `InstancedMesh` and `BatchedMesh`, render bundles, and GPU time per pass. Which comes first is the
+     owner's. It is what the row's "about 10⁴ draws" waits on: 20,000 draws take 11 to 12 ms a frame, about 10 of it the
+     CPU's. Bundles and GPU time stand on `@kama/gpu`'s GPU-7 and GPU-6, so this is step 15's half in the packages, the
+     first of the two questions § Where it stands' Next holds for the owner;
+  3. **the members glTF does not define,** named by default, a Warning, once kama's reader can hand back each key it
+     skipped (the owner, 2026-12-17; KAMA_GAPS KY-90, kama's KR-595), and nothing until then: kama's `dev` at `a4cb806`
+     has neither KR-595 nor KR-532's step 2, and the pin stays 0.9.1232. Since 0.9.1377 it writes a generic's body only
+     once something reaches it (KR-767, KY-100), to be measured at the next bump;
+  4. **on the Mac beside the next publish, Safari's run** of kama-image's `imagetests --page`: Safari has no headless
+     mode, and Apple's own library decodes a JPEG there, so a sound file's pixels may differ by a little, which is then
+     a question for the owner;
+  5. **the other 92, once kama-graphics' `src/` moves past this session's,** `node .scratch/kg-tools/corpus/run92.mjs`
+     once `kg-probe` is rebuilt on the tree, its tally held to 139 SAME and 53 DEPARTS or each change answered;
+  6. **kyoten's CI,** the Windows box's, read as the work goes. No push lands while a run it would cancel is in
+     progress; docs alone start none and cancel none. A leg red for want of anisotropy goes to the owner before its case
+     is skipped by name with a guard. One red on a threshold alone is fixed by a push, each far row's spread read from
+     its annotation.
 
-  **A kyoten gate run here** checks kama-graphics and kama-gpu out at `.siblings`' `90cba3f` and `62e1259` first,
-  detached, as CI does, the Windows box having bumped kyoten to them (its 104th session). kama-graphics' own work stays
-  on its `main`.
+  **A kyoten gate run here** checks each package out at `.siblings`' commit first, detached, as CI does: kama-graphics
+  at `7bbc239`. kama-graphics' own work stays on its `main`. `../kama-audio` has joined the workspace and is not cloned
+  here yet: clone it, remove `kama_workspace.local.json` and run `tools/siblings.sh overrides` before the next install.
 
   Then the texture path's rest, on PNG (rendering.md § Decided, 2026-12-22, the texture path's first four questions,
-  "Settled with them"). Each glTF map is drawn as r187's `assignTexture` assigns it. With `aoMap` built, the maps glTF
-  defines are drawn but the normal map, which FEATURES.md's Normal and bump maps row holds, its questions asked as it
-  starts. A map's `channel` and its transform are built (rendering.md § Decided, 2026-12-25). JPEG and KTX2, `@kama/image`'s
-  IMG-4 and IMG-5, are drawn on every leg (rendering.md § Decided, 2026-12-27). The decode limit, 512 MiB in all, stays:
-  the largest JPEG of the sample models is 4096 by 4096 (rendering.md § Decided, 2026-12-25). The other flag, kyoten's
-  decode thrown away, is built as GFX-2's switch and waits for kyoten's next bump (§ Where it stands' Next). **Relayed by the owner** (§ Where it
-  stands' Next): `Material.settings` is a third program waiting on KR-532's step 2, and takes its `const` back only
-  once the renderer keeps a texture's state on the device itself, GFX-2's to settle (rendering.md § Decided,
-  2026-12-24, item 2), its peers read and its questions asked when it starts. A question that comes up on the way is
-  asked plainly, the problem and the trade-offs first, with the peers surveyed. Before the first golden of a texture,
-  the owner is asked how Windows' WARP goldens get written.
+  "Settled with them"). Each glTF map is drawn as r187's `assignTexture` assigns it, the normal map the last. A map's
+  `channel` and its transform are built (rendering.md § Decided, 2026-12-25). JPEG and KTX2, `@kama/image`'s IMG-4 and
+  IMG-5, are drawn on every leg (rendering.md § Decided, 2026-12-27). The decode limit, 512 MiB in all, stays: the
+  largest JPEG of the sample models is 4096 by 4096 (rendering.md § Decided, 2026-12-25). The other flag, kyoten's
+  decode thrown away, is built as GFX-2's switch and waits for kyoten's next bump (§ Where it stands' Next). **Relayed
+  by the owner** (§ Where it stands' Next): `Material.settings` is a third program waiting on KR-532's step 2, and takes
+  its `const` back only once the renderer keeps a texture's state on the device itself, GFX-2's to settle (rendering.md
+  § Decided, 2026-12-24, item 2), its peers read and its questions asked when it starts. A question that comes up on the
+  way is asked plainly, the problem and the trade-offs first, with the peers surveyed. Before the first golden of a
+  texture, the owner is asked how Windows' WARP goldens get written.
 
 ## A1, the hello cube: what "done" means
 

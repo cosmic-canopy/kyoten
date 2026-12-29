@@ -8255,6 +8255,82 @@ the chat that day.
     from what glTF says, and one tangent a triangle can show a baked map's faces and its seams. MikkTSpace alone, as
     Bevy: a program's own geometry would draw no normal map until it asked for tangents.
   - **Not in it:** object-space normal maps, `bumpMap` and a clearcoat's normal map, which stay on their FEATURES rows.
+  - **2026-12-28, the owner: meshoptimizer makes them** ("yes, go ahead with meshoptimizer", having asked whether the
+    licence was why: it is not, one is zlib and the other MIT). Its generator, `meshopt_generateTangents` of 1.3 in its
+    MikkTSpace mode (`meshopt_TangentCompatible`, "same weighting and fallbacks"), against `mikktspace.c`, the
+    algorithm's reference, both measured on this machine on the sample models that need them:
+
+    | | `mikktspace.c` | meshoptimizer 1.3 |
+    |---|---|---|
+    | ABeautifulGame, 574,528 triangles, native | 1,050 ms | 46 ms |
+    | the same in wasm, under node | 2,317 ms | 145 ms |
+    | ToyCar, native | 133 ms | 14 ms |
+    | 32,000 triangles round one vertex, native | 35 s | 0.44 s |
+    | its web code after brotli, over a bare allocator | about 13.7 KB | about 6.8 KB |
+
+    - **Why:** the code runs while a game loads. ABeautifulGame's meshes load in about 23 ms without it, so the
+      reference is a stall that wants the loader's worker threads, and its largest primitive alone takes 365 ms there.
+    - **What it gives up:** the reference is right by definition, and has been used for far longer; this function has
+      been stable API only since 1.3 (2026-09-25). It is within 0.05° of the reference at every corner of a triangle
+      with area in position and in coordinates, but for 5 corners on slivers, some far off, where an 8-bit normal map's
+      own step is about 0.45°. A case holds a mirrored, curved grid to the reference's own numbers, so a later version
+      that drifts fails.
+    - **Triangles that draw nothing are left out,** those with two corners at one point: meshoptimizer takes 6.4 s over
+      16,000 triangles at one point, its one slow case found.
+    - The peers: Khronos' Sample Renderer (`libs/mikktspace.js`), Bevy (`bevy_mikktspace`) and three.js' helper
+      (`mikktspace.module.js`) call MikkTSpace libraries; Godot calls meshoptimizer's in its other mode, which its
+      header says is of better quality and does not match MikkTSpace.
+    - **Were tangents made as a game is built,** where time does not matter, the reference would be the choice. No such
+      step is planned.
+  - **Built, the loader's half** (kama-graphics `536bf7a`, 2026-12-28): a glTF's normal textures are drawn, with their
+    `scale`, and a primitive given none has its tangents made as the file loads. `computeMikkTSpaceTangents(geometry:,
+    uv:, negateSign:)` is public, as three.js's helper is, for a program's own geometry. Settled as it was built:
+    - **A primitive with no normals** is given its faces' own first, no vertex shared, and then tangents, its file's own
+      left unread, as glTF says ("The provided tangents are ignored in this case").
+    - **Tangents are made from the texture coordinate set the normal map reads.** Primitives of one geometry whose maps
+      read one set share it still, and one whose map reads another set is given a geometry of its own.
+    - **A vertex is split only where its triangles' tangents differ,** and every attribute goes with it.
+    - **A texture whose rows are not flipped, as glTF's, is read green up over a geometry with no tangents too.** r187's
+      own loader turns the scale's sign for that (`GLTFLoader.js:3642-3646`), so there the same texture on a program's
+      own geometry is lit upside down. Here the material works it from the texture.
+    - **meshoptimizer 1.3's generator is vendored,** the 3 files it takes, by `tools/vendor-meshoptimizer.sh`, whose
+      `--check` holds them to the release. Its names are compiled under this package's own, so a program that links its
+      own meshoptimizer has no clash. Its MIT notice is in `THIRD-PARTY-NOTICES.md`.
+    - A page that loads no glTF carries none of it: the cube's web code is 240,416 B, under the drawing half's 240,428.
+    - **Seen:** Khronos' NormalTangentTest, which gives no tangents, and NormalTangentMirrorTest, which gives its own,
+      under three coloured lights, front and back: every normal-mapped dome is lit as the real one beside it. Chrome for
+      Testing and Firefox draw both to the byte as the native build.
+    - The other 92 sample models: all 199 of their `/normalTexture` pointers leave `notDrawn()`, nothing else in it
+      changes, and their tally stays 139 SAME and 53 DEPARTS, line for line.
+    - Held by 1,962 cases natively, 2,009 in Firefox and 2,049 in Chrome for Testing, debug and release. All 43
+      mutations are caught, six of them once cases were added or sharpened.
+  - **Built, the drawing half** (kama-graphics `83d3def`, `d5802d4` and `b9fd14f`, 2026-12-28): `MeshStandardMaterial`'s
+    `normalMap`, `normalScale` and `normalNode`, `normalMap()` for a program's own nodes, and a geometry's `tangent`
+    drawn, bound after its texture coordinate sets, so WGSL that reads none is what it was byte for byte. With it r187's
+    geometric roughness, put off since GFX-1 until a geometry's normals could vary (§ Decided, its physical model),
+    which glTF's have since GFX-2's first part. Settled as it was built:
+    - **A texture's transform turns the normal with its image,** as Khronos' renderer (`material_info.glsl`,
+      `getTangentFrame`), where r187 does not. Khronos measures the turn at each pixel; here it is worked once on the
+      CPU from the matrix, exact where the coordinates are laid with no stretch. An estimated frame needs none, since
+      it is read from the coordinates already moved.
+    - **Tangents without normals are not read,** as glTF says, and the map is drawn by the estimate. A surface shaded
+      flat keeps its mesh's tangents with its face's normal, as r187.
+    - **`normalNode` is in world space,** as this renderer lights, where r187's is in view space.
+    - **On a back face the whole frame is negated** by tangents, as r187 and Khronos' renderer; by the estimate its
+      tangents alone, its normal facing the camera already.
+    - **The geometric roughness is 0 on a flat face but for rounding,** where the physical model's decision says 0. A
+      face's three equal normals do not interpolate to exactly equal values from one pixel to the next. On SwiftShader
+      that moved two texels of `examples/cube`'s golden by one level of 255, both on the border between two levels, and
+      with 0.0000001 taken from the term every texel is the golden's again. r187 works the same formula, so nothing is
+      taken from it, and the cube's x86-64 golden is redrawn (kama-graphics `de1efc9`). The tests' 23 goldens hold. The
+      cube's goldens for WARP and for Apple silicon cannot be drawn on this machine: CI's Windows and macOS legs say
+      whether theirs moved, each printing the frame to write if it did.
+    - The cube's web code is 784 B more for the roughness and 4,322 B for the normal map, 240,428 B in all: a material
+      carries it whether or not it has the map, since a map is set as the program runs.
+    - Held by a square whose normals and tangents turn and are of no one length, each centre texel to the frame worked
+      in float64 at the exact point its ray meets. All 50 mutations are caught, two after the cases were sharpened: a
+      normal that turns inward, and coordinates whose v changes the faster. 1,939 cases natively and 2,024 in Chrome
+      for Testing, debug and release.
 - **2026-12-28, the owner: the renderer says what it holds on the GPU, each kind by its count and its bytes** ("Per kind
   (Recommended)"; the point left by the mutations of 2026-12-25). `info()` says what the last render did, so what is
   held is unseen: a leak, or a buffer made again each frame, which is how one of `86f922f`'s mutations went uncaught.
@@ -8280,3 +8356,15 @@ the chat that day.
     - Unity's page of counters could not be read, and Unreal was not.
   - **Rejected:** three totals, as Godot: less to keep, and they do not say which kind grows. Waiting for FEATURES' GPU
     time per pass and statistics row, of which this is a part.
+  - **Built** (kama-graphics `bc22670`, `664c904` and `a3d21e8`, 2026-12-28): `renderer.memory()` gives a `MemoryInfo`,
+    its sizes signed, so the difference of two is one. Settled as it was built:
+    - **Whatever holds a buffer or a texture keeps what it added beside it,** and gives it back as it is dropped, since
+      a geometry, a material or a target is let go with no word to the renderer. What two renderers on one device both
+      draw is uploaded once, and counted by the one that uploaded it.
+    - **A program's size is its WGSL's,** in bytes: no API tells what a pipeline takes.
+    - **What it does not show:** a buffer dropped and made again in its place each frame, since what is held is the same
+      before and after. That was one of this entry's two reasons, and it does not answer it. A growing count is what it
+      shows.
+    - The cube's web code is 2,851 B more. The window's frame at a new size runs natively on Windows alone.
+    - Of 33 mutations 31 are caught, three of them after the cases were sharpened, the last by the window's textures
+      held to the byte on the web; the other two change nothing a count of what is held can see.
