@@ -3169,9 +3169,13 @@ the package's hold on an old kama, "Work around it in audio (Recommended)"). kyo
 - **What a silent game pays, measured before the module was placed:** the engine naming `@kama/audio` and importing none
   of it moves the hello cube by no byte, 387,824 B of wasm and 22,319 B of JS on the web and 1,941,112 B natively, with
   nothing of miniaudio's in it. So the audio module is the engine's own, `kyoten::audio`, and no package beside it.
-- **For the machine that next moves `.siblings`:** since `@kama/graphics` 0.2.0 is on the registry, `kama pkg install
-  kama_workspace.json` rewrites 41 locks here, naming it and `@kama/image` 0.1.4, though no manifest changed. They were
-  put back, since they belong with the bump that takes kama-graphics past `90cba3f`, which needs that image.
+- **A package's publish turned kyoten's CI red, and it is mended.** Once `@kama/graphics` 0.2.0 was on the registry
+  (2026-12-28), every install took `@kama/image` 0.1.4, where the locks named 0.1.1, so the hello cube's web code came out
+  89 B over its record and fps's 675 with no code of kyoten's changed: with 0.1.1 put back, the cube is its old record to
+  the byte. The 41 locks here and the two games' name both now, a second install leaves them alone, and each record holds
+  what CI's Linux and Windows measured. kama-graphics stays at `90cba3f`, 0.2.0's own commit the next bump's. **After a
+  package is published, run `kama pkg install kama_workspace.json` here and commit the locks it moves, with the sizes
+  they give.**
 - **What the registry lacks is `@kama/audio` alone.** The owner published `@kama/jolt` 0.1.3 and `@kama/freetype` 0.1.1
   this day, so every other package kyoten names is there at its newest version. Audio's first publish (its AUD-39) is
   ready and was rehearsed: the registry's own steps in throwaway clones, stopped before the upload, then the package's
