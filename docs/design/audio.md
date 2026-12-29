@@ -505,3 +505,21 @@ stay kyoten's.
       kama `--webgpu`, and leaves the audio module out of a game whose records name no sound, so it carries no audio
       code (2026-12-12, above, left whose job it is to KYR-15);
     - the audio Budget record's figures (2026-11-18 to 2026-12-04, above) are added up by the tool from the records.
+- **2026-12-28, the owner: a game's buses are records beside its sounds, and a machine with no output plays on in
+  silence** (the two questions the engine's audio module waited on, asked before any of it was written; the peers read at
+  source, each the recommendation).
+  - **Buses are named in a `buses` section beside `sounds`** ("Beside the sounds (Recommended)"): each bus's name, its
+    level and the bus it goes into. So the build refuses a sound that names a bus nobody made, two buses that go into
+    each other, and a parent that is not there; and a content layer changes one level, as it changes one of a sound's
+    numbers. Godot takes any name and plays an unknown one on its master, saying nothing (`thread_find_bus_index` in its
+    `audio_server.cpp`), so a misspelt bus there is a sound no volume setting reaches.
+    - **`master` is every game's,** the bus that all the others end in: a record of that name sets the overall level,
+      and names no parent. (Settled in building it, told to the owner.)
+    - **Considered:** the root records alone, as Godot keeps its buses in one layout file, where a content layer could not
+      turn one down; and a bus made by the first sound that names it, a stopgap, where a misspelling makes a bus.
+  - **With no sound output the game runs in silence, mixes nothing, and says so once** ("Play on, say so once
+    (Recommended)"): one printed line. Bevy warns "No audio device found." and plays nothing; Godot warns and mixes into
+    its dummy driver, which costs what a mix does and is heard by nobody. So `@kama/audio` must say that a machine has
+    no output apart from saying that it cannot play what was asked (its AUD-56).
+    - **A stopgap:** speakers plugged in later are heard from the next start. What replaces it is the package's own
+      choosing and following of an output (its FEATURES.md, "Choosing the device, and following it").
