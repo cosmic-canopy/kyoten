@@ -3182,16 +3182,41 @@ the package's hold on an old kama, "Work around it in audio (Recommended)"). kyo
   loop example built outside the repository from that registry, natively and on the web, and played natively and in both
   pinned browsers on both routes. kyoten itself is KYR-37, which waited for graphics 0.2.0 and now for audio, once the
   engine names it.
-- **Next, KYR-15, about three sessions:**
-  1. **`kyoten::audio` and the tool's half.** Laid out as drawing is: after Output the generated world lists what sounds
-     this frame, plain data beside `RenderFrame`, and a player outside the simulation's fence plays it on the package's
-     `Mixer`, on the device the platform hands it, a `ManualDevice` in tests. `play` takes the player as it takes the
-     platform, so a game whose records name no sound is handed one that does nothing and links no audio. The tool reads
-     `sounds`, checks each name, takes `ref PlaySound`, and hands kama `--define AUDIO_WAV`. `../kama-audio` joins
-     `kama_workspace.json` and `.siblings` with it, so each machine clones it and runs `tools/siblings.sh overrides`;
+- **Next, KYR-15, about three sessions,** the first of which may take two, as physics' connection did:
+  1. **`kyoten::audio` and the tool's half,** its order of work below;
   2. **the web:** a game's second build, for the browser's audio thread, written and built by the tool, and the page's
      code (design/audio.md § Decided, 2026-12-08);
   3. **sound in the FPS demo,** played by script natively and in both browsers.
+- **The next session starts here:**
+  - *First:* pull every repository. Read CI on `5412ec3`, whose locks and web sizes it is the first to hold. See that
+    `@kama/audio` 0.1.0 is on the registry; if AUD-39 is still open, retire it and tag the commit published `v0.1.0`.
+  - *Ask the owner two things,* neither answered by a doc:
+    - where a game describes its buses, which a sound's record names: recommended, a `buses` section beside `sounds`,
+      each its parent and level, a name no record describes refused at build;
+    - what a game does on a machine with no sound output: recommended, it plays on in silence and says so once.
+  - *Then, each step test-first and pushed by itself:*
+    1. **Two additions to the package,** both general, in a version after 0.1.0. AUD-56, a machine with no output
+       answered by a name of its own. And a decoded sound that can cross threads: the loader reads a file on a thread
+       of its own, an asset's kind must be `Sendable`, and kama refuses an `AudioBuffer` there (asked of 0.9.1232,
+       2026-12-28), since its samples are counted by a `Shared`. Recommended, a decode to samples owned outright,
+       which an `AudioBuffer` then takes without a copy; copying them on the main thread is the stopgap.
+    2. **`../kama-audio` joins the workspace:** `kama_workspace.json`, `.siblings`, `engine/kama.json`'s dependency
+       and its `audio` module, the locks, and AGENTS.kyoten.md's Layout, which counts four packages. The hello cube
+       must not grow by a byte. Each machine then clones it and runs `tools/siblings.sh overrides`.
+    3. **`SoundFrame`, in `kyoten::frame`,** plain data beside `RenderFrame`: the sounds asked for since the last,
+       each with its place or its entity's, and where the listener is. `World` gains the call that fills it, after
+       `extract`, and every test's world with it.
+    4. **The player, `kyoten::audio`,** on the package's `Mixer`: a sound made from its record once its files are in,
+       each of the frame's played, the listener moved, `update()` once a frame. Its cases run on `ManualDevice`, with
+       no output opened. A silent one beside it does nothing.
+    5. **The loop takes the player:** `play` (`engine/src/platform/play.kama`) gains it as a fourth injected type, the
+       platform hands it its device, and `Suspended` and `Resumed` reach it.
+    6. **The tool:** the `sounds` section read and checked; a `SoundId` field written by name, as a `CollisionLayer`'s
+       is (`collision_names.kama`); `ref PlaySound` taken and lent as `SendValue<C>` is (`schedule.kama`,
+       `emit_world.kama`); `--define AUDIO_WAV` passed beside `--webgpu` (`main.kama`); a fixture that sounds, and the
+       hello cube, which names none, its size unmoved.
+    7. **`SoundSource` and `Listener`,** the two components, with their records.
+  - *A cut, if it runs over:* after step 5, where the engine's half stands alone, tested with a hand-written world.
 
 **The Mac's session of 2026-12-27** (`@kama/audio`'s AUD-30, its second part's step 6: its second part, a bus's
 compressor keyed by another bus; AUD-55, the render's loops; its third, snapshots; and, run on into 2026-12-28, the rest
