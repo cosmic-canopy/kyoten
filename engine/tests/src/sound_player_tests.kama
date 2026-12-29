@@ -670,6 +670,12 @@ fn void silentCases(ref Tally t) {
     r.run(samples: FRAME);
     same(t: t, name: "MixerPlayer: an output that closes while the game runs is said once, and the game plays on", got: r.said(),
          want: "the sound output closed, so the game plays on in silence;");
+    Room held = sourceRoom();
+    held.run(samples: FRAME);
+    held.suspend();
+    held.run(samples: FRAME);
+    held.run(samples: FRAME);
+    same(t: t, name: "MixerPlayer: one held back, as a page's is before its first gesture, is not taken for closed", got: held.said(), want: "");
 }
 
 // A 16-bit WAV of two channels at 22,050 Hz, two frames: left 0.5 then -0.5, right 0.25 then 1/32768.
