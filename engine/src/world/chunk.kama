@@ -22,4 +22,11 @@ type value ChunkSize {
         if (n < 1) { return 1; }
         return n;
     }
+
+    // The chunks of `perChunk` rows that hold `rows`: what the generator makes a table with, from the rows its game's
+    // records place (components § Decided, 2026-12-28, question 58).
+    public static fn isize chunksFor(isize rows, int32 perChunk) {
+        isize per = cast<isize>(perChunk);
+        return (rows + per - 1) / per;
+    }
 }

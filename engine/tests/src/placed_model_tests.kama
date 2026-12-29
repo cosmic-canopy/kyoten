@@ -1,0 +1,477 @@
+// A model a record places whole (components § Decided, 2026-12-19, question 1, and 2026-12-28, questions 53, 54, 56 and
+// 57): `"model"` on a prefab, a child or a placement; its file's parts under it, each one a record names an entity laid
+// over what its file says, and the others listed for the loader to make; and what a record says of a part held to the file
+// it names, in words the build and the loader share.
+
+import { Tally, MemorySource, kyoten::content::ContentSource, kyoten::content::LayerStack, kyoten::content::Content,
+         kyoten::content::LoadRefusals, kyoten::content::readContent, kyoten::content::ModelParts, kyoten::content::ModelScenes,
+         kyoten::content::AssetTable, kyoten::content::AssetManifest, kyoten::content::ManifestEntry, kyoten::content::PlacedParts,
+         kyoten::content::TreeParts, kyoten::content::Subtree, kyoten::content::LiftedSource, kyoten::content::LiftedName,
+         kyoten::content::layOver, kyoten::content::liftMeshSource, kyoten::content::meshSourceOf, kyoten::content::Placement,
+         kyoten::content::partMesh,
+         kyoten::world::RelativeTransform, kyoten::frame::Mesh, kyoten::frame::MeshSource, kyoten::frame::RelativePlace,
+         std::math::F32Vec3, std::math::F32Quat, std::memory::Owned, std::collections::DynamicArray, std::collections::SortedMap };
+
+export { placedModelTests };
+
+fn RelativePlace atX(float32 x) { return RelativePlace.of(position: F32Vec3.of(x: x, y: 0, z: 0), rotation: F32Quat.identity(), scale: F32Vec3.one()); }
+
+fn ManifestEntry entryOf(DynamicArray<ModelParts> scenes, int32 first) {
+    DynamicArray<string> meshes = DynamicArray.empty();
+    meshes.add(item: "slab");
+    meshes.add(item: "box");
+    meshes.add(item: "box");
+    meshes.add(item: "box#2");
+    return ManifestEntry.ofPlaced(sha256: "0", size: 1, meshes: give meshes, files: SortedMap.empty(), scenes: ModelScenes.of(parts: give scenes, first: first));
+}
+
+// The files the cases place. `models/house.glb` holds, by day, a door with a handle, two walls, one whose name holds a `/`,
+// which holds a `Lock.01`, and a lamp; by night, a lamp alone. `models/barn.glb` holds a door that draws nothing, with a
+// latch, and a roof. `models/bulb.glb` holds a bulb and a shade.
+unsafe fn AssetTable files() {
+    ModelParts day = ModelParts.of(scene: "Day");
+    day.add(name: "door", parent: -1, mesh: 0, at: atX(x: 1));
+    day.add(name: "handle", parent: 0, mesh: 1, at: atX(x: 2));
+    day.add(name: "wall", parent: -1, mesh: 2, at: atX(x: 3));
+    day.add(name: "wall", parent: -1, mesh: 3, at: atX(x: 4));
+    day.add(name: "a/b", parent: -1, mesh: -1, at: atX(x: 5));
+    day.add(name: "Lock.01", parent: 4, mesh: 0, at: atX(x: 6));
+    day.add(name: "lamp", parent: -1, mesh: -1, at: atX(x: 7));
+    ModelParts night = ModelParts.of(scene: "Night");
+    night.add(name: "lamp", parent: -1, mesh: 0, at: atX(x: 8));
+    DynamicArray<ModelParts> house = DynamicArray.empty();
+    house.add(item: give day);
+    house.add(item: give night);
+    ModelParts barnParts = ModelParts.of(scene: "");
+    barnParts.add(name: "door", parent: -1, mesh: -1, at: atX(x: 9));
+    barnParts.add(name: "latch", parent: 0, mesh: 0, at: atX(x: 10));
+    barnParts.add(name: "roof", parent: -1, mesh: 0, at: atX(x: 11));
+    DynamicArray<ModelParts> barn = DynamicArray.empty();
+    barn.add(item: give barnParts);
+    ModelParts bulbParts = ModelParts.of(scene: "");
+    bulbParts.add(name: "bulb", parent: -1, mesh: 0, at: atX(x: 12));
+    bulbParts.add(name: "shade", parent: 0, mesh: 0, at: atX(x: 13));
+    DynamicArray<ModelParts> bulb = DynamicArray.empty();
+    bulb.add(item: give bulbParts);
+    SortedMap<string, ManifestEntry> entries = SortedMap.empty();
+    entries.put(key: "models/barn.glb", value: entryOf(scenes: give barn, first: 0));
+    entries.put(key: "models/bulb.glb", value: entryOf(scenes: give bulb, first: 0));
+    entries.put(key: "models/empty.glb", value: entryOf(scenes: DynamicArray.empty(), first: -1));
+    entries.put(key: "models/house.glb", value: entryOf(scenes: give house, first: 0));
+    DynamicArray<AssetManifest> manifests = DynamicArray.empty();
+    manifests.add(item: AssetManifest.of(source: "content", files: give entries));
+    DynamicArray<string> names = DynamicArray.empty();
+    names.add(item: "content");
+    return AssetTable.of(manifests: manifests, sources: give names);
+}
+
+// A read of these prefabs, a layer each, lowest first, `prefabs` the inside of each file's `"prefabs"`.
+unsafe fn Content contentOf(const ref string low, const ref string high, const ref string zone, ref LoadRefusals no) {
+    LayerStack stack = LayerStack.make();
+    MemorySource own = MemorySource.make(label: "content");
+    own.put(path: "a.records.json", text: "{\"prefabs\": {" + low + "}}");
+    if (!zone.isEmpty()) { own.put(path: "scenes/yard/zone.0.0.records.json", text: "{\"place\": {" + zone + "}}"); }
+    Owned<ContentSource> first = give own;
+    stack.push(source: give first);
+    if (!high.isEmpty()) {
+        MemorySource mod = MemorySource.make(label: "mod");
+        mod.put(path: "a.records.json", text: "{\"prefabs\": {" + high + "}}");
+        Owned<ContentSource> second = give mod;
+        stack.push(source: give second);
+    }
+    return readContent(stack: stack, no: no);
+}
+
+// What placing those prefabs' models refuses, a line each, "" for none.
+unsafe fn string refusedOver(const ref string low, const ref string high) {
+    LoadRefusals no = LoadRefusals.make();
+    Content c = contentOf(low: low, high: high, zone: "", no: no);
+    AssetTable table = files();
+    PlacedParts parts = c.placeModels(files: table, no: no);
+    string all = "";
+    foreach (const ref string l in no.lines().iterConst()) { all = all + (all.isEmpty() ? "" : "\n") + l; }
+    return all;
+}
+unsafe fn string refused(const ref string prefabs) { return refusedOver(low: prefabs, high: ""); }
+
+fn string joined(const ref DynamicArray<string> items) {
+    string all = "";
+    foreach (const ref string s in items.iterConst()) { all = all + (all.isEmpty() ? "" : " ") + s; }
+    return all;
+}
+
+// A tree's listed parts: `<entity>:` for each entity that has some, then each part as `<x of its place>^<its parent>` and,
+// for one that draws, `*<its mesh's place>`.
+fn string shown(const ref TreeParts p) {
+    string all = "";
+    for (isize e = 0; e < p.entities(); e = e + 1) {
+        isize end = p.endOf(entity: e);
+        if (p.firstOf(entity: e) == end) { continue; }
+        all = all + (all.isEmpty() ? "" : " ") + "${e}:";
+        for (isize i = p.firstOf(entity: e); i < end; i = i + 1) {
+            float32 x = p.placeAt(part: i).position.x;
+            int32 parent = p.parentAt(part: i);
+            int32 mesh = p.meshAt(part: i);
+            all = all + " ${x}^${parent}" + (mesh < 0 ? "" : "*${mesh}");
+        }
+    }
+    return all;
+}
+
+// The entities `root` makes and the parts listed for it, of these prefabs, or what was refused.
+unsafe fn string treeOver(const ref string low, const ref string high, const ref string root) {
+    LoadRefusals no = LoadRefusals.make();
+    Content c = contentOf(low: low, high: high, zone: "", no: no);
+    AssetTable table = files();
+    PlacedParts parts = c.placeModels(files: table, no: no);
+    if (no.any()) { return no.message(); }
+    string entities = joined(items: c.entitiesOf(prefab: root, no: no));
+    if (!parts.has(root: root)) { return entities + " | none"; }
+    return entities + " | " + shown(p: parts.of(root: root));
+}
+unsafe fn string tree(const ref string prefabs, const ref string root) { return treeOver(low: prefabs, high: "", root: root); }
+
+fn void equal(ref Tally t, const ref string name, const ref string got, const ref string want) {
+    t.verdict(name: name, why: got == want ? "" : "got: " + got + " | wanted: " + want);
+}
+
+unsafe fn void treeCases(ref Tally t) {
+    equal(t: t, name: "a model placed whole: each part its records name none of is listed under the entity placing it, in the file's order",
+          got: tree(prefabs: "\"house\": {\"model\": \"models/house.glb\"}", root: "house"), want: "house | 0: 1^-1*0 2^0*1 3^-1*2 4^-1*3 5^-1 6^4*0 7^-1");
+    equal(t: t, name: "a model placed whole: a part a record names is an entity, those below it listed under it, and one dropped is neither",
+          got: tree(prefabs: "\"house\": {\"model\": \"models/house.glb\", \"children\": {\"door\": {\"Spin\": {}}, \"wall#2\": null, \"#1\": null}}", root: "house"),
+          want: "house house/door | 0: 3^-1*2 7^-1 1: 2^-1*1");
+    equal(t: t, name: "a model placed whole: a part below a part, named by its path",
+          got: tree(prefabs: "\"house\": {\"model\": \"models/house.glb\", \"children\": {\"#1\": {\"children\": {\"Lock.01\": {}}}, \"door\": {\"children\": {\"handle\": null}}}}", root: "house"),
+          want: "house house/#1 house/#1/Lock.01 house/door | 0: 3^-1*2 4^-1*3 7^-1");
+    equal(t: t, name: "a model placed whole: a child a record adds is an entity, and no part",
+          got: tree(prefabs: "\"house\": {\"model\": \"models/house.glb\", \"scene\": \"Night\", \"children\": {\"lamp\": {\"children\": {\"bell\": {\"new\": true, \"children\": {\"rope\": {}}}}}, \"flag\": {\"new\": true}}}", root: "house"),
+          want: "house house/flag house/lamp house/lamp/bell house/lamp/bell/rope | none");
+    equal(t: t, name: "a model placed whole: `scene` names another of the file's scenes",
+          got: tree(prefabs: "\"house\": {\"model\": \"models/house.glb\", \"scene\": \"Night\"}", root: "house"), want: "house | 0: 8^-1*0");
+    equal(t: t, name: "a model placed whole: by a child, its parts are under the child",
+          got: tree(prefabs: "\"street\": {\"children\": {\"a\": {\"model\": \"models/bulb.glb\"}, \"b\": {}}}", root: "street"), want: "street street/a street/b | 1: 12^-1*0 13^0*0");
+    equal(t: t, name: "a model placed whole: a prefab placing none has no list",
+          got: tree(prefabs: "\"house\": {\"model\": \"models/house.glb\"}, \"crate\": {}", root: "crate"), want: "crate | none");
+    string house = "\"house\": {\"model\": \"models/house.glb\", \"children\": {\"door\": {\"Spin\": {}}, \"lamp\": null}}";
+    equal(t: t, name: "a model placed whole: a nested prefab's parts are laid over where it is nested",
+          got: tree(prefabs: house + ", \"street\": {\"children\": {\"first\": {\"from\": \"house\", \"children\": {\"wall#1\": {}}}}}", root: "street"),
+          want: "street street/first street/first/door street/first/wall#1 | 1: 4^-1*3 5^-1 6^1*0 2: 2^-1*1");
+    equal(t: t, name: "a model placed whole: a variant places its base's, with its base's edits and its own",
+          got: tree(prefabs: house + ", \"shed\": {\"from\": \"house\", \"children\": {\"#1\": null}}", root: "shed"),
+          want: "shed shed/door | 0: 3^-1*2 4^-1*3 1: 2^-1*1");
+    equal(t: t, name: "a model placed whole: a variant naming another file lays its base's edits over that one's parts",
+          got: tree(prefabs: "\"house\": {\"model\": \"models/house.glb\", \"children\": {\"door\": {\"Spin\": {}}}}, \"barn\": {\"from\": \"house\", \"model\": \"models/barn.glb\"}", root: "barn"),
+          want: "barn barn/door | 0: 11^-1*0 1: 10^-1*0");
+    equal(t: t, name: "a model placed whole: a variant naming another file takes that file's own first scene",
+          got: tree(prefabs: "\"night\": {\"model\": \"models/house.glb\", \"scene\": \"Night\"}, \"barn\": {\"from\": \"night\", \"model\": \"models/barn.glb\"}", root: "barn"),
+          want: "barn | 0: 9^-1 10^0*0 11^-1*0");
+    equal(t: t, name: "a model placed whole: a variant naming another scene places it of its base's file",
+          got: tree(prefabs: "\"house\": {\"model\": \"models/house.glb\"}, \"night\": {\"from\": \"house\", \"scene\": \"Night\"}", root: "night"), want: "night | 0: 8^-1*0");
+    equal(t: t, name: "a model placed whole: on another's part, both files' parts are under it",
+          got: tree(prefabs: "\"house\": {\"model\": \"models/house.glb\", \"children\": {\"door\": {\"model\": \"models/bulb.glb\", \"children\": {\"bulb\": {}}}}}", root: "house"),
+          want: "house house/door house/door/bulb | 0: 3^-1*2 4^-1*3 5^-1 6^2*0 7^-1 1: 2^-1*1 2: 13^-1*0");
+    equal(t: t, name: "a model placed whole: a part laid over by a prefab keeps its own parts beside that prefab's children",
+          got: tree(prefabs: "\"swing\": {\"children\": {\"knob\": {}}}, \"house\": {\"model\": \"models/house.glb\", \"children\": {\"door\": {\"from\": \"swing\"}, \"wall#1\": null, \"wall#2\": null, \"#1\": null, \"lamp\": null}}", root: "house"),
+          want: "house house/door house/door/knob | 1: 2^-1*1");
+    equal(t: t, name: "a model placed whole: a higher layer lays over a part, and over one a lower layer names",
+          got: treeOver(low: house, high: "\"house\": {\"children\": {\"door\": {\"Spin\": {}}, \"wall#2\": {}}}", root: "house"),
+          want: "house house/door house/wall#2 | 0: 3^-1*2 5^-1 6^1*0 1: 2^-1*1");
+
+    LoadRefusals no = LoadRefusals.make();
+    Content c = contentOf(low: "\"house\": {\"model\": \"models/house.glb\", \"children\": {\"door\": {}}}, \"far\": {\"children\": {\"a\": {\"children\": {\"b\": {\"from\": \"house\"}}}}}",
+                          high: "", zone: "", no: no);
+    AssetTable table = files();
+    PlacedParts parts = c.placeModels(files: table, no: no);
+    int32 deepest = parts.deepest();
+    string whole = "";
+    if (parts.has(root: "far")) {
+        borrow parts.of(root: "far") as p {
+            isize drawn = p.drawn();
+            isize count = p.length();
+            uint32 slot = p.slotAt(part: 0);
+            isize slots = p.slots().length();
+            whole = "${count} ${drawn}, slot ${slot} of ${slots}";
+        }
+    }
+    equal(t: t, name: "a model placed whole: how many of its parts draw, the file they draw, and how deep they go below their entity",
+          got: whole + ", ${deepest}", want: "6 4, slot 3 of 1, 2");
+}
+
+// `door`'s `RelativeTransform` and `Mesh`, as the loader lays them from its trees.
+unsafe fn string laidDoor(const ref string prefabs, const ref string entity) {
+    LoadRefusals no = LoadRefusals.make();
+    Content c = contentOf(low: prefabs, high: "", zone: "", no: no);
+    AssetTable table = files();
+    PlacedParts parts = c.placeModels(files: table, no: no);
+    DynamicArray<string> placeKeys = DynamicArray.empty();
+    placeKeys.add(item: "RelativeTransform");
+    placeKeys.add(item: "kyoten::world::RelativeTransform");
+    RelativeTransform place = RelativeTransform.default();
+    layOver::<RelativeTransform>(into: place, trees: c.subtreesOf(prefab: entity, spellings: placeKeys, no: no), component: "RelativeTransform", no: no);
+    DynamicArray<string> meshKeys = DynamicArray.empty();
+    meshKeys.add(item: "Mesh");
+    meshKeys.add(item: "kyoten::frame::Mesh");
+    DynamicArray<Subtree> trees = c.subtreesOf(prefab: entity, spellings: meshKeys, no: no);
+    LiftedSource source = liftMeshSource(trees: trees, component: "Mesh", no: no);
+    Mesh mesh = Mesh.default();
+    layOver::<Mesh>(into: mesh, trees: trees, component: "Mesh", no: no);
+    mesh = meshSourceOf(lifted: source, table: table, laid: mesh, no: no);
+    if (no.any()) { return no.message(); }
+    float32 x = place.position.x;
+    float32 y = place.position.y;
+    string drawn = match (mesh.source) { case Model(model: m, mesh: i): "${i}"; case _: "a shape"; };
+    string held = "";
+    foreach (const ref string p in c.partComponents(entity: entity).iterConst()) { held = held + " " + p; }
+    return "${x} ${y}, " + drawn + "," + held;
+}
+
+unsafe fn void laidCases(ref Tally t) {
+    string both = ", kyoten::world::RelativeTransform kyoten::frame::Mesh";
+    equal(t: t, name: "a part laid over: it starts from the place and the mesh its file gives it",
+          got: laidDoor(prefabs: "\"house\": {\"model\": \"models/house.glb\", \"children\": {\"door\": {}}}", entity: "house/door"), want: "1 0, 0" + both);
+    equal(t: t, name: "a part laid over: a record changes what it writes and keeps the rest",
+          got: laidDoor(prefabs: "\"house\": {\"model\": \"models/house.glb\", \"children\": {\"door\": {\"RelativeTransform\": {\"position\": {\"y\": 5}}}}}", entity: "house/door"),
+          want: "1 5, 0" + both);
+    equal(t: t, name: "a part laid over: a mesh no record could name alone is drawn all the same",
+          got: laidDoor(prefabs: "\"house\": {\"model\": \"models/house.glb\", \"children\": {\"wall#2\": {}}}", entity: "house/wall#2"), want: "4 0, 3" + both);
+    equal(t: t, name: "a part laid over: a record names another mesh for it",
+          got: laidDoor(prefabs: "\"house\": {\"model\": \"models/house.glb\", \"children\": {\"door\": {\"Mesh\": {\"shape\": \"Box\"}}}}", entity: "house/door"),
+          want: "1 0, a shape" + both);
+    equal(t: t, name: "a part laid over: one that draws nothing holds no mesh",
+          got: laidDoor(prefabs: "\"house\": {\"model\": \"models/house.glb\", \"children\": {\"lamp\": {}}}", entity: "house/lamp"),
+          want: "7 0, a shape, kyoten::world::RelativeTransform");
+    equal(t: t, name: "a part laid over: a variant's starts from its own file's, its base's edits laid over",
+          got: laidDoor(prefabs: "\"house\": {\"model\": \"models/house.glb\", \"children\": {\"door\": {\"RelativeTransform\": {\"position\": {\"y\": 5}}}}}, \"barn\": {\"from\": \"house\", \"model\": \"models/barn.glb\"}", entity: "barn/door"),
+          want: "9 5, a shape, kyoten::world::RelativeTransform");
+    equal(t: t, name: "a part laid over: a component dropped and written again starts from its code's values, not the file's",
+          got: laidDoor(prefabs: "\"house\": {\"model\": \"models/house.glb\", \"children\": {\"door\": {\"RelativeTransform\": null}}}, \"shed\": {\"from\": \"house\", \"children\": {\"door\": {\"RelativeTransform\": {\"position\": {\"y\": 5}}}}}", entity: "shed/door"),
+          want: "0 5, 0" + both);
+    equal(t: t, name: "a part laid over: the entity placing the model takes nothing from the file",
+          got: laidDoor(prefabs: "\"house\": {\"model\": \"models/house.glb\"}", entity: "house"), want: "0 0, a shape,");
+}
+
+unsafe fn void refusedCases(ref Tally t) {
+    string at = "content/a.records.json: ";
+    equal(t: t, name: "a part named wrongly: one the file does not hold, naming those it holds",
+          got: refused(prefabs: "\"house\": {\"model\": \"models/house.glb\", \"children\": {\"dor\": {}}}"),
+          want: at + "child `house/dor` is not there to lay over: `house` has `#1`, `door`, `lamp`, `wall#1` and `wall#2` from `models/house.glb`, so write one of those, or `\"new\": true` on it for a child of its own");
+    equal(t: t, name: "a part named wrongly: a name two parts have, saying how each is written",
+          got: refused(prefabs: "\"house\": {\"model\": \"models/house.glb\", \"children\": {\"wall\": {}}}"),
+          want: at + "child `house/wall` is not there to lay over: it names `wall`, which `models/house.glb` holds 2 of: write `wall#1` or `wall#2`, as the file orders them, or give each a name of its own in the file");
+    equal(t: t, name: "a part named wrongly: a number past the last",
+          got: refused(prefabs: "\"house\": {\"model\": \"models/house.glb\", \"children\": {\"wall#3\": null}}"),
+          want: at + "child `house/wall#3` is not there to drop with `null`: it names `wall#3`, which `models/house.glb` does not hold: it has 2 named `wall`, `wall#1` and `wall#2`");
+    equal(t: t, name: "a part named wrongly: below a part, one that part does not hold",
+          got: refused(prefabs: "\"house\": {\"model\": \"models/house.glb\", \"children\": {\"door\": {\"children\": {\"knob\": {}}}}}"),
+          want: at + "child `house/door/knob` is not there to lay over: `house/door` has `handle` from `models/house.glb`, so write one of those, or `\"new\": true` on it for a child of its own");
+    equal(t: t, name: "a part named wrongly: below a part that holds none, only a child of its own",
+          got: refused(prefabs: "\"house\": {\"model\": \"models/house.glb\", \"children\": {\"lamp\": {\"children\": {\"bulb\": {}}}}}"),
+          want: at + "child `house/lamp/bulb` is not there to lay over: `house/lamp` has no children from `models/house.glb`, so write `\"new\": true` on it for a child of its own");
+    equal(t: t, name: "a part named wrongly: a new child whose name a part has",
+          got: refused(prefabs: "\"house\": {\"model\": \"models/house.glb\", \"children\": {\"lamp\": {\"new\": true}}}"),
+          want: at + "child `house/lamp` says it is new, and `house` has a `lamp` already, from `models/house.glb`: leave `new` out to lay over that one, or give this one another name");
+    equal(t: t, name: "a part named wrongly: nothing below one refused is refused for it",
+          got: refused(prefabs: "\"house\": {\"model\": \"models/house.glb\", \"children\": {\"door\": {\"children\": {\"knob\": {\"children\": {\"pin\": {}}}}}}}"),
+          want: at + "child `house/door/knob` is not there to lay over: `house/door` has `handle` from `models/house.glb`, so write one of those, or `\"new\": true` on it for a child of its own");
+    equal(t: t, name: "a part named wrongly: by a higher layer, on its own file",
+          got: refusedOver(low: "\"house\": {\"model\": \"models/barn.glb\"}", high: "\"house\": {\"children\": {\"rof\": {}}}"),
+          want: "mod/a.records.json: child `house/rof` is not there to lay over: `house` has `door` and `roof` from `models/barn.glb` and a lower layer (content/a.records.json), so write one of those, or `\"new\": true` on it for a child of its own");
+    string house = "\"house\": {\"model\": \"models/house.glb\", \"children\": {\"wall#2\": {\"Spin\": {}}, \"lamp\": null, \"door\": {\"children\": {\"handle\": {}}}}}";
+    equal(t: t, name: "another file: each part its base's records name that it lacks is refused on the file naming it",
+          got: refused(prefabs: house + ", \"barn\": {\"from\": \"house\", \"model\": \"models/barn.glb\"}"),
+          want: at + "prefab `barn` places `models/barn.glb`, and prefab `house` (content/a.records.json) names a part `wall#2`, which `models/barn.glb` does not hold: its parts are `door` and `roof`\n"
+                + at + "prefab `barn` places `models/barn.glb`, and prefab `house` (content/a.records.json) names a part `lamp`, which `models/barn.glb` does not hold: its parts are `door` and `roof`\n"
+                + at + "prefab `barn` places `models/barn.glb`, and child `house/door` (content/a.records.json) names a part `handle`, which `models/barn.glb` does not hold: its part is `latch`");
+    equal(t: t, name: "two of one name: a prefab's child and a file's part under one entity",
+          got: refused(prefabs: "\"hall\": {\"children\": {\"door\": {}}}, \"house\": {\"from\": \"hall\", \"model\": \"models/barn.glb\"}"),
+          want: at + "prefab `house` has two children named `door`, one from prefab `hall` (content/a.records.json) and one from `models/barn.glb`: give one of them another name");
+    equal(t: t, name: "two of one name: a file's part and another file's under one entity",
+          got: refused(prefabs: "\"house\": {\"model\": \"models/house.glb\", \"children\": {\"lamp\": {\"model\": \"models/house.glb\"}, \"#1\": {\"model\": \"models/house.glb\", \"children\": {\"Lock.01\": {}}}}}"), want: "");
+    equal(t: t, name: "a model's path: one the content holds no file at",
+          got: refused(prefabs: "\"house\": {\"model\": \"models/hut.glb\", \"children\": {\"door\": {}, \"lamp\": {\"new\": true}}}, \"shed\": {\"from\": \"house\"}"),
+          want: at + "prefab `house`: `model` names `models/hut.glb`, which the asset manifest does not list: run `kyoten generate`");
+    equal(t: t, name: "a model's path: one that is no path inside the content folder",
+          got: refused(prefabs: "\"house\": {\"model\": \"/models/house.glb\"}"),
+          want: at + "prefab `house`: `model` names `/models/house.glb`, which starts with `/`: write it from inside the content folder, as `sounds/step.ogg`");
+    equal(t: t, name: "a model's path: empty, or no string",
+          got: refused(prefabs: "\"a\": {\"model\": \"\"}, \"b\": {\"model\": {\"file\": 1}}, \"c\": {\"model\": null}"),
+          want: at + "prefab `a`: `model` is an empty path, which names no file: write the path of a model inside the content folder (\"models/house.glb\")\n"
+                + at + "prefab `b`: `model` holds a file, written as its path inside the content folder (\"models/house.glb\"), and it is `{\"file\":1}`\n"
+                + at + "prefab `c`: `model` holds a file, written as its path inside the content folder (\"models/house.glb\"), and it is `null`");
+    equal(t: t, name: "a model's scene: one the file does not hold, naming those it holds",
+          got: refused(prefabs: "\"house\": {\"model\": \"models/house.glb\", \"scene\": \"Dusk\", \"children\": {\"dor\": {}}}"),
+          want: at + "prefab `house`: `scene` names `Dusk`, which `models/house.glb` does not hold: its scenes are `Day` and `Night`");
+    equal(t: t, name: "a model's scene: a file with none",
+          got: refused(prefabs: "\"house\": {\"model\": \"models/empty.glb\"}"),
+          want: at + "prefab `house`: `model` names `models/empty.glb`, which holds no scene, which its parts are read from");
+    equal(t: t, name: "a model's scene: with no model, or no string",
+          got: refused(prefabs: "\"house\": {\"scene\": \"Day\"}, \"hut\": {\"model\": \"models/house.glb\", \"scene\": 2}"),
+          want: at + "prefab `house`: `scene` names one of a model's scenes, and it places no model: write `model` beside it\n"
+                + at + "prefab `hut`: `scene` holds the name of one of the model's scenes, written as a string, and it is `2`");
+}
+
+// What `checkPrefab` refuses of `entity`, whose family's components `held` names, separated by spaces.
+unsafe fn string checked(const ref string prefabs, const ref string entity, const ref string held, bool placing) {
+    LoadRefusals no = LoadRefusals.make();
+    Content c = contentOf(low: prefabs, high: "", zone: "", no: no);
+    AssetTable table = files();
+    if (placing) { PlacedParts parts = c.placeModels(files: table, no: no); }
+    DynamicArray<string> keys = DynamicArray.empty();
+    foreach (string k in held.split(separator: " ")) { keys.add(item: give k); }
+    c.checkPrefab(prefab: entity, spellings: keys, no: no);
+    string all = "";
+    foreach (const ref string l in no.lines().iterConst()) { all = all + (all.isEmpty() ? "" : "\n") + l; }
+    return all;
+}
+
+unsafe fn void familyCases(ref Tally t) {
+    string house = "\"house\": {\"model\": \"models/house.glb\", \"scene\": \"Day\", \"children\": {\"door\": {}, \"lamp\": {}, \"wall#1\": {\"Mesh\": null}}}";
+    equal(t: t, name: "a placed model's family: `model` and `scene` are the entity's own keys",
+          got: checked(prefabs: house, entity: "house", held: "WorldTransform kyoten::world::WorldTransform", placing: true), want: "");
+    equal(t: t, name: "a placed model's family: a build that placed none refuses one, as a mod's",
+          got: checked(prefabs: house, entity: "house", held: "WorldTransform kyoten::world::WorldTransform", placing: false),
+          want: "content/a.records.json: prefab `house` places `models/house.glb` whole, and this build places none, since none of its own records did as it was built: place a model in its records, and build it again");
+    equal(t: t, name: "a placed model's family: a part that draws in this build and in its file",
+          got: checked(prefabs: house, entity: "house/door", held: "RelativeTransform kyoten::world::RelativeTransform Mesh kyoten::frame::Mesh", placing: true), want: "");
+    equal(t: t, name: "a placed model's family: a part that draws in this build and not in its file, as a mod's may",
+          got: checked(prefabs: house, entity: "house/lamp", held: "RelativeTransform kyoten::world::RelativeTransform Mesh kyoten::frame::Mesh", placing: true),
+          want: "content/a.records.json: child `house/lamp` draws a mesh in this build, and `models/house.glb` gives it none: a build decides what each entity holds, so build it again with this file");
+    equal(t: t, name: "a placed model's family: a part that draws in its file and not in this build",
+          got: checked(prefabs: house, entity: "house/door", held: "RelativeTransform kyoten::world::RelativeTransform", placing: true),
+          want: "content/a.records.json: child `house/door` draws no mesh in this build, and `models/house.glb` gives it one: a build decides what each entity holds, so build it again with this file");
+    equal(t: t, name: "a placed model's family: a part whose mesh its records drop",
+          got: checked(prefabs: house, entity: "house/wall#1", held: "RelativeTransform kyoten::world::RelativeTransform", placing: true), want: "");
+    equal(t: t, name: "a placed model's family: a mesh its records write stands where its file gives none",
+          got: checked(prefabs: "\"house\": {\"model\": \"models/house.glb\", \"children\": {\"lamp\": {\"Mesh\": {\"shape\": \"Box\"}}}}", entity: "house/lamp",
+                       held: "RelativeTransform kyoten::world::RelativeTransform Mesh kyoten::frame::Mesh", placing: true), want: "");
+}
+
+// Each placement of these: its placed name, the prefab it is made from, its model and its scene, and its parts; then what
+// was refused.
+unsafe fn string placed(const ref string zone) {
+    LoadRefusals no = LoadRefusals.make();
+    Content c = contentOf(low: "\"house\": {\"model\": \"models/barn.glb\"}", high: "", zone: zone, no: no);
+    AssetTable table = files();
+    PlacedParts parts = c.placeModels(files: table, no: no);
+    string all = "";
+    foreach (const ref Placement p in c.placements().iterConst()) {
+        all = all + (all.isEmpty() ? "" : "\n") + p.placed() + " " + p.prefab() + " " + p.model() + " " + p.scene() + " | "
+            + (parts.has(root: p.tree()) ? shown(p: parts.of(root: p.tree())) : "none");
+    }
+    foreach (const ref string l in no.lines().iterConst()) { all = all + (all.isEmpty() ? "" : "\n") + l; }
+    return all;
+}
+
+unsafe fn void placementCases(ref Tally t) {
+    string at = "content/scenes/yard/zone.0.0.records.json: ";
+    equal(t: t, name: "a placement of a model: its parts are under it, with no prefab written",
+          got: placed(zone: "\"a\": {\"model\": \"models/house.glb\", \"scene\": \"Night\"}, \"b\": {\"model\": \"models/bulb.glb\"}, \"c\": {\"prefab\": \"house\"}"),
+          want: "a placedModel models/house.glb Night | 0: 8^-1*0\nb placedModel models/bulb.glb  | 0: 12^-1*0 13^0*0\nc house   | 0: 9^-1 10^0*0 11^-1*0");
+    equal(t: t, name: "a placement of a model: beside a prefab, neither, and a scene with no model are refused",
+          got: placed(zone: "\"a\": {\"model\": \"models/house.glb\", \"prefab\": \"house\"}, \"b\": {}, \"c\": {\"prefab\": \"house\", \"scene\": \"Night\"}, \"d\": {\"model\": \"\"}"),
+          want: at + "placement `a` names prefab `house` and model `models/house.glb`, and places one or the other: write the prefab alone, whose own `model` may name the file, or the model alone\n"
+                + at + "placement `b` names nothing to place: write `prefab`, one of the content's, or `model`, a model's path inside the content folder\n"
+                + at + "placement `c`: `scene` names one of a model's scenes, and it places no model: write `model` beside it\n"
+                + at + "placement `d`: `model` is an empty path, which names no file: write the path of a model inside the content folder (\"models/house.glb\")");
+    equal(t: t, name: "a placement of a model: a file, a path or a scene that is not one is refused",
+          got: placed(zone: "\"a\": {\"model\": \"models/hut.glb\"}, \"b\": {\"model\": \"../house.glb\"}, \"c\": {\"model\": \"models/barn.glb\", \"scene\": \"Dusk\"}"),
+          want: "a placedModel models/hut.glb  | none\nb placedModel ../house.glb  | none\nc placedModel models/barn.glb Dusk | none\n"
+                + at + "placement `a`: `model` names `models/hut.glb`, which the asset manifest does not list: run `kyoten generate`\n"
+                + at + "placement `b`: `model` names `../house.glb`, which has a `.` or `..` folder: write the path itself\n"
+                + at + "placement `c`: `scene` names `Dusk`, which `models/barn.glb` does not hold: its scene is `#1`");
+}
+
+// What the world makes a listed part from: how deep it is below its entity, and the mesh its file has it draw; and the
+// prefab a placement of a model is made from.
+unsafe fn void madeCases(ref Tally t) {
+    LoadRefusals no = LoadRefusals.make();
+    Content c = contentOf(low: "\"house\": {\"model\": \"models/house.glb\"}", high: "", zone: "\"a\": {\"model\": \"models/bulb.glb\"}", no: no);
+    AssetTable table = files();
+    PlacedParts parts = c.placeModels(files: table, no: no);
+    string deep = "";
+    borrow parts.of(root: "house") as p {
+        for (isize i = 0; i < p.length(); i = i + 1) { int32 d = p.depthAt(part: i); deep = deep + "${d}"; }
+        equal(t: t, name: "a listed part: how deep it is below its entity", got: deep, want: "1211121");
+        string drawn = match (partMesh(parts: p, part: 1).source) {
+            case Model(model: m, mesh: at): m.slot() == p.slotAt(part: 1) && at == 1 ? "its file's second" : "another";
+            case Shape(shape: s): "a shape";
+        };
+        equal(t: t, name: "a listed part: the mesh its file has it draw", got: drawn, want: "its file's second");
+    }
+    DynamicArray<string> keys = DynamicArray.empty();
+    keys.add(item: "kyoten::world::WorldTransform");
+    isize trees = c.subtreesOf(prefab: "placedModel", spellings: keys, no: no).length();
+    string held = trees == 1 && c.hasEntity(entity: "placedModel") && !no.any() ? c.fileOf(prefab: "placedModel") : no.message();
+    equal(t: t, name: "a placement of a model: the prefab it is made from is the content's, as the placement's file's",
+          got: held, want: "content/scenes/yard/zone.0.0.records.json");
+    Content none = contentOf(low: "\"house\": {\"model\": \"models/house.glb\"}", high: "", zone: "\"a\": {\"prefab\": \"house\"}", no: no);
+    t.verdict(name: "a placement of a model: with none, the content holds no such prefab", why: none.hasEntity(entity: "placedModel") ? "it does" : "");
+}
+
+// What is refused of trees with parts where the build made none, `built` the entities it did.
+unsafe fn string placedOver(const ref string low, const ref string high, const ref string zone, const ref string built) {
+    LoadRefusals no = LoadRefusals.make();
+    Content c = contentOf(low: low, high: high, zone: zone, no: no);
+    AssetTable table = files();
+    PlacedParts parts = c.placeModels(files: table, no: no);
+    DynamicArray<string> made = DynamicArray.empty();
+    foreach (string e in built.split(separator: " ")) { made.add(item: give e); }
+    c.checkPlaces(parts: parts, built: made, no: no);
+    return no.message();
+}
+
+unsafe fn void builtCases(ref Tally t) {
+    string low = "\"house\": {\"model\": \"models/house.glb\", \"children\": {\"door\": {}, \"flag\": {\"new\": true}}}, \"crate\": {}";
+    string over = "\"house\": {\"children\": {\"flag\": {\"model\": \"models/bulb.glb\"}}}, \"crate\": {\"model\": \"models/bulb.glb\"}";
+    string zone = "\"a\": {\"prefab\": \"crate\"}, \"b\": {\"model\": \"models/bulb.glb\"}";
+    equal(t: t, name: "a model a build placed: nothing is refused of what it made parts under",
+          got: placedOver(low: low, high: "", zone: zone, built: "house house/door placedModel"), want: "");
+    string tail = " whole, and placed no model as this game was built, which decides where one may be: place a model there in its records, and build it again";
+    equal(t: t, name: "a model placed where the build placed none, by a mod's records: refused, an entity's and a placement's",
+          got: placedOver(low: low, high: over, zone: zone, built: "house house/door"),
+          want: "mod/a.records.json: prefab `crate` places `models/bulb.glb`" + tail + "\nmod/a.records.json: child `house/flag` places `models/bulb.glb`" + tail
+                + "\ncontent/scenes/yard/zone.0.0.records.json: placement `b` places `models/bulb.glb`" + tail);
+    LoadRefusals no = LoadRefusals.make();
+    Content c = contentOf(low: low, high: "", zone: "", no: no);
+    bool before = c.hangsParts(entity: "house");
+    AssetTable table = files();
+    PlacedParts parts = c.placeModels(files: table, no: no);
+    bool all = !before && c.hangsParts(entity: "house") && c.hangsParts(entity: "house/door") && !c.hangsParts(entity: "house/flag")
+        && !c.hangsParts(entity: "crate");
+    t.verdict(name: "a model placed whole: parts may hang under what places it and under each part, once the files are read", why: all ? "" : "one differs");
+}
+
+// Each model these name to place, with what a refusal of it says and where.
+unsafe fn string namedBy(const ref string prefabs, const ref string zone) {
+    LoadRefusals no = LoadRefusals.make();
+    Content c = contentOf(low: prefabs, high: "", zone: zone, no: no);
+    string all = "";
+    foreach (const ref LiftedName m in c.modelsNamed().iterConst()) {
+        all = all + (all.isEmpty() ? "" : "\n") + m.file() + ": " + m.said() + " names " + m.name();
+    }
+    return all;
+}
+
+unsafe fn void namedCases(ref Tally t) {
+    string at = "content/a.records.json: ";
+    equal(t: t, name: "the models a build reads: each entity's own and each placement's, one taken from a base left to the base",
+          got: namedBy(prefabs: "\"house\": {\"model\": \"models/house.glb\"}, \"shed\": {\"from\": \"house\"}, \"street\": {\"children\": {\"a\": {\"from\": \"house\"}, \"b\": {\"model\": \"models/bulb.glb\"}}}",
+                       zone: "\"p\": {\"model\": \"models/barn.glb\"}, \"q\": {\"prefab\": \"house\"}"),
+          want: at + "prefab `house`: `model` names models/house.glb\n" + at + "child `street/b`: `model` names models/bulb.glb\n"
+                + "content/scenes/yard/zone.0.0.records.json: placement `p`: `model` names models/barn.glb");
+    equal(t: t, name: "the models a build reads: one whose path is none is left to be refused",
+          got: namedBy(prefabs: "\"a\": {\"model\": \"\"}, \"b\": {\"model\": 3}, \"c\": {\"model\": \"/house.glb\"}, \"d\": {\"scene\": \"Night\"}", zone: ""),
+          want: "");
+}
+
+unsafe fn void placedModelTests(ref Tally t) {
+    namedCases(t: t);
+    madeCases(t: t);
+    builtCases(t: t);
+    treeCases(t: t);
+    laidCases(t: t);
+    refusedCases(t: t);
+    familyCases(t: t);
+    placementCases(t: t);
+}

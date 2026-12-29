@@ -358,6 +358,7 @@ type resource LiftedSource {
     MeshShape shapeValue;
     LiftedName modelName;
     LiftedName meshName;
+    int32 placeInFile = -1;
 
     // No layer writes it.
     public ctor none() {
@@ -385,6 +386,14 @@ type resource LiftedSource {
         this.modelName = give model;
         this.meshName = give mesh;
     }
+    // The mesh at `place` of a model's file, as the file itself says one of its parts draws.
+    public ctor ofPlace(LiftedName model, int32 place) {
+        this.written = true;
+        this.shapeValue = MeshShape::Box;
+        this.modelName = give model;
+        this.meshName = LiftedName.none();
+        this.placeInFile = place;
+    }
 
     // Whether no layer writes it.
     public const fn bool isNone() { return !this.written; }
@@ -394,6 +403,8 @@ type resource LiftedSource {
     // The model's path, as `model` was written, and the mesh's name, as `mesh` was; each none for a shape.
     public const fn const ref LiftedName model() { return this.modelName; }
     public const fn const ref LiftedName mesh() { return this.meshName; }
+    // The mesh's place in its file, where the file itself says it, else -1.
+    public const fn int32 place() { return this.placeInFile; }
 }
 
 // `value` read as a shape's name, through kama's own reader, so a name no shape has is refused in its words: none, with
@@ -404,6 +415,19 @@ fn Optional<MeshShape> shapeNamed(const ref JsonValue value, ref string why) {
         case Ok(value: s): { return Optional::Some(value: s); }
         case Err(error: e): { why = e.message(); return Optional::None; }
     };
+}
+
+// The mesh a part of a placed model draws, as its file says it (`PlacedEntity.treeOf`): the file's path, and the mesh's
+// place in it.
+fn LiftedSource partMeshOf(const ref Subtree tree, const ref string component) {
+    Optional<JsonValue> model = tree.tree().get(key: "model");
+    Optional<JsonValue> mesh = tree.tree().get(key: "mesh");
+    string path = match (model) { case Some(value: v): match (v) { case String(value: s): copy s; case _: ""; }; case None: ""; };
+    Optional<int64> at = match (mesh) { case Some(value: v): match (v) { case Number(value: n): n.asInt64(); case _: Optional::None; }; case None: Optional::None; };
+    int64 place = match (at) { case Some(value: n): n; case None: 0; };
+    string said = tree.subject() + ", `" + component + "`: `model`";
+    return LiftedSource.ofPlace(model: LiftedName.of(name: give path, file: copy tree.file(), subject: copy tree.subject(), said: give said),
+                                place: cast<int32>(place));
 }
 
 // A model's mesh as one layer writes it, `model` its file's path and `mesh` the name of one of its meshes, `said` naming the
@@ -463,6 +487,15 @@ unsafe fn LiftedSource liftMeshSource(ref DynamicArray<Subtree> trees, const ref
     LiftedSource lifted = LiftedSource.none();
     isize i = 0;
     while (i < trees.length()) {
+        // What a model's own file says one of its parts draws: its mesh by its place, which no record writes.
+        if (trees[i].isPart()) {
+            lifted = partMeshOf(tree: trees[i], component: component);
+            string partFile = copy trees[i].file();
+            string part = copy trees[i].subject();
+            trees[i] = Subtree.ofPart(file: give partFile, subject: give part, tree: JsonValue::Object(members: OrderedMap.empty()));
+            i = i + 1;
+            continue;
+        }
         Optional<JsonValue> shape = trees[i].tree().get(key: "shape");
         Optional<JsonValue> model = trees[i].tree().get(key: "model");
         Optional<JsonValue> mesh = trees[i].tree().get(key: "mesh");

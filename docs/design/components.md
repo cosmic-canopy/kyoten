@@ -2339,9 +2339,11 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
       layer means.
     - **A component is spelled by its bare name or its full path,** both accepted. The generated half hands the loader
       each component's spellings.
-    - **A placement is read whole, not merged,** so a missing `prefab` is named. A zone file's placements are read one
-      by one, so one refusal keeps the rest:
-      ``content/scenes/hello/zone.0.0.records.json: placement `e`: missing field `prefab` ``.
+    - **A placement is read whole, not merged,** so one that names nothing to place is refused, saying the two ways to.
+      A zone file's placements are read one by one, so one refusal keeps the rest:
+      ``content/scenes/hello/zone.0.0.records.json: placement `e` names nothing to place: write `prefab`, one of the
+      content's, or `model`, a model's path inside the content folder`` (a missing `prefab` until `model` was built,
+      2026-12-28).
     - **Only what is built is accepted:** the zone at the origin (`zone.0.0`), the layer `main`, and no layer groups;
       the rest is refused, naming KYR-61. `scene.records.json` is not read yet; its layers and limits come with that
       row.

@@ -101,7 +101,7 @@ type resource ModelParts implements Copyable<This>(bare: copy) {
         for (isize i = 0; i < this.length(); i = i + 1) { made.add(item: ""); }
         DynamicArray<DynamicArray<isize>> lists = this.childLists();
         foreach (const ref DynamicArray<isize> siblings in lists.iterConst()) {
-            DynamicArray<string> names = writtenNames(names: this.namesOf(parts: siblings), inPath: true);
+            DynamicArray<string> names = this.writtenOf(parts: siblings);
             for (isize k = 0; k < siblings.length(); k = k + 1) { made[siblings[k]] = copy names[k]; }
         }
         return made;
@@ -119,6 +119,11 @@ type resource ModelParts implements Copyable<This>(bare: copy) {
         DynamicArray<string> names = DynamicArray.empty();
         foreach (isize p in parts) { names.add(item: copy this.nameList[p]); }
         return names;
+    }
+
+    // `parts`, siblings, each as a record writes it, "" for one no record can name.
+    public const fn DynamicArray<string> writtenOf(const ref DynamicArray<isize> parts) {
+        return writtenNames(names: this.namesOf(parts: parts), inPath: true);
     }
 
     // The part `written` names under `parent`, -1 for those the scene holds itself: None where it names none, `why` then

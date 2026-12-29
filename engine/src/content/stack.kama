@@ -11,6 +11,10 @@
 // - **A child a record adds to something it builds on says it is new,** `"new": true` (components § Decided, 2026-12-28,
 //   question 57): over a base, a nested prefab or a lower layer, a child with no mark lays over one that is there. Each
 //   is held to what is there once every record is read (`checkChildren`), since a base may be read after its variant.
+// - **A model a record places whole** (components § Decided, 2026-12-19, question 1, and 2026-12-28, questions 53 to 57)
+//   gives the entity naming it, `"model": "models/house.glb"`, its file's parts as children already there. A record names
+//   one as it names a child, and the part is then an entity whose trees start from what the file says of it. What the
+//   file holds is read after the records, so each child under a model is held to it by `placeModels`.
 // - **The app record is laid over layer by layer, field by field:** the engine's content sets the window's size, and a
 //   game's record its title and whatever of the size it changes.
 // - **The input record is laid over layer by layer, part by part** (design/input.md § Decided, 2026-11-23): the
@@ -32,12 +36,15 @@
 // - **Every refusal names its file and the fix, and one read names them all.** What a refusal drops is left out, and
 //   the rest is kept.
 
-import { std::collections::DynamicArray, std::collections::SortedMap, std::io::IoError, std::memory::Owned,
+import { std::collections::DynamicArray, std::collections::SortedMap, std::collections::OrderedMap, std::io::IoError, std::memory::Owned,
          std::serialization::text::json::JsonValue, kyoten::records::BindingRecord, kyoten::records::InputRecord,
          kyoten::records::SceneRecord, kyoten::frame::FileReader, kyoten::frame::Appears, ContentSource, ContentFile,
-         ZoneFile, PlacementRecord, NamedRecords, subtreeText, mergeText, readTree };
+         ZoneFile, PlacementRecord, NamedRecords, subtreeText, mergeText, readTree, assetPathRefusal, listedUpTo, LiftedName, ModelScenes,
+         PartsSource, PartsUnder, PlacedEntity, SiblingNames, TreeParts, PlacedParts, ModelSaid, relativeTransformPath, worldTransformPath,
+         meshPath, placedModelName };
 
-export { LoadRefusals, LayerStack, Subtree, Placement, Content, readContent, readScene, addPrefab, addSounds, nextSoundLayer, notMainLayer,
+export { LoadRefusals, LayerStack, Subtree, Placement, Content, readContent, readScene, addPrefab, addPlacedModel, addSounds,
+         nextSoundLayer, notMainLayer,
          appearsProblem, componentList, listed, subjectOf, parentOf, rootOf };
 
 // What a read refused, each as `<file>: <what>`. A line already there is not added again, so a refusal met once per
@@ -103,28 +110,39 @@ type resource Subtree {
     string fileName = "";
     string subjectText = "";
     JsonValue treeValue = JsonValue::Null;
+    bool partSet = false;
 
     public ctor of(string file, string subject, JsonValue tree) {
         this.fileName = give file;
         this.subjectText = give subject;
         this.treeValue = give tree;
     }
+    // What a placed model's file says of one of its parts, which no record wrote.
+    public ctor ofPart(string file, string subject, JsonValue tree) {
+        this.fileName = give file;
+        this.subjectText = give subject;
+        this.treeValue = give tree;
+        this.partSet = true;
+    }
 
     public const fn const ref string file() { return this.fileName; }
     public const fn const ref string subject() { return this.subjectText; }
     public const fn const ref JsonValue tree() { return this.treeValue; }
+    public const fn bool isPart() { return this.partSet; }
 }
 
 // One placement of the first scene: its zone file, its placed name, its prefab, and its values by component key, each
-// layer's in order.
+// layer's in order. One placing a model names it in its prefab's place, and is made from `placedModel`.
 type resource Placement {
     string fileName = "";
     string placedName = "";
     string prefabName = "";
+    string modelPath = "";
+    string modelScene = "";
     Optional<Appears> appearsSet = Optional::None;
     SortedMap<string, DynamicArray<Subtree>> valueTrees = SortedMap.empty();
 
-    friend fillScene[fileName, prefabName, appearsSet, valueTrees];
+    friend fillScene[fileName, prefabName, modelPath, modelScene, appearsSet, valueTrees];
 
     public ctor of(string file, string placed, string prefab) {
         this.fileName = give file;
@@ -135,6 +153,13 @@ type resource Placement {
     public const fn const ref string file() { return this.fileName; }
     public const fn const ref string placed() { return this.placedName; }
     public const fn const ref string prefab() { return this.prefabName; }
+    // The model it places, by its path, and the scene it names of it: each "" for none.
+    public const fn const ref string model() { return this.modelPath; }
+    public const fn const ref string scene() { return this.modelScene; }
+    // What the tree it makes is kept under among the placed models' (`PlacedParts`): its prefab, or its model and scene.
+    public const fn string tree() {
+        return this.modelPath.isEmpty() ? copy this.prefabName : this.modelPath + " " + this.modelScene;
+    }
     // How it says it appears as its files arrive, the highest layer's that says, or None, its prefab's then.
     public const fn Optional<Appears> appears() { return this.appearsSet; }
 
@@ -193,11 +218,18 @@ type resource Content {
     DynamicArray<Subtree> worldValues = DynamicArray.empty();
     NamedRecords soundSet = NamedRecords.of(kind: "sound");
     NamedRecords busSet = NamedRecords.of(kind: "bus");
+    // Whether a record places a model whole; whether `placeModels` has read what those hold; what each entity is of them;
+    // and, while it reads them, the names of the parts under each.
+    bool placing = false;
+    bool modelsRead = false;
+    SortedMap<string, PlacedEntity> placedEntities = SortedMap.empty();
+    DynamicArray<SiblingNames> siblings = DynamicArray.empty();
 
     friend addSounds[soundSet, busSet];
     friend nextSoundLayer[soundSet, busSet];
     friend readContent[titleSet, widthSet, heightSet, assetHostSet, assetTriesSet, assetApartSet, bindingsSet, inputSet, startSet, startFileSet, worldKeys, worldValues];
     friend addPrefab[prefabTrees, addChildren];
+    friend addPlacedModel[prefabTrees];
     friend fillScene[sceneName, placementList, zoneSizeSet, layerAppearsSet];
 
     public ctor make() { }
@@ -327,6 +359,7 @@ type resource Content {
     // declares `path`, its lowest: a higher layer lays its values over a lower one's and drops none of its children.
     // The tree is `path`'s newest, the layers below it already read.
     fn void addChildren(const ref string path, const ref JsonValue tree, const ref string file, ref LoadRefusals no) {
+        if (tree.has(key: "model") || tree.has(key: "scene")) { this.placing = true; }
         Optional<JsonValue> kids = tree.get(key: "children");
         match (give kids) {
             case Some(value: k): {
@@ -581,7 +614,8 @@ type resource Content {
     // Refuse each child a record writes that is not what it says (components § Decided, 2026-12-28, question 57): one
     // with no mark, or a `null`, that is not there; one that says it is `new` whose name is taken, or that nothing is
     // underneath, where each child is new; and a mark on a prefab, or other than `true`. A pass of its own, once every
-    // record is read: `readContent`'s end, and the `kyoten` tool's as it reads the same records.
+    // record is read: `readContent`'s end, and the `kyoten` tool's as it reads the same records. The children of an entity
+    // under a model are `placeModels`'s to hold, once the model's parts are known.
     public const fn void checkChildren(ref LoadRefusals no) {
         // The children refused: nothing below one is refused for the same mistake.
         DynamicArray<string> wrong = DynamicArray.empty();
@@ -592,18 +626,21 @@ type resource Content {
                     no.add(where: layer.file(), what: "prefab `${p}` says it is new, which only a child added to something says: leave `new` out");
                 }
             }
-            this.checkChildrenOf(entity: p, wrong: wrong, no: no);
+            if (!this.underModel(entity: p)) { this.checkChildrenOf(entity: p, wrong: wrong, no: no); }
         }
         // Sorted by path, so a child is met before its own children.
-        foreach (string c in this.childTrees) { this.checkChildrenOf(entity: c, wrong: wrong, no: no); }
+        foreach (string c in this.childTrees) {
+            if (!this.underModel(entity: c)) { this.checkChildrenOf(entity: c, wrong: wrong, no: no); }
+        }
     }
 
     // One entity's children, layer by layer, each held to what that layer's author had underneath: the children of what
-    // the entity starts from, as this layer and the ones below it write its `from`, and the lower layers' own.
+    // the entity starts from, as this layer and the ones below it write its `from`; the parts of a placed model under it;
+    // and the lower layers' own.
     const fn void checkChildrenOf(const ref string entity, ref DynamicArray<string> wrong, ref LoadRefusals no) {
         string above = copy entity;
         while (!above.isEmpty()) {
-            if (wrong.contains(item: above)) { return; }
+            if (wrong.contains(item: above) || this.isLost(entity: above)) { return; }
             above = parentOf(path: above);
         }
         // Each child the lower layers write, with its file; those the declaring layer drops; and that layer's file.
@@ -642,6 +679,16 @@ type resource Content {
                     there.put(key: copy n, value: under + " (" + this.fileOf(prefab: origin + "/" + n) + ")");
                 }
             }
+            DynamicArray<int32> parts = this.partNamesUnder(entity: entity, layers: i);
+            foreach (int32 l in parts) {
+                string from = "`" + this.siblings[cast<isize>(l)].file() + "`";
+                DynamicArray<string> held = this.siblings[cast<isize>(l)].names();
+                foreach (const ref string n in held.iterConst()) {
+                    if (droppedNames.contains(item: n) || there.contains(key: n)) { continue; }
+                    there.put(key: copy n, value: copy from);
+                }
+                if (!under.contains(substring: from)) { under = under.isEmpty() ? copy from : under + " and " + from; }
+            }
             // The files the lower layers' children are in, or with none there, the one that declares the entity.
             DynamicArray<string> files = DynamicArray.empty();
             foreach (string n in own) {
@@ -658,7 +705,7 @@ type resource Content {
             }
             DynamicArray<string> thereNames = DynamicArray.empty();
             foreach (string n in there) { thereNames.add(item: give n); }
-            string has = "`" + entity + "` " + (thereNames.length() == 0 ? "has no children" : "has " + listed(items: thereNames)) + " from " + under;
+            string has = "`" + entity + "` " + (thereNames.length() == 0 ? "has no children" : "has " + listedUpTo(items: thereNames, most: 40)) + " from " + under;
 
             foreach (const ref string n in names.iterConst()) {
                 string child = entity + "/" + n;
@@ -671,7 +718,11 @@ type resource Content {
                     if (!declared.isEmpty()) { continue; }
                     if (there.contains(key: n)) { droppedNames.add(item: copy n); }
                     else if (under.isEmpty()) { no.add(where: file, what: "child `${child}` is not there to drop with `null`: `${entity}` starts from nothing"); }
-                    else { no.add(where: file, what: "child `${child}` is not there to drop with `null`: ${has}"); }
+                    else {
+                        string near = this.nearly(parts: parts, written: n);
+                        string what = near.isEmpty() ? copy has : copy near;
+                        no.add(where: file, what: "child `${child}` is not there to drop with `null`: ${what}");
+                    }
                     continue;
                 }
                 if (!shaped) { continue; }
@@ -689,7 +740,9 @@ type resource Content {
                     why = "child `${child}` says it is new, and `${entity}` has a `${n}` already, from ${from}: leave `new` out to lay over that one, or give this one another name";
                 } else if (!marked && !under.isEmpty() && !there.contains(key: n)) {
                     string either = thereNames.length() == 0 ? "" : "one of those, or ";
-                    why = "child `${child}` is not there to lay over: ${has}, so write ${either}`\"new\": true` on it for a child of its own";
+                    string near = this.nearly(parts: parts, written: n);
+                    string what = near.isEmpty() ? has + ", so write " + either + "`\"new\": true` on it for a child of its own" : copy near;
+                    why = "child `${child}` is not there to lay over: ${what}";
                 }
                 if (why.isEmpty()) { own.put(key: copy n, value: copy file); }
                 else {
@@ -702,12 +755,23 @@ type resource Content {
     }
 
     // Every subtree that sets one component of an entity, a prefab or a child by its path, by any of its spellings, in
-    // the order they are laid: the chain's base first, and each entity's layers lowest first. A `null` is a variant
+    // the order they are laid: what its file says of a placed model's part, then the chain's base first, and each entity's
+    // layers lowest first. A `null` is a variant
     // dropping the component, so a variant further down that adds it again starts from its code's values, none laid
     // before the drop.
     public const fn DynamicArray<Subtree> subtreesOf(const ref string prefab, const ref DynamicArray<string> spellings,
                                                      ref LoadRefusals no) {
         DynamicArray<Subtree> made = DynamicArray.empty();
+        if (this.placedEntities.contains(key: prefab)) {
+            string part = "part `" + leafOf(path: prefab) + "` of `" + this.placedEntities.getRef(key: prefab).file() + "`";
+            foreach (const ref string s in spellings.iterConst()) {
+                Optional<JsonValue> given = this.placedEntities.getRef(key: prefab).treeOf(path: s);
+                match (give given) {
+                    case Some(value: v): { made.add(item: Subtree.ofPart(file: this.fileOf(prefab: prefab), subject: copy part, tree: give v)); }
+                    case None: { }
+                };
+            }
+        }
         DynamicArray<string> chain = this.chainOf(prefab: prefab, no: no);
         foreach (const ref string p in chain.iterConst()) {
             foreach (const ref Subtree layer in this.treesOf(entity: p).iterConst()) {
@@ -729,8 +793,10 @@ type resource Content {
 
     // Refuse what an entity's keys say that its family cannot hold: a key naming none of its components (whose
     // spellings the generated half hands in), a layer other than `main`, an `appears` on a child or naming none of the
-    // three (`appearsProblem`), and a `null` on a component it has. `from`, `new`, `layer`, `appears`, `note` and
-    // `children` are an entity's own keys, and what `new` says is `checkChildren`'s. A `null` in the layer that declares
+    // three (`appearsProblem`), a model where this build places none, and a `null` on a component it has. `from`, `new`,
+    // `model`, `scene`, `layer`, `appears`, `note` and `children` are an entity's own keys, and what `new` says is
+    // `checkChildren`'s. A placed model's part whose file gives it a mesh where its family holds none, or none where it
+    // holds one, as a file laid over the build's may, is refused too. A `null` in the layer that declares
     // the entity, its lowest, on a component its family does not hold is a variant's drop, which the build resolved and
     // built the family without; a higher layer's `null` is refused, as the generator refuses one in a game's own layers.
     // A higher layer's `null` for a child is refused as it is read (`addChildren`).
@@ -739,6 +805,7 @@ type resource Content {
         string subject = subjectOf(path: prefab);
         string kind = parentOf(path: prefab).isEmpty() ? "prefab" : "child";
         string declared = "";
+        this.checkPartMesh(entity: prefab, holds: spellings.contains(item: meshPath()), no: no);
         foreach (const ref Subtree layer in this.treesOf(entity: prefab).iterConst()) {
             bool gone = match (layer.tree()) { case Null: true; case _: false; };
             if (gone) { continue; }
@@ -751,6 +818,13 @@ type resource Content {
                         Optional<JsonValue> v = layer.tree().get(key: k);
                         JsonValue value = match (give v) { case Some(value: j): give j; case None: JsonValue::Null; };
                         if (k == "children") { continue; }
+                        if (k == "model" || k == "scene") {
+                            if (k == "model" && !this.modelsRead) {
+                                string named = match (value) { case String(value: s): copy s; case _: subtreeText(of: value); };
+                                no.add(where: layer.file(), what: noModelsPlaced(subject: subject, model: named));
+                            }
+                            continue;
+                        }
                         if (k == "layer") {
                             string named = match (value) { case String(value: s): copy s; case _: subtreeText(of: value); };
                             if (named != "main") {
@@ -782,6 +856,449 @@ type resource Content {
             };
         }
     }
+
+    // What an entity's records say it places of a model, laid as its components are: its chain's base first, its own lowest
+    // `layers` layers last.
+    const fn ModelSaid modelNamedBy(const ref string entity, isize layers) {
+        ModelSaid said = ModelSaid.none();
+        if (!this.placing) { return said; }
+        LoadRefusals quiet = LoadRefusals.make();
+        DynamicArray<string> chain = this.chainOf(prefab: entity, no: quiet);
+        foreach (const ref string p in chain.iterConst()) {
+            bool own = p == entity;
+            isize n = own ? layers : this.treesOf(entity: p).length();
+            for (isize i = 0; i < n; i = i + 1) {
+                said.lay(tree: this.treesOf(entity: p)[i].tree(), file: this.treesOf(entity: p)[i].file(), own: own);
+            }
+        }
+        return said;
+    }
+    // Whether an entity places a model whole, its own records saying so or those it starts from.
+    public const fn bool saysModel(const ref string entity) {
+        return this.modelNamedBy(entity: entity, layers: this.treesOf(entity: entity).length()).any();
+    }
+
+    // Each model the records place whole, an entity's or a placement's, once for each that names it, with what a refusal
+    // calls it: what the build reads before `placeModels` holds the records to what it read. One whose path is none is left
+    // out, for `placeModels` to refuse; and so is one a variant takes from its base, which the base names.
+    public const fn DynamicArray<LiftedName> modelsNamed() {
+        DynamicArray<LiftedName> made = DynamicArray.empty();
+        if (this.placing) {
+            LoadRefusals quiet = LoadRefusals.make();
+            DynamicArray<string> entities = this.entityNames(no: quiet);
+            foreach (const ref string e in entities.iterConst()) {
+                ModelSaid said = this.modelNamedBy(entity: e, layers: this.treesOf(entity: e).length());
+                if (!said.any() || !said.isOwn()) { continue; }
+                addNamed(said: said, subject: subjectOf(path: e), into: made);
+            }
+        }
+        foreach (const ref Placement p in this.placementList.iterConst()) {
+            if (p.model().isEmpty()) { continue; }
+            addNamed(said: ModelSaid.ofPlacement(model: p.model(), scene: p.scene(), file: p.file()),
+                     subject: "placement `" + p.placed() + "`", into: made);
+        }
+        return made;
+    }
+
+    // Whether an entity's parts may be a model's that no record names: it places one, or is a part of one. Known once
+    // `placeModels` has read them.
+    public const fn bool hangsParts(const ref string entity) {
+        return this.placedEntities.contains(key: entity) && this.placedEntities.getRef(key: entity).under().length() > 0;
+    }
+
+    // Refuse a tree with parts to make under an entity the build made none under, `built` naming those it did, by their
+    // paths: a model a mod's records place where the game's own place none, which this build has no code to make.
+    public const fn void checkPlaces(const ref PlacedParts parts, const ref DynamicArray<string> built, ref LoadRefusals no) {
+        foreach (string p in this.prefabTrees) {
+            if (!parts.has(root: p)) { continue; }
+            LoadRefusals quiet = LoadRefusals.make();
+            DynamicArray<string> entities = this.entitiesOf(prefab: p, no: quiet);
+            for (isize e = 0; e < entities.length(); e = e + 1) {
+                if (parts.of(root: p).firstOf(entity: e) == parts.of(root: p).endOf(entity: e) || built.contains(item: entities[e])) { continue; }
+                no.add(where: this.fileOf(prefab: entities[e]), what: noModelPlacedHere(subject: subjectOf(path: entities[e]),
+                                                                                       model: this.modelNamedBy(entity: entities[e], layers: this.treesOf(entity: entities[e]).length()).path()));
+            }
+        }
+        if (built.contains(item: placedModelName())) { return; }
+        foreach (const ref Placement p in this.placementList.iterConst()) {
+            if (p.model().isEmpty()) { continue; }
+            no.add(where: p.file(), what: noModelPlacedHere(subject: "placement `" + p.placed() + "`", model: p.model()));
+        }
+    }
+
+    // Whether an entity places a model or is below one that does, so its children may be the model's parts.
+    const fn bool underModel(const ref string entity) {
+        if (!this.placing) { return false; }
+        string at = copy entity;
+        while (!at.isEmpty()) {
+            if (this.saysModel(entity: at)) { return true; }
+            at = parentOf(path: at);
+        }
+        return false;
+    }
+
+    // Whether a child's records say it is a part of a model placed above it: it is not new, a model's parts were under its
+    // parent where it was first written, and what its parent starts from has no child of its name that is none.
+    public const fn bool saysPart(const ref string child) {
+        if (!this.placing) { return false; }
+        DynamicArray<string> seen = DynamicArray.empty();
+        string at = copy child;
+        while (true) {
+            string parent = parentOf(path: at);
+            if (parent.isEmpty() || seen.contains(item: at) || this.saysNew(child: at)) { return false; }
+            seen.add(item: copy at);
+            isize layers = this.treesOf(entity: parent).length();
+            string leaf = leafOf(path: at);
+            isize i = 0;
+            bool found = false;
+            while (i < layers && !found) {
+                Optional<JsonValue> kids = this.treesOf(entity: parent)[i].tree().get(key: "children");
+                found = match (kids) { case Some(value: k): k.has(key: leaf); case None: false; };
+                i = i + 1;
+            }
+            if (!this.modelNamedBy(entity: parent, layers: i).any() && !this.saysPart(child: parent)) { return false; }
+            DynamicArray<string> visiting = DynamicArray.empty();
+            string from = this.inheritedIn(entity: at, visiting: visiting);
+            if (from.isEmpty()) { return true; }
+            at = give from;
+        }
+    }
+
+    // Whether what hangs under an entity is not known, a file it needs being refused.
+    const fn bool isLost(const ref string entity) {
+        return this.placedEntities.contains(key: entity) && this.placedEntities.getRef(key: entity).lost();
+    }
+
+    // The places, among those gathered, of the names of the parts under an entity: its own file's where it is a part, and
+    // those of the model its lowest `layers` layers place.
+    const fn DynamicArray<int32> partNamesUnder(const ref string entity, isize layers) {
+        DynamicArray<int32> made = DynamicArray.empty();
+        if (!this.placedEntities.contains(key: entity)) { return made; }
+        foreach (const ref PartsUnder u in this.placedEntities.getRef(key: entity).under().iterConst()) {
+            if (u.part < 0 && !this.modelNamedBy(entity: entity, layers: layers).any()) { continue; }
+            made.add(item: u.names);
+        }
+        return made;
+    }
+
+    // Why `written` is no part's alone, where a file under it knows the name: "" for a name it does not.
+    const fn string nearly(const ref DynamicArray<int32> parts, const ref string written) {
+        foreach (int32 l in parts) {
+            isize at = cast<isize>(l);
+            if (!this.siblings[at].nearly(written: written)) { continue; }
+            return "it names `" + written + "`, which `" + this.siblings[at].file() + "` " + this.siblings[at].whyNot(written: written);
+        }
+        return "";
+    }
+
+    // The components its file gives a placed model's part, by their full paths: none for an entity that is no part.
+    public const fn DynamicArray<string> partComponents(const ref string entity) {
+        DynamicArray<string> made = DynamicArray.empty();
+        if (!this.placedEntities.contains(key: entity)) { return made; }
+        borrow this.placedEntities.getRef(key: entity) as p {
+            if (p.isPart()) {
+                made.add(item: relativeTransformPath());
+                if (p.mesh() >= 0) { made.add(item: meshPath()); }
+            }
+        }
+        return made;
+    }
+
+    // Hold every model a record places whole to its file, read through `files`, and give the parts no record names, a tree
+    // at a time. Called once, after the records are read and before an entity's trees are: the build and the loader refuse
+    // by it in the same words.
+    //
+    // - **Refused:** a path that is no file's, or a scene the file lacks; a part the file does not hold, or holds more than
+    //   once by the name written, a `null` for one among them; a new child whose name a part has; a part a prefab's records
+    //   name that the file a variant places in its place lacks; and two children of one name under an entity, one a
+    //   prefab's and one a file's.
+    // - **One mistake is named once:** nothing under a file that could not be read is refused.
+    public fn PlacedParts placeModels(PartsSource files, ref LoadRefusals no) {
+        this.modelsRead = true;
+        PlacedParts made = PlacedParts.none();
+        SortedMap<string, int32> gathered = SortedMap.empty();
+        if (this.placing) {
+            LoadRefusals quiet = LoadRefusals.make();
+            DynamicArray<string> entities = this.entityNames(no: quiet);
+            foreach (const ref string e in entities.iterConst()) { this.placeEntity(entity: e, files: files, gathered: gathered, no: no); }
+            DynamicArray<string> wrong = DynamicArray.empty();
+            foreach (string p in this.prefabTrees) {
+                if (this.underModel(entity: p)) { this.checkChildrenOf(entity: p, wrong: wrong, no: no); }
+            }
+            foreach (string c in this.childTrees) {
+                if (this.underModel(entity: c)) { this.checkChildrenOf(entity: c, wrong: wrong, no: no); }
+            }
+            foreach (const ref string e in entities.iterConst()) { this.checkPartsKept(entity: e, no: no); }
+            foreach (string p in this.prefabTrees) { made.put(root: p, parts: this.partsOf(root: p, files: files)); }
+        }
+        for (isize i = 0; i < this.placementList.length(); i = i + 1) {
+            if (this.placementList[i].model().isEmpty()) { continue; }
+            string root = this.placementList[i].tree();
+            if (made.has(root: root)) { continue; }
+            ModelSaid said = ModelSaid.ofPlacement(model: this.placementList[i].model(), scene: this.placementList[i].scene(),
+                                                   file: this.placementList[i].file());
+            string subject = "placement `" + this.placementList[i].placed() + "`";
+            Optional<PartsUnder> found = this.sceneSaid(said: said, subject: subject, files: files, gathered: gathered, no: no);
+            match (found) {
+                case Some(value: u): {
+                    TreeParts parts = TreeParts.empty();
+                    SortedMap<int32, bool> none = SortedMap.empty();
+                    parts.add(all: files.scenesAt(slot: u.slot).at(scene: cast<isize>(u.scene)), part: -1, slot: u.slot, named: none);
+                    parts.next();
+                    made.put(root: root, parts: give parts);
+                }
+                case None: { }
+            };
+        }
+        this.siblings = DynamicArray.empty();
+        return made;
+    }
+
+    // What one entity is of the models placed, its parent's known: a part, and what hangs under it.
+    fn void placeEntity(const ref string entity, PartsSource files, ref SortedMap<string, int32> gathered,
+                        ref LoadRefusals no) {
+        PlacedEntity p = PlacedEntity.none();
+        string parent = parentOf(path: entity);
+        if (this.placedEntities.contains(key: parent) && this.saysPart(child: entity)) {
+            string leaf = leafOf(path: entity);
+            DynamicArray<PartsUnder> above = copy this.placedEntities.getRef(key: parent).under();
+            foreach (const ref PartsUnder u in above.iterConst()) {
+                int32 at = this.siblings[cast<isize>(u.names)].find(written: leaf);
+                if (at < 0 || p.isPart()) { continue; }
+                string file = copy this.siblings[cast<isize>(u.names)].file();
+                p.setPart(parts: files.scenesAt(slot: u.slot).at(scene: cast<isize>(u.scene)), at: at, file: file, slot: u.slot);
+                int32 names = this.gather(slot: u.slot, scene: u.scene, part: at, file: file, files: files, gathered: gathered);
+                p.hang(parts: PartsUnder.of(slot: u.slot, scene: u.scene, part: at, names: names));
+            }
+            // One its file lacks, refused by what its records say, or below a file that was refused.
+            if (!p.isPart()) { p.lose(); }
+        }
+        ModelSaid said = this.modelNamedBy(entity: entity, layers: this.treesOf(entity: entity).length());
+        if (said.any()) {
+            Optional<PartsUnder> found = this.sceneSaid(said: said, subject: subjectOf(path: entity), files: files, gathered: gathered, no: no);
+            match (found) { case Some(value: u): { p.hang(parts: u); } case None: { p.lose(); } };
+        } else if (said.names() && said.isOwnScene()) {
+            no.add(where: said.fileOfScene(), what: sceneAlone(subject: subjectOf(path: entity)));
+        }
+        if (!p.isPart() && !p.lost() && p.under().length() == 0) { return; }
+        this.placedEntities.put(key: copy entity, value: give p);
+    }
+
+    // The scene a model said names, its own parts' names gathered: None, and refused where the entity itself said it, for a
+    // path that is no file's or a scene the file lacks.
+    fn Optional<PartsUnder> sceneSaid(const ref ModelSaid said, const ref string subject, PartsSource files,
+                                      ref SortedMap<string, int32> gathered, ref LoadRefusals no) {
+        string path = said.path();
+        string why = modelPathRefusal(said: said, path: path);
+        if (why.isEmpty() && files.slotOf(path: path).isNone()) {
+            why = "`model` names `" + path + "`, which the asset manifest does not list: run `kyoten generate`";
+        }
+        if (!why.isEmpty()) {
+            if (said.isOwn()) { no.add(where: said.file(), what: subject + ": " + why); }
+            return Optional::None;
+        }
+        Optional<uint32> found = files.slotOf(path: path);
+        uint32 slot = match (found) { case Some(value: s): s; case None: 0; };
+        string wrong = "";
+        string named = "";
+        if (said.names()) {
+            JsonValue value = match (said.scene()) { case Some(value: v): copy v; case None: JsonValue::Null; };
+            bool isName = match (value) { case String(value: s): true; case _: false; };
+            named = match (value) { case String(value: s): copy s; case _: ""; };
+            if (!isName) { wrong = "`scene` holds the name of one of the model's scenes, written as a string, and it is `" + subtreeText(of: value) + "`"; }
+            else if (named.isEmpty()) { wrong = "`scene` is an empty name, which names no scene: leave it out for the scene the file shows first"; }
+        }
+        int32 scene = -1;
+        if (wrong.isEmpty()) {
+            string clause = "";
+            Optional<isize> at = files.scenesAt(slot: slot).sceneNamed(written: named, why: clause);
+            match (at) {
+                case Some(value: i): { scene = cast<int32>(i); }
+                case None: {
+                    string names = named.isEmpty() ? "`model` names `" + path + "`, which " : "`scene` names `" + named + "`, which `" + path + "` ";
+                    wrong = names + clause;
+                }
+            };
+        }
+        if (scene < 0) {
+            if (said.isOwn() || said.isOwnScene()) { no.add(where: said.names() ? said.fileOfScene() : said.file(), what: subject + ": " + wrong); }
+            return Optional::None;
+        }
+        int32 names = this.gather(slot: slot, scene: scene, part: -1, file: path, files: files, gathered: gathered);
+        return Optional::Some(value: PartsUnder.of(slot: slot, scene: scene, part: -1, names: names));
+    }
+
+    // The place among those gathered of the names under one part of a scene, or of its own for -1, gathered once.
+    fn int32 gather(uint32 slot, int32 scene, int32 part, const ref string file, PartsSource files,
+                    ref SortedMap<string, int32> gathered) {
+        string key = "${slot}/${scene}/${part}";
+        if (gathered.contains(key: key)) { return gathered.getRef(key: key); }
+        int32 at = cast<int32>(this.siblings.length());
+        this.siblings.add(item: SiblingNames.of(all: files.scenesAt(slot: slot).at(scene: cast<isize>(scene)), file: file, part: part));
+        gathered.put(key: give key, value: at);
+        return at;
+    }
+
+    // The names of the children an entity's chain drops with `null`.
+    const fn SortedMap<string, bool> droppedIn(const ref string entity) {
+        SortedMap<string, bool> made = SortedMap.empty();
+        LoadRefusals quiet = LoadRefusals.make();
+        DynamicArray<string> chain = this.chainOf(prefab: entity, no: quiet);
+        foreach (const ref string p in chain.iterConst()) {
+            foreach (const ref Subtree layer in this.treesOf(entity: p).iterConst()) {
+                Optional<JsonValue> kids = layer.tree().get(key: "children");
+                match (kids) {
+                    case Some(value: k): {
+                        match (k) {
+                            case Object(members: m): {
+                                foreach (string n in m) {
+                                    bool gone = match (m.getRef(key: n)) { case Null: true; case _: false; };
+                                    if (gone) { made.put(key: copy n, value: true); }
+                                }
+                            }
+                            case _: { }
+                        };
+                    }
+                    case None: { }
+                };
+            }
+        }
+        return made;
+    }
+
+    // The place in its scene of the part `written` names among those of `under`, -1 for none.
+    const fn int32 partIn(const ref PartsUnder under, const ref string written) {
+        return this.siblings[cast<isize>(under.names)].find(written: written);
+    }
+
+    // Refuse each part the records an entity starts from name that the file it places in its base's place lacks; and two
+    // children of one name under it, a prefab's and a file's, or two files'.
+    const fn void checkPartsKept(const ref string entity, ref LoadRefusals no) {
+        if (!this.placedEntities.contains(key: entity) || this.isLost(entity: entity)) { return; }
+        DynamicArray<PartsUnder> under = copy this.placedEntities.getRef(key: entity).under();
+        string origin = this.originOf(entity: entity);
+        DynamicArray<string> names = this.childNamesOf(entity: entity);
+        SortedMap<string, bool> dropped = this.droppedIn(entity: entity);
+        foreach (const ref string n in names.iterConst()) {
+            string child = entity + "/" + n;
+            string first = "";
+            string second = "";
+            foreach (const ref PartsUnder u in under.iterConst()) {
+                if (this.partIn(under: u, written: n) < 0) { continue; }
+                string file = "`" + this.siblings[cast<isize>(u.names)].file() + "`";
+                if (first.isEmpty()) { first = give file; } else { second = give file; }
+            }
+            if (first.isEmpty() || dropped.contains(key: n)) { continue; }
+            if (!this.saysPart(child: child)) {
+                // One its own records say is new is refused as they are held.
+                if (this.treesOf(entity: child).length() > 0 && this.saysNew(child: child)) { continue; }
+                second = give first;
+                first = subjectOf(path: origin) + " (" + this.fileOf(prefab: origin + "/" + n) + ")";
+            }
+            if (second.isEmpty()) { continue; }
+            no.add(where: this.fileOf(prefab: entity), what: subjectOf(path: entity) + " has two children named `" + n + "`, one from " + first
+                                                             + " and one from " + second + ": give one of them another name");
+        }
+        if (origin.isEmpty() || !this.placedEntities.contains(key: origin) || this.isLost(entity: origin)) { return; }
+        DynamicArray<string> kept = this.childNamesOf(entity: origin);
+        foreach (string n in this.droppedIn(entity: origin)) { kept.add(item: give n); }
+        foreach (const ref string n in kept.iterConst()) {
+            // What this entity's own records write of it is held as they are.
+            if (this.treesOf(entity: entity + "/" + n).length() > 0) { continue; }
+            bool part = false;
+            foreach (const ref PartsUnder u in this.placedEntities.getRef(key: origin).under().iterConst()) {
+                if (this.partIn(under: u, written: n) >= 0) { part = true; }
+            }
+            bool here = false;
+            foreach (const ref PartsUnder u in under.iterConst()) { if (this.partIn(under: u, written: n) >= 0) { here = true; } }
+            if (!part || here || under.length() == 0) { continue; }
+            string placer = copy entity;
+            while (!this.saysModel(entity: placer) && !parentOf(path: placer).isEmpty()) { placer = parentOf(path: placer); }
+            ModelSaid said = this.modelNamedBy(entity: placer, layers: this.treesOf(entity: placer).length());
+            isize last = cast<isize>(under[under.length() - 1].names);
+            string file = "`" + this.siblings[last].file() + "`";
+            no.add(where: said.file(), what: subjectOf(path: placer) + " places " + file + ", and " + subjectOf(path: origin) + " ("
+                                             + this.fileOf(prefab: origin + "/" + n) + ") names a part `" + n + "`, which " + file + " "
+                                             + this.siblings[last].whyNot(written: n));
+        }
+    }
+
+    // The parts no record names in the tree a prefab makes, each under the entity it hangs from.
+    const fn TreeParts partsOf(const ref string root, PartsSource files) {
+        TreeParts made = TreeParts.empty();
+        LoadRefusals quiet = LoadRefusals.make();
+        DynamicArray<string> entities = this.entitiesOf(prefab: root, no: quiet);
+        foreach (const ref string e in entities.iterConst()) {
+            if (this.placedEntities.contains(key: e) && !this.isLost(entity: e)) {
+                DynamicArray<string> names = this.childNamesOf(entity: e);
+                foreach (string n in this.droppedIn(entity: e)) { names.add(item: give n); }
+                foreach (const ref PartsUnder u in this.placedEntities.getRef(key: e).under().iterConst()) {
+                    SortedMap<int32, bool> named = SortedMap.empty();
+                    foreach (const ref string n in names.iterConst()) {
+                        int32 at = this.partIn(under: u, written: n);
+                        if (at >= 0) { named.put(key: at, value: true); }
+                    }
+                    made.add(all: files.scenesAt(slot: u.slot).at(scene: cast<isize>(u.scene)), part: u.part, slot: u.slot, named: named);
+                }
+            }
+            made.next();
+        }
+        return made;
+    }
+
+    // Refuse a placed model's part whose file gives it a mesh where its family holds none, or none where it holds one, and
+    // no record says which: what the build made of another file.
+    const fn void checkPartMesh(const ref string entity, bool holds, ref LoadRefusals no) {
+        if (!this.placedEntities.contains(key: entity) || !this.placedEntities.getRef(key: entity).isPart()) { return; }
+        bool draws = this.placedEntities.getRef(key: entity).mesh() >= 0;
+        if (draws == holds) { return; }
+        LoadRefusals quiet = LoadRefusals.make();
+        DynamicArray<string> chain = this.chainOf(prefab: entity, no: quiet);
+        foreach (const ref string p in chain.iterConst()) {
+            foreach (const ref Subtree layer in this.treesOf(entity: p).iterConst()) {
+                if (layer.tree().has(key: "Mesh") || layer.tree().has(key: meshPath())) { return; }
+            }
+        }
+        string file = copy this.placedEntities.getRef(key: entity).file();
+        string said = holds ? "draws a mesh in this build, and `${file}` gives it none" : "draws no mesh in this build, and `${file}` gives it one";
+        no.add(where: this.fileOf(prefab: entity), what: subjectOf(path: entity) + " " + said + ": a build decides what each entity holds, so build it again with this file");
+    }
+}
+
+// Why what a record says of `model` is no path of a file inside the content folder, `path` it where it is a string: "" for
+// one that is.
+fn string modelPathRefusal(const ref ModelSaid said, const ref string path) {
+    string form = "(\"models/house.glb\")";
+    JsonValue value = match (said.model()) { case Some(value: v): copy v; case None: JsonValue::Null; };
+    bool isPath = match (value) { case String(value: s): true; case _: false; };
+    if (!isPath) {
+        return "`model` holds a file, written as its path inside the content folder " + form + ", and it is `" + subtreeText(of: value) + "`";
+    }
+    if (path.isEmpty()) { return "`model` is an empty path, which names no file: write the path of a model inside the content folder " + form; }
+    string wrong = assetPathRefusal(path: path);
+    return wrong.isEmpty() ? "" : "`model` names `" + path + "`, " + wrong;
+}
+
+// The model `said` names, `subject` naming what places it, into `into`, unless its path is none.
+fn void addNamed(const ref ModelSaid said, const ref string subject, ref DynamicArray<LiftedName> into) {
+    string path = said.path();
+    if (!modelPathRefusal(said: said, path: path).isEmpty()) { return; }
+    into.add(item: LiftedName.of(name: give path, file: copy said.file(), subject: copy subject, said: subject + ": `model`"));
+}
+
+// What a refusal says of a `scene` beside no `model`, an entity's or a placement's.
+fn string sceneAlone(const ref string subject) {
+    return subject + ": `scene` names one of a model's scenes, and it places no model: write `model` beside it";
+}
+
+// What a refusal says of a model placed whole in a game whose build placed none, as a mod's records may.
+fn string noModelsPlaced(const ref string subject, const ref string model) {
+    return subject + " places `" + model + "` whole, and this build places none, since none of its own records did as it was built: place a model in its records, and build it again";
+}
+
+// What a refusal says of a model placed whole where the build placed none, in a game that places others.
+fn string noModelPlacedHere(const ref string subject, const ref string model) {
+    return subject + " places `" + model + "` whole, and placed no model as this game was built, which decides where one may be: place a model there in its records, and build it again";
 }
 
 // `a`, `a and b`, `a, b and c`, each in backticks.
@@ -913,6 +1430,16 @@ fn void addSounds(ref Content into, const ref ContentFile from, const ref string
 fn void nextSoundLayer(ref Content into) {
     into.soundSet.nextLayer();
     into.busSet.nextLayer();
+}
+
+// The prefab a placement naming a model is made from (`placedModelName`), into the content, as `file`'s, the first such
+// placement's: what the scene's reading does where one names a model, and what the `kyoten` tool does as it builds the
+// game, so its family is a prefab's like any other. Once.
+fn void addPlacedModel(ref Content into, const ref string file, ref LoadRefusals no) {
+    if (into.prefabTrees.contains(key: placedModelName())) { return; }
+    OrderedMap<string, JsonValue> holds = OrderedMap.empty();
+    holds.put(key: worldTransformPath(), value: JsonValue::Object(members: OrderedMap.empty()));
+    addPrefab(into: into, prefab: placedModelName(), tree: JsonValue::Object(members: give holds), file: file, no: no);
 }
 
 // Every content file of every layer, lowest first, and the first scene's placements.
@@ -1156,7 +1683,27 @@ fn void fillScene(const ref LayerStack stack, ref Content c, const ref DynamicAr
                 if (!recWhy.isEmpty()) { no.add(where: file, what: "placement `${k}`: ${recWhy}"); continue; }
                 bool ok = true;
                 string prefab = copy rec.prefab();
-                if (!prefabs.contains(item: prefab)) {
+                string model = match (rec.model()) { case Some(value: m): copy m; case None: ""; };
+                string scene = match (rec.scene()) { case Some(value: s): copy s; case None: ""; };
+                if (rec.model().isSome()) {
+                    if (!prefab.isEmpty()) {
+                        no.add(where: file, what: "placement `${k}` names prefab `${prefab}` and model `${model}`, and places one or the other: write the prefab alone, whose own `model` may name the file, or the model alone");
+                        ok = false;
+                    }
+                    // Any other path that is none is `placeModels`' to refuse, as an entity's is.
+                    if (model.isEmpty()) {
+                        ModelSaid said = ModelSaid.ofPlacement(model: model, scene: scene, file: file);
+                        no.add(where: file, what: "placement `" + k + "`: " + modelPathRefusal(said: said, path: model));
+                        ok = false;
+                    }
+                    prefab = placedModelName();
+                } else if (rec.scene().isSome()) {
+                    no.add(where: file, what: sceneAlone(subject: "placement `" + k + "`"));
+                    ok = false;
+                } else if (prefab.isEmpty()) {
+                    no.add(where: file, what: "placement `${k}` names nothing to place: write `prefab`, one of the content's, or `model`, a model's path inside the content folder");
+                    ok = false;
+                } else if (!prefabs.contains(item: prefab)) {
                     no.add(where: file, what: "placement `${k}` names prefab `${prefab}`, which no content file declares");
                     ok = false;
                 }
@@ -1174,6 +1721,8 @@ fn void fillScene(const ref LayerStack stack, ref Content c, const ref DynamicAr
                 Placement p = match (give lower) { case Some(value: was): give was; case None: Placement.of(file: copy file, placed: copy k, prefab: copy prefab); };
                 p.fileName = copy file;
                 p.prefabName = copy prefab;
+                p.modelPath = copy model;
+                p.modelScene = copy scene;
                 Optional<Appears> own = rec.appears();
                 if (own.isSome()) { p.appearsSet = own; }
                 foreach (string comp in rec.values()) {
@@ -1194,6 +1743,12 @@ fn void fillScene(const ref LayerStack stack, ref Content c, const ref DynamicAr
     foreach (string k in placed) { order.add(item: give k); }
     foreach (const ref string k in order.iterConst()) {
         Optional<Placement> taken = placed.remove(key: k);
-        match (give taken) { case Some(value: p): { c.placementList.add(item: give p); } case None: { } };
+        match (give taken) {
+            case Some(value: p): {
+                if (!p.model().isEmpty()) { addPlacedModel(into: c, file: p.file(), no: no); }
+                c.placementList.add(item: give p);
+            }
+            case None: { }
+        };
     }
 }

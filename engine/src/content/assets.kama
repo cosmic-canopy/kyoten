@@ -20,7 +20,7 @@ import { std::collections::DynamicArray, std::collections::SortedMap, std::memor
          std::serialization::text::json::JsonValue, std::serialization::text::json::deserializeJsonBuffer,
          std::io::IoError, std::fs::readText, kyoten::frame::Asset, kyoten::frame::AssetKind, kyoten::frame::FileAsk, kyoten::frame::FileWant,
          kyoten::frame::Mesh, kyoten::frame::MeshSource, kyoten::frame::Model, LoadRefusals, LiftedName,
-         LiftedSource, readTree, NameMeans, nameMeans, notNamed, ModelScenes };
+         LiftedSource, readTree, NameMeans, nameMeans, notNamed, ModelScenes, PartsSource };
 
 export { assetPathRefusal, ManifestEntry, AssetManifest, manifestOf, readManifest, AssetTable, assetNamed, meshNamed,
          meshSourceOf, meshShapeOf, modelMeshNamed, noModelMesh };
@@ -202,7 +202,7 @@ fn Optional<AssetManifest> readManifest(const ref Optional<string> at, const ref
 
 // The stack's files: each path any source lists, resolved to the highest source listing it, its slot its place among
 // every path, sorted bytewise. The world keeps it, since a file may be asked for while the game runs (question 52).
-type resource AssetTable {
+type resource AssetTable implements PartsSource {
     SortedMap<string, uint32> slots = SortedMap.empty();
     // Each source's name, as a refusal gives it, lowest first.
     DynamicArray<string> sourceNames = DynamicArray.empty();
@@ -360,6 +360,7 @@ fn Optional<MeshSource> modelMeshNamed(const ref LiftedSource lifted, const ref 
     if (!lifted.isModel()) { return Optional::None; }
     Asset<Model> file = assetNamed::<Model>(table: table, lifted: lifted.model(), no: no);
     if (file.slot() == Asset::<Model>::noneSlot) { return Optional::None; }
+    if (lifted.place() >= 0) { return Optional::Some(value: MeshSource::Model(model: file, mesh: cast<uint32>(lifted.place()))); }
     Optional<uint32> place = meshNamed(meshes: table.meshesAt(slot: file.slot()), model: lifted.model(), mesh: lifted.mesh(),
                                        no: no);
     return match (place) {

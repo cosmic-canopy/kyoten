@@ -137,6 +137,13 @@ type value RelativeTransform implements Transform, Blendable<This> {
     // first places it.
     public default ctor identity() { }
 
+    // At `place`, relative to its nearest ancestor with a transform: where a model's file has one of its parts.
+    public ctor at(const ref RelativePlace place) {
+        this.position = place.position;
+        this.rotation = place.rotation;
+        this.scale = place.scale;
+    }
+
     // Turn about the transform's own Y axis by `by` radians, renormalized, as a world transform turns.
     public fn void rotateY(float32 by) {
         F32Quat turn = F32Quat.fromAxisAngle(axis: F32Vec3.unitY(), rad: by);

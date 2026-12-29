@@ -365,6 +365,10 @@ fn void chunkSize(ref Tally t) {
     rows(t: t, rowBytes: 8192, want: 2);
     rows(t: t, rowBytes: 16384, want: 1);
     rows(t: t, rowBytes: 20000, want: 1);
+    bool chunks = ChunkSize::chunksFor(rows: 0, perChunk: 54) == 0 && ChunkSize::chunksFor(rows: 1, perChunk: 54) == 1
+        && ChunkSize::chunksFor(rows: 54, perChunk: 54) == 1 && ChunkSize::chunksFor(rows: 55, perChunk: 54) == 2
+        && ChunkSize::chunksFor(rows: 5, perChunk: 1) == 5;
+    t.verdict(name: "ChunkSize: as many chunks as hold the rows, the last part full", why: chunks ? "" : "a count differs");
     isize n = transformRows;
     usize column = sizeof(TransformColumn);
     t.verdict(name: "ChunkSize: the rule sizes a column at compile time (WorldTransform and handle: 128 rows)",

@@ -4,7 +4,8 @@
 // build and the loader each read a name by it, so the two refuse one in the same words.
 //
 // - **A part is told apart among its siblings,** and a mesh among all of its file's. A part whose name holds a `/`, a
-//   path's separator, has none a record can write, as one with no name; a mesh is in no path, so its name may.
+//   path's separator, or a control character has none a record can write, as one with no name; a mesh is in no path, so
+//   its name may.
 // - **A number that says the file is not the one it was written for is refused:** one past the last of its name, and
 //   one on a name only one gives, which is written plain. So is `door#2` where one is named `door#2` and more than one
 //   `door`, which could mean either.
@@ -17,7 +18,7 @@ export { NameMeans, nameMeans, writtenNames, notNamed, listedUpTo };
 type enum NameMeans {
     One(isize place),      // the one at `place`
     Nothing,               // none is named so
-    Unwritable(isize place), // the one at `place`, whose name holds a `/`
+    Unwritable(isize place), // the one at `place`, whose name holds a `/` or a control character
     Several(isize count),  // a name `count` give, written with no number
     Alone,                 // a number on a name one gives
     PastLast(isize count), // a number past the last of the `count` that give the name
@@ -47,9 +48,13 @@ type resource Numbered {
     public const fn isize at() { return this.number; }
 }
 
-// Whether a record can write `name` as it is: not an empty one, nor, where the name is one of a path's, one holding a `/`.
+// Whether a record can write `name` as it is: not an empty one, nor, where the name is one of a path's, one holding a `/`
+// or a control character, which a path in a refusal or in the generated code would break on.
 fn bool writable(const ref string name, bool inPath) {
-    return !name.isEmpty() && !(inPath && name.contains(substring: "/"));
+    if (name.isEmpty()) { return false; }
+    if (!inPath) { return true; }
+    foreach (uint8 b in name) { if (b == 47ui8 || b < 32ui8 || b == 127ui8) { return false; } }
+    return true;
 }
 
 // How many of `names` give each name a record can write, those with none under "".
@@ -171,7 +176,8 @@ fn string notNamed(const ref NameMeans means, const ref DynamicArray<string> nam
         }
         case Unwritable(place: p): {
             DynamicArray<string> all = writtenNames(names: names, inPath: inPath);
-            return "names with a `/`, which separates a path's names: write `" + all[p] + "`, its number among those with no name a record can write";
+            string holds = written.contains(substring: "/") ? "names with a `/`, which separates a path's names" : "names with a control character, which no path holds";
+            return holds + ": write `" + all[p] + "`, its number among those with no name a record can write";
         }
         case Several(count: c): {
             return "holds ${c} of: write " + numbersOf(stem: written, count: c, joined: "or")

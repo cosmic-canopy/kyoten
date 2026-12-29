@@ -1,0 +1,337 @@
+// kyoten::content::PlacedParts — the parts of the models a game's records place whole (components § Decided, 2026-12-19,
+// question 1, and 2026-12-28, questions 53, 54, 56 and 57). A record names some of a file's parts, each then an entity of
+// the content's, laid over what its file says; the others are listed here, a list a tree, for the loader to make by one
+// function over the list, so a file of thousands costs a game no code of its own.
+//
+// - **What a record names is held to its file** by `Content.placeModels`, which the build and the loader each call once the
+//   records and the files' parts are read, so the two refuse in the same words. It reads the files through `PartsSource`,
+//   the loader's asset table or the tool's own reading.
+// - **A tree's list is whole in itself:** each part's place, its file and the mesh it draws, so the table it was read from
+//   may go where the world keeps it, and a tree may be made between frames, once its files are in.
+// - **A part is listed under the entity it hangs from,** those of one entity together, each before its own children, in
+//   the file's order; its parent is that entity or another of the list.
+
+import { std::collections::DynamicArray, std::collections::SortedMap, std::collections::OrderedMap, std::math::F32Vec3, std::math::F32Quat,
+         std::serialization::text::json::JsonValue, std::serialization::text::json::JsonNumber, kyoten::frame::RelativePlace,
+         kyoten::frame::Asset, kyoten::frame::Mesh, kyoten::frame::MeshSource, kyoten::frame::Model,
+         ModelParts, ModelScenes, NameMeans, nameMeans, notNamed };
+
+export { PartsSource, PartsUnder, PlacedEntity, SiblingNames, TreeParts, PlacedParts, ModelSaid, relativeTransformPath, meshPath,
+         worldTransformPath, placedModelName, partMesh, meshOf };
+
+// What the parts of a placed model are read from: the files the content holds, each at its slot, and the scenes of each.
+type contract PartsSource for resource {
+    // The slot of the file at `path`, or None where there is none.
+    const fn Optional<uint32> slotOf(const ref string path);
+    // The scenes of the model at a slot, each with its parts.
+    const fn const ref ModelScenes scenesAt(uint32 slot);
+}
+
+// The components a file gives its parts, by their full paths, which every family names them by: where each is, and what one
+// that draws draws.
+fn string relativeTransformPath() { return "kyoten::world::RelativeTransform"; }
+fn string worldTransformPath() { return "kyoten::world::WorldTransform"; }
+fn string meshPath() { return "kyoten::frame::Mesh"; }
+
+// The prefab a placement naming a model in place of a prefab is made from: a `WorldTransform` alone, which holds the
+// model's parts, and what its values may set. The content holds it wherever a placement names one
+// (`addPlacedModel`), so it is built and laid as a game's own is. No game's prefab may take the name.
+fn string placedModelName() { return "placedModel"; }
+
+// Parts of a file under an entity: those under `part` of the scene at `scene`, or, for -1, those the scene holds itself.
+// `names` is the place of their names among the ones gathered.
+type value PartsUnder {
+    public uint32 slot;
+    public int32 scene;
+    public int32 part;
+    public int32 names;
+
+    public ctor of(uint32 slot, int32 scene, int32 part, int32 names) {
+        this.slot = slot;
+        this.scene = scene;
+        this.part = part;
+        this.names = names;
+    }
+}
+
+// The parts under one, or a scene's own, by the names a record writes them by.
+type resource SiblingNames {
+    string fileName = "";
+    DynamicArray<string> given = DynamicArray.empty();
+    // Each part's place in its scene, by its name as a record writes it; one no record can write is left out.
+    SortedMap<string, int32> placeOf = SortedMap.empty();
+
+    public ctor of(const ref ModelParts all, const ref string file, int32 part) {
+        this.fileName = copy file;
+        DynamicArray<isize> here = all.under(parent: cast<isize>(part));
+        this.given = all.namesOf(parts: here);
+        DynamicArray<string> written = all.writtenOf(parts: here);
+        for (isize i = 0; i < here.length(); i = i + 1) {
+            if (!written[i].isEmpty()) { this.placeOf.put(key: copy written[i], value: cast<int32>(here[i])); }
+        }
+    }
+
+    // The path of the file they are in.
+    public const fn const ref string file() { return this.fileName; }
+    // The place in its scene of the part `written` names, or -1 for none.
+    public const fn int32 find(const ref string written) {
+        return this.placeOf.contains(key: written) ? this.placeOf.getRef(key: written) : -1;
+    }
+    // Their names, as a record writes them, sorted.
+    public const fn DynamicArray<string> names() {
+        DynamicArray<string> made = DynamicArray.empty();
+        foreach (string n in this.placeOf) { made.add(item: give n); }
+        return made;
+    }
+    // Why `written` names none, as a clause after the file's name.
+    public const fn string whyNot(const ref string written) {
+        NameMeans means = nameMeans(names: this.given, written: written, inPath: true);
+        return notNamed(means: means, names: this.given, written: written, inPath: true, one: "part", many: "parts");
+    }
+    // Whether `written` is a name the file knows and no part's alone, one of several or a number that is none's, so a
+    // refusal says which rather than listing every other name.
+    public const fn bool nearly(const ref string written) {
+        NameMeans means = nameMeans(names: this.given, written: written, inPath: true);
+        return match (means) { case Nothing: false; case One(place: p): false; case _: true; };
+    }
+}
+
+// What an entity is of the models placed: a part of one, laid over what its file says; one parts hang under; or both.
+type resource PlacedEntity {
+    // Whether a file it needs could not be read, or it names a part its file lacks: what hangs under it is then not known.
+    bool unknown = false;
+    bool isPartSet = false;
+    string fileName = "";
+    uint32 fileSlot = 0;
+    int32 partPlace = -1;
+    int32 meshPlace = -1;
+    RelativePlace placeValue = RelativePlace.identity();
+    // Its own file's parts first, then those of the model it places: none, one or both.
+    DynamicArray<PartsUnder> underList = DynamicArray.empty();
+
+    public ctor none() { }
+
+    // It is the part at `at` of `parts`, in the file at `slot`.
+    public fn void setPart(const ref ModelParts parts, int32 at, const ref string file, uint32 slot) {
+        isize i = cast<isize>(at);
+        this.isPartSet = true;
+        this.fileName = copy file;
+        this.fileSlot = slot;
+        this.partPlace = at;
+        this.meshPlace = parts.meshAt(part: i);
+        this.placeValue = parts.placeAt(part: i);
+    }
+    public fn void lose() { this.unknown = true; }
+    public fn void hang(PartsUnder parts) { this.underList.add(item: parts); }
+
+    public const fn bool lost() { return this.unknown; }
+    public const fn bool isPart() { return this.isPartSet; }
+    public const fn const ref DynamicArray<PartsUnder> under() { return this.underList; }
+    // The file it is a part of, by its path, and its place in its scene.
+    public const fn const ref string file() { return this.fileName; }
+    public const fn int32 part() { return this.partPlace; }
+    // The place in its file of the mesh it draws, -1 for none.
+    public const fn int32 mesh() { return this.meshPlace; }
+
+    // The component at `path` as a record would write what its file gives it, or None for one it gives none. A mesh is
+    // written by its place in the file, which no record may, since its name may be one no record can write.
+    public unsafe const fn Optional<JsonValue> treeOf(const ref string path) {
+        if (!this.isPartSet) { return Optional::None; }
+        if (path == relativeTransformPath()) {
+            OrderedMap<string, JsonValue> at = OrderedMap.empty();
+            at.put(key: "position", value: vectorOf(v: this.placeValue.position));
+            OrderedMap<string, JsonValue> turned = OrderedMap.empty();
+            turned.put(key: "x", value: numberOf(v: this.placeValue.rotation.x));
+            turned.put(key: "y", value: numberOf(v: this.placeValue.rotation.y));
+            turned.put(key: "z", value: numberOf(v: this.placeValue.rotation.z));
+            turned.put(key: "w", value: numberOf(v: this.placeValue.rotation.w));
+            at.put(key: "rotation", value: JsonValue::Object(members: give turned));
+            at.put(key: "scale", value: vectorOf(v: this.placeValue.scale));
+            return Optional::Some(value: JsonValue::Object(members: give at));
+        }
+        if (path == meshPath() && this.meshPlace >= 0) {
+            OrderedMap<string, JsonValue> drawn = OrderedMap.empty();
+            drawn.put(key: "model", value: JsonValue::String(value: copy this.fileName));
+            drawn.put(key: "mesh", value: JsonValue::Number(value: JsonNumber.fromInt64(v: cast<int64>(this.meshPlace))));
+            return Optional::Some(value: JsonValue::Object(members: give drawn));
+        }
+        return Optional::None;
+    }
+}
+
+// A float as JSON writes it, read back to the same float32: 0 for one JSON has no spelling of, which no file gives.
+unsafe fn JsonValue numberOf(float32 v) {
+    Optional<JsonNumber> n = JsonNumber::fromFloat64(v: cast<float64>(v));
+    return match (give n) { case Some(value: x): JsonValue::Number(value: give x); case None: JsonValue::Number(value: JsonNumber.fromInt64(v: 0)); };
+}
+
+unsafe fn JsonValue vectorOf(F32Vec3 v) {
+    OrderedMap<string, JsonValue> made = OrderedMap.empty();
+    made.put(key: "x", value: numberOf(v: v.x));
+    made.put(key: "y", value: numberOf(v: v.y));
+    made.put(key: "z", value: numberOf(v: v.z));
+    return JsonValue::Object(members: give made);
+}
+
+// The model an entity or a placement places, as records say it: `model` and `scene` as written, the last layer writing
+// `model` writing both.
+type resource ModelSaid {
+    Optional<JsonValue> modelValue = Optional::None;
+    Optional<JsonValue> sceneValue = Optional::None;
+    string modelFile = "";
+    string sceneFile = "";
+    bool modelOwn = false;
+    bool sceneOwn = false;
+
+    public ctor none() { }
+    public ctor ofPlacement(const ref string model, const ref string scene, const ref string file) {
+        this.modelValue = Optional::Some(value: JsonValue::String(value: copy model));
+        if (!scene.isEmpty()) { this.sceneValue = Optional::Some(value: JsonValue::String(value: copy scene)); }
+        this.modelFile = copy file;
+        this.sceneFile = copy file;
+        this.modelOwn = true;
+        this.sceneOwn = true;
+    }
+
+    // One tree laid over those before it. `own` says it is the entity's own, not one it starts from.
+    public fn void lay(const ref JsonValue tree, const ref string file, bool own) {
+        if (tree.has(key: "model")) {
+            this.modelValue = tree.get(key: "model");
+            this.modelFile = copy file;
+            this.modelOwn = own;
+            this.sceneValue = Optional::None;
+            this.sceneOwn = false;
+        }
+        if (tree.has(key: "scene")) {
+            this.sceneValue = tree.get(key: "scene");
+            this.sceneFile = copy file;
+            this.sceneOwn = own;
+        }
+    }
+
+    // Whether anything names a model, and a scene.
+    public const fn bool any() { return this.modelValue.isSome(); }
+    public const fn bool names() { return this.sceneValue.isSome(); }
+    public const fn const ref Optional<JsonValue> model() { return this.modelValue; }
+    public const fn const ref Optional<JsonValue> scene() { return this.sceneValue; }
+    // The model's path, "" for one that is no string.
+    public const fn string path() {
+        return match (this.modelValue) { case Some(value: v): match (v) { case String(value: s): copy s; case _: ""; }; case None: ""; };
+    }
+    // The files that wrote them, and whether each is the entity's own, whose mistake is then said there.
+    public const fn const ref string file() { return this.modelFile; }
+    public const fn const ref string fileOfScene() { return this.sceneFile; }
+    public const fn bool isOwn() { return this.modelOwn; }
+    public const fn bool isOwnScene() { return this.sceneOwn; }
+}
+
+// The parts of one tree's models that its records name none of, in the order they are made.
+type resource TreeParts {
+    // For each of the tree's entities, in the order the content makes them, where its parts begin, and last where all end.
+    DynamicArray<int32> starts = DynamicArray.empty();
+    DynamicArray<int32> parentList = DynamicArray.empty();
+    DynamicArray<int32> depthList = DynamicArray.empty();
+    DynamicArray<uint32> slotList = DynamicArray.empty();
+    DynamicArray<int32> meshList = DynamicArray.empty();
+    DynamicArray<RelativePlace> placeList = DynamicArray.empty();
+    isize drawnCount = 0;
+
+    public ctor empty() { this.starts.add(item: 0); }
+
+    // Each part of `all`, in the file at `slot`, under `part`, -1 for the scene's own, but those of `named` directly under
+    // it with all below them, listed for the entity being gathered.
+    public fn void add(const ref ModelParts all, int32 part, uint32 slot, const ref SortedMap<int32, bool> named) {
+        DynamicArray<int32> at = DynamicArray.empty();
+        for (isize i = 0; i < all.length(); i = i + 1) {
+            int32 parent = all.parentAt(part: i);
+            bool direct = parent == part;
+            bool here = direct ? !named.contains(key: cast<int32>(i)) : parent >= 0 && at[cast<isize>(parent)] >= 0;
+            at.add(item: here ? cast<int32>(this.parentList.length()) : -1);
+            if (!here) { continue; }
+            int32 above = direct ? -1 : at[cast<isize>(parent)];
+            this.parentList.add(item: above);
+            this.depthList.add(item: above < 0 ? 1 : this.depthList[cast<isize>(above)] + 1);
+            this.slotList.add(item: slot);
+            this.meshList.add(item: all.meshAt(part: i));
+            this.placeList.add(item: all.placeAt(part: i));
+            if (all.meshAt(part: i) >= 0) { this.drawnCount = this.drawnCount + 1; }
+        }
+    }
+    // The entity being gathered has all its parts: the next one's follow.
+    public fn void next() { this.starts.add(item: cast<int32>(this.parentList.length())); }
+
+    // How many entities its tree has, whose handles come before its parts'.
+    public const fn isize entities() { return this.starts.length() - 1; }
+    // How many parts, and how many of them draw.
+    public const fn isize length() { return this.parentList.length(); }
+    public const fn isize drawn() { return this.drawnCount; }
+    // The parts of the tree's entity at `entity`: from `firstOf` to before `endOf`.
+    public const fn isize firstOf(isize entity) { return cast<isize>(this.starts[entity]); }
+    public const fn isize endOf(isize entity) { return cast<isize>(this.starts[entity + 1]); }
+    // A part's parent's place among these, before its own, or -1 where it is the entity they hang from.
+    public const fn int32 parentAt(isize part) { return this.parentList[part]; }
+    public const fn RelativePlace placeAt(isize part) { return this.placeList[part]; }
+    // The slot of its file, and the place there of the mesh it draws, -1 for none.
+    public const fn uint32 slotAt(isize part) { return this.slotList[part]; }
+    public const fn int32 meshAt(isize part) { return this.meshList[part]; }
+    // How many parts deep it is below its entity, counted from 1: what the world places a tree's parts by, parents first.
+    public const fn int32 depthAt(isize part) { return this.depthList[part]; }
+    // How many parts deep the deepest is below its entity, 0 for none.
+    public const fn int32 deepest() {
+        int32 most = 0;
+        foreach (int32 d in this.depthList) { if (d > most) { most = d; } }
+        return most;
+    }
+    // Each file one of its parts draws, by its slot, once.
+    public const fn DynamicArray<uint32> slots() {
+        SortedMap<uint32, bool> seen = SortedMap.empty();
+        for (isize i = 0; i < this.slotList.length(); i = i + 1) {
+            if (this.meshList[i] >= 0) { seen.put(key: this.slotList[i], value: true); }
+        }
+        DynamicArray<uint32> made = DynamicArray.empty();
+        foreach (uint32 s in seen) { made.add(item: s); }
+        return made;
+    }
+}
+
+// Every tree's list, by its root: a prefab's name, or a placement's model and scene (`Placement.tree`). A tree with no part
+// of its own to make has none.
+type resource PlacedParts {
+    SortedMap<string, TreeParts> trees = SortedMap.empty();
+    TreeParts nothing = TreeParts.empty();
+
+    public default ctor none() { }
+    public fn void put(const ref string root, TreeParts parts) {
+        if (parts.length() == 0) { return; }
+        this.trees.put(key: copy root, value: give parts);
+    }
+
+    public const fn bool has(const ref string root) { return this.trees.contains(key: root); }
+    // A tree's list, empty for one with none.
+    public const fn const ref TreeParts of(const ref string root) {
+        if (!this.trees.contains(key: root)) { return this.nothing; }
+        return this.trees.getRef(key: root);
+    }
+    // How many parts deep the deepest of any is below its entity.
+    public const fn int32 deepest() {
+        int32 most = 0;
+        foreach (string r in this.trees) {
+            int32 d = this.trees.getRef(key: r).deepest();
+            if (d > most) { most = d; }
+        }
+        return most;
+    }
+}
+
+// What a listed part draws, one that does (`TreeParts.meshAt`): its file's mesh by its place there, in its file's own
+// materials.
+fn Mesh partMesh(const ref TreeParts parts, isize part) {
+    return meshOf(slot: parts.slotAt(part: part), mesh: cast<uint32>(parts.meshAt(part: part)));
+}
+
+// The mesh at the place `mesh` of the model whose file is at `slot`.
+fn Mesh meshOf(uint32 slot, uint32 mesh) {
+    Mesh made = Mesh.make();
+    made.source = MeshSource::Model(model: Asset::<Model>.at(slot: slot), mesh: mesh);
+    return made;
+}
