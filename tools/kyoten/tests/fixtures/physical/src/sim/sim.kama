@@ -11,7 +11,7 @@
 // the collision layers it is in and those it meets.
 
 import {
-    core::println, std::math::F32Vec3, std::math::F32Quat, std::collections::SortedMap, std::collections::DynamicArray, std::collections::ConstView, kyoten::frame::Time, kyoten::world::WorldTransform, kyoten::world::RelativeTransform, kyoten::world::SendValue,
+    core::println, std::math::round, std::math::F32Vec3, std::math::F32Quat, std::collections::SortedMap, std::collections::DynamicArray, std::collections::ConstView, kyoten::frame::Time, kyoten::world::WorldTransform, kyoten::world::RelativeTransform, kyoten::world::SendValue,
     kyoten::physics::PhysicsBackend, kyoten::physics::PhysicsSettings, kyoten::physics::PhysicsRefused,
     kyoten::physics::BodyId, kyoten::physics::ShapeId, kyoten::physics::CharacterId, kyoten::physics::SharedShapeId, kyoten::physics::BodyShape, kyoten::physics::BodyState,
     kyoten::physics::MotionType, kyoten::physics::CharacterMoved,
@@ -85,6 +85,15 @@ fn string cm(F32Vec3 v) {
     return "${x} ${y} ${z}";
 }
 
+// `v` to the nearest centimetre, as the fake prints where a shape sits and a mesh's scale, which a turned chain
+// composes to a rounding of what its records say.
+fn string nearestCm(F32Vec3 v) {
+    int32 x = cast<int32>(round(x: v.x * 100.0));
+    int32 y = cast<int32>(round(x: v.y * 100.0));
+    int32 z = cast<int32>(round(x: v.z * 100.0));
+    return "${x} ${y} ${z}";
+}
+
 // `v` in whole units, as the fake prints a force or an impulse.
 fn string whole(F32Vec3 v) {
     int32 x = cast<int32>(v.x);
@@ -151,7 +160,7 @@ type resource Fake implements PhysicsBackend<This> {
         println(s: "static: at ${x} ${y} ${z}");
         if (!box) {
             uint64 shared = shape.shared.raw();
-            string scale = cm(v: shape.scale);
+            string scale = nearestCm(v: shape.scale);
             println(s: "static of a mesh: at ${x} ${y} ${z} shape ${shared} scale ${scale}");
         }
         string set = numbersOf(collisionLayer: collisionLayer);
@@ -207,12 +216,12 @@ type resource Fake implements PhysicsBackend<This> {
             this.shapes.put(key: id, value: mass);
         }
         uint64 of = body.raw();
-        string sits = cm(v: position);
+        string sits = nearestCm(v: position);
         println(s: "shape: of body ${of} at ${sits} in it");
         if (!box) {
             uint64 shared = shape.shared.raw();
             string kind = shape.kind == ColliderShape::ConvexHull ? "hull" : "triangles";
-            string scale = cm(v: shape.scale);
+            string scale = nearestCm(v: shape.scale);
             println(s: "shape of a mesh: ${kind} ${shared} of body ${of} at ${sits} scale ${scale}");
         }
         return Result::Ok(value: ShapeId.of(raw: id));

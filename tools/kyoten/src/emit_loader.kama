@@ -43,7 +43,7 @@ import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::co
          headerLine, typeCase, Family, Component, Index, HandleField, AssetField, ImportSet, Schedule, spellingsOf, worldSpellingsOf,
          shownName, worldTypeIn, addHooksIn, identOf, childOf, worldTransform, relativeTransform, heldHandles,
          handleTargets, treeOf, holdsCollisionLayer, collisionLayerPath, collisionLayerKey, physicsWorldPath, heldAs,
-         colliderPath, bodyPath, shapeOfPath, bodyAbove, meshPath, holdsMesh, holdsCollider, publicSounds, heldSounds,
+         colliderPath, bodyIn, staticBodyPath, shapeOfPath, bodyAbove, meshPath, holdsMesh, holdsCollider, publicSounds, heldSounds,
          cameraPath, listenerPath, soundFileKind, partsRoot, kyoten::content::placedModelName, kyoten::content::lightPath };
 
 export { loaderKama, loaderFile };
@@ -1049,16 +1049,16 @@ fn string loaderMakeAndPlace(const ref ImportSet names, const ref string game, c
 
 // Each entity's tree: the entity made, then its children, each right after its parent, depth-first by name (components
 // § Decided, 2026-12-10, question 1's settled order). A prefab's is made from the row its caller hands in, the start
-// list's or a placement's; a child's from its own prefab value, its link its parent's handle. A relative child is placed
-// under its nearest ancestor that has a transform, `under`, before it is made, so its place is right when its add hooks
-// run (components § Decided, 2026-12-07, KYR-62's question 4), its root's cut count 0, since a tree's root is made from a
-// prefab value, never placed since (physics.md § Decided, 2026-12-14); a child holding the world kind stays where it is
-// placed. A collider whose entity holds no body of its own is a shape of its nearest ancestor that holds `Body`
-// (physics.md § Decided, 2026-12-18, question 37), which is made first: each child below a body is handed that body's
-// handle, `bodyUp`, which the collider's `ShapeOf` is set to before its row is made, so its add hook gives its body its
-// shape.
-// Each takes its tree's handles, `tree`, reserved as the tree was laid, in the order the tree makes its entities, and
-// returns how many entities it made, making no child of an entity that was not made.
+// list's or a placement's; a child's from its own prefab value, its link its parent's handle. A relative child is
+// placed under its nearest ancestor that has a transform, `under`, before it is made, so its place is right when its
+// add hooks run (components § Decided, 2026-12-07, KYR-62's question 4), its root's cut count 0, since a tree's root is
+// made from a prefab value, never placed since (physics.md § Decided, 2026-12-14); a child holding the world kind stays
+// where it is placed. A collider whose entity holds no body of its own is a shape of its nearest ancestor that holds
+// `Body` or `StaticBody` (physics.md § Decided, 2026-12-18, question 37; 2026-12-29, question 60), which is made first:
+// each child below a body is handed that body's handle, `bodyUp`, which the collider's `ShapeOf` is set to before its
+// row is made, so its add hook gives its body its shape. One whose own entity holds `StaticBody` is told so, since its
+// hook runs before that body's own. Each takes its tree's handles, `tree`, reserved as the tree was laid, in the order
+// the tree makes its entities, and returns how many entities it made, making no child of an entity that was not made.
 fn string loaderTrees(const ref ImportSet names, const ref string game, const ref DynamicArray<Family> families,
                       const ref DynamicArray<string> entities, const ref Index idx, const ref SortedMap<string, bool> trees,
                       const ref DynamicArray<string> hangers) {
@@ -1089,7 +1089,8 @@ fn string loaderTrees(const ref ImportSet names, const ref string game, const re
         bool inParted = parted.contains(key: root);
         bool hangs = hangers.contains(item: e);
         if (hangs) { kidsPlaced = true; }
-        bool ownBody = !heldAs(fam: families[at], path: bodyPath()).isEmpty();
+        string holds = bodyIn(fam: families[at]);
+        bool ownBody = !holds.isEmpty();
         bool bodied = child && !bodyAbove(families: families, entity: e).isEmpty();
         string params = child ? handle + " up, " : ty + " row, ";
         if (child && above) { params = params + "const ref " + names.nameOf(path: "kyoten::frame::WorldPlace") + " under, "; }
@@ -1116,8 +1117,9 @@ fn string loaderTrees(const ref ImportSet names, const ref string game, const re
         }
         // A shape of the body above it told its body before its row is made, so its add hook finds it.
         string shapeOfField = fieldOf(f: families[at], path: shapeOfPath());
-        if (bodied && !ownBody && !heldAs(fam: families[at], path: colliderPath()).isEmpty() && !shapeOfField.isEmpty()) {
-            t = t + "    row." + shapeOfField + " = " + names.nameOf(path: shapeOfPath()) + ".of(body: bodyUp);\n";
+        if (!heldAs(fam: families[at], path: colliderPath()).isEmpty() && !shapeOfField.isEmpty()) {
+            string body = holds == staticBodyPath() ? ".own()" : (bodied && !ownBody ? ".of(body: bodyUp)" : "");
+            if (!body.isEmpty()) { t = t + "    row." + shapeOfField + " = " + names.nameOf(path: shapeOfPath()) + body + ";\n"; }
         }
         string kidPlace = "";
         if (kidsPlaced && !own.isEmpty()) {

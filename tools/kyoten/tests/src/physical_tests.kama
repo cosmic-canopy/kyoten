@@ -10,7 +10,7 @@
 // step.
 
 import { std::collections::DynamicArray, std::fmt::Parseable, std::fmt::ParseError, Tally, Setup, Ran, read, write, linesAfter, ranAs, check, says, allOf,
-         install, none, meshPrefabs, colliderRuns, colliderTests };
+         install, none, meshPrefabs, colliderRuns, colliderTests, staticPrefabs, staticBodyRuns, staticBodyTests };
 
 export { physicalTests };
 
@@ -77,7 +77,7 @@ fn string everyRecord(string bodies) {
         + "               \"glass\": { \"from\": \"layerWall\", \"CollisionLayer\": { \"name\": \"Glass\" } },\n"
         + "               \"fence\": { \"from\": \"layerWall\" },\n"
         + "               \"layerPlayer\": { \"Character\": {}, \"CollisionLayer\": { \"name\": \"Player\" } },\n"
-        + meshPrefabs() + " },\n"
+        + meshPrefabs() + ",\n" + staticPrefabs() + " },\n"
         + "  \"world\": { \"Physics\": { \"bodies\": " + bodies + " } } }\n";
 }
 
@@ -645,6 +645,7 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
     // manifest the next `generate` writes over.
     write(path: record, text: everyRecord(bodies: "16"));
     colliderRuns(t: t, s: s);
+    staticBodyRuns(t: t, s: s);
     write(path: scene, text: sceneRecord());
     write(path: record, text: physicalRecord());
 
@@ -734,7 +735,7 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
          r: shaped,
          words: allOf(a: at + "child `cart/fin` names a collision layer, and" + shapeOf + ", in the body's collision layer: name the collision layer on `cart`",
                       b: "", c: ""));
-    string shapeless = " holds `Body` and no shape: give it a `Collider`, on its own entity or on an entity below it that holds no `Body` of its own";
+    string shapeless = " holds `Body` and no shape: give it a `Collider`, on its own entity or on an entity below it that holds no body of its own";
     says(t: t, name: "physical: a body with no shape anywhere is refused at build, naming the fix", r: shaped,
          words: allOf(a: at + "prefab `bare`" + shapeless, b: "", c: ""));
     says(t: t, name: "physical: a body whose children's colliders are each another body's shape has none of its own, and is refused", r: shaped,
@@ -858,4 +859,7 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
 
     // A collider made from a model's mesh, in a game drawing none, and what the build refuses of one.
     colliderTests(t: t, s: s);
+
+    // One body that never moves, of several colliders, and what the build refuses of one.
+    staticBodyTests(t: t, s: s, layered: layeredRoot());
 }

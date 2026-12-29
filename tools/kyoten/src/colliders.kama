@@ -12,7 +12,7 @@
 
 import { std::collections::DynamicArray, std::serialization::text::json::JsonValue, kyoten::content::LoadRefusals,
          kyoten::content::Subtree, kyoten::content::Placement, kyoten::content::LiftedSource, kyoten::content::rootOf, Records,
-         kyoten::content::subjectOf, Index, Refusals, Family, Component, spellingsOf, heldAs, colliderPath, bodyPath, bodyAbove, meshPath,
+         kyoten::content::subjectOf, Index, Refusals, Family, Component, spellingsOf, heldAs, colliderPath, bodyPath, bodyIn, bodyAbove, meshPath,
          sourceLifted };
 
 export { checkColliders, checkPlacedColliders, motionOf };
@@ -109,10 +109,10 @@ unsafe fn string colliderWrong(const ref Records r, const ref DynamicArray<Famil
         return " holds a `Collider` of shape `" + shape + "`, which is made from a model's mesh, and its entity draws none: have its `Mesh` draw one, as `\"model\": \"models/kit.glb\", \"mesh\": \"crate\"`, or name one beside the shape the same way";
     }
     if (shape == "ConvexHull") { return ""; }
-    bool own = !heldAs(fam: f, path: bodyPath()).isEmpty();
+    bool own = !bodyIn(fam: f).isEmpty();
     string body = own ? copy entity : bodyAbove(families: families, entity: entity);
     foreach (const ref Family b in families.iterConst()) {
-        if (body.isEmpty() || !b.members().contains(item: body)) { continue; }
+        if (body.isEmpty() || !b.members().contains(item: body) || bodyIn(fam: b) != bodyPath()) { continue; }
         if (motionIn(r: r, f: b, idx: idx, entity: body, placed: placed) != "Dynamic") { continue; }
         string held = own ? " and a dynamic `Body`" : " under `" + body + "`, whose `Body` is dynamic, so it is a shape of that body";
         return " holds a `Collider` of shape `TriangleMesh`" + held + ": triangles have no volume, so no mass: make the collider a `ConvexHull`, or the body kinematic, `\"Body\": { \"motion\": \"Kinematic\" }`";
