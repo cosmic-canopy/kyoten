@@ -551,7 +551,7 @@ unsafe fn void misfiledFixture(ref Tally t, ref Setup s) {
     says(t: t, name: "misfiled: a placement's mesh the model does not hold is refused at build", r: m,
          words: allOf(a: "content/scenes/yard/zone.0.0.records.json: placement `remeshed`, `Mesh`: `mesh` names `lid`, which `models/kit.glb` does not hold", b: "", c: ""));
     says(t: t, name: "misfiled: a mesh the model holds twice is refused, naming both places", r: m,
-         words: allOf(a: meshed + "doubled`, `Mesh`: `mesh` names `crate`, which `models/twice.glb` holds more than once, as its meshes 0 and 2: name each once in the file, so which is drawn never rests on their order", b: "", c: ""));
+         words: allOf(a: meshed + "doubled`, `Mesh`: `mesh` names `crate`, which `models/twice.glb` holds 2 of: write `crate#1` or `crate#2`, as the file orders them, or give each a name of its own in the file", b: "", c: ""));
     says(t: t, name: "misfiled: a mesh written by its place rather than its name is refused", r: m,
          words: allOf(a: meshed + "counted`, `Mesh`: `mesh` holds the name of one of the model's meshes, written as a string, and it is 2", b: "", c: ""));
     says(t: t, name: "misfiled: a `Mesh`'s model no content folder holds is refused, as an `Asset` field's is", r: m,

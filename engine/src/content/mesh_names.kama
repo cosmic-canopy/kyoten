@@ -1,5 +1,5 @@
-// kyoten::content::modelReadOf — a model's file read at build with no GPU: the names it gives its meshes and the files
-// it names (content-delivery-tool.md § Decided, 2026-12-23, question 43; 2026-12-22, question 37; 2026-12-25, question
+// kyoten::content::modelReadOf — a model's file read at build with no GPU: the names it gives its meshes, its scenes, each
+// with its parts (components § Decided, 2026-12-28), and the files it names (content-delivery-tool.md § Decided, 2026-12-23, question 43; 2026-12-22, question 37; 2026-12-25, question
 // 49): through `@kama/graphics`' `GLTFDocument.read`, which `GLTFLoader.parse` reads first, so a file it refuses is
 // refused in the loader's words. It is the build's read: the `kyoten` tool checks the mesh a record names with it and
 // lists the files a model names, and links no GPU code, since kama reaches a dependency's files by what each imports and
@@ -18,7 +18,8 @@
 
 import { std::collections::DynamicArray, std::io::IoError, std::io::IoErrorKind, std::fs::readFile, std::memory::replace,
          graphics::loaders::GLTFDocument, graphics::loaders::GLTFError, graphics::loaders::Resolver,
-         graphics::loaders::resolveBeside, heldUnder, assetPathRefusal };
+         graphics::loaders::resolveBeside, graphics::loaders::GLTFNode, graphics::loaders::GLTFScene, kyoten::frame::RelativePlace,
+         heldUnder, assetPathRefusal, ModelParts, ModelScenes };
 
 export { ModelFile, ModelRead, modelReadOf };
 
@@ -48,23 +49,26 @@ type resource ModelFile {
     public const fn const ref string refusal() { return this.refused; }
 }
 
-// A model's file read at build: each mesh's name in the file's order, "" for one the file names not; each file it
+// A model's file read at build: each mesh's name in the file's order, "" for one the file names not; its scenes; each file it
 // names, as `files()` lists them, or those its read asked for before it was refused; and why it is not a model glTF
 // reads, in the loader's words, "" where it is one.
 type resource ModelRead {
     DynamicArray<string> meshList = DynamicArray.empty();
     DynamicArray<ModelFile> fileList = DynamicArray.empty();
+    ModelScenes sceneList = ModelScenes.none();
     string whyNot = "";
 
     friend modelReadOf[of];
 
-    ctor of(DynamicArray<string> meshes, DynamicArray<ModelFile> files, string why) {
+    ctor of(DynamicArray<string> meshes, ModelScenes scenes, DynamicArray<ModelFile> files, string why) {
         this.meshList = give meshes;
+        this.sceneList = give scenes;
         this.fileList = give files;
         this.whyNot = give why;
     }
 
     public const fn const ref DynamicArray<string> meshes() { return this.meshList; }
+    public const fn const ref ModelScenes scenes() { return this.sceneList; }
     public const fn const ref DynamicArray<ModelFile> files() { return this.fileList; }
     public const fn const ref string why() { return this.whyNot; }
 }
@@ -144,6 +148,46 @@ type resource StackFiles implements Resolver {
     }
 }
 
+// The place of what a node names, -1 where it names none.
+fn int32 placeOr(Optional<isize> at) { return match (at) { case Some(value: i): cast<int32>(i); case None: -1; }; }
+
+// The parts of one scene: its nodes and theirs, each before its children, in the order the scene and each node list them.
+// The nodes to come are kept in a list and not on the stack, since a file may chain them deep.
+fn ModelParts partsOf(const ref GLTFDocument document, const ref GLTFScene scene) {
+    ModelParts made = ModelParts.of(scene: scene.name());
+    // Each node to come, the next last, and its parent's place among the parts.
+    DynamicArray<isize> nodes = DynamicArray.empty();
+    DynamicArray<int32> parents = DynamicArray.empty();
+    for (isize i = scene.nodes().length() - 1; i >= 0; i = i - 1) {
+        nodes.add(item: scene.nodes()[i]);
+        parents.add(item: -1);
+    }
+    while (nodes.length() > 0) {
+        isize last = nodes.length() - 1;
+        isize at = nodes[last];
+        int32 parent = parents[last];
+        _ = nodes.pop();
+        _ = parents.pop();
+        int32 part = cast<int32>(made.length());
+        borrow document.nodes()[at] as node {
+            RelativePlace place = RelativePlace.of(position: node.position(), rotation: node.quaternion(), scale: node.scale());
+            made.add(name: node.name(), parent: parent, mesh: placeOr(at: node.mesh()), at: place);
+            for (isize i = node.children().length() - 1; i >= 0; i = i - 1) {
+                nodes.add(item: node.children()[i]);
+                parents.add(item: part);
+            }
+        }
+    }
+    return made;
+}
+
+// Each scene of a document, in the file's order.
+fn ModelScenes scenesOf(const ref GLTFDocument document) {
+    DynamicArray<ModelParts> made = DynamicArray.empty();
+    foreach (const ref GLTFScene s in document.scenes().iterConst()) { made.add(item: partsOf(document: document, scene: s)); }
+    return ModelScenes.of(parts: give made, first: placeOr(at: document.defaultScene()));
+}
+
 // The model in `bytes`, at the path `model` in the stack whose folders are at `roots`, lowest first: read as a document,
 // each buffer found through the stack, then each file it names found the same way. Where it is not read, the files its
 // read asked for, one of them not found being why.
@@ -157,11 +201,11 @@ unsafe fn ModelRead modelReadOf(const ref DynamicArray<uint8> bytes, const ref s
             foreach (const ref string name in document.files().iterConst()) {
                 files.add(item: fileOf(model: model, roots: roots, uri: name));
             }
-            return ModelRead.of(meshes: copy document.meshNames(), files: give files, why: "");
+            return ModelRead.of(meshes: copy document.meshNames(), scenes: scenesOf(document: document), files: give files, why: "");
         }
         case Err(error: e): {
             string why = e.message();
-            return ModelRead.of(meshes: DynamicArray.empty(), files: stack.takeAsked(), why: give why);
+            return ModelRead.of(meshes: DynamicArray.empty(), scenes: ModelScenes.none(), files: stack.takeAsked(), why: give why);
         }
     };
 }

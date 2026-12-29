@@ -1,0 +1,189 @@
+// A model's parts, read at build with no GPU and kept in its manifest entry (components § Decided, 2026-12-19, question 1,
+// and 2026-12-28, questions 53, 54 and 56): the nodes of one of its file's scenes, in the file's order, each its name, its
+// parent, its place and the mesh it draws; the scene the file's default, else its first, or the one a record names; a part
+// named by a path of names as records write them; and a manifest whose lists are no parts refused.
+
+import { Tally, kyoten::content::ModelParts, kyoten::content::ModelScenes, kyoten::content::ModelRead, kyoten::content::modelReadOf,
+         kyoten::content::AssetManifest, kyoten::content::ManifestEntry, kyoten::content::AssetTable, kyoten::content::manifestOf,
+         kyoten::content::LoadRefusals, kyoten::frame::RelativePlace, std::collections::DynamicArray, std::collections::SortedMap,
+         std::memory::Owned, std::serialization::text::json::serializeJsonBuffer };
+
+export { modelPartsTests };
+
+fn DynamicArray<uint8> bytesOf(const ref string text) {
+    DynamicArray<uint8> made = DynamicArray.empty();
+    foreach (uint8 b in text) { made.add(item: b); }
+    return made;
+}
+
+// A `.gltf` of these nodes, and `rest`, its scenes and its default scene.
+fn DynamicArray<uint8> gltfOf(const ref string nodes, const ref string rest) {
+    return bytesOf(text: "{\"asset\":{\"version\":\"2.0\"},\"meshes\":[{\"name\":\"slab\",\"primitives\":[{\"attributes\":{}}]},{\"name\":\"box\",\"primitives\":[{\"attributes\":{}}]}],\"nodes\":["
+                         + nodes + "]" + rest + "}");
+}
+
+// A house: a wall, two doors, the second holding a part whose name holds a `/`, and a part with no name, listed by the
+// house in another order than the file's; and a lamp beside it. Its default scene is its second.
+fn DynamicArray<uint8> house() {
+    string nodes = "{\"name\":\"house\",\"children\":[2,1,3,4],\"translation\":[1,2,3]},{\"name\":\"door\",\"mesh\":0,\"rotation\":[0,1,0,0]},"
+        + "{\"name\":\"wall\",\"mesh\":1},{\"name\":\"door\",\"mesh\":0,\"children\":[5]},{\"mesh\":1,\"scale\":[2,1,0.5]},{\"name\":\"a/b\"},{\"name\":\"lamp\"}";
+    return gltfOf(nodes: nodes, rest: ",\"scenes\":[{\"name\":\"Night\",\"nodes\":[6]},{\"name\":\"Day\",\"nodes\":[0,6]}],\"scene\":1");
+}
+
+unsafe fn ModelRead readOf(const ref DynamicArray<uint8> bytes) {
+    DynamicArray<string> none = DynamicArray.empty();
+    return modelReadOf(bytes: bytes, model: "models/house.gltf", roots: none);
+}
+
+// Each part as `name<parent>:mesh`, a space after each.
+fn string shown(const ref ModelParts p) {
+    string all = "";
+    for (isize i = 0; i < p.length(); i = i + 1) {
+        int32 parent = p.parentAt(part: i);
+        int32 mesh = p.meshAt(part: i);
+        all = all + p.nameAt(part: i) + "<${parent}>:${mesh} ";
+    }
+    return all;
+}
+
+fn string placeShown(const ref RelativePlace p) {
+    float32 x = p.position.x;
+    float32 y = p.position.y;
+    float32 z = p.position.z;
+    float32 a = p.rotation.x;
+    float32 b = p.rotation.y;
+    float32 c = p.rotation.z;
+    float32 w = p.rotation.w;
+    float32 sx = p.scale.x;
+    float32 sy = p.scale.y;
+    float32 sz = p.scale.z;
+    return "${x} ${y} ${z}, ${a} ${b} ${c} ${w}, ${sx} ${sy} ${sz}";
+}
+
+fn string joined(const ref DynamicArray<string> items) {
+    string all = "";
+    for (isize i = 0; i < items.length(); i = i + 1) { all = all + (i > 0 ? "," : "") + (items[i].isEmpty() ? "-" : items[i]); }
+    return all;
+}
+
+fn void equal(ref Tally t, const ref string name, const ref string got, const ref string want) {
+    t.verdict(name: name, why: got == want ? "" : "got: " + got + " | wanted: " + want);
+}
+
+unsafe fn void readCases(ref Tally t) {
+    ModelRead read = readOf(bytes: house());
+    if (!read.why().isEmpty()) { t.verdict(name: "modelReadOf: the house is read", why: read.why()); return; }
+    isize n = read.scenes().length();
+    int32 first = read.scenes().first();
+    equal(t: t, name: "modelReadOf: a file's scenes in its order, its default the one it says", got: "${n} ${first}", want: "2 1");
+    if (n != 2) { return; }
+    equal(t: t, name: "modelReadOf: a scene's parts as the scene and each node list them, a part before its children",
+          got: read.scenes().at(scene: 1).scene() + ": " + shown(p: read.scenes().at(scene: 1)),
+          want: "Day: house<-1>:-1 wall<0>:1 door<0>:0 door<0>:0 a/b<3>:-1 <0>:1 lamp<-1>:-1 ");
+    equal(t: t, name: "modelReadOf: another scene's parts are its own nodes'", got: shown(p: read.scenes().at(scene: 0)), want: "lamp<-1>:-1 ");
+    equal(t: t, name: "modelReadOf: a part's position, relative to its parent", got: placeShown(p: read.scenes().at(scene: 1).placeAt(part: 0)),
+          want: "1 2 3, 0 0 0 1, 1 1 1");
+    equal(t: t, name: "modelReadOf: a part's rotation", got: placeShown(p: read.scenes().at(scene: 1).placeAt(part: 2)), want: "0 0 0, 0 1 0 0, 1 1 1");
+    equal(t: t, name: "modelReadOf: a part's scale", got: placeShown(p: read.scenes().at(scene: 1).placeAt(part: 5)), want: "0 0 0, 0 0 0 1, 2 1 0.5");
+
+    ModelRead noDefault = readOf(bytes: gltfOf(nodes: "{\"name\":\"a\"},{\"name\":\"b\"}", rest: ",\"scenes\":[{\"nodes\":[1]},{\"nodes\":[0]}]"));
+    int32 theirs = noDefault.scenes().first();
+    equal(t: t, name: "modelReadOf: a file naming no default scene places its first", got: "${theirs}", want: "0");
+    ModelRead bare = readOf(bytes: gltfOf(nodes: "{\"name\":\"a\"}", rest: ""));
+    int32 nothing = bare.scenes().first();
+    isize count = bare.scenes().length();
+    equal(t: t, name: "modelReadOf: a file with no scene has none to place", got: bare.why() + "${nothing} ${count}", want: "-1 0");
+}
+
+// The part at `path`, and what is said where there is none.
+fn string found(const ref ModelParts p, const ref string path) {
+    string why = "";
+    Optional<isize> at = p.partAt(path: path, file: "models/house.glb", why: why);
+    return match (at) { case Some(value: i): "${i}" + why; case None: copy why; };
+}
+
+fn string scened(const ref ModelScenes s, const ref string written) {
+    string why = "";
+    Optional<isize> at = s.sceneNamed(written: written, why: why);
+    return match (at) { case Some(value: i): "${i}" + why; case None: copy why; };
+}
+
+unsafe fn void namedCases(ref Tally t) {
+    ModelRead read = readOf(bytes: house());
+    if (read.scenes().length() != 2) { t.verdict(name: "ModelParts: the house is read", why: read.why()); return; }
+    ModelParts p = copy read.scenes().at(scene: 1);
+    equal(t: t, name: "ModelParts: each part as a record writes it among its siblings", got: joined(items: p.written()), want: "house,wall,door#1,door#2,#1,#1,lamp");
+    equal(t: t, name: "ModelParts: a part by its path", got: found(p: p, path: "house/wall"), want: "1");
+    equal(t: t, name: "ModelParts: a number anywhere in a path", got: found(p: p, path: "house/door#2/#1"), want: "4");
+    equal(t: t, name: "ModelParts: a part with no name among its siblings alone", got: found(p: p, path: "house/#1"), want: "5");
+    equal(t: t, name: "ModelParts: a path to a part that is not there says which name, among those beside it", got: found(p: p, path: "house/roof"),
+          want: "names `roof`, which `models/house.glb` does not hold: its parts are `wall`, `door#1`, `door#2` and `#1`");
+    equal(t: t, name: "ModelParts: a path through a name two have says so", got: found(p: p, path: "house/door/knob"),
+          want: "names `door`, which `models/house.glb` holds 2 of: write `door#1` or `door#2`, as the file orders them, or give each a name of its own in the file");
+    equal(t: t, name: "ModelParts: a path below a part with no children says so", got: found(p: p, path: "lamp/bulb"),
+          want: "names `bulb`, which `models/house.glb` does not hold: it holds no part");
+
+    ModelScenes s = copy read.scenes();
+    equal(t: t, name: "ModelScenes: where a record names no scene, the file's own", got: scened(s: s, written: ""), want: "1");
+    equal(t: t, name: "ModelScenes: a scene by its name", got: scened(s: s, written: "Night"), want: "0");
+    equal(t: t, name: "ModelScenes: a scene the file does not hold", got: scened(s: s, written: "Dusk"), want: "does not hold: its scenes are `Night` and `Day`");
+    equal(t: t, name: "ModelScenes: a file with no scene", got: scened(s: ModelScenes.none(), written: ""), want: "holds no scene, which its parts are read from");
+}
+
+fn string manifestLines(const ref LoadRefusals no) {
+    string all = "";
+    foreach (const ref string l in no.lines().iterConst()) { all = all + (all.isEmpty() ? "" : " | ") + l; }
+    return all;
+}
+
+// The manifest `text` reads, "" where it does, else what refuses it.
+fn string manifestRefusal(const ref string text) {
+    LoadRefusals no = LoadRefusals.make();
+    Optional<AssetManifest> read = manifestOf(text: text, file: "out/kyoten/assets/hello.json", no: no);
+    return read.isSome() && !no.any() ? "" : manifestLines(no: no);
+}
+
+unsafe fn void manifestCases(ref Tally t) {
+    ModelRead read = readOf(bytes: house());
+    SortedMap<string, ManifestEntry> files = SortedMap.empty();
+    files.put(key: "models/house.gltf", value: ManifestEntry.ofPlaced(sha256: "h", size: 9, meshes: copy read.meshes(), files: SortedMap.empty(),
+                                                                       scenes: copy read.scenes()));
+    files.put(key: "sounds/a.ogg", value: ManifestEntry.of(sha256: "a", size: 3, meshes: DynamicArray.empty(), files: SortedMap.empty()));
+    Result<string, Owned<Error>> written = serializeJsonBuffer(v: AssetManifest.of(source: "hello", files: give files));
+    string text = match (give written) { case Ok(value: s): give s; case Err(error: e): "?"; };
+    LoadRefusals no = LoadRefusals.make();
+    Optional<AssetManifest> back = manifestOf(text: text, file: "out/kyoten/assets/hello.json", no: no);
+    match (give back) {
+        case Some(value: m): {
+            DynamicArray<AssetManifest> one = DynamicArray.empty();
+            one.add(item: give m);
+            DynamicArray<string> names = DynamicArray.empty();
+            names.add(item: "content");
+            AssetTable table = AssetTable.of(manifests: one, sources: give names);
+            isize n = table.scenesAt(slot: 0).length();
+            string got = n == 2 ? shown(p: table.scenesAt(slot: 0).at(scene: 1)) + placeShown(p: table.scenesAt(slot: 0).at(scene: 1).placeAt(part: 5)) : "${n} scenes";
+            equal(t: t, name: "AssetTable: a model's parts, read back from its manifest as the build wrote them", got: got,
+                  want: "house<-1>:-1 wall<0>:1 door<0>:0 door<0>:0 a/b<3>:-1 <0>:1 lamp<-1>:-1 0 0 0, 0 0 0 1, 2 1 0.5");
+            isize none = table.scenesAt(slot: 1).length();
+            equal(t: t, name: "AssetTable: a file no record places whole has no parts", got: "${none}", want: "0");
+        }
+        case None: { t.verdict(name: "AssetTable: a model's parts, read back from its manifest as the build wrote them", why: manifestLines(no: no)); }
+    };
+
+    string at = "out/kyoten/assets/hello.json: lists `models/house.gltf` with ";
+    string end = ": run `kyoten generate`";
+    equal(t: t, name: "manifestOf: a part whose parent is not before it is refused, naming the model and the fix",
+          got: manifestRefusal(text: text.replace(old: "\"parents\":[-1,0,", with: "\"parents\":[-1,1,")), want: at + "a part whose parent is not before it" + end);
+    equal(t: t, name: "manifestOf: lists that differ in length are refused", got: manifestRefusal(text: text.replace(old: "\"parents\":[-1,0,", with: "\"parents\":[-1,")),
+          want: at + "lists of its parts that differ in length" + end);
+    equal(t: t, name: "manifestOf: a mesh at no place is refused", got: manifestRefusal(text: text.replace(old: "\"meshes\":[-1,1,", with: "\"meshes\":[-2,1,")),
+          want: at + "a part whose mesh is at no place" + end);
+    equal(t: t, name: "manifestOf: a first scene there is none of is refused", got: manifestRefusal(text: text.replace(old: "\"first\":1", with: "\"first\":2")),
+          want: at + "a first scene it has none of" + end);
+}
+
+unsafe fn void modelPartsTests(ref Tally t) {
+    readCases(t: t);
+    namedCases(t: t);
+    manifestCases(t: t);
+}

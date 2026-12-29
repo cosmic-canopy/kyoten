@@ -1,0 +1,203 @@
+// kyoten::content::ModelParts and ModelScenes — a model's parts, as a record placing the model whole makes each an entity
+// (components § Decided, 2026-12-19, question 1, and 2026-12-28, questions 53, 54 and 56): the nodes of one of its file's
+// scenes, each its name as the file writes it, its parent, its place relative to that parent, and the mesh it draws. The
+// build reads them with no GPU (`modelReadOf`) into the model's entry in the asset manifest, so the loader makes the
+// entities before the file itself is in.
+//
+// - **They are in the file's order,** each before its children and a parent's children together with theirs, as the scene
+//   lists its nodes and a node its children. A part's place in the list is what else names it.
+// - **They are columns,** one list a field, since a file may hold thousands and the manifest is read at each start.
+// - **A scene is the file's default, else its first,** and `"scene": "<name>"` names another, a repeated name by its
+//   number, as a mesh's is.
+// - A place turned through a matrix is taken apart as `@kama/graphics` places the object it builds from the node.
+
+import { std::collections::DynamicArray, std::math::F32Vec3, std::math::F32Quat, kyoten::frame::RelativePlace, NameMeans,
+         nameMeans, writtenNames, notNamed };
+
+export { ModelParts, ModelScenes };
+
+// The parts of one scene of a model's file.
+@generate(Serializable, Deserializable)
+type resource ModelParts implements Copyable<This>(bare: copy) {
+    @field(name: "scene") string sceneName = "";
+    @field(name: "names") DynamicArray<string> nameList = DynamicArray.empty();
+    @field(name: "parents") DynamicArray<int32> parentList = DynamicArray.empty();
+    @field(name: "meshes") DynamicArray<int32> meshList = DynamicArray.empty();
+    // Ten a part: its position, its rotation as x, y, z and w, and its scale.
+    @field(name: "places") DynamicArray<float32> placeList = DynamicArray.empty();
+
+    public default ctor empty() { }
+    public ctor of(string scene) { this.sceneName = give scene; }
+    public ctor copy(ref This source) {
+        this.sceneName = copy source.sceneName;
+        this.nameList = copy source.nameList;
+        this.parentList = copy source.parentList;
+        this.meshList = copy source.meshList;
+        this.placeList = copy source.placeList;
+    }
+
+    // A part after those there: the name its file gives it, "" for none; its parent's place in the list, -1 for one the
+    // scene holds itself; the place in the file of the mesh it draws, -1 for none; and where it is.
+    public fn void add(string name, int32 parent, int32 mesh, const ref RelativePlace at) {
+        this.nameList.add(item: give name);
+        this.parentList.add(item: parent);
+        this.meshList.add(item: mesh);
+        this.placeList.add(item: at.position.x);
+        this.placeList.add(item: at.position.y);
+        this.placeList.add(item: at.position.z);
+        this.placeList.add(item: at.rotation.x);
+        this.placeList.add(item: at.rotation.y);
+        this.placeList.add(item: at.rotation.z);
+        this.placeList.add(item: at.rotation.w);
+        this.placeList.add(item: at.scale.x);
+        this.placeList.add(item: at.scale.y);
+        this.placeList.add(item: at.scale.z);
+    }
+
+    // The scene's name as the file writes it, "" for none.
+    public const fn const ref string scene() { return this.sceneName; }
+    public const fn isize length() { return this.nameList.length(); }
+    public const fn const ref string nameAt(isize part) { return this.nameList[part]; }
+    public const fn int32 parentAt(isize part) { return this.parentList[part]; }
+    public const fn int32 meshAt(isize part) { return this.meshList[part]; }
+    public const fn RelativePlace placeAt(isize part) {
+        isize i = part * 10;
+        return RelativePlace.of(position: F32Vec3.of(x: this.placeList[i], y: this.placeList[i + 1], z: this.placeList[i + 2]),
+                                rotation: F32Quat.of(x: this.placeList[i + 3], y: this.placeList[i + 4], z: this.placeList[i + 5],
+                                                     w: this.placeList[i + 6]),
+                                scale: F32Vec3.of(x: this.placeList[i + 7], y: this.placeList[i + 8], z: this.placeList[i + 9]));
+    }
+
+    // Why the lists are no parts, as those of a manifest no build wrote may be, "" where they are: a list of another
+    // length, a parent that is not before its child, or a mesh's place below -1.
+    public const fn string flaw() {
+        isize n = this.nameList.length();
+        if (this.parentList.length() != n || this.meshList.length() != n || this.placeList.length() != n * 10) {
+            return "lists of its parts that differ in length";
+        }
+        for (isize i = 0; i < n; i = i + 1) {
+            isize parent = cast<isize>(this.parentList[i]);
+            if (parent < -1 || parent >= i) { return "a part whose parent is not before it"; }
+            if (this.meshList[i] < -1) { return "a part whose mesh is at no place"; }
+        }
+        return "";
+    }
+
+    // Each part's children, in the file's order, and last, at the place past the parts', those the scene holds itself.
+    const fn DynamicArray<DynamicArray<isize>> childLists() {
+        isize n = this.length();
+        DynamicArray<DynamicArray<isize>> lists = DynamicArray.empty();
+        for (isize i = 0; i <= n; i = i + 1) { lists.add(item: DynamicArray.empty()); }
+        for (isize i = 0; i < n; i = i + 1) {
+            isize parent = cast<isize>(this.parentList[i]);
+            lists[parent < 0 ? n : parent].add(item: i);
+        }
+        return lists;
+    }
+
+    // Each part as a record writes it among its siblings, `door`, `door#2` or `#2`, "" for one no record can name.
+    public const fn DynamicArray<string> written() {
+        DynamicArray<string> made = DynamicArray.empty();
+        for (isize i = 0; i < this.length(); i = i + 1) { made.add(item: ""); }
+        DynamicArray<DynamicArray<isize>> lists = this.childLists();
+        foreach (const ref DynamicArray<isize> siblings in lists.iterConst()) {
+            DynamicArray<string> names = writtenNames(names: this.namesOf(parts: siblings), inPath: true);
+            for (isize k = 0; k < siblings.length(); k = k + 1) { made[siblings[k]] = copy names[k]; }
+        }
+        return made;
+    }
+
+    // The parts under `parent`, -1 for those the scene holds itself, in the file's order.
+    public const fn DynamicArray<isize> under(isize parent) {
+        DynamicArray<isize> made = DynamicArray.empty();
+        for (isize i = 0; i < this.length(); i = i + 1) { if (cast<isize>(this.parentList[i]) == parent) { made.add(item: i); } }
+        return made;
+    }
+
+    // The names the file gives `parts`.
+    public const fn DynamicArray<string> namesOf(const ref DynamicArray<isize> parts) {
+        DynamicArray<string> names = DynamicArray.empty();
+        foreach (isize p in parts) { names.add(item: copy this.nameList[p]); }
+        return names;
+    }
+
+    // The part `written` names under `parent`, -1 for those the scene holds itself: None where it names none, `why` then
+    // saying so, as a clause after the file's name (`notNamed`).
+    public const fn Optional<isize> partNamed(isize parent, const ref string written, ref string why) {
+        DynamicArray<isize> siblings = this.under(parent: parent);
+        DynamicArray<string> names = this.namesOf(parts: siblings);
+        NameMeans means = nameMeans(names: names, written: written, inPath: true);
+        match (means) { case One(place: at): { return Optional::Some(value: siblings[at]); } case _: { } };
+        why = notNamed(means: means, names: names, written: written, inPath: true, one: "part", many: "parts");
+        return Optional::None;
+    }
+
+    // The part at a path of names as records write them, `house#2/door`: None where a name of it names none, `why` then
+    // saying which and why, as "names `door`, which <file> does not hold: …" does, `file` the model's path.
+    public const fn Optional<isize> partAt(const ref string path, const ref string file, ref string why) {
+        isize at = -1;
+        foreach (string name in path.split(separator: "/")) {
+            string clause = "";
+            Optional<isize> found = this.partNamed(parent: at, written: name, why: clause);
+            match (found) {
+                case Some(value: p): { at = p; }
+                case None: {
+                    why = "names `" + name + "`, which `" + file + "` " + clause;
+                    return Optional::None;
+                }
+            };
+        }
+        return Optional::Some(value: at);
+    }
+}
+
+// Each scene of a model's file, in the file's order, and the one placed where a record names none.
+@generate(Serializable, Deserializable)
+type resource ModelScenes implements Copyable<This>(bare: copy) {
+    // The file's default, else its first; -1 for a file with no scene.
+    @field(name: "first") int32 firstScene = -1;
+    @field(name: "parts") DynamicArray<ModelParts> partLists = DynamicArray.empty();
+
+    // None, as a file no record places whole has.
+    public default ctor none() { }
+    public ctor of(DynamicArray<ModelParts> parts, int32 first) {
+        this.partLists = give parts;
+        this.firstScene = first;
+    }
+    public ctor copy(ref This source) {
+        this.firstScene = source.firstScene;
+        this.partLists = copy source.partLists;
+    }
+
+    public const fn isize length() { return this.partLists.length(); }
+    public const fn int32 first() { return this.firstScene; }
+    public const fn const ref ModelParts at(isize scene) { return this.partLists[scene]; }
+
+    // The scene `written` names, or, for "", the one placed where a record names none: None where there is none, `why`
+    // then saying so, as a clause after the file's name.
+    public const fn Optional<isize> sceneNamed(const ref string written, ref string why) {
+        DynamicArray<string> names = DynamicArray.empty();
+        foreach (const ref ModelParts p in this.partLists.iterConst()) { names.add(item: copy p.scene()); }
+        if (written.isEmpty()) {
+            if (this.firstScene >= 0) { return Optional::Some(value: cast<isize>(this.firstScene)); }
+            why = "holds no scene, which its parts are read from";
+            return Optional::None;
+        }
+        NameMeans means = nameMeans(names: names, written: written, inPath: false);
+        match (means) { case One(place: at): { return Optional::Some(value: at); } case _: { } };
+        why = notNamed(means: means, names: names, written: written, inPath: false, one: "scene", many: "scenes");
+        return Optional::None;
+    }
+
+    // Why these are no scenes, "" where they are: a first there is none of, or a scene whose lists are no parts.
+    public const fn string flaw() {
+        isize n = this.partLists.length();
+        isize first = cast<isize>(this.firstScene);
+        if (first >= n || first < -1 || (first == -1 && n > 0)) { return "a first scene it has none of"; }
+        foreach (const ref ModelParts p in this.partLists.iterConst()) {
+            string why = p.flaw();
+            if (!why.isEmpty()) { return why; }
+        }
+        return "";
+    }
+}

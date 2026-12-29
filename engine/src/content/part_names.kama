@@ -1,0 +1,191 @@
+// How a record names one of a model's parts, or one of its meshes (components § Decided, 2026-12-28, questions 53 and
+// 56): by the name the file gives it, `door`; or, where the file gives that name to more than one, by its number among
+// them, `door#2`, counted from 1 in the file's order; and `#2` for one the file gives no name a record can write. The
+// build and the loader each read a name by it, so the two refuse one in the same words.
+//
+// - **A part is told apart among its siblings,** and a mesh among all of its file's. A part whose name holds a `/`, a
+//   path's separator, has none a record can write, as one with no name; a mesh is in no path, so its name may.
+// - **A number that says the file is not the one it was written for is refused:** one past the last of its name, and
+//   one on a name only one gives, which is written plain. So is `door#2` where one is named `door#2` and more than one
+//   `door`, which could mean either.
+
+import { std::collections::DynamicArray, std::collections::SortedMap, listed };
+
+export { NameMeans, nameMeans, writtenNames, notNamed, listedUpTo };
+
+// What a name a record writes means among the names a file gives.
+type enum NameMeans {
+    One(isize place),      // the one at `place`
+    Nothing,               // none is named so
+    Unwritable(isize place), // the one at `place`, whose name holds a `/`
+    Several(isize count),  // a name `count` give, written with no number
+    Alone,                 // a number on a name one gives
+    PastLast(isize count), // a number past the last of the `count` that give the name
+    Either(isize count);   // one named as it is written, and one of the `count` that give the name before its number
+}
+
+// A name written with a number: the name before it, "" for one with none a record can write, and the number, 0 where
+// what is written holds none: `#` and the digits after it, the first not 0, end it.
+type resource Numbered {
+    string stem = "";
+    isize number = 0;
+
+    public ctor of(const ref string written) {
+        isize i = written.length();
+        while (i > 0 && written[i - 1] >= 48ui8 && written[i - 1] <= 57ui8) { i = i - 1; }
+        isize digits = written.length() - i;
+        if (digits == 0 || digits > 9 || i == 0) { return give this; }
+        if (written[i - 1] != 35ui8 || written[i] == 48ui8) { return give this; }
+        isize n = 0;
+        for (isize d = i; d < written.length(); d = d + 1) { n = n * 10 + cast<isize>(written[d] - 48ui8); }
+        this.stem = written.substring(start: 0, end: i - 1);
+        this.number = n;
+    }
+
+    public const fn bool isNone() { return this.number == 0; }
+    public const fn const ref string name() { return this.stem; }
+    public const fn isize at() { return this.number; }
+}
+
+// Whether a record can write `name` as it is: not an empty one, nor, where the name is one of a path's, one holding a `/`.
+fn bool writable(const ref string name, bool inPath) {
+    return !name.isEmpty() && !(inPath && name.contains(substring: "/"));
+}
+
+// How many of `names` give each name a record can write, those with none under "".
+fn SortedMap<string, isize> countsOf(const ref DynamicArray<string> names, bool inPath) {
+    SortedMap<string, isize> counts = SortedMap.empty();
+    foreach (const ref string n in names.iterConst()) {
+        string key = writable(name: n, inPath: inPath) ? copy n : "";
+        isize before = counts.contains(key: key) ? counts.getRef(key: key) : 0;
+        counts.put(key: give key, value: before + 1);
+    }
+    return counts;
+}
+
+// How many give the name `written` numbers one of, 0 where it numbers none there: no number, a number past the last, or
+// one on a name only one gives. One with no name a record can write is numbered even alone.
+fn isize numberedOf(const ref SortedMap<string, isize> counts, const ref Numbered written) {
+    if (written.isNone() || !counts.contains(key: written.name())) { return 0; }
+    isize count = counts.getRef(key: written.name());
+    if (written.at() > count || (count == 1 && !written.name().isEmpty())) { return 0; }
+    return count;
+}
+
+// The place in `names` of the `nth` that gives the name `stem`, counted from 1, "" for one with none a record can write.
+fn isize nthNamed(const ref DynamicArray<string> names, const ref string stem, isize nth, bool inPath) {
+    isize seen = 0;
+    for (isize i = 0; i < names.length(); i = i + 1) {
+        bool gives = writable(name: names[i], inPath: inPath) ? names[i] == stem : stem.isEmpty();
+        if (gives) { seen = seen + 1; }
+        if (gives && seen == nth) { return i; }
+    }
+    return -1;
+}
+
+// What `written` means among `names`, siblings' names or a file's meshes', in the file's order. `inPath` says the name is
+// one of a path's.
+fn NameMeans nameMeans(const ref DynamicArray<string> names, const ref string written, bool inPath) {
+    if (!writable(name: written, inPath: inPath)) {
+        for (isize i = 0; i < names.length(); i = i + 1) {
+            if (!written.isEmpty() && names[i] == written) { return NameMeans::Unwritable(place: i); }
+        }
+        return NameMeans::Nothing;
+    }
+    SortedMap<string, isize> counts = countsOf(names: names, inPath: inPath);
+    Numbered numbered = Numbered.of(written: written);
+    isize ofBase = numberedOf(counts: counts, written: numbered);
+    isize plain = counts.contains(key: written) ? counts.getRef(key: written) : 0;
+    if (plain > 0 && ofBase > 0) { return NameMeans::Either(count: ofBase); }
+    if (plain > 1) { return NameMeans::Several(count: plain); }
+    if (plain == 1) { return NameMeans::One(place: nthNamed(names: names, stem: written, nth: 1, inPath: inPath)); }
+    if (ofBase > 0) {
+        return NameMeans::One(place: nthNamed(names: names, stem: numbered.name(), nth: numbered.at(), inPath: inPath));
+    }
+    if (numbered.isNone() || !counts.contains(key: numbered.name())) { return NameMeans::Nothing; }
+    isize count = counts.getRef(key: numbered.name());
+    if (count == 1 && !numbered.name().isEmpty()) { return NameMeans::Alone; }
+    return NameMeans::PastLast(count: count);
+}
+
+// Each of `names` as a record writes it, in their order: plain where one alone gives it, else numbered; and "" for one no
+// record can write, since what it would write could mean another too.
+fn DynamicArray<string> writtenNames(const ref DynamicArray<string> names, bool inPath) {
+    SortedMap<string, isize> counts = countsOf(names: names, inPath: inPath);
+    SortedMap<string, isize> seen = SortedMap.empty();
+    DynamicArray<string> made = DynamicArray.empty();
+    foreach (const ref string n in names.iterConst()) {
+        string stem = writable(name: n, inPath: inPath) ? copy n : "";
+        isize count = counts.getRef(key: stem);
+        if (count == 1 && !stem.isEmpty()) {
+            // One of several could be written so too.
+            Numbered alike = Numbered.of(written: stem);
+            made.add(item: numberedOf(counts: counts, written: alike) > 0 ? "" : copy stem);
+            continue;
+        }
+        isize nth = (seen.contains(key: stem) ? seen.getRef(key: stem) : 0) + 1;
+        seen.put(key: copy stem, value: nth);
+        string written = stem + "#${nth}";
+        // One is named so in the file.
+        made.add(item: counts.contains(key: written) ? "" : copy written);
+    }
+    return made;
+}
+
+// `items` as `listed` lists them, the first `most` of them where there are more, and how many more.
+fn string listedUpTo(const ref DynamicArray<string> items, isize most) {
+    if (items.length() <= most) { return listed(items: items); }
+    string made = "";
+    for (isize i = 0; i < most; i = i + 1) { made = made + "`" + items[i] + "`, "; }
+    isize more = items.length() - most;
+    return made + "and ${more} more";
+}
+
+// The numbers one of `count` that give `stem` is written with: "`door#1`, `door#2` or `door#3`", and past four, the first
+// and the last.
+fn string numbersOf(const ref string stem, isize count, const ref string joined) {
+    if (count == 1) { return "`" + stem + "#1`"; }
+    if (count > 4) { return "`" + stem + "#1` to `" + stem + "#${count}`"; }
+    string made = "`" + stem + "#1`";
+    for (isize i = 2; i <= count; i = i + 1) { made = made + (i == count ? " " + joined + " " : ", ") + "`" + stem + "#${i}`"; }
+    return made;
+}
+
+// Why a name that is not one of a file's means none of its parts or meshes, `one` and `many` saying which ("part",
+// "parts"), as a clause after the file's name, "which `models/house.glb` …": "" for one that means one. `names` are the
+// names it was read among.
+fn string notNamed(const ref NameMeans means, const ref DynamicArray<string> names, const ref string written, bool inPath,
+                   const ref string one, const ref string many) {
+    Numbered numbered = Numbered.of(written: written);
+    string stem = copy numbered.name();
+    match (means) {
+        case One(place: p): { return ""; }
+        case Nothing: {
+            DynamicArray<string> there = DynamicArray.empty();
+            DynamicArray<string> all = writtenNames(names: names, inPath: inPath);
+            foreach (const ref string n in all.iterConst()) { if (!n.isEmpty()) { there.add(item: copy n); } }
+            if (names.length() == 0) { return "does not hold: it holds no " + one; }
+            if (there.length() == 0) { return "does not hold: it holds no " + one + " a record can name"; }
+            string are = there.length() == 1 ? one + " is " : many + " are ";
+            return "does not hold: its " + are + listedUpTo(items: there, most: 40);
+        }
+        case Unwritable(place: p): {
+            DynamicArray<string> all = writtenNames(names: names, inPath: inPath);
+            return "names with a `/`, which separates a path's names: write `" + all[p] + "`, its number among those with no name a record can write";
+        }
+        case Several(count: c): {
+            return "holds ${c} of: write " + numbersOf(stem: written, count: c, joined: "or")
+                + ", as the file orders them, or give each a name of its own in the file";
+        }
+        case Alone: { return "holds one of: write `" + stem + "`, since a number is for a name more than one " + one + " has"; }
+        case PastLast(count: c): {
+            string has = stem.isEmpty() ? "with no name a record can write" : "named `" + stem + "`";
+            return "does not hold: it has ${c} " + has + ", " + numbersOf(stem: stem, count: c, joined: "and");
+        }
+        case Either(count: c): {
+            isize nth = numbered.at();
+            string has = stem.isEmpty() ? "with no name a record can write" : "named `" + stem + "`";
+            return "holds as two: a " + one + " named so, and number ${nth} of the ${c} " + has + ": give one of them another name in the file";
+        }
+    };
+}

@@ -230,27 +230,31 @@ fn void names(ref Tally t) {
     LoadRefusals lostNo = LoadRefusals.make();
     Optional<uint32> lost = meshNamed(meshes: meshList(a: "crate", b: "", c: "dust"), model: kit,
                                       mesh: named(name: "lid", field: "mesh"), no: lostNo);
-    t.verdict(name: "meshNamed: a name the file lacks is refused, naming the meshes it holds and leaving out one with no name",
-              why: lost.isNone() ? saidOnly(no: lostNo, line: "content/crate.records.json: prefab `crate`, `Mesh`: `mesh` names `lid`, which `models/kit.glb` does not hold: its meshes are `crate` and `dust`")
+    t.verdict(name: "meshNamed: a name the file lacks is refused, naming the meshes it holds, one with no name by its number",
+              why: lost.isNone() ? saidOnly(no: lostNo, line: "content/crate.records.json: prefab `crate`, `Mesh`: `mesh` names `lid`, which `models/kit.glb` does not hold: its meshes are `crate`, `#1` and `dust`")
                    : "found " + placeShown(p: lost));
 
     LoadRefusals oneNo = LoadRefusals.make();
-    Optional<uint32> one = meshNamed(meshes: meshList(a: "", b: "crate", c: ""), model: kit,
-                                     mesh: named(name: "lid", field: "mesh"), no: oneNo);
-    t.verdict(name: "meshNamed: a file holding one named mesh says so",
-              why: saidOnly(no: oneNo, line: "content/crate.records.json: prefab `crate`, `Mesh`: `mesh` names `lid`, which `models/kit.glb` does not hold: its mesh is `crate`"));
+    Optional<uint32> one = meshNamed(meshes: meshList(a: "crate", b: "crate", c: "crate"), model: kit,
+                                     mesh: named(name: "crate#3", field: "mesh"), no: oneNo);
+    LoadRefusals unnamedNo = LoadRefusals.make();
+    Optional<uint32> unnamed = meshNamed(meshes: meshList(a: "", b: "crate", c: ""), model: kit,
+                                         mesh: named(name: "#2", field: "mesh"), no: unnamedNo);
+    string numbered = placeShown(p: one) + ", " + placeShown(p: unnamed);
+    t.verdict(name: "meshNamed: one of several of a name is named by its number, and one with no name by its number alone",
+              why: numbered == "2, 2" && !oneNo.any() && !unnamedNo.any() ? "" : numbered + ", " + lines(no: oneNo) + lines(no: unnamedNo));
 
     LoadRefusals bareNo = LoadRefusals.make();
     Optional<uint32> bare = meshNamed(meshes: meshList(a: "", b: "", c: ""), model: kit,
                                       mesh: named(name: "crate", field: "mesh"), no: bareNo);
-    t.verdict(name: "meshNamed: a file whose meshes have no name says none can be placed",
-              why: saidOnly(no: bareNo, line: "content/crate.records.json: prefab `crate`, `Mesh`: `mesh` names `crate`, which `models/kit.glb` does not hold: it holds no mesh with a name, and a mesh with none cannot be placed"));
+    t.verdict(name: "meshNamed: a file whose meshes have no name says how each is written",
+              why: saidOnly(no: bareNo, line: "content/crate.records.json: prefab `crate`, `Mesh`: `mesh` names `crate`, which `models/kit.glb` does not hold: its meshes are `#1`, `#2` and `#3`"));
 
     LoadRefusals twiceNo = LoadRefusals.make();
     Optional<uint32> twice = meshNamed(meshes: meshList(a: "crate", b: "barrel", c: "crate"), model: kit,
                                        mesh: named(name: "crate", field: "mesh"), no: twiceNo);
-    t.verdict(name: "meshNamed: a name the file holds more than once is refused, naming each place",
-              why: twice.isNone() ? saidOnly(no: twiceNo, line: "content/crate.records.json: prefab `crate`, `Mesh`: `mesh` names `crate`, which `models/kit.glb` holds more than once, as its meshes 0 and 2: name each once in the file, so which is drawn never rests on their order")
+    t.verdict(name: "meshNamed: a name the file holds more than once is refused, with each one's number",
+              why: twice.isNone() ? saidOnly(no: twiceNo, line: "content/crate.records.json: prefab `crate`, `Mesh`: `mesh` names `crate`, which `models/kit.glb` holds 2 of: write `crate#1` or `crate#2`, as the file orders them, or give each a name of its own in the file")
                    : "found " + placeShown(p: twice));
 }
 

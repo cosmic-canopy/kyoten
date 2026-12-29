@@ -10,7 +10,8 @@
 // - a file that cannot be read as a model, in the loader's words, read through kyoten::content's `modelReadOf`, the
 //   document read the loader's reader reads first (question 43), each file it names found through the stack, and one
 //   the stack does not hold refused, naming it (2026-12-22, question 37; assets.kama's `ModelFiles`);
-// - and a mesh the file does not hold, or holds more than once (question 35).
+// - and a mesh the file does not hold, or a name more than one has, written with no number (question 35; components
+//   § Decided, 2026-12-28, question 56).
 //
 // The mesh a `Collider`'s hull or triangles are made from, `"Collider": { "shape": "ConvexHull", "model":
 // "models/kit.glb", "mesh": "crate_hull" }`, is read and checked the same way, through kyoten::content's

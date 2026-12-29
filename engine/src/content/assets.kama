@@ -20,7 +20,7 @@ import { std::collections::DynamicArray, std::collections::SortedMap, std::memor
          std::serialization::text::json::JsonValue, std::serialization::text::json::deserializeJsonBuffer,
          std::io::IoError, std::fs::readText, kyoten::frame::Asset, kyoten::frame::AssetKind, kyoten::frame::FileAsk, kyoten::frame::FileWant,
          kyoten::frame::Mesh, kyoten::frame::MeshSource, kyoten::frame::Model, LoadRefusals, LiftedName,
-         LiftedSource, readTree, listed };
+         LiftedSource, readTree, NameMeans, nameMeans, notNamed, ModelScenes };
 
 export { assetPathRefusal, ManifestEntry, AssetManifest, manifestOf, readManifest, AssetTable, assetNamed, meshNamed,
          meshSourceOf, meshShapeOf, modelMeshNamed, noModelMesh };
@@ -53,31 +53,42 @@ fn string assetPathRefusal(const ref string path) {
 // 35), else none; and for a model, the files it names, a `.gltf`'s buffers and images, each by the name the model writes
 // it, its percent-escapes decoded, to its path in the stack, resolved beside the model (2026-12-22, question 37, and
 // 2026-12-25, question 49), else none. Each of those files is an entry of its own, in the manifest of the source holding
-// it.
+// it. And for a model a record places whole, its scenes, each with its parts (components § Decided, 2026-12-28), else none.
 @generate(Serializable, Deserializable)
 type resource ManifestEntry {
     @field(name: "sha256") string shaHex = "";
     @field(name: "size") int64 byteCount = 0;
     @field(name: "meshes") DynamicArray<string> meshList = DynamicArray.empty();
     @field(name: "files") SortedMap<string, string> fileNames = SortedMap.empty();
+    @field(name: "scenes") ModelScenes sceneList = ModelScenes.none();
 
     public default ctor empty() { }
+    // A file no record places whole.
     public ctor of(string sha256, int64 size, DynamicArray<string> meshes, SortedMap<string, string> files) {
         this.shaHex = give sha256;
         this.byteCount = size;
         this.meshList = give meshes;
         this.fileNames = give files;
     }
+    // A model a record places whole.
+    public ctor ofPlaced(string sha256, int64 size, DynamicArray<string> meshes, SortedMap<string, string> files, ModelScenes scenes) {
+        this.shaHex = give sha256;
+        this.byteCount = size;
+        this.meshList = give meshes;
+        this.fileNames = give files;
+        this.sceneList = give scenes;
+    }
 
     public const fn const ref string sha256() { return this.shaHex; }
     public const fn int64 size() { return this.byteCount; }
     public const fn const ref DynamicArray<string> meshes() { return this.meshList; }
     public const fn const ref SortedMap<string, string> files() { return this.fileNames; }
+    public const fn const ref ModelScenes scenes() { return this.sceneList; }
 }
 
-// The manifest's format, which a manifest of another is refused for: 3 since a model's entry holds the files it names, 2
+// The manifest's format, which a manifest of another is refused for: 4 since a model's entry holds its parts, 3 since a model's entry holds the files it names, 2
 // since a file's entry holds its mesh names.
-fn int64 manifestFormat() { return 3; }
+fn int64 manifestFormat() { return 4; }
 
 // One source's asset manifest: its format, the source's name, and each file of its own a record names, by its path.
 @generate(Serializable, Deserializable)
@@ -141,7 +152,15 @@ fn Optional<AssetManifest> manifestOf(const ref string text, const ref string fi
     string why = "";
     Optional<AssetManifest> read = readTree::<AssetManifest>(tree: tree, why: why);
     match (give read) {
-        case Some(value: m): { return Optional::Some(value: give m); }
+        case Some(value: m): {
+            foreach (string p in m.files()) {
+                string flaw = m.files().getRef(key: p).scenes().flaw();
+                if (flaw.isEmpty()) { continue; }
+                no.add(where: file, what: "lists `" + p + "` with " + flaw + ": run `kyoten generate`");
+                return Optional::None;
+            }
+            return Optional::Some(value: give m);
+        }
         case None: { }
     };
     no.add(where: file, what: why + ": run `kyoten generate`");
@@ -193,6 +212,7 @@ type resource AssetTable {
     DynamicArray<int64> sizeList = DynamicArray.empty();
     DynamicArray<DynamicArray<string>> meshLists = DynamicArray.empty();
     DynamicArray<SortedMap<string, string>> fileLists = DynamicArray.empty();
+    DynamicArray<ModelScenes> sceneLists = DynamicArray.empty();
 
     // No file, as a world's before its content is laid.
     public default ctor empty() { }
@@ -215,6 +235,7 @@ type resource AssetTable {
             this.sizeList.add(item: manifests[from].files().getRef(key: p).size());
             this.meshLists.add(item: copy manifests[from].files().getRef(key: p).meshes());
             this.fileLists.add(item: copy manifests[from].files().getRef(key: p).files());
+            this.sceneLists.add(item: copy manifests[from].files().getRef(key: p).scenes());
             this.pathList.add(item: give p);
             slot = slot + 1;
         }
@@ -237,6 +258,9 @@ type resource AssetTable {
     public const fn int64 sizeAt(uint32 slot) { return this.sizeList[cast<isize>(slot)]; }
     // The mesh names of the file at a slot, as its manifest lists them: none for a file no `Mesh` names.
     public const fn const ref DynamicArray<string> meshesAt(uint32 slot) { return this.meshLists[cast<isize>(slot)]; }
+    // The scenes of the model at a slot, each with its parts, as its manifest lists them: none for a file no record places
+    // whole.
+    public const fn const ref ModelScenes scenesAt(uint32 slot) { return this.sceneLists[cast<isize>(slot)]; }
     // The files the model at a slot names, each by the name it writes, to the slot of the file the stack holds at its path
     // (content-delivery-tool.md § Decided, 2026-12-22, question 37): none for a file naming none. One no manifest lists
     // is left out, and `unlisted` refuses it.
@@ -300,38 +324,17 @@ fn Asset<K> assetNamed<K: AssetKind<K>>(const ref AssetTable table, const ref Li
 }
 
 // The place in its file of the mesh `mesh` names, one of `meshes`, the names the file `model` names gives its meshes, in
-// its order (content-delivery-tool.md § Decided, 2026-12-22, question 35): None, refused where `mesh` was written, when
-// the file holds no mesh of that name, naming those it holds, or holds more than one, since which is drawn would then
-// rest on their order, which a re-export changes. A mesh with no name cannot be placed. The build and the loader each
-// resolve a name by it, so the two refuse in the same words.
+// its order (content-delivery-tool.md § Decided, 2026-12-22, question 35; components § Decided, 2026-12-28, question 56):
+// the one of that name; one of several, `crate#2`; or one the file names not, `#2`. None, refused where `mesh` was written,
+// where it names none, naming those the file holds as a record writes them, or could name more than one, since which is
+// drawn would then rest on their order, which a re-export changes. The build and the loader each resolve a name by it, so
+// the two refuse in the same words.
 fn Optional<uint32> meshNamed(const ref DynamicArray<string> meshes, const ref LiftedName model, const ref LiftedName mesh,
                               ref LoadRefusals no) {
-    DynamicArray<isize> places = DynamicArray.empty();
-    DynamicArray<string> named = DynamicArray.empty();
-    isize i = 0;
-    while (i < meshes.length()) {
-        if (meshes[i] == mesh.name()) { places.add(item: i); }
-        if (!meshes[i].isEmpty()) { named.add(item: copy meshes[i]); }
-        i = i + 1;
-    }
-    if (places.length() == 1) { return Optional::Some(value: cast<uint32>(places[0])); }
-    string said = mesh.said() + " names `" + mesh.name() + "`, which `" + model.name() + "`";
-    if (places.length() == 0) {
-        string these = named.length() == 0 ? "it holds no mesh with a name, and a mesh with none cannot be placed"
-            : named.length() == 1 ? "its mesh is " + listed(items: named)
-            : "its meshes are " + listed(items: named);
-        no.add(where: mesh.file(), what: said + " does not hold: " + these);
-        return Optional::None;
-    }
-    string at = "";
-    isize k = 0;
-    while (k < places.length()) {
-        if (k > 0) { at = at + (k == places.length() - 1 ? " and " : ", "); }
-        isize place = places[k];
-        at = at + "${place}";
-        k = k + 1;
-    }
-    no.add(where: mesh.file(), what: said + " holds more than once, as its meshes " + at + ": name each once in the file, so which is drawn never rests on their order");
+    NameMeans means = nameMeans(names: meshes, written: mesh.name(), inPath: false);
+    match (means) { case One(place: at): { return Optional::Some(value: cast<uint32>(at)); } case _: { } };
+    string why = notNamed(means: means, names: meshes, written: mesh.name(), inPath: false, one: "mesh", many: "meshes");
+    no.add(where: mesh.file(), what: mesh.said() + " names `" + mesh.name() + "`, which `" + model.name() + "` " + why);
     return Optional::None;
 }
 

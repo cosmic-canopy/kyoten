@@ -50,13 +50,13 @@ unsafe fn void modeledTests(ref Tally t, ref Setup s) {
               why: manifest.contains(substring: "\"tags/first.tag\":") && manifest.contains(substring: "\"meshes\":[]") ? "" : "wrote " + manifest);
     // The files a `.gltf` names, its buffer and its image (content-delivery-tool.md § Decided, 2026-12-22, question 37).
     t.verdict(name: "modeled: a .gltf's entry lists the files it names, each by the name it writes to its path in the stack",
-              why: manifest.contains(substring: "\"meshes\":[\"crate\",\"barrel\",\"plank\",\"dust\"],\"files\":{\"look.png\":\"models/look.png\",\"split.bin\":\"models/split.bin\"}}")
+              why: manifest.contains(substring: "\"meshes\":[\"crate\",\"barrel\",\"plank\",\"dust\"],\"files\":{\"look.png\":\"models/look.png\",\"split.bin\":\"models/split.bin\"},\"scenes\":{\"first\":-1,\"parts\":[]}}")
                    ? "" : "wrote " + manifest);
     t.verdict(name: "modeled: and each of those files is an entry of its own, hashed, naming none",
               why: manifest.contains(substring: "\"models/split.bin\":{\"sha256\":\"") && manifest.contains(substring: "\"models/look.png\":{\"sha256\":\"")
-                   && manifest.contains(substring: ",\"size\":2916,\"meshes\":[],\"files\":{}}") ? "" : "wrote " + manifest);
+                   && manifest.contains(substring: ",\"size\":2916,\"meshes\":[],\"files\":{},\"scenes\":{\"first\":-1,\"parts\":[]}}") ? "" : "wrote " + manifest);
     t.verdict(name: "modeled: a GLB names no file",
-              why: manifest.contains(substring: "\"meshes\":[\"crate\",\"barrel\",\"plank\",\"dust\"],\"files\":{}}") ? "" : "wrote " + manifest);
+              why: manifest.contains(substring: "\"meshes\":[\"crate\",\"barrel\",\"plank\",\"dust\"],\"files\":{},\"scenes\":{\"first\":-1,\"parts\":[]}}") ? "" : "wrote " + manifest);
     string cache = read(path: s.fixture(at: "modeled/out/kyoten/hashes.json"));
     t.verdict(name: "modeled: the hash cache keeps a model's mesh names beside its hash, so it is read again only when it is hashed again",
               why: cache.contains(substring: "\"modeled\":true,\"meshes\":[\"crate\",\"barrel\",\"plank\",\"dust\"]") ? "" : "wrote " + cache);

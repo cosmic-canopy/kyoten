@@ -6,7 +6,7 @@ import { core::println, Tally, timeTests, rateTests, clockTests, driverTests, wo
          inputTests, binderTests, contentTests, platformTests, renderTests, drawTests, physicsTests, placeTests,
          transformReadTests, relativeTests, screenTests, sendTests, handleFieldTests, liftNameTests, collisionLayersTests,
          assetTests, modelTests, contentAssetTests, meshSourceTests, loaderTests, fetchTests, loadingTests,
-         gatheringTests, fileReadingTests, modelLifetimeTests, playSoundTests,
+         gatheringTests, fileReadingTests, modelLifetimeTests, playSoundTests, partNamesTests, modelPartsTests,
          soundFrameTests, soundPlayerTests, namedRecordsTests,
          gameSoundsTests };
 
@@ -39,6 +39,8 @@ fn uint8 main() {
     contentTests(t: t);
     contentAssetTests(t: t);
     namedRecordsTests(t: t);
+    partNamesTests(t: t);
+    modelPartsTests(t: t);
     meshSourceTests(t: t);
     loaderTests(t: t);
     fetchTests(t: t);

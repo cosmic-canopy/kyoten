@@ -1,0 +1,121 @@
+// A model's part, or its mesh, as a record names it (components § Decided, 2026-12-28, questions 53 and 56): plain, `door`,
+// where one alone gives the name; `door#2` where more than one does; and `#2` for one with no name a record can write. Each
+// name a record cannot mean is refused, saying what it can write.
+
+import { Tally, kyoten::content::NameMeans, kyoten::content::nameMeans, kyoten::content::writtenNames, kyoten::content::notNamed,
+         kyoten::content::listedUpTo, std::collections::DynamicArray };
+
+export { partNamesTests };
+
+// Names written in one string, a `,` between two, "-" for a node or a mesh the file gives none.
+fn DynamicArray<string> namesOf(const ref string text) {
+    DynamicArray<string> made = DynamicArray.empty();
+    foreach (string n in text.split(separator: ",")) { made.add(item: n == "-" ? "" : copy n); }
+    return made;
+}
+
+fn string joined(const ref DynamicArray<string> items) {
+    string all = "";
+    for (isize i = 0; i < items.length(); i = i + 1) { all = all + (i > 0 ? "," : "") + (items[i].isEmpty() ? "-" : items[i]); }
+    return all;
+}
+
+fn string shown(const ref NameMeans m) {
+    return match (m) {
+        case One(place: p): "one ${p}";
+        case Nothing: "nothing";
+        case Unwritable(place: p): "unwritable ${p}";
+        case Several(count: c): "several ${c}";
+        case Alone: "alone";
+        case PastLast(count: c): "past ${c}";
+        case Either(count: c): "either ${c}";
+    };
+}
+
+// `written` read among `names`: what it means, as `shown` says it.
+fn void means(ref Tally t, const ref string what, const ref string names, const ref string written, bool inPath,
+              const ref string want) {
+    NameMeans got = nameMeans(names: namesOf(text: names), written: written, inPath: inPath);
+    string said = shown(m: got);
+    t.verdict(name: "nameMeans: " + what, why: said == want ? "" : "`" + written + "` of " + names + " is " + said + ", not " + want);
+}
+
+// How each of `names` is written.
+fn void writes(ref Tally t, const ref string what, const ref string names, bool inPath, const ref string want) {
+    string got = joined(items: writtenNames(names: namesOf(text: names), inPath: inPath));
+    t.verdict(name: "writtenNames: " + what, why: got == want ? "" : names + " is written " + got + ", not " + want);
+}
+
+// The clause a refusal of `written` among `names` ends with.
+fn void refuses(ref Tally t, const ref string what, const ref string names, const ref string written, const ref string want) {
+    DynamicArray<string> all = names.isEmpty() ? DynamicArray.empty() : namesOf(text: names);
+    NameMeans m = nameMeans(names: all, written: written, inPath: true);
+    string got = notNamed(means: m, names: all, written: written, inPath: true, one: "part", many: "parts");
+    t.verdict(name: "notNamed: " + what, why: got == want ? "" : "said: " + got + " | wanted: " + want);
+}
+
+fn void partNamesTests(ref Tally t) {
+    means(t: t, what: "a name one gives is that one", names: "wall,door,roof", written: "door", inPath: true, want: "one 1");
+    means(t: t, what: "a name none gives is nothing", names: "wall,door,roof", written: "lamp", inPath: true, want: "nothing");
+    means(t: t, what: "a name two give is several, which needs a number", names: "door,wall,door", written: "door", inPath: true, want: "several 2");
+    means(t: t, what: "a number is the one of the name at it, counted from 1 in the file's order", names: "door,wall,door", written: "door#2", inPath: true, want: "one 2");
+    means(t: t, what: "the first of a name is number 1", names: "wall,door,door", written: "door#1", inPath: true, want: "one 1");
+    means(t: t, what: "a number past the last is refused, with how many there are", names: "door,wall,door", written: "door#3", inPath: true, want: "past 2");
+    means(t: t, what: "a number on a name one gives is refused", names: "wall,door", written: "door#1", inPath: true, want: "alone");
+    means(t: t, what: "a higher number on a name one gives is refused so too", names: "wall,door", written: "door#4", inPath: true, want: "alone");
+    means(t: t, what: "a number on a name none gives is nothing", names: "wall,door", written: "lamp#1", inPath: true, want: "nothing");
+    means(t: t, what: "one with no name is its number among those", names: "-,door,-", written: "#2", inPath: true, want: "one 2");
+    means(t: t, what: "one alone with no name is number 1", names: "door,-", written: "#1", inPath: true, want: "one 1");
+    means(t: t, what: "a number past the last with no name is refused", names: "door,-", written: "#2", inPath: true, want: "past 1");
+    means(t: t, what: "a number where each has a name is nothing", names: "door,wall", written: "#1", inPath: true, want: "nothing");
+    means(t: t, what: "a part whose name holds a `/` is counted with those with none", names: "a/b,door,-", written: "#1", inPath: true, want: "one 0");
+    means(t: t, what: "a part's name holding a `/` is one no path can write", names: "door,a/b", written: "a/b", inPath: true, want: "unwritable 1");
+    means(t: t, what: "a mesh's name may hold a `/`", names: "door,a/b", written: "a/b", inPath: false, want: "one 1");
+    means(t: t, what: "a mesh named with a `/` is not counted with those with no name", names: "a/b,-", written: "#1", inPath: false, want: "one 1");
+    means(t: t, what: "a name the file writes with a `#` is itself", names: "door,door#2", written: "door#2", inPath: true, want: "one 1");
+    means(t: t, what: "a name the file writes with a `#`, which is the second of another too, could be either",
+          names: "door,door,door#2", written: "door#2", inPath: true, want: "either 2");
+    means(t: t, what: "a name the file writes as a number, with one that has none, could be either", names: "-,#1", written: "#1", inPath: true, want: "either 1");
+    means(t: t, what: "a name two write with a `#` is numbered after it", names: "door#2,wall,door#2", written: "door#2#2", inPath: true, want: "one 2");
+    means(t: t, what: "a number is written with no 0 before it", names: "door,door", written: "door#01", inPath: true, want: "nothing");
+    means(t: t, what: "a number starts at 1", names: "door,door", written: "door#0", inPath: true, want: "nothing");
+    means(t: t, what: "a `#` with no number is no number", names: "door,door", written: "door#", inPath: true, want: "nothing");
+    means(t: t, what: "a number too long to count is no number", names: "door,door", written: "door#1234567890", inPath: true, want: "nothing");
+    means(t: t, what: "digits with no `#` are a name", names: "door1,door", written: "door1", inPath: true, want: "one 0");
+    means(t: t, what: "an empty name is nothing", names: "-,door", written: "", inPath: true, want: "nothing");
+    means(t: t, what: "digits alone are a name", names: "door,12", written: "12", inPath: true, want: "one 1");
+
+    writes(t: t, what: "each plain where one alone gives it", names: "wall,door,roof", inPath: true, want: "wall,door,roof");
+    writes(t: t, what: "each of a repeated name numbered in the file's order", names: "door,wall,door,door", inPath: true, want: "door#1,wall,door#2,door#3");
+    writes(t: t, what: "one with no name, or one holding a `/`, by its number among those", names: "-,door,a/b", inPath: true, want: "#1,door,#2");
+    writes(t: t, what: "a mesh's name holding a `/` plain", names: "-,door,a/b", inPath: false, want: "#1,door,a/b");
+    writes(t: t, what: "none for the two that could each be meant", names: "door,door,door#2", inPath: true, want: "door#1,-,-");
+    writes(t: t, what: "a name the file writes with a `#`, plain where it means one", names: "door,door#2", inPath: true, want: "door,door#2");
+
+    refuses(t: t, what: "a name none gives, with those there are", names: "wall,door,-,door", written: "lamp",
+            want: "does not hold: its parts are `wall`, `door#1`, `#1` and `door#2`");
+    refuses(t: t, what: "a name none gives, with the one there is", names: "wall", written: "lamp", want: "does not hold: its part is `wall`");
+    refuses(t: t, what: "a name none gives, where there are none", names: "", written: "lamp", want: "does not hold: it holds no part");
+    refuses(t: t, what: "a name two give, with the numbers to write", names: "door,wall,door", written: "door",
+            want: "holds 2 of: write `door#1` or `door#2`, as the file orders them, or give each a name of its own in the file");
+    refuses(t: t, what: "a name five give, with the first number and the last", names: "a,a,a,a,a", written: "a",
+            want: "holds 5 of: write `a#1` to `a#5`, as the file orders them, or give each a name of its own in the file");
+    refuses(t: t, what: "a number on a name one gives", names: "door,wall", written: "door#2",
+            want: "holds one of: write `door`, since a number is for a name more than one part has");
+    refuses(t: t, what: "a number past the last of its name", names: "door,wall,door,door", written: "door#9",
+            want: "does not hold: it has 3 named `door`, `door#1`, `door#2` and `door#3`");
+    refuses(t: t, what: "a number past the last with no name", names: "door,-", written: "#2",
+            want: "does not hold: it has 1 with no name a record can write, `#1`");
+    refuses(t: t, what: "a name holding a `/`, with the number to write", names: "-,a/b", written: "a/b",
+            want: "names with a `/`, which separates a path's names: write `#2`, its number among those with no name a record can write");
+    refuses(t: t, what: "a name that could be either of two", names: "door,door,door#2", written: "door#2",
+            want: "holds as two: a part named so, and number 2 of the 2 named `door`: give one of them another name in the file");
+    refuses(t: t, what: "nothing of a name that means one", names: "door,wall", written: "wall", want: "");
+
+    DynamicArray<string> many = DynamicArray.empty();
+    for (isize i = 0; i < 6; i = i + 1) { many.add(item: "p${i}"); }
+    string few = listedUpTo(items: many, most: 6);
+    string cut = listedUpTo(items: many, most: 2);
+    t.verdict(name: "listedUpTo: each, and past the most, how many more",
+              why: few == "`p0`, `p1`, `p2`, `p3`, `p4` and `p5`" && cut == "`p0`, `p1`, and 4 more" ? "" : few + " | " + cut);
+}
