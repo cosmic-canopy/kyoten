@@ -3355,8 +3355,8 @@ states nothing for it.
   - *First:* pull every repository, and read CI on kyoten's newest commit. Read each job: GitHub gives this account's
     macOS jobs no runner for 15 minutes at a time and calls the run failed.
     - Run `52564255480`, on `1b5f3a6`, is the first with this session's sound and the Windows box's models placed whole
-      (2026-12-28) together. Left with Linux's parts 2 and 3 and Windows's part 3 green, four jobs running, and macOS
-      given no runner. On the Mac, natively in debug, the merged code passed the engine's 2,152 cases and `sounding`'s 35.
+      (2026-12-28) together. It is green on Linux's three parts and Windows' four, and macOS was given no runner. On the
+      Mac, natively in debug, the merged code passed the engine's 2,152 cases and `sounding`'s 35.
     - `.siblings` has `@kama/audio` `1b89d32`, `@kama/gpu` `531e093`, `@kama/window` `9589f67` and `@kama/jolt`
       `70ede1b` since the 110th session (`d9c5b47`).
   - *Then, each test-first and pushed by itself:*
@@ -8672,7 +8672,7 @@ commit:
   - **CI's 52451009415 on kama-graphics `de1efc9`** (item 1 before): Linux and Windows green, so WARP's golden stands.
     macOS is red on the cube's golden for Apple silicon alone, in Chrome for Testing, debug and release: "1 of its
     texels differ from the golden's, the first at (510, 418): 102 49 15, the golden 102 49 14", the texel and the one
-    level that x86-64 SwiftShader's moved by at `de1efc9`. A Mac redraws it (Next here's item 2). The Windows box's
+    level that x86-64 SwiftShader's moved by at `de1efc9`. The Mac redrew it at `1bebd88`. The Windows box's
     52461831289 on `6013ecc` and the claim's 52471292445 are red on it alone too.
   - **kyoten's 52449269123 on `c6fc253`:** Linux's part 1, Windows' parts 1 and 3 and macOS's part 2 green. GitHub
     dropped macOS's parts 1 and 3 for want of a runner, and the Mac's push of `3d0bdff` cancelled the rest.
@@ -8715,18 +8715,27 @@ commit:
     `.scratch/kama-dev-src` is built at `68ad78c1`. Every tree is clean and level with its origin.
     `.scratch/kg-tools/README.md` says what this session added, and `.scratch/kg-tools/results/2026-12-29/` holds each
     mutation's result.
+  - **Readied again the same day,** once the Windows box's 109th session and the Mac's had pushed:
+    - *CI's runs, each job read.* 52541534509 on kama-graphics `7119313`: Linux and Windows green, and macOS given no
+      runner. 52564158494 on `016494b`, the Windows box's GFX-26 laid on the culling: Linux and Windows green, and macOS
+      ran, red on the cube's golden alone, so bounds and culling hold on all three. kyoten's 52564255480 on `1b5f3a6`:
+      Linux's three parts and Windows' four green, macOS's three given no runner.
+    - *kama-graphics at `016494b` here,* on the pin: its check OK in its four configurations, 2,027 cases natively in
+      debug, none failed, and the other 92 the same file by file as at `24747ce`. The renderer and the scene are as this
+      session left them, so what is said of them below holds.
+    - *kama 0.9.1392 is released,* `0d727c89`, four commits past `68ad78c1` and `dev`'s head. kama-graphics checks OK on
+      it, and the same 2,027 cases pass natively in debug; the browsers and the goldens were not run on it.
+    - *kyoten `0cea886` against that kama-graphics,* which CI does not build, `.siblings` naming `7bbc239`: the engine,
+      its tests, Jolt's adapter, the hello cube, fps and vr check OK. Nothing of kyoten's was run on it: the session
+      that moves `.siblings` does that, and measures the web sizes again.
+    - *The box:* every checkout is level with its origin, the tool is rebuilt, `../kg-mut` to `../kg-mut5` and
+      `../kg-size` are at `016494b`, installed and clean, and `.scratch/kama-dev-src` is built at `0d727c89`.
 - **Next here,** each the owner's first where it is a decision:
-  1. **CI's run 52541534509 on kama-graphics `7119313`,** each job read and not the run. Its macOS job is red on the
-     cube's golden alone until item 2, and anything else red is fixed first;
-  2. **the cube's golden for Apple silicon, on a Mac.** kama-graphics' gate there prints the frame, `golden-png cube
-     swiftshader-arm64`, which `tools/update-goldens.sh` writes to `examples/cube/goldens/` once it is reviewed: one
-     texel, by one level, r187's geometric roughness as on x86-64. Every kama-graphics run's macOS job is red until
-     then. Read each job, not the run: GitHub drops a macOS job 15 minutes in while the run still says in progress;
-  3. **GFX-2's third part's second piece, automatic instancing with `InstancedMesh`** (rendering.md § Decided,
-     2026-12-28, the order). Its questions first, the peers read at source and quoted: how a frame's draws are sorted
-     and which are merged; whether a renderer keeps a scene's draws from one frame to the next, the 110 ns an instance
-     it gathers every frame now; and what an `InstancedMesh` holds for each instance. It is measured against this
-     session's numbers, `.scratch/cullprobe/` holding the probe.
+  1. **start here: GFX-2's third part's second piece, automatic instancing with `InstancedMesh`** (rendering.md §
+     Decided, 2026-12-28, the order). Its questions first, the peers read at source and quoted: how a frame's draws are
+     sorted and which are merged; whether a renderer keeps a scene's draws from one frame to the next, the 110 ns an
+     instance it gathers every frame now; and what an `InstancedMesh` holds for each instance. It is measured against
+     this session's numbers, `.scratch/cullprobe/` holding the probe.
      - **The peers are read for it,** three.js r187, Bevy, Godot, Filament and Unity's manual, in this box's
        `.scratch/peers/instancing-2026-12-29/`, whose README names the lines; nothing is decided from them. Bevy, Godot
        and Filament merge equal draws themselves: Bevy in bins it keeps from frame to frame, Godot and Filament as
@@ -8738,17 +8747,17 @@ commit:
      - **What the code has now:** a draw names its instance's record by `firstInstance`, its slot, so a merged draw
        needs its instances' records in a row. That is the first question: a list of slots a view writes and the
        shader reads through, the records copied in draw order each frame as Godot does, or the slots kept in order;
-  4. **the second test, measured again** once GPU time per pass is built, on meshes of thousands of vertices;
-  5. **the members glTF does not define,** named by default, a Warning, once kama's reader can hand back each key it
-     skipped (the owner, 2026-12-17; KAMA_GAPS KY-90, kama's KR-595), and nothing until then: kama's `dev` at `a4cb806`
-     has neither KR-595 nor KR-532's step 2, and the pin stays 0.9.1232. Since 0.9.1377 it writes a generic's body only
-     once something reaches it (KR-767, KY-100), to be measured at the next bump;
-  6. **on the Mac beside the next publish, Safari's run** of kama-image's `imagetests --page`: Safari has no headless
+  2. **the second test, measured again** once GPU time per pass is built, on meshes of thousands of vertices;
+  3. **the members glTF does not define,** named by default, a Warning, once kama's reader can hand back each key it
+     skipped (the owner, 2026-12-17; KAMA_GAPS KY-90, kama's KR-595), and nothing until then: kama's `dev` at
+     `0d727c89` (0.9.1392) has neither KR-595 nor KR-532's step 2, and the pin stays 0.9.1232. Since 0.9.1377 it writes
+     a generic's body only once something reaches it (KR-767, KY-100), to be measured at the next bump;
+  4. **on the Mac beside the next publish, Safari's run** of kama-image's `imagetests --page`: Safari has no headless
      mode, and Apple's own library decodes a JPEG there, so a sound file's pixels may differ by a little, which is then
      a question for the owner;
-  7. **the other 92, once kama-graphics' `src/` moves past this session's,** `node .scratch/kg-tools/corpus/run92.mjs`
+  5. **the other 92, once kama-graphics' `src/` moves past `016494b`,** `node .scratch/kg-tools/corpus/run92.mjs`
      once `kg-probe` is rebuilt on the tree, its tally held to 139 SAME and 53 DEPARTS or each change answered;
-  8. **kyoten's CI,** the Windows box's, read as the work goes. No push lands while a run it would cancel is in
+  6. **kyoten's CI,** the Windows box's, read as the work goes. No push lands while a run it would cancel is in
      progress; docs alone start none and cancel none. A leg red for want of anisotropy goes to the owner before its case
      is skipped by name with a guard. One red on a threshold alone is fixed by a push, each far row's spread read from
      its annotation.
