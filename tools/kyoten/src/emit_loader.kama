@@ -388,6 +388,7 @@ fn bool loaderImports(ref ImportSet names, const ref string game, const ref Dyna
     if (anyMade) { names.add(path: "kyoten::content::Subtree"); }
     names.add(path: "core::println");
     names.add(path: "std::collections::DynamicArray");
+    names.add(path: "std::memory::Owned");
     names.add(path: "kyoten::content::LayerStack");
     names.add(path: "kyoten::content::Content");
     names.add(path: "kyoten::content::LoadRefusals");
@@ -403,7 +404,6 @@ fn bool loaderImports(ref ImportSet names, const ref string game, const ref Dyna
     names.add(path: "kyoten::input::BindingError");
     if (!contentDir.isEmpty() || !engineDir.isEmpty()) {
         names.add(path: "std::io::IoError");
-        names.add(path: "std::memory::Owned");
         names.add(path: "kyoten::content::ContentSource");
         names.add(path: "kyoten::content::FolderSource");
     }
@@ -1286,7 +1286,7 @@ fn string loaderRun(const ref ImportSet names, const ref string game, const ref 
             handed = handed + ", " + startParam(field: field) + ": give " + startParam(field: field);
         }
     }
-    t = t + "    GameWorld world = GameWorld.make(zoneSize: content.zoneSize()" + handed + ");\n";
+    t = t + "    Owned<GameWorld> world = new GameWorld.make(zoneSize: content.zoneSize()" + handed + ");\n";
     t = t + "    Result<isize, LoadRefusals> placed = startWorld(world: world, prefabs: give prefabs, content: content" + handedAssets + ");\n";
     t = t + "    match (give placed) { case Ok(value: n): { } case Err(error: e): { refusedAtLoad(no: e); return 1; } };\n";
     if (holdsAssets) {

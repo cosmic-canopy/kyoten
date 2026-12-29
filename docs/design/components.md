@@ -4142,3 +4142,13 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
     Output reads the states, as `const ref Loading`; what has appeared is drawn, and Output runs, while the first step
     waits; and a refusal after the first step fails its levels and the run goes on. A streaming source's hold may also
     stop the source alone at the edge of what has loaded, as Minecraft's player is.
+- **2026-12-28, built: the generated `run` keeps the world on the heap** (question 6, choice 5: "the world sits behind
+  `Owned`"). `run` held `GameWorld` by value and moved it into the loop, three copies in a debug build's frame, each as
+  large as the game's tables and stores make it, so any game that grew would have been refused by the 64 KiB guard in a
+  file it did not write. The physics fixture was the first: its `run` came to 66,016 bytes as the records gained their
+  sounds.
+  - **`play` and `Play` take an `Owned<W>`,** and `run` makes the world with `new`, which builds it where it stays, with
+    no copy on the stack (read in the frame's layout, clang's `-Rpass-analysis=stack-frame-layout`). A processor pays
+    nothing for it: the passes take the world by `ref` as before.
+  - **What is left in `run`'s frame** is of a size no game's records change: the platform, the bindings' reader, and each
+    world component made before the world.

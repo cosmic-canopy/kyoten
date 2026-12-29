@@ -629,7 +629,7 @@ fn Play<Counter, FakePlatform, Taker, FakePlayer> loopOn(Shared<Log> log, const 
     Shared<Log> forPlayer = copy log;
     Shared<Log> forPlatform = give log;
     Shared<Ending> ending = new Ending.make();
-    return Play.make(world: Counter.make(log: give forWorld),
+    return Play.make(world: new Counter.make(log: give forWorld),
                      platform: FakePlatform.make(log: give forPlatform), input: Taker.make(log: give forInput),
                      player: FakePlayer.make(log: give forPlayer), options: o, hz: 60, title: "probe", width: 640,
                      height: 400, ending: give ending);
@@ -1456,7 +1456,7 @@ fn void unlockedLoopCases(ref Tally t) {
     Shared<Log> forWorld = copy log;
     Shared<Log> forPlatform = copy log;
     Shared<Ending> ending = new Ending.make();
-    Play<Recorder, FakePlatform, Binder, SilentPlayer> p = Play.make(world: Recorder.make(log: give forWorld),
+    Play<Recorder, FakePlatform, Binder, SilentPlayer> p = Play.make(world: new Recorder.make(log: give forWorld),
         platform: FakePlatform.make(log: give forPlatform), input: binderFor(json: "{ \"faster\": { \"mouse\": \"Unlocked\" } }"),
         player: SilentPlayer.make(), options: RunOptions.empty(), hz: 60, title: "probe", width: 640, height: 400,
         ending: give ending);

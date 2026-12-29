@@ -1,7 +1,8 @@
 // The loop: a game's world run on std::app, one display frame a tick, on a platform (the first slice's step 7; the
 // frame's phases are kyoten::frame's `frame`, frame-phases § Decided).
 //
-// - **The world and the platform are injected,** and the loop owns both once it runs: on the web std::app's `run` never
+// - **The world and the platform are injected,** the world on the heap, never a copy of it on the stack (components.md
+//   § Decided, question 6, choice 5), and the loop owns both once it runs: on the web std::app's `run` never
 //   returns, so the loop is what keeps them alive (std::app's docs). A test drives `tick` and `lifecycle` by hand with
 //   a world and a platform of its own.
 // - **The window is asked for on `SurfaceReady`,** which every host says once before the first tick, and where Android
@@ -99,7 +100,8 @@ fn int64 fixedTimestamp(int64 index, int32 fps) {
 // The loop, a std::app `App`: the world, the platform, the input source and the sound player, the clock the world's base
 // rate sets, and the window's ask.
 type resource Play<W: World, P: Platform, S: InputSource, A: SoundPlayer> implements App {
-    W world;
+    // On the heap, since it grows with what a game holds.
+    Owned<W> world;
     P platform;
     S input;
     A player;
@@ -135,7 +137,7 @@ type resource Play<W: World, P: Platform, S: InputSource, A: SoundPlayer> implem
 
     // `hz` is the world's base rate (the generated world's `baseHz`); `title`, `width` and `height` the window's, from
     // the app record.
-    public ctor make(W world, P platform, S input, A player, RunOptions options, int32 hz, string title, int32 width,
+    public ctor make(Owned<W> world, P platform, S input, A player, RunOptions options, int32 hz, string title, int32 width,
                      int32 height, Shared<Ending> ending) {
         this.world = give world;
         this.platform = give platform;
@@ -208,7 +210,7 @@ type resource Play<W: World, P: Platform, S: InputSource, A: SoundPlayer> implem
             this.platform.writeFrame(path: this.options.writeFrame());
             this.writing = true;
         }
-        Owed owed = frame(world: this.world, clock: this.clock, source: this.input, now: now);
+        Owed owed = frame::<W, S>(world: this.world, clock: this.clock, source: this.input, now: now);
         Presented answered = this.draw(at: FrameTime.of(step: this.clock.settled() - 1, fraction: owed.fraction));
         bool noGpu = match (answered) { case Refused: true; case _: false; };
         if (noGpu) { return this.end(code: 1); }
@@ -268,7 +270,7 @@ type resource Play<W: World, P: Platform, S: InputSource, A: SoundPlayer> implem
         float32 seconds = 0.0;
         if (this.waitedAt >= 0) { seconds = cast<float32>(cast<float64>(now - this.waitedAt) / 1000000000.0); }
         this.waitedAt = now;
-        waitingFrame(world: this.world, source: this.input, seconds: seconds);
+        waitingFrame::<W, S>(world: this.world, source: this.input, seconds: seconds);
         Presented answered = this.draw(at: FrameTime.of(step: -1, fraction: 0.0));
         bool noGpu = match (answered) { case Refused: true; case _: false; };
         if (noGpu) { return this.end(code: 1); }
@@ -411,7 +413,7 @@ fn Optional<RunOptions> runOptions<P: Platform>(const ref P platform) {
 // played by `player`, `options` as `runOptions` read them, `hz` the world's base rate and the window `width` ×
 // `height`, titled `title`. Natively it returns the status the run ended with; on the web std::app's `run` never returns, and the platform ends the
 // program.
-fn uint8 play<W: World, P: Platform, S: InputSource, A: SoundPlayer>(W world, P platform, S input, A player,
+fn uint8 play<W: World, P: Platform, S: InputSource, A: SoundPlayer>(Owned<W> world, P platform, S input, A player,
                                                                     RunOptions options, int32 hz, string title, int32 width,
                                                                     int32 height) {
     Shared<Ending> ending = new Ending.make();

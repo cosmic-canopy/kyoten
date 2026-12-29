@@ -65,7 +65,7 @@ unsafe fn void drawnTests(ref Tally t, ref Setup s) {
           why: "worlds.passes.generated.kama: " + passes);
     string loader = read(path: s.fixture(at: "worlds/src/worlds.generated.kama"));
     check(t: t, name: "drawn: the generated run makes its world with the first scene's zone size, from the content",
-          ok: loader.contains(substring: "GameWorld world = GameWorld.make(zoneSize: content.zoneSize());"),
+          ok: loader.contains(substring: "Owned<GameWorld> world = new GameWorld.make(zoneSize: content.zoneSize());"),
           why: "worlds.generated.kama: " + loader);
     string tables = read(path: s.fixture(at: "worlds/src/worlds.tables.generated.kama"));
     check(t: t, name: "drawn: each chunk keeps its rows as of the last list",
