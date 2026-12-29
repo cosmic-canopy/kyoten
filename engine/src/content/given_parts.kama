@@ -1,0 +1,167 @@
+// kyoten::content::PartsReading and GivenParts — what each entity is of the models a game's records place whole, as
+// `Content.placeModels` reads the files, and once it has (components § Decided, 2026-12-19, question 1, and 2026-12-28,
+// questions 53 to 57).
+//
+// - **`Content` sees each through a contract,** `PartNames` and `PartsGiven`, made by `placeModels` alone, which a game's
+//   loader calls only where the build placed a model. So a game that places none carries none of this, 5.7 KB of the hello
+//   cube's web code while `Content` held it by its own type.
+
+import { std::collections::DynamicArray, std::collections::SortedMap, std::memory::replace,
+         std::serialization::text::json::JsonValue, Content, Subtree, LoadRefusals, PartsSource, PartsUnder, PlacedEntity,
+         SiblingNames, relativeTransformPath, meshPath, subjectOf, leafOf };
+
+export { PartNames, NoPartNames, PartsReading, PartsGiven, GivenParts };
+
+// The names of the parts under an entity, which a child written there is held to.
+type contract PartNames for resource {
+    // Whether what hangs under an entity is not known, a file it needs being refused.
+    const fn bool lost(const ref string entity);
+    // Each part under an entity by its name as a record writes it, into `there` with its file, but those of `dropped` and
+    // those there already; and each file into `under`, in a refusal's words. Those of its own file, where it is a part, and
+    // those of the model the lowest `layers` of its records place.
+    const fn void nameUnder(const ref Content content, const ref string entity, isize layers, const ref DynamicArray<string> dropped,
+                            ref SortedMap<string, string> there, ref string under);
+    // Why `written` is no part's alone, where a file under the entity knows the name: "" for a name it does not.
+    const fn string nearly(const ref Content content, const ref string entity, isize layers, const ref string written);
+}
+
+// No parts, as an entity under no model has.
+type resource NoPartNames implements PartNames {
+    public ctor make() { }
+    public const fn bool lost(const ref string entity) { return false; }
+    public const fn void nameUnder(const ref Content content, const ref string entity, isize layers, const ref DynamicArray<string> dropped,
+                                   ref SortedMap<string, string> there, ref string under) { }
+    public const fn string nearly(const ref Content content, const ref string entity, isize layers, const ref string written) { return ""; }
+}
+
+// What each entity is of the models placed, by its path, as the files are read, and the names of the parts under each,
+// gathered once for a part however many entities it is under.
+type resource PartsReading implements PartNames {
+    SortedMap<string, PlacedEntity> entities = SortedMap.empty();
+    DynamicArray<SiblingNames> lists = DynamicArray.empty();
+    SortedMap<string, int32> gathered = SortedMap.empty();
+
+    public ctor make() { }
+
+    public const fn bool has(const ref string entity) { return this.entities.contains(key: entity); }
+    public const fn const ref PlacedEntity at(const ref string entity) { return this.entities.getRef(key: entity); }
+    public fn void put(const ref string entity, PlacedEntity is) { this.entities.put(key: copy entity, value: give is); }
+    public fn SortedMap<string, PlacedEntity> takeEntities() {
+        SortedMap<string, PlacedEntity> none = SortedMap.empty();
+        return replace(place: this.entities, with: none);
+    }
+
+    // The place among those gathered of the names under one part of a scene, or of its own for -1, gathered once.
+    public fn int32 gather(uint32 slot, int32 scene, int32 part, const ref string file, PartsSource files) {
+        string key = "${slot}/${scene}/${part}";
+        if (this.gathered.contains(key: key)) { return this.gathered.getRef(key: key); }
+        int32 at = cast<int32>(this.lists.length());
+        this.lists.add(item: SiblingNames.of(all: files.scenesAt(slot: slot).at(scene: cast<isize>(scene)), file: file, part: part));
+        this.gathered.put(key: give key, value: at);
+        return at;
+    }
+
+    // Of the parts under one: their file, the place in its scene of the one `written` names, -1 for none, and why it names
+    // none, as a clause after the file's name.
+    public const fn string fileOf(const ref PartsUnder under) { return copy this.lists[cast<isize>(under.names)].file(); }
+    public const fn int32 partIn(const ref PartsUnder under, const ref string written) {
+        return this.lists[cast<isize>(under.names)].find(written: written);
+    }
+    public const fn string whyNot(const ref PartsUnder under, const ref string written) {
+        return this.lists[cast<isize>(under.names)].whyNot(written: written);
+    }
+
+    public const fn bool lost(const ref string entity) { return this.has(entity: entity) && this.at(entity: entity).lost(); }
+    public const fn void nameUnder(const ref Content content, const ref string entity, isize layers, const ref DynamicArray<string> dropped,
+                                   ref SortedMap<string, string> there, ref string under) {
+        foreach (isize l in this.namesUnder(content: content, entity: entity, layers: layers)) {
+            string from = "`" + this.lists[l].file() + "`";
+            DynamicArray<string> held = this.lists[l].names();
+            foreach (const ref string n in held.iterConst()) {
+                if (dropped.contains(item: n) || there.contains(key: n)) { continue; }
+                there.put(key: copy n, value: copy from);
+            }
+            if (!under.contains(substring: from)) { under = under.isEmpty() ? copy from : under + " and " + from; }
+        }
+    }
+    public const fn string nearly(const ref Content content, const ref string entity, isize layers, const ref string written) {
+        foreach (isize l in this.namesUnder(content: content, entity: entity, layers: layers)) {
+            if (!this.lists[l].nearly(written: written)) { continue; }
+            return "it names `" + written + "`, which `" + this.lists[l].file() + "` " + this.lists[l].whyNot(written: written);
+        }
+        return "";
+    }
+
+    // The places, among those gathered, of the names of the parts under an entity.
+    const fn DynamicArray<isize> namesUnder(const ref Content content, const ref string entity, isize layers) {
+        DynamicArray<isize> made = DynamicArray.empty();
+        if (!this.has(entity: entity)) { return made; }
+        foreach (const ref PartsUnder u in this.at(entity: entity).under().iterConst()) {
+            if (u.part < 0 && !content.modelNamedBy(entity: entity, layers: layers).any()) { continue; }
+            made.add(item: cast<isize>(u.names));
+        }
+        return made;
+    }
+}
+
+// What the files of the models placed give the entities that are parts of them, once they are read.
+type contract PartsGiven for resource {
+    // Whether parts hang under an entity: it places a model, or is a part of one.
+    const fn bool hangs(const ref string entity);
+    // The components its file gives a part, by their full paths: none for an entity that is no part.
+    const fn DynamicArray<string> components(const ref string entity);
+    // What its file says of a part's component, named by any of `spellings`, into `into`: what `content`'s records are laid
+    // over.
+    const fn void lay(const ref Content content, const ref string entity, const ref DynamicArray<string> spellings,
+                      ref DynamicArray<Subtree> into);
+    // Refuse a part whose file gives it a component where its family holds none, or none where it holds one, and no record
+    // says which: what the build made of another file. `spellings` are its family's components'.
+    const fn void check(const ref Content content, const ref string entity, const ref DynamicArray<string> spellings,
+                        ref LoadRefusals no);
+}
+
+type resource GivenParts implements PartsGiven {
+    SortedMap<string, PlacedEntity> entities = SortedMap.empty();
+
+    public ctor of(SortedMap<string, PlacedEntity> entities) { this.entities = give entities; }
+
+    public const fn bool hangs(const ref string entity) {
+        return this.entities.contains(key: entity) && this.entities.getRef(key: entity).under().length() > 0;
+    }
+
+    public const fn DynamicArray<string> components(const ref string entity) {
+        DynamicArray<string> made = DynamicArray.empty();
+        if (!this.isPart(entity: entity)) { return made; }
+        made.add(item: relativeTransformPath());
+        if (this.entities.getRef(key: entity).mesh() >= 0) { made.add(item: meshPath()); }
+        return made;
+    }
+
+    public const fn void lay(const ref Content content, const ref string entity, const ref DynamicArray<string> spellings,
+                             ref DynamicArray<Subtree> into) {
+        if (!this.isPart(entity: entity)) { return; }
+        string part = "part `" + leafOf(path: entity) + "` of `" + this.entities.getRef(key: entity).file() + "`";
+        foreach (const ref string s in spellings.iterConst()) {
+            Optional<JsonValue> given = this.entities.getRef(key: entity).treeOf(path: s);
+            match (give given) {
+                case Some(value: v): { into.add(item: Subtree.ofPart(file: content.fileOf(prefab: entity), subject: copy part, tree: give v)); }
+                case None: { }
+            };
+        }
+    }
+
+    public const fn void check(const ref Content content, const ref string entity, const ref DynamicArray<string> spellings,
+                               ref LoadRefusals no) {
+        if (!this.isPart(entity: entity)) { return; }
+        bool draws = this.entities.getRef(key: entity).mesh() >= 0;
+        bool holds = spellings.contains(item: meshPath());
+        if (draws == holds || content.writes(entity: entity, name: "Mesh", path: meshPath())) { return; }
+        string file = copy this.entities.getRef(key: entity).file();
+        string said = holds ? "draws a mesh in this build, and `${file}` gives it none" : "draws no mesh in this build, and `${file}` gives it one";
+        no.add(where: content.fileOf(prefab: entity), what: subjectOf(path: entity) + " " + said + ": a build decides what each entity holds, so build it again with this file");
+    }
+
+    const fn bool isPart(const ref string entity) {
+        return this.entities.contains(key: entity) && this.entities.getRef(key: entity).isPart();
+    }
+}
