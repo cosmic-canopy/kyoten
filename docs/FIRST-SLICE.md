@@ -8730,40 +8730,72 @@ commit:
       that moves `.siblings` does that, and measures the web sizes again.
     - *The box:* every checkout is level with its origin, the tool is rebuilt, `../kg-mut` to `../kg-mut5` and
       `../kg-size` are at `016494b`, installed and clean, and `.scratch/kama-dev-src` is built at `0d727c89`.
+- **Its second session of 2026-12-29: automatic instancing, `InstancedMesh`, and a colour for each instance, the first
+  rung of a track.** The owner answered three questions before any code, each as recommended: a merged draw finds its
+  instances through a list of numbers a view writes; the groups a scene draws by are kept from frame to frame; and an
+  `InstancedMesh`'s instances are full instances of the scene. They asked for instancing at the state of the art,
+  reached by more R&D as it goes, so the rungs above are ordered and each is measured before the next is chosen
+  (rendering.md § Decided, 2026-12-29, four entries and their built ones).
+  - **A benchmark first** (kama-graphics `8da3ced`): `examples/instances`, five scenes from three cameras and a sixth,
+    `node`, since `c16c34b`, tracked and run by the gate at 60 instances with no time held. Every number of the track is
+    read from it (research/graphics.md § 12).
+  - **Built in four pieces:** the list (`9072790`), the groups and the merged draws (`1cb0a9f`), `InstancedMesh`
+    (`0cd5baf`), and a colour for each instance (`834c44b`), with the cases their mutations asked for (`7b4f6cb`,
+    `def7263`, `7f88862`). 100,000 boxes in view take 0.86 ms of CPU a frame where they took 59.14, and 10,000 that
+    share nothing 15.22 ms where they took 20.86. The cube's web code is 251,055 B, 7,154 B more, each entry of its
+    record with its reason.
+  - **Two numbers to know:** moving the node of an `InstancedMesh` of 100,000 costs 28.61 ms a frame, not the 6 ms told
+    the owner when it was asked; and three fifths of what a moving instance costs is its record packed a byte at a time,
+    as it was before this session, under the draws.
+  - **Checked:** the whole gate. At `7f88862`, on the pin, natively 2,129 cases and on the page 2,216 in Chrome for
+    Testing and 2,176 in Firefox, debug and release, every golden held. At `265a3ac`, the last commit, natively again on
+    the pin and on kama's newest, 0.9.1397, whose one failure is the cube's web code 7,589 B over a record written for
+    the pin, 7,611 B before this session. Four lines of the new cases were refused by 0.9.1397 and name a value first
+    now, which is all `265a3ac` changes. kyoten's engine, its tests, `physics_jolt`, the hello cube, fps and vr check OK
+    against it.
+  - **Mutations:** 95, of which 91 are caught, two changed nothing and their code is gone, and two cost time or memory
+    alone, both measured. Three results and two lists were thrown out and run again: two worktrees had been moved to
+    another commit under a run, which gave them the old commit's file back as it ended. `runmuts.sh` and `gates3.sh` now
+    lock their tree, and a run says at its end whether its tree is as it was.
+  - **The other 92** are as held, line for line: 139 SAME and 53 DEPARTS.
+  - **kama:** KY-107 filed, a sibling file's function imported under another name still taking its own. kama's `dev` is
+    at `7577c892` (0.9.1397), with neither KR-595 nor KR-532's step 2, so the pin stays.
+  - **CI:** kyoten's run on `a0b2d0b`, 52658694507, is green on every job that ran, Linux's three, Windows's four and
+    macOS's part 1; macOS's parts 2 and 3 were given no runner, so the run reads failed. kama-graphics' run on
+    `8da3ced`, 52662840129, is green on all three. Its run on `265a3ac`, 52687297663, had just started as this was
+    written: read it first.
+  - **The readying:** `.siblings` stays at kama-graphics `1bebd88`, which has the culling and none of this. The session
+    that moves it finds `info().calls` counting draws and `triangles` an `int64`, which nothing of kyoten's reads, and
+    its games' draws merged with nothing changed: kyoten shares a library material between entities whose `Material`
+    holds the same values (`engine/src/platform/draw.kama`) and a mesh between those that name it. It measures both
+    games' web code. `.scratch/instbench/` holds the benchmark's runs and the program that makes § 12's table,
+    `.scratch/growth/` the probes, and `.scratch/kg-tools/results/` each mutation's result.
 - **Next here,** each the owner's first where it is a decision:
-  1. **start here: GFX-2's third part's second piece, automatic instancing with `InstancedMesh`** (rendering.md §
-     Decided, 2026-12-28, the order). Its questions first, the peers read at source and quoted: how a frame's draws are
-     sorted and which are merged; whether a renderer keeps a scene's draws from one frame to the next, the 110 ns an
-     instance it gathers every frame now; and what an `InstancedMesh` holds for each instance. It is measured against
-     this session's numbers, `.scratch/cullprobe/` holding the probe.
-     - **The peers are read for it,** three.js r187, Bevy, Godot, Filament and Unity's manual, in this box's
-       `.scratch/peers/instancing-2026-12-29/`, whose README names the lines; nothing is decided from them. Bevy, Godot
-       and Filament merge equal draws themselves: Bevy in bins it keeps from frame to frame, Godot and Filament as
-       runs of a list they sort every frame, Filament's off by default and to 64 a draw on most platforms. three.js
-       merges none, and a program makes an `InstancedMesh`. Opaque draws go by state then a coarse depth in Godot, by
-       a coarse depth then state in Filament and Unity, by depth alone in three.js, and in no depth order in Bevy. An
-       instanced mesh is culled as one object in three.js, Godot, Filament and Unity, three.js's `BatchedMesh` alone
-       testing each instance, and Bevy has no such type, every instance an entity.
-     - **What the code has now:** a draw names its instance's record by `firstInstance`, its slot, so a merged draw
-       needs its instances' records in a row. That is the first question: a list of slots a view writes and the
-       shader reads through, the records copied in draw order each frame as Godot does, or the slots kept in order;
-  2. **the second test, measured again** once GPU time per pass is built, on meshes of thousands of vertices;
-  3. **the members glTF does not define,** named by default, a Warning, once kama's reader can hand back each key it
+  1. **start here, the owner's to place: a record packed whole.** A flat scene packs each changed record of 192 bytes a
+     byte at a time, three fifths of a frame in which everything moves (research/graphics.md § 12, `moving` and `node`),
+     and culling on the GPU does not remove it, since a moved instance's record goes up either way. It is recommended
+     first, being small and held by every frame the suite compares;
+  2. **then the order as decided** (rendering.md § Decided, 2026-12-28, the order, and 2026-12-29, the track):
+     `@kama/gpu`'s GPU-6, timestamps, and GPU-7, indirect draws and render bundles; GPU time per pass; and the track's
+     second rung, culling in compute writing the list the draws read now. Its first check is whether an indirect draw
+     may name a first instance in every browser, `indirect-first-instance`;
+  3. **the second test, measured again** once GPU time per pass is built, on meshes of thousands of vertices;
+  4. **the members glTF does not define,** named by default, a Warning, once kama's reader can hand back each key it
      skipped (the owner, 2026-12-17; KAMA_GAPS KY-90, kama's KR-595), and nothing until then: kama's `dev` at
-     `0d727c89` (0.9.1392) has neither KR-595 nor KR-532's step 2, and the pin stays 0.9.1232. Since 0.9.1377 it writes
+     `7577c892` (0.9.1397) has neither KR-595 nor KR-532's step 2, and the pin stays 0.9.1232. Since 0.9.1377 it writes
      a generic's body only once something reaches it (KR-767, KY-100), to be measured at the next bump;
-  4. **on the Mac beside the next publish, Safari's run** of kama-image's `imagetests --page`: Safari has no headless
+  5. **on the Mac beside the next publish, Safari's run** of kama-image's `imagetests --page`: Safari has no headless
      mode, and Apple's own library decodes a JPEG there, so a sound file's pixels may differ by a little, which is then
      a question for the owner;
-  5. **the other 92, once kama-graphics' `src/` moves past `016494b`,** `node .scratch/kg-tools/corpus/run92.mjs`
+  6. **the other 92, once kama-graphics' `src/` moves past `265a3ac`,** `node .scratch/kg-tools/corpus/run92.mjs`
      once `kg-probe` is rebuilt on the tree, its tally held to 139 SAME and 53 DEPARTS or each change answered;
-  6. **kyoten's CI,** the Windows box's, read as the work goes. No push lands while a run it would cancel is in
+  7. **kyoten's CI,** the Windows box's, read as the work goes. No push lands while a run it would cancel is in
      progress; docs alone start none and cancel none. A leg red for want of anisotropy goes to the owner before its case
      is skipped by name with a guard. One red on a threshold alone is fixed by a push, each far row's spread read from
      its annotation.
 
   **A kyoten gate run here** checks each package out at `.siblings`' commit first, detached, as CI does: kama-graphics
-  at `7bbc239`. kama-graphics' own work stays on its `main`.
+  at `1bebd88`. kama-graphics' own work stays on its `main`.
 
   Then the texture path's rest, on PNG (rendering.md § Decided, 2026-12-22, the texture path's first four questions,
   "Settled with them"). Each glTF map is drawn as r187's `assignTexture` assigns it, the normal map the last. A map's
