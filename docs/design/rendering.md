@@ -8572,3 +8572,104 @@ the chat that day.
     - **`clone()` carries a program's own box.**
     - 25 cases with no GPU, 19 of them red on stubs first. Of 17 mutations 17 are caught. The cube's web code is
       846 B more.
+- **2026-12-29, the owner: how a merged draw finds its instances** ("A list of numbers (Recommended)"; GFX-2's third
+  part's second piece, automatic instancing, asked before any code with the two entries below). The draws are sorted by
+  pipeline, then material, then mesh, and what shares a mesh and a material is one draw (the owner, 2026-11-11, area 2's
+  item 4). One draw covers a run of consecutive instance indices, while the instances that share a mesh sit anywhere in
+  the scene's records, and each view shows another part of them.
+  - **Decided:** each view writes a list of its visible instances' numbers, 4 bytes each, a run for each draw, and the
+    vertex stage looks its record up through it, `objects[shown[instance_index]]`. The records stay where they are.
+  - **Why:** at 10⁵ instances in view a list is 0.4 MB a view a frame, where the records copied in draw order are
+    19.2 MB. A pass that culls on the GPU writes a list too, so the shader and the records stay as they are when it
+    comes. It costs one more read a vertex.
+  - What the peers do:
+    - **A list of indices.** Unity's BatchRendererGroup: `visibleInstances` is "The indices of visible instances to
+      render", and a draw's `visibleOffset` "The index of the element in BatchCullingOutputDrawCommands.visibleInstances
+      that matches the first instance in this draw command" (docs.unity.com, 6000.0's script reference). Unreal:
+      primitive data is "placed in a scene-wide primitive data buffer called GPUScene and indexed in the shader using
+      PrimitiveID", and "PrimitiveId comes from a instance-frequency vertex input stream" (its Mesh Drawing Pipeline
+      page, 5.9). three.js r187's `BatchedMesh` writes `indirectArray[ multiDrawCount ] = item.index` for each instance
+      in view, every render (`src/objects/BatchedMesh.js:1616-1789`).
+    - **The records copied in draw order.** Godot `b729a56` on the CPU, `curr_gpu_ptr[p_render_list][i + p_offset] =
+      instance_data` for each element of its sorted list (`render_forward_clustered.cpp:817-895`). Filament `e617d5e`
+      on the CPU for what it merged, `stagingData[i] = uboData[instancedIndices[i]]`
+      (`filament/src/RenderPass.cpp:360-372`). Bevy `0c53517` in compute: a work item for each instance in a view, its
+      `input_index` and its output's, into "A storage area for the buffer data that the GPU compute shader is expected
+      to write to" (`crates/bevy_render/src/batching/gpu_preprocessing.rs:278-287, 784-797`).
+  - **Rejected:** the records copied; the records kept in draw order, which one view's culling breaks.
+  - **Settled with it, for the owner to object to:** the list is a storage buffer in group 0, not an instance-rate vertex
+    stream as Unreal's: WebGPU offers 8 vertex buffers by default, and a mesh with normals, colours, four texture
+    coordinate sets and tangents fills them.
+- **2026-12-29, the owner: the groups a scene draws by are kept from frame to frame** ("Keep them (Recommended)").
+  - **Decided:** the instances that draw together are a group, kept by the scene. An instance changes group only when its
+    geometry, its material, its mirror or its way while compiling changes, so a frame's work grows with the groups and
+    with what is in view, and not with every instance.
+  - **Why:** a render gathers every instance's draw again today, 110 ns each and 11.5 ms at 10⁵, with nothing changed
+    (2026-12-28's built entry on what a view tests).
+  - What the peers do:
+    - **Kept.** Bevy: "Each bin contains the entity IDs of instances of that mesh", `prepare_for_new_frame` clears only
+      the batch sets and the unbatchable bins' buffer indices, and an entity's bin key is retained "so that, when the
+      entity changes, the methods that remove items from bins can quickly find the bin each entity was located in"
+      (`crates/bevy_render/src/render_phase/mod.rs:113-166, 1403-1409`). Unreal's cached mesh draw commands: "Drawing
+      with these is very efficient, as we simply need to select the appropriate pre-built commands each frame", and
+      "Any data that a Mesh Pass Processor reads in AddMeshBatch is a dependency of the cached mesh draw commands".
+    - **Built again and sorted every frame.** Godot and Filament, then merged where equal draws are neighbours, which in
+      Filament "relies somewhat on luck that \"repeat draws\" are found consecutively"
+      (`filament/src/RenderPass.cpp:284-294`), and is off by default. three.js refills its list every render and merges
+      nothing itself.
+    - Unity's page on its GPU Resident Drawer does not say what it keeps.
+  - **What it costs:** a change the groups miss would draw something stale, so each kind of change has a case of its own.
+  - **Rejected:** built again and sorted every frame: simpler, with nothing to go stale, and a cost for every instance
+    of a scene that stands still.
+  - **Settled with it, for the owner to object to:**
+    - **The groups are the scene's,** shared by every renderer that draws it, and each renderer keeps its own pipelines
+      for them, as it keeps them for each instance today.
+    - **The order is the same on every run:** a material and a geometry are numbered as the scene first meets them, and
+      the pipeline is the material's own, never its general form's or the stand-in's, so nothing reorders while it
+      compiles. Two surfaces at exactly one depth may then show the other of the two than they did, the order having
+      been the one the instances were made in.
+    - **Materials that differ in their values alone still draw apart,** a bind group each, until a device offers an
+      array of textures (area 2's item 4).
+- **2026-12-29, the owner: an `InstancedMesh`'s instances are full instances of the scene** ("Full instances
+  (Recommended)"), as an engine's `Instance`s are, its matrices relative to its node.
+  - **Why:** each is left out of a view on its own, so a forest that reaches behind the camera draws the trees in front;
+    one mirrored on its own is wound as it should be, where one draw has one winding; and each has its motion. It is the
+    convenience over automatic instancing that area 2's item 4 has it as.
+  - **What it costs:** 192 bytes each on the GPU, where a matrix is 64, and moving the node places every instance again,
+    estimated at 6 ms for 10⁵ when it was asked, to be measured.
+  - What the peers do:
+    - **Each culled on its own.** Unreal: "ISMs does not have the static hierarchy and so has to cull and LOD each
+      instance on the GPU" (its Instanced Static Mesh page, 5.9). Bevy has no such type, every instance an entity.
+    - **One object.** three.js r187, whose bounds a program computes again itself; Godot's `MultiMesh`, "every single
+      instance will always render (they are spatially indexed as one, for the whole object)"
+      (`doc/classes/MultiMesh.xml:9`); Filament, "All instances are culled using the same bounding box" (`RenderableManager.h:614-653`); and Unity's
+      `Graphics.RenderMeshInstanced`, "Unity uses the bounds to cull and sort all the instances of this Mesh as a single
+      entity".
+  - **Rejected:** one object holding its matrices, as three.js: 64 bytes each and one write to move them all, drawn whole
+    where any of it is in view, with a vertex stage of its own to keep.
+  - **Settled with it, for the owner to object to:** a colour for each, as three.js's `instanceColor` and Godot's
+    `use_colors` give, multiplying the material's, in the record's 12 unused bytes, and only a group that has one
+    compiles for it; no `needsUpdate` and no call for its bounds; and an index past its count changes nothing and is
+    reported.
+- **2026-12-29, the owner: instancing is to be the state of the art, reached a rung at a time** ("I want us to be state
+  of the art with instancing... I've seen many approaches and we will probably need to do more R&D as we go with this";
+  their approval of the plan the rungs were in). Each rung is measured by one tracked benchmark, `@kama/graphics`'
+  `examples/instances`, before the next is chosen.
+  1. **Now:** the three entries above, on the CPU.
+  2. **Culling in compute,** writing the same list and one indirect draw a group, on `@kama/gpu`'s GPU-6 and GPU-7. **It
+     moves up from GFX-7** into GFX-2's third part, after those two and before `BatchedMesh` and render bundles, which it
+     may leave nothing to save.
+  3. **Occlusion,** two passes over a depth pyramid.
+  4. **Detail levels,** each instance's picked in the same pass.
+  5. **Millions:** a compact instance, and clumps of instances culled before the instances in them, when a scene needs it
+     (grass, GFX-13).
+  6. **Natively,** one multi-draw over an array of textures, then clusters of triangles (GFX-11).
+  - **Why the second moves up:** Bevy 0.16's own table gives its web build GPU transforms and neither GPU culling nor
+    multi-draw (bevy.org/news/bevy-0-16), so culling in compute there is past it. Unity tests each object against depth
+    of this frame and the last on the GPU (its GPU occlusion culling page, 6000.0).
+  - **Why detail levels are a rung and not an extra:** a three.js r186 benchmark of 100,000 plants ran at 20 fps on
+    WebGL and WebGPU alike, 606 million triangles a frame (discourse.threejs.org, topic 95719, 2026-10-22). Past a point
+    the triangles are the cost, not the draws.
+  - **To check when the second is reached:** an indirect draw whose first instance is not 0 needs WebGPU's optional
+    `indirect-first-instance`, which MDN does not mark as in every browser; the specification's words were not read.
+    Without it, each group's run of the list is bound at an offset.
