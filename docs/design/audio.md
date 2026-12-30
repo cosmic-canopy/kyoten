@@ -700,3 +700,20 @@ stay kyoten's.
     that was heard. The whole run is held in memory until it ends, 11.5 MB a minute.
   - **Set aside:** a printed line for each sound asked for, as the-mallow-man's `--audio-log` is, which would have passed
     the footsteps above.
+- **2026-12-30, the owner: a placed sound near the listener, or above or below, is heard in both ears, by default; and a
+  page to judge such settings by ear** (`@kama/audio`'s AUD-60 and AUD-61, its decision 134; asked in the chat, "Both, on by
+  default (Recommended)" and "Right after near sounds (Recommended)").
+  - **The problem.** A sound's left and right came from its bearing alone. A footstep 20 cm to the side and 1.6 m below the
+    camera has the bearing of one across the street, so it played in one ear, and a sound passing close by jumped from one
+    ear to the other. The FPS demo met it with the player's own footsteps.
+  - **The rule.** A sound's pan is narrowed toward the middle as it nears the listener, from two of its `refDistance`s in,
+    and as it rises above or drops below the ears. That footstep is 0.17 dB louder on its side, where it was in that ear
+    alone. How loud a sound is by distance does not change.
+  - **What a game writes:** nothing, for the default. A sound's record takes `nearSpread` (2) and `heightSpread` (1), and 0
+    for both is the pan as it was. The record is the package's own, so the engine changed no line for them.
+  - **What changes for a game:** a placed sound within 2 m, or well above or below, is wider than it was. The FPS demo's
+    three sounds are not placed, so it sounds the same. They stay so: the player's own footsteps are the player's, and
+    have no place to be heard from.
+  - **The listening bench** is the package's `examples/bench`: four sounds dragged around a listener seen from above, with
+    these settings and how loud each is in each ear. Each later part of the package's spatial sound adds its own control,
+    so a default is heard before kyoten's games are built on it.

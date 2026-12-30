@@ -3,7 +3,9 @@
 // at a place and with none, in Update, in Constraints, twice a step, as Output draws, and with no entity of their own.
 // `kyoten generate` checks each name and lists each sound's files, `kyoten build` carries the codec they need, and the
 // fixture's own main steps the world and plays each frame on an output driven by hand, so what is heard is held to the
-// level worked out by hand: each file holds one steady level, `short` and `long` at 0.5 and `low` at 0.25 of full scale.
+// level worked out by hand: each file holds one steady level, `short` and `long` at 0.5 and `low` at 0.25 of full scale. A
+// sound within two metres of who hears it is heard in both ears, a metre off at 45 degrees, 0.38 of it in the far ear and
+// 0.92 in the near one (audio.md § Decided, 2026-12-30), unless its record says not.
 // Then the build is run on records changed since, which its loader refuses in the build's own words (`misheard`, in
 // refusal_tests.kama).
 //
@@ -161,11 +163,11 @@ unsafe fn void soundingTests(ref Tally t, ref Setup s) {
     t.verdict(name: "sounding: and hands each to the player once, as it comes in",
               why: framed(ran: ran, at: "1+0", a: ": files 3; ", b: "") + (timesIn(text: ran.said(), what: "files 3; ") == 1 ? "" : ran.said()));
     t.verdict(name: "sounding: a sound a component names is heard on its entity, at its record's level through its bus",
-              why: framed(ran: ran, at: "1+0", a: "bell asked in 1 on 4; on 4 is 0:31,0,0 at 0 m/s; ", b: "heard 0|250"));
+              why: framed(ran: ran, at: "1+0", a: "bell asked in 1 on 4; on 4 is 0:31,0,0 at 0 m/s; ", b: "heard 96|231"));
     t.verdict(name: "sounding: heard from player 1's camera of the lowest view, whichever comes first",
               why: framed(ran: ran, at: "1+0", a: "; from 0:30,0,0; ", b: ""));
     t.verdict(name: "sounding: a variant re-points its sound, heard through both buses on its way",
-              why: framed(ran: ran, at: "2+0", a: "gong asked in 2 on 5; ", b: "on 5 is 0:29,0,0 at 0 m/s; ") + framed(ran: ran, at: "2+0", a: "heard 63|0", b: ""));
+              why: framed(ran: ran, at: "2+0", a: "gong asked in 2 on 5; ", b: "on 5 is 0:29,0,0 at 0 m/s; ") + framed(ran: ran, at: "2+0", a: "heard 58|24", b: ""));
     t.verdict(name: "sounding: a placement re-points its sound", why: framed(ran: ran, at: "3+0", a: "toll asked in 3 on 17; ", b: "heard 141|141"));
     t.verdict(name: "sounding: a component read whole names its sound under a key of its own, asked for at a place",
               why: framed(ran: ran, at: "4+0", a: "bell asked in 4 0:32,0,0; ", b: "heard 0|125"));
@@ -174,13 +176,13 @@ unsafe fn void soundingTests(ref Tally t, ref Setup s) {
     t.verdict(name: "sounding: one that runs twice a step asks twice, and a sound of two files plays one after the other",
               why: framed(ran: ran, at: "6+0", a: "tick asked in 6 nowhere; tick asked in 6 nowhere; ", b: "heard 300|300"));
     t.verdict(name: "sounding: a step's sounds are in its phases' order, whichever entity asked, a placement keeping its prefab's",
-              why: framed(ran: ran, at: "7+0", a: "gong asked in 7 on 18; bell asked in 7 on 12; ", b: "heard 63|250"));
+              why: framed(ran: ran, at: "7+0", a: "gong asked in 7 on 18; bell asked in 7 on 12; ", b: "heard 153|255"));
     t.verdict(name: "sounding: one asked for on an entity the world does not hold is not heard",
               why: framed(ran: ran, at: "8+0", a: "bell asked in 8 on 60000; ", b: "on 60000 is gone; ") + framed(ran: ran, at: "8+0", a: "heard 0|0", b: ""));
     t.verdict(name: "sounding: a processor with no entity asks for one", why: framed(ran: ran, at: "9+0", a: "click asked in 9 nowhere; ", b: "heard 500|500"));
     // The drone is at 21 m and moves 1 m a step, drawn a step behind; its horn is 1 m on, and its reed is where the horn is.
     t.verdict(name: "sounding: a sound on a child with no transform is where its parent is drawn, moving as its root does",
-              why: framed(ran: ran, at: "10+0", a: "hum asked in 10 on 9; ", b: "on 9 is 0:31,0,0 at 60 m/s; ") + framed(ran: ran, at: "10+0", a: "heard 63|500", b: ""));
+              why: framed(ran: ran, at: "10+0", a: "hum asked in 10 on 9; ", b: "on 9 is 0:31,0,0 at 60 m/s; ") + framed(ran: ran, at: "10+0", a: "heard 249|486", b: ""));
     t.verdict(name: "sounding: a phase's sounds are in the order of the entities that asked, whichever table holds each",
               why: framed(ran: ran, at: "10+0", a: "hum asked in 10 on 9; gong asked in 10 on 19; ", b: ""));
     t.verdict(name: "sounding: and follows it into the next zone, no faster for the crossing",
@@ -191,7 +193,7 @@ unsafe fn void soundingTests(ref Tally t, ref Setup s) {
     // The fan's source is on in steps 13 and 14. In 14 two listeners become player 1's, the wearer's and the shadow's: the
     // wearer's hears, made first, and it faces along -X, so what is 2 m along -Z of it is at its right.
     t.verdict(name: "sounding: a source that is off is not listed", why: timesIn(text: ran.said(), what: "whirr kept") == 2 ? "" : ran.said());
-    t.verdict(name: "sounding: one that is on is heard on its entity", why: framed(ran: ran, at: "13+0", a: "whirr kept on 14, 0:31,0,0 at 0 m/s; from 0:30,0,0; ", b: "heard 0|250"));
+    t.verdict(name: "sounding: one that is on is heard on its entity, in one ear a metre off, as its record's `nearSpread` of 0 says", why: framed(ran: ran, at: "13+0", a: "whirr kept on 14, 0:31,0,0 at 0 m/s; from 0:30,0,0; ", b: "heard 0|250"));
     t.verdict(name: "sounding: past its file's end, from player 1's `Listener` once there is one, over any camera, the first made of two, the way it faces",
               why: framed(ran: ran, at: "14+0", a: "whirr kept on 14, 0:31,0,0 at 0 m/s; from 0:31,0,2; ", b: "heard 0|125"));
     t.verdict(name: "sounding: and until it is off", why: framed(ran: ran, at: "15+0", a: "from 0:31,0,2; ", b: "heard 0|0"));
@@ -210,7 +212,7 @@ unsafe fn void soundingTests(ref Tally t, ref Setup s) {
 
     // The same run written to a file, heard frame by frame as the one driven by hand above is. A run begins at step 0 and
     // that one at step 1, so whatever moves is a step further on in a run: the drone, whose horn is asked for in step 10,
-    // is a metre past the ear by hand, at 500, and two metres in a run, at half of it.
+    // is a metre past the ear by hand, at 500 in all, and two metres in a run, at half of it and in one ear.
     string wav = s.fixture(at: "sounding/out/played/run.wav");
     erase(path: wav);
     DynamicArray<string> writes = DynamicArray.empty();
@@ -240,7 +242,7 @@ unsafe fn void soundingTests(ref Tally t, ref Setup s) {
     }
     t.verdict(name: "sounding: ...each step at the level it is heard at, left and right", why: !levels.isEmpty() && levels == wanted ? "" : "wrote `${levels}`, want `${wanted}`");
     string horn = length == 12 ? heard.endOf(frame: 10 + AHEAD) : "";
-    t.verdict(name: "sounding: ...and what flies past from where the run has it, two metres off at half its level", why: horn == "63|250" ? "" : "wrote `${horn}`");
+    t.verdict(name: "sounding: ...and what flies past from where the run has it, two metres off at half its level", why: horn == "58|274" ? "" : "wrote `${horn}`");
 
     // A page's audio program, for each way a build is one for the web.
     unbuildable(t: t, s: s, name: "sounding: a web build whose audio program cannot be built ends in kama's words", flags: forTarget(target: "WASM"), stale: false);

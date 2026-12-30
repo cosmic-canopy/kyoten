@@ -46,11 +46,14 @@ fn SoundSamples steady(isize frames, float32 level) {
     return SoundSamples.of(samples: give s, channels: 1, sampleRate: 48000.0);
 }
 
-// A sound of the file `file`, placed, at `gain`, on the bus `bus`.
+// A sound of the file `file`, placed, at `gain`, on the bus `bus`. It is panned by its bearing alone, so one beside the
+// listener is in one ear, and where a case has it reads off the two.
 fn SoundRecord recordOf(string file, float32 gain, string bus, bool loop) {
     SoundOptions o = SoundOptions.make();
     o.gain = gain;
     o.placed = true;
+    o.nearSpread = 0;
+    o.heightSpread = 0;
     o.loop = loop;
     SoundRecord r = SoundRecord.of(options: o, bus: give bus);
     r.addVariation(name: give file, weight: 1.0);
@@ -223,7 +226,26 @@ fn void levelCases(ref Tally t) {
          got: r.heard() + " " + r.said(), want: "0|0 the sound `lost` cannot be played: " + AudioError::NotFound.message() + ";");
 }
 
+// What a sound placed as a record that says nothing of its spreads is heard as, `x` to the right and `y` above.
+fn string heardNear(float32 x, float32 y) {
+    SoundOptions o = SoundOptions.make();
+    o.placed = true;
+    SoundRecord record = SoundRecord.of(options: o, bus: "");
+    record.addVariation(name: "a.wav", weight: 1.0);
+    GameSounds g = GameSounds.make();
+    g.addSound(name: "foot", record: give record);
+    g.addFile(slot: 1, path: "a.wav");
+    Room r = Room.of(sounds: give g);
+    r.bring(slot: 1, samples: steady(frames: 48000, level: 0.5));
+    r.ask(sound: id(slot: 0), place: spot(zone: 0, position: v(x: x, y: y, z: 0.0)));
+    r.run(samples: FRAME);
+    return r.heard();
+}
+
 fn void placeCases(ref Tally t) {
+    same(t: t, name: "MixerPlayer: a sound near the listener is heard in both ears, one below or above more so, unless its record says not",
+         got: heardNear(x: 1.0, y: 0.0) + " " + heardNear(x: 0.2, y: -1.6) + " " + heardNear(x: 0.6, y: 3.0),
+         want: "191|462 217|221 112|119");
     Room r = oneSound(frames: 48000);
     r.ask(sound: id(slot: 0), place: spot(zone: 0, position: v(x: 1.0, y: 0.0, z: 0.0)));
     r.run(samples: FRAME);
@@ -562,6 +584,8 @@ fn Room sourceRoom() {
     g.addSound(name: "call", record: recordOf(file: "a.wav", gain: 0.5, bus: "", loop: false));
     SoundOptions o = SoundOptions.make();
     o.placed = true;
+    o.nearSpread = 0;
+    o.heightSpread = 0;
     o.voiceLimit = 1;
     o.steal = StealRule::RefuseNew;
     SoundRecord solo = SoundRecord.of(options: o, bus: "");

@@ -11,7 +11,7 @@
               "note": "of two files, one after the other" },
     "toll": { "gain": 0.8, "variations": [ { "name": "sounds/short.wav" } ] },
     "unheard": { "variations": [ { "name": "sounds/unheard.wav" } ], "note": "no component names it, so its file is listed and never loaded" },
-    "whirr": { "loop": true, "variations": [ { "name": "sounds/low.wav" } ] } },
+    "whirr": { "loop": true, "nearSpread": 0, "variations": [ { "name": "sounds/low.wav" } ], "note": "heard from its bearing however near, where the others narrow within two metres" } },
   "prefabs": {
     "attic": { "WorldTransform": { "position": { "x": 30, "y": 40 } }, "Camera": { "view": 1 },
                "note": "player 1's cameras are heard from where the one of the lowest view is, whichever comes first: this one is not" },
