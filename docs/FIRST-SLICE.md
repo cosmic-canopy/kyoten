@@ -3267,9 +3267,11 @@ states nothing for it.
   own, when this session's push ended it after 189 minutes, Windows' part 1 still running. **The next session reads the
   run on this push first,** whose macOS part 1 hears a page for the first time. `@kama/graphics` `1bebd88` is green on
   Linux and Windows, macOS given no runner.
-- **To hear, at the owner's word:** `.scratch/heard/play.sh` plays the native copy of `sounding`, eleven seconds, and
-  `.scratch/heard/page.sh` opens the same sounds in the default browser, one click on Play to start. Both are on this Mac
-  alone, built on this session's code. The page has not been played aloud yet, nor this build of the native one.
+- **Heard by the owner the same day,** on the Mac mini's own speaker, natively and then on the page in their browser:
+  "sounds good and sounds the same from what I can tell right now". That speaker is mono, so left and right are still
+  to be heard on headphones; the tests hold the pan. `.scratch/heard/play.sh` plays the native copy of `sounding`, eleven
+  seconds, and `.scratch/heard/page.sh` opens the same sounds in the default browser, one click on Play to start: both on
+  this Mac alone, and played only at the owner's word.
 - **The next session starts here: sound in the FPS demo** (its own repository), which ends KYR-15's first version. Its
   steps, its jump and its landing can sound at once, each a `PlaySound` a processor asks for, played by script natively
   and in both browsers. Its shots and hits wait for its first weapon (step 14's row). With it, a game's `web-size.json`
