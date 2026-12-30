@@ -166,6 +166,17 @@ unsafe fn void filedTests(ref Tally t, ref Setup s) {
     ranAs(t: t, name: "filed: a second run keeps each file's hash, hashing none", r: second, want: 0,
           says: "kyoten: 6 asset files named, 0 hashed");
 
+    // A cache an older tool wrote, in the format before, may lack what this one keeps of a file, so it is read as empty.
+    string cacheAt = s.fixture(at: "filed/out/kyoten/hashes.json");
+    string cache = read(path: cacheAt);
+    write(path: cacheAt, text: cache.replace(old: "\"format\":5", with: "\"format\":4"));
+    Ran older = generated(s: s);
+    ranAs(t: t, name: "filed: a cache of the format before is not trusted, so each file is hashed again", r: older, want: 0,
+          says: "kyoten: 6 asset files named, 6 hashed");
+    string renewed = read(path: cacheAt);
+    t.verdict(name: "filed: and the cache is written again in the format of now",
+              why: cache.contains(substring: "\"format\":5") && renewed == cache ? "" : "wrote " + renewed + " where " + cache);
+
     // The same bytes written again: the file's times move, so its kept hash is not trusted.
     string quiet = s.fixture(at: "filed/content/sounds/quiet.ogg");
     DynamicArray<uint8> bytes = bytesOf(path: quiet);
