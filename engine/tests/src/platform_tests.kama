@@ -7,7 +7,7 @@
 // And the scripted virtual device (KYR-84; design/input.md § Decided, 2026-12-07): `--input`'s script read and
 // refused, and each of its samples added to the platform's own in its frame, at the frame's timestamp.
 
-import { Tally, std::fs::readFile, std::fs::removeDirAll, std::io::IoError, std::app::Lifecycle, std::collections::DynamicArray, std::memory::Shared, std::time::Instant,
+import { Tally, std::fs::readFile, std::fs::remove, std::fs::removeDirAll, std::io::IoError, std::app::Lifecycle, std::collections::DynamicArray, std::memory::Shared, std::time::Instant,
          std::time::Duration, std::time::monotonicNow, kyoten::frame::World, kyoten::frame::Time, kyoten::frame::Handoff, kyoten::frame::ActionList,
          kyoten::frame::InputSource, kyoten::frame::Sample, kyoten::frame::SampleKind, kyoten::frame::Device,
          kyoten::platform::Platform, kyoten::platform::RunOptions, kyoten::platform::Presented, kyoten::platform::FrameWrite, kyoten::platform::RunOptionError,
@@ -1010,13 +1010,20 @@ fn void lifecycleCases(ref Tally t) {
                 got: r.stepsSettled(), want: 6);
 }
 
+// Whatever an earlier run left at `path`, gone: a folder, or a file where a folder belongs.
+@compileFor(!ARCH_WASM32)
+fn void clearAway(const ref string path) {
+    Result<Unit, IoError> folder = removeDirAll(path: path);
+    match (folder) { case Ok(value: u): { } case Err(error: e): { Result<Unit, IoError> file = remove(path: path); } };
+}
+
 // What `--write-sound` keeps, written by the open platform: natively a file, its folder made, or why it could not be. A web
 // build writes none.
 @compileFor(!ARCH_WASM32)
 fn void fileWriteCases(ref Tally t) {
     OpenPlatform here = OpenPlatform.make();
     string folder = "out/written-by-platform";
-    Result<Unit, IoError> before = removeDirAll(path: folder);
+    clearAway(path: folder);
     DynamicArray<uint8> three = DynamicArray.empty();
     three.add(item: 7);
     three.add(item: 0);
@@ -1028,7 +1035,7 @@ fn void fileWriteCases(ref Tally t) {
     t.verdict(name: "OpenPlatform: natively a file is written whole, its folder made first", why: wrote.isEmpty() && held == "7 0 255 " ? "" : "`${wrote}`, holds ${held}");
     string onFolder = here.writeFile(path: folder, bytes: three);
     t.verdict(name: "OpenPlatform: ...and one it cannot write is said", why: onFolder.isEmpty() ? "nothing said" : "");
-    Result<Unit, IoError> after = removeDirAll(path: folder);
+    clearAway(path: folder);
 }
 
 @compileFor(ARCH_WASM32)
