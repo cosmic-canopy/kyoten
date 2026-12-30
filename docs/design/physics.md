@@ -2023,7 +2023,9 @@ from the code; decided the same day: § Decided, 2026-12-18, questions 37 and 38
     shape its fake backend is asked for, then two content files edited after the build.
   - **Its mutations:** the engine's 71, 40 of the reader's half, 21 of the physics' and 10 of the adapter's, are each caught.
     Five of the reader's were not at first: two showed a check made twice, one test now, and three cases were added or
-    sharpened, as two of the physics' were. The tool's 24 are not run yet.
+    sharpened, as two of the physics' were. **The tool's 24 are each caught too,** two by cases added since: a model that
+    collides nested in another is one body with it, the outer one's, and a model of which one part collides, one a record
+    names, has a body.
 - **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
   [examples.md](examples.md) § Decided, 2026-12-07, its built entry, has the game, its cases and its mutations). What
   it showed of the module:

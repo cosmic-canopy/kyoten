@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-29, the 110th session's end)
+## Where it stands (2026-12-29, the 111th session's end)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -1419,24 +1419,47 @@ laid out c5:
   not caught, which found the three faults above and have their cases since. Those, the tool's 12 and this session's
   own 58 are **not run yet** (Next).
 
+**The 111th session** built part 4's last step, a placed model's collision, so part 4 is built.
+- **Two decisions of the owner's,** recorded first, each (A) (physics.md § Decided, 2026-12-29): `collide` on a part covers
+  it and everything under it, the nearest one above a part winning (question 59); and one body that never moves, of
+  several colliders, is a component, `StaticBody`, which any prefab may write (question 60).
+- **`"collide": "TriangleMesh"` beside `model` is built** (physics.md, its built entry of 2026-12-29, with what was settled
+  as it was built for the owner to object to). Each part that draws a mesh collides as it, all of them one body, so a
+  crate or a character slides over the seams between a floor's pieces. The build and the loader refuse in the same words.
+- **Its boxes and hulls have sharp edges,** which the measurements asked for: Jolt's 0.05 m rounding leaves a groove
+  between two that slowed a character and lifted a turned crate. `@kama/jolt` 0.1.4 makes them (kama-jolt `9decfe3`).
+- **A sheared part collides as it is drawn,** its hull or triangles made of its points where the shear puts them.
+- **`kyoten collision-layers` lists a body's shapes in the body's layer.** It listed each in `Default`, naming none.
+- **The 110th session's owed mutations:** the engine's 72 are each caught, seven of them once a case was added for it
+  (`e004e8e`), and so are the tool's 20, four of them by cases added: two of a placed model whose parts move three
+  deep, one of a refused part whose tree is taken back out, and one of a hash cache of the format before.
+- **Web code:** fps 1,134,473 B, 5,553 more, 156 of them the Mac's sound on a page; the hello cube 438,828 B, 226 less.
+  Each was measured against `c432ff3`, just before this session's work.
+- **Checked here before the push,** natively in debug, on the Mac's push of the same day: the engine's 2,243 cases, Jolt's
+  adapter's 80, vr's check, and the tool's 36 native fixtures, 1,068 cases, fps and the hello cube among them. None failed.
+  After it, fps's page in both pinned browsers, debug and release, 30 cases, since CI lost it with macOS's part 2.
+- **This session's own mutations:** the engine's and the adapter's 71 are each caught, after five cases were added or
+  sharpened and one check made twice was made once. The tool's 24 are each caught too, two of them by cases added: a
+  model that collides nested in another is one body with it, and a model of which one named part collides has a body.
+- **Two faults found on the way are mended:** a collider placed flat along an axis reached the backend with a rotation that
+  was no number, and a scene edited after its build to place no model was refused, naming the engine's own prefab.
+
 **Next:**
-- **First, CI's run on the 110th session's push.** Read each job, and fix a red one first. The 109th's,
-  52564255480, ended green on Linux's three parts and Windows' four, and GitHub gave macOS's three no runner.
-- **While it runs, the mutations owed,** 92, on the worktree `.scratch/wtm` of the Windows box, at the pushed code and
-  installed. From a UCRT64 login shell, `KAMA` naming the pin and `KAMA_BUILD_JOBS=5`, one at a time:
-  - `python .scratch/mut110/drive.py .scratch/wtm 0 72`, the engine's half, about 20 s each: the 21 of the 109th's not
-    caught and the one kama refused, then 9 of `e7b2949`'s and 41 of the lights' and cameras';
-  - `python .scratch/mut110/tool5.py .scratch/wtm 0 20`, the tool's, 12 of the 109th's and 8 new, some minutes each,
-    since each builds the tool and `meshed`. It stops at a mutation's first failing case.
-  - A survivor is shown equivalent or its case sharpened, and the counts go in the two built entries (components.md
-    § Decided, 2026-12-28).
-- **Step 15's half in the packages has begun** on the Linux box (its session of 2026-12-29, § The Linux box;
-  rendering.md § Decided, 2026-12-28, GFX-2's third part and its order): a geometry's bounds and frustum culling on the
-  CPU are built, then instancing, then `@kama/gpu`'s GPU-6 and GPU-7.
+- **First, read CI's run 52688414607** on the Mac's `bf4cbc1`, job by job, the first with the FPS demo's sound, and fix a
+  red one. GitHub gave its macOS parts 1 and 3 a runner, so nothing was pushed that would cancel it.
+- **Then push the three commits waiting on the Windows box's `main`,** once that run has ended: fetch and rebase first.
+  They are test cases alone, which the tool's mutations asked for: a refused part whose tree is taken back out, a hash
+  cache of the format before, and which entity a colliding model's body goes to. **No mutation is owed.**
+- **This session's own run, 52658694507** on `a0b2d0b`, is green on each job given a runner: Linux's three parts, Windows'
+  four, and macOS's part 1, the first there to hear a page and to run the lent answer `a63c182` mends. macOS's parts 2
+  and 3 were given none; fps's page, the one page check in them, ran here, green.
+- **Step 15's half in the packages** is the Linux box's (§ The Linux box, its Next): a geometry's bounds, frustum culling on
+  the CPU and automatic instancing are built. `.siblings` still names a kama-graphics without instancing, and moving it
+  is a commit of its own, with both games' web code measured.
 - **Then textures, step 14, and right after them fps's first weapon and targets,** before slice B (design/examples.md
-  § Decided, 2026-12-28), once part 4 below is done.
+  § Decided, 2026-12-28). Part 4 is done, so this is next.
 - **macOS's three parts have each run as the gate is now** (52476675903 on `fdfd0c1`, 2026-12-29): part 1 in 172
-  minutes, red on the lent answer alone, which `a63c182` mends and no macOS runner has yet confirmed; part 2 in 125 and
+  minutes, red on the lent answer alone, which `a63c182` mends, green on 52658694507 in 172 again; part 2 in 125 and
   part 3 in 144, green. A macOS job GitHub drops for want of a runner is no failure: its browser legs run here instead,
   in each pinned browser, or the owner's Mac runs the part, `KYOTEN_GATE_PART=macos-arm64/1 tools/test.sh`. On the
   Windows box
@@ -1453,8 +1476,8 @@ laid out c5:
   `children`, `aimed`, `live` and `drawn` under `tools/kyoten/tests/fixtures/`, can go, for their disk space alone:
   the workspace's install passes over a folder with no `kama.json` (tried on 2026-12-27). Delete each one's links in
   `.kama/deps` first, since they lead to the engine and the packages.
-- **KYR-10's part 4,** a model placed whole (components.md, its two built entries), **has one step left: its
-  collision,** `collide`, one body with a shape a part (physics.md § Decided, 2026-12-28, question 55).
+- **`@kama/jolt` 0.1.4 to publish,** from the Mac's registry project: `physics_jolt` needs its `boxWith`, `convexHullWith` and
+  `subShapeIdBits`, and the override stands in for it until it is.
 - **`@kama/jolt` 0.1.2 is published** (kama-jolt `4476420`, its tag `v0.1.2`, docs alone past `a897e0c`, which
   `.siblings` records), with `Shape.scaled`; physics_jolt's two locks and fps's name it (2026-12-27).
 - **kyoten's pin stays 0.9.1232 until KR-532's arc ends,** then moves once past all of it: on kama's `dev` at 0.9.1323
