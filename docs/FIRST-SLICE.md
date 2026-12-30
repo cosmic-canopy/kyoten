@@ -3283,7 +3283,8 @@ landing, natively and on the page, which ends KYR-15's first version.
   three things of the tests first: a size check that fails when a game's audio program is missing, strides held over the
   whole walk, and a file test that clears what an earlier run left.
 - **CI read:** run 52658694507 on `a0b2d0b` is green on all eight jobs that ran, macOS's part 1 among them, which heard
-  a page's sound on GitHub's Mac for the first time; macOS's parts 2 and 3 were given no runner.
+  a page's sound on GitHub's Mac for the first time; macOS's parts 2 and 3 were given no runner. Run 52688414607 on
+  `bf4cbc1`, this session's work whole, is green on all ten jobs, macOS's three among them.
 - **For later:** any sound right beside or below the listener pans hard, another character's footsteps too, which the
   package's AUD-60 is filed for; what a shipping game's sound needs next is KYR-101.
 - **The next session starts here: the package again,** `../kama-audio/AGENTS.audio.md` § Where things stand, its **Next**:
