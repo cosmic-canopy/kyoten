@@ -8,7 +8,9 @@
                 "children": {
                   "door":   { "Latch": {} },
                   "wall#2": null,
-                  "#1":     { "children": { "flag": { "new": true, "RelativeTransform": { "position": { "y": 0.3 } }, "Mesh": { "shape": "Box" }, "Material": {} } } } } },
+                  "#1":     { "children": { "flag": { "new": true, "RelativeTransform": { "position": { "y": 0.3 } }, "Mesh": { "shape": "Box" }, "Material": {} } } },
+                  "mobile": { "new": true, "RelativeTransform": { "position": { "y": -2.4 } }, "model": "models/house.glb", "scene": "Night",
+                              "note": "a child placing a model of its own, the same file's `Night`: its parts, one under another three deep, move with the house" } } },
     "cottage": { "from": "house", "WorldTransform": { "position": { "z": 0 } }, "Slide": { "dx": 0.02 },
                  "note": "a variant in front of the camera, sliding 0.02 m a step: its parts slide with it" },
     "dusk":   { "WorldTransform": {}, "model": "models/house.glb", "scene": "Dusk",
