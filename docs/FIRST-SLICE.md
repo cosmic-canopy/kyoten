@@ -8814,8 +8814,9 @@ commit:
     at `7577c892` (0.9.1397), with neither KR-595 nor KR-532's step 2, so the pin stays.
   - **CI:** kyoten's run on `a0b2d0b`, 52658694507, is green on every job that ran, Linux's three, Windows's four and
     macOS's part 1; macOS's parts 2 and 3 were given no runner, so the run reads failed. kama-graphics' run on
-    `8da3ced`, 52662840129, is green on all three. Its run on `265a3ac`, 52687297663, had just started as this was
-    written: read it first.
+    `8da3ced`, 52662840129, is green on all three. Its run on `265a3ac`, 52687297663, is green on Linux and Windows, and
+    its macOS job was given no runner, so none of this has run on a Mac: the gate at `265a3ac` on either Mac mini
+    answers it, as the owner took it for `70d0af8`.
   - **The readying:** `.siblings` stays at kama-graphics `1bebd88`, which has the culling and none of this. The session
     that moves it finds `info().calls` counting draws and `triangles` an `int64`, which nothing of kyoten's reads, and
     its games' draws merged with nothing changed: kyoten shares a library material between entities whose `Material`
