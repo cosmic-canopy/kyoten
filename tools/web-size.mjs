@@ -77,6 +77,10 @@ function check(file, wasm, js, emcc, audio) {
     if (m.why) return [m.why, 1];
     const r = readRecord(file, emcc, false);
     if (r.why) return [r.why, 1];
+    if (r.last.audio && m.a === null) {
+        return [`FAIL the record's last entry for emcc ${emcc}, of ${r.last.date}, counts a page's audio program, and this build has none: ` +
+            `it is not built, or the game sounds no more, which takes a record of its own (${RECORD_HOW})`, 1];
+    }
     const code = m.code, limit = r.last.code;
     const said = `${code} B of web code (${m.parts}) on emcc ${emcc}`;
     if (code > limit) return [`FAIL ${said}, ${code - limit} B over its record's ${limit} B: raising the record takes a written reason (${RECORD_HOW})`, 1];

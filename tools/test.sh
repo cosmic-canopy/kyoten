@@ -1254,6 +1254,8 @@ if runs engine; then
         sizeCase "a record whose code leaves its audio program out fails" \
             $'FAIL the record\'s last entry for emcc 6.0.13, of 2026-12-29, says 150 B of code, where its wasm, JS and audio program are 180 B\nexit 1' \
             "${sounds/180/150}" 100 50 30
+        sizeCase "a game whose record counts its audio program, and whose build has none, fails" \
+            "FAIL the record's last entry for emcc 6.0.13, of 2026-12-29, counts a page's audio program, and this build has none: it is not built, or the game sounds no more, which takes a record of its own (tools/update-web-size.sh <game> \"<why>\")"$'\nexit 1' "$sounds" 100 50
         sizeCase "an audio program of nothing fails" $'FAIL a part of the build measured nothing: its audio program 0 B\nexit 1' "$sounds" 100 50 0
         sizeCase "an audio program that is no byte count fails" $'FAIL the audio program\'s measurement is not a byte count: \'x\'\nexit 1' "$sounds" 100 50 x
         # `record` writes the record: with a reason, an entry the check then holds; with none, nothing.

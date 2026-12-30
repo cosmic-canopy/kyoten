@@ -422,6 +422,8 @@ unsafe fn void fpsHeard(ref Tally t, ref Setup s, const ref string leg, const re
         even = gap >= 21 && gap <= 22;
         i = i + 1;
     }
+    // Four strides are 86.4 frames: what is left of one is the next one's.
+    if (even) { even = on[5] - on[1] <= 87; }
     check(t: t, name: "fps: ${leg}: D held for 100 frames is heard as five footsteps, one each 1.8 m, and silence once it is let go", ok: even && on[6] >= 200, why: why);
     check(t: t, name: "fps: ${leg}: Space is heard as a jump as it leaves the ground, and a landing as it comes down, 40 frames later",
           ok: all && on[6] <= 204 && on[7] - on[6] >= 36 && on[7] - on[6] <= 43 && on[8] >= 260, why: why);
