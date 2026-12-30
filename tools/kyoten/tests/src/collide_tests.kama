@@ -17,8 +17,9 @@ export { collidePrefabs, collidePlaced, collideRuns, collideTests };
 
 // `yard`, `house.glb`'s day scene colliding as its triangles, in the collision layer `Wall`: its second wall draws
 // nothing, its unnamed group is turned off, and its door has a body of its own, colliding as a hull with its handle.
-// `hut`, the same file's night, as hulls; `lane`, a static body with a slab of its own, a hut on it; and `folly`, a
-// night none of whose parts collides: prefabs of the one build `physical_tests.kama` makes of every run's.
+// `hut`, the same file's night, as hulls; `lane`, a static body with a slab of its own, a hut on it; `folly`, a
+// night none of whose parts collides; `court`, a night that collides with a hut in it; and `arch`, a night of which one
+// part collides, as a record that names it says: prefabs of the one build `physical_tests.kama` makes of every run's.
 fn string collidePrefabs() {
     return "    \"yard\": { \"model\": \"models/house.glb\", \"collide\": \"TriangleMesh\", \"CollisionLayer\": { \"name\": \"Wall\" }, \"children\": {\n"
         + "        \"wall#2\": { \"Mesh\": null }, \"#1\": { \"collide\": null },\n"
@@ -26,7 +27,11 @@ fn string collidePrefabs() {
         + "    \"hut\": { \"model\": \"models/house.glb\", \"scene\": \"Night\", \"collide\": \"ConvexHull\" },\n"
         + "    \"lane\": { \"StaticBody\": {}, \"Collider\": {}, \"children\": {\n"
         + "        \"hut\": { \"from\": \"hut\", \"RelativeTransform\": { \"position\": { \"x\": 5 } } } } },\n"
-        + "    \"folly\": { \"model\": \"models/house.glb\", \"scene\": \"Night\" }";
+        + "    \"folly\": { \"model\": \"models/house.glb\", \"scene\": \"Night\" },\n"
+        + "    \"court\": { \"model\": \"models/house.glb\", \"scene\": \"Night\", \"collide\": \"TriangleMesh\", \"children\": {\n"
+        + "        \"shed\": { \"new\": true, \"from\": \"hut\", \"RelativeTransform\": { \"position\": { \"x\": 6 } } } } },\n"
+        + "    \"arch\": { \"model\": \"models/house.glb\", \"scene\": \"Night\", \"children\": { \"moon\": { \"children\": { \"socket\": { \"children\": {\n"
+        + "        \"star\": { \"collide\": \"ConvexHull\" } } } } } } }";
 }
 
 fn DynamicArray<string> collideOptions() {
@@ -40,12 +45,15 @@ fn DynamicArray<string> collideOptions() {
     return o;
 }
 
-// The yard at the origin; the night placed as a model by itself, 2 m up; a lane 4 m along Z; and a folly. The build's
-// own scene places them too, since a table holds what a game's records placed as it was built.
+// The yard at the origin; the night placed as a model by itself, 2 m up; a lane 4 m along Z; a folly; a court at 8 m; and
+// an arch at 12 m. The build's own scene places them too, since a table holds what a game's records placed as it was
+// built.
 fn string collidePlaced() {
     return "    \"a\": { \"prefab\": \"yard\" },\n"
         + "    \"b\": { \"model\": \"models/house.glb\", \"scene\": \"Night\", \"collide\": \"TriangleMesh\", \"values\": { \"WorldTransform\": { \"position\": { \"y\": 2 } } } },\n"
-        + "    \"c\": { \"prefab\": \"lane\", \"values\": { \"WorldTransform\": { \"position\": { \"z\": 4 } } } }, \"d\": { \"prefab\": \"folly\" }";
+        + "    \"c\": { \"prefab\": \"lane\", \"values\": { \"WorldTransform\": { \"position\": { \"z\": 4 } } } }, \"d\": { \"prefab\": \"folly\" },\n"
+        + "    \"e\": { \"prefab\": \"court\", \"values\": { \"WorldTransform\": { \"position\": { \"z\": 8 } } } },\n"
+        + "    \"f\": { \"prefab\": \"arch\", \"values\": { \"WorldTransform\": { \"position\": { \"z\": 12 } } } }";
 }
 
 fn string collideScene() { return "{ \"place\": {\n" + collidePlaced() + " } }\n"; }
@@ -88,12 +96,14 @@ unsafe fn void collideRuns(ref Tally t, ref Setup s, const ref string record) {
     ranAs(t: t, name: "physical, models that collide: natively, debug: the run ends with 0", r: r, want: 0, says: "");
     DynamicArray<string> made = linesAfter(text: r.said(), prefix: "static body: ");
     string all = joined(lines: made);
-    bool three = made.length() == 3;
-    string yard = three ? idOf(line: made[0]) : "";
-    string night = three ? idOf(line: made[1]) : "";
-    string lane = three ? idOf(line: made[2]) : "";
+    bool five = made.length() == 5;
+    string yard = five ? idOf(line: made[0]) : "";
+    string night = five ? idOf(line: made[1]) : "";
+    string lane = five ? idOf(line: made[2]) : "";
+    string court = five ? idOf(line: made[3]) : "";
+    string arch = five ? idOf(line: made[4]) : "";
     check(t: t, name: "physical: a model placed with `collide` is one static body, a prefab's in the collision layer it names and a placement's own, and a model under a static body is none",
-          ok: three && made[0] == yard + " at 0 0 0 in 2 meets 1" && made[1].startsWith(prefix: night + " at 0 200 0 in 0 ")
+          ok: five && made[0] == yard + " at 0 0 0 in 2 meets 1" && made[1].startsWith(prefix: night + " at 0 200 0 in 0 ")
               && made[2].startsWith(prefix: lane + " at 0 0 400 in 0 "),
           why: "made: " + all + "in: " + r.said());
     string ofYard = shapesOf(text: r.said(), id: yard);
@@ -105,6 +115,13 @@ unsafe fn void collideRuns(ref Tally t, ref Setup s, const ref string record) {
     string ofLane = shapesOf(text: r.said(), id: lane);
     check(t: t, name: "physical: a model nested under a static body collides as shapes of that one",
           ok: ofLane == "hull 500 100 0; hull 500 300 0; ", why: "the lane's: " + ofLane);
+    string ofCourt = shapesOf(text: r.said(), id: court);
+    check(t: t, name: "physical: a model that collides nested in another is one body with it, the outer one's",
+          ok: five && made[3].startsWith(prefix: court + " at 0 0 800 in 0 ")
+              && ofCourt == "hull 600 100 0; hull 600 300 0; triangles 0 100 0; triangles 0 300 0; ", why: "the court's: " + ofCourt + "made: " + all);
+    string ofArch = shapesOf(text: r.said(), id: arch);
+    check(t: t, name: "physical: a model of which one part collides, one a record names, is one body holding that part's shape",
+          ok: five && made[4].startsWith(prefix: arch + " at 0 0 1200 in 0 ") && ofArch == "hull 0 300 0; ", why: "the arch's: " + ofArch + "made: " + all);
     string ofDoor = "";
     foreach (const ref string l in linesAfter(text: r.said(), prefix: "shape of a mesh: ").iterConst()) {
         if (l.contains(substring: " at 20 0 10 ")) { ofDoor = copy l; }
