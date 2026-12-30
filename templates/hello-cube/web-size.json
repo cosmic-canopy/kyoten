@@ -549,6 +549,15 @@
       "js": 22256,
       "code": 439054,
       "why": "The bump to @kama/graphics 016494b (kyoten 44aa6e0): 4,696 B more than the last record, and 10,445 more than just before it. It brings normal maps with their tangents, geometric roughness and frustum culling on each geometry's bounds. What a placed model's files give, now behind a contract placeModels alone makes (e7b2949), had taken 5,664 B off first. A placed model's lights and cameras (07712ce) add nothing here: 85 B less, since this game places no model."
+    },
+    {
+      "date": "2026-12-29",
+      "kama": "0.9.1232+g94f35abb",
+      "emcc": "7.0.4",
+      "wasm": 416526,
+      "js": 22302,
+      "code": 438828,
+      "why": "A placed model's collision, collide and StaticBody (KYR-10's part 4; docs/design/physics.md § Decided, 2026-12-29): 226 B less than the last record, which kyoten c432ff3, just before it, still measured to the byte. The wasm is 272 B less and the JS 46 B more after brotli. This game places no model and has no physics, so it carries the content reader's half alone, and what in it compresses better was not looked for."
     }
   ]
 }

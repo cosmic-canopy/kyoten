@@ -4190,7 +4190,7 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
     of those 21 are held by `part_names_tests`, which the run had left out, and each of the others has a case since; writing
     them found three faults, mended in `e7b2949` (FIRST-SLICE, the 110th session). **Run again by the 111th
     session, the 21 and `e7b2949`'s nine are each caught,** two of them by a case sharpened for it: a control character in a
-    part's name, and a child a lower layer dropped.
+    part's name, and a child a lower layer dropped. The tool's 12 are not run yet.
 - **Built, a placed model's lights and cameras** (the 110th session; KYR-10's part 4, its second step): question 54
   (2026-12-28), on `@kama/graphics`' GFX-26.
   - **A directional light in the file is its part's `Light`,** in its colour and its lux, shining along the part's own −Z as
@@ -4213,7 +4213,8 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
   - **The manifest's format is 5,** and the tool's hash cache's.
   - **Held by** the engine's cases, and natively by `meshed`'s `dusk`, a scene lit by its own green sun and seen by its
     own camera alone, and `dark`, the same with the sun's light dropped. No page draws either yet.
-  - **Its 58 mutations,** 50 of the engine's half with `e7b2949`'s and 8 of the tool's, **are not run yet.**
+  - **Its mutations:** the engine's half's 41 are each caught, 36 at first and five once a case was sharpened (the 111th
+    session). The tool's 8 are not run yet.
 - **2026-12-19, the owner: each level of the world reports its loading, and each layer says where its entities appear**
   ([content-delivery-tool.md](content-delivery-tool.md) § Decided, 2026-12-19, question 14, the asynchronous load's,
   with its reasons and peers). This adds to 2026-11-06's scenes, zones and layers:
