@@ -717,3 +717,15 @@ stay kyoten's.
   - **The listening bench** is the package's `examples/bench`: four sounds dragged around a listener seen from above, with
     these settings and how loud each is in each ear. Each later part of the package's spatial sound adds its own control,
     so a default is heard before kyoten's games are built on it.
+- **2026-12-30, the owner: a far sound loses its highs as air takes them, a setting a program opts into in the package, on
+  in kyoten at real air's strength, and each game can adjust it** (`@kama/audio`'s AUD-30, step 7e, its decision 135; asked
+  in the chat: "it sounds like we want to support it and it would be a setting? opt-in? kyoten supporting it for sure is
+  good if it is realistic... but each game can adjust").
+  - **The problem.** A gunshot 100 m off is quieter than one beside the listener and just as crisp. Real air, at 20 °C and
+    50 % humidity, takes 10 dB more off it at 8 kHz over that way, 3 dB over 30 m, and nothing one would notice over 10 m
+    (ISO 9613-1).
+  - **Why the two differ.** The rule needs to know how long a unit is. The package cannot: a program that measures in
+    centimetres would be muffled a few steps away. kyoten's unit is the metre, so it can say so for every game.
+  - **What a game writes:** nothing, for real air. Its `app` record says how strong air is for all its sounds, 0 for none,
+    and a sound's own record says it for that sound.
+  - **Heard before it is settled:** the owner tries the bench once this is on it, so the strength may move.
