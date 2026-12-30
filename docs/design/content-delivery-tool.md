@@ -2525,8 +2525,9 @@ manifest holds its hash; the id's scheme is still open.
   - **Set aside:** (B), dropped unless a record keeps it, one more setting to learn, and a refusal for each mesh collider
     without it; and (C), kept unless a record drops it, where every game pays until someone finds the setting.
 - **2026-12-27, built: question 52, (A)** (KYR-94, the 106th session).
-  - **What decides is one type,** the frame tier's `ModelLifetime`, which the generated extract calls once every mesh is
-    listed, and which is tested with no generated code:
+  - **What decides is one type,** the frame tier's `ModelLifetime` (`AssetLifetime<K>` since 2026-12-30, when a
+    `Texture` came to need the same, and `Model.namesOf` below is `leftOf`), which the generated extract calls once
+    every mesh is listed, and which is tested with no generated code:
     - **Held whole while a placed tree waits for its file** (`Loading.waitsFor`), since physics makes a shape in the add
       hook of the entity that collides, so once none waits every shape the records ask for is made.
     - **Then moved to the platform and not copied,** its names left in the store (`Model.namesOf`), where a `Mesh` draws

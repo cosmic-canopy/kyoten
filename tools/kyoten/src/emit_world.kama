@@ -23,10 +23,10 @@ import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::re
          Schedule, Processor, Group, Param, Access, Index, AssetField, headerLine, typeCase, lastOf, heldAs,
          worldTransform, childOf, relativeTransform, transformInterface, isTransformKind, colliderPath, soundQueueField,
          soundFilesField, askedSounds, soundsPass, heardPlace, heardAt, asksIn, soundPassImports, soundWorldImports, soundsKama,
-         soundWantLines, wantSoundKama, soundWorldFields, soundsMethod };
+         soundWantLines, wantSoundKama, soundWorldFields, soundsMethod, isRead, texturePath };
 
 export { tablesKama, passesKama, worldKama, worldTypeName, worldFieldsOf, worldTypeIn, addHooksIn, ImportSet, tablesFile, passesFile, worldFile,
-         familiesFor, readersOf, tableField, chunkType, columnOf, stampOf, previousColumn, handleColumn, gridField, storeField,
+         familiesFor, readersOf, handedKinds, tableField, chunkType, columnOf, stampOf, previousColumn, handleColumn, gridField, storeField,
          kindNumber, anyRelative };
 
 // The world type's name, which the fixtures and, at step 7, the generated `run` name.
@@ -108,7 +108,7 @@ fn string wantLines(const ref Family f, const ref Index idx, const ref ImportSet
             t = t + wantedAs(handle: model, kind: "kyoten::frame::Model", drawn: c.path() != colliderPath(), names: names, s: s);
         }
         foreach (const ref AssetField a in idx.assetsAt(path: c.path()).iterConst()) {
-            if (!a.isPublic()) { continue; }
+            if (!isRead(a: a, s: s)) { continue; }
             t = t + wantedAs(handle: "prefab." + c.field() + "." + a.name(), kind: a.kind(), drawn: true, names: names, s: s);
         }
     }
@@ -126,7 +126,9 @@ fn string wantedAs(const ref string handle, const ref string kind, bool drawn, c
     string none = names.nameOf(path: "kyoten::frame::Asset") + "::<" + names.nameOf(path: kind) + ">::noneSlot";
     if (kind != "kyoten::frame::Model") {
         string t = "        if (" + store + ".want(asset: " + handle + ")) { this.wants.want(slot: " + handle + ".slot(), kind: ${number}); }\n";
-        return t + "        if (" + handle + ".slot() != " + none + ") { slots.add(item: " + handle + ".slot()); }\n";
+        // A texture is one its entity may draw, so the platform is handed it as it loads, as a model is.
+        string ahead = isHanded(kind: kind) ? " this." + lifetimeField(kind: kind) + ".mayDraw(slot: " + handle + ".slot());" : "";
+        return t + "        if (" + handle + ".slot() != " + none + ") { slots.add(item: " + handle + ".slot());" + ahead + " }\n";
     }
     string t = "        if (" + store + ".want(asset: " + handle + ")) {\n";
     t = t + "            this.wants.wantWithFiles(slot: " + handle + ".slot(), kind: ${number});\n";
@@ -135,7 +137,7 @@ fn string wantedAs(const ref string handle, const ref string kind, bool drawn, c
     t = t + "        if (" + handle + ".slot() != " + none + ") {\n";
     t = t + "            slots.add(item: " + handle + ".slot());\n";
     t = t + "            this.filesInto(slot: " + handle + ".slot(), assets: assets, slots: ref slots);\n";
-    if (drawn) { t = t + "            this." + lifetimeField() + ".mayDraw(slot: " + handle + ".slot());\n"; }
+    if (drawn) { t = t + "            this." + lifetimeField(kind: kind) + ".mayDraw(slot: " + handle + ".slot());\n"; }
     t = t + "        }\n";
     return t;
 }
@@ -204,7 +206,7 @@ fn string loadingMethods(const ref Schedule s, const ref ImportSet imports) {
     t = t + "    // The file at `slot` refused, for `why`: it fails, and every tree needing it (question 31).\n";
     t = t + "    public fn void refused(uint32 slot, const ref string why) {\n";
     t = t + "        this.loading.refused(slot: slot, why: why);\n";
-    if (gathers(s: s)) { t = t + "        this." + lifetimeField() + ".refused(slot: slot);\n"; }
+    foreach (const ref string k in handedKinds(s: s).iterConst()) { t = t + "        this." + lifetimeField(kind: k) + ".refused(slot: slot);\n"; }
     t = t + "    }\n";
     t = t + "    // Whether a `Zone` or `Layer` tree has neither appeared nor failed, which holds the first step.\n";
     t = t + "    public const fn bool waiting() { return this.loading.holdsFirstStep(); }\n";
@@ -231,7 +233,7 @@ fn string storeMethods(const ref Schedule s, const ref ImportSet imports) {
     if (s.stores().length() == 0) {
         t = t + "        // It names no file.\n";
         t = t + "    }\n";
-        t = t + "    // The files the world came to want, and the models the platform lacks: it names none.\n";
+        t = t + "    // The files the world came to want, and those the platform lacks: it names none.\n";
         t = t + "    public fn void asks(ref " + asking + " into) { }\n";
         t = t + "    public fn void lacks(uint32 slot) { }\n";
         return t;
@@ -281,12 +283,12 @@ fn string storeMethods(const ref Schedule s, const ref ImportSet imports) {
     t = t + "    // The table of every file the content's sources list, kept to ask for each one wanted.\n";
     t = t + "    public fn void keepTable(" + imports.nameOf(path: "kyoten::content::AssetTable") + " assets) { this.asset_table = give assets; }\n";
     t = t + "    // The files the world came to want since this was last asked, each once, which the loop asks the platform for"
-        + (gathers(s: s) ? ": each\n    // model whose vertices were let go and are wanted again, with the files it names, among them (content-delivery-tool.md\n"
-                         + "    // § Decided, 2026-12-27, question 52).\n" : ".\n");
+        + (handedKinds(s: s).length() > 0 ? ": each\n    // let go and wanted again, a model with the files it names, among them (content-delivery-tool.md § Decided,\n"
+                         + "    // 2026-12-27, question 52).\n" : ".\n");
     t = t + "    public fn void asks(ref " + asking + " into) {\n";
     if (gathers(s: s)) {
         isize number = s.stores().indexOf(item: "kyoten::frame::Model");
-        t = t + "        " + arrayType + "<uint32> again = this." + lifetimeField() + ".takeAgain();\n";
+        t = t + "        " + arrayType + "<uint32> again = this." + lifetimeField(kind: "kyoten::frame::Model") + ".takeAgain();\n";
         t = t + "        foreach (uint32 slot in again) {\n";
         t = t + "            this.wants.wantWithFiles(slot: slot, kind: ${number});\n";
         t = t + "            " + arrayType + "<uint32> named = " + arrayType + ".empty();\n";
@@ -294,23 +296,40 @@ fn string storeMethods(const ref Schedule s, const ref ImportSet imports) {
         t = t + "            foreach (uint32 file in named) { this.wants.wantNamed(slot: file); }\n";
         t = t + "        }\n";
     }
+    if (s.stores().contains(item: texturePath())) {
+        isize number = kindNumber(s: s, kind: texturePath());
+        string repainted = "again_" + imports.nameOf(path: texturePath());
+        t = t + "        " + arrayType + "<uint32> " + repainted + " = this." + lifetimeField(kind: texturePath()) + ".takeAgain();\n";
+        t = t + "        foreach (uint32 slot in " + repainted + ") { this.wants.want(slot: slot, kind: ${number}); }\n";
+    }
     t = t + "        " + arrayType + "<" + imports.nameOf(path: "kyoten::frame::FileWant") + "> wanted = this.wants.take();\n";
     t = t + "        foreach (" + imports.nameOf(path: "kyoten::frame::FileWant") + " want in wanted) { into.pushBack(item: this.asset_table.askFor(want: give want)); }\n";
     t = t + "    }\n";
-    if (gathers(s: s)) {
-        t = t + "    // The platform holds no model at `slot`, which a mesh it was handed draws: handed over with the next list, or its\n";
-        t = t + "    // file read again.\n";
-        t = t + "    public fn void lacks(uint32 slot) { this." + lifetimeField() + ".lacks(slot: slot); }\n";
+    DynamicArray<string> lasting = handedKinds(s: s);
+    if (lasting.length() > 0) {
+        string told = "";
+        foreach (const ref string k in lasting.iterConst()) { told = told + " this." + lifetimeField(kind: k) + ".lacks(slot: slot);"; }
+        t = t + "    // The platform holds no file at `slot`, which a mesh it was handed draws: handed over with the next list, or read\n";
+        t = t + "    // again.\n";
+        t = t + "    public fn void lacks(uint32 slot) {" + told + " }\n";
     } else {
-        t = t + "    // The platform holds no model at `slot`: the game draws none.\n";
+        t = t + "    // The platform holds no file at `slot`: the game draws none.\n";
         t = t + "    public fn void lacks(uint32 slot) { }\n";
     }
     return t;
 }
 
-// The world's field deciding how long it holds each model whole (content-delivery-tool.md § Decided, 2026-12-27, question
-// 52), in a world holding a store of models.
-fn string lifetimeField() { return "model_lifetime"; }
+// The kinds whose files the world hands to the platform, of those it holds a store of (content-delivery-tool.md § Decided,
+// 2026-12-27, question 52; rendering.md § Decided, 2026-12-30, question 62): the frame tier's `HandedKind`s.
+fn DynamicArray<string> handedKinds(const ref Schedule s) {
+    DynamicArray<string> kinds = DynamicArray.empty();
+    foreach (const ref string k in s.stores().iterConst()) { if (isHanded(kind: k)) { kinds.add(item: copy k); } }
+    return kinds;
+}
+fn bool isHanded(const ref string kind) { return kind == "kyoten::frame::Model" || kind == texturePath(); }
+
+// The world's field deciding how long it holds each file of `kind`, one of those.
+fn string lifetimeField(const ref string kind) { return kind == texturePath() ? "texture_lifetime" : "model_lifetime"; }
 
 // The type the platform is handed to read each file through (content-delivery-tool.md § Decided, 2026-12-26, question
 // 51): each kind the world holds a store of, by its number there; "" for a game whose stores are none.
@@ -2568,11 +2587,13 @@ fn string extractKama(const ref DynamicArray<Family> families, const ref Schedul
         string name = worldNames.nameOf(path: w);
         t = t + "    if (whole || w." + worldStampOf(name: name) + ".newest() > last) { into.setEnvironment(environment: w.world_" + name + "); }\n";
     }
-    if (gathers(s: s)) {
-        t = t + "    // Each model a mesh listed names and the platform is still to be handed, and each nothing needs whole let go, once\n";
+    DynamicArray<string> handed = handedKinds(s: s);
+    if (handed.length() > 0) {
+        t = t + "    // Each file a mesh listed draws and the platform is still to be handed, and each nothing needs whole let go, once\n";
         t = t + "    // every mesh is listed (content-delivery-tool.md § Decided, 2026-12-27, question 52).\n";
-        t = t + "    w." + lifetimeField() + ".list(store: w." + storeField(names: worldNames, kind: "kyoten::frame::Model")
-            + ", loading: w.loading, into: into);\n";
+    }
+    foreach (const ref string k in handed.iterConst()) {
+        t = t + "    w." + lifetimeField(kind: k) + ".list(store: w." + storeField(names: worldNames, kind: k) + ", loading: w.loading, into: into);\n";
     }
     t = t + "    w." + listedAt() + " = at;\n";
     t = t + "}\n";
@@ -2620,7 +2641,7 @@ fn ImportSet worldImports(const ref string game, const ref DynamicArray<Family> 
     imports.add(path: "std::collections::DynamicArray");
     imports.add(path: "std::collections::Deque");
     imports.add(path: "kyoten::frame::FileAsk");
-    if (gathers(s: s)) { imports.add(path: "kyoten::frame::ModelLifetime"); }
+    if (handedKinds(s: s).length() > 0) { imports.add(path: "kyoten::frame::AssetLifetime"); }
     imports.add(path: "kyoten::frame::Handle");
     imports.add(path: "kyoten::world::Lookup");
     foreach (const ref Family f in families.iterConst()) {
@@ -2829,13 +2850,20 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
         t = t + "    // Every file the content's sources list, which the loader hands it once the scene is laid.\n";
         t = t + "    " + tableOf + " asset_table = " + tableOf + ".empty();\n";
     }
-    if (gathers(s: s)) {
-        string keeps = readersOf(families: families, s: s, kind: "kyoten::frame::Model").length() > 0 ? "true" : "false";
-        string lifetimeType = imports.nameOf(path: "kyoten::frame::ModelLifetime");
-        t = t + "    // How long each model's vertices and triangles are held: "
-            + (keeps == "true" ? "for the whole run, since the game's code reads models" : "until nothing needs them") + "\n";
+    string lifetimes = "";
+    foreach (const ref string k in handedKinds(s: s).iterConst()) {
+        string keeps = readersOf(families: families, s: s, kind: k).length() > 0 ? "true" : "false";
+        string lifetimeType = imports.nameOf(path: "kyoten::frame::AssetLifetime");
+        string kindType = imports.nameOf(path: k);
+        bool painted = k == texturePath();
+        string held = painted ? "texture's file is" : "model's vertices and triangles are";
+        string whole = painted ? "for the whole run, since the game's code reads textures" : "for the whole run, since the game's code reads models";
+        string until = painted ? "until nothing needs it" : "until nothing needs them";
+        t = t + "    // How long each " + held + " held: " + (keeps == "true" ? whole : until) + "\n";
         t = t + "    // (content-delivery-tool.md § Decided, 2026-12-27, question 52).\n";
-        t = t + "    " + lifetimeType + " " + lifetimeField() + " = " + lifetimeType + ".make(keepsAll: " + keeps + ");\n";
+        t = t + "    " + lifetimeType + "<" + kindType + "> " + lifetimeField(kind: k) + " = " + lifetimeType + "::<" + kindType
+            + ">.make(keepsAll: " + keeps + ");\n";
+        lifetimes = lifetimes + ", " + lifetimeField(kind: k);
     }
     // Each tree's loading, and the trees laid at load that have not appeared (content-delivery-tool.md § Decided,
     // 2026-12-21, questions 28 to 31).
@@ -2854,7 +2882,7 @@ fn string worldKama(const ref string game, const ref DynamicArray<Family> famili
         t = t + "    friend " + passName(phase: p) + "[" + fields + own + "];\n";
     }
     t = t + "    friend " + requestsPass() + "[" + fields + "];\n";
-    t = t + "    friend " + extractPass() + "[" + fields + (gathers(s: s) ? ", loading, " + lifetimeField() : "") + "];\n";
+    t = t + "    friend " + extractPass() + "[" + fields + (lifetimes.isEmpty() ? "" : ", loading" + lifetimes) + "];\n";
     if (s.namesSounds()) {
         t = t + "    friend " + soundsPass() + "[" + fields + "];\n";
         t = t + "    friend " + heardPlace() + "[" + fields + ", lookup];\n";

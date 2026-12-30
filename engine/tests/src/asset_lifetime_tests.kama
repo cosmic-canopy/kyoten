@@ -6,7 +6,7 @@
 
 import { Tally, kyoten::frame::Asset, kyoten::frame::Assets, kyoten::frame::Model, kyoten::frame::ModelMesh,
          kyoten::frame::ModelPrimitive, kyoten::frame::ModelAttribute, kyoten::frame::ModelTopology,
-         kyoten::frame::Material, kyoten::frame::ModelLifetime, kyoten::frame::Loading, kyoten::frame::Appears,
+         kyoten::frame::Material, kyoten::frame::AssetLifetime, kyoten::frame::Loading, kyoten::frame::Appears,
          kyoten::frame::ZoneCoord, kyoten::frame::RenderFrame, kyoten::frame::SoundFrame, kyoten::frame::SilentPlayer, kyoten::frame::DrawnMesh, kyoten::frame::Mesh,
          kyoten::frame::MeshSource, kyoten::frame::Handle, kyoten::frame::WorldPlace, kyoten::frame::World,
          kyoten::frame::Time, kyoten::frame::Handoff, kyoten::frame::FrameTime, kyoten::frame::Requests,
@@ -18,7 +18,7 @@ import { Tally, kyoten::frame::Asset, kyoten::frame::Assets, kyoten::frame::Mode
          std::app::Lifecycle, std::collections::DynamicArray, std::collections::Deque, std::collections::SortedMap,
          std::memory::Owned, std::memory::Shared };
 
-export { modelLifetimeTests };
+export { assetLifetimeTests };
 
 // A model of one mesh, `crate`, of one triangle, its first corner `x` across, so one read again can be told apart.
 fn Model crateAt(float32 x) {
@@ -66,7 +66,7 @@ fn DrawnMesh drawnModel(uint32 entity, uint32 slot) {
 }
 
 // A list begun, whole or not, one entity drawing the model at `slot` unless it is 0, and the lifetime's part done.
-fn void listed(ref ModelLifetime life, ref Assets<Model> store, const ref Loading loading, ref RenderFrame list, bool whole,
+fn void listed(ref AssetLifetime<Model> life, ref Assets<Model> store, const ref Loading loading, ref RenderFrame list, bool whole,
                uint32 slot) {
     list.begin(whole: whole);
     if (slot != 0) { list.addMesh(entry: drawnModel(entity: 1, slot: slot)); }
@@ -109,26 +109,26 @@ fn string expect(const ref string got, const ref string want) {
 }
 
 fn void movedOnce(ref Tally t) {
-    ModelLifetime life = ModelLifetime.make(keepsAll: false);
+    AssetLifetime<Model> life = AssetLifetime.make(keepsAll: false);
     Assets<Model> store = Assets.empty();
     Loading loading = loadingOf();
     RenderFrame list = RenderFrame.make();
     isize tree = treeOf(loading: loading, slot: 6, other: 0);
     arrives(store: store, loading: loading, slot: 6, x: 0.0);
     listed(life: life, store: store, loading: loading, list: list, whole: true, slot: 6);
-    t.verdict(name: "ModelLifetime: a model a mesh draws goes to the platform with the first list naming it",
+    t.verdict(name: "AssetLifetime: a model a mesh draws goes to the platform with the first list naming it",
               why: expect(got: carried(list: list), want: "6:3 "));
-    t.verdict(name: "ModelLifetime: moved, once no tree waits for its file: the world keeps its meshes' names alone",
+    t.verdict(name: "AssetLifetime: moved, once no tree waits for its file: the world keeps its meshes' names alone",
               why: expect(got: heldAs(store: store, slot: 6), want: "names crate"));
     listed(life: life, store: store, loading: loading, list: list, whole: false, slot: 6);
     string again = carried(list: list);
     listed(life: life, store: store, loading: loading, list: list, whole: true, slot: 6);
-    t.verdict(name: "ModelLifetime: and is not sent again by a later list naming it, a whole one among them, which the platform answers for",
+    t.verdict(name: "AssetLifetime: and is not sent again by a later list naming it, a whole one among them, which the platform answers for",
               why: expect(got: again + carried(list: list) + slotsOf(slots: life.takeAgain()), want: ""));
 }
 
 fn void heldWhileWaited(ref Tally t) {
-    ModelLifetime life = ModelLifetime.make(keepsAll: false);
+    AssetLifetime<Model> life = AssetLifetime.make(keepsAll: false);
     Assets<Model> store = Assets.empty();
     Loading loading = loadingOf();
     RenderFrame list = RenderFrame.make();
@@ -136,14 +136,14 @@ fn void heldWhileWaited(ref Tally t) {
     isize two = treeOf(loading: loading, slot: 6, other: 7);
     arrives(store: store, loading: loading, slot: 6, x: 0.0);
     listed(life: life, store: store, loading: loading, list: list, whole: true, slot: 6);
-    t.verdict(name: "ModelLifetime: a model drawn while another tree waits for its file is sent as a copy, the world's kept whole for that tree's add hooks",
+    t.verdict(name: "AssetLifetime: a model drawn while another tree waits for its file is sent as a copy, the world's kept whole for that tree's add hooks",
               why: expect(got: carried(list: list) + heldAs(store: store, slot: 6), want: "6:3 whole crate"));
     arrives(store: store, loading: loading, slot: 7, x: 0.0);
     listed(life: life, store: store, loading: loading, list: list, whole: false, slot: 0);
-    t.verdict(name: "ModelLifetime: and the world's let go once that tree is made, nothing sent twice",
+    t.verdict(name: "AssetLifetime: and the world's let go once that tree is made, nothing sent twice",
               why: expect(got: carried(list: list) + heldAs(store: store, slot: 6), want: "names crate"));
 
-    ModelLifetime failing = ModelLifetime.make(keepsAll: false);
+    AssetLifetime<Model> failing = AssetLifetime.make(keepsAll: false);
     Assets<Model> held = Assets.empty();
     Loading failed = loadingOf();
     isize lost = treeOf(loading: failed, slot: 6, other: 7);
@@ -152,19 +152,19 @@ fn void heldWhileWaited(ref Tally t) {
     string before = heldAs(store: held, slot: 6);
     failed.refused(slot: 7, why: "content/b.glb: the host answered 404");
     listed(life: failing, store: held, loading: failed, list: list, whole: false, slot: 0);
-    t.verdict(name: "ModelLifetime: a model whose waiting tree failed is let go too",
+    t.verdict(name: "AssetLifetime: a model whose waiting tree failed is let go too",
               why: expect(got: before + ", " + heldAs(store: held, slot: 6), want: "whole crate, names crate"));
 }
 
 fn void undrawn(ref Tally t) {
-    ModelLifetime life = ModelLifetime.make(keepsAll: false);
+    AssetLifetime<Model> life = AssetLifetime.make(keepsAll: false);
     Assets<Model> store = Assets.empty();
     Loading loading = loadingOf();
     RenderFrame list = RenderFrame.make();
     isize tree = treeOf(loading: loading, slot: 5, other: 0);
     arrives(store: store, loading: loading, slot: 5, x: 0.0);
     listed(life: life, store: store, loading: loading, list: list, whole: true, slot: 0);
-    t.verdict(name: "ModelLifetime: a model no mesh draws, as one only a collider names, is never sent, and is let go",
+    t.verdict(name: "AssetLifetime: a model no mesh draws, as one only a collider names, is never sent, and is let go",
               why: expect(got: carried(list: list) + heldAs(store: store, slot: 5), want: "names crate"));
 
     listed(life: life, store: store, loading: loading, list: list, whole: false, slot: 5);
@@ -172,16 +172,16 @@ fn void undrawn(ref Tally t) {
     string asked = slotsOf(slots: life.takeAgain());
     listed(life: life, store: store, loading: loading, list: list, whole: false, slot: 5);
     string twice = slotsOf(slots: life.takeAgain());
-    t.verdict(name: "ModelLifetime: a mesh that comes to draw one let go has its file asked for again, once",
+    t.verdict(name: "AssetLifetime: a mesh that comes to draw one let go has its file asked for again, once",
               why: expect(got: none + asked + twice, want: "5 "));
     arrives(store: store, loading: loading, slot: 5, x: 2.0);
     listed(life: life, store: store, loading: loading, list: list, whole: false, slot: 0);
-    t.verdict(name: "ModelLifetime: and is sent, moved, with the next list once it is read, though no mesh is listed anew",
+    t.verdict(name: "AssetLifetime: and is sent, moved, with the next list once it is read, though no mesh is listed anew",
               why: expect(got: carried(list: list) + heldAs(store: store, slot: 5), want: "5:3 names crate"));
 }
 
 fn void lateFile(ref Tally t) {
-    ModelLifetime life = ModelLifetime.make(keepsAll: false);
+    AssetLifetime<Model> life = AssetLifetime.make(keepsAll: false);
     Assets<Model> store = Assets.empty();
     Loading loading = loadingOf();
     RenderFrame list = RenderFrame.make();
@@ -189,19 +189,19 @@ fn void lateFile(ref Tally t) {
     string early = carried(list: list) + slotsOf(slots: life.takeAgain());
     arrives(store: store, loading: loading, slot: 4, x: 0.0);
     listed(life: life, store: store, loading: loading, list: list, whole: false, slot: 0);
-    t.verdict(name: "ModelLifetime: a mesh naming a model whose file is not in yet has it sent once it is, and not asked for again",
+    t.verdict(name: "AssetLifetime: a mesh naming a model whose file is not in yet has it sent once it is, and not asked for again",
               why: expect(got: early + carried(list: list), want: "4:3 "));
     list.begin(whole: false);
     list.addMesh(entry: drawnModel(entity: 1, slot: Asset::<Model>::noneSlot));
     life.list(store: store, loading: loading, into: list);
     life.lacks(slot: Asset::<Model>::noneSlot);
     listed(life: life, store: store, loading: loading, list: list, whole: false, slot: 0);
-    t.verdict(name: "ModelLifetime: the handle that names no file asks for nothing",
+    t.verdict(name: "AssetLifetime: the handle that names no file asks for nothing",
               why: expect(got: carried(list: list) + slotsOf(slots: life.takeAgain()), want: ""));
 }
 
 fn void lacked(ref Tally t) {
-    ModelLifetime life = ModelLifetime.make(keepsAll: false);
+    AssetLifetime<Model> life = AssetLifetime.make(keepsAll: false);
     Assets<Model> store = Assets.empty();
     Loading loading = loadingOf();
     RenderFrame list = RenderFrame.make();
@@ -214,11 +214,11 @@ fn void lacked(ref Tally t) {
     string asked = carried(list: list) + slotsOf(slots: life.takeAgain());
     life.lacks(slot: 6);
     listed(life: life, store: store, loading: loading, list: list, whole: false, slot: 6);
-    t.verdict(name: "ModelLifetime: one the platform lacks after the world let it go has its file asked for again, once however often it is lacked",
+    t.verdict(name: "AssetLifetime: one the platform lacks after the world let it go has its file asked for again, once however often it is lacked",
               why: expect(got: asked + slotsOf(slots: life.takeAgain()), want: "6 "));
     arrives(store: store, loading: loading, slot: 6, x: 3.0);
     listed(life: life, store: store, loading: loading, list: list, whole: false, slot: 0);
-    t.verdict(name: "ModelLifetime: and is sent again once read, moved",
+    t.verdict(name: "AssetLifetime: and is sent again once read, moved",
               why: expect(got: carried(list: list) + heldAs(store: store, slot: 6), want: "6:3 names crate"));
 
     // Its second read refused: said by the loop, and not asked for again until a whole list names it.
@@ -230,13 +230,13 @@ fn void lacked(ref Tally t) {
     string quiet = slotsOf(slots: life.takeAgain());
     listed(life: life, store: store, loading: loading, list: list, whole: true, slot: 6);
     string whole = slotsOf(slots: life.takeAgain());
-    t.verdict(name: "ModelLifetime: one whose second read was refused is not asked for again until a whole list",
+    t.verdict(name: "AssetLifetime: one whose second read was refused is not asked for again until a whole list",
               why: expect(got: first + "| " + quiet + "| " + whole, want: "6 | | 6 "));
 }
 
 // A model a record or a component's field names before anything draws it, as a weapon to be shown when it is taken up.
 fn void aheadOfDrawing(ref Tally t) {
-    ModelLifetime life = ModelLifetime.make(keepsAll: false);
+    AssetLifetime<Model> life = AssetLifetime.make(keepsAll: false);
     Assets<Model> store = Assets.empty();
     Loading loading = loadingOf();
     RenderFrame list = RenderFrame.make();
@@ -245,18 +245,18 @@ fn void aheadOfDrawing(ref Tally t) {
     life.mayDraw(slot: 6);
     arrives(store: store, loading: loading, slot: 6, x: 0.0);
     listed(life: life, store: store, loading: loading, list: list, whole: true, slot: 0);
-    t.verdict(name: "ModelLifetime: a model something may draw, and nothing draws yet, is kept whole while a tree waits for its file, no copy sent",
+    t.verdict(name: "AssetLifetime: a model something may draw, and nothing draws yet, is kept whole while a tree waits for its file, no copy sent",
               why: expect(got: carried(list: list) + heldAs(store: store, slot: 6), want: "whole crate"));
     arrives(store: store, loading: loading, slot: 7, x: 0.0);
     listed(life: life, store: store, loading: loading, list: list, whole: false, slot: 0);
-    t.verdict(name: "ModelLifetime: then goes to the platform, moved, so it is there when something first draws it",
+    t.verdict(name: "AssetLifetime: then goes to the platform, moved, so it is there when something first draws it",
               why: expect(got: carried(list: list) + heldAs(store: store, slot: 6), want: "6:3 names crate"));
     listed(life: life, store: store, loading: loading, list: list, whole: false, slot: 6);
-    t.verdict(name: "ModelLifetime: and is neither sent again nor read again when it is drawn",
+    t.verdict(name: "AssetLifetime: and is neither sent again nor read again when it is drawn",
               why: expect(got: carried(list: list) + slotsOf(slots: life.takeAgain()), want: ""));
 
     // Drawn while another tree waits, so the platform has its copy by the time the world's is let go.
-    ModelLifetime drawnFirst = ModelLifetime.make(keepsAll: false);
+    AssetLifetime<Model> drawnFirst = AssetLifetime.make(keepsAll: false);
     Assets<Model> held = Assets.empty();
     Loading waited = loadingOf();
     isize drawer = treeOf(loading: waited, slot: 6, other: 0);
@@ -267,11 +267,11 @@ fn void aheadOfDrawing(ref Tally t) {
     string copied = carried(list: list);
     arrives(store: held, loading: waited, slot: 7, x: 0.0);
     listed(life: drawnFirst, store: held, loading: waited, list: list, whole: false, slot: 0);
-    t.verdict(name: "ModelLifetime: one something may draw, sent as a copy while a tree waited, is let go with nothing sent again",
+    t.verdict(name: "AssetLifetime: one something may draw, sent as a copy while a tree waited, is let go with nothing sent again",
               why: expect(got: copied + "| " + carried(list: list) + heldAs(store: held, slot: 6), want: "6:3 | names crate"));
 
     // Where the game's own code reads models: a copy, once, as it arrives.
-    ModelLifetime keeping = ModelLifetime.make(keepsAll: true);
+    AssetLifetime<Model> keeping = AssetLifetime.make(keepsAll: true);
     Assets<Model> all = Assets.empty();
     Loading loaded = loadingOf();
     isize tree = treeOf(loading: loaded, slot: 6, other: 0);
@@ -280,12 +280,12 @@ fn void aheadOfDrawing(ref Tally t) {
     listed(life: keeping, store: all, loading: loaded, list: list, whole: true, slot: 0);
     string first = carried(list: list);
     listed(life: keeping, store: all, loading: loaded, list: list, whole: false, slot: 6);
-    t.verdict(name: "ModelLifetime: where every model is kept whole, one something may draw is sent as a copy as it arrives, once",
+    t.verdict(name: "AssetLifetime: where every model is kept whole, one something may draw is sent as a copy as it arrives, once",
               why: expect(got: first + "| " + carried(list: list) + heldAs(store: all, slot: 6), want: "6:3 | whole crate"));
 }
 
 fn void kept(ref Tally t) {
-    ModelLifetime life = ModelLifetime.make(keepsAll: true);
+    AssetLifetime<Model> life = AssetLifetime.make(keepsAll: true);
     Assets<Model> store = Assets.empty();
     Loading loading = loadingOf();
     RenderFrame list = RenderFrame.make();
@@ -293,15 +293,15 @@ fn void kept(ref Tally t) {
     arrives(store: store, loading: loading, slot: 6, x: 0.0);
     arrives(store: store, loading: loading, slot: 5, x: 0.0);
     listed(life: life, store: store, loading: loading, list: list, whole: true, slot: 6);
-    t.verdict(name: "ModelLifetime: where the game's own code reads models each is kept whole, the platform sent a copy of one drawn alone",
+    t.verdict(name: "AssetLifetime: where the game's own code reads models each is kept whole, the platform sent a copy of one drawn alone",
               why: expect(got: carried(list: list) + heldAs(store: store, slot: 6) + ", " + heldAs(store: store, slot: 5), want: "6:3 whole crate, whole crate"));
     life.lacks(slot: 6);
     listed(life: life, store: store, loading: loading, list: list, whole: false, slot: 0);
-    t.verdict(name: "ModelLifetime: and one the platform lacks is sent again from it, its file not read again",
+    t.verdict(name: "AssetLifetime: and one the platform lacks is sent again from it, its file not read again",
               why: expect(got: carried(list: list) + slotsOf(slots: life.takeAgain()), want: "6:3 "));
     store.hold(asset: modelAt(slot: 6), file: crateAt(x: 9.0));
     listed(life: life, store: store, loading: loading, list: list, whole: false, slot: 0);
-    t.verdict(name: "ModelLifetime: a model held anew, its file read again, is sent anew",
+    t.verdict(name: "AssetLifetime: a model held anew, its file read again, is sent anew",
               why: expect(got: carried(list: list), want: "6:3 "));
 }
 
@@ -388,7 +388,7 @@ type resource DrawingPlatform implements Platform {
 type resource KitWorld implements World {
     Assets<Model> store = Assets.empty();
     Loading loading = loadingOf();
-    ModelLifetime life = ModelLifetime.make(keepsAll: false);
+    AssetLifetime<Model> life = AssetLifetime.make(keepsAll: false);
     bool startAsked = false;
     bool entered = false;
     bool made = false;
@@ -452,7 +452,7 @@ unsafe fn void deviceMadeAgain(ref Tally t) {
     Shared<Seen> seen = new Seen.make();
     Shared<Ending> ending = new Ending.make();
     Result<RunOptions, RunOptionError> none = RunOptions.fromArguments(args: DynamicArray.empty());
-    RunOptions options = match (give none) { case Ok(value: o): give o; case Err(error: e): { t.verdict(name: "ModelLifetime: the loop's options", why: e.message()); return; } };
+    RunOptions options = match (give none) { case Ok(value: o): give o; case Err(error: e): { t.verdict(name: "AssetLifetime: the loop's options", why: e.message()); return; } };
     Play<KitWorld, DrawingPlatform, NoInput, SilentPlayer> p = Play::<KitWorld, DrawingPlatform, NoInput, SilentPlayer>.make(
         world: new KitWorld.make(), platform: DrawingPlatform.make(seen: copy seen), input: NoInput.make(),
         player: SilentPlayer.make(), options: give options, hz: 60, title: "kit", width: 64, height: 64, ending: give ending);
@@ -481,7 +481,7 @@ unsafe fn void deviceMadeAgain(ref Tally t) {
               why: expect(got: seen.deref().parts() + "| " + seen.deref().asks(), want: "1 1 -1 0 0 1 1 | 6 6 "));
 }
 
-unsafe fn void modelLifetimeTests(ref Tally t) {
+unsafe fn void assetLifetimeTests(ref Tally t) {
     movedOnce(t: t);
     heldWhileWaited(t: t);
     undrawn(t: t);

@@ -8798,3 +8798,30 @@ the chat that day.
      AI, a provenance row each. Either may still be chosen for a later asset.
   - **Told to the owner with them:** `@kama/graphics` draws no alpha yet, so a cut-out or a see-through material is
     drawn solid, and says so. It is KYR-103, after fps's first weapon.
+  - **Built: a model's own pictures drawn** (question 61, and KYR-100; the 112th session), on `@kama/graphics`'
+    GFX-27, a `GLTFLoader` that leaves each picture in its file.
+    - **The `Model` holds each picture's file and how each texture reads one** (`ModelPicture`, `ModelTexture`), and
+      each primitive its maps by their place there, so one picture two materials share is held and decoded once.
+    - **`platform::Pictures` is a contract,** and `DecodedPictures` keeps it on `@kama/graphics`' `WorkerThreads`. The
+      generated code hands one to the platform only in a game that reads models or names a texture, so any other links
+      no decoder.
+    - **A mesh is drawn once every picture its material reads is in,** and a frame written to a file waits for them all.
+    - **One that does not decode is said once, with its file and its own name,** and is drawn as one white texel, so
+      what it paints shows its material's own numbers.
+    - **It is said by the last frame too.** A written frame waits for its pictures, so one can be found bad after that
+      frame's list was applied: the platform asks again once the frame is drawn. The `meshed` fixture's case found it.
+    - **Its pixels are let go once the GPU holds them,** as a model's vertices are.
+    - **A file with a normal map and no tangents says so as it is read,** in glTF's own words, and has them made
+      (MikkTSpace). Blender writes them with its exporter's `export_tangents`, which is off by default.
+  - **Built: textures written in records** (questions 62 and 63; the same session).
+    - **`Texture` is an asset kind of the frame tier,** `png jpg jpeg ktx2`, which holds its file and decodes nothing. A
+      file is known by its first bytes, so one of another kind is refused as it is read.
+    - **It leaves the simulation as a model does** (delivery question 52): `AssetLifetime<K>`, which was
+      `ModelLifetime`, hands each file to the platform once something is painted with it, and keeps none, unless the
+      game's own code reads textures. One the platform lacks later is read again.
+    - **`textureWrap` is `Repeat`, `Clamp` or `Mirror`.** The question named the first alone. `Clamp` draws the edge's
+      own texels past it, and `Mirror` draws every other repeat turned about.
+    - **"As painted" is applied where records are read** (`content::asPainted`), so a `Material` made in code holds what
+      the code wrote. A number written by any layer counts, and for a placement one its prefab writes.
+    - **What it costs:** a `Material` is 92 bytes where it was 44. The six handles are the 24 told with question 62, and
+      question 63's settings are 24 more, which the question's cost did not say.

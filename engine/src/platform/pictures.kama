@@ -15,10 +15,15 @@
 //   or with mip levels and without, is uploaded twice, at two times, so its pixels stay.
 // - **One that does not decode is said once, with its file,** and drawn as one white texel, so what it paints shows its
 //   material's own numbers. The library's own line, which names no file, is off.
+// - **A texture a record's `Material` names is kept by its file's slot** (question 62): its file until something is first
+//   painted with it, then a source for each way it is read, as colours or as numbers, each a decode and an upload of its
+//   own. One read a way it was not before, once its file is let go, is said back to the list (`lack`), and the world hands
+//   it over again. A whole list lets go of each that nothing it draws is painted with, as of a model.
 
 import { std::collections::DynamicArray, std::collections::Deque, std::memory::Shared, std::memory::Weak, std::math::F32Mat3, std::math::F32Vec3,
          kyoten::frame::Model, kyoten::frame::ModelPicture, kyoten::frame::ModelTexture, kyoten::frame::RenderFrame,
          kyoten::frame::TextureWrap, kyoten::frame::TextureFilter, kyoten::frame::TextureLevels,
+         kyoten::frame::Material, kyoten::frame::Texture as TextureFile, std::memory::replace,
          graphics::Texture, graphics::TextureSource, graphics::ColorSpace, graphics::Wrapping, graphics::MagnificationTextureFilter,
          graphics::MinificationTextureFilter, graphics::WorkerThreads, image::ImageError, image::Workers };
 
@@ -27,7 +32,15 @@ export { Pictures, DecodedPictures };
 type contract Pictures for resource {
     // The library's texture for each of `model`'s, in its order, its pictures taken out of it; `slot` is its file's.
     fn DynamicArray<Shared<Texture>> texturesOf(uint32 slot, ref Model model);
-    // Each picture found not to decode since this was last asked, said to `into`.
+    // `texture`, arrived at `slot`, kept to be read as the materials naming it ask, in the place of one kept there.
+    fn void keep(uint32 slot, TextureFile texture);
+    // The library's texture of the file at `slot`, laid and sampled as `look` says, its values colours where `srgb` says
+    // so; none where its file is not here to be read so, which the next `tell` says.
+    fn Optional<Shared<Texture>> textureOf(uint32 slot, bool srgb, const ref Material look);
+    // Each file kept let go but those at `slots` and those that arrived since the last `tell`.
+    fn void keepOnly(const ref DynamicArray<uint32> slots);
+    // Once a list is applied: each picture found not to decode since this was last asked said to `into`, and each file
+    // `textureOf` lacked.
     fn void tell(ref RenderFrame into);
 }
 
@@ -48,9 +61,41 @@ type resource UntoldPicture {
     public unsafe fn Optional<Shared<TextureSource>> sourceNow() { return this.source.tryUpgrade(); }
 }
 
+// A texture's file as kept: the file, until something is first painted with it, and its source each way it is read.
+type resource KeptFile {
+    DynamicArray<uint8> file = DynamicArray.empty();
+    Optional<Shared<TextureSource>> asColours = Optional::None;
+    Optional<Shared<TextureSource>> asNumbers = Optional::None;
+    bool arrived = true;
+
+    public ctor of(DynamicArray<uint8> file) { this.file = give file; }
+
+    public const fn const ref DynamicArray<uint8> bytes() { return this.file; }
+    public fn Optional<Shared<TextureSource>> sourceAs(bool srgb) {
+        if (srgb) { return match (this.asColours) { case Some(value: s): Optional::Some(value: copy s); case None: Optional::None; }; }
+        return match (this.asNumbers) { case Some(value: s): Optional::Some(value: copy s); case None: Optional::None; };
+    }
+    public fn void readAs(bool srgb, Shared<TextureSource> source) {
+        if (srgb) { this.asColours = Optional::Some(value: give source); } else { this.asNumbers = Optional::Some(value: give source); }
+    }
+    public const fn bool isNew() { return this.arrived; }
+    // The list it came with applied: its file let go once it is read.
+    public fn void settle() {
+        this.arrived = false;
+        if (this.asColours.isNone() && this.asNumbers.isNone()) { return; }
+        DynamicArray<uint8> none = DynamicArray.empty();
+        DynamicArray<uint8> gone = replace(place: ref this.file, with: give none);
+    }
+}
+
 type resource DecodedPictures implements Pictures {
     Shared<WorkerThreads> threads;
     Deque<UntoldPicture> untold = Deque.empty();
+    // The files of the textures records name, by their slots, and the slots read or arrived, and lacked, since the last
+    // `tell`.
+    DynamicArray<Optional<KeptFile>> files = DynamicArray.empty();
+    DynamicArray<uint32> touched = DynamicArray.empty();
+    DynamicArray<uint32> lacked = DynamicArray.empty();
 
     // Decoding on `threads` threads, or with 0 on a quarter of the cores.
     public ctor make(int32 threads) {
@@ -68,15 +113,12 @@ type resource DecodedPictures implements Pictures {
         DynamicArray<ModelPicture> pictures = model.takePictures();
         DynamicArray<Shared<TextureSource>> sources = DynamicArray.empty();
         for (isize i = 0; i < pictures.length(); i = i + 1) {
-            Shared<TextureSource> s = new TextureSource.ofFile(file: pictures[i].takeBytes(), workers: Optional::Some(value: this.workers()));
-            s.tellsFailureMut() = false;
-            s.keepsImageMut() = readTwoWays(textures: model.textures(), picture: cast<int32>(i));
             isize place = i + 1;
             isize all = pictures.length();
             string name = copy pictures[i].name();
             string called = name.isEmpty() ? "its picture ${place} of ${all}, which has no name," : "its picture `" + name + "`";
-            this.untold.pushBack(item: UntoldPicture.of(slot: slot, called: give called, source: s.downgrade()));
-            sources.add(item: give s);
+            sources.add(item: this.sourceOf(slot: slot, file: pictures[i].takeBytes(), called: give called,
+                                            keeps: readTwoWays(textures: model.textures(), picture: cast<int32>(i))));
         }
         foreach (const ref ModelTexture m in model.textures().iterConst()) {
             Shared<Texture> t = new Texture.sharing(source: copy sources[cast<isize>(m.picture)]);
@@ -99,7 +141,60 @@ type resource DecodedPictures implements Pictures {
         return out;
     }
 
+    public fn void keep(uint32 slot, TextureFile texture) {
+        while (this.files.length() <= cast<isize>(slot)) {
+            Optional<KeptFile> none = Optional::None;
+            this.files.add(item: give none);
+        }
+        Optional<KeptFile> kept = Optional::Some(value: KeptFile.of(file: texture.takeBytes()));
+        this.files[cast<isize>(slot)] = give kept;
+        this.touched.add(item: slot);
+    }
+
+    public unsafe fn Optional<Shared<Texture>> textureOf(uint32 slot, bool srgb, const ref Material look) {
+        Optional<Shared<TextureSource>> held = this.sourceAt(slot: slot, srgb: srgb);
+        Shared<TextureSource> source = match (give held) {
+            case Some(value: s): give s;
+            case None: {
+                this.lacked.add(item: slot);
+                return Optional::None;
+            }
+        };
+        bool blended = look.textureFilter == TextureFilter::Linear;
+        Shared<Texture> t = new Texture.sharing(source: give source);
+        // Its first row is at the top, where a surface's texture coordinates start, a built-in shape's among them.
+        t.flipYMut() = false;
+        t.colorSpaceMut() = srgb ? ColorSpace::SRGB : ColorSpace::None;
+        t.wrapSMut() = libraryWrap(w: look.textureWrap);
+        t.wrapTMut() = libraryWrap(w: look.textureWrap);
+        t.magFilterMut() = blended ? MagnificationTextureFilter::Linear : MagnificationTextureFilter::Nearest;
+        t.minFilterMut() = libraryMinify(f: look.textureFilter, levels: TextureLevels::Linear);
+        t.generateMipmapsMut() = !t.source().isData();
+        // column by column
+        t.matrixMut() = F32Mat3.fromCols(c0: F32Vec3.of(x: look.textureScale.x, y: 0.0, z: 0.0),
+                                         c1: F32Vec3.of(x: 0.0, y: look.textureScale.y, z: 0.0),
+                                         c2: F32Vec3.of(x: look.textureOffset.x, y: look.textureOffset.y, z: 1.0));
+        t.matrixAutoUpdateMut() = false;
+        return Optional::Some(value: give t);
+    }
+
+    public fn void keepOnly(const ref DynamicArray<uint32> slots) {
+        for (isize i = 0; i < this.files.length(); i = i + 1) {
+            bool gone = match (this.files[i]) {
+                case Some(value: k): !k.isNew() && !slots.contains(item: cast<uint32>(i));
+                case None: false;
+            };
+            if (gone) { Optional<KeptFile> none = Optional::None; this.files[i] = give none; }
+        }
+    }
+
     public unsafe fn void tell(ref RenderFrame into) {
+        foreach (uint32 slot in this.lacked) { into.lack(slot: slot); }
+        this.lacked.clear();
+        foreach (uint32 slot in this.touched) {
+            match (this.files[cast<isize>(slot)]) { case Some(value: k): { k.settle(); } case None: { } };
+        }
+        this.touched.clear();
         isize asked = this.untold.length();
         for (isize i = 0; i < asked; i = i + 1) {
             Optional<UntoldPicture> next = this.untold.popFront();
@@ -112,11 +207,41 @@ type resource DecodedPictures implements Pictures {
             match (failed) {
                 case Some(value: e): {
                     string why = e.message();
-                    into.say(slot: p.slotOf(), what: p.name() + " does not decode, so it is drawn white: " + why);
+                    into.say(slot: p.slotOf(), what: p.name() + (p.name().isEmpty() ? "it does" : " does") + " not decode, so it is drawn white: " + why);
                 }
                 case None: { }
             };
         }
+    }
+
+    // The source of the texture file at `slot` read as `srgb` says, made from the file where it is the first read so; none
+    // where neither is here.
+    unsafe fn Optional<Shared<TextureSource>> sourceAt(uint32 slot, bool srgb) {
+        isize at = cast<isize>(slot);
+        if (at >= this.files.length()) { return Optional::None; }
+        DynamicArray<uint8> file = DynamicArray.empty();
+        match (this.files[at]) {
+            case Some(value: k): {
+                if (k.sourceAs(srgb: srgb).isSome()) { return k.sourceAs(srgb: srgb); }
+                if (k.bytes().length() == 0) { return Optional::None; }
+                file = copy k.bytes();
+            }
+            case None: { return Optional::None; }
+        };
+        Shared<TextureSource> made = this.sourceOf(slot: slot, file: give file, called: "", keeps: false);
+        match (this.files[at]) { case Some(value: k): { k.readAs(srgb: srgb, source: copy made); } case None: { } };
+        this.touched.add(item: slot);
+        return Optional::Some(value: give made);
+    }
+
+    // A picture's source, `file` decoded on the threads when it is first drawn, its pixels kept once uploaded where `keeps`
+    // says so, and told of where it does not decode, as `called`, "" for a file that is the picture.
+    unsafe fn Shared<TextureSource> sourceOf(uint32 slot, DynamicArray<uint8> file, string called, bool keeps) {
+        Shared<TextureSource> s = new TextureSource.ofFile(file: give file, workers: Optional::Some(value: this.workers()));
+        s.tellsFailureMut() = false;
+        s.keepsImageMut() = keeps;
+        this.untold.pushBack(item: UntoldPicture.of(slot: slot, called: give called, source: s.downgrade()));
+        return s;
     }
 
     unsafe fn Shared<Workers> workers() {

@@ -1,0 +1,72 @@
+// kyoten::frame::Texture — a picture a record's `Material` is painted with, an asset kind (rendering.md § Decided,
+// 2026-12-30, question 62): a PNG, a JPEG or a KTX2, held as its file is, still compressed.
+//
+// - **It reads itself, and decodes nothing:** what a picture's file is, its first bytes say, whatever it is called, so one
+//   of another kind is refused as it is read. The platform decodes it when it is first drawn, as it does a model's
+//   (question 61), and one that does not decode is said once and drawn white.
+// - **How it is laid and sampled is the `Material`'s to say** (question 63), and whether its values are colours is the
+//   field's that names it, so one file may be read both ways.
+// - **The world hands it over and keeps none of it** (`AssetLifetime`), `leftOf` it a texture of no bytes, unless the game's
+//   own code reads textures.
+
+import { HandedKind, Material, ReadFromBytes, RenderFrame, std::collections::DynamicArray, std::memory::Owned, std::memory::replace };
+
+export { Texture };
+
+type resource Texture implements ReadFromBytes<This>, HandedKind<This>, Sendable, Copyable<This>(bare: give) {
+    DynamicArray<uint8> fileBytes = DynamicArray.empty();
+
+    public comptime string extensions = "png jpg jpeg ktx2";
+
+    public ctor of(DynamicArray<uint8> bytes) { this.fileBytes = give bytes; }
+    // No picture: what is left where one was taken from.
+    public ctor none() { }
+    public ctor copy(ref This source) { this.fileBytes = copy source.fileBytes; }
+    public ctor leftOf(const ref This source) { }
+
+    public ctor Result<This, Owned<Error>> read(DynamicArray<uint8> bytes, ref DynamicArray<string> notices) {
+        if (!pictureFile(bytes: bytes)) {
+            return Result::Err(error: new NoPicture.make());
+        }
+        return Result::Ok(value: Texture.of(bytes: give bytes));
+    }
+
+    // Its file, as it is.
+    public const fn const ref DynamicArray<uint8> bytes() { return this.fileBytes; }
+    // Its file taken out, none left.
+    public fn DynamicArray<uint8> takeBytes() {
+        DynamicArray<uint8> none = DynamicArray.empty();
+        return replace(place: ref this.fileBytes, with: give none);
+    }
+
+    public static fn void handOver(This file, uint32 slot, ref RenderFrame into) { into.addTexture(slot: slot, texture: give file); }
+    public static fn void namedBy(const ref RenderFrame list, isize index, ref DynamicArray<uint32> slots) {
+        match (list.materialDrawnAt(index: index)) {
+            case Some(value: m): { if (m.painted()) { m.texturesInto(slots: ref slots); } }
+            case None: { }
+        };
+    }
+}
+
+// Why a file is refused as a `Texture`.
+type resource NoPicture implements Error {
+    public ctor make() { }
+    public const fn string message() { return "it is no PNG, JPEG or KTX2, whatever its name says: its first bytes are none of theirs"; }
+}
+
+// Whether `bytes` begin as a PNG's, a JPEG's or a KTX2's do.
+fn bool pictureFile(const ref DynamicArray<uint8> bytes) {
+    return begins(bytes: bytes, hex: "89504e470d0a1a0a") || begins(bytes: bytes, hex: "ffd8ff")
+        || begins(bytes: bytes, hex: "ab4b5458203230bb0d0a1a0a");
+}
+
+// Whether `bytes` begin with those `hex` writes, two of its lowercase digits a byte.
+fn bool begins(const ref DynamicArray<uint8> bytes, const ref string hex) {
+    if (bytes.length() < hex.length() / 2) { return false; }
+    for (isize i = 0; i < hex.length() / 2; i = i + 1) {
+        if (cast<int32>(bytes[i]) != digit(c: hex[i * 2]) * 16 + digit(c: hex[i * 2 + 1])) { return false; }
+    }
+    return true;
+}
+
+fn int32 digit(uint8 c) { return c <= 57 ? cast<int32>(c) - 48 : cast<int32>(c) - 87; }

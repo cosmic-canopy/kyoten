@@ -332,7 +332,11 @@ run can both hold.
     `DecodeRequest`. On the web the browser decodes a JPEG as before, and no thread is started.
   - **A stopgap in one part:** the set's threads are isolates until kama's held `Job<R>` and KR-320 land (KY-12), which
     then run the same jobs behind the same contract.
-  - **Built the same day in the two packages; kyoten's own set is KYR-100.**
+  - **Built in kyoten on 2026-12-30** (KYR-100, the 112th session): the platform's `DecodedPictures` makes the set as
+    the first picture is handed to it, a quarter of the cores and at least one, or what the records'
+    `app.backgroundThreads` says, 1 or more. It stays with the platform, since the platform decodes a picture and the loader thread does not
+    ([rendering.md](rendering.md) § Decided, 2026-12-30, question 61).
+  - **Built the same day in the two packages.**
     - `@kama/image` 0.1.3 (its IMG-16, `09da20f`): the contracts `Workers` and `Job`, and `requestOn` for a JPEG and for a
       PNG too, since a program that hands workers to a loader means all of its images.
     - `@kama/graphics` (`3fd7f8d`): `GLTFLoader.setWorkers(workers:)`, and `WorkerThreads`, the ready-made set. Its jobs

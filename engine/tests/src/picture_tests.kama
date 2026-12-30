@@ -17,7 +17,7 @@ import { std::collections::DynamicArray, std::memory::Owned, std::memory::Shared
          graphics::MinificationTextureFilter, graphics::MeshStandardMaterial,
          Tally, pixelPng, brokenPng, besideProgram };
 
-export { pictureTests };
+export { pictureTests, saysOf };
 
 fn ModelPrimitive triangle(Material look, ModelMaps maps) {
     DynamicArray<float32> at = DynamicArray.empty();

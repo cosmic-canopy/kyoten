@@ -783,7 +783,7 @@ fn void meshColliders(ref Tally t) {
     Physics<FakeBackend> l = world();
     Assets<Model> let_ = kit();
     string whyLet = given(p: ref l, models: let_, me: 1, collider: drawn(shape: ColliderShape::ConvexHull, slot: 7, mesh: 0), at: plain);
-    Model gone = let_.exchange(asset: Asset::<Model>.at(slot: 7), with: Model.namesOf(source: let_.getRef(asset: Asset::<Model>.at(slot: 7))));
+    Model gone = let_.exchange(asset: Asset::<Model>.at(slot: 7), with: Model.leftOf(source: let_.getRef(asset: Asset::<Model>.at(slot: 7))));
     if (whyLet.isEmpty()) { whyLet = given(p: ref l, models: let_, me: 2, collider: drawn(shape: ColliderShape::ConvexHull, slot: 7, mesh: 0), at: plain); }
     if (whyLet.isEmpty() && (l.bodies() != 2 || l.sharedShapes() != 1)) { whyLet = "the second is not of the first's shape"; }
     string unmade = given(p: ref l, models: let_, me: 3, collider: drawn(shape: ColliderShape::TriangleMesh, slot: 7, mesh: 0), at: plain);

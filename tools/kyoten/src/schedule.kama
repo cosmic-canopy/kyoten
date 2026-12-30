@@ -41,7 +41,8 @@ import { kyoten::records::Phase, kyoten::records::Store, kyoten::records::Blend,
          transformInterface, worldTransform, relativeTransform, isTransformKind, heldAs, childOf, colliderPath, bodyPath, staticBodyPath,
          bodyIn, bodyKindOf, bodyAbove, motionOf, familyFile, familySubject, kyoten::content::subjectOf, kyoten::content::parentOf, familiesFor };
 
-export { Access, Param, Processor, HookOn, Hook, Group, Schedule, buildSchedule, drawModels, nameSounds, checkSums, phaseName,
+export { Access, Param, Processor, HookOn, Hook, Group, Schedule, buildSchedule, drawModels, nameSounds, keepStore, isRead,
+         materialPath, texturePath, checkSums, phaseName,
          refuseMovingColliders, refuseShapelessBodies, refuseDynamicChildren, listed, soundFileKind };
 
 // What a parameter is handed. `LiveRead` is another entity's component read live, `const ref CurrentValue<C>`, and
@@ -258,8 +259,9 @@ type resource Schedule {
     }
     // The world components, by full path, sorted.
     public const fn const ref DynamicArray<string> worldComponents() { return this.worldList; }
-    // Each kind of file the world keeps a store of, by full path, sorted: each kind a component's public `Asset<K>` field
-    // names, whose files the loader asks for, and each a processor reads.
+    // Each kind of file the world keeps a store of, by full path, sorted: each kind a public `Asset<K>` field of the game's
+    // or a dependency's components names, whose files the loader asks for, each a processor reads, and each a field of the
+    // engine's own components names once a record names a file of it.
     public const fn const ref DynamicArray<string> stores() { return this.storeList; }
     // Whether a `Mesh` of the records draws a model's mesh; when none does, the game reads no model.
     public const fn bool drawsModels() { return this.modelsDrawn; }
@@ -1871,6 +1873,9 @@ unsafe fn Schedule buildSchedule(const ref Records r, const ref Index idx, const
     SortedMap<string, string> kinds = SortedMap.empty();
     foreach (const ref Family fam in families.iterConst()) {
         foreach (const ref Component c in fam.components().iterConst()) {
+            // A component of the engine's is in a game that uses none of its files, as a `Material` is in one painted with
+            // no texture: its kinds are kept once a record names a file (`keepStore`).
+            if (c.path().startsWith(prefix: "kyoten::")) { continue; }
             foreach (const ref AssetField a in idx.assetsAt(path: c.path()).iterConst()) {
                 if (a.isPublic() && !kinds.contains(key: a.kind())) { kinds.put(key: copy a.kind(), value: copy a.file()); }
             }
@@ -1898,6 +1903,13 @@ fn void drawModels(ref Schedule s, const ref Index idx, const ref string file, r
     s.modelsDrawn = true;
     keepStore(s: s, idx: idx, kind: "kyoten::frame::Model", file: file, no: no);
 }
+
+fn string materialPath() { return "kyoten::frame::Material"; }
+// The kind of a file a `Material` is painted with (rendering.md § Decided, 2026-12-30, question 62).
+fn string texturePath() { return "kyoten::frame::Texture"; }
+
+// Whether the loader reads the files `a` names: a public field's, whose kind the world keeps a store of.
+fn bool isRead(const ref AssetField a, const ref Schedule s) { return a.isPublic() && s.stores().contains(item: a.kind()); }
 
 // The kind of a sound's file (audio.md § Decided, 2026-12-28).
 fn string soundFileKind() { return "kyoten::frame::SoundSamples"; }

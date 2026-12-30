@@ -10,7 +10,7 @@
 // barrel and a .gltf's crate, the .gltf naming its buffer and its image, each another file (2026-12-22, question 37).
 
 import { Tally, Setup, Ran, read, write, erase, eraseDir, ranAs, none, install, toTheGame, Silhouette, silhouetteAt,
-         Patch, quartersAt, Tint, tintAt, linesAfter, check, written, clipped, scaleIn,
+         Patch, cellsAt, silhouetteIn, Tint, tintAt, linesAfter, check, written, clipped, scaleIn,
          std::collections::DynamicArray, std::io::IoError, std::fs::readFile, std::fs::writeFile, std::fs::createDirAll,
          std::fs::rename };
 
@@ -54,7 +54,7 @@ unsafe fn void modeledTests(ref Tally t, ref Setup s) {
                    ? "" : "wrote " + manifest);
     t.verdict(name: "modeled: and each of those files is an entry of its own, hashed, naming none",
               why: manifest.contains(substring: "\"models/split.bin\":{\"sha256\":\"") && manifest.contains(substring: "\"models/look.png\":{\"sha256\":\"")
-                   && manifest.contains(substring: ",\"size\":2916,\"meshes\":[],\"files\":{},\"scenes\":{\"first\":-1,\"parts\":[]}}") ? "" : "wrote " + manifest);
+                   && manifest.contains(substring: ",\"size\":3108,\"meshes\":[],\"files\":{},\"scenes\":{\"first\":-1,\"parts\":[]}}") ? "" : "wrote " + manifest);
     t.verdict(name: "modeled: a GLB names no file",
               why: manifest.contains(substring: "\"meshes\":[\"crate\",\"barrel\",\"plank\",\"dust\"],\"files\":{},\"scenes\":{\"first\":-1,\"parts\":[]}}") ? "" : "wrote " + manifest);
     string cache = read(path: s.fixture(at: "modeled/out/kyoten/hashes.json"));
@@ -81,7 +81,7 @@ unsafe fn void modeledTests(ref Tally t, ref Setup s) {
     t.verdict(name: "modeled: the generated world reads a model through its reader, kyoten::content's",
               why: world.contains(substring: "reads_Model: KindReads.of(reader: new ModelReader.make(), into: this.landed_Model.open())") ? "" : "it reads it otherwise");
     t.verdict(name: "modeled: and the world keeps each whole, handing the platform a copy",
-              why: world.contains(substring: "ModelLifetime model_lifetime = ModelLifetime.make(keepsAll: true);") ? "" : "it keeps them otherwise");
+              why: world.contains(substring: "AssetLifetime<Model> model_lifetime = AssetLifetime::<Model>.make(keepsAll: true);") ? "" : "it keeps them otherwise");
     t.verdict(name: "modeled: a model an `Asset<Model>` field names is one the platform is handed as it loads, before anything draws it",
               why: world.contains(substring: "this.model_lifetime.mayDraw(slot: prefab.prop.model.slot());") ? "" : "it is not said to be");
     string passes = read(path: s.fixture(at: "modeled/src/modeled.passes.generated.kama"));
@@ -138,7 +138,7 @@ unsafe fn void modeledTests(ref Tally t, ref Setup s) {
     t.verdict(name: "modeled: natively, a .gltf whose buffer is another file is read with it, and its mesh drawn by the file's name",
               why: printed(ran: run, line: "mesh 8: model mesh crate"));
     t.verdict(name: "modeled: and its image is handed to the reader with it, nothing said of its map, which is drawn",
-              why: !run.says(what: "content/models/split.gltf") && !run.says(what: "could not read") ? "" : run.said());
+              why: !run.says(what: "content/models/split.gltf: glTF: /materials/") && !run.says(what: "could not read") ? "" : run.said());
     t.verdict(name: "modeled: the world asks for a model's files when it wants the model, and its trees need them",
               why: world.contains(substring: "this.wantFiles(slot: model_mesh.slot(), assets: assets);")
                    && world.contains(substring: "this.filesInto(slot: model_mesh.slot(), assets: assets, slots: ref slots);") ? "" : "it wants them otherwise");
@@ -167,7 +167,7 @@ unsafe fn void whoReadsModels(ref Tally t, ref Setup s) {
     Ran idle = s.kyoten(command: "generate", game: "modeled", more: none());
     ranAs(t: t, name: "modeled: a game whose processors reading models run on nothing generates", r: idle, want: 0, says: "");
     t.verdict(name: "modeled: and keeps no model whole, the build saying nothing of it",
-              why: read(path: worldAt).contains(substring: "ModelLifetime.make(keepsAll: false);") && !idle.says(what: "are kept for the whole run")
+              why: read(path: worldAt).contains(substring: "AssetLifetime::<Model>.make(keepsAll: false);") && !idle.says(what: "are kept for the whole run")
                    ? "" : "said " + idle.said());
     write(path: content, text: "{ \"app\": { \"firstScene\": \"yard\" },\n  \"prefabs\": { " + crate + ",\n    " + prop + " } }\n");
     write(path: kit, text: "{ \"components\": { \"Prop\": { \"onAdd\": \"propMade\", \"note\": \"a model, read by its add hook\" },\n"
@@ -179,7 +179,7 @@ unsafe fn void whoReadsModels(ref Tally t, ref Setup s) {
     ranAs(t: t, name: "modeled: a game whose own add hook alone reads models keeps each whole, and the build names it", r: hooked, want: 0,
           says: "are kept for the whole run, since the game's code reads them: `modeled::kit::propMade`");
     t.verdict(name: "modeled: and its world hands the platform copies",
-              why: read(path: worldAt).contains(substring: "ModelLifetime.make(keepsAll: true);") ? "" : "it keeps them otherwise");
+              why: read(path: worldAt).contains(substring: "AssetLifetime::<Model>.make(keepsAll: true);") ? "" : "it keeps them otherwise");
     Ran restored = s.kyoten(command: "generate", game: "modeled", more: none());
     ranAs(t: t, name: "modeled: and its records put back, it generates as it did", r: restored, want: 0, says: "`modeled::kit::showMesh` and `modeled::kit::showModel`");
 }
@@ -324,7 +324,7 @@ unsafe fn void meshedTests(ref Tally t, ref Setup s) {
     // A model's vertices and triangles are dropped once used, since nothing of the game's reads them
     // (content-delivery-tool.md § Decided, 2026-12-27, question 52).
     t.verdict(name: "meshed: the world keeps no model whole, and the build says nothing of it",
-              why: world.contains(substring: "ModelLifetime model_lifetime = ModelLifetime.make(keepsAll: false);")
+              why: world.contains(substring: "AssetLifetime<Model> model_lifetime = AssetLifetime::<Model>.make(keepsAll: false);")
                    && !made.says(what: "are kept for the whole run") ? "" : "said " + made.said());
     t.verdict(name: "meshed: each model a `Mesh` names is one the platform is handed as it loads",
               why: world.contains(substring: "this.model_lifetime.mayDraw(slot: model_mesh.slot());") ? "" : "it is not said to be");
@@ -337,7 +337,8 @@ unsafe fn void meshedTests(ref Tally t, ref Setup s) {
               why: meshesPlace >= 0 && modelsPlace > meshesPlace ? "" : "the meshes at ${meshesPlace}, the models at ${modelsPlace}");
     t.verdict(name: "meshed: a file refused, and a model the platform lacks, are each told to what holds the models",
               why: world.contains(substring: "        this.model_lifetime.refused(slot: slot);\n")
-                   && world.contains(substring: "public fn void lacks(uint32 slot) { this.model_lifetime.lacks(slot: slot); }") ? "" : "it is not told");
+                   && world.contains(substring: "public fn void lacks(uint32 slot) { this.model_lifetime.lacks(slot: slot); this.texture_lifetime.lacks(slot: slot); }") ? "" : "it is not told");
+    texturedText(t: t, s: s, world: world, passes: passes);
     // Each mode built once, the debug one run here too.
     Ran builtDebug = s.buildToPlay(game: "meshed", name: "debug", release: false);
     ranAs(t: t, name: "meshed: natively, debug: `kyoten build` builds it", r: builtDebug, want: 0, says: "");
@@ -346,8 +347,15 @@ unsafe fn void meshedTests(ref Tally t, ref Setup s) {
           r: run, want: 0, says: "meshed: mesh 1 of a model");
     t.verdict(name: "meshed: natively, the crate's entity appears once its .gltf, its buffer and its image are in, drawing the file's first mesh",
               why: run.says(what: "meshed: mesh 0 of a model") ? "" : run.said());
+    // Numbers as painted: `panel`'s, whose records write a roughness and name no other's texture, and `hung`'s, which names
+    // two more (rendering.md § Decided, 2026-12-30, question 62).
+    t.verdict(name: "meshed: a number a record writes beside its texture is the record's, and one with no texture its default",
+              why: timesSaid(run: run, line: "meshed: a panel's metallic is 0, its roughness 90 and its glow 0") > 0 ? "" : run.said());
+    t.verdict(name: "meshed: a placement's texture whose number no record writes is as painted, and its prefab's number kept",
+              why: timesSaid(run: run, line: "meshed: a panel's metallic is 100, its roughness 90 and its glow 100") > 0 ? "" : run.said());
     placedCases(t: t, s: s, world: world, run: run);
     placedRefusals(t: t, s: s);
+    textureRefused(t: t, s: s);
     meshedFrame(t: t, s: s, mode: "debug");
     unpainted(t: t, s: s);
     Ran builtRelease = s.buildToPlay(game: "meshed", name: "release", release: true);
@@ -356,6 +364,36 @@ unsafe fn void meshedTests(ref Tally t, ref Setup s) {
 }
 
 // Where the start and the run after it read what the world starts with, written over before a run and put back.
+// What the build writes for a game whose records name a texture (rendering.md § Decided, 2026-12-30, questions 61 and 62):
+// a store of them, each handed to the platform as it loads and let go, and what decodes a picture.
+unsafe fn void texturedText(ref Tally t, ref Setup s, const ref string world, const ref string passes) {
+    t.verdict(name: "meshed: the world keeps a store of textures for the `Material` that names one, each read by its own kind and handed over as it loads",
+              why: world.contains(substring: "reads_Texture: KindReads.of(reader: new ReadsItself::<Texture>.make(), into: this.landed_Texture.open())")
+                   && world.contains(substring: "AssetLifetime<Texture> texture_lifetime = AssetLifetime::<Texture>.make(keepsAll: false);")
+                   && world.contains(substring: "this.texture_lifetime.mayDraw(slot: prefab.material.colorTexture.slot());")
+                   && passes.contains(substring: "w.texture_lifetime.list(store: w.store_Texture, loading: w.loading, into: into);") ? "" : "it is not so");
+    string loader = read(path: s.fixture(at: "meshed/src/meshed.generated.kama"));
+    t.verdict(name: "meshed: the platform is handed what decodes its pictures, on the game's background threads",
+              why: loader.contains(substring: "new DecodedPictures.make(threads: content.backgroundThreads())")
+                   && loader.contains(substring: "platform.picturesThrough(pictures: give pictures);") ? "" : "it is not");
+}
+
+// A file a `Material` names that is no texture, refused by the build in the words every `Asset` field's is.
+unsafe fn void textureRefused(ref Tally t, ref Setup s) {
+    string own = read(path: meshedPrefabs(s: s));
+    write(path: meshedPrefabs(s: s), text: own.replace(old: "\"colorTexture\": \"models/look.png\"", with: "\"colorTexture\": \"models/split.bin\""));
+    Ran other = s.kyoten(command: "generate", game: "meshed", more: none());
+    write(path: meshedPrefabs(s: s), text: own.replace(old: "\"colorTexture\": \"models/look.png\"", with: "\"colorTexture\": \"models/lost.png\""));
+    Ran lost = s.kyoten(command: "generate", game: "meshed", more: none());
+    write(path: meshedPrefabs(s: s), text: own);
+    Ran again = s.kyoten(command: "generate", game: "meshed", more: none());
+    ranAs(t: t, name: "meshed: a `Material`'s texture of a file no texture is, is refused", r: other, want: 1,
+          says: "`Material`: `colorTexture` names `models/split.bin`, which its kind `kyoten::frame::Texture` does not read: it reads `png jpg jpeg ktx2`");
+    ranAs(t: t, name: "meshed: and one no content folder holds", r: lost, want: 1,
+          says: "`Material`: `colorTexture` names `models/lost.png`, which no content folder holds as a file");
+    ranAs(t: t, name: "meshed: its own records generate again", r: again, want: 0, says: "");
+}
+
 fn string meshedApp(const ref Setup s) { return s.fixture(at: "meshed/content/app.records.json"); }
 fn string meshedPrefabs(const ref Setup s) { return s.fixture(at: "meshed/content/meshed.records.json"); }
 
@@ -570,9 +608,11 @@ unsafe fn void meshedFrame(ref Tally t, ref Setup s, const ref string mode) {
     heldMeshed(t: t, leg: "natively, ${mode}", frame: frame);
 }
 
-// meshed's frame at `frame`, held on any leg: the barrel's silhouette, and the crate in its file's wood.
+// meshed's frame at `frame`, held on any leg: the barrel's silhouette, the crate in its file's wood, and the panel to their
+// right in a record's texture.
 fn void heldMeshed(ref Tally t, const ref string leg, const ref string frame) {
-    Silhouette seen = silhouetteAt(path: frame);
+    heldPanel(t: t, leg: leg, frame: frame);
+    Silhouette seen = silhouetteIn(path: frame, from: 0, to: 60);
     int64 shown = seen.shown;
     int64 across = seen.across();
     int64 tall = seen.tall();
@@ -582,7 +622,7 @@ fn void heldMeshed(ref Tally t, const ref string leg, const ref string frame) {
                    ? "" : "${shown} pixels shown, ${across} across and ${tall} tall, ${magenta} magenta");
     // The crate's front, a square as wide as the two are, at the foot of what is drawn, painted with look.png: a quarter
     // white, which leaves the wood, a quarter red to its right, and green and blue below them.
-    DynamicArray<Patch> front = quartersAt(path: frame, left: seen.left, top: seen.bottom + 1 - across, side: across);
+    DynamicArray<Patch> front = cellsAt(path: frame, left: seen.left, top: seen.bottom + 1 - across, side: across, columns: 2);
     if (front.length() != 4) {
         t.verdict(name: "meshed: ${leg}: the .gltf's crate is drawn in its file's wood, its buffer handed in with it", why: "no crate is drawn");
         return;
@@ -598,6 +638,27 @@ fn void heldMeshed(ref Tally t, const ref string leg, const ref string frame) {
               why: painted ? "" : is);
 }
 
+// The panel, a built-in box a metre a side whose left side shows beside its front, so its front is a square as wide as it is
+// tall at the right of what is drawn: look.png twice across, upright, white and red above green and blue, each time.
+fn void heldPanel(ref Tally t, const ref string leg, const ref string frame) {
+    Silhouette seen = silhouetteIn(path: frame, from: 60, to: 100);
+    int64 side = seen.tall();
+    DynamicArray<Patch> front = cellsAt(path: frame, left: seen.right + 1 - side, top: seen.top, side: side, columns: 4);
+    if (front.length() != 8) { t.verdict(name: "meshed: ${leg}: a built-in shape is painted with a record's texture", why: "no panel is drawn"); return; }
+    bool upright = true;
+    for (isize i = 0; i < 4; i = i + 2) {
+        Patch white = front[i];
+        Patch red = front[i + 1];
+        Patch green = front[i + 4];
+        Patch blue = front[i + 5];
+        upright = upright && white.red > 120 && white.green > 120 && white.blue > 120
+            && red.red > red.green + 40 && red.red > red.blue + 40 && green.green > green.red + 40 && green.green > green.blue + 40
+            && blue.blue > blue.red + 40 && blue.blue > blue.green + 40;
+    }
+    t.verdict(name: "meshed: ${leg}: a built-in shape is painted with a record's texture, upright and tiled as the record says",
+              why: upright && seen.magenta == 0 ? "" : colours(front: front));
+}
+
 fn bool wooden(Patch p) { return p.red >= p.green + 15 && p.green >= p.blue + 15 && p.green * 2 >= p.red; }
 
 fn string colours(const ref DynamicArray<Patch> front) {
@@ -607,7 +668,8 @@ fn string colours(const ref DynamicArray<Patch> front) {
 }
 
 // A picture that does not decode (rendering.md § Decided, 2026-12-30, question 61), found as it is drawn: said once, with
-// its file, and the mesh it paints drawn in its material's own wood. Its bytes are zeroed past its header, then put back.
+// its file, and the mesh it paints drawn in its material's own wood. Its bytes are zeroed past its header and hashed again,
+// as a developer's own edit is, then put back.
 unsafe fn void unpainted(ref Tally t, ref Setup s) {
     string png = s.fixture(at: "meshed/content/models/look.png");
     Result<DynamicArray<uint8>, IoError> was = readFile(path: png);
@@ -616,8 +678,11 @@ unsafe fn void unpainted(ref Tally t, ref Setup s) {
     // past the signature, the header's chunk and the data's length and name, 41 bytes
     for (isize i = 41; i < spoiled.length() - 16; i = i + 1) { spoiled[i] = 0; }
     Result<isize, IoError> wrote = writeFile(path: png, bytes: spoiled);
+    Ran hashed = s.kyoten(command: "generate", game: "meshed", more: none());
     Ran run = s.play(game: "meshed", name: "debug", options: framed(s: s, frame: "unpainted", steps: 3));
     Result<isize, IoError> restored = writeFile(path: png, bytes: own);
+    Ran hashedBack = s.kyoten(command: "generate", game: "meshed", more: none());
+    ranAs(t: t, name: "meshed: a picture spoiled past its header is hashed as any file is, the build decoding none", r: hashed, want: 0, says: "1 hashed");
     string line = "kyoten: content/models/split.gltf: its picture ";
     ranAs(t: t, name: "meshed: a model whose picture does not decode is drawn all the same, the picture said with its file",
           r: run, want: 0, says: line);
@@ -625,11 +690,16 @@ unsafe fn void unpainted(ref Tally t, ref Setup s) {
     foreach (string l in run.said().split(separator: "\n")) { if (l.startsWith(prefix: line)) { times = times + 1; } }
     t.verdict(name: "meshed: and once, whatever draws it, however many frames are drawn", why: times == 1 && !run.says(what: "@kama/graphics:") ? "" : run.said());
     string frame = s.fixture(at: "meshed/out/frames/unpainted.png");
-    Silhouette seen = silhouetteAt(path: frame);
-    DynamicArray<Patch> front = quartersAt(path: frame, left: seen.left, top: seen.bottom + 1 - seen.across(), side: seen.across());
+    Silhouette seen = silhouetteIn(path: frame, from: 0, to: 60);
+    DynamicArray<Patch> front = cellsAt(path: frame, left: seen.left, top: seen.bottom + 1 - seen.across(), side: seen.across(), columns: 2);
     bool bare = front.length() == 4;
     foreach (const ref Patch p in front.iterConst()) { if (!wooden(p: p)) { bare = false; } }
     t.verdict(name: "meshed: and what it paints is drawn in its material's own numbers", why: bare ? "" : colours(front: front));
+    isize alone = 0;
+    foreach (string l in run.said().split(separator: "\n")) {
+        if (l.startsWith(prefix: "kyoten: content/models/look.png: it does not decode, so it is drawn white: ")) { alone = alone + 1; }
+    }
+    t.verdict(name: "meshed: a record's texture that does not decode is said with its own file, once each way it is read", why: alone == 2 ? "" : run.said());
 }
 
 // meshed on the page in `browser`, debug or release (content-delivery-tool.md § Decided, 2026-12-26, question 50):

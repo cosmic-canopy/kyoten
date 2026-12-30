@@ -6,7 +6,7 @@
 import { std::collections::DynamicArray, std::fs::readFile, std::io::IoError,
          image::Image, image::ImageError, image::PixelFormat, image::DecodeOptions, image::png::decode as pngDecode };
 
-export { FrameSeen, frameAt, framesApart, Tint, tintAt, Silhouette, silhouetteAt, Patch, quartersAt };
+export { FrameSeen, frameAt, framesApart, Tint, tintAt, Silhouette, silhouetteAt, silhouetteIn, Patch, cellsAt };
 
 type value FrameSeen {
     public bool read = false;
@@ -136,6 +136,11 @@ type value Tint {
     // The blue pixels' middle, its column from the left and its row from the top; 0 where the frame has none.
     public int64 blueX = 0;
     public int64 blueY = 0;
+    // How many of the blue pixels, and of the green, differ by more than 12 in light, red, green and blue summed, from
+    // the one above, blue or green too: none on a flat colour, and many where a texture is drawn (rendering.md § Decided,
+    // 2026-12-30).
+    public int64 blueLines = 0;
+    public int64 greenLines = 0;
 
     public ctor none() { }
 
@@ -148,6 +153,9 @@ type value Tint {
         if (this.width * this.height == 0) { return 0; }
         return this.green * 10000 / (this.width * this.height);
     }
+    // The share of the blue pixels, and of the green, that differ from the one above, in hundredths of a percent.
+    public const fn int64 blueLineBasisPoints() { return this.blue == 0 ? 0 : this.blueLines * 10000 / this.blue; }
+    public const fn int64 greenLineBasisPoints() { return this.green == 0 ? 0 : this.greenLines * 10000 / this.green; }
     // The share of the frame that is wood, and red, in hundredths of a percent.
     public const fn int64 woodBasisPoints() {
         if (this.width * this.height == 0) { return 0; }
@@ -179,11 +187,17 @@ type value Silhouette {
 }
 
 // The PNG at `path` read back and outlined; `read` false when it is missing or not a PNG.
-fn Silhouette silhouetteAt(const ref string path) {
+fn Silhouette silhouetteAt(const ref string path) { return silhouetteIn(path: path, from: 0, to: 100); }
+
+// The same of what lies between two columns alone, each in hundredths of the frame's width.
+fn Silhouette silhouetteIn(const ref string path, int64 from, int64 to) {
     Silhouette seen = Silhouette.none();
     Optional<Image> img = rgbaAt(path: path);
     match (give img) {
-        case Some(value: eight): { outlined(img: eight, seen: seen); }
+        case Some(value: eight): {
+            int64 width = cast<int64>(eight.width());
+            outlined(img: eight, first: width * from / 100, end: width * to / 100, seen: seen);
+        }
         case None: { }
     };
     return seen;
@@ -192,10 +206,13 @@ fn Silhouette silhouetteAt(const ref string path) {
 fn int64 gap(int64 a, int64 b) { return a > b ? a - b : b - a; }
 
 // The missing magenta, an unlit (1, 0, 1) that the view's tone mapping draws as about (201, 117, 202), a mesh of no
-// `Material` drawn so (question 42): red and blue alike, each well above green.
-fn bool missingMagenta(int64 r, int64 g, int64 b) { return r >= g + 50 && b >= g + 50 && gap(a: r, b: b) <= 40; }
+// `Material` drawn so (question 42): red and blue alike, each well above green, and as bright wherever it is, which tells
+// it from a texture's red blending into its blue, 105 at most in `meshed`.
+fn bool missingMagenta(int64 r, int64 g, int64 b) {
+    return r >= g + 50 && b >= g + 50 && gap(a: r, b: b) <= 40 && r >= 150 && b >= 150;
+}
 
-fn void outlined(const ref Image img, ref Silhouette seen) {
+fn void outlined(const ref Image img, int64 first, int64 end, ref Silhouette seen) {
     seen.read = true;
     int64 width = cast<int64>(img.width());
     if (width == 0) { return; }
@@ -212,10 +229,11 @@ fn void outlined(const ref Image img, ref Silhouette seen) {
             int64 r = cast<int64>(px[i]);
             int64 g = cast<int64>(px[i + 1]);
             int64 b = cast<int64>(px[i + 2]);
+            int64 x = at % width;
+            if (x < first || x >= end) { i = i + 4; at = at + 1; continue; }
             if (missingMagenta(r: r, g: g, b: b)) { seen.magenta = seen.magenta + 1; }
             if (gap(a: r, b: r0) > 24 || gap(a: g, b: g0) > 24 || gap(a: b, b: b0) > 24) {
                 seen.shown = seen.shown + 1;
-                int64 x = at % width;
                 int64 y = at / width;
                 if (x < seen.left) { seen.left = x; }
                 if (x > seen.right) { seen.right = x; }
@@ -239,19 +257,22 @@ type value Patch {
     public const fn int64 light() { return this.red + this.green + this.blue; }
 }
 
-// The PNG at `path` read back, and the middle of each quarter of the square `side` pixels a side whose top left corner is
-// at `left` and `top`: above, left and right, then below; empty when it is missing, not a PNG or does not hold the square.
-fn DynamicArray<Patch> quartersAt(const ref string path, int64 left, int64 top, int64 side) {
+// The PNG at `path` read back, and the middle of each cell of the square `side` pixels a side whose top left corner is at
+// `left` and `top`, cut `columns` across and in two down: a row's from the left, the upper row first; empty when it is
+// missing, not a PNG or does not hold the square.
+fn DynamicArray<Patch> cellsAt(const ref string path, int64 left, int64 top, int64 side, int64 columns) {
     DynamicArray<Patch> seen = DynamicArray.empty();
     Optional<Image> img = rgbaAt(path: path);
     match (give img) {
         case Some(value: eight): {
             int64 width = cast<int64>(eight.width());
             if (left < 0 || top < 0 || side < 16 || left + side > width || top + side > cast<int64>(eight.height())) { return seen; }
-            int64 quarter = side / 2;
-            for (int64 q = 0; q < 4; q = q + 1) {
-                seen.add(item: patchOf(img: eight, left: left + (q % 2) * quarter + quarter / 4, top: top + (q / 2) * quarter + quarter / 4,
-                                       side: quarter / 2));
+            int64 wide = side / columns;
+            int64 tall = side / 2;
+            int64 middle = wide / 2;
+            for (int64 c = 0; c < columns * 2; c = c + 1) {
+                seen.add(item: patchOf(img: eight, left: left + (c % columns) * wide + wide / 4, top: top + (c / columns) * tall + (tall - middle) / 2,
+                                       side: middle));
             }
         }
         case None: { }
@@ -289,6 +310,9 @@ fn Tint tintAt(const ref string path) {
     return seen;
 }
 
+fn bool isBlue(int64 r, int64 g, int64 b) { return b >= r + 40 && b >= g + 40; }
+fn bool isGreen(int64 r, int64 g, int64 b) { return g >= r + 40 && g >= b + 40; }
+
 fn void tinted(const ref Image img, ref Tint seen) {
     seen.read = true;
     seen.width = cast<int64>(img.width());
@@ -303,12 +327,28 @@ fn void tinted(const ref Image img, ref Tint seen) {
             int64 r = cast<int64>(px[i]);
             int64 g = cast<int64>(px[i + 1]);
             int64 b = cast<int64>(px[i + 2]);
-            if (b >= r + 40 && b >= g + 40) {
+            bool lined = false;
+            bool blueAbove = false;
+            bool greenAbove = false;
+            if (at >= seen.width) {
+                isize above = i - cast<isize>(seen.width) * 4;
+                int64 ar = cast<int64>(px[above]);
+                int64 ag = cast<int64>(px[above + 1]);
+                int64 ab = cast<int64>(px[above + 2]);
+                lined = gap(a: r + g + b, b: ar + ag + ab) > 12;
+                blueAbove = isBlue(r: ar, g: ag, b: ab);
+                greenAbove = isGreen(r: ar, g: ag, b: ab);
+            }
+            if (isBlue(r: r, g: g, b: b)) {
                 seen.blue = seen.blue + 1;
+                if (lined && blueAbove) { seen.blueLines = seen.blueLines + 1; }
                 columns = columns + at % seen.width;
                 rows = rows + at / seen.width;
             }
-            if (g >= r + 40 && g >= b + 40) { seen.green = seen.green + 1; }
+            if (isGreen(r: r, g: g, b: b)) {
+                seen.green = seen.green + 1;
+                if (lined && greenAbove) { seen.greenLines = seen.greenLines + 1; }
+            }
             if (r >= g + 15 && g >= b + 15 && g * 2 >= r && b * 10 >= g * 3) { seen.wood = seen.wood + 1; }
             if (r >= 60 && r >= g * 3 && r >= b * 3) { seen.red = seen.red + 1; }
             if (missingMagenta(r: r, g: g, b: b)) { seen.magenta = seen.magenta + 1; }

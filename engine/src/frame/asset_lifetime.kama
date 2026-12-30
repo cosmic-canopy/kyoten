@@ -1,0 +1,210 @@
+// kyoten::frame::AssetLifetime<K> — how long the world holds each file of a kind the platform draws, a model's vertices and
+// triangles or a texture's file, and when it hands it over (content-delivery-tool.md § Decided, 2026-12-27, question 52,
+// (A), KYR-94; a texture since rendering.md § Decided, 2026-12-30, question 62).
+//
+// - **A file is held whole while a placed tree waits for it.** An add hook reads a mesh's vertices as its row is made, as
+//   physics makes a collider's shape, so once each tree needing the file has appeared or failed, every shape the records
+//   ask for is made.
+// - **It is then handed to the platform, moved and not copied,** what is `leftOf` it in its place in the store, a model's
+//   names: where a drawn mesh names it (`namedBy`), or where something may draw it (`mayDraw`), a placed entity's `Mesh`
+//   or `Material` or an `Asset<K>` field naming it, so it is there when it is first drawn. While a tree still waits, one
+//   already drawn is handed over as a copy, and the world's own let go once none waits.
+// - **One only a `Collider` names is never handed over:** its vertices are let go the same way.
+// - **A game whose own code reads the kind keeps each whole** (`keepsAll`), a processor or an add hook taking
+//   `const ref Assets<K>`: the platform is handed a copy, and the build says what reads them.
+// - **One the platform lacks is handed over again** (`lacks`): it says which, having lost its device or being drawn
+//   one for the first time, and it is handed over from the store where that holds it whole, else its file is read again
+//   (`takeAgain`), what names it drawing nothing until it is in. One whose second read was refused is not asked for again
+//   until a whole list names it.
+// - **It costs a lookup a file a drawn mesh listed names,** by the file's slot, and nothing for one settled.
+
+import { std::collections::DynamicArray, std::memory::replace, Asset, AssetKind, Assets, Loading, RenderFrame };
+
+export { AssetLifetime, HandedKind };
+
+// A kind whose files the world hands to the platform and does not keep.
+type contract HandedKind<T is This> for resource implements AssetKind<T> {
+    // What is kept in the store in the place of one handed over or let go.
+    ctor leftOf(const ref T source);
+    // `file` added to `into` for the platform to take, at its file's slot.
+    static fn void handOver(T file, uint32 slot, ref RenderFrame into);
+    // Adds to `slots` each file of the kind that the drawn mesh at `index` of `list` names.
+    static fn void namedBy(const ref RenderFrame list, isize index, ref DynamicArray<uint32> slots);
+}
+
+// One file as the world knows it, by its slot.
+type value FileState {
+    // Whether the store holds it whole.
+    public bool whole = false;
+    // Whether the platform was handed it, and has not said it lacks it.
+    public bool handed = false;
+    // Whether something placed may draw it, and whether a drawn mesh names it and the platform is still to be handed it.
+    public bool ahead = false;
+    public bool wanted = false;
+    // Whether its file was asked for again and has not come back, and whether that read was refused.
+    public bool again = false;
+    public bool refused = false;
+
+    public default ctor make() { }
+}
+
+type resource AssetLifetime<K: HandedKind<K> + Copyable<K>> {
+    bool keeps = false;
+    DynamicArray<FileState> states = DynamicArray.empty();
+    // The slots of the files wanted, and of those held whole that may be let go, each once.
+    DynamicArray<uint32> wantedSlots = DynamicArray.empty();
+    DynamicArray<uint32> wholeSlots = DynamicArray.empty();
+    DynamicArray<uint32> againSlots = DynamicArray.empty();
+    // The slots one drawn mesh names, emptied for the next.
+    DynamicArray<uint32> namedSlots = DynamicArray.empty();
+
+    // `keepsAll` where the game's own code reads the kind, so each file is kept whole.
+    public ctor make(bool keepsAll) { this.keeps = keepsAll; }
+
+    // Something placed may draw the file at `slot`, so the platform is handed it once nothing needs it whole, drawn by
+    // then or not. A handle that names no file is none.
+    public fn void mayDraw(uint32 slot) { if (this.known(slot: slot)) { this.states[cast<isize>(slot)].ahead = true; } }
+
+    // The extract's, once every drawn mesh is in `into`: each file a mesh of the list names, and each the platform said
+    // it lacks, added to the list where `store` holds it whole, and each that nothing needs whole any more let go.
+    public fn void list(ref Assets<K> store, const ref Loading loading, ref RenderFrame into) {
+        this.takeIn(arrived: store.takeArrived());
+        if (into.whole()) { this.askRefusedAgain(); }
+        isize i = 0;
+        while (i < into.meshCount()) {
+            this.namedSlots.clear();
+            K::namedBy(list: into, index: i, slots: ref this.namedSlots);
+            isize n = 0;
+            while (n < this.namedSlots.length()) {
+                this.want(slot: this.namedSlots[n]);
+                n = n + 1;
+            }
+            i = i + 1;
+        }
+        this.handOver(store: store, loading: loading, into: into);
+        if (!this.keeps) { this.letGo(store: store, loading: loading, into: into); }
+    }
+
+    // The platform lacks the file at `slot`, which a mesh it drew names: handed over again by the next list. One it was
+    // never handed is another kind's, or already waits to be.
+    public fn void lacks(uint32 slot) {
+        if (!this.known(slot: slot) || !this.states[cast<isize>(slot)].handed) { return; }
+        this.states[cast<isize>(slot)].handed = false;
+        this.want(slot: slot);
+    }
+
+    // The file at `slot` refused: one asked for again is not asked for until a whole list names it.
+    public fn void refused(uint32 slot) {
+        if (!this.known(slot: slot)) { return; }
+        isize at = cast<isize>(slot);
+        if (!this.states[at].again) { return; }
+        this.states[at].again = false;
+        this.states[at].refused = true;
+    }
+
+    // The slots of the files to read again since this was last asked, each once.
+    public fn DynamicArray<uint32> takeAgain() {
+        DynamicArray<uint32> none = DynamicArray.empty();
+        return replace(place: ref this.againSlots, with: give none);
+    }
+
+    // Whether the game's own code reads the kind, so each file is kept whole.
+    public const fn bool keepsAll() { return this.keeps; }
+
+    // Whether `slot` names a file and is one this knows; the table grown to hold it.
+    fn bool known(uint32 slot) {
+        if (slot == Asset::<K>::noneSlot) { return false; }
+        while (this.states.length() <= cast<isize>(slot)) { this.states.add(item: FileState.default()); }
+        return true;
+    }
+
+    fn void want(uint32 slot) {
+        if (!this.known(slot: slot)) { return; }
+        isize at = cast<isize>(slot);
+        if (this.states[at].handed || this.states[at].wanted) { return; }
+        this.states[at].wanted = true;
+        this.wantedSlots.add(item: slot);
+    }
+
+    // The files the store took in since the last list: each whole, one read again to be handed over anew.
+    fn void takeIn(DynamicArray<uint32> arrived) {
+        foreach (uint32 slot in arrived) {
+            if (!this.known(slot: slot)) { continue; }
+            isize at = cast<isize>(slot);
+            if (!this.states[at].whole) { this.wholeSlots.add(item: slot); }
+            this.states[at].whole = true;
+            this.states[at].again = false;
+            this.states[at].refused = false;
+            if (this.states[at].handed) {
+                this.states[at].handed = false;
+                this.want(slot: slot);
+            }
+            // Kept whole for the run, it is never let go, so one that may be drawn is handed over now.
+            if (this.keeps && this.states[at].ahead) { this.want(slot: slot); }
+        }
+    }
+
+    fn void askRefusedAgain() {
+        isize i = 0;
+        while (i < this.states.length()) {
+            this.states[i].refused = false;
+            i = i + 1;
+        }
+    }
+
+    // Each file wanted added to `into`: moved out of the store where nothing needs it whole any more, else a copy. One
+    // the store holds only what is left of is asked for again, and one not in yet waits.
+    fn void handOver(ref Assets<K> store, const ref Loading loading, ref RenderFrame into) {
+        if (this.wantedSlots.length() == 0) { return; }
+        DynamicArray<uint32> none = DynamicArray.empty();
+        DynamicArray<uint32> now = replace(place: ref this.wantedSlots, with: give none);
+        foreach (uint32 slot in now) {
+            isize at = cast<isize>(slot);
+            Asset<K> asset = Asset::<K>.at(slot: slot);
+            if (this.states[at].whole) {
+                if (this.keeps || loading.waitsFor(slot: slot)) {
+                    K::handOver(file: copy store.getRef(asset: asset), slot: slot, into: ref into);
+                } else {
+                    K::handOver(file: this.taken(store: store, slot: slot), slot: slot, into: ref into);
+                }
+                this.states[at].handed = true;
+                this.states[at].wanted = false;
+                continue;
+            }
+            this.wantedSlots.add(item: slot);
+            if (store.has(asset: asset) && !this.states[at].again && !this.states[at].refused) {
+                this.states[at].again = true;
+                this.againSlots.add(item: slot);
+            }
+        }
+    }
+
+    // Each file held whole that no tree waits for let go, what is left of it kept: handed over in `into` where something may draw
+    // it and the platform was not handed it. One wanted was handed over first.
+    fn void letGo(ref Assets<K> store, const ref Loading loading, ref RenderFrame into) {
+        if (this.wholeSlots.length() == 0) { return; }
+        DynamicArray<uint32> none = DynamicArray.empty();
+        DynamicArray<uint32> now = replace(place: ref this.wholeSlots, with: give none);
+        foreach (uint32 slot in now) {
+            isize at = cast<isize>(slot);
+            if (!this.states[at].whole) { continue; }
+            if (loading.waitsFor(slot: slot)) {
+                this.wholeSlots.add(item: slot);
+                continue;
+            }
+            if (this.states[at].ahead && !this.states[at].handed) {
+                K::handOver(file: this.taken(store: store, slot: slot), slot: slot, into: ref into);
+                this.states[at].handed = true;
+                continue;
+            }
+            K gone = this.taken(store: store, slot: slot);
+        }
+    }
+
+    // The file at `slot` taken out of `store`, what is left of it in its place.
+    fn K taken(ref Assets<K> store, uint32 slot) {
+        Asset<K> asset = Asset::<K>.at(slot: slot);
+        this.states[cast<isize>(slot)].whole = false;
+        return store.exchange(asset: asset, with: K.leftOf(source: store.getRef(asset: asset)));
+    }
+}

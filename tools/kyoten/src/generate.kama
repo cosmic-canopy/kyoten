@@ -23,7 +23,7 @@ import { core::println, core::eprintln, std::collections::DynamicArray, std::io:
          worldKama, tablesFile, passesFile, worldFile, generatedFiles, checkHeaders, checkFence, checkFlags, checkBehindBackends, writeIfChanged, removeFile, checkZones, loaderKama, loaderFile,
          actionListLines, viewNameLines, worldFieldsOf, moduleOfPath, Component, std::collections::SortedMap, childOf,
          collisionListing, AssetSources, NamedFiles, Manifests, ModelFiles, assetSources, checkAssets, makeManifests, writeManifests,
-         checkMeshSources, checkColliders, drawModels, readersOf, listed, checkSounds, checkSoundNames, refuseWorldSounds, nameSounds,
+         checkMeshSources, checkColliders, drawModels, keepStore, texturePath, handedKinds, readersOf, listed, checkSounds, checkSoundNames, refuseWorldSounds, nameSounds,
          soundFlags, BuildParts, PartHolders, readPlacedModels, readFirstScene, partHolders, tableRows, TableRows, familyFile, familySubject,
          kyoten::content::Content, kyoten::content::Placement, kyoten::content::LoadRefusals, kyoten::content::PlacedParts,
          kyoten::content::subjectOf };
@@ -143,6 +143,10 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game, bool list, ref B
         // A `Mesh` drawing a model's mesh, or a `Collider` made from one, has the world keep a store of models
         // (content-delivery-tool.md § Decided, 2026-12-23, question 41); a game naming none reads none.
         if (named.drawsModels()) { drawModels(s: schedule, idx: idx, file: named.firstModelFile(), no: no); }
+        // A record that names a texture has it keep a store of them (rendering.md § Decided, 2026-12-30, question 62); any other
+        // game carries no code that decodes a picture.
+        string paintedIn = named.firstOf(kind: texturePath());
+        if (!paintedIn.isEmpty()) { keepStore(s: schedule, idx: idx, kind: texturePath(), file: paintedIn, no: no); }
         // A game whose records describe a sound has the world keep a store of sound files and its `run` play them (audio.md
         // § Decided, 2026-12-28); any other carries no audio code.
         if (!soundsIn.isEmpty()) { nameSounds(s: schedule, idx: idx, file: soundsIn, no: no); }
@@ -233,12 +237,12 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game, bool list, ref B
              + "(the loader) and its tables, passes and world");
     // What keeps every model whole for the whole run, which costs its memory (content-delivery-tool.md § Decided,
     // 2026-12-27, question 52): said on every build, since a processor added months ago may be why.
-    if (schedule.stores().contains(item: "kyoten::frame::Model")) {
-        DynamicArray<string> readers = readersOf(families: families, s: schedule, kind: "kyoten::frame::Model");
-        if (readers.length() > 0) {
-            string who = listed(items: readers, plain: false);
-            println(s: "kyoten: every model's vertices and triangles are kept for the whole run, since the game's code reads them: ${who}");
-        }
+    foreach (const ref string kind in handedKinds(s: schedule).iterConst()) {
+        DynamicArray<string> readers = readersOf(families: families, s: schedule, kind: kind);
+        if (readers.length() == 0) { continue; }
+        string who = listed(items: readers, plain: false);
+        string what = kind == texturePath() ? "every texture's file is kept" : "every model's vertices and triangles are kept";
+        println(s: "kyoten: ${what} for the whole run, since the game's code reads them: ${who}");
     }
     if (list) { println(s: collisionListing(game: game, r: records, idx: idx, families: families)); }
     needs.kamaSaid = copy idx.kamaVersion();

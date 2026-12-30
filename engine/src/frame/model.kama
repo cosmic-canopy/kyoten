@@ -23,12 +23,12 @@
 //   and later navigation read one topology of triangles. A line strip or a line loop keeps its own, its indices the
 //   file's.
 // - **Its meshes' names outlive its vertices** (2026-12-27, question 52, (A)): once every placed tree waiting for its file is
-//   made and the platform holds what it draws, the world keeps `namesOf` it, each mesh with no primitive, and `namesOnly`
-//   says so, so nothing takes it for a model of empty meshes (`ModelLifetime`).
+//   made and the platform holds what it draws, the world keeps what is `leftOf` it, each mesh with no primitive, and `namesOnly`
+//   says so, so nothing takes it for a model of empty meshes (`AssetLifetime`).
 // - **A mesh is found by its name:** `meshAt` answers -1 for a name the file does not hold. The build refuses a record
 //   naming one, or one the file holds twice (question 35).
 
-import { AssetKind, Material, ModelMaps, ModelPicture, ModelTexture, std::collections::DynamicArray, std::memory::replace };
+import { HandedKind, Material, ModelMaps, ModelPicture, ModelTexture, RenderFrame, std::collections::DynamicArray, std::memory::replace };
 
 export { Model, ModelMesh, ModelPrimitive, ModelAttribute, ModelTopology };
 
@@ -155,7 +155,7 @@ type resource ModelMesh implements Sendable, Copyable<This>(bare: give) {
     }
 }
 
-type resource Model implements AssetKind<This>, Sendable, Copyable<This>(bare: give) {
+type resource Model implements HandedKind<This>, Sendable, Copyable<This>(bare: give) {
     DynamicArray<ModelMesh> meshList = DynamicArray.empty();
     DynamicArray<ModelPicture> pictureList = DynamicArray.empty();
     DynamicArray<ModelTexture> textureList = DynamicArray.empty();
@@ -179,11 +179,16 @@ type resource Model implements AssetKind<This>, Sendable, Copyable<This>(bare: g
     }
     // `source`'s meshes by name, in its order, with no primitive and no picture: what is left of a model whose vertices
     // were let go.
-    public ctor namesOf(const ref Model source) {
+    public ctor leftOf(const ref This source) {
         foreach (const ref ModelMesh m in source.meshList.iterConst()) {
             this.meshList.add(item: ModelMesh.of(name: copy m.name(), primitives: DynamicArray.empty()));
         }
         this.named = true;
+    }
+
+    public static fn void handOver(This file, uint32 slot, ref RenderFrame into) { into.addModel(slot: slot, model: give file); }
+    public static fn void namedBy(const ref RenderFrame list, isize index, ref DynamicArray<uint32> slots) {
+        slots.add(item: list.modelDrawnAt(index: index).slot());
     }
 
     // Whether its vertices were let go, its meshes' names alone left.

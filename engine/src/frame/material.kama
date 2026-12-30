@@ -9,12 +9,22 @@
 //
 // It offers what `@kama/graphics`' standard material draws, unlit, what its basic one draws, and the faces drawn, its
 // `side`, which both draw (content-delivery-tool.md § Decided, 2026-12-25, question 48). The first cut's
-// `texture`, `transparent` and `shader` (a WGSL asset) each join with the row that draws them (KYR-10, KYR-66).
+// `transparent` and `shader` (a WGSL asset) each join with the row that draws them (KYR-103, KYR-66).
+//
+// Its textures (rendering.md § Decided, 2026-12-30, questions 62 and 63), one a field, each a picture's path in a record:
+// `"Material": { "colorTexture": "textures/brick.png", "normalTexture": "textures/brick_normal.png" }`.
+// - **Each number beside a map multiplies it,** as three.js's and glTF's do. In a record, a number a map names and the
+//   record does not is as the map paints it: `roughness` and `metallic` are 1, and `emissive` white (`asPainted`).
+// - **Each reads its own channels:** the colour and the emissive red, green and blue, as sRGB colours; the normal its
+//   three, y up the picture, as glTF's; roughness the green, metallic the blue and occlusion the red, so three grey files
+//   do, and so does glTF's packed one named in all three.
+// - **All are laid alike:** `textureScale` 2 across and 2 down draws each twice each way, `textureOffset` moves it by a
+//   part of its size, from its top left corner, and `textureWrap` says what is past its edges.
 //
 // The frame tier's, beside `DrawnView`, since the frame-tier render list carries it as it is (step 9's kyoten half,
 // question 1).
 
-import { Color };
+import { Asset, Color, Texture, TextureFilter, TextureVector, TextureWrap, std::collections::DynamicArray };
 
 export { Material, Side };
 
@@ -40,7 +50,40 @@ type value Material implements Sendable {
     @field public bool unlit = false;
     // Which faces are drawn: the front alone by default, as glTF's and every peer's; `Double` for glTF's `doubleSided`.
     @field public Side side = Side::Front;
+    // What it is painted with, none by default.
+    @field public Asset<Texture> colorTexture = Asset::<Texture>.none();
+    @field public Asset<Texture> normalTexture = Asset::<Texture>.none();
+    @field public Asset<Texture> roughnessTexture = Asset::<Texture>.none();
+    @field public Asset<Texture> metallicTexture = Asset::<Texture>.none();
+    // Where the light around it is kept from reaching, as in a crack.
+    @field public Asset<Texture> occlusionTexture = Asset::<Texture>.none();
+    @field public Asset<Texture> emissiveTexture = Asset::<Texture>.none();
+    // How many times each is drawn across a surface and down it, and how far it is moved, in parts of its size.
+    @field public TextureVector textureScale = TextureVector.of(x: 1.0, y: 1.0);
+    @field public TextureVector textureOffset = TextureVector.zero();
+    @field public TextureWrap textureWrap = TextureWrap::Repeat;
+    // `Nearest` draws each texel as a square, for pixel art; drawn small, either blends between two mip levels.
+    @field public TextureFilter textureFilter = TextureFilter::Linear;
 
     // The lit default material: white, not metallic, roughness 0.5, giving off no light, its front faces drawn.
     public default ctor make() { }
+
+    // Whether it is painted with any texture it draws, an unlit one its colour's alone.
+    public const fn bool painted() {
+        Asset<Texture> none = Asset::<Texture>.none();
+        if (this.colorTexture != none) { return true; }
+        return !this.unlit && (this.normalTexture != none || this.roughnessTexture != none || this.metallicTexture != none
+                               || this.occlusionTexture != none || this.emissiveTexture != none);
+    }
+
+    // The slot of each texture it draws added to `slots`, one it leaves out as the handle that names no file.
+    public const fn void texturesInto(ref DynamicArray<uint32> slots) {
+        slots.add(item: this.colorTexture.slot());
+        if (this.unlit) { return; }
+        slots.add(item: this.normalTexture.slot());
+        slots.add(item: this.roughnessTexture.slot());
+        slots.add(item: this.metallicTexture.slot());
+        slots.add(item: this.occlusionTexture.slot());
+        slots.add(item: this.emissiveTexture.slot());
+    }
 }

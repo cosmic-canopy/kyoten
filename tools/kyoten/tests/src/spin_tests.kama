@@ -459,6 +459,23 @@ unsafe fn void spinTests(ref Tally t, ref Setup s) {
     write(path: bindingsFile, text: keptBindings);
     ranAs(t: t, name: "spin: native: a misspelled key in the game's bindings ends `run` with 1, refused at load", r: misspelt,
           want: 1, says: "kyoten: refused at load: the keyboard binding of `faster` names `Arrowup`, which is no keyboard control");
+    // A game whose records name no texture (rendering.md § Decided, 2026-12-30, questions 61 and 62) carries nothing that
+    // decodes a picture and holds no store of them, and a texture written since it was built, as a mod's records may
+    // write one, is refused at load, saying what to do.
+    string pictureless = read(path: s.fixture(at: "spin/src/spin.generated.kama"));
+    string storeless = read(path: worldFile);
+    check(t: t, name: "spin: a game whose records name no picture is handed nothing that decodes one, and holds no store of them",
+          ok: pictureless.contains(substring: "fn uint8 run()") && !pictureless.contains(substring: "DecodedPictures")
+              && !pictureless.contains(substring: "asPainted") && !storeless.contains(substring: "Texture") && !storeless.contains(substring: "AssetLifetime"),
+          why: "it names one");
+    string texturedText = keptBindings.replace(old: "\"Material\": { \"color\"", with: "\"Material\": { \"colorTexture\": \"textures/red.png\", \"color\"");
+    check(t: t, name: "spin: native: the fixture's `box` has a `Material`, for the texture to be written in", ok: texturedText != keptBindings,
+          why: "none in " + bindingsFile);
+    write(path: bindingsFile, text: texturedText);
+    Ran textured = s.play(game: "spin", name: "debug", options: runOptions());
+    write(path: bindingsFile, text: keptBindings);
+    ranAs(t: t, name: "spin: native: a texture written since the game was built is refused at load", r: textured, want: 1,
+          says: "kyoten: refused at load: content/cube.records.json: prefab `box`, `Material`: `colorTexture` names `textures/red.png`, a file of a kind this game reads none of, since none of its own records named one as it was built");
     // The `generated` module imports every prefab's components, the engine's `camera` and `sun` included in every game,
     // so a module its `importsOnly` lacks is refused by the tool, naming the entry to add, before kama refuses the
     // generated import. The manifest is read, changed for the one run and written back.
@@ -473,6 +490,31 @@ unsafe fn void spinTests(ref Tally t, ref Setup s) {
     write(path: manifestFile, text: keptManifest);
     ranAs(t: t, name: "spin: a module the `generated` module's `importsOnly` lacks, which a prefab's component comes from, is refused, naming the entry to add",
           r: unlisted, want: 1, says: "comes from `kyoten::frame`, which it does not list: add \"kyoten::frame\" to the `generated` module's `importsOnly`");
+    // Built again with that texture there, a game that places no model holds a store of textures alone, and is handed what
+    // decodes them, its manifest packing the files' manifests as any game's that names files does. The build decodes none,
+    // so any bytes do.
+    string redPicture = s.fixture(at: "spin/content/textures/red.png");
+    write(path: redPicture, text: "a picture");
+    write(path: manifestFile, text: keptManifest.replace(old: "[\"content@/spin/content\"]",
+                                                         with: "[\"content@/spin/content\", \"out/kyoten/assets@/kyoten/assets\"]"));
+    write(path: bindingsFile, text: texturedText);
+    Ran repainted = s.kyoten(command: "generate", game: "spin", more: none());
+    string pictured = read(path: s.fixture(at: "spin/src/spin.generated.kama"));
+    string stored = read(path: worldFile);
+    write(path: bindingsFile, text: keptBindings);
+    write(path: manifestFile, text: keptManifest);
+    eraseDir(path: s.fixture(at: "spin/content/textures"));
+    Ran plainAgain = s.kyoten(command: "generate", game: "spin", more: none());
+    ranAs(t: t, name: "spin: a game that names a texture and no model generates", r: repainted, want: 0, says: "1 asset file named");
+    check(t: t, name: "spin: and holds a store of textures and none of models, handing each over and reading again what the platform lacks",
+          ok: stored.contains(substring: "AssetLifetime<Texture> texture_lifetime") && !stored.contains(substring: "model_lifetime")
+              && stored.contains(substring: "public fn void lacks(uint32 slot) { this.texture_lifetime.lacks(slot: slot); }")
+              && stored.contains(substring: "this.texture_lifetime.takeAgain();") && stored.contains(substring: "this.texture_lifetime.refused(slot: slot);"),
+          why: "it does not");
+    check(t: t, name: "spin: and is handed what decodes them, and draws each number no record writes as painted",
+          ok: pictured.contains(substring: "new DecodedPictures.make(threads: content.backgroundThreads())")
+              && pictured.contains(substring: "= asPainted(laid: "), why: "it is not");
+    ranAs(t: t, name: "spin: its own records generate again", r: plainAgain, want: 0, says: "");
     // A game's prefab of an engine prefab's name lays its values over the engine's, as a higher content layer does, and
     // drops none of its components, since a family is the build's: a `null` there is refused, pointing to a variant; its
     // `from` is the one the prefab starts from, as the loader takes the highest layer's, and the file a refusal names;

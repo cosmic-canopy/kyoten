@@ -38,6 +38,11 @@
 //   model's; one with no map is shared by its numbers, as an entity's own `Material` is, which has none. Handed no
 //   `Pictures`, a drawing draws a model's materials in their numbers alone. What `Pictures` has to say, a picture that
 //   does not decode, is said to each list applied.
+// - **A record's `Material` painted with textures** (question 62): each file the list carries handed to `Pictures`, and
+//   the material painted with what it makes of them. While one it names is not there, said back to the list, a mesh
+//   drawn in it draws nothing, as one of a model that has not arrived, and is drawn once it is; and one arrived again
+//   paints each material naming it anew. Every surface's texture coordinates start at a picture's top left corner, as
+//   glTF's do, so a built-in shape's are turned over from three.js's, and one texture lies alike on either.
 // - **Each camera's view** comes back as its `DrawnView` once a render has drawn it: where it sits, its drawn size, its
 //   camera's pose, and the inverse of the projection it drew with. Into a target, the same answer is laid out with
 //   nothing drawn (`laidOutViews`, rendering.md § Decided, 2026-12-12), as the library's `Renderer::layout` says it.
@@ -58,7 +63,7 @@ import { std::collections::DynamicArray, std::memory::Shared, std::math::F32Vec2
          graphics::Material as LibraryMaterial, graphics::MeshStandardMaterial, graphics::MeshBasicMaterial, graphics::Color,
          graphics::Background,
          graphics::ToneMapping, graphics::RenderTarget, graphics::Renderer, graphics::Side, graphics::Texture,
-         kyoten::frame::ModelMaps, std::memory::Owned, Pictures };
+         kyoten::frame::ModelMaps, kyoten::frame::Texture as TextureFile, kyoten::frame::TextureVector, std::memory::Owned, Pictures };
 
 export { Drawing, drawnViewOf, poseMatrix, placeMatrix, cellOf, libraryColor };
 
@@ -120,6 +125,13 @@ type resource KeptMesh {
         };
     }
     public const fn const ref Instance drawn(isize part) { return this.instances[part]; }
+    // What it draws and in what as it was last listed, for it to be made again; its place is `worldMatrix` and `placedIn`.
+    public const fn DrawnMesh listedAgain() {
+        Mesh mesh = Mesh.default();
+        mesh.source = this.source;
+        return DrawnMesh.of(entity: this.entity, place: WorldPlace.identity(), cuts: this.cuts, mesh: mesh, material: this.wanted,
+                            entered: false);
+    }
 
     // Placed again, as of list `seen`; a cut count unlike the one last drawn drawn as a teleport. True when it was one.
     public unsafe fn bool moved(F32Mat4 world, Cell cell, uint32 cuts, int64 seen) {
@@ -305,6 +317,59 @@ type value WornMaps {
     }
 }
 
+// What a texture is painted on a surface as: a `Material`'s field, and the library's map.
+type enum MapKind { Color, Normal, Roughness, Metallic, Occlusion, Emissive }
+
+// The maps a `Material` is drawn with, an unlit one its colour's alone.
+fn DynamicArray<MapKind> mapKinds(bool unlit) {
+    DynamicArray<MapKind> kinds = DynamicArray.empty();
+    kinds.add(item: MapKind::Color);
+    if (unlit) { return kinds; }
+    kinds.add(item: MapKind::Normal);
+    kinds.add(item: MapKind::Roughness);
+    kinds.add(item: MapKind::Metallic);
+    kinds.add(item: MapKind::Occlusion);
+    kinds.add(item: MapKind::Emissive);
+    return kinds;
+}
+
+// The texture `look` names for `kind`.
+fn Asset<TextureFile> textureNamed(const ref Material look, MapKind kind) {
+    return match (kind) {
+        case Color: look.colorTexture; case Normal: look.normalTexture; case Roughness: look.roughnessTexture;
+        case Metallic: look.metallicTexture; case Occlusion: look.occlusionTexture; case Emissive: look.emissiveTexture;
+    };
+}
+
+// The library's textures a `Material` of a record names, with the map each is.
+type resource OwnTextures {
+    ModelMaps maps = ModelMaps.none();
+    DynamicArray<Shared<Texture>> list = DynamicArray.empty();
+    bool lacks = false;
+
+    public ctor none() { }
+
+    // Whether each it names is there, and whether it names any.
+    public const fn bool whole() { return !this.lacks; }
+    public const fn bool any() { return this.maps.any(); }
+
+    // The texture `made` added, painted as `kind`; none for one that is not there.
+    public fn void add(MapKind kind, Optional<Shared<Texture>> made) {
+        match (give made) { case Some(value: t): { this.list.add(item: give t); } case None: { this.lacks = true; return; } };
+        int32 at = cast<int32>(this.list.length()) - 1;
+        match (kind) {
+            case Color: { this.maps.color = at; }
+            case Normal: { this.maps.normal = at; }
+            case Roughness: { this.maps.roughness = at; }
+            case Metallic: { this.maps.metallic = at; }
+            case Occlusion: { this.maps.occlusion = at; }
+            case Emissive: { this.maps.emissive = at; }
+        };
+    }
+
+    public unsafe fn void paintOn(ref MadeMaterial made) { paint(made: made, maps: this.maps, textures: this.list); }
+}
+
 // One library material, shared by every entity whose `Material` holds the same numbers, multiplied by a primitive's
 // colours or not, and painted with the same textures or none.
 type resource KeptMaterial {
@@ -333,6 +398,9 @@ type resource KeptMaterial {
     public const fn Optional<Shared<MeshBasicMaterial>> basic() {
         return match (this.typed) { case Basic(material: m): Optional::Some(value: copy m); case Standard(material: _): Optional::None; };
     }
+    public const fn Material valueOf() { return this.value; }
+    // Painted with the textures of its own that arrived again, once each is there.
+    public unsafe fn void paintAgain(ref OwnTextures with) { if (with.whole()) { with.paintOn(made: this.typed); } }
     public const fn int32 userCount() { return this.users; }
     public fn void joined() { this.users = this.users + 1; }
     public fn void left() { this.users = this.users - 1; }
@@ -381,6 +449,7 @@ type resource Drawing {
         Shared<FlatRenderScene> f = new FlatRenderScene.make(cellSize: 1.0);
         this.flat = give f;
         Shared<BoxGeometry> b = new BoxGeometry.make(width: 1.0, height: 1.0, depth: 1.0);
+        layFromTheTop(of: b.derefMut().buffersMut());
         this.box = give b;
         this.target = give target;
     }
@@ -407,6 +476,7 @@ type resource Drawing {
             i = i + 1;
         }
         if (list.modelCount() > 0) { this.redrawModels(); }
+        if (list.textureCount() > 0) { this.keepTextures(list: list); }
         i = 0;
         while (i < list.meshCount()) {
             this.keepMesh(m: list.meshAt(index: i));
@@ -438,7 +508,10 @@ type resource Drawing {
             this.dropEntity(entity: list.leftAt(index: i));
             i = i + 1;
         }
-        if (list.whole()) { this.sweep(); }
+        if (list.whole()) {
+            this.sweep();
+            this.sweepTextures();
+        }
         match (this.pictures) { case Some(value: p): { p.tell(into: ref list); } case None: { } };
         return remade && !list.whole();
     }
@@ -664,6 +737,13 @@ type resource Drawing {
             bool sameMaterial = this.drawsAs(index: was, material: m.material);
             if (!sameMaterial) {
                 isize mat = this.materialFor(material: m.material);
+                // Made again where it draws nothing, waiting for a texture, or comes to.
+                if (mat == -1 || was == -1) {
+                    this.release(index: mat);
+                    this.dropMeshAt(slot: slot);
+                    this.makeMesh(m: m, world: world, cell: cell, seen: this.lists);
+                    return;
+                }
                 this.release(index: was);
                 Optional<Shared<LibraryMaterial>> drawnWith = this.materialAt(index: mat);
                 match (this.meshes[slot]) {
@@ -791,6 +871,74 @@ type resource Drawing {
         this.models[at] = give entry;
     }
 
+    // Each texture `list` carries taken out of it and kept, each material painted with one of them painted anew, and each
+    // mesh that waited for one drawn, if it waits for no other.
+    unsafe fn void keepTextures(ref RenderFrame list) {
+        DynamicArray<uint32> arrived = DynamicArray.empty();
+        for (isize i = 0; i < list.textureCount(); i = i + 1) {
+            uint32 slot = list.textureSlotAt(index: i);
+            match (this.pictures) { case Some(value: p): { p.keep(slot: slot, texture: list.takeTexture(index: i)); } case None: { } };
+            arrived.add(item: slot);
+        }
+        for (isize i = 0; i < this.materials.length(); i = i + 1) {
+            Material value = Material.default();
+            bool names = false;
+            match (this.materials[i]) {
+                case Some(value: e): {
+                    value = e.valueOf();
+                    names = namesAny(look: value, slots: arrived);
+                }
+                case None: { }
+            };
+            if (!names) { continue; }
+            OwnTextures own = this.ownTextures(look: value);
+            match (this.materials[i]) { case Some(value: e): { e.paintAgain(with: own); } case None: { } };
+        }
+        for (isize i = 0; i < this.meshes.length(); i = i + 1) {
+            DrawnMesh again = DrawnMesh.of(entity: Handle.of(slot: 0, generation: 0), place: WorldPlace.identity(), cuts: 0,
+                                           mesh: Mesh.default(), material: Optional::None, entered: false);
+            F32Mat4 world = F32Mat4.identity();
+            Cell cell = Cell.of(x: 0, y: 0, z: 0);
+            int64 seen = 0;
+            bool waited = false;
+            match (this.meshes[i]) {
+                case Some(value: k): {
+                    bool names = match (k.wantedMaterial()) { case Some(value: w): namesAny(look: w, slots: arrived); case None: false; };
+                    waited = names && k.partCount() == 0;
+                    if (waited) {
+                        again = k.listedAgain();
+                        world = k.worldMatrix();
+                        cell = k.placedIn();
+                        seen = k.seenAt();
+                    }
+                }
+                case None: { }
+            };
+            if (waited) {
+                this.dropMeshAt(slot: i);
+                this.makeMesh(m: again, world: world, cell: cell, seen: seen);
+            }
+        }
+    }
+
+    // The library's textures `look` names, each laid and sampled as it says; not `whole` where one is not there.
+    unsafe fn OwnTextures ownTextures(const ref Material look) {
+        OwnTextures own = OwnTextures.none();
+        if (!look.painted()) { return own; }
+        match (this.pictures) {
+            case Some(value: p): {
+                foreach (MapKind kind in mapKinds(unlit: look.unlit)) {
+                    uint32 slot = textureNamed(look: look, kind: kind).slot();
+                    if (slot == Asset::<TextureFile>::noneSlot) { continue; }
+                    bool srgb = kind == MapKind::Color || kind == MapKind::Emissive;
+                    own.add(kind: kind, made: p.textureOf(slot: slot, srgb: srgb, look: look));
+                }
+            }
+            case None: { }
+        };
+        return own;
+    }
+
     // Each kept mesh drawing a model whose arrival it was not drawn from, made again from what it last listed, and as last
     // named by the list that named it, so a whole list carrying the model still lets go of one it does not name.
     unsafe fn void redrawModels() {
@@ -807,10 +955,7 @@ type resource Drawing {
                         case Model(model: asset, mesh: _): {
                             if (this.arrivalAt(slot: cast<isize>(asset.slot())) != k.arrivalDrawn()) {
                                 stale = true;
-                                again.entity = k.entityOf();
-                                again.mesh.source = k.sourceOf();
-                                again.material = k.wantedMaterial();
-                                again.cuts = k.cutsDrawn();
+                                again = k.listedAgain();
                                 world = k.worldMatrix();
                                 cell = k.placedIn();
                                 seen = k.seenAt();
@@ -926,6 +1071,21 @@ type resource Drawing {
         }
     }
 
+    // Each texture's file that no material drawn, nor one a mesh waits to draw in, names let go.
+    unsafe fn void sweepTextures() {
+        if (this.pictures.isNone()) { return; }
+        DynamicArray<uint32> named = DynamicArray.empty();
+        foreach (const ref Optional<KeptMesh> k in this.meshes.iterConst()) {
+            match (k) {
+                case Some(value: m): {
+                    match (m.wantedMaterial()) { case Some(value: w): { if (w.painted()) { w.texturesInto(slots: ref named); } } case None: { } };
+                }
+                case None: { }
+            };
+        }
+        match (this.pictures) { case Some(value: p): { p.keepOnly(slots: named); } case None: { } };
+    }
+
     // Whether the entry `index` draws `material`: the missing magenta a mesh with none, a table's entry one holding the
     // same numbers.
     const fn bool drawsAs(isize index, const ref Optional<Material> material) {
@@ -949,7 +1109,8 @@ type resource Drawing {
         return Drawing::missing;
     }
 
-    // The material table's entry for a `Material` of an entity's own, painted with nothing of a model's.
+    // The material table's entry for a `Material` of an entity's own, painted with nothing of a model's; -1 while a texture
+    // it names is not there.
     unsafe fn isize plainFor(const ref Material value) {
         DynamicArray<Shared<Texture>> none = DynamicArray.empty();
         return this.sharedFor(value: value, colours: false, worn: WornMaps.none(), textures: none);
@@ -976,6 +1137,8 @@ type resource Drawing {
             if (found) { return i; }
             i = i + 1;
         }
+        OwnTextures own = this.ownTextures(look: value);
+        if (!own.whole()) { return -1; }
         if (free < 0) {
             Optional<KeptMaterial> none = Optional::None;
             this.materials.add(item: give none);
@@ -983,6 +1146,7 @@ type resource Drawing {
         }
         MadeMaterial made = madeFor(value: value, colours: colours);
         if (worn.arrival > 0) { paint(made: made, maps: worn.maps, textures: textures); }
+        if (own.any()) { own.paintOn(made: made); }
         KeptMaterial kept = KeptMaterial.make(value: value, colours: colours, worn: worn, made: give made);
         Optional<KeptMaterial> entry = Optional::Some(value: give kept);
         this.materials[free] = give entry;
@@ -1070,12 +1234,49 @@ fn bool sameWanted(const ref Optional<Material> a, const ref Optional<Material> 
     };
 }
 
-// Whether two materials hold the same numbers, bit for bit, are both lit or both unlit, and draw the same faces.
+// Whether `look` is painted with a texture at one of `slots`.
+fn bool namesAny(const ref Material look, const ref DynamicArray<uint32> slots) {
+    if (!look.painted()) { return false; }
+    DynamicArray<uint32> named = DynamicArray.empty();
+    look.texturesInto(slots: ref named);
+    foreach (uint32 slot in named) { if (slots.contains(item: slot)) { return true; } }
+    return false;
+}
+
+// Whether two materials hold the same numbers, bit for bit, are both lit or both unlit, draw the same faces, and are
+// painted with the same textures laid alike.
 fn bool sameMaterialAs(const ref Material a, const ref Material b) {
     return sameColor(a: a.color, b: b.color) && bitcast<uint32>(a.metallic) == bitcast<uint32>(b.metallic)
         && bitcast<uint32>(a.roughness) == bitcast<uint32>(b.roughness) && sameColor(a: a.emissive, b: b.emissive)
         && bitcast<uint32>(a.emissiveIntensity) == bitcast<uint32>(b.emissiveIntensity) && a.unlit == b.unlit
-        && a.side == b.side;
+        && a.side == b.side && samePainted(a: a, b: b);
+}
+
+fn bool samePainted(const ref Material a, const ref Material b) {
+    if (a.colorTexture != b.colorTexture || a.normalTexture != b.normalTexture || a.roughnessTexture != b.roughnessTexture
+        || a.metallicTexture != b.metallicTexture || a.occlusionTexture != b.occlusionTexture || a.emissiveTexture != b.emissiveTexture) {
+        return false;
+    }
+    // How none is laid is no difference.
+    if (!a.painted()) { return true; }
+    return sameVector(a: a.textureScale, b: b.textureScale) && sameVector(a: a.textureOffset, b: b.textureOffset)
+        && a.textureWrap == b.textureWrap && a.textureFilter == b.textureFilter;
+}
+
+fn bool sameVector(const ref TextureVector a, const ref TextureVector b) {
+    return bitcast<uint32>(a.x) == bitcast<uint32>(b.x) && bitcast<uint32>(a.y) == bitcast<uint32>(b.y);
+}
+
+// `of`'s texture coordinates turned over, so they start at a picture's top, as glTF's do, and not at its foot, as three.js's.
+unsafe fn void layFromTheTop(ref BufferGeometry of) {
+    DynamicArray<float32> turned = DynamicArray.empty();
+    isize n = of.getAttribute(name: "uv").count();
+    for (isize i = 0; i < n; i = i + 1) {
+        turned.add(item: of.getAttribute(name: "uv").getX(index: i));
+        turned.add(item: 1.0 - of.getAttribute(name: "uv").getY(index: i));
+    }
+    Result<BufferAttribute, GeometryError> made = BufferAttribute.ofFloat32(array: give turned, itemSize: 2);
+    match (give made) { case Ok(value: a): { of.setAttribute(name: "uv", attribute: give a); } case Err(error: _): { } };
 }
 
 // The library material `value` is drawn with, multiplied by a primitive's colours when `colours` says so: unlit, its

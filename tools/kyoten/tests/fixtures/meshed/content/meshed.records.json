@@ -3,6 +3,9 @@
                 "note": "one of a .glb's meshes: no `Asset<Model>` names it and no processor reads models; no `Material`, so it is drawn in the file's own, a metal body and a red rim, 0.9 m across and 1.3 m tall, the engine's camera 4 m off" },
     "crate":  { "WorldTransform": { "position": { "y": -1.15 } }, "Mesh": { "model": "models/split.gltf", "mesh": "crate" },
                 "note": "one of a .gltf's meshes, under the barrel, a metre a side, drawn in the file's wood: the .gltf names its buffer, split.bin, and an image, look.png, each another file, which the world asks for with it and hands its reader once each is in; the three are modeled's, make_kit.py's --gltf --image look.png" },
+    "panel":  { "WorldTransform": { "position": { "x": 2 } }, "Mesh": { "shape": "Box" },
+                "Material": { "colorTexture": "models/look.png", "roughnessTexture": "models/look.png", "roughness": 0.9, "textureScale": { "x": 2 }, "textureFilter": "Nearest" }, "Swatch": {},
+                "note": "a built-in shape painted by a record with a texture (rendering.md, question 62), twice across its face: right of the barrel, a metre a side; the picture is the .gltf's too, read as colours and as numbers" },
     "house":  { "WorldTransform": { "position": { "z": 50 } }, "model": "models/house.glb", "Slide": {}, "Opener": { "door": "door" },
                 "note": "a model placed whole, make_kit.py's --house, behind the engine's camera: its first scene's parts, but the second `wall`, which it drops; its `door` a record names, so it is one with a `Latch`, which `Opener` reaches; its handle, under the door, no record names; and a `flag` of the house's own on the part with no name",
                 "children": {

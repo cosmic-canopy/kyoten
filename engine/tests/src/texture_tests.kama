@@ -1,0 +1,434 @@
+// A record's `Material` painted with textures (KYR-10, step 14; rendering.md § Decided, 2026-12-30, questions 62 and 63):
+// the kind that holds a picture's file, how long the world holds one, a number no record writes read as painted, a texture
+// a game reads none of refused, and the drawing's materials painted with them, read back through the library's own types
+// and with no GPU, so on every leg; then, natively, one that does not decode said once, on a GPU.
+
+import { std::collections::DynamicArray, std::memory::Owned, std::memory::Shared, std::memory::sameObject, std::time::Instant,
+         std::time::monotonicNow, std::math::F32Vec3, std::math::F32Quat, std::math::F32Mat3,
+         std::serialization::text::json::JsonValue, std::serialization::text::json::deserializeJsonBuffer,
+         kyoten::content::Subtree, kyoten::content::LoadRefusals, kyoten::content::layOver, kyoten::content::asPainted,
+         kyoten::content::asPaintedOver, kyoten::content::refuseUnread,
+         kyoten::frame::RenderFrame, kyoten::frame::DrawnMesh, kyoten::frame::DrawnCamera, kyoten::frame::DrawnView, kyoten::frame::Handle,
+         kyoten::frame::Pose, kyoten::frame::WorldPlace, kyoten::frame::RelativePlace, kyoten::frame::ZoneCoord, kyoten::frame::Mesh,
+         kyoten::frame::Asset, kyoten::frame::Assets, kyoten::frame::AssetLifetime, kyoten::frame::Loading, kyoten::frame::Color,
+         kyoten::frame::Material, kyoten::frame::Camera, kyoten::frame::Texture, kyoten::frame::TextureWrap, kyoten::frame::TextureFilter,
+         kyoten::frame::TextureVector, kyoten::platform::Drawing, kyoten::platform::Screen, kyoten::platform::Pictures,
+         kyoten::platform::DecodedPictures, kyoten::platform::Presented, kyoten::platform::FrameWrite,
+         graphics::Texture as LibraryTexture, graphics::MeshStandardMaterial,
+         Tally, pixelPng, brokenPng, besideProgram, saysOf };
+
+export { textureTests };
+
+fn Asset<Texture> at(uint32 slot) { return Asset::<Texture>.at(slot: slot); }
+
+fn DynamicArray<uint8> bytesOf(const ref string hex) {
+    DynamicArray<uint8> b = DynamicArray.empty();
+    for (isize i = 0; i + 1 < hex.length(); i = i + 2) {
+        int32 high = hex[i] <= 57 ? cast<int32>(hex[i]) - 48 : cast<int32>(hex[i]) - 87;
+        int32 low = hex[i + 1] <= 57 ? cast<int32>(hex[i + 1]) - 48 : cast<int32>(hex[i + 1]) - 87;
+        b.add(item: cast<uint8>(high * 16 + low));
+    }
+    return b;
+}
+
+// Reading a file whose bytes begin as `hex` writes: "" when it is read whole, else what refused it.
+fn string readAs(const ref string hex) {
+    DynamicArray<string> notices = DynamicArray.empty();
+    DynamicArray<uint8> file = bytesOf(hex: hex);
+    isize n = file.length();
+    Result<Texture, Owned<Error>> r = Texture.read(bytes: give file, notices: ref notices);
+    return match (give r) {
+        case Ok(value: x): x.bytes().length() == n && notices.length() == 0 ? "" : "read otherwise";
+        case Err(error: e): e.message();
+    };
+}
+
+fn void readCases(ref Tally t) {
+    t.verdict(name: "Texture: a PNG's file is read, held as it is", why: readAs(hex: "89504e470d0a1a0a0000"));
+    t.verdict(name: "Texture: and a JPEG's", why: readAs(hex: "ffd8ffe000104a46"));
+    t.verdict(name: "Texture: and a KTX2's", why: readAs(hex: "ab4b5458203230bb0d0a1a0a01000000"));
+    string words = readAs(hex: "47494638396101000100");
+    t.verdict(name: "Texture: a file that is none of them, whatever its name says, is refused, saying so",
+              why: words == "it is no PNG, JPEG or KTX2, whatever its name says: its first bytes are none of theirs" ? "" : "it said `" + words + "`");
+    t.verdict(name: "Texture: and one cut short within its first bytes", why: readAs(hex: "89504e47").isEmpty() ? "it was read" : "");
+}
+
+fn JsonValue parsed(const ref string text) {
+    Result<JsonValue, Owned<Error>> r = deserializeJsonBuffer::<JsonValue>(src: copy text, strict: true);
+    return match (give r) { case Ok(value: v): give v; case Err(error: e): JsonValue::Null; };
+}
+
+fn DynamicArray<Subtree> treesOf(const ref string lower, const ref string upper) {
+    DynamicArray<Subtree> trees = DynamicArray.empty();
+    if (!lower.isEmpty()) { trees.add(item: Subtree.of(file: "content/yard.records.json", subject: "prefab `wall`", tree: parsed(text: lower))); }
+    if (!upper.isEmpty()) { trees.add(item: Subtree.of(file: "mods/red.records.json", subject: "prefab `wall`", tree: parsed(text: upper))); }
+    return trees;
+}
+
+fn string numbersOf(const ref Material m) {
+    float32 metallic = m.metallic;
+    float32 roughness = m.roughness;
+    float32 red = m.emissive.r;
+    return "${metallic} ${roughness} ${red}";
+}
+
+fn string expect(const ref string got, const ref string want) { return got == want ? "" : "got `" + got + "`, wanted `" + want + "`"; }
+
+// A `Material` naming each texture whose number stands in for it, or none of them.
+fn Material naming(bool textures) {
+    Material m = Material.default();
+    if (!textures) { return m; }
+    m.metallicTexture = at(slot: 1);
+    m.roughnessTexture = at(slot: 2);
+    m.emissiveTexture = at(slot: 3);
+    return m;
+}
+
+fn void paintedCases(ref Tally t) {
+    DynamicArray<Subtree> silent = treesOf(lower: "{ \"color\": { \"r\": 1, \"g\": 1, \"b\": 1 } }", upper: "{ }");
+    t.verdict(name: "asPainted: a number no record writes is 1, and the light it gives off white, where its texture is named",
+              why: expect(got: numbersOf(m: asPainted(laid: naming(textures: true), trees: silent)), want: "1 1 1"));
+    t.verdict(name: "asPainted: and is its default where it is not",
+              why: expect(got: numbersOf(m: asPainted(laid: naming(textures: false), trees: silent)), want: "0 0.5 0"));
+    Material one = Material.default();
+    one.roughnessTexture = at(slot: 2);
+    t.verdict(name: "asPainted: one texture changes its own number alone",
+              why: expect(got: numbersOf(m: asPainted(laid: one, trees: silent)), want: "0 1 0"));
+    Material written = naming(textures: true);
+    written.metallic = 0.25;
+    written.roughness = 0.75;
+    DynamicArray<Subtree> above = treesOf(lower: "{ \"metallic\": 0.25 }", upper: "{ \"roughness\": 0.75, \"emissive\": { \"r\": 0, \"g\": 0, \"b\": 0 } }");
+    t.verdict(name: "asPainted: a number any layer writes is that layer's",
+              why: expect(got: numbersOf(m: asPainted(laid: written, trees: above)), want: "0.25 0.75 0"));
+
+    Material placed = naming(textures: true);
+    placed.metallic = 0.25;
+    placed.roughness = 0.75;
+    DynamicArray<Subtree> prefab = treesOf(lower: "{ \"metallic\": 0.25 }", upper: "");
+    DynamicArray<Subtree> own = treesOf(lower: "{ \"roughness\": 0.75 }", upper: "");
+    t.verdict(name: "asPaintedOver: a placement's number is its own or its prefab's where either writes one, else as painted",
+              why: expect(got: numbersOf(m: asPaintedOver(laid: placed, prefab: prefab, trees: own)), want: "0.25 0.75 1"));
+}
+
+fn string firstOf(const ref LoadRefusals no) {
+    if (!no.any()) { return ""; }
+    return copy no.lines()[0];
+}
+
+fn void unreadCases(ref Tally t) {
+    DynamicArray<string> keys = DynamicArray.empty();
+    keys.add(item: "colorTexture");
+    keys.add(item: "normalTexture");
+    DynamicArray<Subtree> trees = treesOf(lower: "{ \"roughness\": 0.25 }", upper: "{ \"colorTexture\": \"textures/red.png\", \"roughness\": 0.75 }");
+    LoadRefusals no = LoadRefusals.make();
+    refuseUnread(trees: trees, keys: keys, component: "Material", no: no);
+    t.verdict(name: "refuseUnread: a file of a kind the game reads none of is refused where a mod's record writes it",
+              why: no.says(what: "mods/red.records.json: prefab `wall`, `Material`: `colorTexture` names `textures/red.png`, a file of a kind this game reads none of, since none of its own records named one as it was built: name one in its records, and build it again")
+                   ? "" : "it said `" + firstOf(no: no) + "`");
+    Material laid = Material.default();
+    layOver::<Material>(into: laid, trees: trees, component: "Material", no: no);
+    isize n = no.lines().length();
+    t.verdict(name: "refuseUnread: once, the strict reader merging the rest", why: n == 1 && laid.roughness == 0.75 ? "" : "refused ${n} times");
+    LoadRefusals none = LoadRefusals.make();
+    DynamicArray<Subtree> plain = treesOf(lower: "{ \"roughness\": 0.25 }", upper: "");
+    refuseUnread(trees: plain, keys: keys, component: "Material", no: none);
+    t.verdict(name: "refuseUnread: a record that names none is refused nothing", why: firstOf(no: none));
+}
+
+fn DrawnMesh boxIn(uint32 who, Material look) {
+    F32Quat ahead = F32Quat.fromAxisAngle(axis: F32Vec3.of(x: 0.0, y: 1.0, z: 0.0), rad: 0.0);
+    WorldPlace centre = WorldPlace.make(zone: ZoneCoord.of(x: 0, y: 0, z: 0),
+                                        own: RelativePlace.of(position: F32Vec3.zero(), rotation: ahead, scale: F32Vec3.one()));
+    return DrawnMesh.of(entity: Handle.of(slot: who, generation: 0), place: centre, cuts: 0, mesh: Mesh.default(),
+                        material: Optional::Some(value: look), entered: true);
+}
+
+fn RenderFrame listOf(bool whole) {
+    RenderFrame f = RenderFrame.make();
+    f.begin(whole: whole);
+    f.setZoneSize(metres: 16);
+    return f;
+}
+
+// What a list carries, `<slot>:<bytes>` a texture.
+fn string carried(const ref RenderFrame list) {
+    string said = "";
+    for (isize i = 0; i < list.textureCount(); i = i + 1) {
+        uint32 slot = list.textureSlotAt(index: i);
+        isize n = list.textureAt(index: i).bytes().length();
+        said = said + "${slot}:${n} ";
+    }
+    return said;
+}
+
+fn string slotsOf(DynamicArray<uint32> slots) {
+    string said = "";
+    foreach (uint32 s in slots) { said = said + "${s} "; }
+    return said;
+}
+
+fn void lifetimeCases(ref Tally t) {
+    AssetLifetime<Texture> life = AssetLifetime.make(keepsAll: false);
+    Assets<Texture> store = Assets.empty();
+    DynamicArray<string> layers = DynamicArray.empty();
+    layers.add(item: "main");
+    Loading loading = Loading.make(layers: give layers);
+    store.hold(asset: at(slot: 6), file: Texture.of(bytes: pixelPng()));
+    store.hold(asset: at(slot: 7), file: Texture.of(bytes: pixelPng()));
+    Material look = Material.default();
+    look.normalTexture = at(slot: 6);
+    RenderFrame list = listOf(whole: true);
+    list.addMesh(entry: boxIn(who: 0, look: look));
+    life.list(store: store, loading: loading, into: ref list);
+    t.verdict(name: "AssetLifetime: a texture a drawn `Material` names goes to the platform with the first list naming it, one none names not",
+              why: expect(got: carried(list: list), want: "6:70 "));
+    t.verdict(name: "AssetLifetime: moved, the world keeping none of it, and one nothing names let go",
+              why: store.getRef(asset: at(slot: 6)).bytes().length() == 0 && store.getRef(asset: at(slot: 7)).bytes().length() == 0 ? "" : "it holds one");
+    life.lacks(slot: 6);
+    life.lacks(slot: 9);
+    life.lacks(slot: Asset::<Texture>::noneSlot);
+    RenderFrame next = listOf(whole: false);
+    life.list(store: store, loading: loading, into: ref next);
+    t.verdict(name: "AssetLifetime: one the platform lacks is asked for again, and a slot of another kind's, or of none, is not",
+              why: expect(got: slotsOf(slots: life.takeAgain()), want: "6 "));
+
+    AssetLifetime<Texture> ahead = AssetLifetime.make(keepsAll: false);
+    Assets<Texture> held = Assets.empty();
+    held.hold(asset: at(slot: 4), file: Texture.of(bytes: pixelPng()));
+    ahead.mayDraw(slot: 4);
+    RenderFrame first = listOf(whole: true);
+    ahead.list(store: held, loading: loading, into: ref first);
+    t.verdict(name: "AssetLifetime: a texture something placed may draw goes ahead of it", why: expect(got: carried(list: first), want: "4:70 "));
+
+    Material unlit = Material.default();
+    unlit.unlit = true;
+    unlit.normalTexture = at(slot: 6);
+    t.verdict(name: "Material: an unlit one is painted with its colour's texture alone", why: unlit.painted() ? "its normal map is one too" : "");
+}
+
+unsafe fn Drawing drawingOf() {
+    Drawing d = Drawing.make(target: Optional::None);
+    Owned<Pictures> through = new DecodedPictures.make(threads: 1);
+    d.picturesThrough(pictures: give through);
+    return d;
+}
+
+unsafe fn isize entryOf(ref Drawing d, uint32 who) { return d.materialOfPart(entity: Handle.of(slot: who, generation: 0), part: 0); }
+unsafe fn isize partsOf(ref Drawing d, uint32 who) { return d.partsOf(entity: Handle.of(slot: who, generation: 0)); }
+
+// What the library texture `who`'s material reads its colour or its bumps through says of itself; "none" with none.
+unsafe fn string mapOf(ref Drawing d, uint32 who, bool bumps) {
+    Optional<Shared<MeshStandardMaterial>> made = d.standardAt(index: entryOf(d: d, who: who));
+    match (made) {
+        case Some(value: m): {
+            Optional<Shared<LibraryTexture>> map = bumps ? m.normalMap() : m.map();
+            return match (map) { case Some(value: x): saysOf(t: x.deref()); case None: "none"; };
+        }
+        case None: { return "no material"; }
+    };
+}
+
+unsafe fn Optional<Shared<LibraryTexture>> colourOf(ref Drawing d, uint32 who) {
+    Optional<Shared<MeshStandardMaterial>> made = d.standardAt(index: entryOf(d: d, who: who));
+    match (made) { case Some(value: m): { return m.map(); } case None: { return Optional::None; } };
+}
+
+// Whether two entities' colours are read from one source, and whether they are one texture.
+unsafe fn string sharedBy(ref Drawing d, uint32 a, uint32 b) {
+    Optional<Shared<LibraryTexture>> first = colourOf(d: d, who: a);
+    Optional<Shared<LibraryTexture>> second = colourOf(d: d, who: b);
+    return match (first) {
+        case Some(value: x): match (second) {
+            case Some(value: y): sameObject(a: x.deref().source(), b: y.deref().source()) ? "one source" : "two sources";
+            case None: "no second";
+        };
+        case None: "no first";
+    };
+}
+
+fn string lackedBy(const ref RenderFrame list) {
+    string said = "";
+    for (isize i = 0; i < list.lackedCount(); i = i + 1) { uint32 slot = list.lackedAt(index: i); said = said + "${slot} "; }
+    return said;
+}
+
+fn Material tiled() {
+    Material m = Material.default();
+    m.colorTexture = at(slot: 5);
+    m.normalTexture = at(slot: 8);
+    m.textureScale = TextureVector.of(x: 2.0, y: 3.0);
+    m.textureOffset = TextureVector.of(x: 0.25, y: 0.5);
+    m.textureWrap = TextureWrap::Mirror;
+    m.textureFilter = TextureFilter::Nearest;
+    return m;
+}
+
+unsafe fn void drawnCases(ref Tally t) {
+    Drawing d = drawingOf();
+    RenderFrame list = listOf(whole: true);
+    list.addTexture(slot: 5, texture: Texture.of(bytes: pixelPng()));
+    list.addTexture(slot: 8, texture: Texture.of(bytes: pixelPng()));
+    list.addMesh(entry: boxIn(who: 0, look: tiled()));
+    list.addMesh(entry: boxIn(who: 1, look: tiled()));
+    Material plain = Material.default();
+    plain.colorTexture = at(slot: 5);
+    list.addMesh(entry: boxIn(who: 2, look: plain));
+    Material bare = Material.default();
+    bare.textureScale = TextureVector.of(x: 9.0, y: 9.0);
+    list.addMesh(entry: boxIn(who: 3, look: bare));
+    list.addMesh(entry: boxIn(who: 4, look: Material.default()));
+    d.apply(list: ref list);
+    t.verdict(name: "Drawing: each texture is taken from the list, its file kept until it is drawn", why: expect(got: carried(list: list), want: "5:0 8:0 "));
+    t.verdict(name: "Drawing: a `Material`'s colour is read as colours, from the top of its picture, wrapped and blended as it says",
+              why: expect(got: mapOf(d: d, who: 0, bumps: false), want: "70 bytes, not asked for, let go, srgb, mirror mirror, nearest nearest-linear, uv 0, levels made"));
+    t.verdict(name: "Drawing: its normal map as numbers, laid the same way",
+              why: expect(got: mapOf(d: d, who: 0, bumps: true), want: "70 bytes, not asked for, let go, numbers, mirror mirror, nearest nearest-linear, uv 0, levels made"));
+    t.verdict(name: "Drawing: by default it repeats and is blended smoothly",
+              why: expect(got: mapOf(d: d, who: 2, bumps: false), want: "70 bytes, not asked for, let go, srgb, repeat repeat, linear linear-linear, uv 0, levels made"));
+    Optional<Shared<LibraryTexture>> colour = colourOf(d: d, who: 0);
+    F32Mat3 laid = match (colour) { case Some(value: x): x.deref().matrix(); case None: F32Mat3.identity(); };
+    bool placed = laid.cols[0].x == 2.0 && laid.cols[1].x == 0.0 && laid.cols[2].x == 0.25
+        && laid.cols[0].y == 0.0 && laid.cols[1].y == 3.0 && laid.cols[2].y == 0.5 && laid.cols[2].z == 1.0;
+    t.verdict(name: "Drawing: scaled across and down, then moved", why: placed ? "" : "its matrix is otherwise");
+    isize a = entryOf(d: d, who: 0);
+    isize b = entryOf(d: d, who: 1);
+    isize c = entryOf(d: d, who: 2);
+    t.verdict(name: "Drawing: two entities painted alike share a material, one laid otherwise has its own",
+              why: a >= 0 && a == b && c >= 0 && c != a ? "" : "entries ${a}, ${b} and ${c}");
+    t.verdict(name: "Drawing: and both read one picture, decoded and uploaded once", why: expect(got: sharedBy(d: d, a: 0, b: 2), want: "one source"));
+    isize e = entryOf(d: d, who: 3);
+    isize f = entryOf(d: d, who: 4);
+    t.verdict(name: "Drawing: how no texture is laid makes no other material", why: e >= 0 && e == f ? "" : "entries ${e} and ${f}");
+
+    // One that is not there.
+    Material late = Material.default();
+    late.colorTexture = at(slot: 5);
+    late.occlusionTexture = at(slot: 9);
+    RenderFrame second = listOf(whole: false);
+    second.addMesh(entry: boxIn(who: 6, look: late));
+    second.addMesh(entry: boxIn(who: 4, look: late));
+    d.apply(list: ref second);
+    isize waiting = partsOf(d: d, who: 6);
+    isize turned = partsOf(d: d, who: 4);
+    t.verdict(name: "Drawing: a mesh painted with a texture that is not there draws nothing, as one that came to be",
+              why: waiting == 0 && turned == 0 ? "" : "parts ${waiting} and ${turned}");
+    t.verdict(name: "Drawing: and what it lacks is said back, once", why: expect(got: lackedBy(list: second), want: "9 "));
+    RenderFrame third = listOf(whole: false);
+    third.addTexture(slot: 9, texture: Texture.of(bytes: pixelPng()));
+    d.apply(list: ref third);
+    isize come = partsOf(d: d, who: 6);
+    isize back = partsOf(d: d, who: 4);
+    t.verdict(name: "Drawing: each is drawn once it is, listed anew or not", why: come == 1 && back == 1 ? "" : "parts ${come} and ${back}");
+    RenderFrame fourth = listOf(whole: false);
+    Material gone = Material.default();
+    gone.colorTexture = at(slot: 12);
+    fourth.addMesh(entry: boxIn(who: 6, look: gone));
+    d.apply(list: ref fourth);
+    RenderFrame fifth = listOf(whole: false);
+    fifth.addMesh(entry: boxIn(who: 6, look: Material.default()));
+    d.apply(list: ref fifth);
+    isize plainAgain = partsOf(d: d, who: 6);
+    t.verdict(name: "Drawing: one waiting is drawn at once in a material that needs none", why: plainAgain == 1 ? "" : "parts ${plainAgain}");
+
+    // One read a way it was not before, its file let go.
+    Material numbers = Material.default();
+    numbers.normalTexture = at(slot: 5);
+    RenderFrame sixth = listOf(whole: false);
+    sixth.addMesh(entry: boxIn(who: 6, look: numbers));
+    d.apply(list: ref sixth);
+    isize asked = partsOf(d: d, who: 6);
+    t.verdict(name: "Drawing: a texture first read as numbers after its file was let go is said back, to be handed again",
+              why: asked == 0 ? expect(got: lackedBy(list: sixth), want: "5 ") : "parts ${asked}");
+    Optional<Shared<LibraryTexture>> before = colourOf(d: d, who: 2);
+    isize entry = entryOf(d: d, who: 2);
+    RenderFrame seventh = listOf(whole: false);
+    seventh.addTexture(slot: 5, texture: Texture.of(bytes: pixelPng()));
+    d.apply(list: ref seventh);
+    t.verdict(name: "Drawing: then it is drawn both ways",
+              why: expect(got: mapOf(d: d, who: 6, bumps: true) + " / " + sharedBy(d: d, a: 0, b: 2),
+                          want: "70 bytes, not asked for, let go, numbers, repeat repeat, linear linear-linear, uv 0, levels made / one source"));
+    Optional<Shared<LibraryTexture>> after = colourOf(d: d, who: 2);
+    bool anew = match (before) {
+        case Some(value: x): match (after) { case Some(value: y): !sameObject(a: x.deref().source(), b: y.deref().source()); case None: false; };
+        case None: false;
+    };
+    isize same = entryOf(d: d, who: 2);
+    t.verdict(name: "Drawing: and each material already painted with it is painted with the one that came", why: anew && same == entry ? "" : "entry ${same}, was ${entry}");
+
+    // A whole list lets go of what nothing it draws names.
+    RenderFrame whole = listOf(whole: true);
+    whole.addMesh(entry: boxIn(who: 0, look: tiled()));
+    d.apply(list: ref whole);
+    RenderFrame last = listOf(whole: false);
+    last.addMesh(entry: boxIn(who: 1, look: late));
+    last.addMesh(entry: boxIn(who: 2, look: plain));
+    d.apply(list: ref last);
+    isize kept = partsOf(d: d, who: 2);
+    t.verdict(name: "Drawing: a whole list lets go of a texture nothing it draws is painted with, and keeps the rest",
+              why: kept == 1 ? expect(got: lackedBy(list: last), want: "9 ") : "parts ${kept}");
+
+    Drawing none = Drawing.make(target: Optional::None);
+    RenderFrame unpainted = listOf(whole: true);
+    unpainted.addMesh(entry: boxIn(who: 0, look: tiled()));
+    none.apply(list: ref unpainted);
+    t.verdict(name: "Drawing: handed nothing that makes pictures textures, it draws a `Material` in its numbers alone",
+              why: expect(got: mapOf(d: none, who: 0, bumps: false), want: "none"));
+}
+
+@compileFor(ARCH_WASM32)
+unsafe fn void toldCases(ref Tally t) { }
+
+// On a GPU: a texture's file that does not decode, said once of that file.
+@compileFor(!ARCH_WASM32)
+unsafe fn void toldCases(ref Tally t) {
+    Screen s = Screen.offscreen(width: 32, height: 32);
+    Owned<Pictures> through = new DecodedPictures.make(threads: 1);
+    s.picturesThrough(pictures: give through);
+    RenderFrame list = listOf(whole: true);
+    F32Quat ahead = F32Quat.fromAxisAngle(axis: F32Vec3.of(x: 0.0, y: 1.0, z: 0.0), rad: 0.0);
+    Pose eye = Pose.of(zone: ZoneCoord.of(x: 0, y: 0, z: 0), position: F32Vec3.of(x: 0.0, y: 0.0, z: 3.0), orientation: ahead);
+    list.addCamera(entry: DrawnCamera.of(entity: Handle.of(slot: 9, generation: 0), pose: eye, cuts: 0, camera: Camera.default(), entered: true));
+    list.addTexture(slot: 5, texture: Texture.of(bytes: brokenPng()));
+    list.addTexture(slot: 8, texture: Texture.of(bytes: pixelPng()));
+    list.addMesh(entry: boxIn(who: 0, look: tiled()));
+    string path = besideProgram() + "/textures-frame.png";
+    s.writeFrame(path: path);
+    DynamicArray<string> said = DynamicArray.empty();
+    bool refused = false;
+    bool written = false;
+    bool pending = true;
+    int32 after = 0;
+    Instant began = monotonicNow();
+    while (!refused && after < 3 && began.elapsed().asMillis() < 60000) {
+        DynamicArray<DrawnView> views = DynamicArray.empty();
+        Presented answered = s.present(list: ref list, views: views);
+        refused = match (answered) { case Refused: true; case _: false; };
+        for (isize i = 0; i < list.saidCount(); i = i + 1) {
+            uint32 slot = list.saidOfAt(index: i);
+            said.add(item: "${slot}: " + list.saidAt(index: i));
+        }
+        list.begin(whole: false);
+        if (pending) {
+            match (s.frameWritten()) {
+                case Written: { written = true; pending = false; }
+                case Failed: { pending = false; }
+                case Pending: { }
+            };
+        }
+        if (!pending) { after = after + 1; }
+    }
+    isize n = said.length();
+    string all = "";
+    foreach (const ref string l in said.iterConst()) { all = all + (all.isEmpty() ? "" : " | ") + l; }
+    t.verdict(name: "Screen: a texture's file that does not decode is said once, of that file, and one that does not at all",
+              why: written && n == 1 && all.startsWith(prefix: "5: it does not decode, so it is drawn white: ") ? "" : "it said ${n}: " + all);
+}
+
+unsafe fn void textureTests(ref Tally t) {
+    readCases(t: t);
+    paintedCases(t: t);
+    unreadCases(t: t);
+    lifetimeCases(t: t);
+    drawnCases(t: t);
+    toldCases(t: t);
+}

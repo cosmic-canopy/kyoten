@@ -16,16 +16,17 @@
 // - **What left** is listed once `Destroy` is built; until then nothing leaves a world.
 // - **Each model a listed mesh draws arrives once** (content-delivery-tool.md § Decided, 2026-12-24, question 45, and
 //   2026-12-27, question 52), at its file's slot, with the first list naming it, moved out of the world's store or a copy
-//   of it (`ModelLifetime`). The platform takes each out and builds its geometry from it, its arrays moved into the
+//   of it (`AssetLifetime`). The platform takes each out and builds its geometry from it, its arrays moved into the
 //   library's, as Bevy's extract takes a mesh the main world does not keep.
-// - **It carries back the models the platform lacks** (`lack`): one a listed mesh draws that it holds no more, its device
-//   lost, or was never handed, which the loop tells the world, and the world hands over again. And what the platform has
+// - **And each texture a `Material` names,** the same way (rendering.md § Decided, 2026-12-30, question 62).
+// - **It carries back what the platform lacks** (`lack`), a model or a texture: one a mesh draws that it holds no more, its
+//   device lost, or was never handed, which the loop tells the world, and the world hands over again. And what the platform has
 //   to say of a file (`say`), a picture that does not decode, which the loop prints with the file's name.
 // - **It carries the world's zone size,** which the extract writes each frame, so the platform's flat scene keeps cells
 //   of the same size, and an entity's cell is its zone (rendering.md § Decided, 2026-12-03, the drawing part).
 
 import { std::collections::DynamicArray, std::memory::replace, Handle, Pose, WorldPlace, Mesh, Material, Camera, Light,
-         Environment, Model, Asset };
+         Environment, Model, Texture, Asset };
 
 export { DrawnMesh, DrawnCamera, DrawnLight, ArrivedModel, RenderFrame };
 
@@ -100,6 +101,22 @@ type resource ArrivedModel implements Sendable {
     public const fn const ref Model model() { return this.held; }
 }
 
+// A texture for the platform to take, at its file's slot.
+type resource ArrivedTexture implements Sendable {
+    uint32 at = 0;
+    Texture held;
+
+    friend RenderFrame[held];
+
+    public ctor of(uint32 slot, Texture texture) {
+        this.at = slot;
+        this.held = give texture;
+    }
+
+    public const fn uint32 slot() { return this.at; }
+    public const fn const ref Texture texture() { return this.held; }
+}
+
 // One frame's list. The loop owns one and reuses it, emptying it before each extract.
 type resource RenderFrame {
     bool wholeList = true;
@@ -109,6 +126,7 @@ type resource RenderFrame {
     Optional<Environment> environmentSet = Optional::None;
     DynamicArray<Handle> leftList = DynamicArray.empty();
     DynamicArray<ArrivedModel> modelList = DynamicArray.empty();
+    DynamicArray<ArrivedTexture> textureList = DynamicArray.empty();
     DynamicArray<uint32> lackedList = DynamicArray.empty();
     DynamicArray<uint32> saidOf = DynamicArray.empty();
     DynamicArray<string> saidWords = DynamicArray.empty();
@@ -126,6 +144,7 @@ type resource RenderFrame {
         this.environmentSet = Optional::None;
         this.leftList.clear();
         this.modelList.clear();
+        this.textureList.clear();
         this.lackedList.clear();
         this.saidOf.clear();
         this.saidWords.clear();
@@ -143,7 +162,9 @@ type resource RenderFrame {
     public fn void addLeft(Handle entity) { this.leftList.add(item: entity); }
     // A model for the platform to take, at its file's slot.
     public fn void addModel(uint32 slot, Model model) { this.modelList.add(item: ArrivedModel.of(slot: slot, model: give model)); }
-    // The platform's: it holds no model at `slot`, which a mesh of this list draws. Said once, however many draw it.
+    // A texture for the platform to take, at its file's slot.
+    public fn void addTexture(uint32 slot, Texture texture) { this.textureList.add(item: ArrivedTexture.of(slot: slot, texture: give texture)); }
+    // The platform's: it holds no model or texture at `slot`, which a mesh it keeps draws. Said once, however many draw it.
     public fn void lack(uint32 slot) { if (!this.lackedList.contains(item: slot)) { this.lackedList.add(item: slot); } }
     // The platform's: `what` of the file at `slot`, for the loop to print once, after the file's name.
     public fn void say(uint32 slot, string what) {
@@ -157,6 +178,8 @@ type resource RenderFrame {
     public const fn DrawnMesh meshAt(isize index) { return this.meshList[index]; }
     // The model the mesh at `index` draws a mesh of, or the handle that names no file for a shape.
     public const fn Asset<Model> modelDrawnAt(isize index) { return this.meshList[index].mesh.model(); }
+    // The `Material` the mesh at `index` is drawn in, its entity's own, if it has one.
+    public const fn const ref Optional<Material> materialDrawnAt(isize index) { return this.meshList[index].material; }
     public const fn isize cameraCount() { return this.cameraList.length(); }
     public const fn DrawnCamera cameraAt(isize index) { return this.cameraList[index]; }
     public const fn isize lightCount() { return this.lightList.length(); }
@@ -171,7 +194,12 @@ type resource RenderFrame {
     public fn Model takeModel(isize index) {
         return replace(place: ref this.modelList[index].held, with: Model.of(meshes: DynamicArray.empty()));
     }
-    // The models the platform said it lacks, each once.
+    public const fn isize textureCount() { return this.textureList.length(); }
+    public const fn uint32 textureSlotAt(isize index) { return this.textureList[index].slot(); }
+    public const fn const ref Texture textureAt(isize index) { return this.textureList[index].texture(); }
+    // The texture at `index` taken out, one of no bytes left at its slot.
+    public fn Texture takeTexture(isize index) { return replace(place: ref this.textureList[index].held, with: Texture.none()); }
+    // The models and the textures the platform said it lacks, each once.
     public const fn isize lackedCount() { return this.lackedList.length(); }
     public const fn uint32 lackedAt(isize index) { return this.lackedList[index]; }
     public const fn isize saidCount() { return this.saidWords.length(); }

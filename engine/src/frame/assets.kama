@@ -15,7 +15,7 @@
 //   (question 14), so a processor reading its own entity's handle always finds it; `none()` and a handle copied from
 //   elsewhere are what `has` answers.
 // - **It lists what arrived** (2026-12-24, question 45): each file held since it was last asked, once, in the order held,
-//   a file read again among them (`takeArrived`), from which a model reaches the platform (`ModelLifetime`), and every
+//   a file read again among them (`takeArrived`), from which a model reaches the platform (`AssetLifetime`), and every
 //   file it holds (`slots`).
 // - **A file is taken out only for another in its place** (`exchange`; 2026-12-27, question 52): a model's vertices are let
 //   go once used, its names left, so `has` and `getRef` answer as before for a handle whose file has arrived.

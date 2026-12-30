@@ -117,7 +117,7 @@ unsafe fn void colliderRuns(ref Tally t, ref Setup s) {
     // (content-delivery-tool.md § Decided, 2026-12-27, question 52).
     string world = read(path: s.fixture(at: "physical/src/physical.world.generated.kama"));
     check(t: t, name: "physical: the engine's own hook reading a collider's model keeps no model whole, and the platform is handed one a `Mesh` names, never one a collider alone does",
-          ok: world.contains(substring: "ModelLifetime.make(keepsAll: false);") && world.contains(substring: "mayDraw(slot: model_mesh.slot());")
+          ok: world.contains(substring: "AssetLifetime::<Model>.make(keepsAll: false);") && world.contains(substring: "mayDraw(slot: model_mesh.slot());")
               && !world.contains(substring: "mayDraw(slot: model_collider.slot());"),
           why: "the generated world says otherwise");
 }

@@ -263,8 +263,9 @@ fn void textureCases(ref Tally t) {
     DynamicArray<string> heard = DynamicArray.empty();
     Result<Model, Owned<Error>> read = reader.read(bytes: wall(), files: FilesNamed.none(), notices: ref heard);
     string refused = match (read) { case Ok(value: m): ""; case Err(error: e): e.message(); };
-    t.verdict(name: "ModelReader: reads a GLB of a picture that does not decode, and says nothing of it, since none is decoded",
-              why: refused.isEmpty() && heard.length() == 0 ? "" : "it refused it, or heard: " + refused + oneLine(lines: heard));
+    bool tangents = heard.length() == 1 && heard[0].contains(substring: "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE");
+    t.verdict(name: "ModelReader: reads a GLB of a picture that does not decode, and says nothing of it, since none is decoded, but of the tangents made for a normal map",
+              why: refused.isEmpty() && tangents ? "" : "it refused it, or heard: " + refused + oneLine(lines: heard));
     if (!refused.isEmpty()) { return; }
     Model m = match (give read) { case Ok(value: x): give x; case Err(error: _): { return; } };
     bool held = m.pictures().length() == 2 && m.pictures()[0].name() == "bricks" && m.pictures()[1].name() == ""
@@ -308,7 +309,7 @@ fn void textureCases(ref Tally t) {
     DynamicArray<uint8> file = taken[0].takeBytes();
     t.verdict(name: "Model: its pictures taken out leave none, a picture's bytes likewise",
               why: m.pictures().length() == 0 && taken.length() == 2 && file.length() == 70 && taken[0].bytes().length() == 0 ? "" : "some are left");
-    Model names = Model.namesOf(source: copied);
+    Model names = Model.leftOf(source: copied);
     t.verdict(name: "Model: the names of one hold no picture", why: names.pictures().length() == 0 && names.textures().length() == 0 ? "" : "they do");
 }
 
@@ -831,7 +832,7 @@ fn void letGo(ref Tally t) {
     meshes.add(item: ModelMesh.of(name: "crate", primitives: give prims));
     meshes.add(item: ModelMesh.of(name: "barrel", primitives: DynamicArray.empty()));
     Model whole = Model.of(meshes: give meshes);
-    Model names = Model.namesOf(source: whole);
+    Model names = Model.leftOf(source: whole);
     Model copied = copy names;
     bool left = names.meshes().length() == 2 && names.meshAt(name: "barrel") == 1 && names.meshes()[0].primitives().length() == 0;
     t.verdict(name: "Model: the names of one keep each mesh in its place with nothing in it",

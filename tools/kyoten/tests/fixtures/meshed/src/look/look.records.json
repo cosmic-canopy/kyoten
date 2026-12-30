@@ -1,10 +1,12 @@
 { "components": {
     "Slide":  { "note": "slides its entity along x, `dx` metres a step" },
     "Latch":  { "note": "what a door is opened by: a quarter turn, once" },
-    "Opener": { "note": "the door it opens, a part of its model" } },
+    "Opener": { "note": "the door it opens, a part of its model" },
+    "Swatch": { "note": "has what its `Material`'s numbers come to said" } },
   "processors": {
     "slide":      { "phase": "Update" },
     "openLatch":  { "phase": "Update" },
     "showSource": { "phase": "Output", "note": "what a mesh draws, by its place in its model's file" },
     "showPart":   { "phase": "Output", "note": "where each child is, in centimetres from its zone's middle" },
-    "showDoor":   { "phase": "Output", "note": "whether the door a record names is there" } } }
+    "showDoor":   { "phase": "Output", "note": "whether the door a record names is there" },
+    "showSwatch": { "phase": "Output", "note": "what the numbers of a `Material` with a `Swatch` come to, in hundredths" } } }

@@ -1,0 +1,45 @@
+// kyoten::content::asPainted — a record's `Material` painted with textures drawn as they are painted (rendering.md
+// § Decided, 2026-12-30, question 62).
+//
+// - **The library multiplies a texture by the material's own number,** as glTF and every peer do, so `roughness` at its
+//   default 0.5 would halve a painted roughness, `metallic` at 0 hide the texture, and a black `emissive` put it out. A
+//   record that names one of those textures and writes no number means the texture as painted: the number is 1, `emissive`
+//   white.
+// - **A number a record writes is the record's,** one of any layer, and for a placement its prefab's too.
+// - **It is applied where records are read,** so a `Material` made in code holds just what the code wrote.
+
+import { std::collections::DynamicArray, std::serialization::text::json::JsonValue, kyoten::frame::Asset, kyoten::frame::Color,
+         kyoten::frame::Material, kyoten::frame::Texture, Subtree };
+
+export { asPainted, asPaintedOver };
+
+// `laid`, a prefab's, laid from `trees`, each layer's.
+fn Material asPainted(Material laid, const ref DynamicArray<Subtree> trees) {
+    return painted(laid: laid, metallic: writes(trees: trees, key: "metallic"), roughness: writes(trees: trees, key: "roughness"),
+                   emissive: writes(trees: trees, key: "emissive"));
+}
+
+// `laid`, a placement's, laid from its own `trees` over its prefab's, `prefab`.
+fn Material asPaintedOver(Material laid, const ref DynamicArray<Subtree> prefab, const ref DynamicArray<Subtree> trees) {
+    return painted(laid: laid, metallic: writes(trees: prefab, key: "metallic") || writes(trees: trees, key: "metallic"),
+                   roughness: writes(trees: prefab, key: "roughness") || writes(trees: trees, key: "roughness"),
+                   emissive: writes(trees: prefab, key: "emissive") || writes(trees: trees, key: "emissive"));
+}
+
+// `laid` with each number no record writes, as `metallic`, `roughness` and `emissive` say, set where its texture is named.
+fn Material painted(Material laid, bool metallic, bool roughness, bool emissive) {
+    Asset<Texture> none = Asset::<Texture>.none();
+    if (laid.metallicTexture != none && !metallic) { laid.metallic = 1.0; }
+    if (laid.roughnessTexture != none && !roughness) { laid.roughness = 1.0; }
+    if (laid.emissiveTexture != none && !emissive) { laid.emissive = Color.white(); }
+    return laid;
+}
+
+// Whether any of `trees` writes `key`.
+fn bool writes(const ref DynamicArray<Subtree> trees, const ref string key) {
+    for (isize i = 0; i < trees.length(); i = i + 1) {
+        Optional<JsonValue> value = trees[i].tree().get(key: key);
+        if (value.isSome()) { return true; }
+    }
+    return false;
+}

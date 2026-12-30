@@ -115,8 +115,16 @@ type resource NamedFiles {
     SortedMap<string, ModelScenes> modelScenes = SortedMap.empty();
     SortedMap<string, bool> placedWhole = SortedMap.empty();
     string firstModel = "";
+    SortedMap<string, string> kindFiles = SortedMap.empty();
 
     public ctor make() { }
+    // A record of `file` names a file of the kind at `kind`; and the first that does, "" when none does.
+    public fn void putKind(const ref string kind, const ref string file) {
+        if (!this.kindFiles.contains(key: kind)) { this.kindFiles.put(key: copy kind, value: copy file); }
+    }
+    public const fn string firstOf(const ref string kind) {
+        return this.kindFiles.contains(key: kind) ? copy this.kindFiles.getRef(key: kind) : "";
+    }
     public fn void put(const ref string path, isize source) { this.held.put(key: copy path, value: source); }
     public const fn isize length() { return this.held.length(); }
     public const fn const ref SortedMap<string, isize> files() { return this.held; }
@@ -197,6 +205,7 @@ unsafe fn void findFile(const ref LiftedName lifted, const ref AssetSources sour
                     found.add(where: lifted.file(), what: lifted.said() + " names `" + path + "`, which its kind `" + kind + "` does not read: it reads `" + extensions + "`");
                 } else {
                     named.put(path: path, source: i);
+                    named.putKind(kind: kind, file: lifted.file());
                 }
                 return;
             }

@@ -21,7 +21,7 @@ import { AssetKind };
 export { Asset };
 
 @generate(Serializable, Deserializable)
-type value Asset<K: AssetKind<K>> implements Equatable<This>, Comparable<This> {
+type value Asset<K: AssetKind<K>> implements Equatable<This>, Comparable<This>, Sendable {
     @field(name: "slot") uint32 slotIndex = Asset::<K>::noneSlot;
 
     // The slot of the handle that names no file, which no manifest issues.

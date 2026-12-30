@@ -4,11 +4,14 @@
 //
 // And a model placed whole (components § Decided, 2026-12-19, question 1): its root slid, its door turned on its latch, and
 // where each of its parts is, one a record names or none does alike.
+//
+// And what the numbers of a `Material` a record paints with textures come to (rendering.md § Decided, 2026-12-30, question
+// 62), one no record writes among them.
 
 import { core::println, std::math::F32Quat, std::math::F32Vec3, std::math::floor, kyoten::frame::Handle, kyoten::world::CurrentValue,
-         kyoten::frame::Mesh, kyoten::frame::MeshSource, kyoten::world::RelativeTransform, kyoten::world::WorldTransform };
+         kyoten::frame::Material, kyoten::frame::Mesh, kyoten::frame::MeshSource, kyoten::world::RelativeTransform, kyoten::world::WorldTransform };
 
-export { showSource, Slide, Latch, Opener, slide, openLatch, showPart, showDoor };
+export { showSource, Slide, Latch, Opener, Swatch, slide, openLatch, showPart, showDoor, showSwatch };
 
 @generate(Serializable, Deserializable)
 type value Slide {
@@ -25,6 +28,11 @@ type value Latch {
 @generate(Serializable, Deserializable)
 type value Opener {
     @field public Handle door = Handle.none();
+    public default ctor make() { }
+}
+
+@generate(Serializable, Deserializable)
+type value Swatch {
     public default ctor make() { }
 }
 
@@ -47,6 +55,13 @@ fn void showPart(const ref RelativeTransform t) {
     int32 y = cm(metres: at.y);
     int32 z = cm(metres: at.z);
     println(s: "meshed: a part at ${x} ${y} ${z}");
+}
+
+fn void showSwatch(const ref Swatch s, const ref Material m) {
+    int32 metallic = cm(metres: m.metallic);
+    int32 roughness = cm(metres: m.roughness);
+    int32 glow = cm(metres: m.emissive.g);
+    println(s: "meshed: a panel's metallic is ${metallic}, its roughness ${roughness} and its glow ${glow}");
 }
 
 fn void showDoor(const ref Opener o, const ref CurrentValue<Latch> latches) {

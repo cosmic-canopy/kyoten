@@ -1,2 +1,4 @@
 { "place": {
+    "hung":  { "prefab": "panel", "values": { "WorldTransform": { "position": { "z": 70 } }, "Material": { "metallicTexture": "models/look.png", "emissiveTexture": "models/look.png" } },
+               "note": "two textures of the placement's own whose numbers no record writes, so they are as painted, and a roughness its prefab's record writes" },
     "night": { "model": "models/house.glb", "scene": "Night", "values": { "WorldTransform": { "position": { "z": 60 } } } } } }

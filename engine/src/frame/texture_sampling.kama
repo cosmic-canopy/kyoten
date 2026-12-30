@@ -2,19 +2,32 @@
 // 63): what is drawn past its edges, and how its texels are blended. A model's own textures carry what their file says of
 // each (`ModelTexture`).
 
-export { TextureWrap, TextureFilter, TextureLevels, TexturePlacement };
+export { TextureWrap, TextureFilter, TextureLevels, TexturePlacement, TextureVector };
 
 // What is drawn past a texture's edges: it `Repeat`s, its edge is drawn on (`Clamp`), or it repeats `Mirror`ed, every
 // other one turned over. glTF's `REPEAT`, `CLAMP_TO_EDGE` and `MIRRORED_REPEAT`.
+// A `Material`'s `textureWrap` is written and read by its case's name.
+@generate(Serializable, Deserializable)
 type enum TextureWrap implements Sendable { Repeat, Clamp, Mirror }
 
 // How a texture's texels are blended where it is drawn: `Linear`, the four nearest mixed, or `Nearest`, the nearest alone,
-// for pixel art.
+// for pixel art. A `Material`'s `textureFilter` is written and read by its case's name.
+@generate(Serializable, Deserializable)
 type enum TextureFilter implements Sendable { Linear, Nearest }
 
 // Which of its smaller copies, its mip levels, a texture drawn small is read from: `Linear`, the two nearest its size
 // mixed, `Nearest`, the nearest alone, or `None`, it has none and the picture itself is read.
 type enum TextureLevels implements Sendable { Linear, Nearest, None }
+
+// Two numbers of a texture's, `x` across it and `y` down it: how a `Material` scales and moves one.
+@generate(Serializable, Deserializable)
+type value TextureVector implements Sendable {
+    @field public float32 x = 0.0;
+    @field public float32 y = 0.0;
+
+    public default ctor zero() { }
+    public ctor of(float32 x, float32 y) { this.x = x; this.y = y; }
+}
 
 // How a texture is laid on a surface: what the surface's own coordinates, `u` across and `v` along, are made before the
 // texture is read there, scaled, turned and moved. By default they are left as they are.

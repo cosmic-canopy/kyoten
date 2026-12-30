@@ -11,8 +11,8 @@ import { std::memory::Owned, std::collections::DynamicArray, std::serialization:
          kyoten::frame::Asset, kyoten::frame::Bytes, kyoten::frame::MeshShape, kyoten::frame::SoundId, Subtree, LoadRefusals,
          listed, assetPathRefusal };
 
-export { layOver, readWhole, mergeTree, readTree, mergeText, subtreeText, liftPath, liftName, liftAsset, liftSound, LiftedName, targetOf,
-         pick, LiftedSource, liftMeshSource, liftColliderMesh, without };
+export { layOver, readWhole, mergeTree, readTree, mergeText, subtreeText, liftPath, liftName, liftAsset, refuseUnread, liftSound, LiftedName,
+         targetOf, pick, LiftedSource, liftMeshSource, liftColliderMesh, without };
 
 // A value written as JSON text, to quote it in a refusal. Never on the read path.
 fn string subtreeText(const ref JsonValue of) {
@@ -293,6 +293,19 @@ unsafe fn LiftedName liftAsset(ref DynamicArray<Subtree> trees, const ref string
     return liftNamed(trees: trees, key: key, component: component, whole: whole, left: noFileTree(), path: true,
                      empty: " is an empty path, which names no file: write the path of a file inside the content folder " + form + ", or leave the field out to name none",
                      other: " holds a file, written as its path inside the content folder " + form + ", and it is ", no: no);
+}
+
+// The files `keys` name in a component's trees, for a game whose build read none of their kind, since none of its own
+// records named one: each a tree writes, as a mod's may, refused where it was written, since the game holds no store of
+// them, and lifted as `liftAsset` lifts one, so the strict reader does not refuse it a second time.
+unsafe fn void refuseUnread(ref DynamicArray<Subtree> trees, const ref DynamicArray<string> keys, const ref string component,
+                            ref LoadRefusals no) {
+    foreach (const ref string key in keys.iterConst()) {
+        LiftedName lifted = liftAsset(trees: trees, key: key, component: component, whole: false, no: no);
+        if (lifted.isNone()) { continue; }
+        no.add(where: lifted.file(), what: lifted.said() + " names `" + lifted.name()
+                                            + "`, a file of a kind this game reads none of, since none of its own records named one as it was built: name one in its records, and build it again");
+    }
 }
 
 // A `SoundId` field's sound lifted out of a component's trees, one a layer, lowest first (audio.md § Decided, 2026-12-28):

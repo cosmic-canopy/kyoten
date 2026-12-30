@@ -576,6 +576,15 @@
       "js": 22296,
       "code": 446491,
       "why": "@kama/graphics' automatic instancing (its GFX-2; docs/design/rendering.md § Decided, 2026-12-29), 7,136 B: what shares a geometry and a material is one draw a pass, its instances kept in groups that each view shows through a list, InstancedMesh, and a colour for each instance. It is the one change since the last record, measured with that package at b47ac78 and nothing of kyoten's moved; its own cube grew 7,154 B for it, function by function in its record."
+    },
+    {
+      "date": "2026-12-30",
+      "kama": "0.9.1232+g94f35abb",
+      "emcc": "7.0.4",
+      "wasm": 432745,
+      "js": 22336,
+      "code": 455081,
+      "why": "textures, the first slice's step 14 (docs/design/rendering.md § Decided, 2026-12-30), 8,590 B, though this game paints nothing: a Material's six textures and how they are laid, read from records, and the drawing of a material painted with them. No decoder is in it: what decodes is handed over by the generated code of a game that names a texture or reads models. 408 B of it is @kama/graphics' GFX-27, by its cube; the rest is not split by function."
     }
   ]
 }
