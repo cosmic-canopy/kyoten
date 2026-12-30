@@ -3272,7 +3272,7 @@ landing, natively and on the page, which ends KYR-15's first version.
   the mixer's block; and the demo's page test would have played its sound aloud, since a headless page may start with no
   click, so it passes `tools/browsers.mjs fake`'s flags now.
 - **A game's `web-size.json` counts its page's audio program** (`tools/web-size.mjs`), a third part of an entry.
-- **Checked here before the push:** natively in debug, the engine's 2,267 cases and the tool's 37 native fixtures, 1,125
+- **Checked here before the push:** natively in debug, the engine's 2,267 cases and the tool's 36 native fixtures, 1,091
   cases, `sounding`, fps (debug and release) and the hello cube among them; the engine's 2,238 on wasm in debug under
   node; and fps on the page in both pinned browsers, debug and release, 34 cases, its sound opened with no device below
   it. None failed. `kama check` on the engine, its three configurations.
