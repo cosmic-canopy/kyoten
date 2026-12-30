@@ -8815,7 +8815,8 @@ commit:
     lock their tree, and a run says at its end whether its tree is as it was.
   - **The other 92** are as held, line for line: 139 SAME and 53 DEPARTS.
   - **kama:** KY-107 filed, a sibling file's function imported under another name still taking its own. kama's `dev` is
-    at `7577c892` (0.9.1397), with neither KR-595 nor KR-532's step 2, so the pin stays.
+    at `f32c4511` (0.9.1402), with neither KR-595 nor KR-532's step 2, so the pin stays. kama-graphics, its tests, its
+    benchmark and its cube check OK on it.
   - **CI:** kyoten's run on `a0b2d0b`, 52658694507, is green on every job that ran, Linux's three, Windows's four and
     macOS's part 1; macOS's parts 2 and 3 were given no runner, so the run reads failed. kama-graphics' run on
     `8da3ced`, 52662840129, is green on all three. Its run on `265a3ac`, 52687297663, is green on Linux and Windows, and
@@ -8826,12 +8827,24 @@ commit:
     its games' draws merged with nothing changed: kyoten shares a library material between entities whose `Material`
     holds the same values (`engine/src/platform/draw.kama`) and a mesh between those that name it. It measures both
     games' web code. `.scratch/instbench/` holds the benchmark's runs and the program that makes § 12's table,
-    `.scratch/growth/` the probes, and `.scratch/kg-tools/results/` each mutation's result.
+    `.scratch/growth/` the probes, and `.scratch/kg-tools/results/2026-12-29/` each mutation's result.
+  - **The box:** every checkout is pushed and level with its origin, the tool is rebuilt, `../kg-mut` to `../kg-mut5`
+    and `../kg-size` are at `265a3ac`, installed and clean, and `.scratch/kama-dev-src` is built at `f32c4511`.
 - **Next here,** each the owner's first where it is a decision:
-  1. **start here, the owner's to place: a record packed whole.** A flat scene packs each changed record of 192 bytes a
-     byte at a time, three fifths of a frame in which everything moves (research/graphics.md § 12, `moving` and `node`),
-     and culling on the GPU does not remove it, since a moved instance's record goes up either way. It is recommended
-     first, being small and held by every frame the suite compares;
+  1. **start here: a record packed whole** (the owner, 2026-12-30; rendering.md § Decided). A flat scene packs each
+     changed record of 192 bytes a byte at a time, three fifths of a frame in which everything moves, and culling on the
+     GPU does not remove it. The code is `putWord`, `putFloat`, `putMatrix` and `putRecord` in kama-graphics'
+     `src/scene.kama`, called for each changed slot into `one`, which is then copied into `packed`.
+     - **Its first question, how the bytes are written:** a record as a typed value laid out as the shader's `Object`,
+       kept in an array and sent as it lies, or its words written into `packed` in place. The first is the production
+       shape, and kama has no way to it today that was found: a view's constructor is private to std (`view.kama`), so
+       no `ConstView<uint8>` can be made over another type's array, and `@kama/gpu`'s `writeBuffer` takes nothing else.
+       Ways past that, none tried: a copy through a C function, as `src/tangents.kama` hands its arrays to one; a
+       `writeBuffer` in `@kama/gpu` that takes a typed view; or a gap filed with kama. Each is timed before one is
+       chosen.
+     - **Held by** a case that compares a record's 192 bytes with today's packer's, for a mirrored, a coloured and a far
+       cell's instance, and by every frame the suite compares; and measured by `examples/instances`, `moving` 20.53 ms
+       and `node` 28.61 ms a frame at 100,000 on the 4090, natively, and on the page too;
   2. **then the order as decided** (rendering.md § Decided, 2026-12-28, the order, and 2026-12-29, the track):
      `@kama/gpu`'s GPU-6, timestamps, and GPU-7, indirect draws and render bundles; GPU time per pass; and the track's
      second rung, culling in compute writing the list the draws read now. Its first check is whether an indirect draw
@@ -8839,7 +8852,7 @@ commit:
   3. **the second test, measured again** once GPU time per pass is built, on meshes of thousands of vertices;
   4. **the members glTF does not define,** named by default, a Warning, once kama's reader can hand back each key it
      skipped (the owner, 2026-12-17; KAMA_GAPS KY-90, kama's KR-595), and nothing until then: kama's `dev` at
-     `7577c892` (0.9.1397) has neither KR-595 nor KR-532's step 2, and the pin stays 0.9.1232. Since 0.9.1377 it writes
+     `f32c4511` (0.9.1402) has neither KR-595 nor KR-532's step 2, and the pin stays 0.9.1232. Since 0.9.1377 it writes
      a generic's body only once something reaches it (KR-767, KY-100), to be measured at the next bump;
   5. **on the Mac beside the next publish, Safari's run** of kama-image's `imagetests --page`: Safari has no headless
      mode, and Apple's own library decodes a JPEG there, so a sound file's pixels may differ by a little, which is then

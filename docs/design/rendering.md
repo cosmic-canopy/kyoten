@@ -8720,3 +8720,8 @@ the chat that day.
   - **To check when the second is reached:** an indirect draw whose first instance is not 0 needs WebGPU's optional
     `indirect-first-instance`, which MDN does not mark as in every browser; the specification's words were not read.
     Without it, each group's run of the list is bound at an offset.
+- **2026-12-30, the owner: a record is packed whole before the track's second rung** ("you can start the next session
+  with your rec"). A flat scene packs each changed record of 192 bytes a byte at a time, 62 % of the program's time in a
+  frame where all 100,000 instances move (research/graphics.md § 12). Culling in compute does not remove it, since a
+  moved instance's record goes up either way, so it comes before `@kama/gpu`'s GPU-6 and GPU-7. The rest of the order
+  stands. How it is written is the piece's first question.
