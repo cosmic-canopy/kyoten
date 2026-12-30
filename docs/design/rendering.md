@@ -348,7 +348,7 @@ the chat that day.
      | Component | Fields (default) |
      |---|---|
      | `Mesh` | `shape`, `Box`, `Sphere`, `Plane` or `Cylinder`, or `asset`, a mesh from a glTF file; `castShadows` (true) |
-     | `Material` | `color` (white), `metallic` (0), `roughness` (0.5), `emissive` (black), `texture` (none), `transparent` (false), `shader`, a WGSL asset (none: the standard lit material) |
+     | `Material` | `color` (white), `metallic` (0), `roughness` (0.5), `emissive` (black), `texture` (none; six maps since 2026-12-30, § Decided), `transparent` (false), `shader`, a WGSL asset (none: the standard lit material) |
      | `Camera` | `projection`, `Perspective` or `Orthographic`; `fov`, vertical, in degrees (60); `near` (0.1 m), `far` (1000 m); `target`, the view it draws into (the screen) |
      | `Light` | `kind`, `Directional`, `Point` or `Spot`; `color` (white); `intensity`, in glTF's units, lux for a directional light and candela for a point or spot; `range`; `cone` (a spot's); `castShadows` |
      | `Environment`, a world component | `ambient`, a colour and an intensity; `background`, a colour or a sky image; `fog` (none) |
@@ -8725,3 +8725,76 @@ the chat that day.
   frame where all 100,000 instances move (research/graphics.md § 12). Culling in compute does not remove it, since a
   moved instance's record goes up either way, so it comes before `@kama/gpu`'s GPU-6 and GPU-7. The rest of the order
   stands. How it is written is the piece's first question.
+- **2026-12-30, the owner: textures, step 14's four questions** (KYR-10; the 112th session). Of question 61 they asked
+  first "is option A the production answer? what do others do?", and chose it on the answer below; of 62, 63 and 64 each
+  option (A), as recommended.
+  1. **Question 61, (A): a model's pictures are decoded by the platform, when they are first drawn.** The `Model`
+     carries each picture's file as it is, still compressed, with how each texture samples it.
+     - **Why:** one slow picture holds up no other file. On the web the browser decodes a JPEG, while a PNG is decoded
+       on the page. A KTX2's format is the GPU's to say, which the renderer knows and the loader thread does not. A
+       file's bytes are small and plain, so they cross from the loader thread, where no handle may be shared. And the
+       background threads (KYR-100) stay with the platform, so the set no longer has to reach the loader thread, which
+       that row had left open.
+     - **The peers,** read at source on 2026-12-30:
+
+       | Peer | A model's pictures at run time | Like |
+       |---|---|---|
+       | Filament `4ba9a34` | gltfio hands each picture's bytes to a `TextureProvider` (`ResourceLoader.cpp`, `pushTexture`), which decodes on the engine's job system and uploads as each is in (`StbProvider.cpp`, `Ktx2Provider.cpp`) | (A) |
+       | PlayCanvas `c76b6ff` | each is a texture asset of its own, its bytes handed over (`glb-parser.js`, `createImages`), decoded by `createImageBitmap` (`texture/img.js`) | (A) |
+       | Babylon.js `5ea8ffc` | the loader gives the texture the bytes, and it loads them (`glTFLoader.pure.ts`, `_createTextureAsync`) | (A) |
+       | three.js `88a99ef` | the loader asks `ImageBitmapLoader` for each (`GLTFLoader.js`, `loadImageSource`); a KTX2 goes to web workers once `detectSupport(renderer)` was called (`KTX2Loader.js`) | between |
+       | Bevy `dcba428` | decoded inside the model's load, on `IoTaskPool` natively and one after another on the web (`crates/bevy_gltf/src/loader/mod.rs:441-492`), the GPU's compressed formats handed to the loader once the renderer has them (`lib.rs`, `finish`) | (B) |
+       | Godot `b729a56`, a glTF read in a running game | decoded as the file is parsed (`modules/gltf/gltf_document.cpp`, `_parse_images`) | (B) |
+       | glTFast `fdb5805` | in its import (`GltfImport.cs`); on which thread was not confirmed | (B) |
+
+     - **The other half is the build's.** Godot's importer stores a texture compressed for the GPU, "the default and
+       most common compression mode" for 3D by its docs, or as Basis Universal; Unity has a GPU format chosen for each
+       platform. Unreal was not confirmed. So a shipped game has little left to decode. A picture made a KTX2 at build
+       takes the path (A) builds, and is KYR-102.
+     - **Rejected:** (B), decoded on the loader thread into the `Model`: a 2048 by 2048 map is held as 16 MB of pixels,
+       each file after it waits, and a KTX2 would have a model's read wait for the GPU, as Bevy's loader is told of it.
+  2. **Question 62, (A): six fields, named after `Material`'s own:** `colorTexture`, `normalTexture`,
+     `roughnessTexture`, `metallicTexture`, `occlusionTexture` and `emissiveTexture`, each an `Asset<Texture>` written
+     as its file's path. They take the place of the one `texture` of the first cut (2026-11-07, item 7).
+     - **Each reads its own channel,** as `@kama/graphics`' maps do: roughness the green, metallic the blue and
+       occlusion the red. So a set of grey files works, and so does glTF's packed file named in all three.
+     - **A map whose number the record does not write is drawn as painted:** `roughness` and `metallic` are then 1, and
+       `emissive` white. Each multiplies its map, so `metallic`'s default of 0 would leave a metallic map undrawn, and
+       `roughness`'s 0.5 would halve one, neither with a word.
+     - **What it costs:** a handle is 4 bytes, so 24 an entity that has a `Material`.
+     - **The peers' names,** read at source on 2026-12-30:
+
+       | Peer | Its maps |
+       |---|---|
+       | Bevy | `base_color_texture`, `metallic_roughness_texture`, `normal_map_texture`, `occlusion_texture`, `emissive_texture` |
+       | Godot | `albedo_texture`, `metallic_texture`, `roughness_texture`, `normal_texture`, `ao_texture`, `emission_texture`, `orm_texture` |
+       | Unity, URP's Lit | `_BaseMap`, `_MetallicGlossMap`, `_BumpMap`, `_OcclusionMap`, `_EmissionMap` |
+       | PlayCanvas | `diffuseMap`, `metalnessMap`, `glossMap`, `normalMap`, `aoMap`, `emissiveMap` |
+       | three.js | `map`, `metalnessMap`, `roughnessMap`, `normalMap`, `aoMap`, `emissiveMap` |
+
+     - **Rejected:** (B) glTF's five, roughness and metallic in one packed file, since a set of separate files would be
+       packed by hand first; (C) the colour alone, which leaves a wall made in records no relief.
+  3. **Question 63, (A): how a texture is laid and sampled is written on the `Material`:** `textureScale` and
+     `textureOffset`, `textureWrap`, `Repeat` by default, and `textureFilter`, `Linear` by default or `Nearest`.
+     - **One place to look,** and no new kind of record. A material's maps are laid together. A model's own maps keep
+       what their file says of each.
+     - **The colour space is the field's to say,** sRGB for the colour and the emissive and none for the rest, so no
+       record can write it wrong.
+     - **The peers:**
+
+       | Peer | Tiling | Wrap and filter | Wraps by default |
+       |---|---|---|---|
+       | Godot | the material, `uv1_scale` and `uv1_offset` | the material, `texture_repeat` and `texture_filter` | repeated |
+       | Bevy | the material, `uv_transform` | the image's load settings | clamped |
+       | Unity | the material, `_BaseMap_ST` | the image's import settings | not read |
+       | PlayCanvas | the material, each map its own | the texture asset | not read |
+       | three.js | the texture | the texture | clamped |
+       | Babylon.js | the texture | the texture | not read |
+
+     - **Rejected:** (B) a named texture record, as `sounds` are, a record more before any picture is used; (C) a file
+       of settings beside each image, a second place to look for how a wall is drawn.
+  4. **Question 64, (A): fps's textures are made by its kit's own Blender script** (`art/scripts/yard_kit.py`), original
+     and the same on each run. **Rejected:** (B) CC0 photographs, each file's licence read and kept; (C) generated by
+     AI, a provenance row each. Either may still be chosen for a later asset.
+  - **Told to the owner with them:** `@kama/graphics` draws no alpha yet, so a cut-out or a see-through material is
+    drawn solid, and says so. It is KYR-103, after fps's first weapon.
