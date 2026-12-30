@@ -8825,3 +8825,10 @@ the chat that day.
       the code wrote. A number written by any layer counts, and for a placement one its prefab writes.
     - **What it costs:** a `Material` is 92 bytes where it was 44. The six handles are the 24 told with question 62, and
       question 63's settings are 24 more, which the question's cost did not say.
+  - **Built: fps textured** (question 64; the same session). `yard_kit.py` paints ten pictures, 512 texels square, from
+    noise it makes itself, and two runs are byte-identical.
+    - **Six are inside the kit's file:** concrete, boards and grain, each grey and multiplied by its material's colour,
+      so one picture serves every tone, two normal maps, and how rough paint and steel are. **Four are beside it,** for
+      the floor and the blue crate, the engine's own boxes, which the yard's records paint.
+    - **The pieces' shapes did not move,** by their bounds and triangle counts, so the player collides with them as
+      before.

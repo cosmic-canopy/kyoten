@@ -5,7 +5,8 @@
 // at a frame of the run, read by colour, the yard's crate blue and its floor green. Around them the yard's kit, modelled
 // in Blender by the game's own script and drawn from its one glTF file by name (content-delivery-tool.md § Decided,
 // 2026-12-24, question 45): walls along its edges, pillars at its corners, wooden crates stacked to the left and red
-// drums to the right, each in the file's own materials, none of them blue or green.
+// drums to the right, each in the file's own materials, none of them blue or green. All of it is painted, the kit with
+// its file's pictures and the crate and the floor with textures their records name (rendering.md § Decided, 2026-12-30).
 //
 // - Natively, debug and release, the game is built once and its program run for each case: the player lands on the
 //   floor, walks into the crate and stops there, walks past it when it sidesteps first, jumps and comes down, turns
@@ -160,6 +161,17 @@ fn void backedAway(ref Tally t, const ref string leg, const ref Tint seen) {
     check(t: t, name: "fps: ${leg}: the yard's kit is drawn from its model there too, its wooden crates and red drums in sight, none of it the missing magenta",
           ok: wood >= 100 && red >= 20 && magenta == 0,
           why: "wood covers ${wood} hundredths of a percent and red ${red}, and ${magenta} pixels are magenta");
+    yardPainted(t: t, leg: leg, seen: seen);
+}
+
+// The crate's planks and the floor's slabs, each a texture its record names, tiled: in this run's last frame 28.9% of the
+// crate's pixels differ from the one above, and 8.5% of the floor's, where in one colour each 0.3% did, at their edges.
+fn void yardPainted(ref Tally t, const ref string leg, const ref Tint seen) {
+    int64 planks = seen.blueLineBasisPoints();
+    int64 slabs = seen.greenLineBasisPoints();
+    check(t: t, name: "fps: ${leg}: the crate is painted with planks and the floor with slabs, the textures their records name",
+          ok: planks >= 1000 && slabs >= 200,
+          why: "${planks} hundredths of a percent of the crate's pixels differ from the one above, and ${slabs} of the floor's");
 }
 
 // The built game run with no window, `--fixed-fps 60 --quit-after <frames> --write-frame <frame>`, and played by
