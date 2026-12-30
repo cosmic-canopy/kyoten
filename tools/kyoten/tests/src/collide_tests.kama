@@ -123,7 +123,18 @@ unsafe fn void collideRuns(ref Tally t, ref Setup s, const ref string record) {
           says: "child `yard/wall#2` collides in this build, and as nothing by its records and `models/house.glb`: a build decides what each entity holds, so build it again with this file");
     write(path: content, text: record.replace(old: "\"folly\": { \"model\": \"models/house.glb\",", with: "\"folly\": { \"model\": \"models/house.glb\", \"collide\": \"ConvexHull\","));
     Ran more = s.play(game: "physical", name: "every", options: collideOptions());
+    // `lane`'s model flattened to nothing, so the first of its parts is refused once the body it is a shape of is made.
+    write(path: content, text: record.replace(old: "\"RelativeTransform\": { \"position\": { \"x\": 5 } }", with: "\"RelativeTransform\": { \"position\": { \"x\": 5 }, \"scale\": { \"y\": 0 } }"));
+    Ran flat = s.play(game: "physical", name: "every", options: collideOptions());
     write(path: content, text: record);
+    ranAs(t: t, name: "physical: a part no record names whose collider is refused refuses the load, naming the hook", r: flat, want: 1,
+          says: "a part of its model that no record names: `Collider`'s add hook `kyoten::physics::addCollider` refused it: ");
+    string flatLane = "";
+    foreach (const ref string l in linesAfter(text: flat.said(), prefix: "static body: ").iterConst()) {
+        if (l.contains(substring: " at 0 0 400 in 0 ")) { flatLane = idOf(line: l); }
+    }
+    check(t: t, name: "physical: and its tree is taken back out, the body it was a shape of with it",
+          ok: !flatLane.isEmpty() && flat.said().contains(substring: "remove body: " + flatLane + "\n"), why: "the lane's body: " + flatLane + " in: " + flat.said());
     ranAs(t: t, name: "physical: a content file edited after the build so that a model with no body collides is refused at load, its tree made of none",
           r: more, want: 1,
           says: "placement `d`, a part of its model that no record names collides, and no entity above it holds the body its shape would be of, which this build decides: build it again with this file");
