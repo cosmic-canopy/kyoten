@@ -626,3 +626,64 @@ or a submit's completion (its GPU-8), so the web takes the native share until on
 `Camera3D::project_ray_origin` in its scene layer, Bevy's `Camera.computed` holds the matrices in the main world, and
 Unity's is `Camera.ScreenPointToRay`. *(unchecked)* kyoten's `DrawnView` comes back from the platform instead, since only
 the platform knows the size it drew (input.md § Decided, 2026-11-26).
+
+## 12. Automatic instancing, measured
+
+Measured 2026-12-29 on the Linux box, an RTX 4090 on NVIDIA's 590.48.01 driver, natively on Vulkan at `--release`, kama
+0.9.1232, by `@kama/graphics`' `examples/instances`: before, at `8da3ced`, each instance its own draw a pass; after, at
+`7f88862`, what shares a geometry and a material one draw (rendering.md § Decided, 2026-12-29). A view of 256 by 192, no
+window, the least of 40 frames. *CPU* is `renderViews`; *done* is until the GPU has finished the frame too.
+
+| Scene | Instances | In view | Draws, before | after | CPU ms, before | after | Done ms, before | after |
+|---|---|---|---|---|---|---|---|---|
+| `one` | 10,000 | all | 20,000 | 2 | 5.07 | 0.11 | 5.08 | 0.24 |
+| `one` | 10,000 | a sixth | 3,082 | 2 | 2.18 | 0.11 | 2.19 | 0.17 |
+| `one` | 10,000 | none | 0 | 0 | 1.64 | 0.10 | 1.65 | 0.15 |
+| `mix` | 10,000 | all | 20,000 | 2,000 | 7.38 | 0.68 | 7.46 | 0.73 |
+| `mix` | 10,000 | a sixth | 3,262 | 1,578 | 2.46 | 0.60 | 2.48 | 0.65 |
+| `mix` | 10,000 | none | 0 | 0 | 1.70 | 0.28 | 1.70 | 0.28 |
+| `apart` | 10,000 | all | 20,000 | 20,000 | 20.86 | 15.22 | 21.15 | 15.52 |
+| `apart` | 10,000 | a sixth | 3,290 | 3,290 | 7.45 | 6.30 | 7.54 | 6.37 |
+| `apart` | 10,000 | none | 0 | 0 | 4.50 | 3.37 | 4.54 | 3.41 |
+| `dense` | 10,000 | all | 20,000 | 2 | 5.30 | 0.24 | 7.21 | 2.58 |
+| `dense` | 10,000 | a sixth | 3,082 | 2 | 2.31 | 0.19 | 2.33 | 0.59 |
+| `dense` | 10,000 | none | 0 | 0 | 1.74 | 0.18 | 1.76 | 0.24 |
+| `moving` | 10,000 | all | 20,000 | 2 | 7.26 | 2.07 | 7.29 | 2.25 |
+| `moving` | 10,000 | a sixth | 3,082 | 2 | 4.32 | 1.92 | 4.35 | 2.01 |
+| `moving` | 10,000 | none | 0 | 0 | 3.66 | 1.93 | 3.69 | 2.04 |
+| `node` | 10,000 | all |  | 2 |  | 2.41 |  | 2.58 |
+| `node` | 10,000 | a sixth |  | 2 |  | 2.34 |  | 2.47 |
+| `node` | 10,000 | none |  | 0 |  | 2.34 |  | 2.43 |
+| `one` | 100,000 | all | 200,000 | 2 | 59.14 | 0.86 | 59.22 | 1.56 |
+| `one` | 100,000 | a sixth | 31,302 | 2 | 23.42 | 1.04 | 23.48 | 1.22 |
+| `one` | 100,000 | none | 0 | 0 | 17.30 | 0.87 | 17.37 | 0.94 |
+| `mix` | 100,000 | all | 200,000 | 2,000 | 73.65 | 2.17 | 74.73 | 2.51 |
+| `mix` | 100,000 | a sixth | 31,812 | 2,000 | 25.97 | 1.88 | 26.15 | 1.96 |
+| `mix` | 100,000 | none | 0 | 0 | 18.05 | 1.33 | 18.15 | 1.35 |
+| `dense` | 100,000 | all | 200,000 | 2 | 58.76 | 1.08 | 87.02 | 21.39 |
+| `dense` | 100,000 | a sixth | 31,302 | 2 | 23.10 | 1.08 | 24.64 | 4.39 |
+| `dense` | 100,000 | none | 0 | 0 | 17.23 | 0.85 | 17.31 | 0.92 |
+| `moving` | 100,000 | all | 200,000 | 2 | 80.66 | 20.53 | 81.67 | 21.49 |
+| `moving` | 100,000 | a sixth | 31,304 | 2 | 48.20 | 20.80 | 48.26 | 21.17 |
+| `moving` | 100,000 | none | 0 | 0 | 42.60 | 22.05 | 42.67 | 22.83 |
+| `node` | 100,000 | all |  | 2 |  | 28.61 |  | 31.14 |
+| `node` | 100,000 | a sixth |  | 2 |  | 30.14 |  | 31.72 |
+| `node` | 100,000 | none |  | 0 |  | 30.68 |  | 31.76 |
+
+`one` is one box and one material; `mix`, 100 boxes and 10 materials at random; `apart`, a geometry and a material of
+its own for each, where nothing merges; `dense`, one box of 3,072 triangles; `moving`, `one` placed again before every
+frame, those calls outside the CPU column; and `node`, `one` as an `InstancedMesh` whose node moves before every frame.
+
+- **Merged, the draws' cost is gone:** 100,000 of one box in view take 0.86 ms where they took 59.14. With none in view
+  0.87 ms is left of 17.30, the view's test of each instance's box.
+- **Where nothing merges, nothing is lost:** `apart` at 10,000 takes 15.22 ms where it took 20.86.
+- **Past a point the triangles are the cost:** `dense` at 100,000 is 1.08 ms of CPU and 21.39 ms until the GPU has drawn
+  its 614 million triangles, so what helps there is detail levels, the track's fourth rung.
+- **What moves is now the CPU's cost:** `moving` at 100,000 takes 20.53 ms. By `perf`, on a build with its symbols kept,
+  62 % of the program's time is each record packed into bytes one at a time (`putMatrix` 37 %, `putRecord` 13 %, the
+  array's `add` 13 %), and `node` spends 61 % there; copying them to the GPU's buffer is about 10 %.
+- **An `InstancedMesh` costs what moves in it:** of 100,000, one standing still takes 0.83 ms, one with a single matrix
+  set each frame 0.83 ms, and one whose node moves 28.61 ms. Were each instance handed its geometry and material again
+  at every render, the single matrix would take 1.95 ms, which is why the mesh keeps whether it has.
+- **An ended group's place is used again:** 1,200 frames that each moved 2,000 instances to another group end at 195 MB
+  and 2.06 ms a render; with the reuse taken out, 728 MB and 6.26 ms (`.scratch/growth/` on the Linux box).

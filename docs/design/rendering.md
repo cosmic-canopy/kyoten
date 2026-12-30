@@ -8600,6 +8600,10 @@ the chat that day.
   - **Settled with it, for the owner to object to:** the list is a storage buffer in group 0, not an instance-rate vertex
     stream as Unreal's: WebGPU offers 8 vertex buffers by default, and a mesh with normals, colours, four texture
     coordinate sets and tangents fills them.
+  - **Built** (kama-graphics `9072790`, 2026-12-29): group 0's binding 5, a storage buffer of the numbers of the records
+    a view shows, 4 bytes each, one for each view, made for 64 and doubled as it grows, and counted in
+    `Renderer.memory()`. The vertex stage begins `let object = shown[instance];`, and every node that read `object`
+    reads it as it did. Every frame is byte for byte what it was.
 - **2026-12-29, the owner: the groups a scene draws by are kept from frame to frame** ("Keep them (Recommended)").
   - **Decided:** the instances that draw together are a group, kept by the scene. An instance changes group only when its
     geometry, its material, its mirror or its way while compiling changes, so a frame's work grows with the groups and
@@ -8630,6 +8634,30 @@ the chat that day.
       been the one the instances were made in.
     - **Materials that differ in their values alone still draw apart,** a bind group each, until a device offers an
       array of textures (area 2's item 4).
+  - **Built** (kama-graphics `1cb0a9f`, 2026-12-29). A flat scene keeps its groups by where a geometry's buffers and a
+    material's GPU half are, by the mirroring, by the way while compiling, and by whether an instance has a colour of
+    its own; a record leaves its group the moment one of them changes and joins its next at the following render. Each
+    renderer keeps a pipeline for each group and the order they are drawn in, sorted again only when a group ended or a
+    pipeline changed. `info().calls` counts draws, `objects`, `culled`, `skipped`, `general` and `standIn` instances,
+    and `triangles` is an `int64`. Settled as it was built:
+    - **A flipbook's geometry,** a program's own that hands over other buffers from one frame to the next, moves its
+      instances to the group of what it hands over now, found by one comparison a group a render.
+    - **A number is let go with the last group that uses it,** so a material no instance draws any more is met anew when
+      one does: the order depends on what the scene did, never on an address.
+    - **An ended group's place is used again.** No case can see it, since what is lost without it is memory and time:
+      over 1,200 frames that each moved all of 2,000 instances to another group, a render took 2.06 ms and the program
+      195 MB, and with the reuse taken out 6.26 ms and 728 MB (`.scratch/growth/`).
+    - **Measured** by `examples/instances` on the Linux box's RTX 4090, natively at `--release`, the least of 40 frames
+      ([research/graphics.md](../research/graphics.md) § 12 holds every line): 100,000 of one box in view take 0.86 ms
+      of CPU where they took 59.14, in 2 draws where there were 200,000; 100 boxes and 10 materials, 2.17 ms where
+      73.65, in 2,000; and 10,000 that share nothing, where nothing merges, 15.22 ms where 20.86, so a scene instancing
+      cannot help is no slower. A box of 3,072 triangles, 614 million a frame, is done on the GPU in 21.39 ms where it
+      took 87.02.
+    - **What is left on the CPU is what moves.** 100,000 instances placed again every frame take 20.53 ms, where they
+      took 80.66, and three fifths of the program's time is each record packed a byte at a time, 192 `add`s an instance,
+      found with `perf`. It was so before this work, under the draws. Packing a record whole is recommended before the
+      next rung, the owner's to place in the order: a pass that culls on the GPU does not remove it.
+    - The cube's web code is 6,322 B more, named function by function in its record.
 - **2026-12-29, the owner: an `InstancedMesh`'s instances are full instances of the scene** ("Full instances
   (Recommended)"), as an engine's `Instance`s are, its matrices relative to its node.
   - **Why:** each is left out of a view on its own, so a forest that reaches behind the camera draws the trees in front;
@@ -8651,6 +8679,25 @@ the chat that day.
     `use_colors` give, multiplying the material's, in the record's 12 unused bytes, and only a group that has one
     compiles for it; no `needsUpdate` and no call for its bounds; and an index past its count changes nothing and is
     reported.
+  - **Built** (kama-graphics `0cd5baf`, 2026-12-29): `InstancedMesh.make(geometry:, material:, count:)`, `setMatrixAt`
+    and `getMatrixAt`, `count` and `setCount`, and a mesh's `whileCompiling` and `frustumCulled`. A render places the
+    instances set since the last one, or all of them when the node or one above it moved. A lowered count keeps the
+    matrices past it, so raising it again draws them where they were. An index past the count is `false` and is printed
+    once a mesh until its count is set again.
+    - **Moving the node of 100,000 costs 28.61 ms of CPU a frame, not the 6 ms estimated when it was asked.** The
+      estimate was for placing them alone, and the packing of the records above is most of the rest. An `InstancedMesh`
+      that stands still costs what `one` does, 0.83 ms, and one with a single matrix set each frame 0.83 ms.
+  - **A colour for each instance is built** (kama-graphics `834c44b`, 2026-12-29): `InstancedMesh.setColorAt` and
+    `getColorAt`, `Instance.setColor` and `color`, and the node `instanceColor()`, in the 12 bytes the record left
+    unread after its normal matrix's columns, so a record stays 192 bytes. A material is compiled for instances with
+    colours apart, and the WGSL of one whose instances have none is byte for byte what it was. An `InstancedMesh`'s
+    first colour makes the others white, so all are still one draw. Over a geometry's vertex colours the two are
+    multiplied, as three.js r187 does. The cube's web code is 1,477 B more, since a colour is set at run time and every
+    material can take one.
+  - **Held by** 102 new cases on every leg, a merged scene's frames byte for byte those of the same scene with a copy of
+    each geometry and material for each instance, through 24 rounds of random changes. Of 95 mutations 91 are caught,
+    two changed nothing and their code is gone, and two cost time or memory alone, the reuse above and whether an
+    `InstancedMesh` has handed each instance its geometry and material, which spares 1.1 ms a render at 100,000.
 - **2026-12-29, the owner: instancing is to be the state of the art, reached a rung at a time** ("I want us to be state
   of the art with instancing... I've seen many approaches and we will probably need to do more R&D as we go with this";
   their approval of the plan the rungs were in). Each rung is measured by one tracked benchmark, `@kama/graphics`'
