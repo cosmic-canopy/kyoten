@@ -39,8 +39,8 @@ type contract Pictures for resource {
     fn Optional<Shared<Texture>> textureOf(uint32 slot, bool srgb, const ref Material look);
     // Each file kept let go but those at `slots` and those that arrived since the last `tell`.
     fn void keepOnly(const ref DynamicArray<uint32> slots);
-    // Once a list is applied: each picture found not to decode since this was last asked said to `into`, and each file
-    // `textureOf` lacked.
+    // Once a list is applied, and again once it is drawn: each picture found not to decode since this was last asked said to
+    // `into`, and each file `textureOf` lacked.
     fn void tell(ref RenderFrame into);
 }
 

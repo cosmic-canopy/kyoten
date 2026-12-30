@@ -114,6 +114,8 @@ type resource Screen {
             }
             case None: { }
         };
+        // A picture found not to decode as this frame waited for it, which may be the last one drawn.
+        this.drawing.tell(into: ref list);
         if (ended) {
             this.refused = true;
             return Presented::Refused;

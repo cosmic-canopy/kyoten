@@ -454,6 +454,10 @@ type resource Drawing {
         this.target = give target;
     }
 
+    // What there is to say of the files drawn from, said to `into`: once a list is applied, and again once it is drawn.
+    public unsafe fn void tell(ref RenderFrame into) {
+        match (this.pictures) { case Some(value: p): { p.tell(into: ref into); } case None: { } };
+    }
     // What makes a model's pictures the library's textures: with none, a model's materials are drawn in their numbers alone.
     public fn void picturesThrough(Owned<Pictures> pictures) { this.pictures = Optional::Some(value: give pictures); }
 
@@ -512,7 +516,7 @@ type resource Drawing {
             this.sweep();
             this.sweepTextures();
         }
-        match (this.pictures) { case Some(value: p): { p.tell(into: ref list); } case None: { } };
+        this.tell(into: ref list);
         return remade && !list.whole();
     }
 

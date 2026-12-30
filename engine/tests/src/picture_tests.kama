@@ -252,6 +252,7 @@ unsafe fn void toldCases(ref Tally t) {
     bool refused = false;
     bool written = false;
     bool pending = true;
+    isize byThen = 0;
     int32 after = 0;
     Instant began = monotonicNow();
     while (!refused && after < 3 && began.elapsed().asMillis() < 60000) {
@@ -265,7 +266,7 @@ unsafe fn void toldCases(ref Tally t) {
         list.begin(whole: false);
         if (pending) {
             match (s.frameWritten()) {
-                case Written: { written = true; pending = false; }
+                case Written: { written = true; pending = false; byThen = said.length(); }
                 case Failed: { pending = false; }
                 case Pending: { }
             };
@@ -278,6 +279,8 @@ unsafe fn void toldCases(ref Tally t) {
     foreach (const ref string l in said.iterConst()) { all = all + (all.isEmpty() ? "" : " | ") + l; }
     t.verdict(name: "Screen: a picture that does not decode is said once, by its name, of the file it came in, and one that does not at all",
               why: n == 1 && all.startsWith(prefix: "6: its picture `bricks` does not decode, so it is drawn white: ") ? "" : "it said ${n}: " + all);
+    t.verdict(name: "Screen: and by the time the frame that shows it white is written, which may be the run's last",
+              why: byThen == 1 ? "" : "it had said ${byThen}");
 }
 
 unsafe fn void pictureTests(ref Tally t) {
