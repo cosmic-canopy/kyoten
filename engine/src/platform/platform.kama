@@ -89,6 +89,9 @@ type contract Platform for resource {
     fn void writeFrame(const ref string path);
     // Whether the frame asked for is written; the loop asks each tick after its last frame until it is.
     fn FrameWrite frameWritten();
+    // `bytes` written to the file `path`, its folder made first: what `--write-sound` keeps of a run. Why it could not be,
+    // "" once it is. A page writes no file.
+    fn string writeFile(const ref string path, const ref DynamicArray<uint8> bytes);
     // The run ends with `code`, from inside the loop. Natively `run` then returns it; on the web, where `run` never
     // returns, the platform ends the program.
     fn void ended(uint8 code);

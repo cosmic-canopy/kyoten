@@ -31,8 +31,13 @@ dataNamedAlone() {
     grep -q "\"datafile_$name\"" "$js"
 }
 
-# "<wasm> <js>", each in bytes after brotli, of the build whose .js is `$1`.
-measureExampleWeb() { node tools/web-size.mjs measure "${1%.js}.wasm" "$1"; }
+# "<wasm> <js>", each in bytes after brotli, of the build whose .js is `$1`, and " <audio>" after them for a game at `$2`
+# that sounds: the audio program its page packs, which the tool leaves there for such a game and no other.
+measureExampleWeb() {
+    local audio="$2/out/kyoten/assets/audio_worklet.js"
+    if [ -f "$audio" ]; then node tools/web-size.mjs measure "${1%.js}.wasm" "$1" "$audio"
+    else node tools/web-size.mjs measure "${1%.js}.wasm" "$1"; fi
+}
 
 # The emcc a web build is made with: a build's bytes are its toolchain's as much as its source's, so the record keeps an
 # entry per emcc.

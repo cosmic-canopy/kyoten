@@ -10,11 +10,13 @@
 // - Natively, debug and release, the game is built once and its program run for each case: the player lands on the
 //   floor, walks into the crate and stops there, walks past it when it sidesteps first, jumps and comes down, turns
 //   with the mouse, looks up and down with it, its head held short of straight up and down, and does each from a pad
-//   as from the keyboard and the mouse.
+//   as from the keyboard and the mouse. Its feet are heard, in what a run writes of its sound (`--write-sound`): a
+//   footstep for each stride, the jump and the landing, each when it happens.
 // - On the page in each browser the gate names, debug and release: one run, since each builds the page again. It walks
 //   into the crate, backs away from it and looks up, so its last frame holds what several runs would: a player the
 //   crate did not stop ends inside it, none of its blue in sight, and one that did not look up sees it higher in the
-//   frame. The same run is held natively, to the same bands.
+//   frame. The same run is held natively, to the same bands. Its sound opens, with no device below it, so nothing is
+//   played aloud; what a page sounds like is `browser:sounding`'s to hold (sounding_tests.kama).
 //
 // The two are fixtures of their own, `fps` and `fps-page`, run beside each other (tools/pool.sh). `kyoten` writes a
 // game's code into the game's own folder as it builds, so two of its runs never share one: the page is built from a
@@ -26,7 +28,7 @@
 
 import { core::println, std::collections::DynamicArray, std::fs::readDir, std::fs::readFile, std::fs::writeFile,
          std::fs::createDirAll, std::fs::symlinkStat, std::fs::Metadata, std::io::IoError, std::path::parent,
-         Tally, Setup, Ran, erase, eraseDir, has, ranAs, check, toTheGame, Tint, tintAt, framesApart, askBrowsers,
+         Tally, Setup, Ran, erase, eraseDir, has, ranAs, check, toTheGame, Tint, tintAt, framesApart, Heard, heardAt, askBrowsers,
          scaleIn, written, clipped, linesAfter };
 
 export { exampleTests, examplePageTests };
@@ -198,6 +200,7 @@ unsafe fn void fpsNative(ref Tally t, ref Setup s, const ref string game, const 
     if (built.code() != 0) { return; }
     string at = game + "/out/frames/";
     string n = "native-" + mode + "-";
+    fpsHeard(t: t, s: s, leg: leg, program: program, at: game + "/out/heard/" + n);
 
     // It starts a metre up, and lands.
     Tint air = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "air", frames: "2", script: "");
@@ -376,6 +379,72 @@ unsafe fn void fpsNative(ref Tally t, ref Setup s, const ref string game, const 
           ok: padTilt.blue > 0 && padY >= restY + h / 20, why: "the crate's middle is at row ${padY}, where it was at ${restY} at rest");
 }
 
+// What the player's feet sound like in `frames` frames played by `script`, nothing drawn and nothing heard aloud. A run
+// that did not end with 0 is a failed case of its own.
+unsafe fn Heard listened(ref Tally t, ref Setup s, const ref string leg, const ref string program, const ref string wav,
+                         const ref string frames, const ref string script) {
+    erase(path: wav);
+    DynamicArray<string> o = DynamicArray.empty();
+    o.add(item: "--no-window");
+    o.add(item: "--no-draw");
+    o.add(item: "--fixed-fps");
+    o.add(item: "60");
+    o.add(item: "--quit-after");
+    o.add(item: copy frames);
+    o.add(item: "--input");
+    o.add(item: copy script);
+    o.add(item: "--write-sound");
+    o.add(item: copy wav);
+    Ran r = s.runProgram(program: program, argv: o);
+    if (r.code() != 0) {
+        ranAs(t: t, name: "fps: ${leg}: the sound of ${frames} frames of `${script}` is written, and the run ends with 0", r: r, want: 0, says: "");
+    }
+    return heardAt(path: wav);
+}
+
+// D for 100 frames, 8.3 m to the right; a jump where it stands; then A, with a jump on the way.
+comptime string WALK_AND_JUMP = "60:keyboard.KeyD=1,160:keyboard.KeyD=0,200:keyboard.Space=1,202:keyboard.Space=0,260:keyboard.KeyA=1,310:keyboard.Space=1,312:keyboard.Space=0,390:keyboard.KeyA=0";
+
+// Its feet, heard: at 5 m/s a stride of 1.8 m is 21.6 frames.
+unsafe fn void fpsHeard(ref Tally t, ref Setup s, const ref string leg, const ref string program, const ref string at) {
+    Heard walk = listened(t: t, s: s, leg: leg, program: program, wav: at + "walk.wav", frames: "480", script: WALK_AND_JUMP);
+    DynamicArray<int64> on = walk.begins();
+    string list = "";
+    foreach (int64 f in on) { list = list + "${f} "; }
+    int64 length = walk.frames();
+    string why = "of ${length} frames, sounds begin in " + list;
+    bool all = length == 480 && on.length() == 13;
+    check(t: t, name: "fps: ${leg}: it is heard to land, once, and then to stand in silence until it walks", ok: all && on[0] >= 19 && on[0] <= 24 && on[1] >= 60, why: why);
+    bool even = all && on[1] <= 75;
+    isize i = 2;
+    while (even && i <= 5) {
+        int64 gap = on[i] - on[i - 1];
+        even = gap >= 21 && gap <= 22;
+        i = i + 1;
+    }
+    check(t: t, name: "fps: ${leg}: D held for 100 frames is heard as five footsteps, one each 1.8 m, and silence once it is let go", ok: even && on[6] >= 200, why: why);
+    check(t: t, name: "fps: ${leg}: Space is heard as a jump as it leaves the ground, and a landing as it comes down, 40 frames later",
+          ok: all && on[6] <= 204 && on[7] - on[6] >= 36 && on[7] - on[6] <= 43 && on[8] >= 260, why: why);
+    check(t: t, name: "fps: ${leg}: walking left it jumps: two footsteps, the jump, no footstep in the air, the landing, and a footstep a stride after it",
+          ok: all && on[9] < 310 && on[10] >= 310 && on[10] <= 314 && on[11] - on[10] >= 36 && on[11] - on[10] <= 43
+              && on[12] - on[11] >= 20 && on[12] - on[11] <= 23, why: why);
+    int64 step = all ? walk.loudest(frame: on[1]) : 0i64;
+    int64 land = all ? walk.loudest(frame: on[7]) : 0i64;
+    check(t: t, name: "fps: ${leg}: a footstep is well within hearing, and a landing louder", ok: step >= 100 && step <= 600 && land > step && land <= 900,
+          why: "a footstep reaches ${step} thousandths, and a landing ${land}");
+    int64 apart = walk.sidesApart();
+    check(t: t, name: "fps: ${leg}: its own feet are heard in the middle, whichever way it walks", ok: all && apart == 0, why: "left and right are ${apart} thousandths apart");
+    Heard again = listened(t: t, s: s, leg: leg, program: program, wav: at + "walk-again.wav", frames: "480", script: WALK_AND_JUMP);
+    check(t: t, name: "fps: ${leg}: the same run again writes the same sound, to the byte, though each footstep is one of four at random", ok: walk.sameAs(other: again), why: "it differs");
+
+    Heard stopped = listened(t: t, s: s, leg: leg, program: program, wav: at + "crate.wav", frames: "240", script: "60:keyboard.KeyW=1");
+    DynamicArray<int64> steps = stopped.begins();
+    string crate = "";
+    foreach (int64 f in steps) { crate = crate + "${f} "; }
+    check(t: t, name: "fps: ${leg}: walked into the crate and W still held, it is stopped and its feet are silent: the landing, and two footsteps on the way",
+          ok: stopped.frames() == 240 && steps.length() == 3 && steps[2] <= 100, why: "sounds begin in " + crate);
+}
+
 // On the page's canvas in each browser the gate's tools/browsers.mjs names, debug and release: one run, played by script
 // through `kyoten run`, its frame printed as base64 and held as the native one is.
 unsafe fn void fpsBrowsers(ref Tally t, ref Setup s, const ref string game, const ref string manifest) {
@@ -390,6 +459,9 @@ unsafe fn void fpsBrowsers(ref Tally t, ref Setup s, const ref string game, cons
         DynamicArray<string> flags = linesAfter(text: askBrowsers(s: s, what: "flags", browser: browser), prefix: "");
         DynamicArray<string> given = DynamicArray.empty();
         foreach (const ref string f in flags.iterConst()) { if (!f.isEmpty()) { given.add(item: copy f); } }
+        // The game sounds, and a headless page may start with no click: its sound is rendered with no device below it.
+        DynamicArray<string> silent = linesAfter(text: askBrowsers(s: s, what: "fake", browser: browser), prefix: "");
+        foreach (const ref string f in silent.iterConst()) { if (!f.isEmpty()) { given.add(item: copy f); } }
         fpsPage(t: t, s: s, game: game, manifest: manifest, browser: browser, kind: kind, flags: given, release: false);
         fpsPage(t: t, s: s, game: game, manifest: manifest, browser: browser, kind: kind, flags: given, release: true);
     }
@@ -445,6 +517,13 @@ unsafe fn Tint pagePlayed(ref Tally t, ref Setup s, const ref string game, const
     isize lines = printed.length();
     check(t: t, name: "fps: ${leg}: `${name}` prints its frame once, `kyoten: frame <path> <base64 PNG>`, naming the path it was asked",
           ok: lines == 1, why: "${lines} such lines in: " + clipped(text: drawn.said(), most: 2000));
+    string complaint = "";
+    DynamicArray<string> notices = linesAfter(text: drawn.said(), prefix: "kyoten: ");
+    foreach (const ref string l in notices.iterConst()) {
+        if (l.startsWith(prefix: "frame ")) { continue; }
+        if (l.contains(substring: "silence") || l.contains(substring: "played")) { complaint = clipped(text: l, most: 300); }
+    }
+    check(t: t, name: "fps: ${leg}: `${name}` has its audio program and opens its sound: nothing says it plays in silence", ok: complaint.isEmpty(), why: complaint);
     if (lines != 1) { return Tint.none(); }
     string why = written(text: printed[0], path: frame);
     check(t: t, name: "fps: ${leg}: `${name}`'s printed frame is base64, written to the path it names", ok: why.isEmpty(), why: why);

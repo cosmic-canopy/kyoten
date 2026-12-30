@@ -558,6 +558,15 @@
       "js": 22302,
       "code": 438828,
       "why": "A placed model's collision, collide and StaticBody (KYR-10's part 4; docs/design/physics.md § Decided, 2026-12-29): 226 B less than the last record, which kyoten c432ff3, just before it, still measured to the byte. The wasm is 272 B less and the JS 46 B more after brotli. This game places no model and has no physics, so it carries the content reader's half alone, and what in it compresses better was not looked for."
+    },
+    {
+      "date": "2026-12-29",
+      "kama": "0.9.1232+g94f35abb",
+      "emcc": "7.0.4",
+      "wasm": 417007,
+      "js": 22348,
+      "code": 439355,
+      "why": "`--write-sound` (KYR-15; docs/design/audio.md § Decided, 2026-12-29), a run option that writes what a game sounded like: 527 B more, on a page that refuses it. The loop's reading of the option, what it says of one that cannot be, and the frame's mix and the file's writing, which a page answers with nothing; no code that mixes or writes is in it. This game plays no sound, and its page carries no audio code still."
     }
   ]
 }

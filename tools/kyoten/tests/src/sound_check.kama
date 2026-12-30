@@ -1,0 +1,105 @@
+// What a run wrote of its sound (`--write-sound`, audio.md § Decided, 2026-12-29), as a test listens to it: a WAV of 48 kHz
+// stereo 16-bit samples, read by the run's display frames, 800 samples each at `--fixed-fps 60`, counted from 1 as
+// `--input`'s are. Heard is the loudest sample of a frame, in thousandths, and a sound begins in the first frame heard
+// after a tenth of a second of quiet.
+
+import { std::collections::DynamicArray, std::fs::readFile, std::io::IoError };
+
+export { Heard, heardAt };
+
+// The samples of a frame, and the header before the first.
+comptime isize FRAME = 800;
+comptime isize HEADER = 44;
+// Quiet is under 10 thousandths, and lasts 6 frames.
+comptime int64 QUIET = 10;
+comptime int64 APART = 6;
+
+type resource Heard {
+    DynamicArray<uint8> bytes;
+
+    public ctor of(DynamicArray<uint8> bytes) { this.bytes = give bytes; }
+
+    // How many whole frames it holds, 0 for no file.
+    public const fn int64 frames() {
+        isize held = this.bytes.length() - HEADER;
+        return held <= 0 ? 0 : cast<int64>(held / (FRAME * 4));
+    }
+
+    const fn int32 sample(isize at) {
+        int32 v = cast<int32>(this.bytes[HEADER + at * 2]) + cast<int32>(this.bytes[HEADER + at * 2 + 1]) * 256;
+        return v > 32767 ? v - 65536 : v;
+    }
+
+    // The loudest sample of frame `frame`, on either side, in thousandths.
+    public const fn int64 loudest(int64 frame) {
+        int32 most = 0;
+        isize i = cast<isize>(frame - 1) * FRAME * 2;
+        isize end = i + FRAME * 2;
+        while (i < end) {
+            int32 v = this.sample(at: i);
+            int32 size = v < 0 ? 0 - v : v;
+            if (size > most) { most = size; }
+            i = i + 1;
+        }
+        return cast<int64>(most) * 1000 / 32768;
+    }
+
+    // Frame `frame`'s last sample in thousandths, left and right: `354|354`.
+    public const fn string endOf(int64 frame) {
+        isize at = (cast<isize>(frame) * FRAME - 1) * 2;
+        int32 left = thousandths(v: this.sample(at: at));
+        int32 right = thousandths(v: this.sample(at: at + 1));
+        return "${left}|${right}";
+    }
+
+    // The most the two sides are ever apart, in thousandths.
+    public const fn int64 sidesApart() {
+        isize i = 0;
+        isize end = cast<isize>(this.frames()) * FRAME * 2;
+        int32 most = 0;
+        while (i < end) {
+            int32 d = this.sample(at: i) - this.sample(at: i + 1);
+            int32 size = d < 0 ? 0 - d : d;
+            if (size > most) { most = size; }
+            i = i + 2;
+        }
+        return cast<int64>(most) * 1000 / 32768;
+    }
+
+    // The frames sounds begin in.
+    public const fn DynamicArray<int64> begins() {
+        DynamicArray<int64> found = DynamicArray.empty();
+        int64 quiet = APART;
+        int64 f = 1;
+        while (f <= this.frames()) {
+            bool heard = this.loudest(frame: f) >= QUIET;
+            if (heard && quiet >= APART) { found.add(item: f); }
+            quiet = heard ? 0i64 : quiet + 1;
+            f = f + 1;
+        }
+        return give found;
+    }
+
+    // The same bytes as `other`'s, and some.
+    public const fn bool sameAs(const ref Heard other) {
+        if (this.bytes.length() != other.bytes.length() || this.frames() == 0) { return false; }
+        isize i = 0;
+        while (i < this.bytes.length()) {
+            if (this.bytes[i] != other.bytes[i]) { return false; }
+            i = i + 1;
+        }
+        return true;
+    }
+}
+
+fn int32 thousandths(int32 v) {
+    int32 x = v * 1000;
+    return (x + (x < 0 ? -16384 : 16384)) / 32768;
+}
+
+// The WAV at `path`, one of no frames where there is none.
+fn Heard heardAt(const ref string path) {
+    Result<DynamicArray<uint8>, IoError> r = readFile(path: path);
+    DynamicArray<uint8> held = match (give r) { case Ok(value: b): give b; case Err(error: e): DynamicArray.empty(); };
+    return Heard.of(bytes: give held);
+}

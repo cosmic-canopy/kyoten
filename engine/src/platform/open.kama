@@ -33,7 +33,7 @@ import { core::println, core::env::args, std::app::quit, std::time::Instant, std
          window::PointerKind, window::Pointer, window::Gamepad, window::Size, window::CursorMode as WindowCursor,
          kyoten::frame::Sample, kyoten::frame::Device, kyoten::frame::CursorMode, kyoten::frame::RenderFrame,
          kyoten::frame::DrawnView, kyoten::frame::FileReader, kyoten::frame::AnswerReader, kyoten::frame::FileAsk, kyoten::frame::FileArrival,
-         std::memory::Owned, Platform, Presented, FrameWrite, Screen, FileLoader };
+         std::memory::Owned, Platform, Presented, FrameWrite, Screen, FileLoader, writeBytes };
 
 export { OpenPlatform, PadReadings, CursorAsk, pumpInto, askCursor, windowMode };
 
@@ -126,6 +126,7 @@ type resource OpenPlatform implements Platform {
     }
     public fn void writeFrame(const ref string path) { writeOn(screen: this.screen, path: path); }
     public unsafe fn FrameWrite frameWritten() { return writtenOn(screen: this.screen); }
+    public fn string writeFile(const ref string path, const ref DynamicArray<uint8> bytes) { return writeBytes(path: path, bytes: bytes); }
     public fn void ended(uint8 code) { quit(code: code); }
 }
 
@@ -186,6 +187,7 @@ type resource OpenPlatform implements Platform {
     }
     public fn void writeFrame(const ref string path) { writeOn(screen: this.screen, path: path); }
     public unsafe fn FrameWrite frameWritten() { return writtenOn(screen: this.screen); }
+    public fn string writeFile(const ref string path, const ref DynamicArray<uint8> bytes) { return writeBytes(path: path, bytes: bytes); }
     public fn void ended(uint8 code) { }
 }
 

@@ -172,8 +172,10 @@ type resource Speakers {
 
     // On `context`, the game's buses made and each sound waiting for its files. What could not be made is said in `said`,
     // and a mixer the context refuses is an error, the context gone.
-    public ctor Result<Speakers, AudioError> make(GameSounds sounds, AudioContext context, ref DynamicArray<string> said) {
+    public ctor Result<Speakers, AudioError> make(GameSounds sounds, AudioContext context, Optional<uint64> seed,
+                                                  ref DynamicArray<string> said) {
         MixerOptions options = MixerOptions.make();
+        options.seed = seed;
         options.busCapacity = sounds.buses();
         options.soundCapacity = sounds.sounds() > 0 ? sounds.sounds() : 1;
         isize i = 0;

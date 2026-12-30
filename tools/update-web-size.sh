@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # tools/update-web-size.sh — writes a game's web-size record, a template's or an example's, run on purpose with the reason for its new size
 # (the first slice's step 10, KYR-14; web-and-native.md § Decided, question 4). The gate never writes it: tools/test.sh
-# builds the game for the web through the kyoten tool at --release, as a player gets it, measures its wasm plus its JS
-# at brotli quality 11 (tools/web-size.mjs) and fails when that is above the record. This builds and measures the same
-# way (tools/examples.sh), and appends the measurement to <game>/web-size.json with the date, the kama and emcc it was
+# builds the game for the web through the kyoten tool at --release, as a player gets it, measures its wasm plus its JS,
+# and the audio program of a game that sounds, at brotli quality 11 (tools/web-size.mjs) and fails when that is above
+# the record. This builds and measures the same way (tools/examples.sh), and appends the measurement to <game>/web-size.json with the date, the kama and emcc it was
 # built with and the reason. A raise is never refused, and takes its reason; so does a drop, so the record keeps
 # identifying growth. Review the change in its diff, run tools/test.sh, which must pass, and commit the record where
 # the game lives: here for a template, in the example's own repository for an example.
@@ -44,6 +44,6 @@ dataNamedAlone "$js" || {
     echo "update-web-size: $js names its data file by a folder, so its size depends on where it was built (kama names it alone since 0.9.1081)" >&2
     exit 1
 }
-read -r wasmBytes jsBytes <<< "$(measureExampleWeb "$js")"
+read -r wasmBytes jsBytes audioBytes <<< "$(measureExampleWeb "$js" "$game")"
 version="$("$KAMA" --version | tr -d '\r' | sed 's/^kama //')"
-node tools/web-size.mjs record "$game/web-size.json" "$wasmBytes" "$jsBytes" "$version" "$(emccVersion)" "$why"
+node tools/web-size.mjs record "$game/web-size.json" "$wasmBytes" "$jsBytes" "$version" "$(emccVersion)" "$why" ${audioBytes:+"$audioBytes"}

@@ -17,7 +17,7 @@ empty until the walk-through fills it. The order to take them in, and why, is in
 | [project-database.md](project-database.md) | the AI-coordinated project database and wiki | draft for the spike (build: KYR-24), four decisions recorded |
 | [human-tools.md](human-tools.md) | human visibility and tuning: the tool surface | deferred to KYR-26, KYR-27 |
 | [rendering.md](rendering.md) | WebGPU first, and `@kama/graphics` | draft; the graphics design pass decided (KYR-68, its five areas) |
-| [audio.md](audio.md) | Web Audio first, and the DAW tool | KYR-15's kyoten half designed (2026-12-28); the DAW deferred to KYR-35 |
+| [audio.md](audio.md) | Web Audio first, and the DAW tool | the first version built (KYR-15, 2026-12-29), what comes after it KYR-101; the DAW deferred to KYR-35 |
 | [timeline.md](timeline.md) | timeline and cinematic tools | deferred to KYR-36 |
 | [content-pipeline.md](content-pipeline.md) | consuming cosmic-forge | draft |
 | [content-delivery-tool.md](content-delivery-tool.md) | the content delivery tool: a game's built assets, delivered to developers and players | draft, one decision recorded (its name, for now; KYR-66) |

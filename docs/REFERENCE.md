@@ -74,9 +74,11 @@ what was read crosses back with its kind hidden and lands itself in its kind's s
 [design/target-platforms.md](design/target-platforms.md) § Decided; built at the first slice's step 7): the `Platform`
 contract, the open platforms (one declaration of `OpenPlatform` per target) and the loop, `play`, which runs a world on
 std::app and reads the run's options (`--no-window`, `--no-draw`, `--quit-after N`, `--fixed-fps F`; renamed from Godot's
-`--headless` on 2026-12-03, since "headless" draws in some engines and not in others; and `--input <script>`, the
+`--headless` on 2026-12-03, since "headless" draws in some engines and not in others; `--input <script>`, the
 scripted virtual device, a keyboard, a mouse and a pad played by frame so a test or an agent drives a game with no
-person, [design/input.md](design/input.md) § Decided, 2026-12-07). Its records file marks it
+person, [design/input.md](design/input.md) § Decided, 2026-12-07; and what it then sees and hears, `--write-frame
+<file>`, the last frame as a PNG, and `--write-sound <file>`, the whole run's sound as a WAV, natively,
+[design/audio.md](design/audio.md) § Decided, 2026-12-29). Its records file marks it
 as the engine's platform module, the one place engine code may name a target. It names `kyoten::frame` alone of the
 engine, so `kyoten::frame` stays fenced for the `Time` a game's processors take. The generated `run` calls `play`.
 

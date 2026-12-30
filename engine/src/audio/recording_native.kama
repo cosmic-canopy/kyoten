@@ -1,0 +1,124 @@
+// kyoten::audio's `Recording` natively: a run's sound kept for a file (`--write-sound`, audio.md § Decided, 2026-12-29).
+// The mixer plays on an output driven by hand, a display frame at a time, so no device is opened and nothing is heard,
+// and what it played is kept until the run ends, a WAV of 48 kHz stereo 16-bit samples.
+//
+// - **A frame is its own length of sound,** the samples between its start and the next one's on one running count, so the
+//   file is as long as the run at any frame rate, one that divides 48,000 or not.
+// - **Its first frame is the run's.** The loop plays nothing while a run's files load, since the mixer begins a sound at a
+//   block of 128 samples: frames mixed before the run, more or fewer by how long the files took, would move every sound
+//   by part of a block, and two runs would write two files.
+file @compileFor(!ARCH_WASM32);
+
+import { std::collections::DynamicArray, std::memory::Owned, audiolib::AudioDevice, audiolib::AudioMemory, audiolib::DeviceError, audiolib::ManualDevice,
+         audiolib::ManualDeviceOptions, audiolib::boxDevice };
+
+export { Recording };
+
+comptime int64 RATE = 48000;
+comptime int32 CHANNELS = 2;
+// The most samples of a channel mixed at once.
+comptime int64 MOST = 4096;
+
+type resource Recording {
+    ManualDevice device;
+    int64 fps;
+    int64 mixed = 0;
+    DynamicArray<uint8> samples = DynamicArray.empty();
+
+    // Why a build cannot write its sound, "" for one that can.
+    public static fn string unable() { return ""; }
+
+    // One of `fps` display frames a second.
+    public ctor Result<Recording, DeviceError> make(int32 fps) {
+        ManualDeviceOptions o = ManualDeviceOptions.make();
+        o.sampleRate = RATE;
+        o.channels = CHANNELS;
+        o.mostFrames = MOST;
+        Result<ManualDevice, DeviceError> made = ManualDevice.make(options: o);
+        match (give made) {
+            case Ok(value: d): { this.device = give d; }
+            case Err(error: e): { return Result::Err(error: e); }
+        };
+        this.fps = cast<int64>(fps);
+        return Result::Ok(value: this);
+    }
+
+    // The output it is mixed on, for the player to open.
+    public fn Result<Owned<AudioDevice, AudioMemory>, DeviceError> output() {
+        Optional<Owned<AudioDevice, AudioMemory>> boxed = boxDevice(memory: AudioMemory.global(), device: copy this.device);
+        return match (give boxed) {
+            case Some(value: b): Result::Ok(value: give b);
+            case None: Result::Err(error: DeviceError::OutOfMemory);
+        };
+    }
+
+    // The next display frame's samples, mixed and kept.
+    public fn void mix() {
+        int64 left = (this.mixed + 1) * RATE / this.fps - this.mixed * RATE / this.fps;
+        this.mixed = this.mixed + 1;
+        while (left > 0) {
+            int64 now = left > MOST ? MOST : left;
+            bool ran = this.device.render(frames: now);
+            this.take(frames: now);
+            left = left - now;
+        }
+    }
+
+    // The last `frames` mixed, each channel's in turn, as 16-bit samples.
+    fn void take(int64 frames) {
+        int64 f = 0;
+        while (f < frames) {
+            int32 c = 0;
+            while (c < CHANNELS) {
+                float32 x = match (this.device.sampleAt(channel: c, frame: f)) { case Some(value: s): s; case None: 0.0; };
+                putLittle(into: this.samples, value: cast<int64>(sixteen(x: x)), bytes: 2);
+                c = c + 1;
+            }
+            f = f + 1;
+        }
+    }
+
+    // What was kept, as a WAV file's bytes.
+    public const fn DynamicArray<uint8> wav() {
+        DynamicArray<uint8> file = header(bytes: cast<int64>(this.samples.length()));
+        borrow this.samples.view() as all { file.addAll(items: all); }
+        return give file;
+    }
+}
+
+// A sample as 16 bits hold it, by the scale the package reads one with; one louder than they hold is the loudest they do.
+fn int32 sixteen(float32 x) {
+    float32 scaled = x * 32768.0;
+    if (scaled >= 32767.0) { return 32767; }
+    if (scaled <= -32768.0) { return -32768; }
+    return cast<int32>(scaled + (scaled < 0.0 ? -0.5 : 0.5));
+}
+
+fn void putLittle(ref DynamicArray<uint8> into, int64 value, int32 bytes) {
+    int32 i = 0;
+    while (i < bytes) {
+        into.add(item: truncate<uint8>(value >> (i * 8)));
+        i = i + 1;
+    }
+}
+
+fn void putWord(ref DynamicArray<uint8> into, const ref string word) { foreach (uint8 b in word) { into.add(item: b); } }
+
+// A WAV's header, before `bytes` of samples.
+fn DynamicArray<uint8> header(int64 bytes) {
+    DynamicArray<uint8> h = DynamicArray.empty();
+    int64 each = cast<int64>(CHANNELS) * 2;
+    putWord(into: h, word: "RIFF");
+    putLittle(into: h, value: 36 + bytes, bytes: 4);
+    putWord(into: h, word: "WAVEfmt ");
+    putLittle(into: h, value: 16, bytes: 4);
+    putLittle(into: h, value: 1, bytes: 2);
+    putLittle(into: h, value: cast<int64>(CHANNELS), bytes: 2);
+    putLittle(into: h, value: RATE, bytes: 4);
+    putLittle(into: h, value: RATE * each, bytes: 4);
+    putLittle(into: h, value: each, bytes: 2);
+    putLittle(into: h, value: 16, bytes: 2);
+    putWord(into: h, word: "data");
+    putLittle(into: h, value: bytes, bytes: 4);
+    return give h;
+}

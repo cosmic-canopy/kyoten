@@ -372,6 +372,7 @@ type resource DrawingPlatform implements Platform {
     }
     public fn void writeFrame(const ref string path) { }
     public fn FrameWrite frameWritten() { return FrameWrite::Written; }
+    public fn string writeFile(const ref string path, const ref DynamicArray<uint8> bytes) { return ""; }
     public unsafe fn Presented present(ref RenderFrame list, ref DynamicArray<DrawnView> views) {
         bool lost = this.seen.derefMut().takeLost();
         if (lost) { this.drawing = Drawing.make(target: Optional::None); }

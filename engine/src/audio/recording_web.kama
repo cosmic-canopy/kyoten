@@ -1,0 +1,17 @@
+// kyoten::audio's `Recording` in a web build, which writes no file, so none is ever made: `--write-sound` is refused there
+// (audio.md § Decided, 2026-12-29), and a page carries no code for it.
+file @compileFor(ARCH_WASM32);
+
+import { std::collections::DynamicArray, std::memory::Owned, audiolib::AudioDevice, audiolib::AudioMemory, audiolib::DeviceError };
+
+export { Recording };
+
+type resource Recording {
+    public static fn string unable() { return "`--write-sound` writes a file, which a web build cannot: run the game natively"; }
+
+    public ctor Result<Recording, DeviceError> make(int32 fps) { return Result::Err(error: DeviceError::NotSupported); }
+
+    public fn Result<Owned<AudioDevice, AudioMemory>, DeviceError> output() { return Result::Err(error: DeviceError::NotSupported); }
+    public fn void mix() { }
+    public const fn DynamicArray<uint8> wav() { return DynamicArray.empty(); }
+}

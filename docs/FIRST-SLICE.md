@@ -3235,6 +3235,33 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   a case needing only the generator's verdict asks `kyoten check`; and a mutation runs on the fixture of the case it
   proves, after the push. KYR-13's row has the order.
 
+**The Mac's session of 2026-12-29, its second** (KYR-15's last part, sound in the FPS demo: "make simple ones for now, we
+can replace them later"). **The FPS demo's player is heard:** a footstep for each stride of 1.8 m, the jump and the
+landing, natively and on the page, which ends KYR-15's first version.
+- **The game's own** (its repository): `src/player/feet.kama`, a component and a processor; six short sounds that
+  `art/scripts/sounds.py` makes; and three records under `sounds`, each `"placed": false`.
+- **`--write-sound <file>`, a new run option** ([design/audio.md](design/audio.md) § Decided, 2026-12-29; the owner: "I
+  like your suggestion about write-sound just figured we should check", FFD and the-mallow-man having `--capture-audio`):
+  a run mixes its own sound with no output opened and writes a WAV, the same bytes each time, natively. A test can now
+  listen to a game as `--write-frame` lets it look.
+- **Three faults it found while it was built:** the demo's first footsteps, placed at the feet, swung hard to one side at
+  a sidestep; two runs wrote files a few samples apart, since frames mixed while the files loaded moved each sound within
+  the mixer's block; and the demo's page test would have played its sound aloud, since a headless page may start with no
+  click, so it passes `tools/browsers.mjs fake`'s flags now.
+- **A game's `web-size.json` counts its page's audio program** (`tools/web-size.mjs`), a third part of an entry.
+- **Checked here before the push:** natively in debug, the engine's 2,267 cases and the tool's 37 native fixtures, 1,125
+  cases, `sounding`, fps (debug and release) and the hello cube among them; the engine's 2,238 on wasm in debug under
+  node; and fps on the page in both pinned browsers, debug and release, 34 cases, its sound opened with no device below
+  it. None failed. `kama check` on the engine, its three configurations.
+- **Web code:** sound adds 201,848 B after brotli to the FPS demo, 139,217 of them its page's and 62,631 the audio
+  program: 1,336,321 B in all. The option itself adds 527 B to every game's page, which refuses it: the hello cube is
+  439,355 B.
+- **For later:** any sound right beside or below the listener pans hard, another character's footsteps too, which the
+  package's AUD-60 is filed for; what a shipping game's sound needs next is KYR-101.
+- **The next session starts here: the package again,** `../kama-audio/AGENTS.audio.md` § Where things stand, its **Next**:
+  AUD-30's step 7, the rest of spatial sound, which waited for this row; AUD-60 belongs with it. First it reads CI's run
+  on this push.
+
 **The Mac's session of 2026-12-29** (KYR-15's web, the owner's plan approved whole). **A game's web page sounds,** on a
 page served with no special headers: `kyoten build` and `kyoten run` build the page's audio program and pack it, and a game
 states nothing for it.
@@ -3272,11 +3299,11 @@ states nothing for it.
   to be heard on headphones; the tests hold the pan. `.scratch/heard/play.sh` plays the native copy of `sounding`, eleven
   seconds, and `.scratch/heard/page.sh` opens the same sounds in the default browser, one click on Play to start: both on
   this Mac alone, and played only at the owner's word.
-- **The next session starts here: sound in the FPS demo** (its own repository), which ends KYR-15's first version. Its
-  steps, its jump and its landing can sound at once, each a `PlaySound` a processor asks for, played by script natively
-  and in both browsers. Its shots and hits wait for its first weapon (step 14's row). With it, a game's `web-size.json`
-  comes to count the page's audio program, which `tools/web-size.mjs` does not measure today. It needs sound files the
-  owner may choose or make: ask first.
+- **Next was sound in the FPS demo** (its own repository), which ends KYR-15's first version: built the same day,
+  above. Its steps, its jump and its landing can sound at once, each a `PlaySound` a processor asks for, played by
+  script natively and in both browsers. Its shots and hits wait for its first weapon (step 14's row). With it, a
+  game's `web-size.json` comes to count the page's audio program, which `tools/web-size.mjs` does not measure today.
+  It needs sound files the owner may choose or make: ask first.
 
 **The Mac's session of 2026-12-28, its second, run on into 2026-12-29** (KYR-15, the owner's plan approved whole:
 `kyoten::audio` and the tool's half). kyoten pulled to `3785956`. **A game sounds, natively:** describe a sound under

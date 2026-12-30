@@ -1195,14 +1195,14 @@ if runs engine; then
             fi
         }
         # web-size: one case is its name, what `check` must say and its status, the record ('-' for none), and the
-        # measurement, wasm and JS, in bytes of brotli, on emcc 6.0.13.
+        # measurement, wasm and JS, and for a game that sounds its audio program, in bytes of brotli, on emcc 6.0.13.
         sizeCases=0
         sizeCase() {
             local name="$1" want="$2" dir="$RATCHETS/size/$((++sizeCases))"
             mkdir -p "$dir"
             [ "$3" = - ] || printf '%s' "$3" > "$dir/record.json"
             ratchetCase "web-size: $name" "$want" \
-                "$(node tools/web-size.mjs check "$dir/record.json" "$4" "$5" 6.0.13 2>&1; echo "exit $?")" "$dir"
+                "$(node tools/web-size.mjs check "$dir/record.json" "$4" "$5" 6.0.13 ${6+"$6"} 2>&1; echo "exit $?")" "$dir"
         }
         entry() {
             printf '{"date":"2026-11-20","kama":"0.9.978","emcc":"%s","wasm":%s,"js":%s,"code":%s,"why":"%s"}' \
@@ -1244,6 +1244,18 @@ if runs engine; then
             $'FAIL a part of the build measured nothing: wasm 100 B, JS 0 B\nexit 1' "$one" 100 0
         sizeCase "a measurement that is not two byte counts fails" \
             $'FAIL the measurement is not two byte counts: \'abc\' and \'50\'\nexit 1' "$one" abc 50
+        sounds='{"measures":"a build","history":[{"date":"2026-12-29","kama":"0.9.1232","emcc":"6.0.13","wasm":100,"js":50,"audio":30,"code":180,"why":"it sounds"}]}'
+        sizeCase "the audio program of a game that sounds is counted" \
+            $'ok   180 B of web code (wasm 100 B, JS 50 B, audio program 30 B) on emcc 6.0.13, as its record says\nexit 0' "$sounds" 100 50 30
+        sizeCase "an audio program a byte larger fails, as any of its code does" \
+            "FAIL 181 B of web code (wasm 100 B, JS 50 B, audio program 31 B) on emcc 6.0.13, 1 B over its record's 180 B: $raise"$'\nexit 1' "$sounds" 100 50 31
+        sizeCase "a game that begins to sound is over a record made before it did" \
+            "FAIL 180 B of web code (wasm 100 B, JS 50 B, audio program 30 B) on emcc 6.0.13, 30 B over its record's 150 B: $raise"$'\nexit 1' "$one" 100 50 30
+        sizeCase "a record whose code leaves its audio program out fails" \
+            $'FAIL the record\'s last entry for emcc 6.0.13, of 2026-12-29, says 150 B of code, where its wasm, JS and audio program are 180 B\nexit 1' \
+            "${sounds/180/150}" 100 50 30
+        sizeCase "an audio program of nothing fails" $'FAIL a part of the build measured nothing: its audio program 0 B\nexit 1' "$sounds" 100 50 0
+        sizeCase "an audio program that is no byte count fails" $'FAIL the audio program\'s measurement is not a byte count: \'x\'\nexit 1' "$sounds" 100 50 x
         # `record` writes the record: with a reason, an entry the check then holds; with none, nothing.
         dir="$RATCHETS/size/record"
         mkdir -p "$dir"
@@ -1262,6 +1274,14 @@ if runs engine; then
         ratchetCase "web-size: a record that changes nothing is refused" \
             $'FAIL the record already says 140 B (wasm 90 B, JS 50 B) for emcc 6.0.13\nexit 1' \
             "$(node tools/web-size.mjs record "$dir/record.json" 90 50 0.9.978 6.0.13 'again' 2>&1; echo "exit $?")"
+
+        node tools/web-size.mjs record "$dir/record.json" 90 50 0.9.978 6.0.13 'it sounds' 30 > /dev/null 2>&1 || true
+        ratchetCase "web-size: a game that sounds is recorded with its audio program, which the check then holds" \
+            $'ok   170 B of web code (wasm 90 B, JS 50 B, audio program 30 B) on emcc 6.0.13, as its record says\nexit 0' \
+            "$(node tools/web-size.mjs check "$dir/record.json" 90 50 6.0.13 30 2>&1; echo "exit $?")"
+        printf 'wasm' > "$dir/a.wasm"; printf 'js' > "$dir/a.js"; printf 'audio' > "$dir/w.js"
+        ratchetCase "web-size: each file is measured, an audio program only where there is one" "2 3" \
+            "$(node tools/web-size.mjs measure "$dir/a.wasm" "$dir/a.js" | wc -w | tr -d ' ') $(node tools/web-size.mjs measure "$dir/a.wasm" "$dir/a.js" "$dir/w.js" | wc -w | tr -d ' ')"
 
         # game-lines: a crafted game, whose own files are two kama files and three records, beside what is not counted: a
         # generated file of each kind, the manifest, and an asset under content/.
@@ -1334,7 +1354,7 @@ if runs engine; then
     # built through the kyoten tool at --release as a player gets it, to its web-size.json, Closure held to have run over
     # it and its JS to name its data file alone, whatever folder it was built in.
     heldGame() {
-        local game="$1" name js wasmBytes jsBytes
+        local game="$1" name js wasmBytes jsBytes audioBytes
         name="$(basename "$game")"
         must "$game's lines against its lines.json" node tools/game-lines.mjs check "$game/lines.json" "$game"
         if [ "$wasm" != 1 ]; then
@@ -1351,9 +1371,9 @@ if runs engine; then
                 echo "FAIL $game, wasm, release: its JS names its data file by a folder ($(grep -o 'datafile_[^"]*' "$js" | head -1)), so it ships that folder and measures differently wherever it is built"
                 failed=1
             fi
-            read -r wasmBytes jsBytes <<< "$(measureExampleWeb "$js")"
+            read -r wasmBytes jsBytes audioBytes <<< "$(measureExampleWeb "$js" "$game")"
             must "$game's web code against its web-size.json" \
-                node tools/web-size.mjs check "$game/web-size.json" "$wasmBytes" "$jsBytes" "$(emccVersion)"
+                node tools/web-size.mjs check "$game/web-size.json" "$wasmBytes" "$jsBytes" "$(emccVersion)" ${audioBytes:+"$audioBytes"}
         else
             echo "FAIL $game, wasm, release did not build through the tool: its log is $OUT/games/$name-web-release.log"
             failed=1

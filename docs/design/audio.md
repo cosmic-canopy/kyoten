@@ -2,7 +2,8 @@
 
 **Status:** KYR-15 started on 2026-11-13 as `@kama/audio` (`../kama-audio`), designed and built on the Mac Mini in
 parallel with Track 1 (§ Decided). The package plays an fps's sounds and mixes them, and builds on kyoten's kama since
-2026-12-28, when kyoten's own half was designed (§ Decided, that day). The DAW waits for KYR-35. Below, the questions as
+2026-12-28, when kyoten's own half was designed (§ Decided, that day); its first version is built since 2026-12-29, and
+what a shipping game needs next is KYR-101. The DAW waits for KYR-35. Below, the questions as
 kyoten first wrote them; the package's design pass answers 1, 2, 4 and 5 in its own `AGENTS.audio.md`, and 3, 6 and 7
 stay kyoten's.
 
@@ -664,5 +665,38 @@ stay kyoten's.
     - a page's sound takes its memory twice, once for the game and once for the audio program, until the threaded build
       (KYR-8);
     - a sound the audio program has no memory left for is silent and unsaid until the package reports it (its AUD-42);
-    - a game's `web-size.json` counts the page's wasm and JS and not the audio program, which comes with the first game
-      that has both a record and a sound, the FPS demo.
+    - a game's `web-size.json` counted the page's wasm and JS and not the audio program, until the FPS demo, the first
+      game with both a record and a sound: since 2026-12-29 it is a third part of an entry (`tools/web-size.mjs`).
+- **2026-12-29, the owner: how a test hears a game's run: a run option, `--write-sound <file>`** (KYR-15's last part, found
+  while giving the FPS demo its footsteps; asked in full in the chat: "I like your suggestion about write-sound just
+  figured we should check", with what their two games do, which is below).
+  - **The problem.** A game's sounds could be asked for at the right moments and still sound wrong, and nothing a test
+    could hold said so. The FPS demo's own footsteps did: each was placed where the foot fell, and a player who sidesteps
+    is at once beside it, with the camera above, so every footstep swung hard to one side. The steps asked for were right,
+    and only what was heard was wrong.
+  - **What it does.** With `--fixed-fps F` and `--quit-after N`, no output is opened, on any machine. The run mixes each
+    display frame's 1/F second itself, keeps it from the run's first frame on, and writes it all as a WAV of 48 kHz
+    stereo 16-bit samples as the run ends. `--write-frame` is its pair: what a run drew, and what it sounded like.
+  - **Two runs write the same bytes:** the mixer's random picks and pitches draw from one fixed seed, where a player's run
+    seeds its own, and nothing is played or mixed while the run's files load. The first version mixed those frames and
+    dropped them, and the FPS demo's own test found two runs a few samples apart: the mixer begins a sound at a block of 128
+    samples, so frames mixed before the run, more or fewer by how long the files took, moved each sound within its block.
+  - **The owner's games do the same by hand.** friendly-fire-department's and the-mallow-man's `--capture-audio <file>`
+    open no device, render one tick's samples a tick, and are byte-identical per seed. The first gives trailers their
+    sound (its `tools/capture-video`), and the second is how a round's sound is reviewed. Neither's tests read it: they
+    hold the code piece by piece. kyoten's do.
+  - **The peers:** Godot's `--write-movie` writes a WAV beside its frames, mixed at the movie's own pace.
+  - **Built the same day.** `SoundPlayer` gains `beginWriting`, `mix` and `written`: the loop calls the first in place of
+    `begin`, the second after each frame it plays, and hands what the third returns to the platform's `writeFile` as the
+    run ends. `kyoten::audio` mixes on `@kama/audio`'s device driven by hand, the one its own tests use, and touches no
+    file, which its fence forbids it. A frame rate that does not divide 48,000 still writes a file as long as the run.
+    A run that cannot write its sound says why and ends with 1. The tool's tests listen to `sounding`, each step held to
+    the level it was already held to by hand, and to the FPS demo: when it lands, steps and jumps, how loud, that it is in
+    the middle, and silent against a wall (`tools/kyoten/tests/src/sound_check.kama`).
+  - **It costs a page 527 B** after brotli, the option read and refused (the hello cube, 439,355 B); what mixes and writes
+    is in no web build.
+  - **Its limits:** natively alone. A page cannot write a file, and what it plays is held by `browser:sounding`, so there
+    the option is refused. A game whose records describe no sound refuses it too, since a silent file would read as one
+    that was heard. The whole run is held in memory until it ends, 11.5 MB a minute.
+  - **Set aside:** a printed line for each sound asked for, as the-mallow-man's `--audio-log` is, which would have passed
+    the footsteps above.

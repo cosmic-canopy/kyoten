@@ -12,7 +12,7 @@
 // the audio program that mixes it, once a mode. No sound comes out of the machine: each browser renders it with no device
 // below it (tools/browsers.mjs `fake`).
 
-import { Tally, Setup, Ran, read, write, erase, eraseDir, ranAs, none, install, clipped, timesIn, toTheGame, releaseWeb, closured,
+import { Heard, heardAt, Tally, Setup, Ran, read, write, erase, eraseDir, ranAs, none, install, clipped, timesIn, toTheGame, releaseWeb, closured,
          std::collections::DynamicArray, std::fs::readFile, std::fs::exists, std::io::IoError };
 
 export { soundingTests, soundingBrowserLeg };
@@ -138,6 +138,10 @@ unsafe fn void refusedAtLoad(ref Tally t, ref Setup s, const ref string name, co
     ranAs(t: t, name: name, r: ran, want: was.contains(substring: old) ? 1 : -1, says: "kyoten: refused at load: content/" + file + ": " + want);
 }
 
+// How many frames a run is ahead of its steps, at the step's own rate: its first frame starts the clock and runs none, and
+// its second runs step 0.
+comptime int64 AHEAD = 2;
+
 unsafe fn void soundingTests(ref Tally t, ref Setup s) {
     install(t: t, s: s, game: "sounding");
     eraseDir(path: s.fixture(at: "sounding/src/generated"));
@@ -203,6 +207,40 @@ unsafe fn void soundingTests(ref Tally t, ref Setup s) {
     Ran byRun = s.play(game: "sounding", name: "debug", options: played);
     ranAs(t: t, name: "sounding: its generated `run` plays its sounds, silently with no window", r: byRun, want: 0, says: "");
     t.verdict(name: "sounding: and says nothing of an output it did not open", why: byRun.code() != 0 || byRun.says(what: "sound") ? "exit or notice: " + byRun.said() : "");
+
+    // The same run written to a file, heard frame by frame as the one driven by hand above is. A run begins at step 0 and
+    // that one at step 1, so whatever moves is a step further on in a run: the drone, whose horn is asked for in step 10,
+    // is a metre past the ear by hand, at 500, and two metres in a run, at half of it.
+    string wav = s.fixture(at: "sounding/out/played/run.wav");
+    erase(path: wav);
+    DynamicArray<string> writes = DynamicArray.empty();
+    writes.add(item: "--run");
+    writes.add(item: "--no-window");
+    writes.add(item: "--no-draw");
+    writes.add(item: "--fixed-fps");
+    writes.add(item: "60");
+    writes.add(item: "--quit-after");
+    writes.add(item: "12");
+    writes.add(item: "--write-sound");
+    writes.add(item: copy wav);
+    Ran wrote = s.play(game: "sounding", name: "debug", options: writes);
+    ranAs(t: t, name: "sounding: `--write-sound` writes what the run sounded like, with no output opened", r: wrote, want: 0, says: "");
+    Heard heard = heardAt(path: wav);
+    int64 length = heard.frames();
+    t.verdict(name: "sounding: ...as long as the run, to the frame", why: length == 12 ? "" : "${length} frames");
+    string levels = "";
+    string wanted = "";
+    int64 step = 1;
+    while (length == 12 && step <= 9) {
+        string line = frameLine(ran: ran, at: "${step}+0");
+        Optional<isize> from = line.find(substring: "heard ");
+        wanted = wanted + match (from) { case Some(value: i): line.substring(start: i + 6, end: line.length()); case None: "?"; } + " ";
+        levels = levels + heard.endOf(frame: step + AHEAD) + " ";
+        step = step + 1;
+    }
+    t.verdict(name: "sounding: ...each step at the level it is heard at, left and right", why: !levels.isEmpty() && levels == wanted ? "" : "wrote `${levels}`, want `${wanted}`");
+    string horn = length == 12 ? heard.endOf(frame: 10 + AHEAD) : "";
+    t.verdict(name: "sounding: ...and what flies past from where the run has it, two metres off at half its level", why: horn == "63|250" ? "" : "wrote `${horn}`");
 
     // A page's audio program, for each way a build is one for the web.
     unbuildable(t: t, s: s, name: "sounding: a web build whose audio program cannot be built ends in kama's words", flags: forTarget(target: "WASM"), stale: false);

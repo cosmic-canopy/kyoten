@@ -7,7 +7,7 @@
 // And the scripted virtual device (KYR-84; design/input.md § Decided, 2026-12-07): `--input`'s script read and
 // refused, and each of its samples added to the platform's own in its frame, at the frame's timestamp.
 
-import { Tally, std::app::Lifecycle, std::collections::DynamicArray, std::memory::Shared, std::time::Instant,
+import { Tally, std::fs::readFile, std::fs::removeDirAll, std::io::IoError, std::app::Lifecycle, std::collections::DynamicArray, std::memory::Shared, std::time::Instant,
          std::time::Duration, std::time::monotonicNow, kyoten::frame::World, kyoten::frame::Time, kyoten::frame::Handoff, kyoten::frame::ActionList,
          kyoten::frame::InputSource, kyoten::frame::Sample, kyoten::frame::SampleKind, kyoten::frame::Device,
          kyoten::platform::Platform, kyoten::platform::RunOptions, kyoten::platform::Presented, kyoten::platform::FrameWrite, kyoten::platform::RunOptionError,
@@ -76,6 +76,8 @@ type resource Log {
     bool appearStops = false;                             // and whether it means the world cannot start
     DynamicArray<uint32> wantedSlots = DynamicArray.empty();  // the files the world comes to want, each asked for once
     DynamicArray<uint32> lackingSlots = DynamicArray.empty(); // the models the platform lacks at its next present
+    string noSound = "";
+    string lostSound = "";
     string soundSteps = "";                               // what the frame's sounds had done (`sounds`)
     string asks = "";                                     // each file the platform was asked for: `<slot>`, `<slot>w` where
                                                           // no window was asked for yet
@@ -265,6 +267,11 @@ type resource Log {
     // `b` begun, `E` the render list extracted, `f` the followed listed, `w` the world's sounds, `p` played, `n` asked
     // what it says, `s` suspended, `r` resumed.
     public fn void sounds(const ref string what) { this.soundSteps = this.soundSteps + what; }
+    // Why the player cannot write the run's sound, and why it could not when asked to: "" where it can and did.
+    public fn void refuseSound(const ref string why) { this.noSound = copy why; }
+    public fn void failSound(const ref string why) { this.lostSound = copy why; }
+    public const fn string soundRefusal() { return copy this.noSound; }
+    public const fn string soundFailure() { return copy this.lostSound; }
     public const fn string soundsSeen() { return copy this.soundSteps; }
 
     public const fn int64 openings() { return cast<int64>(this.openCount); }
@@ -296,6 +303,20 @@ type resource FakePlayer implements SoundPlayer {
     public fn void suspend() { this.log.derefMut().sounds(what: "s"); }
     public fn void resume() { this.log.derefMut().sounds(what: "r"); }
     public fn void notices(ref DynamicArray<string> into) { this.log.derefMut().sounds(what: "n"); }
+    // Refused, begun or written as the log says.
+    public fn string beginWriting(int32 fps) {
+        this.log.derefMut().sounds(what: "B${fps}");
+        return this.log.deref().soundRefusal();
+    }
+    public fn void mix() { this.log.derefMut().sounds(what: "m"); }
+    // Three bytes of it.
+    public fn DynamicArray<uint8> written() {
+        DynamicArray<uint8> b = DynamicArray.empty();
+        b.add(item: 7);
+        b.add(item: 8);
+        b.add(item: 9);
+        return give b;
+    }
 }
 
 type resource FakePlatform implements Platform {
@@ -332,6 +353,13 @@ type resource FakePlatform implements Platform {
     // Counts the lights it is handed, and hands back its cameras' views when the log says so: player 1's views 0 and 1,
     // and three that name no view of the world's (player 0, player 3 of 2, view -1), which the loop drops.
     public fn void writeFrame(const ref string path) { this.log.derefMut().writeAsked(path: path); }
+    // What the player kept, written once the last frame's sound is mixed: the file, and its bytes added up.
+    public fn string writeFile(const ref string path, const ref DynamicArray<uint8> bytes) {
+        int32 sum = 0;
+        foreach (uint8 b in bytes) { sum = sum + cast<int32>(b); }
+        this.log.derefMut().sounds(what: "W" + path + "=${sum}");
+        return this.log.deref().soundFailure();
+    }
     public fn FrameWrite frameWritten() { return this.log.derefMut().pollWrite(); }
     public fn Presented present(ref RenderFrame list, ref DynamicArray<DrawnView> views) {
         this.log.derefMut().drew(lights: list.lightCount());
@@ -517,6 +545,7 @@ fn string readFrom(const ref string line) {
             int32 f = o.fixedFps();
             string read = "${w} ${d} quit-after ${q} fixed-fps ${f}";
             if (!o.writeFrame().isEmpty()) { read = read + " write-frame " + o.writeFrame(); }
+            if (!o.writeSound().isEmpty()) { read = read + " write-sound " + o.writeSound(); }
             isize scripted = o.scripted();
             if (scripted > 0) { read = read + " input ${scripted}"; }
             match (o.assetHost()) { case Some(value: h): { read = read + " asset-host " + h; } case None: { } };
@@ -568,6 +597,22 @@ fn void optionCases(ref Tally t) {
                   line: "--write-frame last.png", words: "`--write-frame` writes the run's last frame, so it wants `--quit-after N`");
     expectRefused(t: t, name: "options: `--write-frame` under `--no-draw` is refused, since nothing is drawn",
                   line: "--quit-after 3 --no-draw --write-frame last.png", words: "`--write-frame` reads back a drawn frame, and `--no-draw` draws none");
+    expectRead(t: t, name: "options: `--write-sound` names the file the run's sound is written to",
+               line: "--fixed-fps 60 --quit-after 3 --write-sound out/run.wav --no-window --no-draw",
+               want: "no-window no-draw quit-after 3 fixed-fps 60 write-sound out/run.wav");
+    expectRefused(t: t, name: "options: `--write-sound` with no file is refused", line: "--fixed-fps 60 --quit-after 3 --write-sound",
+                  words: "`--write-sound` wants a file after it");
+    DynamicArray<string> unnamed = argsOf(line: "--fixed-fps 60 --quit-after 3 --write-sound");
+    unnamed.add(item: "");
+    Result<RunOptions, RunOptionError> unnamedRead = RunOptions.fromArguments(args: unnamed);
+    string emptySaid = match (unnamedRead) { case Ok(value: o): "read"; case Err(error: e): e.message(); };
+    t.verdict(name: "options: ...and one that is empty", why: emptySaid == "`--write-sound` wants a file after it" ? "" : "`${emptySaid}`");
+    expectRefused(t: t, name: "options: `--write-sound` with no `--quit-after` is refused, since the run would have no end to write it at",
+                  line: "--fixed-fps 60 --write-sound a.wav", words: "`--write-sound` writes what a whole run sounded like, so it wants `--quit-after N`");
+    expectRefused(t: t, name: "options: `--write-sound` with no `--fixed-fps` is refused, since a frame would be no set length of sound",
+                  line: "--quit-after 3 --write-sound a.wav", words: "`--write-sound` mixes each frame's own length of sound, so it wants `--fixed-fps F`");
+    expectRefused(t: t, name: "options: `--write-sound=file` is refused, naming the two-argument form",
+                  line: "--fixed-fps 60 --quit-after 3 --write-sound=a.wav", words: "`--write-sound=a.wav`: write the option and its value as two arguments");
     expectRefused(t: t, name: "options: `--write-frame=file` is refused, naming the two-argument form",
                   line: "--quit-after 3 --write-frame=last.png", words: "`--write-frame=last.png`: write the option and its value as two arguments");
     expectRefused(t: t, name: "options: `--quit-after` with no number is refused", line: "--quit-after",
@@ -965,6 +1010,34 @@ fn void lifecycleCases(ref Tally t) {
                 got: r.stepsSettled(), want: 6);
 }
 
+// What `--write-sound` keeps, written by the open platform: natively a file, its folder made, or why it could not be. A web
+// build writes none.
+@compileFor(!ARCH_WASM32)
+fn void fileWriteCases(ref Tally t) {
+    OpenPlatform here = OpenPlatform.make();
+    string folder = "out/written-by-platform";
+    Result<Unit, IoError> before = removeDirAll(path: folder);
+    DynamicArray<uint8> three = DynamicArray.empty();
+    three.add(item: 7);
+    three.add(item: 0);
+    three.add(item: 255);
+    string wrote = here.writeFile(path: folder + "/deep/run.wav", bytes: three);
+    Result<DynamicArray<uint8>, IoError> back = readFile(path: folder + "/deep/run.wav");
+    string held = "";
+    match (back) { case Ok(value: b): { foreach (uint8 x in b) { held = held + "${x} "; } } case Err(error: e): { held = e.message(); } };
+    t.verdict(name: "OpenPlatform: natively a file is written whole, its folder made first", why: wrote.isEmpty() && held == "7 0 255 " ? "" : "`${wrote}`, holds ${held}");
+    string onFolder = here.writeFile(path: folder, bytes: three);
+    t.verdict(name: "OpenPlatform: ...and one it cannot write is said", why: onFolder.isEmpty() ? "nothing said" : "");
+    Result<Unit, IoError> after = removeDirAll(path: folder);
+}
+
+@compileFor(ARCH_WASM32)
+fn void fileWriteCases(ref Tally t) {
+    OpenPlatform here = OpenPlatform.make();
+    string said = here.writeFile(path: "run.wav", bytes: DynamicArray.empty());
+    t.verdict(name: "OpenPlatform: a web build writes no file, which it says", why: said == "a web build writes no file" ? "" : "`${said}`");
+}
+
 fn void soundLoopCases(ref Tally t) {
     Shared<Log> log = new Log.make();
     Play<Counter, FakePlatform, Taker, FakePlayer> p = loopOn(log: copy log, line: "--quit-after 2");
@@ -995,6 +1068,57 @@ fn void soundLoopCases(ref Tally t) {
     w.tick();
     string waits = held.deref().soundsSeen();
     t.verdict(name: "loop: a frame before the first step is played too", why: waits == "bEfwpn" ? "" : "`${waits}`");
+}
+
+// `--write-sound` (audio.md § Decided, 2026-12-29): the player writes in place of beginning, whether or not there is a
+// window, mixes each frame it plays, keeps the run's own and none of those before the first step, and writes the file
+// after the last. One that cannot, at the start or the end, ends the run with 1.
+fn void writeSoundCases(ref Tally t) {
+    Shared<Log> log = new Log.make();
+    log.derefMut().waitFor(files: 1);
+    Play<Counter, FakePlatform, Taker, FakePlayer> p = loopOn(log: copy log, line: "--no-window --fixed-fps 60 --quit-after 2 --write-sound out/run.wav");
+    hostStarts(p: p);
+    bool waited = p.tick();
+    log.derefMut().waitFor(files: 0);
+    bool one = p.tick();
+    bool two = p.tick();
+    string steps = log.deref().soundsSeen();
+    t.verdict(name: "loop: under `--write-sound` the player writes in place of beginning, each frame of the run mixed and none before its first, the file written after the last",
+              why: waited && one && !two && steps == "B60EEfwpmnEfwpmnWout/run.wav=24s" ? "" : "ticks ${waited} ${one} ${two}, `${steps}`");
+    expectCount(t: t, name: "loop: ...and the run ends with 0", got: log.deref().endedWith(), want: 0);
+
+    Shared<Log> shown = new Log.make();
+    Play<Counter, FakePlatform, Taker, FakePlayer> w = loopOn(log: copy shown, line: "--fixed-fps 30 --quit-after 1 --write-sound a.wav");
+    hostStarts(p: w);
+    while (w.tick()) { }
+    string windowed = shown.deref().soundsSeen();
+    t.verdict(name: "loop: ...the same with a window, whose output is never opened", why: windowed == "B30EfwpmnWa.wav=24s" ? "" : "`${windowed}`");
+
+    Shared<Log> silent = new Log.make();
+    silent.derefMut().refuseSound(why: "it has none");
+    Play<Counter, FakePlatform, Taker, FakePlayer> r = loopOn(log: copy silent, line: "--no-window --fixed-fps 60 --quit-after 2 --write-sound a.wav");
+    hostStarts(p: r);
+    bool ran = r.tick();
+    string never = silent.deref().soundsSeen();
+    t.verdict(name: "loop: a game that cannot write its sound runs no frame", why: !ran && never == "B60s" ? "" : "tick ${ran}, `${never}`");
+    expectCount(t: t, name: "loop: ...and ends with 1", got: silent.deref().endedWith(), want: 1);
+
+    Shared<Log> full = new Log.make();
+    full.derefMut().failSound(why: "the disk is full");
+    Play<Counter, FakePlatform, Taker, FakePlayer> f = loopOn(log: copy full, line: "--no-window --fixed-fps 60 --quit-after 1 --write-sound a.wav");
+    hostStarts(p: f);
+    while (f.tick()) { }
+    expectCount(t: t, name: "loop: a sound that could not be written ends the run with 1", got: full.deref().endedWith(), want: 1);
+
+    Shared<Log> both = new Log.make();
+    both.derefMut().answerWrites(pending: 1, then: FrameWrite::Written);
+    Play<Counter, FakePlatform, Taker, FakePlayer> d = loopOn(log: copy both, line: "--no-window --fixed-fps 60 --quit-after 1 --write-sound a.wav --write-frame a.png");
+    hostStarts(p: d);
+    while (d.tick()) { }
+    string once = both.deref().soundsSeen();
+    t.verdict(name: "loop: with `--write-frame` too, the sound is written once and nothing is mixed while the frame is awaited",
+              why: once == "B60EfwpmnWa.wav=24s" ? "" : "`${once}`");
+    expectCount(t: t, name: "loop: ...and the run ends with 0 once both are", got: both.deref().endedWith(), want: 0);
 }
 
 fn void endCases(ref Tally t) {
@@ -1817,6 +1941,8 @@ fn void platformTests(ref Tally t) {
     phaseCases(t: t);
     lifecycleCases(t: t);
     soundLoopCases(t: t);
+    writeSoundCases(t: t);
+    fileWriteCases(t: t);
     endCases(t: t);
     fixedCases(t: t);
     playCases(t: t);

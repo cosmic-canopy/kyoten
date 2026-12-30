@@ -4,9 +4,8 @@
 // PNG>`, which a check outside the page writes to the file. So a game's web build carries no PNG encoder, as the
 // lean-on-the-web rule has it (web-and-native § Decided).
 
-import { core::println, std::collections::DynamicArray, std::fs::writeFile, std::fs::createDirAll, std::io::IoError,
-         std::path::parent, image::Image, image::ImageError, image::PixelFormat, image::png::encode as pngEncode,
-         image::png::EncodeOptions };
+import { core::println, std::collections::DynamicArray, image::Image, image::ImageError, image::PixelFormat,
+         image::png::encode as pngEncode, image::png::EncodeOptions, writeBytes };
 
 export { writePng };
 
@@ -27,24 +26,9 @@ unsafe fn bool writePng(const ref Image image, const ref string path) {
             return false;
         }
     };
-    match (parent(path: path)) {
-        case Some(value: folder): {
-            if (!folder.isEmpty()) {
-                Result<Unit, IoError> made = createDirAll(path: folder);
-                match (made) { case Ok(value: u): { } case Err(error: e): { } };
-            }
-        }
-        case None: { }
-    };
-    Result<isize, IoError> written = writeFile(path: path, bytes: bytes);
-    match (written) {
-        case Ok(value: n): { return true; }
-        case Err(error: e): {
-            string why = e.message();
-            println(s: "kyoten: the frame was not written to `" + path + "`: " + why);
-            return false;
-        }
-    };
+    string why = writeBytes(path: path, bytes: bytes);
+    if (!why.isEmpty()) { println(s: "kyoten: the frame was not written to `" + path + "`: " + why); }
+    return why.isEmpty();
 }
 
 @compileFor(ARCH_WASM32)

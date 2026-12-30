@@ -7,7 +7,7 @@ import { std::collections::DynamicArray, std::memory::Owned, std::math::F32Vec3,
          kyoten::frame::Handle, kyoten::frame::SoundId, kyoten::frame::PlaySound, kyoten::frame::SoundQueue,
          kyoten::frame::SoundFrame, kyoten::frame::SoundPlace, kyoten::frame::HeardSource, kyoten::frame::ListenerPlace,
          kyoten::frame::SoundSamples, kyoten::frame::WorldPlace, kyoten::frame::RelativePlace, kyoten::frame::ZoneCoord,
-         kyoten::frame::Pose, kyoten::frame::FilesNamed, kyoten::frame::SoundPlayer, kyoten::audio::GameSounds,
+         kyoten::frame::Pose, kyoten::frame::FilesNamed, kyoten::frame::SoundPlayer, kyoten::frame::SilentPlayer, kyoten::audio::GameSounds,
          kyoten::audio::MixerPlayer, kyoten::audio::SoundReader, audiolib::AudioDevice, audiolib::AudioError,
          audiolib::AudioMemory, audiolib::boxDevice, audiolib::DeviceError, audiolib::ManualDevice,
          audiolib::DeviceEvent, audiolib::DeviceFormat, audiolib::DeviceRender, audiolib::DeviceRequest,
@@ -373,6 +373,135 @@ fn void fileCases(ref Tally t) {
          want: "0|0 the sound `engine` loops, so a processor's `PlaySound` does not play it, as nothing would end it;");
 }
 
+// `--write-sound` (audio.md § Decided, 2026-12-29): a player with no output at all keeps what it plays, a display frame
+// at a time, as a WAV of 48 kHz stereo 16-bit samples.
+@compileFor(!ARCH_WASM32)
+fn void writeCases(ref Tally t) {
+    DynamicArray<uint8> f = written(frames: 3, fps: 60, sounds: varied(volume: 0.0), level: 0.5, times: 1, suspended: false);
+    same(t: t, name: "MixerPlayer: what a run played is kept as a WAV, stereo, 48 kHz and 16-bit, with no output on the machine",
+         got: headOf(b: f), want: "RIFF 9636 WAVE fmt  16 1 2 48000 192000 4 16 data 9600");
+    same(t: t, name: "MixerPlayer: ...each frame's own length of it: the sound for the 1,600 samples it lasts, then silence",
+         got: sampleOf(b: f, n: 799) + " " + sampleOf(b: f, n: 1599) + " " + sampleOf(b: f, n: 2399), want: "16384|16384 16384|16384 0|0");
+
+    DynamicArray<uint8> sevenths = written(frames: 7, fps: 7, sounds: varied(volume: 0.0), level: 0.5, times: 1, suspended: false);
+    same(t: t, name: "MixerPlayer: seven frames of a seventh of a second are a second to the sample, though none is a whole number of them",
+         got: headOf(b: sevenths), want: "RIFF 192036 WAVE fmt  16 1 2 48000 192000 4 16 data 192000");
+
+    DynamicArray<uint8> x = written(frames: 3, fps: 60, sounds: varied(volume: 12.0), level: 0.5, times: 1, suspended: false);
+    DynamicArray<uint8> y = written(frames: 3, fps: 60, sounds: varied(volume: 12.0), level: 0.5, times: 1, suspended: false);
+    bool alike = x.length() == y.length() && x.length() == 9644;
+    isize i = 0;
+    while (alike && i < x.length()) { alike = x[i] == y[i]; i = i + 1; }
+    bool moved = sampleOf(b: x, n: 799) != "16384|16384";
+    same(t: t, name: "MixerPlayer: two runs keep the same bytes, a sound's random level drawn alike in each", got: "${alike} ${moved}", want: "true true");
+
+    DynamicArray<uint8> loud = written(frames: 2, fps: 60, sounds: varied(volume: 0.0), level: 0.5, times: 3, suspended: false);
+    same(t: t, name: "MixerPlayer: louder than a sample holds is kept as the loudest it does, never wrapped", got: sampleOf(b: loud, n: 799), want: "32767|32767");
+
+    DynamicArray<uint8> deep = written(frames: 2, fps: 60, sounds: varied(volume: 0.0), level: -0.5, times: 3, suspended: false);
+    DynamicArray<uint8> up = written(frames: 2, fps: 60, sounds: varied(volume: 0.0), level: 0.1, times: 1, suspended: false);
+    DynamicArray<uint8> down = written(frames: 2, fps: 60, sounds: varied(volume: 0.0), level: -0.1, times: 1, suspended: false);
+    same(t: t, name: "MixerPlayer: ...below as above, and one between two steps of 16 bits is the nearer, 3276.8 as 3277",
+         got: sampleOf(b: deep, n: 799) + " " + sampleOf(b: up, n: 799) + " " + sampleOf(b: down, n: 799), want: "-32768|-32768 3277|3277 -3277|-3277");
+
+    DynamicArray<uint8> hidden = written(frames: 2, fps: 60, sounds: varied(volume: 0.0), level: 0.5, times: 1, suspended: true);
+    same(t: t, name: "MixerPlayer: ...and a run whose window goes out of sight is heard all the same", got: sampleOf(b: hidden, n: 799), want: "16384|16384");
+
+    SilentPlayer none = SilentPlayer.make();
+    same(t: t, name: "SilentPlayer: a game that describes no sound has none to write, which it says", got: none.beginWriting(fps: 60),
+         want: "`--write-sound`: this game's records describe no sound, so there is none to write");
+}
+
+// A page writes no file.
+@compileFor(ARCH_WASM32)
+fn void writeCases(ref Tally t) {
+    MixerPlayer p = MixerPlayer.make(sounds: varied(volume: 0.0), output: Result::Err(error: DeviceError::NoOutput));
+    same(t: t, name: "MixerPlayer: `--write-sound` is refused in a web build, which writes no file", got: p.beginWriting(fps: 60),
+         want: "`--write-sound` writes a file, which a web build cannot: run the game natively");
+}
+
+// One sound with no place, a steady 0.5, its level moved by up to `volume` dB a play.
+fn GameSounds varied(float32 volume) {
+    SoundOptions o = SoundOptions.make();
+    o.randomVolume = volume;
+    SoundRecord r = SoundRecord.of(options: o, bus: "");
+    r.addVariation(name: "a.wav", weight: 1.0);
+    GameSounds g = GameSounds.make();
+    g.addSound(name: "ring", record: give r);
+    g.addFile(slot: 1, path: "a.wav");
+    return give g;
+}
+
+// A run of `frames` frames, `fps` a second, kept by a player handed no output. In its first its one file comes in, and its
+// sound, 1,600 samples at `level`, is asked for `times` times. Its WAV, or no bytes where it would not begin.
+@compileFor(!ARCH_WASM32)
+fn DynamicArray<uint8> written(isize frames, int32 fps, GameSounds sounds, float32 level, isize times, bool suspended) {
+    MixerPlayer p = MixerPlayer.make(sounds: give sounds, output: Result::Err(error: DeviceError::NoOutput));
+    if (!p.beginWriting(fps: fps).isEmpty()) { return DynamicArray.empty(); }
+    if (suspended) { p.suspend(); }
+    SoundQueue queue = SoundQueue.make(capacity: 8);
+    SoundFrame frame = SoundFrame.make();
+    isize n = 0;
+    while (n < frames) {
+        frame.begin();
+        p.follow(into: frame);
+        frame.setZoneSize(metres: ZONE);
+        if (n == 0) { frame.addArrived(slot: 1, samples: steady(frames: 1600, level: level)); }
+        if (n == 0) {
+            PlaySound s = queue;
+            isize k = 0;
+            while (k < times) { s.addUnplaced(sound: id(slot: 0)); k = k + 1; }
+        }
+        queue.settle(step: 0);
+        frame.takeAsked(queue: queue);
+        frame.listenFrom(at: ears(zone: 0, position: F32Vec3.zero(), turned: 0.0));
+        p.play(frame: frame);
+        p.mix();
+        n = n + 1;
+    }
+    return p.written();
+}
+
+fn uint32 little(const ref DynamicArray<uint8> b, isize from, isize bytes) {
+    uint32 sum = 0;
+    isize i = bytes;
+    while (i > 0) { i = i - 1; sum = sum * 256 + (from + i < b.length() ? cast<uint32>(b[from + i]) : 0ui32); }
+    return sum;
+}
+
+fn string word(const ref DynamicArray<uint8> b, isize from) {
+    string w = "";
+    isize i = from;
+    while (i < from + 4 && i < b.length()) { char c = cast<char>(cast<uint32>(b[i])); w = w + "${c}"; i = i + 1; }
+    return w;
+}
+
+// A WAV's 44 bytes of header, each number as it is written, then how many bytes follow them.
+fn string headOf(const ref DynamicArray<uint8> b) {
+    uint32 whole = little(b: b, from: 4, bytes: 4);
+    uint32 format = little(b: b, from: 16, bytes: 4);
+    uint32 kind = little(b: b, from: 20, bytes: 2);
+    uint32 channels = little(b: b, from: 22, bytes: 2);
+    uint32 rate = little(b: b, from: 24, bytes: 4);
+    uint32 second = little(b: b, from: 28, bytes: 4);
+    uint32 each = little(b: b, from: 32, bytes: 2);
+    uint32 bits = little(b: b, from: 34, bytes: 2);
+    uint32 data = little(b: b, from: 40, bytes: 4);
+    isize after = b.length() - 44;
+    string held = cast<isize>(data) == after ? "" : " but holds ${after}";
+    return word(b: b, from: 0) + " ${whole} " + word(b: b, from: 8) + " " + word(b: b, from: 12) + " ${format} ${kind} ${channels} ${rate} ${second} ${each} ${bits} "
+           + word(b: b, from: 36) + " ${data}" + held;
+}
+
+// Sample `n` of a WAV, left and right, as it is written.
+fn string sampleOf(const ref DynamicArray<uint8> b, isize n) {
+    int32 left = cast<int32>(little(b: b, from: 44 + n * 4, bytes: 2));
+    int32 right = cast<int32>(little(b: b, from: 46 + n * 4, bytes: 2));
+    if (left > 32767) { left = left - 65536; }
+    if (right > 32767) { right = right - 65536; }
+    return "${left}|${right}";
+}
+
 fn GameSounds loopOnly() {
     GameSounds g = GameSounds.make();
     g.addSound(name: "engine", record: recordOf(file: "a.wav", gain: 1.0, bus: "", loop: true));
@@ -722,4 +851,5 @@ fn void soundPlayerTests(ref Tally t) {
     sourceCases(t: t);
     sourceLifeCases(t: t);
     silentCases(t: t);
+    writeCases(t: t);
 }

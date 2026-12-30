@@ -167,20 +167,23 @@ of this repository and never skipped: the tool's tests build it through the tool
 window, debug and release, turned 15 steps later, and on the page in each browser, debug and release (a leg skipped
 fails, and so does a template that is not there), and the gate holds its own lines to its `lines.json`
 (`tools/game-lines.mjs`) and its web code, built at `--release` as a player gets it, to its `web-size.json`
-(`tools/web-size.mjs`), both tools held first to crafted records. That build is named by its absolute path, and its JS
+(`tools/web-size.mjs`: the page's wasm and JS, and the audio program of a game that sounds), both tools held first to
+crafted records. That build is named by its absolute path, and its JS
 must name its data file alone all the same, as kama names it since 0.9.1081 (KY-73, closed). A record is written on
 purpose, with its reason, by `tools/update-lines.sh` or `tools/update-web-size.sh`. Then each cloned example:
 `examples/games/fps`, the FPS demo (KYR-11), is built by the tool's tests and played by script (`example_tests.kama`,
-on `--input`), natively with no window, debug and release, and on the page in each browser, debug and release (a leg
-skipped fails), checked through the tool, then held to its own two records the same way, each in the example's own
+on `--input`), natively with no window, debug and release, where its footsteps are listened to as well, in the WAV
+`--write-sound` writes, and on the page in each browser, debug and release (a leg skipped fails), checked through the tool, then held to its own two records the same way, each in the example's own
 repository, and `examples/games/vr` is checked. The tool's tests take `--only <group>` for one group (`--only example`
 is fps alone) or `--only <group>:<fixture>` for one fixture, which `--groups` and `--fixtures` list. The gate runs each
 fixture as its own process, as many at once as the machine has cores and memory for (`tools/pool.sh`,
 `KYOTEN_GATE_JOBS` to say how many), prints each one's output whole with the seconds it took, holds the lists itself,
-and fails a fixture whose run never reaches its tally. **A fixture is built once a mode and that program played for
-each case** (`Setup.buildToPlay` and `play`), since a game reads its content as it starts: a new case adds a run, and a
-prefab to the fixture's own records where it needs one, never a build. On CI each job runs the part of the gate
-`tools/gate-parts.txt` deals it. A leg with no `emcc` or `node`, or a game that is not cloned, is skipped, and says so.
+and fails a fixture whose run never reaches its tally. **A page test of a game that sounds passes `tools/browsers.mjs
+fake`'s flags,** since a headless page starts its sound with no click and would play it aloud. **A fixture is built
+once a mode and that program played for each case** (`Setup.buildToPlay` and `play`), since a game reads its content
+as it starts: a new case adds a run, and a prefab to the fixture's own records where it needs one, never a build. On
+CI each job runs the part of the gate `tools/gate-parts.txt` deals it. A leg with no `emcc` or `node`, or a game that
+is not cloned, is skipped, and says so.
 Run it from an interactive UCRT64 shell (`bash -lic`) so the wasm legs run.
 
 **Every wasm leg runs a debug build and a release build,** here and in every package, as every native leg does (the

@@ -270,7 +270,8 @@ stay outside the spike, with their roadmap rows.
     to the game; a malformed value (`--quit-after x`) is printed and ends the run with 2 before the loop; the hello
     cube's readback in CI uses `--quit-after` with a real window, unfocused, in a headless browser, as `examples/cube`
     does, never `--headless`. *(Amended 2026-12-03, below: natively a run draws with no window under `--no-window`, and
-    `--write-frame` writes its last frame.)*
+    `--write-frame` writes its last frame. And 2026-12-29, audio.md § Decided: `--write-sound` writes what a run sounded
+    like.)*
   - **Considered:**
     - (B) no options, the loop tested only through a fake platform: the generated `run` and the open platforms would
       never run in a test, and the hello cube's check in CI would need a test `main` of its own;

@@ -25,6 +25,13 @@ type contract SoundPlayer for resource {
     fn void resume();
     // What it has to say since last asked, a line each, added to `into`.
     fn void notices(ref DynamicArray<string> into);
+    // `--write-sound`, called in place of `begin`: what is played from then on is heard by nobody, and mixed by `mix`, a
+    // display frame of 1/`fps` second at a time. Why it cannot be, "" where it can.
+    fn string beginWriting(int32 fps);
+    // The frame just played, mixed and kept for the file.
+    fn void mix();
+    // What was kept, as a WAV file's bytes, for the platform to write.
+    fn DynamicArray<uint8> written();
 }
 
 // Plays nothing and says nothing: a game's whose records name no sound.
@@ -37,4 +44,9 @@ type resource SilentPlayer implements SoundPlayer {
     public fn void suspend() { }
     public fn void resume() { }
     public fn void notices(ref DynamicArray<string> into) { }
+    public fn string beginWriting(int32 fps) {
+        return "`--write-sound`: this game's records describe no sound, so there is none to write";
+    }
+    public fn void mix() { }
+    public fn DynamicArray<uint8> written() { return DynamicArray.empty(); }
 }

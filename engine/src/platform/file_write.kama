@@ -1,0 +1,19 @@
+// A file a run writes: the frame `--write-frame` asked for and the sound `--write-sound` did, natively. A page writes none.
+
+import { std::collections::DynamicArray, std::fs::createDirAll, std::fs::writeFile, std::io::IoError, std::path::parent };
+
+export { writeBytes };
+
+// `bytes` as the whole of the file `path`, its folder made first. Why it could not be written, "" once it is.
+@compileFor(!ARCH_WASM32)
+fn string writeBytes(const ref string path, const ref DynamicArray<uint8> bytes) {
+    match (parent(path: path)) {
+        case Some(value: folder): { if (!folder.isEmpty()) { Result<Unit, IoError> made = createDirAll(path: folder); } }
+        case None: { }
+    };
+    Result<isize, IoError> written = writeFile(path: path, bytes: bytes);
+    return match (written) { case Ok(value: n): ""; case Err(error: e): e.message(); };
+}
+
+@compileFor(ARCH_WASM32)
+fn string writeBytes(const ref string path, const ref DynamicArray<uint8> bytes) { return "a web build writes no file"; }

@@ -161,7 +161,7 @@ type resource Play<W: World, P: Platform, S: InputSource, A: SoundPlayer> implem
                     this.refused = !this.platform.openWindow(title: this.title, width: this.width, height: this.height,
                                                              noWindow: this.options.noWindow(),
                                                              noDraw: this.options.noDraw(), focused: focused);
-                    if (!this.options.noWindow()) { this.player.begin(); }
+                    this.beginSound();
                 }
             }
             case Suspended: {
@@ -177,6 +177,20 @@ type resource Play<W: World, P: Platform, S: InputSource, A: SoundPlayer> implem
             }
             case _: { }
         };
+    }
+
+    // The player begun: to write the run's sound where that was asked for, else with the window, and never without one.
+    // One that cannot write it ends the run.
+    fn void beginSound() {
+        if (this.options.writeSound().isEmpty()) {
+            if (!this.options.noWindow()) { this.player.begin(); }
+            return;
+        }
+        string why = this.player.beginWriting(fps: this.options.fixedFps());
+        if (!why.isEmpty()) {
+            println(s: "kyoten: " + why);
+            this.refused = true;
+        }
     }
 
     public fn bool tick() {
@@ -216,6 +230,14 @@ type resource Play<W: World, P: Platform, S: InputSource, A: SoundPlayer> implem
         if (noGpu) { return this.end(code: 1); }
         this.handOn(now: now);
         this.frames = this.frames + 1;
+        if (last && !this.options.writeSound().isEmpty()) {
+            DynamicArray<uint8> wav = this.player.written();
+            string why = this.platform.writeFile(path: this.options.writeSound(), bytes: wav);
+            if (!why.isEmpty()) {
+                println(s: "kyoten: the sound was not written to `" + this.options.writeSound() + "`: " + why);
+                return this.end(code: 1);
+            }
+        }
         if (this.writing) {
             this.writeAsked = this.platform.now();
             return this.frameAnswer();
@@ -331,12 +353,16 @@ type resource Play<W: World, P: Platform, S: InputSource, A: SoundPlayer> implem
         return answered;
     }
 
-    // The frame's sounds at `at` played, and what the player has to say printed.
+    // The frame's sounds at `at` played, and what the player has to say printed. A run whose sound is written plays none
+    // before its first step: how many frames its files take to load is no part of the run, and changes from one to the next.
     fn void sound(const ref FrameTime at) {
+        bool written = !this.options.writeSound().isEmpty();
+        if (written && !this.started) { return; }
         this.sounded.begin();
         this.player.follow(into: this.sounded);
         this.world.sounds(into: this.sounded, at: at);
         this.player.play(frame: this.sounded);
+        if (written) { this.player.mix(); }
         DynamicArray<string> notices = DynamicArray.empty();
         this.player.notices(into: notices);
         foreach (const ref string l in notices.iterConst()) { println(s: "kyoten: " + l); }
