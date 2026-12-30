@@ -3284,15 +3284,24 @@ landing, natively and on the page, which ends KYR-15's first version.
   whole walk, and a file test that clears what an earlier run left.
 - **CI read:** run 52658694507 on `a0b2d0b` is green on all eight jobs that ran, macOS's part 1 among them, which heard
   a page's sound on GitHub's Mac for the first time; macOS's parts 2 and 3 were given no runner. Run 52688414607 on
-  `bf4cbc1`, this session's work whole, is green on all ten jobs, macOS's three among them.
+  `bf4cbc1`, this session's work whole, is green on all ten jobs, macOS's three among them, and so is 52723045466 on
+  `2a1b2f9`, a test's own fix after it.
 - **Heard by the owner on headphones, 2026-12-30:** `sounding`'s native copy, left and right ("sounded great and did
   move from left and right"), which the day before was heard on one speaker alone, and the demo's recording, its steps
   "pretty good from what I can tell so far".
 - **For later:** any sound right beside or below the listener pans hard, another character's footsteps too, which the
   package's AUD-60 is filed for; what a shipping game's sound needs next is KYR-101.
 - **The next session starts here: the package again,** `../kama-audio/AGENTS.audio.md` § Where things stand, its **Next**:
-  AUD-30's step 7, the rest of spatial sound, which waited for this row; AUD-60 belongs with it. First it reads CI's run
-  on this push.
+  AUD-30's step 7, the rest of spatial sound, which waited for this row. It is laid out first, and asked with it: a near
+  sound's width (AUD-60), and when to build the listening bench the owner asked for, for later (AUD-61): the listener
+  seen from above, its sources drawn around it and dragged as they sound.
+  - Nothing of kyoten's is left to read on CI. kama-audio's run on `bc4a5d3`, its notes alone, is read first.
+  - `.siblings` is behind by notes alone on two lines, `@kama/audio` (`bc4a5d3`) and `@kama/jolt` (`ad2848e`). Both go in
+    kyoten's next commit that is not docs alone, since moving a line runs the whole gate. `@kama/graphics` is 12
+    commits past its line, with instancing, which is the Linux box's to bring in.
+  - *One gate for a Mac, beside the layout:* kama-graphics' at `265a3ac`, that instancing, which no Mac has run, since
+    GitHub gave its macOS job no runner (the Linux box's second session of 2026-12-29 asks either Mac mini for it). In a
+    worktree of kama-graphics, so its checkout stays where `.siblings` has it.
 
 **The Mac's session of 2026-12-29** (KYR-15's web, the owner's plan approved whole). **A game's web page sounds,** on a
 page served with no special headers: `kyoten build` and `kyoten run` build the page's audio program and pack it, and a game
