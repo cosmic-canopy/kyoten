@@ -3281,11 +3281,17 @@ below, is heard in both ears.**
 - **For whoever moves `@kama/graphics`' line:** fps's web record, `cb18023`, already holds instancing and near sounds
   together, measured at graphics `b47ac78`, so it needs no raise for it. The hello cube's here does.
 - **CI was not read.** GitHub gave no runner to kyoten's run on `e5cc2fa` (52827624354) nor to kama-audio's on `9cc960e`
-  (52828691533) while the session lasted.
+  (52828691533) while the session lasted, its status page naming delays in starting Actions runs.
+- **Readied at the owner's word** ("lets get things ready for next session and I can try the listening bench after that
+  finishes"). kama-audio's tests at release passed here too, 1,189 cases natively and 1,167 on wasm, so all four legs
+  have run on `9cc960e`; its whole gate has not. The pin stays 0.9.1232. kama's `dev` is at `56d7c9ba`, 0.9.1419, 22 commits
+  past the 0.9.1402 the package's repros ran on; its KR-780 (0.9.1412) reads like what KAUD-32 records, not tried. Every
+  repository is level with its origin, `@kama/graphics` alone past its `.siblings` line.
 - **The next session starts here:**
   - *First,* read those two runs, and record kama-audio's instruction counts from its Linux job.
-  - *The owner's ear,* on headphones, before more is built on the defaults: the bench is opened for them, and says whether
-    2 and 1 are right. Nothing has played aloud.
+  - *The owner's ear,* on headphones, before more is built on the defaults: whether 2 and 1 are right. The bench opens
+    with kama-audio's `.scratch/bench/play.sh` on this Mac, whose default output is its own mono speaker, so the
+    headphones are picked first. Nothing has played aloud.
   - *Then the package again,* `../kama-audio/AGENTS.audio.md` § Where things stand, its **Next**: step 7 from 7d on, a sound
     that faces one way, then air and walls muffling a sound, Doppler, and several listeners.
   - kyoten's next commit that is not docs alone moves `.siblings`' `@kama/audio` line to `9cc960e` or later, which changes
