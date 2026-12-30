@@ -3256,6 +3256,8 @@ landing, natively and on the page, which ends KYR-15's first version.
 - **Web code:** sound adds 201,848 B after brotli to the FPS demo, 139,217 of them its page's and 62,631 the audio
   program: 1,336,321 B in all. The option itself adds 527 B to every game's page, which refuses it: the hello cube is
   439,355 B.
+- **CI read:** run 52658694507 on `a0b2d0b` is green on all eight jobs that ran, macOS's part 1 among them, which heard
+  a page's sound on GitHub's Mac for the first time; macOS's parts 2 and 3 were given no runner.
 - **For later:** any sound right beside or below the listener pans hard, another character's footsteps too, which the
   package's AUD-60 is filed for; what a shipping game's sound needs next is KYR-101.
 - **The next session starts here: the package again,** `../kama-audio/AGENTS.audio.md` § Where things stand, its **Next**:
